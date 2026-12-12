@@ -12,6 +12,7 @@ import {
   predictedShelfLife,
   type ScanResult,
   type ShoppingItem,
+  type UnknownHint,
 } from "../ui/model";
 
 export type Draft = {
@@ -48,7 +49,7 @@ export type Draft = {
 export type Sheet =
   | { kind: "empty" }
   | { kind: "resolving"; barcode: string }
-  | { kind: "unknown"; barcode: string; productName: string | null }
+  | ({ kind: "unknown"; barcode: string; productName: string | null } & UnknownHint)
   | { kind: "draft"; draft: Draft; editing?: SessionEntry };
 
 /** One row of "Scanned this unpack": one food added to one place, perhaps a few times. */
@@ -491,7 +492,14 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       if (result.kind === "unknown") {
         return done({
           ...state,
-          sheet: { kind: "unknown", barcode: result.barcode, productName: result.productName },
+          sheet: {
+            kind: "unknown",
+            barcode: result.barcode,
+            productName: result.productName,
+            suggestedCategory: result.suggestedCategory ?? null,
+            suggestedName: result.suggestedName ?? null,
+            suggestedVariant: result.suggestedVariant ?? null,
+          },
         });
       }
       const draft = draftFor(result.food, context, {
@@ -532,7 +540,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
             ? {
                 barcode: sheet.barcode,
                 productName: sheet.productName,
-                variant: describedVariant(event.food, sheet.productName),
+                variant: sheet.suggestedVariant ?? describedVariant(event.food, sheet.productName),
               }
             : sheet.kind === "resolving"
               ? { barcode: sheet.barcode }

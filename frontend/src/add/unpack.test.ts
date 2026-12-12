@@ -807,4 +807,50 @@ describe("fixing what a code added", () => {
     expect(back.state.session[0]).toEqual(added);
     expect(back.send).toEqual([]);
   });
+
+  it("preserves unknown scan hints on the sheet and saves variant on add_now or pick", () => {
+    const resolved = run([
+      { type: "read", barcode: "5449000054227" },
+      {
+        type: "resolved",
+        result: {
+          kind: "unknown",
+          barcode: "5449000054227",
+          productName: "Coca-Cola Zero 1L",
+          suggestedCategory: "beverages",
+          suggestedName: "Coca-Cola",
+          suggestedVariant: "Zero",
+        },
+      },
+    ]);
+    expect(resolved.state.sheet).toEqual({
+      kind: "unknown",
+      barcode: "5449000054227",
+      productName: "Coca-Cola Zero 1L",
+      suggestedCategory: "beverages",
+      suggestedName: "Coca-Cola",
+      suggestedVariant: "Zero",
+    });
+
+    const added = run(
+      [
+        {
+          type: "add_now",
+          food: milk,
+          units: 1,
+          barcode: "5449000054227",
+          variant: "Zero",
+        },
+      ],
+      resolved.state,
+    );
+    expect(added.state.sheet).toEqual({ kind: "empty" });
+    expect(added.sent).toEqual(["milk×1 Zero", "link_barcode:milk Zero"]);
+
+    const picked = run([{ type: "pick", food: milk }], resolved.state);
+    expect(picked.state.sheet).toMatchObject({
+      kind: "draft",
+      draft: { food: { id: "milk" }, barcode: "5449000054227", variant: "Zero" },
+    });
+  });
 });

@@ -21,6 +21,7 @@ import {
   shortNames,
   type TileHue,
   toIsoDate,
+  type UnknownHint,
   type WaitingReceipt,
 } from "../ui/model";
 import { keyOf, type Lot, lotId } from "./apply";
@@ -513,6 +514,17 @@ export function piecesIn(quantity: string | null | undefined): number | null {
   return pieces && Number(pieces) > 0 ? Number(pieces) : null;
 }
 
+function toUnknownHint(resolution: Resolution): UnknownHint {
+  if (resolution.type !== "unknown") {
+    return { suggestedCategory: null, suggestedName: null, suggestedVariant: null };
+  }
+  return {
+    suggestedCategory: resolution.suggested_category ?? null,
+    suggestedName: resolution.suggested_name ?? null,
+    suggestedVariant: resolution.suggested_variant ?? null,
+  };
+}
+
 export function toScanResult(
   resolution: Resolution,
   barcode: string,
@@ -520,7 +532,7 @@ export function toScanResult(
 ): ScanResult {
   const productName = resolution.type === "known" ? null : (resolution.product?.name ?? null);
   const match = matchedFood(resolution, foods);
-  if (!match) return { kind: "unknown", barcode, productName };
+  if (!match) return { kind: "unknown", barcode, productName, ...toUnknownHint(resolution) };
   const packSize =
     resolution.type === "known"
       ? (resolution.pack_size ?? null)
@@ -541,7 +553,7 @@ export function toReceipt(
       match:
         match.type === "not_food"
           ? { kind: "not_food" }
-          : (matchedFood(match, foods) ?? { kind: "unknown" }),
+          : (matchedFood(match, foods) ?? { kind: "unknown", ...toUnknownHint(match) }),
     })),
     missing,
     store,

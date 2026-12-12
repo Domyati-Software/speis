@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { createFoodCommand } from "../data/commands";
+import { toPendingFood } from "../data/map";
 import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
@@ -373,5 +375,82 @@ describe("receipt review list", () => {
       ],
     );
     expect(commitReceipt(unchecked, context()).send).toEqual([]);
+  });
+
+  it("forwards unknown hints to needs_food rows and supports quick-create pick with explicit variant", () => {
+    const hintedLine: ReceiptItem = {
+      text: "COCA-COLA ZERO 1L",
+      name: "COCA-COLA ZERO 1L",
+      units: 2,
+      match: {
+        kind: "unknown",
+        suggestedCategory: "beverages",
+        suggestedName: "Coca-Cola",
+        suggestedVariant: "Zero",
+      },
+    };
+
+    const initial = review([hintedLine]);
+    expect(initial.rows[0]?.line).toEqual({
+      kind: "needs_food",
+      suggestedCategory: "beverages",
+      suggestedName: "Coca-Cola",
+      suggestedVariant: "Zero",
+    });
+
+    const create = createFoodCommand("Coca-Cola", {
+      category: "beverages",
+      location_kind: "pantry",
+      date_kind: "best_before",
+    });
+    const createdFood = toPendingFood(create, [
+      { key: "beverages", tile: "blue", shelf_life_days: { pantry: 180 } },
+    ]);
+
+    const picked = review(
+      [hintedLine],
+      [
+        {
+          type: "pick",
+          index: 0,
+          food: createdFood,
+          create,
+          location: locations[1] as Location,
+          variant: "Zero",
+        },
+      ],
+    );
+    expect(picked.rows[0]?.line).toMatchObject({
+      kind: "food",
+      checked: true,
+      suggested: false,
+      draft: {
+        food: { id: create.id },
+        variant: "Zero",
+        location: { id: "pantry" },
+        expiresOn: "2027-06-02",
+      },
+    });
+    const sent = commitReceipt(picked, context()).send;
+    expect(sent[0]).toEqual(create);
+    expect(sent[1]).toMatchObject({
+      type: "add",
+      food_id: create.id,
+      units: 2,
+      variant: "Zero",
+      location_id: "pantry",
+    });
+    expect(sent[2]).toMatchObject({
+      type: "link_receipt_text",
+      text: "COCA-COLA ZERO 1L",
+      food_id: create.id,
+      variant: "Zero",
+      picked: true,
+    });
+  });
+
+  it("lets an explicit null variant on pick clear the printed product description", () => {
+    const state = review([waterLine], [{ type: "pick", index: 0, food: water, variant: null }]);
+    expect(added(state)).toEqual(["add water×2 pantry", "link NATURELLE=water"]);
   });
 });

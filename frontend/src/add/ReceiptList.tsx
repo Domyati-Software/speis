@@ -1,9 +1,11 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeVariant, variantFrom } from "../data/apply";
-import { creationCategories, type FoodCreation } from "../data/commands";
+import { createFoodCommand, creationCategories, type FoodCreation } from "../data/commands";
+import { type CategoryInfo, pendingCategory, toPendingFood } from "../data/map";
+import { useCategories } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import type { FoodChoice, Location, Missing } from "../ui/model";
+import type { Category, FoodChoice, Location, Missing } from "../ui/model";
 import { useOverlay } from "../ui/overlay";
 import {
   Checkbox,
@@ -13,6 +15,7 @@ import {
   useLanguage,
   useLotKind,
   useLotName,
+  useName,
 } from "../ui/parts";
 import { SetDateSheet } from "../ui/SetDateSheet";
 import { DraftForm, useExpiryLine, VariantMissing } from "./DraftForm";
@@ -62,12 +65,23 @@ export function ReceiptList({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const name = useName();
   const lotName = useLotName();
   useOverlay(onClose);
+  const catalogCategories = useCategories(householdId);
+  const categories = [
+    ...(catalogCategories ?? []),
+    ...creationCategories(pendingCreates).map(pendingCategory),
+  ].filter((c) => c.key !== "leftovers");
   const [editing, setEditing] = useState<number | null>(null);
   const [dating, setDating] = useState(false);
   const [picking, setPicking] = useState<number | null>(null);
-  const [creating, setCreating] = useState<{ index: number; name: string } | null>(null);
+  const [creating, setCreating] = useState<{
+    index: number;
+    name: string;
+    category?: Category | null;
+    variant?: string | null;
+  } | null>(null);
 
   const { needsFood, foods, notFood } = sections(rows);
   const count = foods.reduce((sum, { row, line }) => sum + (line.checked ? row.units : 0), 0);
@@ -80,9 +94,39 @@ export function ReceiptList({
   };
 
   /** A food named on New product is queued on the receipt and picked for all matching lines. */
-  const create = (index: number, product: NewProductAdd) => {
-    onChange({ type: "pick", index, ...product });
+  const create = (index: number, product: NewProductAdd, variant?: string | null) => {
+    onChange({ type: "pick", index, ...product, ...(variant ? { variant } : {}) });
     setCreating(null);
+  };
+
+  /** Creates a custom food in one tap from backend category/name/variant hints. */
+  const quickCreate = (index: number, row: ReceiptRow, info: CategoryInfo) => {
+    if (row.line.kind !== "needs_food") return;
+    const foodName = (row.line.suggestedName ?? row.name).trim();
+    if (!foodName || Array.from(foodName).length > 60) {
+      setCreating({
+        index,
+        name: foodName,
+        category: info.key,
+        variant: row.line.suggestedVariant ?? null,
+      });
+      return;
+    }
+    const location = locations.find((l) => l.kind === info.location_kind) ?? locations[0];
+    const cmd = createFoodCommand(foodName, {
+      category: info.key,
+      location_kind: location?.kind ?? info.location_kind,
+      date_kind: info.date_kind,
+    });
+    const food = toPendingFood(cmd, categories);
+    onChange({
+      type: "pick",
+      index,
+      food,
+      create: cmd,
+      ...(location ? { location } : {}),
+      ...(row.line.suggestedVariant ? { variant: row.line.suggestedVariant } : {}),
+    });
   };
 
   return (
@@ -118,38 +162,67 @@ export function ReceiptList({
         )}
         {needsFood.length > 0 && (
           <Group title={t("add.receipt.needsFood")}>
-            {needsFood.map(({ row, index }) => (
-              <li key={index} className="flex min-h-16 items-center gap-2 py-1 pr-1.5 pl-3.5">
-                <button
-                  type="button"
-                  onClick={() => setPicking(index)}
-                  className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex size-10 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-dashed border-line text-ink-3"
-                  >
-                    <Icon name="search" size={18} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block break-words font-bold leading-snug">
-                      {row.name}
-                      {row.units > 1 && ` ×${row.units}`}
-                    </span>
-                    <span className="block text-xs font-semibold text-brand-ink">
-                      {t("add.receipt.pickFood")}
-                    </span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChange({ type: "not_food", index })}
-                  className="pressable min-h-11 shrink-0 rounded-xl px-2.5 text-sm font-extrabold text-ink-2"
-                >
-                  {t("add.receipt.notFood")}
-                </button>
-              </li>
-            ))}
+            {needsFood.map(({ row, index }) => {
+              const hint = row.line.kind === "needs_food" ? row.line : null;
+              const suggestedCategoryInfo = hint?.suggestedCategory
+                ? categories.find((c) => c.key === hint.suggestedCategory)
+                : undefined;
+              const quickName = (hint?.suggestedName ?? row.name).trim();
+              const quickLabel = hint?.suggestedVariant
+                ? `${quickName} · ${hint.suggestedVariant}`
+                : quickName;
+              return (
+                <li key={index} className="flex flex-col py-1 pr-1.5 pl-3.5">
+                  <div className="flex min-h-14 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPicking(index)}
+                      className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="flex size-10 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-dashed border-line text-ink-3"
+                      >
+                        <Icon name="search" size={18} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words font-bold leading-snug">
+                          {row.name}
+                          {row.units > 1 && ` ×${row.units}`}
+                        </span>
+                        <span className="block text-xs font-semibold text-brand-ink">
+                          {t("add.receipt.pickFood")}
+                        </span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChange({ type: "not_food", index })}
+                      className="pressable min-h-11 shrink-0 rounded-xl px-2.5 text-sm font-extrabold text-ink-2"
+                    >
+                      {t("add.receipt.notFood")}
+                    </button>
+                  </div>
+                  {suggestedCategoryInfo && quickName && (
+                    <div className="pb-2 pl-[52px]">
+                      <button
+                        type="button"
+                        onClick={() => quickCreate(index, row, suggestedCategoryInfo)}
+                        className="pressable inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-xl bg-brand-soft px-3 text-left text-[13px] font-extrabold text-brand-ink"
+                      >
+                        <Icon name="plus" size={15} className="shrink-0" />
+                        <span className="truncate">
+                          {t("add.receipt.quickCreate", {
+                            name: quickLabel,
+                            category: name(suggestedCategoryInfo.name),
+                          })}
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </Group>
         )}
 
@@ -245,9 +318,21 @@ export function ReceiptList({
             picked?.line.kind === "food" ? "add.searchTitle.notThis" : "add.searchTitle.unknown",
           )}
           onPick={pick}
-          newName={picked?.line.kind === "food" ? picked.name : undefined}
+          newName={
+            picked?.line.kind === "food"
+              ? picked.name
+              : picked?.line.kind === "needs_food"
+                ? (picked.line.suggestedName ?? undefined)
+                : undefined
+          }
           onCreate={(text) => {
-            setCreating({ index: picking, name: text });
+            const line = picked?.line;
+            setCreating({
+              index: picking,
+              name: text,
+              category: line?.kind === "needs_food" ? (line.suggestedCategory ?? null) : null,
+              variant: line?.kind === "needs_food" ? (line.suggestedVariant ?? null) : null,
+            });
             setPicking(null);
           }}
           onClose={() => setPicking(null)}
@@ -258,16 +343,22 @@ export function ReceiptList({
           householdId={householdId}
           barcode={null}
           initialName={creating.name}
+          initialCategory={creating.category ?? null}
           pendingCategories={creationCategories(pendingCreates)}
           locations={locations}
           backLabel={t("add.receipt.back")}
           submitLabel={t("add.receipt.useFood")}
           onBack={() => setCreating(null)}
           onPickExisting={(food) => {
-            onChange({ type: "pick", index: creating.index, food });
+            onChange({
+              type: "pick",
+              index: creating.index,
+              food,
+              ...(creating.variant ? { variant: creating.variant } : {}),
+            });
             setCreating(null);
           }}
-          onAdd={(add) => create(creating.index, add)}
+          onAdd={(add) => create(creating.index, add, creating.variant)}
         />
       )}
     </section>
