@@ -377,7 +377,6 @@ function draftFromEntry(entry: SessionEntry): Draft {
     food: entry.food,
     barcode: entry.barcode,
     receiptText: entry.receiptText,
-    offeredFoodId: null,
     linkedFoodId: entry.remembered ? entry.food.id : null,
     linkedVariant: entry.remembered ? entry.variant : null,
     variant: entry.variant ?? "",
