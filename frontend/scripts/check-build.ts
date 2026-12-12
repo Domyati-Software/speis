@@ -50,3 +50,14 @@ test("the client and version endpoint agree on the build ID", () => {
     ),
   );
 });
+
+test("every generated page links to a stylesheet in the client build", () => {
+  const files = readdirSync("dist/client", { recursive: true, encoding: "utf8" });
+  for (const page of files.filter((file) => file.endsWith(".html"))) {
+    const styles = [...read(page).matchAll(/<link rel="stylesheet" href="([^"]+)"/g)];
+    assert.ok(styles.length, `Missing stylesheet on ${page}`);
+    for (const [, href] of styles) {
+      assert.ok(href && files.includes(href.slice(1)), `${page} links to missing ${href}`);
+    }
+  }
+});
