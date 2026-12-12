@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { normalizeVariant, variantFrom } from "../data/apply";
 import { createFoodCommand, creationCategories, type FoodCreation } from "../data/commands";
 import { type CategoryInfo, pendingCategory, toPendingFood } from "../data/map";
-import { useCategories } from "../data/queries";
+import { useCategories, useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { Category, FoodChoice, Location, Missing } from "../ui/model";
 import { useOverlay } from "../ui/overlay";
@@ -21,7 +21,7 @@ import { SetDateSheet } from "../ui/SetDateSheet";
 import { DraftForm, useExpiryLine, VariantMissing } from "./DraftForm";
 import { FoodSearch, Sheet } from "./FoodSearch";
 import { NewProduct, type NewProductAdd } from "./NewProduct";
-import type { ReceiptEvent, ReceiptRow } from "./receipt";
+import { hintedFood, type ReceiptEvent, type ReceiptRow } from "./receipt";
 import { variantMissing } from "./unpack";
 
 type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
@@ -73,6 +73,10 @@ export function ReceiptList({
     ...(catalogCategories ?? []),
     ...creationCategories(pendingCreates).map(pendingCategory),
   ].filter((c) => c.key !== "leftovers");
+  const choices = [
+    ...(useFoods(householdId).data ?? []),
+    ...pendingCreates.map(({ create }) => toPendingFood(create, categories)),
+  ];
   const [editing, setEditing] = useState<number | null>(null);
   const [dating, setDating] = useState(false);
   const [picking, setPicking] = useState<number | null>(null);
@@ -100,9 +104,13 @@ export function ReceiptList({
   };
 
   /** Creates a custom food in one tap from backend category/name/variant hints. */
-  const quickCreate = (index: number, row: ReceiptRow, info: CategoryInfo) => {
+  const quickPick = (index: number, row: ReceiptRow, info: CategoryInfo, existing?: FoodChoice) => {
     if (row.line.kind !== "needs_food") return;
     const foodName = (row.line.suggestedName ?? row.name).trim();
+    if (existing) {
+      onChange({ type: "pick", index, food: existing, variant: row.line.suggestedVariant ?? null });
+      return;
+    }
     if (!foodName || Array.from(foodName).length > 60) {
       setCreating({
         index,
@@ -168,6 +176,9 @@ export function ReceiptList({
                 ? categories.find((c) => c.key === hint.suggestedCategory)
                 : undefined;
               const quickName = (hint?.suggestedName ?? row.name).trim();
+              const existing = suggestedCategoryInfo
+                ? hintedFood(choices, quickName, suggestedCategoryInfo.key)
+                : undefined;
               const quickLabel = hint?.suggestedVariant
                 ? `${quickName} · ${hint.suggestedVariant}`
                 : quickName;
@@ -207,12 +218,12 @@ export function ReceiptList({
                     <div className="pb-2 pl-[52px]">
                       <button
                         type="button"
-                        onClick={() => quickCreate(index, row, suggestedCategoryInfo)}
+                        onClick={() => quickPick(index, row, suggestedCategoryInfo, existing)}
                         className="pressable inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-xl bg-brand-soft px-3 text-left text-[13px] font-extrabold text-brand-ink"
                       >
                         <Icon name="plus" size={15} className="shrink-0" />
                         <span className="truncate">
-                          {t("add.receipt.quickCreate", {
+                          {t(existing ? "add.receipt.quickUse" : "add.receipt.quickCreate", {
                             name: quickLabel,
                             category: name(suggestedCategoryInfo.name),
                           })}

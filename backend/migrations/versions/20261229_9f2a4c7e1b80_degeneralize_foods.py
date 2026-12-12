@@ -1383,6 +1383,12 @@ def upgrade() -> None:
             return get_or_create_custom_food(household_id, source_key, cleaned), None
         return None
 
+    # Undo restores whole rows. A pre-merge snapshot would overwrite the other
+    # contributors to the combined lot or shopping entry.
+    merged_lots: set[tuple[UUID, str, str, str | None, str | None]] = set()
+    merged_entries: set[tuple[UUID, str, str | None]] = set()
+    merged_food_ids: set[UUID] = set()
+
     # 1. Lots (conflict-safe merge on natural key)
     lot_rows = db.execute(
         text("""
@@ -1435,6 +1441,16 @@ def upgrade() -> None:
                 {"food_id": target_id, "variant": new_variant, "id": row["id"]},
             )
             continue
+        merged_food_ids.add(target_id)
+        merged_lots.add(
+            (
+                row["household_id"],
+                str(target_id),
+                str(row["location_id"]),
+                row["expires_on"].isoformat() if row["expires_on"] else None,
+                new_variant,
+            )
+        )
         first, second = (
             (row, existing) if row["added_at"] < existing["added_at"] else (existing, row)
         )
@@ -1594,6 +1610,8 @@ def upgrade() -> None:
                 {"food_id": target_id, "variant": new_variant, "id": row["id"]},
             )
             continue
+        merged_food_ids.add(target_id)
+        merged_entries.add((row["household_id"], str(target_id), new_variant))
         keep_checked = existing["checked_at"] is not None and row["checked_at"] is not None
         db.execute(
             text("""
@@ -1733,16 +1751,28 @@ def upgrade() -> None:
                     changed = True
                 if isinstance(pair[1], dict) and rewrite_food_pair(household_id, pair[1]):
                     changed = True
+                key = pair[0]
+                if not isinstance(key, dict):
+                    continue
+                food = key.get("food_id")
+                variant = key.get("variant")
+                if (
+                    list_key == "lots"
+                    and (household_id, food, key.get("location_id"), key.get("expires_on"), variant)
+                    in merged_lots
+                ) or (list_key == "shopping" and (household_id, food, variant) in merged_entries):
+                    payload["merged_snapshot"] = True
+                    changed = True
         return changed
 
     event_rows = db.execute(
         text("""
             select household_id, id, food_id, payload
             from events
-            where food_id = any(:source_ids)
+            where food_id = any(:event_ids) or kind = 'set_food'
             order by household_id, seq
         """),
-        {"source_ids": source_ids},
+        {"event_ids": [*source_ids, *merged_food_ids]},
     ).mappings()
     migrated_events = 0
     for row in event_rows:

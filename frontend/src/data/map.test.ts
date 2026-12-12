@@ -436,6 +436,19 @@ describe("toHistory", () => {
 });
 
 describe("toScanResult", () => {
+  it("fits suggested variants into the stock command limit at a word boundary", () => {
+    const result = toScanResult(
+      {
+        type: "unknown",
+        product: null,
+        suggested_variant: "Orange with extra vitamins and natural flavouring",
+      },
+      "7",
+      foods,
+    );
+    expect(result).toMatchObject({ suggestedVariant: "Orange with extra vitamins and natural" });
+  });
+
   it("turns known and suggested codes into foods, and anything else into unknown", () => {
     expect(
       toScanResult({ type: "known", food_id: "milk", variant: null }, "1", foods),

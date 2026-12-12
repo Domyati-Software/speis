@@ -15,6 +15,7 @@ import type {
   Receipt,
   UnknownHint,
 } from "../ui/model";
+import { namedExactly } from "../ui/model";
 import {
   commit,
   type Draft,
@@ -26,6 +27,15 @@ import {
   type SessionEntry,
   type UnpackContext,
 } from "./unpack";
+
+/** Reuse the same food for different flavours, including foods queued on this receipt. */
+export function hintedFood(
+  foods: readonly FoodChoice[],
+  name: string,
+  category: FoodChoice["category"],
+): FoodChoice | undefined {
+  return foods.find((food) => food.category === category && namedExactly(food.names, name));
+}
 
 /** What a receipt text stands for: a food with its variety, or not food (`foodId` null). */
 type Choice = { foodId: FoodChoice["id"] | null; variant: string | null };

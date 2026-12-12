@@ -272,7 +272,6 @@ async def test_catalog_promotion_preserves_stock_shopping_and_undo(
     make_user: MakeUser, settings: Settings
 ) -> None:
     config = alembic_config(settings)
-    await asyncio.to_thread(command.downgrade, config, "8c4f2b6e1d07")
     home = await Home.of(await make_user("Anna"))
     target = str(built_in_food_id("spaghetti"))
     engine = create_async_engine(settings.database_url)
@@ -300,6 +299,8 @@ async def test_catalog_promotion_preserves_stock_shopping_and_undo(
     )
     assert all(r["status"] == "applied" for r in results)
 
+    # Seed through the current API before the downgrade removes shopping_entries.variant.
+    await asyncio.to_thread(command.downgrade, config, "8c4f2b6e1d07")
     await asyncio.to_thread(command.upgrade, config, "head")
     await run_sync_foods(settings.database_url)
 
@@ -708,14 +709,17 @@ async def test_degeneralize_foods_merges_conflicts_and_roundtrips_downgrade(
     black_pepper = str(built_in_food_id("black_pepper"))
 
     expiry = "2027-06-01"
+    destination = home.add(black_pepper, units=2, expires_on=expiry, unit_price_cents=249)
+    source = home.add(spices, units=3, expires_on=expiry, variant="Pfeffer", unit_price_cents=199)
+    shopping = stock_command("shopping_add", food_id=spices, variant="pepper", quantity=5)
     results = await home.send(
         # Destination lot + shopping entry + two colliding umbrella rows
-        home.add(black_pepper, units=2, expires_on=expiry, unit_price_cents=249),
-        home.add(spices, units=3, expires_on=expiry, variant="Pfeffer", unit_price_cents=199),
+        destination,
+        source,
         home.add(spices, units=4, expires_on=expiry, variant="pepper", unit_price_cents=299),
         stock_command("shopping_add", food_id=black_pepper, quantity=1),
         stock_command("shopping_add", food_id=spices, variant="Pfeffer", quantity=2),
-        stock_command("shopping_add", food_id=spices, variant="pepper", quantity=5),
+        shopping,
         # Single-target oil for food_habits & food_price_habits migration
         home.add(oil, units=1, variant="Olivenöl", unit_price_cents=799),
         # Coverage across the remaining umbrella categories
@@ -836,3 +840,13 @@ async def test_degeneralize_foods_merges_conflicts_and_roundtrips_downgrade(
         )
         assert sesam_variant == "Sesamstangen"
     await engine.dispose()
+
+    # Neither side's original snapshot can safely restore the combined row.
+    undos = await home.send(
+        *(stock_command("undo", event_id=c["id"]) for c in (destination, source, shopping))
+    )
+    assert [r["reason"] for r in undos] == ["cannot_undo"] * 3
+    assert [lot["units"] for lot in await home.lots() if lot["food_id"] == black_pepper] == [9]
+    assert [row["quantity"] for row in await home.shopping() if row["food_id"] == black_pepper] == [
+        8
+    ]

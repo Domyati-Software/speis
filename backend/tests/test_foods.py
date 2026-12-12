@@ -352,8 +352,9 @@ async def test_concurrent_category_creations_resolve_in_the_same_batch(make_user
     assert all(by_id[food_id]["category"] == keys[0] for food_id in ids)
 
 
+@pytest.mark.parametrize("reference", ["add", "link_barcode", "link_receipt_text"])
 async def test_retired_built_in_food_is_hidden_unless_household_references_it(
-    make_user: MakeUser, settings: Settings
+    make_user: MakeUser, settings: Settings, reference: str
 ) -> None:
     retired_id = str(built_in_food_id("retired_umbrella"))
     engine = create_async_engine(settings.database_url)
@@ -375,8 +376,12 @@ async def test_retired_built_in_food_is_hidden_unless_household_references_it(
     assert retired_id not in {f["id"] for f in (await catalog(anna.client))["foods"]}
     assert retired_id not in {f["id"] for f in (await catalog(ben.client))["foods"]}
 
-    add = anna.add(retired_id, location_id=anna.pantry)
-    assert (await anna.send(add))[0]["status"] == "applied"
+    action = {
+        "add": anna.add(retired_id, location_id=anna.pantry),
+        "link_barcode": command("link_barcode", barcode="4006381333931", food_id=retired_id),
+        "link_receipt_text": command("link_receipt_text", text="ALT", food_id=retired_id),
+    }[reference]
+    assert (await anna.send(action))[0]["status"] == "applied"
 
     assert retired_id in {f["id"] for f in (await catalog(anna.client))["foods"]}
     assert retired_id not in {f["id"] for f in (await catalog(ben.client))["foods"]}

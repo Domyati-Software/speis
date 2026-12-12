@@ -4,6 +4,7 @@ import { toPendingFood } from "../data/map";
 import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
+  hintedFood,
   type ReceiptEvent,
   type ReceiptReview,
   receipt,
@@ -97,6 +98,21 @@ const bagLine: ReceiptItem = {
 };
 
 describe("receipt review list", () => {
+  it("reuses a saved or queued food only for the same name and category", () => {
+    const pending = toPendingFood(
+      createFoodCommand("Bizzl", {
+        category: "drinks",
+        location_kind: "pantry",
+        date_kind: "best_before",
+      }),
+    );
+    const choices = [milk, pending];
+    expect(hintedFood(choices, "MILK", "dairy")).toBe(milk);
+    expect(hintedFood(choices, "BIZZL", "drinks")).toBe(pending);
+    expect(hintedFood(choices, "Bizzl", "sweets")).toBeUndefined();
+    expect(hintedFood(choices, "Bizz", "drinks")).toBeUndefined();
+  });
+
   it("checks every line with a food and leaves the others out", () => {
     const state = review([milkLine, creamLine, waterLine, bagLine]);
 

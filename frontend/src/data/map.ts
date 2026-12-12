@@ -24,7 +24,7 @@ import {
   type UnknownHint,
   type WaitingReceipt,
 } from "../ui/model";
-import { keyOf, type Lot, lotId } from "./apply";
+import { keyOf, type Lot, lotId, variantFrom } from "./apply";
 import type {
   Alias,
   ApiCatalog,
@@ -521,7 +521,7 @@ function toUnknownHint(resolution: Resolution): UnknownHint {
   return {
     suggestedCategory: resolution.suggested_category ?? null,
     suggestedName: resolution.suggested_name ?? null,
-    suggestedVariant: resolution.suggested_variant ?? null,
+    suggestedVariant: variantFrom(resolution.suggested_variant) || null,
   };
 }
 

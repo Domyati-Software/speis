@@ -415,6 +415,7 @@
       "notFood": "Kein Lebensmittel",
       "isFood": "Ist ein Lebensmittel",
       "pickFood": "Lebensmittel wählen",
+      "quickUse": "„{{name}}“ verwenden ({{category}})",
       "quickCreate": "„{{name}}“ anlegen ({{category}})",
       "guessed": "Geraten, bitte prüfen",
       "add_one": "{{count}} hinzufügen",

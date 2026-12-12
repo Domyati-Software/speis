@@ -415,6 +415,7 @@
       "notFood": "Not food",
       "isFood": "This is food",
       "pickFood": "Pick a food",
+      "quickUse": "Use “{{name}}” ({{category}})",
       "quickCreate": "Create “{{name}}” ({{category}})",
       "guessed": "Guessed, check it",
       "add_one": "Add {{count}} item",
