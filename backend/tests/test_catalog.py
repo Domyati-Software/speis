@@ -9,6 +9,7 @@ from speis.foods.catalog import (
     Names,
     ShelfLife,
     active_catalog_keys,
+    built_in_food_id,
     food_icon,
     load_catalog,
     match_category_tags,
@@ -91,7 +92,8 @@ def test_category_off_categories_parse_and_match_by_specificity() -> None:
     data["categories"][0]["off_categories"] = ["en:dairies", "en:yogurts"]
     parsed = msgspec.convert(data, Catalog)
     assert parsed.categories[0].off_categories == ["en:dairies", "en:yogurts"]
-    assert parsed.categories[1].off_categories == []
+    assert parsed.categories[1].off_categories == ["en:plant-based-milk-alternatives"]
+    assert parsed.categories[4].off_categories == []
     assert "milk" in active_catalog_keys()
 
     cats = [
@@ -131,3 +133,30 @@ def test_category_off_categories_parse_and_match_by_specificity() -> None:
     assert match_category_tags(["en:beverages", "en:teas"], cats) == "coffee_tea"
     assert match_category_tags(["en:unknown-tag"], cats) is None
     assert match_category_tags([], cats) is None
+
+
+def test_split_catalog_foods_and_category_fallback_tags() -> None:
+    catalog = load_catalog()
+    foods = {food.key: food for food in catalog.foods}
+    categories = {category.key: category for category in catalog.categories}
+
+    assert foods["salt"].category == "spices"
+    assert foods["fresh_yeast"].location == "fridge"
+    drink_ids = {
+        built_in_food_id("coca_cola"),
+        built_in_food_id("pepsi"),
+        built_in_food_id("fanta"),
+    }
+    assert len(drink_ids) == 3
+    assert foods["coca_cola"].off_name_words == ["coca", "coke"]
+    assert foods["pepsi"].off_name_words == ["pepsi"]
+    assert foods["fanta"].off_name_words == ["fanta"]
+    assert foods["puff_pastry"].name == Names(de="Blätterteig", en="Puff pastry")
+    assert foods["puff_pastry"].variants == []
+    assert foods["flammkuchen_dough"].category == "fresh_pasta"
+
+    assert match_category_tags(["en:spices", "en:dried-herbs"]) == "spices"
+    assert match_category_tags(["en:beverages", "en:energy-drinks"]) == "drinks"
+    assert match_category_tags(["en:alcoholic-beverages", "en:spirits"]) == "alcohol"
+    assert "en:sodas" in categories["drinks"].off_categories
+    assert "en:spices" in categories["spices"].off_categories

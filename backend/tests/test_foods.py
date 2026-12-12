@@ -150,7 +150,7 @@ async def test_the_catalog_asks_for_the_variety_of_spices_and_tea(make_user: Mak
     body = await catalog(await make_user("Anna"))
 
     asking = {food["key"] for food in body["foods"] if food["needs_variant"]}
-    assert asking == {"spices", "tea"}
+    assert asking == set()
 
 
 async def test_catalog_sync_reclassifies_existing_flammkuchen_dough(
@@ -161,11 +161,11 @@ async def test_catalog_sync_reclassifies_existing_flammkuchen_dough(
     engine = create_async_engine(settings.database_url)
     async with engine.begin() as connection:
         await connection.execute(
-            text("update foods set category = 'frozen', name_de = 'Blätterteig' where id = :id"),
+            text("update foods set category = 'frozen', name_de = 'Frischer Teig' where id = :id"),
             {"id": food_id},
         )
     await engine.dispose()
-    add = home.add(food_id, variant="Frischer Flammkuchenteig")
+    add = home.add(food_id)
     assert (await home.send(add))[0]["status"] == "applied"
     before = await home.lots()
 
@@ -174,13 +174,16 @@ async def test_catalog_sync_reclassifies_existing_flammkuchen_dough(
     assert await home.lots() == before
     body = await catalog(home.client)
     dough = next(food for food in body["foods"] if food["id"] == food_id)
+    flammkuchen = next(food for food in body["foods"] if food["key"] == "flammkuchen_dough")
     group = next(
         category for category in body["categories"] if category["key"] == dough["category"]
     )
-    assert dough["name"] == {"de": "Frischer Teig", "en": "Fresh dough"}
+    assert dough["name"] == {"de": "Blätterteig", "en": "Puff pastry"}
+    assert dough["variants"] == []
+    assert flammkuchen["category"] == "fresh_pasta"
+    assert flammkuchen["name"] == {"de": "Flammkuchenteig", "en": "Flammkuchen dough"}
     assert group["key"] == "fresh_pasta"
     assert group["name"]["en"] == "Fresh pasta & dough"
-    assert "Flammkuchenteig" in dough["variants"]
 
 
 async def test_a_new_household_sees_the_starter_set(make_user: MakeUser) -> None:
@@ -211,11 +214,20 @@ async def test_a_new_household_sees_the_starter_set(make_user: MakeUser) -> None
         ("Gorgonzola", "blue_cheese"),
         ("MEERSALZSCHINKEN", "ham"),
         ("Meersalz", "salt"),
-        ("BERT.GRILL OLIVEN.", "oil"),
+        ("BERT.GRILL OLIVEN.", "olive_oil"),
         ("SUPREMA CALABRESE", "frozen_pizza"),
         ("Oliven", "olives"),
-        ("Frischer Flammkuchenteig", "puff_pastry"),
+        ("Frischer Flammkuchenteig", "flammkuchen_dough"),
         ("Blätterteig", "puff_pastry"),
+        ("Pfeffer", "black_pepper"),
+        ("Zimt", "cinnamon"),
+        ("Coca-Cola", "coca_cola"),
+        ("Pepsi", "pepsi"),
+        ("Fanta", "fanta"),
+        ("Hefe", "fresh_yeast"),
+        ("Kichererbsen", "chickpeas"),
+        ("Heidelbeeren", "blueberries"),
+        ("Sriracha", "hot_sauce"),
     ],
 )
 async def test_search_finds_both_languages_and_spellings(
