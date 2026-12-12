@@ -208,7 +208,7 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
                 pack_size=command.pack_size,
                 linked_by=ctx.user_id,
                 linked_at=command.occurred_at,
-                picked=command.picked,
+                picked=True,
             )
             link = await _replace_link(db, ctx, LinkKey("barcode", command.barcode), state)
             return Record(food_id=command.food_id, links=[link])

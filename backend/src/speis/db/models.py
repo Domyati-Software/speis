@@ -404,7 +404,7 @@ class BarcodeAlias(Base):
     pack_size: Mapped[int | None]
     linked_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     linked_at: Mapped[datetime]
-    # A member chose the food; false: they kept the food Speis guessed.
+    # Always true for scanned barcodes confirmed by a member; only receipt lines can be guessed.
     picked: Mapped[bool]
 
 

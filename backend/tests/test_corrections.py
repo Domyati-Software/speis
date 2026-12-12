@@ -191,6 +191,13 @@ async def test_the_last_member_to_link_is_the_one_listed(anna: Home, make_user: 
     assert (link["food_id"], link["linked_by"], link["picked"]) == (MILK, await me(ben), True)
 
 
+async def test_linking_a_barcode_is_never_a_guess(anna: Home) -> None:
+    await anna.send(command("link_barcode", barcode=CODE, food_id=SALT, picked=False))
+
+    [link] = await barcode_links(anna)
+    assert (link["food_id"], link["picked"]) == (SALT, True)
+
+
 async def test_an_add_from_a_code_that_is_no_barcode_is_added_without_it(anna: Home) -> None:
     [result] = await anna.send(anna.add(barcode="12345"))
 

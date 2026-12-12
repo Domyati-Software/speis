@@ -284,7 +284,7 @@ describe("remembered links", () => {
 
   it("lists codes and lines newest first, by the printed name or the end of the code", () => {
     const links = toRememberedLinks(
-      [code],
+      [{ ...code, picked: false }],
       [line, { ...line, text: "TASCHE", name: "TASCHE", food_id: null }],
       foods,
       household,
