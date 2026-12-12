@@ -491,6 +491,6 @@ test("two brand flavours on one receipt share a single new food", async ({ page 
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
 
   const scanned = page.getByRole("region", { name: SCANNED });
-  await expect(scanned.getByRole("button", { name: /Bizzl · ORANGE/ })).toBeVisible();
-  await expect(scanned.getByRole("button", { name: /Bizzl · ZITRONE/ })).toBeVisible();
+  await expect(scanned.getByRole("button", { name: /^Bizzl · ORANGE ~ / })).toBeVisible();
+  await expect(scanned.getByRole("button", { name: /^Bizzl · ZITRONE ~ / })).toBeVisible();
 });

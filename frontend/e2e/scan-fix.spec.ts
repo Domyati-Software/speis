@@ -31,7 +31,7 @@ test("a package a remembered code added as the wrong food is fixed from its row"
     .first()
     .click();
   await expect(page.getByText("…3931 ist jetzt Joghurt")).toBeVisible();
-  await expect(list.getByRole("button", { name: /^Joghurt / })).toBeVisible();
+  await expect(list.getByRole("button", { name: /^Joghurt .*gerade eben/ })).toBeVisible();
   await expect(list.getByRole("button", { name: /^Milch / })).toBeHidden();
   await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
 

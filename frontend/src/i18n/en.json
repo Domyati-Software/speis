@@ -620,7 +620,9 @@
       "exactLine": "Your date · {{kind}}",
       "noEstimate": "No estimate",
       "noEstimateLine": "Set a date if the package has one.",
-      "onYourList": "on your list"
+      "onYourList": "on your list",
+      "removeEntry": "Remove {{name}}",
+      "removed": "{{name}} removed"
     },
     "manual": {
       "title": "New product",
