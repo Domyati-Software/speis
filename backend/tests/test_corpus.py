@@ -10,7 +10,7 @@ import msgspec
 import pytest
 
 from scripts.blank_header import blanked_pages
-from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
+from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, UPLOAD_PARSERS, parse_receipt
 from tests.conftest import MakeUser
 from tests.stock_helpers import Home
 
@@ -18,7 +18,11 @@ CORPUS = Path(__file__).parent / "receipts" / "corpus"
 RECEIPTS = sorted(path for path in CORPUS.iterdir() if path.is_dir())
 TEXTS = [receipt for receipt in RECEIPTS if (receipt / "receipt.txt").exists()]
 IMAGES = [receipt for receipt in RECEIPTS if receipt not in TEXTS]
-PHOTO_TEXTS = [receipt for receipt in TEXTS if receipt.name.split("-", 1)[0] in PHOTO_PARSERS]
+PHOTO_TEXTS = [
+    receipt
+    for receipt in TEXTS
+    if (store := receipt.name.split("-", 1)[0]) != OTHER and store in PHOTO_PARSERS
+]
 
 
 def expected(receipt: Path) -> dict[str, Any]:
@@ -42,9 +46,11 @@ def _rows(parsed_lines: list[Any]) -> list[dict[str, Any]]:
 
 @pytest.mark.parametrize("receipt", TEXTS, ids=lambda receipt: receipt.name)
 def test_the_text_of_a_receipt_reads_as_expected(receipt: Path) -> None:
-    parsed = parse_receipt((receipt / "receipt.txt").read_text(), PARSERS)
+    store = receipt.name.split("-", 1)[0]
+    parsers = UPLOAD_PARSERS if store == OTHER else PARSERS
+    parsed = parse_receipt((receipt / "receipt.txt").read_text(), parsers)
 
-    assert parsed.store == receipt.name.split("-", 1)[0]
+    assert parsed.store == store
     assert msgspec.to_builtins({"rows": _rows(parsed.lines), "missing": parsed.missing}) == (
         expected(receipt)
     )

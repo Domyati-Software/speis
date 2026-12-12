@@ -22,13 +22,15 @@ import msgspec
 from speis.receipts.lines import NotAReceipt, ParsedReceipt
 from speis.receipts.pdf import pdf_text
 from speis.receipts.photo import photo_text
-from speis.receipts.stores import PARSERS, PHOTO_PARSERS, Parsers, parse_receipt
+from speis.receipts.stores import PHOTO_PARSERS, UPLOAD_PARSERS, Parsers, parse_receipt
 
 CORPUS = Path(__file__).parents[1] / "tests" / "receipts" / "corpus"
 _NAME = re.compile(r"[a-z]+-[a-z0-9-]+")
-# REWE's `SUMME EUR 67,86`, Kaufland's and EDEKA's `Summe 37,62`, but not `Zwischensumme`, and
-# Wolt's `Total in EUR (incl. VAT)  31.25` or `Gesamt in EUR (inkl. MwSt.)  28,36`.
-_TOTAL = re.compile(r"\s*(?:summe\b|total in eur\b|gesamt in eur\b).*", re.IGNORECASE)
+# REWE's `SUMME EUR 67,86`, Kaufland's and EDEKA's `Summe 37,62`, Wolt's
+# `Total in EUR (incl. VAT)  31.25`, and generic stores' `Zu zahlen` / `Endsumme` / `Gesamt`,
+# but never `Zwischensumme`.
+_TOTAL = re.compile(r"\s*(?:summe|endsumme|gesamt\w*|total|zu\s+zahlen)\b.*", re.IGNORECASE)
+_SUBTOTAL = re.compile(r"\s*zwischensumme\b.*", re.IGNORECASE)
 # Wolt's `Customer Anna Muster` and `Order ID 6ae31edd…`, in German `Kunde` and `Bestellnummer`.
 _PRIVATE = re.compile(r"(?P<label>\s*(?:Customer|Order ID|Kunde|Bestellnummer))\s.*")
 
@@ -64,16 +66,25 @@ def given(paths: list[Path]) -> dict[str, bytes]:
 
 
 def cut(text: str) -> str:
-    """The text up to and with the first total line. Refuses a text without one, or one whose
-    rows the cut would change."""
+    """The text up to and with the first total line that preserves the parsed rows. Refuses a
+    text without one, or one whose rows every candidate cut would change."""
     lines = [_PRIVATE.sub(r"\g<label>", line) for line in text.splitlines()]
-    end = next((i for i, line in enumerate(lines) if _TOTAL.fullmatch(line)), None)
-    if end is None:
+    candidates = [
+        i
+        for i, line in enumerate(lines)
+        if _TOTAL.fullmatch(line) and not _SUBTOTAL.fullmatch(line)
+    ]
+    if not candidates:
         sys.exit("no total line to cut the text at: nothing added")
-    head = "\n".join(lines[: end + 1]) + "\n"
-    if parse(head, PARSERS) != parse(text, PARSERS):
-        sys.exit("cut at the first total line, the receipt reads differently: nothing added")
-    return head
+    full = parse(text, UPLOAD_PARSERS)
+    for end in candidates:
+        head = "\n".join(lines[: end + 1]) + "\n"
+        try:
+            if parse_receipt(head, UPLOAD_PARSERS) == full:
+                return head
+        except NotAReceipt:
+            continue
+    sys.exit("cut at the total line, the receipt reads differently: nothing added")
 
 
 def inputs_of(folder: Path) -> list[Path]:
@@ -85,7 +96,7 @@ def inputs_of(folder: Path) -> list[Path]:
 
 def read(inputs: dict[str, bytes]) -> ParsedReceipt:
     if text := inputs.get("receipt.txt"):
-        return parse(text.decode(), PARSERS)
+        return parse(text.decode(), UPLOAD_PARSERS)
     return parse(photo_text(list(inputs.values())), PHOTO_PARSERS)
 
 
