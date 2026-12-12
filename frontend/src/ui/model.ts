@@ -59,6 +59,8 @@ export type Household = {
   thisMonth: MonthStats;
   lastMonthDiscarded: number;
   rescuedThisWeek: number;
+  /** Lifetime items added by this household, or null when stats could not be loaded. */
+  totalAdded: number | null;
   /** A member's mail has reached the receipt address, so receipts by email are set up. */
   getsReceiptMail: boolean;
 };
@@ -166,6 +168,8 @@ export type ShoppingItem = {
   id: string;
   name: string;
   foodId: string | null;
+  /** The flavor or variety to buy, such as "Erdbeere" or "Zimt". */
+  variant: string | null;
   text: string | null;
   units: number;
   source: "auto" | "manual";

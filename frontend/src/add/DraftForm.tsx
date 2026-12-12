@@ -197,23 +197,15 @@ export function DraftForm({
   return (
     <>
       <div className="flex items-center gap-3.5">
-        <span className="relative">
-          <Tile
-            short={draft.food.short}
-            icon={draft.food.icon}
-            tile={draft.food.tile}
-            size="xl"
-            homemade={draft.food.homemade}
-          />
-          {draft.units > 1 && (
-            <span
-              key={bump}
-              className="absolute -top-1.5 -right-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-extrabold text-white motion-safe:animate-[toast-in_160ms_ease-out]"
-            >
-              ×{draft.units}
-            </span>
-          )}
-        </span>
+        <Tile
+          short={draft.food.short}
+          icon={draft.food.icon}
+          tile={draft.food.tile}
+          size="xl"
+          homemade={draft.food.homemade}
+          count={draft.units}
+          bump={bump}
+        />
         <span className="min-w-0 flex-1">
           <span className="block line-clamp-2 break-words hyphens-auto text-xl font-extrabold leading-tight">
             {foodName}

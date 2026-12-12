@@ -186,14 +186,11 @@
     "onList": "On the list · +{{more}}",
     "inBasket": "In the basket · back on the list",
     "empty": "The list is empty. Things that run out land here by themselves.",
-    "ranOut": "Ran out",
-    "addedByHand": "Added by you",
+    "toBuy": "To buy · {{count}}",
     "basket": "In the basket · {{count}}",
     "unpackHint": "Goes into stock when you unpack",
     "unpackNow": "Unpack now",
-    "auto": "by itself",
     "added": "“{{name}}” is on the list",
-    "more": "More for {{name}}",
     "quantity": "How many {{name}}",
     "remove": "Off the list",
     "removed": "“{{name}}” taken off the list",
@@ -540,13 +537,43 @@
     "go": "Continue"
   },
   "firstRun": {
-    "title": "Nothing here yet",
-    "body": "Unpack your next shopping with Speis. Then this page shows what to eat first.",
-    "scanTitle": "Scan a package",
-    "scanBody": "Hold the barcode up to the camera. Speis knows milk, yogurt and the like.",
-    "tapTitle": "Or tap it",
-    "tapBody": "Tomatoes, bread or leftovers without a barcode are one tap.",
-    "button": "Unpack shopping"
+    "title": "Fill your first 10",
+    "body": "Start with what's already in your fridge & pantry — 2 minutes now keeps good food out of the bin.",
+    "photoTitle": "Receipt photo or eBon",
+    "photoBody": "Snap a paper receipt or upload an eBon — adds the whole trip in seconds.",
+    "scanTitle": "Scan fridge & pantry",
+    "scanBody": "Open the door and scan barcodes of what's sitting in front.",
+    "typeTitle": "Or just type it",
+    "typeBody": "No barcode? Search or tap milk, bread, veggies or leftovers.",
+    "button": "Start adding",
+    "goal": {
+      "label": "Kitchen starter",
+      "title": "Make “Do I have?” work for you",
+      "almostTitle": "Almost ready for “Do I have?”",
+      "body_one": "1 more item — then you can check what's already home right from the store.",
+      "body_other": "{{count}} more items — then you can check what's already home right from the store.",
+      "cta": "Add more"
+    }
+  },
+  "milestone": {
+    "badge": "items",
+    "cta": "Keep going",
+    "m50": {
+      "title": "50 items tracked!",
+      "body": "You're officially in the habit. Your fridge has no more blind spots."
+    },
+    "m100": {
+      "title": "100 items tracked!",
+      "body": "Triple digits — that's a whole lot of groceries saved from disappearing in the back."
+    },
+    "m500": {
+      "title": "500 items tracked!",
+      "body": "Half a thousand. You've turned kitchen chaos into real money saved."
+    },
+    "m1000": {
+      "title": "1,000 items tracked!",
+      "body": "Kitchen legend. A thousand items in sight — your trash can barely knows you."
+    }
   },
   "flows": {
     "update": {
@@ -577,17 +604,16 @@
     "add": {
       "fromList_one": "{{count}} of {{total}} from your list",
       "fromList_other": "{{count}} of {{total}} from your list",
+      "fromBasket": "From your basket",
+      "addStaged_one": "Add {{count}} item to inventory",
+      "addStaged_other": "Add {{count}} items to inventory",
       "scanned": "Scanned this unpack",
       "justNow": "just now",
       "stillOnList": "Still on your list",
       "yourList": "From your list",
       "keepScanning": "Keep scanning. Each item is added right away.",
-      "noBarcodeHint": "No barcode on something?",
       "quickAdd": "Quick add",
-      "staysOnList": "Anything not bought stays on the list.",
       "doneUnpacking": "Done unpacking",
-      "doneCount_one": "Done, {{count}} item added",
-      "doneCount_other": "Done, {{count}} items added",
       "estimateLine": "Estimated · usual for {{category}} · {{kind}}",
       "exactLine": "Your date · {{kind}}",
       "noEstimate": "No estimate",
@@ -711,8 +737,10 @@
     },
     "welcome": {
       "progress": "Step {{step}} of {{of}}",
-      "tagline": "Cook it before you chuck it.",
-      "sub": "One shared list for everyone at home.",
+      "greeting": "Welcome to Speis",
+      "greetingNamed": "Welcome, {{name}}",
+      "tagline": "Stop tossing cash in the trash.",
+      "sub": "Every forgotten yogurt costs you twice.\nSpeis keeps your stash in sight so your money stays yours.",
       "start": "Start a household",
       "defaultName": "Home",
       "create": "Create household",
@@ -726,49 +754,42 @@
         "next": "Next",
         "skip": "Skip the tour",
         "worksWith": "Works with",
-        "scan": {
-          "title": "Scan as you unpack",
-          "body": "The quickest way in. Speis reads the barcode, knows the food, and guesses when it goes off.",
-          "s1": "Tap + at the bottom",
-          "s1Hint": "It opens “Add or scan”. Tap “Barcode” to turn on the camera.",
-          "s2": "Hold the barcode up to the camera",
-          "s2Hint": "Speis scans by itself. There is no button to press.",
-          "s3": "Check it and add",
-          "s3Hint": "Fix the place or the date if Speis guessed wrong, then tap “Add & scan next”.",
-          "tip": "No barcode? Tomatoes, bread or leftovers are in the grid under the camera. Tap one, or search for it."
+        "photo": {
+          "title": "One photo.\nWhole shop inside.",
+          "body": "Other pantry apps make you type or scan 20 items one by one, so everyone quits after a week.\nSnap your paper receipt and Speis stocks your whole haul with expiry dates already guessed.",
+          "previewLabel": "Example of a paper receipt turning into stocked items with estimated dates",
+          "receiptHeader": "Supermarket receipt",
+          "receiptTotal": "TOTAL EUR",
+          "sample1Raw": "ORG WHOLE MILK 1L",
+          "sample2Raw": "VINE TOMATOES 500G",
+          "sample3Raw": "PLAIN YOGURT 500G",
+          "magicBadge": "Read in seconds",
+          "sample1Name": "Milk",
+          "sample1Meta": "~ 7 days · Fridge",
+          "sample2Name": "Tomatoes",
+          "sample2Meta": "~ 5 days · Fridge",
+          "sample3Name": "Yogurt",
+          "sample3Meta": "~ 10 days · Fridge",
+          "tip": "EDEKA app receipt? Pick screenshots from your gallery and Speis joins them into one list."
         },
         "pdf": {
-          "title": "Your receipt is already in your app",
-          "body": "REWE and Kaufland keep every shop as an eBon in their loyalty app. Save it as a PDF, and Speis reads the whole shop in seconds.",
-          "s1": "Open the eBon in the store's app",
-          "s1Hint": "In the REWE or Kaufland app, at your last purchase.",
-          "s2": "Save it as a PDF",
-          "s2Hint": "With the share button, to your files for example.",
-          "s3": "Tap “Import eBon (PDF)” and pick it",
-          "s3Hint": "Under +. Speis lists every item. Check the list, then tap “Add”.",
-          "tip": "eBons from Nahkauf, EDEKA and Wolt Market work the same way."
+          "title": "Or skip the camera completely.",
+          "body": "Already get digital eBons in your store app or inbox?\nImport the PDF in one tap, or let Speis catch your eBons by email so your pantry fills itself.",
+          "b1Title": "Drop in an eBon PDF",
+          "b1Body": "Save the eBon from your REWE, Kaufland, or EDEKA app and import the whole shop at once.",
+          "b2Title": "Auto-forward by email",
+          "b2Body": "Set it up once under Household. Every future eBon from REWE, EDEKA, or Wolt lands in Speis automatically.",
+          "tip": "Speis only accepts mail from your own addresses. Nobody else can touch your list."
         },
-        "mail": {
-          "title": "Even easier: eBons by mail",
-          "body": "REWE, EDEKA and Wolt can mail you every eBon. Forward it to Speis, or let your mailbox do it, and you never import by hand again.",
-          "s1": "Turn on the eBon by mail",
-          "s1Hint": "In the REWE or EDEKA app. Wolt mails it after every Market order.",
-          "s2": "Forward it to your household",
-          "s2Hint": "The address is under Household, in “Receipts by email”. The eBon then waits on Eat soon.",
-          "s3": "Let your mailbox forward it for you",
-          "s3Hint": "Gmail, Outlook and Yahoo do it automatically. Household shows you how, step by step.",
-          "tip": "Speis only takes mail from the address you sign in with and the mailboxes you add. Nobody else can fill your list."
-        },
-        "photo": {
-          "title": "Photograph the paper receipt",
-          "body": "Only got paper? Speis reads the receipt from a photo.",
-          "s1": "Tap “Receipt photo”",
-          "s1Hint": "Under +. The receipt camera opens.",
-          "s2": "Lay it flat and hold it in view",
-          "s2Hint": "In good light, with the whole receipt in the picture. Speis tells you when it has found it.",
-          "s3": "Take the photo and check the corners",
-          "s3Hint": "Drag a corner onto the receipt if it is off, then tap “Read receipt”.",
-          "tip": "Receipt in the EDEKA app? Take screenshots from top to bottom and pick them all from the gallery. Speis joins them into one list."
+        "scan": {
+          "title": "No receipt?\nStill takes five seconds.",
+          "body": "Bought a single item at the bakery or market?\nSpeis never makes you fill out forms or type expiry dates.",
+          "b1Title": "No dates to type",
+          "b1Body": "Speis estimates every shelf life up front and learns from how fast things go in your home.",
+          "b2Title": "Quick barcode scan",
+          "b2Body": "Hold up a bottle or jar for a single add. No shutter button to press.",
+          "b3Title": "One tap for loose food",
+          "b3Body": "Bread, fruit, and leftovers sit ready in your favorites grid."
         }
       },
       "home": {
@@ -805,8 +826,15 @@
         "exampleBody": "Spinach, cream, chicken breast.",
         "when": "When should it arrive?",
         "time": "Reminder time",
-        "other": "Other",
-        "hint": "17:00 suits people who decide dinner on the way home.",
+        "morning": "Morning",
+        "morningHint": "With breakfast",
+        "midday": "Midday",
+        "middayHint": "Before lunch",
+        "evening": "Evening",
+        "eveningHint": "Deciding dinner",
+        "other": "Custom",
+        "otherHint": "Pick your own time",
+        "customLabel": "Choose time",
         "allow": "Allow notifications",
         "notNow": "Not now",
         "confirm": "Your phone asks once more to confirm. Change it any time under Household."

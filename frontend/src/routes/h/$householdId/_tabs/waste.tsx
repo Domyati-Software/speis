@@ -247,12 +247,10 @@ function FoodRow({
         tile={food?.tile ?? "grey"}
         size="md"
         homemade={food?.homemade}
+        count={units}
       />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-bold">
-          {label}
-          {units > 1 && <span className="font-semibold text-ink-2"> ×{units}</span>}
-        </span>
+        <span className="block truncate font-bold">{label}</span>
         <span className="block truncate text-xs font-semibold text-ink-2">{detail}</span>
       </span>
       {aside}

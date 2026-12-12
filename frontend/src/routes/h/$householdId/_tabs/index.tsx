@@ -5,7 +5,7 @@ import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
-import { FirstRun } from "../../../../ui/FirstRun";
+import { FirstRun, STARTER_GOAL } from "../../../../ui/FirstRun";
 import { SettingsLink } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
 import { MoveSheet, opensSheet, useCanMove } from "../../../../ui/MoveSheet";
@@ -28,7 +28,7 @@ import {
   useLotName,
   useToday,
 } from "../../../../ui/parts";
-import { type StockAction, SwipeCard } from "../../../../ui/StockCard";
+import { type StockAction, SwipeCard, showsTimes } from "../../../../ui/StockCard";
 import { useTakeOut } from "../../../../ui/TakeOutSheet";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/")({
@@ -44,6 +44,12 @@ function EatSoon() {
   const today = useToday();
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
+  const count = stock.data?.length ?? 0;
+  const totalAdded = household?.totalAdded;
+  const inStarter =
+    !stock.isPending &&
+    count < STARTER_GOAL &&
+    (totalAdded === undefined || totalAdded === null || totalAdded < STARTER_GOAL);
   const groups = groupByUrgency(stock.data ?? [], today);
   const urgent = groups.today.length + groups.next3.length;
   const navigate = useNavigate();
@@ -62,7 +68,7 @@ function EatSoon() {
         </div>
         {stock.isPending ? (
           <span className="my-1 h-8 w-4/5 animate-skeleton rounded-lg bg-chip" />
-        ) : urgent > 0 ? (
+        ) : !inStarter && urgent > 0 ? (
           <>
             <h1 className="m-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.01em]">
               {groups.today.length > 0
@@ -90,12 +96,17 @@ function EatSoon() {
         }
       />
 
-      {urgent > 0 && <CookTonight householdId={householdId} />}
+      {!inStarter && urgent > 0 && <CookTonight householdId={householdId} />}
 
       {stock.isPending ? (
         <SkeletonList count={5} />
-      ) : stock.data?.length === 0 ? (
-        <FirstRun householdId={householdId} title={t("firstRun.title")} />
+      ) : inStarter ? (
+        <>
+          <FirstRun householdId={householdId} title={t("firstRun.title")} count={count} />
+          {urgent > 0 && (
+            <Groups householdId={householdId} groups={groups} only={["today", "next3"]} />
+          )}
+        </>
       ) : urgent === 0 ? (
         <NothingUrgent householdId={householdId} later={[...groups.week, ...groups.later]} />
       ) : (
@@ -109,9 +120,11 @@ function EatSoon() {
 function Groups({
   householdId,
   groups,
+  only = URGENCY_GROUPS,
 }: {
   householdId: string;
   groups: Record<UrgencyGroup, StockItem[]>;
+  only?: readonly UrgencyGroup[];
 }) {
   const { t } = useTranslation();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -130,7 +143,7 @@ function Groups({
     setMoving(item);
   };
 
-  const sections = URGENCY_GROUPS.map((group) => {
+  const sections = only.map((group) => {
     const items = groups[group];
     if (items.length === 0) return null;
     const hidden = items.length - SHOWN[group];
@@ -214,6 +227,7 @@ function NothingUrgent({ householdId, later }: { householdId: string; later: Sto
                   tile={item.tile}
                   size="sm"
                   homemade={item.homemade}
+                  count={showsTimes(item) ? item.units : undefined}
                 />
                 <span className="flex-1">{lotName(item, item.variant)}</span>
                 <Pill badge={badge(item)} />

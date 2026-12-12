@@ -186,14 +186,11 @@
     "onList": "Steht drauf · +{{more}}",
     "inBasket": "Im Korb · zurück auf die Liste",
     "empty": "Die Liste ist leer. Was alle ist, landet hier von selbst.",
-    "ranOut": "Aufgebraucht",
-    "addedByHand": "Von euch notiert",
+    "toBuy": "Noch offen · {{count}}",
     "basket": "Im Korb · {{count}}",
     "unpackHint": "Kommt beim Auspacken in den Vorrat",
     "unpackNow": "Jetzt auspacken",
-    "auto": "von selbst",
     "added": "„{{name}}“ steht auf der Liste",
-    "more": "Mehr zu {{name}}",
     "quantity": "Wie viele {{name}}",
     "remove": "Von der Liste",
     "removed": "„{{name}}“ von der Liste genommen",
@@ -540,13 +537,43 @@
     "go": "Weiter"
   },
   "firstRun": {
-    "title": "Noch nichts im Haus",
-    "body": "Pack den nächsten Einkauf mit Speis aus. Dann siehst du hier, was bald weg muss.",
-    "scanTitle": "Packung scannen",
-    "scanBody": "Barcode vor die Kamera halten. Speis erkennt Milch, Joghurt und Co.",
-    "tapTitle": "Oder antippen",
-    "tapBody": "Tomaten, Brot oder Reste ohne Barcode tippst du einfach an.",
-    "button": "Einkauf auspacken"
+    "title": "Die ersten 10 Dinge",
+    "body": "Starte mit dem, was schon im Kühlschrank & Vorrat steht — 2 Minuten jetzt, damit nichts mehr heimlich kippt.",
+    "photoTitle": "Kassenbon oder eBon",
+    "photoBody": "Bon fotografieren oder eBon hochladen — der ganze Einkauf in Sekunden.",
+    "scanTitle": "Kühlschrank & Vorrat scannen",
+    "scanBody": "Tür auf und einfach ein paar Barcodes scannen, die gerade vorne stehen.",
+    "typeTitle": "Oder einfach eintippen",
+    "typeBody": "Ohne Barcode? Milch, Brot, Gemüse oder Reste kurz eintippen oder antippen.",
+    "button": "Los geht's",
+    "goal": {
+      "label": "Küchen-Start",
+      "title": "Damit „Hab ich noch?“ wirklich stimmt",
+      "almostTitle": "Fast bereit für „Hab ich noch?“",
+      "body_one": "Nur noch 1 Ding — dann siehst du schon im Laden, was noch zu Hause steht.",
+      "body_other": "Noch {{count}} Dinge — dann siehst du schon im Laden, was noch zu Hause steht.",
+      "cta": "Mehr eintragen"
+    }
+  },
+  "milestone": {
+    "badge": "Dinge",
+    "cta": "Weiter so",
+    "m50": {
+      "title": "50 Dinge im Blick!",
+      "body": "Das sitzt — dein Kühlschrank hat keine blinden Flecken mehr."
+    },
+    "m100": {
+      "title": "100 Dinge im Blick!",
+      "body": "Dreistellig! So viele Einkäufe, die nicht mehr ganz hinten verschwinden."
+    },
+    "m500": {
+      "title": "500 Dinge im Blick!",
+      "body": "Fünfhundert! Aus Küchen-Chaos hast du echtes gespartes Geld gemacht."
+    },
+    "m1000": {
+      "title": "1.000 Dinge im Blick!",
+      "body": "Küchen-Legende. Tausend Dinge im Griff — dein Biomüll kennt dich kaum noch."
+    }
   },
   "flows": {
     "update": {
@@ -577,17 +604,16 @@
     "add": {
       "fromList_one": "{{count}} von {{total}} aus deiner Liste",
       "fromList_other": "{{count}} von {{total}} aus deiner Liste",
+      "fromBasket": "Aus deinem Korb",
+      "addStaged_one": "{{count}} Teil in den Vorrat",
+      "addStaged_other": "{{count}} Teile in den Vorrat",
       "scanned": "In diesem Einkauf gescannt",
       "justNow": "gerade eben",
       "stillOnList": "Noch auf deiner Liste",
       "yourList": "Von deiner Liste",
       "keepScanning": "Scann einfach weiter. Jedes Teil kommt sofort dazu.",
-      "noBarcodeHint": "Etwas ohne Barcode?",
       "quickAdd": "Schnell hinzufügen",
-      "staysOnList": "Was du nicht gekauft hast, bleibt auf der Liste.",
       "doneUnpacking": "Fertig ausgepackt",
-      "doneCount_one": "Fertig, {{count}} Teil dazu",
-      "doneCount_other": "Fertig, {{count}} Teile dazu",
       "estimateLine": "Geschätzt · üblich für {{category}} · {{kind}}",
       "exactLine": "Dein Datum · {{kind}}",
       "noEstimate": "Keine Schätzung",
@@ -711,8 +737,10 @@
     },
     "welcome": {
       "progress": "Schritt {{step}} von {{of}}",
-      "tagline": "Nichts vergessen, alles essen.",
-      "sub": "Eine gemeinsame Liste für alle zu Hause.",
+      "greeting": "Willkommen bei Speis",
+      "greetingNamed": "Willkommen, {{name}}",
+      "tagline": "Dein Geld gehört dir,\nnicht dem Biomüll.",
+      "sub": "Jeder vergessene Joghurt kostet doppelt.\nSpeis erinnert dich rechtzeitig, bevor gutes Essen kippt.",
       "start": "Haushalt anlegen",
       "defaultName": "Zuhause",
       "create": "Haushalt erstellen",
@@ -726,49 +754,42 @@
         "next": "Weiter",
         "skip": "Tour überspringen",
         "worksWith": "Klappt mit",
-        "scan": {
-          "title": "Beim Auspacken scannen",
-          "body": "Der schnellste Weg. Speis liest den Barcode, erkennt das Lebensmittel und schätzt, wann es schlecht wird.",
-          "s1": "Unten auf + tippen",
-          "s1Hint": "Das öffnet „Auspacken oder scannen“. Tipp auf „Barcode“, dann geht die Kamera an.",
-          "s2": "Barcode vor die Kamera halten",
-          "s2Hint": "Speis scannt von selbst. Du musst nichts drücken.",
-          "s3": "Prüfen und eintragen",
-          "s3Hint": "Korrigier Ort oder Datum, falls Speis falsch liegt, dann tipp auf „Hinzufügen & weiter“.",
-          "tip": "Kein Barcode? Tomaten, Brot oder Reste findest du im Raster unter der Kamera. Tipp darauf oder such danach."
+        "photo": {
+          "title": "Ein Foto.\nDer ganze Einkauf drin.",
+          "body": "Bei anderen Apps tippst oder scannst du 20 Sachen einzeln ab — das hält niemand lange durch.\nMit Speis fotografierst du einfach den Kassenbon, und dein ganzer Einkauf landet samt Haltbarkeit im Vorrat.",
+          "previewLabel": "Beispiel, wie ein Kassenbon zu Vorräten mit geschätzter Haltbarkeit wird",
+          "receiptHeader": "Kassenbon",
+          "receiptTotal": "SUMME EUR",
+          "sample1Raw": "BIO VOLLMILCH 1L",
+          "sample2Raw": "RISPENTOMATEN 500G",
+          "sample3Raw": "NATURJOGHURT 500G",
+          "magicBadge": "In Sekunden erkannt",
+          "sample1Name": "Milch",
+          "sample1Meta": "~ 7 Tage · Kühlschrank",
+          "sample2Name": "Tomaten",
+          "sample2Meta": "~ 5 Tage · Kühlschrank",
+          "sample3Name": "Joghurt",
+          "sample3Meta": "~ 10 Tage · Kühlschrank",
+          "tip": "Bon in der EDEKA-App? Wähl einfach Screenshots aus der Galerie, Speis macht eine Liste daraus."
         },
         "pdf": {
-          "title": "Dein Bon ist schon in deiner App",
-          "body": "REWE und Kaufland speichern jeden Einkauf als eBon in ihrer Kundenkarten-App. Speicher ihn als PDF, und Speis liest den ganzen Einkauf in Sekunden.",
-          "s1": "Öffne den eBon in der App des Ladens",
-          "s1Hint": "In der REWE- oder Kaufland-App, bei deinem letzten Einkauf.",
-          "s2": "Speicher ihn als PDF",
-          "s2Hint": "Über das Teilen-Symbol, zum Beispiel in deine Dateien.",
-          "s3": "Tipp auf „eBon einlesen (PDF)“ und wähl ihn",
-          "s3Hint": "Unter +. Speis listet alles auf. Prüf die Liste, dann tipp auf „Hinzufügen“.",
-          "tip": "eBons von Nahkauf, EDEKA und Wolt Market klappen genauso."
+          "title": "Oder ganz ohne Kamera.",
+          "body": "Bekommst du deine Bons schon als eBon in der Laden-App oder per Mail?\nImportier das PDF auf einen Tipp — oder leite eBons automatisch weiter, dann füllt sich dein Vorrat von selbst.",
+          "b1Title": "eBon-PDF einlesen",
+          "b1Body": "Aus der REWE-, Kaufland- oder EDEKA-App speichern und den ganzen Einkauf auf einmal übernehmen.",
+          "b2Title": "Automatisch per E-Mail",
+          "b2Body": "Einmal unter Haushalt einrichten. Jeder neue eBon von REWE, EDEKA oder Wolt landet von selbst in Speis.",
+          "tip": "Speis nimmt nur Mails von deinen eigenen Adressen an. Sonst kann niemand deine Liste füllen."
         },
-        "mail": {
-          "title": "Noch einfacher: eBons per Mail",
-          "body": "REWE, EDEKA und Wolt mailen dir jeden eBon. Leite ihn an Speis weiter oder lass das dein Postfach machen, dann liest du nie mehr selbst ein.",
-          "s1": "Schalt den eBon per Mail ein",
-          "s1Hint": "In der REWE- oder EDEKA-App. Wolt mailt ihn nach jeder Market-Bestellung.",
-          "s2": "Leite ihn an deinen Haushalt weiter",
-          "s2Hint": "Die Adresse steht unter Haushalt, bei „Kassenbons per E-Mail“. Der eBon wartet dann unter Bald essen.",
-          "s3": "Lass dein Postfach das machen",
-          "s3Hint": "Gmail, Outlook und Yahoo leiten automatisch weiter. Unter Haushalt steht Schritt für Schritt, wie.",
-          "tip": "Speis nimmt nur Mails von deiner Anmelde-Adresse und den Postfächern an, die du hinzufügst. Sonst kann niemand deine Liste füllen."
-        },
-        "photo": {
-          "title": "Papierbon fotografieren",
-          "body": "Nur Papier? Speis liest den Bon von einem Foto.",
-          "s1": "Tipp auf „Bon-Foto“",
-          "s1Hint": "Unter +. Die Bon-Kamera geht auf.",
-          "s2": "Leg ihn flach hin und halt ihn ins Bild",
-          "s2Hint": "Bei gutem Licht, der ganze Bon im Bild. Speis sagt dir, wenn es ihn gefunden hat.",
-          "s3": "Foto machen, Ecken prüfen",
-          "s3Hint": "Zieh eine Ecke auf den Bon, falls sie danebenliegt, dann tipp auf „Bon lesen“.",
-          "tip": "Bon in der EDEKA-App? Mach Screenshots von oben nach unten und wähl sie alle aus der Galerie. Speis macht eine Liste daraus."
+        "scan": {
+          "title": "Kein Bon?\nDauert trotzdem nur Sekunden.",
+          "body": "Mal eben Brötchen geholt oder auf dem Markt gewesen?\nIn Speis musst du weder Formulare ausfüllen noch Daten eintippen.",
+          "b1Title": "Kein Datum tippen",
+          "b1Body": "Speis schätzt jede Haltbarkeit vorab und lernt mit der Zeit von deiner Küche.",
+          "b2Title": "Barcode für Einzelnes",
+          "b2Body": "Packung kurz vor die Kamera halten, fertig. Ohne Auslöser.",
+          "b3Title": "Ein Tipp für Frisches",
+          "b3Body": "Obst, Brot und Reste liegen direkt in deinen Favoriten bereit."
         }
       },
       "home": {
@@ -805,8 +826,15 @@
         "exampleBody": "Spinat, Sahne, Hähnchenbrust.",
         "when": "Wann soll er kommen?",
         "time": "Uhrzeit der Erinnerung",
-        "other": "Andere",
-        "hint": "17:00 passt, wenn du auf dem Heimweg übers Abendessen entscheidest.",
+        "morning": "Morgens",
+        "morningHint": "Zum Frühstück",
+        "midday": "Mittags",
+        "middayHint": "Vor dem Mittag",
+        "evening": "Abends",
+        "eveningHint": "Fürs Abendessen",
+        "other": "Eigene Zeit",
+        "otherHint": "Uhrzeit wählen",
+        "customLabel": "Uhrzeit wählen",
         "allow": "Mitteilungen erlauben",
         "notNow": "Nicht jetzt",
         "confirm": "Dein Handy fragt gleich noch einmal nach. Ändern kannst du das jederzeit unter Haushalt."

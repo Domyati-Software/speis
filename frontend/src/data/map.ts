@@ -7,6 +7,7 @@ import {
   type HistoryKind,
   type Household,
   type Language,
+  lotName,
   type Me,
   type Member,
   type MemberHue,
@@ -96,6 +97,7 @@ export function toHousehold(
     },
     lastMonthDiscarded: stats?.last_month.thrown_away ?? 0,
     rescuedThisWeek: stats?.rescued_this_week ?? 0,
+    totalAdded: stats ? stats.total_added : null,
     getsReceiptMail: detail.receipt_mail_at != null,
   };
 }
@@ -399,8 +401,15 @@ export function toRememberedLinks(
   return links.sort((a, b) => Date.parse(b.linkedAt) - Date.parse(a.linkedAt));
 }
 
-export function shoppingId(key: { food_id?: string | null; text?: string | null }): string {
-  return key.food_id ? `food:${key.food_id}` : `text:${(key.text ?? "").toLowerCase()}`;
+export function shoppingId(key: {
+  food_id?: string | null;
+  text?: string | null;
+  variant?: string | null;
+}): string {
+  if (key.food_id) {
+    return key.variant ? `food:${key.food_id}|${key.variant}` : `food:${key.food_id}`;
+  }
+  return `text:${(key.text ?? "").toLowerCase()}`;
 }
 
 export function toShopping(
@@ -411,10 +420,13 @@ export function toShopping(
 ): ShoppingItem[] {
   return entries.map((entry) => {
     const food = entry.food_id ? foods.get(entry.food_id) : undefined;
+    const variant = entry.variant ?? null;
+    const baseName = food ? food.names[language] || food.names.de : (entry.text ?? "");
     return {
       id: shoppingId(entry),
-      name: food ? food.names[language] || food.names.de : (entry.text ?? ""),
+      name: food ? lotName(baseName, food, variant) : baseName,
       foodId: entry.food_id,
+      variant,
       text: entry.text,
       units: entry.quantity,
       source: entry.auto ? "auto" : "manual",

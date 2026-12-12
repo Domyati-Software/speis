@@ -224,7 +224,7 @@ export function setPackSizeCommand(foodId: string, packSize: number | null): Com
   return { type: "set_pack_size", ...stamp(), food_id: foodId, pack_size: packSize };
 }
 
-export type ShoppingTarget = { food_id: string } | { text: string };
+export type ShoppingTarget = { food_id: string; variant?: string | null } | { text: string };
 
 /** A typed name that matches a food exactly goes on the list as that food. */
 export function shoppingTarget(name: string, foods: readonly FoodChoice[]): ShoppingTarget {
@@ -234,11 +234,17 @@ export function shoppingTarget(name: string, foods: readonly FoodChoice[]): Shop
 }
 
 function targetOf(item: ShoppingItem): ShoppingTarget {
-  return item.foodId ? { food_id: item.foodId } : { text: item.text ?? item.name };
+  return item.foodId
+    ? { food_id: item.foodId, ...(item.variant ? { variant: item.variant } : {}) }
+    : { text: item.text ?? item.name };
 }
 
 export function shoppingAddCommand(target: ShoppingTarget, quantity = 1): Command {
-  return { type: "shopping_add", ...stamp(), ...target, quantity };
+  const normalized =
+    "food_id" in target
+      ? { food_id: target.food_id, variant: normalizeVariant(target.variant) }
+      : target;
+  return { type: "shopping_add", ...stamp(), ...normalized, quantity };
 }
 
 export function shoppingCheckCommand(item: ShoppingItem, checked: boolean): Command {
@@ -252,6 +258,17 @@ export function shoppingClaimCommand(item: ShoppingItem, claimed: boolean): Comm
 
 export function shoppingQuantityCommand(item: ShoppingItem, quantity: number): Command {
   return { type: "shopping_set_quantity", ...stamp(), ...targetOf(item), quantity };
+}
+
+export function shoppingVariantCommand(item: ShoppingItem, newVariant: string | null): Command {
+  if (!item.foodId) throw new Error("Only food shopping items can have a variant");
+  return {
+    type: "shopping_set_variant",
+    ...stamp(),
+    food_id: item.foodId,
+    variant: item.variant,
+    new_variant: normalizeVariant(newVariant),
+  };
 }
 
 export function shoppingRemoveCommand(item: ShoppingItem): Command {

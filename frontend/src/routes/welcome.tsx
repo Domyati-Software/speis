@@ -2,6 +2,7 @@ import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { isTour, WELCOME_STEPS, type WelcomeStep } from "../data/device";
 import { meQuery, useMe } from "../data/queries";
+import type { Language } from "../i18n";
 import { currentDevice, homeScreenMode, useInstall } from "../pwa/install";
 import { CreateOrJoin, HomeScreen, Reminder, Tour } from "../welcome/steps";
 
@@ -9,8 +10,10 @@ const STEPS: readonly WelcomeStep[] = WELCOME_STEPS;
 
 export const Route = createFileRoute("/welcome")({
   ssr: false,
-  validateSearch: (search: Record<string, unknown>): { step?: WelcomeStep } =>
-    STEPS.includes(search.step as WelcomeStep) ? { step: search.step as WelcomeStep } : {},
+  validateSearch: (search: Record<string, unknown>): { step?: WelcomeStep; lang?: Language } => ({
+    ...(STEPS.includes(search.step as WelcomeStep) ? { step: search.step as WelcomeStep } : {}),
+    ...(search.lang === "de" || search.lang === "en" ? { lang: search.lang } : {}),
+  }),
   beforeLoad: async ({ context }) => {
     const me = await context.queryClient.ensureQueryData(meQuery(context.speis.data));
     if (!me) throw redirect({ to: "/login" });
@@ -34,7 +37,11 @@ function Welcome() {
   const step = search.step && offered(search.step) ? search.step : fallback;
   const steps = STEPS.slice(from).filter((s) => s === step || offered(s));
   const index = Math.max(0, steps.indexOf(step));
-  const go = (target: WelcomeStep) => void navigate({ to: "/welcome", search: { step: target } });
+  const go = (target: WelcomeStep) =>
+    void navigate({
+      to: "/welcome",
+      search: { step: target, ...(search.lang ? { lang: search.lang } : {}) },
+    });
   const next = () => go(steps[index + 1] ?? "notify");
   const prev = index > 0 ? () => go(steps[index - 1] ?? fallback) : undefined;
   const skipTour = () => go(steps.find((s, i) => i > index && !isTour(s)) ?? "notify");

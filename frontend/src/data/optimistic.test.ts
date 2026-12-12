@@ -324,4 +324,85 @@ describe("applyCommand", () => {
       expect(applyCommand(claimed, undo, context(saved))).toEqual(listed);
     });
   });
+
+  describe("shopping variants", () => {
+    it("keeps different variants separate, merges on set_variant, and restores on undo", () => {
+      const empty: ApiStock = { lots: [], shopping: [], trips: [] };
+      const two = applyAll(
+        empty,
+        [
+          {
+            type: "shopping_add",
+            id: "s1",
+            occurred_at: at,
+            food_id: "milk",
+            variant: "Vollmilch",
+          },
+          {
+            type: "shopping_add",
+            id: "s2",
+            occurred_at: at,
+            food_id: "milk",
+            variant: "Hafer",
+            quantity: 2,
+          },
+        ],
+        context(),
+      );
+      expect(two.shopping).toHaveLength(2);
+
+      const merge: Command = {
+        type: "shopping_set_variant",
+        id: "sv",
+        occurred_at: at,
+        food_id: "milk",
+        variant: "Vollmilch",
+        new_variant: "Hafer",
+      };
+      const saved = new Map([["sv", snapshot(two, merge)]]);
+      const merged = applyCommand(two, merge, context());
+      expect(merged.shopping).toMatchObject([{ food_id: "milk", variant: "Hafer", quantity: 3 }]);
+
+      const undone = applyCommand(
+        merged,
+        { type: "undo", id: "u", occurred_at: at, event_id: "sv" },
+        context(saved),
+      );
+      expect(undone.shopping).toHaveLength(2);
+    });
+
+    it("fulfils counted packs and exact-then-generic variants without touching unrelated entries", () => {
+      const stock: ApiStock = { lots: [], shopping: [], trips: [] };
+      const listed = applyAll(
+        stock,
+        [
+          { type: "shopping_add", id: "s1", occurred_at: at, food_id: "eggs", quantity: 2 },
+          {
+            type: "shopping_add",
+            id: "s2",
+            occurred_at: at,
+            food_id: "milk",
+            variant: "Hafer",
+            quantity: 1,
+          },
+          { type: "shopping_add", id: "s3", occurred_at: at, food_id: "milk", quantity: 2 },
+        ],
+        context(),
+      );
+      const afterEggs = applyCommand(
+        listed,
+        { ...add, id: "a1", food_id: "eggs", units: 10, pack_size: 10 },
+        context(),
+      );
+      expect(afterEggs.shopping.find((e) => e.food_id === "eggs")?.quantity).toBe(1);
+
+      const addOat: Command = { ...add, id: "a2", food_id: "milk", variant: "Hafer", units: 1 };
+      const saved = snapshot(afterEggs, addOat);
+      expect(saved.shopping).toHaveLength(1);
+      const afterOat = applyCommand(afterEggs, addOat, context());
+      expect(afterOat.shopping.filter((e) => e.food_id === "milk")).toMatchObject([
+        { variant: null, quantity: 2 },
+      ]);
+    });
+  });
 });

@@ -424,11 +424,9 @@ function CheckCard({ item }: { item: StockItem }) {
         tile={item.tile}
         size="card"
         homemade={item.homemade}
+        count={showsTimes(item) ? item.units : undefined}
       />
-      <h2 className="m-0 text-[28px] font-extrabold">
-        {name}
-        {showsTimes(item) && <span className="font-semibold text-ink-2"> ×{item.units}</span>}
-      </h2>
+      <h2 className="m-0 text-[28px] font-extrabold">{name}</h2>
       <span className="inline-flex items-center gap-2.5 text-[15px] font-bold text-ink-3">
         {item.counted ? (
           countLabel(t, item)

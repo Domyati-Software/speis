@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCategories, useHousehold, useStock } from "../../../../data/queries";
 import { groupByCategory } from "../../../../have/browse";
-import { FirstRun } from "../../../../ui/FirstRun";
+import { FirstRun, STARTER_GOAL, StarterGoal } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import { HOLDABLE, useLongPress } from "../../../../ui/longPress";
@@ -88,7 +88,7 @@ function Inventory() {
         <FridgeCheckLink householdId={householdId} />
       </header>
       {stock.data?.length === 0 ? (
-        <FirstRun householdId={householdId} title={t("firstRun.title")} />
+        <FirstRun householdId={householdId} title={t("firstRun.title")} as="h2" />
       ) : (
         <>
           <Link
@@ -99,6 +99,11 @@ function Inventory() {
             <Icon name="search" />
             {t("recipes.have.placeholder")}
           </Link>
+          {(household?.totalAdded === null ||
+            household?.totalAdded === undefined ||
+            household.totalAdded < STARTER_GOAL) && (
+            <StarterGoal householdId={householdId} count={items.length} />
+          )}
           <fieldset
             aria-label={t("inventory.filterLabel")}
             className="m-0 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4"
@@ -318,11 +323,11 @@ function FoodCard({
             tile={first.tile}
             size="md"
             homemade={first.homemade}
+            count={showsTimes(first) ? units : undefined}
           />
           <span className="min-w-0 flex-1">
             <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
               {label}
-              {showsTimes(first) && <span className="font-semibold text-ink-2"> ×{units}</span>}
             </span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-ink-2">
               {kind && <span className="font-bold">{kind}</span>}
@@ -365,10 +370,11 @@ function FoodCard({
             tile={first.tile}
             size="md"
             homemade={first.homemade}
+            count={!first.counted ? units : undefined}
           />
           <span className="min-w-0 flex-1">
             <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
-              {label} {!first.counted && <span className="font-semibold text-ink-2">×{units}</span>}
+              {label}
             </span>
             <span className="mt-0.5 block text-xs font-semibold text-ink-2">
               {[

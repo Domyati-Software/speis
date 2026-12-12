@@ -329,6 +329,7 @@ describe("parseInviteCode and isOnShoppingList", () => {
       {
         id: "1",
         foodId: "milk",
+        variant: null,
         text: null,
         name: "Milk",
         units: 1,
@@ -340,6 +341,7 @@ describe("parseInviteCode and isOnShoppingList", () => {
       {
         id: "2",
         foodId: "eggs",
+        variant: null,
         text: null,
         name: "Eggs",
         units: 1,

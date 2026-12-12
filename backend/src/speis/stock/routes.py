@@ -68,6 +68,7 @@ class Tally(Struct):
 
 class Stats(Struct):
     rescued_this_week: int
+    total_added: int
     this_month: Tally
     last_month: Tally
 
@@ -332,10 +333,20 @@ class StockController(Controller):
                 )
             )
         )
+        total_added = await db_session.scalar(
+            select(func.count(EventRow.id)).where(
+                and_(
+                    EventRow.household_id == household_id,
+                    EventRow.kind == "add",
+                    EventRow.undone_by.is_(None),
+                )
+            )
+        )
         this_month = _month_start(today)
         last_month = _month_start(this_month - timedelta(days=1))
         return Stats(
             rescued_this_week=int(rescued or 0),
+            total_added=int(total_added or 0),
             this_month=await _tally(
                 db_session, household_id, at(this_month), at(today) + timedelta(days=1)
             ),

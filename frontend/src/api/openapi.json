@@ -1699,6 +1699,9 @@
                                             "$ref": "#/components/schemas/ShoppingSetQuantity"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/ShoppingSetVariant"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/ShoppingRemove"
                                         },
                                         {
@@ -3961,6 +3964,7 @@
                             "shopping_check",
                             "shopping_claim",
                             "shopping_set_quantity",
+                            "shopping_set_variant",
                             "shopping_remove",
                             "save_recipe",
                             "delete_recipe",
@@ -4076,6 +4080,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingSetQuantity"
+                            },
+                            {
+                                "$ref": "#/components/schemas/ShoppingSetVariant"
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingRemove"
@@ -6169,6 +6176,17 @@
                             }
                         ]
                     },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
                     "text": {
                         "oneOf": [
                             {
@@ -6221,6 +6239,17 @@
                             }
                         ]
                     },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
                     "text": {
                         "oneOf": [
                             {
@@ -6270,6 +6299,17 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
                     },
                     "text": {
                         "oneOf": [
@@ -6380,6 +6420,16 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -6416,6 +6466,17 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
                     },
                     "text": {
                         "oneOf": [
@@ -6463,6 +6524,17 @@
                             }
                         ]
                     },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
                     "text": {
                         "oneOf": [
                             {
@@ -6494,9 +6566,62 @@
                 ],
                 "title": "ShoppingSetQuantity"
             },
+            "ShoppingSetVariant": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
+                    "new_variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "shopping_set_variant"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "ShoppingSetVariant"
+            },
             "Stats": {
                 "properties": {
                     "rescued_this_week": {
+                        "type": "integer"
+                    },
+                    "total_added": {
                         "type": "integer"
                     },
                     "this_month": {
@@ -6510,7 +6635,8 @@
                 "required": [
                     "last_month",
                     "rescued_this_week",
-                    "this_month"
+                    "this_month",
+                    "total_added"
                 ],
                 "title": "Stats"
             },

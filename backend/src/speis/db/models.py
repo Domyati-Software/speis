@@ -345,6 +345,7 @@ class ShoppingEntryRow(Base):
     __tablename__ = "shopping_entries"
     __table_args__ = (
         CheckConstraint("(food_id is null) <> (text is null)", name="food_xor_text"),
+        CheckConstraint("variant is null or food_id is not null", name="variant_requires_food"),
         CheckConstraint("quantity > 0", name="quantity"),
         # Who gets an entry matters only until it is in a basket.
         CheckConstraint("claimed_by is null or checked_at is null", name="claim_open"),
@@ -352,7 +353,9 @@ class ShoppingEntryRow(Base):
             "uq_shopping_entries_food",
             "household_id",
             "food_id",
+            "variant",
             unique=True,
+            postgresql_nulls_not_distinct=True,
             postgresql_where=sql_text("food_id is not null"),
         ),
         Index(
@@ -367,6 +370,7 @@ class ShoppingEntryRow(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
     food_id: Mapped[UUID | None] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
+    variant: Mapped[str | None]
     text: Mapped[str | None]
     quantity: Mapped[int]
     auto: Mapped[bool]

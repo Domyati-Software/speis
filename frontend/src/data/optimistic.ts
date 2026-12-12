@@ -1,4 +1,12 @@
-import { apply, type Lot, type LotCommand, type LotKey, lotId, touchedKeys } from "./apply";
+import {
+  apply,
+  type Lot,
+  type LotCommand,
+  type LotKey,
+  lotId,
+  normalizeVariant,
+  touchedKeys,
+} from "./apply";
 import { shoppingId } from "./map";
 import type { ApiShoppingEntry, ApiStock, Command } from "./speis";
 
@@ -74,13 +82,21 @@ function topsUp(command: Command): command is Extract<Command, { type: (typeof T
   return (TOPS_UP as readonly string[]).includes(command.type);
 }
 
-type ShoppingKey = { food_id?: string | null; text?: string | null };
+type ShoppingKey = { food_id?: string | null; text?: string | null; variant?: string | null };
 
-function shoppingKeys(command: Command): ShoppingKey[] {
+function shoppingKeys(stock: ApiStock, command: Command): ShoppingKey[] {
   if (topsUp(command)) return [{ food_id: command.lot.food_id }];
   switch (command.type) {
-    case "add":
+    case "add": {
+      const variant = normalizeVariant(command.variant);
+      if (variant) {
+        const exactId = shoppingId({ food_id: command.food_id, variant });
+        if (stock.shopping.some((entry) => shoppingId(entry) === exactId)) {
+          return [{ food_id: command.food_id, variant }];
+        }
+      }
       return [{ food_id: command.food_id }];
+    }
     case "set_min_quantity":
       return [{ food_id: command.food_id }];
     case "shopping_add":
@@ -88,7 +104,18 @@ function shoppingKeys(command: Command): ShoppingKey[] {
     case "shopping_claim":
     case "shopping_set_quantity":
     case "shopping_remove":
-      return [{ food_id: command.food_id, text: command.text?.trim() }];
+      return [
+        {
+          food_id: command.food_id,
+          text: command.text?.trim(),
+          variant: normalizeVariant(command.variant),
+        },
+      ];
+    case "shopping_set_variant":
+      return [
+        { food_id: command.food_id, variant: normalizeVariant(command.variant) },
+        { food_id: command.food_id, variant: normalizeVariant(command.new_variant) },
+      ];
     default:
       return [];
   }
@@ -101,7 +128,7 @@ export function snapshot(stock: ApiStock, command: Command): Snapshot {
     lots: isLotCommand(command)
       ? touchedKeys(command).map((key) => [key, lots.get(lotId(key)) ?? null])
       : [],
-    shopping: shoppingKeys(command).map((key) => {
+    shopping: shoppingKeys(stock, command).map((key) => {
       const id = shoppingId(key);
       return [id, entries.get(id) ?? null];
     }),
@@ -147,37 +174,53 @@ function shopping(stock: ApiStock, command: Command, actor: string): ApiShopping
   switch (command.type) {
     case "add": {
       const units = command.units ?? 1;
-      return setEntry(stock.shopping, shoppingId({ food_id: command.food_id }), (entry) =>
-        entry && entry.quantity > units ? { ...entry, quantity: entry.quantity - units } : null,
+      const packs = command.pack_size ? Math.ceil(units / command.pack_size) : units;
+      const variant = normalizeVariant(command.variant);
+      const exactId = shoppingId({ food_id: command.food_id, variant });
+      const genericId = shoppingId({ food_id: command.food_id });
+      const targetId = stock.shopping.some((entry) => shoppingId(entry) === exactId)
+        ? exactId
+        : genericId;
+      return setEntry(stock.shopping, targetId, (entry) =>
+        entry && entry.quantity > packs ? { ...entry, quantity: entry.quantity - packs } : null,
       );
     }
     case "shopping_add": {
       const text = command.text?.trim() ?? null;
-      return setEntry(stock.shopping, shoppingId({ food_id: command.food_id, text }), (entry) =>
-        entry
-          ? {
-              ...entry,
-              quantity: entry.quantity + (command.quantity ?? 1),
-              checked_at: null,
-              checked_by: null,
-            }
-          : {
-              id: command.id,
-              food_id: command.food_id ?? null,
-              text,
-              quantity: command.quantity ?? 1,
-              auto: false,
-              added_by: actor,
-              added_at: command.occurred_at,
-              checked_at: null,
-              checked_by: null,
-            },
+      const variant = command.food_id ? normalizeVariant(command.variant) : null;
+      return setEntry(
+        stock.shopping,
+        shoppingId({ food_id: command.food_id, text, variant }),
+        (entry) =>
+          entry
+            ? {
+                ...entry,
+                quantity: entry.quantity + (command.quantity ?? 1),
+                checked_at: null,
+                checked_by: null,
+              }
+            : {
+                id: command.id,
+                food_id: command.food_id ?? null,
+                variant,
+                text,
+                quantity: command.quantity ?? 1,
+                auto: false,
+                added_by: actor,
+                added_at: command.occurred_at,
+                checked_at: null,
+                checked_by: null,
+              },
       );
     }
     case "shopping_check":
       return setEntry(
         stock.shopping,
-        shoppingId({ food_id: command.food_id, text: command.text?.trim() }),
+        shoppingId({
+          food_id: command.food_id,
+          text: command.text?.trim(),
+          variant: normalizeVariant(command.variant),
+        }),
         (entry) =>
           entry
             ? command.checked === false
@@ -188,19 +231,57 @@ function shopping(stock: ApiStock, command: Command, actor: string): ApiShopping
     case "shopping_claim":
       return setEntry(
         stock.shopping,
-        shoppingId({ food_id: command.food_id, text: command.text?.trim() }),
+        shoppingId({
+          food_id: command.food_id,
+          text: command.text?.trim(),
+          variant: normalizeVariant(command.variant),
+        }),
         (entry) => (entry ? claimed(entry, actor, command.claimed ?? true) : null),
       );
     case "shopping_set_quantity":
       return setEntry(
         stock.shopping,
-        shoppingId({ food_id: command.food_id, text: command.text?.trim() }),
+        shoppingId({
+          food_id: command.food_id,
+          text: command.text?.trim(),
+          variant: normalizeVariant(command.variant),
+        }),
         (entry) => (entry ? { ...entry, quantity: command.quantity } : null),
       );
+    case "shopping_set_variant": {
+      const oldVariant = normalizeVariant(command.variant);
+      const newVariant = normalizeVariant(command.new_variant);
+      if (oldVariant === newVariant) return [...stock.shopping];
+      const oldId = shoppingId({ food_id: command.food_id, variant: oldVariant });
+      const newId = shoppingId({ food_id: command.food_id, variant: newVariant });
+      const existing = stock.shopping.find((entry) => shoppingId(entry) === oldId);
+      if (!existing) return [...stock.shopping];
+      const withoutOld = stock.shopping.filter((entry) => shoppingId(entry) !== oldId);
+      return setEntry(withoutOld, newId, (target) =>
+        target
+          ? {
+              ...target,
+              quantity: target.quantity + existing.quantity,
+              checked_at:
+                target.checked_at === null || existing.checked_at === null
+                  ? null
+                  : target.checked_at,
+              checked_by:
+                target.checked_at === null || existing.checked_at === null
+                  ? null
+                  : target.checked_by,
+            }
+          : { ...existing, variant: newVariant },
+      );
+    }
     case "shopping_remove":
       return setEntry(
         stock.shopping,
-        shoppingId({ food_id: command.food_id, text: command.text?.trim() }),
+        shoppingId({
+          food_id: command.food_id,
+          text: command.text?.trim(),
+          variant: normalizeVariant(command.variant),
+        }),
         () => null,
       );
     default:
