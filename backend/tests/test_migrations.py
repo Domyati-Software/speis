@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
 from speis.cli import run_sync_foods
 from speis.config import Settings
@@ -404,7 +404,10 @@ def test_degeneralize_migration_frozen_targets_match_catalog() -> None:
     mod = importlib.import_module("migrations.versions.20261229_9f2a4c7e1b80_degeneralize_foods")
     catalog_by_key = {food.key: food for food in load_catalog().foods}
     for source_key, rules in mod.RULES.items():
-        assert source_key in catalog_by_key
+        if source_key in mod.RETIRED_UMBRELLA_KEYS:
+            assert source_key not in catalog_by_key
+        else:
+            assert source_key in catalog_by_key
         for rule in rules:
             assert rule.target in mod.TARGET_FOODS, f"Missing {rule.target} in TARGET_FOODS"
             food = catalog_by_key[rule.target]
@@ -416,6 +419,21 @@ def test_degeneralize_migration_frozen_targets_match_catalog() -> None:
                 food.location,
                 food.date_kind,
             )
+
+
+async def _seed_legacy_umbrellas(conn: AsyncConnection, keys: tuple[str, ...]) -> None:
+    # A pre-upgrade database still holds the retired umbrella built-in rows.
+    for key in keys:
+        await conn.execute(
+            text(
+                "insert into foods (id, key, name_de, name_en, short_de, short_en,"
+                " category, location_kind, date_kind)"
+                " values (:id, :key, :key, :key, left(:key, 2), left(:key, 2),"
+                " 'pantry', 'pantry', 'best_before')"
+                " on conflict (id) do nothing"
+            ),
+            {"id": built_in_food_id(key), "key": key},
+        )
 
 
 async def test_degeneralize_foods_migrates_spices_drinks_custom_foods_and_aliases(
@@ -437,11 +455,13 @@ async def test_degeneralize_foods_migrates_spices_drinks_custom_foods_and_aliase
         "yeast_dough",
     ]
     async with engine.begin() as conn:
-        # Simulate a pre-upgrade DB before sync-foods has seeded newly split built-in foods.
+        # Simulate a pre-upgrade DB before sync-foods has seeded newly split built-in foods
+        # while the retired umbrella built-in rows still exist.
         await conn.execute(
             text("delete from foods where id = any(:ids)"),
             {"ids": [built_in_food_id(k) for k in split_targets]},
         )
+        await _seed_legacy_umbrellas(conn, ("spices", "soft_drinks"))
 
     home = await Home.of(await make_user("Anna"))
     spices = str(built_in_food_id("spices"))
@@ -632,6 +652,36 @@ async def test_degeneralize_foods_merges_conflicts_and_roundtrips_downgrade(
     config = alembic_config(settings)
     await asyncio.to_thread(command.upgrade, config, "head")
     await asyncio.to_thread(command.downgrade, config, "7c1d8e4a2b31")
+
+    seed_engine = create_async_engine(settings.database_url)
+    async with seed_engine.begin() as conn:
+        await _seed_legacy_umbrellas(
+            conn,
+            (
+                "spices",
+                "oil",
+                "tea",
+                "herbs",
+                "berries",
+                "nuts",
+                "dried_fruit",
+                "melon",
+                "beans_can",
+                "vinegar",
+                "juice",
+                "wine",
+                "fresh_pasta",
+                "cold_cuts",
+                "salty_snacks",
+                "canned_fruit",
+                "canned_vegetables",
+                "canned_meal",
+                "meat_substitute",
+                "salad",
+                "cabbage",
+            ),
+        )
+    await seed_engine.dispose()
 
     home = await Home.of(await make_user("Anna"))
     spices = str(built_in_food_id("spices"))
