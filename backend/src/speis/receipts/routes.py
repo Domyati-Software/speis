@@ -291,10 +291,32 @@ async def match_receipt(
         if hints is None:
             matches[text] = Unknown(product=None)
             continue
+        if (
+            hints.suggested_category is not None
+            and hints.preferred is None
+            and hints.suggested_name
+        ):
+            matches[text] = Unknown(
+                product=None,
+                suggested_category=hints.suggested_category,
+                suggested_name=hints.suggested_name,
+                suggested_variant=hints.suggested_variant,
+            )
+            continue
         ids = await search_foods(
             db, household_id, name, SUGGESTIONS, preferred=hints.preferred, excluded=hints.excluded
         )
-        matches[text] = Suggested(food_ids=ids, product=None) if ids else Unknown(product=None)
+        if ids:
+            matches[text] = Suggested(food_ids=ids, product=None)
+        elif hints.suggested_category is not None:
+            matches[text] = Unknown(
+                product=None,
+                suggested_category=hints.suggested_category,
+                suggested_name=hints.suggested_name or name,
+                suggested_variant=hints.suggested_variant,
+            )
+        else:
+            matches[text] = Unknown(product=None)
     return Receipt(
         items=[
             ReceiptItem(

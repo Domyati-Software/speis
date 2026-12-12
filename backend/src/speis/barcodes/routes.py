@@ -18,7 +18,7 @@ from speis.config import Settings
 from speis.db.models import BarcodeAlias, Food, User
 from speis.domain import Category, Locale
 from speis.foods.catalog import active_catalog_keys, match_category_tags
-from speis.foods.product_names import barcode_match
+from speis.foods.product_names import barcode_brand_kind, barcode_match
 
 
 class Alias(Struct):
@@ -145,6 +145,16 @@ async def _resolve_product(
     match = barcode_match(full_name or "", product.name or "", source.brands)
     if match is None:
         return Unknown(product)
+    brand_kind = barcode_brand_kind(full_name or "", product.name or "", source.brands)
+    if brand_kind == "brand_as_food" and match.suggested_category is not None:
+        return Unknown(
+            product,
+            suggested_category=match.suggested_category,
+            suggested_name=match.suggested_name or product.name,
+            suggested_variant=match.suggested_variant,
+        )
+    if match.preferred and brand_kind in ("curated", "single_food"):
+        return Suggested([match.preferred], product)
     if source.categories_tags:
         rows = await db.execute(
             select(Food.id, Food.off_categories, Food.off_name_words)
@@ -159,6 +169,13 @@ async def _resolve_product(
             return Suggested(matches, product)
     if match.preferred:
         return Suggested([match.preferred], product)
+    if match.suggested_category is not None:
+        return Unknown(
+            product,
+            suggested_category=match.suggested_category,
+            suggested_name=match.suggested_name or product.name,
+            suggested_variant=match.suggested_variant,
+        )
     if source.categories_tags:
         if (cat := match_category_tags(source.categories_tags)) is not None:
             return Unknown(product, suggested_category=cat, suggested_name=product.name)

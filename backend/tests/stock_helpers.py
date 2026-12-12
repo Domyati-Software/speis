@@ -12,7 +12,7 @@ MILK = str(built_in_food_id("milk"))
 CREAM = str(built_in_food_id("cream"))
 SALT = str(built_in_food_id("salt"))
 PUDDING = str(built_in_food_id("protein_pudding"))
-SPICES = str(built_in_food_id("spices"))
+CINNAMON = str(built_in_food_id("cinnamon"))
 NOW = "2026-12-04T18:30:00+01:00"
 
 

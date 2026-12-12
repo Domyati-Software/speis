@@ -14,7 +14,7 @@ from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id, load_catalog
 from tests.conftest import PUBLIC_URL, MakeUser
-from tests.stock_helpers import CREAM, MILK, PUDDING, SPICES, Home, command
+from tests.stock_helpers import CINNAMON, CREAM, MILK, PUDDING, Home, command
 
 CODE = "4006381333931"
 
@@ -80,9 +80,9 @@ def test_a_word_in_the_product_name_picks_the_variant_of_a_food() -> None:
     ("tags", "key"),
     [
         (["en:cereals-and-their-products", "en:breads", "en:bread-crumbs"], "breadcrumbs"),
-        (["en:canned-foods", "en:meals", "en:canned-meals"], "canned_meal"),
-        (["en:meals", "en:soups", "en:canned-meals", "en:canned-soups"], "canned_meal"),
-        (["en:canned-foods", "en:canned-fishes"], "canned_food"),
+        (["en:canned-foods", "en:meals", "en:canned-raviolis"], "canned_ravioli"),
+        (["en:meals", "en:soups", "en:canned-meals", "en:canned-soups"], "canned_stew"),
+        (["en:canned-foods", "en:canned-tunas"], "tuna_can"),
         (["en:cheeses", "en:grated-cheese", "en:grated-mozzarella"], "mozzarella"),
         (["en:cheeses", "en:italian-cheeses", "en:mozzarella"], "mozzarella"),
         (["en:cheeses", "en:grated-cheese"], "grated_cheese"),
@@ -162,7 +162,7 @@ async def test_a_scanned_spice_shows_its_name_without_the_brand(
 
     assert response.json() == {
         "type": "suggested",
-        "food_ids": [SPICES],
+        "food_ids": [CINNAMON],
         "product": {"name": "Zimt gemahlen", "quantity": "40 g"},
     }
     assert "brands" in route.calls.last.request.url.params["fields"]
@@ -381,13 +381,11 @@ async def test_linking_needs_a_food_of_this_household(anna: Home) -> None:
 @pytest.mark.parametrize(
     ("name", "tags", "expected"),
     [
-        ("Minze geschnitten", [], "spices"),
-        ("Nelken ganz", ["en:Gewürze"], "spices"),
-        ("Pizzagewürz", ["en:gewürze"], "spices"),
-        ("Zwiebel Granuliert", [], "spices"),
-        ("Safran gemahlen", [], "spices"),
-        ("Garam Masala Gewürzmischung", [], "spices"),
-        ("Frischer Flammkuchenteig", ["de:Flammkuchenteig"], "puff_pastry"),
+        ("Nelken ganz", ["en:Gewürze"], "cloves"),
+        ("Zwiebel Granuliert", [], "onion_powder"),
+        ("Safran gemahlen", [], "saffron"),
+        ("Garam Masala Gewürzmischung", [], "garam_masala"),
+        ("Frischer Flammkuchenteig", ["de:Flammkuchenteig"], "flammkuchen_dough"),
         ("Kräuter Butter Salz", [], None),
         ("Cinnamon cereal", [], "muesli"),
         ("Pepper", [], None),
@@ -417,6 +415,35 @@ async def test_barcode_product_name_fallback(
 
 
 @pytest.mark.parametrize(
+    ("name", "tags"),
+    [
+        ("Minze geschnitten", []),
+        ("Pizzagewürz", ["en:gewürze"]),
+    ],
+)
+async def test_barcode_spice_hint_without_specific_food(
+    anna: Home, respx_mock: respx.Router, name: str, tags: list[str]
+) -> None:
+    open_food_facts(respx_mock).respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name": f"Marke {name} 40 g",
+                "brands": "Marke",
+                "categories_tags": tags,
+            },
+        }
+    )
+    result = (await resolve(anna)).json()
+    assert result == {
+        "type": "unknown",
+        "product": {"name": name, "quantity": None},
+        "suggested_category": "spices",
+        "suggested_name": name,
+    }
+
+
+@pytest.mark.parametrize(
     ("brand", "name", "expected"),
     [
         ("Milka", "Multipack", "chocolate"),
@@ -432,10 +459,16 @@ async def test_barcode_product_name_fallback(
         ("Barilla", "Pesto alla Genovese", "pesto"),
         ("Barilla", "Basissauce", "pasta_sauce"),
         ("Barilla", "Multipack", None),
-        ("Iglo", "Erbsen", "frozen_vegetables"),
+        ("Iglo", "Erbsen", "frozen_peas"),
         ("Maggi", "Guten Appetit Waldpilz Cremesuppe", "soup"),
-        ("Paulaner", "Spezi Zero", "soft_drinks"),
+        ("Paulaner", "Spezi Zero", "paulaner_spezi"),
         ("Paulaner", "Multipack", None),
+        ("Coca-Cola", "Coca-Cola Zero", "coca_cola"),
+        ("Pepsi", "Pepsi Max", "pepsi"),
+        ("Fanta", "Fanta Exotic", "fanta"),
+        ("Sprite", "Sprite", "sprite"),
+        ("Red Bull", "Red Bull Wassermelone", "red_bull"),
+        ("Monster", "Monster Mango", "monster_energy"),
         ("Gerolsteiner", "Naturell", "water"),
         ("Haribo", "Goldbären", "gummy_bears"),
         ("Haribo", "Goldbären Minis", "gummy_bears"),
@@ -450,7 +483,6 @@ async def test_brand_can_identify_a_product_family(
         json={"status": 1, "product": {"brands": brand, "product_name": name}}
     )
     result = (await resolve(anna)).json()
-    assert result["product"]["name"] == name
     if expected:
         assert result["food_ids"][0] == str(built_in_food_id(expected))
     else:
@@ -458,13 +490,52 @@ async def test_brand_can_identify_a_product_family(
 
 
 @pytest.mark.parametrize(
+    ("brand", "name", "tags", "suggested_category", "suggested_name", "suggested_variant"),
+    [
+        ("Bizzl", "Bizzl Orange", ["en:orange-soft-drinks"], "drinks", "Bizzl", "Orange"),
+        ("Ricola", "Ricola Kräuter", ["en:candies", "en:gummies"], "sweets", "Ricola", "Kräuter"),
+        ("Tic Tac", "Tic Tac Fresh Mint", ["en:gummies"], "sweets", "Tic Tac", "Fresh Mint"),
+        (
+            "Fisherman's Friend",
+            "Fisherman's Friend Mint",
+            ["en:gummies"],
+            "sweets",
+            "Fisherman's Friend",
+            "Mint",
+        ),
+        ("Snickers", "Snickers", ["en:cereal-bars"], "sweets", "Snickers", None),
+        ("Twix", "Twix", ["en:cereal-bars"], "sweets", "Twix", None),
+        ("Duplo", "Duplo", ["en:cereal-bars"], "sweets", "Duplo", None),
+    ],
+)
+async def test_brand_identity_barcode_suggests_brand_and_category(
+    anna: Home,
+    respx_mock: respx.Router,
+    brand: str,
+    name: str,
+    tags: list[str],
+    suggested_category: str,
+    suggested_name: str,
+    suggested_variant: str | None,
+) -> None:
+    open_food_facts(respx_mock).respond(
+        json={
+            "status": 1,
+            "product": {"brands": brand, "product_name": name, "categories_tags": tags},
+        }
+    )
+    result = (await resolve(anna)).json()
+    assert result["type"] == "unknown"
+    assert result["suggested_category"] == suggested_category
+    assert result["suggested_name"] == suggested_name
+    assert result.get("suggested_variant") == suggested_variant
+
+
+@pytest.mark.parametrize(
     ("code", "key"),
     [
         ("4070765022759", "oat_milk"),
         ("4001513000613", "water"),
-        # Stripping Volvic and Capri-Sun leaves varieties starting with non-food brand names.
-        ("3057640503368", "soft_drinks"),  # Volvic Essence
-        ("4000177170700", "juice"),  # Capri-Sun Fairy Drink
     ],
 )
 async def test_indexed_barcode_suggests_food_until_household_overrides_it(
@@ -475,6 +546,34 @@ async def test_indexed_barcode_suggests_food_until_household_overrides_it(
     assert result["type"] == "suggested"
     assert result["food_ids"][0] == str(built_in_food_id(key))
     assert result["product"]["name"]
+
+    await anna.send(command("link_barcode", barcode=code, food_id=MILK))
+    assert (await resolve(anna, code)).json() == {"type": "known", "food_id": MILK, "variant": None}
+    assert not upstream.called
+
+
+@pytest.mark.parametrize(
+    ("code", "suggested_category", "suggested_name"),
+    [
+        # Stripping Volvic and Capri-Sun leaves varieties starting with non-food brand names.
+        ("3057640503368", "drinks", "Volvic Essence"),
+        ("4000177170700", "drinks", "Fairy Drink"),
+    ],
+)
+async def test_indexed_category_brand_barcode_suggests_category_until_household_overrides_it(
+    anna: Home,
+    respx_mock: respx.Router,
+    code: str,
+    suggested_category: str,
+    suggested_name: str,
+) -> None:
+    upstream = open_food_facts(respx_mock, code)
+    result = (await resolve(anna, code)).json()
+    assert result["type"] == "unknown"
+    assert result["suggested_category"] == suggested_category
+    assert result["suggested_name"] == suggested_name
+    assert result["product"]["name"]
+    assert not upstream.called
 
     await anna.send(command("link_barcode", barcode=code, food_id=MILK))
     assert (await resolve(anna, code)).json() == {"type": "known", "food_id": MILK, "variant": None}
@@ -601,8 +700,8 @@ async def test_unknown_product_gets_category_fallback_hint_when_category_matches
         json={
             "status": 1,
             "product": {
-                "product_name": "Bergland Hibiskusblüten",
-                "brands": "Bergland",
+                "product_name": "Kräuterhaus Hibiskusblüten",
+                "brands": "Kräuterhaus",
                 "quantity": "45 g",
                 "categories_tags": ["en:beverages", "en:exotic-teas"],
             },

@@ -13,6 +13,7 @@ from uuid import UUID
 
 import msgspec
 
+from speis.domain import Category, normalize_variant
 from speis.foods.catalog import built_in_food_id, load_catalog
 
 _UMLAUTS = str.maketrans(
@@ -34,7 +35,14 @@ _UMLAUTS = str.maketrans(
     }
 )
 
-BrandKind = Literal["non_food", "single_food", "store_brand", "multi_food"]
+BrandKind = Literal[
+    "non_food",
+    "single_food",
+    "store_brand",
+    "multi_food",
+    "single_category",
+    "brand_as_food",
+]
 
 
 def _fold(name: str) -> str:
@@ -61,22 +69,34 @@ def _names() -> dict[tuple[str, ...], UUID | None]:
     return index
 
 
+@cache
+def _food_categories() -> dict[UUID, Category]:
+    return {food.id: food.category for food in load_catalog().foods}
+
+
 class Brand(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     aliases: list[str] = msgspec.field(default_factory=list)
     products: dict[str, list[str]] = msgspec.field(default_factory=dict)
     default: str | None = None
+    category: Category | None = None
+    brand_as_food: bool = False
     allow_fallback: bool = True
 
 
 class BrandRule(msgspec.Struct, frozen=True):
+    display_name: str
     products: dict[UUID, list[tuple[str, ...]]]
     default: UUID | None
+    category: Category | None
+    brand_as_food: bool
     allow_fallback: bool
 
 
 class RetailBrand(msgspec.Struct, frozen=True):
     kind: BrandKind
     food_id: UUID | None = None
+    category: Category | None = None
+    display_name: str = ""
 
 
 @cache
@@ -84,20 +104,31 @@ def _curated_brands() -> dict[tuple[str, ...], BrandRule]:
     data = msgspec.yaml.decode(
         Path(__file__).with_name("brands.yaml").read_bytes(), type=dict[str, Brand]
     )
-    keys = {food.key for food in load_catalog().foods}
+    catalog = load_catalog()
+    keys = {food.key for food in catalog.foods}
+    category_keys = {category.key for category in catalog.categories}
     index: dict[tuple[str, ...], BrandRule] = {}
     for name, brand in data.items():
         targets = set(brand.products)
         if brand.default:
             targets.add(brand.default)
-        if not targets or targets - keys:
-            raise ValueError(f"Unknown or missing food for {name}: {targets - keys}")
+        if targets - keys:
+            raise ValueError(f"Unknown food for {name}: {targets - keys}")
+        if brand.category is not None and brand.category not in category_keys:
+            raise ValueError(f"Unknown category for {name}: {brand.category}")
+        if not targets and brand.category is None:
+            raise ValueError(f"Brand {name} must specify products, default, or category")
+        if brand.brand_as_food and brand.category is None:
+            raise ValueError(f"brand_as_food brand {name} must specify category")
         rule = BrandRule(
+            display_name=name,
             products={
                 built_in_food_id(key): [words(label) for label in labels]
                 for key, labels in brand.products.items()
             },
             default=built_in_food_id(brand.default) if brand.default else None,
+            category=brand.category,
+            brand_as_food=brand.brand_as_food,
             allow_fallback=brand.allow_fallback,
         )
         for alias in (name, *brand.aliases):
@@ -110,23 +141,42 @@ def _curated_brands() -> dict[tuple[str, ...], BrandRule]:
 
 @cache
 def _retail_brands() -> dict[tuple[str, ...], RetailBrand]:
-    keys = {food.key for food in load_catalog().foods}
+    catalog = load_catalog()
+    keys = {food.key for food in catalog.foods}
+    category_keys = {category.key for category in catalog.categories}
     index: dict[tuple[str, ...], RetailBrand] = {}
     path = Path(__file__).with_name("retail_brands.tsv")
     with path.open(encoding="utf-8") as file:
         for row in csv.DictReader(file, delimiter="\t"):
-            tokens = words(row["brand"])
+            display_name = row["brand"].strip()
+            tokens = words(display_name)
             if not tokens:
                 continue
             kind = msgspec.convert(row["kind"], type=BrandKind)
             food_key = row["food"].strip()
+            category_key = (row.get("category") or "").strip()
+            food_id: UUID | None = None
+            category: Category | None = None
             if kind == "single_food":
                 if food_key not in keys:
-                    raise ValueError(f"Unknown food {food_key!r} for {row['brand']!r}")
+                    raise ValueError(f"Unknown food {food_key!r} for {display_name!r}")
+                if category_key:
+                    raise ValueError(f"Unexpected category {category_key!r} for {display_name!r}")
                 food_id = built_in_food_id(food_key)
-            else:
-                food_id = None
-            index[tokens] = RetailBrand(kind=kind, food_id=food_id)
+            elif kind in ("single_category", "brand_as_food"):
+                if food_key:
+                    raise ValueError(f"Unexpected food {food_key!r} for {display_name!r}")
+                if category_key not in category_keys:
+                    raise ValueError(f"Unknown category {category_key!r} for {display_name!r}")
+                category = category_key
+            elif food_key or category_key:
+                raise ValueError(f"Unexpected target for {kind} brand {display_name!r}")
+            index[tokens] = RetailBrand(
+                kind=kind,
+                food_id=food_id,
+                category=category,
+                display_name=display_name,
+            )
     return index
 
 
@@ -144,6 +194,30 @@ def _brand_prefix[B](
     for length in range(min(len(tokens), _max_brand_tokens()), 0, -1):
         if (brand := brands.get(tokens[:length])) is not None:
             return brand, tokens[length:]
+    return None
+
+
+def _raw_tokens(name: str) -> tuple[str, list[tuple[str, int]]]:
+    cleaned = unicodedata.normalize("NFC", _NOISE.sub(" ", name))
+    tokens = [(_fold(match.group(0)), match.start()) for match in re.finditer(r"[^\W_]+", cleaned)]
+    return cleaned, tokens
+
+
+def _brand_prefix_raw[B](
+    name: str, brands: dict[tuple[str, ...], B]
+) -> tuple[B, tuple[str, ...], str | None] | None:
+    """Longest brand prefix along with folded remainder tokens and original-case remainder."""
+    cleaned, raw = _raw_tokens(name)
+    folded = tuple(token for token, _ in raw)
+    for length in range(min(len(folded), _max_brand_tokens()), 0, -1):
+        if (brand := brands.get(folded[:length])) is not None:
+            rest_tokens = folded[length:]
+            rest_name = (
+                normalize_variant(cleaned[raw[length][1] :].strip(" -\u2013,·|/:."))
+                if length < len(raw)
+                else None
+            )
+            return brand, rest_tokens, rest_name
     return None
 
 
@@ -196,9 +270,11 @@ _QUALIFIERS = frozenset(
 
 # Foods that frequently appear as flavours or scents on non-produce brands (chips, soda, cosmetics).
 _FLAVOR_KEYS = """
-    apples avocado bananas bell_pepper berries chili cucumber garlic ginger grapes herbs honey
-    kiwi lemons mandarins mango melon onions oranges peaches pears pineapple salt spices
-    strawberries tomatoes
+    apples apricots avocado bananas basil bell_pepper black_pepper blackberries blueberries
+    cherries chili chili_powder cinnamon cucumber curry_powder garlic garlic_powder ginger grapes
+    honey honeydew_melon kiwi lemons limes mandarins mango mint nectarines onions oranges oregano
+    paprika_powder parsley peaches pears pineapple plums raspberries salt strawberries tomatoes
+    watermelon
 """
 _FLAVORS = frozenset(built_in_food_id(key) for key in _FLAVOR_KEYS.split())
 
@@ -217,13 +293,43 @@ _SPICE_MODIFIERS = frozenset(
     """)
 )
 
-_DRYABLE_SPICE_WORDS = frozenset(
-    words("""
-        minze zwiebel zwiebeln knoblauch basilikum petersilie dill schnittlauch chili ingwer paprika
-        koriander majoran thymian rosmarin salbei oregano estragon lorbeer pfeffer zimt nelken
-        safran piment kurkuma muskat kardamom kuemmel kreuzkuemmel anis fenchel vanille
-    """)
-)
+_SPICE_COMPOUND_SUFFIXES = ("gewuerz", "gewuerzmischung", "gewuerzzubereitung")
+
+_SPICE_DISAMBIGUATION_KEYS: dict[tuple[str, ...], str] = {
+    ("zwiebel",): "onion_powder",
+    ("zwiebeln",): "onion_powder",
+    ("knoblauch",): "garlic_powder",
+    ("chili",): "chili_powder",
+    ("paprika",): "paprika_powder",
+    ("koriander",): "coriander_spice",
+    ("pfeffer",): "black_pepper",
+    ("zimt",): "cinnamon",
+    ("nelken",): "cloves",
+    ("safran",): "saffron",
+    ("kurkuma",): "turmeric",
+    ("muskat",): "nutmeg",
+    ("kardamom",): "cardamom",
+    ("kuemmel",): "caraway",
+    ("kreuzkuemmel",): "cumin",
+    ("piment",): "allspice",
+    ("majoran",): "marjoram",
+    ("thymian",): "thyme",
+    ("rosmarin",): "rosemary",
+    ("lorbeer",): "bay_leaves",
+    ("salbei",): "sage",
+    ("oregano",): "oregano",
+    ("estragon",): "tarragon",
+    ("anis",): "star_anise",
+    ("sternanis",): "star_anise",
+    ("vanille",): "vanilla_pod",
+    ("garam", "masala"): "garam_masala",
+    ("ras", "el", "hanout"): "ras_el_hanout",
+    ("bohnenkraut",): "savory",
+    ("wacholder",): "juniper_berries",
+    ("curry",): "curry_powder",
+    ("cayenne",): "cayenne_pepper",
+    ("kraeutersalz",): "herb_salt",
+}
 
 # German adjectives inflect before a noun. Receipt printers often put the bare
 # adjective after it: "Tomaten stueckig" for "stückige Tomaten".
@@ -273,31 +379,61 @@ def _compound_food(word: str, *, allow_flavors: bool) -> UUID | None:
     return None
 
 
-def _spice_from_tokens(tokens: tuple[str, ...]) -> UUID | None:
-    core = tuple(word for word in tokens if word not in _SPICE_MODIFIERS)
-    if not core or core == tokens:
+def _resolve_spice_core(core: tuple[str, ...]) -> UUID | None:
+    if not core:
         return None
-    spices_id = built_in_food_id("spices")
-    if _names().get(core) == spices_id:
-        return spices_id
-    if len(core) == 1 and core[0] in _DRYABLE_SPICE_WORDS:
-        return spices_id
+    names = _names()
+    food_cats = _food_categories()
+    for candidate in (core, tuple(word for word in core if word not in _QUALIFIERS)):
+        if not candidate:
+            continue
+        if (food := names.get(candidate)) is not None and food_cats.get(food) == "spices":
+            return food
+        if (key := _SPICE_DISAMBIGUATION_KEYS.get(candidate)) is not None:
+            return built_in_food_id(key)
     return None
 
 
-def _food_from_tokens(tokens: tuple[str, ...], *, allow_flavors: bool) -> UUID | None:
+def _spice_from_tokens(tokens: tuple[str, ...]) -> tuple[UUID | None, bool]:
+    """Match a spice phrase to an active spice food, or report an unmatched spice hint."""
+    if any(word in _SPICE_MODIFIERS for word in tokens):
+        core = tuple(word for word in tokens if word not in _SPICE_MODIFIERS)
+        return _resolve_spice_core(core), True
+    if len(tokens) == 1 and tokens[0].endswith(_SPICE_COMPOUND_SUFFIXES):
+        return None, True
+    return None, False
+
+
+def _food_from_tokens(
+    tokens: tuple[str, ...],
+    *,
+    allow_flavors: bool,
+    category: Category | None = None,
+) -> UUID | None:
     if not tokens:
         return None
     names = _names()
+    food_cats = _food_categories()
 
     def acceptable(food: UUID | None) -> UUID | None:
-        return food if (allow_flavors or food not in _FLAVORS) else None
+        if food is None:
+            return None
+        if not allow_flavors and food in _FLAVORS:
+            return None
+        if category is not None and food_cats.get(food) != category:
+            return None
+        return food
 
     if (food := acceptable(names.get(tokens))) is not None:
         return food
 
-    if allow_flavors and (spice := _spice_from_tokens(tokens)) is not None:
+    if category == "spices" and (spice := _resolve_spice_core(tokens)) is not None:
         return spice
+
+    if allow_flavors:
+        spice_food, is_spice = _spice_from_tokens(tokens)
+        if is_spice:
+            return acceptable(spice_food)
 
     # Preparation phrases ("TOMATEN STUECKIG", "BIO TOMATEN GESCHAELT", "KAESE GERIEBEN").
     phrase_matches = {
@@ -313,12 +449,16 @@ def _food_from_tokens(tokens: tuple[str, ...], *, allow_flavors: bool) -> UUID |
     if stripped and stripped != tokens:
         if (food := acceptable(names.get(stripped))) is not None:
             return food
-        if allow_flavors and (spice := _spice_from_tokens(stripped)) is not None:
+        if category == "spices" and (spice := _resolve_spice_core(stripped)) is not None:
             return spice
+        if allow_flavors:
+            spice_food, is_spice = _spice_from_tokens(stripped)
+            if is_spice:
+                return acceptable(spice_food)
 
     core = stripped or tokens
     if len(core) == 1:
-        return _compound_food(core[0], allow_flavors=allow_flavors)
+        return acceptable(_compound_food(core[0], allow_flavors=allow_flavors))
 
     # Multi-word product title: check unambiguous 2-word catalog phrases first.
     bigram_matches = {
@@ -340,7 +480,7 @@ def _food_from_tokens(tokens: tuple[str, ...], *, allow_flavors: bool) -> UUID |
     if hits:
         last = names.get((core[-1],)) or _compound_food(core[-1], allow_flavors=False)
         if last and last not in _FLAVORS and hits - _FLAVORS <= {last}:
-            return last
+            return acceptable(last)
     return None
 
 
@@ -376,63 +516,180 @@ def is_non_food_product(name: str, brands: str | None = None) -> bool:
     return kinds == {"non_food"}
 
 
-def _match_curated_brand(brand: BrandRule, variant: tuple[str, ...]) -> UUID | None:
-    exact = _names().get(variant)
-    matches = {
-        food
-        for food, labels in brand.products.items()
-        if food == exact or any(_contains_subseq(variant, label) for label in labels)
-    }
-    if matches:
-        return matches.pop() if len(matches) == 1 else None
-    if brand.default or not brand.allow_fallback:
-        return brand.default
-    return _food_from_tokens(variant, allow_flavors=False)
-
-
 class ProductMatch(msgspec.Struct, frozen=True):
     preferred: UUID | None
     excluded: frozenset[UUID] = frozenset()
+    suggested_category: Category | None = None
+    suggested_name: str | None = None
+    suggested_variant: str | None = None
 
 
-def _brand_match(tokens: tuple[str, ...]) -> ProductMatch | None:
+def _match_single_category(
+    category: Category,
+    rest_tokens: tuple[str, ...],
+    rest_name: str | None,
+    display_name: str,
+) -> ProductMatch:
+    food = _food_from_tokens(rest_tokens, allow_flavors=True, category=category)
+    if food is not None:
+        return ProductMatch(food)
+    return ProductMatch(
+        None,
+        _FLAVORS,
+        suggested_category=category,
+        suggested_name=rest_name or display_name,
+    )
+
+
+def _match_curated_brand(
+    brand: BrandRule, rest_tokens: tuple[str, ...], rest_name: str | None
+) -> tuple[ProductMatch, str]:
+    exact = _names().get(rest_tokens)
+    matches = {
+        food
+        for food, labels in brand.products.items()
+        if food == exact or any(_contains_subseq(rest_tokens, label) for label in labels)
+    }
+    if len(matches) == 1:
+        return ProductMatch(matches.pop()), "curated"
+    if len(matches) > 1:
+        return ProductMatch(None, _FLAVORS), "curated"
+    if brand.brand_as_food:
+        assert brand.category is not None
+        return (
+            ProductMatch(
+                None,
+                _FLAVORS,
+                suggested_category=brand.category,
+                suggested_name=brand.display_name,
+                suggested_variant=rest_name,
+            ),
+            "brand_as_food",
+        )
+    if brand.default:
+        return ProductMatch(brand.default), "curated"
+    if not brand.allow_fallback:
+        return ProductMatch(None, _FLAVORS), "curated"
+    if brand.category is not None:
+        return (
+            _match_single_category(brand.category, rest_tokens, rest_name, brand.display_name),
+            "single_category",
+        )
+    food = _food_from_tokens(rest_tokens, allow_flavors=False)
+    return (ProductMatch(food) if food else ProductMatch(None, _FLAVORS)), "curated"
+
+
+def _token_match(
+    tokens: tuple[str, ...], raw_name: str | None, *, allow_flavors: bool
+) -> ProductMatch:
+    food = _food_from_tokens(tokens, allow_flavors=allow_flavors)
+    if food is not None:
+        return ProductMatch(food)
+    if allow_flavors:
+        spice_food, is_spice = _spice_from_tokens(tokens)
+        if spice_food is not None:
+            return ProductMatch(spice_food)
+        if is_spice:
+            return ProductMatch(
+                None,
+                _FLAVORS,
+                suggested_category="spices",
+                suggested_name=raw_name,
+            )
+    return ProductMatch(None)
+
+
+def _brand_match_with_kind(name: str) -> tuple[ProductMatch, str] | None:
     """An unknown brand allows ordinary search. A known but ambiguous one excludes flavours."""
-    if curated := _brand_prefix(tokens, _curated_brands()):
-        food = _match_curated_brand(*curated)
-    elif retail := _brand_prefix(tokens, _retail_brands()):
-        brand, rest = retail
-        if brand.kind in ("store_brand", "multi_food"):
-            food = _food_from_tokens(rest, allow_flavors=brand.kind == "store_brand")
-        else:
-            food = brand.food_id
-    else:
-        return None
-    return ProductMatch(food) if food else ProductMatch(None, _FLAVORS)
+    if curated := _brand_prefix_raw(name, _curated_brands()):
+        brand, rest_tokens, rest_name = curated
+        return _match_curated_brand(brand, rest_tokens, rest_name)
+    if retail := _brand_prefix_raw(name, _retail_brands()):
+        brand, rest_tokens, rest_name = retail
+        if brand.kind == "single_food":
+            return ProductMatch(brand.food_id), "single_food"
+        if brand.kind == "brand_as_food":
+            assert brand.category is not None
+            return (
+                ProductMatch(
+                    None,
+                    _FLAVORS,
+                    suggested_category=brand.category,
+                    suggested_name=brand.display_name,
+                    suggested_variant=rest_name,
+                ),
+                "brand_as_food",
+            )
+        if brand.kind == "single_category":
+            assert brand.category is not None
+            return (
+                _match_single_category(brand.category, rest_tokens, rest_name, brand.display_name),
+                "single_category",
+            )
+        if brand.kind == "store_brand":
+            matched = _token_match(rest_tokens, rest_name, allow_flavors=True)
+            if matched.preferred is not None or matched.suggested_category is not None:
+                return matched, brand.kind
+            return ProductMatch(None, _FLAVORS), brand.kind
+        food = _food_from_tokens(rest_tokens, allow_flavors=False)
+        return (ProductMatch(food) if food else ProductMatch(None, _FLAVORS)), brand.kind
+    return None
 
 
 def brand_food(name: str) -> UUID | None:
     """Only boost recognized brands in typed search, leaving ordinary prefix matches alone."""
     if is_non_food_product(name):
         return None
-    match = _brand_match(_clean_words(name))
-    return match.preferred if match else None
+    result = _brand_match_with_kind(name)
+    return result[0].preferred if result else None
+
+
+def _resolve_barcode_probes(
+    full_name: str, name: str, brands: str | None
+) -> tuple[ProductMatch, str | None] | None:
+    if is_non_food_product(full_name, brands):
+        return None
+    name_tokens = _clean_words(name)
+    probes = [name]
+    for raw_brand in (brands or "").split(","):
+        brand = raw_brand.strip()
+        if brand and words(brand) != name_tokens:
+            probes.append(f"{brand} {name}".strip())
+    matches = [hit for probe in probes if (hit := _brand_match_with_kind(probe)) is not None]
+    if not matches:
+        clean_name = normalize_variant(_NOISE.sub(" ", name).strip(" -\u2013,·|/:."))
+        return _token_match(name_tokens, clean_name or name or None, allow_flavors=True), None
+    preferred_hits = [(match, kind) for match, kind in matches if match.preferred is not None]
+    foods = {match.preferred for match, _ in preferred_hits}
+    if len(foods) == 1:
+        food_id = foods.pop()
+        kinds = {kind for _, kind in preferred_hits}
+        kind = next(iter(kinds)) if len(kinds) == 1 else "curated"
+        return ProductMatch(food_id), kind
+    if len(foods) > 1:
+        return ProductMatch(None), None
+    category_hits = [
+        (match, kind) for match, kind in matches if match.suggested_category is not None
+    ]
+    agreed = {(m.suggested_category, m.suggested_name) for m, _ in category_hits}
+    if len(agreed) == 1:
+        match, kind = category_hits[0]
+        if any(k == "brand_as_food" for _, k in category_hits):
+            kind = "brand_as_food"
+        return match, kind
+    return ProductMatch(None), None
 
 
 def barcode_match(full_name: str, name: str, brands: str | None) -> ProductMatch | None:
     """Check the printed title for non-food evidence before matching the brand-free variety."""
-    if is_non_food_product(full_name, brands):
-        return None
-    # A barcode may supply several brands separately. Only accept a single agreed food.
-    tokens = _clean_words(name)
-    probes = [tokens]
-    probes.extend(
-        _clean_words(f"{b.strip()} {name}") for b in (brands or "").split(",") if b.strip()
-    )
-    matches = [match for probe in probes if (match := _brand_match(probe))]
-    if not matches:
-        return ProductMatch(_food_from_tokens(tokens, allow_flavors=True))
-    foods = {match.preferred for match in matches if match.preferred}
-    return ProductMatch(foods.pop() if len(foods) == 1 else None)
+    resolved = _resolve_barcode_probes(full_name, name, brands)
+    return resolved[0] if resolved is not None else None
+
+
+def barcode_brand_kind(full_name: str, name: str, brands: str | None) -> str | None:
+    """Kind of brand match for a barcode, used to prioritize brand identity over generic tags."""
+    resolved = _resolve_barcode_probes(full_name, name, brands)
+    return resolved[1] if resolved is not None else None
 
 
 # Till abbreviations seen on Kaufland receipts. The following words identify the food.
@@ -455,10 +712,16 @@ def receipt_match(name: str, store: str | None = None) -> ProductMatch | None:
         prefixes.insert(0, _KAUFLAND_PREFIX)
     for pattern in prefixes:
         if prefix := pattern.match(name):
-            food = _food_from_tokens(_clean_words(name[prefix.end() :]), allow_flavors=True)
-            if food is not None:
-                return ProductMatch(food)
+            stripped_raw = name[prefix.end() :]
+            matched = _token_match(
+                _clean_words(stripped_raw),
+                normalize_variant(_NOISE.sub(" ", stripped_raw).strip(" -\u2013,·|/:.")),
+                allow_flavors=True,
+            )
+            if matched.preferred is not None or matched.suggested_category is not None:
+                return matched
 
-    if match := _brand_match(tokens):
-        return match
-    return ProductMatch(_food_from_tokens(tokens, allow_flavors=True))
+    if result := _brand_match_with_kind(name):
+        return result[0]
+    clean_name = normalize_variant(_NOISE.sub(" ", name).strip(" -\u2013,·|/:."))
+    return _token_match(tokens, clean_name, allow_flavors=True)
