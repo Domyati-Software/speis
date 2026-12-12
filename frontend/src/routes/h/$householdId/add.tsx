@@ -62,7 +62,7 @@ import {
   useWaitingReceipts,
 } from "../../../data/queries";
 import { Icon } from "../../../ui/Icon";
-import type { DateKind, FoodChoice, IsoDate, ShoppingItem } from "../../../ui/model";
+import type { Category, DateKind, FoodChoice, IsoDate, ShoppingItem } from "../../../ui/model";
 import {
   PrimaryButton,
   Tile,
@@ -122,6 +122,8 @@ type Page =
       barcode: string | null;
       name: string;
       units: number;
+      category?: Category | null;
+      variant?: string | null;
       shoppingItem?: ShoppingItem;
     }
   | { kind: "quick" };
@@ -189,7 +191,13 @@ function Unpack() {
   const modalOpen = overlay !== null || state.sheet.kind === "unknown";
   const newProduct =
     state.sheet.kind === "unknown"
-      ? { barcode: state.sheet.barcode, name: state.sheet.productName ?? "", units: 1 }
+      ? {
+          barcode: state.sheet.barcode,
+          name: state.sheet.suggestedName ?? state.sheet.productName ?? "",
+          units: 1,
+          category: state.sheet.suggestedCategory ?? null,
+          variant: state.sheet.suggestedVariant ?? null,
+        }
       : overlay?.kind === "new"
         ? overlay
         : null;
@@ -454,6 +462,7 @@ function Unpack() {
   const addNewProduct = (product: NewProductAdd) => {
     const { food, location, expiry } = product;
     const barcode = newProduct?.barcode;
+    const variant = newProduct?.variant;
     const shoppingItem =
       newProduct && "shoppingItem" in newProduct ? newProduct.shoppingItem : undefined;
     const open = stateRef.current.sheet;
@@ -464,6 +473,7 @@ function Unpack() {
       units: newProduct?.units ?? 1,
       location,
       ...(barcode ? { barcode } : {}),
+      ...(variant ? { variant } : {}),
       ...(expiry ? { expiry: { ...expiry, estimated: false } } : {}),
       ...(shoppingItem ? { shoppingItem } : {}),
       before: creationCommands(product),
@@ -830,6 +840,7 @@ function Unpack() {
           householdId={householdId}
           barcode={newProduct.barcode}
           initialName={newProduct.name}
+          initialCategory={newProduct.category ?? null}
           locations={household.locations}
           onBack={() => {
             if (stateRef.current.sheet.kind === "unknown") step({ type: "discard" });

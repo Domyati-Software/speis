@@ -25,21 +25,37 @@ def test_default_brand_rebuild_matches_the_shipped_table(tmp_path: Path) -> None
 
 
 def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
-    catalog_keys = {food.key for food in load_catalog().foods}
+    catalog = load_catalog()
+    catalog_keys = {food.key for food in catalog.foods}
+    category_keys = {category.key for category in catalog.categories}
     text = files("speis.foods").joinpath("retail_brands.tsv").read_text(encoding="utf-8")
     rows = list(csv.DictReader(text.splitlines(), delimiter="\t"))
 
     kinds = {row["kind"] for row in rows}
-    assert kinds == {"non_food", "single_food", "store_brand", "multi_food"}
+    assert kinds == {
+        "non_food",
+        "single_food",
+        "store_brand",
+        "multi_food",
+        "single_category",
+        "brand_as_food",
+    }
     assert sum(row["kind"] == "non_food" for row in rows) >= 300
-    assert sum(row["kind"] == "single_food" for row in rows) >= 500
+    assert sum(row["kind"] == "single_food" for row in rows) >= 450
     assert sum(row["kind"] == "store_brand" for row in rows) >= 50
+    assert sum(row["kind"] == "brand_as_food" for row in rows) >= 50
+    assert sum(row["kind"] == "single_category" for row in rows) >= 50
 
     for row in rows:
         if row["kind"] == "single_food":
             assert row["food"] in catalog_keys
+            assert row["category"] == ""
+        elif row["kind"] in ("single_category", "brand_as_food"):
+            assert row["food"] == ""
+            assert row["category"] in category_keys
         else:
             assert row["food"] == ""
+            assert row["category"] == ""
 
 
 @pytest.mark.parametrize(
@@ -59,15 +75,17 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Chio Paprika", "crisps"),
         ("Funny-frisch Paprika", "crisps"),
         ("Lay's Salz", "crisps"),
-        ("Capri-Sun Orange", "juice"),
-        ("Granini Orange", "juice"),
-        ("Granini Apfel", "juice"),
-        ("Bizzl Orange", "soft_drinks"),
-        ("Bizzl Zitrone", "soft_drinks"),
-        ("Bionade Zitrone", "soft_drinks"),
-        ("Red Bull Wassermelone", "soft_drinks"),
-        ("Monster Mango", "soft_drinks"),
-        ("Fanta Exotic", "soft_drinks"),
+        ("Capri-Sun Orange", "orange_juice"),
+        ("Granini Orange", "orange_juice"),
+        ("Granini Apfel", "apple_juice"),
+        ("Bionade Zitrone", "bionade"),
+        ("Red Bull Wassermelone", "red_bull"),
+        ("Monster Mango", "monster_energy"),
+        ("Fanta Exotic", "fanta"),
+        ("Coca-Cola Zero", "coca_cola"),
+        ("Pepsi Max", "pepsi"),
+        ("Sprite", "sprite"),
+        ("Paulaner Spezi Zero", "paulaner_spezi"),
         ("Veltins Zitrone", "beer"),
         ("Krombacher Zitrone", "beer"),
         ("Beck's Zitrone", "beer"),
@@ -75,7 +93,15 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Dallmayr Classic", "coffee"),
         ("Bonne Maman Aprikose", "jam"),
         ("Bonne Maman Biscuits Kokosnuss", "biscuits"),
-        ("Teekanne Heiße Liebe", "tea"),
+        ("Teekanne Pfefferminze", "peppermint_tea"),
+        ("Ostmann Kardamom", "cardamom"),
+        ("Ostmann Nelken ganz", "cloves"),
+        ("Zwiebel Granuliert", "onion_powder"),
+        ("Safran gemahlen", "saffron"),
+        ("Garam Masala Gewürzmischung", "garam_masala"),
+        ("FALA OMA'S HEFE", "fresh_yeast"),
+        ("Flying Goose Sriracha", "hot_sauce"),
+        ("Alpro Mandeldrink", "almond_milk"),
         # Multi-food brands with product clues and safe fallthrough
         ("Kinder Riegel", "chocolate"),
         ("Kinder Country", "chocolate"),
@@ -83,9 +109,10 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Barilla Spaghetti No. 5", "spaghetti"),
         ("Barilla Penne Rigate", "pasta"),
         ("Barilla Fusilli Pasta Nr.98", "pasta"),
-        ("Iglo Erbsen", "frozen_vegetables"),
+        ("Iglo Erbsen", "frozen_peas"),
         ("Iglo Spinat", "frozen_spinach"),
         ("Iglo Filegro", "fish_fillet"),
+        ("Iglo Schlemmerf.", "fish_bake"),
         ("Dr. Oetker Pudding", "pudding"),
         ("Ovomaltine Crunchy Cream 380g", "chocolate_spread"),
         ("Ovomaltine Crunchy Biscuit", "biscuits"),
@@ -105,15 +132,15 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Milbona Gouda", "gouda"),
         ("Alnatura Bauernhof Nudeln", "pasta"),
         ("Cucina Mozzarella Classic", "mozzarella"),
-        ("Chef select Feldsalat Mix", "salad"),
+        ("Chef select Feldsalat Mix", "lambs_lettuce"),
         ("Berchtesgadener Land Butter 250g", "butter"),
         ("K-CLASSIC Zucker 1kg", "sugar"),
         # Short German compound head nouns
-        ("APFELSAFT", "juice"),
+        ("APFELSAFT", "apple_juice"),
         ("ROGGENMEHL", "flour"),
         ("WEIZENBIER", "beer"),
-        ("SONNENBLUMENÖL", "oil"),
-        ("PFEFFERMINZTEE", "tea"),
+        ("SONNENBLUMENÖL", "sunflower_oil"),
+        ("PFEFFERMINZTEE", "peppermint_tea"),
         ("JA! MARKENBUTTER", "butter"),
         ("JA DOPPELKEKS", "biscuits"),
     ],
@@ -122,6 +149,41 @@ def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
     assert not is_non_food_product(name)
     assert receipt_match(name) == ProductMatch(built_in_food_id(expected))
     assert barcode_match(name, name, None) == ProductMatch(built_in_food_id(expected))
+
+
+@pytest.mark.parametrize(
+    ("name", "expected_category", "expected_name", "expected_variant"),
+    [
+        ("Bizzl Orange", "drinks", "Bizzl", "Orange"),
+        ("Bizzl Zitrone", "drinks", "Bizzl", "Zitrone"),
+        ("Deit Tropische Früchte", "drinks", "Deit", "Tropische Früchte"),
+        ("Crazy Wolf", "drinks", "Crazy Wolf", None),
+        ("Ricola Kräuter", "sweets", "Ricola", "Kräuter"),
+        ("Tic Tac", "sweets", "Tic Tac", None),
+        ("Fisherman's Friend", "sweets", "Fisherman's Friend", None),
+        ("Snickers", "sweets", "Snickers", None),
+        ("Twix", "sweets", "Twix", None),
+        ("Duplo", "sweets", "Duplo", None),
+        ("Teekanne Heiße Liebe", "coffee_tea", "Heiße Liebe", None),
+        ("Ostmann Sumach", "spices", "Sumach", None),
+        ("Capri-Sun Fairy Drink", "drinks", "Fairy Drink", None),
+        ("Pizzagewürz", "spices", "Pizzagewürz", None),
+        ("Minze geschnitten", "spices", "Minze geschnitten", None),
+    ],
+)
+def test_brand_identity_and_single_category_fallbacks(
+    name: str,
+    expected_category: str,
+    expected_name: str,
+    expected_variant: str | None,
+) -> None:
+    assert not is_non_food_product(name)
+    for match in (receipt_match(name), barcode_match(name, name, None)):
+        assert match is not None
+        assert match.preferred is None
+        assert match.suggested_category == expected_category
+        assert match.suggested_name == expected_name
+        assert match.suggested_variant == expected_variant
 
 
 @pytest.mark.parametrize(
@@ -194,7 +256,9 @@ def test_multi_food_brands_do_not_match_bare_flavors_or_unknown_packs(name: str)
 
 def test_kaufland_till_prefixes() -> None:
     assert receipt_match("KLC ZUCKER 1KG", "kaufland") == ProductMatch(built_in_food_id("sugar"))
-    assert receipt_match("KLC FRITTIERÖL", "kaufland") == ProductMatch(built_in_food_id("oil"))
+    assert receipt_match("KLC FRITTIERÖL", "kaufland") == ProductMatch(
+        built_in_food_id("frying_oil")
+    )
     assert receipt_match("KLC GEMÜSEMAIS", "kaufland") == ProductMatch(built_in_food_id("corn_can"))
     assert receipt_match("KLC ZUCKER 1KG", "other") == ProductMatch(built_in_food_id("sugar"))
     assert receipt_match("KLC ALU GRILLSCHAL", "kaufland") is None
@@ -209,6 +273,7 @@ async def test_typed_search_understands_branded_product_titles(make_user: MakeUs
         ("Milka Alpenmilch", "chocolate"),
         ("Barilla Pasta Nudeln Girandole No 34", "pasta"),
         ("Pringles Paprika", "crisps"),
+        ("Coca-Cola Zero", "coca_cola"),
     ]:
         response = await client.get(
             f"/api/households/{household_id}/foods/search", params={"q": query}

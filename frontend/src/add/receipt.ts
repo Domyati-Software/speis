@@ -6,7 +6,16 @@ import {
   type FoodCreation,
 } from "../data/commands";
 import type { Command } from "../data/speis";
-import type { DateKind, FoodChoice, IsoDate, Location, Missing, Receipt } from "../ui/model";
+import type {
+  DateKind,
+  FoodChoice,
+  IsoDate,
+  Location,
+  Missing,
+  Receipt,
+  UnknownHint,
+} from "../ui/model";
+import { namedExactly } from "../ui/model";
 import {
   commit,
   type Draft,
@@ -18,6 +27,15 @@ import {
   type SessionEntry,
   type UnpackContext,
 } from "./unpack";
+
+/** Reuse the same food for different flavours, including foods queued on this receipt. */
+export function hintedFood(
+  foods: readonly FoodChoice[],
+  name: string,
+  category: FoodChoice["category"],
+): FoodChoice | undefined {
+  return foods.find((food) => food.category === category && namedExactly(food.names, name));
+}
 
 /** What a receipt text stands for: a food with its variety, or not food (`foodId` null). */
 type Choice = { foodId: FoodChoice["id"] | null; variant: string | null };
@@ -39,7 +57,7 @@ export type ReceiptRow = {
   unitPriceCents?: number | null;
   line:
     | { kind: "food"; draft: Draft; checked: boolean; suggested: boolean }
-    | { kind: "needs_food" }
+    | ({ kind: "needs_food" } & UnknownHint)
     | { kind: "not_food" };
 };
 
@@ -61,6 +79,7 @@ export type ReceiptEvent =
       type: "pick";
       index: number;
       food: FoodChoice;
+      variant?: string | null;
       create?: CreateFoodCommand;
       createCategory?: CreateCategoryCommand;
       location?: Location;
@@ -83,7 +102,18 @@ export function receiptReview(
   const rows = items.map(({ text, name, units, match, unitPriceCents }): ReceiptRow => {
     const price = unitPriceCents == null ? {} : { unitPriceCents };
     if (match.kind === "unknown") {
-      return { text, name, units, ...price, line: { kind: "needs_food" } };
+      return {
+        text,
+        name,
+        units,
+        ...price,
+        line: {
+          kind: "needs_food",
+          suggestedCategory: match.suggestedCategory ?? null,
+          suggestedName: match.suggestedName ?? null,
+          suggestedVariant: match.suggestedVariant ?? null,
+        },
+      };
     }
     if (match.kind === "not_food") {
       if (text !== null) linked.set(text, NOT_FOOD);
@@ -151,11 +181,14 @@ export function receipt(
             units: row.units,
             receiptText: row.text,
             unitPriceCents: row.unitPriceCents ?? null,
-            variant: keptVariant(
-              row.line.kind === "food" ? row.line.draft : null,
-              event.food,
-              printedProduct(row),
-            ),
+            variant:
+              event.variant !== undefined
+                ? (event.variant ?? "")
+                : keptVariant(
+                    row.line.kind === "food" ? row.line.draft : null,
+                    event.food,
+                    printedProduct(row),
+                  ),
             ...(event.location ? { location: event.location } : {}),
           });
           if (event.expiry) {

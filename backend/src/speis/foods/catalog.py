@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from functools import cache
 from pathlib import Path
 from uuid import UUID, uuid5
@@ -30,6 +31,7 @@ class CatalogCategory(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     shelf_life_days: ShelfLife
     date_kind: DateKind = "best_before"
     avg_price_cents: int = 200
+    off_categories: list[str] = msgspec.field(default_factory=list)
 
 
 class CatalogFood(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
@@ -109,6 +111,35 @@ def catalog_shelf_life(food_days: dict[str, int], category: Category, kind: str)
         return food_days.get(kind)
     defaults = built_in_categories().get(category)
     return getattr(defaults.shelf_life_days, kind, None) if defaults else None
+
+
+@cache
+def active_catalog_keys() -> frozenset[str]:
+    return frozenset(food.key for food in load_catalog().foods)
+
+
+def match_category_tags(
+    tags: Sequence[str],
+    categories: Sequence[CatalogCategory] | None = None,
+) -> Category | None:
+    """The most specific catalog category whose `off_categories` appear in `tags`."""
+    if not tags:
+        return None
+    position = {tag: i for i, tag in enumerate(tags)}
+    catalog_categories = load_catalog().categories if categories is None else categories
+    best = min(
+        (
+            (
+                -max(position[tag] for tag in category.off_categories if tag in position),
+                i,
+                category.key,
+            )
+            for i, category in enumerate(catalog_categories)
+            if any(tag in position for tag in category.off_categories)
+        ),
+        default=None,
+    )
+    return best[2] if best is not None else None
 
 
 @cache

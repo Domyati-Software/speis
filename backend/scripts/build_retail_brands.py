@@ -3,11 +3,13 @@
 Run from the backend directory:
     uv run python scripts/build_retail_brands.py
 
-Produces `src/speis/foods/retail_brands.tsv` with columns `brand`, `kind`, `food`:
+Produces `src/speis/foods/retail_brands.tsv` with columns `brand`, `kind`, `food`, `category`:
 - `non_food`: brands whose retail evidence is purely non-food (cosmetics, cleaning, household)
 - `single_food`: brands whose products map with high purity to one Speis catalog food
 - `store_brand`: supermarket/organic/dairy private labels spanning food aisles (including produce)
 - `multi_food`: food manufacturer brands spanning multiple foods (product-noun matching only)
+- `single_category`: brands whose products fall with high purity in one food category
+- `brand_as_food`: distinct drink/sweets/snack brands that preserve their own brand identity
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from speis.barcodes.rules import OffFood, match_categories
-from speis.foods.catalog import load_catalog
+from speis.foods.catalog import load_catalog, match_category_tags
 from speis.foods.product_names import is_non_food_title, words
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -233,7 +235,23 @@ EXTRA_NONFOOD_BRANDS = (
 )
 
 
-type BrandRow = tuple[str, str, str]
+CATEGORY_BRAND_KINDS: dict[str, str] = {
+    "drinks": "brand_as_food",
+    "sweets": "brand_as_food",
+    "snacks": "brand_as_food",
+    "spices": "single_category",
+    "coffee_tea": "single_category",
+    "plant_protein": "single_category",
+    "nuts_dried_fruit": "single_category",
+    "fresh_herbs": "single_category",
+    "alcohol": "single_category",
+    "canned": "single_category",
+    "spreads": "single_category",
+    "sauces": "single_category",
+    "cold_cuts": "single_category",
+}
+
+type BrandRow = tuple[str, str, str, str]
 
 
 @dataclass
@@ -243,36 +261,48 @@ class Evidence:
     categorized: int = 0
     non_food: int = 0
     foods: Counter[str] = field(default_factory=Counter)
+    categories: Counter[str] = field(default_factory=Counter)
     aisles: set[str] = field(default_factory=set)
     titles: list[str] = field(default_factory=list)
 
     def classify(self) -> BrandRow | None:
         matched = self.foods.total()
+        cat_matched = self.categories.total()
         food_aisle = bool(self.aisles & FOOD_AISLES)
         non_food_aisle = bool(self.aisles & NONFOOD_AISLES)
 
-        if not food_aisle and "Tierbedarf" not in self.aisles and matched <= 1:
+        if not food_aisle and "Tierbedarf" not in self.aisles and cat_matched <= 1:
             # General merchandise alone could just be a licensed character.
             strong = self.aisles & {"Drogerie & Kosmetik", "Küche & Haushalt"}
             titles = sum(map(is_non_food_title, self.titles))
             if non_food_aisle and (strong or titles):
-                return self.name, "non_food", ""
+                return self.name, "non_food", "", ""
             mostly_titles = len(self.titles) >= 2 and titles / len(self.titles) >= 0.7
             mostly_barcodes = self.barcodes >= 2 and self.non_food / self.barcodes >= 0.6
             if not matched and (mostly_titles or mostly_barcodes):
-                return self.name, "non_food", ""
+                return self.name, "non_food", "", ""
 
-        if not food_aisle and (non_food_aisle or matched < 3):
+        if not food_aisle and (non_food_aisle or cat_matched < 3):
             return None
         if matched >= 3 and (not non_food_aisle or matched >= 10):
             # Untagged regional products do not count against category coverage.
             food, count = self.foods.most_common(1)[0]
             minimum = 3 if matched == 3 and self.categorized <= 4 else 4
-            if food in {"veggie_spread", "ready_meal", "canned_food"}:
+            if food in {"veggie_spread", "ready_meal"}:
                 minimum = 8
             if count >= minimum and count / matched >= 0.88 and matched / self.categorized >= 0.45:
-                return self.name, "single_food", food
-        return self.name, "multi_food", ""
+                return self.name, "single_food", food, ""
+        if cat_matched >= 3 and (not non_food_aisle or cat_matched >= 10):
+            category, count = self.categories.most_common(1)[0]
+            minimum = 3 if cat_matched == 3 and self.categorized <= 4 else 4
+            if (
+                category in CATEGORY_BRAND_KINDS
+                and count >= minimum
+                and count / cat_matched >= 0.88
+                and cat_matched / self.categorized >= 0.45
+            ):
+                return self.name, CATEGORY_BRAND_KINDS[category], "", category
+        return self.name, "multi_food", "", ""
 
 
 def brand_key(name: str) -> tuple[str, ...]:
@@ -287,8 +317,10 @@ def build_brand_table(
     rewe_path: Path | None,
     kaufland_path: Path | None,
 ) -> list[BrandRow]:
-    foods = load_catalog().foods
+    catalog = load_catalog()
+    foods = catalog.foods
     by_id = {food.id: food.key for food in foods}
+    cat_by_id = {food.id: food.category for food in foods}
     off_foods = [OffFood(f.id, f.off_categories, f.off_name_words) for f in foods]
     food_names = {words(n) for f in foods for n in (f.name.de, f.name.en, *f.aliases)}
     brands: dict[tuple[str, ...], Evidence] = {}
@@ -301,6 +333,15 @@ def build_brand_table(
             title = " ".join(filter(None, (name, de, en)))
             non_food = not NONFOOD_OFF_CATS.isdisjoint(tags) or is_non_food_title(title)
             matches = [] if non_food else match_categories(tags, de or name, off_foods)
+            cat = (
+                None
+                if non_food
+                else (
+                    cat_by_id[matches[0]]
+                    if matches
+                    else match_category_tags(tags, catalog.categories)
+                )
+            )
             for raw in brand.split(","):
                 label = raw.strip()
                 if not (key := brand_key(label)):
@@ -311,8 +352,11 @@ def build_brand_table(
                     evidence.categorized += 1
                 if non_food:
                     evidence.non_food += 1
-                elif matches:
-                    evidence.foods[by_id[matches[0]]] += 1
+                else:
+                    if matches:
+                        evidence.foods[by_id[matches[0]]] += 1
+                    if cat is not None:
+                        evidence.categories[cat] += 1
 
     observed = set()
     if rewe_path:
@@ -333,10 +377,10 @@ def build_brand_table(
                 brands.setdefault(key, Evidence(name)).titles.extend(titles)
 
     entries: dict[tuple[str, ...], BrandRow] = {
-        words(name): (name, "store_brand", "") for name in STORE_BRANDS
+        words(name): (name, "store_brand", "", "") for name in STORE_BRANDS
     }
     for name in EXTRA_NONFOOD_BRANDS:
-        entries.setdefault(words(name), (name, "non_food", ""))
+        entries.setdefault(words(name), (name, "non_food", "", ""))
 
     store_roots = {"aldi", "lidl", "rewe", "edeka", "penny", "netto", "kaufland", "globus"}
     for key, evidence in brands.items():
@@ -352,7 +396,12 @@ def build_brand_table(
         for archived in csv.DictReader(file, delimiter="\t"):
             key = words(archived["brand"])
             if key not in observed and key not in food_names:
-                entries[key] = (archived["brand"], archived["kind"], archived["food"])
+                entries[key] = (
+                    archived["brand"],
+                    archived["kind"],
+                    archived["food"],
+                    archived.get("category", ""),
+                )
 
     return sorted(entries.values(), key=lambda r: (r[1], r[0].casefold(), r[0]))
 
@@ -368,10 +417,10 @@ def main() -> None:
     rows = build_brand_table(args.barcodes, args.rewe, args.kaufland)
     with args.output.open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file, delimiter="\t", lineterminator="\n")
-        writer.writerow(("brand", "kind", "food"))
+        writer.writerow(("brand", "kind", "food", "category"))
         writer.writerows(rows)
 
-    counts = Counter(kind for _, kind, _ in rows)
+    counts = Counter(kind for _, kind, _, _ in rows)
     print(f"Wrote {len(rows)} brands to {args.output}: {dict(sorted(counts.items()))}")
 
 

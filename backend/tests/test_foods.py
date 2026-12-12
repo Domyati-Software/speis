@@ -150,7 +150,7 @@ async def test_the_catalog_asks_for_the_variety_of_spices_and_tea(make_user: Mak
     body = await catalog(await make_user("Anna"))
 
     asking = {food["key"] for food in body["foods"] if food["needs_variant"]}
-    assert asking == {"spices", "tea"}
+    assert asking == set()
 
 
 async def test_catalog_sync_reclassifies_existing_flammkuchen_dough(
@@ -161,11 +161,11 @@ async def test_catalog_sync_reclassifies_existing_flammkuchen_dough(
     engine = create_async_engine(settings.database_url)
     async with engine.begin() as connection:
         await connection.execute(
-            text("update foods set category = 'frozen', name_de = 'Blätterteig' where id = :id"),
+            text("update foods set category = 'frozen', name_de = 'Frischer Teig' where id = :id"),
             {"id": food_id},
         )
     await engine.dispose()
-    add = home.add(food_id, variant="Frischer Flammkuchenteig")
+    add = home.add(food_id)
     assert (await home.send(add))[0]["status"] == "applied"
     before = await home.lots()
 
@@ -174,13 +174,16 @@ async def test_catalog_sync_reclassifies_existing_flammkuchen_dough(
     assert await home.lots() == before
     body = await catalog(home.client)
     dough = next(food for food in body["foods"] if food["id"] == food_id)
+    flammkuchen = next(food for food in body["foods"] if food["key"] == "flammkuchen_dough")
     group = next(
         category for category in body["categories"] if category["key"] == dough["category"]
     )
-    assert dough["name"] == {"de": "Frischer Teig", "en": "Fresh dough"}
+    assert dough["name"] == {"de": "Blätterteig", "en": "Puff pastry"}
+    assert dough["variants"] == []
+    assert flammkuchen["category"] == "fresh_pasta"
+    assert flammkuchen["name"] == {"de": "Flammkuchenteig", "en": "Flammkuchen dough"}
     assert group["key"] == "fresh_pasta"
     assert group["name"]["en"] == "Fresh pasta & dough"
-    assert "Flammkuchenteig" in dough["variants"]
 
 
 async def test_a_new_household_sees_the_starter_set(make_user: MakeUser) -> None:
@@ -211,11 +214,20 @@ async def test_a_new_household_sees_the_starter_set(make_user: MakeUser) -> None
         ("Gorgonzola", "blue_cheese"),
         ("MEERSALZSCHINKEN", "ham"),
         ("Meersalz", "salt"),
-        ("BERT.GRILL OLIVEN.", "oil"),
+        ("BERT.GRILL OLIVEN.", "olive_oil"),
         ("SUPREMA CALABRESE", "frozen_pizza"),
         ("Oliven", "olives"),
-        ("Frischer Flammkuchenteig", "puff_pastry"),
+        ("Frischer Flammkuchenteig", "flammkuchen_dough"),
         ("Blätterteig", "puff_pastry"),
+        ("Pfeffer", "black_pepper"),
+        ("Zimt", "cinnamon"),
+        ("Coca-Cola", "coca_cola"),
+        ("Pepsi", "pepsi"),
+        ("Fanta", "fanta"),
+        ("Hefe", "fresh_yeast"),
+        ("Kichererbsen", "chickpeas"),
+        ("Heidelbeeren", "blueberries"),
+        ("Sriracha", "hot_sauce"),
     ],
 )
 async def test_search_finds_both_languages_and_spellings(
@@ -338,3 +350,38 @@ async def test_concurrent_category_creations_resolve_in_the_same_batch(make_user
     assert len(keys) == 1
     by_id = {food["id"]: food for food in body["foods"]}
     assert all(by_id[food_id]["category"] == keys[0] for food_id in ids)
+
+
+@pytest.mark.parametrize("reference", ["add", "link_barcode", "link_receipt_text"])
+async def test_retired_built_in_food_is_hidden_unless_household_references_it(
+    make_user: MakeUser, settings: Settings, reference: str
+) -> None:
+    retired_id = str(built_in_food_id("retired_umbrella"))
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "insert into foods (id, key, household_id, name_de, name_en, short_de, short_en,"
+                " aliases, category, location_kind, shelf_life_days, date_kind, off_categories)"
+                " values (:id, 'retired_umbrella', null, 'Alt', 'Old', 'Al', 'Ol', '{}', 'spices',"
+                " 'pantry', '{}', 'best_before', '{}')"
+            ),
+            {"id": retired_id},
+        )
+    await engine.dispose()
+
+    anna = await Home.of(await make_user("Anna"))
+    ben = await Home.of(await make_user("Ben"))
+
+    assert retired_id not in {f["id"] for f in (await catalog(anna.client))["foods"]}
+    assert retired_id not in {f["id"] for f in (await catalog(ben.client))["foods"]}
+
+    action = {
+        "add": anna.add(retired_id, location_id=anna.pantry),
+        "link_barcode": command("link_barcode", barcode="4006381333931", food_id=retired_id),
+        "link_receipt_text": command("link_receipt_text", text="ALT", food_id=retired_id),
+    }[reference]
+    assert (await anna.send(action))[0]["status"] == "applied"
+
+    assert retired_id in {f["id"] for f in (await catalog(anna.client))["foods"]}
+    assert retired_id not in {f["id"] for f in (await catalog(ben.client))["foods"]}
