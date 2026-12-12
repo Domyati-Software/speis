@@ -2,15 +2,10 @@ import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { localDate } from "../../../../data/map";
-import { useCategoryName, useFoods, useHousehold, useImpact } from "../../../../data/queries";
+import { useFoods, useHousehold, useImpact } from "../../../../data/queries";
 import { ROW } from "../../../../household/parts";
 import { Icon } from "../../../../ui/Icon";
-import {
-  formatGrams,
-  formatLiters,
-  formatMoney,
-  formatWastedMoney,
-} from "../../../../ui/impactFormat";
+import { formatMoney, formatWastedMoney } from "../../../../ui/impactFormat";
 import { type FoodChoice, formatDate, type IsoDate, shortNames } from "../../../../ui/model";
 import {
   Avatar,
@@ -45,7 +40,6 @@ function ImpactPage() {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const language = useLanguage();
-  const categoryName = useCategoryName(householdId);
 
   const [range, setRange] = useState<ImpactRange>("month");
   const [selectedMonthIdx, setSelectedMonthIdx] = useState<number>(5);
@@ -144,22 +138,12 @@ function ImpactPage() {
 
             {impact.rescued_items > 0 ? (
               <>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="rounded-2xl bg-white/10 p-3">
-                    <div className="text-[24px] font-extrabold leading-none tabular-nums">
-                      {formatMoney(impact.rescued_cents, impact.currency, language, hasEstimates)}
-                    </div>
-                    <div className="mt-1 text-xs font-bold text-[#cfe3d5]">
-                      {t("flows.impact.saved")}
-                    </div>
+                <div>
+                  <div className="text-[28px] font-extrabold leading-tight tabular-nums">
+                    {formatMoney(impact.rescued_cents, impact.currency, language, hasEstimates)}
                   </div>
-                  <div className="rounded-2xl bg-white/10 p-3">
-                    <div className="text-[24px] font-extrabold leading-none tabular-nums">
-                      {formatGrams(impact.weight_saved_g, language, true)}
-                    </div>
-                    <div className="mt-1 text-xs font-bold text-[#cfe3d5]">
-                      {t("flows.impact.envFood")}
-                    </div>
+                  <div className="mt-1 text-xs font-bold text-[#cfe3d5]">
+                    {t("flows.impact.saved")}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#e2ece3]">
@@ -298,40 +282,6 @@ function ImpactPage() {
             </section>
           )}
 
-          {impact.co2e_saved_g > 0 && (
-            <section className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
-              <SectionTitle>{t("flows.impact.envTitle")}</SectionTitle>
-              <p className="m-0 text-sm text-ink-2">{t("flows.impact.envNote")}</p>
-              <dl className="m-0 divide-y divide-line text-sm">
-                {[
-                  [t("flows.impact.envFood"), formatGrams(impact.weight_saved_g, language)],
-                  [t("flows.impact.envCo2"), formatGrams(impact.co2e_saved_g, language)],
-                  [t("flows.impact.envWater"), formatLiters(impact.water_saved_l, language)],
-                ].map(([label, value]) => (
-                  <div key={label} className="flex items-baseline justify-between gap-3 py-2">
-                    <dt className="text-ink-2">{label}</dt>
-                    <dd className="m-0 font-bold tabular-nums">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-              {impact.categories.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  <div className="text-xs font-bold text-ink-2">
-                    {t("flows.impact.envCategories")}
-                  </div>
-                  {impact.categories.map((cat) => (
-                    <div key={cat.category} className="flex justify-between gap-2 text-sm">
-                      <span>{categoryName(cat.category)}</span>
-                      <span className="tabular-nums text-ink-2">
-                        {formatGrams(cat.co2e_g, language)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
-
           {impact.biggest_saves.length > 0 && (
             <section className="flex flex-col gap-1.5">
               <SectionTitle>{t("flows.impact.biggestSaves")}</SectionTitle>
@@ -354,7 +304,6 @@ function ImpactPage() {
                           {formatMoney(save.value_cents, impact.currency, language, !save.exact)}
                         </span>
                         <span className="block whitespace-nowrap text-[11px] font-bold text-ink-2">
-                          {formatGrams(save.co2e_g, language)} CO₂e ·{" "}
                           {save.exact ? t("flows.impact.exactTag") : t("flows.impact.estTag")}
                         </span>
                       </span>
@@ -473,7 +422,6 @@ function ImpactPage() {
                 [
                   ["rule1Title", "rule1Body"],
                   ["rule2Title", "rule2Body"],
-                  ["rule3Title", "rule3Body"],
                 ] as const
               ).map(([titleKey, bodyKey]) => (
                 <div key={titleKey} className="rounded-2xl bg-canvas p-3">

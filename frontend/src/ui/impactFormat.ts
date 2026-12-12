@@ -25,21 +25,3 @@ export function formatWastedMoney(
   const formatted = formatMoney(cents, currency, language, false);
   return estimated ? `~−${formatted}` : `−${formatted}`;
 }
-
-export function formatGrams(grams: number, language: Language, estimated = true): string {
-  const locale = language === "de" ? "de-DE" : "en-US";
-  const prefix = estimated ? "~" : "";
-  if (grams >= 1000) {
-    const kg = new Intl.NumberFormat(locale, {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    }).format(grams / 1000);
-    return `${prefix}${kg} kg`;
-  }
-  return `${prefix}${Math.round(grams)} g`;
-}
-
-export function formatLiters(liters: number, language: Language): string {
-  const locale = language === "de" ? "de-DE" : "en-US";
-  return `~${new Intl.NumberFormat(locale).format(Math.round(liters))} L`;
-}

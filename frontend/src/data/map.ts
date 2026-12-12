@@ -98,12 +98,10 @@ export function toHousehold(
     rescuedThisWeek: stats?.rescued_this_week ?? 0,
     impactThisMonth: {
       savedCents: stats?.rescued_cents_this_month ?? 0,
-      co2eSavedG: stats?.co2e_saved_g_this_month ?? 0,
       currency: stats?.currency ?? "EUR",
     },
     impactLastMonth: {
       savedCents: stats?.rescued_cents_last_month ?? 0,
-      co2eSavedG: stats?.co2e_saved_g_last_month ?? 0,
       currency: stats?.currency ?? "EUR",
     },
     getsReceiptMail: detail.receipt_mail_at != null,

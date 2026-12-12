@@ -18,7 +18,7 @@ import { Reminder } from "../../../../household/Reminder";
 import { GuessMark } from "../../../../ui/FixSheet";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
-import { formatGrams, formatMoney } from "../../../../ui/impactFormat";
+import { formatMoney } from "../../../../ui/impactFormat";
 import { type Household, type Language, parseInviteCode } from "../../../../ui/model";
 import { NameForm } from "../../../../ui/NameForm";
 import { PageTitle, SectionTitle, Segmented, useLanguage } from "../../../../ui/parts";
@@ -78,7 +78,6 @@ function HouseholdSettings() {
             <span className="text-[22px] font-extrabold leading-[1.2] tabular-nums">
               {t("flows.impact.settingsSummary", {
                 money: formatMoney(impact.savedCents, impact.currency, language, true),
-                co2: formatGrams(impact.co2eSavedG, language, true),
               })}
             </span>
           )}

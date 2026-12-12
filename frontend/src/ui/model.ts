@@ -49,7 +49,7 @@ export type Me = {
 };
 
 export type MonthStats = { eaten: number; frozen: number; discarded: number };
-export type MonthImpact = { savedCents: number; co2eSavedG: number; currency: string };
+export type MonthImpact = { savedCents: number; currency: string };
 
 export type Household = {
   id: string;

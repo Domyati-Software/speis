@@ -8,7 +8,7 @@ import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { SettingsLink } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
-import { formatGrams, formatMoney } from "../../../../ui/impactFormat";
+import { formatMoney } from "../../../../ui/impactFormat";
 import { MoveSheet, opensSheet, useCanMove } from "../../../../ui/MoveSheet";
 import {
   daysBetween,
@@ -103,9 +103,6 @@ function MonthlyRecap({
           {t("flows.impact.recapTitle", {
             money: formatMoney(impact.savedCents, impact.currency, language, true),
           })}
-        </span>
-        <span className="text-xs font-semibold text-[#e2ece3]">
-          {t("flows.impact.recapSub", { co2: formatGrams(impact.co2eSavedG, language) })}
         </span>
       </Link>
     </div>
