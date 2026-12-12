@@ -1,4 +1,4 @@
-"""Household money & environmental impact resolution and write-time event snapshotting."""
+"""Household food value resolution and write-time event snapshotting."""
 
 from datetime import datetime
 from statistics import median_low
@@ -14,7 +14,6 @@ from speis.db.models import (
     EventImpact,
     Food,
     FoodHabit,
-    FoodImpact,
     FoodPriceHabit,
     FoodReferencePrice,
     Household,
@@ -23,7 +22,7 @@ from speis.db.models import (
     pack_size,
 )
 from speis.domain import PriceSource
-from speis.foods.catalog import catalog_footprint, catalog_price_cents
+from speis.foods.catalog import catalog_price_cents
 from speis.stock.apply import LotKey
 
 MAX_RECENT_PRICES = 10
@@ -145,14 +144,6 @@ async def resolve_unit_price(
     return catalog_price_cents(food.key, food.category), currency, False
 
 
-async def resolve_footprint(db: AsyncSession, food: Food) -> tuple[int, int, int]:
-    """Returns (weight_g, co2e_g, water_l) per typical unit/pack."""
-    impact = await db.get(FoodImpact, food.id)
-    if impact is not None:
-        return impact.avg_weight_g, impact.co2e_g, impact.water_l
-    return catalog_footprint(food.key, food.category)
-
-
 async def record_event_impact(
     db: AsyncSession,
     household_id: UUID,
@@ -164,7 +155,7 @@ async def record_event_impact(
     occurred_at: datetime,
     price: Price | None,
 ) -> None:
-    """Snapshots money and environmental impact onto `event_impacts` at write time."""
+    """Snapshots food value onto `event_impacts` at write time."""
     if kind not in ("use_up", "freeze", "discard") or units <= 0:
         return
 
@@ -176,7 +167,6 @@ async def record_event_impact(
     unit_price_cents, currency, value_exact = await resolve_unit_price(
         db, household_id, food, price
     )
-    avg_weight_g, co2e_g, water_l = await resolve_footprint(db, food)
 
     local_day = occurred_at.astimezone(ZoneInfo(household.timezone)).date()
     rescued = (
@@ -190,9 +180,6 @@ async def record_event_impact(
         event_id=event_id,
         value_cents=max(1, round(unit_price_cents * packs)),
         currency=currency,
-        co2e_g=max(1, round(co2e_g * packs)),
-        weight_g=max(1, round(avg_weight_g * packs)),
-        water_l=max(1, round(water_l * packs)),
         value_exact=value_exact,
         rescued=rescued,
     )

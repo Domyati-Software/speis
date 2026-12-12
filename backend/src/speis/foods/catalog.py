@@ -30,9 +30,6 @@ class CatalogCategory(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     shelf_life_days: ShelfLife
     date_kind: DateKind = "best_before"
     avg_price_cents: int = 200
-    avg_weight_g: int = 350
-    co2e_g: int = 700
-    water_l: int = 300
 
 
 class CatalogFood(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
@@ -52,9 +49,6 @@ class CatalogFood(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     short: Names | None = None
     pack_size: int | None = None
     avg_price_cents: int | None = None
-    avg_weight_g: int | None = None
-    co2e_g: int | None = None
-    water_l: int | None = None
 
     @property
     def id(self) -> UUID:
@@ -132,23 +126,3 @@ def catalog_price_cents(food_key: str | None, category: Category) -> int:
         return food.avg_price_cents
     defaults = built_in_categories().get(category)
     return defaults.avg_price_cents if defaults else 200
-
-
-def catalog_footprint(
-    food_key: str | None,
-    category: Category,
-) -> tuple[int, int, int]:
-    """Resolve (weight_g, co2e_g, water_l) per typical unit/pack from food key or category."""
-    food = _catalog_foods().get(food_key) if food_key is not None else None
-    defaults = built_in_categories().get(category)
-    return (
-        food.avg_weight_g
-        if food is not None and food.avg_weight_g is not None
-        else (defaults.avg_weight_g if defaults else 350),
-        food.co2e_g
-        if food is not None and food.co2e_g is not None
-        else (defaults.co2e_g if defaults else 700),
-        food.water_l
-        if food is not None and food.water_l is not None
-        else (defaults.water_l if defaults else 300),
-    )

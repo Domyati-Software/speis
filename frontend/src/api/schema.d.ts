@@ -940,12 +940,6 @@ export interface components {
         HouseholdUpdate: {
             name: string;
         };
-        /** ImpactCategory */
-        ImpactCategory: {
-            category: string;
-            co2e_g: number;
-            saved_cents: number;
-        };
         /** ImpactMonth */
         ImpactMonth: {
             /** Format: date */
@@ -953,7 +947,6 @@ export interface components {
             tally: components["schemas"]["Tally"];
             saved_cents: number;
             wasted_cents: number;
-            co2e_saved_g: number;
         };
         /** ImpactReport */
         ImpactReport: {
@@ -964,16 +957,11 @@ export interface components {
             currency: string;
             rescued_cents: number;
             wasted_cents: number;
-            co2e_saved_g: number;
-            co2e_wasted_g: number;
-            weight_saved_g: number;
-            water_saved_l: number;
             rescued_items: number;
             exact_count: number;
             estimated_count: number;
             tally: components["schemas"]["Tally"];
             months: components["schemas"]["ImpactMonth"][];
-            categories: components["schemas"]["ImpactCategory"][];
             biggest_saves: components["schemas"]["ImpactSave"][];
             top_wasted: components["schemas"]["ImpactWastedFood"][];
             entries: components["schemas"]["ImpactWasteEntry"][];
@@ -988,7 +976,6 @@ export interface components {
             kind: "use_up" | "freeze";
             units: number;
             value_cents: number;
-            co2e_g: number;
             exact: boolean;
             /** Format: date-time */
             occurred_at: string;
@@ -1501,11 +1488,7 @@ export interface components {
             /** @default 0 */
             rescued_cents_this_month?: number;
             /** @default 0 */
-            co2e_saved_g_this_month?: number;
-            /** @default 0 */
             rescued_cents_last_month?: number;
-            /** @default 0 */
-            co2e_saved_g_last_month?: number;
         };
         /** Stock */
         Stock: {

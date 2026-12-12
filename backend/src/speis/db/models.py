@@ -244,7 +244,7 @@ class HouseholdImpactSettings(Base):
 
 
 class FoodImpact(Base):
-    """Universal environmental footprint per typical unit/pack of a built-in food."""
+    """Legacy estimates retained for compatibility with the previous release."""
 
     __tablename__ = "food_impacts"
 
@@ -332,9 +332,10 @@ class EventImpact(Base):
     event_id: Mapped[UUID] = mapped_column(primary_key=True)
     value_cents: Mapped[int]
     currency: Mapped[str] = mapped_column(Text(), server_default="EUR")
-    co2e_g: Mapped[int]
-    weight_g: Mapped[int]
-    water_l: Mapped[int]
+    # Legacy estimates remain readable for downgrades. New events leave these unset.
+    co2e_g: Mapped[int | None]
+    weight_g: Mapped[int | None]
+    water_l: Mapped[int | None]
     value_exact: Mapped[bool] = mapped_column(server_default="false")
     rescued: Mapped[bool] = mapped_column(server_default="false")
 

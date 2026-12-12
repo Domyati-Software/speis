@@ -49,10 +49,10 @@ async def test_impact_counts_rescued_near_expiry_and_excludes_far_and_undone(
     report = (await anna.client.get(f"/api/households/{anna.id}/impact?range=month")).json()
 
     assert report["currency"] == "EUR"
-    # Only the 1 milk rescued near expiry counts as saved (DE catalog price: 115 cents, 1400g CO2e)
+    assert {"co2e_saved_g", "water_saved_l", "weight_saved_g", "categories"}.isdisjoint(report)
+    # Only the 1 milk rescued near expiry counts as saved (DE catalog price: 115 cents)
     assert report["rescued_items"] == 1
     assert report["rescued_cents"] == 115
-    assert report["co2e_saved_g"] == 1400
     assert report["estimated_count"] == 1
     assert report["exact_count"] == 0
     # 1 cream discarded (DE catalog price: 119 cents)
@@ -63,7 +63,6 @@ async def test_impact_counts_rescued_near_expiry_and_excludes_far_and_undone(
 
     stats = (await anna.client.get(f"/api/households/{anna.id}/stats")).json()
     assert stats["rescued_cents_this_month"] == 115
-    assert stats["co2e_saved_g_this_month"] == 1400
 
 
 async def test_receipt_price_is_exact_and_teaches_household_price_habit(anna: Home) -> None:
@@ -91,11 +90,11 @@ async def test_receipt_price_is_exact_and_teaches_household_price_habit(anna: Ho
     assert report["estimated_count"] == 1
 
 
-async def test_piece_counted_food_prorates_pack_price_and_co2(anna: Home) -> None:
+async def test_piece_counted_food_prorates_pack_price(anna: Home) -> None:
     now = datetime.now().astimezone()
     soon = (now + timedelta(days=1)).date().isoformat()
 
-    # 10-pack of eggs (catalog: 299 cents, 1800g CO2e). Eating 2 eggs = 20% of pack.
+    # 10-pack of eggs (catalog: 299 cents). Eating 2 eggs = 20% of pack.
     await anna.send(
         at(now, anna.add(food_id=EGGS, units=10, expires_on=soon) | {"pack_size": 10}),
         at(now, command("use_up", lot=anna.key(food_id=EGGS, expires_on=soon), units=2)),
@@ -105,7 +104,6 @@ async def test_piece_counted_food_prorates_pack_price_and_co2(anna: Home) -> Non
 
     assert report["rescued_items"] == report["estimated_count"] == 2
     assert report["rescued_cents"] == round(299 * 0.2)
-    assert report["co2e_saved_g"] == round(1800 * 0.2)
 
 
 async def test_austria_country_override_and_de_fallback(anna: Home, settings: Settings) -> None:

@@ -4708,26 +4708,6 @@
                 ],
                 "title": "HouseholdUpdate"
             },
-            "ImpactCategory": {
-                "properties": {
-                    "category": {
-                        "type": "string"
-                    },
-                    "co2e_g": {
-                        "type": "integer"
-                    },
-                    "saved_cents": {
-                        "type": "integer"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "category",
-                    "co2e_g",
-                    "saved_cents"
-                ],
-                "title": "ImpactCategory"
-            },
             "ImpactMonth": {
                 "properties": {
                     "month": {
@@ -4742,14 +4722,10 @@
                     },
                     "wasted_cents": {
                         "type": "integer"
-                    },
-                    "co2e_saved_g": {
-                        "type": "integer"
                     }
                 },
                 "type": "object",
                 "required": [
-                    "co2e_saved_g",
                     "month",
                     "saved_cents",
                     "tally",
@@ -4780,18 +4756,6 @@
                     "wasted_cents": {
                         "type": "integer"
                     },
-                    "co2e_saved_g": {
-                        "type": "integer"
-                    },
-                    "co2e_wasted_g": {
-                        "type": "integer"
-                    },
-                    "weight_saved_g": {
-                        "type": "integer"
-                    },
-                    "water_saved_l": {
-                        "type": "integer"
-                    },
                     "rescued_items": {
                         "type": "integer"
                     },
@@ -4807,12 +4771,6 @@
                     "months": {
                         "items": {
                             "$ref": "#/components/schemas/ImpactMonth"
-                        },
-                        "type": "array"
-                    },
-                    "categories": {
-                        "items": {
-                            "$ref": "#/components/schemas/ImpactCategory"
                         },
                         "type": "array"
                     },
@@ -4838,9 +4796,6 @@
                 "type": "object",
                 "required": [
                     "biggest_saves",
-                    "categories",
-                    "co2e_saved_g",
-                    "co2e_wasted_g",
                     "currency",
                     "entries",
                     "estimated_count",
@@ -4852,9 +4807,7 @@
                     "rescued_items",
                     "tally",
                     "top_wasted",
-                    "wasted_cents",
-                    "water_saved_l",
-                    "weight_saved_g"
+                    "wasted_cents"
                 ],
                 "title": "ImpactReport"
             },
@@ -4898,9 +4851,6 @@
                     "value_cents": {
                         "type": "integer"
                     },
-                    "co2e_g": {
-                        "type": "integer"
-                    },
                     "exact": {
                         "type": "boolean"
                     },
@@ -4911,7 +4861,6 @@
                 },
                 "type": "object",
                 "required": [
-                    "co2e_g",
                     "exact",
                     "food_id",
                     "id",
@@ -6958,15 +6907,7 @@
                         "type": "integer",
                         "default": 0
                     },
-                    "co2e_saved_g_this_month": {
-                        "type": "integer",
-                        "default": 0
-                    },
                     "rescued_cents_last_month": {
-                        "type": "integer",
-                        "default": 0
-                    },
-                    "co2e_saved_g_last_month": {
                         "type": "integer",
                         "default": 0
                     }

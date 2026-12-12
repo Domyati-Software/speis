@@ -16,7 +16,7 @@ from sqlalchemy import Date, Select, and_, func, select
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import EventImpact, EventRow, Food, Household, LotRow, ShoppingEntryRow, User
+from speis.db.models import EventImpact, EventRow, Household, LotRow, ShoppingEntryRow, User
 from speis.stock.apply import Discard, Freeze, Lot, UseUp
 from speis.stock.commands import Command, CommandKind, CommandResult
 from speis.stock.impact import RESCUE_WINDOW_DAYS, household_locale_settings
@@ -34,7 +34,6 @@ WASTE_TREND_MONTHS = 6
 WASTE_TOP_MONTHS = 3
 WASTE_TOP_FOODS = 3
 IMPACT_TOP_SAVES = 5
-IMPACT_TOP_CATEGORIES = 4
 
 ImpactRange = Literal["month", "3m", "year"]
 
@@ -76,9 +75,7 @@ class Stats(Struct):
     last_month: Tally
     currency: str = "EUR"
     rescued_cents_this_month: int = 0
-    co2e_saved_g_this_month: int = 0
     rescued_cents_last_month: int = 0
-    co2e_saved_g_last_month: int = 0
 
 
 class WasteEntry(Struct):
@@ -120,13 +117,6 @@ class ImpactMonth(Struct):
     tally: Tally
     saved_cents: int
     wasted_cents: int
-    co2e_saved_g: int
-
-
-class ImpactCategory(Struct):
-    category: str
-    co2e_g: int
-    saved_cents: int
 
 
 class ImpactSave(Struct):
@@ -136,7 +126,6 @@ class ImpactSave(Struct):
     kind: Literal["use_up", "freeze"]
     units: int
     value_cents: int
-    co2e_g: int
     exact: bool
     occurred_at: datetime
 
@@ -162,23 +151,18 @@ class ImpactWasteEntry(Struct):
 
 
 class ImpactReport(Struct):
-    """Household money & environmental impact analytics for a timeframe (`month`, `3m`, `year`)."""
+    """Household food value analytics for a timeframe (`month`, `3m`, `year`)."""
 
     range: ImpactRange
     month: date
     currency: str
     rescued_cents: int
     wasted_cents: int
-    co2e_saved_g: int
-    co2e_wasted_g: int
-    weight_saved_g: int
-    water_saved_l: int
     rescued_items: int
     exact_count: int
     estimated_count: int
     tally: Tally
     months: list[ImpactMonth]
-    categories: list[ImpactCategory]
     biggest_saves: list[ImpactSave]
     top_wasted: list[ImpactWastedFood]
     entries: list[ImpactWasteEntry]
@@ -393,7 +377,7 @@ class StockController(Controller):
         period: Annotated[ImpactRange, QueryParameter(name="range")] = "month",
         month: Annotated[date | None, QueryParameter()] = None,
     ) -> ImpactReport:
-        """Household money & environmental impact analytics for month, 3m, or year."""
+        """Household food value analytics for month, 3m, or year."""
         household = await db_session.get_one(Household, household_id)
         _, currency = await household_locale_settings(db_session, household_id)
         zone = ZoneInfo(household.timezone)
@@ -421,14 +405,13 @@ class StockController(Controller):
         for kind, total, start in per_month.all():
             tally_by_month[start][kind] = int(total)
 
-        # 6-month money & CO2 trend
+        # 6-month money trend
         impact_by_month_rows = await db_session.execute(
             select(
                 local_month,
                 EventRow.kind,
                 EventImpact.rescued,
                 func.coalesce(func.sum(EventImpact.value_cents), 0),
-                func.coalesce(func.sum(EventImpact.co2e_g), 0),
             )
             .join(
                 EventImpact,
@@ -448,13 +431,11 @@ class StockController(Controller):
         )
         saved_cents_m: dict[date, int] = defaultdict(int)
         wasted_cents_m: dict[date, int] = defaultdict(int)
-        co2_saved_m: dict[date, int] = defaultdict(int)
-        for m_date, kind, is_rescued, val_cents, co2_g in impact_by_month_rows.all():
+        for m_date, kind, is_rescued, val_cents in impact_by_month_rows.all():
             if kind == "discard":
                 wasted_cents_m[m_date] += int(val_cents)
             elif is_rescued:
                 saved_cents_m[m_date] += int(val_cents)
-                co2_saved_m[m_date] += int(co2_g)
 
         months = [
             ImpactMonth(
@@ -462,7 +443,6 @@ class StockController(Controller):
                 tally=_as_tally(tally_by_month[m]),
                 saved_cents=saved_cents_m[m],
                 wasted_cents=wasted_cents_m[m],
-                co2e_saved_g=co2_saved_m[m],
             )
             for m in trend_months
         ]
@@ -472,7 +452,7 @@ class StockController(Controller):
 
         event_impact_rows = (
             await db_session.execute(
-                select(EventRow, EventImpact, Food.category)
+                select(EventRow, EventImpact)
                 .outerjoin(
                     EventImpact,
                     and_(
@@ -480,7 +460,6 @@ class StockController(Controller):
                         EventImpact.event_id == EventRow.id,
                     ),
                 )
-                .outerjoin(Food, Food.id == EventRow.food_id)
                 .where(
                     EventRow.household_id == household_id,
                     EventRow.undone_by.is_(None),
@@ -495,32 +474,22 @@ class StockController(Controller):
 
         rescued_cents = 0
         wasted_cents = 0
-        co2e_saved_g = 0
-        co2e_wasted_g = 0
-        weight_saved_g = 0
-        water_saved_l = 0
         rescued_items = 0
         exact_count = 0
         estimated_count = 0
-        cat_co2: dict[str, int] = defaultdict(int)
-        cat_cents: dict[str, int] = defaultdict(int)
         saves: list[ImpactSave] = []
         discards_by_food: dict[UUID, list[tuple[datetime, StoredState, int, bool]]] = defaultdict(
             list
         )
         waste_entries: list[ImpactWasteEntry] = []
 
-        for row, imp, category in event_impact_rows:
+        for row, imp in event_impact_rows:
             val_cents = imp.value_cents if imp is not None else 0
-            co2_g = imp.co2e_g if imp is not None else 0
-            w_g = imp.weight_g if imp is not None else 0
-            wat_l = imp.water_l if imp is not None else 0
             is_exact = imp.value_exact if imp is not None else False
             is_rescued = imp.rescued if imp is not None else False
 
             if row.kind == "discard":
                 wasted_cents += val_cents
-                co2e_wasted_g += co2_g
                 variant = msgspec.convert(row.payload["command"], Discard).lot.variant
                 if row.food_id is not None:
                     discards_by_food[row.food_id].append(
@@ -545,17 +514,11 @@ class StockController(Controller):
                 )
             elif is_rescued and row.kind in ("use_up", "freeze"):
                 rescued_cents += val_cents
-                co2e_saved_g += co2_g
-                weight_saved_g += w_g
-                water_saved_l += wat_l
                 rescued_items += row.units
                 if is_exact:
                     exact_count += row.units
                 else:
                     estimated_count += row.units
-                if category:
-                    cat_co2[category] += co2_g
-                    cat_cents[category] += val_cents
                 cmd_type = UseUp if row.kind == "use_up" else Freeze
                 variant = msgspec.convert(row.payload["command"], cmd_type).lot.variant
                 saves.append(
@@ -566,19 +529,12 @@ class StockController(Controller):
                         kind=cast(Literal["use_up", "freeze"], row.kind),
                         units=row.units,
                         value_cents=val_cents,
-                        co2e_g=co2_g,
                         exact=is_exact,
                         occurred_at=row.occurred_at,
                     )
                 )
 
-        categories = [
-            ImpactCategory(category=cat, co2e_g=co2, saved_cents=cat_cents[cat])
-            for cat, co2 in sorted(cat_co2.items(), key=lambda x: (-x[1], x[0]))[
-                :IMPACT_TOP_CATEGORIES
-            ]
-        ]
-        biggest_saves = sorted(saves, key=lambda s: (-s.value_cents, -s.co2e_g, s.occurred_at))[
+        biggest_saves = sorted(saves, key=lambda s: (-s.value_cents, s.occurred_at))[
             :IMPACT_TOP_SAVES
         ]
 
@@ -606,16 +562,11 @@ class StockController(Controller):
             currency=currency,
             rescued_cents=rescued_cents,
             wasted_cents=wasted_cents,
-            co2e_saved_g=co2e_saved_g,
-            co2e_wasted_g=co2e_wasted_g,
-            weight_saved_g=weight_saved_g,
-            water_saved_l=water_saved_l,
             rescued_items=rescued_items,
             exact_count=exact_count,
             estimated_count=estimated_count,
             tally=range_tally,
             months=months,
-            categories=categories,
             biggest_saves=biggest_saves,
             top_wasted=top_wasted,
             entries=waste_entries[:50],
@@ -650,12 +601,11 @@ class StockController(Controller):
         this_month = _month_start(today)
         last_month = _month_start(this_month - timedelta(days=1))
 
-        async def _saved_totals(start: datetime, end: datetime) -> tuple[int, int]:
+        async def _saved_totals(start: datetime, end: datetime) -> int:
             row = (
                 await db_session.execute(
                     select(
                         func.coalesce(func.sum(EventImpact.value_cents), 0),
-                        func.coalesce(func.sum(EventImpact.co2e_g), 0),
                     )
                     .join(
                         EventRow,
@@ -673,13 +623,11 @@ class StockController(Controller):
                         EventRow.occurred_at < end,
                     )
                 )
-            ).one()
-            return int(row[0]), int(row[1])
+            ).scalar_one()
+            return int(row)
 
-        saved_this_cents, saved_this_co2 = await _saved_totals(
-            at(this_month), at(today) + timedelta(days=1)
-        )
-        saved_last_cents, saved_last_co2 = await _saved_totals(at(last_month), at(this_month))
+        saved_this_cents = await _saved_totals(at(this_month), at(today) + timedelta(days=1))
+        saved_last_cents = await _saved_totals(at(last_month), at(this_month))
         return Stats(
             rescued_this_week=int(rescued or 0),
             this_month=await _tally(
@@ -688,7 +636,5 @@ class StockController(Controller):
             last_month=await _tally(db_session, household_id, at(last_month), at(this_month)),
             currency=currency,
             rescued_cents_this_month=saved_this_cents,
-            co2e_saved_g_this_month=saved_this_co2,
             rescued_cents_last_month=saved_last_cents,
-            co2e_saved_g_last_month=saved_last_co2,
         )
