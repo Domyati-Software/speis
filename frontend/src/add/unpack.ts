@@ -106,6 +106,7 @@ export type UnpackEvent =
       /** The scanned code to link the food to. */
       barcode?: string;
       variant?: string | null;
+      packSize?: number | null;
       expiry?: Expiry;
       shoppingItem?: ShoppingItem;
       /** Commands the add depends on, such as creating the food. They go first. */
@@ -601,6 +602,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         units: event.units,
         barcode: event.barcode ?? null,
         variant: event.variant ?? "",
+        ...(event.packSize !== undefined ? { scannedPackSize: event.packSize } : {}),
         ...(event.location ? { location: event.location } : {}),
         ...(event.shoppingItem ? { shoppingItem: event.shoppingItem } : {}),
       });

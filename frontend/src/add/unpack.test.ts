@@ -856,4 +856,18 @@ describe("fixing what a code added", () => {
       draft: { food: { id: "milk" }, barcode: "5449000054227", variant: "Zero" },
     });
   });
+
+  it("keeps packSize when add_now restores a removed piece-counted item", () => {
+    const pieceFood: FoodChoice = { ...milk, id: "eggs", packSize: 10 };
+    const { state, sent } = sentBy([
+      {
+        type: "add_now",
+        food: pieceFood,
+        units: 2,
+        packSize: 6,
+      },
+    ]);
+    expect(state.session[0]).toMatchObject({ units: 2, packSize: 6 });
+    expect(sent).toMatchObject([{ type: "add", food_id: "eggs", units: 12, pack_size: 6 }]);
+  });
 });
