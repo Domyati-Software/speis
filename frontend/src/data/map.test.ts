@@ -110,6 +110,7 @@ const household = toHousehold(
   detail,
   {
     rescued_this_week: 2,
+    total_added: 14,
     this_month: { eaten: 4, frozen: 1, thrown_away: 1 },
     last_month: { eaten: 0, frozen: 0, thrown_away: 3 },
   },

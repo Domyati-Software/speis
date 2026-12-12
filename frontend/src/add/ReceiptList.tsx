@@ -350,13 +350,11 @@ function FoodRow({
           tile={draft.food.tile}
           size="md"
           homemade={draft.food.homemade}
+          count={draft.units}
         />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
-            <span className="min-w-0 truncate font-bold leading-snug">
-              {label}
-              {draft.units > 1 && ` ×${draft.units}`}
-            </span>
+            <span className="min-w-0 truncate font-bold leading-snug">{label}</span>
             {suggested && (
               <span
                 role="img"

@@ -2,13 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  EMAIL_STORES,
-  PHOTO_STORES,
-  RECEIPT_STORES,
-  ReceiptStores,
-  type Store,
-} from "../add/ReceiptStores";
+import { PHOTO_STORES, RECEIPT_STORES, ReceiptStores, type Store } from "../add/ReceiptStores";
 import { ApiError } from "../data/api";
 import { rememberDeviceWelcomed, type TourStep } from "../data/device";
 import { keys, useData, useUpdateMe } from "../data/queries";
@@ -17,11 +11,15 @@ import { type HomeScreenMode, useInstall } from "../pwa/install";
 import { signUp } from "../pwa/push";
 import { Icon, type IconName } from "../ui/Icon";
 import { type Me, parseInviteCode } from "../ui/model";
-import { Choice, PrimaryButton, SectionLabel } from "../ui/parts";
+import { PrimaryButton, SectionLabel } from "../ui/parts";
 
 type Progress = { step: number; of: number };
 
-const REMINDER_TIMES = ["07:00", "08:00", "12:00", "17:00"] as const;
+const REMINDER_PRESETS = [
+  { key: "morning", time: "08:00" },
+  { key: "midday", time: "12:00" },
+  { key: "evening", time: "17:00" },
+] as const;
 
 function Page({
   children,
@@ -70,11 +68,25 @@ function Page({
   );
 }
 
-function Heading({ title, body }: { title: string; body: string }) {
+function Heading({ title, body, icon }: { title: string; body: string; icon?: ReactNode }) {
+  const paragraphs = body.split("\n");
   return (
     <div>
-      <h1 className="m-0 text-[28px] font-extrabold leading-[1.15]">{title}</h1>
-      <p className="mt-2 mb-0 text-[15px] text-ink-2">{body}</p>
+      <div className="flex items-center gap-3.5">
+        {icon}
+        <h1 className="m-0 min-w-0 flex-1 whitespace-pre-line text-balance text-[26px] font-extrabold leading-[1.15]">
+          {title}
+        </h1>
+      </div>
+      {paragraphs.map((line, i) => (
+        <p
+          // biome-ignore lint/suspicious/noArrayIndexKey: static translated paragraphs
+          key={i}
+          className={`${i === 0 ? "mt-2.5" : "mt-2"} mb-0 text-[15px] leading-snug text-ink-2`}
+        >
+          {line}
+        </p>
+      ))}
     </div>
   );
 }
@@ -157,10 +169,25 @@ export function CreateOrJoin({
         <span className="text-[26px] font-extrabold text-brand-ink">Speis</span>
       </div>
       <div>
-        <h1 className="m-0 text-[30px] font-extrabold leading-[1.12]">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-[13px] font-extrabold text-brand-ink">
+          {me.name
+            ? t("flows.welcome.greetingNamed", { name: me.name })
+            : t("flows.welcome.greeting")}
+        </span>
+        <h1 className="mt-3 mb-0 whitespace-pre-line text-balance text-[30px] font-extrabold leading-[1.12]">
           {t("flows.welcome.tagline")}
         </h1>
-        <p className="mt-2 mb-0 text-base text-ink-2">{t("flows.welcome.sub")}</p>
+        {t("flows.welcome.sub")
+          .split("\n")
+          .map((line, i) => (
+            <p
+              // biome-ignore lint/suspicious/noArrayIndexKey: static translated paragraphs
+              key={i}
+              className={`${i === 0 ? "mt-2.5" : "mt-1.5"} mb-0 text-base leading-snug text-ink-2`}
+            >
+              {line}
+            </p>
+          ))}
       </div>
       <form onSubmit={create} className="flex flex-col gap-2.5 rounded-[20px] bg-card p-4">
         <label
@@ -203,12 +230,12 @@ export function CreateOrJoin({
             autoCapitalize="characters"
             autoComplete="off"
             onChange={(event) => setCode(event.target.value)}
-            className={`${fieldClass} flex-1 uppercase tracking-[0.08em]`}
+            className={`${fieldClass} flex-1 px-3 text-[15px] uppercase tracking-[0.04em]`}
           />
           <button
             type="submit"
             disabled={busy || !code.trim()}
-            className="pressable min-h-[52px] shrink-0 rounded-2xl border-[1.5px] border-line bg-card px-5 text-base font-extrabold text-brand-ink disabled:opacity-50"
+            className="pressable min-h-[52px] shrink-0 rounded-2xl border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-brand-ink disabled:opacity-50"
           >
             {t("flows.welcome.join")}
           </button>
@@ -226,13 +253,152 @@ export function CreateOrJoin({
 
 /** The tour's pages: the icon on top, and the stores each way of filling Speis works with. */
 const TOUR: Record<TourStep, { icon: IconName; stores: readonly Store[] }> = {
-  scan: { icon: "scan", stores: [] },
-  pdf: { icon: "receipt", stores: RECEIPT_STORES },
   photo: { icon: "camera", stores: PHOTO_STORES },
-  mail: { icon: "mail", stores: EMAIL_STORES },
+  pdf: { icon: "receipt", stores: RECEIPT_STORES },
+  scan: { icon: "scan", stores: [] },
 };
 
-/** Steps 2 to 5: one page for each way food gets into Speis, so the receipt import is no secret. */
+type BenefitRow = { icon: IconName; title: string; body: string };
+
+function BenefitList({ rows }: { rows: readonly BenefitRow[] }) {
+  return (
+    <ul className="m-0 flex list-none flex-col overflow-hidden rounded-[18px] bg-card p-0">
+      {rows.map((row) => (
+        <li
+          key={row.title}
+          className="flex items-start gap-3 border-divider border-t px-3.5 py-3 first:border-t-0"
+        >
+          <span
+            aria-hidden="true"
+            className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink"
+          >
+            <Icon name={row.icon} size={18} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-extrabold leading-tight">{row.title}</span>
+            <span className="mt-1 block text-[13px] font-semibold text-ink-2">{row.body}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ReceiptEdge({ flip = false }: { flip?: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 240 8"
+      preserveAspectRatio="none"
+      className={`block h-2 w-full text-[#f8f4ea] ${flip ? "rotate-180" : ""}`}
+    >
+      <path
+        fill="currentColor"
+        d="M0 8 L6 1 L12 8 L18 1 L24 8 L30 1 L36 8 L42 1 L48 8 L54 1 L60 8 L66 1 L72 8 L78 1 L84 8 L90 1 L96 8 L102 1 L108 8 L114 1 L120 8 L126 1 L132 8 L138 1 L144 8 L150 1 L156 8 L162 1 L168 8 L174 1 L180 8 L186 1 L192 8 L198 1 L204 8 L210 1 L216 8 L222 1 L228 8 L234 1 L240 8 Z"
+      />
+    </svg>
+  );
+}
+
+function PhotoReceiptPreview() {
+  const { t, i18n } = useTranslation();
+  const sep = i18n.language === "en" ? "." : ",";
+  const price = (euros: string) => euros.replace(",", sep);
+  const receiptLines = [
+    { label: t("flows.welcome.tour.photo.sample1Raw"), price: price("1,49") },
+    { label: t("flows.welcome.tour.photo.sample2Raw"), price: price("2,29") },
+    { label: t("flows.welcome.tour.photo.sample3Raw"), price: price("1,19") },
+  ];
+  const parsedItems = [
+    {
+      name: t("flows.welcome.tour.photo.sample1Name"),
+      meta: t("flows.welcome.tour.photo.sample1Meta"),
+    },
+    {
+      name: t("flows.welcome.tour.photo.sample2Name"),
+      meta: t("flows.welcome.tour.photo.sample2Meta"),
+    },
+    {
+      name: t("flows.welcome.tour.photo.sample3Name"),
+      meta: t("flows.welcome.tour.photo.sample3Meta"),
+    },
+  ];
+  return (
+    <div
+      role="img"
+      aria-label={t("flows.welcome.tour.photo.previewLabel")}
+      className="flex flex-col items-stretch"
+    >
+      <div className="relative rounded-[18px] bg-track px-5 pt-4 pb-6">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-2.5 left-3 size-4 rounded-tl-[5px] border-t-2 border-l-2 border-brand"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-2.5 right-3 size-4 rounded-tr-[5px] border-t-2 border-r-2 border-brand"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-4 left-3 size-4 rounded-bl-[5px] border-b-2 border-l-2 border-brand"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-3 bottom-4 size-4 rounded-br-[5px] border-r-2 border-b-2 border-brand"
+        />
+        <div className="mx-auto max-w-[270px] drop-shadow-[0_6px_14px_rgba(0,0,0,.22)]">
+          <ReceiptEdge />
+          <div className="bg-[#f8f4ea] px-4 py-2.5 font-mono text-[#1f2421]">
+            <div className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-[#4c544f]">
+              {t("flows.welcome.tour.photo.receiptHeader")}
+            </div>
+            <div className="my-1.5 border-t border-dashed border-[#c7c0b0]" />
+            <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[11.5px] leading-snug">
+              {receiptLines.map((line) => (
+                <li key={line.label} className="flex items-center justify-between gap-2">
+                  <span className="truncate">{line.label}</span>
+                  <span className="shrink-0 tabular-nums">{line.price}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="my-1.5 border-t border-dashed border-[#c7c0b0]" />
+            <div className="flex items-center justify-between text-[11.5px] font-bold">
+              <span>{t("flows.welcome.tour.photo.receiptTotal")}</span>
+              <span className="tabular-nums">{price("4,97")}</span>
+            </div>
+          </div>
+          <ReceiptEdge flip />
+        </div>
+      </div>
+      <div className="-my-3.5 z-10 flex justify-center">
+        <span className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1 text-xs font-extrabold text-white shadow-[0_4px_12px_rgba(31,77,54,.32)]">
+          <Icon name="down" size={14} />
+          {t("flows.welcome.tour.photo.magicBadge")}
+        </span>
+      </div>
+      <ul className="m-0 flex list-none flex-col overflow-hidden rounded-[18px] bg-card pt-3.5 p-0">
+        {parsedItems.map((item) => (
+          <li
+            key={item.name}
+            className="flex items-center justify-between gap-2 border-divider border-t px-3.5 py-2.5 first:border-t-0"
+          >
+            <span className="flex items-center gap-2 text-[15px] font-extrabold">
+              <span className="flex size-5 items-center justify-center rounded-full bg-brand-soft text-brand-ink">
+                <Icon name="check" size={12} />
+              </span>
+              {item.name}
+            </span>
+            <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-extrabold text-brand-ink">
+              {item.meta}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Steps 2 to 4: why Speis beats manual pantry trackers, starting with paper receipt photos. */
 export function Tour({
   step,
   progress,
@@ -248,8 +414,8 @@ export function Tour({
 }) {
   const { t } = useTranslation();
   const { icon, stores } = TOUR[step];
-  const text = (key: "title" | "body" | "tip" | `s${1 | 2 | 3}` | `s${1 | 2 | 3}Hint`) =>
-    t(`flows.welcome.tour.${step}.${key}` as const);
+  const title = t(`flows.welcome.tour.${step}.title` as const);
+  const body = t(`flows.welcome.tour.${step}.body` as const);
   return (
     <Page
       progress={progress}
@@ -261,13 +427,18 @@ export function Tour({
         </>
       }
     >
-      <span
-        aria-hidden="true"
-        className="flex size-[72px] items-center justify-center rounded-[22px] bg-brand-soft text-brand-ink"
-      >
-        <Icon name={icon} size={36} />
-      </span>
-      <Heading title={text("title")} body={text("body")} />
+      <Heading
+        title={title}
+        body={body}
+        icon={
+          <span
+            aria-hidden="true"
+            className="flex size-14 shrink-0 items-center justify-center rounded-[18px] bg-brand-soft text-brand-ink"
+          >
+            <Icon name={icon} size={28} />
+          </span>
+        }
+      />
       {stores.length > 0 && (
         <div className="flex flex-wrap items-center gap-2.5">
           <span aria-hidden="true" className="text-[13px] font-extrabold text-ink-2">
@@ -276,25 +447,52 @@ export function Tour({
           <ReceiptStores stores={stores} label={t("flows.welcome.tour.worksWith")} />
         </div>
       )}
-      <ol className="m-0 flex list-none flex-col overflow-hidden rounded-[18px] bg-card p-0">
-        {(["s1", "s2", "s3"] as const).map((key, i) => (
-          <li key={key} className="flex gap-3 border-divider border-t px-3.5 py-3 first:border-t-0">
-            <span
-              aria-hidden="true"
-              className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-ink text-sm font-extrabold text-canvas"
-            >
-              {i + 1}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-base font-extrabold leading-tight">{text(key)}</span>
-              <span className="mt-1 block text-[13px] font-semibold text-ink-2">
-                {text(`${key}Hint`)}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ol>
-      <Tip>{text("tip")}</Tip>
+      {step === "photo" && (
+        <>
+          <PhotoReceiptPreview />
+          <Tip>{t("flows.welcome.tour.photo.tip")}</Tip>
+        </>
+      )}
+      {step === "pdf" && (
+        <>
+          <BenefitList
+            rows={[
+              {
+                icon: "receipt",
+                title: t("flows.welcome.tour.pdf.b1Title"),
+                body: t("flows.welcome.tour.pdf.b1Body"),
+              },
+              {
+                icon: "mail",
+                title: t("flows.welcome.tour.pdf.b2Title"),
+                body: t("flows.welcome.tour.pdf.b2Body"),
+              },
+            ]}
+          />
+          <Tip>{t("flows.welcome.tour.pdf.tip")}</Tip>
+        </>
+      )}
+      {step === "scan" && (
+        <BenefitList
+          rows={[
+            {
+              icon: "calendar",
+              title: t("flows.welcome.tour.scan.b1Title"),
+              body: t("flows.welcome.tour.scan.b1Body"),
+            },
+            {
+              icon: "scan",
+              title: t("flows.welcome.tour.scan.b2Title"),
+              body: t("flows.welcome.tour.scan.b2Body"),
+            },
+            {
+              icon: "plus",
+              title: t("flows.welcome.tour.scan.b3Title"),
+              body: t("flows.welcome.tour.scan.b3Body"),
+            },
+          ]}
+        />
+      )}
     </Page>
   );
 }
@@ -509,6 +707,86 @@ function AppMark() {
   );
 }
 
+const PRESET_HOURS = new Set(REMINDER_PRESETS.map((p) => Number(p.time.split(":")[0]) % 12));
+
+/** Analog clock face whose hands glide to the chosen reminder time. */
+function ReminderClock({ time }: { time: string }) {
+  const [hStr = "8", mStr = "0"] = time.split(":");
+  const hours = Number(hStr) || 0;
+  const minutes = Number(mStr) || 0;
+  const minuteDeg = minutes * 6;
+  const hourDeg = ((hours % 12) + minutes / 60) * 30;
+  const activeHour = hours % 12;
+
+  return (
+    <svg aria-hidden="true" viewBox="0 0 100 100" className="size-[84px] shrink-0 overflow-visible">
+      <circle cx="50" cy="50" r="46" className="fill-track stroke-line" strokeWidth="2" />
+      {Array.from({ length: 12 }, (_, i) => {
+        const angle = (i * 30 - 90) * (Math.PI / 180);
+        const isCardinal = i % 3 === 0;
+        const isPreset = PRESET_HOURS.has(i);
+        const isCurrent = i === activeHour && minutes === 0;
+        const rOuter = 40;
+        const rInner = isCardinal ? 33 : 36;
+        if (isPreset) {
+          return (
+            <circle
+              // biome-ignore lint/suspicious/noArrayIndexKey: fixed 12 clock positions
+              key={i}
+              cx={50 + Math.cos(angle) * 36.5}
+              cy={50 + Math.sin(angle) * 36.5}
+              r={isCurrent ? 3.2 : 2.3}
+              className={isCurrent ? "fill-brand" : "fill-brand-ink opacity-70"}
+            />
+          );
+        }
+        return (
+          <line
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed 12 clock positions
+            key={i}
+            x1={50 + Math.cos(angle) * rInner}
+            y1={50 + Math.sin(angle) * rInner}
+            x2={50 + Math.cos(angle) * rOuter}
+            y2={50 + Math.sin(angle) * rOuter}
+            className="stroke-ink-2 opacity-50"
+            strokeWidth={isCardinal ? 2 : 1.4}
+            strokeLinecap="round"
+          />
+        );
+      })}
+      <g
+        style={{ transform: `rotate(${hourDeg}deg)`, transformOrigin: "50px 50px" }}
+        className="motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out"
+      >
+        <line
+          x1="50"
+          y1="50"
+          x2="50"
+          y2="25"
+          className="stroke-ink"
+          strokeWidth="3.6"
+          strokeLinecap="round"
+        />
+      </g>
+      <g
+        style={{ transform: `rotate(${minuteDeg}deg)`, transformOrigin: "50px 50px" }}
+        className="motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out"
+      >
+        <line
+          x1="50"
+          y1="50"
+          x2="50"
+          y2="16"
+          className="stroke-brand-ink"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
+      </g>
+      <circle cx="50" cy="50" r="3.6" className="fill-brand" />
+    </svg>
+  );
+}
+
 /** Step 3: when the daily reminder arrives, then the phone's own permission prompt. */
 export function Reminder({
   me,
@@ -526,9 +804,7 @@ export function Reminder({
   const updateMe = useUpdateMe();
   const change = useServerChange();
   const [time, setTime] = useState(me.digestTime);
-  const [other, setOther] = useState(
-    () => !(REMINDER_TIMES as readonly string[]).includes(me.digestTime),
-  );
+  const [other, setOther] = useState(() => !REMINDER_PRESETS.some((p) => p.time === me.digestTime));
   const [busy, setBusy] = useState(false);
 
   const finish = () => {
@@ -575,13 +851,18 @@ export function Reminder({
         </>
       }
     >
-      <span
-        aria-hidden="true"
-        className="flex size-[88px] items-center justify-center rounded-full bg-brand-soft text-brand"
-      >
-        <Icon name="bell" size={42} />
-      </span>
-      <Heading title={t("flows.welcome.notify.title")} body={t("flows.welcome.notify.body")} />
+      <Heading
+        title={t("flows.welcome.notify.title")}
+        body={t("flows.welcome.notify.body")}
+        icon={
+          <span
+            aria-hidden="true"
+            className="flex size-14 shrink-0 items-center justify-center rounded-[18px] bg-brand-soft text-brand-ink"
+          >
+            <Icon name="bell" size={28} />
+          </span>
+        }
+      />
       <div
         role="img"
         aria-label={t("flows.welcome.notify.example")}
@@ -601,41 +882,102 @@ export function Reminder({
           <span className="block text-sm text-ink-3">{t("flows.welcome.notify.exampleBody")}</span>
         </span>
       </div>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2.5">
         <SectionLabel>{t("flows.welcome.notify.when")}</SectionLabel>
+        <div className="flex items-center gap-4 rounded-[18px] bg-card px-4 py-3.5">
+          <ReminderClock time={time} />
+          <div className="min-w-0 flex-1">
+            {other ? (
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-extrabold uppercase tracking-[0.04em] text-ink-2">
+                  {t("flows.welcome.notify.customLabel")}
+                </span>
+                <input
+                  type="time"
+                  value={time}
+                  onChange={(event) => event.target.value && setTime(event.target.value)}
+                  className="w-fit rounded-xl border-[1.5px] border-brand bg-track px-3 py-1.5 text-xl font-extrabold tabular-nums text-ink outline-none"
+                />
+              </label>
+            ) : (
+              (() => {
+                const activePreset =
+                  REMINDER_PRESETS.find((p) => p.time === time) ?? REMINDER_PRESETS[0];
+                return (
+                  <>
+                    <div className="text-[28px] font-extrabold leading-none tabular-nums text-ink">
+                      {time}
+                    </div>
+                    <div className="mt-1.5 text-sm font-extrabold text-brand-ink">
+                      {t(`flows.welcome.notify.${activePreset.key}` as const)}
+                    </div>
+                    <div className="mt-0.5 text-xs font-semibold text-ink-2">
+                      {t(`flows.welcome.notify.${activePreset.key}Hint` as const)}
+                    </div>
+                  </>
+                );
+              })()
+            )}
+          </div>
+        </div>
         <fieldset
           aria-label={t("flows.welcome.notify.time")}
-          className="m-0 flex flex-wrap gap-1.5 border-0 p-0"
+          className="m-0 grid grid-cols-2 gap-2 border-0 p-0"
         >
-          {REMINDER_TIMES.map((option) => (
-            <Choice
-              large
-              key={option}
-              on={!other && time === option}
-              onClick={() => {
-                setOther(false);
-                setTime(option);
-              }}
-            >
-              {option}
-            </Choice>
-          ))}
-          <Choice large on={other} onClick={() => setOther(true)}>
-            {t("flows.welcome.notify.other")}
-          </Choice>
+          {REMINDER_PRESETS.map((preset) => {
+            const active = !other && time === preset.time;
+            return (
+              <button
+                key={preset.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setOther(false);
+                  setTime(preset.time);
+                }}
+                className={`pressable flex flex-col gap-1 rounded-[16px] border-[1.5px] px-3.5 py-2.5 text-left transition-colors ${
+                  active ? "border-brand bg-brand-soft text-ink" : "border-line bg-card text-ink"
+                }`}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-[15px] font-extrabold leading-tight">
+                    {t(`flows.welcome.notify.${preset.key}` as const)}
+                  </span>
+                  <span
+                    className={`text-xs font-extrabold tabular-nums ${
+                      active ? "text-brand-ink" : "text-ink-2"
+                    }`}
+                  >
+                    {preset.time}
+                  </span>
+                </span>
+                <span className="text-xs font-semibold text-ink-2">
+                  {t(`flows.welcome.notify.${preset.key}Hint` as const)}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            aria-pressed={other}
+            onClick={() => setOther(true)}
+            className={`pressable flex flex-col gap-1 rounded-[16px] border-[1.5px] px-3.5 py-2.5 text-left transition-colors ${
+              other ? "border-brand bg-brand-soft text-ink" : "border-line bg-card text-ink"
+            }`}
+          >
+            <span className="flex items-center justify-between gap-2">
+              <span className="text-[15px] font-extrabold leading-tight">
+                {t("flows.welcome.notify.other")}
+              </span>
+              {other && (
+                <span className="text-xs font-extrabold tabular-nums text-brand-ink">{time}</span>
+              )}
+            </span>
+            <span className="text-xs font-semibold text-ink-2">
+              {t("flows.welcome.notify.otherHint")}
+            </span>
+          </button>
         </fieldset>
-        {other && (
-          <input
-            type="time"
-            aria-label={t("flows.welcome.notify.time")}
-            value={time}
-            onChange={(event) => event.target.value && setTime(event.target.value)}
-            className={`${fieldClass} w-40`}
-          />
-        )}
-        <span className="mx-1 text-[13px] font-semibold text-ink-2">
-          {t("flows.welcome.notify.hint")}
-        </span>
       </div>
     </Page>
   );

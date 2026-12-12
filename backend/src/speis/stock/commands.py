@@ -4,7 +4,14 @@ from uuid import UUID
 
 from msgspec import Meta, Struct, structs
 
-from speis.domain import Category, DateKind, LocationKind, NormalizesVariant, Variant
+from speis.domain import (
+    Category,
+    DateKind,
+    LocationKind,
+    NormalizesVariant,
+    Variant,
+    normalize_variant,
+)
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.stock.apply import (
     MAX_UNITS,
@@ -83,28 +90,30 @@ class SetMinQuantity(Struct, tag="set_min_quantity", kw_only=True):
     min_quantity: Annotated[int, Meta(ge=0, le=MAX_UNITS)]
 
 
-class ShoppingAdd(Struct, tag="shopping_add", kw_only=True):
+class ShoppingAdd(NormalizesVariant, Struct, tag="shopping_add", kw_only=True):
     """Puts a food or a free text on the list. Adding an entry that exists adds to its quantity
     and unchecks it. Set exactly one of `food_id` and `text`."""
 
     id: UUID
     occurred_at: datetime
     food_id: UUID | None = None
+    variant: Variant | None = None
     text: ShoppingText | None = None
     quantity: Units = 1
 
 
-class ShoppingCheck(Struct, tag="shopping_check", kw_only=True):
+class ShoppingCheck(NormalizesVariant, Struct, tag="shopping_check", kw_only=True):
     """In the basket, or back out of it. Checking does not add stock."""
 
     id: UUID
     occurred_at: datetime
     food_id: UUID | None = None
+    variant: Variant | None = None
     text: ShoppingText | None = None
     checked: bool = True
 
 
-class ShoppingClaim(Struct, tag="shopping_claim", kw_only=True):
+class ShoppingClaim(NormalizesVariant, Struct, tag="shopping_claim", kw_only=True):
     """ "I'll get it" during a shopping trip, or with `claimed` false, letting it go again. An
     entry in the basket needs nobody to get it, so a claim on one does nothing, and only the
     member who claimed an entry can let it go."""
@@ -112,24 +121,41 @@ class ShoppingClaim(Struct, tag="shopping_claim", kw_only=True):
     id: UUID
     occurred_at: datetime
     food_id: UUID | None = None
+    variant: Variant | None = None
     text: ShoppingText | None = None
     claimed: bool = True
 
 
-class ShoppingSetQuantity(Struct, tag="shopping_set_quantity", kw_only=True):
+class ShoppingSetQuantity(NormalizesVariant, Struct, tag="shopping_set_quantity", kw_only=True):
     """Sets how many of an entry to buy. An entry that is not on the list stays off it."""
 
     id: UUID
     occurred_at: datetime
     food_id: UUID | None = None
+    variant: Variant | None = None
     text: ShoppingText | None = None
     quantity: Units
 
 
-class ShoppingRemove(Struct, tag="shopping_remove", kw_only=True):
+class ShoppingSetVariant(NormalizesVariant, Struct, tag="shopping_set_variant", kw_only=True):
+    """Sets or clears the variety on a food shopping entry, merging if the target already exists."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    variant: Variant | None = None
+    new_variant: Variant | None = None
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        structs.force_setattr(self, "new_variant", normalize_variant(self.new_variant))
+
+
+class ShoppingRemove(NormalizesVariant, Struct, tag="shopping_remove", kw_only=True):
     id: UUID
     occurred_at: datetime
     food_id: UUID | None = None
+    variant: Variant | None = None
     text: ShoppingText | None = None
 
 
@@ -205,12 +231,20 @@ Command = (
     | ShoppingCheck
     | ShoppingClaim
     | ShoppingSetQuantity
+    | ShoppingSetVariant
     | ShoppingRemove
     | SaveRecipe
     | DeleteRecipe
     | Undo
 )
-ShoppingCommand = ShoppingAdd | ShoppingCheck | ShoppingClaim | ShoppingSetQuantity | ShoppingRemove
+ShoppingCommand = (
+    ShoppingAdd
+    | ShoppingCheck
+    | ShoppingClaim
+    | ShoppingSetQuantity
+    | ShoppingSetVariant
+    | ShoppingRemove
+)
 
 CommandKind = Literal[
     "add",
@@ -237,6 +271,7 @@ CommandKind = Literal[
     "shopping_check",
     "shopping_claim",
     "shopping_set_quantity",
+    "shopping_set_variant",
     "shopping_remove",
     "save_recipe",
     "delete_recipe",
@@ -276,6 +311,7 @@ UNDOABLE: frozenset[str] = frozenset(
         "shopping_add",
         "shopping_check",
         "shopping_set_quantity",
+        "shopping_set_variant",
         "shopping_remove",
     }
 )

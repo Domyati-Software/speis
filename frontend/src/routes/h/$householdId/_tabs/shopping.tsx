@@ -1,19 +1,29 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { VariantField, VariantMissing } from "../../../../add/DraftForm";
 import { Sheet } from "../../../../add/FoodSearch";
+import { useVariantChips } from "../../../../add/variants";
+import { normalizeVariant } from "../../../../data/apply";
 import {
   shoppingCheckCommand,
   shoppingClaimCommand,
   shoppingQuantityCommand,
   shoppingRemoveCommand,
+  shoppingVariantCommand,
 } from "../../../../data/commands";
-import { useCommands, useHousehold, useShopping, useTrips } from "../../../../data/queries";
+import {
+  useCommands,
+  useFoodMap,
+  useHousehold,
+  useShopping,
+  useTrips,
+} from "../../../../data/queries";
 import { asksAboutTrip, declineTrip, tripDeclinedAt } from "../../../../data/trip";
 import { useServerChange } from "../../../../household/parts";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
-import type { ShoppingItem } from "../../../../ui/model";
+import type { FoodChoice, ShoppingItem } from "../../../../ui/model";
 import { useOnline } from "../../../../ui/OfflineBanner";
 import {
   Avatar,
@@ -23,7 +33,9 @@ import {
   PrimaryButton,
   SectionTitle,
   SkeletonList,
+  Tile,
   useLanguage,
+  useLotName,
 } from "../../../../ui/parts";
 import { ShoppingAdd } from "../../../../ui/ShoppingAdd";
 import { useUndoable } from "../../../../ui/toast";
@@ -38,8 +50,6 @@ function Shopping() {
   const shopping = useShopping(householdId);
   const items = shopping.data ?? [];
   const open = items.filter((item) => !item.checked);
-  const auto = open.filter((item) => item.source === "auto");
-  const manual = open.filter((item) => item.source === "manual");
   const basket = items.filter((item) => item.checked);
   const trip = useTrips(householdId, { live: true });
   const together = (useHousehold(householdId).data?.members.length ?? 0) > 1;
@@ -88,12 +98,12 @@ function Shopping() {
         </p>
       ) : (
         <>
-          {auto.length > 0 && (
-            <Group title={t("shopping.ranOut")} icon>
-              {auto.map(row)}
-            </Group>
+          {open.length > 0 && (
+            <section className="flex flex-col gap-1.5">
+              <SectionTitle>{t("shopping.toBuy", { count: open.length })}</SectionTitle>
+              <div className="overflow-hidden rounded-2xl bg-card">{open.map(row)}</div>
+            </section>
           )}
-          {manual.length > 0 && <Group title={t("shopping.addedByHand")}>{manual.map(row)}</Group>}
           {basket.length > 0 && (
             <section className="flex flex-col gap-1.5">
               <SectionTitle>{t("shopping.basket", { count: basket.length })}</SectionTitle>
@@ -106,6 +116,7 @@ function Shopping() {
                   <Link
                     to="/h/$householdId/add"
                     params={{ householdId }}
+                    search={{ basket: true }}
                     className="pressable inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand px-4 text-[15px] font-extrabold text-white no-underline"
                   >
                     <Icon name="scan" size={18} />
@@ -239,26 +250,6 @@ function TripQuestion({ onYes, onNo }: { onYes: () => void; onNo: () => void }) 
   );
 }
 
-function Group({
-  title,
-  icon = false,
-  children,
-}: {
-  title: string;
-  icon?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="flex flex-col gap-1.5">
-      <SectionTitle>
-        {icon && <Icon name="undo" size={15} />}
-        {title}
-      </SectionTitle>
-      <div className="overflow-hidden rounded-2xl bg-card">{children}</div>
-    </section>
-  );
-}
-
 function Row({
   item,
   householdId,
@@ -273,28 +264,45 @@ function Row({
 }) {
   const { t } = useTranslation();
   const { send } = useCommands(householdId);
+  const food = useFoodMap(householdId)?.get(item.foodId ?? "");
   const claimer = claims && !item.checked ? item.claimedBy : null;
-  const undoable = useUndoable(householdId);
-  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const setUnits = (units: number) => send(shoppingQuantityCommand(item, units));
+  const toggleChecked = () => {
+    send(shoppingCheckCommand(item, !item.checked));
+    if (!item.checked) onBasket();
+  };
   return (
     <div className="border-divider border-t first:border-t-0">
-      <div className="flex min-h-[50px] items-center">
+      <div className="flex min-h-14 items-center gap-1 pr-3">
         <Checkbox
           checked={item.checked}
-          onChange={() => {
-            send(shoppingCheckCommand(item, !item.checked));
-            if (!item.checked) onBasket();
-          }}
-          className="flex min-h-[50px] min-w-0 flex-1 cursor-pointer items-center gap-3 pl-3.5 text-base font-bold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[#4f9a73] has-[:focus-visible]:-outline-offset-2"
+          onChange={toggleChecked}
+          label={item.name}
+          className="flex min-h-14 shrink-0 cursor-pointer items-center pl-3.5 pr-1 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[#4f9a73] has-[:focus-visible]:-outline-offset-2"
+        />
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="pressable flex min-h-14 min-w-0 flex-1 items-center gap-2.5 py-2 text-left"
         >
-          <span
-            className={`min-w-0 flex-1 break-words ${item.checked ? "text-ink-2 line-through" : ""}`}
-          >
-            {item.name}
-            {item.units > 1 && (
-              <span className="ml-1 text-xs font-semibold text-ink-2">×{item.units}</span>
-            )}
+          {food && (
+            <Tile
+              short={food.short}
+              icon={food.icon}
+              tile={food.tile}
+              size="sm"
+              homemade={food.homemade}
+              count={item.units}
+            />
+          )}
+          <span className="min-w-0 flex-1">
+            <span className="block break-words text-base font-bold leading-snug">
+              <span className={item.checked ? "text-ink-2 line-through" : ""}>{item.name}</span>
+              {!food && item.units > 1 && (
+                <span className="ml-1 text-xs font-semibold text-ink-2">×{item.units}</span>
+              )}
+            </span>
             {claimer && (
               <span
                 data-hue={claimer.hue}
@@ -307,20 +315,46 @@ function Row({
               </span>
             )}
           </span>
-          {item.addedBy ? (
-            <Avatar member={item.addedBy} size={22} />
-          ) : (
-            item.source === "auto" && (
-              <span className="text-xs font-semibold text-ink-2">{t("shopping.auto")}</span>
-            )
-          )}
-        </Checkbox>
+          {!item.checked && food?.needsVariant && !item.variant && <VariantMissing />}
+          {item.addedBy && <Avatar member={item.addedBy} size={22} />}
+        </button>
+        {!item.checked && (
+          <fieldset
+            aria-label={t("shopping.quantity", { name: item.name })}
+            className="m-0 flex shrink-0 items-center rounded-full border-0 bg-track p-0.5"
+          >
+            <button
+              type="button"
+              aria-label={t("add.fewer")}
+              disabled={item.units <= 1}
+              onClick={() => setUnits(item.units - 1)}
+              className="flex size-10 items-center justify-center rounded-full text-ink-3 disabled:opacity-40"
+            >
+              <Icon name="minus" size={16} />
+            </button>
+            <output
+              className="min-w-6 px-0.5 text-center text-sm font-extrabold"
+              aria-live="polite"
+            >
+              {item.units}
+            </output>
+            <button
+              type="button"
+              aria-label={t("add.more")}
+              disabled={item.units >= 999}
+              onClick={() => setUnits(item.units + 1)}
+              className="flex size-10 items-center justify-center rounded-full text-ink-3 disabled:opacity-40"
+            >
+              <Icon name="plus" size={16} />
+            </button>
+          </fieldset>
+        )}
         {claims && !item.checked && !item.claimedBy && (
           <button
             type="button"
             aria-label={t("shopping.claim.takeLabel", { name: item.name })}
             onClick={() => send(shoppingClaimCommand(item, true))}
-            className="pressable ml-2 inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border-[1.5px] border-line bg-card px-3 text-[13px] font-extrabold text-brand-ink"
+            className="pressable ml-1 inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border-[1.5px] border-line bg-card px-2.5 text-[13px] font-extrabold text-brand-ink"
           >
             {t("shopping.claim.take")}
           </button>
@@ -330,61 +364,103 @@ function Row({
             type="button"
             aria-label={t("shopping.claim.releaseLabel", { name: item.name })}
             onClick={() => send(shoppingClaimCommand(item, false))}
-            className="pressable ml-2 inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-extrabold text-ink-2"
+            className="pressable ml-1 inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-[13px] font-extrabold text-ink-2"
           >
             {t("shopping.claim.release")}
           </button>
         )}
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-label={t("shopping.more", { name: item.name })}
-          onClick={() => setOpen(!open)}
-          className="pressable flex size-12 shrink-0 items-center justify-center text-ink-3"
-        >
-          <Icon name={open ? "chevronUp" : "more"} size={20} />
-        </button>
       </div>
-      {open && (
-        <div className="flex items-center gap-2 px-3.5 pb-3 pl-[50px] motion-safe:animate-[fade-in_150ms_ease-out]">
-          <fieldset
-            aria-label={t("shopping.quantity", { name: item.name })}
-            className="m-0 flex min-w-0 items-center rounded-full border-0 bg-track p-0.5"
-          >
-            <button
-              type="button"
-              aria-label={t("add.fewer")}
-              disabled={item.units <= 1}
-              onClick={() => setUnits(item.units - 1)}
-              className="flex size-11 items-center justify-center rounded-full text-ink-3 disabled:opacity-40"
-            >
-              <Icon name="minus" size={18} />
-            </button>
-            <output className="w-6 text-center text-base font-extrabold" aria-live="polite">
-              {item.units}
-            </output>
-            <button
-              type="button"
-              aria-label={t("add.more")}
-              onClick={() => setUnits(item.units + 1)}
-              className="flex size-11 items-center justify-center rounded-full text-ink-3"
-            >
-              <Icon name="plus" size={18} />
-            </button>
-          </fieldset>
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              undoable(shoppingRemoveCommand(item), t("shopping.removed", { name: item.name }));
-            }}
-            className="pressable ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl border-[1.5px] border-line px-3.5 text-sm font-extrabold text-danger-ink"
-          >
-            <Icon name="bin" size={16} />
-            {t("shopping.remove")}
-          </button>
-        </div>
+      {editing && (
+        <ShoppingItemSheet
+          householdId={householdId}
+          item={item}
+          food={food}
+          onClose={() => setEditing(false)}
+        />
       )}
     </div>
+  );
+}
+
+const NO_VARIANTS: readonly string[] = [];
+
+function ShoppingItemSheet({
+  householdId,
+  item,
+  food,
+  onClose,
+}: {
+  householdId: string;
+  item: ShoppingItem;
+  food: FoodChoice | undefined;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const lotName = useLotName();
+  const undoable = useUndoable(householdId);
+  const chips = useVariantChips(householdId, food?.id ?? "", food?.variants ?? NO_VARIANTS);
+  const [text, setText] = useState(item.variant ?? "");
+  const variant = normalizeVariant(text);
+  const variantChanged = Boolean(food) && variant !== item.variant;
+
+  const save = () => {
+    if (!food || variant === item.variant) return;
+    onClose();
+    undoable(
+      shoppingVariantCommand(item, variant),
+      t("variant.changed", { name: lotName(food, variant) }),
+    );
+  };
+
+  return (
+    <Sheet label={item.name} onClose={onClose}>
+      <form
+        className="flex flex-col gap-3 overflow-y-auto"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save();
+        }}
+      >
+        <div className="flex items-center gap-3 px-1 pt-1">
+          {food && (
+            <Tile
+              short={food.short}
+              icon={food.icon}
+              tile={food.tile}
+              size="md"
+              homemade={food.homemade}
+              count={item.units}
+            />
+          )}
+          <h2 className="m-0 min-w-0 flex-1 truncate text-[21px] font-extrabold leading-tight">
+            {item.name}
+          </h2>
+        </div>
+        {food && (
+          <VariantField
+            value={text}
+            chips={chips}
+            missing={Boolean(food.needsVariant && !variant)}
+            onChange={setText}
+          />
+        )}
+        {variantChanged && (
+          <PrimaryButton type="submit" icon="check">
+            {t("variant.save")}
+          </PrimaryButton>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            undoable(shoppingRemoveCommand(item), t("shopping.removed", { name: item.name }));
+          }}
+          className="pressable inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-line bg-card text-base font-extrabold text-danger-ink"
+        >
+          <Icon name="bin" size={18} />
+          {t("shopping.remove")}
+        </button>
+      </form>
+    </Sheet>
   );
 }

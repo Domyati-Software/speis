@@ -68,6 +68,7 @@ from speis.stock.commands import (
     ShoppingCommand,
     ShoppingRemove,
     ShoppingSetQuantity,
+    ShoppingSetVariant,
     Undo,
 )
 from speis.stock.impact import (
@@ -85,6 +86,7 @@ LOT_FIELDS = Lot.__struct_fields__
 class ShoppingKey(Struct, frozen=True):
     food_id: UUID | None
     text: str | None
+    variant: str | None = None
 
 
 class ShoppingEntry(Struct, kw_only=True):
@@ -99,10 +101,12 @@ class ShoppingEntry(Struct, kw_only=True):
     checked_by: UUID | None
     # Events stored before claims have no `claimed_by`.
     claimed_by: UUID | None = None
+    # Events stored before shopping variants have no `variant`.
+    variant: str | None = None
 
     @property
     def key(self) -> ShoppingKey:
-        return ShoppingKey(self.food_id, self.text)
+        return ShoppingKey(self.food_id, self.text, self.variant)
 
 
 SHOPPING_FIELDS = ShoppingEntry.__struct_fields__
@@ -266,6 +270,7 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             | ShoppingCheck()
             | ShoppingClaim()
             | ShoppingSetQuantity()
+            | ShoppingSetVariant()
             | ShoppingRemove()
         ):
             return await _shopping(db, ctx, command)
@@ -529,7 +534,7 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
         packs = (
             command.units if command.pack_size is None else ceil(command.units / command.pack_size)
         )
-        record.shopping = await _fulfil_shopping(db, ctx, command.food_id, packs)
+        record.shopping = await _fulfil_shopping(db, ctx, command.food_id, packs, command.variant)
     elif isinstance(command, UseUp | Freeze | Discard | Gone | SetLevel) and source in before:
         food = await _require_food(db, ctx, source.food_id)
         if isinstance(command, UseUp | Freeze | Discard) and outcome.units > 0:
@@ -627,7 +632,12 @@ async def _remember_correction(
 
 def _shopping_clause(key: ShoppingKey) -> Any:
     if key.food_id is not None:
-        return ShoppingEntryRow.food_id == key.food_id
+        variant_clause = (
+            ShoppingEntryRow.variant.is_(None)
+            if key.variant is None
+            else ShoppingEntryRow.variant == key.variant
+        )
+        return and_(ShoppingEntryRow.food_id == key.food_id, variant_clause)
     return func.lower(ShoppingEntryRow.text) == (key.text or "").lower()
 
 
@@ -642,41 +652,55 @@ async def _find_entry(db: AsyncSession, ctx: Context, key: ShoppingKey) -> Shopp
     return None if row is None else ShoppingEntry(**row._mapping)
 
 
-async def _replace_entry(
-    db: AsyncSession, ctx: Context, key: ShoppingKey, entry: ShoppingEntry | None
-) -> tuple[ShoppingKey, ShoppingEntry | None]:
-    """Sets the entry for `key`, or removes it, and returns the state before."""
-    before = await _find_entry(db, ctx, key)
-    if before == entry:
-        return key, before
-    if before is not None:
+async def _replace_entries(
+    db: AsyncSession, ctx: Context, changes: Sequence[tuple[ShoppingKey, ShoppingEntry | None]]
+) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
+    """Applies shopping changes in two phases (deletes before inserts), so moving or undoing an
+    entry across keys never collides on primary key."""
+    recorded: list[tuple[ShoppingKey, ShoppingEntry | None]] = []
+    to_delete: list[ShoppingKey] = []
+    to_insert: list[ShoppingEntry] = []
+    for key, entry in changes:
+        before = await _find_entry(db, ctx, key)
+        recorded.append((key, before))
+        if before == entry:
+            continue
+        if before is not None:
+            to_delete.append(key)
+        if entry is not None:
+            to_insert.append(entry)
+    for key in to_delete:
         await db.execute(
             delete(ShoppingEntryRow).where(
                 ShoppingEntryRow.household_id == ctx.household_id, _shopping_clause(key)
             )
         )
-    if entry is not None:
+    for entry in to_insert:
         await db.execute(
             insert(ShoppingEntryRow).values(household_id=ctx.household_id, **structs.asdict(entry))
         )
-    return key, before
+    return recorded
 
 
 async def _fulfil_shopping(
-    db: AsyncSession, ctx: Context, food_id: UUID, units: int
+    db: AsyncSession, ctx: Context, food_id: UUID, units: int, variant: str | None = None
 ) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
     """Unpacking a food that is on the list takes it off, or lowers its quantity. `units` counts
-    packs: the list counts the boxes of eggs, not the eggs."""
-    key = ShoppingKey(food_id, None)
+    packs: the list counts the boxes of eggs, not the eggs. Matches the exact variant first, then
+    falls back to a generic entry for the same food."""
+    key = ShoppingKey(food_id, None, variant)
     entry = await _find_entry(db, ctx, key)
+    if entry is None and variant is not None:
+        key = ShoppingKey(food_id, None, None)
+        entry = await _find_entry(db, ctx, key)
     if entry is None:
         return []
     remaining = entry.quantity - units
-    return [
-        await _replace_entry(
-            db, ctx, key, structs.replace(entry, quantity=remaining) if remaining > 0 else None
-        )
-    ]
+    return await _replace_entries(
+        db,
+        ctx,
+        [(key, structs.replace(entry, quantity=remaining) if remaining > 0 else None)],
+    )
 
 
 def counted_units(units: int, level: Level) -> int:
@@ -726,7 +750,7 @@ async def _top_up(
             checked_by=None,
         )
     )
-    return [await _replace_entry(db, ctx, key, new)]
+    return await _replace_entries(db, ctx, [(key, new)])
 
 
 def _claimed(entry: ShoppingEntry, user_id: UUID, *, claimed: bool) -> ShoppingEntry:
@@ -742,12 +766,40 @@ def _claimed(entry: ShoppingEntry, user_id: UUID, *, claimed: bool) -> ShoppingE
 
 
 async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) -> Record:
+    if isinstance(command, ShoppingSetVariant):
+        await _require_food(db, ctx, command.food_id)
+        old_key = ShoppingKey(command.food_id, None, command.variant)
+        entry = await _find_entry(db, ctx, old_key)
+        if entry is None or command.variant == command.new_variant:
+            return Record(food_id=command.food_id)
+        new_key = ShoppingKey(command.food_id, None, command.new_variant)
+        target = await _find_entry(db, ctx, new_key)
+        merged = (
+            structs.replace(
+                target,
+                quantity=target.quantity + entry.quantity,
+                checked_at=None
+                if (target.checked_at is None or entry.checked_at is None)
+                else target.checked_at,
+                checked_by=None
+                if (target.checked_at is None or entry.checked_at is None)
+                else target.checked_by,
+            )
+            if target is not None
+            else structs.replace(entry, id=uuid4(), variant=command.new_variant)
+        )
+        return Record(
+            food_id=command.food_id,
+            shopping=await _replace_entries(db, ctx, [(old_key, None), (new_key, merged)]),
+        )
     text = command.text.strip() if command.text is not None else None
     if (command.food_id is None) == (text is None) or text == "":
         raise Rejected("invalid_entry")
+    if command.food_id is None and command.variant is not None:
+        raise Rejected("invalid_entry")
     if command.food_id is not None:
         await _require_food(db, ctx, command.food_id)
-    key = ShoppingKey(command.food_id, text)
+    key = ShoppingKey(command.food_id, text, command.variant)
     entry = await _find_entry(db, ctx, key)
     match command:
         case ShoppingAdd():
@@ -762,6 +814,7 @@ async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) ->
                 else ShoppingEntry(
                     id=command.id,
                     food_id=command.food_id,
+                    variant=command.variant,
                     text=text,
                     quantity=command.quantity,
                     auto=False,
@@ -785,7 +838,7 @@ async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) ->
             new = entry and structs.replace(entry, quantity=command.quantity)
         case ShoppingRemove():
             new = None
-    return Record(food_id=command.food_id, shopping=[await _replace_entry(db, ctx, key, new)])
+    return Record(food_id=command.food_id, shopping=await _replace_entries(db, ctx, [(key, new)]))
 
 
 async def _create_category(db: AsyncSession, ctx: Context, command: CreateCategory) -> Record:
@@ -898,7 +951,7 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
     lots = await _replace_lots(db, ctx, stored.lots) if stored.lots else []
     for key, price in stored.prices:
         await set_lot_price(db, ctx.household_id, key, price)
-    shopping = [await _replace_entry(db, ctx, key, entry) for key, entry in stored.shopping]
+    shopping = await _replace_entries(db, ctx, stored.shopping) if stored.shopping else []
     links = [await _replace_link(db, ctx, key, state) for key, state in stored.links]
     event.undone_by = command.id
     return Record(food_id=event.food_id, lots=lots, shopping=shopping, links=links)

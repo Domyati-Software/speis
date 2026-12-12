@@ -74,15 +74,18 @@ import {
 } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { useToast } from "../../../ui/toast";
-import { VariantForm } from "../../../ui/VariantSheet";
 
-/** `receipt` opens a receipt that arrived by email for review, as **Review** on Eat soon does. */
-type AddSearch = { receipt?: string };
+/** `receipt` opens a receipt that arrived by email; `basket` pre-loads checked shopping items. */
+type AddSearch = { receipt?: string; basket?: boolean };
 
 export const Route = createFileRoute("/h/$householdId/add")({
   component: Unpack,
-  validateSearch: (search: Record<string, unknown>): AddSearch =>
-    typeof search.receipt === "string" ? { receipt: search.receipt } : {},
+  validateSearch: (search: Record<string, unknown>): AddSearch => ({
+    ...(typeof search.receipt === "string" ? { receipt: search.receipt } : {}),
+    ...(search.basket === true || search.basket === "true" || search.basket === "1"
+      ? { basket: true }
+      : {}),
+  }),
 });
 
 /** The largest receipt PDF the server reads, as `MAX_BYTES` in receipts/routes.py. */
@@ -113,8 +116,6 @@ type Search = {
   title: "type" | "notThis" | "unknown";
 };
 
-type DateTarget = { kind: "draft" } | { kind: "entry"; id: string };
-
 type Page =
   | {
       kind: "new";
@@ -132,8 +133,7 @@ type Overlay =
   | { kind: "scan" }
   | ({ kind: "search" } & Search)
   | { kind: "session" }
-  | { kind: "date"; target: DateTarget }
-  | { kind: "variant"; id: string }
+  | { kind: "date" }
   /** "Nicht das?" on a row a remembered code added. */
   | { kind: "notThis"; id: string }
   /** Creating a new food from "Nicht das?" on a remembered scan. */
@@ -142,7 +142,7 @@ type Overlay =
 function Unpack() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
-  const { receipt: receiptToOpen } = Route.useSearch();
+  const { receipt: receiptToOpen, basket } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -173,6 +173,7 @@ function Unpack() {
   const [searching, setSearching] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   const latestImport = useRef(0);
+  const stagedBasket = useRef(false);
   const [flash, setFlash] = useState(0);
   const [bump, setBump] = useState(0);
   const listedFoodIds = useMemo(
@@ -182,7 +183,7 @@ function Unpack() {
   const video = useRef<HTMLVideoElement>(null);
   const review = overlay?.kind === "review" ? overlay.review : null;
   const search = overlay?.kind === "search" ? overlay : null;
-  const dating = overlay?.kind === "date" ? overlay.target : null;
+  const dating = overlay?.kind === "date";
   /** A receipt list or the receipt scanner in place of the camera: it pauses and nothing reads. */
   const covered = review !== null || overlay?.kind === "scan";
   const modalOpen = overlay !== null || state.sheet.kind === "unknown";
@@ -205,12 +206,13 @@ function Unpack() {
 
   const step = useCallback(
     (event: UnpackEvent) => {
-      if (!context) return;
+      if (!context) return null;
       const result = unpack(stateRef.current, event, context);
       stateRef.current = result.state;
       setState(result.state);
       if (result.send.length > 0) send(...result.send);
       if (result.bumped) setBump((n) => n + 1);
+      return result;
     },
     [context, send],
   );
@@ -248,28 +250,66 @@ function Unpack() {
     for (const id of [...entry.commands].reverse()) undoCommand(id);
   };
 
+  useEffect(() => {
+    if (!basket || stagedBasket.current || !context || !foods || !shopping) return;
+    stagedBasket.current = true;
+    const checkedFoods = shopping.flatMap((item) => {
+      if (!item.checked || !item.foodId) return [];
+      const food = foods.find((f) => f.id === item.foodId);
+      return food ? [{ food, shoppingItem: item }] : [];
+    });
+    if (checkedFoods.length > 0) step({ type: "stage_basket", items: checkedFoods });
+  }, [basket, context, foods, shopping, step]);
+
   const undoEntry = (entry: SessionEntry) => {
     undoCommands(entry);
     step({ type: "undo", entryId: entry.id });
   };
 
+  const commitDraft = () => {
+    const open = stateRef.current.sheet;
+    if (open.kind !== "draft") return null;
+    if (open.editing && !open.editing.staged) undoEntry(open.editing);
+    return step({ type: "commit" });
+  };
+
   const close = () => {
     const open = stateRef.current.sheet;
     if (open.kind === "draft") {
-      step({ type: "commit" });
+      const committed = commitDraft();
       const added = stateRef.current.session.at(-1);
-      if (added) {
+      const sentIds = committed?.send.map((c) => c.id) ?? [];
+      if (added && !added.staged && sentIds.length > 0) {
         toast({
           message: t("add.addedOnClose", { name: lotName(open.draft.food, added.variant) }),
-          undo: () => undoCommands(added),
+          undo: () => {
+            for (const id of [...sentIds].reverse()) undoCommand(id);
+            step({
+              type: "revert",
+              entryId: added.id,
+              commandIds: sentIds,
+              units: open.draft.units,
+            });
+          },
         });
       }
     }
-    if (trip.mine && stateRef.current.session.some((e) => !e.undone)) {
+    if (trip.mine && stateRef.current.session.some((e) => !e.undone && !e.staged)) {
       void trip.end().catch(() => undefined);
     }
     if (canGoBack) router.history.back();
     else void router.navigate({ to: "/h/$householdId", params: { householdId } });
+  };
+
+  const finishUnpack = () => {
+    const checkedNonFoodItems = basket
+      ? (shopping ?? []).filter((item) => item.checked && item.foodId === null)
+      : [];
+    const hasStaged = stateRef.current.session.some((e) => !e.undone && e.staged);
+    if (hasStaged || checkedNonFoodItems.length > 0) {
+      step({ type: "commit_staged", clearItems: checkedNonFoodItems });
+    }
+    close();
   };
 
   // Typing instead of scanning puts the camera away, so closing search lands on the screen Add
@@ -291,11 +331,18 @@ function Unpack() {
       setOverlay({ kind: "search", query: item.name, shoppingItem: item, title: "type" });
       return;
     }
-    step({ type: "quick_add", food, shoppingItem: item });
+    const result = step({ type: "quick_add", food, shoppingItem: item });
     const added = stateRef.current.session.at(-1);
+    const sentIds = result?.send.map((c) => c.id) ?? [];
     toast({
-      message: t("add.addedFromList", { name: name(food.names) }),
-      undo: added ? () => undoEntry(added) : undefined,
+      message: t("add.addedFromList", { name: lotName(food, item.variant) }),
+      undo:
+        added && sentIds.length > 0
+          ? () => {
+              for (const id of [...sentIds].reverse()) undoCommand(id);
+              step({ type: "revert", entryId: added.id, commandIds: sentIds, units: item.units });
+            }
+          : undefined,
     });
   };
 
@@ -435,26 +482,50 @@ function Unpack() {
   };
 
   const addQuick = (picks: QuickPick[]) => {
-    const since = stateRef.current.session.length;
-    for (const { food, units } of picks) step({ type: "add_now", food, units });
+    const deltas: { entryId: string; commandIds: string[]; units: number }[] = [];
+    for (const { food, units } of picks) {
+      const result = step({ type: "add_now", food, units });
+      const entry = stateRef.current.session.at(-1);
+      const commandIds = result?.send.map((c) => c.id) ?? [];
+      if (entry && commandIds.length > 0) deltas.push({ entryId: entry.id, commandIds, units });
+    }
     setOverlay(null);
-    toastAdded(
-      t("flows.quick.added", { count: picks.reduce((sum, p) => sum + p.units, 0) }),
-      since,
-    );
+    if (deltas.length > 0) {
+      toast({
+        message: t("flows.quick.added", { count: picks.reduce((sum, p) => sum + p.units, 0) }),
+        undo: () => {
+          for (const delta of [...deltas].reverse()) {
+            for (const id of [...delta.commandIds].reverse()) undoCommand(id);
+            step({ type: "revert", ...delta });
+          }
+        },
+      });
+    }
   };
 
-  const saveDate = (target: DateTarget, expiresOn: IsoDate, dateKind: DateKind) => {
-    if (target.kind === "draft") step({ type: "set_expiry", expiresOn, dateKind });
-    else step({ type: "set_date", entryId: target.id, expiresOn, dateKind });
+  const saveDate = (expiresOn: IsoDate, dateKind: DateKind) => {
+    step({ type: "set_expiry", expiresOn, dateKind });
     setOverlay(null);
   };
 
   const live = state.session.filter((e) => !e.undone);
+  const committedSession = state.session.filter((e) => !e.staged);
+  const stagedUnits = live.reduce((sum, e) => sum + (e.staged ? e.units : 0), 0);
+  const checkedNonFood = basket
+    ? (shopping ?? []).filter((item) => item.checked && item.foodId === null)
+    : [];
   const count = addedCount(state.session);
   const fromYourList = live.filter((e) => e.fromList).length;
   const stillOnList = (shopping ?? []).filter(
-    (item) => !live.some((e) => item.foodId !== null && e.food.id === item.foodId),
+    (item) =>
+      !(basket && item.checked && item.foodId === null) &&
+      !live.some(
+        (e) =>
+          e.shoppingItems?.some((listed) => listed.id === item.id) ||
+          (item.foodId !== null &&
+            e.food.id === item.foodId &&
+            (e.variant ?? null) === (item.variant ?? null)),
+      ),
   );
   const pill =
     fromYourList > 0
@@ -464,12 +535,8 @@ function Unpack() {
         })
       : t("add.added", { count });
   const draft = state.sheet.kind === "draft" ? state.sheet.draft : null;
-  const dated =
-    dating?.kind === "entry"
-      ? state.session.find((e) => e.id === dating.id)
-      : draft && { ...draft, estimated: !draft.expiryTouched };
-  const naming =
-    overlay?.kind === "variant" ? state.session.find((e) => e.id === overlay.id) : undefined;
+  const editing = state.sheet.kind === "draft" ? (state.sheet.editing ?? null) : null;
+  const dated = dating && draft ? { ...draft, estimated: !draft.expiryTouched } : null;
   const fixing =
     overlay?.kind === "notThis" ? state.session.find((e) => e.id === overlay.id) : undefined;
   const fixingNew =
@@ -634,30 +701,38 @@ function Unpack() {
                 onList={onList(draft.food)}
                 onEdit={step}
                 onNotThis={() => setOverlay({ kind: "search", query: "", title: "notThis" })}
-                onSetDate={() => setOverlay({ kind: "date", target: { kind: "draft" } })}
+                onSetDate={() => setOverlay({ kind: "date" })}
                 actions={
-                  <>
-                    <div className="flex gap-2">
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      aria-label={editing ? t("common.cancel") : t("add.discard")}
+                      onClick={() => step({ type: "discard" })}
+                      className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-ink-3"
+                    >
+                      <Icon name="close" size={22} />
+                    </button>
+                    {editing && (
                       <button
                         type="button"
                         aria-label={t("add.discard")}
-                        onClick={() => step({ type: "discard" })}
-                        className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-ink-3"
+                        onClick={() => {
+                          undoEntry(editing);
+                          step({ type: "discard" });
+                        }}
+                        className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-danger"
                       >
-                        <Icon name="close" size={22} />
+                        <Icon name="bin" size={22} />
                       </button>
-                      <PrimaryButton size="lg" icon="plus" onClick={() => step({ type: "commit" })}>
-                        {t("add.addNext")}
-                      </PrimaryButton>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={close}
-                      className="pressable flex min-h-12 items-center justify-center rounded-[14px] border-[1.5px] border-line bg-card text-[15px] font-extrabold text-brand-ink"
+                    )}
+                    <PrimaryButton
+                      size="lg"
+                      icon={editing ? "check" : "plus"}
+                      onClick={commitDraft}
                     >
-                      {t("flows.add.doneCount", { count: count + draft.units })}
-                    </button>
-                  </>
+                      {editing ? t("common.save") : t("add.addNext")}
+                    </PrimaryButton>
+                  </div>
                 }
               />
             ) : state.sheet.kind === "resolving" ? (
@@ -677,51 +752,50 @@ function Unpack() {
                     setOverlay({ kind: "new", barcode: null, name: text, units: 1 })
                   }
                 >
-                  {live.length > 0 ? (
+                  {live.length > 0 && (
                     <UnpackList
                       entries={state.session}
-                      stillOnList={stillOnList}
-                      onSetDate={(entry) =>
-                        setOverlay({ kind: "date", target: { kind: "entry", id: entry.id } })
-                      }
-                      onSetVariant={(entry) => setOverlay({ kind: "variant", id: entry.id })}
+                      onEdit={(entry) => step({ type: "edit_entry", entryId: entry.id })}
                       onNotThis={(entry) => setOverlay({ kind: "notThis", id: entry.id })}
-                      onFromList={fromList}
-                      onQuickAdd={() => setOverlay({ kind: "quick" })}
-                      onDone={close}
                     />
-                  ) : (
-                    <>
-                      {stillOnList.length > 0 && (
-                        <ListChips
-                          title={t("flows.add.yourList")}
-                          items={stillOnList}
-                          onPick={fromList}
-                        />
-                      )}
-                      <fieldset aria-label={t("add.frequent")} className="m-0 min-w-0 border-0 p-0">
-                        <h2 className="mx-1 mt-0 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-                          {t("add.frequent")}
-                        </h2>
-                        {foods ? (
-                          <FoodGrid
-                            foods={foods}
-                            limit={12}
-                            onPick={(food) => step({ type: "pick", food })}
-                          />
-                        ) : (
-                          <FoodGridSkeleton />
-                        )}
-                      </fieldset>
-                      <button
-                        type="button"
-                        onClick={() => setOverlay({ kind: "quick" })}
-                        className="pressable flex min-h-12 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-line bg-card text-[15px] font-extrabold text-brand-ink"
-                      >
-                        <Icon name="plus" size={18} />
-                        {t("flows.add.quickAdd")}
-                      </button>
-                    </>
+                  )}
+                  {stillOnList.length > 0 && (
+                    <ListChips
+                      title={t(live.length > 0 ? "flows.add.stillOnList" : "flows.add.yourList")}
+                      items={stillOnList}
+                      onPick={fromList}
+                    />
+                  )}
+                  <fieldset aria-label={t("add.frequent")} className="m-0 min-w-0 border-0 p-0">
+                    <h2 className="mx-1 mt-0 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+                      {t("add.frequent")}
+                    </h2>
+                    {foods ? (
+                      <FoodGrid
+                        foods={foods}
+                        limit={12}
+                        onPick={(food) => step({ type: "pick", food })}
+                      />
+                    ) : (
+                      <FoodGridSkeleton />
+                    )}
+                  </fieldset>
+                  <button
+                    type="button"
+                    onClick={() => setOverlay({ kind: "quick" })}
+                    className="pressable flex min-h-12 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-line bg-card text-[15px] font-extrabold text-brand-ink"
+                  >
+                    <Icon name="plus" size={18} />
+                    {t("flows.add.quickAdd")}
+                  </button>
+                  {(live.length > 0 || checkedNonFood.length > 0) && (
+                    <div className="sticky bottom-0 mt-auto shrink-0">
+                      <PrimaryButton icon="check" onClick={finishUnpack}>
+                        {stagedUnits > 0
+                          ? t("flows.add.addStaged", { count: stagedUnits })
+                          : t("flows.add.doneUnpacking")}
+                      </PrimaryButton>
+                    </div>
                   )}
                 </InlineFoodSearch>
               </>
@@ -782,18 +856,9 @@ function Unpack() {
         />
       )}
       {overlay?.kind === "session" && (
-        <SessionList entries={state.session} onUndo={undoEntry} onClose={() => setOverlay(null)} />
-      )}
-      {naming && (
-        <VariantForm
-          householdId={householdId}
-          foodId={naming.food.id}
-          names={naming.food.names}
-          current={naming.variant}
-          onSave={(variant) => {
-            step({ type: "set_entry_variant", entryId: naming.id, variant: variant ?? "" });
-            setOverlay(null);
-          }}
+        <SessionList
+          entries={committedSession}
+          onUndo={undoEntry}
           onClose={() => setOverlay(null)}
         />
       )}
@@ -825,12 +890,12 @@ function Unpack() {
           }}
         />
       )}
-      {dating && dated && (
+      {dated && (
         <SetDateSheet
           name={lotName(dated.food, dated.variant)}
           current={{ expiresOn: dated.expiresOn, dateKind: dated.dateKind }}
           estimated={dated.estimated}
-          onSave={(choice) => saveDate(dating, choice.expiresOn, choice.dateKind)}
+          onSave={(choice) => saveDate(choice.expiresOn, choice.dateKind)}
           onClose={() => setOverlay(null)}
         />
       )}
@@ -1012,128 +1077,93 @@ function ListChips({
 
 function UnpackList({
   entries,
-  stillOnList,
-  onSetDate,
-  onSetVariant,
+  onEdit,
   onNotThis,
-  onFromList,
-  onQuickAdd,
-  onDone,
 }: {
   entries: readonly SessionEntry[];
-  stillOnList: readonly ShoppingItem[];
-  onSetDate: (entry: SessionEntry) => void;
-  /** A row of a food that needs a variety and has none opens this instead of the date. */
-  onSetVariant: (entry: SessionEntry) => void;
+  onEdit: (entry: SessionEntry) => void;
   /** The newest row, when a remembered code added it unseen, offers "Nicht das?". */
   onNotThis: (entry: SessionEntry) => void;
-  onFromList: (item: ShoppingItem) => void;
-  onQuickAdd: () => void;
-  onDone: () => void;
 }) {
   const { t } = useTranslation();
   const lotName = useLotName();
   const lotKind = useLotKind();
   const line = useExpiryLine();
   const live = [...entries].filter((e) => !e.undone).reverse();
-  const latest = live[0]?.id;
+  const allStaged = live.length > 0 && live.every((e) => e.staged);
+  const latest = live[0]?.staged ? undefined : live[0]?.id;
 
   return (
-    <>
-      <div className="flex flex-col gap-1.5">
-        <h2 className="mx-1 mt-0 mb-0.5 flex justify-between text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-          <span>{t("flows.add.scanned")}</span>
-          <span>{live.length}</span>
-        </h2>
-        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-          {live.map((entry) => {
-            const foodName = lotName(entry.food, entry.variant);
-            const meta = [lotKind(entry.food, entry.variant), ...line(entry), entry.location.name]
-              .filter(Boolean)
-              .join(" · ");
-            const isLatest = entry.id === latest;
-            const unnamed = variantMissing(entry.food, entry.variant);
-            const fixable = isLatest && entry.remembered && !unnamed;
-            return (
-              <li key={entry.id} className="relative">
+    <div className="flex flex-col gap-1.5">
+      <h2 className="mx-1 mt-0 mb-0.5 flex justify-between text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+        <span>{t(allStaged ? "flows.add.fromBasket" : "flows.add.scanned")}</span>
+        <span>{live.length}</span>
+      </h2>
+      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+        {live.map((entry) => {
+          const foodName = lotName(entry.food, entry.variant);
+          const meta = [lotKind(entry.food, entry.variant), ...line(entry), entry.location.name]
+            .filter(Boolean)
+            .join(" · ");
+          const isLatest = entry.id === latest;
+          const unnamed = variantMissing(entry.food, entry.variant);
+          const fixable = isLatest && entry.remembered && !unnamed;
+          return (
+            <li key={entry.id} className="relative">
+              <button
+                type="button"
+                onClick={() => onEdit(entry)}
+                className={`pressable flex min-h-14 w-full items-center gap-3 rounded-[14px] border-[1.5px] bg-card px-3 text-left ${isLatest ? "border-brand" : "border-transparent"} ${fixable ? "pr-[116px]" : ""}`}
+              >
+                <Tile
+                  short={entry.food.short}
+                  icon={entry.food.icon}
+                  tile={entry.food.tile}
+                  size="md"
+                  homemade={entry.food.homemade}
+                  count={entry.units}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-bold">{foodName}</span>
+                  <span className="mt-0.5 flex min-w-0 gap-1 text-xs font-semibold text-ink-2">
+                    <span className="min-w-0 truncate">{meta}</span>
+                    {/* Read after the details, as on the other rows; shown first, so it fits. */}
+                    {fixable && (
+                      <span className="order-first inline-flex shrink-0 items-center gap-0.5 font-extrabold text-brand-ink">
+                        <Icon name="check" size={12} />
+                        {t("flows.add.justNow")} ·
+                      </span>
+                    )}
+                  </span>
+                </span>
+                {unnamed ? (
+                  <VariantMissing />
+                ) : fixable ? null : isLatest ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-extrabold text-brand-ink">
+                    <Icon name="check" size={14} />
+                    {t("flows.add.justNow")}
+                  </span>
+                ) : entry.estimated ? (
+                  <span className="inline-flex min-h-11 shrink-0 items-center text-[13px] font-extrabold text-brand-ink">
+                    {t("flows.setDate.setDate")}
+                  </span>
+                ) : null}
+              </button>
+              {fixable && (
                 <button
                   type="button"
-                  onClick={() => (unnamed ? onSetVariant(entry) : onSetDate(entry))}
-                  className={`pressable flex min-h-14 w-full items-center gap-3 rounded-[14px] border-[1.5px] bg-card px-3 text-left ${isLatest ? "border-brand" : "border-transparent"} ${fixable ? "pr-[116px]" : ""}`}
+                  onClick={() => onNotThis(entry)}
+                  aria-label={t("fix.notThis", { food: lotName(entry.food, null) })}
+                  className="pressable absolute top-1/2 right-2 inline-flex min-h-11 -translate-y-1/2 items-center rounded-xl bg-brand-soft px-3 text-[13px] font-extrabold text-brand-ink"
                 >
-                  <Tile
-                    short={entry.food.short}
-                    icon={entry.food.icon}
-                    tile={entry.food.tile}
-                    size="md"
-                    homemade={entry.food.homemade}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-bold">
-                      {foodName}
-                      {entry.units > 1 && (
-                        <span className="font-semibold text-ink-2"> ×{entry.units}</span>
-                      )}
-                    </span>
-                    <span className="mt-0.5 flex min-w-0 gap-1 text-xs font-semibold text-ink-2">
-                      <span className="min-w-0 truncate">{meta}</span>
-                      {/* Read after the details, as on the other rows; shown first, so it fits. */}
-                      {fixable && (
-                        <span className="order-first inline-flex shrink-0 items-center gap-0.5 font-extrabold text-brand-ink">
-                          <Icon name="check" size={12} />
-                          {t("flows.add.justNow")} ·
-                        </span>
-                      )}
-                    </span>
-                  </span>
-                  {unnamed ? (
-                    <VariantMissing />
-                  ) : fixable ? null : isLatest ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-extrabold text-brand-ink">
-                      <Icon name="check" size={14} />
-                      {t("flows.add.justNow")}
-                    </span>
-                  ) : entry.estimated ? (
-                    <span className="inline-flex min-h-11 shrink-0 items-center text-[13px] font-extrabold text-brand-ink">
-                      {t("flows.setDate.setDate")}
-                    </span>
-                  ) : null}
+                  {t("add.notThis")}
                 </button>
-                {fixable && (
-                  <button
-                    type="button"
-                    onClick={() => onNotThis(entry)}
-                    aria-label={t("fix.notThis", { food: lotName(entry.food, null) })}
-                    className="pressable absolute top-1/2 right-2 inline-flex min-h-11 -translate-y-1/2 items-center rounded-xl bg-brand-soft px-3 text-[13px] font-extrabold text-brand-ink"
-                  >
-                    {t("add.notThis")}
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-      {stillOnList.length > 0 && (
-        <ListChips title={t("flows.add.stillOnList")} items={stillOnList} onPick={onFromList} />
-      )}
-      <p className="mx-1 my-0 text-[13px] font-semibold text-ink-2">
-        {t("flows.add.noBarcodeHint")}{" "}
-        <button
-          type="button"
-          onClick={onQuickAdd}
-          className="font-extrabold text-brand-ink underline underline-offset-2"
-        >
-          {t("flows.add.quickAdd")}
-        </button>
-        . {t("flows.add.staysOnList")}
-      </p>
-      <div className="sticky bottom-0 mt-auto shrink-0">
-        <PrimaryButton icon="check" onClick={onDone}>
-          {t("flows.add.doneUnpacking")}
-        </PrimaryButton>
-      </div>
-    </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -1173,11 +1203,11 @@ function SessionList({
               tile={entry.food.tile}
               size="md"
               homemade={entry.food.homemade}
+              count={entry.units}
             />
             <span className={`min-w-0 flex-1 ${entry.undone ? "text-ink-2 line-through" : ""}`}>
               <span className="block line-clamp-2 break-words hyphens-auto font-bold leading-snug">
                 {lotName(entry.food, entry.variant)}
-                {entry.units > 1 && ` ×${entry.units}`}
               </span>
               <span className="block truncate text-xs font-semibold text-ink-2">
                 {[...line(entry), entry.location.name].join(" · ")}

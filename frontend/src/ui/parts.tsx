@@ -66,6 +66,8 @@ export function Tile({
   tile,
   size = "lg",
   homemade = false,
+  count,
+  bump,
 }: {
   /** The food's two tile letters; `shortNames` makes them for a name the catalog does not know. */
   short: Names;
@@ -75,9 +77,14 @@ export function Tile({
   size?: keyof typeof TILE_SIZE;
   /** Something the household cooked carries the pot mark. */
   homemade?: boolean;
+  /** Quantity badge on the top-right corner when greater than 1. */
+  count?: number;
+  /** Changing this replays the pop-in animation on the quantity badge. */
+  bump?: number;
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const largeBadge = size === "xl" || size === "lg" || size === "card";
   return (
     <span
       data-tile={tile}
@@ -87,6 +94,14 @@ export function Tile({
         <FoodIcon name={icon} />
       ) : (
         <span aria-hidden="true">{short[language] || short.de}</span>
+      )}
+      {count !== undefined && count > 1 && (
+        <span
+          key={bump}
+          className={`absolute -top-1.5 -right-1.5 flex items-center justify-center rounded-full bg-brand font-extrabold text-white shadow-[0_0_0_2px_var(--color-card)] tabular-nums ${largeBadge ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-[11px]"} ${bump !== undefined ? "motion-safe:animate-[toast-in_160ms_ease-out]" : ""}`}
+        >
+          ×{count}
+        </span>
       )}
       {homemade && (
         <span

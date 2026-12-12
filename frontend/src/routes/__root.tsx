@@ -36,7 +36,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient; spei
 
 function Root() {
   const { queryClient, speis } = Route.useRouteContext();
-  const lang = useRouterState({ select: (state) => publicLanguage(state.location.pathname) });
+  const { isPublic, lang } = useRouterState({
+    select: (state) => {
+      const fromPath = publicLanguage(state.location.pathname);
+      if (fromPath) return { isPublic: true, lang: fromPath };
+      if (import.meta.env.DEV) {
+        const param = new URLSearchParams(state.location.searchStr).get("lang");
+        if (param === "de" || param === "en") {
+          return { isPublic: false, lang: param as "de" | "en" };
+        }
+      }
+      return { isPublic: false, lang: undefined };
+    },
+  });
   const i18n = useMemo(
     () => createI18n(lang ?? (import.meta.env.SSR ? "de" : browserLanguage(navigator.languages))),
     [lang],
@@ -45,7 +57,7 @@ function Root() {
     <QueryClientProvider client={queryClient}>
       <SpeisContext.Provider value={speis}>
         <I18nextProvider i18n={i18n}>
-          <Document isPublic={!!lang} />
+          <Document isPublic={isPublic} />
         </I18nextProvider>
       </SpeisContext.Provider>
     </QueryClientProvider>

@@ -49,7 +49,7 @@ export type Sheet =
   | { kind: "empty" }
   | { kind: "resolving"; barcode: string }
   | { kind: "unknown"; barcode: string; productName: string | null }
-  | { kind: "draft"; draft: Draft };
+  | { kind: "draft"; draft: Draft; editing?: SessionEntry };
 
 /** One row of "Scanned this unpack": one food added to one place, perhaps a few times. */
 export type SessionEntry = {
@@ -71,6 +71,10 @@ export type SessionEntry = {
   packSize: number | null;
   /** The food was on the shopping list when it was added. */
   fromList: boolean;
+  /** Pre-filled from the shopping basket; not sent to the server until confirmed. */
+  staged?: boolean;
+  /** The shopping list rows this staged entry came from, if any. */
+  shoppingItems?: ShoppingItem[];
   undone: boolean;
 };
 
@@ -91,6 +95,7 @@ export type UnpackEvent =
   | { type: "read"; barcode: string }
   | { type: "resolved"; result: ScanResult }
   | { type: "pick"; food: FoodChoice; shoppingItem?: ShoppingItem }
+  | { type: "edit_entry"; entryId: string }
   | { type: "commit" }
   | { type: "discard" }
   | { type: "quick_add"; food: FoodChoice; shoppingItem: ShoppingItem }
@@ -114,7 +119,10 @@ export type UnpackEvent =
   /** Undo of a fix: the row is as it was, and the server takes the fix back on its own. */
   | { type: "restore_entry"; entry: SessionEntry }
   | { type: "undo"; entryId: string }
-  | { type: "added"; entries: SessionEntry[] };
+  | { type: "revert"; entryId: string; commandIds: readonly string[]; units: number }
+  | { type: "added"; entries: SessionEntry[] }
+  | { type: "stage_basket"; items: readonly { food: FoodChoice; shoppingItem: ShoppingItem }[] }
+  | { type: "commit_staged"; clearItems?: readonly ShoppingItem[] };
 
 export type UnpackContext = {
   locations: readonly Location[];
@@ -330,9 +338,12 @@ export function commit(
   }
   const commands = [command.id];
   const listed = draft.shoppingItem;
-  if (listed && listed.foodId !== draft.food.id) {
+  if (
+    listed &&
+    (listed.foodId !== draft.food.id || (listed.variant !== null && listed.variant !== variant))
+  ) {
     const target = listed.foodId
-      ? { food_id: listed.foodId }
+      ? { food_id: listed.foodId, ...(listed.variant ? { variant: listed.variant } : {}) }
       : { text: listed.text ?? listed.name };
     const remove: Command = { type: "shopping_remove", ...stamp(context), ...target };
     send.push(remove);
@@ -366,9 +377,63 @@ export function sheetBarcode(sheet: Sheet): string | null {
   return sheet.kind === "empty" ? null : sheet.barcode;
 }
 
+function draftFromEntry(entry: SessionEntry): Draft {
+  return {
+    food: entry.food,
+    barcode: entry.barcode,
+    receiptText: entry.receiptText,
+    offeredFoodId: null,
+    linkedFoodId: entry.remembered ? entry.food.id : null,
+    linkedVariant: entry.remembered ? entry.variant : null,
+    variant: entry.variant ?? "",
+    productName: null,
+    location: entry.location,
+    expiresOn: entry.expiresOn,
+    dateKind: entry.dateKind,
+    expiryTouched: !entry.estimated,
+    units: entry.units,
+    packSize: entry.packSize,
+    scannedPackSize: entry.packSize,
+    shoppingItem: null,
+  };
+}
+
 function withDraft(state: UnpackState, change: (draft: Draft) => Draft): UnpackState {
   if (state.sheet.kind !== "draft") return state;
-  return { ...state, sheet: { kind: "draft", draft: change(state.sheet.draft) } };
+  return { ...state, sheet: { ...state.sheet, draft: change(state.sheet.draft) } };
+}
+
+function sameEntry(a: SessionEntry, b: SessionEntry): boolean {
+  return (
+    !a.undone &&
+    (a.staged ?? false) === (b.staged ?? false) &&
+    a.food.id === b.food.id &&
+    a.location.id === b.location.id &&
+    a.variant === b.variant &&
+    a.expiresOn === b.expiresOn &&
+    a.dateKind === b.dateKind &&
+    a.estimated === b.estimated &&
+    a.packSize === b.packSize &&
+    a.barcode === b.barcode &&
+    a.remembered === b.remembered
+  );
+}
+
+/** Merges an identical non-undone entry into one row (moving it to latest), or appends it. */
+function appendSession(session: readonly SessionEntry[], entry: SessionEntry): SessionEntry[] {
+  const index = session.findIndex((existing) => sameEntry(existing, entry));
+  if (index === -1) return [...session, entry];
+  const existing = session[index];
+  if (!existing) return [...session, entry];
+  const shoppingItems = [...(existing.shoppingItems ?? []), ...(entry.shoppingItems ?? [])];
+  const merged: SessionEntry = {
+    ...existing,
+    units: existing.units + entry.units,
+    commands: [...existing.commands, ...entry.commands],
+    fromList: existing.fromList || entry.fromList,
+    ...(shoppingItems.length > 0 ? { shoppingItems } : {}),
+  };
+  return [...session.slice(0, index), ...session.slice(index + 1), merged];
 }
 
 function withEntry(
@@ -388,7 +453,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
   const commitOpen = (): { session: SessionEntry[]; send: Command[] } => {
     if (state.sheet.kind !== "draft") return { session: state.session, send: [] };
     const { entry, send } = commit(state.sheet.draft, context);
-    return { session: [...state.session, entry], send };
+    return { session: appendSession(state.session, entry), send };
   };
   const { sheet } = state;
   const empty: Sheet = { kind: "empty" };
@@ -441,7 +506,11 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       if (result.kind === "known") {
         const { entry, send } = commit(draft, context);
         const remembered = { ...entry, remembered: true };
-        return done({ sheet: empty, session: [...state.session, remembered] }, send, true);
+        return done(
+          { sheet: empty, session: appendSession(state.session, remembered) },
+          send,
+          true,
+        );
       }
       return done({ ...state, sheet: { kind: "draft", draft } });
     }
@@ -475,7 +544,16 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         sheet: {
           kind: "draft",
           draft: draftFor(event.food, context, { ...carried, shoppingItem }),
+          ...(sheet.kind === "draft" && sheet.editing ? { editing: sheet.editing } : {}),
         },
+      });
+    }
+    case "edit_entry": {
+      const entry = state.session.find((e) => e.id === event.entryId);
+      if (!entry || entry.undone) return done(state);
+      return done({
+        ...state,
+        sheet: { kind: "draft", draft: draftFromEntry(entry), editing: entry },
       });
     }
     case "set_location":
@@ -485,6 +563,24 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
     case "set_pack_size":
       return done(withDraft(state, (d) => editDraft(d, event, context)));
     case "commit": {
+      if (sheet.kind === "draft" && sheet.editing?.staged) {
+        const { draft, editing } = sheet;
+        const estimated = !draft.expiryTouched && draft.expiresOn !== null;
+        const variant = normalizeVariant(draft.variant);
+        const updated: SessionEntry = {
+          ...editing,
+          food: draft.food,
+          variant,
+          location: draft.location,
+          expiresOn: draft.expiresOn,
+          dateKind: draft.dateKind,
+          estimated,
+          units: draft.units,
+          packSize: draft.packSize,
+        };
+        const rest = state.session.filter((e) => e.id !== editing.id);
+        return done({ session: appendSession(rest, updated), sheet: empty });
+      }
       const { session, send } = commitOpen();
       return done({ session, sheet: empty }, send);
     }
@@ -494,11 +590,12 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       const { entry, send } = commit(
         draftFor(event.food, context, {
           units: event.shoppingItem.units,
+          variant: event.shoppingItem.variant ?? "",
           shoppingItem: event.shoppingItem,
         }),
         context,
       );
-      return done({ ...state, session: [...state.session, entry] }, send);
+      return done({ ...state, session: appendSession(state.session, entry) }, send);
     }
     case "add_now": {
       const draft = draftFor(event.food, context, {
@@ -517,7 +614,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
           }
         : draft;
       const { entry, send } = commit(dated, context, event.before);
-      const session = [...state.session, entry];
+      const session = appendSession(state.session, entry);
       const closes = event.barcode !== undefined && sheetBarcode(sheet) === event.barcode;
       return done({ session, sheet: closes ? empty : sheet }, send);
     }
@@ -587,8 +684,84 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       return done(withEntry(state, event.entry.id, () => event.entry));
     case "undo":
       return done(withEntry(state, event.entryId, (e) => ({ ...e, undone: true })));
+    case "revert": {
+      const removed = new Set(event.commandIds);
+      return done(
+        withEntry(state, event.entryId, (e) => {
+          const remaining = e.units - event.units;
+          if (remaining <= 0) return { ...e, undone: true };
+          return {
+            ...e,
+            units: remaining,
+            commands: e.commands.filter((id) => !removed.has(id)),
+          };
+        }),
+      );
+    }
     case "added":
       return done({ ...state, session: [...state.session, ...event.entries] });
+    case "stage_basket": {
+      let session = state.session;
+      for (const { food, shoppingItem } of event.items) {
+        const variant = normalizeVariant(shoppingItem.variant);
+        const draft = draftFor(food, context, {
+          units: shoppingItem.units,
+          variant: variant ?? "",
+          shoppingItem,
+        });
+        const entry: SessionEntry = {
+          id: context.newId(),
+          commands: [],
+          food: draft.food,
+          variant,
+          location: draft.location,
+          barcode: null,
+          receiptText: null,
+          remembered: false,
+          expiresOn: draft.expiresOn,
+          dateKind: draft.dateKind,
+          estimated: draft.expiresOn !== null,
+          units: draft.units,
+          packSize: draft.packSize,
+          fromList: true,
+          staged: true,
+          shoppingItems: [shoppingItem],
+          undone: false,
+        };
+        session = appendSession(session, entry);
+      }
+      return done({ ...state, session });
+    }
+    case "commit_staged": {
+      const send: Command[] = [];
+      const session = state.session.map((entry) => {
+        if (entry.undone || !entry.staged) return entry;
+        const command = addCommand(context, entry);
+        send.push(command);
+        const commands = [...entry.commands, command.id];
+        for (const listed of entry.shoppingItems ?? []) {
+          if (
+            listed.foodId !== entry.food.id ||
+            (listed.variant !== null && listed.variant !== entry.variant)
+          ) {
+            const target = listed.foodId
+              ? { food_id: listed.foodId, ...(listed.variant ? { variant: listed.variant } : {}) }
+              : { text: listed.text ?? listed.name };
+            const remove: Command = { type: "shopping_remove", ...stamp(context), ...target };
+            send.push(remove);
+            commands.push(remove.id);
+          }
+        }
+        return { ...entry, staged: false, commands };
+      });
+      for (const item of event.clearItems ?? []) {
+        const target = item.foodId
+          ? { food_id: item.foodId, ...(item.variant ? { variant: item.variant } : {}) }
+          : { text: item.text ?? item.name };
+        send.push({ type: "shopping_remove", ...stamp(context), ...target });
+      }
+      return done({ ...state, session }, send);
+    }
   }
 }
 

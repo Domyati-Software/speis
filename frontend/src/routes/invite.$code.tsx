@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
+import { TOUR_STEPS } from "../data/device";
 import { keys, meQuery, useData } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { useSettleNewcomer } from "../welcome/join";
@@ -32,7 +33,7 @@ function Invite() {
     onSuccess: async (household) => {
       await queryClient.fetchQuery({ ...meQuery(data), staleTime: 0 });
       if (await settleNewcomer(household.id)) {
-        await navigate({ to: "/welcome", search: { step: "scan" } });
+        await navigate({ to: "/welcome", search: { step: TOUR_STEPS[0] } });
         return;
       }
       await navigate({ to: "/h/$householdId", params: { householdId: household.id } });

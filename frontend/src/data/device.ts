@@ -37,8 +37,29 @@ export function rememberDeviceWelcomed() {
   }
 }
 
-/** The tour's pages, one for each way food gets into Speis. */
-export const TOUR_STEPS = ["scan", "pdf", "mail", "photo"] as const;
+const MILESTONE_PREFIX = "speis.milestone.";
+
+export function celebratedMilestone(householdId: string): number | null {
+  try {
+    const raw = localStorage.getItem(`${MILESTONE_PREFIX}${householdId}`);
+    if (raw === null) return null;
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function rememberCelebratedMilestone(householdId: string, milestone: number) {
+  try {
+    localStorage.setItem(`${MILESTONE_PREFIX}${householdId}`, String(milestone));
+  } catch {
+    return;
+  }
+}
+
+/** The tour's pages, showing why Speis takes seconds instead of manual entry. */
+export const TOUR_STEPS = ["photo", "pdf", "scan"] as const;
 export type TourStep = (typeof TOUR_STEPS)[number];
 
 export const WELCOME_STEPS = ["household", ...TOUR_STEPS, "home", "notify"] as const;

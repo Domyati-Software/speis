@@ -595,6 +595,7 @@ export function useHouseholdAdmin(householdId: string) {
               thisMonth: old.thisMonth,
               lastMonthDiscarded: old.lastMonthDiscarded,
               rescuedThisWeek: old.rescuedThisWeek,
+              totalAdded: old.totalAdded,
               impactThisMonth: old.impactThisMonth,
               impactLastMonth: old.impactLastMonth,
             }

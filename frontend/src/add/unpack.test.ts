@@ -47,11 +47,17 @@ function food(
   };
 }
 
-function listed(name: string, foodId: string | null, units = 1): ShoppingItem {
+function listed(
+  name: string,
+  foodId: string | null,
+  units = 1,
+  variant: string | null = null,
+): ShoppingItem {
   return {
-    id: foodId ? `food:${foodId}` : `text:${name.toLowerCase()}`,
+    id: foodId ? `food:${foodId}|${variant ?? ""}` : `text:${name.toLowerCase()}`,
     name,
     foodId,
+    variant,
     text: foodId ? null : name,
     units,
     source: "manual",
@@ -574,6 +580,146 @@ describe("unpack session", () => {
         { type: "set_pack_size", packSize: 4 },
       ]);
       expect(state.sheet).toMatchObject({ draft: { packSize: null } });
+    });
+  });
+
+  it("merges duplicate manual adds when food, location, expiry, and variant match", () => {
+    const { state } = run([
+      { type: "pick", food: milk },
+      { type: "commit" },
+      { type: "pick", food: milk },
+      { type: "set_units", units: 2 },
+      { type: "commit" },
+    ]);
+    expect(state.session).toHaveLength(1);
+    expect(state.session[0]).toMatchObject({ food: milk, units: 3 });
+    expect(state.session[0]?.commands).toHaveLength(2);
+  });
+
+  it("keeps manual adds separate when expiry or variant differs", () => {
+    const { state } = run([
+      { type: "pick", food: milk },
+      { type: "set_variant", variant: "Bio" },
+      { type: "commit" },
+      { type: "pick", food: milk },
+      { type: "set_variant", variant: "Hafer" },
+      { type: "commit" },
+      { type: "pick", food: milk },
+      { type: "set_variant", variant: "Bio" },
+      { type: "set_expiry", expiresOn: "2026-12-20", dateKind: "best_before" },
+      { type: "commit" },
+    ]);
+    expect(state.session).toHaveLength(3);
+  });
+
+  describe("unpacking from the shopping basket", () => {
+    const eggs: FoodChoice = {
+      ...food("eggs", "Eier", "best_before", { fridge: 21 }),
+      packSize: 10,
+    };
+
+    it("stages basket foods without sending commands until confirmed", () => {
+      const staged = run([
+        {
+          type: "stage_basket",
+          items: [
+            { food: milk, shoppingItem: listed("Milch", "milk", 2) },
+            { food: eggs, shoppingItem: listed("Eier", "eggs", 1) },
+          ],
+        },
+      ]);
+      expect(staged.send).toEqual([]);
+      expect(staged.state.session).toHaveLength(2);
+      expect(staged.state.session[0]).toMatchObject({ food: milk, units: 2, staged: true });
+      expect(staged.state.session[1]).toMatchObject({ food: eggs, units: 1, staged: true });
+
+      const firstId = staged.state.session[0]?.id ?? "";
+      const edited = run([
+        {
+          type: "stage_basket",
+          items: [{ food: milk, shoppingItem: listed("Milch", "milk", 2) }],
+        },
+        { type: "edit_entry", entryId: firstId },
+        { type: "set_units", units: 3 },
+        { type: "set_expiry", expiresOn: "2026-12-20", dateKind: "best_before" },
+        { type: "commit" },
+      ]);
+      expect(edited.send).toEqual([]);
+      expect(edited.state.session).toHaveLength(1);
+      expect(edited.state.session[0]).toMatchObject({
+        food: milk,
+        units: 3,
+        expiresOn: "2026-12-20",
+        estimated: false,
+        staged: true,
+      });
+    });
+
+    it("commits staged foods and clears checked non-food basket items on confirm", () => {
+      const nonFood = listed("Klopapier", null, 1);
+      const step = run([
+        {
+          type: "stage_basket",
+          items: [
+            { food: milk, shoppingItem: listed("Milch", "milk", 2) },
+            { food: eggs, shoppingItem: listed("Eier", "eggs", 1) },
+          ],
+        },
+        { type: "commit_staged", clearItems: [nonFood] },
+      ]);
+      expect(step.send).toEqual([
+        expect.objectContaining({ type: "add", food_id: "milk", units: 2 }),
+        expect.objectContaining({ type: "add", food_id: "eggs", units: 10, pack_size: 10 }),
+        expect.objectContaining({ type: "shopping_remove", text: "Klopapier" }),
+      ]);
+      expect(step.state.session.every((e) => !e.staged && e.commands.length > 0)).toBe(true);
+    });
+
+    it("does not emit an extra shopping_remove when a generic basket item is given a variant", () => {
+      const staged = run([
+        {
+          type: "stage_basket",
+          items: [{ food: milk, shoppingItem: listed("Milch", "milk", 3) }],
+        },
+      ]);
+      const id = staged.state.session[0]?.id ?? "";
+      const step = run([
+        {
+          type: "stage_basket",
+          items: [{ food: milk, shoppingItem: listed("Milch", "milk", 3) }],
+        },
+        { type: "edit_entry", entryId: id },
+        { type: "set_units", units: 1 },
+        { type: "set_variant", variant: "Hafer" },
+        { type: "commit" },
+        { type: "commit_staged" },
+      ]);
+      expect(step.send).toEqual([
+        expect.objectContaining({ type: "add", food_id: "milk", units: 1, variant: "Hafer" }),
+      ]);
+    });
+
+    it("reverts only the merged units when undoing a repeat add", () => {
+      const step = run([
+        { type: "pick", food: milk },
+        { type: "commit" },
+        { type: "pick", food: milk },
+        { type: "set_units", units: 2 },
+        { type: "commit" },
+      ]);
+      const entry = step.state.session[0];
+      expect(entry?.units).toBe(3);
+      const lastCmd = entry?.commands.at(-1) ?? "";
+      const reverted = run([
+        { type: "pick", food: milk },
+        { type: "commit" },
+        { type: "pick", food: milk },
+        { type: "set_units", units: 2 },
+        { type: "commit" },
+        { type: "revert", entryId: entry?.id ?? "", commandIds: [lastCmd], units: 2 },
+      ]);
+      expect(reverted.state.session[0]).toMatchObject({ units: 1, undone: false });
+      expect(reverted.state.session[0]?.commands).toHaveLength(1);
     });
   });
 });

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { rememberHousehold, welcomeStep } from "../../../data/device";
 import { householdQuery, meQuery, useData, useMe } from "../../../data/queries";
 import { keepSignedUp } from "../../../pwa/push";
+import { MilestoneCelebration } from "../../../ui/MilestoneCelebration";
 import { OfflineBanner } from "../../../ui/OfflineBanner";
 import { PendingMarker } from "../../../ui/PendingMarker";
 
@@ -47,6 +48,7 @@ function HouseholdLayout() {
         <OfflineBanner />
       </div>
       <Outlet />
+      <MilestoneCelebration householdId={householdId} />
       <div
         className="pointer-events-none fixed inset-x-0 z-40 mx-auto flex max-w-md justify-end px-3"
         style={{ bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }}
