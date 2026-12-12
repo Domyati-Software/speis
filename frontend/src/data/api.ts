@@ -51,6 +51,12 @@ export function createApiData(baseUrl = ""): SpeisData {
           params: { path: { household_id: id }, query: { month } },
         }),
       ),
+    impact: (id, range) =>
+      ok(
+        api.GET("/api/households/{household_id}/impact", {
+          params: { path: { household_id: id }, query: { range } },
+        }),
+      ),
     foods: (id) => ok(api.GET("/api/households/{household_id}/foods", household(id))),
     barcodes: (id) => ok(api.GET("/api/households/{household_id}/barcodes", household(id))),
     receiptLinks: (id) =>

@@ -29,6 +29,7 @@ class CatalogCategory(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     location: StockKind
     shelf_life_days: ShelfLife
     date_kind: DateKind = "best_before"
+    avg_price_cents: int = 200
 
 
 class CatalogFood(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
@@ -47,6 +48,7 @@ class CatalogFood(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     date_kind: DateKind = "best_before"
     short: Names | None = None
     pack_size: int | None = None
+    avg_price_cents: int | None = None
 
     @property
     def id(self) -> UUID:
@@ -107,3 +109,20 @@ def catalog_shelf_life(food_days: dict[str, int], category: Category, kind: str)
         return food_days.get(kind)
     defaults = built_in_categories().get(category)
     return getattr(defaults.shelf_life_days, kind, None) if defaults else None
+
+
+@cache
+def _catalog_foods() -> dict[str, CatalogFood]:
+    return {food.key: food for food in load_catalog().foods}
+
+
+def catalog_price_cents(food_key: str | None, category: Category) -> int:
+    """German fallback reference price for a food or category."""
+    if (
+        food_key is not None
+        and (food := _catalog_foods().get(food_key)) is not None
+        and food.avg_price_cents is not None
+    ):
+        return food.avg_price_cents
+    defaults = built_in_categories().get(category)
+    return defaults.avg_price_cents if defaults else 200

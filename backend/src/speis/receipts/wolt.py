@@ -10,6 +10,7 @@ from speis.receipts.lines import (
     body,
     bought,
     receipt_text,
+    unit_cents,
     units,
 )
 
@@ -54,7 +55,9 @@ def parse_wolt(text: str) -> ParsedReceipt:
             name = []
             key = receipt_text(printed)
             if not key.startswith(_FEES) and bought(key, item["amount"]):
-                items.append(ReceiptLine(key, printed, _units(item["quantity"])))
+                qty = _units(item["quantity"])
+                price = unit_cents(item["amount"].replace(".", ","), qty)
+                items.append(ReceiptLine(key, printed, qty, price))
         elif _HEADER.fullmatch(line) or _GROUP.fullmatch(line):
             name = []
         elif line:

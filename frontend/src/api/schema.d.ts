@@ -366,6 +366,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Impact */
+        get: operations["ApiHouseholdsHouseholdIdImpactImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/stats": {
         parameters: {
             query?: never;
@@ -684,6 +701,7 @@ export interface components {
             pack_size?: number | null;
             barcode?: string | null;
             receipt_text?: string | null;
+            unit_price_cents?: number | null;
             /** @constant */
             type: "add";
         };
@@ -921,6 +939,72 @@ export interface components {
         /** HouseholdUpdate */
         HouseholdUpdate: {
             name: string;
+        };
+        /** ImpactMonth */
+        ImpactMonth: {
+            /** Format: date */
+            month: string;
+            tally: components["schemas"]["Tally"];
+            saved_cents: number;
+            wasted_cents: number;
+        };
+        /** ImpactReport */
+        ImpactReport: {
+            /** @enum {string} */
+            range: "month" | "3m" | "year";
+            /** Format: date */
+            month: string;
+            currency: string;
+            rescued_cents: number;
+            wasted_cents: number;
+            rescued_items: number;
+            exact_count: number;
+            estimated_count: number;
+            tally: components["schemas"]["Tally"];
+            months: components["schemas"]["ImpactMonth"][];
+            biggest_saves: components["schemas"]["ImpactSave"][];
+            top_wasted: components["schemas"]["ImpactWastedFood"][];
+            entries: components["schemas"]["ImpactWasteEntry"][];
+        };
+        /** ImpactSave */
+        ImpactSave: {
+            /** Format: uuid */
+            id: string;
+            food_id: string | null;
+            variant: string | null;
+            /** @enum {string} */
+            kind: "use_up" | "freeze";
+            units: number;
+            value_cents: number;
+            exact: boolean;
+            /** Format: date-time */
+            occurred_at: string;
+        };
+        /** ImpactWasteEntry */
+        ImpactWasteEntry: {
+            /** Format: uuid */
+            id: string;
+            food_id: string | null;
+            variant: string | null;
+            user_id: string | null;
+            /** Format: date-time */
+            occurred_at: string;
+            units: number;
+            wasted_cents: number;
+            /** @default false */
+            exact?: boolean;
+        };
+        /** ImpactWastedFood */
+        ImpactWastedFood: {
+            /** Format: uuid */
+            food_id: string;
+            times: number;
+            /** @enum {string} */
+            tip: "opened" | "days";
+            days: number;
+            wasted_cents: number;
+            /** @default false */
+            exact?: boolean;
         };
         /** Ingredient */
         Ingredient: {
@@ -1179,6 +1263,7 @@ export interface components {
             name: string;
             units: number;
             match: components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"] | components["schemas"]["NotFood"];
+            unit_price_cents?: number | null;
         };
         /** ReceiptLink */
         ReceiptLink: {
@@ -1418,6 +1503,12 @@ export interface components {
             total_added: number;
             this_month: components["schemas"]["Tally"];
             last_month: components["schemas"]["Tally"];
+            /** @default EUR */
+            currency?: string;
+            /** @default 0 */
+            rescued_cents_this_month?: number;
+            /** @default 0 */
+            rescued_cents_last_month?: number;
         };
         /** Stock */
         Stock: {
@@ -2449,6 +2540,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventPage"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdImpactImpact: {
+        parameters: {
+            query?: {
+                range?: "month" | "3m" | "year";
+                month?: string | null;
+            };
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpactReport"];
                 };
             };
             /** @description Bad request syntax or unsupported method */

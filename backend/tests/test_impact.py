@@ -1,0 +1,290 @@
+from datetime import datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
+from speis.config import Settings
+from speis.db.models import FoodReferencePrice, HouseholdImpactSettings
+from speis.foods.catalog import built_in_food_id
+from speis.receipts.kaufland import parse_kaufland
+from speis.receipts.rewe import parse_rewe
+from tests.conftest import MakeUser
+from tests.stock_helpers import CREAM, MILK, NOW, Home, command
+
+EGGS = str(built_in_food_id("eggs"))
+
+
+@pytest.fixture
+async def anna(make_user: MakeUser) -> Home:
+    return await Home.of(await make_user("Anna"))
+
+
+def at(when: datetime, cmd: dict[str, Any]) -> dict[str, Any]:
+    return cmd | {"occurred_at": when.isoformat()}
+
+
+async def test_impact_counts_rescued_near_expiry_and_excludes_far_and_undone(
+    anna: Home,
+) -> None:
+    now = datetime.now().astimezone()
+    soon = (now + timedelta(days=2)).date().isoformat()
+    far = (now + timedelta(days=20)).date().isoformat()
+
+    await anna.send(
+        at(now, anna.add(food_id=MILK, units=2, expires_on=soon)),
+        at(now, anna.add(food_id=MILK, units=1, expires_on=far)),
+        at(now, anna.add(food_id=CREAM, units=1, expires_on=soon, date_kind="use_by")),
+    )
+    undone = at(now, command("use_up", lot=anna.key(food_id=MILK, expires_on=soon)))
+    await anna.send(
+        at(now, command("use_up", lot=anna.key(food_id=MILK, expires_on=soon))),
+        undone,
+        at(now, command("undo", event_id=undone["id"])),
+        at(now, command("use_up", lot=anna.key(food_id=MILK, expires_on=far))),
+        at(now, command("discard", lot=anna.key(food_id=CREAM, expires_on=soon))),
+    )
+
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact?range=month")).json()
+
+    assert report["currency"] == "EUR"
+    assert {"co2e_saved_g", "water_saved_l", "weight_saved_g", "categories"}.isdisjoint(report)
+    # Only the 1 milk rescued near expiry counts as saved (DE catalog price: 115 cents)
+    assert report["rescued_items"] == 1
+    assert report["rescued_cents"] == 115
+    assert report["estimated_count"] == 1
+    assert report["exact_count"] == 0
+    # 1 cream discarded (DE catalog price: 119 cents)
+    assert report["wasted_cents"] == 119
+    assert report["tally"] == {"eaten": 2, "frozen": 0, "thrown_away": 1}
+    assert len(report["biggest_saves"]) == 1
+    assert report["biggest_saves"][0]["food_id"] == MILK
+
+    stats = (await anna.client.get(f"/api/households/{anna.id}/stats")).json()
+    assert stats["rescued_cents_this_month"] == 115
+
+
+async def test_receipt_price_is_exact_and_teaches_household_price_habit(anna: Home) -> None:
+    now = datetime.now().astimezone()
+    soon = (now + timedelta(days=1)).date().isoformat()
+    later = (now + timedelta(days=2)).date().isoformat()
+
+    # First milk added with exact eBon price of €1.89
+    add_ebon = anna.add(food_id=MILK, units=1, expires_on=soon) | {"unit_price_cents": 189}
+    # Second milk added later without a price (e.g. barcode scan) -> learns €1.89 habit!
+    add_scan = anna.add(food_id=MILK, units=1, expires_on=later)
+
+    await anna.send(
+        at(now, add_ebon),
+        at(now, command("use_up", lot=anna.key(food_id=MILK, expires_on=soon))),
+        at(now, add_scan),
+        at(now, command("use_up", lot=anna.key(food_id=MILK, expires_on=later))),
+    )
+
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact")).json()
+
+    assert report["rescued_items"] == 2
+    assert report["rescued_cents"] == 189 + 189
+    assert report["exact_count"] == 1
+    assert report["estimated_count"] == 1
+
+
+async def test_piece_counted_food_prorates_pack_price(anna: Home) -> None:
+    now = datetime.now().astimezone()
+    soon = (now + timedelta(days=1)).date().isoformat()
+
+    # 10-pack of eggs (catalog: 299 cents). Eating 2 eggs = 20% of pack.
+    await anna.send(
+        at(now, anna.add(food_id=EGGS, units=10, expires_on=soon) | {"pack_size": 10}),
+        at(now, command("use_up", lot=anna.key(food_id=EGGS, expires_on=soon), units=2)),
+    )
+
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact")).json()
+
+    assert report["rescued_items"] == report["estimated_count"] == 2
+    assert report["rescued_cents"] == round(299 * 0.2)
+
+
+async def test_austria_country_override_and_de_fallback(anna: Home, settings: Settings) -> None:
+    now = datetime.now().astimezone()
+    soon = (now + timedelta(days=1)).date().isoformat()
+
+    engine = create_async_engine(settings.database_url)
+    try:
+        async with AsyncSession(engine) as session:
+            session.add(
+                HouseholdImpactSettings(household_id=UUID(anna.id), country="AT", currency="EUR")
+            )
+            session.add(
+                FoodReferencePrice(
+                    food_id=UUID(MILK),
+                    country="AT",
+                    currency="EUR",
+                    unit_price_cents=159,
+                    source="catalog",
+                )
+            )
+            await session.commit()
+    finally:
+        await engine.dispose()
+
+    await anna.send(
+        at(now, anna.add(food_id=MILK, units=1, expires_on=soon)),
+        at(now, anna.add(food_id=CREAM, units=1, expires_on=soon, date_kind="use_by")),
+        at(now, command("use_up", lot=anna.key(food_id=MILK, expires_on=soon))),
+        at(now, command("use_up", lot=anna.key(food_id=CREAM, expires_on=soon))),
+    )
+
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact")).json()
+    # MILK uses AT override (159c), CREAM falls back cleanly to DE (119c)
+    assert report["rescued_cents"] == 159 + 119
+
+
+def test_pdf_parsers_extract_unit_price_cents() -> None:
+    rewe = parse_rewe("REWE Markt\nEUR\nJA! VOLLMILCH 3,5% 3,78 B\n2 Stk x 1,89\nSUMME EUR 3,78\n")
+    assert rewe.lines[0].units == 2
+    assert rewe.lines[0].unit_price_cents == 189
+
+    kaufland = parse_kaufland("Preis EUR\nK-Classic Milch 2 * 1,15 2,30 B\nSumme 2,30\n")
+    assert kaufland.lines[0].units == 2
+    assert kaufland.lines[0].unit_price_cents == 115
+
+
+async def test_ebon_lot_price_survives_set_expiry_move_variant_and_food_changes(
+    anna: Home,
+) -> None:
+    now = datetime.now().astimezone()
+    initial_date = (now + timedelta(days=7)).date().isoformat()
+    soon = (now + timedelta(days=1)).date().isoformat()
+
+    # Add 2 units from an eBon at €1.89 each, then SetExpiry -> Move -> SetVariant -> SetFood,
+    # then eat 1 (rescued) and discard 1 (wasted) — both must remain exact!
+    await anna.send(
+        at(
+            now,
+            anna.add(food_id=MILK, units=2, expires_on=initial_date) | {"unit_price_cents": 189},
+        ),
+        at(
+            now,
+            command(
+                "set_expiry",
+                lot=anna.key(food_id=MILK, expires_on=initial_date),
+                expires_on=soon,
+                date_kind="best_before",
+            ),
+        ),
+        at(
+            now,
+            command(
+                "move",
+                lot=anna.key(food_id=MILK, expires_on=soon),
+                to_location_id=anna.pantry,
+            ),
+        ),
+        at(
+            now,
+            command(
+                "set_variant",
+                lot=anna.key(food_id=MILK, location_id=anna.pantry, expires_on=soon),
+                variant="Bio 3,8%",
+            ),
+        ),
+        at(
+            now,
+            command(
+                "set_food",
+                lot=anna.key(
+                    food_id=MILK,
+                    location_id=anna.pantry,
+                    expires_on=soon,
+                    variant="Bio 3,8%",
+                ),
+                food_id=CREAM,
+            ),
+        ),
+        at(
+            now,
+            command(
+                "use_up",
+                lot=anna.key(
+                    food_id=CREAM,
+                    location_id=anna.pantry,
+                    expires_on=soon,
+                    variant="Bio 3,8%",
+                ),
+            ),
+        ),
+        at(
+            now,
+            command(
+                "discard",
+                lot=anna.key(
+                    food_id=CREAM,
+                    location_id=anna.pantry,
+                    expires_on=soon,
+                    variant="Bio 3,8%",
+                ),
+            ),
+        ),
+    )
+
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact")).json()
+    assert report["rescued_cents"] == 189
+    assert report["exact_count"] == 1
+    assert report["estimated_count"] == 0
+    assert report["biggest_saves"][0]["exact"] is True
+    assert report["wasted_cents"] == 189
+    assert report["entries"][0]["exact"] is True
+    assert report["top_wasted"][0]["exact"] is True
+
+
+async def test_reusing_empty_lot_key_does_not_reuse_receipt(anna: Home) -> None:
+    soon = datetime.fromisoformat(NOW).date().isoformat()
+    key = anna.key(food_id=MILK, expires_on=soon)
+    add = anna.add(food_id=MILK, units=1, expires_on=soon)
+    await anna.send(
+        add | {"unit_price_cents": 189},
+        command("use_up", lot=key),
+        anna.add(food_id=MILK, units=1, expires_on=soon),
+        command("discard", lot=key),
+    )
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact?month=2026-12-01")).json()
+    assert report["entries"][0]["wasted_cents"] == 189
+    assert report["entries"][0]["exact"] is False
+
+
+async def test_undo_restores_price_on_original_lot(anna: Home) -> None:
+    soon = datetime.fromisoformat(NOW).date().isoformat()
+    key = anna.key(food_id=MILK, expires_on=soon)
+    move = command("move", lot=key, to_location_id=anna.pantry)
+    discard = command("discard", lot=key)
+    await anna.send(
+        anna.add(food_id=MILK, units=1, expires_on=soon) | {"unit_price_cents": 189},
+        move,
+        command("undo", event_id=move["id"]),
+        discard,
+        command("undo", event_id=discard["id"]),
+        command("use_up", lot=key),
+    )
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact?month=2026-12-01")).json()
+    assert report["exact_count"] == 1
+    assert report["rescued_cents"] == 189
+
+
+def test_unusable_price_does_not_invalidate_stock_command() -> None:
+    rewe = parse_rewe("REWE Markt\nEUR\nMILCH 1234,56 B\nSUMME EUR 1234,56\n")
+    assert rewe.lines[0].unit_price_cents is None
+
+
+async def test_mixed_receipt_prices_are_estimated(anna: Home) -> None:
+    key = anna.key(food_id=MILK, expires_on="2026-12-05")
+    await anna.send(
+        anna.add(food_id=MILK, units=1, expires_on="2026-12-05") | {"unit_price_cents": 189},
+        anna.add(food_id=MILK, units=1, expires_on="2026-12-05") | {"unit_price_cents": 129},
+        command("use_up", lot=key, units=2),
+        command("discard", lot=key),
+    )
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact?month=2026-12-01")).json()
+    assert report["estimated_count"] == 2
+    assert report["entries"] == []

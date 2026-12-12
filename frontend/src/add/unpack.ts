@@ -41,6 +41,8 @@ export type Draft = {
   /** What the scanned code's package holds, from its link or the product: the default pack. */
   scannedPackSize: number | null;
   shoppingItem: ShoppingItem | null;
+  /** Exact per-unit price in cents from an eBon PDF, if available. */
+  unitPriceCents?: number | null;
 };
 
 export type Sheet =
@@ -180,6 +182,7 @@ export function draftFor(
       | "shoppingItem"
       | "location"
       | "scannedPackSize"
+      | "unitPriceCents"
     >
   > = {},
 ): Draft {
@@ -238,7 +241,7 @@ function addCommand(
     | "packSize"
     | "barcode"
     | "receiptText"
-  >,
+  > & { unitPriceCents?: number | null },
 ): AddCommand {
   return {
     type: "add",
@@ -253,6 +256,7 @@ function addCommand(
     ...(lot.packSize === null ? {} : { pack_size: lot.packSize }),
     ...(lot.barcode === null ? {} : { barcode: lot.barcode }),
     ...(lot.receiptText === null ? {} : { receipt_text: lot.receiptText }),
+    ...(lot.unitPriceCents == null ? {} : { unit_price_cents: lot.unitPriceCents }),
   };
 }
 

@@ -18,6 +18,7 @@ import { Reminder } from "../../../../household/Reminder";
 import { GuessMark } from "../../../../ui/FixSheet";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
+import { formatMoney } from "../../../../ui/impactFormat";
 import { type Household, type Language, parseInviteCode } from "../../../../ui/model";
 import { NameForm } from "../../../../ui/NameForm";
 import { PageTitle, SectionTitle, Segmented, useLanguage } from "../../../../ui/parts";
@@ -50,6 +51,7 @@ function HouseholdSettings() {
   };
 
   const stats = household?.thisMonth;
+  const impact = household?.impactThisMonth;
   const total = stats ? stats.eaten + stats.frozen + stats.discarded : 0;
 
   return (
@@ -64,11 +66,28 @@ function HouseholdSettings() {
       </div>
 
       {stats && total > 0 && (
-        <section className="flex flex-col gap-2.5 rounded-[20px] bg-[#1f4d36] p-4 text-white">
+        <Link
+          to="/h/$householdId/waste"
+          params={{ householdId }}
+          className="pressable flex flex-col gap-2.5 rounded-[20px] bg-[#1f4d36] p-4 text-white no-underline"
+        >
           <span className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-[#cfe3d5]">
             {t("household.thisMonth")}
           </span>
-          <span className="text-[22px] font-extrabold leading-[1.2]">
+          {impact && impact.savedCents > 0 && (
+            <span className="text-[22px] font-extrabold leading-[1.2] tabular-nums">
+              {t("flows.impact.settingsSummary", {
+                money: formatMoney(impact.savedCents, impact.currency, language, true),
+              })}
+            </span>
+          )}
+          <span
+            className={
+              impact && impact.savedCents > 0
+                ? "text-sm font-bold text-[#e2ece3]"
+                : "text-[22px] font-extrabold leading-[1.2]"
+            }
+          >
             {t("household.stats", {
               eaten: stats.eaten,
               frozen: stats.frozen,
@@ -87,7 +106,7 @@ function HouseholdSettings() {
               })}
             </span>
           )}
-        </section>
+        </Link>
       )}
 
       <Link
@@ -98,7 +117,7 @@ function HouseholdSettings() {
         <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
           <Icon name="chart" />
         </span>
-        <span className="flex-1">{t("flows.waste.title")}</span>
+        <span className="flex-1">{t("flows.impact.settingsLink")}</span>
         <Icon name="chevronRight" className="text-ink-2" />
       </Link>
 

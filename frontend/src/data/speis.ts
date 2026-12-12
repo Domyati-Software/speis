@@ -31,6 +31,7 @@ export interface SpeisData {
   household(householdId: string): Promise<ApiHousehold>;
   stats(householdId: string): Promise<ApiStats>;
   waste(householdId: string, month: string): Promise<Schemas["WasteLog"]>;
+  impact(householdId: string, range: "month" | "3m" | "year"): Promise<Schemas["ImpactReport"]>;
   stock(householdId: string): Promise<ApiStock>;
   foods(householdId: string): Promise<ApiCatalog>;
   barcodes(householdId: string): Promise<Alias[]>;

@@ -22,6 +22,7 @@ export const keys = {
   recipes: (h: string) => ["recipes", h] as const,
   history: (h: string, foodId: string) => ["history", h, foodId] as const,
   waste: (h: string, month: string) => ["waste", h, month] as const,
+  impact: (h: string, range: "month" | "3m" | "year") => ["impact", h, range] as const,
   receiptAddress: (h: string) => ["receiptAddress", h] as const,
   waitingReceipts: (h: string) => ["waitingReceipts", h] as const,
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,
@@ -107,6 +108,7 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
       keys.foods(householdId),
       ...(links ? [keys.barcodes(householdId), keys.receiptLinks(householdId)] : []),
       ["history", householdId],
+      ["impact", householdId],
       ...(recipes ? [keys.recipes(householdId)] : []),
     ]) {
       void queryClient.invalidateQueries({ queryKey: key });

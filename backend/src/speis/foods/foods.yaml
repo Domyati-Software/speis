@@ -25,44 +25,44 @@
 # https://www.rewe.de/shop/allcategories/
 # https://www.kaufland.de/c/lebensmittel/~1311/
 categories:
-  - {key: dairy, name: {de: Milchprodukte & Eier, en: Dairy & eggs}, tile: blue, icon: milk, location: fridge, shelf_life_days: {fridge: 7, freezer: 60, pantry: 30}}
-  - {key: plant_milk, name: {de: Pflanzendrinks, en: Plant-based milk}, tile: blue, icon: milk, location: pantry, shelf_life_days: {pantry: 180, fridge: 7}}
-  - {key: desserts, name: {de: Desserts, en: Desserts}, tile: lilac, icon: cylinder, location: fridge, shelf_life_days: {fridge: 7}}
-  - {key: cheese, name: {de: Käse, en: Cheese}, tile: amber, icon: cheese, location: fridge, shelf_life_days: {fridge: 14, freezer: 60}}
-  - {key: meat, name: {de: Fleisch, en: Meat}, tile: peach, icon: ham, location: fridge, shelf_life_days: {fridge: 2, freezer: 90}, date_kind: use_by}
-  - {key: cold_cuts, name: {de: Wurst & Aufschnitt, en: Sausages & cold cuts}, tile: peach, icon: sausage, location: fridge, shelf_life_days: {fridge: 7, freezer: 60}, date_kind: use_by}
-  - {key: plant_protein, name: {de: Tofu & Fleischalternativen, en: Tofu & meat alternatives}, tile: green, icon: vegan, location: fridge, shelf_life_days: {fridge: 10, freezer: 90}}
-  - {key: fish, name: {de: Fisch & Meeresfrüchte, en: Fish & seafood}, tile: blue, icon: fish, location: fridge, shelf_life_days: {fridge: 1, freezer: 90}, date_kind: use_by}
-  - {key: vegetables, name: {de: Gemüse, en: Vegetables}, tile: green, icon: salad, location: fridge, shelf_life_days: {fridge: 4, freezer: 180, pantry: 3}}
-  - {key: fresh_herbs, name: {de: Frische Kräuter, en: Fresh herbs}, tile: green, icon: sprout, location: fridge, shelf_life_days: {fridge: 4, freezer: 180}}
-  - {key: mushrooms, name: {de: Pilze, en: Mushrooms}, tile: cream, icon: mushroom, location: fridge, shelf_life_days: {fridge: 4}}
-  - {key: fruit, name: {de: Obst, en: Fruit}, tile: red, icon: cherry, location: pantry, shelf_life_days: {fridge: 5, freezer: 180, pantry: 4}}
-  - {key: bread, name: {de: Brot & Brötchen, en: Bread & rolls}, tile: cream, icon: bread-loaf, location: pantry, shelf_life_days: {pantry: 3, fridge: 5, freezer: 60}}
-  - {key: cake, name: {de: Kuchen & süßes Gebäck, en: Cake & sweet pastries}, tile: lilac, icon: cake-slice, location: pantry, shelf_life_days: {pantry: 3, fridge: 4, freezer: 60}}
-  - {key: frozen, name: {de: Tiefkühl, en: Frozen}, tile: blue, icon: snowflake, location: freezer, shelf_life_days: {freezer: 90, fridge: 2}}
-  - {key: frozen_produce, name: {de: Tiefkühlobst & -gemüse, en: Frozen fruit & vegetables}, tile: blue, icon: snowflake, location: freezer, shelf_life_days: {freezer: 90, fridge: 2}}
-  - {key: ice_cream, name: {de: Speiseeis, en: Ice cream}, tile: blue, icon: ice-cream-cone, location: freezer, shelf_life_days: {freezer: 90}}
-  - {key: leftovers, name: {de: Reste, en: Leftovers}, tile: grey, icon: food-container, location: fridge, shelf_life_days: {fridge: 3, freezer: 90}, date_kind: use_by}
-  - {key: ready_meals, name: {de: Fertiggerichte, en: Ready meals}, tile: grey, icon: microwave, location: fridge, shelf_life_days: {fridge: 3, freezer: 90}, date_kind: use_by}
-  - {key: soups, name: {de: Suppen & Eintöpfe, en: Soups & stews}, tile: peach, icon: soup, location: fridge, shelf_life_days: {fridge: 4, freezer: 90, pantry: 180}}
-  - {key: fresh_pasta, name: {de: Frische Pasta & Teig, en: Fresh pasta & dough}, tile: butter, icon: pasta, location: fridge, shelf_life_days: {fridge: 14, freezer: 90}}
-  - {key: pantry, name: {de: Vorrat, en: Pantry staples}, tile: cream, icon: wheat, location: pantry, shelf_life_days: {pantry: 180, fridge: 30}}
-  - {key: grains_pasta, name: {de: "Nudeln, Reis & Getreide", en: "Pasta, rice & grains"}, tile: cream, icon: wheat, location: pantry, shelf_life_days: {pantry: 180}}
-  - {key: baking, name: {de: Backzutaten, en: Baking ingredients}, tile: butter, icon: wheat, location: pantry, shelf_life_days: {pantry: 180, fridge: 30}}
-  - {key: cereal, name: {de: Müsli & Cerealien, en: Cereal & muesli}, tile: cream, icon: wheat, location: pantry, shelf_life_days: {pantry: 180}}
-  - {key: oils_vinegar, name: {de: Öle & Essig, en: Oils & vinegar}, tile: amber, icon: droplet, location: pantry, shelf_life_days: {pantry: 180}}
-  - {key: coffee_tea, name: {de: "Kaffee, Tee & Kakao", en: "Coffee, tea & cocoa"}, tile: cream, icon: coffee, location: pantry, shelf_life_days: {pantry: 180}}
-  - {key: spices, name: {de: Gewürze, en: Spices}, tile: amber, icon: mortar-pestle, location: pantry, shelf_life_days: {pantry: 730}}
-  - {key: canned, name: {de: Konserven, en: Canned food}, tile: tin, icon: can, location: pantry, shelf_life_days: {pantry: 730, fridge: 3}}
-  - {key: spreads, name: {de: Aufstriche, en: Spreads}, tile: red, icon: jar, location: fridge, shelf_life_days: {fridge: 30, pantry: 90}}
-  - {key: antipasti, name: {de: Antipasti & Eingelegtes, en: Antipasti & pickles}, tile: green, icon: olive, location: fridge, shelf_life_days: {fridge: 14, pantry: 180}}
-  - {key: sauces, name: {de: Saucen & Dressings, en: Sauces & dressings}, tile: butter, icon: bottle-plastic, location: pantry, shelf_life_days: {fridge: 14, pantry: 180}}
-  - {key: snacks, name: {de: Chips & Knabbereien, en: Crisps & snacks}, tile: lilac, icon: popcorn, location: pantry, shelf_life_days: {pantry: 60}}
-  - {key: sweets, name: {de: Schokolade & Süßwaren, en: Chocolate & sweets}, tile: lilac, icon: chocolate-bar, location: pantry, shelf_life_days: {pantry: 60}}
-  - {key: nuts_dried_fruit, name: {de: Nüsse & Trockenfrüchte, en: Nuts & dried fruit}, tile: amber, icon: nut, location: pantry, shelf_life_days: {pantry: 180}}
-  - {key: drinks, name: {de: Alkoholfreie Getränke, en: Non-alcoholic drinks}, tile: grey, icon: cup-soda, location: pantry, shelf_life_days: {pantry: 180, fridge: 7}}
-  - {key: alcohol, name: {de: "Bier, Wein & Spirituosen", en: "Beer, wine & spirits"}, tile: red, icon: wine, location: pantry, shelf_life_days: {pantry: 180, fridge: 180}}
-  - {key: petfood, name: {de: Tierfutter, en: Pet food}, tile: peach, icon: paw-print, location: pantry, shelf_life_days: {pantry: 365, fridge: 2}}
+  - {key: dairy, name: {de: Milchprodukte & Eier, en: Dairy & eggs}, tile: blue, icon: milk, location: fridge, shelf_life_days: {fridge: 7, freezer: 60, pantry: 30}, avg_price_cents: 179}
+  - {key: plant_milk, name: {de: Pflanzendrinks, en: Plant-based milk}, tile: blue, icon: milk, location: pantry, shelf_life_days: {pantry: 180, fridge: 7}, avg_price_cents: 149}
+  - {key: desserts, name: {de: Desserts, en: Desserts}, tile: lilac, icon: cylinder, location: fridge, shelf_life_days: {fridge: 7}, avg_price_cents: 169}
+  - {key: cheese, name: {de: Käse, en: Cheese}, tile: amber, icon: cheese, location: fridge, shelf_life_days: {fridge: 14, freezer: 60}, avg_price_cents: 269}
+  - {key: meat, name: {de: Fleisch, en: Meat}, tile: peach, icon: ham, location: fridge, shelf_life_days: {fridge: 2, freezer: 90}, date_kind: use_by, avg_price_cents: 479}
+  - {key: cold_cuts, name: {de: Wurst & Aufschnitt, en: Sausages & cold cuts}, tile: peach, icon: sausage, location: fridge, shelf_life_days: {fridge: 7, freezer: 60}, date_kind: use_by, avg_price_cents: 229}
+  - {key: plant_protein, name: {de: Tofu & Fleischalternativen, en: Tofu & meat alternatives}, tile: green, icon: vegan, location: fridge, shelf_life_days: {fridge: 10, freezer: 90}, avg_price_cents: 269}
+  - {key: fish, name: {de: Fisch & Meeresfrüchte, en: Fish & seafood}, tile: blue, icon: fish, location: fridge, shelf_life_days: {fridge: 1, freezer: 90}, date_kind: use_by, avg_price_cents: 449}
+  - {key: vegetables, name: {de: Gemüse, en: Vegetables}, tile: green, icon: salad, location: fridge, shelf_life_days: {fridge: 4, freezer: 180, pantry: 3}, avg_price_cents: 179}
+  - {key: fresh_herbs, name: {de: Frische Kräuter, en: Fresh herbs}, tile: green, icon: sprout, location: fridge, shelf_life_days: {fridge: 4, freezer: 180}, avg_price_cents: 129}
+  - {key: mushrooms, name: {de: Pilze, en: Mushrooms}, tile: cream, icon: mushroom, location: fridge, shelf_life_days: {fridge: 4}, avg_price_cents: 219}
+  - {key: fruit, name: {de: Obst, en: Fruit}, tile: red, icon: cherry, location: pantry, shelf_life_days: {fridge: 5, freezer: 180, pantry: 4}, avg_price_cents: 229}
+  - {key: bread, name: {de: Brot & Brötchen, en: Bread & rolls}, tile: cream, icon: bread-loaf, location: pantry, shelf_life_days: {pantry: 3, fridge: 5, freezer: 60}, avg_price_cents: 249}
+  - {key: cake, name: {de: Kuchen & süßes Gebäck, en: Cake & sweet pastries}, tile: lilac, icon: cake-slice, location: pantry, shelf_life_days: {pantry: 3, fridge: 4, freezer: 60}, avg_price_cents: 279}
+  - {key: frozen, name: {de: Tiefkühl, en: Frozen}, tile: blue, icon: snowflake, location: freezer, shelf_life_days: {freezer: 90, fridge: 2}, avg_price_cents: 329}
+  - {key: frozen_produce, name: {de: Tiefkühlobst & -gemüse, en: Frozen fruit & vegetables}, tile: blue, icon: snowflake, location: freezer, shelf_life_days: {freezer: 90, fridge: 2}, avg_price_cents: 219}
+  - {key: ice_cream, name: {de: Speiseeis, en: Ice cream}, tile: blue, icon: ice-cream-cone, location: freezer, shelf_life_days: {freezer: 90}, avg_price_cents: 349}
+  - {key: leftovers, name: {de: Reste, en: Leftovers}, tile: grey, icon: food-container, location: fridge, shelf_life_days: {fridge: 3, freezer: 90}, date_kind: use_by, avg_price_cents: 250}
+  - {key: ready_meals, name: {de: Fertiggerichte, en: Ready meals}, tile: grey, icon: microwave, location: fridge, shelf_life_days: {fridge: 3, freezer: 90}, date_kind: use_by, avg_price_cents: 349}
+  - {key: soups, name: {de: Suppen & Eintöpfe, en: Soups & stews}, tile: peach, icon: soup, location: fridge, shelf_life_days: {fridge: 4, freezer: 90, pantry: 180}, avg_price_cents: 249}
+  - {key: fresh_pasta, name: {de: Frische Pasta & Teig, en: Fresh pasta & dough}, tile: butter, icon: pasta, location: fridge, shelf_life_days: {fridge: 14, freezer: 90}, avg_price_cents: 219}
+  - {key: pantry, name: {de: Vorrat, en: Pantry staples}, tile: cream, icon: wheat, location: pantry, shelf_life_days: {pantry: 180, fridge: 30}, avg_price_cents: 179}
+  - {key: grains_pasta, name: {de: "Nudeln, Reis & Getreide", en: "Pasta, rice & grains"}, tile: cream, icon: wheat, location: pantry, shelf_life_days: {pantry: 180}, avg_price_cents: 159}
+  - {key: baking, name: {de: Backzutaten, en: Baking ingredients}, tile: butter, icon: wheat, location: pantry, shelf_life_days: {pantry: 180, fridge: 30}, avg_price_cents: 149}
+  - {key: cereal, name: {de: Müsli & Cerealien, en: Cereal & muesli}, tile: cream, icon: wheat, location: pantry, shelf_life_days: {pantry: 180}, avg_price_cents: 279}
+  - {key: oils_vinegar, name: {de: Öle & Essig, en: Oils & vinegar}, tile: amber, icon: droplet, location: pantry, shelf_life_days: {pantry: 180}, avg_price_cents: 349}
+  - {key: coffee_tea, name: {de: "Kaffee, Tee & Kakao", en: "Coffee, tea & cocoa"}, tile: cream, icon: coffee, location: pantry, shelf_life_days: {pantry: 180}, avg_price_cents: 499}
+  - {key: spices, name: {de: Gewürze, en: Spices}, tile: amber, icon: mortar-pestle, location: pantry, shelf_life_days: {pantry: 730}, avg_price_cents: 179}
+  - {key: canned, name: {de: Konserven, en: Canned food}, tile: tin, icon: can, location: pantry, shelf_life_days: {pantry: 730, fridge: 3}, avg_price_cents: 149}
+  - {key: spreads, name: {de: Aufstriche, en: Spreads}, tile: red, icon: jar, location: fridge, shelf_life_days: {fridge: 30, pantry: 90}, avg_price_cents: 249}
+  - {key: antipasti, name: {de: Antipasti & Eingelegtes, en: Antipasti & pickles}, tile: green, icon: olive, location: fridge, shelf_life_days: {fridge: 14, pantry: 180}, avg_price_cents: 249}
+  - {key: sauces, name: {de: Saucen & Dressings, en: Sauces & dressings}, tile: butter, icon: bottle-plastic, location: pantry, shelf_life_days: {fridge: 14, pantry: 180}, avg_price_cents: 199}
+  - {key: snacks, name: {de: Chips & Knabbereien, en: Crisps & snacks}, tile: lilac, icon: popcorn, location: pantry, shelf_life_days: {pantry: 60}, avg_price_cents: 199}
+  - {key: sweets, name: {de: Schokolade & Süßwaren, en: Chocolate & sweets}, tile: lilac, icon: chocolate-bar, location: pantry, shelf_life_days: {pantry: 60}, avg_price_cents: 189}
+  - {key: nuts_dried_fruit, name: {de: Nüsse & Trockenfrüchte, en: Nuts & dried fruit}, tile: amber, icon: nut, location: pantry, shelf_life_days: {pantry: 180}, avg_price_cents: 299}
+  - {key: drinks, name: {de: Alkoholfreie Getränke, en: Non-alcoholic drinks}, tile: grey, icon: cup-soda, location: pantry, shelf_life_days: {pantry: 180, fridge: 7}, avg_price_cents: 149}
+  - {key: alcohol, name: {de: "Bier, Wein & Spirituosen", en: "Beer, wine & spirits"}, tile: red, icon: wine, location: pantry, shelf_life_days: {pantry: 180, fridge: 180}, avg_price_cents: 449}
+  - {key: petfood, name: {de: Tierfutter, en: Pet food}, tile: peach, icon: paw-print, location: pantry, shelf_life_days: {pantry: 365, fridge: 2}, avg_price_cents: 199}
 
 starter: [milk, eggs, butter, bread, yogurt, cheese_sliced, tomatoes, cucumber, apples, bananas,
   onions, potatoes, toast, cream, quark, ham, bell_pepper, carrots, salad, chicken_breast,
@@ -70,23 +70,23 @@ starter: [milk, eggs, butter, bread, yogurt, cheese_sliced, tomatoes, cucumber, 
 
 foods:
   # Dairy & eggs
-  - {key: milk, name: {de: Milch, en: Milk}, aliases: [Frischmilch, Vollmilch, fettarme Milch, Kuhmilch, whole milk], category: dairy, icon: milk, location: fridge, shelf_life_days: {fridge: 8, freezer: 90}, opened_days: 3, off_categories: ["en:milks"]}
-  - {key: uht_milk, name: {de: H-Milch, en: UHT milk}, aliases: [haltbare Milch, H Milch, long-life milk], category: dairy, icon: milk, location: pantry, shelf_life_days: {pantry: 90, fridge: 90}, opened_days: 4, off_categories: ["en:uht-milks"]}
+  - {key: milk, name: {de: Milch, en: Milk}, aliases: [Frischmilch, Vollmilch, fettarme Milch, Kuhmilch, whole milk], category: dairy, icon: milk, location: fridge, shelf_life_days: {fridge: 8, freezer: 90}, opened_days: 3, off_categories: ["en:milks"], avg_price_cents: 115}
+  - {key: uht_milk, name: {de: H-Milch, en: UHT milk}, aliases: [haltbare Milch, H Milch, long-life milk], category: dairy, icon: milk, location: pantry, shelf_life_days: {pantry: 90, fridge: 90}, opened_days: 4, off_categories: ["en:uht-milks"], avg_price_cents: 105}
   - {key: oat_milk, name: {de: Haferdrink, en: Oat milk}, aliases: [Hafermilch, Haferdrink, oat drink, Pflanzenmilch], category: plant_milk, icon: milk, location: pantry, shelf_life_days: {pantry: 180, fridge: 180}, opened_days: 5, off_categories: ["en:oat-based-drinks", "en:plant-based-milk-alternatives"]}
   - {key: soy_milk, name: {de: Sojadrink, en: Soy milk}, aliases: [Sojamilch, soya milk, soy drink], category: plant_milk, icon: milk, location: pantry, shelf_life_days: {pantry: 180, fridge: 180}, opened_days: 5, off_categories: ["en:soy-milks", "en:soy-based-drinks"]}
   - {key: buttermilk, name: {de: Buttermilch, en: Buttermilk}, aliases: [], category: dairy, icon: milk, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 3, off_categories: ["en:buttermilks"]}
-  - {key: cream, name: {de: Sahne, en: Cream}, aliases: [Schlagsahne, Kochsahne, Schlagrahm, Rahm, whipping cream, heavy cream], category: dairy, icon: jug, location: fridge, shelf_life_days: {fridge: 7, freezer: 90}, opened_days: 3, date_kind: use_by, off_categories: ["en:creams", "en:whipping-creams"]}
+  - {key: cream, name: {de: Sahne, en: Cream}, aliases: [Schlagsahne, Kochsahne, Schlagrahm, Rahm, whipping cream, heavy cream], category: dairy, icon: jug, location: fridge, shelf_life_days: {fridge: 7, freezer: 90}, opened_days: 3, date_kind: use_by, off_categories: ["en:creams", "en:whipping-creams"], avg_price_cents: 119}
   - {key: sour_cream, name: {de: Saure Sahne, en: Sour cream}, aliases: [Schmand, Sauerrahm, Creme fraiche, Crème fraîche, creme fraiche], category: dairy, icon: cylinder, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 4, off_categories: ["en:sour-creams", "en:creme-fraiche"]}
-  - {key: yogurt, name: {de: Joghurt, en: Yogurt}, aliases: [Almighurt, Jogurt, Yoghurt, Yogurt, Naturjoghurt, Joghurt Natur, Fruchtjoghurt, griechischer Joghurt, yoghurt, greek yogurt], category: dairy, icon: cylinder, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 4, off_categories: ["en:yogurts"]}
+  - {key: yogurt, name: {de: Joghurt, en: Yogurt}, aliases: [Almighurt, Jogurt, Yoghurt, Yogurt, Naturjoghurt, Joghurt Natur, Fruchtjoghurt, griechischer Joghurt, yoghurt, greek yogurt], category: dairy, icon: cylinder, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 4, off_categories: ["en:yogurts"], avg_price_cents: 149}
   - {key: protein_yogurt, name: {de: Proteinjoghurt, en: Protein yogurt}, aliases: [Protein Joghurt, High Protein Joghurt, Eiweißjoghurt, protein yoghurt, high protein yogurt], category: dairy, icon: cylinder, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 4, off_categories: ["en:yogurts"], off_name_words: [protein], short: {de: PJ, en: PY}}
   - {key: protein_drink, name: {de: Proteindrink, en: Protein drink}, aliases: [YoPro, Proteinshake, Protein Shake, Eiweißshake, Proteinmilch, High Protein Drink, protein shake], category: dairy, icon: cup-to-go, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 2, off_categories: ["en:protein-shakes"], short: {de: PD, en: PD}}
-  - {key: quark, name: {de: Quark, en: Quark}, aliases: [Magerquark, Speisequark, Topfen, curd cheese], category: dairy, icon: cylinder, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 3, off_categories: ["en:quarks", "en:fresh-cheeses"]}
+  - {key: quark, name: {de: Quark, en: Quark}, aliases: [Magerquark, Speisequark, Topfen, curd cheese], category: dairy, icon: cylinder, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 3, off_categories: ["en:quarks", "en:fresh-cheeses"], avg_price_cents: 149}
   - {key: skyr, name: {de: Skyr, en: Skyr}, aliases: [], category: dairy, icon: cylinder, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 4, off_categories: ["en:skyrs"]}
   - {key: pudding, name: {de: Pudding, en: Pudding}, aliases: [Grießpudding, Milchreis, Dessert, Schokopudding], category: desserts, icon: cylinder, location: fridge, shelf_life_days: {fridge: 14}, off_categories: ["en:dairy-desserts", "en:puddings"]}
   - {key: protein_pudding, name: {de: Proteinpudding, en: Protein pudding}, aliases: [Protein Pudding, High Protein Pudding, Eiweißpudding, High Protein Milchreis, Proteinmilchreis, protein dessert], category: desserts, icon: cylinder, location: fridge, shelf_life_days: {fridge: 14}, off_categories: ["en:dairy-desserts", "en:puddings"], off_name_words: [protein], short: {de: PP, en: PP}}
-  - {key: butter, name: {de: Butter, en: Butter}, aliases: [Süßrahmbutter, Sauerrahmbutter, Kräuterbutter], category: dairy, icon: cuboid, location: fridge, shelf_life_days: {fridge: 42, freezer: 180}, off_categories: ["en:butters"]}
-  - {key: margarine, name: {de: Margarine, en: Margarine}, aliases: [Pflanzenmargarine, Halbfettmargarine], category: dairy, icon: cuboid, location: fridge, shelf_life_days: {fridge: 60}, off_categories: ["en:margarines"]}
-  - {key: eggs, name: {de: Eier, en: Eggs}, aliases: [Ei, Freilandeier, Bioeier, egg], category: dairy, icon: egg, location: fridge, shelf_life_days: {fridge: 21, pantry: 14}, off_categories: ["en:eggs", "en:chicken-eggs"], pack_size: 10}
+  - {key: butter, name: {de: Butter, en: Butter}, aliases: [Süßrahmbutter, Sauerrahmbutter, Kräuterbutter], category: dairy, icon: cuboid, location: fridge, shelf_life_days: {fridge: 42, freezer: 180}, off_categories: ["en:butters"], avg_price_cents: 229}
+  - {key: margarine, name: {de: Margarine, en: Margarine}, aliases: [Pflanzenmargarine, Halbfettmargarine], category: dairy, icon: cuboid, location: fridge, shelf_life_days: {fridge: 60}, off_categories: ["en:margarines"], avg_price_cents: 179}
+  - {key: eggs, name: {de: Eier, en: Eggs}, aliases: [Ei, Freilandeier, Bioeier, egg], category: dairy, icon: egg, location: fridge, shelf_life_days: {fridge: 21, pantry: 14}, off_categories: ["en:eggs", "en:chicken-eggs"], pack_size: 10, avg_price_cents: 299}
   # Cheese
   - {key: cheese_sliced, name: {de: Käse in Scheiben, en: Sliced cheese}, aliases: [Käsescheiben, Scheibenkäse, Aufschnittkäse, Butterkäse, cheese slices], category: cheese, icon: cheese, location: fridge, shelf_life_days: {fridge: 21, freezer: 90}, opened_days: 7, off_categories: ["en:sliced-cheeses"]}
   - {key: gouda, name: {de: Gouda, en: Gouda}, aliases: [Gouda jung, Gouda mittelalt, Hartkäse], category: cheese, icon: cheese, location: fridge, shelf_life_days: {fridge: 30, freezer: 90}, opened_days: 14, off_categories: ["en:gouda"]}
@@ -105,13 +105,13 @@ foods:
   - {key: ricotta, name: {de: Ricotta, en: Ricotta}, aliases: [], category: cheese, icon: cylinder, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 3, off_categories: ["en:ricotta"]}
   - {key: mascarpone, name: {de: Mascarpone, en: Mascarpone}, aliases: [], category: cheese, icon: cylinder, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 3, off_categories: ["en:mascarpone"]}
   # Meat & cold cuts
-  - {key: chicken_breast, name: {de: Hähnchenbrust, en: Chicken breast}, aliases: [Hähnchen, Hühnchen, Hühnerbrust, Hähnchenbrustfilet, chicken], category: meat, icon: drumstick, location: fridge, shelf_life_days: {fridge: 3, freezer: 180}, date_kind: use_by, off_categories: ["en:chicken-breasts", "en:chickens"]}
-  - {key: chicken_legs, name: {de: Hähnchenschenkel, en: Chicken legs}, aliases: [Hähnchenkeulen, Chicken wings, Hähnchenflügel, chicken thighs], category: meat, icon: drumstick, location: fridge, shelf_life_days: {fridge: 3, freezer: 180}, date_kind: use_by, off_categories: ["en:chicken-legs", "en:chicken-thighs"]}
-  - {key: turkey_breast, name: {de: Putenbrust, en: Turkey breast}, aliases: [Pute, Putenschnitzel, turkey], category: meat, icon: drumstick, location: fridge, shelf_life_days: {fridge: 3, freezer: 180}, date_kind: use_by, off_categories: ["en:turkey-meats"]}
-  - {key: minced_meat, name: {de: Hackfleisch, en: Minced meat}, aliases: [Hack, Rinderhack, gemischtes Hack, Gehacktes, ground beef, mince], category: meat, icon: beef, location: fridge, shelf_life_days: {fridge: 1, freezer: 90}, date_kind: use_by, off_categories: ["en:minced-meats", "en:ground-beef"]}
-  - {key: beef, name: {de: Rindfleisch, en: Beef}, aliases: [Steak, Rindersteak, Rumpsteak, Hüftsteak, Gulasch, Rinderbraten, steak], category: meat, icon: beef, location: fridge, shelf_life_days: {fridge: 4, freezer: 180}, date_kind: use_by, off_categories: ["en:beef"]}
-  - {key: entrecote, name: {de: Entrecôte, en: Ribeye steak}, aliases: [Entrecote, Ribeye, Rib-Eye-Steak], category: meat, icon: entrecote-outline, location: fridge, shelf_life_days: {fridge: 4, freezer: 180}, date_kind: use_by, off_categories: ["en:rib-eye-steaks"]}
-  - {key: pork, name: {de: Schweinefleisch, en: Pork}, aliases: [Schnitzel, Schweinefilet, Kotelett, Schweinebraten, pork chops], category: meat, icon: pig-head, location: fridge, shelf_life_days: {fridge: 3, freezer: 180}, date_kind: use_by, off_categories: ["en:pork"]}
+  - {key: chicken_breast, name: {de: Hähnchenbrust, en: Chicken breast}, aliases: [Hähnchen, Hühnchen, Hühnerbrust, Hähnchenbrustfilet, chicken], category: meat, icon: drumstick, location: fridge, shelf_life_days: {fridge: 3, freezer: 180}, date_kind: use_by, off_categories: ["en:chicken-breasts", "en:chickens"], avg_price_cents: 499}
+  - {key: chicken_legs, name: {de: Hähnchenschenkel, en: Chicken legs}, aliases: [Hähnchenkeulen, Chicken wings, Hähnchenflügel, chicken thighs], category: meat, icon: drumstick, location: fridge, shelf_life_days: {fridge: 3, freezer: 180}, date_kind: use_by, off_categories: ["en:chicken-legs", "en:chicken-thighs"], avg_price_cents: 399}
+  - {key: turkey_breast, name: {de: Putenbrust, en: Turkey breast}, aliases: [Pute, Putenschnitzel, turkey], category: meat, icon: drumstick, location: fridge, shelf_life_days: {fridge: 3, freezer: 180}, date_kind: use_by, off_categories: ["en:turkey-meats"], avg_price_cents: 479}
+  - {key: minced_meat, name: {de: Hackfleisch, en: Minced meat}, aliases: [Hack, Rinderhack, gemischtes Hack, Gehacktes, ground beef, mince], category: meat, icon: beef, location: fridge, shelf_life_days: {fridge: 1, freezer: 90}, date_kind: use_by, off_categories: ["en:minced-meats", "en:ground-beef"], avg_price_cents: 449}
+  - {key: beef, name: {de: Rindfleisch, en: Beef}, aliases: [Steak, Rindersteak, Rumpsteak, Hüftsteak, Gulasch, Rinderbraten, steak], category: meat, icon: beef, location: fridge, shelf_life_days: {fridge: 4, freezer: 180}, date_kind: use_by, off_categories: ["en:beef"], avg_price_cents: 699}
+  - {key: entrecote, name: {de: Entrecôte, en: Ribeye steak}, aliases: [Entrecote, Ribeye, Rib-Eye-Steak], category: meat, icon: entrecote-outline, location: fridge, shelf_life_days: {fridge: 4, freezer: 180}, date_kind: use_by, off_categories: ["en:rib-eye-steaks"], avg_price_cents: 899}
+  - {key: pork, name: {de: Schweinefleisch, en: Pork}, aliases: [Schnitzel, Schweinefilet, Kotelett, Schweinebraten, pork chops], category: meat, icon: pig-head, location: fridge, shelf_life_days: {fridge: 3, freezer: 180}, date_kind: use_by, off_categories: ["en:pork"], avg_price_cents: 429}
   - {key: sausages, name: {de: Würstchen, en: Sausages}, aliases: [Wiener, Wienerle, Frankfurter, Bockwurst, Wurst, hot dogs], category: cold_cuts, icon: sausage, location: fridge, shelf_life_days: {fridge: 14, freezer: 90}, opened_days: 4, off_categories: ["en:sausages", "en:frankfurter-sausages"], pack_size: 6}
   - {key: bratwurst, name: {de: Bratwurst, en: Bratwurst}, aliases: [Rostbratwurst, Grillwurst, Nürnberger], category: cold_cuts, icon: sausage, location: fridge, shelf_life_days: {fridge: 7, freezer: 90}, date_kind: use_by, off_categories: ["en:bratwurst"]}
   - {key: ham, name: {de: Schinken, en: Ham}, aliases: [Kochschinken, Schinken in Scheiben, Hinterschinken, Meersalzschinken, cooked ham], category: cold_cuts, icon: ham, location: fridge, shelf_life_days: {fridge: 10, freezer: 60}, opened_days: 3, off_categories: ["en:hams", "en:cooked-hams"]}

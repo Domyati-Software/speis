@@ -9,6 +9,7 @@ from speis.receipts.lines import (
     body,
     bought,
     receipt_text,
+    unit_cents,
     units,
 )
 
@@ -40,5 +41,6 @@ def parse_kaufland(text: str) -> ParsedReceipt:
         above = None
         name = receipt_text(name)
         if bought(name, amount):
-            items.append(ReceiptLine(name, name, units(int(printed or 1))))
+            qty = units(int(printed or 1))
+            items.append(ReceiptLine(name, name, qty, unit_cents(amount, qty)))
     return ParsedReceipt(items)

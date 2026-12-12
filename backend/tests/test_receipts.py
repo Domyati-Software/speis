@@ -32,9 +32,9 @@ ITEMS = (CORPUS / "rewe-ebon" / "receipt.txt").read_text()
 EDEKA_ITEMS = (CORPUS / "edeka-b-ebon" / "receipt.txt").read_text()
 
 
-def line(text: str, units: int) -> ReceiptLine:
+def line(text: str, units: int, price: int | None) -> ReceiptLine:
     """A line of a store that prints no article number: its key is its name."""
-    return ReceiptLine(text, text, units)
+    return ReceiptLine(text, text, units, price)
 
 
 def test_weight_discounts_and_coupons() -> None:
@@ -52,7 +52,7 @@ def test_weight_discounts_and_coupons() -> None:
     SUMME                   EUR       2,30
     """
 
-    assert parse_rewe(text).lines == [line("BANANE", 1), line("BIO VOLLMILCH", 1)]
+    assert parse_rewe(text).lines == [line("BANANE", 1, 123), line("BIO VOLLMILCH", 1, 119)]
 
 
 def test_a_name_like_the_total_and_a_page_break_keep_the_items() -> None:
@@ -67,7 +67,7 @@ def test_a_name_like_the_total_and_a_page_break_keep_the_items() -> None:
     SUMME                   EUR       3,68
     """
 
-    assert parse_rewe(text).lines == [line("SUMMER ROLLS", 1), line("MILCH", 1)]
+    assert parse_rewe(text).lines == [line("SUMMER ROLLS", 1, 249), line("MILCH", 1, 119)]
 
 
 def test_units_reach_their_item_across_other_lines() -> None:
@@ -86,7 +86,7 @@ def test_units_reach_their_item_across_other_lines() -> None:
     SUMME                   EUR       7,97
     """
 
-    assert parse_rewe(text).lines == [line("H-MILCH MINUS L", 2), line("BANANE", 3)]
+    assert parse_rewe(text).lines == [line("H-MILCH MINUS L", 2, 189), line("BANANE", 3, 123)]
 
 
 def test_units_stay_in_the_range_an_add_accepts() -> None:
@@ -100,7 +100,7 @@ def test_units_stay_in_the_range_an_add_accepts() -> None:
     SUMME                   EUR     150,00
     """
 
-    assert parse_rewe(text).lines == [line("SAHNE", 1), line("WASSER", 999)]
+    assert parse_rewe(text).lines == [line("SAHNE", 1, None), line("WASSER", 999, 15)]
 
 
 def test_a_long_line_is_cut_to_what_a_link_accepts() -> None:
@@ -121,8 +121,8 @@ def test_a_kaufland_count_under_a_line_without_a_price_belongs_to_that_line() ->
     """
 
     assert parse_kaufland(text).lines == [
-        line("MILCH 3,5%", 1),
-        line("VOLVIC NATURELLE", 3),
+        line("MILCH 3,5%", 1, 119),
+        line("VOLVIC NATURELLE", 3, 89),
     ]
 
 
@@ -188,7 +188,7 @@ def test_a_head_that_names_rewe_is_a_rewe_receipt(head: str) -> None:
     receipt = parse_receipt(text, PARSERS)
 
     assert receipt.store == "rewe"
-    assert receipt.lines == [line("BIO VOLLMILCH", 1)]
+    assert receipt.lines == [line("BIO VOLLMILCH", 1, 119)]
 
 
 def test_an_ebon_whose_head_names_no_store_is_rewe_by_its_till() -> None:
@@ -198,7 +198,7 @@ def test_an_ebon_whose_head_names_no_store_is_rewe_by_its_till() -> None:
     receipt = parse_receipt(text, PARSERS)
 
     assert receipt.store == "rewe"
-    assert receipt.lines == [line("BIO VOLLMILCH", 1)]
+    assert receipt.lines == [line("BIO VOLLMILCH", 1, 119)]
 
 
 @pytest.mark.parametrize(
@@ -216,7 +216,7 @@ def test_a_nahkauf_ebon_stays_nahkauf_though_rewes_till_printed_it(head: str, fo
     receipt = parse_receipt(text, PARSERS)
 
     assert receipt.store == "nahkauf"
-    assert receipt.lines == [line("BIO VOLLMILCH", 1)]
+    assert receipt.lines == [line("BIO VOLLMILCH", 1, 119)]
 
 
 @pytest.mark.parametrize(
@@ -245,8 +245,8 @@ def test_lines_with_the_same_text_are_one_row_with_their_units() -> None:
     """
 
     assert parse_receipt(text, PARSERS).lines == [
-        line("EHRM.PROTEIN PUDD.", 5),
-        line("MILCH 3,5%", 1),
+        line("EHRM.PROTEIN PUDD.", 5, 129),
+        line("MILCH 3,5%", 1, 119),
     ]
 
 
@@ -307,6 +307,7 @@ async def test_a_receipt_suggests_foods_for_its_lines(anna: Home) -> None:
         "name": "XQZJ VWKY",
         "units": 1,
         "match": {"type": "unknown", "product": None},
+        "unit_price_cents": 100,
     }
 
 

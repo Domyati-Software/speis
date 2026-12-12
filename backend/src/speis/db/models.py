@@ -27,7 +27,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from speis.domain import Category, DateKind, Level, Locale, LocationKind, Role
+from speis.domain import Category, DateKind, Level, Locale, LocationKind, PriceSource, Role
 
 
 class Base(DeclarativeBase):
@@ -231,6 +231,115 @@ class Food(Base):
         return or_(cls.household_id.is_(None), cls.household_id == household_id)
 
 
+class HouseholdImpactSettings(Base):
+    """Country and currency for a household's impact calculations. Absent rows default to DE/EUR."""
+
+    __tablename__ = "household_impact_settings"
+
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
+    )
+    country: Mapped[str] = mapped_column(Text(), server_default="DE")
+    currency: Mapped[str] = mapped_column(Text(), server_default="EUR")
+
+
+class FoodImpact(Base):
+    """Legacy estimates retained for compatibility with the previous release."""
+
+    __tablename__ = "food_impacts"
+
+    food_id: Mapped[UUID] = mapped_column(
+        ForeignKey("foods.id", ondelete="CASCADE"), primary_key=True
+    )
+    avg_weight_g: Mapped[int]
+    co2e_g: Mapped[int]
+    water_l: Mapped[int]
+
+
+class FoodReferencePrice(Base):
+    """Regional reference price per typical unit/pack of a food. Seeded for DE from foods.yaml,
+    and extensible to AT/CH or eBon-derived medians without schema changes."""
+
+    __tablename__ = "food_reference_prices"
+    __table_args__ = (CheckConstraint("unit_price_cents > 0", name="unit_price_cents"),)
+
+    food_id: Mapped[UUID] = mapped_column(
+        ForeignKey("foods.id", ondelete="CASCADE"), primary_key=True
+    )
+    country: Mapped[str] = mapped_column(Text(), primary_key=True)
+    currency: Mapped[str] = mapped_column(Text(), server_default="EUR")
+    unit_price_cents: Mapped[int]
+    source: Mapped[str] = mapped_column(Text(), server_default="catalog")
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class FoodPriceHabit(Base):
+    """Recent receipt unit prices a household paid for a food, used as a learned local median."""
+
+    __tablename__ = "food_price_habits"
+
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
+    )
+    food_id: Mapped[UUID] = mapped_column(
+        ForeignKey("foods.id", ondelete="CASCADE"), primary_key=True
+    )
+    recent_unit_prices_cents: Mapped[list[int]] = mapped_column(JSONB(), server_default="[]")
+
+
+class LotPrice(Base):
+    """Exact receipt price attached to an active lot key until it is consumed or discarded."""
+
+    __tablename__ = "lot_prices"
+    __table_args__ = (
+        UniqueConstraint(
+            "household_id",
+            "food_id",
+            "location_id",
+            "expires_on",
+            "variant",
+            name="uq_lot_prices_natural_key",
+            postgresql_nulls_not_distinct=True,
+        ),
+        CheckConstraint("unit_price_cents > 0", name="unit_price_cents"),
+        CheckConstraint("price_source in ('receipt', 'habit', 'catalog')", name="price_source"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
+    location_id: Mapped[UUID] = mapped_column(ForeignKey("locations.id", ondelete="CASCADE"))
+    expires_on: Mapped[date | None]
+    variant: Mapped[str | None]
+    unit_price_cents: Mapped[int]
+    currency: Mapped[str] = mapped_column(Text(), server_default="EUR")
+    price_source: Mapped[PriceSource] = mapped_column(Text())
+
+
+class EventImpact(Base):
+    """Write-time immutable money & environmental impact snapshot for use_up/freeze/discard."""
+
+    __tablename__ = "event_impacts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["household_id", "event_id"],
+            ["events.household_id", "events.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    household_id: Mapped[UUID] = mapped_column(primary_key=True)
+    event_id: Mapped[UUID] = mapped_column(primary_key=True)
+    value_cents: Mapped[int]
+    currency: Mapped[str] = mapped_column(Text(), server_default="EUR")
+    # Legacy estimates remain readable for downgrades. New events leave these unset.
+    co2e_g: Mapped[int | None]
+    weight_g: Mapped[int | None]
+    water_l: Mapped[int | None]
+    value_exact: Mapped[bool] = mapped_column(server_default="false")
+    rescued: Mapped[bool] = mapped_column(server_default="false")
+
+
 class FoodTerm(Base):
     __tablename__ = "food_terms"
     __table_args__ = (
@@ -321,6 +430,7 @@ class EventRow(Base):
         CheckConstraint("source in ('app', 'alexa')", name="source"),
         Index("ix_events_household_seq", "household_id", "seq"),
         Index("ix_events_household_food", "household_id", "food_id", "seq"),
+        Index("ix_events_household_occurred", "household_id", "occurred_at"),
         # The client picks event ids, so they are unique per household: another household's
         # id is as new as any other.
         PrimaryKeyConstraint("household_id", "id"),

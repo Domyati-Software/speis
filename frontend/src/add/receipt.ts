@@ -36,6 +36,7 @@ export type ReceiptRow = {
   name: string;
   /** A food line's draft has the same units. */
   units: number;
+  unitPriceCents?: number | null;
   line:
     | { kind: "food"; draft: Draft; checked: boolean; suggested: boolean }
     | { kind: "needs_food" }
@@ -79,11 +80,14 @@ export function receiptReview(
   context: UnpackContext,
 ): ReceiptReview {
   const linked = new Map<string, Choice>();
-  const rows = items.map(({ text, name, units, match }): ReceiptRow => {
-    if (match.kind === "unknown") return { text, name, units, line: { kind: "needs_food" } };
+  const rows = items.map(({ text, name, units, match, unitPriceCents }): ReceiptRow => {
+    const price = unitPriceCents == null ? {} : { unitPriceCents };
+    if (match.kind === "unknown") {
+      return { text, name, units, ...price, line: { kind: "needs_food" } };
+    }
     if (match.kind === "not_food") {
       if (text !== null) linked.set(text, NOT_FOOD);
-      return { text, name, units, line: { kind: "not_food" } };
+      return { text, name, units, ...price, line: { kind: "not_food" } };
     }
     if (match.kind === "known" && text !== null) {
       linked.set(text, { foodId: match.food.id, variant: match.variant });
@@ -92,11 +96,13 @@ export function receiptReview(
       units,
       variant: match.variant ?? describedVariant(match.food, printedProduct({ text, name })),
       receiptText: text,
+      ...price,
     });
     return {
       text,
       name,
       units,
+      ...price,
       line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
     };
   });
@@ -144,6 +150,7 @@ export function receipt(
           let draft = draftFor(event.food, context, {
             units: row.units,
             receiptText: row.text,
+            unitPriceCents: row.unitPriceCents ?? null,
             variant: keptVariant(
               row.line.kind === "food" ? row.line.draft : null,
               event.food,

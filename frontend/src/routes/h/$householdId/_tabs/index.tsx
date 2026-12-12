@@ -8,11 +8,15 @@ import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstRun, STARTER_GOAL } from "../../../../ui/FirstRun";
 import { SettingsLink } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
+import { formatMoney } from "../../../../ui/impactFormat";
 import { MoveSheet, opensSheet, useCanMove } from "../../../../ui/MoveSheet";
 import {
   daysBetween,
   formatDate,
   groupByUrgency,
+  type Household,
+  type IsoDate,
+  type Language,
   type StockItem,
   URGENCY_GROUPS,
   type UrgencyGroup,
@@ -36,6 +40,74 @@ export const Route = createFileRoute("/h/$householdId/_tabs/")({
 });
 
 const SHOWN: Record<UrgencyGroup, number> = { today: 99, next3: 99, week: 3, later: 3 };
+
+function MonthlyRecap({
+  householdId,
+  household,
+  today,
+  language,
+}: {
+  householdId: string;
+  household: Household | undefined;
+  today: IsoDate;
+  language: Language;
+}) {
+  const { t } = useTranslation();
+  const [year = 2026, month = 1, day = 1] = today.split("-").map(Number);
+  const key = `speis:recapDismissed:${householdId}:${year}-${month}`;
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const impact = household?.impactLastMonth;
+  if (dismissed || day > 3 || !impact || impact.savedCents <= 0) return null;
+
+  const prevMonthName = new Intl.DateTimeFormat(language, {
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 2, 1)));
+
+  const dismiss = () => {
+    setDismissed(true);
+    try {
+      localStorage.setItem(key, "1");
+    } catch {
+      // Ignore storage errors.
+    }
+  };
+
+  return (
+    <div className="relative flex flex-col gap-1.5 rounded-[20px] bg-[#1f4d36] p-4 text-white">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-extrabold uppercase tracking-[0.04em] text-[#9fd3b4]">
+          {t("flows.impact.recapKicker", { month: prevMonthName })}
+        </span>
+        <button
+          type="button"
+          aria-label={t("flows.impact.recapDismiss")}
+          onClick={dismiss}
+          className="pressable -m-1 rounded-full p-1 text-[#cfe3d5]"
+        >
+          <Icon name="close" size={16} />
+        </button>
+      </div>
+      <Link
+        to="/h/$householdId/waste"
+        params={{ householdId }}
+        className="flex flex-col gap-1 text-white no-underline"
+      >
+        <span className="text-lg font-extrabold leading-snug">
+          {t("flows.impact.recapTitle", {
+            money: formatMoney(impact.savedCents, impact.currency, language, true),
+          })}
+        </span>
+      </Link>
+    </div>
+  );
+}
 
 function EatSoon() {
   const { t } = useTranslation();
@@ -84,6 +156,13 @@ function EatSoon() {
           </>
         ) : null}
       </header>
+
+      <MonthlyRecap
+        householdId={householdId}
+        household={household}
+        today={today}
+        language={language}
+      />
 
       <WaitingReceipts
         householdId={householdId}

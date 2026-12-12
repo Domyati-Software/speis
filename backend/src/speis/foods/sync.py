@@ -2,13 +2,14 @@ from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food, FoodTerm
+from speis.db.models import Food, FoodReferencePrice, FoodTerm
 from speis.foods.catalog import Catalog, tile_label
 from speis.foods.terms import insert_terms
 
 
 async def sync_foods(db: AsyncSession, catalog: Catalog) -> int:
-    """Upserts the built-in foods and rebuilds their search terms. Safe to run again."""
+    """Upserts the built-in foods, DE reference prices, and search terms."""
+    categories = {c.key: c for c in catalog.categories}
     rows = [
         {
             "id": food.id,
@@ -50,6 +51,29 @@ async def sync_foods(db: AsyncSession, catalog: Catalog) -> int:
                 if column not in ("id", "household_id")
             },
             where=Food.household_id.is_(None),
+        )
+    )
+    price_rows = [
+        {
+            "food_id": food.id,
+            "country": "DE",
+            "currency": "EUR",
+            "unit_price_cents": food.avg_price_cents
+            if food.avg_price_cents is not None
+            else categories[food.category].avg_price_cents,
+            "source": "catalog",
+        }
+        for food in catalog.foods
+    ]
+    price_stmt = insert(FoodReferencePrice).values(price_rows)
+    await db.execute(
+        price_stmt.on_conflict_do_update(
+            index_elements=[FoodReferencePrice.food_id, FoodReferencePrice.country],
+            set_={
+                "currency": price_stmt.excluded.currency,
+                "unit_price_cents": price_stmt.excluded.unit_price_cents,
+            },
+            where=FoodReferencePrice.source == "catalog",
         )
     )
     await db.execute(delete(FoodTerm).where(FoodTerm.household_id.is_(None)))

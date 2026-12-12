@@ -98,6 +98,14 @@ export function toHousehold(
     lastMonthDiscarded: stats?.last_month.thrown_away ?? 0,
     rescuedThisWeek: stats?.rescued_this_week ?? 0,
     totalAdded: stats ? stats.total_added : null,
+    impactThisMonth: {
+      savedCents: stats?.rescued_cents_this_month ?? 0,
+      currency: stats?.currency ?? "EUR",
+    },
+    impactLastMonth: {
+      savedCents: stats?.rescued_cents_last_month ?? 0,
+      currency: stats?.currency ?? "EUR",
+    },
     getsReceiptMail: detail.receipt_mail_at != null,
   };
 }
@@ -525,10 +533,11 @@ export function toReceipt(
   foods: ReadonlyMap<string, FoodChoice>,
 ): Receipt {
   return {
-    items: items.map(({ text, name, units, match }) => ({
+    items: items.map(({ text, name, units, match, unit_price_cents }) => ({
       text,
       name,
       units,
+      unitPriceCents: unit_price_cents ?? null,
       match:
         match.type === "not_food"
           ? { kind: "not_food" }

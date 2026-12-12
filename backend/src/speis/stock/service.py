@@ -71,6 +71,14 @@ from speis.stock.commands import (
     ShoppingSetVariant,
     Undo,
 )
+from speis.stock.impact import (
+    Price,
+    household_locale_settings,
+    lot_price,
+    record_event_impact,
+    remember_receipt_price,
+    set_lot_price,
+)
 
 LOT_FIELDS = Lot.__struct_fields__
 
@@ -131,6 +139,7 @@ class Record(Struct, kw_only=True):
     food_id: UUID | None = None
     units: int = 0
     lot_expires_on: date | None = None
+    prices: list[tuple[LotKey, Price | None]] = msgspec.field(default_factory=list)
     lots: list[tuple[LotKey, Lot | None]] = msgspec.field(default_factory=list)
     shopping: list[tuple[ShoppingKey, ShoppingEntry | None]] = msgspec.field(default_factory=list)
     links: list[tuple[LinkKey, LinkState | None]] = msgspec.field(default_factory=list)
@@ -180,6 +189,7 @@ async def run_commands(
                     {
                         "command": command,
                         "lots": record.lots,
+                        "prices": record.prices,
                         "shopping": record.shopping,
                         "links": record.links,
                     }
@@ -494,7 +504,12 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
     after = {lot.key: lot for lot in outcome.stock}
     await _write_lots(db, ctx, before, after)
     source = command.lot if not isinstance(command, Add) else keys[0]
+    prices = {
+        key: await lot_price(db, ctx.household_id, key) if key in before else None for key in keys
+    }
+    incoming = prices[source]
     record = Record(
+        prices=list(prices.items()),
         food_id=source.food_id,
         units=outcome.units,
         lot_expires_on=source.expires_on,
@@ -510,13 +525,48 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
         record.links = await _relink(db, ctx, lot, command)
     if isinstance(command, Add):
         await _remember_add(db, ctx, command)
+        if command.unit_price_cents is not None:
+            _, currency = await household_locale_settings(db, ctx.household_id)
+            incoming = Price(command.unit_price_cents, currency)
+            await remember_receipt_price(db, ctx.household_id, source, command.unit_price_cents)
+        else:
+            incoming = None
         packs = (
             command.units if command.pack_size is None else ceil(command.units / command.pack_size)
         )
         record.shopping = await _fulfil_shopping(db, ctx, command.food_id, packs, command.variant)
-    elif isinstance(command, UseUp | Discard | Gone | SetLevel) and source in before:
+    elif isinstance(command, UseUp | Freeze | Discard | Gone | SetLevel) and source in before:
         food = await _require_food(db, ctx, source.food_id)
-        record.shopping = await _top_up(db, ctx, food, command.occurred_at)
+        if isinstance(command, UseUp | Freeze | Discard) and outcome.units > 0:
+            tag = command.__struct_config__.tag
+            assert isinstance(tag, str)
+            await record_event_impact(
+                db,
+                ctx.household_id,
+                command.id,
+                tag,
+                food,
+                source,
+                outcome.units,
+                command.occurred_at,
+                incoming,
+            )
+        if isinstance(command, UseUp | Discard | Gone | SetLevel):
+            record.shopping = await _top_up(db, ctx, food, command.occurred_at)
+    for key, old_price in prices.items():
+        if key not in after:
+            price = None
+        elif (key != source or isinstance(command, Add)) and (
+            key not in before or after[key].units > before[key].units
+        ):
+            # A merged lot is exact only when every unit has the same receipt price.
+            price = incoming if key not in before or incoming == old_price else None
+            if key.food_id != source.food_id and incoming and incoming.source == "receipt":
+                await remember_receipt_price(db, ctx.household_id, key, incoming.cents)
+        else:
+            continue
+        if price != old_price:
+            await set_lot_price(db, ctx.household_id, key, price)
     return record
 
 
@@ -899,6 +949,8 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
         return Record(food_id=event.food_id)
     stored = msgspec.convert(event.payload, StoredState)
     lots = await _replace_lots(db, ctx, stored.lots) if stored.lots else []
+    for key, price in stored.prices:
+        await set_lot_price(db, ctx.household_id, key, price)
     shopping = await _replace_entries(db, ctx, stored.shopping) if stored.shopping else []
     links = [await _replace_link(db, ctx, key, state) for key, state in stored.links]
     event.undone_by = command.id
@@ -906,6 +958,7 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
 
 
 class StoredState(Struct):
+    prices: list[tuple[LotKey, Price | None]] = msgspec.field(default_factory=list)
     lots: list[tuple[LotKey, Lot | None]] = msgspec.field(default_factory=list)
     shopping: list[tuple[ShoppingKey, ShoppingEntry | None]] = msgspec.field(default_factory=list)
     links: list[tuple[LinkKey, LinkState | None]] = msgspec.field(default_factory=list)

@@ -36,14 +36,27 @@ async def anna(make_user: MakeUser) -> Home:
     return await Home.of(await make_user("Anna"))
 
 
+def _rows(parsed_lines: list[Any]) -> list[dict[str, Any]]:
+    return [{"text": row.text, "name": row.name, "units": row.units} for row in parsed_lines]
+
+
 @pytest.mark.parametrize("receipt", TEXTS, ids=lambda receipt: receipt.name)
 def test_the_text_of_a_receipt_reads_as_expected(receipt: Path) -> None:
     parsed = parse_receipt((receipt / "receipt.txt").read_text(), PARSERS)
 
     assert parsed.store == receipt.name.split("-", 1)[0]
-    assert msgspec.to_builtins({"rows": parsed.lines, "missing": parsed.missing}) == expected(
-        receipt
+    assert msgspec.to_builtins({"rows": _rows(parsed.lines), "missing": parsed.missing}) == (
+        expected(receipt)
     )
+
+
+def test_ebon_corpus_receipts_extract_positive_unit_prices() -> None:
+    for name in ("rewe-ebon", "kaufland-ebon", "edeka-b-ebon"):
+        parsed = parse_receipt((CORPUS / name / "receipt.txt").read_text(), PARSERS)
+        assert parsed.lines
+        assert all(
+            line.unit_price_cents is not None and line.unit_price_cents > 0 for line in parsed.lines
+        )
 
 
 @pytest.mark.ocr
@@ -87,8 +100,8 @@ def test_the_text_of_a_receipt_reads_without_its_header(receipt: Path) -> None:
     parsed = parse_receipt("\n".join(lines[eur + 1 :]), PHOTO_PARSERS)
 
     assert parsed.store == receipt.name.split("-", 1)[0]
-    assert msgspec.to_builtins({"rows": parsed.lines, "missing": parsed.missing}) == expected(
-        receipt
+    assert msgspec.to_builtins({"rows": _rows(parsed.lines), "missing": parsed.missing}) == (
+        expected(receipt)
     )
 
 

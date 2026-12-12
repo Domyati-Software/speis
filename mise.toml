@@ -93,3 +93,17 @@ run = [
   { task = "lint" },
   { task = "test" },
 ]
+
+[tasks.loadtest]
+description = "Run headless Locust load test against backend on :8000 (pass extra Locust flags after --)"
+dir = "backend"
+depends = ["install"]
+run = "uv run locust -f loadtest/locustfile.py --host http://127.0.0.1:8000 --headless -u 12 -r 4 -t 30s"
+
+[tasks."loadtest:ui"]
+description = "Start the interactive Locust Web UI on :8089 against backend on :8000"
+dir = "backend"
+depends = ["install"]
+run = "uv run locust -f loadtest/locustfile.py --host http://127.0.0.1:8000"
+
+

@@ -44,9 +44,8 @@ def test_a_receipt_of_a_store_without_rules_reads_as_another_store(receipt: Path
     parsed = parse_receipt((receipt / "receipt.txt").read_text(), UPLOAD_PARSERS)
 
     assert parsed.store == "other"
-    assert msgspec.to_builtins({"rows": parsed.lines, "missing": parsed.missing}) == expected(
-        receipt
-    )
+    rows = [{"text": row.text, "name": row.name, "units": row.units} for row in parsed.lines]
+    assert msgspec.to_builtins({"rows": rows, "missing": parsed.missing}) == expected(receipt)
 
 
 @pytest.mark.parametrize("text", NOT_RECEIPTS, ids=lambda text: text.stem)
@@ -59,7 +58,10 @@ def test_text_with_amounts_that_is_no_receipt_is_not_read(text: Path) -> None:
 def test_the_rules_for_any_store_read_a_known_store_as_its_own_rules_do(receipt: str) -> None:
     text = (RECEIPTS / "corpus" / receipt / "receipt.txt").read_text()
 
-    assert parse_receipt(text, {"other": parse_generic}).lines == parse_receipt(text, PARSERS).lines
+    # Only the store-specific parsers supply receipt prices. Compare the shared fields.
+    generic = parse_receipt(text, {"other": parse_generic}).lines
+    store = parse_receipt(text, PARSERS).lines
+    assert generic == [msgspec.structs.replace(line, unit_price_cents=None) for line in store]
 
 
 def test_a_store_with_rules_keeps_its_own() -> None:

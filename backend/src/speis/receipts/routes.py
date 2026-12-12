@@ -74,6 +74,7 @@ class ReceiptItem(Struct):
     name: str
     units: int
     match: Resolution | NotFood
+    unit_price_cents: int | None = None
 
 
 class Receipt(Struct):
@@ -301,6 +302,7 @@ async def match_receipt(
                 name=line.name,
                 units=line.units,
                 match=Unknown(product=None) if line.text is None else matches[line.text],
+                unit_price_cents=line.unit_price_cents,
             )
             for line in parsed.lines
         ],

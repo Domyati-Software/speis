@@ -19,6 +19,7 @@ from speis.receipts.lines import (
     named,
     receipt_text,
     stripped,
+    unit_cents,
     units,
 )
 
@@ -143,11 +144,15 @@ def _header_apart(text: str) -> str:
 
 def _items_of(lines: list[str], rules: _Rules) -> list[ReceiptLine]:
     items: list[ReceiptLine] = []
+    amounts: list[str] = []
     last: int | None = None
     for line in lines:
         if count := rules.quantity.fullmatch(line):
             if last is not None:
-                items[last] = replace(items[last], units=units(int(count["units"])))
+                qty = units(int(count["units"]))
+                items[last] = replace(
+                    items[last], units=qty, unit_price_cents=unit_cents(amounts[last], qty)
+                )
             continue
         if (found := rules.item(line)) is None:
             continue
@@ -155,7 +160,8 @@ def _items_of(lines: list[str], rules: _Rules) -> list[ReceiptLine]:
         if not bought(name, found[1]):
             last = None
             continue
-        items.append(ReceiptLine(name, name, 1))
+        items.append(ReceiptLine(name, name, 1, unit_cents(found[1], 1)))
+        amounts.append(found[1])
         last = len(items) - 1
     return items
 

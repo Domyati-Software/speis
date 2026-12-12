@@ -20,6 +20,7 @@ from speis.receipts.lines import (
     named,
     receipt_text,
     stripped,
+    unit_cents,
     units,
 )
 
@@ -157,7 +158,8 @@ def _items(
     for match in printed:
         name, amount = receipt_text(match["name"]), match["amount"]
         if bought(name, amount):
-            found.append(replace(line(name), units=_units(match)))
+            qty = _units(match)
+            found.append(replace(line(name), units=qty, unit_price_cents=unit_cents(amount, qty)))
         elif amount.startswith("-"):
             cancelled = next(
                 (i for i in reversed(range(len(found))) if found[i].name == name), None

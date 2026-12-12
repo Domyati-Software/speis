@@ -26,6 +26,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "locust>=2.48.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
@@ -40,7 +41,7 @@ line-length = 100
 select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
 
 [tool.pyright]
-include = ["src", "tests", "migrations", "scripts"]
+include = ["src", "tests", "migrations", "scripts", "loadtest"]
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"

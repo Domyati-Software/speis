@@ -58,8 +58,8 @@ def test_a_german_wolt_market_receipt_reads_like_an_english_one() -> None:
     parsed = parse_wolt(text)
 
     assert parsed.lines == [
-        ReceiptLine("11. PHO THIT SUPPE", "11. Pho Thit Suppe", 1),
-        ReceiptLine("DEINE ZUTAT: B. ROASTBEEF", "Deine Zutat: b. Roastbeef", 1),
+        ReceiptLine("11. PHO THIT SUPPE", "11. Pho Thit Suppe", 1, 1850),
+        ReceiptLine("DEINE ZUTAT: B. ROASTBEEF", "Deine Zutat: b. Roastbeef", 1, 45),
     ]
     assert parsed.missing is None
 
@@ -72,6 +72,7 @@ def test_a_name_wrapped_onto_the_next_line_is_one_item_and_fees_are_not_bought()
             "REWE BESTE WAHL HIGH PROTEIN PUDDING VANILLE 200G",
             "Rewe Beste Wahl High Protein Pudding Vanille 200g",
             2,
+            99,
         )
     ]
 
@@ -86,7 +87,7 @@ def test_a_product_with_options_does_not_end_the_products() -> None:
 def test_a_weighed_item_is_one_unit_and_a_deposit_is_not_bought() -> None:
     text = english("Bananen lose 7% 0.85  1.99  1.69\nPfand 0,25 19% 1  0.25  0.25", "2.32")
 
-    assert parse_wolt(text).lines == [ReceiptLine("BANANEN LOSE", "Bananen lose", 1)]
+    assert parse_wolt(text).lines == [ReceiptLine("BANANEN LOSE", "Bananen lose", 1, 169)]
 
 
 def test_a_total_above_the_amounts_read_says_how_much_is_missing() -> None:

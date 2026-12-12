@@ -80,9 +80,9 @@ def test_a_negative_line_cancels_the_weighed_goods_it_names() -> None:
     receipt = parse_receipt(text, PHOTO_PARSERS)
 
     assert receipt.lines == [
-        ReceiptLine("HOHES C MULTI 1L", "HOHES C MULTI 1L", 1),
-        ReceiptLine("DE CEC.CAPELLINI", "DE CEC.CAPELLINI", 2),
-        ReceiptLine("HACK RIND ZU GAREN", "HACK RIND ZU GAREN", 1),
+        ReceiptLine("HOHES C MULTI 1L", "HOHES C MULTI 1L", 1, 289),
+        ReceiptLine("DE CEC.CAPELLINI", "DE CEC.CAPELLINI", 2, 129),
+        ReceiptLine("HACK RIND ZU GAREN", "HACK RIND ZU GAREN", 1, 843),
     ]
     assert receipt.missing is None
 
@@ -111,9 +111,9 @@ def test_an_edeka_pdf_line_with_a_glued_amount_or_any_tax_code_is_an_item() -> N
     receipt = parse_receipt(text, PARSERS)
 
     assert receipt.lines == [
-        ReceiptLine("VOLLMILCH 3,8% LANGE HALTBAR", "VOLLMILCH 3,8% LANGE HALTBAR", 1),
-        ReceiptLine("HEINZ TOMA.KETCHUP", "HEINZ TOMA.KETCHUP", 1),
-        ReceiptLine("BIO AEPFEL", "BIO AEPFEL", 2),
+        ReceiptLine("VOLLMILCH 3,8% LANGE HALTBAR", "VOLLMILCH 3,8% LANGE HALTBAR", 1, 119),
+        ReceiptLine("HEINZ TOMA.KETCHUP", "HEINZ TOMA.KETCHUP", 1, 199),
+        ReceiptLine("BIO AEPFEL", "BIO AEPFEL", 2, 399),
     ]
     assert receipt.missing is None
 
@@ -134,9 +134,9 @@ def test_a_paper_edeka_receipt_reads_its_counts_even_one_that_ocr_dropped() -> N
     receipt = parse_receipt(text, PHOTO_PARSERS)
 
     assert receipt.lines == [
-        ReceiptLine("DALLM.ROESTKA", "DALLM.ROESTKA", 10),
-        ReceiptLine("MBK BROETCHEN", "MBK BROETCHEN", 4),
-        ReceiptLine("DALLM.PRODOMO", "DALLM.PRODOMO", 1),
+        ReceiptLine("DALLM.ROESTKA", "DALLM.ROESTKA", 10, 799),
+        ReceiptLine("MBK BROETCHEN", "MBK BROETCHEN", 4, 55),
+        ReceiptLine("DALLM.PRODOMO", "DALLM.PRODOMO", 1, 799),
     ]
     assert receipt.missing is None
 
@@ -161,7 +161,7 @@ def test_app_screenshots_read_a_price_and_count_as_part_of_the_name() -> None:
     text = "Einkauf vom 08.10.2026\nSTICKERPACK 1,99 € X 3  5,97€\nSumme  5,97 €"
 
     assert parse_edeka(text).lines == [
-        ReceiptLine("STICKERPACK 1,99 € X 3", "STICKERPACK 1,99 € X 3", 1)
+        ReceiptLine("STICKERPACK 1,99 € X 3", "STICKERPACK 1,99 € X 3", 1, 597)
     ]
 
 
@@ -184,8 +184,8 @@ def test_app_screenshots_without_header_read_as_edeka() -> None:
 
     assert receipt.store == "edeka"
     assert receipt.lines == [
-        ReceiptLine("GUTFR.HAEHN.BRUST", "GUTFR.HAEHN.BRUST", 1),
-        ReceiptLine("HERZ.MANGOS", "HERZ.MANGOS", 1),
+        ReceiptLine("GUTFR.HAEHN.BRUST", "GUTFR.HAEHN.BRUST", 1, 186),
+        ReceiptLine("HERZ.MANGOS", "HERZ.MANGOS", 1, 299),
     ]
 
 
@@ -201,8 +201,8 @@ def test_paper_edeka_photo_without_eur_header_reads_as_edeka() -> None:
 
     assert receipt.store == "edeka"
     assert receipt.lines == [
-        ReceiptLine("BIO KAI.5-KORNBROT", "BIO KAI.5-KORNBROT", 1),
-        ReceiptLine("MBK BROETCHEN", "MBK BROETCHEN", 4),
+        ReceiptLine("BIO KAI.5-KORNBROT", "BIO KAI.5-KORNBROT", 1, 505),
+        ReceiptLine("MBK BROETCHEN", "MBK BROETCHEN", 4, 55),
     ]
 
 
@@ -253,5 +253,6 @@ async def test_a_category_line_never_takes_a_food_linked_before(anna: Home) -> N
         "name": "BELEG WURST/SCHINKEN",
         "units": 1,
         "match": {"type": "unknown", "product": None},
+        "unit_price_cents": 144,
     }
     assert receipt["missing"] is None

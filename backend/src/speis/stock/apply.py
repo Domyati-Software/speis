@@ -11,6 +11,7 @@ from msgspec import Meta, Struct, structs
 from speis.domain import DateKind, Level, NormalizesVariant, Variant
 
 MAX_UNITS = 999
+MAX_UNIT_PRICE_CENTS = 100_000
 Units = Annotated[int, Meta(ge=1, le=MAX_UNITS)]
 
 LEVEL_ORDER: dict[Level, int] = {"low": 0, "half": 1, "full": 2}
@@ -70,6 +71,7 @@ class Add(NormalizesVariant, Struct, tag="add", kw_only=True):
     pack_size: Units | None = None
     barcode: str | None = None
     receipt_text: str | None = None
+    unit_price_cents: Annotated[int, Meta(ge=1, le=MAX_UNIT_PRICE_CENTS)] | None = None
 
 
 class UseUp(Struct, tag="use_up", kw_only=True):
