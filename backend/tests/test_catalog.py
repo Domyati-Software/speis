@@ -3,7 +3,17 @@ from datetime import date
 import msgspec
 import pytest
 
-from speis.foods.catalog import Catalog, food_icon, load_catalog, tile_label
+from speis.foods.catalog import (
+    Catalog,
+    CatalogCategory,
+    Names,
+    ShelfLife,
+    active_catalog_keys,
+    food_icon,
+    load_catalog,
+    match_category_tags,
+    tile_label,
+)
 from speis.foods.predict import predict_expiry, predicted_shelf_life, remember_shelf_life
 
 
@@ -73,3 +83,51 @@ def test_prediction_prefers_the_household_median() -> None:
 
 def test_only_the_last_five_shelf_lives_are_remembered() -> None:
     assert remember_shelf_life([1, 2, 3, 4, 5], 6) == [2, 3, 4, 5, 6]
+
+
+def test_category_off_categories_parse_and_match_by_specificity() -> None:
+    raw = msgspec.yaml.encode(load_catalog())
+    data = msgspec.yaml.decode(raw)
+    data["categories"][0]["off_categories"] = ["en:dairies", "en:yogurts"]
+    parsed = msgspec.convert(data, Catalog)
+    assert parsed.categories[0].off_categories == ["en:dairies", "en:yogurts"]
+    assert parsed.categories[1].off_categories == []
+    assert "milk" in active_catalog_keys()
+
+    cats = [
+        CatalogCategory(
+            key="pantry",
+            name=Names(de="Vorrat", en="Pantry"),
+            tile="cream",
+            icon="wheat",
+            location="pantry",
+            shelf_life_days=ShelfLife(pantry=180),
+            off_categories=["en:plant-based-foods", "en:beverages"],
+        ),
+        CatalogCategory(
+            key="spices",
+            name=Names(de="Gewürze", en="Spices"),
+            tile="amber",
+            icon="mortar-pestle",
+            location="pantry",
+            shelf_life_days=ShelfLife(pantry=730),
+            off_categories=["en:condiments", "en:spices"],
+        ),
+        CatalogCategory(
+            key="coffee_tea",
+            name=Names(de="Kaffee & Tee", en="Coffee & tea"),
+            tile="cream",
+            icon="coffee",
+            location="pantry",
+            shelf_life_days=ShelfLife(pantry=180),
+            off_categories=["en:beverages", "en:teas"],
+        ),
+    ]
+
+    tags = ["en:plant-based-foods", "en:condiments", "en:spices"]
+    assert match_category_tags(tags, cats) == "spices"
+    # Tie on the same tag position breaks by catalog order (pantry before coffee_tea).
+    assert match_category_tags(["en:plant-based-foods", "en:beverages"], cats) == "pantry"
+    assert match_category_tags(["en:beverages", "en:teas"], cats) == "coffee_tea"
+    assert match_category_tags(["en:unknown-tag"], cats) is None
+    assert match_category_tags([], cats) is None

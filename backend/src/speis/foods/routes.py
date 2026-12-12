@@ -6,14 +6,24 @@ from litestar import Controller, get
 from litestar.di import NamedDependency
 from litestar.params import FromPath, QueryParameter
 from msgspec import Struct
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food, FoodCategory, FoodHabit, Location, pack_size
+from speis.db.models import (
+    Food,
+    FoodCategory,
+    FoodHabit,
+    Location,
+    LotRow,
+    RecipeIngredient,
+    ShoppingEntryRow,
+    pack_size,
+)
 from speis.domain import Category, DateKind, LocationKind, StockKind, TileHue
 from speis.foods.catalog import (
     Names,
     ShelfLife,
+    active_catalog_keys,
     catalog_shelf_life,
     food_icon,
     load_catalog,
@@ -129,6 +139,31 @@ async def household_foods(
     )
     if only is not None:
         statement = statement.where(Food.id.in_(only))
+    else:
+        in_lots = exists(
+            select(1).where(LotRow.household_id == household_id, LotRow.food_id == Food.id)
+        )
+        in_shopping = exists(
+            select(1).where(
+                ShoppingEntryRow.household_id == household_id,
+                ShoppingEntryRow.food_id == Food.id,
+            )
+        )
+        in_recipes = exists(
+            select(1).where(
+                RecipeIngredient.household_id == household_id,
+                RecipeIngredient.food_id == Food.id,
+            )
+        )
+        statement = statement.where(
+            or_(
+                Food.key.is_(None),
+                Food.key.in_(active_catalog_keys()),
+                in_lots,
+                in_shopping,
+                in_recipes,
+            )
+        )
     return [(food, habit) for food, habit in (await db.execute(statement)).all()]
 
 

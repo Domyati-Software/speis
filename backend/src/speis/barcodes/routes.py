@@ -7,8 +7,8 @@ from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException
 from litestar.params import FromPath
-from msgspec import Struct
-from sqlalchemy import select
+from msgspec import Struct, structs
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.barcodes.off import OffProduct, fetch_product, without_brand
@@ -16,7 +16,8 @@ from speis.barcodes.retail import retail_product
 from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
 from speis.config import Settings
 from speis.db.models import BarcodeAlias, Food, User
-from speis.domain import Locale
+from speis.domain import Category, Locale
+from speis.foods.catalog import active_catalog_keys, match_category_tags
 from speis.foods.product_names import barcode_match
 
 
@@ -52,8 +53,11 @@ class Suggested(Struct, tag="suggested", omit_defaults=True):
     product: Product | None
 
 
-class Unknown(Struct, tag="unknown"):
+class Unknown(Struct, tag="unknown", omit_defaults=True):
     product: Product | None
+    suggested_category: Category | None = None
+    suggested_name: str | None = None
+    suggested_variant: str | None = None
 
 
 Resolution = Known | Suggested | Unknown
@@ -118,6 +122,13 @@ class BarcodesController(Controller):
         if isinstance(result, Suggested):
             return result
         if fallback and fallback.name:
+            if isinstance(result, Unknown):
+                return structs.replace(
+                    result,
+                    product=fallback,
+                    suggested_name=result.suggested_name
+                    or (fallback.name if result.suggested_category else None),
+                )
             return Unknown(fallback)
         return Unknown(result) if isinstance(result, Product) else result
 
@@ -137,7 +148,10 @@ async def _resolve_product(
     if source.categories_tags:
         rows = await db.execute(
             select(Food.id, Food.off_categories, Food.off_name_words)
-            .where(Food.visible_to(household_id))
+            .where(
+                Food.visible_to(household_id),
+                or_(Food.key.is_(None), Food.key.in_(active_catalog_keys())),
+            )
             .order_by(Food.key)
         )
         foods = [OffFood(*row) for row in rows]
@@ -145,4 +159,8 @@ async def _resolve_product(
             return Suggested(matches, product)
     if match.preferred:
         return Suggested([match.preferred], product)
-    return Unknown(product) if source.categories_tags else product
+    if source.categories_tags:
+        if (cat := match_category_tags(source.categories_tags)) is not None:
+            return Unknown(product, suggested_category=cat, suggested_name=product.name)
+        return Unknown(product)
+    return product

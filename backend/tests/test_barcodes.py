@@ -2,12 +2,16 @@ import uuid
 from typing import Any
 
 import httpx
+import msgspec
 import pytest
 import respx
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.barcodes import off
 from speis.barcodes.off import PRODUCT_PATH, without_brand
 from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
+from speis.config import Settings
 from speis.foods.catalog import built_in_food_id, load_catalog
 from tests.conftest import PUBLIC_URL, MakeUser
 from tests.stock_helpers import CREAM, MILK, PUDDING, SPICES, Home, command
@@ -542,3 +546,89 @@ async def test_indexed_clothing_is_not_spaghetti(anna: Home, respx_mock: respx.R
     assert result["type"] == "unknown"
     assert "Spaghetti Top" in result["product"]["name"]
     assert not upstream.called
+
+
+async def test_retired_built_in_food_is_excluded_from_barcode_matching(
+    anna: Home, settings: Settings, respx_mock: respx.Router
+) -> None:
+    retired_id = str(built_in_food_id("retired_umbrella"))
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "insert into foods (id, key, household_id, name_de, name_en, short_de, short_en,"
+                " aliases, category, location_kind, shelf_life_days, date_kind, off_categories)"
+                " values (:id, 'retired_umbrella', null, 'Alt', 'Old', 'Al', 'Ol', '{}', 'spices',"
+                " 'pantry', '{}', 'best_before', :tags)"
+            ),
+            {"id": retired_id, "tags": ["en:retired-only-tag"]},
+        )
+    await engine.dispose()
+
+    open_food_facts(respx_mock).respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name": "Exotic Retired Item",
+                "categories_tags": ["en:retired-only-tag"],
+            },
+        }
+    )
+
+    result = (await resolve(anna)).json()
+    assert result == {
+        "type": "unknown",
+        "product": {"name": "Exotic Retired Item", "quantity": None},
+    }
+
+
+async def test_unknown_product_gets_category_fallback_hint_when_category_matches(
+    anna: Home, respx_mock: respx.Router, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = load_catalog()
+    updated_categories = [
+        msgspec.structs.replace(cat, off_categories=["en:exotic-teas"])
+        if cat.key == "coffee_tea"
+        else cat
+        for cat in base.categories
+    ]
+    monkeypatch.setattr(
+        "speis.foods.catalog.load_catalog",
+        lambda: msgspec.structs.replace(base, categories=updated_categories),
+    )
+
+    open_food_facts(respx_mock).respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name": "Bergland Hibiskusblüten",
+                "brands": "Bergland",
+                "quantity": "45 g",
+                "categories_tags": ["en:beverages", "en:exotic-teas"],
+            },
+        }
+    )
+    food_result = (await resolve(anna)).json()
+    assert food_result == {
+        "type": "unknown",
+        "product": {"name": "Hibiskusblüten", "quantity": "45 g"},
+        "suggested_category": "coffee_tea",
+        "suggested_name": "Hibiskusblüten",
+    }
+
+    # Non-food products never receive a suggested_category even with matching tags.
+    open_food_facts(respx_mock, "96385074").respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name": "Pril Zitrone",
+                "brands": "Pril",
+                "categories_tags": ["en:exotic-teas"],
+            },
+        }
+    )
+    non_food_result = (await resolve(anna, "96385074")).json()
+    assert non_food_result == {
+        "type": "unknown",
+        "product": {"name": "Zitrone", "quantity": None},
+    }

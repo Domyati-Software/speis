@@ -1555,6 +1555,9 @@ export interface components {
         /** Unknown */
         Unknown: {
             product: components["schemas"]["Product"] | null;
+            suggested_category?: string | null;
+            suggested_name?: string | null;
+            suggested_variant?: string | null;
             /** @constant */
             type: "unknown";
         };

@@ -338,3 +338,33 @@ async def test_concurrent_category_creations_resolve_in_the_same_batch(make_user
     assert len(keys) == 1
     by_id = {food["id"]: food for food in body["foods"]}
     assert all(by_id[food_id]["category"] == keys[0] for food_id in ids)
+
+
+async def test_retired_built_in_food_is_hidden_unless_household_references_it(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    retired_id = str(built_in_food_id("retired_umbrella"))
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "insert into foods (id, key, household_id, name_de, name_en, short_de, short_en,"
+                " aliases, category, location_kind, shelf_life_days, date_kind, off_categories)"
+                " values (:id, 'retired_umbrella', null, 'Alt', 'Old', 'Al', 'Ol', '{}', 'spices',"
+                " 'pantry', '{}', 'best_before', '{}')"
+            ),
+            {"id": retired_id},
+        )
+    await engine.dispose()
+
+    anna = await Home.of(await make_user("Anna"))
+    ben = await Home.of(await make_user("Ben"))
+
+    assert retired_id not in {f["id"] for f in (await catalog(anna.client))["foods"]}
+    assert retired_id not in {f["id"] for f in (await catalog(ben.client))["foods"]}
+
+    add = anna.add(retired_id, location_id=anna.pantry)
+    assert (await anna.send(add))[0]["status"] == "applied"
+
+    assert retired_id in {f["id"] for f in (await catalog(anna.client))["foods"]}
+    assert retired_id not in {f["id"] for f in (await catalog(ben.client))["foods"]}
