@@ -766,15 +766,18 @@ describe("fixing what a code added", () => {
     expect(sent).toMatchObject([{ type: "add", food_id: "cream", barcode: "4001513000613" }]);
   });
 
-  it("links a guess the member kept as Speis's, and another food as the member's", () => {
-    const kept = sentBy([...scanned("suggested"), { type: "commit" }]).sent;
+  it("links a confirmed barcode as the member's choice, whether they kept the suggestion or picked another food", () => {
+    const confirmed = sentBy([...scanned("suggested"), { type: "commit" }]).sent;
     const picked = sentBy([
       ...scanned("suggested"),
       { type: "pick", food: milk },
       { type: "commit" },
     ]).sent;
 
-    expect(kept.find((c) => c.type === "link_barcode")).toMatchObject({ picked: false });
+    expect(confirmed.find((c) => c.type === "link_barcode")).toMatchObject({
+      food_id: "cream",
+      picked: true,
+    });
     expect(picked.find((c) => c.type === "link_barcode")).toMatchObject({
       food_id: "milk",
       picked: true,

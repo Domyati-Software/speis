@@ -337,7 +337,7 @@ export function withPendingLinks(
         food_id: c.food_id,
         variant: c.variant ?? null,
         pack_size: c.pack_size ?? null,
-        picked: c.picked ?? true,
+        picked: true,
         ...linked,
       });
     } else if (c.type === "link_receipt_text") {
@@ -388,7 +388,7 @@ export function toRememberedLinks(
       packSize: alias.pack_size,
       linkedBy: memberRef(household, alias.linked_by),
       linkedAt: alias.linked_at,
-      picked: alias.picked,
+      picked: true,
     });
   }
   for (const line of lines) {

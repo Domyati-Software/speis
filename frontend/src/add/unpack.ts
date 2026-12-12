@@ -21,8 +21,6 @@ export type Draft = {
   barcode: string | null;
   /** The receipt line's key, so the lot can find its line when the match was wrong. */
   receiptText: string | null;
-  /** The food Speis guessed. Linking any other food counts as the member's own pick. */
-  offeredFoodId: string | null;
   /** The food the code is already linked to on the server, if any. */
   linkedFoodId: string | null;
   /** The variety the code is linked with, so a changed one is linked again. */
@@ -174,7 +172,6 @@ export function draftFor(
       Draft,
       | "barcode"
       | "receiptText"
-      | "offeredFoodId"
       | "linkedFoodId"
       | "linkedVariant"
       | "variant"
@@ -193,7 +190,6 @@ export function draftFor(
     food,
     barcode: null,
     receiptText: null,
-    offeredFoodId: null,
     linkedFoodId: null,
     linkedVariant: null,
     variant: "",
@@ -297,7 +293,6 @@ function linkCommand(
   context: UnpackContext,
   barcode: string,
   lot: Pick<SessionEntry, "food" | "variant" | "packSize">,
-  picked = true,
 ): Command {
   return {
     type: "link_barcode",
@@ -306,7 +301,7 @@ function linkCommand(
     food_id: lot.food.id,
     variant: lot.variant,
     ...(lot.packSize === null ? {} : { pack_size: lot.packSize }),
-    picked,
+    picked: true,
   };
 }
 
@@ -334,8 +329,7 @@ export function commit(
   const command = addCommand(context, { ...draft, variant, estimated });
   const send: Command[] = [...before, command];
   if (draft.barcode && relinks(draft, variant)) {
-    const picked = draft.food.id !== draft.offeredFoodId;
-    send.push(linkCommand(context, draft.barcode, { ...draft, variant }, picked));
+    send.push(linkCommand(context, draft.barcode, { ...draft, variant }));
   }
   const commands = [command.id];
   const listed = draft.shoppingItem;
@@ -504,7 +498,6 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       }
       const draft = draftFor(result.food, context, {
         barcode: result.barcode,
-        offeredFoodId: result.kind === "suggested" ? result.food.id : null,
         linkedFoodId: result.kind === "known" ? result.food.id : null,
         linkedVariant: result.variant,
         variant: result.variant ?? describedVariant(result.food, result.productName),
@@ -527,7 +520,6 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         sheet.kind === "draft"
           ? {
               barcode: sheet.draft.barcode,
-              offeredFoodId: sheet.draft.offeredFoodId,
               linkedFoodId: sheet.draft.linkedFoodId,
               linkedVariant: sheet.draft.linkedVariant,
               variant: keptVariant(sheet.draft, event.food, sheet.draft.productName),
