@@ -1678,6 +1678,9 @@
                                             "$ref": "#/components/schemas/SetMinQuantity"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/AvoidDuplicate"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/LinkBarcode"
                                         },
                                         {
@@ -3776,6 +3779,51 @@
                 ],
                 "title": "AmountMissing"
             },
+            "AvoidDuplicate": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
+                    "units": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 1.0,
+                        "default": 1
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "avoid_duplicate"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "AvoidDuplicate"
+            },
             "CategoryOut": {
                 "properties": {
                     "key": {
@@ -4075,6 +4123,7 @@
                             "rename_food",
                             "set_pack_size",
                             "set_min_quantity",
+                            "avoid_duplicate",
                             "link_barcode",
                             "link_receipt_text",
                             "forget_link",
@@ -4177,6 +4226,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/SetMinQuantity"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AvoidDuplicate"
                             },
                             {
                                 "$ref": "#/components/schemas/LinkBarcode"
@@ -4849,7 +4901,8 @@
                         "type": "string",
                         "enum": [
                             "use_up",
-                            "freeze"
+                            "freeze",
+                            "avoid_duplicate"
                         ]
                     },
                     "units": {

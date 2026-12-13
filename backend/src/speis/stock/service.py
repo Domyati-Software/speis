@@ -50,6 +50,7 @@ from speis.stock.apply import (
 )
 from speis.stock.commands import (
     UNDOABLE,
+    AvoidDuplicate,
     Command,
     CommandResult,
     CreateCategory,
@@ -75,6 +76,7 @@ from speis.stock.impact import (
     Price,
     household_locale_settings,
     lot_price,
+    record_avoided_duplicate_impact,
     record_event_impact,
     remember_receipt_price,
     set_lot_price,
@@ -139,6 +141,7 @@ class Record(Struct, kw_only=True):
     food_id: UUID | None = None
     units: int = 0
     lot_expires_on: date | None = None
+    previous_min_quantity: int | None = None
     prices: list[tuple[LotKey, Price | None]] = msgspec.field(default_factory=list)
     lots: list[tuple[LotKey, Lot | None]] = msgspec.field(default_factory=list)
     shopping: list[tuple[ShoppingKey, ShoppingEntry | None]] = msgspec.field(default_factory=list)
@@ -181,19 +184,20 @@ async def run_commands(
             await savepoint.rollback()
             results.append(CommandResult(command.id, "rejected", rejection.reason))
             continue
+        payload = {
+            "command": command,
+            "lots": record.lots,
+            "prices": record.prices,
+            "shopping": record.shopping,
+            "links": record.links,
+        }
+        if record.previous_min_quantity is not None:
+            payload["previous_min_quantity"] = record.previous_min_quantity
         await db.execute(
             update(EventRow)
             .where(EventRow.household_id == household_id, EventRow.id == command.id)
             .values(
-                payload=msgspec.to_builtins(
-                    {
-                        "command": command,
-                        "lots": record.lots,
-                        "prices": record.prices,
-                        "shopping": record.shopping,
-                        "links": record.links,
-                    }
-                ),
+                payload=msgspec.to_builtins(payload),
                 food_id=record.food_id,
                 units=record.units,
                 lot_expires_on=record.lot_expires_on,
@@ -261,10 +265,18 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             return Record(food_id=food.id)
         case SetMinQuantity():
             food = await _require_food(db, ctx, command.food_id)
+            habit = await _locked_habit(db, ctx, food.id)
+            previous = habit.min_quantity if habit else 1
             await _upsert_habit(db, ctx, food.id, min_quantity=command.min_quantity)
             return Record(
-                food_id=food.id, shopping=await _top_up(db, ctx, food, command.occurred_at)
+                food_id=food.id,
+                previous_min_quantity=previous,
+                shopping=await _top_up(db, ctx, food, command.occurred_at),
             )
+        case AvoidDuplicate():
+            food = await _require_food(db, ctx, command.food_id)
+            await record_avoided_duplicate_impact(db, ctx.household_id, food, command)
+            return Record(food_id=food.id, units=command.units)
         case (
             ShoppingAdd()
             | ShoppingCheck()
@@ -951,6 +963,10 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
     if event.payload.get("merged_snapshot"):
         raise Rejected("cannot_undo")
     stored = msgspec.convert(event.payload, StoredState)
+    if event.kind == "set_min_quantity":
+        if event.food_id is None or stored.previous_min_quantity is None:
+            raise Rejected("cannot_undo")
+        await _upsert_habit(db, ctx, event.food_id, min_quantity=stored.previous_min_quantity)
     lots = await _replace_lots(db, ctx, stored.lots) if stored.lots else []
     for key, price in stored.prices:
         await set_lot_price(db, ctx.household_id, key, price)
@@ -961,6 +977,7 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
 
 
 class StoredState(Struct):
+    previous_min_quantity: int | None = None
     prices: list[tuple[LotKey, Price | None]] = msgspec.field(default_factory=list)
     lots: list[tuple[LotKey, Lot | None]] = msgspec.field(default_factory=list)
     shopping: list[tuple[ShoppingKey, ShoppingEntry | None]] = msgspec.field(default_factory=list)

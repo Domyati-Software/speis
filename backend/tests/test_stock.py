@@ -902,3 +902,22 @@ async def test_the_second_use_up_of_the_last_milk_records_that_it_removed_nothin
 
 def test_now_is_a_fixed_instant() -> None:
     assert datetime.fromisoformat(NOW).date() == date(2026, 12, 4)
+
+
+async def test_undo_restores_the_minimum_and_its_automatic_shopping_entry(anna: Home) -> None:
+    await anna.send(anna.add(CREAM), command("set_min_quantity", food_id=CREAM, min_quantity=0))
+    change = command("set_min_quantity", food_id=CREAM, min_quantity=3)
+    await anna.send(change)
+    assert listed(await anna.shopping()) == [(CREAM, 2, True)]
+
+    await anna.send(command("undo", event_id=change["id"]))
+    assert await anna.shopping() == []
+    foods = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()["foods"]
+    assert next(f for f in foods if f["id"] == CREAM)["min_quantity"] == 0
+
+
+async def test_avoided_purchase_requires_a_known_food_and_replays_once(anna: Home) -> None:
+    skip = command("avoid_duplicate", food_id=MILK)
+    results = await anna.send(command("avoid_duplicate", food_id=str(uuid.uuid4())), skip, skip)
+    assert results[0]["reason"] == "food_not_found"
+    assert [r["status"] for r in results] == ["rejected", "applied", "duplicate"]

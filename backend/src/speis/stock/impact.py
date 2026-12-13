@@ -1,17 +1,18 @@
 """Household food value resolution and write-time event snapshotting."""
 
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from statistics import median_low
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from msgspec import Struct
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import (
     EventImpact,
+    EventRow,
     Food,
     FoodHabit,
     FoodPriceHabit,
@@ -24,6 +25,7 @@ from speis.db.models import (
 from speis.domain import PriceSource
 from speis.foods.catalog import catalog_price_cents
 from speis.stock.apply import LotKey
+from speis.stock.commands import AvoidDuplicate
 
 MAX_RECENT_PRICES = 10
 RESCUE_WINDOW_DAYS = 3
@@ -184,3 +186,54 @@ async def record_event_impact(
         rescued=rescued,
     )
     await db.execute(stmt.on_conflict_do_nothing())
+
+
+async def record_avoided_duplicate_impact(
+    db: AsyncSession, household_id: UUID, food: Food, command: AvoidDuplicate
+) -> None:
+    """Count a skipped purchase once per household day, including concurrent skips."""
+    # FOR NO KEY UPDATE serializes the check without blocking foreign keys on new events.
+    household = await db.get_one(Household, household_id, with_for_update={"key_share": True})
+    zone = ZoneInfo(household.timezone)
+    day = command.occurred_at.astimezone(zone).date()
+    start = datetime.combine(day, time(), zone)
+    previous = await db.scalar(
+        select(EventRow.id)
+        .join(EventImpact)
+        .where(
+            EventRow.household_id == household_id,
+            EventRow.kind == "avoid_duplicate",
+            EventRow.food_id == food.id,
+            EventRow.undone_by.is_(None),
+            EventRow.id != command.id,
+            EventRow.occurred_at >= start,
+            EventRow.occurred_at < start + timedelta(days=1),
+            func.lower(EventRow.payload["command"]["variant"].as_string()).is_not_distinct_from(
+                func.lower(command.variant)
+            ),
+        )
+        .limit(1)
+    )
+    if previous is not None:
+        return
+
+    receipts = select(LotPrice).where(
+        LotPrice.household_id == household_id,
+        LotPrice.food_id == food.id,
+        LotPrice.price_source == "receipt",
+    )
+    if command.variant is not None:
+        receipts = receipts.where(func.lower(LotPrice.variant) == func.lower(command.variant))
+    receipt = await db.scalar(receipts.order_by(LotPrice.expires_on, LotPrice.id).limit(1))
+    price = Price(receipt.unit_price_cents, receipt.currency) if receipt else None
+    cents, currency, exact = await resolve_unit_price(db, household_id, food, price)
+    db.add(
+        EventImpact(
+            household_id=household_id,
+            event_id=command.id,
+            value_cents=max(1, cents * command.units),
+            currency=currency,
+            value_exact=exact,
+            rescued=True,
+        )
+    )

@@ -90,6 +90,16 @@ class SetMinQuantity(Struct, tag="set_min_quantity", kw_only=True):
     min_quantity: Annotated[int, Meta(ge=0, le=MAX_UNITS)]
 
 
+class AvoidDuplicate(NormalizesVariant, Struct, tag="avoid_duplicate", kw_only=True):
+    """Packs the household decided not to buy because it still had this food."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    variant: Variant | None = None
+    units: Units = 1
+
+
 class ShoppingAdd(NormalizesVariant, Struct, tag="shopping_add", kw_only=True):
     """Puts a food or a free text on the list. Adding an entry that exists adds to its quantity
     and unchecks it. Set exactly one of `food_id` and `text`."""
@@ -224,6 +234,7 @@ Command = (
     | RenameFood
     | SetPackSize
     | SetMinQuantity
+    | AvoidDuplicate
     | LinkBarcode
     | LinkReceiptText
     | ForgetLink
@@ -264,6 +275,7 @@ CommandKind = Literal[
     "rename_food",
     "set_pack_size",
     "set_min_quantity",
+    "avoid_duplicate",
     "link_barcode",
     "link_receipt_text",
     "forget_link",
@@ -308,6 +320,8 @@ UNDOABLE: frozenset[str] = frozenset(
         "set_variant",
         "set_food",
         "forget_link",
+        "set_min_quantity",
+        "avoid_duplicate",
         "shopping_add",
         "shopping_check",
         "shopping_set_quantity",
