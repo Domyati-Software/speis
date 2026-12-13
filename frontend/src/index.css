@@ -1,9 +1,9 @@
 @import "./welcome/public.css";
 @import "tailwindcss" source(".");
-@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/inter";
 
 @theme inline {
-  --font-sans: "Nunito Variable", system-ui, sans-serif;
+  --font-sans: "SF Pro Text", "Inter Variable", Inter, system-ui, sans-serif;
   --color-canvas: var(--canvas);
   --color-card: var(--card);
   --color-ink: var(--ink);
@@ -17,19 +17,20 @@
   --color-thumb: var(--thumb);
   --color-bar-off: var(--bar-off);
   --color-bar-on: var(--bar-on);
-  --color-brand: #2e6a4c;
+  --color-brand: #1f4d33;
+  --color-accent: #25543d;
   --color-sage: var(--sage);
   --color-brand-ink: var(--brand-ink);
   --color-brand-soft: var(--brand-soft);
   --color-basket: var(--basket);
-  --color-danger: #a8473b;
+  --color-danger: #d93829;
   --color-danger-ink: var(--danger-ink);
   --color-amber-fill: #f2c46d;
   --color-amber-fill-ink: #4a2e00;
   --color-amber-line: var(--amber-line);
   --color-amber-ink: var(--amber-ink);
   --color-green-line: var(--green-line);
-  --color-act-eaten: #2e6a4c;
+  --color-act-eaten: #1f4d33;
   --color-act-thrown: #9a4b3f;
   --color-act-freeze: #2f5f8a;
   --color-act-move: #4f5d75;
@@ -50,27 +51,27 @@
 
 :root {
   color-scheme: light dark;
-  --canvas: #f5f2ea;
+  --canvas: #f8f6f0;
   --card: #ffffff;
-  --ink: #1e2621;
-  --ink-2: #59625b;
-  --ink-3: #4a524c;
-  --chip: #eeeae0;
-  --chip-ink: #4a524c;
+  --ink: #111111;
+  --ink-2: #555555;
+  --ink-3: #777777;
+  --chip: #f2efe8;
+  --chip-ink: #555555;
   --line: #e4dfd3;
-  --divider: #eeeae0;
-  --track: #eae5da;
+  --divider: #f2efe8;
+  --track: #eae8e0;
   --thumb: #ffffff;
   --bar-off: #d6d0c2;
-  --bar-on: #2e6a4c;
-  --brand-ink: #1f4d36;
-  --brand-soft: #e2ece3;
-  --basket: #e9f0e8;
+  --bar-on: #1f4d33;
+  --brand-ink: #1f4d33;
+  --brand-soft: #e8efea;
+  --basket: #e8f3ea;
   --sage: #dfe7e1;
-  --danger-ink: #a8473b;
+  --danger-ink: #d93829;
   --amber-line: #b7791f;
   --amber-ink: #7a4a00;
-  --green-line: #2e6a4c;
+  --green-line: #1f4d33;
   --freeze-ink: #2f5f8a;
   --offline: #e6dfcf;
   --offline-ink: #4a3f22;
@@ -138,12 +139,33 @@
   --tf: #7a4a00;
 }
 [data-tile="grey"] {
-  --tb: #eeeae0;
+  --tb: #f2efe8;
   --tf: #5f655e;
 }
 [data-tile="tin"] {
   --tb: #e2e6ec;
   --tf: #3b4656;
+}
+
+[data-badge="bread-loaf"] {
+  --tb: #f6ede0;
+  --tf: #6b5530;
+}
+[data-badge="lemon"] {
+  --tb: #fce9e4;
+  --tf: #983f2c;
+}
+[data-badge="tomato"] {
+  --tb: #e8f3ea;
+  --tf: #25543d;
+}
+[data-badge="coffee"] {
+  --tb: #f4eae0;
+  --tf: #6b5530;
+}
+[data-badge="cuboid"] {
+  --tb: #e2eef5;
+  --tf: #2f5266;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -199,7 +221,7 @@
 }
 [data-hue="green"] {
   --ab: #d7ebdd;
-  --af: #1f4d36;
+  --af: #1f4d33;
 }
 [data-hue="lilac"] {
   --ab: #e3def2;
@@ -255,6 +277,30 @@ body {
 /* In the base layer, so a field that shows its focus with its border can drop the ring with
    `outline-none`. */
 @layer base {
+  body {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  h1 {
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+    line-height: 1.15;
+  }
+  h2 {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  h3 {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  button {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
   :focus-visible {
     outline: 3px solid #4f9a73;
     outline-offset: 2px;

@@ -72,7 +72,7 @@ function Document({ isPublic }: { isPublic: boolean }) {
         <HeadContent />
         {!isPublic && (
           <>
-            <meta name="theme-color" content="#f5f2ea" media="(prefers-color-scheme: light)" />
+            <meta name="theme-color" content="#f8f6f0" media="(prefers-color-scheme: light)" />
             <meta name="theme-color" content="#151a17" media="(prefers-color-scheme: dark)" />
             <meta name="robots" content="noindex" />
           </>

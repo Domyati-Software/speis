@@ -150,7 +150,7 @@ function badgeClass(badge: ExpiryBadge): string {
 export function Pill({ badge, children }: { badge: ExpiryBadge; children?: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${badgeClass(badge)}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-semibold ${badgeClass(badge)}`}
     >
       {badge.check && <Icon name="eye" size={12} />}
       {children ?? badge.label}
@@ -214,8 +214,8 @@ export function AvatarStack({ members }: { members: readonly MemberRef[] }) {
 
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="mx-1 flex items-baseline justify-between text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-      <h2 className="m-0 flex items-center gap-1.5 text-[13px] font-extrabold">{children}</h2>
+    <div className="mx-1 flex items-baseline justify-between text-xs font-semibold uppercase tracking-[0.5px] text-ink-3">
+      <h2 className="m-0 flex items-center gap-1.5 text-xs font-semibold">{children}</h2>
       {aside && <span className="normal-case tracking-normal">{aside}</span>}
     </div>
   );
@@ -284,12 +284,12 @@ export function SkeletonList({ count = 4 }: { count?: number }) {
 
 export function PageTitle({ children }: { children: ReactNode }) {
   return (
-    <h1 className="m-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.01em]">{children}</h1>
+    <h1 className="m-0 text-[28px] font-semibold leading-[1.15] tracking-[-0.5px]">{children}</h1>
   );
 }
 
 export function SectionLabel({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
-  const className = "mx-1 block text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3";
+  const className = "mx-1 block text-xs font-semibold uppercase tracking-[0.5px] text-ink-3";
   return htmlFor ? (
     <label htmlFor={htmlFor} className={className}>
       {children}
@@ -339,16 +339,16 @@ export function PrimaryButton({
   children: ReactNode;
 }) {
   const dimensions = {
-    sm: "min-h-12 rounded-2xl px-4 text-[15px]",
-    md: "min-h-14 rounded-[18px] px-5 text-[17px]",
-    lg: "min-h-[58px] rounded-[18px] px-5 text-lg shadow-[0_6px_16px_rgba(31,77,54,.25)] disabled:shadow-none",
+    sm: "min-h-12 rounded-2xl px-4",
+    md: "min-h-14 rounded-2xl px-5",
+    lg: "min-h-[58px] rounded-2xl px-5 shadow-[0_6px_16px_rgba(31,77,54,.25)] disabled:shadow-none",
   };
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`pressable flex w-full items-center justify-center gap-2.5 bg-brand font-extrabold text-white disabled:opacity-50 ${dimensions[size]}`}
+      className={`pressable flex w-full items-center justify-center gap-2.5 bg-brand text-sm font-semibold text-white disabled:opacity-50 ${dimensions[size]}`}
     >
       {icon && <Icon name={icon} size={size === "lg" ? 22 : 20} />}
       {children}
@@ -376,7 +376,7 @@ export function Checkbox({
       <span className="relative flex shrink-0">
         <span
           aria-hidden="true"
-          className={`flex size-6 items-center justify-center rounded-lg border-2 transition-colors duration-150 ${checked ? "border-brand bg-brand text-white" : "border-[#8f978f]"}`}
+          className={`flex size-[22px] items-center justify-center rounded-[4px] border-2 transition-colors duration-150 ${checked ? "border-brand bg-brand text-white" : "border-[#8f978f]"}`}
         >
           {checked && <Icon name="check" size={16} strokeWidth={3} />}
         </span>
