@@ -148,6 +148,7 @@ export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): F
     addCount: food.add_count,
     minQuantity: food.min_quantity,
     custom: food.custom,
+    catalogMatchId: food.catalog_match_id,
     homemade: food.custom && food.category === "leftovers",
     variants: food.variants,
     needsVariant: food.needs_variant,
@@ -244,6 +245,7 @@ function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice 
     names,
     minQuantity,
     packSize,
+    catalogMatchId: names === food.names ? food.catalogMatchId : null,
     short: names === food.names ? food.short : shortNames(names.de),
   };
 }

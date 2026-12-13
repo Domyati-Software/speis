@@ -1,8 +1,10 @@
 import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Sheet } from "../../../add/FoodSearch";
 import { MAX_UNITS } from "../../../data/apply";
 import {
+  deleteFoodCommand,
   renameFoodCommand,
   setExpiryCommand,
   setLevelCommand,
@@ -14,6 +16,7 @@ import { isCounted } from "../../../data/map";
 import {
   useCategoryName,
   useCommands,
+  useDeleteFood,
   useFoods,
   useHistory,
   useRememberedLinks,
@@ -72,6 +75,9 @@ function FoodDetail() {
   const foods = useFoods(householdId);
   const stock = useStock(householdId);
   const food = foods.data?.find((f) => f.id === foodId);
+  const match = food?.catalogMatchId
+    ? foods.data?.find((f) => f.id === food.catalogMatchId)
+    : undefined;
   const lots = (stock.data ?? []).filter((item) => item.foodId === foodId).sort(byExpiry);
   const first = lots[0];
   const names = food?.names ?? first?.names;
@@ -94,8 +100,10 @@ function FoodDetail() {
         </button>
       </div>
 
-      {!names ? (
+      {!names && (stock.isPending || !foods.data) ? (
         <SkeletonList count={3} />
+      ) : !names ? (
+        <p className="mt-6 text-center font-semibold text-ink-2">{t("detail.gone")}</p>
       ) : (
         <>
           <FoodHeader
@@ -118,6 +126,7 @@ function FoodDetail() {
                 : t("detail.noneLeft")
             }`}
           />
+          {food?.custom && match && <RemoveCustomFood key={match.id} food={food} target={match} />}
           {food && <MinQuantity householdId={householdId} food={food} />}
           {food?.custom && !food.homemade && (
             <CountedSwitch householdId={householdId} food={food} />
@@ -130,9 +139,114 @@ function FoodDetail() {
           ))}
           <RecognizedBy householdId={householdId} foodId={foodId} />
           <History householdId={householdId} foodId={foodId} />
+          {food?.custom && <RemoveCustomFood key={food.id} food={food} />}
         </>
       )}
     </div>
+  );
+}
+
+function RemoveCustomFood({ food, target }: { food: FoodChoice; target?: FoodChoice }) {
+  const { t } = useTranslation();
+  const name = useName();
+  const { householdId } = Route.useParams();
+  const router = useRouter();
+  const remove = useDeleteFood(householdId);
+  const [confirming, setConfirming] = useState(false);
+  const confirm = () => {
+    remove.mutate(deleteFoodCommand(food.id, target?.id), {
+      onSuccess: (result) => {
+        if (result.status === "rejected") return;
+        if (target) {
+          void router.navigate({
+            to: "/h/$householdId/food/$foodId",
+            params: { householdId, foodId: target.id },
+            replace: true,
+          });
+        } else {
+          void router.navigate({
+            to: "/h/$householdId/inventory",
+            params: { householdId },
+            replace: true,
+          });
+        }
+      },
+    });
+  };
+  const reason = remove.data?.reason;
+  const title = target
+    ? t("detail.switchTitle", { name: name(target.names) })
+    : t("detail.deleteTitle", { name: name(food.names) });
+  const cancel = () => {
+    if (remove.isPending) return;
+    remove.reset();
+    setConfirming(false);
+  };
+  return (
+    <>
+      {target ? (
+        <div className="flex items-center gap-3 rounded-2xl bg-brand-soft p-3">
+          <Tile short={target.short} icon={target.icon} tile={target.tile} />
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-ink">
+              {t("detail.match", { name: name(target.names) })}
+            </p>
+            <button
+              type="button"
+              className="pressable min-h-11 text-left font-extrabold text-brand-ink underline"
+              onClick={() => setConfirming(true)}
+            >
+              {t("detail.migrate")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="pressable min-h-11 font-extrabold text-danger-ink"
+          onClick={() => setConfirming(true)}
+        >
+          {t("detail.deleteCustom")}
+        </button>
+      )}
+      {confirming && (
+        <Sheet label={title} onClose={cancel}>
+          <h2 className="text-lg font-extrabold">{title}</h2>
+          <p className="text-sm font-semibold text-ink-2">
+            {t(target ? "detail.switchBody" : "detail.deleteBody")}
+          </p>
+          {(remove.isError || remove.data?.status === "rejected") && (
+            <p role="alert" className="text-sm font-bold text-danger-ink">
+              {t(
+                reason === "food_in_use"
+                  ? "detail.inUse"
+                  : reason === "recipe_conflict"
+                    ? "detail.recipeConflict"
+                    : "detail.removeFailed",
+              )}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={remove.isPending}
+              onClick={cancel}
+              className="pressable min-h-11 flex-1 rounded-full bg-track font-extrabold text-ink"
+            >
+              {t("common.cancel")}
+            </button>
+            <button
+              type="button"
+              disabled={remove.isPending}
+              onClick={confirm}
+              className={`pressable min-h-11 flex-1 rounded-full font-extrabold text-white disabled:opacity-50 ${target ? "bg-brand" : "bg-danger"}`}
+            >
+              {t(target ? "detail.switchConfirm" : "detail.deleteConfirm")}
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }
 

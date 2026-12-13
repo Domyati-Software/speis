@@ -341,6 +341,38 @@ export function useHistory(householdId: string, foodId: string) {
   });
 }
 
+export function useDeleteFood(householdId: string) {
+  const { data, sync } = useSpeis();
+  const client = useQueryClient();
+  return useMutation({
+    networkMode: "always",
+    mutationFn: async (command: Extract<Command, { type: "delete_food" }>) => {
+      await sync.flush();
+      if (sync.entries().some((entry) => entry.householdId === householdId)) {
+        throw new Error("Pending household changes");
+      }
+      const [result] = await data.send(householdId, [command]);
+      if (!result) throw new Error("Missing command result");
+      return result;
+    },
+    onSuccess: (result) => {
+      if (result.status === "rejected") return;
+      for (const key of [
+        keys.foods(householdId),
+        keys.stock(householdId),
+        keys.barcodes(householdId),
+        keys.receiptLinks(householdId),
+        keys.recipes(householdId),
+        ["history", householdId],
+        ["waste", householdId],
+        ["impact", householdId],
+      ]) {
+        void client.invalidateQueries({ queryKey: key });
+      }
+    },
+  });
+}
+
 /**
  * Sends commands through the outbox. Each one shows at once; `undo` takes one back, before or
  * after the server has it.

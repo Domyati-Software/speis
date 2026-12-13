@@ -193,6 +193,18 @@ export function renameFoodCommand(foodId: string, name: string): Command {
   return { type: "rename_food", ...stamp(), food_id: foodId, name: name.trim() };
 }
 
+export function deleteFoodCommand(
+  foodId: string,
+  replacementId?: string,
+): Extract<Command, { type: "delete_food" }> {
+  return {
+    type: "delete_food",
+    ...stamp(),
+    food_id: foodId,
+    replacement_id: replacementId ?? null,
+  };
+}
+
 export function setMinQuantityCommand(foodId: string, minQuantity: number): Command {
   return { type: "set_min_quantity", ...stamp(), food_id: foodId, min_quantity: minQuantity };
 }
