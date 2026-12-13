@@ -490,8 +490,10 @@ async def test_below_its_minimum_a_food_goes_on_the_list_for_the_difference(anna
     )
     assert await anna.shopping() == []
 
-    await anna.send(command("use_up", lot=cream, units=2))
+    removal = command("use_up", lot=cream, units=2)
+    await anna.send(removal)
     assert listed(await anna.shopping()) == [(CREAM, 2, True)]
+    assert (await anna.shopping())[0]["id"] == removal["id"]
 
     await anna.send(command("discard", lot=cream))
     assert listed(await anna.shopping()) == [(CREAM, 3, True)]

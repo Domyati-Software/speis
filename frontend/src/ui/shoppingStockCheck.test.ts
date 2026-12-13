@@ -101,6 +101,21 @@ describe("shopping stock decisions", () => {
     expect(shoppingAfter({ variant: "Oat" })).toMatchObject([{ quantity: 1, variant: "Oat" }]);
   });
 
+  it("reconciles an automatic order with all three answers about the last unit", () => {
+    const order = shoppingAfter();
+    const last = {
+      food: { ...food, minQuantity: 2 },
+      nextMinQuantity: 2,
+      autoAdded: 1,
+      remainingByLotId: {},
+    };
+    expect(shoppingAfter(last, order)).toMatchObject([{ quantity: 1, auto: true }]);
+    expect(shoppingAfter({ ...last, remainingByLotId: { [early.id]: 0 } }, order)).toMatchObject([
+      { quantity: 2, auto: true },
+    ]);
+    expect(shoppingAfter({ ...last, addToList: false }, order)).toEqual([]);
+  });
+
   it("counts other varieties toward the minimum but still buys the requested variety", () => {
     expect(planShoppingStockCommands({ ...request, otherUnits: 2, variant: "Oat" })).toMatchObject([
       { type: "use_up", units: 1 },

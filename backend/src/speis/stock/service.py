@@ -271,7 +271,7 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             return Record(
                 food_id=food.id,
                 previous_min_quantity=previous,
-                shopping=await _top_up(db, ctx, food, command.occurred_at),
+                shopping=await _top_up(db, ctx, food, command),
             )
         case AvoidDuplicate():
             food = await _require_food(db, ctx, command.food_id)
@@ -564,7 +564,7 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
                 incoming,
             )
         if isinstance(command, UseUp | Discard | Gone | SetLevel):
-            record.shopping = await _top_up(db, ctx, food, command.occurred_at)
+            record.shopping = await _top_up(db, ctx, food, command)
     for key, old_price in prices.items():
         if key not in after:
             price = None
@@ -728,7 +728,10 @@ def shortfall(min_quantity: int, pack: int, left: int) -> int:
 
 
 async def _top_up(
-    db: AsyncSession, ctx: Context, food: Food, at: datetime
+    db: AsyncSession,
+    ctx: Context,
+    food: Food,
+    command: UseUp | Discard | Gone | SetLevel | SetMinQuantity,
 ) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
     """With fewer than its minimum at home, a food goes on the shopping list for the difference.
     An entry that already asks for as much or more stays as it is, and so does one in the basket."""
@@ -751,13 +754,13 @@ async def _top_up(
         structs.replace(entry, quantity=missing)
         if entry is not None
         else ShoppingEntry(
-            id=uuid4(),
+            id=command.id,
             food_id=food_id,
             text=None,
             quantity=missing,
             auto=True,
             added_by=None,
-            added_at=at,
+            added_at=command.occurred_at,
             checked_at=None,
             checked_by=None,
         )

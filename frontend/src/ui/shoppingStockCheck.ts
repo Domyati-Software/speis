@@ -35,6 +35,8 @@ export type ShoppingStockCheck = {
   variant: string | null;
   quantity: number;
   lots: StockItem[];
+  /** Packs just added by the removal that opened this check. */
+  autoAdded?: number;
 };
 
 type StockDecision = ShoppingStockCheck & {
@@ -55,6 +57,7 @@ export function planShoppingStockCommands({
   addToList,
   otherUnits,
   alreadyListed,
+  autoAdded = 0,
 }: StockDecision): Command[] {
   const commands: Command[] = [];
   const kept: StockItem[] = [];
@@ -71,11 +74,12 @@ export function planShoppingStockCommands({
   const changed = nextMinQuantity !== food.minQuantity;
   if (changed) commands.push(setMinQuantityCommand(food.id, nextMinQuantity));
 
-  const canAutoRestock = !alreadyListed?.checked && (consumed || changed);
+  const canAutoRestock = !alreadyListed?.checked && (consumed || changed || autoAdded > 0);
   const pack = food.packSize ?? 1;
   const existingGenericUnits = alreadyListed?.units ?? 0;
   const needed = canAutoRestock ? shortfall(nextMinQuantity, pack, left) : 0;
   const autoQuantity = Math.max(
+    autoAdded,
     existingGenericUnits,
     needed,
     canAutoRestock && consumed ? shortfall(food.minQuantity, pack, left) : 0,
