@@ -13,7 +13,6 @@ import { type Speis, SpeisContext } from "../data/queries";
 import { browserLanguage, createI18n } from "../i18n";
 import styles from "../index.css?url";
 import { ToastProvider } from "../ui/toast";
-import { UpdateBanner } from "../ui/UpdateBanner";
 import { publicLanguage } from "../welcome/publicPaths";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient; speis: Speis }>()({
@@ -81,7 +80,6 @@ function Document({ isPublic }: { isPublic: boolean }) {
       </head>
       <body>
         <ToastProvider>
-          <UpdateBanner />
           <Outlet />
         </ToastProvider>
         <Scripts />

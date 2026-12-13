@@ -69,14 +69,13 @@ export function ShoppingStockSheet({
     });
     const removed = ranOut ? total : total - left;
     const skipped = commands.find((command) => command.type === "avoid_duplicate");
-    const message = skipped
-      ? {
-          tone: "success" as const,
-          message: <SavingsMessage householdId={householdId} eventId={skipped.id} name={name} />,
-        }
-      : removed > 0
-        ? t("shopping.stock.removed", { name, count: removed })
-        : t("shopping.added", { name });
+    const message = skipped ? (
+      <SavingsMessage householdId={householdId} eventId={skipped.id} name={name} />
+    ) : removed > 0 ? (
+      t("shopping.stock.removed", { name, count: removed })
+    ) : (
+      t("shopping.added", { name })
+    );
     onClose();
     undoable(commands, message);
   }

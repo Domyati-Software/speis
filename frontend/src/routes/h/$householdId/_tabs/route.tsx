@@ -50,6 +50,7 @@ function TabsLayout() {
     <div className="mx-auto min-h-dvh max-w-md bg-canvas pb-[calc(96px+env(safe-area-inset-bottom))]">
       <Outlet />
       <nav
+        data-bottom-nav
         aria-label={t("tabs.label")}
         className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-md items-start justify-around border-line border-t bg-card px-1.5 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]"
       >

@@ -9,6 +9,16 @@ test("the app offers to refresh when the server has a newer build", async ({ pag
 
   await expect(page.getByText(banner)).toBeVisible();
   await expect(page.getByRole("button", { name: "Neu laden" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Einkaufen" }).click();
+  const field = page.getByRole("combobox");
+  await field.fill("Geburtstagskerzen");
+  await field.press("Enter");
+  const undo = page.getByRole("button", { name: "Rückgängig" });
+  await expect(undo).toBeVisible();
+  await expect(page.getByText(banner)).toBeHidden();
+  await undo.click();
+  await expect(page.getByText(banner)).toBeVisible();
 });
 
 test("the same build on the server shows nothing", async ({ page }) => {

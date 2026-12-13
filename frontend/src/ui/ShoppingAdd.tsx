@@ -13,7 +13,7 @@ import { normalizeVariant, variantFrom } from "../data/apply";
 import { type ShoppingTarget, shoppingAddCommand, shoppingTarget } from "../data/commands";
 import { shoppingId } from "../data/map";
 import { countedUnits } from "../data/optimistic";
-import { useBarcodeLinks, useCommands, useFoods, useLoadFoods, useStock } from "../data/queries";
+import { useBarcodeLinks, useFoods, useLoadFoods, useStock } from "../data/queries";
 import { Icon } from "./Icon";
 import {
   type FoodChoice,
@@ -28,6 +28,7 @@ import { Tile, useLanguage, useName } from "./parts";
 import { ShoppingStockSheet } from "./ShoppingStockSheet";
 import { countLabel } from "./StockCard";
 import { matchingStockLots, type ShoppingStockCheck } from "./shoppingStockCheck";
+import { useUndoable } from "./toast";
 
 type Option =
   | { kind: "food"; food: FoodChoice; variant: string | null }
@@ -95,7 +96,7 @@ export function ShoppingAdd({
   const { t } = useTranslation();
   const name = useName();
   const language = useLanguage();
-  const { send } = useCommands(householdId);
+  const undoable = useUndoable(householdId);
   const foods = useFoods(householdId).data;
   const loadFoods = useLoadFoods(householdId);
   const stock = useStock(householdId).data;
@@ -114,9 +115,9 @@ export function ShoppingAdd({
   }, [stock, links]);
   const chipsFor = (food: FoodChoice) =>
     variantChips(usedVariants.get(food.id) ?? [], food.variants);
-  const [pendingAdds, setPendingAdds] = useState<{ target: ShoppingTarget; quantity: number }[]>(
-    [],
-  );
+  const [pendingAdds, setPendingAdds] = useState<
+    { target: ShoppingTarget; quantity: number; label: string }[]
+  >([]);
   const [check, setCheck] = useState<ShoppingStockCheck | null>(null);
   const [text, setText] = useState("");
   // The highlighted option by its key, so a list that reorders under it never moves the choice.
@@ -176,20 +177,20 @@ export function ShoppingAdd({
         }
       }
     }
-    send(shoppingAddCommand(target, quantity));
+    undoable(shoppingAddCommand(target, quantity), t("shopping.added", { name: next.label }));
     setPendingAdds((queue) => queue.slice(1));
-  }, [pendingAdds, check, foods, stock, listed, send]);
+  }, [pendingAdds, check, foods, stock, listed, undoable, t]);
 
-  const add = (target: ShoppingTarget) =>
-    setPendingAdds((queue) => [...queue, { target, quantity }]);
+  const add = (target: ShoppingTarget, label = query) =>
+    setPendingAdds((queue) => [...queue, { target, quantity, label }]);
 
   const pick = (option: Option) => {
-    const target =
-      option.kind === "food"
-        ? { food_id: option.food.id, ...(option.variant ? { variant: option.variant } : {}) }
-        : { text: option.text };
     clear();
-    add(target);
+    if (option.kind === "text") return add({ text: option.text });
+    add(
+      { food_id: option.food.id, variant: option.variant },
+      lotName(name(option.food.names), option.food, option.variant),
+    );
   };
 
   /** What was typed is a food with exactly that name, or else a note. Before the catalog has
