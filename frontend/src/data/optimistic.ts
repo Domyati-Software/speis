@@ -12,6 +12,7 @@ import type { ApiShoppingEntry, ApiStock, Command } from "./speis";
 
 /** The lots and shopping entries a command changed, as they were before it. Undo restores them. */
 export type Snapshot = {
+  minimum?: Extract<Command, { type: "set_min_quantity" }>;
   lots: [LotKey, Lot | null][];
   shopping: [string, ApiShoppingEntry | null][];
 };
@@ -121,10 +122,20 @@ function shoppingKeys(stock: ApiStock, command: Command): ShoppingKey[] {
   }
 }
 
-export function snapshot(stock: ApiStock, command: Command): Snapshot {
+export function snapshot(
+  stock: ApiStock,
+  command: Command,
+  foods?: ReadonlyMap<string, Pick<FoodFacts, "minQuantity">>,
+): Snapshot {
+  const previousMin =
+    command.type === "set_min_quantity" ? foods?.get(command.food_id)?.minQuantity : undefined;
   const lots = new Map(stock.lots.map((lot) => [lotId(lot), lot]));
   const entries = new Map(stock.shopping.map((entry) => [shoppingId(entry), entry]));
   return {
+    minimum:
+      command.type === "set_min_quantity" && previousMin !== undefined
+        ? { ...command, min_quantity: previousMin }
+        : undefined,
     lots: isLotCommand(command)
       ? touchedKeys(command).map((key) => [key, lots.get(lotId(key)) ?? null])
       : [],
@@ -325,6 +336,7 @@ export function applyCommand(
   command: Command,
   context: OptimisticContext,
 ): ApiStock {
+  if (command.type === "avoid_duplicate") return stock;
   if (command.type === "undo") {
     const saved = context.snapshots.get(command.event_id);
     return saved ? restore(stock, saved) : stock;

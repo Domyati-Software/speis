@@ -47,6 +47,17 @@ const add: Command = {
 const eat: Command = { type: "use_up", id: "c-eat", occurred_at: at, lot: key, units: 1 };
 
 describe("applyCommand", () => {
+  it("counts a skipped purchase without changing stock or the list", () => {
+    const home = { lots: [lot], shopping: [], trips: [] };
+    const skip: Command = {
+      type: "avoid_duplicate",
+      id: "c-skip",
+      occurred_at: at,
+      food_id: "milk",
+    };
+    expect(applyCommand(home, skip, context())).toBe(home);
+  });
+
   it("puts the last unit on the shopping list, and nothing with no minimum, like the server", () => {
     const after = applyCommand({ lots: [lot], shopping: [], trips: [] }, eat, context());
     expect(after.lots).toEqual([]);

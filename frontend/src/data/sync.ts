@@ -58,6 +58,7 @@ const FOOD_COMMANDS = new Set<Command["type"]>([
   "rename_food",
   "set_pack_size",
   "set_min_quantity",
+  "undo",
 ]);
 
 /**

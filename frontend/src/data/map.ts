@@ -25,6 +25,7 @@ import {
   type WaitingReceipt,
 } from "../ui/model";
 import { keyOf, type Lot, lotId, variantFrom } from "./apply";
+import type { Snapshot } from "./optimistic";
 import type {
   Alias,
   ApiCatalog,
@@ -249,7 +250,14 @@ function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice 
 }
 
 /** The household's frequent foods first, then the rest by how often they were added. */
-export function toFoods(catalog: ApiCatalog, pending: readonly Command[] = []): FoodChoice[] {
+export function toFoods(
+  catalog: ApiCatalog,
+  commands: readonly Command[] = [],
+  snapshots?: ReadonlyMap<string, Snapshot>,
+): FoodChoice[] {
+  const pending = commands.map((command) =>
+    command.type === "undo" ? (snapshots?.get(command.event_id)?.minimum ?? command) : command,
+  );
   const rank = new Map(catalog.frequent.map((id, index) => [id, index]));
   const categories = toCategories(catalog, pending);
   const tiles = new Map(categories.map((c) => [c.key, c.tile]));

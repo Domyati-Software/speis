@@ -48,7 +48,7 @@ import {
   withPendingLinks,
 } from "./map";
 import { applyAll, type FoodFacts, snapshot } from "./optimistic";
-import type { Alias, ApiHousehold, ApiStock, Command, Role, SpeisData } from "./speis";
+import type { Alias, ApiHousehold, Command, Role, SpeisData } from "./speis";
 import { keys, type Sync } from "./sync";
 
 export { keys };
@@ -127,9 +127,13 @@ export function usePendingCount(): number {
 }
 
 export function useFoods(householdId: string) {
-  const catalog = useQuery(foodsQuery(useSpeis(), householdId)).data;
+  const speis = useSpeis();
+  const catalog = useQuery(foodsQuery(speis, householdId)).data;
   const pending = usePending(householdId);
-  const data = useMemo(() => (catalog ? toFoods(catalog, pending) : undefined), [catalog, pending]);
+  const data = useMemo(
+    () => (catalog ? toFoods(catalog, pending, speis.sync.snapshots) : undefined),
+    [catalog, pending, speis.sync.snapshots],
+  );
   return { data };
 }
 
@@ -144,7 +148,7 @@ export function useLoadFoods(householdId: string) {
       .entries()
       .filter((e) => e.householdId === householdId)
       .map((e) => e.command);
-    return toFoods(catalog, pending);
+    return toFoods(catalog, pending, speis.sync.snapshots);
   }, [speis, queryClient, householdId]);
 }
 
@@ -200,13 +204,13 @@ export function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice>
 }
 
 /** The server's stock with every command still in the outbox applied on top. */
-function useOptimisticStock(householdId: string): ApiStock | undefined {
+function useOptimisticStock(householdId: string) {
   const speis = useSpeis();
   const server = useQuery(stockQuery(speis, householdId)).data;
   const pending = usePending(householdId);
   const foods = useFoodMap(householdId);
   const actor = useMe().data?.id ?? "";
-  return useMemo(() => {
+  const stock = useMemo(() => {
     if (!server) return undefined;
     const facts = new Map<string, FoodFacts>(
       [...(foods?.values() ?? [])].map((f) => [
@@ -216,11 +220,11 @@ function useOptimisticStock(householdId: string): ApiStock | undefined {
     );
     return applyAll(server, pending, { actor, foods: facts, snapshots: speis.sync.snapshots });
   }, [server, pending, foods, actor, speis.sync.snapshots]);
+  return { stock, foods };
 }
 
 export function useStock(householdId: string) {
-  const stock = useOptimisticStock(householdId);
-  const foods = useFoodMap(householdId);
+  const { stock, foods } = useOptimisticStock(householdId);
   const household = useHousehold(householdId).data;
   const data = useMemo(
     () => (stock && foods && household ? toStockItems(stock.lots, foods, household) : undefined),
@@ -230,8 +234,7 @@ export function useStock(householdId: string) {
 }
 
 export function useShopping(householdId: string) {
-  const stock = useOptimisticStock(householdId);
-  const foods = useFoodMap(householdId);
+  const { stock, foods } = useOptimisticStock(householdId);
   const household = useHousehold(householdId).data;
   const language = useLanguage();
   const data = useMemo(
@@ -347,17 +350,17 @@ export function useHistory(householdId: string, foodId: string) {
  */
 export function useCommands(householdId: string) {
   const { sync } = useSpeis();
-  const stock = useOptimisticStock(householdId);
-  const latest = useRef(stock);
-  latest.current = stock;
+  const { stock, foods } = useOptimisticStock(householdId);
+  const latest = useRef({ stock, foods });
+  latest.current = { stock, foods };
   const send = useCallback(
     (...commands: Command[]) => {
-      const current = latest.current;
+      const { stock: current, foods } = latest.current;
       sync.enqueue(
         householdId,
         commands.map((command) => ({
           command,
-          before: current ? snapshot(current, command) : undefined,
+          before: current ? snapshot(current, command, foods) : undefined,
         })),
       );
     },

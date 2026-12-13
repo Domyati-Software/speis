@@ -233,10 +233,25 @@ export function shoppingTarget(name: string, foods: readonly FoodChoice[]): Shop
   return food ? { food_id: food.id } : { text };
 }
 
-function targetOf(item: ShoppingItem): ShoppingTarget {
+function targetOf(item: ShoppingItem | ShoppingTarget): ShoppingTarget {
+  if (!("foodId" in item)) return item;
   return item.foodId
     ? { food_id: item.foodId, ...(item.variant ? { variant: item.variant } : {}) }
     : { text: item.text ?? item.name };
+}
+
+export function avoidDuplicateCommand(
+  foodId: string,
+  variant: string | null = null,
+  units = 1,
+): Command {
+  return {
+    type: "avoid_duplicate",
+    ...stamp(),
+    food_id: foodId,
+    variant: normalizeVariant(variant),
+    units,
+  };
 }
 
 export function shoppingAddCommand(target: ShoppingTarget, quantity = 1): Command {
@@ -256,11 +271,17 @@ export function shoppingClaimCommand(item: ShoppingItem, claimed: boolean): Comm
   return { type: "shopping_claim", ...stamp(), ...targetOf(item), claimed };
 }
 
-export function shoppingQuantityCommand(item: ShoppingItem, quantity: number): Command {
+export function shoppingQuantityCommand(
+  item: ShoppingItem | ShoppingTarget,
+  quantity: number,
+): Command {
   return { type: "shopping_set_quantity", ...stamp(), ...targetOf(item), quantity };
 }
 
-export function shoppingVariantCommand(item: ShoppingItem, newVariant: string | null): Command {
+export function shoppingVariantCommand(
+  item: Pick<ShoppingItem, "foodId" | "variant">,
+  newVariant: string | null,
+): Command {
   if (!item.foodId) throw new Error("Only food shopping items can have a variant");
   return {
     type: "shopping_set_variant",
@@ -271,6 +292,6 @@ export function shoppingVariantCommand(item: ShoppingItem, newVariant: string | 
   };
 }
 
-export function shoppingRemoveCommand(item: ShoppingItem): Command {
+export function shoppingRemoveCommand(item: ShoppingItem | ShoppingTarget): Command {
   return { type: "shopping_remove", ...stamp(), ...targetOf(item) };
 }
