@@ -1,5 +1,57 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./support";
+import { day, foodId, sendCommands, signIn } from "./support";
+
+test("basket dates and removals stay local until the shopper adds the basket", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 812 });
+  const id = await signIn(page);
+  const items = ["Brot", "Zitronen", "Tomaten", "Kaffee", "Butter"];
+  const foods = await Promise.all(items.map((name) => foodId(page, id, name)));
+  await sendCommands(
+    page,
+    id,
+    foods.flatMap((food_id) => [
+      { type: "shopping_add", food_id },
+      { type: "shopping_check", food_id, checked: true },
+    ]),
+  );
+
+  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await page.getByRole("link", { name: "Jetzt auspacken" }).click();
+  const add = page.getByRole("button", { name: "5 Teile in den Vorrat" });
+  await expect(page.getByRole("heading", { name: "5 von 5 aus deiner Liste" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Aus deinem Korb \(5\)/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Datum eintragen" })).toHaveCount(5);
+  await expect(add).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Bon-Foto" })).toBeInViewport();
+
+  const bread = page.getByRole("listitem").filter({ hasText: "Brot" });
+  await bread.getByRole("button", { name: "Datum eintragen" }).click();
+  const date = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
+  await date.getByRole("button", { name: "+2 Tage" }).click();
+  await date.getByRole("button", { name: /^Speichern/ }).click();
+  await expect(bread).not.toContainText("~");
+
+  await page.getByRole("button", { name: "Butter entfernen" }).click();
+  await expect(page.getByRole("heading", { name: "4 von 5 aus deiner Liste" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "4 Teile in den Vorrat" })).toBeInViewport();
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(add).toBeInViewport();
+
+  const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
+  expect(await stock()).toMatchObject({ lots: [] });
+  await add.click();
+  await expect.poll(stock).toMatchObject({
+    shopping: [],
+    lots: expect.arrayContaining([
+      expect.objectContaining({ food_id: foods[0], expires_on: day(2), estimated: false }),
+    ]),
+  });
+  expect((await stock()).lots).toHaveLength(5);
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect.poll(stock).toMatchObject({ lots: [] });
+  expect((await stock()).shopping).toHaveLength(5);
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(5);
+});
 
 test("after the first item, quick add takes loose items in one go, with estimated dates", async ({
   page,
@@ -56,7 +108,9 @@ test("the add screen opens without the camera, and dragging the grab bar down sh
   await expect(video).toHaveCount(0);
   await expect(scan).toHaveAttribute("aria-pressed", "false");
 
-  const handle = await page.getByRole("button", { name: "Kamera zeigen" }).boundingBox();
+  const grabBar = page.getByRole("button", { name: "Kamera zeigen" });
+  await grabBar.scrollIntoViewIfNeeded();
+  const handle = await grabBar.boundingBox();
   if (!handle) throw new Error("no grab bar");
   const x = handle.x + handle.width / 2;
   const y = handle.y + handle.height / 2;

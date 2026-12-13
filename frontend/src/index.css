@@ -301,3 +301,11 @@ body:has([data-bottom-nav]) {
 body:has([data-bottom-sheet]) {
   overflow: hidden;
 }
+
+body:has([data-unpack-footer="confirm"]) {
+  --toast-offset: 156px;
+}
+
+body:has([data-unpack-footer="toolbar"]) {
+  --toast-offset: 88px;
+}

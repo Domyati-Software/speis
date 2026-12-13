@@ -11,13 +11,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 import { CameraBlocked } from "../../../add/CameraBlocked";
 import { DraftForm, useExpiryLine, VariantMissing } from "../../../add/DraftForm";
-import {
-  FoodGrid,
-  FoodGridSkeleton,
-  FoodSearch,
-  FoodSearchPanel,
-  InlineFoodSearch,
-} from "../../../add/FoodSearch";
+import { FoodSearch, FoodSearchPanel, InlineFoodSearch } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
 import { shrinkPhotos } from "../../../add/photo";
@@ -65,6 +59,7 @@ import { Icon } from "../../../ui/Icon";
 import type { Category, DateKind, FoodChoice, IsoDate, ShoppingItem } from "../../../ui/model";
 import {
   PrimaryButton,
+  SKELETON_KEYS,
   Tile,
   useLanguage,
   useLotKind,
@@ -135,7 +130,7 @@ type Overlay =
   | { kind: "scan" }
   | ({ kind: "search" } & Search)
   | { kind: "session" }
-  | { kind: "date" }
+  | { kind: "date"; entryId?: string }
   /** "Nicht das?" on a row a remembered code added. */
   | { kind: "notThis"; id: string }
   /** Creating a new food from "Nicht das?" on a remembered scan. */
@@ -169,9 +164,7 @@ function Unpack() {
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   /** The receipt being read, so the page says it is busy: OCR of a photo takes seconds. */
   const [importing, setImporting] = useState<Importing | null>(null);
-  // The camera stays off until someone asks to scan: most adds come from the grid or a receipt.
   const [scanning, setScanning] = useState(false);
-  // What is typed in the search field on the empty sheet, which searches in place.
   const [searching, setSearching] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   const latestImport = useRef(0);
@@ -185,7 +178,6 @@ function Unpack() {
   const video = useRef<HTMLVideoElement>(null);
   const review = overlay?.kind === "review" ? overlay.review : null;
   const search = overlay?.kind === "search" ? overlay : null;
-  const dating = overlay?.kind === "date";
   /** A receipt list or the receipt scanner in place of the camera: it pauses and nothing reads. */
   const covered = review !== null || overlay?.kind === "scan";
   const modalOpen = overlay !== null || state.sheet.kind === "unknown";
@@ -247,11 +239,7 @@ function Unpack() {
   useEffect(() => {
     primeAudio();
     window.addEventListener("pointerdown", primeAudio, { once: true });
-    document.documentElement.style.setProperty("--toast-offset", "92px");
-    return () => {
-      window.removeEventListener("pointerdown", primeAudio);
-      document.documentElement.style.removeProperty("--toast-offset");
-    };
+    return () => window.removeEventListener("pointerdown", primeAudio);
   }, []);
 
   const undoCommands = (entry: SessionEntry) => {
@@ -342,7 +330,17 @@ function Unpack() {
       : [];
     const hasStaged = stateRef.current.session.some((e) => !e.undone && e.staged);
     if (hasStaged || checkedNonFoodItems.length > 0) {
-      step({ type: "commit_staged", clearItems: checkedNonFoodItems });
+      const commands = step({ type: "commit_staged", clearItems: checkedNonFoodItems })?.send;
+      if (commands?.length) {
+        toast({
+          message: stagedUnits
+            ? t("add.added", { count: stagedUnits })
+            : t("flows.add.doneUnpacking"),
+          undo: () => {
+            for (const command of [...commands].reverse()) undoCommand(command.id);
+          },
+        });
+      }
     }
     close();
   };
@@ -541,13 +539,21 @@ function Unpack() {
   };
 
   const saveDate = (expiresOn: IsoDate, dateKind: DateKind) => {
+    const entryId = overlay?.kind === "date" ? overlay.entryId : undefined;
+    if (entryId) step({ type: "edit_entry", entryId });
     step({ type: "set_expiry", expiresOn, dateKind });
+    if (entryId) step({ type: "commit" });
     setOverlay(null);
   };
 
   const live = state.session.filter((e) => !e.undone);
   const committedSession = state.session.filter((e) => !e.staged);
-  const stagedUnits = live.reduce((sum, e) => sum + (e.staged ? e.units : 0), 0);
+  const staged = live.filter((e) => e.staged);
+  const groups = [
+    { key: "scanned", entries: live.filter((e) => !e.staged).reverse() },
+    { key: "basket", entries: staged },
+  ];
+  const stagedUnits = addedCount(staged);
   const checkedNonFood = basket
     ? (shopping ?? []).filter((item) => item.checked && item.foodId === null)
     : [];
@@ -564,8 +570,8 @@ function Unpack() {
             (e.variant ?? null) === (item.variant ?? null)),
       ),
   );
-  const pill =
-    fromYourList > 0
+  const progress =
+    fromYourList > 0 || basket
       ? t("flows.add.fromList", {
           count: fromYourList,
           total: fromYourList + stillOnList.length,
@@ -573,7 +579,12 @@ function Unpack() {
       : t("add.added", { count });
   const draft = state.sheet.kind === "draft" ? state.sheet.draft : null;
   const editing = state.sheet.kind === "draft" ? (state.sheet.editing ?? null) : null;
-  const dated = dating && draft ? { ...draft, estimated: !draft.expiryTouched } : null;
+  const dated =
+    overlay?.kind !== "date"
+      ? null
+      : overlay.entryId
+        ? staged.find((entry) => entry.id === overlay.entryId)
+        : draft && { ...draft, estimated: !draft.expiryTouched };
   const fixing =
     overlay?.kind === "notThis" ? state.session.find((e) => e.id === overlay.id) : undefined;
   const fixingNew =
@@ -621,246 +632,283 @@ function Unpack() {
   }
 
   return (
-    <div className="fixed inset-0 mx-auto flex max-w-md flex-col overflow-hidden bg-cam text-white">
-      {waiting.length > 0 && !draft && (
-        <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3">
-          <WaitingReceipts
-            householdId={householdId}
-            onReview={(receipt) => void openWaiting(receipt.id)}
-          />
-        </div>
-      )}
-      <div
-        className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${!scanning ? "h-[calc(84px+env(safe-area-inset-top))]" : draft ? "h-[min(350px,44dvh)]" : "h-[min(290px,38dvh)]"}`}
+    <>
+      <BottomSheet
+        fullHeight
+        standalone
+        label={t("tabs.add")}
+        closeLabel={t("add.close")}
+        onClose={close}
+        handle={<SheetHandle scanning={scanning} onScanning={setScanning} />}
+        footer={
+          !draft &&
+          !search &&
+          state.sheet.kind !== "resolving" && (
+            <div
+              data-unpack-footer={
+                live.length > 0 || checkedNonFood.length > 0 ? "confirm" : "toolbar"
+              }
+              className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${searching ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}
+              inert={searching}
+            >
+              <div className="flex min-h-0 flex-col gap-3 overflow-hidden">
+                {(live.length > 0 || checkedNonFood.length > 0) && (
+                  <PrimaryButton icon="check" onClick={finishUnpack}>
+                    {stagedUnits > 0
+                      ? t("flows.add.addStaged", { count: stagedUnits })
+                      : t("flows.add.doneUnpacking")}
+                  </PrimaryButton>
+                )}
+                <ReceiptDock
+                  scanning={scanning}
+                  busy={importing !== null}
+                  onScanning={setScanning}
+                  onPdf={importPdf}
+                  onPhoto={() => setOverlay({ kind: "scan" })}
+                />
+              </div>
+            </div>
+          )
+        }
       >
         {scanning && (
-          <CameraView
-            videoRef={video}
-            status={camera.status}
-            flash={flash}
-            compact={!draft}
-            onWake={camera.wake}
-          />
-        )}
-
-        <div className="absolute inset-x-4 top-[max(16px,env(safe-area-inset-top))] flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={close}
-            aria-label={t("add.close")}
-            className="pressable flex size-11 items-center justify-center rounded-full bg-black/40"
-          >
-            <Icon name="close" size={22} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setOverlay({ kind: "session" })}
-            disabled={state.session.length === 0}
-            aria-live="polite"
-            className={`pressable inline-flex h-9 items-center gap-1.5 rounded-full bg-[#e2ece3] px-3.5 text-sm font-extrabold text-[#1f4d36] transition-opacity duration-150 ${state.session.length === 0 ? "invisible opacity-0" : "opacity-100"}`}
-          >
-            <Icon name="check" size={16} />
-            <span key={pill} className="motion-safe:animate-[fade-in_180ms_ease-out]">
-              {pill}
-            </span>
-          </button>
-        </div>
-
-        {scanning && (
-          <p className="absolute inset-x-4 bottom-[30px] m-0 text-center text-sm font-semibold text-[#e8ece8]">
-            {camera.struggling ? (
-              <button
-                type="button"
-                onClick={typeIt}
-                className="inline-flex min-h-8 items-center gap-1 rounded-full bg-black/45 px-3 font-bold"
-              >
-                {t("add.struggling")}
-                <Icon name="chevronRight" size={16} />
-              </button>
-            ) : camera.status === "live" && live.length > 0 && !draft ? (
-              t("flows.add.keepScanning")
-            ) : (
-              statusLine(camera.status, t)
-            )}
-          </p>
-        )}
-      </div>
-
-      <section
-        aria-label={draft ? t("add.sheetLabel") : t("flows.add.scanned")}
-        className="relative -mt-2 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-canvas text-ink"
-      >
-        <SheetHandle scanning={scanning} onScanning={setScanning} />
-        {search ? (
-          <section
-            aria-label={t(`add.searchTitle.${search.title}`)}
-            className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]"
-          >
-            <FoodSearchPanel
-              householdId={householdId}
-              initialQuery={search.query}
-              title={t(`add.searchTitle.${search.title}`)}
-              onPick={pick}
-              newName={search.title === "notThis" ? (draft?.productName ?? undefined) : undefined}
-              onCreate={(text) => {
-                setOverlay({
-                  kind: "new",
-                  barcode: draft?.barcode ?? null,
-                  name: text,
-                  units: draft?.units ?? search.shoppingItem?.units ?? 1,
-                  shoppingItem: search.shoppingItem,
-                });
-              }}
-              onClose={() => setOverlay(null)}
+          <div className="relative h-[min(260px,32dvh)] shrink-0 overflow-hidden rounded-2xl bg-cam text-white">
+            <CameraView
+              videoRef={video}
+              status={camera.status}
+              flash={flash}
+              compact={!draft}
+              onWake={camera.wake}
             />
-          </section>
-        ) : (
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-            <p role="status" className="mx-0 -my-2 flex flex-col items-end empty:hidden">
-              {importing && (
-                <span className="mt-2 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink">
-                  <span
-                    aria-hidden="true"
-                    className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
-                  />
-                  {importing.kind === "photo"
-                    ? t("add.receipt.readingPhotos", { count: importing.count })
-                    : t("add.receipt.reading")}
-                </span>
+            <p className="absolute inset-x-4 bottom-3 m-0 text-center text-sm font-semibold text-white">
+              {camera.struggling ? (
+                <button
+                  type="button"
+                  onClick={typeIt}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-full bg-black/45 px-3 font-semibold"
+                >
+                  {t("add.struggling")}
+                  <Icon name="chevronRight" size={16} />
+                </button>
+              ) : camera.status === "live" && live.length > 0 && !draft ? (
+                t("flows.add.keepScanning")
+              ) : (
+                statusLine(camera.status, t)
               )}
             </p>
-            {draft ? (
-              <DraftForm
+          </div>
+        )}
+        <section
+          aria-label={draft ? t("add.sheetLabel") : t("flows.add.scanned")}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          {search ? (
+            <section
+              aria-label={t(`add.searchTitle.${search.title}`)}
+              className="flex min-h-0 flex-1 flex-col gap-3"
+            >
+              <FoodSearchPanel
                 householdId={householdId}
-                draft={draft}
-                locations={household?.locations ?? []}
-                bump={bump}
-                onList={onList(draft.food)}
-                onEdit={step}
-                onNotThis={() => setOverlay({ kind: "search", query: "", title: "notThis" })}
-                onSetDate={() => setOverlay({ kind: "date" })}
-                actions={
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      aria-label={editing ? t("common.cancel") : t("add.discard")}
-                      onClick={() => step({ type: "discard" })}
-                      className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-ink-3"
-                    >
-                      <Icon name="close" size={22} />
-                    </button>
-                    {editing && (
+                initialQuery={search.query}
+                title={t(`add.searchTitle.${search.title}`)}
+                onPick={pick}
+                newName={search.title === "notThis" ? (draft?.productName ?? undefined) : undefined}
+                onCreate={(text) => {
+                  setOverlay({
+                    kind: "new",
+                    barcode: draft?.barcode ?? null,
+                    name: text,
+                    units: draft?.units ?? search.shoppingItem?.units ?? 1,
+                    shoppingItem: search.shoppingItem,
+                  });
+                }}
+                onClose={() => setOverlay(null)}
+              />
+            </section>
+          ) : (
+            <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-2 [&>ul]:shrink-0">
+              {committedSession.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setOverlay({ kind: "session" })}
+                  aria-live="polite"
+                  className="pressable inline-flex min-h-11 shrink-0 items-center gap-2 self-start rounded-full bg-brand-soft px-4 text-sm font-semibold text-brand-ink"
+                >
+                  <Icon name="check" size={16} />
+                  {progress}
+                  <Icon name="chevronRight" size={16} />
+                </button>
+              ) : (
+                !draft && (
+                  <h1 className="m-0 text-xl font-semibold" aria-live="polite">
+                    {basket ? progress : t("tabs.add")}
+                  </h1>
+                )
+              )}
+              {waiting.length > 0 && !draft && (
+                <WaitingReceipts
+                  householdId={householdId}
+                  onReview={(receipt) => void openWaiting(receipt.id)}
+                />
+              )}
+              <p role="status" className="mx-0 -my-2 flex flex-col items-end empty:hidden">
+                {importing && (
+                  <span className="mt-2 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink">
+                    <span
+                      aria-hidden="true"
+                      className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
+                    />
+                    {importing.kind === "photo"
+                      ? t("add.receipt.readingPhotos", { count: importing.count })
+                      : t("add.receipt.reading")}
+                  </span>
+                )}
+              </p>
+              {draft ? (
+                <DraftForm
+                  householdId={householdId}
+                  draft={draft}
+                  locations={household?.locations ?? []}
+                  bump={bump}
+                  onList={onList(draft.food)}
+                  onEdit={step}
+                  onNotThis={() => setOverlay({ kind: "search", query: "", title: "notThis" })}
+                  onSetDate={() => setOverlay({ kind: "date" })}
+                  actions={
+                    <div className="flex gap-2">
                       <button
                         type="button"
-                        aria-label={t("add.discard")}
-                        onClick={() => {
-                          undoEntry(editing);
-                          step({ type: "discard" });
-                        }}
-                        className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-danger"
+                        aria-label={editing ? t("common.cancel") : t("add.discard")}
+                        onClick={() => step({ type: "discard" })}
+                        className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-ink-3"
                       >
-                        <Icon name="bin" size={22} />
+                        <Icon name="close" size={22} />
                       </button>
-                    )}
-                    <PrimaryButton
-                      size="lg"
-                      icon={editing ? "check" : "plus"}
-                      onClick={commitDraft}
-                    >
-                      {editing ? t("common.save") : t("add.addNext")}
-                    </PrimaryButton>
-                  </div>
-                }
-              />
-            ) : state.sheet.kind === "resolving" ? (
-              <Resolving />
-            ) : (
-              <>
-                {live.length === 0 && (
-                  <p className="m-0 text-[15px] font-semibold text-ink-2">{t("add.emptyHint")}</p>
-                )}
-                <InlineFoodSearch
-                  householdId={householdId}
-                  inputRef={searchInput}
-                  onSearching={setSearching}
-                  onFocus={() => setScanning(false)}
-                  onPick={(food) => step({ type: "pick", food })}
-                  onCreate={(text) =>
-                    setOverlay({ kind: "new", barcode: null, name: text, units: 1 })
-                  }
-                >
-                  {live.length > 0 && (
-                    <UnpackList
-                      entries={state.session}
-                      onEdit={(entry) => step({ type: "edit_entry", entryId: entry.id })}
-                      onNotThis={(entry) => setOverlay({ kind: "notThis", id: entry.id })}
-                      onRemove={removeEntry}
-                    />
-                  )}
-                  {stillOnList.length > 0 && (
-                    <ListChips
-                      title={t(live.length > 0 ? "flows.add.stillOnList" : "flows.add.yourList")}
-                      items={stillOnList}
-                      onPick={fromList}
-                    />
-                  )}
-                  <fieldset aria-label={t("add.frequent")} className="m-0 min-w-0 border-0 p-0">
-                    <h2 className="mx-1 mt-0 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-                      {t("add.frequent")}
-                    </h2>
-                    {foods ? (
-                      <FoodGrid
-                        foods={foods}
-                        limit={12}
-                        onPick={(food) => step({ type: "pick", food })}
-                      />
-                    ) : (
-                      <FoodGridSkeleton />
-                    )}
-                  </fieldset>
-                  <button
-                    type="button"
-                    onClick={() => setOverlay({ kind: "quick" })}
-                    className="pressable flex min-h-12 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-line bg-card text-[15px] font-extrabold text-brand-ink"
-                  >
-                    <Icon name="plus" size={18} />
-                    {t("flows.add.quickAdd")}
-                  </button>
-                  {(live.length > 0 || checkedNonFood.length > 0) && (
-                    <div className="sticky bottom-0 mt-auto shrink-0">
-                      <PrimaryButton icon="check" onClick={finishUnpack}>
-                        {stagedUnits > 0
-                          ? t("flows.add.addStaged", { count: stagedUnits })
-                          : t("flows.add.doneUnpacking")}
+                      {editing && (
+                        <button
+                          type="button"
+                          aria-label={t("add.discard")}
+                          onClick={() => {
+                            undoEntry(editing);
+                            step({ type: "discard" });
+                          }}
+                          className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-danger"
+                        >
+                          <Icon name="bin" size={22} />
+                        </button>
+                      )}
+                      <PrimaryButton
+                        size="lg"
+                        icon={editing ? "check" : "plus"}
+                        onClick={commitDraft}
+                      >
+                        {editing ? t("common.save") : t("add.addNext")}
                       </PrimaryButton>
                     </div>
+                  }
+                />
+              ) : state.sheet.kind === "resolving" ? (
+                <Resolving />
+              ) : (
+                <>
+                  {live.length === 0 && (
+                    <p className="m-0 text-[15px] font-semibold text-ink-2">{t("add.emptyHint")}</p>
                   )}
-                </InlineFoodSearch>
-              </>
-            )}
-          </div>
-        )}
-        {!draft && !search && state.sheet.kind !== "resolving" && (
-          // Slides down while the search field is in use, so the matches get the room.
-          <div
-            className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${searching ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}
-            inert={searching}
-          >
-            <div className="min-h-0 overflow-hidden">
-              <ReceiptDock
-                householdId={householdId}
-                mailPrompt={household?.getsReceiptMail === false && waiting.length === 0}
-                hasItems={live.length > 0}
-                scanning={scanning}
-                busy={importing !== null}
-                onScanning={setScanning}
-                onPdf={importPdf}
-                onPhoto={() => setOverlay({ kind: "scan" })}
-              />
+                  <InlineFoodSearch
+                    householdId={householdId}
+                    inputRef={searchInput}
+                    onSearching={setSearching}
+                    onFocus={() => setScanning(false)}
+                    onPick={(food) => step({ type: "pick", food })}
+                    onCreate={(text) =>
+                      setOverlay({ kind: "new", barcode: null, name: text, units: 1 })
+                    }
+                  >
+                    {groups.map(
+                      ({ key, entries }) =>
+                        entries.length > 0 && (
+                          <UnpackList
+                            key={key}
+                            entries={entries}
+                            onSetDate={(entry) => setOverlay({ kind: "date", entryId: entry.id })}
+                            onEdit={(entry) => step({ type: "edit_entry", entryId: entry.id })}
+                            onNotThis={(entry) => setOverlay({ kind: "notThis", id: entry.id })}
+                            onRemove={removeEntry}
+                          />
+                        ),
+                    )}
+                    {stillOnList.length > 0 && (
+                      <ListChips
+                        title={t(live.length > 0 ? "flows.add.stillOnList" : "flows.add.yourList")}
+                        items={stillOnList}
+                        onPick={fromList}
+                      />
+                    )}
+                    <fieldset
+                      aria-label={t("add.frequent")}
+                      className="m-0 min-w-0 shrink-0 border-0 p-0"
+                    >
+                      <h2 className="mt-0 mb-2 text-xs font-semibold uppercase tracking-[0.5px] text-ink-3">
+                        {t("add.frequent")}
+                      </h2>
+                      <div className="flex gap-2 overflow-x-auto py-1" aria-busy={!foods}>
+                        {foods
+                          ? foods.slice(0, 12).map((food) => (
+                              <button
+                                key={food.id}
+                                type="button"
+                                className="pressable min-h-10 shrink-0 rounded-full bg-card px-4 text-sm font-semibold"
+                                onClick={() => step({ type: "pick", food })}
+                              >
+                                {name(food.names)}
+                              </button>
+                            ))
+                          : SKELETON_KEYS.map((key) => (
+                              <span
+                                key={key}
+                                className="h-10 w-20 shrink-0 animate-skeleton rounded-full bg-card"
+                              />
+                            ))}
+                      </div>
+                    </fieldset>
+                    <button
+                      type="button"
+                      onClick={() => setOverlay({ kind: "quick" })}
+                      className="pressable flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-card text-sm font-semibold text-brand-ink"
+                    >
+                      <Icon name="plus" size={18} />
+                      {t("flows.add.quickAdd")}
+                    </button>
+                    {live.length === 0 && !scanning && (
+                      <>
+                        {household?.getsReceiptMail === false && waiting.length === 0 && (
+                          <Link
+                            to="/h/$householdId/settings"
+                            params={{ householdId }}
+                            className="pressable flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-brand-soft px-3 text-brand-ink"
+                          >
+                            <Icon name="mail" size={20} />
+                            <span className="flex-1 text-sm font-semibold">
+                              {t("add.receipt.mailTitle")}
+                            </span>
+                            <span className="text-sm font-semibold">
+                              {t("add.receipt.mailSetUp")}
+                            </span>
+                            <Icon name="chevronRight" size={16} />
+                          </Link>
+                        )}
+                        <div className="mt-auto flex justify-center py-1">
+                          <ReceiptStores />
+                        </div>
+                      </>
+                    )}
+                  </InlineFoodSearch>
+                </>
+              )}
             </div>
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      </BottomSheet>
 
       {household && newProduct && (
         <NewProduct
@@ -938,7 +986,7 @@ function Unpack() {
           onClose={() => setOverlay(null)}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -983,9 +1031,9 @@ function SheetHandle({
         if (dragged.current) dragged.current = false;
         else onScanning(!scanning);
       }}
-      className="flex h-6 w-full shrink-0 touch-none items-end justify-center"
+      className="flex h-9 w-28 shrink-0 touch-none items-center justify-center"
     >
-      <span className="h-[5px] w-10 rounded-[3px] bg-bar-off" />
+      <span className="h-1 w-9 rounded-full bg-bar-off" />
     </button>
   );
 }
@@ -1035,7 +1083,11 @@ function CameraView({
         className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(0,0,0,.45),transparent_30%,transparent_55%,rgba(0,0,0,.6))]"
       />
       {blocked ? (
-        <CameraBlocked status={status} onRetry={onWake} />
+        <CameraBlocked
+          status={status}
+          onRetry={onWake}
+          className="top-3 max-h-[calc(100%-24px)] overflow-y-auto"
+        />
       ) : status === "asleep" ? (
         <div className="absolute inset-x-6 top-[72px] flex flex-col items-center gap-3 text-center">
           <Icon name="pause" size={28} />
@@ -1051,7 +1103,7 @@ function CameraView({
       ) : (
         <div
           aria-hidden="true"
-          className={`absolute top-[calc(env(safe-area-inset-top)+76px)] left-1/2 -translate-x-1/2 rounded-2xl transition-[height,width,box-shadow] duration-150 ${compact ? "h-[84px] w-[210px]" : "h-[118px] w-[240px]"} ${green ? "shadow-[0_0_0_9999px_rgba(46,106,76,.18),0_0_28px_rgba(127,224,166,.55)]" : ""}`}
+          className={`absolute top-[45%] left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-2xl transition-[height,width,box-shadow] duration-150 ${compact ? "h-[84px] w-[210px]" : "h-[118px] w-[240px]"} ${green ? "shadow-[0_0_0_9999px_rgba(46,106,76,.18),0_0_28px_rgba(127,224,166,.55)]" : ""}`}
         >
           <span className={`${corner} top-0 left-0 rounded-tl-[14px] border-r-0 border-b-0`} />
           <span className={`${corner} top-0 right-0 rounded-tr-[14px] border-b-0 border-l-0`} />
@@ -1103,7 +1155,7 @@ function ListChips({
             key={item.id}
             type="button"
             onClick={() => onPick(item)}
-            className="pressable inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-full border-[1.5px] border-line border-dashed bg-card px-3.5 text-sm font-bold text-ink-3"
+            className="pressable min-h-10 max-w-full rounded-full border border-line border-dashed bg-card px-4 text-sm font-semibold text-ink-2 [overflow-wrap:anywhere]"
           >
             {item.name}
             {item.units > 1 && ` ×${item.units}`}
@@ -1117,11 +1169,13 @@ function ListChips({
 function UnpackList({
   entries,
   onEdit,
+  onSetDate,
   onNotThis,
   onRemove,
 }: {
   entries: readonly SessionEntry[];
   onEdit: (entry: SessionEntry) => void;
+  onSetDate: (entry: SessionEntry) => void;
   /** The newest row, when a remembered code added it unseen, offers "Nicht das?". */
   onNotThis: (entry: SessionEntry) => void;
   onRemove: (entry: SessionEntry) => void;
@@ -1130,64 +1184,63 @@ function UnpackList({
   const lotName = useLotName();
   const lotKind = useLotKind();
   const line = useExpiryLine();
-  const live = [...entries].filter((e) => !e.undone).reverse();
-  const allStaged = live.length > 0 && live.every((e) => e.staged);
-  const latest = live[0]?.staged ? undefined : live[0]?.id;
+  const staged = entries[0]?.staged;
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <h2 className="mx-1 mt-0 mb-0.5 flex justify-between text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-        <span>{t(allStaged ? "flows.add.fromBasket" : "flows.add.scanned")}</span>
-        <span>{live.length}</span>
+    <div className="flex shrink-0 flex-col gap-2">
+      <h2 className="m-0 text-xs font-semibold uppercase tracking-[0.5px] text-ink-3">
+        {t(staged ? "flows.add.fromBasket" : "flows.add.scanned")} ({entries.length})
       </h2>
-      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-        {live.map((entry) => {
+      <ul className="m-0 flex list-none flex-col divide-y divide-divider rounded-2xl bg-card p-0">
+        {entries.map((entry, index) => {
           const foodName = lotName(entry.food, entry.variant);
           const meta = [lotKind(entry.food, entry.variant), ...line(entry), entry.location.name]
             .filter(Boolean)
             .join(" · ");
-          const isLatest = entry.id === latest;
+          const isLatest = !staged && index === 0;
           const unnamed = variantMissing(entry.food, entry.variant);
           const fixable = isLatest && entry.remembered && !unnamed;
           return (
-            <li
-              key={entry.id}
-              className={`flex min-h-14 items-center gap-1 rounded-[14px] border-[1.5px] bg-card pr-1.5 ${isLatest ? "border-brand" : "border-transparent"}`}
-            >
+            <li key={entry.id} className="flex min-h-16 items-center gap-1 pr-1">
               <button
                 type="button"
                 onClick={() => onEdit(entry)}
-                className="pressable flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 pr-1 pl-3 text-left"
+                className="pressable flex min-h-16 min-w-0 flex-1 items-center gap-2 py-2 pl-3 text-left"
               >
                 <Tile
                   short={entry.food.short}
                   icon={entry.food.icon}
                   tile={entry.food.tile}
-                  size="md"
+                  size="badge"
                   homemade={entry.food.homemade}
-                  count={entry.units}
                 />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-bold">{foodName}</span>
-                  <span className="mt-0.5 flex min-w-0 gap-1 text-xs font-semibold text-ink-2">
-                    <span className="min-w-0 truncate">{meta}</span>
-                    {/* Read after the details, as on the other rows; shown first, so it fits. */}
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <span className="block text-sm font-semibold">
+                    {foodName}
+                    {entry.units > 1 && ` ×${entry.units}`}
+                  </span>
+                  <span className="mt-0.5 flex flex-wrap gap-1 text-xs text-ink-2">
+                    <span>{meta}</span>
                     {isLatest && !unnamed && (
-                      <span className="order-first inline-flex shrink-0 items-center gap-0.5 font-extrabold text-brand-ink">
+                      <span className="order-first inline-flex items-center gap-0.5 font-semibold text-brand-ink">
                         <Icon name="check" size={12} />
                         {t("flows.add.justNow")} ·
                       </span>
                     )}
                   </span>
+                  {unnamed && <VariantMissing />}
                 </span>
-                {unnamed ? (
-                  <VariantMissing />
-                ) : !isLatest && entry.estimated ? (
-                  <span className="inline-flex min-h-11 shrink-0 items-center text-[13px] font-extrabold text-brand-ink">
-                    {t("flows.setDate.setDate")}
-                  </span>
-                ) : null}
               </button>
+              {(staged || (!isLatest && !unnamed && entry.estimated)) && (
+                <button
+                  type="button"
+                  aria-description={foodName}
+                  onClick={() => (staged ? onSetDate(entry) : onEdit(entry))}
+                  className="pressable min-h-11 shrink-0 rounded-xl px-2 text-sm font-semibold text-brand-ink"
+                >
+                  {t("flows.setDate.setDate")}
+                </button>
+              )}
               {fixable && (
                 <button
                   type="button"
@@ -1228,16 +1281,7 @@ function SessionList({
   const line = useExpiryLine();
   return (
     <BottomSheet label={t("flows.add.scanned")} onClose={onClose}>
-      <div className="flex items-center justify-between">
-        <h2 className="m-0 text-xl font-extrabold">{t("flows.add.scanned")}</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-11 rounded-xl px-2 font-extrabold text-brand-ink"
-        >
-          {t("common.done")}
-        </button>
-      </div>
+      <h2 className="m-0 text-xl font-semibold">{t("flows.add.scanned")}</h2>
       <ul className="m-0 flex list-none flex-col overflow-y-auto rounded-2xl bg-card p-0">
         {[...entries].reverse().map((entry) => (
           <li
@@ -1279,30 +1323,13 @@ function SessionList({
   );
 }
 
-const DOCK_PRIMARY =
-  "pressable flex cursor-pointer items-center justify-center gap-2 rounded-[18px] bg-brand font-extrabold text-white has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2";
-const DOCK_QUIET =
-  "pressable flex items-center justify-center gap-2 rounded-2xl bg-card font-extrabold text-ink disabled:opacity-50 aria-pressed:bg-brand-soft aria-pressed:text-brand-ink";
-
-/**
- * The ways in, in the thumb zone. Until a member's mail has arrived, a row asks to set up eBons
- * by mail, which need no tap at all. Then the eBon PDF, which adds a whole shop at once. Once
- * something is added or the camera is on, the dock shrinks to one row so the list keeps the room.
- */
 function ReceiptDock({
-  householdId,
-  mailPrompt,
-  hasItems,
   scanning,
   busy,
   onScanning,
   onPdf,
   onPhoto,
 }: {
-  householdId: string;
-  /** Asks to set up eBons by mail, until a member's mail has arrived. */
-  mailPrompt: boolean;
-  hasItems: boolean;
   scanning: boolean;
   busy: boolean;
   onScanning: (on: boolean) => void;
@@ -1311,109 +1338,51 @@ function ReceiptDock({
 }) {
   const { t } = useTranslation();
   const hint = useId();
-  const compact = scanning || hasItems;
-  const pdf = (className: string, label: string) => (
-    <PdfInput label={label} hint={hint} disabled={busy} onFile={onPdf} className={className} />
-  );
-  const barcode = (className: string) => (
-    <button
-      type="button"
-      aria-pressed={scanning}
-      onClick={() => onScanning(!scanning)}
-      className={className}
-    >
-      <Icon name="scan" size={20} />
-      {t("add.scanBarcode")}
-    </button>
-  );
-  const photo = (className: string) => (
-    <button
-      type="button"
-      aria-describedby={hint}
-      disabled={busy}
-      onClick={onPhoto}
-      className={className}
-    >
-      <Icon name="camera" size={20} />
-      {t("add.receipt.photo")}
-    </button>
-  );
+  const action =
+    "pressable flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold disabled:opacity-50";
   return (
-    <div className="shrink-0 border-line border-t bg-canvas px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+    <div className="grid shrink-0 grid-cols-3 gap-2">
       <p id={hint} className="sr-only">
         {t("add.receipt.hint")}
       </p>
-      {compact ? (
-        <div className="grid grid-cols-[1fr_1.3fr_1fr] gap-2">
-          {barcode(`${DOCK_QUIET} min-h-14 flex-col gap-0.5 text-[13px]`)}
-          {pdf(
-            `${DOCK_PRIMARY} min-h-14 flex-col gap-0.5 text-[13px]`,
-            t("add.receipt.importShort"),
-          )}
-          {photo(`${DOCK_QUIET} min-h-14 flex-col gap-0.5 text-[13px]`)}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-2">
-          {mailPrompt && (
-            <Link
-              to="/h/$householdId/settings"
-              params={{ householdId }}
-              className="pressable flex min-h-12 items-center gap-2.5 rounded-2xl border border-brand bg-brand-soft px-3.5 text-brand-ink"
-            >
-              <Icon name="mail" size={20} />
-              <span className="flex-1 text-[15px] font-extrabold">
-                {t("add.receipt.mailTitle")}
-              </span>
-              <span className="text-[13px] font-bold">{t("add.receipt.mailSetUp")}</span>
-              <Icon name="chevronRight" size={16} />
-            </Link>
-          )}
-          {pdf(`${DOCK_PRIMARY} min-h-14 text-[17px]`, t("add.receipt.import"))}
-          <div className="flex justify-center py-1">
-            <ReceiptStores />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {barcode(`${DOCK_QUIET} min-h-14 text-[15px]`)}
-            {photo(`${DOCK_QUIET} min-h-14 text-[15px]`)}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** A button that opens a file picker for a receipt PDF. */
-function PdfInput({
-  label,
-  hint,
-  disabled,
-  onFile,
-  className,
-}: {
-  label: string;
-  hint: string;
-  disabled: boolean;
-  onFile: (files: File[]) => void;
-  className: string;
-}) {
-  const { t } = useTranslation();
-  return (
-    <label className={className}>
-      <Icon name="receipt" size={20} />
-      {label}
-      <input
-        type="file"
-        accept="application/pdf"
-        aria-label={t("add.receipt.import")}
+      <button
+        type="button"
+        aria-pressed={scanning}
+        onClick={() => onScanning(!scanning)}
+        className={`${action} bg-card aria-pressed:bg-brand-soft aria-pressed:text-brand-ink`}
+      >
+        <Icon name="scan" size={20} />
+        {t("add.scanBarcode")}
+      </button>
+      <label
+        className={`${action} cursor-pointer has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2 ${scanning ? "bg-card" : "bg-brand-soft text-brand-ink"}`}
+      >
+        <Icon name="receipt" size={20} />
+        {t("add.receipt.importShort")}
+        <input
+          type="file"
+          accept="application/pdf"
+          aria-label={t("add.receipt.import")}
+          aria-describedby={hint}
+          disabled={busy}
+          className="sr-only"
+          onChange={(event) => {
+            const files = [...(event.currentTarget.files ?? [])];
+            event.currentTarget.value = "";
+            if (files.length > 0) onPdf(files);
+          }}
+        />
+      </label>
+      <button
+        type="button"
         aria-describedby={hint}
-        disabled={disabled}
-        className="sr-only"
-        onChange={(event) => {
-          const files = [...(event.currentTarget.files ?? [])];
-          event.currentTarget.value = "";
-          if (files.length > 0) onFile(files);
-        }}
-      />
-    </label>
+        disabled={busy}
+        onClick={onPhoto}
+        className={`${action} bg-card`}
+      >
+        <Icon name="camera" size={20} />
+        {t("add.receipt.photo")}
+      </button>
+    </div>
   );
 }
