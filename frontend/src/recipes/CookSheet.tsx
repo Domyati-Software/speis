@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { useCommands, useFoods, useHousehold } from "../data/queries";
+import { BottomSheet } from "../ui/BottomSheet";
 import { Icon } from "../ui/Icon";
 import { durationLabel, relativeDay, shortNames } from "../ui/model";
-import { Tile, useLanguage, useToday } from "../ui/parts";
+import { Stepper, Tile, useLanguage, useToday } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import {
   type CookChoice,
@@ -67,7 +67,11 @@ export function CookSheet({
   };
 
   return (
-    <Sheet label={t("recipes.cook.title")} onClose={onClose}>
+    <BottomSheet
+      label={t("recipes.cook.title")}
+      onClose={onClose}
+      closeLabel={t("recipes.cook.close")}
+    >
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="m-0 text-[21px] font-extrabold leading-[1.2]">
@@ -79,14 +83,6 @@ export function CookSheet({
             </p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t("recipes.cook.close")}
-          className="pressable -mr-1 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-3"
-        >
-          <Icon name="close" size={20} />
-        </button>
       </div>
       <div className="-mx-4 flex min-h-0 flex-col gap-3 overflow-y-auto px-4">
         {rows.length === 0 ? (
@@ -166,7 +162,7 @@ export function CookSheet({
         <Icon name="check" size={22} />
         {t("recipes.cook.done")}
       </button>
-    </Sheet>
+    </BottomSheet>
   );
 }
 
@@ -218,57 +214,5 @@ function ChoiceRow({
         ))}
       </fieldset>
     </div>
-  );
-}
-
-export function Stepper({
-  value,
-  onChange,
-  fewer,
-  more,
-  min = 1,
-  max = 99,
-  size = "default",
-}: {
-  value: number;
-  onChange: (value: number) => void;
-  fewer: string;
-  more: string;
-  min?: number;
-  max?: number;
-  size?: "default" | "compact" | "pill";
-}) {
-  const pill = size === "pill";
-  const compact = size === "compact";
-  const step = `pressable flex items-center justify-center disabled:opacity-40 ${pill ? "size-7 rounded-full text-ink-3" : compact ? "h-10 w-9 text-brand-ink" : "size-10 rounded-full border-[1.5px] border-line bg-card text-brand-ink"}`;
-  return (
-    <span
-      className={`flex items-center ${pill ? "shrink-0 rounded-full bg-track p-0.5" : compact ? "gap-1" : "gap-3"}`}
-    >
-      <button
-        type="button"
-        aria-label={fewer}
-        disabled={value <= min}
-        onClick={() => onChange(Math.max(min, value - 1))}
-        className={step}
-      >
-        <Icon name="minus" size={pill ? 14 : 18} />
-      </button>
-      <span
-        aria-live="polite"
-        className={`text-center font-extrabold ${pill ? "min-w-6 text-xs tabular-nums" : compact ? "w-5 text-lg" : "w-7 text-xl"}`}
-      >
-        {value}
-      </span>
-      <button
-        type="button"
-        aria-label={more}
-        disabled={value >= max}
-        onClick={() => onChange(Math.min(max, value + 1))}
-        className={step}
-      >
-        <Icon name="plus" size={pill ? 14 : 18} />
-      </button>
-    </span>
   );
 }

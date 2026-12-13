@@ -1,5 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { MAX_UNITS } from "../data/apply";
 import { FOOD_ICONS, type FoodIconName } from "./foodIcons.gen";
 import { Icon, type IconName, StrokeSvg } from "./Icon";
 import {
@@ -42,11 +43,12 @@ export function useLotName(): (food: Named, variant: string | null | undefined) 
 }
 
 const TILE_SIZE = {
+  badge: "size-9 rounded-full text-sm",
   sm: "size-[34px] rounded-[10px] text-[13px]",
   md: "size-[38px] rounded-[11px] text-sm",
   lg: "size-11 rounded-xl text-[15px]",
   xl: "size-14 rounded-[14px] text-lg",
-  category: "size-12 rounded-[14px] text-[17px]",
+  category: "size-12 rounded-[14px] text-[17px] uppercase",
   hero: "size-[68px] rounded-[18px] text-[22px]",
   card: "size-[120px] rounded-[32px] text-[40px]",
 };
@@ -67,7 +69,6 @@ export function Tile({
   size = "lg",
   homemade = false,
   count,
-  bump,
 }: {
   /** The food's two tile letters; `shortNames` makes them for a name the catalog does not know. */
   short: Names;
@@ -79,8 +80,6 @@ export function Tile({
   homemade?: boolean;
   /** Quantity badge on the top-right corner when greater than 1. */
   count?: number;
-  /** Changing this replays the pop-in animation on the quantity badge. */
-  bump?: number;
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -88,6 +87,7 @@ export function Tile({
   return (
     <span
       data-tile={tile}
+      data-badge={size === "badge" ? icon : undefined}
       className={`relative flex shrink-0 items-center justify-center bg-[var(--tb)] font-extrabold text-[var(--tf)] ${TILE_SIZE[size]}`}
     >
       {icon ? (
@@ -97,8 +97,7 @@ export function Tile({
       )}
       {count !== undefined && count > 1 && (
         <span
-          key={bump}
-          className={`absolute -top-1.5 -right-1.5 flex items-center justify-center rounded-full bg-brand font-extrabold text-white shadow-[0_0_0_2px_var(--color-card)] tabular-nums ${largeBadge ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-[11px]"} ${bump !== undefined ? "motion-safe:animate-[toast-in_160ms_ease-out]" : ""}`}
+          className={`absolute -top-1.5 -right-1.5 flex items-center justify-center rounded-full bg-brand font-extrabold text-white shadow-[0_0_0_2px_var(--color-card)] tabular-nums ${largeBadge ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-[11px]"}`}
         >
           ×{count}
         </span>
@@ -170,6 +169,7 @@ export function useToday(): IsoDate {
   return todayIso();
 }
 
+/** "~ 4 days, check it" with a line on what the date means and a badge. */
 export function ExpiryStack({ item }: { item: DatedItem }) {
   const badge = useBadge()(item);
   return (
@@ -298,8 +298,6 @@ export function SectionLabel({ children, htmlFor }: { children: ReactNode; htmlF
     <div className={className}>{children}</div>
   );
 }
-
-/** "~ 4 days, check it" with a line on what the date means and a badge. */
 
 export function Choice({
   on,
@@ -430,5 +428,78 @@ export function SwitchRow({
         />
       </span>
     </label>
+  );
+}
+
+type QuantityControl = {
+  value: number;
+  onChange: (value: number) => void;
+};
+
+export function Stepper({
+  value,
+  onChange,
+  fewer,
+  more,
+  min = 1,
+  max = 99,
+  zeroLabel,
+}: QuantityControl & {
+  fewer: string;
+  more: string;
+  min?: number;
+  max?: number;
+  zeroLabel?: string;
+}) {
+  const button =
+    "pressable flex size-9 items-center justify-center rounded-full disabled:opacity-35";
+  return (
+    <span className="inline-flex h-9 w-[108px] shrink-0 items-center rounded-full bg-track text-ink">
+      <button
+        type="button"
+        aria-label={fewer}
+        disabled={value <= min}
+        onClick={() => onChange(value - 1)}
+        className={button}
+      >
+        <Icon name="minus" size={18} />
+      </button>
+      <output className="w-9 text-center text-[15px] font-bold tabular-nums">
+        {value === 0 ? (zeroLabel ?? 0) : value}
+      </output>
+      <button
+        type="button"
+        aria-label={more}
+        disabled={value >= max}
+        onClick={() => onChange(value + 1)}
+        className={button}
+      >
+        <Icon name="plus" size={18} />
+      </button>
+    </span>
+  );
+}
+
+export function AutoRestockControl({ value, onChange }: QuantityControl) {
+  const { t } = useTranslation();
+  return (
+    <fieldset
+      aria-label={t("shopping.stock.keep")}
+      className="flex min-w-0 shrink-0 items-center gap-3 rounded-2xl bg-card p-4"
+    >
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-semibold">{t("shopping.stock.keep")}</div>
+        <p className="mt-1 text-xs text-ink-3">{t("shopping.stock.minHint")}</p>
+      </div>
+      <Stepper
+        value={value}
+        onChange={onChange}
+        min={0}
+        max={MAX_UNITS}
+        zeroLabel={t("shopping.stock.off")}
+        fewer={t("detail.keepFewer")}
+        more={t("detail.keepMore")}
+      />
+    </fieldset>
   );
 }

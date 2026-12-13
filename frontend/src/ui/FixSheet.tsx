@@ -1,12 +1,13 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FoodSearchPanel, Sheet } from "../add/FoodSearch";
+import { FoodSearchPanel } from "../add/FoodSearch";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { storeName } from "../add/ReceiptStores";
 import { creationCommands, setFoodCommand } from "../data/commands";
 import { codeTail } from "../data/map";
 import { useHousehold, useRememberedLinks } from "../data/queries";
 import type { Command } from "../data/speis";
+import { BottomSheet } from "./BottomSheet";
 import { Icon } from "./Icon";
 import type { FoodChoice, LinkKey, RememberedLink, StockItem } from "./model";
 import { useName } from "./parts";
@@ -93,7 +94,7 @@ export function FixSearchSheet({
 }) {
   const { t } = useTranslation();
   return (
-    <Sheet label={title} onClose={onClose} tall>
+    <BottomSheet label={title} onClose={onClose} tall>
       <div>
         <h2 className="m-0 text-[21px] font-extrabold leading-tight break-words">{title}</h2>
         <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">
@@ -109,7 +110,7 @@ export function FixSearchSheet({
         onClose={onClose}
       />
       {children}
-    </Sheet>
+    </BottomSheet>
   );
 }
 

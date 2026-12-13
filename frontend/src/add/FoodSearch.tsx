@@ -1,50 +1,10 @@
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCategoryName, useFoods } from "../data/queries";
+import { BottomSheet } from "../ui/BottomSheet";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, searchFoods } from "../ui/model";
-import { useOverlay } from "../ui/overlay";
 import { SKELETON_KEYS, Tile, useLanguage, useName } from "../ui/parts";
-
-/** A sheet over the add screen. Closes on Escape, browser Back, and on the backdrop. */
-export function Sheet({
-  label,
-  onClose,
-  children,
-  tall = false,
-  surface = "canvas",
-}: {
-  label: string;
-  onClose: () => void;
-  children: ReactNode;
-  tall?: boolean;
-  surface?: "canvas" | "card";
-}) {
-  useOverlay(onClose);
-  return (
-    <div className="fixed inset-0 z-[60] mx-auto flex max-w-md flex-col justify-end">
-      <button
-        type="button"
-        aria-label={label}
-        tabIndex={-1}
-        onClick={onClose}
-        className={`absolute inset-0 motion-safe:animate-[fade-in_150ms_ease-out] ${surface === "card" ? "bg-black/40" : "bg-black/45"}`}
-      />
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-        className={`relative flex flex-col gap-3 rounded-t-[28px] px-4 text-ink motion-safe:animate-[toast-in_180ms_ease-out] ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
-      >
-        <span
-          aria-hidden="true"
-          className={`w-10 shrink-0 self-center rounded-full ${surface === "card" ? "h-1 bg-track" : "h-[5px] bg-bar-off"}`}
-        />
-        {children}
-      </section>
-    </div>
-  );
-}
 
 export function FoodGrid({
   foods,
@@ -100,9 +60,9 @@ type SearchProps = {
 /** Food search in a sheet of its own, over a screen that has no sheet to search in. */
 export function FoodSearch(props: SearchProps) {
   return (
-    <Sheet label={props.title} onClose={props.onClose} tall>
+    <BottomSheet label={props.title} onClose={props.onClose} tall>
       <FoodSearchPanel {...props} />
-    </Sheet>
+    </BottomSheet>
   );
 }
 

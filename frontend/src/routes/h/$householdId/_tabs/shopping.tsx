@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { VariantField, VariantMissing } from "../../../../add/DraftForm";
-import { Sheet } from "../../../../add/FoodSearch";
 import { useVariantChips } from "../../../../add/variants";
 import { normalizeVariant } from "../../../../data/apply";
 import {
@@ -21,6 +20,7 @@ import {
 } from "../../../../data/queries";
 import { asksAboutTrip, declineTrip, tripDeclinedAt } from "../../../../data/trip";
 import { useServerChange } from "../../../../household/parts";
+import { BottomSheet } from "../../../../ui/BottomSheet";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import type { FoodChoice, ShoppingItem } from "../../../../ui/model";
@@ -226,7 +226,7 @@ function TripBar({ trip, online }: { trip: ReturnType<typeof useTrips>; online: 
 function TripQuestion({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
   const { t } = useTranslation();
   return (
-    <Sheet label={t("shopping.trip.ask")} onClose={onNo}>
+    <BottomSheet label={t("shopping.trip.ask")} onClose={onNo}>
       <div className="flex items-center gap-3 px-1 pt-1">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-basket text-brand-ink">
           <Icon name="basket" size={24} />
@@ -246,7 +246,7 @@ function TripQuestion({ onYes, onNo }: { onYes: () => void; onNo: () => void }) 
       >
         {t("shopping.trip.no")}
       </button>
-    </Sheet>
+    </BottomSheet>
   );
 }
 
@@ -413,7 +413,7 @@ function ShoppingItemSheet({
   };
 
   return (
-    <Sheet label={item.name} onClose={onClose}>
+    <BottomSheet label={item.name} onClose={onClose}>
       <form
         className="flex flex-col gap-3 overflow-y-auto"
         onSubmit={(event) => {
@@ -461,6 +461,6 @@ function ShoppingItemSheet({
           {t("shopping.remove")}
         </button>
       </form>
-    </Sheet>
+    </BottomSheet>
   );
 }

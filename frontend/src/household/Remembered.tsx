@@ -1,12 +1,12 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { storeName } from "../add/ReceiptStores";
 import { creationCommands, forgetLinkCommand, relinkCommand } from "../data/commands";
 import { codeTail, localDate } from "../data/map";
 import { useHousehold } from "../data/queries";
 import type { Command } from "../data/speis";
+import { BottomSheet } from "../ui/BottomSheet";
 import { FixSearchSheet, GuessMark, useLinkWords } from "../ui/FixSheet";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, type RememberedLink, relativeDay } from "../ui/model";
@@ -181,7 +181,7 @@ export function LinkSheet({
   });
 
   return (
-    <Sheet label={what} onClose={onClose}>
+    <BottomSheet label={what} onClose={onClose}>
       <div className="flex flex-col gap-3 overflow-y-auto">
         <div className="mx-1">
           <span className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
@@ -249,6 +249,6 @@ export function LinkSheet({
           {t("common.cancel")}
         </button>
       </div>
-    </Sheet>
+    </BottomSheet>
   );
 }

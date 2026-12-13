@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
-import { Stepper } from "../recipes/CookSheet";
+import { BottomSheet } from "./BottomSheet";
 import { Icon } from "./Icon";
 import type { StockItem } from "./model";
-import { useLotName } from "./parts";
+import { Stepper, useLotName } from "./parts";
 import { type StockAction, useStockAction } from "./StockCard";
 
 export type TakeOut = "eaten" | "discarded";
@@ -57,7 +56,7 @@ export function TakeOutSheet({
   };
 
   return (
-    <Sheet label={t(`takeOut.${action}`)} onClose={onClose}>
+    <BottomSheet label={t(`takeOut.${action}`)} onClose={onClose}>
       <div className="flex flex-col gap-[13px] overflow-y-auto">
         <div>
           <h2 className="m-0 text-[21px] font-extrabold leading-tight">{t(`takeOut.${action}`)}</h2>
@@ -97,6 +96,6 @@ export function TakeOutSheet({
           {t("common.cancel")}
         </button>
       </div>
-    </Sheet>
+    </BottomSheet>
   );
 }

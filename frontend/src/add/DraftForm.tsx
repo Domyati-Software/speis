@@ -1,8 +1,7 @@
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
-import { normalizeVariant, VARIANT_LENGTH } from "../data/apply";
+import { MAX_UNITS, normalizeVariant, VARIANT_LENGTH } from "../data/apply";
 import { useCategoryName } from "../data/queries";
-import { Stepper } from "../recipes/CookSheet";
 import { Icon } from "../ui/Icon";
 import {
   type DateKind,
@@ -12,7 +11,16 @@ import {
   type IsoDate,
   type Location,
 } from "../ui/model";
-import { Choice, SectionLabel, Segmented, Tile, useLanguage, useName, useToday } from "../ui/parts";
+import {
+  Choice,
+  SectionLabel,
+  Segmented,
+  Stepper,
+  Tile,
+  useLanguage,
+  useName,
+  useToday,
+} from "../ui/parts";
 import { type Draft, type DraftEdit, variantMissing } from "./unpack";
 import { useVariantChips } from "./variants";
 
@@ -203,8 +211,6 @@ export function DraftForm({
           tile={draft.food.tile}
           size="xl"
           homemade={draft.food.homemade}
-          count={draft.units}
-          bump={bump}
         />
         <span className="min-w-0 flex-1">
           <span className="block line-clamp-2 break-words hyphens-auto text-xl font-extrabold leading-tight">
@@ -222,29 +228,17 @@ export function DraftForm({
           </button>
         </span>
         <fieldset
+          key={bump}
           aria-label={t("add.units")}
-          className="m-0 flex min-w-0 items-center rounded-full border-0 bg-track p-0.5"
+          className="shrink-0 motion-safe:animate-[toast-in_160ms_ease-out]"
         >
-          <button
-            type="button"
-            aria-label={t("add.fewer")}
-            disabled={draft.units <= 1}
-            onClick={() => onEdit({ type: "set_units", units: draft.units - 1 })}
-            className="flex size-11 items-center justify-center rounded-full text-ink-3 disabled:opacity-40"
-          >
-            <Icon name="minus" size={18} />
-          </button>
-          <output className="w-5 text-center text-base font-extrabold" aria-live="polite">
-            {draft.units}
-          </output>
-          <button
-            type="button"
-            aria-label={t("add.more")}
-            onClick={() => onEdit({ type: "set_units", units: draft.units + 1 })}
-            className="flex size-11 items-center justify-center rounded-full text-ink-3"
-          >
-            <Icon name="plus" size={18} />
-          </button>
+          <Stepper
+            value={draft.units}
+            max={MAX_UNITS}
+            onChange={(units) => onEdit({ type: "set_units", units })}
+            fewer={t("add.fewer")}
+            more={t("add.more")}
+          />
         </fieldset>
       </div>
 

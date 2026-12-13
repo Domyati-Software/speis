@@ -17,7 +17,6 @@ import {
   FoodSearch,
   FoodSearchPanel,
   InlineFoodSearch,
-  Sheet,
 } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
@@ -61,6 +60,7 @@ import {
   useTrips,
   useWaitingReceipts,
 } from "../../../data/queries";
+import { BottomSheet } from "../../../ui/BottomSheet";
 import { Icon } from "../../../ui/Icon";
 import type { Category, DateKind, FoodChoice, IsoDate, ShoppingItem } from "../../../ui/model";
 import {
@@ -1227,7 +1227,7 @@ function SessionList({
   const lotName = useLotName();
   const line = useExpiryLine();
   return (
-    <Sheet label={t("flows.add.scanned")} onClose={onClose}>
+    <BottomSheet label={t("flows.add.scanned")} onClose={onClose}>
       <div className="flex items-center justify-between">
         <h2 className="m-0 text-xl font-extrabold">{t("flows.add.scanned")}</h2>
         <button
@@ -1275,7 +1275,7 @@ function SessionList({
           </li>
         ))}
       </ul>
-    </Sheet>
+    </BottomSheet>
   );
 }
 

@@ -4,6 +4,7 @@ import { normalizeVariant, variantFrom } from "../data/apply";
 import { createFoodCommand, creationCategories, type FoodCreation } from "../data/commands";
 import { type CategoryInfo, pendingCategory, toPendingFood } from "../data/map";
 import { useCategories, useFoods } from "../data/queries";
+import { BottomSheet } from "../ui/BottomSheet";
 import { Icon } from "../ui/Icon";
 import type { Category, FoodChoice, Location, Missing } from "../ui/model";
 import { useOverlay } from "../ui/overlay";
@@ -19,7 +20,7 @@ import {
 } from "../ui/parts";
 import { SetDateSheet } from "../ui/SetDateSheet";
 import { DraftForm, useExpiryLine, VariantMissing } from "./DraftForm";
-import { FoodSearch, Sheet } from "./FoodSearch";
+import { FoodSearch } from "./FoodSearch";
 import { NewProduct, type NewProductAdd } from "./NewProduct";
 import { hintedFood, type ReceiptEvent, type ReceiptRow } from "./receipt";
 import { variantMissing } from "./unpack";
@@ -278,7 +279,7 @@ export function ReceiptList({
       </div>
 
       {edited && picking === null && creating === null && (
-        <Sheet label={edited.row.name} onClose={() => setEditing(null)}>
+        <BottomSheet label={edited.row.name} onClose={() => setEditing(null)}>
           <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
             <DraftForm
               householdId={householdId}
@@ -307,7 +308,7 @@ export function ReceiptList({
               }
             />
           </div>
-        </Sheet>
+        </BottomSheet>
       )}
       {dating && edited && picking === null && creating === null && (
         <SetDateSheet

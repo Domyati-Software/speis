@@ -1,7 +1,6 @@
 import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../../../add/FoodSearch";
 import { MAX_UNITS } from "../../../data/apply";
 import {
   addMoreCommand,
@@ -24,7 +23,7 @@ import {
   useStock,
 } from "../../../data/queries";
 import { LinkRow, LinkSheet } from "../../../household/Remembered";
-import { Stepper } from "../../../recipes/CookSheet";
+import { BottomSheet } from "../../../ui/BottomSheet";
 import { FixLotSheet, useSourceLine } from "../../../ui/FixSheet";
 import type { FoodIconName } from "../../../ui/foodIcons.gen";
 import { Icon, type IconName } from "../../../ui/Icon";
@@ -49,6 +48,7 @@ import {
   PrimaryButton,
   SectionTitle,
   SkeletonList,
+  Stepper,
   SwitchRow,
   Tile,
   useLanguage,
@@ -339,7 +339,7 @@ function QuantitySheet({
   const [eaten, setEaten] = useState<number | null>(null);
   const removed = -change;
   return (
-    <Sheet label={t("detail.quantityTitle")} onClose={onClose}>
+    <BottomSheet label={t("detail.quantityTitle")} onClose={onClose}>
       <div className="flex flex-col gap-3 overflow-y-auto">
         <div className="flex items-center justify-between gap-2">
           {eaten !== null && (
@@ -468,7 +468,7 @@ function QuantitySheet({
           {t("common.cancel")}
         </button>
       </div>
-    </Sheet>
+    </BottomSheet>
   );
 }
 

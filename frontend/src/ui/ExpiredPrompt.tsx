@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { goneCommand, setExpiryCommand } from "../data/commands";
 import { useCommands, useHousehold } from "../data/queries";
+import { BottomSheet } from "./BottomSheet";
 import { Icon } from "./Icon";
 import {
   abandoned,
@@ -121,7 +121,7 @@ function ExpiredSheet({
   };
 
   return (
-    <Sheet label={t("flows.expired.label")} onClose={onLater}>
+    <BottomSheet label={t("flows.expired.label")} onClose={onLater}>
       <div className="flex items-center gap-3">
         <Tile
           short={item.short}
@@ -194,6 +194,6 @@ function ExpiredSheet({
           {t("flows.expired.later")}
         </button>
       </div>
-    </Sheet>
+    </BottomSheet>
   );
 }

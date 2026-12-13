@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { MAX_UNITS } from "../data/apply";
 import { isCounted } from "../data/map";
 import { useImpact } from "../data/queries";
-import { Stepper } from "../recipes/CookSheet";
+import { BottomSheet } from "./BottomSheet";
 import { Icon } from "./Icon";
 import { formatMoney } from "./impactFormat";
 import { daysBetween, relativeDay, type ShoppingItem, type StockItem } from "./model";
@@ -12,6 +11,7 @@ import {
   LevelBars,
   Pill,
   PrimaryButton,
+  Stepper,
   Tile,
   useBadge,
   useLanguage,
@@ -81,7 +81,7 @@ export function ShoppingStockSheet({
   }
 
   return (
-    <Sheet surface="card" label={title} onClose={onClose}>
+    <BottomSheet label={title} onClose={onClose}>
       <div className="-mt-1 flex min-h-0 flex-col gap-3 overflow-y-auto pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex shrink-0 items-center gap-3 px-0.5">
           <div className="relative uppercase">
@@ -176,7 +176,6 @@ export function ShoppingStockSheet({
                 </div>
               </div>
               <Stepper
-                size="pill"
                 value={minimum}
                 onChange={setMinimum}
                 min={0}
@@ -209,7 +208,7 @@ export function ShoppingStockSheet({
           </button>
         )}
       </div>
-    </Sheet>
+    </BottomSheet>
   );
 }
 
@@ -333,7 +332,6 @@ function LotRow({
         </fieldset>
       ) : (
         <Stepper
-          size="pill"
           value={remaining}
           min={0}
           max={lot.units}

@@ -5,7 +5,8 @@
     "clear": "Clear",
     "cancel": "Cancel",
     "done": "Done",
-    "save": "Save"
+    "save": "Save",
+    "close": "Close"
   },
   "tabs": {
     "label": "Main",

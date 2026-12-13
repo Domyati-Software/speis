@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
-import { Stepper } from "../recipes/CookSheet";
+import { BottomSheet } from "./BottomSheet";
 import { Icon } from "./Icon";
 import {
   addDays,
@@ -13,7 +12,7 @@ import {
   type IsoDate,
   monthGrid,
 } from "./model";
-import { Choice, PrimaryButton, Segmented, useLanguage, useToday } from "./parts";
+import { Choice, PrimaryButton, Segmented, Stepper, useLanguage, useToday } from "./parts";
 
 type Step = "plus2" | "week" | "month";
 const NO_TAPS: Record<Step, number> = { plus2: 0, week: 0, month: 0 };
@@ -88,7 +87,7 @@ export function SetDateSheet({
         : name;
 
   return (
-    <Sheet label={t("flows.setDate.title")} onClose={onClose}>
+    <BottomSheet label={t("flows.setDate.title")} onClose={onClose}>
       <div className="flex flex-col gap-[13px] overflow-y-auto">
         <div>
           <h2 className="m-0 text-[21px] font-extrabold leading-tight">
@@ -211,6 +210,6 @@ export function SetDateSheet({
           {estimated ? t("flows.setDate.keep") : t("common.cancel")}
         </button>
       </div>
-    </Sheet>
+    </BottomSheet>
   );
 }

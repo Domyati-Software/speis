@@ -6,9 +6,8 @@ import { creationCategories, creationCommands } from "../data/commands";
 import { useCommands, useFoodMap, useFoods, useHousehold } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, namedExactly } from "../ui/model";
-import { useLanguage, useName } from "../ui/parts";
+import { Stepper, useLanguage, useName } from "../ui/parts";
 import { useToast } from "../ui/toast";
-import { Stepper } from "./CookSheet";
 import {
   deleteRecipeCommand,
   type Ingredient,
@@ -142,13 +141,12 @@ export function RecipeForm({
           </div>
           <div className="flex flex-col gap-1.5">
             <span className={LABEL}>{t("recipes.edit.portions")}</span>
-            <span className="flex h-[52px] items-center rounded-[14px] border-[1.5px] border-line bg-card px-1">
+            <span className="flex h-[52px] items-center">
               <Stepper
                 value={draft.servings}
                 onChange={(servings) => change({ servings })}
                 fewer={t("recipes.cook.fewer")}
                 more={t("recipes.cook.more")}
-                size="compact"
               />
             </span>
           </div>

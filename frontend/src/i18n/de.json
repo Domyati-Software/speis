@@ -5,7 +5,8 @@
     "clear": "Leeren",
     "cancel": "Abbrechen",
     "done": "Fertig",
-    "save": "Speichern"
+    "save": "Speichern",
+    "close": "Schließen"
   },
   "tabs": {
     "label": "Hauptmenü",

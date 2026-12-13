@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { VariantField } from "../add/DraftForm";
-import { Sheet } from "../add/FoodSearch";
 import { useVariantChips } from "../add/variants";
 import { normalizeVariant } from "../data/apply";
 import { setVariantCommand } from "../data/commands";
 import { useFoodMap } from "../data/queries";
+import { BottomSheet } from "./BottomSheet";
 import type { Names, StockItem } from "./model";
 import { PrimaryButton, useLotName, useName } from "./parts";
 import { useUndoable } from "./toast";
@@ -68,7 +68,7 @@ export function VariantForm({
   const title = t("variant.title", { name: name(names) });
 
   return (
-    <Sheet label={title} onClose={onClose}>
+    <BottomSheet label={title} onClose={onClose}>
       <form
         className="flex flex-col gap-[13px] overflow-y-auto"
         onSubmit={(event) => {
@@ -94,6 +94,6 @@ export function VariantForm({
           {t("common.cancel")}
         </button>
       </form>
-    </Sheet>
+    </BottomSheet>
   );
 }

@@ -216,6 +216,12 @@
   }
 }
 
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
 @keyframes confetti-pop {
   0% {
     opacity: 0;
@@ -287,4 +293,8 @@ input[type="search"]::-webkit-search-cancel-button {
 
 body:has([data-bottom-nav]) {
   --toast-offset: 88px;
+}
+
+body:has([data-bottom-sheet]) {
+  overflow: hidden;
 }

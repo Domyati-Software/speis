@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { moveCommand } from "../data/commands";
 import { useHousehold } from "../data/queries";
-import { Stepper } from "../recipes/CookSheet";
+import { BottomSheet } from "./BottomSheet";
 import { FixLotSheet, useSourceLine } from "./FixSheet";
 import { Icon } from "./Icon";
 import type { Location, StockItem } from "./model";
-import { useLotName, useToday } from "./parts";
+import { Stepper, useLotName, useToday } from "./parts";
 import { partName } from "./StockCard";
 import { useUndoable } from "./toast";
 import { VariantSheet } from "./VariantSheet";
@@ -73,7 +72,7 @@ export function MoveSheet({
   const title = targets.length > 0 ? t("move.title", { name }) : name;
 
   return (
-    <Sheet label={title} onClose={onClose}>
+    <BottomSheet label={title} onClose={onClose}>
       <div className="flex flex-col gap-[13px] overflow-y-auto">
         <div>
           <h2 className="m-0 text-[21px] font-extrabold leading-tight">{title}</h2>
@@ -147,6 +146,6 @@ export function MoveSheet({
           {t("common.cancel")}
         </button>
       </div>
-    </Sheet>
+    </BottomSheet>
   );
 }
