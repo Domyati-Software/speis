@@ -58,6 +58,16 @@
 }
 
 @layer components {
+  /* Only the household row moves. The fixed tabs stay outside its transform. */
+  .household-bar {
+    @apply pointer-events-auto box-content flex min-h-16 items-center justify-between gap-3 border-b border-line bg-card px-5 pt-[env(safe-area-inset-top)] sm:px-8 lg:contents;
+    @apply motion-safe:transition-transform duration-200 ease-out;
+  }
+
+  header[data-collapsed]:not(:has(:focus-visible)) .household-bar {
+    @apply max-lg:-translate-y-full;
+  }
+
   .tab-page {
     @apply flex flex-col gap-4 px-4 pt-5 sm:gap-5 sm:pt-8;
   }
