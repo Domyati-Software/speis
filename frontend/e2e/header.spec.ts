@@ -1,0 +1,69 @@
+import { expect, type Locator, test } from "@playwright/test";
+import { sendCommands, signIn } from "./support";
+
+const bottomEdge = (item: Locator) => item.evaluate((el) => el.getBoundingClientRect().bottom);
+
+test.beforeEach(async ({ page }) => {
+  const householdId = await signIn(page);
+  await sendCommands(
+    page,
+    householdId,
+    Array.from({ length: 24 }, (_, i) => ({ type: "shopping_add", text: `Artikel ${i}` })),
+  );
+  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await expect(page.getByRole("checkbox")).toHaveCount(24);
+});
+
+test("the mobile header follows scroll direction while the tabs stay fixed", async ({ page }) => {
+  const bar = page.locator(".household-bar");
+  const tabs = page.getByRole("navigation");
+  const viewportBottom = await page.evaluate(() => innerHeight);
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  expect(await bottomEdge(tabs)).toBe(viewportBottom);
+
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await expect.poll(() => bottomEdge(bar)).toBeLessThanOrEqual(0);
+  expect(await bottomEdge(tabs)).toBe(viewportBottom);
+
+  await page.evaluate(() => window.scrollBy(0, -50));
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  expect(await bottomEdge(tabs)).toBe(viewportBottom);
+
+  await page.evaluate(() => window.scrollBy(0, 50));
+  await expect.poll(() => bottomEdge(bar)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => window.scrollBy(0, 100));
+  await expect(page.getByRole("link", { name: "Haushalt und Einstellungen" })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(tabs).toBeInViewport({ ratio: 1 });
+});
+
+test("the entire header clears the screen with the offline banner above it", async ({
+  page,
+  context,
+}) => {
+  const bar = page.locator(".household-bar");
+  await context.setOffline(true);
+  await expect(page.getByText(/^Offline/)).toBeInViewport();
+  await bar.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().height));
+  await expect.poll(() => bottomEdge(bar)).toBeLessThanOrEqual(0);
+});
+
+test("a small reversal and a text resize leave the header fully hidden", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const bar = page.locator(".household-bar");
+  await bar.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().height));
+  await expect.poll(() => bottomEdge(bar)).toBeLessThanOrEqual(0);
+  await page.evaluate(async () => {
+    window.scrollBy(0, -10);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  expect(await bottomEdge(bar)).toBeLessThanOrEqual(0);
+
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "20px";
+  });
+  expect(await bottomEdge(bar)).toBeLessThanOrEqual(0);
+});
