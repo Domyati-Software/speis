@@ -212,20 +212,28 @@ test("checking dated lots and skipping a purchase updates stock and shows the sa
 }) => {
   const { id, field, suggestion, dialog } = await withCream(page, [1, 2, 1, 1, 1]);
   await suggestion.click();
-  const gone = dialog.getByRole("button", { name: "Weg", exact: true });
+  const gone = dialog.getByRole("button", { name: "Leer", exact: true });
   await expect(gone).toHaveCount(3);
+  const remaining = dialog.getByRole("status", { name: "Noch zu Hause" });
+  await expect(remaining).toHaveText("6");
   if (process.env.E2E_SHOTS)
     await page.screenshot({ animations: "disabled", path: `${process.env.E2E_SHOTS}/lots.png` });
   await dialog.getByRole("button", { name: "Einen weiteren Posten anzeigen" }).click();
   await expect(gone).toHaveCount(4);
   await dialog.getByRole("button", { name: "Weniger anzeigen" }).click();
   await gone.first().click();
+  await expect(remaining).toHaveText("5");
   await dialog.getByRole("button", { name: "Eins weniger", exact: true }).click();
+  await expect(remaining).toHaveText("4");
+  await expect(dialog.getByText("· 1/2")).toBeVisible();
   const response = page.waitForResponse((r) => r.url().endsWith("/commands"));
   await dialog.getByRole("button", { name: /nicht kaufen/ }).click();
   await expect(page.getByText(/Geld gespart! Sahne/)).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Sahne" })).toHaveCount(0);
   await response;
+  await expect(page.getByText(/Geld gespart! Sahne.*1,59\s€/)).toBeVisible();
+  if (process.env.E2E_SHOTS)
+    await page.screenshot({ animations: "disabled", path: `${process.env.E2E_SHOTS}/saved.png` });
   await field.fill("Sahne");
   await expect(page.getByRole("option", { name: "Sahne 4 zu Hause" })).toBeVisible();
   await page.goto(`/h/${id}/waste`);
@@ -255,11 +263,61 @@ test("marking all gone clears even the collapsed lots and buys one replacement",
 }) => {
   const { id, suggestion, dialog } = await withCream(page, [1, 2, 1, 1, 1]);
   await suggestion.click();
-  await dialog.getByRole("button", { name: "Alle aufgebraucht" }).click();
+  await dialog.getByRole("button", { name: "Alle leer" }).click();
+  await expect(dialog.getByRole("status", { name: "Noch zu Hause" })).toHaveText("0");
   const updated = page.waitForResponse((r) => r.url().endsWith("/commands"));
   await dialog.getByRole("button", { name: "Aktualisieren & auf die Liste" }).click();
   await updated;
   await expect(quantity(page, "Sahne")).toHaveText("1");
   const stock = await page.request.get(`/api/households/${id}/stock`);
   expect(await stock.json()).toMatchObject({ lots: [], shopping: [{ quantity: 1 }] });
+});
+
+test("ten varieties keep the header and purchase actions visible while scrolling", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 338, height: 648 });
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Joghurt");
+  const location_id = await fridge(page, id);
+  const flavors = [
+    "Erdbeere",
+    "Natur",
+    "Vanille",
+    "Heidelbeere",
+    "Pfirsich",
+    "Kirsche",
+    "Mango",
+    "Kokos",
+    "Zitrone",
+    "Griechisch",
+  ];
+  await sendCommands(page, id, [
+    ...flavors.map((variant, index) => ({
+      type: "add",
+      food_id,
+      location_id,
+      variant,
+      expires_on: day(index + 1),
+      date_kind: "best_before",
+    })),
+    { type: "open", lot: { food_id, location_id, variant: flavors[0], expires_on: day(1) } },
+  ]);
+  await page.goto(`/h/${id}/shopping`);
+  await page.getByRole("combobox").fill("Joghurt");
+  await page.getByRole("option", { name: "Joghurt 10 zu Hause" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Offen", { exact: true })).toBeVisible();
+  const more = dialog.getByRole("button", { name: "6 weitere Posten anzeigen" });
+  await expect(more).toBeInViewport({ ratio: 1 });
+  if (process.env.E2E_SHOTS)
+    await page.screenshot({ animations: "disabled", path: `${process.env.E2E_SHOTS}/yogurt.png` });
+  await more.click();
+  const last = dialog.getByRole("group", { name: /Griechisch/ });
+  await last.getByRole("button", { name: "Leer" }).click();
+  await expect(dialog.getByRole("status", { name: "Noch zu Hause" })).toHaveText("9");
+  await expect(dialog.getByRole("button", { name: "Alle leer" })).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole("button", { name: /nicht kaufen/ })).toBeInViewport({ ratio: 1 });
+  await dialog.getByRole("button", { name: "Weniger anzeigen" }).click();
+  await expect(more).toBeInViewport({ ratio: 1 });
 });

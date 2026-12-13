@@ -14,7 +14,8 @@ import { Icon } from "./Icon";
 
 type Toast = {
   id: number;
-  message: string;
+  message: ReactNode;
+  tone?: "success";
   undo?: () => void;
   /** Runs when the toast goes away without an undo: the deferred half of a destructive action. */
   commit?: () => void;
@@ -68,17 +69,34 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
   }, [settle]);
 
+  const success = toast?.tone === "success";
   return (
     <ToastContext.Provider value={show}>
       {children}
       <div
         aria-live="polite"
         className="pointer-events-none fixed inset-x-0 z-[70] mx-auto flex max-w-md justify-center px-4"
-        style={{ bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }}
+        style={
+          success
+            ? { top: "calc(48px + env(safe-area-inset-top))" }
+            : { bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }
+        }
       >
         {toast && (
-          <div key={toast.id} role="status" className={TOAST_CARD}>
-            <Icon name="check" size={20} className={TOAST_ICON} />
+          <div
+            key={toast.id}
+            role="status"
+            className={
+              success
+                ? "pointer-events-auto relative flex w-full items-center gap-2 overflow-hidden rounded-2xl bg-brand px-3.5 py-1 text-xs font-bold text-white shadow-lg motion-safe:animate-[toast-in_160ms_ease-out]"
+                : TOAST_CARD
+            }
+          >
+            {success ? (
+              <span aria-hidden="true">★</span>
+            ) : (
+              <Icon name="check" size={20} className={TOAST_ICON} />
+            )}
             <span className="min-w-0 flex-1">{toast.message}</span>
             {toast.undo && (
               <button
@@ -88,9 +106,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   toast.undo?.();
                   setToast(null);
                 }}
-                className={TOAST_ACTION}
+                className={success ? "pressable min-h-10 font-extrabold" : TOAST_ACTION}
               >
-                <Icon name="undo" size={18} />
+                {!success && <Icon name="undo" size={18} />}
                 {t("common.undo")}
               </button>
             )}
@@ -114,12 +132,16 @@ export function useUndoable(householdId: string) {
   const { send, undo } = useCommands(householdId);
   const toast = useToast();
   return useCallback(
-    (next: Command | readonly Command[], message: string, before: readonly Command[] = []) => {
+    (
+      next: Command | readonly Command[],
+      message: string | Pick<Toast, "message" | "tone">,
+      before: readonly Command[] = [],
+    ) => {
       const list = Array.isArray(next) ? next : [next];
       if (list.length === 0) return;
       send(...before, ...list);
       toast({
-        message,
+        ...(typeof message === "string" ? { message } : message),
         undo: () => {
           for (const cmd of [...list].reverse()) undo(cmd.id);
         },

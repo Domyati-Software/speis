@@ -19,7 +19,13 @@ test("write a recipe, see what is at home, cook it and keep the leftovers", asyn
     date_kind: "best_before",
     units,
   });
-  await sendCommands(page, householdId, [await add("Hackfleisch", 0), await add("Tomaten", 2, 4)]);
+  // Cook Tonight appears once the household finishes its first ten additions.
+  const milk = await add("Milch", 14);
+  await sendCommands(page, householdId, [
+    await add("Hackfleisch", 0),
+    await add("Tomaten", 2, 4),
+    ...Array(8).fill(milk),
+  ]);
 
   await page.getByRole("link", { name: "Rezepte" }).click();
   await expect(page.getByText("Dein erstes Rezept")).toBeVisible();

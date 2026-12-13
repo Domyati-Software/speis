@@ -336,19 +336,23 @@ export function PrimaryButton({
   onClick?: () => void;
   disabled?: boolean;
   type?: "button" | "submit";
-  size?: "md" | "lg";
+  size?: "sm" | "md" | "lg";
   icon?: IconName;
   children: ReactNode;
 }) {
-  const large = size === "lg";
+  const dimensions = {
+    sm: "min-h-12 rounded-2xl px-4 text-[15px]",
+    md: "min-h-14 rounded-[18px] px-5 text-[17px]",
+    lg: "min-h-[58px] rounded-[18px] px-5 text-lg shadow-[0_6px_16px_rgba(31,77,54,.25)] disabled:shadow-none",
+  };
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`pressable flex w-full items-center justify-center gap-2.5 rounded-[18px] bg-brand px-5 font-extrabold text-white disabled:opacity-50 ${large ? "min-h-[58px] text-lg shadow-[0_6px_16px_rgba(31,77,54,.25)] disabled:shadow-none" : "min-h-14 text-[17px]"}`}
+      className={`pressable flex w-full items-center justify-center gap-2.5 bg-brand font-extrabold text-white disabled:opacity-50 ${dimensions[size]}`}
     >
-      {icon && <Icon name={icon} size={large ? 22 : 20} />}
+      {icon && <Icon name={icon} size={size === "lg" ? 22 : 20} />}
       {children}
     </button>
   );

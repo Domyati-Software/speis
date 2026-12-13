@@ -161,10 +161,13 @@ export function useWaste(householdId: string, month: string) {
 }
 
 export function useImpact(householdId: string, range: "month" | "3m" | "year") {
-  const { data } = useSpeis();
+  const { data, sync } = useSpeis();
   return useQuery({
     queryKey: keys.impact(householdId, range),
-    queryFn: () => data.impact(householdId, range),
+    queryFn: async () => {
+      await sync.settled();
+      return data.impact(householdId, range);
+    },
   });
 }
 

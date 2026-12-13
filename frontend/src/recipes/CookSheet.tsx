@@ -228,7 +228,7 @@ export function Stepper({
   more,
   min = 1,
   max = 99,
-  compact = false,
+  size = "default",
 }: {
   value: number;
   onChange: (value: number) => void;
@@ -236,11 +236,15 @@ export function Stepper({
   more: string;
   min?: number;
   max?: number;
-  compact?: boolean;
+  size?: "default" | "compact" | "pill";
 }) {
-  const step = `pressable flex items-center justify-center text-brand-ink disabled:opacity-40 ${compact ? "h-10 w-9" : "size-10 rounded-full border-[1.5px] border-line bg-card"}`;
+  const pill = size === "pill";
+  const compact = size === "compact";
+  const step = `pressable flex items-center justify-center disabled:opacity-40 ${pill ? "size-7 rounded-full text-ink-3" : compact ? "h-10 w-9 text-brand-ink" : "size-10 rounded-full border-[1.5px] border-line bg-card text-brand-ink"}`;
   return (
-    <span className={`flex items-center ${compact ? "gap-1" : "gap-3"}`}>
+    <span
+      className={`flex items-center ${pill ? "shrink-0 rounded-full bg-track p-0.5" : compact ? "gap-1" : "gap-3"}`}
+    >
       <button
         type="button"
         aria-label={fewer}
@@ -248,11 +252,11 @@ export function Stepper({
         onClick={() => onChange(Math.max(min, value - 1))}
         className={step}
       >
-        <Icon name="minus" size={18} />
+        <Icon name="minus" size={pill ? 14 : 18} />
       </button>
       <span
         aria-live="polite"
-        className={`text-center font-extrabold ${compact ? "w-5 text-lg" : "w-7 text-xl"}`}
+        className={`text-center font-extrabold ${pill ? "min-w-6 text-xs tabular-nums" : compact ? "w-5 text-lg" : "w-7 text-xl"}`}
       >
         {value}
       </span>
@@ -263,7 +267,7 @@ export function Stepper({
         onClick={() => onChange(Math.min(max, value + 1))}
         className={step}
       >
-        <Icon name="plus" size={18} />
+        <Icon name="plus" size={pill ? 14 : 18} />
       </button>
     </span>
   );

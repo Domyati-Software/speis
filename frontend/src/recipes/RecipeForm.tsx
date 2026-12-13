@@ -148,7 +148,7 @@ export function RecipeForm({
                 onChange={(servings) => change({ servings })}
                 fewer={t("recipes.cook.fewer")}
                 more={t("recipes.cook.more")}
-                compact
+                size="compact"
               />
             </span>
           </div>
