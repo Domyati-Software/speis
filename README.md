@@ -26,7 +26,12 @@ GOOGLE_CLIENT_SECRET=...
 mise run dev
 ```
 
-This starts Postgres on port 54329, runs the migrations, and starts the backend on port 8000 and Vite on http://localhost:5173. Vite forwards `/api` to the backend.
+Open the printed `DEV WEB` URL. The task starts PostgreSQL on port 54329,
+runs migrations and starts the API and Vite. It prefers ports 8000 and 5173
+and automatically picks free alternatives for concurrent worktrees. Vite
+forwards `/api` to the selected backend. Set `DEV_API_PORT` or `DEV_WEB_PORT`
+to require a particular port. For Google sign-in, the web port must match
+the registered redirect URI.
 
 ## Check
 
@@ -43,11 +48,48 @@ The comparisons leave your working files untouched.
 | `mise run check:frontend` | Frontend checks and build without PostgreSQL or Python packages |
 | `mise run check:backend` | Backend lint, types and all Python tests |
 | `mise run check:generated` | Compare the OpenAPI schema, TypeScript types and food icons |
-| `mise run test:changed` | Optional local feedback while editing Python |
+| `mise run test:focus tests/test_health.py` | Run a Python file or pytest node ID and stop at the first failure |
+| `mise run test:related src/add/photo.ts` | Run Vitest tests that import the given frontend source files |
+| `mise run test:changed` | Select local pytest and Vitest tests from Git changes |
+| `mise run test:changed -- --plan` | Preview the selected commands |
+| `mise run test:changed -- --base origin/main` | Include committed branch changes since the merge base |
+| `mise run test:testmon` | Run Python coverage selection independently of Git |
 
-The first `test:changed` run trains Testmon on the whole suite. Later runs use
-`backend/.testmondata` to select tests. Testmon can miss changes to receipt images,
-JSON, YAML and other external inputs. Run `mise run check` before merging.
+### Local test loops
+
+Run `mise run test:changed` from the repository root while editing. It compares
+the working tree with `HEAD`, including staged, unstaged and untracked files.
+A clean tree or documentation-only edits skip tests. Mixed changes run both
+suites concurrently.
+
+- Vitest follows imports from changed TypeScript source and test files.
+- Testmon uses Python coverage from this worktree. The first Python run trains
+  `backend/.testmondata` on all tests. Later runs may select zero tests if the
+  same edits already passed.
+- Deleted files, data, configuration, migrations and shared test setup trigger
+  the full affected suite. Unknown or shared paths trigger both full suites.
+  If Git cannot resolve the comparison, both suites run.
+
+These commands provide local feedback. Dynamic imports and external inputs can
+escape dependency tracking. Run `mise run check` before merging. Playwright
+runs separately with `mise run e2e`.
+
+For manual selection, `test:focus` takes paths relative to `backend/` and
+`test:related` takes paths relative to `frontend/`. Run `mise run db` once before
+using `test:focus` for database tests. Pure Python tests can run without Docker.
+
+Worktrees share the Compose PostgreSQL container. Each local pytest session that
+uses the database and each `mise run e2e` invocation creates a separate
+`speis_test_<worktree>_<random id>` database and drops it on teardown, including
+after test failures. A forced kill can leave one behind. Running the development
+app still uses `speis`. Playwright also selects free ports automatically,
+starting at 8100 for the API and 5174 for the web server. Set `E2E_API_PORT`
+or `E2E_WEB_PORT` to pin either one. A busy pinned port fails immediately.
+
+Custom `TEST_DATABASE_URL` and `E2E_DATABASE_URL` values opt into caller-managed
+test databases. Use only disposable databases because pytest resets their contents.
+The previous local `speis_test` default is treated as unset.
+
 New tests using the database should request the `settings` fixture directly or
 through a client so they start with a clean database.
 

@@ -29,7 +29,7 @@ jobs:
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          python3 tools/test_ci_scope.py
+          python3 -m unittest discover -s tools
           python3 tools/ci_scope.py >> "$GITHUB_OUTPUT"
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
