@@ -34,7 +34,41 @@ This starts Postgres on port 54329, runs the migrations, and starts the backend 
 mise run check
 ```
 
-This runs everything CI runs: type generation, Ruff, Pyright, Biome, `tsc`, the translation key check, pytest, and Vitest.
+This runs the full suite, including generated-file comparisons, lint and type checks,
+translations, pytest with real OCR, Vitest, the production build and its assertions.
+The comparisons leave your working files untouched.
+
+| Command | Use it for |
+| --- | --- |
+| `mise run check:frontend` | Frontend checks and build without PostgreSQL or Python packages |
+| `mise run check:backend` | Backend lint, types and all Python tests |
+| `mise run check:generated` | Compare the OpenAPI schema, TypeScript types and food icons |
+| `mise run test:changed` | Optional local feedback while editing Python |
+
+The first `test:changed` run trains Testmon on the whole suite. Later runs use
+`backend/.testmondata` to select tests. Testmon can miss changes to receipt images,
+JSON, YAML and other external inputs. Run `mise run check` before merging.
+New tests using the database should request the `settings` fixture directly or
+through a client so they start with a clean database.
+
+### Pull requests
+
+The required GitHub Actions job is `check`. A new push cancels older runs of the
+same PR. The job compares the merge commit with its first parent and runs the
+relevant checks on that merge result. All backend runs include OCR. The selector
+in `tools/ci_scope.py` runs everything for shared files, unknown paths or an
+unavailable comparison. Update its tests when adding cross-project dependencies.
+
+CI runs `pytest -m ocr` and `pytest -m 'not ocr'` concurrently on the same runner.
+The CI-only override in `compose/ci.yaml` puts PostgreSQL data on a 2 GiB
+`tmpfs` mount. Local development keeps its persistent Docker volume.
+Each process resets its own PostgreSQL database and writes to a separate pytest
+cache. Both must pass. Local runs use one pytest process by default.
+
+The workflow relies on `main` requiring an up-to-date PR and a passing `check`.
+It skips duplicate push runs after merges. If those protections are disabled,
+restore push checks on `main`. The full suite runs daily at 03:17 UTC and can
+also be started from the Actions tab with **Run workflow**.
 
 ## Regenerate the API types
 

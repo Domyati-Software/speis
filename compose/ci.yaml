@@ -1,0 +1,8 @@
+services:
+  db:
+    volumes:
+      # Replace only the data mount. Keep the initialization SQL from compose.yaml.
+      - type: tmpfs
+        target: /var/lib/postgresql/data
+        tmpfs:
+          size: 2147483648 # 2 GiB shared by both test databases
