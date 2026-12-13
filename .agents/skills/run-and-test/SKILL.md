@@ -36,13 +36,16 @@ verify that the full affected suite ran or run it explicitly.
 
 ## Run the application and browser tests
 
-Use `mise run dev` for the app. Open http://localhost:5173 and use Dev sign-in.
-Vite proxies API requests to port 8000. This starts migrations on the shared
-development database. Browser tests start their own servers.
+Run `mise run dev` and open the printed `DEV WEB` URL for Dev sign-in.
+Vite proxies API requests to the printed `DEV API` URL. The dev task runs
+migrations on the shared development database.
 
 Run `mise run e2e flow.spec.ts` for one Playwright spec or `mise run e2e` for all.
-If another checkout uses ports 8100 or 5174, choose two unused ports, for example
-`E2E_API_PORT=18122 E2E_WEB_PORT=15176 mise run e2e flow.spec.ts`.
+Both tasks reserve available ports automatically, even across worktrees.
+Use the combined tasks so the web server and API agree on the selected ports.
+Only pin ports when needed, for example `DEV_WEB_PORT=5173 mise run dev` for
+a registered Google redirect URI. If a pinned port is busy, unset the override
+and let the task choose. Leave other agents' servers running.
 
 Worktrees share the PostgreSQL container on port 54329. Let pytest and Playwright
 allocate and remove their own databases. Leave `TEST_DATABASE_URL` and

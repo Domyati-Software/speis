@@ -26,7 +26,12 @@ GOOGLE_CLIENT_SECRET=...
 mise run dev
 ```
 
-This starts Postgres on port 54329, runs the migrations, and starts the backend on port 8000 and Vite on http://localhost:5173. Vite forwards `/api` to the backend.
+Open the printed `DEV WEB` URL. The task starts PostgreSQL on port 54329,
+runs migrations and starts the API and Vite. It prefers ports 8000 and 5173
+and automatically picks free alternatives for concurrent worktrees. Vite
+forwards `/api` to the selected backend. Set `DEV_API_PORT` or `DEV_WEB_PORT`
+to require a particular port. For Google sign-in, the web port must match
+the registered redirect URI.
 
 ## Check
 
@@ -77,8 +82,9 @@ Worktrees share the Compose PostgreSQL container. Each local pytest session that
 uses the database and each `mise run e2e` invocation creates a separate
 `speis_test_<worktree>_<random id>` database and drops it on teardown, including
 after test failures. A forced kill can leave one behind. Running the development
-app still uses `speis`. For simultaneous Playwright runs, assign distinct
-`E2E_API_PORT` and `E2E_WEB_PORT` values.
+app still uses `speis`. Playwright also selects free ports automatically,
+starting at 8100 for the API and 5174 for the web server. Set `E2E_API_PORT`
+or `E2E_WEB_PORT` to pin either one. A busy pinned port fails immediately.
 
 Custom `TEST_DATABASE_URL` and `E2E_DATABASE_URL` values opt into caller-managed
 test databases. Use only disposable databases because pytest resets their contents.

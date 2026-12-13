@@ -103,18 +103,18 @@ depends = ["db", "install"]
 run = "uv run alembic upgrade head && uv run litestar speis sync-foods"
 
 [tasks.dev]
-description = "Backend on :8000 and Vite on :5173, Vite proxies /api"
-depends = ["dev:backend", "dev:frontend"]   # mise runs dependencies in parallel
+description = "Start the backend and Vite on available local ports"
+run = "python tools/ports.py DEV mise run dev:backend ::: dev:frontend"
 
 [tasks."dev:backend"]
 dir = "backend"
 depends = ["migrate"]
-run = "uv run litestar run --reload --port 8000"
+run = 'PUBLIC_URL="http://localhost:${DEV_WEB_PORT:-5173}" uv run litestar run --reload --port "${DEV_API_PORT:-8000}"'
 
 [tasks."dev:frontend"]
 dir = "frontend"
 depends = ["install"]
-run = "pnpm dev"
+run = 'SPEIS_API="http://localhost:${DEV_API_PORT:-8000}" pnpm dev --port "${DEV_WEB_PORT:-5173}" --strictPort'
 
 [tasks.gen-api]
 description = "Regenerate the TypeScript API types from the backend"
@@ -143,7 +143,7 @@ run = ["git diff --exit-code -- frontend/src/api", { task = "lint" }, { task = "
 
 `install` runs `uv sync --locked` and `pnpm install --frozen-lockfile`. `check` regenerates the types before it lints, so `tsc` never reads a half-written `schema.d.ts`. Postgres listens on port 54329 in development, so it does not collide with another local Postgres on 5432. Local test runs create disposable databases in that same container, with a worktree name and unique suffix.
 
-The Vite dev server proxies `/api` to `localhost:8000`. The browser then sees one origin in development as in production, so cookies and the origin check behave the same.
+The Vite dev server proxies `/api` to the selected local backend. The launcher reserves available ports for each dev or Playwright run, preferring 8000 and 5173 for development. The browser then sees one origin in development as in production, so cookies and the origin check behave the same.
 
 CI installs mise with `jdx/mise-action` and runs `mise run check` and `mise run build`. It then runs `pnpm check-build` in `frontend/` to verify the generated files.
 
@@ -962,7 +962,7 @@ GitHub Actions runs on every pull request:
 - Every command is tested twice in a row, and the second call must return `duplicate` and change nothing.
 - A migration test downgrades to the first migration, inserts a user, and upgrades, to prove the chain runs on an existing database.
 - Frontend unit tests cover `apply.ts` through the shared cases, the optimistic shopping effects and undo, the mapping from API shapes to view models, the unpack session, and the expiry chips.
-- One Playwright test (`mise run e2e`) runs the core loop against a real backend on its own disposable database, on ports 8100 and 5174 (`E2E_API_PORT` and `E2E_WEB_PORT` move them for a second checkout): dev sign-in, add Milch from the grid, see it on the use soon list, swipe and mark it eaten, find it on the shopping list, add it from the list chip on the add screen, undo, and add it offline and see it sync after reconnecting.
+- One Playwright test (`mise run e2e`) runs the core loop against a real backend on its own disposable database, on automatically selected ports (8100 and 5174 when available): dev sign-in, add Milch from the grid, see it on the use soon list, swipe and mark it eaten, find it on the shopping list, add it from the list chip on the add screen, undo, and add it offline and see it sync after reconnecting.
 - Two Playwright tests cover recipes and Do I have: write a recipe from the search, see 2 of 3 at home, list the missing one, cook it from the Cook tonight card and find the leftovers on Eat soon; then ask for a food in stock, one that ran out, and one nobody confirmed for 25 days, and open a kind of food.
 - Two Playwright tests drive the receipt scanner through Chromium's fake camera, which `e2e/camera.ts` feeds a drawn receipt on a dark table: the scanner outlines it, the shutter opens the corners, a corner moves with the arrow keys, and **Bon lesen** uploads one flat photo, which the server reads and names as no store's. Closing the scanner returns to the barcode camera.
 - A Playwright test picks the photo of a torn REWE receipt from the gallery, drags the four corners onto the receipt, and checks that the uploaded image is the tall receipt, not the 4:3 photo, and that the server reads its one line.
