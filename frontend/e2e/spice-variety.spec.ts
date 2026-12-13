@@ -23,7 +23,7 @@ test("a specific spice teaches the barcode and spices filter by category", async
   await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
 
   const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
-  await expect(list.getByRole("button", { name: /^Zimt / })).toBeVisible();
+  await expect(list.getByRole("button", { name: /^Zimt ~ / })).toBeVisible();
   await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
 
   // The second scan of the jar adds it as Zimt, without a question.
