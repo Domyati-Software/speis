@@ -1,9 +1,18 @@
-import { type FormEvent, type KeyboardEvent, useId, useMemo, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { variantChips } from "../add/variants";
 import { normalizeVariant, variantFrom } from "../data/apply";
-import { shoppingAddCommand, shoppingTarget } from "../data/commands";
+import { type ShoppingTarget, shoppingAddCommand, shoppingTarget } from "../data/commands";
 import { shoppingId } from "../data/map";
+import { countedUnits } from "../data/optimistic";
 import { useBarcodeLinks, useCommands, useFoods, useLoadFoods, useStock } from "../data/queries";
 import { Icon } from "./Icon";
 import {
@@ -16,6 +25,9 @@ import {
   suggestFoods,
 } from "./model";
 import { Tile, useLanguage, useName } from "./parts";
+import { ShoppingStockSheet } from "./ShoppingStockSheet";
+import { countLabel } from "./StockCard";
+import { matchingStockLots, type ShoppingStockCheck } from "./shoppingStockCheck";
 
 type Option =
   | { kind: "food"; food: FoodChoice; variant: string | null }
@@ -102,6 +114,10 @@ export function ShoppingAdd({
   }, [stock, links]);
   const chipsFor = (food: FoodChoice) =>
     variantChips(usedVariants.get(food.id) ?? [], food.variants);
+  const [pendingAdds, setPendingAdds] = useState<{ target: ShoppingTarget; quantity: number }[]>(
+    [],
+  );
+  const [check, setCheck] = useState<ShoppingStockCheck | null>(null);
   const [text, setText] = useState("");
   // The highlighted option by its key, so a list that reorders under it never moves the choice.
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -126,10 +142,14 @@ export function ShoppingAdd({
   if (suggestions.length > 0 && !exact) options.push({ kind: "text", text: query });
   const active = options.findIndex((option) => keyOf(option) === activeKey);
   const open = !hidden && options.length > 0;
-  const listed = new Map(
-    items.flatMap((item) =>
-      item.foodId ? [[shoppingId({ food_id: item.foodId, variant: item.variant }), item]] : [],
-    ),
+  const listed = useMemo(
+    () =>
+      new Map(
+        items.flatMap((item) =>
+          item.foodId ? [[shoppingId({ food_id: item.foodId, variant: item.variant }), item]] : [],
+        ),
+      ),
+    [items],
   );
 
   const clear = () => {
@@ -137,13 +157,39 @@ export function ShoppingAdd({
     setActiveKey(null);
     input.current?.focus();
   };
+  useEffect(() => {
+    const next = pendingAdds[0];
+    if (!next || check) return;
+    const { target, quantity } = next;
+    if ("food_id" in target) {
+      if (!stock || !foods) return;
+      const item = listed.get(shoppingId(target));
+      const food = foods.find((food) => food.id === target.food_id);
+      const variant = target.variant ?? null;
+      if (food && (!item || item.checked)) {
+        const lots = matchingStockLots(stock, food.id, variant);
+        if (lots.length > 0) {
+          input.current?.blur();
+          setCheck({ food, variant, quantity, lots });
+          setPendingAdds((queue) => queue.slice(1));
+          return;
+        }
+      }
+    }
+    send(shoppingAddCommand(target, quantity));
+    setPendingAdds((queue) => queue.slice(1));
+  }, [pendingAdds, check, foods, stock, listed, send]);
+
+  const add = (target: ShoppingTarget) =>
+    setPendingAdds((queue) => [...queue, { target, quantity }]);
+
   const pick = (option: Option) => {
     const target =
       option.kind === "food"
         ? { food_id: option.food.id, ...(option.variant ? { variant: option.variant } : {}) }
         : { text: option.text };
-    send(shoppingAddCommand(target, quantity));
     clear();
+    add(target);
   };
 
   /** What was typed is a food with exactly that name, or else a note. Before the catalog has
@@ -155,7 +201,7 @@ export function ShoppingAdd({
     if (!query) return;
     clear();
     const known = foods ?? (await loadFoods().catch(() => []));
-    send(shoppingAddCommand(shoppingTarget(query, known), quantity));
+    add(shoppingTarget(query, known));
   };
 
   const move = (step: number) => {
@@ -232,6 +278,11 @@ export function ShoppingAdd({
               option.kind === "food"
                 ? listed.get(shoppingId({ food_id: option.food.id, variant: option.variant }))
                 : undefined;
+            const lots =
+              option.kind === "food" && !item
+                ? matchingStockLots(stock ?? [], option.food.id, option.variant)
+                : [];
+            const inStock = lots.reduce((sum, lot) => sum + lot.units, 0);
             const chips =
               option.kind === "food" && option.variant === null
                 ? chipsFor(option.food).slice(0, 4)
@@ -265,6 +316,15 @@ export function ShoppingAdd({
                           <span className="ml-1 text-xs font-semibold text-ink-2">×{quantity}</span>
                         )}
                       </span>
+                      {lots[0] && (
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-1 text-xs font-bold ${inStock === 1 ? "bg-brand-soft text-brand-ink" : "bg-amber-fill text-amber-fill-ink"}`}
+                        >
+                          {t("shopping.stock.atHome", {
+                            amount: countLabel(t, { ...lots[0], units: inStock }) ?? inStock,
+                          })}
+                        </span>
+                      )}
                       {item && (
                         <span className="shrink-0 text-xs font-semibold text-ink-2">
                           {status(item)}
@@ -305,6 +365,21 @@ export function ShoppingAdd({
             );
           })}
       </div>
+      {check && (
+        <ShoppingStockSheet
+          householdId={householdId}
+          check={check}
+          alreadyListed={listed.get(shoppingId({ food_id: check.food.id }))}
+          otherUnits={(stock ?? []).reduce(
+            (sum, lot) =>
+              lot.foodId === check.food.id && !check.lots.some((match) => match.id === lot.id)
+                ? sum + countedUnits(lot.units, lot.level)
+                : sum,
+            0,
+          )}
+          onClose={() => setCheck(null)}
+        />
+      )}
     </div>
   );
 }

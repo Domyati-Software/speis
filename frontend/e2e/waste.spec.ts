@@ -78,9 +78,10 @@ test("household impact shows savings, waste trends, month selection, and calcula
   await page.getByRole("button", { name: /So wird gerechnet/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/Doppelkauf/)).toBeVisible();
   await expect(environment).toHaveCount(0);
   await expect(dialog.getByRole("checkbox")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Verstanden" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("Rund ums Ablaufdatum", { exact: true })).toBeVisible();
+  await expect(page.getByText("Eure Ersparnis", { exact: true })).toBeVisible();
 });

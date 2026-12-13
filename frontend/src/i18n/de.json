@@ -194,6 +194,31 @@
     "quantity": "Wie viele {{name}}",
     "remove": "Von der Liste",
     "removed": "„{{name}}“ von der Liste genommen",
+    "stock": {
+      "atHome": "{{amount}} zu Hause",
+      "last": "Ist {{name}} jetzt alle?",
+      "oneLeft": "Laut Speis hast du noch 1 zu Hause.",
+      "several": "Du hast noch {{count}} {{name}} zu Hause",
+      "review": "Prüfe vor dem Einkauf, wie viel noch da ist.",
+      "lots": "{{count}} Posten",
+      "allGone": "Alle aufgebraucht",
+      "still": "Noch da",
+      "gone": "Weg",
+      "more_one": "Einen weiteren Posten anzeigen",
+      "more_other": "{{count}} weitere Posten anzeigen",
+      "fewer": "Weniger anzeigen",
+      "off": "Nachkaufen aus",
+      "setMin": "+ Minimum setzen",
+      "keep": "Immer mindestens",
+      "keepPieces": "Immer mindestens (Stück)",
+      "ranOut": "Ja, ist alle",
+      "buyMore": "Nein, noch da — mehr kaufen",
+      "enough": "Doch nicht, 1 reicht",
+      "add": "Aktualisieren & auf die Liste",
+      "skip": "Aktualisieren — nicht kaufen",
+      "saved": "Geld gespart! {{name}} übersprungen",
+      "removed": "{{count}} {{name}} aufgebraucht, auf die Liste gesetzt"
+    },
     "trip": {
       "start": "Ich bin einkaufen",
       "startHint": "Die anderen bekommen Bescheid und können noch was dazuschreiben.",
@@ -745,12 +770,12 @@
       "rangeMonth": "Monat",
       "range3m": "3M",
       "rangeYear": "Jahr",
-      "rescuedKicker": "Rund ums Ablaufdatum",
+      "rescuedKicker": "Eure Ersparnis",
       "howCalculated": "So wird gerechnet",
       "saved": "Warenwert",
-      "rescuedItems_one": "{{count}} Artikel rund ums Ablaufdatum gegessen oder eingefroren",
-      "rescuedItems_other": "{{count}} Artikel rund ums Ablaufdatum gegessen oder eingefroren",
-      "emptyHero": "Hier seht ihr, was ihr rund ums Ablaufdatum gegessen oder eingefroren habt.",
+      "rescuedItems_one": "{{count}} Artikel gerettet oder nicht doppelt gekauft",
+      "rescuedItems_other": "{{count}} Artikel gerettet oder nicht doppelt gekauft",
+      "emptyHero": "Hier seht ihr, was ihr spart, wenn ihr Lebensmittel rechtzeitig esst, einfriert oder nicht doppelt kauft.",
       "usageTitle": "Was aus eurem Essen wurde",
       "usageHeadline": "{{pct}} % gegessen oder eingefroren",
       "trendTitle": "Gerettet vs. weggeworfen",
@@ -759,10 +784,11 @@
       "biggestSaves": "Größte Rettungen",
       "savedEaten": "Gegessen",
       "savedFrozen": "Eingefroren",
+      "savedAvoided": "Doppelkauf vermieden",
       "exactTag": "eBon",
       "estTag": "~ca.",
       "recapKicker": "{{month}}-Rückblick",
-      "recapTitle": "Rund ums Ablaufdatum gegessen oder eingefroren im Wert von {{money}}",
+      "recapTitle": "{{money}} gespart durch rechtzeitiges Aufbrauchen oder vermiedene Doppelkäufe",
       "recapDismiss": "Rückblick ausblenden",
       "settingsSummary": "Warenwert {{money}}",
       "settingsLink": "Eure Bilanz & Weggeworfen",
@@ -770,6 +796,8 @@
       "sheetIntro": "Ein ~ kennzeichnet Schätzwerte.",
       "rule1Title": "Welche Lebensmittel zählen?",
       "rule1Body": "Speis zählt Lebensmittel, die ihr ab drei Tagen vor dem Ablaufdatum als gegessen oder eingefroren erfasst habt.",
+      "duplicateTitle": "Was zählt als vermiedener Doppelkauf?",
+      "duplicateBody": "Wenn ihr etwas von der Liste lasst, weil ihr noch genug zu Hause habt, zählt der Preis als Ersparnis. Speis zählt jede Sorte nur einmal pro Tag.",
       "rule2Title": "Woher kommen die Preise?",
       "rule2Body": "Speis nutzt den Bonpreis, wenn er vorliegt. Sonst schätzt Speis den Wert anhand früherer Einkäufe oder Referenzpreise.",
       "sheetClose": "Verstanden"
@@ -829,6 +857,16 @@
           "b2Body": "Packung kurz vor die Kamera halten, fertig. Ohne Auslöser.",
           "b3Title": "Ein Tipp für Frisches",
           "b3Body": "Obst, Brot und Reste liegen direkt in deinen Favoriten bereit."
+        },
+        "shopping": {
+          "title": "Einkaufen mit Blick in den Vorrat",
+          "body": "Schon beim Tippen zeigt dir eure gemeinsame Liste, was noch zu Hause ist.",
+          "b1Title": "Aufgebraucht? Ein Tipp genügt.",
+          "b1Body": "Die letzte Packung ist leer? Nimm sie aus dem Vorrat und setz sie gleichzeitig auf die Liste.",
+          "b2Title": "Doppelkäufe rechtzeitig erkennen",
+          "b2Body": "Noch eine Reserve im Vorrat? Speis warnt dich vor dem Doppelkauf. So sparst du bei jedem Einkauf bares Geld.",
+          "b3Title": "Grundvorrat automatisch auffüllen",
+          "b3Body": "Leg einen Mindestbestand für Milch oder Eier fest. Wird es knapp, setzt Speis Nachschub auf die Liste."
         }
       },
       "home": {
@@ -1107,7 +1145,7 @@
     "hero": {
       "title": "Deine Vorräte",
       "accent": "immer im Blick.",
-      "subtitle": "Speis liest deine Kassenbons, erinnert dich an Lebensmittel, die bald ablaufen, und teilt die Einkaufsliste mit deinem Haushalt.",
+      "subtitle": "Speis liest deine Kassenbons und erinnert dich ans Aufbrauchen. Eure gemeinsame Einkaufsliste weiß, was ihr noch zu Hause habt.",
       "ctaPrimary": "Kostenlos starten",
       "ctaSecondary": "So geht’s",
       "previewTitle": "Bald essen",
@@ -1125,8 +1163,8 @@
       "card1Body": "Fotografiere den Kassenbon oder leite den digitalen Bon weiter. Speis erkennt die Lebensmittel.",
       "card2Title": "Rechtzeitig aufbrauchen",
       "card2Body": "Sieh auf einen Blick, was im Kühlschrank, im Gefrierfach und im Vorrat zuerst aufgebraucht werden sollte.",
-      "card3Title": "Gemeinsam einkaufen",
-      "card3Body": "Was zur Neige geht, kommt auf eure Liste. Im Laden seht ihr, wer schon was besorgt."
+      "card3Title": "Eine Liste, die euren Vorrat kennt",
+      "card3Body": "Speis warnt vor Doppelkäufen. Was leer ist, streicht ihr aus dem Vorrat. Im Laden teilt ihr die Liste live auf."
     },
     "ocr": {
       "title": "Vom Bon in den Vorrat.",
@@ -1149,8 +1187,8 @@
       "storesLabel": "Unterstützte Geschäfte"
     },
     "shopping": {
-      "title": "Eine Liste für alle.",
-      "body": "Wenn etwas knapp wird, landet es auf eurer gemeinsamen Einkaufsliste.",
+      "title": "Eine Einkaufsliste, die euren Vorrat kennt.",
+      "body": "Ihr setzt Hafermilch auf die Liste? Speis prüft zuerst Kühlschrank und Vorrat. Ist die letzte Packung leer, streicht ihr sie mit einem Tipp aus dem Vorrat. Ist noch eine da, spart ihr euch den Kauf. Legt einen Mindestbestand fest und Speis setzt Nachschub automatisch auf die Liste.",
       "liveTitle": "Schon im Laden?",
       "liveBody": "Tippe auf „Ich bin einkaufen“. Alle zu Hause können noch etwas ergänzen. Mit „Hol ich“ teilt ihr die Liste auf und vermeidet doppelte Einkäufe.",
       "mockStatus": "Maya ist einkaufen, seit 17:42",
@@ -1159,7 +1197,9 @@
       "mockItem2": "Sauerteigbrot",
       "mockClaim2": "Noch offen",
       "mockItem3": "Frisches Basilikum",
-      "mockClaim3": "Gerade ergänzt"
+      "mockClaim3": "Gerade ergänzt",
+      "mockAtHome": "Noch 1 Hafermilch im Vorrat",
+      "mockSaved": "Nicht gekauft · ~1,79 € gespart"
     },
     "cta": {
       "title": "Weniger wegwerfen. Weniger tippen.",

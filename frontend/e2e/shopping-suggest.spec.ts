@@ -1,5 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
-import { signIn } from "./support";
+import { day, foodId, fridge, sendCommands, signIn } from "./support";
+
+function quantity(page: Page, name: string) {
+  return page.getByRole("group", { name: `Wie viele ${name}`, exact: true }).getByRole("status");
+}
 
 async function openShopping(page: Page) {
   await signIn(page);
@@ -7,8 +11,7 @@ async function openShopping(page: Page) {
   return {
     field: page.getByRole("combobox", { name: "Etwas hinzufügen" }),
     suggestions: page.getByRole("listbox", { name: "Vorschläge" }),
-    // An entry's name is its label, then the initial of whoever added it.
-    entry: (label: string) => page.getByRole("checkbox", { name: new RegExp(`^${label}( \\S)?$`) }),
+    entry: (name: string) => page.getByRole("checkbox", { name, exact: true }),
   };
 }
 
@@ -33,19 +36,18 @@ test("the shopping list suggests foods while typing", async ({ page }) => {
   await field.press("Escape");
   await expect(suggestions).toBeHidden();
   await field.fill("milch");
-  // A name that starts with the text comes first, then one with a word that does.
   await expect(suggestions.getByRole("option").nth(0)).toHaveAccessibleName("Milch");
-  await expect(suggestions.getByRole("option").nth(1)).toHaveAccessibleName("H-Milch");
+  await expect(suggestions.getByRole("option").nth(1)).toHaveAccessibleName("Milchreis");
 
   // With the keyboard: the arrow picks a suggestion, Enter adds it.
   await field.press("ArrowDown");
   await field.press("ArrowDown");
-  await expect(suggestions.getByRole("option", { name: /H-Milch/ })).toHaveAttribute(
+  await expect(suggestions.getByRole("option", { name: /Milchreis/ })).toHaveAttribute(
     "aria-selected",
     "true",
   );
   await field.press("Enter");
-  await expect(entry("H-Milch")).toBeVisible();
+  await expect(entry("Milchreis")).toBeVisible();
 
   // ArrowUp from nothing goes to the last option, ArrowDown wraps to the first, and + adds the
   // highlighted one too.
@@ -54,12 +56,12 @@ test("the shopping list suggests foods while typing", async ({ page }) => {
   await expect(suggestions.getByRole("option").last()).toHaveAttribute("aria-selected", "true");
   await field.press("ArrowDown");
   await field.press("ArrowDown");
-  await expect(suggestions.getByRole("option", { name: /^H-Milch/ })).toHaveAttribute(
+  await expect(suggestions.getByRole("option", { name: /^Milchreis/ })).toHaveAttribute(
     "aria-selected",
     "true",
   );
   await page.getByRole("button", { name: "Zur Liste hinzufügen" }).click();
-  await expect(entry("H-Milch×2")).toBeVisible();
+  await expect(quantity(page, "Milchreis")).toHaveText("2");
   await expect(entry("Milch")).toBeHidden();
   await expect(field).toBeFocused();
 
@@ -74,20 +76,20 @@ test("the shopping list suggests foods while typing", async ({ page }) => {
 });
 
 test("a number in front or behind says how many to buy", async ({ page }) => {
-  const { field, suggestions, entry } = await openShopping(page);
+  const { field, suggestions } = await openShopping(page);
 
   await field.fill("2x zwieb");
   await expect(suggestions.getByRole("option", { name: /^Zwiebeln×2/ })).toBeVisible();
   await suggestions.getByRole("option", { name: /^Zwiebeln/ }).click();
-  await expect(entry("Zwiebeln×2")).toBeVisible();
+  await expect(quantity(page, "Zwiebeln")).toHaveText("2");
 
   await field.fill("Eier 3x");
   await field.press("Enter");
-  await expect(entry("Eier×3")).toBeVisible();
+  await expect(quantity(page, "Eier")).toHaveText("3");
 
   await field.fill("2 Zwiebeln");
   await field.press("Enter");
-  await expect(entry("Zwiebeln×4")).toBeVisible();
+  await expect(quantity(page, "Zwiebeln")).toHaveText("4");
 });
 
 test("a food in the basket goes back on the list with a tap", async ({ page }) => {
@@ -114,7 +116,8 @@ test("a food in the basket goes back on the list with a tap", async ({ page }) =
     name: /Zwiebeln.*Im Korb · zurück auf die Liste/,
   });
   await option.click();
-  await expect(entry("Zwiebeln×2")).not.toBeChecked();
+  await expect(quantity(page, "Zwiebeln")).toHaveText("2");
+  await expect(entry("Zwiebeln")).not.toBeChecked();
 });
 
 test.describe("on a phone", () => {
@@ -133,4 +136,130 @@ test.describe("on a phone", () => {
     await expect(entry("Eier")).toBeVisible();
     await expect(field).toBeFocused();
   });
+});
+
+async function withCream(page: Page, lots: number[]) {
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Sahne");
+  const location_id = await fridge(page, id);
+  await sendCommands(page, id, [
+    ...lots.map((units, index) => ({
+      type: "add",
+      food_id,
+      location_id,
+      expires_on: day(10 + index),
+      date_kind: "best_before",
+      units,
+      unit_price_cents: 159,
+    })),
+  ]);
+  await page.goto(`/h/${id}/shopping`);
+  const field = page.getByRole("combobox", { name: "Etwas hinzufügen" });
+  await field.fill("Sahne");
+  const count = lots.reduce((total, units) => total + units, 0);
+  const suggestion = page.getByRole("option", { name: `Sahne ${count} zu Hause` });
+  await expect(suggestion).toBeVisible();
+  return { id, field, suggestion, dialog: page.getByRole("dialog") };
+}
+
+test("cancelling leaves the last unit alone, running out restocks once, undo restores it", async ({
+  page,
+}) => {
+  const { field, suggestion, dialog } = await withCream(page, [1]);
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/commands")) sent.push(request.postData() ?? "");
+  });
+  await suggestion.click();
+  await expect(dialog).toBeVisible();
+  if (process.env.E2E_SHOTS)
+    await page.screenshot({ animations: "disabled", path: `${process.env.E2E_SHOTS}/last.png` });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(sent).toHaveLength(0);
+  await field.fill("Sahne");
+  await field.press("Enter");
+  await dialog.getByRole("button", { name: "Ja, ist alle" }).click();
+  await expect(quantity(page, "Sahne")).toHaveText("1");
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(page.getByRole("checkbox", { name: "Sahne" })).toHaveCount(0);
+  await field.fill("Sahne");
+  await expect(suggestion).toBeVisible();
+});
+
+test("setting a minimum tops up once and undo turns it off again", async ({ page }) => {
+  const { field, suggestion, dialog } = await withCream(page, [1]);
+  await suggestion.click();
+  await dialog.getByRole("button", { name: "Eins weniger im Haus" }).click();
+  await dialog.getByRole("button", { name: "Doch nicht, 1 reicht" }).click();
+  await expect(page.getByText(/Geld gespart! Sahne/)).toBeVisible();
+  await field.fill("Sahne");
+  await suggestion.click();
+  const enable = dialog.getByRole("button", { name: /Minimum setzen/ });
+  await enable.click();
+  await dialog.getByRole("button", { name: /mehr kaufen/ }).click();
+  await expect(quantity(page, "Sahne")).toHaveText("1");
+  await field.fill("Sahne");
+  await expect(page.getByRole("option", { name: /Sahne.*Steht drauf/ })).toBeVisible();
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await field.fill("Sahne");
+  await suggestion.click();
+  await expect(enable).toBeVisible();
+});
+
+test("checking dated lots and skipping a purchase updates stock and shows the saving", async ({
+  page,
+}) => {
+  const { id, field, suggestion, dialog } = await withCream(page, [1, 2, 1, 1, 1]);
+  await suggestion.click();
+  const gone = dialog.getByRole("button", { name: "Weg", exact: true });
+  await expect(gone).toHaveCount(3);
+  if (process.env.E2E_SHOTS)
+    await page.screenshot({ animations: "disabled", path: `${process.env.E2E_SHOTS}/lots.png` });
+  await dialog.getByRole("button", { name: "Einen weiteren Posten anzeigen" }).click();
+  await expect(gone).toHaveCount(4);
+  await dialog.getByRole("button", { name: "Weniger anzeigen" }).click();
+  await gone.first().click();
+  await dialog.getByRole("button", { name: "Eins weniger", exact: true }).click();
+  const response = page.waitForResponse((r) => r.url().endsWith("/commands"));
+  await dialog.getByRole("button", { name: /nicht kaufen/ }).click();
+  await expect(page.getByText(/Geld gespart! Sahne/)).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Sahne" })).toHaveCount(0);
+  await response;
+  await field.fill("Sahne");
+  await expect(page.getByRole("option", { name: "Sahne 4 zu Hause" })).toBeVisible();
+  await page.goto(`/h/${id}/waste`);
+  await expect(
+    page.getByRole("link", { name: /Sahne.*Doppelkauf vermieden.*1,59\s€.*eBon/ }),
+  ).toBeVisible();
+});
+
+test("skipping a second carton shows savings in Settings even before using any food", async ({
+  page,
+}) => {
+  const { id, suggestion, dialog } = await withCream(page, [1]);
+  await suggestion.click();
+  const saved = page.waitForResponse((r) => r.url().endsWith("/commands"));
+  await dialog.getByRole("button", { name: "Doch nicht, 1 reicht" }).click();
+  await saved;
+  await page.goto(`/h/${id}/settings`);
+  await expect(page.getByText(/Warenwert .*1,59/)).toBeVisible();
+  await page.getByRole("link", { name: "Eure Bilanz & Weggeworfen" }).click();
+  await expect(
+    page.getByRole("img", { name: "0 gegessen, 0 eingefroren, 0 weggeworfen" }),
+  ).toBeVisible();
+});
+
+test("marking all gone clears even the collapsed lots and buys one replacement", async ({
+  page,
+}) => {
+  const { id, suggestion, dialog } = await withCream(page, [1, 2, 1, 1, 1]);
+  await suggestion.click();
+  await dialog.getByRole("button", { name: "Alle aufgebraucht" }).click();
+  const updated = page.waitForResponse((r) => r.url().endsWith("/commands"));
+  await dialog.getByRole("button", { name: "Aktualisieren & auf die Liste" }).click();
+  await updated;
+  await expect(quantity(page, "Sahne")).toHaveText("1");
+  const stock = await page.request.get(`/api/households/${id}/stock`);
+  expect(await stock.json()).toMatchObject({ lots: [], shopping: [{ quantity: 1 }] });
 });

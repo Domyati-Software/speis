@@ -256,6 +256,7 @@ const TOUR: Record<TourStep, { icon: IconName; stores: readonly Store[] }> = {
   photo: { icon: "camera", stores: PHOTO_STORES },
   pdf: { icon: "receipt", stores: RECEIPT_STORES },
   scan: { icon: "scan", stores: [] },
+  shopping: { icon: "basket", stores: [] },
 };
 
 type BenefitRow = { icon: IconName; title: string; body: string };
@@ -398,7 +399,6 @@ function PhotoReceiptPreview() {
   );
 }
 
-/** Steps 2 to 4: why Speis beats manual pantry trackers, starting with paper receipt photos. */
 export function Tour({
   step,
   progress,
@@ -489,6 +489,27 @@ export function Tour({
               icon: "plus",
               title: t("flows.welcome.tour.scan.b3Title"),
               body: t("flows.welcome.tour.scan.b3Body"),
+            },
+          ]}
+        />
+      )}
+      {step === "shopping" && (
+        <BenefitList
+          rows={[
+            {
+              icon: "check",
+              title: t("flows.welcome.tour.shopping.b1Title"),
+              body: t("flows.welcome.tour.shopping.b1Body"),
+            },
+            {
+              icon: "fridgeCheck",
+              title: t("flows.welcome.tour.shopping.b2Title"),
+              body: t("flows.welcome.tour.shopping.b2Body"),
+            },
+            {
+              icon: "basket",
+              title: t("flows.welcome.tour.shopping.b3Title"),
+              body: t("flows.welcome.tour.shopping.b3Body"),
             },
           ]}
         />

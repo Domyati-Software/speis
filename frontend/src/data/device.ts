@@ -58,8 +58,7 @@ export function rememberCelebratedMilestone(householdId: string, milestone: numb
   }
 }
 
-/** The tour's pages, showing why Speis takes seconds instead of manual entry. */
-export const TOUR_STEPS = ["photo", "pdf", "scan"] as const;
+export const TOUR_STEPS = ["photo", "pdf", "scan", "shopping"] as const;
 export type TourStep = (typeof TOUR_STEPS)[number];
 
 export const WELCOME_STEPS = ["household", ...TOUR_STEPS, "home", "notify"] as const;

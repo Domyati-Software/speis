@@ -65,7 +65,7 @@ function HouseholdSettings() {
         )}
       </div>
 
-      {stats && total > 0 && (
+      {stats && (total > 0 || (impact?.savedCents ?? 0) > 0) && (
         <Link
           to="/h/$householdId/waste"
           params={{ householdId }}
@@ -81,24 +81,28 @@ function HouseholdSettings() {
               })}
             </span>
           )}
-          <span
-            className={
-              impact && impact.savedCents > 0
-                ? "text-sm font-bold text-[#e2ece3]"
-                : "text-[22px] font-extrabold leading-[1.2]"
-            }
-          >
-            {t("household.stats", {
-              eaten: stats.eaten,
-              frozen: stats.frozen,
-              discarded: stats.discarded,
-            })}
-          </span>
-          <div aria-hidden="true" className="flex h-2.5 gap-[3px]">
-            <span className="rounded-[5px] bg-[#9fd3b4]" style={{ flex: stats.eaten }} />
-            <span className="rounded-[5px] bg-[#a9c9e6]" style={{ flex: stats.frozen }} />
-            <span className="rounded-[5px] bg-[#e8a99f]" style={{ flex: stats.discarded }} />
-          </div>
+          {total > 0 && (
+            <>
+              <span
+                className={
+                  impact && impact.savedCents > 0
+                    ? "text-sm font-bold text-[#e2ece3]"
+                    : "text-[22px] font-extrabold leading-[1.2]"
+                }
+              >
+                {t("household.stats", {
+                  eaten: stats.eaten,
+                  frozen: stats.frozen,
+                  discarded: stats.discarded,
+                })}
+              </span>
+              <div aria-hidden="true" className="flex h-2.5 gap-[3px]">
+                <span className="rounded-[5px] bg-[#9fd3b4]" style={{ flex: stats.eaten }} />
+                <span className="rounded-[5px] bg-[#a9c9e6]" style={{ flex: stats.frozen }} />
+                <span className="rounded-[5px] bg-[#e8a99f]" style={{ flex: stats.discarded }} />
+              </div>
+            </>
+          )}
           {household.lastMonthDiscarded > stats.discarded && (
             <span className="text-sm font-semibold text-[#e2ece3]">
               {t("household.fewerThrown", {

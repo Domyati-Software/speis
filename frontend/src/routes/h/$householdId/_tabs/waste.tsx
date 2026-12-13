@@ -22,6 +22,12 @@ export const Route = createFileRoute("/h/$householdId/_tabs/waste")({
 
 type ImpactRange = "month" | "3m" | "year";
 
+const SAVE_LABELS = {
+  use_up: "flows.impact.savedEaten",
+  freeze: "flows.impact.savedFrozen",
+  avoid_duplicate: "flows.impact.savedAvoided",
+} as const;
+
 const COLORS = { eaten: "var(--brand-ink)", frozen: "#8db5d9", thrownAway: "#e0907f" };
 
 /** Months, oldest first, in which fewer things were thrown away than the month before. */
@@ -293,11 +299,7 @@ function ImpactPage() {
                     food={food(save.food_id)}
                     variant={save.variant}
                     units={save.units}
-                    detail={`${formatDate(localDate(save.occurred_at), language, "short")} · ${
-                      save.kind === "freeze"
-                        ? t("flows.impact.savedFrozen")
-                        : t("flows.impact.savedEaten")
-                    }`}
+                    detail={`${formatDate(localDate(save.occurred_at), language, "short")} · ${t(SAVE_LABELS[save.kind])}`}
                     aside={
                       <span className="shrink-0 text-right">
                         <span className="block whitespace-nowrap text-sm font-extrabold tabular-nums text-brand-ink">
@@ -407,7 +409,7 @@ function ImpactPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="impact-method-title"
-            className="relative z-10 flex w-full max-w-md flex-col gap-3.5 rounded-[26px] bg-card p-5 shadow-xl"
+            className="relative z-10 flex max-h-full w-full max-w-md flex-col gap-3.5 overflow-y-auto rounded-[26px] bg-card p-5 shadow-xl"
           >
             <div>
               <h2 id="impact-method-title" className="m-0 text-lg font-extrabold">
@@ -421,6 +423,7 @@ function ImpactPage() {
               {(
                 [
                   ["rule1Title", "rule1Body"],
+                  ["duplicateTitle", "duplicateBody"],
                   ["rule2Title", "rule2Body"],
                 ] as const
               ).map(([titleKey, bodyKey]) => (
