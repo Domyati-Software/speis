@@ -31,6 +31,56 @@ def test_opposing_column_slopes_keep_amounts_on_their_own_rows() -> None:
     ]
 
 
+def test_nearby_wide_boxes_outweigh_distant_header_slope() -> None:
+    words = [
+        Word("Store Header One", x=770, y=380, height=34, width=320, slope=0.21),
+        Word("Header Address 45", x=770, y=405, height=34, width=260, slope=0.21),
+        Word("36041 Fulda", x=770, y=430, height=30, width=160, slope=0.21),
+        Word("Tel.: 0661/2500570", x=770, y=455, height=36, width=230, slope=0.21),
+        Word("50% Ausverkauf", x=646, y=553, height=34, width=192, slope=0.23),
+        Word("Summe", x=546, y=620, height=35, width=80, slope=0.26),
+        Word("5,55 EUR", x=967, y=683, height=35, width=110, slope=0.15),
+        Word("Visa", x=538, y=650, height=36, width=72, slope=0.24),
+        Word("5,55 EUR", x=967, y=710, height=35, width=110, slope=0.13),
+    ]
+    assert [text(row) for row in lines(words)][-2:] == [
+        "Summe  5,55 EUR",
+        "Visa  5,55 EUR",
+    ]
+
+
+def test_sparse_close_read_pads_horizontally_without_upscaling_large_print(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen_sizes: list[tuple[int, int]] = []
+
+    def fake_ocr(crop: Image.Image) -> photo.Read:
+        seen_sizes.append(crop.size)
+        return photo.Read(
+            [
+                ("Volvic", [(50, 100), (150, 100), (150, 136), (50, 136)]),
+                ("Summe", [(50, 150), (150, 150), (150, 186), (50, 186)]),
+                ("5,55 EUR", [(400, 150), (500, 150), (500, 186), (400, 186)]),
+            ],
+            0.99,
+        )
+
+    monkeypatch.setattr(photo, "ocr", fake_ocr)
+    image = Image.new("RGB", (1500, 2000))
+    initial = photo.Read(
+        [
+            ("50% Ausverkauf", [(540, 500), (740, 500), (740, 536), (540, 536)]),
+            ("5,55 EUR", [(940, 650), (1055, 650), (1055, 686), (940, 686)]),
+        ],
+        0.95,
+    )
+    recovered = photo.close_read(image, initial)
+    assert len(recovered.boxes) == 3
+    assert seen_sizes == [(731, 402)]
+    xs = [x for _, box in recovered.boxes for x, _ in box]
+    assert min(xs) < 540
+
+
 def test_touching_decimal_boxes_on_a_slanted_row_form_one_amount() -> None:
     words = [
         Word("Nudeln", x=60, y=54, height=22, slope=0.4, width=72),

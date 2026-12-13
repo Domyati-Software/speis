@@ -169,3 +169,26 @@ def test_short_trailing_noise_reconciles(suffix: str) -> None:
 def test_trailing_noise_cannot_hide_an_invoice_or_an_extra_column(text: str) -> None:
     with pytest.raises(NotAReceipt):
         parse_generic(text)
+
+
+@pytest.mark.parametrize("tax", [" *8", "*8"])
+def test_mixed_decimal_marks_and_starred_digit_tax_code_reconcile(tax: str) -> None:
+    text = f"EUR\nVolvic 8,10 8\n50% Ausverkauf -4,05\nPfand 1.50{tax}\nSumme 5,55 EUR"
+    assert [(line.name, line.units) for line in parse_generic(text).lines] == [("VOLVIC", 1)]
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("5,55", "5,54"))
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace(f"1.50{tax}", "1.508"))
+
+
+def test_unsigned_inline_discounts_reconcile_without_accepting_mismatched_rates() -> None:
+    text = "EUR\nVolvic 8,10 B\n50% Ausverkauf 4,05\nPfand 1.50*8\nSumme 5,55 EUR"
+    assert [(line.name, line.units) for line in parse_generic(text).lines] == [("VOLVIC", 1)]
+
+    coupon = "EUR\nMilch 2,00 A\nCoupon 0,50\nSumme 1,50 EUR"
+    assert [(line.name, line.units) for line in parse_generic(coupon).lines] == [("MILCH", 1)]
+
+    with pytest.raises(NotAReceipt):
+        parse_generic("EUR\nVolvic 8,10 B\n50% Ausverkauf 3,00\nPfand 1,50 B\nSumme 6,60 EUR")
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("5,55", "5,54"))

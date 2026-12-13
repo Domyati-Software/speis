@@ -134,23 +134,29 @@ def close_read(image: Image.Image, read: Read) -> Read:
     height = median(box_word(text, box).height for text, box in read.boxes)
     # Few boxes on a narrow strip: the header is torn or painted off, and so may be rows.
     sparse = len(read.boxes) < 10
-    if max(xs) - min(xs) > image.width / 3 or (height >= SMALL_PRINT and not sparse):
+    span = max(xs) - min(xs)
+    narrow = span <= image.width / 3
+    if span > image.width / (2 if sparse else 3) or (height >= SMALL_PRINT and not sparse):
         return read
     margin = max(1, min(ceil(height / 2), 50))
-    left = max(0, floor(min(xs)) - margin)
-    right = min(image.width, ceil(max(xs)) + margin)
+    scale = 2 if narrow else 1
+    side_pad = margin if narrow else ceil(3 * height)
+    left = max(0, floor(min(xs)) - side_pad)
+    right = min(image.width, ceil(max(xs)) + side_pad)
     top = max(0, floor(min(ys)) - (ceil(3 * height) if sparse else margin))
-    bottom = min(image.height, ceil(max(ys)) + margin)
-    step = DETECT_EDGE // 2 - 2 * margin
+    bottom = min(image.height, ceil(max(ys)) + side_pad)
+    step = DETECT_EDGE // scale - 2 * margin
     boxes = []
     for start in range(top, bottom, step):
         end = min(start + step, bottom)
         band_top = max(top, start - margin)
         band_bottom = min(bottom, end + margin)
         band = image.crop((left, band_top, right, band_bottom))
-        close = ocr(band.resize((band.width * 2, band.height * 2), Image.Resampling.BILINEAR))
+        if scale > 1:
+            band = band.resize((band.width * scale, band.height * scale), Image.Resampling.BILINEAR)
+        close = ocr(band)
         for text, box in close.boxes:
-            box = [(float(x) / 2 + left, float(y) / 2 + band_top) for x, y in box]
+            box = [(float(x) / scale + left, float(y) / scale + band_top) for x, y in box]
             if start <= box_word(text, box).y < end:
                 boxes.append((text, box))
     return Read(boxes, read.score) if len(boxes) > len(read.boxes) else read
@@ -249,7 +255,9 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
         levels = []
         for word, at in zip(words, baseline, strict=True):
             nearby = nsmallest(5, wide, key=lambda i: abs(baseline[i] - at))
-            local = median(words[i].slope for i in nearby)
+            local = _weighted_median(
+                (words[i].slope, 1.0 / max(abs(baseline[i] - at), word.height, 1.0)) for i in nearby
+            )
             levels.append(word.y - local * (word.x - middle))
 
     found: list[list[Word]] = []
@@ -262,6 +270,17 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
             found.append([word])
             first_level = level
     return [sorted(line, key=lambda word: word.x) for line in found]
+
+
+def _weighted_median(values: Iterable[tuple[float, float]]) -> float:
+    ordered = sorted(values)
+    half = sum(weight for _, weight in ordered) / 2
+    seen = 0.0
+    for value, weight in ordered:
+        seen += weight
+        if seen >= half:
+            return value
+    return ordered[-1][0]
 
 
 _DECIMAL_HEAD = re.compile(r"-?\d+[,.]")
