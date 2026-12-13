@@ -17,7 +17,7 @@ from io import BytesIO
 from pathlib import Path
 
 import msgspec
-from PIL import ImageDraw
+from PIL import Image, ImageDraw
 
 from speis.receipts import photo
 from speis.receipts.lines import NotAReceipt
@@ -38,7 +38,7 @@ def blanked_pages(receipt: Path) -> list[bytes]:
         image, read = photo.upright_image(path.read_bytes())
         draw = ImageDraw.Draw(image)
         if i == 0:
-            _paint_above(draw, image.width, read, first_row)
+            _paint_above(draw, image, read, first_row)
         for text, box in read.boxes:
             if STORE.search(text):
                 # The box's own corners, so a tilted word does not take the rows beside it along.
@@ -49,8 +49,10 @@ def blanked_pages(receipt: Path) -> list[bytes]:
     return pages
 
 
-def _paint_above(draw: ImageDraw.ImageDraw, width: int, read: photo.Read, name: str) -> None:
-    """White above the first item's row, or above the row over it when that row is its price,
+def _paint_above(
+    draw: ImageDraw.ImageDraw, image: Image.Image, read: photo.Read, name: str
+) -> None:
+    """Mask above the first item's row, or above the row over it when that row is its price,
     printed a line above the name."""
     words = [photo.box_word(text, box) for text, box in read.boxes]
     corners = {id(word): box for word, (_, box) in zip(words, read.boxes, strict=True)}
@@ -67,7 +69,23 @@ def _paint_above(draw: ImageDraw.ImageDraw, width: int, read: photo.Read, name: 
         header = max(y - first.slope * x for word in rows[n - 1] for x, y in corners[id(word)][2:])
         if header + 8 <= top:
             left = header + 4
-    draw.polygon([(0, 0), (width, 0), (width, left + first.slope * width), (0, left)], fill="white")
+    row = rows[n]
+    span = max(1, int(row[-1].x - row[0].x) // 16)
+    samples = [
+        px
+        for x in range(int(row[0].x), int(row[-1].x) + 1, span)
+        if 0 <= (y := int(left + first.slope * x + first.height)) < image.height
+        and isinstance(px := image.getpixel((x, y)), tuple)
+    ]
+    paper = tuple(int(sorted(c)[len(c) // 2]) for c in zip(*samples, strict=True))
+    fill: str | tuple[int, ...] = paper if paper and max(paper) < 180 else "white"
+    draw.polygon(
+        [(0, 0), (image.width, 0), (image.width, left + first.slope * image.width), (0, left)],
+        fill=fill,
+    )
+    for header_row in rows[:n]:
+        for word in header_row:
+            draw.polygon([(float(x), float(y)) for x, y in corners[id(word)]], fill=fill, width=4)
 
 
 def main(out: Path) -> None:
