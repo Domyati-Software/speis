@@ -356,8 +356,9 @@ describe("parseInviteCode and isOnShoppingList", () => {
     expect(isOnShoppingList(items, "butter")).toBe(false);
   });
 
-  it("ranks prefix and active-language matches first in searchFoods", () => {
+  it("ranks a whole name and a whole word before longer prefixes", () => {
     const foods = [
+      { names: { de: "Milchreis", en: "Rice pudding" } },
       { names: { de: "Buttermilch", en: "Buttermilk" } },
       { names: { de: "H-Milch", en: "UHT milk" } },
       { names: { de: "Milch", en: "Milk" } },
@@ -365,6 +366,7 @@ describe("parseInviteCode and isOnShoppingList", () => {
     expect(searchFoods(foods, "milch", "de").map((f) => f.names.de)).toEqual([
       "Milch",
       "H-Milch",
+      "Milchreis",
       "Buttermilch",
     ]);
   });

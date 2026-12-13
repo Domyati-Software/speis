@@ -8,6 +8,7 @@
     "save": "Save"
   },
   "tabs": {
+    "unpack": "Add or scan",
     "label": "Main",
     "eatSoon": "Eat soon",
     "inventory": "Inventory",
@@ -175,6 +176,8 @@
     "useBy": "Use by"
   },
   "shopping": {
+    "emptyTitle": "Your list is empty",
+    "autoEntry": "{{name}} added automatically",
     "title": "Shopping",
     "openCount_one": "{{count}} to buy",
     "openCount_other": "{{count}} to buy",
@@ -185,7 +188,7 @@
     "addText": "Add “{{name}}” as written",
     "onList": "On the list · +{{more}}",
     "inBasket": "In the basket · back on the list",
-    "empty": "The list is empty. Things that run out land here by themselves.",
+    "empty": "Add what you need above. When you run out of a staple, it appears here automatically.",
     "toBuy": "To buy · {{count}}",
     "basket": "In the basket · {{count}}",
     "unpackHint": "Goes into stock when you unpack",
@@ -539,15 +542,16 @@
     "go": "Continue"
   },
   "firstRun": {
-    "title": "Fill your first 10",
-    "body": "Start with what's already in your fridge & pantry — 2 minutes now keeps good food out of the bin.",
-    "photoTitle": "Receipt photo or eBon",
-    "photoBody": "Snap a paper receipt or upload an eBon — adds the whole trip in seconds.",
-    "scanTitle": "Scan fridge & pantry",
-    "scanBody": "Open the door and scan barcodes of what's sitting in front.",
-    "typeTitle": "Or just type it",
-    "typeBody": "No barcode? Search or tap milk, bread, veggies or leftovers.",
-    "button": "Start adding",
+    "shortcuts": "More ways to add food",
+    "title": "Your first 10 items",
+    "body": "Add a few things from your fridge or pantry. Speis will show you what to use first.",
+    "photoTitle": "Scan a receipt",
+    "photoBody": "Add groceries from a photo or screenshot.",
+    "scanTitle": "Scan a barcode",
+    "scanBody": "Point your camera at the barcode on a package.",
+    "typeTitle": "Find a food",
+    "typeBody": "Search by name for fruit, bread or other foods.",
+    "button": "Add food",
     "goal": {
       "label": "Kitchen starter",
       "title": "Make “Do I have?” work for you",

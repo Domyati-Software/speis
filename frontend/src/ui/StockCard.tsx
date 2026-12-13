@@ -32,8 +32,8 @@ const ACTIONS: { action: StockAction | "move"; icon: IconName; className: string
   { action: "open", icon: "opened", className: "bg-act-opened" },
 ];
 
-const ACTION_WIDTH = 56;
-const OPEN_X = -ACTION_WIDTH * ACTIONS.length;
+// Keep a 44px close button visible when the actions slide out.
+const CLOSE_WIDTH = 44;
 
 export function commandFor(
   action: StockAction,
@@ -123,9 +123,7 @@ export function StockMeta({ item }: { item: StockItem }) {
   return (
     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-ink-2">
       {kind && <span className="font-bold">{kind}</span>}
-      <span className="whitespace-nowrap rounded-full bg-chip px-2 py-0.5 font-bold text-chip-ink">
-        {item.location.name}
-      </span>
+      <span className="max-w-full break-words font-bold text-ink-2">{item.location.name}</span>
       {item.counted ? (
         <span className="font-extrabold text-ink">{countLabel(t, item)}</span>
       ) : (
@@ -166,18 +164,33 @@ export function SwipeCard({
   const name = useLotName()(item, item.variant);
   const hold = useLongPress(onMove);
   const [dragX, setDragX] = useState<number | null>(null);
-  const gesture = useRef<{ x: number; y: number; base: number; dragging: boolean } | null>(null);
+  const gesture = useRef<{
+    x: number;
+    y: number;
+    base: number;
+    limit: number;
+    dragging: boolean;
+  } | null>(null);
   const dragged = useRef(false);
-  const x = dragX ?? (open ? OPEN_X : 0);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const x = dragX === null && open ? `calc(${CLOSE_WIDTH}px - 100%)` : `${dragX ?? 0}px`;
+  const handleEscape = (event: React.KeyboardEvent) => {
+    if (open && event.key === "Escape") {
+      onOpenChange(false);
+      toggle.current?.focus();
+    }
+  };
 
-  const down = (event: PointerEvent) => {
+  const down = (event: PointerEvent<HTMLElement>) => {
     hold.onPointerDown(event);
     if (event.button !== 0) return;
     dragged.current = false;
+    const limit = CLOSE_WIDTH - event.currentTarget.clientWidth;
     gesture.current = {
       x: event.clientX,
       y: event.clientY,
-      base: open ? OPEN_X : 0,
+      limit,
+      base: open ? limit : 0,
       dragging: false,
     };
   };
@@ -197,20 +210,74 @@ export function SwipeCard({
       dragged.current = true;
       event.currentTarget.setPointerCapture(event.pointerId);
     }
-    setDragX(Math.min(0, Math.max(OPEN_X - 24, g.base + dx)));
+    setDragX(Math.min(0, Math.max(g.limit, g.base + dx)));
   };
   const up = () => {
     hold.onPointerUp();
     const g = gesture.current;
     gesture.current = null;
     if (!g?.dragging || dragX === null) return;
-    onOpenChange(dragX < (g.base === 0 ? -72 : OPEN_X + 72));
+    onOpenChange(dragX < (g.base === 0 ? -72 : g.base + 72));
     setDragX(null);
   };
 
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-track">
-      <div className="absolute inset-y-0 right-0 flex" aria-hidden={!open} inert={!open}>
+    <div className="food-row relative overflow-hidden">
+      <div
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        onPointerLeave={hold.onPointerLeave}
+        className={`relative z-10 flex h-full min-h-[72px] touch-pan-y ${HOLDABLE} items-center bg-card ${dragX === null ? "transition-transform duration-[180ms] ease-out" : ""}`}
+        style={{ transform: `translateX(${x})` }}
+      >
+        <Link
+          to="/h/$householdId/food/$foodId"
+          params={{ householdId, foodId: item.foodId }}
+          draggable={false}
+          tabIndex={open ? -1 : undefined}
+          onContextMenu={hold.onContextMenu}
+          onClickCapture={hold.onClickCapture}
+          onClick={(event) => {
+            if (dragged.current || open) {
+              event.preventDefault();
+              if (open && !dragged.current) onOpenChange(false);
+            }
+          }}
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl py-2.5 pl-3 focus-visible:-outline-offset-3 sm:gap-3 text-ink no-underline"
+        >
+          <Tile short={item.short} icon={item.icon} tile={item.tile} homemade={item.homemade} />
+          <span className="min-w-0 flex-1">
+            <span className="block line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
+              {name}
+              {showsTimes(item) && (
+                <span className="ml-1 text-sm text-brand-ink"> ×{item.units}</span>
+              )}
+            </span>
+            <StockMeta item={item} />
+          </span>
+          <ExpiryStack item={item} />
+        </Link>
+        <button
+          type="button"
+          aria-label={t("actions.more", { name })}
+          aria-expanded={open}
+          ref={toggle}
+          style={{ width: CLOSE_WIDTH }}
+          onKeyDown={handleEscape}
+          onClick={() => onOpenChange(!open)}
+          className="flex aspect-square shrink-0 items-center justify-center rounded-xl text-ink-2 hover:bg-chip focus-visible:-outline-offset-4"
+        >
+          <Icon name={open ? "close" : "more"} size={20} strokeWidth={open ? 2 : 3} />
+        </button>
+      </div>
+      <div
+        className="absolute inset-y-0 right-0 grid grid-cols-5 bg-card"
+        style={{ left: CLOSE_WIDTH }}
+        aria-hidden={!open}
+        inert={!open}
+      >
         {ACTIONS.map(({ action, icon, className }) => {
           const disabled =
             (action === "freeze" && (!canFreeze || item.location.kind === "freezer")) ||
@@ -222,62 +289,14 @@ export function SwipeCard({
               type="button"
               disabled={disabled}
               onClick={() => (action === "move" ? onMove?.() : onAction(action))}
-              style={{ width: ACTION_WIDTH }}
-              className={`flex flex-col items-center justify-center gap-1 px-0.5 text-center text-[11px] font-bold leading-[1.1] text-white break-words hyphens-auto transition-opacity duration-150 disabled:opacity-45 ${className}`}
+              onKeyDown={handleEscape}
+              className={`flex min-w-0 flex-col items-center justify-center gap-1 text-center text-[11px] font-bold leading-tight text-white [overflow-wrap:anywhere] hyphens-auto transition-opacity duration-150 enabled:hover:opacity-85 focus-visible:-outline-offset-4 focus-visible:outline-white disabled:opacity-45 sm:text-xs ${className}`}
             >
               <Icon name={icon} size={20} />
-              {t(`actions.${action}`)}
+              <span className="w-full">{t(`actions.${action}`)}</span>
             </button>
           );
         })}
-      </div>
-      <div
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={up}
-        onPointerLeave={hold.onPointerLeave}
-        className={`relative flex min-h-[64px] touch-pan-y ${HOLDABLE} items-center rounded-2xl bg-card ${dragX === null ? "transition-transform duration-[180ms] ease-out" : ""} ${x < 0 ? "shadow-[4px_0_12px_rgba(30,38,33,.12)]" : ""}`}
-        style={{ transform: `translateX(${x}px)` }}
-      >
-        <Link
-          to="/h/$householdId/food/$foodId"
-          params={{ householdId, foodId: item.foodId }}
-          draggable={false}
-          onContextMenu={hold.onContextMenu}
-          onClickCapture={hold.onClickCapture}
-          onClick={(event) => {
-            if (dragged.current || open) {
-              event.preventDefault();
-              if (open && !dragged.current) onOpenChange(false);
-            }
-          }}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-2.5 pl-3 text-ink no-underline"
-        >
-          <Tile
-            short={item.short}
-            icon={item.icon}
-            tile={item.tile}
-            homemade={item.homemade}
-            count={showsTimes(item) ? item.units : undefined}
-          />
-          <span className="min-w-0 flex-1">
-            <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
-              {name}
-            </span>
-            <StockMeta item={item} />
-          </span>
-          <ExpiryStack item={item} />
-        </Link>
-        <button
-          type="button"
-          aria-label={t("actions.more", { name })}
-          aria-expanded={open}
-          onClick={() => onOpenChange(!open)}
-          className="flex h-11 w-9 shrink-0 items-center justify-center rounded-xl text-ink-2"
-        >
-          <Icon name="more" size={20} strokeWidth={3} />
-        </button>
       </div>
     </div>
   );

@@ -23,6 +23,8 @@ test("a package a remembered code added as the wrong food is fixed from its row"
     timeout: 20_000,
   });
 
+  // Stop the looping camera fixture from scanning another package while correcting this one.
+  await page.getByRole("button", { name: "Barcode", exact: true }).click();
   await list.getByRole("button", { name: "Nicht Milch?" }).click();
   const search = page.getByRole("dialog", { name: "Was ist …3931?" });
   await search.getByRole("searchbox").fill("Joghurt");

@@ -3,11 +3,12 @@ import {
   createFileRoute,
   Link,
   useCanGoBack,
+  useLocation,
   useNavigate,
   useRouter,
 } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CameraBlocked } from "../../../add/CameraBlocked";
 import { DraftForm, useExpiryLine, VariantMissing } from "../../../add/DraftForm";
@@ -74,6 +75,13 @@ import {
 } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { useToast } from "../../../ui/toast";
+
+// Keep camera shortcuts in navigation state so opening a shared URL never requests the camera.
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    addMode?: "photo" | "barcode" | "search";
+  }
+}
 
 /** `receipt` opens a receipt that arrived by email; `basket` pre-loads checked shopping items. */
 type AddSearch = { receipt?: string; basket?: boolean };
@@ -166,14 +174,26 @@ function Unpack() {
 
   const [state, setState] = useState(initialUnpack);
   const stateRef = useRef(initialUnpack);
-  const [overlay, setOverlay] = useState<Overlay | null>(null);
+  const mode = useLocation({ select: (location) => location.state.addMode });
+  const [overlay, setOverlay] = useState<Overlay | null>(
+    mode === "photo" ? { kind: "scan" } : null,
+  );
   /** The receipt being read, so the page says it is busy: OCR of a photo takes seconds. */
   const [importing, setImporting] = useState<Importing | null>(null);
   // The camera stays off until someone asks to scan: most adds come from the grid or a receipt.
-  const [scanning, setScanning] = useState(false);
+  const [scanning, setScanning] = useState(mode === "barcode");
   // What is typed in the search field on the empty sheet, which searches in place.
   const [searching, setSearching] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
+  // Consume the shortcut before useOverlay copies the history entry. Reloads and
+  // forward navigation must not request the camera a second time.
+  useLayoutEffect(() => {
+    if (!mode) return;
+    const next = { ...window.history.state };
+    delete next.addMode;
+    window.history.replaceState(next, "");
+    if (mode === "search") searchInput.current?.focus();
+  }, [mode]);
   const latestImport = useRef(0);
   const stagedBasket = useRef(false);
   const [flash, setFlash] = useState(0);
@@ -187,7 +207,8 @@ function Unpack() {
   const search = overlay?.kind === "search" ? overlay : null;
   const dating = overlay?.kind === "date";
   /** A receipt list or the receipt scanner in place of the camera: it pauses and nothing reads. */
-  const covered = review !== null || overlay?.kind === "scan";
+  const scanningReceipt = overlay?.kind === "scan";
+  const covered = review !== null || scanningReceipt;
   const modalOpen = overlay !== null || state.sheet.kind === "unknown";
   const newProduct =
     state.sheet.kind === "unknown"
@@ -621,9 +642,12 @@ function Unpack() {
   }
 
   return (
-    <div className="fixed inset-0 mx-auto flex max-w-md flex-col overflow-hidden bg-cam text-white">
+    <div className="unpack-page overflow-hidden bg-cam text-white">
       {waiting.length > 0 && !draft && (
-        <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3">
+        <div
+          inert={scanningReceipt}
+          className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3"
+        >
           <WaitingReceipts
             householdId={householdId}
             onReview={(receipt) => void openWaiting(receipt.id)}
@@ -631,6 +655,7 @@ function Unpack() {
         </div>
       )}
       <div
+        inert={scanningReceipt}
         className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${!scanning ? "h-[calc(84px+env(safe-area-inset-top))]" : draft ? "h-[min(350px,44dvh)]" : "h-[min(290px,38dvh)]"}`}
       >
         {scanning && (
@@ -652,6 +677,11 @@ function Unpack() {
           >
             <Icon name="close" size={22} />
           </button>
+          {!scanning && state.session.length === 0 && (
+            <h1 className="app-display absolute inset-x-14 text-center text-2xl">
+              {t("tabs.unpack")}
+            </h1>
+          )}
           <button
             type="button"
             onClick={() => setOverlay({ kind: "session" })}
@@ -687,6 +717,7 @@ function Unpack() {
       </div>
 
       <section
+        inert={scanningReceipt}
         aria-label={draft ? t("add.sheetLabel") : t("flows.add.scanned")}
         className="relative -mt-2 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-canvas text-ink"
       >
@@ -777,7 +808,9 @@ function Unpack() {
             ) : (
               <>
                 {live.length === 0 && (
-                  <p className="m-0 text-[15px] font-semibold text-ink-2">{t("add.emptyHint")}</p>
+                  <p className="m-0 text-[15px] font-semibold text-ink-2 [@media(max-height:36rem)]:hidden">
+                    {t("add.emptyHint")}
+                  </p>
                 )}
                 <InlineFoodSearch
                   householdId={householdId}
@@ -887,7 +920,7 @@ function Unpack() {
           onCreate={(name) => setOverlay({ kind: "new", barcode: null, name, units: 1 })}
         />
       )}
-      {overlay?.kind === "scan" && (
+      {scanningReceipt && (
         <ReceiptScanner
           onPhoto={importScan}
           onFiles={importImages}
@@ -1165,10 +1198,14 @@ function UnpackList({
                   tile={entry.food.tile}
                   size="md"
                   homemade={entry.food.homemade}
-                  count={entry.units}
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-bold">{foodName}</span>
+                  <span className="flex items-center gap-1 font-extrabold">
+                    <span className="truncate">{foodName}</span>
+                    {entry.units > 1 && (
+                      <span className="text-sm text-brand-ink">×{entry.units}</span>
+                    )}
+                  </span>
                   <span className="mt-0.5 flex min-w-0 gap-1 text-xs font-semibold text-ink-2">
                     <span className="min-w-0 truncate">{meta}</span>
                     {/* Read after the details, as on the other rows; shown first, so it fits. */}
@@ -1353,7 +1390,7 @@ function ReceiptDock({
           {photo(`${DOCK_QUIET} min-h-14 flex-col gap-0.5 text-[13px]`)}
         </div>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div className="receipt-options flex flex-col gap-2">
           {mailPrompt && (
             <Link
               to="/h/$householdId/settings"
@@ -1369,7 +1406,7 @@ function ReceiptDock({
             </Link>
           )}
           {pdf(`${DOCK_PRIMARY} min-h-14 text-[17px]`, t("add.receipt.import"))}
-          <div className="flex justify-center py-1">
+          <div className="flex justify-center py-1 [@media(max-height:36rem)]:hidden">
             <ReceiptStores />
           </div>
           <div className="grid grid-cols-2 gap-2">

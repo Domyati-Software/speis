@@ -42,6 +42,6 @@ test("a scanned package can be removed directly from the list", async ({ page })
   await expect(page.getByText("Milch entfernt")).toBeVisible();
   await expect(page.getByRole("button", { name: "0 hinzugefügt" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Schließen" }).click();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
   await expect(page.getByText("Milch", { exact: true })).toBeHidden();
 });

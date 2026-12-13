@@ -175,7 +175,7 @@ export function ExpiryStack({ item }: { item: DatedItem }) {
   return (
     <span className="flex shrink-0 flex-col items-end gap-[3px]">
       {badge.caption && (
-        <span className="max-w-[104px] text-right text-[11px] font-semibold leading-tight text-ink-2">
+        <span className="max-w-[104px] text-right text-xs font-semibold leading-tight text-ink-2">
           {badge.caption}
         </span>
       )}
@@ -212,10 +212,50 @@ export function AvatarStack({ members }: { members: readonly MemberRef[] }) {
   );
 }
 
+/** Empty sections use the same illustrations as the food catalog. */
+export function EmptyState({
+  icon,
+  title,
+  body,
+  children,
+}: {
+  icon: "basket" | "book";
+  title: string;
+  body: string;
+  children?: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col items-center gap-3 rounded-3xl border border-line bg-card px-5 py-10 text-center sm:py-16">
+      <div aria-hidden="true" className="mb-3 flex items-center">
+        <span
+          data-tile="amber"
+          className="flex size-14 -rotate-12 items-center justify-center rounded-2xl bg-[var(--tb)] text-[var(--tf)]"
+        >
+          <FoodIcon name={icon === "book" ? "carrot" : "bread-loaf"} />
+        </span>
+        <span className="z-10 -mx-1 -mt-2 flex size-[72px] items-center justify-center rounded-[20px] bg-brand-soft text-brand-ink ring-4 ring-card">
+          <Icon name={icon} size={38} strokeWidth={1.7} />
+        </span>
+        <span
+          data-tile="red"
+          className="flex size-14 rotate-12 items-center justify-center rounded-2xl bg-[var(--tb)] text-[var(--tf)]"
+        >
+          <FoodIcon name={icon === "book" ? "tomato" : "apple"} />
+        </span>
+      </div>
+      <h2 className="app-display text-2xl text-brand-ink sm:text-3xl">{title}</h2>
+      <p className="max-w-sm text-base font-semibold leading-relaxed text-ink-2">{body}</p>
+      {children}
+    </section>
+  );
+}
+
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="mx-1 flex items-baseline justify-between text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-      <h2 className="m-0 flex items-center gap-1.5 text-[13px] font-extrabold">{children}</h2>
+    <div className="mx-0.5 flex items-center justify-between gap-2 text-ink-3">
+      <h2 className="m-0 flex min-w-0 items-center gap-1.5 text-base font-extrabold text-ink sm:text-lg">
+        {children}
+      </h2>
       {aside && <span className="normal-case tracking-normal">{aside}</span>}
     </div>
   );
@@ -284,7 +324,7 @@ export function SkeletonList({ count = 4 }: { count?: number }) {
 
 export function PageTitle({ children }: { children: ReactNode }) {
   return (
-    <h1 className="m-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.01em]">{children}</h1>
+    <h1 className="app-display min-w-0 text-[28px] text-brand-ink sm:text-[38px]">{children}</h1>
   );
 }
 
