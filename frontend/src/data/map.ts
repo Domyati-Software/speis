@@ -442,6 +442,7 @@ export function toShopping(
     const baseName = food ? food.names[language] || food.names.de : (entry.text ?? "");
     return {
       id: shoppingId(entry),
+      entryId: entry.id,
       name: food ? lotName(baseName, food, variant) : baseName,
       foodId: entry.food_id,
       variant,
@@ -450,6 +451,7 @@ export function toShopping(
       source: entry.auto ? "auto" : "manual",
       addedBy: memberRef(household, entry.added_by),
       checked: entry.checked_at !== null,
+      checkedBy: memberRef(household, entry.checked_by),
       claimedBy: memberOf(household, entry.claimed_by),
     };
   });

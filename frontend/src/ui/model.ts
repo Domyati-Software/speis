@@ -169,7 +169,10 @@ export type RememberedLink = LinkKey & {
 };
 
 export type ShoppingItem = {
+  /** Stable food/variant or text key for the list. */
   id: string;
+  /** Command that created this specific entry. */
+  entryId: string;
   name: string;
   foodId: string | null;
   /** The flavor or variety to buy, such as "Erdbeere" or "Zimt". */
@@ -181,6 +184,7 @@ export type ShoppingItem = {
   checked: boolean;
   /** Who said they will get it on a shopping trip. Never set for an entry in the basket. */
   claimedBy: Member | null;
+  checkedBy: MemberRef | null;
 };
 
 /** A member at the store. */

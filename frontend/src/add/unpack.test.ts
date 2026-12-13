@@ -64,6 +64,8 @@ function listed(
     addedBy: null,
     checked: false,
     claimedBy: null,
+    checkedBy: null,
+    entryId: name,
   };
 }
 

@@ -332,11 +332,13 @@ describe("parseInviteCode and isOnShoppingList", () => {
         variant: null,
         text: null,
         name: "Milk",
+        entryId: "milk-order",
         units: 1,
         checked: true,
         source: "manual",
         addedBy: null,
         claimedBy: null,
+        checkedBy: null,
       },
       {
         id: "2",
@@ -344,11 +346,13 @@ describe("parseInviteCode and isOnShoppingList", () => {
         variant: null,
         text: null,
         name: "Eggs",
+        entryId: "eggs-order",
         units: 1,
         checked: false,
         source: "manual",
         addedBy: null,
         claimedBy: null,
+        checkedBy: null,
       },
     ];
     expect(isOnShoppingList(items, "milk")).toBe(false);
