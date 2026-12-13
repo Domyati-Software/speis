@@ -170,10 +170,46 @@ export function useToday(): IsoDate {
   return todayIso();
 }
 
-export function ExpiryStack({ item }: { item: DatedItem }) {
+export function ExpiryStack({
+  item,
+  layout = "detail",
+}: {
+  item: DatedItem;
+  layout?: "detail" | "card" | "inline";
+}) {
+  const { t, i18n } = useTranslation();
   const badge = useBadge()(item);
+  // Keep the abbreviation together with its duration. Past dates retain their full caption.
+  if (
+    layout !== "detail" &&
+    i18n.language === "de" &&
+    item.dateKind === "best_before" &&
+    item.expiresOn &&
+    !item.estimated &&
+    !badge.check
+  ) {
+    return (
+      <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+        <span
+          aria-hidden="true"
+          title={t("badge.bestBeforeLong")}
+          className="text-xs font-semibold text-ink-2"
+        >
+          {t("badge.bestBeforeShort")}
+        </span>
+        <span className="sr-only">{t("badge.bestBeforeLong")}</span>
+        <Pill badge={badge} />
+      </span>
+    );
+  }
   return (
-    <span className="flex shrink-0 flex-col items-end gap-[3px]">
+    <span
+      className={
+        layout === "inline"
+          ? "flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5"
+          : "flex shrink-0 flex-col items-end gap-[3px]"
+      }
+    >
       {badge.caption && (
         <span className="max-w-[104px] text-right text-xs font-semibold leading-tight text-ink-2">
           {badge.caption}

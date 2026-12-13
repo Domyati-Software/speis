@@ -506,6 +506,8 @@
     "monthsAgo_other": "{{count}} months ago"
   },
   "badge": {
+    "bestBeforeShort": "best before",
+    "bestBeforeLong": "best before",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
     "weeks_one": "{{count}} week",

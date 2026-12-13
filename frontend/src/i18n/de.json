@@ -506,6 +506,8 @@
     "monthsAgo_other": "vor {{count}} Monaten"
   },
   "badge": {
+    "bestBeforeShort": "MHD",
+    "bestBeforeLong": "mindestens haltbar bis",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
     "weeks_one": "{{count}} Woche",

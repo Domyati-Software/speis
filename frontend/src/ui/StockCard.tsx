@@ -8,7 +8,7 @@ import { useFoods, useHousehold, useShopping, useStock } from "../data/queries";
 import type { Command } from "../data/speis";
 import { Icon, type IconName } from "./Icon";
 import { HOLDABLE, SLOP, useLongPress } from "./longPress";
-import { isOnShoppingList, type Location, relativeDay, type StockItem } from "./model";
+import { isOnShoppingList, type Location, lotName, relativeDay, type StockItem } from "./model";
 import {
   Avatar,
   ExpiryStack,
@@ -17,6 +17,7 @@ import {
   useLanguage,
   useLotKind,
   useLotName,
+  useName,
   useToday,
 } from "./parts";
 import { useUndoable } from "./toast";
@@ -121,7 +122,7 @@ export function StockMeta({ item }: { item: StockItem }) {
   const today = useToday();
   const kind = useLotKind()(item, item.variant);
   return (
-    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-ink-2">
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-ink-2">
       {kind && <span className="font-bold">{kind}</span>}
       <span className="max-w-full break-words font-bold text-ink-2">{item.location.name}</span>
       {item.counted ? (
@@ -161,7 +162,10 @@ export function SwipeCard({
   canFreeze?: boolean;
 }) {
   const { t } = useTranslation();
-  const name = useLotName()(item, item.variant);
+  const food = useName()(item.names);
+  const name = lotName(food, item, item.variant);
+  // For foods such as spices the variety already is the name.
+  const variety = item.needsVariant ? null : item.variant;
   const hold = useLongPress(onMove);
   const [dragX, setDragX] = useState<number | null>(null);
   const gesture = useRef<{
@@ -171,7 +175,6 @@ export function SwipeCard({
     limit: number;
     dragging: boolean;
   } | null>(null);
-  const dragged = useRef(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const x = dragX === null && open ? `calc(${CLOSE_WIDTH}px - 100%)` : `${dragX ?? 0}px`;
   const handleEscape = (event: React.KeyboardEvent) => {
@@ -184,7 +187,6 @@ export function SwipeCard({
   const down = (event: PointerEvent<HTMLElement>) => {
     hold.onPointerDown(event);
     if (event.button !== 0) return;
-    dragged.current = false;
     const limit = CLOSE_WIDTH - event.currentTarget.clientWidth;
     gesture.current = {
       x: event.clientX,
@@ -207,17 +209,17 @@ export function SwipeCard({
       }
       if (Math.abs(dx) < SLOP) return;
       g.dragging = true;
-      dragged.current = true;
+      // Capture on the sliding panel so releasing a swipe cannot click the link or toggle.
       event.currentTarget.setPointerCapture(event.pointerId);
     }
     setDragX(Math.min(0, Math.max(g.limit, g.base + dx)));
   };
-  const up = () => {
+  const up = (event: PointerEvent) => {
     hold.onPointerUp();
     const g = gesture.current;
     gesture.current = null;
     if (!g?.dragging || dragX === null) return;
-    onOpenChange(dragX < (g.base === 0 ? -72 : g.base + 72));
+    if (event.type === "pointerup") onOpenChange(dragX < (g.base === 0 ? -72 : g.base + 72));
     setDragX(null);
   };
 
@@ -240,24 +242,40 @@ export function SwipeCard({
           onContextMenu={hold.onContextMenu}
           onClickCapture={hold.onClickCapture}
           onClick={(event) => {
-            if (dragged.current || open) {
-              event.preventDefault();
-              if (open && !dragged.current) onOpenChange(false);
-            }
+            if (!open) return;
+            event.preventDefault();
+            onOpenChange(false);
           }}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl py-2.5 pl-3 focus-visible:-outline-offset-3 sm:gap-3 text-ink no-underline"
+          className={`flex min-w-0 flex-1 items-center gap-x-2 rounded-2xl py-2.5 pl-3 text-ink no-underline focus-visible:-outline-offset-3 sm:gap-x-3 ${variety ? "flex-wrap gap-y-1.5" : ""}`}
         >
           <Tile short={item.short} icon={item.icon} tile={item.tile} homemade={item.homemade} />
           <span className="min-w-0 flex-1">
-            <span className="block line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
-              {name}
+            <span className="flex items-baseline gap-1 font-extrabold">
+              <span className="line-clamp-2 min-w-0 break-words hyphens-auto text-base leading-snug">
+                {variety ? food : name}
+              </span>
               {showsTimes(item) && (
-                <span className="ml-1 text-sm text-brand-ink"> ×{item.units}</span>
+                <span className="shrink-0 text-sm text-brand-ink">×{item.units}</span>
               )}
             </span>
-            <StockMeta item={item} />
+            {variety ? (
+              <span className="line-clamp-2 break-words text-sm font-semibold">{variety}</span>
+            ) : (
+              <span className="mt-1 block">
+                <StockMeta item={item} />
+              </span>
+            )}
           </span>
-          <ExpiryStack item={item} />
+          {variety ? (
+            <span className="flex basis-full items-center justify-between gap-2">
+              <span className="min-w-0 max-w-[55%]">
+                <StockMeta item={item} />
+              </span>
+              <ExpiryStack item={item} layout="inline" />
+            </span>
+          ) : (
+            <ExpiryStack item={item} layout="card" />
+          )}
         </Link>
         <button
           type="button"
@@ -273,7 +291,7 @@ export function SwipeCard({
         </button>
       </div>
       <div
-        className="absolute inset-y-0 right-0 grid grid-cols-5 bg-card"
+        className="absolute inset-y-0 right-0 grid grid-flow-col auto-cols-fr bg-card"
         style={{ left: CLOSE_WIDTH }}
         aria-hidden={!open}
         inert={!open}
