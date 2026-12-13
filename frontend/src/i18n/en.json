@@ -237,7 +237,7 @@
       "skip": "Update — don't buy",
       "savedAmount": "Nice save! {{price}} saved — skipped {{name}}",
       "saved": "Nice save! Skipped {{name}}",
-      "removed": "{{count}} {{name}} used up, added to list"
+      "removed": "{{count}} {{name}} removed from stock, added to list"
     },
     "trip": {
       "start": "I'm shopping",

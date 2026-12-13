@@ -237,7 +237,7 @@
       "skip": "Aktualisieren — nicht kaufen",
       "savedAmount": "Geld gespart! {{name}} übersprungen · {{price}}",
       "saved": "Geld gespart! {{name}} übersprungen",
-      "removed": "{{count}} {{name}} aufgebraucht, auf die Liste gesetzt"
+      "removed": "{{count}} {{name}} aus dem Vorrat entfernt, auf die Liste gesetzt"
     },
     "trip": {
       "start": "Ich bin einkaufen",

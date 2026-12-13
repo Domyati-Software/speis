@@ -222,6 +222,7 @@ test("checking dated lots and skipping a purchase updates stock and shows the sa
   await expect(gone).toHaveCount(4);
   await dialog.getByRole("button", { name: "Weniger anzeigen" }).click();
   await gone.first().click();
+  await dialog.getByRole("button", { name: /Weg.*geworfen/ }).click();
   await expect(remaining).toHaveText("5");
   await dialog.getByRole("button", { name: "Eins weniger", exact: true }).click();
   await expect(remaining).toHaveText("4");
@@ -230,7 +231,10 @@ test("checking dated lots and skipping a purchase updates stock and shows the sa
   await dialog.getByRole("button", { name: /nicht kaufen/ }).click();
   await expect(page.getByText(/Geld gespart! Sahne/)).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Sahne" })).toHaveCount(0);
-  await response;
+  expect((await response).request().postDataJSON().slice(0, 2)).toMatchObject([
+    { type: "discard", units: 1 },
+    { type: "gone", units: 1 },
+  ]);
   await expect(page.getByText(/Geld gespart! Sahne.*1,59\s€/)).toBeVisible();
   if (process.env.E2E_SHOTS)
     await page.screenshot({ animations: "disabled", path: `${process.env.E2E_SHOTS}/saved.png` });
@@ -256,6 +260,56 @@ test("skipping a second carton shows savings in Settings even before using any f
   await expect(
     page.getByRole("img", { name: "0 gegessen, 0 eingefroren, 0 weggeworfen" }),
   ).toBeVisible();
+});
+
+test("shopping can split three missing items and undo both outcomes and the purchase", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 338, height: 648 });
+  const { id, suggestion, dialog } = await withCream(page, [3, 6]);
+  await suggestion.click();
+  const minus = dialog.getByRole("button", { name: "Eins weniger", exact: true }).nth(1);
+  const split = dialog.getByRole("button", { name: "Aufteilen" });
+  await minus.click();
+  await expect(split).toBeHidden();
+  await expect(dialog.getByRole("button", { name: "Weiß nicht" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await minus.click();
+  await minus.click();
+  await split.click();
+  const eaten = dialog.getByRole("group", { name: "Gegessen" });
+  const discarded = dialog.getByRole("group", { name: /Weg.*geworfen/ });
+  await expect(eaten.getByText("2")).toBeVisible();
+  await expect(discarded.getByText("1")).toBeInViewport();
+  await discarded.getByRole("button", { name: "Eins mehr" }).click();
+  await expect(eaten.getByText("1")).toBeVisible();
+  await eaten.getByRole("button", { name: "Eins mehr" }).click();
+  if (process.env.E2E_SHOTS)
+    await page.screenshot({
+      animations: "disabled",
+      path: `${process.env.E2E_SHOTS}/shopping-split.png`,
+    });
+  const saved = page.waitForResponse((r) => r.url().endsWith("/commands"));
+  await dialog.getByRole("button", { name: "Aktualisieren & auf die Liste" }).click();
+  const lot = { expires_on: day(11) };
+  expect((await saved).request().postDataJSON()).toMatchObject([
+    { type: "use_up", units: 2, lot },
+    { type: "discard", units: 1, lot },
+    { type: "confirm" },
+    { type: "confirm" },
+    { type: "shopping_add", quantity: 1 },
+  ]);
+  const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
+  await expect
+    .poll(stock)
+    .toMatchObject({ lots: [{ units: 3 }, { units: 3 }], shopping: [{ quantity: 1 }] });
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect.poll(stock).toMatchObject({
+    lots: expect.arrayContaining([expect.objectContaining({ ...lot, units: 6 })]),
+    shopping: [],
+  });
 });
 
 test("marking all gone clears even the collapsed lots and buys one replacement", async ({

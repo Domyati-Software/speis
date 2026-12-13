@@ -3,7 +3,7 @@ import type { Lot } from "../data/apply";
 import { applyAll } from "../data/optimistic";
 import type { ApiShoppingEntry } from "../data/speis";
 import type { FoodChoice, StockItem } from "./model";
-import { matchingStockLots, planShoppingStockCommands } from "./shoppingStockCheck";
+import { matchingStockLots, planShoppingStockCommands, resizeOutcome } from "./shoppingStockCheck";
 
 const food: FoodChoice = {
   id: "milk",
@@ -67,6 +67,7 @@ const request: Decision = {
   quantity: 1,
   lots: [early],
   remainingByLotId: { [early.id]: 0 },
+  outcomeByLotId: { [early.id]: "eaten" },
   addToList: true,
   nextMinQuantity: 1,
   otherUnits: 0,
@@ -95,6 +96,29 @@ function shoppingAfter(change: Partial<Decision> = {}, shopping: ApiShoppingEntr
 }
 
 describe("shopping stock decisions", () => {
+  it("keeps each lot's outcome separate and confirms only what remains", () => {
+    const change: Decision = {
+      ...request,
+      lots: [early, late, opened],
+      remainingByLotId: { [early.id]: 0, [late.id]: 1, [opened.id]: 0 },
+      outcomeByLotId: { [early.id]: "discarded", [late.id]: { eaten: 1 } },
+    };
+    expect(planShoppingStockCommands(change)).toMatchObject([
+      { type: "discard", lot: early.key, units: 1 },
+      { type: "use_up", lot: late.key, units: 1 },
+      { type: "discard", lot: late.key, units: 1 },
+      { type: "gone", lot: opened.key, units: 1 },
+      { type: "confirm", lot: late.key },
+      { type: "shopping_add", quantity: 1 },
+    ]);
+  });
+
+  it("keeps split counts valid and clears a reason when the user restores the lot", () => {
+    expect(resizeOutcome({ eaten: 2 }, 2)).toEqual({ eaten: 1 });
+    expect(resizeOutcome({ eaten: 2 }, 1)).toBe("gone");
+    expect(resizeOutcome("discarded", 0)).toBe("gone");
+  });
+
   it("counts the automatic replacement toward the requested packs", () => {
     expect(shoppingAfter()).toMatchObject([{ quantity: 1, auto: true }]);
     expect(shoppingAfter({ quantity: 3 })).toMatchObject([{ quantity: 3 }]);
@@ -136,10 +160,11 @@ describe("shopping stock decisions", () => {
   });
 
   it("confirms remaining stock and records skipped packs without leaving an automatic entry", () => {
-    const skip = {
+    const skip: Decision = {
       ...request,
       lots: [early, late],
       remainingByLotId: { [early.id]: 0, [late.id]: 1 },
+      outcomeByLotId: { [early.id]: "eaten", [late.id]: "eaten" },
       addToList: false,
       nextMinQuantity: 2,
       quantity: 3,

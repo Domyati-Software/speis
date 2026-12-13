@@ -1,6 +1,7 @@
 import {
   avoidDuplicateCommand,
   confirmCommand,
+  goneCommand,
   setMinQuantityCommand,
   shoppingAddCommand,
   shoppingQuantityCommand,
@@ -37,8 +38,18 @@ export type ShoppingStockCheck = {
   lots: StockItem[];
 };
 
+export type RemovalOutcome = "eaten" | "discarded" | "gone" | { eaten: number };
+
+export function resizeOutcome(outcome: RemovalOutcome, removed: number): RemovalOutcome {
+  if (removed === 0) return "gone";
+  if (typeof outcome === "string") return outcome;
+  if (removed === 1) return "gone";
+  return { eaten: Math.min(outcome.eaten, removed - 1) };
+}
+
 type StockDecision = ShoppingStockCheck & {
   remainingByLotId: Readonly<Record<string, number>>;
+  outcomeByLotId: Readonly<Record<string, RemovalOutcome>>;
   nextMinQuantity: number;
   addToList: boolean;
   otherUnits: number;
@@ -51,6 +62,7 @@ export function planShoppingStockCommands({
   quantity,
   lots,
   remainingByLotId,
+  outcomeByLotId,
   nextMinQuantity,
   addToList,
   otherUnits,
@@ -62,7 +74,19 @@ export function planShoppingStockCommands({
   for (const lot of lots) {
     const remaining = remainingByLotId[lot.id] ?? lot.units;
     const removed = lot.units - remaining;
-    if (removed > 0) commands.push(takeOutCommand(lot, "eaten", removed));
+    if (removed > 0) {
+      const outcome = outcomeByLotId[lot.id] ?? "gone";
+      if (typeof outcome === "object") {
+        commands.push(
+          takeOutCommand(lot, "eaten", outcome.eaten),
+          takeOutCommand(lot, "discarded", removed - outcome.eaten),
+        );
+      } else if (outcome === "gone") {
+        commands.push(goneCommand({ ...lot, units: removed }));
+      } else {
+        commands.push(takeOutCommand(lot, outcome, removed));
+      }
+    }
     if (remaining > 0) kept.push(lot);
     left += countedUnits(remaining, removed > 0 ? "full" : lot.level);
   }

@@ -18,8 +18,14 @@ import {
   useLotName,
   useToday,
 } from "./parts";
+import { SplitQuantities } from "./SplitQuantities";
 import { countLabel } from "./StockCard";
-import { planShoppingStockCommands, type ShoppingStockCheck } from "./shoppingStockCheck";
+import {
+  planShoppingStockCommands,
+  type RemovalOutcome,
+  resizeOutcome,
+  type ShoppingStockCheck,
+} from "./shoppingStockCheck";
 import { useUndoable } from "./toast";
 
 const PREVIEW_LOTS = 4;
@@ -42,6 +48,7 @@ export function ShoppingStockSheet({
   const { food, variant, lots, quantity } = check;
   const name = useLotName()(food, variant);
   const [remaining, setRemaining] = useState<Record<string, number>>({});
+  const [outcomes, setOutcomes] = useState<Record<string, RemovalOutcome>>({});
   const [minimum, setMinimum] = useState(food.minQuantity);
   const [expanded, setExpanded] = useState(false);
   const total = lots.reduce((sum, lot) => sum + lot.units, 0);
@@ -62,6 +69,7 @@ export function ShoppingStockSheet({
     const commands = planShoppingStockCommands({
       ...check,
       remainingByLotId: ranOut ? allGone() : remaining,
+      outcomeByLotId: ranOut ? Object.fromEntries(lots.map((lot) => [lot.id, "eaten"])) : outcomes,
       nextMinQuantity: minimum,
       addToList,
       alreadyListed,
@@ -134,15 +142,38 @@ export function ShoppingStockSheet({
           </div>
         )}
         <div className="min-h-14 max-h-[min(260px,40dvh)] divide-y divide-divider overflow-y-auto overscroll-contain rounded-2xl border border-line bg-canvas [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {(expanded ? lots : lots.slice(0, PREVIEW_LOTS)).map((lot) => (
-            <LotRow
-              key={lot.id}
-              lot={lot}
-              single={single}
-              remaining={remaining[lot.id] ?? lot.units}
-              onChange={(value) => setRemaining((current) => ({ ...current, [lot.id]: value }))}
-            />
-          ))}
+          {(expanded ? lots : lots.slice(0, PREVIEW_LOTS)).map((lot) => {
+            const count = remaining[lot.id] ?? lot.units;
+            const outcome = outcomes[lot.id] ?? "gone";
+            const setOutcome = (value: RemovalOutcome) =>
+              setOutcomes((current) => ({ ...current, [lot.id]: value }));
+            return (
+              <div
+                key={lot.id}
+                onClickCapture={(event) => {
+                  const row = event.currentTarget;
+                  requestAnimationFrame(() => row.scrollIntoView({ block: "nearest" }));
+                }}
+              >
+                <LotRow
+                  lot={lot}
+                  single={single}
+                  remaining={count}
+                  onChange={(value) => {
+                    setRemaining((current) => ({ ...current, [lot.id]: value }));
+                    setOutcome(resizeOutcome(outcome, lot.units - value));
+                  }}
+                />
+                {count < lot.units && (
+                  <RemovalPicker
+                    removed={lot.units - count}
+                    outcome={outcome}
+                    onChange={setOutcome}
+                  />
+                )}
+              </div>
+            );
+          })}
           {manyLots && (
             <button
               type="button"
@@ -211,6 +242,52 @@ export function ShoppingStockSheet({
         )}
       </div>
     </Sheet>
+  );
+}
+
+function RemovalPicker({
+  removed,
+  outcome,
+  onChange,
+}: {
+  removed: number;
+  outcome: RemovalOutcome;
+  onChange: (value: RemovalOutcome) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <fieldset className="m-0 min-w-0 border-0 px-3 pb-2.5 pt-0">
+      <legend className="mb-1 text-[11px] font-bold text-ink-2">
+        {t("detail.fewer", { count: removed })} · {t("detail.whatHappened")}
+      </legend>
+      <div className="flex items-stretch gap-0.5 rounded-xl bg-track p-0.5">
+        {(["eaten", "discarded", "split", "gone"] as const).map((reason) => {
+          if (reason === "split" && removed < 2) return null;
+          const selected = reason === "split" ? typeof outcome === "object" : outcome === reason;
+          return (
+            <button
+              type="button"
+              key={reason}
+              aria-pressed={selected}
+              onClick={() => {
+                if (!selected) onChange(reason === "split" ? { eaten: removed - 1 } : reason);
+              }}
+              className={`min-h-8 flex-auto rounded-[9px] px-1 text-xs font-bold leading-tight ${selected ? "bg-card text-brand-ink shadow-xs" : "text-ink-3"}`}
+            >
+              {reason === "split" ? t("detail.split") : t(`actions.${reason}`)}
+            </button>
+          );
+        })}
+      </div>
+      {typeof outcome === "object" && (
+        <SplitQuantities
+          compact
+          removed={removed}
+          eaten={outcome.eaten}
+          onChange={(eaten) => onChange({ eaten })}
+        />
+      )}
+    </fieldset>
   );
 }
 
