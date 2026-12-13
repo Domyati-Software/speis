@@ -166,7 +166,7 @@ test("a household category can be created, reused, and browsed in the inventory"
     })
     .toBe(key);
   await page.reload();
-  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await page.getByRole("link", { name: "Hab ich noch …?" }).click();
   await page.getByRole("link", { name: /^Reiseproviant/ }).click();
   await expect(page.getByRole("heading", { name: "Reiseproviant" })).toBeVisible();

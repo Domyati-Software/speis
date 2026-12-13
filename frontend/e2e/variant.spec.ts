@@ -49,7 +49,7 @@ test("each variety is its own row, and a linked barcode adds its variety", async
   await expect(list.getByRole("button", { name: /^Mehl · 405 ~ / })).toBeVisible();
   await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
 
-  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await expect(page.getByRole("link", { name: /^×2 Proteinpudding · Schoko/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Proteinpudding · Vanille/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Mehl · 405/ })).toBeVisible();

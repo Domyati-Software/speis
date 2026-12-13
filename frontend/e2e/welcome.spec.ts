@@ -62,7 +62,7 @@ test("on an iPhone, someone joins with a code and is shown the Home Screen steps
   await guest.goBack();
   await guest.getByLabel("Mit Einladungscode beitreten").fill(code.toLowerCase());
   await guest.getByRole("button", { name: "Beitreten" }).click();
-  await expect(guest).toHaveURL(`/invite/${code}`);
+  await expect(guest).toHaveURL(`/invite/${code.toLowerCase()}`);
   await guest.getByRole("button", { name: "Beitreten" }).click();
 
   await expect(guest.getByRole("img", { name: "Schritt 1 von 5" })).toBeVisible();

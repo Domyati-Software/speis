@@ -47,7 +47,7 @@ test("a specific spice teaches the barcode and spices filter by category", async
   await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
   await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
 
-  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await expect(page.getByRole("link", { name: /^×2 Zimt/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Pfeffer/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Milch/ })).toBeVisible();
