@@ -194,7 +194,7 @@ function FridgeCheck() {
   ).length;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
+    <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-4 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
       <div className="flex items-center justify-between">
         <button
           type="button"
@@ -204,7 +204,7 @@ function FridgeCheck() {
         >
           <Icon name="close" size={22} />
         </button>
-        <h1 className="m-0 text-lg font-extrabold">
+        <h1 className="app-display text-center text-xl text-brand-ink sm:text-[26px]">
           {t(unsure ? "check.unsureTitle" : "check.title")}
         </h1>
         <span className="min-w-11 text-right text-[15px] font-extrabold text-brand-ink">
@@ -262,7 +262,7 @@ function FridgeCheck() {
           </div>
         </>
       ) : total > 0 && session ? (
-        <CheckDone session={session} added={added} onReclassify={reclassify} onFinish={close} />
+        <CheckDone session={session} added={added} onReclassify={reclassify} />
       ) : (
         <div className="flex h-[min(440px,52dvh)] flex-col items-center justify-center gap-3 rounded-[28px] bg-card p-6 text-center">
           <span className="flex size-[88px] items-center justify-center rounded-full bg-brand-soft text-brand-ink">
@@ -291,14 +291,13 @@ function CheckDone({
   session,
   added,
   onReclassify,
-  onFinish,
 }: {
   session: CheckSession;
   added: number;
   onReclassify: (lot: GoneLot, outcome: "eaten" | "discarded") => void;
-  onFinish: () => void;
 }) {
   const { t } = useTranslation();
+  const { householdId } = Route.useParams();
   const lotName = useLotName();
   const seconds = Math.max(
     1,
@@ -327,7 +326,7 @@ function CheckDone({
         >
           <Icon name="check" size={48} />
         </span>
-        <h2 className="m-0 text-[28px] font-extrabold leading-tight">{t("check.doneTitle")}</h2>
+        <h2 className="app-display text-[28px] text-brand-ink">{t("check.doneTitle")}</h2>
         <p className="m-0 max-w-[300px] text-[15px] text-ink-2">{took}</p>
       </div>
       <div className="flex gap-2">
@@ -390,13 +389,14 @@ function CheckDone({
           </p>
         </section>
       )}
-      <button
-        type="button"
-        onClick={onFinish}
+      <Link
+        to="/h/$householdId"
+        params={{ householdId }}
+        replace
         className="pressable mt-auto flex min-h-14 items-center justify-center rounded-[18px] bg-brand text-[17px] font-extrabold text-white"
       >
         {t("flows.check.back")}
-      </button>
+      </Link>
     </>
   );
 }

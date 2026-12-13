@@ -72,6 +72,10 @@ export function ReceiptScanner({
 }) {
   const { t } = useTranslation();
   useOverlay(onClose);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeButton.current?.focus();
+  }, []);
   const video = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "live" });
   const source = phase.kind === "taking" ? phase.source : null;
@@ -137,7 +141,7 @@ export function ReceiptScanner({
   return (
     <section
       aria-label={t("add.scan.title")}
-      className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-cam text-white motion-safe:animate-[fade-in_150ms_ease-out]"
+      className="unpack-page z-50 bg-cam text-white motion-safe:animate-[fade-in_150ms_ease-out]"
     >
       {phase.kind === "check" ? (
         <Check
@@ -187,6 +191,7 @@ export function ReceiptScanner({
             )}
             <div className="absolute inset-x-4 top-[max(16px,env(safe-area-inset-top))] flex items-center gap-2">
               <button
+                ref={closeButton}
                 type="button"
                 onClick={onClose}
                 aria-label={t("add.scan.close")}

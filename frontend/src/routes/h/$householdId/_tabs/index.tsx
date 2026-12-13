@@ -5,8 +5,7 @@ import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
-import { FirstRun, STARTER_GOAL } from "../../../../ui/FirstRun";
-import { SettingsLink } from "../../../../ui/HomeLinks";
+import { FirstRun, STARTER_GOAL, StarterGoal } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney } from "../../../../ui/impactFormat";
 import { MoveSheet, opensSheet, useCanMove } from "../../../../ui/MoveSheet";
@@ -22,7 +21,6 @@ import {
   type UrgencyGroup,
 } from "../../../../ui/model";
 import {
-  AvatarStack,
   Pill,
   SectionTitle,
   SkeletonList,
@@ -89,7 +87,7 @@ function MonthlyRecap({
           type="button"
           aria-label={t("flows.impact.recapDismiss")}
           onClick={dismiss}
-          className="pressable -m-1 rounded-full p-1 text-[#cfe3d5]"
+          className="pressable -m-2 flex size-11 items-center justify-center rounded-full text-[#cfe3d5]"
         >
           <Icon name="close" size={16} />
         </button>
@@ -127,34 +125,40 @@ function EatSoon() {
   const navigate = useNavigate();
 
   return (
-    <div className="flex flex-col gap-3.5 px-4 pt-[max(24px,env(safe-area-inset-top))]">
-      <header className="mx-1 flex flex-col gap-1.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[13px] font-bold text-ink-2">
+    <div className="tab-page">
+      <header className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-2">
+          <time dateTime={today} className="flex items-center gap-2 text-sm font-bold text-ink-2">
+            <Icon name="calendar" size={18} />
             {formatDate(today, language, "long")}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <AvatarStack members={household?.members ?? []} />
-            <SettingsLink householdId={householdId} />
-          </span>
+          </time>
+          {stock.isPending ? (
+            <span className="my-1 h-8 w-64 animate-skeleton rounded-lg bg-chip" />
+          ) : urgent > 0 ? (
+            <>
+              <h1 className="app-display text-[28px] text-brand-ink sm:text-[40px]">
+                {groups.today.length > 0
+                  ? t("home.headline", { count: groups.today.length })
+                  : t("home.headlineSoon", { count: groups.next3.length })}
+              </h1>
+              <p className="font-semibold text-ink-2">
+                {t("home.restCanWait")}
+                {household &&
+                  household.rescuedThisWeek > 0 &&
+                  ` ${t("home.rescued", { count: household.rescuedThisWeek })}`}
+              </p>
+            </>
+          ) : null}
         </div>
-        {stock.isPending ? (
-          <span className="my-1 h-8 w-4/5 animate-skeleton rounded-lg bg-chip" />
-        ) : !inStarter && urgent > 0 ? (
-          <>
-            <h1 className="m-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.01em]">
-              {groups.today.length > 0
-                ? t("home.headline", { count: groups.today.length })
-                : t("home.headlineSoon", { count: groups.next3.length })}
-            </h1>
-            <p className="m-0 text-[15px] text-ink-2">
-              {t("home.restCanWait")}
-              {household &&
-                household.rescuedThisWeek > 0 &&
-                ` ${t("home.rescued", { count: household.rescuedThisWeek })}`}
-            </p>
-          </>
-        ) : null}
+        {urgent > 0 && (
+          <img
+            src="/market-basket.webp"
+            width={840}
+            height={560}
+            alt=""
+            className="hidden w-44 shrink-0 sm:block"
+          />
+        )}
       </header>
 
       <MonthlyRecap
@@ -175,21 +179,22 @@ function EatSoon() {
         }
       />
 
-      {!inStarter && urgent > 0 && <CookTonight householdId={householdId} />}
+      {urgent > 0 && <CookTonight householdId={householdId} />}
 
       {stock.isPending ? (
         <SkeletonList count={5} />
+      ) : urgent > 0 ? (
+        <>
+          <Groups householdId={householdId} groups={groups} />
+          {inStarter && <StarterGoal householdId={householdId} count={count} />}
+        </>
       ) : inStarter ? (
         <>
           <FirstRun householdId={householdId} title={t("firstRun.title")} count={count} />
-          {urgent > 0 && (
-            <Groups householdId={householdId} groups={groups} only={["today", "next3"]} />
-          )}
+          {count > 0 && <Groups householdId={householdId} groups={groups} />}
         </>
-      ) : urgent === 0 ? (
-        <NothingUrgent householdId={householdId} later={[...groups.week, ...groups.later]} />
       ) : (
-        <Groups householdId={householdId} groups={groups} />
+        <NothingUrgent householdId={householdId} later={[...groups.week, ...groups.later]} />
       )}
       {stock.data && <ExpiredPrompt householdId={householdId} items={stock.data} />}
     </div>
@@ -199,11 +204,9 @@ function EatSoon() {
 function Groups({
   householdId,
   groups,
-  only = URGENCY_GROUPS,
 }: {
   householdId: string;
   groups: Record<UrgencyGroup, StockItem[]>;
-  only?: readonly UrgencyGroup[];
 }) {
   const { t } = useTranslation();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -222,7 +225,7 @@ function Groups({
     setMoving(item);
   };
 
-  const sections = only.map((group) => {
+  const sections = URGENCY_GROUPS.map((group) => {
     const items = groups[group];
     if (items.length === 0) return null;
     const hidden = items.length - SHOWN[group];
@@ -234,29 +237,33 @@ function Groups({
               <Link
                 to="/h/$householdId/inventory"
                 params={{ householdId }}
-                className="text-[13px] font-bold text-brand-ink"
+                className="-my-2 inline-flex min-h-11 items-center gap-1 text-sm font-extrabold text-brand-ink hover:underline"
               >
                 {t("home.more", { count: hidden })}
               </Link>
             ) : (
-              <span className="text-[13px] font-bold">{items.length}</span>
+              <span className="rounded-full bg-chip px-2.5 py-0.5 text-[13px] font-extrabold tabular-nums">
+                {items.length}
+              </span>
             )
           }
         >
           {t(`home.groups.${group}`)}
         </SectionTitle>
-        {items.slice(0, SHOWN[group]).map((item) => (
-          <SwipeCard
-            key={item.id}
-            item={item}
-            householdId={householdId}
-            open={openId === item.id}
-            onOpenChange={(open) => setOpenId(open ? item.id : null)}
-            onAction={(action) => act(item, action)}
-            onMove={opensSheet(canMove, item) ? () => move(item) : null}
-            canFreeze={hasFreezer}
-          />
-        ))}
+        <div className="food-grid">
+          {items.slice(0, SHOWN[group]).map((item) => (
+            <SwipeCard
+              key={item.id}
+              item={item}
+              householdId={householdId}
+              open={openId === item.id}
+              onOpenChange={(open) => setOpenId(open ? item.id : null)}
+              onAction={(action) => act(item, action)}
+              onMove={opensSheet(canMove, item) ? () => move(item) : null}
+              canFreeze={hasFreezer}
+            />
+          ))}
+        </div>
       </section>
     );
   });
@@ -280,11 +287,11 @@ function NothingUrgent({ householdId, later }: { householdId: string; later: Sto
   const days = soonest ? daysBetween(today, soonest) : null;
   return (
     <>
-      <div className="flex flex-col items-center gap-3 px-3 pt-7 pb-2 text-center">
-        <span className="flex size-[132px] items-center justify-center rounded-full bg-brand-soft text-brand">
-          <Icon name="leaf" size={64} strokeWidth={1.6} />
+      <div className="flex flex-col items-center gap-3 rounded-3xl bg-[var(--panel)] px-4 py-8 text-center">
+        <span className="flex size-16 items-center justify-center rounded-full bg-card text-brand-ink">
+          <Icon name="leaf" size={34} strokeWidth={1.6} />
         </span>
-        <h1 className="m-0 text-[30px] font-extrabold leading-[1.15]">{t("home.empty.title")}</h1>
+        <h1 className="app-display text-3xl text-brand-ink sm:text-4xl">{t("home.empty.title")}</h1>
         <p className="m-0 max-w-[300px] text-base text-ink-2">
           {days === null ? t("home.empty.noDates") : t("home.empty.goodFor", { count: days })}
         </p>

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
 
 export const STARTER_GOAL = 10;
 
@@ -54,24 +54,47 @@ export function FirstRun({
 }) {
   const { t } = useTranslation();
   const Heading = as;
-  const pct = Math.min(100, Math.round((count / STARTER_GOAL) * 100));
-  const ways: { icon: IconName; title: string; body: string }[] = [
-    { icon: "receipt", title: t("firstRun.photoTitle"), body: t("firstRun.photoBody") },
-    { icon: "scan", title: t("firstRun.scanTitle"), body: t("firstRun.scanBody") },
-    { icon: "search", title: t("firstRun.typeTitle"), body: t("firstRun.typeBody") },
-  ];
+  const ways = [
+    {
+      mode: "photo",
+      icon: "receipt",
+      tile: "amber",
+      title: t("firstRun.photoTitle"),
+      body: t("firstRun.photoBody"),
+    },
+    {
+      mode: "barcode",
+      icon: "barcode",
+      tile: "green",
+      title: t("firstRun.scanTitle"),
+      body: t("firstRun.scanBody"),
+    },
+    {
+      mode: "search",
+      icon: "search",
+      tile: "blue",
+      title: t("firstRun.typeTitle"),
+      body: t("firstRun.typeBody"),
+    },
+  ] as const;
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col items-center gap-3 px-3 pt-4 text-center">
-        <span className="flex size-[96px] items-center justify-center rounded-full bg-brand-soft text-brand">
-          <Icon name="basket" size={48} strokeWidth={1.6} />
-        </span>
-        <Heading className="m-0 text-balance text-[28px] font-extrabold leading-[1.15]">
+    <>
+      <div className="grid grid-cols-[1fr_38%] items-center gap-x-2 gap-y-3 rounded-3xl bg-[var(--panel)] p-5 sm:grid-cols-[1fr_39%] sm:gap-x-6 sm:gap-y-4 sm:p-8 lg:px-12 lg:py-10">
+        <Heading className="app-display text-[clamp(1.75rem,4vw,3rem)] text-brand-ink">
           {title}
         </Heading>
-        <p className="m-0 max-w-[330px] text-base text-ink-2">{t("firstRun.body")}</p>
-        <div className="mt-1 flex w-full max-w-[260px] flex-col gap-1.5">
-          <div className="flex items-center justify-between text-xs font-extrabold text-brand-ink">
+        <img
+          src="/market-basket.webp"
+          width={840}
+          height={560}
+          alt=""
+          className="w-full max-w-[390px] justify-self-center sm:col-start-2 sm:row-span-4 sm:row-start-1"
+        />
+        <p className="col-span-full max-w-md text-[15px] font-semibold leading-relaxed text-ink-3 sm:col-span-1 sm:text-lg">
+          {t("firstRun.body")}
+        </p>
+        <div className="col-span-full flex w-full flex-col gap-1.5 sm:col-span-1 sm:max-w-sm">
+          <div className="flex items-center justify-between text-sm font-extrabold text-brand-ink">
             <span>{t("firstRun.goal.label")}</span>
             <span className="tabular-nums">
               {count} / {STARTER_GOAL}
@@ -83,40 +106,56 @@ export function FirstRun({
             aria-valuemin={0}
             aria-valuemax={STARTER_GOAL}
             aria-label={t("firstRun.goal.label")}
-            className="h-2 overflow-hidden rounded-full bg-brand-soft"
+            className="flex h-2 gap-1"
           >
-            <div
-              className="h-full rounded-full bg-brand transition-[width] duration-300 ease-out"
-              style={{ width: `${pct}%` }}
-            />
+            {Array.from({ length: STARTER_GOAL }, (_, i) => i + 1).map((step) => (
+              <span
+                key={step}
+                className={`flex-1 rounded-full ${step <= count ? "bg-bar-on" : "bg-[var(--progress-track)]"}`}
+              />
+            ))}
           </div>
         </div>
+        <Link
+          to="/h/$householdId/add"
+          params={{ householdId }}
+          className="pressable col-span-full mt-1 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand px-4 font-extrabold text-white sm:col-span-1 sm:mt-2 sm:justify-self-start sm:px-6"
+        >
+          <Icon name="plus" size={22} />
+          {count > 0 ? t("firstRun.goal.cta") : t("firstRun.button")}
+        </Link>
       </div>
-      <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl bg-card p-0">
-        {ways.map((way) => (
-          <li
-            key={way.icon}
-            className="flex items-start gap-3 border-divider border-t px-3.5 py-3 first:border-t-0"
-          >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
-              <Icon name={way.icon} size={20} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-extrabold">{way.title}</span>
-              <span className="block text-sm font-semibold text-ink-2">{way.body}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <Link
-        to="/h/$householdId/add"
-        params={{ householdId }}
-        className="pressable flex min-h-[58px] items-center justify-center gap-2.5 rounded-[18px] bg-brand text-lg font-extrabold text-white no-underline shadow-[0_6px_16px_rgba(31,77,54,.25)]"
-      >
-        <Icon name="plus" size={22} />
-        {count > 0 ? t("firstRun.goal.cta") : t("firstRun.button")}
-      </Link>
-    </div>
+      <section className="mt-1 sm:mt-3">
+        <h2 className="mb-3 text-lg font-extrabold sm:mb-4 sm:text-xl">
+          {t("firstRun.shortcuts")}
+        </h2>
+        <div className="grid gap-2 md:grid-cols-3 md:gap-4">
+          {ways.map((way) => (
+            <Link
+              key={way.mode}
+              to="/h/$householdId/add"
+              params={{ householdId }}
+              state={{ addMode: way.mode }}
+              className="pressable food-row grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-3 p-3 text-ink md:grid-cols-[1fr_auto] md:p-5 lg:p-6"
+            >
+              <span
+                data-tile={way.tile}
+                className="flex size-11 items-center justify-center rounded-xl bg-[var(--tb)] text-[var(--tf)] md:size-12"
+              >
+                <Icon name={way.icon} size={24} />
+              </span>
+              <span className="md:col-span-2 md:row-start-2">
+                <span className="block font-extrabold md:text-lg">{way.title}</span>
+                <span className="mt-0.5 block text-sm font-semibold text-ink-2 md:text-[15px]">
+                  {way.body}
+                </span>
+              </span>
+              <Icon name="chevronRight" className="text-ink-2 md:col-start-2 md:row-start-1" />
+            </Link>
+          ))}
+        </div>
+      </section>
+    </>
   );
 }
 

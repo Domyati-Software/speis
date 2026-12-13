@@ -82,8 +82,8 @@ function Inventory() {
         );
 
   return (
-    <div className="flex flex-col gap-3 px-4 pt-[max(24px,env(safe-area-inset-top))]">
-      <header className="mx-1 flex items-center justify-between">
+    <div className="tab-page">
+      <header className="flex flex-wrap items-center justify-between gap-2">
         <PageTitle>{t("inventory.title")}</PageTitle>
         <FridgeCheckLink householdId={householdId} />
       </header>
@@ -94,7 +94,7 @@ function Inventory() {
           <Link
             to="/h/$householdId/inventory/have"
             params={{ householdId }}
-            className="pressable flex h-12 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-base font-semibold text-ink-2 no-underline"
+            className="pressable flex h-13 items-center gap-2.5 rounded-[14px] border border-line bg-card hover:border-green-line px-3.5 text-base font-semibold text-ink-2 no-underline"
           >
             <Icon name="search" />
             {t("recipes.have.placeholder")}
@@ -106,8 +106,11 @@ function Inventory() {
           )}
           <fieldset
             aria-label={t("inventory.filterLabel")}
-            className="m-0 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4"
+            className="m-0 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:items-center md:px-0"
           >
+            <span aria-hidden="true" className="hidden w-20 text-sm font-bold text-ink-2 md:block">
+              {t("inventory.filterLabel")}
+            </span>
             <FilterChip on={!locationId} onClick={() => setLocationId(null)}>
               {t("inventory.all")} · {inCategory.length}
             </FilterChip>
@@ -124,8 +127,14 @@ function Inventory() {
           {categories.length > 1 || category ? (
             <fieldset
               aria-label={t("inventory.categoryLabel")}
-              className="m-0 -mt-1 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4"
+              className="m-0 -mt-1 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:items-center md:px-0"
             >
+              <span
+                aria-hidden="true"
+                className="hidden w-20 text-sm font-bold text-ink-2 md:block"
+              >
+                {t("inventory.categoryLabel")}
+              </span>
               {categories.map(({ key, count, label }) => (
                 <FilterChip
                   key={key}
@@ -149,23 +158,29 @@ function Inventory() {
             sections.map(
               (section) =>
                 section.items.length > 0 && (
-                  <section key={section.key} className="mt-0.5 flex flex-col gap-1.5">
+                  <section key={section.key} className="flex flex-col gap-2">
                     <SectionTitle
-                      aside={<span className="text-[13px] font-bold">{section.items.length}</span>}
+                      aside={
+                        <span className="rounded-full bg-chip px-2.5 py-0.5 text-[13px] font-extrabold tabular-nums">
+                          {section.items.length}
+                        </span>
+                      }
                     >
                       {section.title}
                     </SectionTitle>
-                    {byFood(section.items)
-                      .map((group) => ({ group, label: groupName(group) }))
-                      .sort((a, b) => a.label.localeCompare(b.label))
-                      .map(({ group }) => (
-                        <FoodCard
-                          key={group.key}
-                          group={group}
-                          householdId={householdId}
-                          onMove={onMove}
-                        />
-                      ))}
+                    <div className="food-grid">
+                      {byFood(section.items)
+                        .map((group) => ({ group, label: groupName(group) }))
+                        .sort((a, b) => a.label.localeCompare(b.label))
+                        .map(({ group }) => (
+                          <FoodCard
+                            key={group.key}
+                            group={group}
+                            householdId={householdId}
+                            onMove={onMove}
+                          />
+                        ))}
+                    </div>
                   </section>
                 ),
             )
@@ -221,7 +236,7 @@ function FilterChip({
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`pressable shrink-0 whitespace-nowrap min-h-11 rounded-full border-[1.5px] px-4 text-sm font-bold ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
+      className={`pressable shrink-0 min-h-11 rounded-full border px-4 max-w-full break-words text-sm font-bold focus-visible:-outline-offset-4 ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink hover:border-green-line"}`}
     >
       {children}
     </button>
@@ -266,17 +281,17 @@ function FoodCard({
       >
         <Link
           {...link}
-          className="pressable flex min-h-[54px] min-w-0 flex-1 items-center gap-3 py-2 pr-2 pl-3 text-ink no-underline"
+          className="pressable flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 pr-2 pl-3 text-ink no-underline"
         >
           <Tile
             short={first.short}
             icon={first.icon}
             tile="grey"
-            size="md"
+            size="lg"
             homemade={first.homemade}
           />
           <span className="min-w-0 flex-1">
-            <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug text-ink-2">
+            <span className="block line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug text-ink-2">
               {label}
             </span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-ink-2">
@@ -309,24 +324,21 @@ function FoodCard({
 
   if (group.lots.length === 1) {
     return (
-      <div
-        {...hold}
-        className={`${HOLDABLE} flex min-h-[54px] items-center rounded-[14px] bg-card text-ink`}
-      >
+      <div {...hold} className={`${HOLDABLE} food-row flex min-h-16 items-center text-ink`}>
         <Link
           {...link}
-          className="pressable flex min-h-[54px] min-w-0 flex-1 items-center gap-3 py-2 pr-2 pl-3 text-ink no-underline"
+          className="pressable flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 pr-2 pl-3 text-ink no-underline"
         >
           <Tile
             short={first.short}
             icon={first.icon}
             tile={first.tile}
-            size="md"
+            size="lg"
             homemade={first.homemade}
             count={showsTimes(first) ? units : undefined}
           />
           <span className="min-w-0 flex-1">
-            <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
+            <span className="block line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
               {label}
             </span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-ink-2">
@@ -358,22 +370,22 @@ function FoodCard({
   }
 
   return (
-    <div className="rounded-[14px] bg-card">
+    <div className="food-row">
       <div className="flex items-center">
         <Link
           {...link}
-          className="flex min-h-[54px] min-w-0 flex-1 items-center gap-3 rounded-[14px] py-2 pl-3 text-ink no-underline"
+          className="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-[14px] py-2 pl-3 text-ink no-underline"
         >
           <Tile
             short={first.short}
             icon={first.icon}
             tile={first.tile}
-            size="md"
+            size="lg"
             homemade={first.homemade}
             count={!first.counted ? units : undefined}
           />
           <span className="min-w-0 flex-1">
-            <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
+            <span className="block line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
               {label}
             </span>
             <span className="mt-0.5 block text-xs font-semibold text-ink-2">
@@ -437,7 +449,7 @@ function BatchRow({ lot, onMove }: { lot: StockItem; onMove: ((lot: StockItem) =
           type="button"
           aria-label={t("actions.more", { name: lotName(lot, lot.variant) })}
           onClick={() => onMove(lot)}
-          className="flex size-9 shrink-0 items-center justify-center text-ink-2"
+          className="flex size-11 shrink-0 items-center justify-center text-ink-2"
         >
           <Icon name="more" size={16} />
         </button>

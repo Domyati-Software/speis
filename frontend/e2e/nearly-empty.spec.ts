@@ -27,5 +27,5 @@ test("the last milk going nearly empty puts it on the list, and undo takes it of
 
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect(listed).toBeHidden();
-  await expect(page.getByText("Die Liste ist leer.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Deine Liste ist leer" })).toBeVisible();
 });

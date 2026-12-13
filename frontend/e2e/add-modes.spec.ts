@@ -172,3 +172,45 @@ test("a household category can be created, reused, and browsed in the inventory"
   await expect(page.getByRole("heading", { name: "Reiseproviant" })).toBeVisible();
   await expect(page.getByText("Reiseproviantmix", { exact: true })).toBeVisible();
 });
+
+test("starter shortcuts open the selected tool and leave normal unpacking camera-free", async ({
+  page,
+}) => {
+  await signIn(page);
+  const close = page.getByRole("button", { name: "Auspacken beenden" });
+  await page.getByRole("link", { name: /^Lebensmittel suchen/ }).click();
+  await expect(page.getByRole("searchbox", { name: "Lebensmittel suchen" })).toBeFocused();
+  await close.click();
+
+  await page.getByRole("link", { name: /^Barcode scannen/ }).click();
+  const barcode = page.getByRole("button", { name: "Barcode", exact: true });
+  await expect(barcode).toHaveAttribute("aria-pressed", "true");
+  await barcode.click();
+  await expect(barcode).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await expect(barcode).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("video")).toHaveCount(0);
+  await close.click();
+
+  await page.getByRole("link", { name: /^Bon fotografieren/ }).click();
+  const scanner = page.getByRole("region", { name: "Kassenbon fotografieren" });
+  await expect(scanner).toBeVisible();
+  const closeScanner = scanner.getByRole("button", { name: "Kamera für den Kassenbon schließen" });
+  await expect(closeScanner).toBeFocused();
+  // Covered controls still have a layout box, but must reject focus.
+  await close.focus();
+  await expect(closeScanner).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(scanner.locator(":focus")).toHaveCount(1);
+  await closeScanner.click();
+  await expect(scanner).toBeHidden();
+  await page.reload();
+  await expect(barcode).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("video")).toHaveCount(0);
+  await expect(scanner).toBeHidden();
+  await close.click();
+
+  await page.getByRole("link", { name: "Lebensmittel hinzufügen", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Häufig" })).toBeVisible();
+  await expect(page.locator("video")).toHaveCount(0);
+});

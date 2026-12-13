@@ -1,0 +1,94 @@
+/* Only the signed-in household uses these surfaces and type styles. */
+.speis-app {
+  --canvas: #f8f8f3;
+  --ink: #192e24;
+  --ink-2: #526459;
+  --ink-3: #3e5548;
+  --line: #dce3da;
+  --divider: #e6ebe3;
+  --chip: #edf0e9;
+  --chip-ink: #3e5548;
+  --brand-ink: #185335;
+  --brand-soft: #e1efdf;
+  --basket: #eaf3e7;
+  --panel: #e6f0df;
+  --progress-track: #c6d9c2;
+}
+
+@media (prefers-color-scheme: dark) {
+  .speis-app {
+    --canvas: #151a17;
+    --ink: #f2f4ee;
+    --ink-2: #b6c4ba;
+    --ink-3: #c9d5cb;
+    --line: #39493e;
+    --divider: #344039;
+    --chip: #2e3932;
+    --chip-ink: #c9d5cb;
+    --brand-ink: #a7dfb9;
+    --brand-soft: #294834;
+    --basket: #1e3327;
+    --panel: #233d2e;
+    --progress-track: #45634e;
+  }
+}
+
+.app-display {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.speis-app :where(button:enabled, a[href]) {
+  cursor: pointer;
+}
+
+.speis-app :focus-visible {
+  scroll-margin-block: 6rem;
+}
+
+@media (hover: hover) {
+  .speis-app .pressable.bg-brand:enabled:hover,
+  .speis-app a.pressable.bg-brand:hover {
+    background-color: #205337;
+  }
+}
+
+@layer components {
+  .tab-page {
+    @apply flex flex-col gap-4 px-4 pt-5 sm:gap-5 sm:pt-8;
+  }
+
+  .unpack-page {
+    @apply fixed inset-0 mx-auto flex max-w-xl flex-col sm:inset-y-4 sm:overflow-hidden sm:rounded-3xl sm:shadow-lg;
+  }
+
+  .food-grid {
+    @apply grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3;
+  }
+
+  .food-row {
+    @apply rounded-2xl border border-line bg-card transition-colors hover:border-green-line;
+  }
+}
+
+/* Keep search and the frequent foods usable above the receipt controls in landscape. */
+@media (max-height: 36rem) {
+  .unpack-page {
+    inset-block: 0;
+  }
+  .receipt-options {
+    display: grid;
+    grid-template-columns: 1.4fr 2fr;
+  }
+  .receipt-options > a {
+    grid-column: 1 / -1;
+  }
+  .receipt-options > label {
+    font-size: 0.875rem;
+    text-align: center;
+  }
+}

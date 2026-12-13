@@ -86,3 +86,54 @@ test("a long press on a card opens the move sheet, and so does a right click", a
   await expect(page.getByText("Joghurt: jetzt Vorratskammer")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Vorratskammer" })).toBeVisible();
 });
+
+test("closed cards cover their actions next to a two-line food name", async ({ page }) => {
+  await page.setViewportSize({ width: 850, height: 800 });
+  const householdId = await signIn(page);
+  const location = await fridge(page, householdId);
+  const add = async (name: string) => ({
+    type: "add",
+    food_id: await foodId(page, householdId, name),
+    location_id: location,
+    expires_on: day(1),
+    date_kind: "best_before",
+    units: 1,
+  });
+  await sendCommands(page, householdId, [await add("Milch"), await add("Getrocknete Aprikosen")]);
+  await page.reload();
+  const cards = page.locator(".food-grid .food-row");
+  await expect(cards).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  for (const card of await cards.all()) {
+    const covered = await card.evaluate(
+      (row) => row.firstElementChild?.clientHeight === row.clientHeight,
+    );
+    expect(covered).toBe(true);
+  }
+});
+
+test("keyboard users can reveal stock actions and return to the same item", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const householdId = await signIn(page);
+  await sendCommands(page, householdId, [
+    {
+      type: "add",
+      food_id: await foodId(page, householdId, "Milch"),
+      location_id: await fridge(page, householdId),
+      expires_on: day(1),
+      date_kind: "best_before",
+      units: 1,
+    },
+  ]);
+  await page.reload();
+  const toggle = page.getByRole("button", { name: "Aktionen für Milch" });
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Tab");
+  const eaten = page.getByRole("button", { name: "Gegessen" });
+  await expect(eaten).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(eaten).toBeHidden();
+});

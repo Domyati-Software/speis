@@ -37,7 +37,7 @@ function RecipeDetail() {
   }, [tallFooter]);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(160px+env(safe-area-inset-bottom))]">
+    <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-3 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(160px+env(safe-area-inset-bottom))]">
       <div className="flex items-center justify-between">
         <BackToRecipes householdId={householdId} />
         {match && (
@@ -90,7 +90,7 @@ function Body({ match, householdId }: { match: RecipeMatch; householdId: string 
   return (
     <>
       <header>
-        <h1 className="m-0 break-words text-[28px] font-extrabold leading-[1.15]">{recipe.name}</h1>
+        <h1 className="app-display text-[28px] text-brand-ink sm:text-[36px]">{recipe.name}</h1>
         <div className="mt-0.5 text-sm font-semibold text-ink-2">{subtitle}</div>
       </header>
       {recipe.ingredients.length > 0 && (
@@ -222,7 +222,7 @@ function Actions({
   const unlisted = match.missing.filter((m) => !isOnShoppingList(shopping, m.ingredient.foodId));
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-md flex-col gap-2 bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
+    <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-xl flex-col gap-2 bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
       <button
         type="button"
         onClick={onCook}

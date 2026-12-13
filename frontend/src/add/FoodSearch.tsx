@@ -20,7 +20,7 @@ export function Sheet({
 }) {
   useOverlay(onClose);
   return (
-    <div className="fixed inset-0 z-[60] mx-auto flex max-w-md flex-col justify-end">
+    <div className="fixed inset-0 z-[60] flex flex-col items-center justify-end sm:justify-center">
       <button
         type="button"
         aria-label={label}
@@ -32,9 +32,12 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={`relative flex flex-col gap-3 rounded-t-[28px] bg-canvas px-4 pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] text-ink motion-safe:animate-[toast-in_180ms_ease-out] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}
+        className={`relative flex w-full max-w-xl flex-col gap-3 rounded-t-[28px] bg-canvas sm:rounded-3xl sm:p-6 px-4 pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] text-ink motion-safe:animate-[toast-in_180ms_ease-out] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}
       >
-        <span aria-hidden="true" className="h-[5px] w-10 self-center rounded-[3px] bg-bar-off" />
+        <span
+          aria-hidden="true"
+          className="h-[5px] w-10 self-center rounded-[3px] bg-bar-off sm:hidden"
+        />
         {children}
       </section>
     </div>
@@ -58,7 +61,7 @@ export function FoodGrid({
           key={food.id}
           type="button"
           onClick={() => onPick(food)}
-          className="pressable flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-card px-1 text-[13px] font-bold text-ink"
+          className="pressable flex min-h-[84px] flex-col items-center justify-center gap-1.5 food-row px-1 text-[13px] font-bold text-ink"
         >
           <Tile short={food.short} icon={food.icon} tile={food.tile} homemade={food.homemade} />
           <span className="w-full line-clamp-2 break-words hyphens-auto text-center leading-tight">
@@ -282,7 +285,7 @@ function SearchField({
 }) {
   const { t } = useTranslation();
   return (
-    <label className="flex h-12 min-w-0 shrink-0 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-brand">
+    <label className="flex h-12 min-w-0 shrink-0 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-green-line focus-within:ring-2 focus-within:ring-green-line">
       <Icon name="search" />
       <span className="sr-only">{label}</span>
       <input

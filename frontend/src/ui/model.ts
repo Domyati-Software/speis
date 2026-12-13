@@ -526,16 +526,19 @@ export function matchesQuery(text: string, query: string): boolean {
 function rankMatch<T extends { names: Names }>(food: T, q: string, language: Language): number {
   const tier = (name: string) => {
     const n = fold(name);
-    if (n.startsWith(q)) return 0;
-    if (n.split(/[\s\-/]+/).some((word) => word.startsWith(q))) return 1;
-    return n.includes(q) ? 2 : 3;
+    if (n === q) return 0;
+    const words = n.split(/[\s\-/]+/);
+    if (words.includes(q)) return 1;
+    if (n.startsWith(q)) return 2;
+    if (words.some((word) => word.startsWith(q))) return 3;
+    return n.includes(q) ? 4 : 5;
   };
   const shown = tier(food.names[language] || food.names.de);
-  return shown < 3 ? shown : 3 + Math.min(...Object.values(food.names).map(tier));
+  return shown < 5 ? shown : 5 + Math.min(...Object.values(food.names).map(tier));
 }
 
 /**
- * Foods whose name or alias contains the query, ranked with prefix and active-language matches
+ * Foods whose name or alias contains the query, ranked with whole names, words and active-language matches
  * first. When none contains the query, falls back to foods whose name or alias is inside the
  * query, longest first, so "Milch vom Bauern" or "Bio-Eier" still offers Milch or Eier.
  */
@@ -567,7 +570,7 @@ export function searchFoods<T extends { names: Names; aliases?: readonly string[
 
 /**
  * What the shopping list suggests while someone types. The name shown in `language` decides
- * first: one that starts with the text, then one with a word that does ("H-Milch" for "milch"),
+ * first: a full match, then a whole word ("H-Milch" for "milch"), then a name or word prefix,
  * then one that holds it. A food that matches only in the other language comes after those.
  * Within each group the order of `foods` stays, so the foods the household adds most come first.
  */
