@@ -225,10 +225,14 @@ export function toPendingFood(
   };
 }
 
-/** A food as the outbox will leave it: renamed, counted differently, or with a new minimum. */
+/** A food as the outbox will leave it: renamed, counted differently, or with a new default. */
 function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice {
-  let { names, minQuantity, packSize } = food;
+  let { names, minQuantity, packSize, dateKind } = food;
   for (const command of pending) {
+    if (command.type === "set_expiry") {
+      if (command.lot.food_id === food.id && !command.estimated) dateKind = command.date_kind;
+      continue;
+    }
     if (!("food_id" in command) || command.food_id !== food.id) continue;
     if (command.type === "rename_food") {
       const name = command.name.trim();
@@ -236,14 +240,22 @@ function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice 
     }
     if (command.type === "set_min_quantity") minQuantity = command.min_quantity;
     if (command.type === "set_pack_size") packSize = command.pack_size ?? null;
+    if (command.type === "set_date_kind") dateKind = command.date_kind;
+    if (command.type === "add" && !command.estimated) dateKind = command.date_kind;
   }
-  if (names === food.names && minQuantity === food.minQuantity && packSize === food.packSize)
+  if (
+    names === food.names &&
+    minQuantity === food.minQuantity &&
+    packSize === food.packSize &&
+    dateKind === food.dateKind
+  )
     return food;
   return {
     ...food,
     names,
     minQuantity,
     packSize,
+    dateKind,
     short: names === food.names ? food.short : shortNames(names.de),
   };
 }

@@ -197,6 +197,10 @@ export function setMinQuantityCommand(foodId: string, minQuantity: number): Comm
   return { type: "set_min_quantity", ...stamp(), food_id: foodId, min_quantity: minQuantity };
 }
 
+export function setDateKindCommand(foodId: string, dateKind: DateKind): Command {
+  return { type: "set_date_kind", ...stamp(), food_id: foodId, date_kind: dateKind };
+}
+
 /** Moving into a freezer from somewhere else freezes, so the lot gets a freezer date. */
 export function moveCommand(
   item: StockItem,

@@ -136,6 +136,10 @@ async def _set_min_quantity(home: Home) -> dict[str, Any]:
     return command("set_min_quantity", food_id=MILK, min_quantity=0)
 
 
+async def _set_date_kind(home: Home) -> dict[str, Any]:
+    return command("set_date_kind", food_id=MILK, date_kind="use_by")
+
+
 async def _shopping_add(home: Home) -> dict[str, Any]:
     return command("shopping_add", food_id=MILK, quantity=2)
 
@@ -178,6 +182,7 @@ SCENARIOS: dict[str, Scenario] = {
     "create_food": _create_food,
     "rename_food": _rename_food,
     "set_min_quantity": _set_min_quantity,
+    "set_date_kind": _set_date_kind,
     "link_barcode": _link_barcode,
     "link_receipt_text": _link_receipt_text,
     "shopping_add": _shopping_add,
@@ -898,6 +903,35 @@ async def test_the_second_use_up_of_the_last_milk_records_that_it_removed_nothin
 
     units = {event["id"]: event["units"] for event in events}
     assert (units[first["id"]], units[second["id"]]) == (1, 0)
+
+
+async def test_set_date_kind_teaches_only_this_household(
+    two_homes: tuple[tuple[Home, Home], tuple[Home, Home]],
+) -> None:
+    (anna, _), (other, _) = two_homes
+    await anna.send(command("set_date_kind", food_id=MILK, date_kind="use_by"))
+
+    anna_foods = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()["foods"]
+    other_foods = (await other.client.get(f"/api/households/{other.id}/foods")).json()["foods"]
+
+    assert next(f for f in anna_foods if f["id"] == MILK)["date_kind"] == "use_by"
+    assert next(f for f in other_foods if f["id"] == MILK)["date_kind"] == "best_before"
+
+
+async def test_explicit_set_expiry_teaches_date_kind(anna: Home) -> None:
+    await anna.send(anna.add(estimated=True))
+    await anna.send(
+        command(
+            "set_expiry",
+            lot=anna.key(),
+            expires_on="2026-12-12",
+            date_kind="use_by",
+            estimated=False,
+        )
+    )
+
+    foods = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()["foods"]
+    assert next(f for f in foods if f["id"] == MILK)["date_kind"] == "use_by"
 
 
 def test_now_is_a_fixed_instant() -> None:

@@ -363,6 +363,9 @@ class FoodHabit(Base):
     __table_args__ = (
         CheckConstraint("pack_size > 0", name="pack_size"),
         CheckConstraint("min_quantity >= 0", name="min_quantity"),
+        CheckConstraint(
+            "date_kind is null or date_kind in ('use_by', 'best_before')", name="date_kind"
+        ),
     )
 
     household_id: Mapped[UUID] = mapped_column(
@@ -382,6 +385,8 @@ class FoodHabit(Base):
     min_quantity: Mapped[int] = mapped_column(Integer(), server_default="1")
     # The pieces in the pack this household added last, for a food counted by the piece.
     pack_size: Mapped[int | None]
+    # Household-learned date kind override ("use_by" / "best_before") over the catalog default.
+    date_kind: Mapped[DateKind | None] = mapped_column(Text())
 
 
 class LotRow(Base):

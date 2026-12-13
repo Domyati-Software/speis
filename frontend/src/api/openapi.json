@@ -1678,6 +1678,9 @@
                                             "$ref": "#/components/schemas/SetMinQuantity"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/SetDateKind"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/LinkBarcode"
                                         },
                                         {
@@ -4075,6 +4078,7 @@
                             "rename_food",
                             "set_pack_size",
                             "set_min_quantity",
+                            "set_date_kind",
                             "link_barcode",
                             "link_receipt_text",
                             "forget_link",
@@ -4177,6 +4181,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/SetMinQuantity"
+                            },
+                            {
+                                "$ref": "#/components/schemas/SetDateKind"
                             },
                             {
                                 "$ref": "#/components/schemas/LinkBarcode"
@@ -6259,6 +6266,42 @@
                     "type"
                 ],
                 "title": "SaveRecipe"
+            },
+            "SetDateKind": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "date_kind": {
+                        "type": "string",
+                        "enum": [
+                            "use_by",
+                            "best_before"
+                        ]
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "set_date_kind"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "date_kind",
+                    "food_id",
+                    "id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "SetDateKind"
             },
             "SetExpiry": {
                 "properties": {

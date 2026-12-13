@@ -117,7 +117,7 @@ def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location])
         location_kind=food.location_kind,
         shelf_life_days=ShelfLife(**food.shelf_life_days),
         opened_days=food.opened_days,
-        date_kind=food.date_kind,
+        date_kind=habit.date_kind if habit and habit.date_kind is not None else food.date_kind,
         add_count=habit.add_count if habit else 0,
         min_quantity=habit.min_quantity if habit else 1,
         default_location_id=default_location(food, habit, locations),

@@ -90,6 +90,15 @@ class SetMinQuantity(Struct, tag="set_min_quantity", kw_only=True):
     min_quantity: Annotated[int, Meta(ge=0, le=MAX_UNITS)]
 
 
+class SetDateKind(Struct, tag="set_date_kind", kw_only=True):
+    """Teaches the household whether a food carries a use-by date or a best-before date."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    date_kind: DateKind
+
+
 class ShoppingAdd(NormalizesVariant, Struct, tag="shopping_add", kw_only=True):
     """Puts a food or a free text on the list. Adding an entry that exists adds to its quantity
     and unchecks it. Set exactly one of `food_id` and `text`."""
@@ -224,6 +233,7 @@ Command = (
     | RenameFood
     | SetPackSize
     | SetMinQuantity
+    | SetDateKind
     | LinkBarcode
     | LinkReceiptText
     | ForgetLink
@@ -264,6 +274,7 @@ CommandKind = Literal[
     "rename_food",
     "set_pack_size",
     "set_min_quantity",
+    "set_date_kind",
     "link_barcode",
     "link_receipt_text",
     "forget_link",

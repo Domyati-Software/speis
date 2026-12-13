@@ -60,6 +60,7 @@ from speis.stock.commands import (
     LinkSource,
     Rejected,
     RenameFood,
+    SetDateKind,
     SetMinQuantity,
     SetPackSize,
     ShoppingAdd,
@@ -265,6 +266,10 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             return Record(
                 food_id=food.id, shopping=await _top_up(db, ctx, food, command.occurred_at)
             )
+        case SetDateKind():
+            food = await _require_food(db, ctx, command.food_id)
+            await _upsert_habit(db, ctx, food.id, date_kind=command.date_kind)
+            return Record(food_id=food.id)
         case (
             ShoppingAdd()
             | ShoppingCheck()
@@ -603,31 +608,31 @@ async def _remember_add(db: AsyncSession, ctx: Context, command: Add) -> None:
     days = None
     if command.expires_on is not None and not command.estimated:
         days = (command.expires_on - command.occurred_at.date()).days
-    await _upsert_habit(
-        db,
-        ctx,
-        command.food_id,
-        default_location_id=command.location_id,
-        recent_shelf_lives=_learned(habit, command.location_id, days),
-        add_count=(habit.add_count if habit else 0) + 1,
-        last_added_at=command.occurred_at,
-        pack_size=command.pack_size or (habit.pack_size if habit else None),
-    )
+    values: dict[str, Any] = {
+        "default_location_id": command.location_id,
+        "recent_shelf_lives": _learned(habit, command.location_id, days),
+        "add_count": (habit.add_count if habit else 0) + 1,
+        "last_added_at": command.occurred_at,
+        "pack_size": command.pack_size or (habit.pack_size if habit else None),
+    }
+    if not command.estimated:
+        values["date_kind"] = command.date_kind
+    await _upsert_habit(db, ctx, command.food_id, **values)
 
 
 async def _remember_correction(
     db: AsyncSession, ctx: Context, lot: Lot, command: SetExpiry
 ) -> None:
-    """A date typed for a sealed lot teaches the next estimate for this food in this place."""
-    if command.estimated or command.expires_on is None or lot.opened_on is not None:
+    """A date typed for a lot teaches the household's date kind, and when sealed its shelf life."""
+    if command.estimated:
         return
-    days = (command.expires_on - lot.added_at.date()).days
-    if days < 0:
-        return
-    habit = await _locked_habit(db, ctx, lot.food_id)
-    await _upsert_habit(
-        db, ctx, lot.food_id, recent_shelf_lives=_learned(habit, lot.location_id, days)
-    )
+    values: dict[str, Any] = {"date_kind": command.date_kind}
+    if command.expires_on is not None and lot.opened_on is None:
+        days = (command.expires_on - lot.added_at.date()).days
+        if days >= 0:
+            habit = await _locked_habit(db, ctx, lot.food_id)
+            values["recent_shelf_lives"] = _learned(habit, lot.location_id, days)
+    await _upsert_habit(db, ctx, lot.food_id, **values)
 
 
 def _shopping_clause(key: ShoppingKey) -> Any:

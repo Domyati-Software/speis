@@ -12,6 +12,7 @@ import {
   formatDate,
   type IsoDate,
   monthGrid,
+  relativeDay,
 } from "./model";
 import { Choice, PrimaryButton, Segmented, useLanguage, useToday } from "./parts";
 
@@ -43,7 +44,8 @@ export function SetDateSheet({
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
-  const [picked, setPicked] = useState<IsoDate>(current.expiresOn ?? today);
+  const initialDate = current.expiresOn && current.expiresOn >= today ? current.expiresOn : today;
+  const [picked, setPicked] = useState<IsoDate>(initialDate);
   const [dateKind, setDateKind] = useState<DateKind>(current.dateKind);
   const [units, setUnits] = useState(total);
   const [month, setMonth] = useState<IsoDate>(`${picked.slice(0, 7)}-01`);
@@ -76,11 +78,15 @@ export function SetDateSheet({
     { key: "week", label: t("flows.setDate.week") },
     { key: "month", label: t("flows.setDate.month") },
   ];
+  const estimateDays = current.expiresOn ? daysBetween(today, current.expiresOn) : 0;
   const estimate =
     estimated && current.expiresOn
       ? t("flows.setDate.estimate", {
           name,
-          when: `~ ${durationLabel(Math.max(0, daysBetween(today, current.expiresOn)), t)}`,
+          when:
+            estimateDays < 0
+              ? relativeDay(current.expiresOn, today, t, language)
+              : `~ ${durationLabel(estimateDays, t)}`,
           date: formatDate(current.expiresOn, language, "short"),
         })
       : current.expiresOn
@@ -173,33 +179,42 @@ export function SetDateSheet({
             })}
           </div>
         </div>
-        <Segmented
-          label={t("expiry.kindLabel")}
-          size="lg"
-          value={dateKind}
-          onChange={setDateKind}
-          options={[
-            {
-              value: "best_before",
-              label: (
-                <>
-                  <Icon name="eye" size={16} />
-                  {t("expiry.bestBefore")}
-                </>
-              ),
-            },
-            {
-              value: "use_by",
-              className: "!text-danger-ink",
-              label: (
-                <>
-                  <Icon name="warn" size={16} />
-                  {t("expiry.useBy")}
-                </>
-              ),
-            },
-          ]}
-        />
+        <div className="flex flex-col gap-1.5">
+          <Segmented
+            label={t("expiry.kindLabel")}
+            size="lg"
+            value={dateKind}
+            onChange={setDateKind}
+            options={[
+              {
+                value: "best_before",
+                label: (
+                  <>
+                    <Icon name="eye" size={16} />
+                    {t("expiry.bestBefore")}
+                  </>
+                ),
+              },
+              {
+                value: "use_by",
+                className: "!text-danger-ink",
+                label: (
+                  <>
+                    <Icon name="warn" size={16} />
+                    {t("expiry.useBy")}
+                  </>
+                ),
+              },
+            ]}
+          />
+          <p
+            className={`m-0 px-1 text-[12.5px] font-semibold leading-snug ${
+              dateKind === "use_by" ? "text-danger-ink" : "text-ink-2"
+            }`}
+          >
+            {t(dateKind === "use_by" ? "flows.setDate.useByInfo" : "flows.setDate.bestBeforeInfo")}
+          </p>
+        </div>
         <PrimaryButton onClick={() => onSave({ expiresOn: picked, dateKind, units })}>
           {t("flows.setDate.save", { date: formatDate(picked, language, "short") })}
         </PrimaryButton>

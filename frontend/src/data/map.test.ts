@@ -163,6 +163,7 @@ describe("toFoods", () => {
       { type: "rename_food", id: "r", occurred_at: at, food_id: "new", name: " Humus " },
       { type: "set_min_quantity", id: "s", occurred_at: at, food_id: "milk", min_quantity: 4 },
       { type: "set_pack_size", id: "p", occurred_at: at, food_id: "new", pack_size: 4 },
+      { type: "set_date_kind", id: "d", occurred_at: at, food_id: "milk", date_kind: "use_by" },
     ]);
     expect(pending.find((f) => f.id === "new")).toMatchObject({
       names: { de: "Humus", en: "Humus" },
@@ -170,7 +171,10 @@ describe("toFoods", () => {
       custom: true,
       packSize: 4,
     });
-    expect(pending.find((f) => f.id === "milk")?.minQuantity).toBe(4);
+    expect(pending.find((f) => f.id === "milk")).toMatchObject({
+      minQuantity: 4,
+      dateKind: "use_by",
+    });
   });
 
   it("keeps the tile letters the catalog gives, so look-alike names stay apart", () => {
