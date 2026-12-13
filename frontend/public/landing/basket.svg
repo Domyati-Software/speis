@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 104" fill="none" stroke="#103c2a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round">
+  <title>Shopping basket</title>
+  <path d="M10 55C7 17 61-6 93 21c33 27 9 73-36 74C31 96 12 81 10 55" stroke="none" fill="#fbe0d5"/>
+  <g transform="rotate(5 60 55)">
+    <path d="M42 54 28 31q-6-13 4-18 10-5 17 7l19 35" fill="#ffa542"/>
+    <path d="m33 38 8-5m-13-5 8-5" stroke-width="2.7"/>
+    <path d="M66 56q-12-18 1-24-3-13 10-13 4-12 16-6 9 4 5 14 10 10-2 17l-8 14" fill="#87c04a"/>
+    <path d="m89 24-14 30m7-16 9-2"/>
+    <circle cx="58" cy="48" r="14" fill="#ff5c37"/>
+    <path d="m18 54 9 32q1 5 7 5h52q5 0 7-5l9-32" fill="#ffbf3e"/>
+    <rect x="13" y="46" width="94" height="11" rx="4" fill="#ffd46a"/>
+    <path d="m38 66 3 14m11-14 1 14m14-14-1 14m15-14-3 14" stroke-width="4"/>
+    <path d="m41 51 24-32" stroke-width="10"/>
+    <path d="m41 51 24-32" stroke="#fff9df" stroke-width="4"/>
+  </g>
+</svg>

@@ -5,6 +5,30 @@ import { shortNames } from "../ui/model";
 import { Tile } from "../ui/parts";
 import { PublicLayout } from "./PublicLayout";
 
+const pantryItems = [
+  ["tomato", "red", 1],
+  ["leafy-green", "green", 2],
+  ["milk", "blue", 3],
+] as const;
+
+const steps = [
+  ["receipt", 1],
+  ["soon", 2],
+  ["basket", 3],
+] as const;
+
+const receiptMethods = [
+  ["camera", "ocr", PHOTO_STORES],
+  ["receipt", "pdf", RECEIPT_STORES],
+  ["mail", "mail", EMAIL_STORES],
+] as const;
+
+const shoppingItems = [
+  ["milk", "blue", 1],
+  ["bread-loaf", "cream", 2],
+  ["sprout", "green", 3],
+] as const;
+
 function StartLink({ bottom = false }: { bottom?: boolean }) {
   const { t } = useTranslation();
   return (
@@ -22,21 +46,24 @@ function StartLink({ bottom = false }: { bottom?: boolean }) {
 function PantryPreview() {
   const { t } = useTranslation();
   return (
-    <div className="pantry-photo">
+    <div className="pantry-art">
       <img
-        src="/groceries-800.webp"
-        srcSet="/groceries-800.webp 800w, /groceries-1280.webp 1280w"
-        sizes="(max-width: 759px) 94vw, (max-width: 1250px) 46vw, 560px"
+        src="/landing/market-bag-640.webp"
+        srcSet="/landing/market-bag-320.webp 320w, /landing/market-bag-640.webp 640w, /landing/market-bag-1024.webp 1024w"
+        sizes="(max-width: 600px) 72vw, (max-width: 767px) 430px, (max-width: 1340px) 35vw, 470px"
         alt=""
         fetchPriority="high"
-        width="800"
-        height="800"
+        width="640"
+        height="640"
       />
-      <svg className="sun-marks" viewBox="0 0 66 64" aria-hidden="true">
+      <svg className="pantry-marks" viewBox="0 0 560 480" aria-hidden="true">
         <path
-          d="M9 29Q14 10 20 3M26 38Q43 18 53 15M37 54Q50 49 63 50"
-          fill="none"
-          stroke="currentColor"
+          d="M41 70q-1 26-21 29 20 1 21 29 3-27 21-29-18-3-21-29M72 55q0 12-10 14 10 1 10 15 1-13 11-15-10-2-11-14M539 296q-1 22-18 25 17 1 18 24 2-23 18-24-16-3-18-25"
+          fill="currentColor"
+        />
+        <path
+          d="M518 164l22-22m-12 42 29-8m-31 28 18 4"
+          stroke="var(--accent)"
           strokeWidth="5"
           strokeLinecap="round"
         />
@@ -45,27 +72,19 @@ function PantryPreview() {
         <div className="flex items-center gap-2">
           <Icon name="bell" size={18} />
           <strong>{t("landing.hero.previewTitle")}</strong>
-          <span className="note-count">3</span>
+          <span className="note-count">{pantryItems.length}</span>
         </div>
         <ul>
-          {(
-            [
-              ["tomato", "green", 1],
-              ["leafy-green", "green", 2],
-              ["milk", "blue", 3],
-            ] as const
-          ).map(([icon, tile, n]) => (
-            <li key={icon}>
-              <Tile
-                icon={icon}
-                tile={tile}
-                size="sm"
-                short={shortNames(t(`landing.hero.previewItem${n}`))}
-              />
-              {t(`landing.hero.previewItem${n}`)}
-              <span className="expiry-label">{t(`landing.hero.previewItem${n}Meta`)}</span>
-            </li>
-          ))}
+          {pantryItems.map(([icon, tile, n]) => {
+            const name = t(`landing.hero.previewItem${n}`);
+            return (
+              <li key={icon}>
+                <Tile icon={icon} tile={tile} size="sm" short={shortNames(name)} />
+                {name}
+                <span className="expiry-label">{t(`landing.hero.previewItem${n}Meta`)}</span>
+              </li>
+            );
+          })}
         </ul>
       </aside>
     </div>
@@ -96,13 +115,7 @@ function ReceiptGuide() {
         <div>
           <h2>{t("landing.ocr.title")}</h2>
           <p>{t("landing.ocr.body")}</p>
-          {(
-            [
-              ["camera", "ocr", PHOTO_STORES],
-              ["receipt", "pdf", RECEIPT_STORES],
-              ["mail", "mail", EMAIL_STORES],
-            ] as const
-          ).map(([icon, key, stores]) => (
+          {receiptMethods.map(([icon, key, stores]) => (
             <details key={key} className="receipt-method" name="receipts" open={key === "ocr"}>
               <summary>
                 <Icon name={icon} size={22} />
@@ -135,29 +148,30 @@ function Shopping() {
             <span />
             {t("landing.shopping.mockStatus")}
           </strong>
-          <ul>
-            {(
-              [
-                ["milk", "blue", 1],
-                ["bread-loaf", "cream", 2],
-                ["sprout", "green", 3],
-              ] as const
-            ).map(([icon, tile, n]) => (
-              <li key={icon}>
-                <Tile
-                  icon={icon}
-                  tile={tile}
-                  size="md"
-                  short={shortNames(t(`landing.shopping.mockItem${n}`))}
-                />
-                <div>
-                  <b>{t(`landing.shopping.mockItem${n}`)}</b>
-                  <span>{t(`landing.shopping.mockClaim${n}`)}</span>
-                </div>
-                {n === 1 && <Icon name="check" className="ml-auto" size={22} />}
-              </li>
-            ))}
+          <ul aria-labelledby="shopping-demo">
+            {shoppingItems.map(([icon, tile, n]) => {
+              const name = t(`landing.shopping.mockItem${n}`);
+              const byMaya = n === 1;
+              return (
+                <li key={icon}>
+                  <label>
+                    <Tile icon={icon} tile={tile} size="md" short={shortNames(name)} />
+                    <span>
+                      <b>{name}</b>
+                      <span className="unpacked">
+                        {t(n === 3 ? "landing.shopping.mockClaim3" : "landing.shopping.mockClaim2")}
+                      </span>
+                      <span className="packed">
+                        {t(byMaya ? "landing.shopping.mockClaim1" : "landing.shopping.packed")}
+                      </span>
+                    </span>
+                    <input type="checkbox" defaultChecked={byMaya} aria-label={name} />
+                  </label>
+                </li>
+              );
+            })}
           </ul>
+          <small id="shopping-demo">{t("landing.shopping.demo")}</small>
         </div>
         <div className="shopping-aware-note">
           <Icon name="fridgeCheck" size={24} className="shrink-0" />
@@ -175,7 +189,7 @@ export function Landing() {
   const { t } = useTranslation();
   return (
     <PublicLayout path="/">
-      <main>
+      <main id="main">
         <section className="site-width pantry-hero">
           <div>
             <h1>
@@ -190,15 +204,18 @@ export function Landing() {
             <p>{t("landing.hero.subtitle")}</p>
             <div className="hero-actions">
               <StartLink />
-              <a href="#problem" id="landing-hero-secondary">
-                {t("landing.hero.ctaSecondary")} <Icon name="down" size={17} />
+              <a href="#problem" id="landing-hero-secondary" className="site-how">
+                {t("landing.hero.ctaSecondary")} <Icon name="down" size={19} />
               </a>
             </div>
           </div>
           <PantryPreview />
         </section>
-        <div className="store-line site-width">
-          <span>{t("landing.hero.stores")}</span>
+        <div className="store-line">
+          <span>
+            <Icon name="receipt" size={22} />
+            {t("landing.hero.stores")}
+          </span>
           <ReceiptStores
             stores={[...RECEIPT_STORES, ...PHOTO_STORES.filter((store) => store.key === "aldi")]}
           />
@@ -206,17 +223,9 @@ export function Landing() {
         <section id="problem" className="site-width how-it-works">
           <h2>{t("landing.problem.title")}</h2>
           <div>
-            {(
-              [
-                ["scan", 1],
-                ["fridgeCheck", 2],
-                ["basket", 3],
-              ] as const
-            ).map(([icon, n]) => (
+            {steps.map(([icon, n]) => (
               <article key={icon}>
-                <span>
-                  <Icon name={icon} size={29} strokeWidth={1.8} />
-                </span>
+                <img src={`/landing/${icon}.svg`} alt="" loading="lazy" width="120" height="104" />
                 <h3>{t(`landing.problem.card${n}Title`)}</h3>
                 <p>{t(`landing.problem.card${n}Body`)}</p>
               </article>

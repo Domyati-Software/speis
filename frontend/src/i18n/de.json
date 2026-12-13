@@ -1154,6 +1154,7 @@
     "metaTitle": "Speis – Vorräte verwalten und gemeinsam einkaufen",
     "metaDescription": "Scanne Kassenbons oder importiere digitale Bons. Speis zeigt, was du zu Hause hast, was bald abläuft und was auf die gemeinsame Einkaufsliste gehört.",
     "nav": {
+      "skip": "Zum Inhalt",
       "features": "Funktionen",
       "receipts": "Kassenbons",
       "shopping": "Einkaufsliste",
@@ -1182,7 +1183,7 @@
       "card1Title": "Einkauf erfassen",
       "card1Body": "Fotografiere den Kassenbon oder leite den digitalen Bon weiter. Speis erkennt die Lebensmittel.",
       "card2Title": "Rechtzeitig aufbrauchen",
-      "card2Body": "Sieh auf einen Blick, was im Kühlschrank, im Gefrierfach und im Vorrat zuerst aufgebraucht werden sollte.",
+      "card2Body": "Speis erinnert dich rechtzeitig, wenn etwas im Kühlschrank, im Gefrierfach oder im Vorrat bald abläuft.",
       "card3Title": "Eine Liste, die euren Vorrat kennt",
       "card3Body": "Speis warnt vor Doppelkäufen. Was leer ist, streicht ihr aus dem Vorrat. Im Laden teilt ihr die Liste live auf."
     },
@@ -1211,7 +1212,9 @@
       "body": "Ihr setzt Hafermilch auf die Liste? Speis prüft zuerst Kühlschrank und Vorrat. Ist die letzte Packung leer, streicht ihr sie mit einem Tipp aus dem Vorrat. Ist noch eine da, spart ihr euch den Kauf. Legt einen Mindestbestand fest und Speis setzt Nachschub automatisch auf die Liste.",
       "liveTitle": "Schon im Laden?",
       "liveBody": "Tippe auf „Ich bin einkaufen“. Alle zu Hause können noch etwas ergänzen. Mit „Hol ich“ teilt ihr die Liste auf und vermeidet doppelte Einkäufe.",
-      "mockStatus": "Maya ist einkaufen, seit 17:42",
+      "demo": "Probier’s aus und hake etwas ab.",
+      "packed": "Von dir eingepackt",
+      "mockStatus": "Maya kauft seit 17:42 ein",
       "mockItem1": "Vollmilch",
       "mockClaim1": "Von Maya eingepackt",
       "mockItem2": "Sauerteigbrot",

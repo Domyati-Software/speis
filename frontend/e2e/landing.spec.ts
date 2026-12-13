@@ -1,0 +1,43 @@
+import { expect, test } from "@playwright/test";
+
+test("homepage menu jumps to the example shopping list on a phone", async ({ page }) => {
+  await page.goto("/");
+  const menu = page.getByRole("button", { name: "Hauptmenü" });
+  await menu.click();
+  const links = page.getByRole("navigation", { name: "Hauptmenü" });
+  await expect(links).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(links).toBeHidden();
+  await menu.click();
+  await links.getByRole("link", { name: "Einkaufsliste" }).click();
+  await expect(links).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Eine Einkaufsliste, die euren Vorrat kennt." }),
+  ).toBeInViewport();
+
+  const bread = page.getByRole("checkbox", { name: "Sauerteigbrot" });
+  await bread.check();
+  await expect(
+    page.getByRole("listitem").filter({ has: bread }).getByText("Von dir eingepackt"),
+  ).toBeVisible();
+  await bread.press("Space");
+  await expect(bread).not.toBeChecked();
+});
+
+test("desktop homepage supports keyboard navigation in English", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/en");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  const start = page.getByRole("link", { name: "Get started free" });
+  await expect(start).toBeFocused();
+  await expect(start).toHaveAttribute("href", "/login");
+
+  const nav = page.getByRole("navigation", { name: "Main menu" });
+  await nav.getByRole("link", { name: "Receipts" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "From receipt to pantry." })).toBeInViewport();
+  await page.getByText("Upload a PDF receipt").press("Enter");
+  await expect(page.getByText(/Save the digital receipt/)).toBeVisible();
+});
