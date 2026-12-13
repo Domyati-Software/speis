@@ -39,6 +39,7 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "id": MILK,
         "key": "milk",
         "custom": False,
+        "catalog_match_id": None,
         "name": {"de": "Milch", "en": "Milk"},
         "short": {"de": "Mi", "en": "Mi"},
         "icon": "milk",

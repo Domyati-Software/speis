@@ -6,7 +6,8 @@ from uuid import UUID, uuid4
 
 import msgspec
 from msgspec import Struct, structs
-from sqlalchemy import and_, delete, func, insert, or_, select, update
+from sqlalchemy import and_, cast, delete, func, insert, or_, select, update
+from sqlalchemy.dialects.postgresql import JSONPATH
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,15 +18,17 @@ from speis.db.models import (
     Food,
     FoodCategory,
     FoodHabit,
+    FoodPriceHabit,
     FoodTerm,
     Location,
     LotRow,
     ReceiptAlias,
+    RecipeIngredient,
     ShoppingEntryRow,
     pack_size,
 )
 from speis.domain import Level
-from speis.foods.catalog import built_in_categories, catalog_shelf_life, tile_label
+from speis.foods.catalog import built_in_categories, catalog_match, catalog_shelf_life, tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
 from speis.foods.terms import insert_terms
 from speis.receipts.aldi import readable_name
@@ -46,6 +49,7 @@ from speis.stock.apply import (
     SetLevel,
     UseUp,
     apply,
+    merge,
     touched_keys,
 )
 from speis.stock.commands import (
@@ -54,6 +58,7 @@ from speis.stock.commands import (
     CommandResult,
     CreateCategory,
     CreateFood,
+    DeleteFood,
     ForgetLink,
     LinkBarcode,
     LinkReceiptText,
@@ -72,6 +77,7 @@ from speis.stock.commands import (
     Undo,
 )
 from speis.stock.impact import (
+    MAX_RECENT_PRICES,
     Price,
     household_locale_settings,
     lot_price,
@@ -212,6 +218,8 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             return await _create_food(db, ctx, command)
         case RenameFood():
             return await _rename_food(db, ctx, command)
+        case DeleteFood():
+            return await _delete_food(db, ctx, command)
         case LinkBarcode():
             if not is_valid_barcode(command.barcode):
                 raise Rejected("invalid_barcode")
@@ -384,7 +392,9 @@ async def _relink(
 async def _require_own_food(db: AsyncSession, ctx: Context, food_id: UUID) -> Food:
     """A custom food of this household: catalog foods cannot be changed."""
     food = await db.scalar(
-        select(Food).where(Food.id == food_id, Food.household_id == ctx.household_id)
+        select(Food)
+        .where(Food.id == food_id, Food.household_id == ctx.household_id)
+        .with_for_update()
     )
     if food is None:
         raise Rejected("food_not_found")
@@ -393,10 +403,12 @@ async def _require_own_food(db: AsyncSession, ctx: Context, food_id: UUID) -> Fo
 
 async def _require_food(db: AsyncSession, ctx: Context, food_id: UUID) -> Food:
     food = await db.scalar(
-        select(Food).where(
+        select(Food)
+        .where(
             Food.id == food_id,
             Food.visible_to(ctx.household_id),
         )
+        .with_for_update(read=True, key_share=True)
     )
     if food is None:
         raise Rejected("food_not_found")
@@ -500,6 +512,8 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
             pass
     keys = list(dict.fromkeys(touched_keys(command)))
     before = await _lock_lots(db, ctx, keys)
+    if not isinstance(command, Add) and command.lot not in before:
+        await _require_food(db, ctx, command.lot.food_id)
     outcome = apply(list(before.values()), command, ctx.user_id, needs_review=needs_review)
     after = {lot.key: lot for lot in outcome.stock}
     await _write_lots(db, ctx, before, after)
@@ -765,6 +779,27 @@ def _claimed(entry: ShoppingEntry, user_id: UUID, *, claimed: bool) -> ShoppingE
     return entry
 
 
+async def _move_entry(
+    db: AsyncSession, ctx: Context, entry: ShoppingEntry, new_key: ShoppingKey
+) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
+    target = await _find_entry(db, ctx, new_key)
+    merged = (
+        structs.replace(
+            target,
+            quantity=target.quantity + entry.quantity,
+            checked_at=None
+            if (target.checked_at is None or entry.checked_at is None)
+            else target.checked_at,
+            checked_by=None
+            if (target.checked_at is None or entry.checked_at is None)
+            else target.checked_by,
+        )
+        if target is not None
+        else structs.replace(entry, id=uuid4(), food_id=new_key.food_id, variant=new_key.variant)
+    )
+    return await _replace_entries(db, ctx, [(entry.key, None), (new_key, merged)])
+
+
 async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) -> Record:
     if isinstance(command, ShoppingSetVariant):
         await _require_food(db, ctx, command.food_id)
@@ -773,24 +808,9 @@ async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) ->
         if entry is None or command.variant == command.new_variant:
             return Record(food_id=command.food_id)
         new_key = ShoppingKey(command.food_id, None, command.new_variant)
-        target = await _find_entry(db, ctx, new_key)
-        merged = (
-            structs.replace(
-                target,
-                quantity=target.quantity + entry.quantity,
-                checked_at=None
-                if (target.checked_at is None or entry.checked_at is None)
-                else target.checked_at,
-                checked_by=None
-                if (target.checked_at is None or entry.checked_at is None)
-                else target.checked_by,
-            )
-            if target is not None
-            else structs.replace(entry, id=uuid4(), variant=command.new_variant)
-        )
         return Record(
             food_id=command.food_id,
-            shopping=await _replace_entries(db, ctx, [(old_key, None), (new_key, merged)]),
+            shopping=await _move_entry(db, ctx, entry, new_key),
         )
     text = command.text.strip() if command.text is not None else None
     if (command.food_id is None) == (text is None) or text == "":
@@ -933,6 +953,125 @@ async def _rename_food(db: AsyncSession, ctx: Context, command: RenameFood) -> R
         db, ctx.household_id, [(food.id, name), *((food.id, a) for a in food.aliases)]
     )
     return Record(food_id=food.id)
+
+
+async def _move_food_lots(db: AsyncSession, ctx: Context, source: UUID, target: UUID) -> None:
+    rows = await db.execute(
+        select(*(getattr(LotRow, name) for name in LOT_FIELDS))
+        .where(LotRow.household_id == ctx.household_id, LotRow.food_id.in_([source, target]))
+        .with_for_update()
+    )
+    lots = [Lot(**row._mapping) for row in rows]
+    before = {lot.key: lot for lot in lots}
+    after = {lot.key: lot for lot in lots if lot.food_id == target}
+    for lot in lots:
+        if lot.food_id != source:
+            continue
+        moved = structs.replace(lot, food_id=target)
+        price = await lot_price(db, ctx.household_id, lot.key)
+        if existing := after.get(moved.key):
+            moved = merge(existing, moved)
+            if price != await lot_price(db, ctx.household_id, moved.key):
+                price = None
+        after[moved.key] = moved
+        await set_lot_price(db, ctx.household_id, moved.key, price)
+    await _write_lots(db, ctx, before, after)
+
+
+async def _move_food_habits(db: AsyncSession, ctx: Context, source: UUID, target: UUID) -> None:
+    old = await _locked_habit(db, ctx, source)
+    if old:
+        current = await _locked_habit(db, ctx, target)
+        if current is None:
+            old.food_id = target
+        else:
+            current.add_count += old.add_count
+            if old.last_added_at and (
+                not current.last_added_at or old.last_added_at > current.last_added_at
+            ):
+                current.last_added_at = old.last_added_at
+                current.default_location_id = old.default_location_id
+            current.recent_shelf_lives = old.recent_shelf_lives | current.recent_shelf_lives
+            current.pack_size = current.pack_size or old.pack_size
+    prices = await db.get(FoodPriceHabit, (ctx.household_id, source), with_for_update=True)
+    if prices:
+        known = await db.get(FoodPriceHabit, (ctx.household_id, target), with_for_update=True)
+        if known is None:
+            prices.food_id = target
+        else:
+            known.recent_unit_prices_cents = (
+                prices.recent_unit_prices_cents + known.recent_unit_prices_cents
+            )[-MAX_RECENT_PRICES:]
+
+
+async def _migrate_food(db: AsyncSession, ctx: Context, source: UUID, target: UUID) -> None:
+    recipes = (
+        select(RecipeIngredient.recipe_id)
+        .where(
+            RecipeIngredient.household_id == ctx.household_id,
+            RecipeIngredient.food_id.in_([source, target]),
+        )
+        .group_by(RecipeIngredient.recipe_id)
+        .having(func.count() > 1)
+    )
+    if await db.scalar(recipes.limit(1)):
+        raise Rejected("recipe_conflict")
+    await _move_food_lots(db, ctx, source, target)
+    entries = await db.execute(
+        select(*(getattr(ShoppingEntryRow, name) for name in SHOPPING_FIELDS))
+        .where(
+            ShoppingEntryRow.household_id == ctx.household_id, ShoppingEntryRow.food_id == source
+        )
+        .with_for_update()
+    )
+    for row in entries:
+        entry = ShoppingEntry(**row._mapping)
+        await _move_entry(db, ctx, entry, ShoppingKey(target, None, entry.variant))
+    await _move_food_habits(db, ctx, source, target)
+    for model in (RecipeIngredient, BarcodeAlias, ReceiptAlias, EventRow):
+        await db.execute(
+            update(model)
+            .where(model.household_id == ctx.household_id, model.food_id == source)
+            .values(food_id=target)
+        )
+
+
+async def _delete_food(db: AsyncSession, ctx: Context, command: DeleteFood) -> Record:
+    food = await _require_own_food(db, ctx, command.food_id)
+    target = command.replacement_id
+    if target is None:
+        for model in (LotRow, ShoppingEntryRow, RecipeIngredient):
+            if await db.scalar(
+                select(model.food_id)
+                .where(model.household_id == ctx.household_id, model.food_id == food.id)
+                .limit(1)
+            ):
+                raise Rejected("food_in_use")
+    else:
+        replacement = await _require_food(db, ctx, target)
+        if replacement.key is None or catalog_match(food.name_de) != target:
+            raise Rejected("invalid_entry")
+        await _migrate_food(db, ctx, food.id, target)
+    snapshot_food_ids = [food.id] if target is None else [food.id, target]
+    await db.execute(
+        update(EventRow)
+        .where(
+            EventRow.household_id == ctx.household_id,
+            EventRow.kind.in_(UNDOABLE),
+            or_(
+                *(
+                    EventRow.payload.path_exists(
+                        cast(f'$.**.food_id ? (@ == "{food_id}")', JSONPATH)
+                    )
+                    for food_id in snapshot_food_ids
+                )
+            ),
+        )
+        .values(payload=EventRow.payload.concat({"merged_snapshot": True}))
+        .execution_options(synchronize_session=False)
+    )
+    await db.delete(food)
+    return Record(food_id=target)
 
 
 async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
