@@ -1,4 +1,5 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingsLink } from "../../../../ui/HomeLinks";
 import { Icon, type IconName } from "../../../../ui/Icon";
@@ -44,20 +45,48 @@ function TabLink({ tab, householdId }: { tab: Tab; householdId: string }) {
   );
 }
 
+function useScrollingHeader() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const header = ref.current;
+    if (!header) return;
+
+    let hidden = false;
+    let anchor = window.scrollY;
+    const onScroll = () => {
+      // Ignore overscroll bounce and small reversals, but count slow swipes.
+      const bottom = document.documentElement.scrollHeight - window.innerHeight;
+      const y = Math.max(0, Math.min(window.scrollY, bottom));
+      anchor = hidden ? Math.max(anchor, y) : Math.min(anchor, y);
+      if (y > 0 && Math.abs(y - anchor) < 12) return;
+
+      const hide = y > anchor && y >= header.offsetHeight;
+      if (hide === hidden) return;
+      hidden = hide;
+      anchor = y;
+      header.toggleAttribute("data-collapsed", hide);
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return ref;
+}
+
 function TabsLayout() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
+  const header = useScrollingHeader();
   return (
     <>
-      <header className="border-line border-b bg-card pt-[env(safe-area-inset-top)] lg:sticky lg:top-0 lg:z-40">
-        <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-3 px-5 sm:px-8 lg:min-h-20">
-          <span className="flex items-center gap-2 text-brand-ink">
-            <img src="/logo.svg" width={34} height={34} alt="" />
-            <span className="app-display text-[28px]">Speis</span>
-          </span>
+      <header
+        ref={header}
+        className="sticky top-0 z-40 max-lg:pointer-events-none lg:border-line lg:border-b lg:bg-card lg:pt-[env(safe-area-inset-top)]"
+      >
+        <div className="mx-auto max-w-6xl lg:flex lg:min-h-20 lg:items-center lg:justify-between lg:gap-3 lg:px-8">
           <nav
             aria-label={t("tabs.label")}
-            className="fixed inset-x-0 bottom-0 z-40 flex items-center border-line border-t bg-card px-1 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] lg:static lg:gap-1 lg:border-0 lg:p-0 lg:[reading-flow:flex-visual]"
+            className="pointer-events-auto fixed inset-x-0 bottom-0 z-40 flex items-center border-line border-t bg-card px-1 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] lg:static lg:gap-1 lg:border-0 lg:p-0 lg:[reading-flow:flex-visual]"
           >
             {LEFT.map((tab) => (
               <TabLink key={tab.to} tab={tab} householdId={householdId} />
@@ -75,7 +104,13 @@ function TabsLayout() {
               <TabLink key={tab.to} tab={tab} householdId={householdId} />
             ))}
           </nav>
-          <SettingsLink householdId={householdId} />
+          <div className="household-bar">
+            <span className="flex items-center gap-2 text-brand-ink lg:order-first">
+              <img src="/logo.svg" width={34} height={34} alt="" />
+              <span className="app-display text-[28px]">Speis</span>
+            </span>
+            <SettingsLink householdId={householdId} />
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-6xl pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-4 lg:pb-12">
