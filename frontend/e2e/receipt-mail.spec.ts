@@ -87,7 +87,7 @@ test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ pag
   // Both deletions can still be in flight when the unpacking screen reappears.
   await expect(card).toHaveCount(0);
   await page.goto(`/h/${householdId}`);
-  await expect(page.getByText("H-Milch")).toBeVisible();
+  await expect(page.getByText("H-Milch", { exact: true })).toBeVisible();
   await expect(card).toBeHidden();
 });
 
