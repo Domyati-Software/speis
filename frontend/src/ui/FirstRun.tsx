@@ -2,11 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "./Icon";
-
-export const STARTER_GOAL = 10;
+import { STARTER_GOAL } from "./model";
 
 /** Compact collapsed bar shown when the starter goal is tucked away for this session. */
-export function StarterBar({ count, onExpand }: { count: number; onExpand: () => void }) {
+function StarterBar({ count, onExpand }: { count: number; onExpand: () => void }) {
   const { t } = useTranslation();
   const pct = Math.min(100, Math.round((count / STARTER_GOAL) * 100));
   return (
@@ -159,11 +158,10 @@ export function FirstRun({
   );
 }
 
-/** Collapsible progress nudge on Inventory while a household has fewer than 10 items in stock. */
+/** Compact setup progress alongside the household’s stock. */
 export function StarterGoal({ householdId, count }: { householdId: string; count: number }) {
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState(false);
-  if (count <= 0 || count >= STARTER_GOAL) return null;
 
   if (collapsed) {
     return <StarterBar count={count} onExpand={() => setCollapsed(false)} />;

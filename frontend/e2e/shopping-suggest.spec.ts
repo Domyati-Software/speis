@@ -33,7 +33,7 @@ test("the shopping list suggests foods while typing", async ({ page }) => {
   await field.press("Escape");
   await expect(suggestions).toBeHidden();
   await field.fill("milch");
-  // A name that starts with the text comes first, then one with a word that does.
+  // The exact name comes first, then a name containing the whole word.
   await expect(suggestions.getByRole("option").nth(0)).toHaveAccessibleName("Milch");
   await expect(suggestions.getByRole("option").nth(1)).toHaveAccessibleName("H-Milch");
 

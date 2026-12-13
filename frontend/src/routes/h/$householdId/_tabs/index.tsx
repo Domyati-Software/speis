@@ -5,7 +5,7 @@ import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
-import { FirstRun, STARTER_GOAL, StarterGoal } from "../../../../ui/FirstRun";
+import { FirstRun, StarterGoal } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney } from "../../../../ui/impactFormat";
 import { MoveSheet, opensSheet, useCanMove } from "../../../../ui/MoveSheet";
@@ -15,6 +15,7 @@ import {
   groupByUrgency,
   type Household,
   type IsoDate,
+  isStartingStock,
   type Language,
   type StockItem,
   URGENCY_GROUPS,
@@ -115,13 +116,9 @@ function EatSoon() {
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
   const count = stock.data?.length ?? 0;
-  const totalAdded = household?.totalAdded;
-  const inStarter =
-    !stock.isPending &&
-    count < STARTER_GOAL &&
-    (totalAdded === undefined || totalAdded === null || totalAdded < STARTER_GOAL);
+  const starting = isStartingStock(count, household?.totalAdded);
   const groups = groupByUrgency(stock.data ?? [], today);
-  const urgent = groups.today.length + groups.next3.length;
+  const urgent = groups.today.length + groups.next3.length > 0;
   const navigate = useNavigate();
 
   return (
@@ -134,7 +131,7 @@ function EatSoon() {
           </time>
           {stock.isPending ? (
             <span className="my-1 h-8 w-64 animate-skeleton rounded-lg bg-chip" />
-          ) : urgent > 0 ? (
+          ) : urgent ? (
             <>
               <h1 className="app-display text-[28px] text-brand-ink sm:text-[40px]">
                 {groups.today.length > 0
@@ -150,7 +147,7 @@ function EatSoon() {
             </>
           ) : null}
         </div>
-        {urgent > 0 && (
+        {urgent && (
           <img
             src="/market-basket.webp"
             width={840}
@@ -179,22 +176,20 @@ function EatSoon() {
         }
       />
 
-      {urgent > 0 && <CookTonight householdId={householdId} />}
-
       {stock.isPending ? (
         <SkeletonList count={5} />
-      ) : urgent > 0 ? (
-        <>
-          <Groups householdId={householdId} groups={groups} />
-          {inStarter && <StarterGoal householdId={householdId} count={count} />}
-        </>
-      ) : inStarter ? (
-        <>
-          <FirstRun householdId={householdId} title={t("firstRun.title")} count={count} />
-          {count > 0 && <Groups householdId={householdId} groups={groups} />}
-        </>
-      ) : (
+      ) : !urgent && !starting ? (
         <NothingUrgent householdId={householdId} later={[...groups.week, ...groups.later]} />
+      ) : (
+        <>
+          {urgent ? (
+            <CookTonight householdId={householdId} />
+          ) : (
+            <FirstRun householdId={householdId} title={t("firstRun.title")} count={count} />
+          )}
+          {count > 0 && <Groups householdId={householdId} groups={groups} />}
+          {urgent && starting && <StarterGoal householdId={householdId} count={count} />}
+        </>
       )}
       {stock.data && <ExpiredPrompt householdId={householdId} items={stock.data} />}
     </div>
