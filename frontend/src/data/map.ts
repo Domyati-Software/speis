@@ -310,6 +310,7 @@ export function toStockItems(
         estimated: lot.estimated,
         homemade: food.homemade,
         counted: isCounted(food),
+        packSize: food.packSize,
         predictedDays: food.predictedDays,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),

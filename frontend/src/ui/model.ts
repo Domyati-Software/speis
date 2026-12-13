@@ -135,6 +135,7 @@ export type StockItem = {
   homemade: boolean;
   /** Its units are pieces or portions that go one at a time, not packs with a fill level. */
   counted: boolean;
+  packSize?: number | null;
   /** From the food: expected shelf life by location id, and after opening. */
   predictedDays: Record<string, number>;
   openedDays: number | null;

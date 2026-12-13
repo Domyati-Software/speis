@@ -56,9 +56,9 @@ export function commandFor(
   }
 }
 
-/** A lot counted by the piece has no opened unit: you take pieces out instead. */
+/** A single container can be opened. Pieces in a pack and portions are taken out instead. */
 export function canOpen(item: StockItem): boolean {
-  return item.openedOn === null && !item.counted;
+  return item.openedOn === null && (!item.counted || item.packSize === 1);
 }
 
 /** "6 pieces" or "3 portions" for a counted lot, null for one with a level. */
