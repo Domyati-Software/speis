@@ -63,24 +63,29 @@ def _paint_above(
     (x0, y0), *_ = corners[id(first)]
     rows = photo.lines(words)
     n = next(i for i, row in enumerate(rows) if any(word is first for word in row))
-    top = min(y - first.slope * x for word in rows[n] for x, y in corners[id(word)][:2])
-    left = y0 - first.slope * x0 - 4
+    row = rows[n]
+    slope = first.slope
+    top = min(y - slope * x for word in row for x, y in corners[id(word)][:2])
+    left = y0 - slope * x0 - 4
     if n and top < left:
-        header = max(y - first.slope * x for word in rows[n - 1] for x, y in corners[id(word)][2:])
+        header = max(y - slope * x for word in rows[n - 1] for x, y in corners[id(word)][2:])
         if header + 8 <= top:
             left = header + 4
-    row = rows[n]
+        elif header > left and row[-1].x > row[0].x:
+            slope = (row[-1].y - row[0].y) / (row[-1].x - row[0].x)
+            left = min(y - slope * x for word in row for x, y in corners[id(word)][:2]) - 4
     span = max(1, int(row[-1].x - row[0].x) // 16)
     samples = [
         px
         for x in range(int(row[0].x), int(row[-1].x) + 1, span)
-        if 0 <= (y := int(left + first.slope * x + first.height)) < image.height
+        if 0 <= x < image.width
+        and 0 <= (y := int(left + slope * x + first.height)) < image.height
         and isinstance(px := image.getpixel((x, y)), tuple)
     ]
     paper = tuple(int(sorted(c)[len(c) // 2]) for c in zip(*samples, strict=True))
     fill: str | tuple[int, ...] = paper if paper and max(paper) < 180 else "white"
     draw.polygon(
-        [(0, 0), (image.width, 0), (image.width, left + first.slope * image.width), (0, left)],
+        [(0, 0), (image.width, 0), (image.width, left + slope * image.width), (0, left)],
         fill=fill,
     )
     for header_row in rows[:n]:
