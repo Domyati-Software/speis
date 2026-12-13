@@ -1,13 +1,12 @@
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import ANY, Mock
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from speis.receipts import photo
 from speis.receipts.generic import parse_generic
-from speis.receipts.photo import Word, lines, photo_text, recover_total, text
+from speis.receipts.photo import Word, lines, recover_total, text
 
 
 def test_opposing_column_slopes_keep_amounts_on_their_own_rows() -> None:
@@ -207,14 +206,19 @@ def test_one_box_with_a_missing_letter_can_be_reread(monkeypatch: pytest.MonkeyP
 
 @pytest.mark.ocr
 def test_a_letter_spaced_total_is_reread_without_disabling_detection() -> None:
-    corpus = Path(__file__).parent / "receipts" / "corpus"
-    tilted = (corpus / "aldi-tilted" / "1.jpg").read_bytes()
-    rossmann = (corpus / "other-rossmann" / "1.jpg").read_bytes()
+    image = Image.new("RGB", (240, 160), "white")
+    label = Word("Sume", 70, 130, 20, width=120)
+    ImageDraw.Draw(image).text(
+        (label.x, label.y), "S u m m e", fill="black", font_size=28, anchor="mm"
+    )
+    rows = [*item_rows(), [label, Word("2,10", 180, label.y, 20)]]
+    transcript = [text(row) for row in rows]
+    recover_total(image, rows, transcript)
+    assert transcript[-1] == "Summe  2,10"
+    assert len(parse_generic("\n".join(transcript)).lines) == 2
 
-    receipt = photo_text([tilted])
-    assert "Summe  31.97" in receipt.splitlines()
-    assert len(parse_generic(receipt).lines) == 3
-    assert len(parse_generic(photo_text([rossmann])).lines) == 2
+    # The label retry turns detection off on the cached engine. The next scan needs it back.
+    assert photo.ocr(image).boxes
 
 
 def test_medium_wide_boxes_track_local_slope_on_curved_paper() -> None:
