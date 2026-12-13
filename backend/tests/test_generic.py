@@ -169,3 +169,15 @@ def test_short_trailing_noise_reconciles(suffix: str) -> None:
 def test_trailing_noise_cannot_hide_an_invoice_or_an_extra_column(text: str) -> None:
     with pytest.raises(NotAReceipt):
         parse_generic(text)
+
+
+def test_mixed_decimal_marks_and_starred_digit_tax_codes_reconcile() -> None:
+    text = "EUR\nVolvic  8,10  8\n50% Ausverkauf  -4.05\nPfand  1,50*8\nSumme  5,55 EUR"
+    assert [(r.name, r.units) for r in parse_generic(text).lines] == [("VOLVIC", 1)]
+    assert [(r.name, r.units) for r in parse_generic(text.replace("*8", "-8")).lines] == [
+        ("VOLVIC", 1)
+    ]
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("5,55", "5,54"))
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("1,50*8", "1,508"))

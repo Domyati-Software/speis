@@ -165,3 +165,22 @@ def test_a_letter_spaced_total_is_reread_without_disabling_detection() -> None:
     assert "Summe  31.97" in receipt.splitlines()
     assert len(parse_generic(receipt).lines) == 3
     assert len(parse_generic(photo_text([rossmann])).lines) == 2
+
+
+def test_medium_wide_boxes_track_local_slope_on_curved_paper() -> None:
+    words = [
+        Word("Header line one", x=400, y=195, height=21, width=150, slope=0.20),
+        Word("Header line two", x=400, y=215, height=21, width=120, slope=0.20),
+        Word("Volvic", x=287, y=259, height=19, width=49, slope=0.22),
+        Word("8,10", x=482, y=297, height=20, width=35, slope=0.06),
+        Word("Pfand", x=281, y=287, height=19, width=46, slope=0.28),
+        Word("1,50*8", x=491, y=322, height=18, width=50, slope=0.14),
+        Word("Summe", x=279, y=317, height=21, width=45, slope=0.27),
+        Word("5,55 EUR", x=495, y=349, height=18, width=57, slope=0.14),
+        Word("Visa", x=275, y=331, height=20, width=39, slope=0.31),
+        Word("5,55 EUR", x=494, y=362, height=22, width=59, slope=0.09),
+    ]
+    assert [text(row) for row in lines(words)][-2:] == [
+        "Summe  5,55 EUR",
+        "Visa  5,55 EUR",
+    ]

@@ -232,7 +232,7 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
     slope = median(word.slope for word in words)
     middle = median(word.x for word in words)
     baseline = [word.y - slope * (word.x - middle) for word in words]
-    wide = [i for i, word in enumerate(words) if word.width >= 3 * word.height]
+    wide = [i for i, word in enumerate(words) if word.width >= 2.5 * word.height]
     levels = baseline
     # Across a crease, the two halves can tilt in opposite directions. Project
     # each half to the same x before comparing row heights across the columns.
