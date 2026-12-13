@@ -110,7 +110,12 @@ def parse(text: str, parsers: Parsers) -> ParsedReceipt:
 def expected(parsed: ParsedReceipt) -> str:
     """One row per line, so a diff shows which row changed."""
     rows = ",\n".join(
-        f"    {json.dumps(msgspec.to_builtins(line), ensure_ascii=False)}" for line in parsed.lines
+        "    "
+        + json.dumps(
+            {"text": line.text, "name": line.name, "units": line.units},
+            ensure_ascii=False,
+        )
+        for line in parsed.lines
     )
     missing = json.dumps(msgspec.to_builtins(parsed.missing))
     return f'{{\n  "rows": [\n{rows}\n  ],\n  "missing": {missing}\n}}\n'
