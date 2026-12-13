@@ -21,8 +21,10 @@ export function asksHowMany(item: StockItem, action: string): action is TakeOut 
 export function useTakeOut(householdId: string) {
   const stockAction = useStockAction(householdId);
   const [takingOut, setTakingOut] = useState<{ item: StockItem; action: TakeOut } | null>(null);
-  const act = (item: StockItem, action: StockAction) =>
-    asksHowMany(item, action) ? setTakingOut({ item, action }) : stockAction(item, action);
+  const act = (item: StockItem, action: StockAction, units?: number) =>
+    units === undefined && asksHowMany(item, action)
+      ? setTakingOut({ item, action })
+      : stockAction(item, action, units);
   const sheet = takingOut && (
     <TakeOutSheet
       item={takingOut.item}

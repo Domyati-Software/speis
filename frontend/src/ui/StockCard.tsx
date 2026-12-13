@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { type PointerEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { moveCommand, openCommand, takeOutCommand } from "../data/commands";
+import { goneCommand, moveCommand, openCommand, takeOutCommand } from "../data/commands";
 import { countedUnits, shortfall } from "../data/optimistic";
 import { useFoods, useHousehold, useShopping, useStock } from "../data/queries";
 import type { Command } from "../data/speis";
@@ -21,7 +21,7 @@ import {
 } from "./parts";
 import { useUndoable } from "./toast";
 
-export type StockAction = "eaten" | "discarded" | "freeze" | "open";
+export type StockAction = "eaten" | "discarded" | "gone" | "freeze" | "open";
 
 /** `move` sends no command: it asks where to. */
 const ACTIONS: { action: StockAction | "move"; icon: IconName; className: string }[] = [
@@ -46,6 +46,8 @@ export function commandFor(
     case "eaten":
     case "discarded":
       return takeOutCommand(item, action, units);
+    case "gone":
+      return goneCommand({ ...item, units });
     case "freeze":
       if (!freezer || item.location.kind === "freezer") return null;
       return moveCommand(item, freezer, today);
@@ -99,7 +101,7 @@ export function useStockAction(householdId: string) {
     const command = commandFor(action, item, freezer, today, units);
     if (!command) return;
     const named = lotName(item, item.variant);
-    const label = item.counted && units > 1 ? `${named} ×${units}` : named;
+    const label = units > 1 ? `${named} ×${units}` : named;
     const done = t(`actions.done.${action}`, { name: label });
     const food = foods?.find((f) => f.id === item.foodId);
     // The opened unit goes first, so what stays of this lot is sealed.
@@ -109,7 +111,7 @@ export function useStockAction(householdId: string) {
     const leftAfter = left - countedUnits(item.units, item.level) + Math.max(0, item.units - units);
     const listed = isOnShoppingList(shopping, item.foodId);
     const restocks =
-      (action === "eaten" || action === "discarded") &&
+      (action === "eaten" || action === "discarded" || action === "gone") &&
       shortfall(food?.minQuantity ?? 1, food?.packSize ?? 1, leftAfter) > 0;
     undoable(command, restocks && !listed ? t("actions.onList", { done }) : done);
   };

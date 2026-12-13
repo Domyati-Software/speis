@@ -16,6 +16,8 @@ const PATHS = {
   warn: "M12 3l9 16H3zM12 10v4M12 17h.01",
   close: "M6 6l12 12M18 6L6 18",
   plus: "M12 5v14M5 12h14",
+  plusMinus: "M12 3v12M6 9h12M6 20h12",
+  split: "M12 21v-6a6 6 0 0 0-6-6H3m0 0 4-4M3 9l4 4m5 2a6 6 0 0 1 6-6h3m0 0-4-4m4 4-4 4",
   minus: "M5 12h14",
   calendar:
     "M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M9 3v4M15 3v4",
