@@ -84,7 +84,8 @@ test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ pag
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
 
   await expect(page.getByRole("button", { name: "2 hinzugefügt" })).toBeVisible();
-  await expect(card).toBeHidden();
+  // Both deletions can still be in flight when the unpacking screen reappears.
+  await expect(card).toHaveCount(0);
   await page.goto(`/h/${householdId}`);
   await expect(page.getByText("H-Milch")).toBeVisible();
   await expect(card).toBeHidden();

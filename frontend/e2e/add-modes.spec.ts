@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./support";
+import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
 test("after the first item, quick add takes loose items in one go, with estimated dates", async ({
   page,
@@ -173,9 +173,51 @@ test("a household category can be created, reused, and browsed in the inventory"
   await expect(page.getByText("Reiseproviantmix", { exact: true })).toBeVisible();
 });
 
+test("urgent stock replaces setup shortcuts while keeping every lot and setup progress", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  const milk = {
+    type: "add",
+    food_id: await foodId(page, householdId, "Milch"),
+    location_id: await fridge(page, householdId),
+    date_kind: "best_before",
+    units: 1,
+  };
+  const lots = page.getByRole("link", { name: /^Milch / });
+  const shortcut = page.getByRole("link", { name: /^Bon fotografieren/ });
+  const progress = page.getByRole("progressbar", { name: "Küchen-Start" });
+
+  await sendCommands(page, householdId, [{ ...milk, expires_on: day(8) }]);
+  await page.reload();
+  await expect(lots).toHaveCount(1);
+  await expect(shortcut).toBeVisible();
+  await expect(progress).toHaveAttribute("aria-valuenow", "1");
+
+  await sendCommands(page, householdId, [{ ...milk, expires_on: day(1) }]);
+  await page.reload();
+  await expect(lots).toHaveCount(2);
+  await expect(shortcut).toBeHidden();
+  await expect(progress).toHaveAttribute("aria-valuenow", "2");
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
+  await expect(page).toHaveURL(`/h/${householdId}/inventory`);
+  await expect(progress).toHaveAttribute("aria-valuenow", "2");
+});
+
 test("starter shortcuts open the selected tool and leave normal unpacking camera-free", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: {
+        async getUserMedia() {
+          sessionStorage.cameraRequests = String(Number(sessionStorage.cameraRequests ?? 0) + 1);
+          throw new DOMException("Camera denied", "NotAllowedError");
+        },
+      },
+    });
+  });
+  const cameraRequests = () => page.evaluate(() => Number(sessionStorage.cameraRequests ?? 0));
   await signIn(page);
   const close = page.getByRole("button", { name: "Auspacken beenden" });
   await page.getByRole("link", { name: /^Lebensmittel suchen/ }).click();
@@ -185,16 +227,21 @@ test("starter shortcuts open the selected tool and leave normal unpacking camera
   await page.getByRole("link", { name: /^Barcode scannen/ }).click();
   const barcode = page.getByRole("button", { name: "Barcode", exact: true });
   await expect(barcode).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(cameraRequests).toBeGreaterThan(0);
+  const barcodeRequests = await cameraRequests();
   await barcode.click();
   await expect(barcode).toHaveAttribute("aria-pressed", "false");
   await page.reload();
   await expect(barcode).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator("video")).toHaveCount(0);
+  expect(await cameraRequests()).toBe(barcodeRequests);
   await close.click();
 
   await page.getByRole("link", { name: /^Bon fotografieren/ }).click();
-  const scanner = page.getByRole("region", { name: "Kassenbon fotografieren" });
+  const scanner = page.getByRole("dialog", { name: "Kassenbon fotografieren" });
   await expect(scanner).toBeVisible();
+  await expect.poll(cameraRequests).toBeGreaterThan(barcodeRequests);
+  const requests = await cameraRequests();
   const closeScanner = scanner.getByRole("button", { name: "Kamera für den Kassenbon schließen" });
   await expect(closeScanner).toBeFocused();
   // Covered controls still have a layout box, but must reject focus.
@@ -202,8 +249,13 @@ test("starter shortcuts open the selected tool and leave normal unpacking camera
   await expect(closeScanner).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(scanner.locator(":focus")).toHaveCount(1);
-  await closeScanner.click();
+  await page.goBack();
   await expect(scanner).toBeHidden();
+  await expect(page.getByRole("button", { name: "Bon-Foto" })).toBeFocused();
+  await page.goForward();
+  await expect(scanner).toBeHidden();
+  await expect(page.locator("video")).toHaveCount(0);
+  await page.goBack();
   await page.reload();
   await expect(barcode).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator("video")).toHaveCount(0);
@@ -213,4 +265,32 @@ test("starter shortcuts open the selected tool and leave normal unpacking camera
   await page.getByRole("link", { name: "Lebensmittel hinzufügen", exact: true }).click();
   await expect(page.getByRole("group", { name: "Häufig" })).toBeVisible();
   await expect(page.locator("video")).toHaveCount(0);
+  expect(await cameraRequests()).toBe(requests);
+});
+
+test("the receipt scanner stays above updates and returns focus to the photo button", async ({
+  page,
+}) => {
+  await page.route("/version.json", (route) => route.fulfill({ json: { id: "newer" } }));
+  await signIn(page);
+  const refresh = page.getByRole("button", { name: "Neu laden" });
+  await expect(refresh).toBeVisible();
+  await page.getByRole("link", { name: /^Bon fotografieren/ }).click();
+  const close = page.getByRole("button", { name: "Kamera für den Kassenbon schließen" });
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(refresh).not.toBeFocused();
+  await close.click();
+  const dock = page.getByRole("button", { name: "Bon-Foto" });
+  await expect(dock).toBeFocused();
+  await dock.press("Enter");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dock).toBeFocused();
+  await dock.click();
+  const scanner = page.getByRole("dialog", { name: "Kassenbon fotografieren" });
+  await scanner.evaluate((dialog: HTMLDialogElement) => dialog.requestClose());
+  await expect(scanner).toBeHidden();
+  await expect(dock).toBeFocused();
+  await expect(refresh).toBeVisible();
 });

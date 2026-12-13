@@ -345,7 +345,7 @@ test("a photo from the gallery is cropped to the receipt before it is read", asy
 
   await openGallery(page, TORN_REWE_PHOTO);
 
-  const scanner = page.getByRole("region", { name: "Kassenbon fotografieren" });
+  const scanner = page.getByRole("dialog", { name: "Kassenbon fotografieren" });
   await expect(scanner.getByRole("heading", { name: "Ecken prüfen" })).toBeVisible();
   await expect(scanner.getByRole("button", { name: "Anderes Foto" })).toBeVisible();
   const photo = await scanner.locator("image").boundingBox();
