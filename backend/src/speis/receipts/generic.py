@@ -63,13 +63,14 @@ def _rules(point: str) -> _Rules:
     name = rf"(?P<name>(?:(?i:pfand)\s+{_NUMBER})?(?:(?!{price_token}).)*?)"
     item = (
         rf"{name}(?:(?:^|\s+)(?:{count}|{weight}))?\s*(?P<amount>{amount})"
-        rf"(?:\s*\*?[A-Z]{{1,2}}|\s+\d)?{_NOISE}"
+        rf"(?:\s*\*?[A-Z]{{1,2}}|(?:\s+|\s*[*-])\d)?{_NOISE}"
     )
     return _Rules(re.compile(item), re.compile(count))
 
 
 # The German mark first: on a German receipt `0.33` is a size, as in `SPEZI 0.33L`.
-_RULE_SETS = (_rules(","), _rules(r"\."))
+# Try either mark last for OCR photos where a single comma read as a dot.
+_RULE_SETS = (_rules(","), _rules(r"\."), _rules(r"[.,]"))
 _CURRENCY = re.compile(r"\bEUR\b|€")
 # An invoice or an order adds its tax above the total, where a till prints it under, or gives
 # each row a column of its rate: `Mutti Passata 7% 1  3.19  3.19`.
