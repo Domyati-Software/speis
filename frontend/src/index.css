@@ -18,6 +18,7 @@
   --color-bar-off: var(--bar-off);
   --color-bar-on: var(--bar-on);
   --color-brand: #2e6a4c;
+  --color-sage: var(--sage);
   --color-brand-ink: var(--brand-ink);
   --color-brand-soft: var(--brand-soft);
   --color-basket: var(--basket);
@@ -65,6 +66,7 @@
   --brand-ink: #1f4d36;
   --brand-soft: #e2ece3;
   --basket: #e9f0e8;
+  --sage: #dfe7e1;
   --danger-ink: #a8473b;
   --amber-line: #b7791f;
   --amber-ink: #7a4a00;
@@ -92,6 +94,7 @@
     --brand-ink: #9fd3b4;
     --brand-soft: #24402f;
     --basket: #1f2e25;
+    --sage: #283e30;
     --danger-ink: #f2b4a9;
     --amber-line: #d9a048;
     --amber-ink: #f0c27a;

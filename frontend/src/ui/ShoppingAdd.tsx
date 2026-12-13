@@ -232,8 +232,9 @@ export function ShoppingAdd({
   return (
     <div ref={container} className="flex flex-col gap-1.5">
       <form onSubmit={(event) => void submit(event)} className="flex gap-2">
-        <label className="flex h-[50px] flex-1 items-center rounded-[14px] border border-line bg-card px-3.5 focus-within:border-brand">
+        <label className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-card px-3 focus-within:border-brand">
           <span className="sr-only">{t("shopping.addLabel")}</span>
+          <Icon name="search" size={18} className="text-ink-3" />
           <input
             ref={input}
             value={text}
@@ -253,7 +254,7 @@ export function ShoppingAdd({
             autoComplete="off"
             placeholder={t("shopping.addPlaceholder")}
             enterKeyHint="done"
-            className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
+            className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-sm placeholder:text-ink-2"
           />
         </label>
         <button
@@ -261,7 +262,7 @@ export function ShoppingAdd({
           aria-label={t("shopping.addButton")}
           // Keeps the focus and the keyboard in the field between adds.
           onPointerDown={(event) => event.preventDefault()}
-          className="pressable flex size-[50px] items-center justify-center rounded-[14px] bg-brand text-white"
+          className="pressable flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand text-white"
         >
           <Icon name="plus" size={24} />
         </button>
@@ -300,7 +301,7 @@ export function ShoppingAdd({
                   onClick={() => pick(option)}
                   // Never focused, since the field keeps the focus; Biome asks for it with onClick.
                   onKeyDown={(event) => event.key === "Enter" && pick(option)}
-                  className={`flex min-h-12 cursor-pointer items-center gap-3 px-3.5 py-1.5 text-base font-bold text-ink ${index === active ? "bg-brand-soft" : ""}`}
+                  className={`flex min-h-12 cursor-pointer items-center gap-2 px-3 py-1.5 text-sm font-semibold text-ink ${index === active ? "bg-brand-soft" : ""}`}
                 >
                   {option.kind === "food" ? (
                     <>
@@ -308,7 +309,7 @@ export function ShoppingAdd({
                         short={option.food.short}
                         icon={option.food.icon}
                         tile={option.food.tile}
-                        size="sm"
+                        size="badge"
                         homemade={option.food.homemade}
                       />
                       <span className="min-w-0 flex-1 break-words">
@@ -334,7 +335,7 @@ export function ShoppingAdd({
                     </>
                   ) : (
                     <>
-                      <span className="flex size-[34px] shrink-0 items-center justify-center text-ink-2">
+                      <span className="flex size-9 shrink-0 items-center justify-center text-ink-2">
                         <Icon name="plus" size={18} />
                       </span>
                       <span className="min-w-0 flex-1 break-words text-ink-2">
@@ -347,7 +348,7 @@ export function ShoppingAdd({
                   )}
                 </div>
                 {option.kind === "food" && chips.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 px-3.5 pb-2 pl-[60px]">
+                  <div className="flex flex-wrap gap-1.5 pr-3 pb-2 pl-14">
                     {chips.map((variant) => (
                       <button
                         key={variant}

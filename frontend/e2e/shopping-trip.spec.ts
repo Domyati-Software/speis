@@ -1,8 +1,68 @@
 import { expect, test } from "@playwright/test";
-import { sendCommands, signIn, signUp } from "./support";
+import { foodId, sendCommands, signIn, signUp } from "./support";
 
 // The shopper's list refetches every 15 seconds while a trip runs.
 const REFETCH = { timeout: 20_000 };
+
+test("the trip replaces the planning stepper with an editable quantity and undoable actions", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 812 });
+  const householdId = await signIn(page);
+  const onions = await foodId(page, householdId, "Zwiebeln");
+  await sendCommands(page, householdId, [
+    { type: "shopping_add", food_id: onions, variant: "rot" },
+    { type: "shopping_add", text: "Geburtstagskerzen" },
+  ]);
+  await page.goto(`/h/${householdId}/shopping`);
+  await expect(page.getByRole("link", { name: "Kühlschrank-Check" })).toBeVisible();
+  const quantity = page.getByRole("group", { name: "Wie viele Zwiebeln · rot" });
+  await quantity.getByRole("button", { name: "Eins mehr" }).click();
+  await expect(quantity.getByRole("status")).toHaveText("2");
+  await page.getByRole("button", { name: "Ich bin einkaufen" }).click();
+  const pill = page.getByRole("button", { name: /Menge für Zwiebeln · rot ändern/ });
+  await expect(pill).toHaveText("×2");
+  await expect(page.getByRole("button", { name: "Eins mehr" })).toHaveCount(0);
+  const candles = page.getByText("Geburtstagskerzen", { exact: true });
+  const name = await candles.evaluate((el) => ({
+    width: el.clientWidth,
+    lines: el.clientHeight / Number.parseFloat(getComputedStyle(el).lineHeight),
+  }));
+  expect(name.width).toBeGreaterThanOrEqual(140);
+  expect(name.lines).toBeCloseTo(1, 1);
+
+  await pill.click();
+  const sheet = page.getByRole("dialog", { name: "Zwiebeln · rot" });
+  await sheet.getByRole("button", { name: "Eins mehr" }).click();
+  await sheet.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(pill).toHaveText("×3");
+
+  const take = page.getByRole("button", { name: "Ich hole Zwiebeln · rot" });
+  const release = page.getByRole("button", { name: "Zwiebeln · rot doch nicht holen" });
+  const undo = page.getByRole("button", { name: "Rückgängig" });
+  await take.click();
+  await expect(release).toBeVisible();
+  await undo.click();
+  await expect(take).toBeVisible();
+  await take.click();
+  await release.click();
+  await expect(take).toBeVisible();
+  await undo.click();
+  await expect(release).toBeVisible();
+
+  const entry = page.getByRole("checkbox", { name: "Zwiebeln · rot" });
+  await entry.check();
+  const unpack = page.getByRole("link", { name: "Jetzt auspacken" });
+  await expect(unpack).toBeInViewport();
+  await expect(page.getByText("1 Artikel im Korb")).toBeVisible();
+  const unpackBottom = await unpack.evaluate((el) => el.getBoundingClientRect().bottom);
+  expect(unpackBottom).toBeLessThan(await undo.evaluate((el) => el.getBoundingClientRect().top));
+  await undo.click();
+  await expect(unpack).toBeHidden();
+  await expect(release).toBeVisible();
+  await page.getByRole("button", { name: "Fertig" }).click();
+  await expect(quantity.getByRole("status")).toHaveText("3");
+});
 
 test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition reaches Anna", async ({
   page: anna,
@@ -22,6 +82,8 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
   const ben = await phone.newPage();
   await signUp(ben, `Ben ${suffix}`);
   await ben.getByLabel("Mit Einladungscode beitreten").fill(code);
+  await ben.getByRole("button", { name: "Beitreten" }).click();
+  await expect(ben.getByText("Einladung in den Haushalt")).toBeVisible();
   await ben.getByRole("button", { name: "Beitreten" }).click();
   await ben.getByRole("button", { name: "Tour überspringen" }).click();
   await ben.getByRole("button", { name: "Nicht jetzt" }).click();
