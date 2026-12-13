@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MAX_UNITS } from "../../../data/apply";
 import {
@@ -10,9 +10,7 @@ import {
   setMinQuantityCommand,
   setPackSizeCommand,
   shoppingAddCommand,
-  takeOutCommand,
 } from "../../../data/commands";
-import { isCounted } from "../../../data/map";
 import {
   useCategoryName,
   useCommands,
@@ -23,7 +21,6 @@ import {
   useStock,
 } from "../../../data/queries";
 import { LinkRow, LinkSheet } from "../../../household/Remembered";
-import { BottomSheet } from "../../../ui/BottomSheet";
 import { FixLotSheet, useSourceLine } from "../../../ui/FixSheet";
 import type { FoodIconName } from "../../../ui/foodIcons.gen";
 import { Icon, type IconName } from "../../../ui/Icon";
@@ -42,22 +39,26 @@ import {
 } from "../../../ui/model";
 import { NameForm } from "../../../ui/NameForm";
 import {
+  AutoRestockControl,
   Avatar,
-  ExpiryStack,
   LevelBars,
-  PrimaryButton,
+  Pill,
   SectionTitle,
+  Segmented,
   SkeletonList,
   Stepper,
   SwitchRow,
   Tile,
+  useBadge,
   useLanguage,
   useLotName,
   useName,
   useToday,
 } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
-import { canOpen, countLabel, partName, type StockAction } from "../../../ui/StockCard";
+import { ShoppingStockSheet } from "../../../ui/ShoppingStockSheet";
+import { canOpen, countLabel, partName, StockButton } from "../../../ui/StockCard";
+import { matchingStockLots } from "../../../ui/shoppingStockCheck";
 import { useTakeOut } from "../../../ui/TakeOutSheet";
 import { useUndoable } from "../../../ui/toast";
 import { VariantSheet } from "../../../ui/VariantSheet";
@@ -81,8 +82,30 @@ function FoodDetail() {
   const names = food?.names ?? first?.names;
   const units = lots.reduce((sum, lot) => sum + lot.units, 0);
 
+  const takeOut = useTakeOut(householdId);
+  const undoable = useUndoable(householdId);
+  const shoppingControls = names && (
+    <>
+      {food && (
+        <section className="flex flex-col gap-2">
+          <SectionTitle>{t("detail.autoRestock")}</SectionTitle>
+          <AutoRestockControl
+            value={food.minQuantity}
+            onChange={(value) =>
+              undoable(
+                setMinQuantityCommand(food.id, value),
+                t("detail.minimumSaved", { name: name(food.names), count: value }),
+              )
+            }
+          />
+        </section>
+      )}
+      {food && <OnTheList householdId={householdId} food={food} lots={lots} />}
+    </>
+  );
+
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(32px+env(safe-area-inset-bottom))]">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(88px+env(safe-area-inset-bottom))]">
       <div>
         <button
           type="button"
@@ -111,32 +134,20 @@ function FoodDetail() {
             tile={food?.tile ?? first?.tile ?? "grey"}
             homemade={food?.homemade ?? first?.homemade ?? false}
             subtitle={`${categoryName(food?.category ?? first?.category ?? "pantry")} · ${
-              units > 0
-                ? (food ? isCounted(food) : first?.counted)
-                  ? countLabel(t, {
-                      counted: true,
-                      units,
-                      homemade: food?.homemade ?? first?.homemade ?? false,
-                    })
-                  : t("detail.inStock", { count: units })
-                : t("detail.noneLeft")
+              units > 0 ? t("detail.inStock", { count: units }) : t("detail.noneLeft")
             }`}
           />
-          {food && <MinQuantity householdId={householdId} food={food} />}
+          {lots.length > 0 && <SectionTitle>{t("detail.batches")}</SectionTitle>}
+          {lots.map((lot) => (
+            <Batch key={lot.id} lot={lot} householdId={householdId} act={takeOut.act}>
+              {lots.length === 1 && shoppingControls}
+            </Batch>
+          ))}
+          {lots.length !== 1 && shoppingControls}
+          {takeOut.sheet}
           {food?.custom && !food.homemade && (
             <CountedSwitch householdId={householdId} food={food} />
           )}
-          <OnTheList householdId={householdId} foodId={foodId} name={name(names)} />
-
-          {lots.length > 0 && <SectionTitle>{t("detail.batches")}</SectionTitle>}
-          {lots.map((lot) => (
-            <Batch
-              key={lot.id}
-              lot={lot}
-              householdId={householdId}
-              packSize={food?.packSize ?? null}
-            />
-          ))}
           <RecognizedBy householdId={householdId} foodId={foodId} />
           <History householdId={householdId} foodId={foodId} />
         </>
@@ -183,13 +194,15 @@ function FoodHeader({
     );
   }
   return (
-    <header className="flex items-center gap-3.5">
-      <Tile short={short} icon={icon} tile={tile} size="hero" homemade={homemade} />
+    <header className="flex items-center gap-4">
+      <span className="rounded-full bg-card p-1 ring-1 ring-line [&>[data-tile]]:rounded-full">
+        <Tile short={short} icon={icon} tile={tile} size="xl" homemade={homemade} />
+      </span>
       <div className="min-w-0 flex-1">
-        <h1 className="m-0 break-words text-[26px] font-extrabold leading-[1.15] hyphens-auto">
+        <h1 className="m-0 break-words text-[28px] font-semibold leading-tight tracking-[-0.5px]">
           {name(names)}
         </h1>
-        <div className="text-sm font-semibold text-ink-2">{subtitle}</div>
+        <div className="text-sm text-ink-2">{subtitle}</div>
       </div>
       {food?.custom && (
         <button
@@ -202,42 +215,6 @@ function FoodHeader({
         </button>
       )}
     </header>
-  );
-}
-
-/** How many the household always wants at home, in pieces for a food counted by the piece. */
-function MinQuantity({ householdId, food }: { householdId: string; food: FoodChoice }) {
-  const { t } = useTranslation();
-  const { send } = useCommands(householdId);
-  const { minQuantity } = food;
-  const counted = isCounted(food);
-  return (
-    <>
-      <SwitchRow
-        title={t("detail.staple")}
-        line={
-          minQuantity > 0
-            ? t(counted ? "detail.stapleOnPieces" : "detail.stapleOn", { count: minQuantity })
-            : t("detail.stapleOff")
-        }
-        checked={minQuantity > 0}
-        onChange={(on) => send(setMinQuantityCommand(food.id, on ? 1 : 0))}
-      />
-      {minQuantity > 0 && (
-        <div className="-mt-2 flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
-          <span className="text-base font-extrabold">
-            {t(counted ? "detail.keepAtLeastPieces" : "detail.keepAtLeast")}
-          </span>
-          <Stepper
-            value={minQuantity}
-            onChange={(next) => send(setMinQuantityCommand(food.id, next))}
-            fewer={t("detail.keepFewer")}
-            more={t("detail.keepMore")}
-            max={MAX_UNITS}
-          />
-        </div>
-      )}
-    </>
   );
 }
 
@@ -258,7 +235,7 @@ function CountedSwitch({ householdId, food }: { householdId: string; food: FoodC
       />
       {packSize !== null && (
         <div className="-mt-2 flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
-          <span className="text-base font-extrabold">{t("detail.packSize")}</span>
+          <span className="text-sm font-semibold">{t("detail.packSize")}</span>
           <Stepper
             value={packSize}
             onChange={(next) => send(setPackSizeCommand(food.id, next))}
@@ -271,23 +248,25 @@ function CountedSwitch({ householdId, food }: { householdId: string; food: FoodC
   );
 }
 
-/** One tap to put this food on the list, or where to find it when it already is. */
 function OnTheList({
   householdId,
-  foodId,
-  name,
+  food,
+  lots,
 }: {
   householdId: string;
-  foodId: string;
-  name: string;
+  food: FoodChoice;
+  lots: StockItem[];
 }) {
   const { t } = useTranslation();
+  const [checking, setChecking] = useState(false);
+  const name = useName()(food.names);
+  const foodId = food.id;
   const shopping = useShopping(householdId).data;
   const undoable = useUndoable(householdId);
   if (!shopping) return null;
   const listed = shopping.find((item) => item.foodId === foodId && !item.checked);
   const row =
-    "pressable flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 text-left text-base font-extrabold";
+    "pressable flex min-h-12 w-full items-center gap-3 rounded-2xl border border-brand-ink/25 bg-brand-soft px-4 text-left text-sm font-semibold";
   if (listed) {
     return (
       <Link
@@ -304,171 +283,26 @@ function OnTheList({
       </Link>
     );
   }
+  const add = () => {
+    if (lots.length > 1) setChecking(true);
+    else undoable(shoppingAddCommand({ food_id: foodId }), t("detail.putOnList", { name }));
+  };
   return (
-    <button
-      type="button"
-      onClick={() =>
-        undoable(shoppingAddCommand({ food_id: foodId }), t("detail.putOnList", { name }))
-      }
-      className={`${row} text-brand-ink`}
-    >
-      <Icon name="basket" />
-      <span className="min-w-0 flex-1">{t("detail.addToList")}</span>
-      <Icon name="plus" size={20} />
-    </button>
-  );
-}
-
-function QuantitySheet({
-  lot,
-  onClose,
-  onAdd,
-  onRemove,
-  onSplit,
-}: {
-  lot: StockItem;
-  onClose: () => void;
-  onAdd: (units: number) => void;
-  onRemove: (reason: "eaten" | "discarded" | "gone", units: number) => void;
-  onSplit: (eaten: number, discarded: number) => void;
-}) {
-  const { t } = useTranslation();
-  const name = useLotName()(lot, lot.variant);
-  const [total, setTotal] = useState(lot.units);
-  const change = total - lot.units;
-  const [eaten, setEaten] = useState<number | null>(null);
-  const removed = -change;
-  return (
-    <BottomSheet label={t("detail.quantityTitle")} onClose={onClose}>
-      <div className="flex flex-col gap-3 overflow-y-auto">
-        <div className="flex items-center justify-between gap-2">
-          {eaten !== null && (
-            <button
-              type="button"
-              aria-label={t("common.back")}
-              onClick={() => setEaten(null)}
-              className="pressable flex size-10 shrink-0 items-center justify-center rounded-full bg-track"
-            >
-              <Icon name="back" size={20} />
-            </button>
-          )}
-          <div className="min-w-0">
-            <h2 aria-live="polite" className="m-0 text-[21px] font-extrabold leading-tight">
-              {eaten !== null
-                ? t("detail.splitTitle", { count: removed })
-                : change < 0
-                  ? t("detail.whatHappened")
-                  : t("detail.quantityTitle")}
-            </h2>
-            <p className="mt-1 mb-0 break-words text-sm font-semibold text-ink-2">
-              {name} · {lot.location.name}
-            </p>
-          </div>
-          {eaten === null ? (
-            <ExpiryStack item={lot} />
-          ) : (
-            <span className="shrink-0 text-sm font-bold tabular-nums text-ink-2">
-              {lot.units} → {total}
-            </span>
-          )}
-        </div>
-        {eaten !== null ? (
-          <>
-            <div className="divide-y divide-divider rounded-2xl bg-card px-3.5">
-              {(["eaten", "discarded"] as const).map((reason) => (
-                <fieldset
-                  key={reason}
-                  aria-label={t(`actions.${reason}`)}
-                  className="m-0 flex min-w-0 items-center justify-between gap-2 border-0 px-0 py-2.5"
-                >
-                  <span className="flex items-center gap-2 text-sm font-bold">
-                    <Icon name={reason === "eaten" ? "check" : "bin"} size={18} />
-                    {t(`actions.${reason}`)}
-                  </span>
-                  <Stepper
-                    value={reason === "eaten" ? eaten : removed - eaten}
-                    onChange={(value) => setEaten(reason === "eaten" ? value : removed - value)}
-                    max={removed - 1}
-                    fewer={t("add.fewer")}
-                    more={t("add.more")}
-                  />
-                </fieldset>
-              ))}
-            </div>
-            <PrimaryButton icon="check" onClick={() => onSplit(eaten, removed - eaten)}>
-              {t("common.save")}
-            </PrimaryButton>
-          </>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-3">
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold text-ink-2">
-                  {change < 0 ? t("detail.fewer", { count: -change }) : t("detail.batchTotal")}
-                </span>
-                <span className="text-lg font-extrabold tabular-nums">
-                  {change !== 0 && <span className="text-ink-2">{lot.units} → </span>}
-                  {countLabel(t, { ...lot, units: total }) ?? total}
-                </span>
-              </div>
-              <Stepper
-                value={total}
-                onChange={setTotal}
-                min={Math.max(0, lot.units - MAX_UNITS)}
-                max={lot.units + MAX_UNITS}
-                fewer={t("add.fewer")}
-                more={t("add.more")}
-              />
-            </div>
-            {change < 0 ? (
-              <div className="flex min-h-14 gap-1.5">
-                <ActionButton
-                  icon="check"
-                  label={t("actions.eaten")}
-                  onClick={() => onRemove("eaten", -change)}
-                />
-                <ActionButton
-                  icon="bin"
-                  label={t("actions.discarded")}
-                  onClick={() => onRemove("discarded", -change)}
-                />
-                {removed >= 2 && (
-                  <ActionButton
-                    icon="split"
-                    label={t("detail.split")}
-                    onClick={() => setEaten(removed - 1)}
-                  />
-                )}
-                <ActionButton
-                  icon="question"
-                  label={t("actions.gone")}
-                  onClick={() => onRemove("gone", -change)}
-                />
-              </div>
-            ) : (
-              <PrimaryButton
-                disabled={change === 0}
-                icon={change ? "plus" : undefined}
-                onClick={() => onAdd(change)}
-              >
-                {change
-                  ? t("detail.addAmount", {
-                      amount: countLabel(t, { ...lot, units: change }) ?? change,
-                    })
-                  : t("common.save")}
-              </PrimaryButton>
-            )}
-          </>
-        )}
-        <button
-          type="button"
-          onClick={onClose}
-          className="-my-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
-        >
-          {t("common.cancel")}
-        </button>
-      </div>
-    </BottomSheet>
+    <>
+      <button type="button" onClick={add} className={`${row} text-brand-ink`}>
+        <span className="min-w-0 flex-1">{t("detail.addToList")}</span>
+        <Icon name="plus" size={20} />
+      </button>
+      {checking && (
+        <ShoppingStockSheet
+          householdId={householdId}
+          check={{ food, variant: null, quantity: 1, lots: matchingStockLots(lots, foodId, null) }}
+          otherUnits={0}
+          alreadyListed={shopping.find((item) => item.foodId === foodId && item.variant === null)}
+          onClose={() => setChecking(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -477,263 +311,201 @@ const LEVELS: Level[] = ["low", "half", "full"];
 function Batch({
   lot,
   householdId,
-  packSize,
+  act,
+  children,
 }: {
   lot: StockItem;
   householdId: string;
-  packSize: number | null;
+  act: ReturnType<typeof useTakeOut>["act"];
+  children: ReactNode;
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
   const lotName = useLotName();
-  const { send } = useCommands(householdId);
+  const name = lotName(lot, lot.variant);
+  const badge = useBadge()(lot);
   const undoable = useUndoable(householdId);
-  const [editing, setEditing] = useState(false);
-  const [adjusting, setAdjusting] = useState(false);
-  const [moving, setMoving] = useState(false);
-  const [naming, setNaming] = useState(false);
-  const [fixing, setFixing] = useState(false);
+  const [sheet, setSheet] = useState<"date" | "move" | "variant" | "fix" | null>(null);
+  const close = () => setSheet(null);
   const canMove = useCanMove(householdId);
   const source = useSourceLine(householdId, lot);
-
-  const takeOut = useTakeOut(householdId);
-  const act = (action: StockAction) => takeOut.act(lot, action);
+  const amount = lot.packSize === 1 ? lot.units : (countLabel(t, lot) ?? lot.units);
+  const tag =
+    "inline-flex min-h-7 min-w-0 items-center gap-1 rounded-full bg-chip px-2.5 py-1 text-xs text-chip-ink";
 
   return (
-    <article className="flex flex-col gap-3 rounded-[18px] bg-card p-3.5">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-          <h2 className="m-0 min-w-0 text-base font-extrabold max-[360px]:text-sm">
-            <button
-              type="button"
-              onClick={() => setMoving(true)}
-              disabled={!canMove}
-              aria-label={t("detail.moveLabel", { place: lot.location.name })}
-              className="pressable -my-2 -ml-1 inline-flex min-h-11 items-center gap-1 rounded-xl px-1 text-left"
-            >
-              <span className="break-words">{lot.location.name}</span>
-              {canMove && <Icon name="chevronDown" size={16} className="text-ink-2" />}
-            </button>
-          </h2>
+    <article className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 rounded-2xl bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
-            aria-label={t("detail.adjustQuantity", { name: lotName(lot, lot.variant) })}
-            aria-haspopup="dialog"
-            onClick={() => setAdjusting(true)}
-            className="pressable -my-2 flex min-h-11 items-center rounded-full"
+            onClick={() => setSheet("move")}
+            disabled={!canMove}
+            aria-label={t("detail.moveLabel", { place: lot.location.name })}
+            className="pressable flex min-h-9 min-w-0 items-center gap-1 rounded-full bg-chip px-3 text-left text-sm font-semibold"
           >
-            <span className="inline-flex items-center gap-1 rounded-full bg-track py-1 pr-1.5 pl-2.5 text-[13px] font-bold text-ink-2 tabular-nums">
-              {countLabel(t, lot) ?? `×${lot.units}`}
-              <Icon name="plusMinus" size={14} className="text-brand-ink" />
-            </span>
+            <span className="break-words">{lot.location.name}</span>
+            {canMove && <Icon name="chevronDown" size={16} className="text-ink-2" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSheet("date")}
+            aria-haspopup="dialog"
+            aria-label={[t("detail.changeDate"), badge.caption, badge.label]
+              .filter(Boolean)
+              .join(" · ")}
+            className="pressable flex min-h-9 items-center rounded-full"
+          >
+            <Pill badge={badge}>
+              {badge.caption} {badge.label}
+              <Icon name="pencil" size={14} />
+            </Pill>
           </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setEditing(!editing)}
-          aria-expanded={editing}
-          aria-label={t("detail.changeDate")}
-          className="pressable -my-2 flex min-h-11 items-center gap-1 rounded-xl"
-        >
-          <ExpiryStack item={lot} />
-          <Icon name="pencil" size={16} className="text-ink-2" />
-        </button>
-      </div>
 
-      {moving && (
-        <MoveSheet householdId={householdId} item={lot} onClose={() => setMoving(false)} />
-      )}
-      {naming && (
-        <VariantSheet householdId={householdId} item={lot} onClose={() => setNaming(false)} />
-      )}
-      {fixing && lot.source && (
-        <FixLotSheet
-          householdId={householdId}
-          item={{ ...lot, source: lot.source }}
-          onClose={() => setFixing(false)}
-        />
-      )}
-      {takeOut.sheet}
-
-      {adjusting && (
-        <QuantitySheet
-          key={lot.units}
-          lot={lot}
-          onClose={() => setAdjusting(false)}
-          onSplit={(eaten, discarded) => {
-            setAdjusting(false);
-            undoable(
-              [takeOutCommand(lot, "eaten", eaten), takeOutCommand(lot, "discarded", discarded)],
-              t("flows.waste.headline", { eaten, thrown: discarded }),
-            );
-          }}
-          onRemove={(reason, units) => {
-            setAdjusting(false);
-            takeOut.act(lot, reason, units);
-          }}
-          onAdd={(units) => {
-            setAdjusting(false);
-            undoable(
-              addMoreCommand(lot, units, packSize),
-              t("detail.addedMore", { name: lotName(lot, lot.variant), count: units }),
-            );
-          }}
-        />
-      )}
-
-      {!lot.counted && (
         <fieldset
-          aria-label={t("detail.levelLabel")}
-          className="m-0 min-w-0 border-0 flex gap-1 rounded-[14px] bg-track p-1"
+          aria-label={t("detail.adjustQuantity", { name })}
+          className="m-0 flex min-w-0 flex-col items-center gap-2 border-0 p-0"
         >
-          {LEVELS.map((level) => {
-            const on = lot.level === level;
-            return (
-              <button
-                key={level}
-                type="button"
-                aria-pressed={on}
-                onClick={() => send(setLevelCommand(lot, level))}
-                className={`pressable flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[11px] text-sm font-bold ${on ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
-              >
-                <LevelBars level={level} />
-                {t(`levelShort.${level}`)}
-              </button>
-            );
-          })}
-        </fieldset>
-      )}
-
-      {editing && (
-        <SetDateSheet
-          name={`${lotName(lot, lot.variant)} · ${lot.location.name}`}
-          current={lot}
-          estimated={lot.estimated}
-          units={lot.units}
-          onClose={() => setEditing(false)}
-          onSave={(choice) => {
-            setEditing(false);
-            undoable(
-              setExpiryCommand(lot, choice.expiresOn, choice.dateKind, { units: choice.units }),
-              t("flows.setDate.saved", {
-                name: partName(lotName(lot, lot.variant), lot, choice.units),
-              }),
-            );
-          }}
-        />
-      )}
-
-      <div className="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-3">
-        <button
-          type="button"
-          onClick={() => setNaming(true)}
-          aria-label={t("variant.change")}
-          className="-my-1 flex min-h-8 items-center gap-2 self-start rounded-lg text-left"
-        >
-          <Icon name="pencil" size={15} />
-          <span className={lot.variant ? "font-extrabold text-ink" : ""}>
-            {lot.variant ?? t("variant.none")}
+          <Stepper
+            value={lot.units}
+            min={0}
+            max={lot.units + MAX_UNITS}
+            fewer={t("add.fewer")}
+            more={t("add.more")}
+            onChange={(next) => {
+              if (next < lot.units) act(lot, "decrease");
+              else
+                undoable(
+                  addMoreCommand(lot, next - lot.units, lot.packSize ?? null),
+                  t("detail.addedMore", { name, count: next - lot.units }),
+                );
+            }}
+          />
+          <span className="text-center text-xs text-ink-2">
+            {t("detail.atLocation", { amount, place: lot.location.name })}
           </span>
-          <span className="font-extrabold text-brand-ink">{t("variant.change")}</span>
-        </button>
+        </fieldset>
+        {!lot.counted && (
+          <Segmented
+            label={t("detail.levelLabel")}
+            options={LEVELS.map((level) => ({
+              value: level,
+              label: (
+                <>
+                  <LevelBars level={level} />
+                  {t(`levelShort.${level}`)}
+                </>
+              ),
+            }))}
+            value={lot.level}
+            onChange={(level) => {
+              if (level !== lot.level)
+                undoable(
+                  setLevelCommand(lot, level),
+                  t("check.lessDone", { name, level: t(`level.${level}`).toLowerCase() }),
+                );
+            }}
+          />
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSheet("variant")}
+            aria-label={t("variant.change")}
+            className={`pressable ${tag}`}
+          >
+            {lot.variant && <span className="break-words">{lot.variant} ·</span>}
+            <span className="shrink-0 font-semibold text-brand-ink">{t("variant.change")}</span>
+          </button>
+          {lot.openedOn ? (
+            <span className={tag}>
+              <Icon name="opened" size={14} />
+              {t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })}
+            </span>
+          ) : (
+            canOpen(lot) && (
+              <span className={tag}>
+                <Icon name="sealed" size={14} />
+                {t("stock.sealed")}
+              </span>
+            )
+          )}
+          {lot.confirmedOn !== lot.addedOn && (
+            <span className={tag}>
+              <Icon name="check" size={14} />
+              {t("detail.confirmed", { when: relativeDay(lot.confirmedOn, today, t, language) })}
+            </span>
+          )}
+          <span className={tag}>
+            {t("detail.added", { when: formatDayMonth(lot.addedOn, language) })}
+          </span>
+          {lot.addedBy && <Avatar member={lot.addedBy} size={28} />}
+        </div>
         {lot.source && (
-          <span className="-my-1 flex min-h-8 items-center gap-2">
+          <div className="flex items-center gap-2 text-xs text-ink-2">
             <Icon name={lot.source.source === "barcode" ? "barcode" : "receipt"} size={15} />
             <span className="min-w-0 flex-1 truncate">{source}</span>
             <button
               type="button"
-              onClick={() => setFixing(true)}
-              className="-my-1.5 min-h-11 shrink-0 rounded-lg px-1 font-extrabold text-brand-ink"
+              onClick={() => setSheet("fix")}
+              className="min-h-11 max-w-[65%] break-words rounded-lg px-1 text-left font-semibold text-brand-ink"
             >
               {t("fix.notThis", { food: lotName(lot, null) })}
             </button>
-          </span>
+          </div>
         )}
-        {lot.counted ? null : lot.openedOn ? (
-          <span className="flex items-center gap-2">
-            <Icon name="opened" size={15} />
-            {t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })}
-          </span>
-        ) : (
-          <span className="flex items-center gap-2">
-            <Icon name="sealed" size={15} />
-            {t("stock.sealed")}
-          </span>
-        )}
-        {lot.estimated && (
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            className="-my-1 flex min-h-8 items-center gap-2 self-start rounded-lg text-left font-extrabold text-brand-ink"
-          >
-            <Icon name="calendar" size={15} />
-            {t("flows.setDate.setRealDate")}
-          </button>
-        )}
-        {lot.confirmedOn !== lot.addedOn && (
-          <span className="flex items-center gap-2">
-            <Icon name="check" size={15} />
-            {t("detail.confirmed", { when: relativeDay(lot.confirmedOn, today, t, language) })}
-          </span>
-        )}
-        <span className="flex items-center gap-2">
-          <Icon name="plus" size={15} />
-          {t("detail.added", { when: formatDayMonth(lot.addedOn, language) })}
-          {lot.addedBy && <Avatar member={lot.addedBy} />}
-        </span>
       </div>
-
-      <div className="flex gap-1.5">
-        <ActionButton
-          icon="check"
-          label={t("actions.eaten")}
-          primary
-          onClick={() => act("eaten")}
+      {children}
+      <div className="grid grid-cols-2 gap-2 min-[390px]:grid-cols-4 min-[390px]:gap-1">
+        <StockButton icon="check" label={t("actions.eaten")} onClick={() => act(lot, "eaten")} />
+        <StockButton
+          icon="bin"
+          label={t("actions.discarded")}
+          onClick={() => act(lot, "discarded")}
         />
-        <ActionButton icon="bin" label={t("actions.discarded")} onClick={() => act("discarded")} />
-        <ActionButton
-          icon="box"
+        <StockButton
+          icon="split"
           label={t("actions.move")}
           disabled={!canMove}
-          onClick={() => setMoving(true)}
+          onClick={() => setSheet("move")}
         />
-        <ActionButton
+        <StockButton
           icon="opened"
           label={lot.openedOn ? t("actions.isOpen") : t("actions.open")}
           disabled={!canOpen(lot)}
-          onClick={() => act("open")}
+          onClick={() => act(lot, "open")}
         />
       </div>
-    </article>
-  );
-}
 
-function ActionButton({
-  icon,
-  label,
-  onClick,
-  primary = false,
-  disabled = false,
-  className = "",
-}: {
-  icon: IconName;
-  label: string;
-  onClick: () => void;
-  primary?: boolean;
-  disabled?: boolean;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`pressable flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-[13px] border-[1.5px] text-xs font-bold disabled:border-transparent disabled:bg-track disabled:text-ink-2 ${primary ? "border-brand bg-brand text-white" : `border-line bg-card text-ink ${className}`}`}
-    >
-      <Icon name={icon} size={20} />
-      {label}
-    </button>
+      {sheet === "move" && <MoveSheet householdId={householdId} item={lot} onClose={close} />}
+      {sheet === "variant" && <VariantSheet householdId={householdId} item={lot} onClose={close} />}
+      {sheet === "fix" && lot.source && (
+        <FixLotSheet
+          householdId={householdId}
+          item={{ ...lot, source: lot.source }}
+          onClose={close}
+        />
+      )}
+      {sheet === "date" && (
+        <SetDateSheet
+          name={`${name} · ${lot.location.name}`}
+          current={lot}
+          estimated={lot.estimated}
+          units={lot.units}
+          onClose={close}
+          onSave={(choice) => {
+            close();
+            undoable(
+              setExpiryCommand(lot, choice.expiresOn, choice.dateKind, { units: choice.units }),
+              t("flows.setDate.saved", { name: partName(name, lot, choice.units) }),
+            );
+          }}
+        />
+      )}
+    </article>
   );
 }
 

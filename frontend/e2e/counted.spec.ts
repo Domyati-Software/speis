@@ -29,17 +29,23 @@ test("eggs are added by the pack, counted by the piece, and eaten a few at a tim
 
   await swipeLeft(page, "Eier");
   await page.getByRole("button", { name: "Gegessen" }).click();
-  const sheet = page.getByRole("dialog", { name: "Wie viele gegessen?" });
-  await expect(sheet.getByText("6 im Haus")).toBeVisible();
-  await sheet.getByRole("button", { name: "Eins mehr" }).click();
+  const sheet = page.getByRole("dialog", { name: "Was ist passiert?" });
+  await expect(sheet.getByText("6 → 5")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Gegessen" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await sheet.getByRole("button", { name: "Eins weniger" }).click();
+  await expect(sheet.getByText("6 → 4")).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/3-how-many.png` });
-  await sheet.getByRole("button", { name: "Gegessen" }).click();
+  await sheet.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Eier ×2 gegessen")).toBeVisible();
   await expect(page.getByText("4 Stück")).toBeVisible();
 
   await page.getByRole("link", { name: /^Eier / }).click();
   await expect(page.getByRole("article").getByText("4 Stück")).toBeVisible();
   await expect(page.getByRole("group", { name: "Füllstand" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Geöffnet" })).toBeDisabled();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/4-food-page.png` });
 
   await page.goto(page.url().replace(/\/food\/.*/, "/add"));

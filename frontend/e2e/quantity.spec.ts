@@ -20,8 +20,12 @@ test("adding several onions increases only the selected batch and can be undone"
   ]);
   await page.goto(`/h/${id}/food/${food_id}`);
   const red = page.getByRole("article").filter({ hasText: "rot" });
-  const adjust = red.getByRole("button", { name: /Menge von/ });
-  const dialog = page.getByRole("dialog", { name: "Menge ändern" });
+  const adjust = red.getByRole("group", { name: /Menge von/ });
+  await expect(adjust.getByRole("status")).toHaveText("2");
+  await expect(red.getByRole("group", { name: "Füllstand" })).toHaveCount(0);
+  await expect(red.getByRole("button", { name: "Geöffnet" })).toBeEnabled();
+  await expect(red.getByRole("button", { name: /Echtes Datum/ })).toHaveCount(0);
+  await expect(red.getByRole("button", { name: /Datum ändern/ })).toBeVisible();
   if (process.env.E2E_SHOTS) {
     await adjust.scrollIntoViewIfNeeded();
     await red.screenshot({
@@ -29,33 +33,30 @@ test("adding several onions increases only the selected batch and can be undone"
       path: `${process.env.E2E_SHOTS}/onion-batch.png`,
     });
   }
-  await adjust.click();
-  await dialog.getByRole("button", { name: "Eins mehr" }).click();
-  await dialog.getByRole("button", { name: "Abbrechen" }).click();
-  await expect(red.getByText("×2")).toBeVisible();
 
-  await adjust.click();
-  await dialog.getByRole("button", { name: "Eins mehr" }).click();
-  await dialog.getByRole("button", { name: "Eins mehr" }).click();
-  await dialog.getByRole("button", { name: "Eins mehr" }).click();
-  await expect(dialog.getByText("2 → 5")).toBeVisible();
-  if (process.env.E2E_SHOTS)
-    await page.screenshot({ animations: "disabled", path: `${process.env.E2E_SHOTS}/onions.png` });
-
-  const saved = page.waitForResponse((response) => response.url().endsWith("/commands"));
-  await dialog.getByRole("button", { name: "3 hinzufügen" }).click();
-  await expect(red.getByText("×5")).toBeVisible();
+  for (const next of ["3", "4", "5"]) {
+    await adjust.getByRole("button", { name: "Eins mehr" }).click();
+    await expect(adjust.getByRole("status")).toHaveText(next);
+  }
   await expect(page.getByText("6 im Haus")).toBeVisible();
-  await saved;
-  const stock = await page.request.get(`/api/households/${id}/stock`);
-  const { lots } = await stock.json();
-  expect(lots).toHaveLength(2);
-  expect(lots).toContainEqual(expect.objectContaining({ ...lot, variant: "rot", units: 5 }));
-  expect(lots).toContainEqual(expect.objectContaining({ ...lot, variant: "weiß", units: 1 }));
-
-  await page.getByRole("button", { name: "Rückgängig" }).click();
-  await expect(red.getByText("×2")).toBeVisible();
+  const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
+  await expect.poll(stock).toMatchObject({
+    lots: expect.arrayContaining([
+      expect.objectContaining({ ...lot, variant: "rot", units: 5 }),
+      expect.objectContaining({ ...lot, variant: "weiß", units: 1 }),
+    ]),
+  });
+  for (const next of ["4", "3", "2"]) {
+    await page.getByRole("button", { name: "Rückgängig" }).click();
+    await expect(adjust.getByRole("status")).toHaveText(next);
+  }
   await expect(page.getByText("3 im Haus")).toBeVisible();
+  await expect.poll(stock).toMatchObject({
+    lots: expect.arrayContaining([
+      expect.objectContaining({ ...lot, variant: "rot", units: 2 }),
+      expect.objectContaining({ ...lot, variant: "weiß", units: 1 }),
+    ]),
+  });
 });
 
 test("adding two eggs increases the count by pieces", async ({ page }) => {
@@ -73,11 +74,9 @@ test("adding two eggs increases the count by pieces", async ({ page }) => {
     },
   ]);
   await page.goto(`/h/${id}/food/${food_id}`);
-  await page.getByRole("button", { name: /Menge von/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Menge ändern" });
-  await dialog.getByRole("button", { name: "Eins mehr" }).click();
-  await dialog.getByRole("button", { name: "Eins mehr" }).click();
-  await dialog.getByRole("button", { name: "2 Stück hinzufügen" }).click();
+  const adjust = page.getByRole("group", { name: /Menge von/ });
+  await adjust.getByRole("button", { name: "Eins mehr" }).click();
+  await adjust.getByRole("button", { name: "Eins mehr" }).click();
   await expect(page.getByRole("article").getByText("8 Stück")).toBeVisible();
 });
 
@@ -100,16 +99,18 @@ for (const [type, reason, initial] of [
       { type: "add", ...lot, date_kind: "best_before", units: initial },
     ]);
     await page.goto(`/h/${id}/food/${food_id}`);
-    const adjust = page.getByRole("button", { name: /Menge von/ });
-    const dialog = page.getByRole("dialog", { name: "Menge ändern" });
+    const adjust = page.getByRole("group", { name: /Menge von/ });
+    const decrease = adjust.getByRole("button", { name: "Eins weniger" });
+    const dialog = page.getByRole("dialog", { name: "Was ist passiert?" });
     const minus = dialog.getByRole("button", { name: "Eins weniger" });
-    await adjust.click();
-    await expect(dialog.getByRole("button", { name: "Speichern" })).toBeDisabled();
-    await minus.click();
-    await expect(dialog.getByText("Was ist passiert?")).toBeVisible();
+    const save = dialog.getByRole("button", { name: "Speichern" });
+    await decrease.click();
+    await expect(save).toBeDisabled();
+    await dialog.getByRole("button", { name: reason }).click();
+    await expect(save).toBeEnabled();
     await dialog.getByRole("button", { name: "Abbrechen" }).click();
-    await adjust.click();
-    await minus.click();
+    await expect(adjust.getByRole("status")).toHaveText(String(initial));
+    await decrease.click();
     await minus.click();
     await expect(dialog.getByText("2 weniger")).toBeVisible();
     if (initial === 2) await expect(minus).toBeDisabled();
@@ -120,6 +121,7 @@ for (const [type, reason, initial] of [
       });
     const saved = page.waitForResponse((response) => response.url().endsWith("/commands"));
     await dialog.getByRole("button", { name: reason }).click();
+    await save.click();
     const response = await saved;
     expect(response.request().postDataJSON()).toMatchObject([{ type, units: 2, lot }]);
     await expect(dialog).toBeHidden();
@@ -128,7 +130,7 @@ for (const [type, reason, initial] of [
       lots: initial === 2 ? [] : [{ ...lot, units: initial - 2 }],
     });
     await page.getByRole("button", { name: "Rückgängig" }).click();
-    await expect(adjust).toHaveText(type === "use_up" ? "6 Stück" : `×${initial}`);
+    await expect(adjust.getByRole("status")).toHaveText(String(initial));
   });
 }
 
@@ -142,19 +144,25 @@ test("split three missing onions across eaten and discarded, then undo both", as
     { type: "set_min_quantity", food_id, min_quantity: 3 },
   ]);
   await page.goto(`/h/${id}/food/${food_id}`);
-  const adjust = page.getByRole("button", { name: /Menge von/ });
-  await adjust.click();
-  const dialog = page.getByRole("dialog", { name: "Menge ändern" });
+  const adjust = page.getByRole("group", { name: /Menge von/ });
+  await page.getByRole("button", { name: /Weg.*geworfen/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toHaveAccessibleName("Was ist passiert?");
+  await expect(dialog.getByRole("button", { name: /Weg.*geworfen/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   const minus = dialog.getByRole("button", { name: "Eins weniger" });
   const split = dialog.getByRole("button", { name: "Aufteilen" });
-  await minus.click();
-  await expect(split).toBeHidden();
+  await expect(split).toBeDisabled();
   await minus.click();
   await split.click();
-  await expect(dialog.getByText("2 aufteilen")).toBeVisible();
+  await expect(dialog).toHaveAccessibleName("Wie viele jeweils?");
   await dialog.getByRole("button", { name: "Zurück" }).click();
+  await expect(dialog.getByText("3 → 1")).toBeVisible();
   await minus.click();
   await split.click();
+  await expect(dialog.getByText("3 → 0")).toBeVisible();
   const eaten = dialog.getByRole("group", { name: "Gegessen" });
   const discarded = dialog.getByRole("group", { name: /Weg.*geworfen/ });
   await discarded.getByRole("button", { name: "Eins mehr" }).click();
@@ -180,6 +188,45 @@ test("split three missing onions across eaten and discarded, then undo both", as
     .toMatchObject({ lots: [], shopping: [{ food_id, auto: true, quantity: 3 }] });
   await expect(page.getByText("2 gegessen, 1 weggeworfen")).toBeVisible();
   await page.getByRole("button", { name: "Rückgängig" }).click();
-  await expect(adjust).toHaveText("×3");
+  await expect(adjust.getByRole("status")).toHaveText("3");
   await expect.poll(stock).toMatchObject({ lots: [{ ...lot, units: 3 }], shopping: [] });
+});
+
+test("adding from food detail reviews all batches before changing the list", async ({ page }) => {
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Joghurt");
+  const location_id = await fridge(page, id);
+  await sendCommands(
+    page,
+    id,
+    ["Erdbeere", "Natur"].map((variant, i) => ({
+      type: "add",
+      food_id,
+      location_id,
+      date_kind: "best_before",
+      expires_on: day(i + 1),
+      variant,
+      units: i + 1,
+    })),
+  );
+  await page.goto(`/h/${id}/food/${food_id}`);
+  await page.getByRole("button", { name: "Auf die Einkaufsliste" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toHaveAccessibleName("Du hast noch 3 Joghurt zu Hause");
+  await dialog.getByRole("button", { name: "Leer", exact: true }).click();
+  await expect(dialog).toHaveAccessibleName("Du hast noch 2 Joghurt zu Hause");
+  await dialog.getByRole("button", { name: "Aktualisieren & auf die Liste" }).click();
+  const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
+  await expect.poll(stock).toMatchObject({
+    lots: [{ variant: "Natur", units: 2 }],
+    shopping: [{ food_id, quantity: 1 }],
+  });
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect.poll(stock).toMatchObject({
+    lots: [
+      { variant: "Erdbeere", units: 1 },
+      { variant: "Natur", units: 2 },
+    ],
+    shopping: [],
+  });
 });

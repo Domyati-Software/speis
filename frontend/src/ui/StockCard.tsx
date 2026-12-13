@@ -114,7 +114,35 @@ export function useStockAction(householdId: string) {
       (action === "eaten" || action === "discarded" || action === "gone") &&
       shortfall(food?.minQuantity ?? 1, food?.packSize ?? 1, leftAfter) > 0;
     undoable(command, restocks && !listed ? t("actions.onList", { done }) : done);
+    return command.id;
   };
+}
+
+export function StockButton({
+  icon,
+  label,
+  onClick,
+  selected,
+  disabled = false,
+}: {
+  icon: IconName;
+  label: string;
+  onClick: () => void;
+  selected?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={selected}
+      className="pressable flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-full border border-line bg-card py-2 text-xs font-semibold leading-tight tracking-tight text-brand-ink aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white disabled:bg-track disabled:text-ink-2 min-[390px]:min-h-14 min-[390px]:flex-col min-[390px]:max-[419px]:text-[11px]"
+    >
+      <Icon name={icon} size={18} />
+      {label}
+    </button>
+  );
 }
 
 export function StockMeta({ item }: { item: StockItem }) {
