@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Icon } from "../ui/Icon";
+import { Icon, StrokeSvg } from "../ui/Icon";
 import { localizedPath, type PublicPath } from "./publicPaths";
 
 const themeKey = "speis.publicTheme";
@@ -32,25 +32,36 @@ export function PublicLayout({ path, children }: { path: PublicPath; children: R
   const next = lang === "de" ? "en" : "de";
   const home = localizedPath("/", lang);
   const landing = path === "/";
+  const menuLabel = t("landing.nav.menu");
+  const prefix = landing ? "" : home;
   const links = [
-    ["problem", "features"],
-    ["ereceipts", "receipts"],
-    ["shopping", "shopping"],
+    [`${prefix}#problem`, t("landing.nav.features")],
+    [`${prefix}#ereceipts`, t("landing.nav.receipts")],
+    [`${prefix}#shopping`, t("landing.nav.shopping")],
   ] as const;
 
   return (
-    <div className="speis-public" id="top" data-theme={dark ? "dark" : "light"}>
-      <meta name="theme-color" content={dark ? "#102219" : "#ffffff"} />
+    <div
+      className={landing ? "speis-public site-landing" : "speis-public"}
+      id="top"
+      data-theme={dark ? "dark" : "light"}
+    >
+      <meta name="theme-color" content={dark ? "#102219" : landing ? "#fffcf4" : "#ffffff"} />
+      {landing && (
+        <a className="site-skip" href="#main">
+          {t("landing.nav.skip")}
+        </a>
+      )}
       <header className="site-bar">
         <div className="site-width flex items-center justify-between gap-3">
           <a className="site-mark" id="landing-brand" href={landing ? "#top" : home}>
             <img src="/logo.svg" width="36" height="36" alt="" />
             Speis
           </a>
-          <nav className="site-nav hidden md:flex" aria-label={t("landing.nav.menu")}>
-            {links.map(([id, key]) => (
-              <a key={id} href={`${landing ? "" : home}#${id}`}>
-                {t(`landing.nav.${key}`)}
+          <nav className="site-nav hidden md:flex" aria-label={menuLabel}>
+            {links.map(([href, label]) => (
+              <a key={href} href={href}>
+                {label}
               </a>
             ))}
           </nav>
@@ -78,6 +89,38 @@ export function PublicLayout({ path, children }: { path: PublicPath; children: R
             <a href="/login" id="landing-nav-signin" className="site-login pressable">
               {t("landing.nav.signIn")}
             </a>
+            {landing && (
+              <>
+                <button
+                  type="button"
+                  className="site-menu-trigger pressable grid place-items-center md:hidden"
+                  popoverTarget="site-menu"
+                  disabled={!ready}
+                  aria-label={menuLabel}
+                >
+                  <StrokeSvg size={22}>
+                    <path d="M3 5h18M3 12h18M3 19h18" />
+                  </StrokeSvg>
+                </button>
+                <nav
+                  id="site-menu"
+                  className="site-menu md:hidden"
+                  popover="auto"
+                  aria-label={menuLabel}
+                >
+                  {links.map(([href, label]) => (
+                    <a
+                      key={href}
+                      href={href}
+                      onClick={(event) => event.currentTarget.closest("nav")?.hidePopover()}
+                    >
+                      {label}
+                      <Icon name="down" size={18} />
+                    </a>
+                  ))}
+                </nav>
+              </>
+            )}
           </div>
         </div>
       </header>

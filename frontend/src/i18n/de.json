@@ -1096,6 +1096,7 @@
     "metaTitle": "Speis – Vorräte verwalten und gemeinsam einkaufen",
     "metaDescription": "Scanne Kassenbons oder importiere digitale Bons. Speis zeigt, was du zu Hause hast, was bald abläuft und was auf die gemeinsame Einkaufsliste gehört.",
     "nav": {
+      "skip": "Zum Inhalt",
       "features": "Funktionen",
       "receipts": "Kassenbons",
       "shopping": "Einkaufsliste",
@@ -1107,7 +1108,7 @@
     "hero": {
       "title": "Deine Vorräte",
       "accent": "immer im Blick.",
-      "subtitle": "Speis liest deine Kassenbons, erinnert dich an Lebensmittel, die bald ablaufen, und teilt die Einkaufsliste mit deinem Haushalt.",
+      "subtitle": "Ein Foto vom Kassenbon genügt. Speis zeigt dir, was bald abläuft, und hält eure Einkaufsliste aktuell.",
       "ctaPrimary": "Kostenlos starten",
       "ctaSecondary": "So geht’s",
       "previewTitle": "Bald essen",
@@ -1124,7 +1125,7 @@
       "card1Title": "Einkauf erfassen",
       "card1Body": "Fotografiere den Kassenbon oder leite den digitalen Bon weiter. Speis erkennt die Lebensmittel.",
       "card2Title": "Rechtzeitig aufbrauchen",
-      "card2Body": "Sieh auf einen Blick, was im Kühlschrank, im Gefrierfach und im Vorrat zuerst aufgebraucht werden sollte.",
+      "card2Body": "Speis erinnert dich rechtzeitig, wenn etwas im Kühlschrank, im Gefrierfach oder im Vorrat bald abläuft.",
       "card3Title": "Gemeinsam einkaufen",
       "card3Body": "Was zur Neige geht, kommt auf eure Liste. Im Laden seht ihr, wer schon was besorgt."
     },
@@ -1153,7 +1154,9 @@
       "body": "Wenn etwas knapp wird, landet es auf eurer gemeinsamen Einkaufsliste.",
       "liveTitle": "Schon im Laden?",
       "liveBody": "Tippe auf „Ich bin einkaufen“. Alle zu Hause können noch etwas ergänzen. Mit „Hol ich“ teilt ihr die Liste auf und vermeidet doppelte Einkäufe.",
-      "mockStatus": "Maya ist einkaufen, seit 17:42",
+      "demo": "Probier’s aus und hake etwas ab.",
+      "packed": "Von dir eingepackt",
+      "mockStatus": "Maya kauft seit 17:42 ein",
       "mockItem1": "Vollmilch",
       "mockClaim1": "Von Maya eingepackt",
       "mockItem2": "Sauerteigbrot",
