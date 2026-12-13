@@ -17,6 +17,7 @@ from PIL import Image, ImageOps
 
 from speis.receipts.generic import parse_generic
 from speis.receipts.lines import NotAReceipt
+from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 # A 48 MP phone photo is 8000 x 6000. More than that is no photo of a receipt.
 MAX_PIXELS = 50_000_000
@@ -75,19 +76,38 @@ def photo_text(images: list[bytes]) -> str:
     try:
         for i, content in enumerate(images):
             words, image = upright(content)
-            pages.append(
-                page_lines(
-                    words,
-                    image.height,
-                    cut_top=i > 0,
-                    cut_bottom=i < last,
-                    image=image if last == 0 else None,
-                )
+            transcript = page_lines(
+                words,
+                image.height,
+                cut_top=i > 0,
+                cut_bottom=i < last,
+                image=image if last == 0 else None,
             )
+            pages.append(retry_small_photo(image, transcript) if last == 0 else transcript)
     finally:
         if _malloc_trim:
             _malloc_trim(0)
     return "\n".join(stitch(pages))
+
+
+def retry_small_photo(image: Image.Image, transcript: list[str]) -> list[str]:
+    """Enlarge a small photo once if none of the receipt parsers can read it."""
+    size = (image.width * 3 // 2, image.height * 3 // 2)
+    if max(size) > DETECT_EDGE or not transcript:
+        return transcript
+    try:
+        parse_receipt("\n".join(transcript), PHOTO_PARSERS)
+    except NotAReceipt:
+        enlarged = image.resize(size, Image.Resampling.BICUBIC)
+        words = [box_word(text, box) for text, box in ocr(enlarged).boxes]
+        retry = page_lines(words, enlarged.height, cut_top=False, cut_bottom=False, image=enlarged)
+        try:
+            parse_receipt("\n".join(retry), PHOTO_PARSERS)
+        except NotAReceipt:
+            pass
+        else:
+            return retry
+    return transcript
 
 
 def upright(content: bytes) -> tuple[list[Word], Image.Image]:

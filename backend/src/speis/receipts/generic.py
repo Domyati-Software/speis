@@ -109,19 +109,10 @@ def parse_generic(text: str) -> ParsedReceipt:
             break
     else:
         raise NotAReceipt
-    inline_items: list[ReceiptLine] = []
     for rules in _RULE_SETS:
         lines = [_read(line, rules) for line in texts[:end]]
         if items := _paid_items(lines, amount, subtotal):
             return ParsedReceipt(items)
-        if (
-            not inline_items
-            and subtotal is None
-            and (discounted := _negate_inline_discounts(lines))
-        ):
-            inline_items = _paid_items(discounted, amount, None)
-    if inline_items:
-        return ParsedReceipt(inline_items)
     raise NotAReceipt
 
 
@@ -147,6 +138,14 @@ def _paid_items(
                 lines[:end] + [line for line in after if (line.cents or 0) < 0], start
             )
     start = _start(lines, total)
+    if discounted := _negate_inline_discounts(lines):
+        alt = _start(discounted, total)
+        if (
+            alt is not None
+            and (start is None or alt < start)
+            and (items := _checked_items(discounted, alt))
+        ):
+            return items
     return [] if start is None else _checked_items(lines, start)
 
 
