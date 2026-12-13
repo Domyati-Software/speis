@@ -50,8 +50,9 @@ The script strips EXIF and GPS metadata, preserves the ICC colour profile that `
 Inspect every redacted output image directly before adding it to the corpus:
 
 1. Confirm zero sensitive data remains, including card numbers, PAN, IBAN, terminal IDs, VU numbers, TSE signatures, barcodes, QR codes, loyalty or Payback numbers, customer names, order IDs, and personal notes.
-2. Confirm the background and physical paper borders remain untouched, with no full-width solid bar cutting across the background.
-3. If anything sensitive survives or a custom cut is needed, rerun with `--after <regex>`, `--cut-fraction <0-1>`, `--blank-text <regex>`, or `--blank-box x0,y0,x1,y1` and inspect again.
+2. Confirm the redaction never extends over any border of the receipt — all physical paper edges and the surrounding background must remain untouched, with no full-width solid bar cutting across the background.
+3. Verify that redaction does not affect the frontend border detection algorithm (`frontend/src/scanner/findReceipt.ts`): run it on both the original image and the redacted image and confirm before and after deliver the same receipt borders.
+4. If anything sensitive survives, redaction crosses a paper edge, or border detection shifts, rerun with `--skip-below-total`, `--after <regex>`, `--cut-fraction <0-1>`, `--blank-text <regex>`, or `--blank-box x0,y0,x1,y1` and inspect and re-verify again.
 
 ### PDFs
 

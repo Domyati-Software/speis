@@ -622,7 +622,9 @@
       "exactLine": "Dein Datum · {{kind}}",
       "noEstimate": "Keine Schätzung",
       "noEstimateLine": "Trag ein Datum ein, wenn die Packung eins hat.",
-      "onYourList": "auf deiner Liste"
+      "onYourList": "auf deiner Liste",
+      "removeEntry": "{{name}} entfernen",
+      "removed": "{{name}} entfernt"
     },
     "manual": {
       "title": "Neues Produkt",

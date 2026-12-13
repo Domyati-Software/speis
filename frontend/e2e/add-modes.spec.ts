@@ -41,7 +41,7 @@ test("the wrong suggestion can become a new food of its own", async ({ page }) =
   await product.getByRole("button", { name: "Hinzufügen & weiter" }).click();
 
   const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
-  await expect(list.getByRole("button", { name: /^Semmelknödel / })).toBeVisible();
+  await expect(list.getByRole("button", { name: /^Semmelknödel .*gerade eben/ })).toBeVisible();
   await expect(list.getByRole("button", { name: /^Brot / })).toBeHidden();
 });
 

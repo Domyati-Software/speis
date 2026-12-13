@@ -13,3 +13,5 @@ frontend/.tanstack/
 test-results/
 playwright-report/
 .wrangler/
+
+.testmondata*

@@ -274,6 +274,33 @@ function Unpack() {
     step({ type: "undo", entryId: entry.id });
   };
 
+  const removeEntry = (entry: SessionEntry) => {
+    undoEntry(entry);
+    toast({
+      message: t("flows.add.removed", { name: lotName(entry.food, entry.variant) }),
+      undo: () => {
+        if (entry.staged) {
+          step({ type: "restore_entry", entry });
+        } else {
+          step({
+            type: "add_now",
+            food: entry.food,
+            units: entry.units,
+            location: entry.location,
+            ...(entry.barcode ? { barcode: entry.barcode } : {}),
+            variant: entry.variant,
+            packSize: entry.packSize,
+            expiry: {
+              expiresOn: entry.expiresOn,
+              dateKind: entry.dateKind,
+              estimated: entry.estimated,
+            },
+          });
+        }
+      },
+    });
+  };
+
   const commitDraft = () => {
     const open = stateRef.current.sheet;
     if (open.kind !== "draft") return null;
@@ -767,6 +794,7 @@ function Unpack() {
                       entries={state.session}
                       onEdit={(entry) => step({ type: "edit_entry", entryId: entry.id })}
                       onNotThis={(entry) => setOverlay({ kind: "notThis", id: entry.id })}
+                      onRemove={removeEntry}
                     />
                   )}
                   {stillOnList.length > 0 && (
@@ -1090,11 +1118,13 @@ function UnpackList({
   entries,
   onEdit,
   onNotThis,
+  onRemove,
 }: {
   entries: readonly SessionEntry[];
   onEdit: (entry: SessionEntry) => void;
   /** The newest row, when a remembered code added it unseen, offers "Nicht das?". */
   onNotThis: (entry: SessionEntry) => void;
+  onRemove: (entry: SessionEntry) => void;
 }) {
   const { t } = useTranslation();
   const lotName = useLotName();
@@ -1120,11 +1150,14 @@ function UnpackList({
           const unnamed = variantMissing(entry.food, entry.variant);
           const fixable = isLatest && entry.remembered && !unnamed;
           return (
-            <li key={entry.id} className="relative">
+            <li
+              key={entry.id}
+              className={`flex min-h-14 items-center gap-1 rounded-[14px] border-[1.5px] bg-card pr-1.5 ${isLatest ? "border-brand" : "border-transparent"}`}
+            >
               <button
                 type="button"
                 onClick={() => onEdit(entry)}
-                className={`pressable flex min-h-14 w-full items-center gap-3 rounded-[14px] border-[1.5px] bg-card px-3 text-left ${isLatest ? "border-brand" : "border-transparent"} ${fixable ? "pr-[116px]" : ""}`}
+                className="pressable flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 pr-1 pl-3 text-left"
               >
                 <Tile
                   short={entry.food.short}
@@ -1139,7 +1172,7 @@ function UnpackList({
                   <span className="mt-0.5 flex min-w-0 gap-1 text-xs font-semibold text-ink-2">
                     <span className="min-w-0 truncate">{meta}</span>
                     {/* Read after the details, as on the other rows; shown first, so it fits. */}
-                    {fixable && (
+                    {isLatest && !unnamed && (
                       <span className="order-first inline-flex shrink-0 items-center gap-0.5 font-extrabold text-brand-ink">
                         <Icon name="check" size={12} />
                         {t("flows.add.justNow")} ·
@@ -1149,12 +1182,7 @@ function UnpackList({
                 </span>
                 {unnamed ? (
                   <VariantMissing />
-                ) : fixable ? null : isLatest ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-extrabold text-brand-ink">
-                    <Icon name="check" size={14} />
-                    {t("flows.add.justNow")}
-                  </span>
-                ) : entry.estimated ? (
+                ) : !isLatest && entry.estimated ? (
                   <span className="inline-flex min-h-11 shrink-0 items-center text-[13px] font-extrabold text-brand-ink">
                     {t("flows.setDate.setDate")}
                   </span>
@@ -1165,11 +1193,19 @@ function UnpackList({
                   type="button"
                   onClick={() => onNotThis(entry)}
                   aria-label={t("fix.notThis", { food: lotName(entry.food, null) })}
-                  className="pressable absolute top-1/2 right-2 inline-flex min-h-11 -translate-y-1/2 items-center rounded-xl bg-brand-soft px-3 text-[13px] font-extrabold text-brand-ink"
+                  className="pressable inline-flex min-h-11 shrink-0 items-center rounded-xl bg-brand-soft px-3 text-[13px] font-extrabold text-brand-ink"
                 >
                   {t("add.notThis")}
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => onRemove(entry)}
+                aria-label={t("flows.add.removeEntry", { name: foodName })}
+                className="pressable flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-3 hover:text-danger-ink"
+              >
+                <Icon name="bin" size={18} />
+              </button>
             </li>
           );
         })}
