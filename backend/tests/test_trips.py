@@ -237,6 +237,19 @@ async def test_a_member_claims_an_entry_and_lets_it_go(anna: Home, ben: Home) ->
     assert await claims(anna) == {MILK: None}
 
 
+async def test_undo_claim_preserves_other_shoppers_changes(anna: Home, ben: Home) -> None:
+    take, release = claim(), claim(claimed=False)
+    await anna.send(command("shopping_add", food_id=MILK), take, release)
+    await ben.send(command("shopping_add", food_id=MILK))
+    await anna.send(command("undo", event_id=release["id"]))
+    assert await claims(ben) == {MILK: await user_id(anna)}
+    assert (await ben.shopping())[0]["quantity"] == 2
+
+    await ben.send(claim())
+    await anna.send(command("undo", event_id=take["id"]))
+    assert await claims(anna) == {MILK: await user_id(ben)}
+
+
 async def test_only_the_claimer_lets_a_claim_go(anna: Home, ben: Home) -> None:
     await anna.send(command("shopping_add", food_id=MILK))
     await ben.send(claim())

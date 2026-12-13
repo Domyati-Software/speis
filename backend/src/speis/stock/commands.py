@@ -324,6 +324,7 @@ UNDOABLE: frozenset[str] = frozenset(
         "avoid_duplicate",
         "shopping_add",
         "shopping_check",
+        "shopping_claim",
         "shopping_set_quantity",
         "shopping_set_variant",
         "shopping_remove",

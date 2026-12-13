@@ -333,6 +333,13 @@ describe("applyCommand", () => {
       const claimed = applyCommand(listed, claim(true), context());
       const undo: Command = { type: "undo", id: "u", occurred_at: at, event_id: "claim-true" };
       expect(applyCommand(claimed, undo, context(saved))).toEqual(listed);
+      const taken = applyCommand(claimed, claim(true), as(BEN));
+      expect(applyCommand(taken, undo, context(saved))).toEqual(taken);
+      const relisted = {
+        ...claimed,
+        shopping: claimed.shopping.map((entry) => ({ ...entry, id: "new" })),
+      };
+      expect(applyCommand(relisted, undo, context(saved))).toEqual(relisted);
     });
   });
 

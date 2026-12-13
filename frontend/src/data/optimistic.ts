@@ -12,6 +12,7 @@ import type { ApiShoppingEntry, ApiStock, Command } from "./speis";
 
 /** The lots and shopping entries a command changed, as they were before it. Undo restores them. */
 export type Snapshot = {
+  claim?: boolean;
   minimum?: Extract<Command, { type: "set_min_quantity" }>;
   lots: [LotKey, Lot | null][];
   shopping: [string, ApiShoppingEntry | null][];
@@ -132,6 +133,7 @@ export function snapshot(
   const lots = new Map(stock.lots.map((lot) => [lotId(lot), lot]));
   const entries = new Map(stock.shopping.map((entry) => [shoppingId(entry), entry]));
   return {
+    claim: command.type === "shopping_claim" ? (command.claimed ?? true) : undefined,
     minimum:
       command.type === "set_min_quantity" && previousMin !== undefined
         ? { ...command, min_quantity: previousMin }
@@ -146,7 +148,7 @@ export function snapshot(
   };
 }
 
-function restore(stock: ApiStock, saved: Snapshot): ApiStock {
+function restore(stock: ApiStock, saved: Snapshot, actor: string): ApiStock {
   const lots = new Map(stock.lots.map((lot) => [lotId(lot), lot]));
   for (const [key, lot] of saved.lots) {
     if (lot) lots.set(lotId(key), lot);
@@ -154,7 +156,18 @@ function restore(stock: ApiStock, saved: Snapshot): ApiStock {
   }
   const entries = new Map(stock.shopping.map((entry) => [shoppingId(entry), entry]));
   for (const [id, entry] of saved.shopping) {
-    if (entry) entries.set(id, entry);
+    if (saved.claim !== undefined) {
+      const current = entries.get(id);
+      if (
+        current &&
+        entry &&
+        current.id === entry.id &&
+        !current.checked_at &&
+        current.claimed_by === claimed(entry, actor, saved.claim).claimed_by
+      ) {
+        entries.set(id, { ...current, claimed_by: entry.claimed_by });
+      }
+    } else if (entry) entries.set(id, entry);
     else entries.delete(id);
   }
   return { ...stock, lots: [...lots.values()], shopping: [...entries.values()] };
@@ -167,8 +180,9 @@ function setEntry(
 ): ApiShoppingEntry[] {
   const existing = shopping.find((entry) => shoppingId(entry) === id);
   const next = change(existing);
-  const rest = shopping.filter((entry) => shoppingId(entry) !== id);
-  return next ? [...rest, next] : rest;
+  if (!next) return shopping.filter((entry) => entry !== existing);
+  if (!existing) return [...shopping, next];
+  return shopping.map((entry) => (entry === existing ? next : entry));
 }
 
 /**
@@ -339,7 +353,7 @@ export function applyCommand(
   if (command.type === "avoid_duplicate") return stock;
   if (command.type === "undo") {
     const saved = context.snapshots.get(command.event_id);
-    return saved ? restore(stock, saved) : stock;
+    return saved ? restore(stock, saved, context.actor) : stock;
   }
   if (command.type === "set_min_quantity") {
     const packSize = context.foods.get(command.food_id)?.packSize ?? null;

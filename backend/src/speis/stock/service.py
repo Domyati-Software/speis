@@ -970,6 +970,23 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
     lots = await _replace_lots(db, ctx, stored.lots) if stored.lots else []
     for key, price in stored.prices:
         await set_lot_price(db, ctx.household_id, key, price)
+    if event.kind == "shopping_claim":
+        key, before = stored.shopping[0]
+        current = await _find_entry(db, ctx, key)
+        stored.shopping = []
+        if (
+            before
+            and current
+            and current.id == before.id
+            and current.checked_at is None
+            and event.user_id
+        ):
+            claim = msgspec.convert(event.payload["command"], ShoppingClaim)
+            expected = _claimed(before, event.user_id, claimed=claim.claimed)
+            if current.claimed_by == expected.claimed_by:
+                stored.shopping.append(
+                    (key, structs.replace(current, claimed_by=before.claimed_by))
+                )
     shopping = await _replace_entries(db, ctx, stored.shopping) if stored.shopping else []
     links = [await _replace_link(db, ctx, key, state) for key, state in stored.links]
     event.undone_by = command.id
