@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import os
 import time
@@ -9,15 +8,17 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+import pytest_asyncio
 import respx
 from alembic import command
 from alembic.config import Config
+from anyio.from_thread import BlockingPortal
 from httpx import Response
 from joserfc import jwt
 from joserfc.jwk import KeySet, RSAKey
 from litestar.testing import AsyncTestClient
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from speis.app import create_app
 from speis.auth.google import JWKS_URI, TOKEN_ENDPOINT
@@ -36,10 +37,10 @@ VAPID_PUBLIC_KEY = (
 VAPID_PRIVATE_KEY = "DSPiyVvdSK_YK4AtmsomRE5WaYVM7oKILVf89acLPyE"
 
 
-@pytest.fixture(scope="session")
-def settings() -> Settings:
+@pytest.fixture
+def settings(clean_database: str) -> Settings:
     return Settings(
-        database_url=os.environ["TEST_DATABASE_URL"],
+        database_url=clean_database,
         public_url=PUBLIC_URL,
         google_client_id="test-client-id",
         google_client_secret="test-client-secret",
@@ -51,31 +52,40 @@ def settings() -> Settings:
     )
 
 
-@pytest.fixture(scope="session", autouse=True)
-def migrated_database(settings: Settings) -> None:
+@pytest.fixture(scope="session")
+def migrated_database() -> str:
+    database_url = os.environ["TEST_DATABASE_URL"]
     config = Config(Path(__file__).parents[1] / "alembic.ini")
-    config.attributes["database_url"] = settings.database_url
+    config.attributes["database_url"] = database_url
     config.attributes["configure_logging"] = False
     command.downgrade(config, "base")
     command.upgrade(config, "head")
-    asyncio.run(snapshot_built_in_foods(settings.database_url))
+    return database_url
 
 
-async def snapshot_built_in_foods(database_url: str) -> None:
-    await run_sync_foods(database_url)
-    engine = create_async_engine(database_url)
-    async with engine.begin() as connection:
-        await connection.execute(text("drop schema if exists snapshot cascade"))
-        await connection.execute(text("create schema snapshot"))
-        await connection.execute(text("create table snapshot.foods as table foods"))
-        await connection.execute(text("create table snapshot.food_terms as table food_terms"))
-    await engine.dispose()
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
+async def reset_engine(migrated_database: str) -> AsyncIterator[AsyncEngine]:
+    await run_sync_foods(migrated_database)
+    engine = create_async_engine(migrated_database)
+    try:
+        async with engine.begin() as connection:
+            await connection.execute(text("drop schema if exists snapshot cascade"))
+            await connection.execute(text("create schema snapshot"))
+            await connection.execute(text("create table snapshot.foods as table foods"))
+            await connection.execute(text("create table snapshot.food_terms as table food_terms"))
+        yield engine
+    finally:
+        await engine.dispose()
 
 
-@pytest.fixture(autouse=True)
-async def empty_tables(settings: Settings) -> None:
-    engine = create_async_engine(settings.database_url)
-    async with engine.begin() as connection:
+@pytest_asyncio.fixture(loop_scope="session")
+async def clean_database(migrated_database: str, reset_engine: AsyncEngine) -> str:
+    """All database users, including app clients, take settings. Pure tests need no reset.
+
+    Only the reset engine lives on the session loop. Each test still gets its own
+    transaction for the reset and creates its own application connections.
+    """
+    async with reset_engine.begin() as connection:
         tables = await connection.scalars(
             text(
                 "select tablename from pg_tables"
@@ -86,7 +96,7 @@ async def empty_tables(settings: Settings) -> None:
         await connection.execute(text(f"truncate {', '.join(tables)} cascade"))
         await connection.execute(text("insert into foods select * from snapshot.foods"))
         await connection.execute(text("insert into food_terms select * from snapshot.food_terms"))
-    await engine.dispose()
+    return migrated_database
 
 
 @pytest.fixture(autouse=True)
@@ -145,8 +155,8 @@ async def client(settings: Settings, pushes: FakePush) -> AsyncIterator[AsyncTes
 class FakeGoogle:
     """Google's token endpoint and published keys, signing ID tokens with a local key."""
 
-    def __init__(self, router: respx.Router) -> None:
-        self.key = RSAKey.generate_key(2048, parameters={"kid": "test-key"})
+    def __init__(self, router: respx.Router, key: RSAKey) -> None:
+        self.key = key
         router.get(JWKS_URI).respond(json=KeySet([self.key]).as_dict(private=False))
         self.token_endpoint = router.post(TOKEN_ENDPOINT)
 
@@ -155,9 +165,14 @@ class FakeGoogle:
         self.token_endpoint.respond(json={"id_token": id_token, "token_type": "Bearer"})
 
 
+@pytest.fixture(scope="session")
+def google_signing_key() -> RSAKey:
+    return RSAKey.generate_key(2048, parameters={"kid": "test-key"})
+
+
 @pytest.fixture
-def fake_google(respx_mock: respx.Router) -> FakeGoogle:
-    return FakeGoogle(respx_mock)
+def fake_google(respx_mock: respx.Router, google_signing_key: RSAKey) -> FakeGoogle:
+    return FakeGoogle(respx_mock, google_signing_key)
 
 
 def google_claims(nonce: str, /, **overrides: Any) -> dict[str, Any]:
@@ -207,10 +222,13 @@ async def make_user(
     """Signs in a new person with their own client, so several members can act at once."""
     async with AsyncExitStack() as stack:
 
-        async def make(name: str, locale: str = "de") -> AsyncTestClient:
-            client = await stack.enter_async_context(
-                AsyncTestClient(app=create_app(settings, push=pushes), base_url=PUBLIC_URL)
-            )
+        async def make(
+            name: str, locale: str = "de", *, portal: BlockingPortal | None = None
+        ) -> AsyncTestClient:
+            client = AsyncTestClient(app=create_app(settings, push=pushes), base_url=PUBLIC_URL)
+            if portal is not None:
+                client.blocking_portal = portal
+            await stack.enter_async_context(client)
             client.follow_redirects = False
             client.headers["origin"] = PUBLIC_URL
             client.headers["accept-language"] = locale

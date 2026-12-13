@@ -2,14 +2,20 @@
 text through the PDF parsers, images through the photo route with the real OCR. The README there
 says how to add one."""
 
+import asyncio
 import json
+import os
+from collections.abc import Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 import msgspec
 import pytest
+from anyio.from_thread import BlockingPortal, start_blocking_portal
 
 from scripts.blank_header import blanked_pages
+from speis.receipts.photo import OCR_THREADS
 from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, UPLOAD_PARSERS, parse_receipt
 from tests.conftest import MakeUser
 from tests.stock_helpers import Home
@@ -35,9 +41,42 @@ def images(receipt: Path) -> list[bytes]:
     return [path.read_bytes() for path in paths]
 
 
+@pytest.fixture(scope="module")
+def photo_portal() -> Iterator[BlockingPortal]:
+    # Litestar runs requests on its portal's loop. Sharing that loop keeps AnyIO's
+    # OCR worker warm while each case gets a fresh app, client and database.
+    with start_blocking_portal() as portal:
+        yield portal
+
+
+type MaskedPages = dict[Path, Future[list[bytes]]]
+
+
+@pytest.fixture(scope="module")
+def masked_pages(request: pytest.FixtureRequest) -> Iterator[MaskedPages]:
+    # Painting headers out needs a second OCR pass over the originals. Prepare
+    # only selected inputs alongside the HTTP worker, serially on a separate engine.
+    if (os.process_cpu_count() or 1) < 2 * OCR_THREADS:
+        yield {}
+        return
+
+    receipts = [
+        receipt
+        for item in request.session.items
+        if isinstance(item, pytest.Function)
+        and item.obj is test_a_photo_of_a_receipt_reads_with_its_header_painted_out
+        and isinstance(receipt := item.callspec.params["receipt"], Path)
+    ]
+    pool = ThreadPoolExecutor(max_workers=1)
+    try:
+        yield {receipt: pool.submit(blanked_pages, receipt) for receipt in receipts}
+    finally:
+        pool.shutdown(cancel_futures=True)
+
+
 @pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
+async def anna(make_user: MakeUser, photo_portal: BlockingPortal) -> Home:
+    return await Home.of(await make_user("Anna", portal=photo_portal))
 
 
 def _rows(parsed_lines: list[Any]) -> list[dict[str, Any]]:
@@ -67,8 +106,9 @@ def test_ebon_corpus_receipts_extract_positive_unit_prices() -> None:
 
 @pytest.mark.ocr
 @pytest.mark.parametrize("receipt", IMAGES, ids=lambda receipt: receipt.name)
+@pytest.mark.usefixtures("masked_pages")
 async def test_the_images_of_a_receipt_read_as_expected(anna: Home, receipt: Path) -> None:
-    """About 2 s per image on one core, plus loading the models in a new worker."""
+    """About 2 s per image on one core, plus model loading on the first photo."""
     response = await anna.read_receipt_photo(*images(receipt))
 
     assert response.status_code == 200, response.text
@@ -114,10 +154,12 @@ def test_the_text_of_a_receipt_reads_without_its_header(receipt: Path) -> None:
 @pytest.mark.ocr
 @pytest.mark.parametrize("receipt", IMAGES, ids=lambda receipt: receipt.name)
 async def test_a_photo_of_a_receipt_reads_with_its_header_painted_out(
-    anna: Home, receipt: Path
+    anna: Home, receipt: Path, masked_pages: MaskedPages
 ) -> None:
     want = expected(receipt)
-    response = await anna.read_receipt_photo(*blanked_pages(receipt))
+    prepared = masked_pages.pop(receipt, None)
+    pages = await asyncio.wrap_future(prepared) if prepared is not None else blanked_pages(receipt)
+    response = await anna.read_receipt_photo(*pages)
 
     assert response.status_code == 200, response.text
     answer = response.json()
