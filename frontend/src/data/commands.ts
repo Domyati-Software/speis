@@ -37,6 +37,23 @@ export function nowIso(date = new Date()): string {
 
 const stamp = () => ({ id: newId(), occurred_at: nowIso() });
 
+/** Top up this exact lot. Counted foods are already in pieces here. */
+export function addMoreCommand(
+  item: StockItem,
+  units: number,
+  packSize: number | null,
+): AddCommand {
+  return {
+    type: "add",
+    ...stamp(),
+    ...item.key,
+    date_kind: item.dateKind,
+    estimated: item.estimated,
+    units,
+    pack_size: packSize,
+  };
+}
+
 export function takeOutCommand(item: StockItem, how: "eaten" | "discarded", units = 1): Command {
   return { type: how === "eaten" ? "use_up" : "discard", ...stamp(), lot: item.key, units };
 }

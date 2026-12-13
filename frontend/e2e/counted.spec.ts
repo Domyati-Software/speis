@@ -38,7 +38,7 @@ test("eggs are added by the pack, counted by the piece, and eaten a few at a tim
   await expect(page.getByText("4 Stück")).toBeVisible();
 
   await page.getByRole("link", { name: /^Eier / }).click();
-  await expect(page.getByText("4 im Haus", { exact: false })).toBeVisible();
+  await expect(page.getByRole("article").getByText("4 Stück")).toBeVisible();
   await expect(page.getByRole("group", { name: "Füllstand" })).toBeHidden();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/4-food-page.png` });
 

@@ -76,6 +76,10 @@ export async function fridge(page: Page, householdId: string): Promise<string> {
 /** Drags a card on Eat soon to the left until its actions show. */
 export async function swipeLeft(page: Page, name: string) {
   const card = page.getByRole("link", { name: new RegExp(`^${name} `) }).first();
+  // Keep the swipe clear of the fixed bottom navigation.
+  await card.evaluate((element) =>
+    element.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
   const box = await card.boundingBox();
   if (!box) throw new Error("card not visible");
   const y = box.y + box.height / 2;

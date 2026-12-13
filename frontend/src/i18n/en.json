@@ -32,6 +32,7 @@
     "pieceCount_other": "{{count}} pieces"
   },
   "actions": {
+    "gone": "Not sure",
     "eaten": "Eaten",
     "discarded": "Thrown away",
     "freeze": "Freeze",
@@ -42,6 +43,7 @@
     "done": {
       "eaten": "{{name}} eaten",
       "discarded": "{{name}} thrown away",
+      "gone": "Removed {{name}}",
       "freeze": "{{name}} frozen",
       "open": "{{name}} opened",
       "move": "{{name}}: now in {{place}}"
@@ -127,6 +129,15 @@
     "inStock_one": "{{count}} at home",
     "inStock_other": "{{count}} at home",
     "noneLeft": "none left",
+    "adjustQuantity": "Adjust quantity for {{name}}",
+    "quantityTitle": "Adjust quantity",
+    "whatHappened": "What happened?",
+    "split": "Split",
+    "splitTitle": "How many of each?",
+    "fewer": "{{count}} fewer",
+    "batchTotal": "Batch total",
+    "addAmount": "Add {{amount}}",
+    "addedMore": "Added {{name}} ×{{count}}",
     "changeDate": "Change date",
     "levelLabel": "Level",
     "confirmed": "Last checked {{when}}",
