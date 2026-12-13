@@ -84,10 +84,10 @@
     display: grid;
     grid-template-columns: 1.4fr 2fr;
   }
-  .receipt-options > a {
+  .receipt-mail {
     grid-column: 1 / -1;
   }
-  .receipt-options > label {
+  .receipt-options .receipt-pdf {
     font-size: 0.875rem;
     text-align: center;
   }

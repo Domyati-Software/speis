@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCategories, useHousehold, useStock } from "../../../../data/queries";
 import { groupByCategory } from "../../../../have/browse";
-import { FirstRun, STARTER_GOAL, StarterGoal } from "../../../../ui/FirstRun";
+import { FirstRun, StarterGoal } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import { HOLDABLE, useLongPress } from "../../../../ui/longPress";
@@ -13,6 +13,7 @@ import {
   byFood,
   type Category,
   type FoodGroup,
+  isStartingStock,
   isUnsure,
   relativeDay,
   type StockItem,
@@ -99,9 +100,7 @@ function Inventory() {
             <Icon name="search" />
             {t("recipes.have.placeholder")}
           </Link>
-          {(household?.totalAdded === null ||
-            household?.totalAdded === undefined ||
-            household.totalAdded < STARTER_GOAL) && (
+          {items.length > 0 && isStartingStock(items.length, household?.totalAdded) && (
             <StarterGoal householdId={householdId} count={items.length} />
           )}
           <fieldset
@@ -291,7 +290,7 @@ function FoodCard({
             homemade={first.homemade}
           />
           <span className="min-w-0 flex-1">
-            <span className="block line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug text-ink-2">
+            <span className="line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug text-ink-2">
               {label}
             </span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-ink-2">
@@ -338,7 +337,7 @@ function FoodCard({
             count={showsTimes(first) ? units : undefined}
           />
           <span className="min-w-0 flex-1">
-            <span className="block line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
+            <span className="line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
               {label}
             </span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-ink-2">
@@ -385,7 +384,7 @@ function FoodCard({
             count={!first.counted ? units : undefined}
           />
           <span className="min-w-0 flex-1">
-            <span className="block line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
+            <span className="line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
               {label}
             </span>
             <span className="mt-0.5 block text-xs font-semibold text-ink-2">
