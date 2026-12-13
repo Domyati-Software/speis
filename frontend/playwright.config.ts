@@ -3,8 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 const API_PORT = Number(process.env.E2E_API_PORT ?? 8100);
 const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 5174);
 
-/** Runs against a real backend on the `speis_e2e` database. Start it with `mise run e2e`.
- * `E2E_DATABASE_URL`, `E2E_API_PORT` and `E2E_WEB_PORT` move it aside for a second checkout. */
+/** Runs against a real backend on a disposable database. Start it with `mise run e2e`.
+ * `E2E_API_PORT` and `E2E_WEB_PORT` move the servers aside for a second checkout. */
 export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,

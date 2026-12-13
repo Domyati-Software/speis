@@ -8,7 +8,6 @@ lefthook = "2"
 [env]
 LITESTAR_APP = "speis.app:create_app"
 DATABASE_URL = "postgresql+asyncpg://speis:speis@localhost:54329/speis"
-TEST_DATABASE_URL = "postgresql+asyncpg://speis:speis@localhost:54329/speis_test"
 PUBLIC_URL = "http://localhost:5173"
 GOOGLE_CLIENT_ID = "set-in-.env"
 GOOGLE_CLIENT_SECRET = "set-in-.env"
@@ -34,7 +33,7 @@ depends = ["install:backend", "install:frontend"]
 
 [tasks.db]
 description = "Start the development Postgres (CI starts a disposable container)"
-run = "[ -n \"$CI\" ] || docker compose up -d --wait db"
+run = "[ -n \"$CI\" ] || docker compose up -d --no-recreate --wait db"
 
 [tasks.migrate]
 dir = "backend"
@@ -73,12 +72,8 @@ run = "bash tools/generate.sh --check"
 [tasks.e2e]
 description = "Playwright end-to-end test against a real backend on its own database"
 depends = ["db", "install"]
-env = { DATABASE_URL = "{{ env.E2E_DATABASE_URL | default(value='postgresql+asyncpg://speis:speis@localhost:54329/speis_e2e') }}" }
-run = [
-  "[ -n \"$CI\" ] || docker compose exec -T db createdb -U speis \"${DATABASE_URL##*/}\" 2>/dev/null || true",
-  "cd backend && uv run alembic upgrade head && uv run litestar speis sync-foods",
-  "cd frontend && pnpm playwright test",
-]
+dir = "backend"
+run = "uv run --no-sync python -m tests.e2e"
 
 [tasks."lint:backend"]
 dir = "backend"
@@ -99,8 +94,23 @@ dir = "backend"
 depends = ["db", "install:backend"]
 run = "bash ../tools/test-backend.sh"
 
+[tasks."test:focus"]
+description = "Run focused pytest cases in isolation. Start mise run db once for DB tests."
+dir = "backend"
+run = "uv run --locked pytest -q -x --tb=short"
+
+[tasks."test:related"]
+description = "Run Vitest tests related to the given frontend source paths"
+depends = ["install:frontend"]
+dir = "frontend"
+run = "node_modules/.bin/vitest related --run"
+
 [tasks."test:changed"]
-description = "Local Python feedback only. Run test:backend after data or configuration edits."
+description = "Select Vitest and pytest tests from Git changes"
+run = "python tools/changed_tests.py"
+
+[tasks."test:testmon"]
+description = "Run Python tests selected from previous Testmon coverage"
 dir = "backend"
 depends = ["db", "install:backend"]
 run = "uv run --no-sync --with pytest-testmon==2.4.2 pytest --testmon"

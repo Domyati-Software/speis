@@ -27,6 +27,7 @@ from speis.cli import run_sync_foods
 from speis.config import Settings
 from speis.db.models import PushSubscription
 from speis.notifications.push import Push, PushResult
+from tests.database import local_database
 
 PUBLIC_URL = "https://speis.test"
 EMAIL_INGEST_SECRET = "test-inbound-secret-with-32-bytes"
@@ -53,8 +54,22 @@ def settings(clean_database: str) -> Settings:
 
 
 @pytest.fixture(scope="session")
-def migrated_database() -> str:
-    database_url = os.environ["TEST_DATABASE_URL"]
+def database_url() -> Iterator[str]:
+    # CI supplies separate databases for its two suites. Respect explicit overrides too.
+    url = os.environ.get("TEST_DATABASE_URL")
+    # Shells opened before worktree isolation can still export the old shared default.
+    if url and (
+        os.environ.get("CI_TEST_POSTGRES")
+        or url != "postgresql+asyncpg://speis:speis@localhost:54329/speis_test"
+    ):
+        yield url
+    else:
+        with local_database() as url:
+            yield url
+
+
+@pytest.fixture(scope="session")
+def migrated_database(database_url: str) -> str:
     config = Config(Path(__file__).parents[1] / "alembic.ini")
     config.attributes["database_url"] = database_url
     config.attributes["configure_logging"] = False
