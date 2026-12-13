@@ -179,7 +179,10 @@ test("cancelling leaves the last unit alone, running out restocks once, undo res
   expect(sent).toHaveLength(0);
   await field.fill("Sahne");
   await field.press("Enter");
+  await expect(dialog.getByRole("button", { name: "Auswahl speichern" })).toBeDisabled();
   await dialog.getByRole("button", { name: "Ja, ist alle" }).click();
+  expect(sent).toHaveLength(0);
+  await dialog.getByRole("button", { name: "Auswahl speichern" }).click();
   await expect(quantity(page, "Sahne")).toHaveText("1");
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect(page.getByRole("checkbox", { name: "Sahne" })).toHaveCount(0);
@@ -192,19 +195,23 @@ test("setting a minimum tops up once and undo turns it off again", async ({ page
   await suggestion.click();
   await dialog.getByRole("button", { name: "Eins weniger im Haus" }).click();
   await dialog.getByRole("button", { name: "Doch nicht, 1 reicht" }).click();
+  await dialog.getByRole("button", { name: "Auswahl speichern" }).click();
   await expect(page.getByText(/Geld gespart! Sahne/)).toBeVisible();
   await field.fill("Sahne");
   await suggestion.click();
-  const enable = dialog.getByRole("button", { name: /Minimum setzen/ });
-  await enable.click();
+  const minimum = dialog.getByRole("group", { name: "Immer mindestens" });
+  await expect(minimum.getByRole("status")).toHaveText("Aus");
+  await minimum.getByRole("button", { name: "Eins mehr im Haus" }).click();
+  await minimum.getByRole("button", { name: "Eins mehr im Haus" }).click();
   await dialog.getByRole("button", { name: /mehr kaufen/ }).click();
+  await dialog.getByRole("button", { name: "Auswahl speichern" }).click();
   await expect(quantity(page, "Sahne")).toHaveText("1");
   await field.fill("Sahne");
   await expect(page.getByRole("option", { name: /Sahne.*Steht drauf/ })).toBeVisible();
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await field.fill("Sahne");
   await suggestion.click();
-  await expect(enable).toBeVisible();
+  await expect(minimum.getByRole("status")).toHaveText("Aus");
 });
 
 test("checking dated lots and skipping a purchase updates stock and shows the saving", async ({
@@ -214,17 +221,17 @@ test("checking dated lots and skipping a purchase updates stock and shows the sa
   await suggestion.click();
   const gone = dialog.getByRole("button", { name: "Leer", exact: true });
   await expect(gone).toHaveCount(3);
-  const remaining = dialog.getByRole("status", { name: "Noch zu Hause" });
-  await expect(remaining).toHaveText("6");
+  const remaining = dialog.getByRole("heading");
+  await expect(remaining).toHaveText(/noch 6 Sahne/);
   if (process.env.E2E_SHOTS)
     await page.screenshot({ animations: "disabled", path: `${process.env.E2E_SHOTS}/lots.png` });
   await dialog.getByRole("button", { name: "Einen weiteren Posten anzeigen" }).click();
   await expect(gone).toHaveCount(4);
   await dialog.getByRole("button", { name: "Weniger anzeigen" }).click();
   await gone.first().click();
-  await expect(remaining).toHaveText("5");
+  await expect(remaining).toHaveText(/noch 5 Sahne/);
   await dialog.getByRole("button", { name: "Eins weniger", exact: true }).click();
-  await expect(remaining).toHaveText("4");
+  await expect(remaining).toHaveText(/noch 4 Sahne/);
   await expect(dialog.getByText("· 1/2")).toBeVisible();
   const response = page.waitForResponse((r) => r.url().endsWith("/commands"));
   await dialog.getByRole("button", { name: /nicht kaufen/ }).click();
@@ -249,6 +256,7 @@ test("skipping a second carton shows savings in Settings even before using any f
   await suggestion.click();
   const saved = page.waitForResponse((r) => r.url().endsWith("/commands"));
   await dialog.getByRole("button", { name: "Doch nicht, 1 reicht" }).click();
+  await dialog.getByRole("button", { name: "Auswahl speichern" }).click();
   await saved;
   await page.goto(`/h/${id}/settings`);
   await expect(page.getByText(/Warenwert .*1,59/)).toBeVisible();
@@ -264,7 +272,7 @@ test("marking all gone clears even the collapsed lots and buys one replacement",
   const { id, suggestion, dialog } = await withCream(page, [1, 2, 1, 1, 1]);
   await suggestion.click();
   await dialog.getByRole("button", { name: "Alle leer" }).click();
-  await expect(dialog.getByRole("status", { name: "Noch zu Hause" })).toHaveText("0");
+  await expect(dialog.getByRole("heading")).toHaveText(/noch 0 /);
   const updated = page.waitForResponse((r) => r.url().endsWith("/commands"));
   await dialog.getByRole("button", { name: "Aktualisieren & auf die Liste" }).click();
   await updated;
@@ -298,6 +306,7 @@ test("ten varieties keep the header and purchase actions visible while scrolling
       food_id,
       location_id,
       variant,
+      units: index === 1 ? 3 : 1,
       expires_on: day(index + 1),
       date_kind: "best_before",
     })),
@@ -305,7 +314,7 @@ test("ten varieties keep the header and purchase actions visible while scrolling
   ]);
   await page.goto(`/h/${id}/shopping`);
   await page.getByRole("combobox").fill("Joghurt");
-  await page.getByRole("option", { name: "Joghurt 10 zu Hause" }).click();
+  await page.getByRole("option", { name: "Joghurt 12 Stück zu Hause" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Offen", { exact: true })).toBeVisible();
   const more = dialog.getByRole("button", { name: "6 weitere Posten anzeigen" });
@@ -315,7 +324,7 @@ test("ten varieties keep the header and purchase actions visible while scrolling
   await more.click();
   const last = dialog.getByRole("group", { name: /Griechisch/ });
   await last.getByRole("button", { name: "Leer" }).click();
-  await expect(dialog.getByRole("status", { name: "Noch zu Hause" })).toHaveText("9");
+  await expect(dialog.getByRole("heading")).toHaveText(/noch 11 /);
   await expect(dialog.getByRole("button", { name: "Alle leer" })).toBeInViewport({ ratio: 1 });
   await expect(dialog.getByRole("button", { name: /nicht kaufen/ })).toBeInViewport({ ratio: 1 });
   await dialog.getByRole("button", { name: "Weniger anzeigen" }).click();
