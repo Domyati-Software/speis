@@ -7205,6 +7205,38 @@
                             }
                         ]
                     },
+                    "suggested_category": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 60,
+                        "minLength": 1
+                    },
+                    "suggested_name": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "suggested_variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "type": {
                         "type": "string",
                         "const": "unknown"

@@ -415,6 +415,8 @@
       "notFood": "Kein Lebensmittel",
       "isFood": "Ist ein Lebensmittel",
       "pickFood": "Lebensmittel wählen",
+      "quickUse": "„{{name}}“ verwenden ({{category}})",
+      "quickCreate": "„{{name}}“ anlegen ({{category}})",
       "guessed": "Geraten, bitte prüfen",
       "add_one": "{{count}} hinzufügen",
       "add_other": "{{count}} hinzufügen",
@@ -618,7 +620,9 @@
       "exactLine": "Dein Datum · {{kind}}",
       "noEstimate": "Keine Schätzung",
       "noEstimateLine": "Trag ein Datum ein, wenn die Packung eins hat.",
-      "onYourList": "auf deiner Liste"
+      "onYourList": "auf deiner Liste",
+      "removeEntry": "{{name}} entfernen",
+      "removed": "{{name}} entfernt"
     },
     "manual": {
       "title": "Neues Produkt",

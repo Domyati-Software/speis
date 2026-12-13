@@ -145,7 +145,7 @@ run = ["git diff --exit-code -- frontend/src/api", { task = "lint" }, { task = "
 
 The Vite dev server proxies `/api` to `localhost:8000`. The browser then sees one origin in development as in production, so cookies and the origin check behave the same.
 
-CI installs mise with `jdx/mise-action` and runs `mise run check` and `mise run build`. CI and your machine run the same commands.
+CI installs mise with `jdx/mise-action` and runs `mise run check` and `mise run build`. It then runs `pnpm check-build` in `frontend/` to verify the generated files.
 
 ## Keeping types in sync
 

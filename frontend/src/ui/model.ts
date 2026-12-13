@@ -193,10 +193,17 @@ export type FoodMatch = {
   variant: string | null;
 };
 
+/** Hints the backend provides for an unrecognized barcode or receipt line. */
+export type UnknownHint = {
+  suggestedCategory?: Category | null;
+  suggestedName?: string | null;
+  suggestedVariant?: string | null;
+};
+
 /** `packSize` is what the code's package holds, when the link or the product says so. */
 export type ScanResult =
   | (FoodMatch & { barcode: string; productName: string | null; packSize: number | null })
-  | { kind: "unknown"; barcode: string; productName: string | null };
+  | ({ kind: "unknown"; barcode: string; productName: string | null } & UnknownHint);
 
 /** `text` is the key a line is linked by, `name` what the receipt printed. */
 export type ReceiptItem = {
@@ -204,7 +211,7 @@ export type ReceiptItem = {
   text: string | null;
   name: string;
   units: number;
-  match: FoodMatch | { kind: "unknown" } | { kind: "not_food" };
+  match: FoodMatch | ({ kind: "unknown" } & UnknownHint) | { kind: "not_food" };
   unitPriceCents?: number | null;
 };
 

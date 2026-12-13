@@ -12,6 +12,7 @@ import {
   predictedShelfLife,
   type ScanResult,
   type ShoppingItem,
+  type UnknownHint,
 } from "../ui/model";
 
 export type Draft = {
@@ -20,8 +21,6 @@ export type Draft = {
   barcode: string | null;
   /** The receipt line's key, so the lot can find its line when the match was wrong. */
   receiptText: string | null;
-  /** The food Speis guessed. Linking any other food counts as the member's own pick. */
-  offeredFoodId: string | null;
   /** The food the code is already linked to on the server, if any. */
   linkedFoodId: string | null;
   /** The variety the code is linked with, so a changed one is linked again. */
@@ -48,7 +47,7 @@ export type Draft = {
 export type Sheet =
   | { kind: "empty" }
   | { kind: "resolving"; barcode: string }
-  | { kind: "unknown"; barcode: string; productName: string | null }
+  | ({ kind: "unknown"; barcode: string; productName: string | null } & UnknownHint)
   | { kind: "draft"; draft: Draft; editing?: SessionEntry };
 
 /** One row of "Scanned this unpack": one food added to one place, perhaps a few times. */
@@ -107,6 +106,7 @@ export type UnpackEvent =
       /** The scanned code to link the food to. */
       barcode?: string;
       variant?: string | null;
+      packSize?: number | null;
       expiry?: Expiry;
       shoppingItem?: ShoppingItem;
       /** Commands the add depends on, such as creating the food. They go first. */
@@ -173,7 +173,6 @@ export function draftFor(
       Draft,
       | "barcode"
       | "receiptText"
-      | "offeredFoodId"
       | "linkedFoodId"
       | "linkedVariant"
       | "variant"
@@ -192,7 +191,6 @@ export function draftFor(
     food,
     barcode: null,
     receiptText: null,
-    offeredFoodId: null,
     linkedFoodId: null,
     linkedVariant: null,
     variant: "",
@@ -296,7 +294,6 @@ function linkCommand(
   context: UnpackContext,
   barcode: string,
   lot: Pick<SessionEntry, "food" | "variant" | "packSize">,
-  picked = true,
 ): Command {
   return {
     type: "link_barcode",
@@ -305,7 +302,7 @@ function linkCommand(
     food_id: lot.food.id,
     variant: lot.variant,
     ...(lot.packSize === null ? {} : { pack_size: lot.packSize }),
-    picked,
+    picked: true,
   };
 }
 
@@ -333,8 +330,7 @@ export function commit(
   const command = addCommand(context, { ...draft, variant, estimated });
   const send: Command[] = [...before, command];
   if (draft.barcode && relinks(draft, variant)) {
-    const picked = draft.food.id !== draft.offeredFoodId;
-    send.push(linkCommand(context, draft.barcode, { ...draft, variant }, picked));
+    send.push(linkCommand(context, draft.barcode, { ...draft, variant }));
   }
   const commands = [command.id];
   const listed = draft.shoppingItem;
@@ -382,7 +378,6 @@ function draftFromEntry(entry: SessionEntry): Draft {
     food: entry.food,
     barcode: entry.barcode,
     receiptText: entry.receiptText,
-    offeredFoodId: null,
     linkedFoodId: entry.remembered ? entry.food.id : null,
     linkedVariant: entry.remembered ? entry.variant : null,
     variant: entry.variant ?? "",
@@ -491,12 +486,18 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       if (result.kind === "unknown") {
         return done({
           ...state,
-          sheet: { kind: "unknown", barcode: result.barcode, productName: result.productName },
+          sheet: {
+            kind: "unknown",
+            barcode: result.barcode,
+            productName: result.productName,
+            suggestedCategory: result.suggestedCategory ?? null,
+            suggestedName: result.suggestedName ?? null,
+            suggestedVariant: result.suggestedVariant ?? null,
+          },
         });
       }
       const draft = draftFor(result.food, context, {
         barcode: result.barcode,
-        offeredFoodId: result.kind === "suggested" ? result.food.id : null,
         linkedFoodId: result.kind === "known" ? result.food.id : null,
         linkedVariant: result.variant,
         variant: result.variant ?? describedVariant(result.food, result.productName),
@@ -519,7 +520,6 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         sheet.kind === "draft"
           ? {
               barcode: sheet.draft.barcode,
-              offeredFoodId: sheet.draft.offeredFoodId,
               linkedFoodId: sheet.draft.linkedFoodId,
               linkedVariant: sheet.draft.linkedVariant,
               variant: keptVariant(sheet.draft, event.food, sheet.draft.productName),
@@ -532,7 +532,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
             ? {
                 barcode: sheet.barcode,
                 productName: sheet.productName,
-                variant: describedVariant(event.food, sheet.productName),
+                variant: sheet.suggestedVariant ?? describedVariant(event.food, sheet.productName),
               }
             : sheet.kind === "resolving"
               ? { barcode: sheet.barcode }
@@ -602,6 +602,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         units: event.units,
         barcode: event.barcode ?? null,
         variant: event.variant ?? "",
+        ...(event.packSize !== undefined ? { scannedPackSize: event.packSize } : {}),
         ...(event.location ? { location: event.location } : {}),
         ...(event.shoppingItem ? { shoppingItem: event.shoppingItem } : {}),
       });

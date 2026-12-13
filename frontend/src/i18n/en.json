@@ -415,6 +415,8 @@
       "notFood": "Not food",
       "isFood": "This is food",
       "pickFood": "Pick a food",
+      "quickUse": "Use “{{name}}” ({{category}})",
+      "quickCreate": "Create “{{name}}” ({{category}})",
       "guessed": "Guessed, check it",
       "add_one": "Add {{count}} item",
       "add_other": "Add {{count}} items",
@@ -618,7 +620,9 @@
       "exactLine": "Your date · {{kind}}",
       "noEstimate": "No estimate",
       "noEstimateLine": "Set a date if the package has one.",
-      "onYourList": "on your list"
+      "onYourList": "on your list",
+      "removeEntry": "Remove {{name}}",
+      "removed": "{{name}} removed"
     },
     "manual": {
       "title": "New product",

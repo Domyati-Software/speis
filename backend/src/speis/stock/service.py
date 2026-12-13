@@ -222,7 +222,7 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
                 pack_size=command.pack_size,
                 linked_by=ctx.user_id,
                 linked_at=command.occurred_at,
-                picked=command.picked,
+                picked=True,
             )
             link = await _replace_link(db, ctx, LinkKey("barcode", command.barcode), state)
             return Record(food_id=command.food_id, links=[link])
@@ -947,6 +947,9 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
         raise Rejected("cannot_undo")
     if event.undone_by is not None:
         return Record(food_id=event.food_id)
+    # Restoring a snapshot from before a catalog merge would erase unrelated units.
+    if event.payload.get("merged_snapshot"):
+        raise Rejected("cannot_undo")
     stored = msgspec.convert(event.payload, StoredState)
     lots = await _replace_lots(db, ctx, stored.lots) if stored.lots else []
     for key, price in stored.prices:

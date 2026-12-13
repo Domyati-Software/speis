@@ -766,15 +766,18 @@ describe("fixing what a code added", () => {
     expect(sent).toMatchObject([{ type: "add", food_id: "cream", barcode: "4001513000613" }]);
   });
 
-  it("links a guess the member kept as Speis's, and another food as the member's", () => {
-    const kept = sentBy([...scanned("suggested"), { type: "commit" }]).sent;
+  it("links a confirmed barcode as the member's choice, whether they kept the suggestion or picked another food", () => {
+    const confirmed = sentBy([...scanned("suggested"), { type: "commit" }]).sent;
     const picked = sentBy([
       ...scanned("suggested"),
       { type: "pick", food: milk },
       { type: "commit" },
     ]).sent;
 
-    expect(kept.find((c) => c.type === "link_barcode")).toMatchObject({ picked: false });
+    expect(confirmed.find((c) => c.type === "link_barcode")).toMatchObject({
+      food_id: "cream",
+      picked: true,
+    });
     expect(picked.find((c) => c.type === "link_barcode")).toMatchObject({
       food_id: "milk",
       picked: true,
@@ -806,5 +809,65 @@ describe("fixing what a code added", () => {
     const back = unpack(state, { type: "restore_entry", entry: added }, context());
     expect(back.state.session[0]).toEqual(added);
     expect(back.send).toEqual([]);
+  });
+
+  it("preserves unknown scan hints on the sheet and saves variant on add_now or pick", () => {
+    const resolved = run([
+      { type: "read", barcode: "5449000054227" },
+      {
+        type: "resolved",
+        result: {
+          kind: "unknown",
+          barcode: "5449000054227",
+          productName: "Coca-Cola Zero 1L",
+          suggestedCategory: "beverages",
+          suggestedName: "Coca-Cola",
+          suggestedVariant: "Zero",
+        },
+      },
+    ]);
+    expect(resolved.state.sheet).toEqual({
+      kind: "unknown",
+      barcode: "5449000054227",
+      productName: "Coca-Cola Zero 1L",
+      suggestedCategory: "beverages",
+      suggestedName: "Coca-Cola",
+      suggestedVariant: "Zero",
+    });
+
+    const added = run(
+      [
+        {
+          type: "add_now",
+          food: milk,
+          units: 1,
+          barcode: "5449000054227",
+          variant: "Zero",
+        },
+      ],
+      resolved.state,
+    );
+    expect(added.state.sheet).toEqual({ kind: "empty" });
+    expect(added.sent).toEqual(["milk×1 Zero", "link_barcode:milk Zero"]);
+
+    const picked = run([{ type: "pick", food: milk }], resolved.state);
+    expect(picked.state.sheet).toMatchObject({
+      kind: "draft",
+      draft: { food: { id: "milk" }, barcode: "5449000054227", variant: "Zero" },
+    });
+  });
+
+  it("keeps packSize when add_now restores a removed piece-counted item", () => {
+    const pieceFood: FoodChoice = { ...milk, id: "eggs", packSize: 10 };
+    const { state, sent } = sentBy([
+      {
+        type: "add_now",
+        food: pieceFood,
+        units: 2,
+        packSize: 6,
+      },
+    ]);
+    expect(state.session[0]).toMatchObject({ units: 2, packSize: 6 });
+    expect(sent).toMatchObject([{ type: "add", food_id: "eggs", units: 12, pack_size: 6 }]);
   });
 });

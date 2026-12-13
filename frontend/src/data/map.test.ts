@@ -285,7 +285,7 @@ describe("remembered links", () => {
 
   it("lists codes and lines newest first, by the printed name or the end of the code", () => {
     const links = toRememberedLinks(
-      [code],
+      [{ ...code, picked: false }],
       [line, { ...line, text: "TASCHE", name: "TASCHE", food_id: null }],
       foods,
       household,
@@ -436,6 +436,19 @@ describe("toHistory", () => {
 });
 
 describe("toScanResult", () => {
+  it("fits suggested variants into the stock command limit at a word boundary", () => {
+    const result = toScanResult(
+      {
+        type: "unknown",
+        product: null,
+        suggested_variant: "Orange with extra vitamins and natural flavouring",
+      },
+      "7",
+      foods,
+    );
+    expect(result).toMatchObject({ suggestedVariant: "Orange with extra vitamins and natural" });
+  });
+
   it("turns known and suggested codes into foods, and anything else into unknown", () => {
     expect(
       toScanResult({ type: "known", food_id: "milk", variant: null }, "1", foods),
@@ -468,6 +481,29 @@ describe("toScanResult", () => {
       kind: "unknown",
       barcode: "3",
       productName: null,
+      suggestedCategory: null,
+      suggestedName: null,
+      suggestedVariant: null,
+    });
+    expect(
+      toScanResult(
+        {
+          type: "unknown",
+          product: { name: "Coca-Cola Zero 1L", quantity: null },
+          suggested_category: "beverages",
+          suggested_name: "Coca-Cola",
+          suggested_variant: "Zero",
+        },
+        "6",
+        foods,
+      ),
+    ).toEqual({
+      kind: "unknown",
+      barcode: "6",
+      productName: "Coca-Cola Zero 1L",
+      suggestedCategory: "beverages",
+      suggestedName: "Coca-Cola",
+      suggestedVariant: "Zero",
     });
   });
 });
@@ -502,7 +538,13 @@ describe("toReceipt", () => {
               text: "NATURELLE",
               name: "NATURELLE",
               units: 1,
-              match: { type: "unknown", product: null },
+              match: {
+                type: "unknown",
+                product: null,
+                suggested_category: "beverages",
+                suggested_name: "Naturelle",
+                suggested_variant: "Still",
+              },
             },
             { text: "TRAGETASCHE", name: "TRAGETASCHE", units: 1, match: { type: "not_food" } },
           ],
@@ -521,7 +563,16 @@ describe("toReceipt", () => {
           units: 1,
           match: { kind: "suggested", food: { id: "cream" } },
         },
-        { text: "NATURELLE", units: 1, match: { kind: "unknown" } },
+        {
+          text: "NATURELLE",
+          units: 1,
+          match: {
+            kind: "unknown",
+            suggestedCategory: "beverages",
+            suggestedName: "Naturelle",
+            suggestedVariant: "Still",
+          },
+        },
         { text: "TRAGETASCHE", units: 1, match: { kind: "not_food" } },
       ],
       missing: { type: "items_missing", count: 1 },

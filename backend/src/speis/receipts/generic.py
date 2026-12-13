@@ -32,7 +32,8 @@ _TOTAL = re.compile(
     rf"[^\d-]*?(?P<amount>{_MONEY}|-?{_NUMBER}){_NOISE}"
 )
 _DISCOUNT = re.compile(r"(?i)(?<![^\W\d_])(?:coupon|rabatt|discount|gutschein)")
-_PERCENT_DISCOUNT = re.compile(r"^(\d{1,2})\s*%(?:\s+\D|$)")
+_INLINE_DISCOUNT = re.compile(r"\b(?:coupon|rabatt|discount|gutschein)\b", re.I)
+_PERCENT_DISCOUNT = re.compile(r"^(\d{1,2})\s*%\s+ausverkauf\b", re.I)
 _BARCODE = re.compile(r"(\d{13})\s*(?=\D)")
 
 
@@ -64,13 +65,13 @@ def _rules(point: str) -> _Rules:
     name = rf"(?P<name>(?:(?i:pfand)\s+{_NUMBER})?(?:(?!{price_token}).)*?)"
     item = (
         rf"{name}(?:(?:^|\s+)(?:{count}|{weight}))?\s*(?P<amount>{amount})"
-        rf"(?:\s*\*?[A-Z]{{1,2}}|\s*\*\d|\s+\d)?{_NOISE}"
+        rf"(?:\s*\*?[A-Z]{{1,2}}|(?:\s+|\s*[*-])\d)?{_NOISE}"
     )
     return _Rules(re.compile(item), re.compile(count))
 
 
 # The German mark first: on a German receipt `0.33` is a size, as in `SPEZI 0.33L`.
-# Fall back to mixed marks only when neither pure set reconciles, for OCR that reads a `,` as `.`.
+# Try either mark last for OCR photos where a single comma read as a dot.
 _RULE_SETS = (_rules(","), _rules(r"\."), _rules(r"[.,]"))
 _CURRENCY = re.compile(r"\bEUR\b|€")
 # An invoice or an order adds its tax above the total, where a till prints it under, or gives
@@ -108,10 +109,19 @@ def parse_generic(text: str) -> ParsedReceipt:
             break
     else:
         raise NotAReceipt
+    inline_items: list[ReceiptLine] = []
     for rules in _RULE_SETS:
         lines = [_read(line, rules) for line in texts[:end]]
         if items := _paid_items(lines, amount, subtotal):
             return ParsedReceipt(items)
+        if (
+            not inline_items
+            and subtotal is None
+            and (discounted := _negate_inline_discounts(lines))
+        ):
+            inline_items = _paid_items(discounted, amount, None)
+    if inline_items:
+        return ParsedReceipt(inline_items)
     raise NotAReceipt
 
 
@@ -137,10 +147,6 @@ def _paid_items(
                 lines[:end] + [line for line in after if (line.cents or 0) < 0], start
             )
     start = _start(lines, total)
-    if discounted := _negate_inline_discounts(lines):
-        alt = _start(discounted, total)
-        if alt is not None and (start is None or alt < start):
-            return _checked_items(discounted, alt)
     return [] if start is None else _checked_items(lines, start)
 
 
@@ -151,7 +157,7 @@ def _negate_inline_discounts(lines: list[_Line]) -> list[_Line] | None:
     prev_positive = 0
     for line in lines:
         if line.cents and line.cents > 0 and not line.tax and line.name:
-            if _DISCOUNT.search(line.name) or (
+            if _INLINE_DISCOUNT.search(line.name) or (
                 prev_positive
                 and (pct := _PERCENT_DISCOUNT.match(line.name))
                 and (rate := int(pct[1])) > 0

@@ -47,6 +47,7 @@ export function NewProduct({
   householdId,
   barcode,
   initialName,
+  initialCategory = null,
   locations,
   backLabel,
   submitLabel,
@@ -59,6 +60,7 @@ export function NewProduct({
   householdId: string;
   barcode: string | null;
   initialName: string;
+  initialCategory?: Category | null;
   locations: readonly Location[];
   /** Where Back leads, when not to the scanner. */
   backLabel?: string;
@@ -82,7 +84,7 @@ export function NewProduct({
   const allCategories = [...(catalogCategories ?? []), ...draftCategories.map(pendingCategory)];
   const categories = allCategories.filter((c) => c.key !== "leftovers");
   const [text, setText] = useState(initialName);
-  const [category, setCategory] = useState<Category | null>(null);
+  const [category, setCategory] = useState<Category | null>(initialCategory ?? null);
   const [locationId, setLocationId] = useState<string | null>(null);
   const [expiry, setExpiry] = useState<DateChoice | null>(null);
   const [dating, setDating] = useState(false);
@@ -91,6 +93,7 @@ export function NewProduct({
   const leftovers = allCategories.find((c) => c.key === "leftovers");
   const tooLong = Array.from(text.trim()).length > 60;
   const info = categories.find((c) => c.key === category);
+  const selectedCategory = info ? category : null;
   const location =
     locations.find((l) => l.id === locationId) ??
     locations.find((l) => l.kind === info?.location_kind) ??
@@ -223,7 +226,7 @@ export function NewProduct({
         <SectionLabel htmlFor="new-product-category">{t("flows.manual.category")}</SectionLabel>
         <select
           id="new-product-category"
-          value={category ?? ""}
+          value={selectedCategory ?? ""}
           disabled={!catalogCategories}
           onChange={(event) => chooseCategory(event.target.value || null)}
           className="h-[52px] w-full rounded-[14px] border-[1.5px] border-line bg-card px-3 text-base font-bold text-ink focus:border-brand"

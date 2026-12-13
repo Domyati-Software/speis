@@ -1,11 +1,14 @@
 # Curated brand overrides, product-line families, and receipt till abbreviations.
-# Bulk German retail brand classifications (non_food, single_food, store_brand, multi_food)
-# live in retail_brands.tsv, derived from retail_barcodes + store snapshots via
-# `uv run python scripts/build_retail_brands.py`.
+# Bulk German retail brand classifications (non_food, single_food, store_brand, multi_food,
+# single_category, brand_as_food) live in retail_brands.tsv, derived from retail_barcodes + store
+# snapshots via `uv run python scripts/build_retail_brands.py`.
 #
 # Fields:
 # - aliases: alternate spellings and receipt till abbreviations
 # - default: default food for a single-food brand (overridden by `products` when present)
+# - category: target CatalogCategory for single_category or brand_as_food brands
+# - brand_as_food: true when the brand itself is the food identity (emits Unknown with
+#   suggested_name = brand name and suggested_variant = rest)
 # - products: food key -> explicit product-line/variant keywords
 # - allow_fallback: false for ambiguous words (like "Kinder") that require an explicit
 #   product clue and must never strip the prefix to guess a food.
@@ -45,6 +48,9 @@ Kinder:
 Haribo:
   default: gummy_bears
 
+Katjes:
+  default: gummy_bears
+
 Ritter Sport:
   default: chocolate
 
@@ -58,7 +64,11 @@ Gerolsteiner:
   aliases: [Gerolst.]
   default: water
   products:
-    soft_drinks: [Limo, Schorle, Cola, Orange, Zitrone, Mate, Moment]
+    apple_spritzer: [Schorle]
+    lemon_soda: [Limo, Zitrone, Moment]
+    orange_soda: [Orange]
+    cola: [Cola]
+    mate: [Mate]
 
 Selters:
   default: water
@@ -66,52 +76,201 @@ Selters:
 Volvic:
   default: water
   products:
-    soft_drinks: [Touch, Tee, Juicy, Essence]
+    iced_tea: [Tee]
+
+Volvic Touch:
+  category: drinks
+  brand_as_food: true
+
+Volvic Essence:
+  category: drinks
+  brand_as_food: true
+
+Volvic Juicy:
+  category: drinks
+  brand_as_food: true
 
 Hohes C:
-  default: juice
+  category: drinks
+  products:
+    orange_juice: [Orange, O-Saft]
+    apple_juice: [Apfel]
+    multivitamin_juice: [Multi, Multivitamin]
+    apple_spritzer: [Schorle, Apfelschorle]
+    grape_juice: [Traube]
+    cherry_juice: [Kirsche]
 
 Capri-Sun:
-  default: juice
+  category: drinks
+  products:
+    orange_juice: [Orange, O-Saft]
+    apple_juice: [Apfel]
+    multivitamin_juice: [Multi, Multivitamin]
+    apple_spritzer: [Schorle, Apfelschorle]
+    grape_juice: [Traube]
+    cherry_juice: [Kirsche]
 
 Granini:
-  default: juice
+  category: drinks
+  products:
+    orange_juice: [Orange, O-Saft]
+    apple_juice: [Apfel]
+    multivitamin_juice: [Multi, Multivitamin]
+    apple_spritzer: [Schorle, Apfelschorle]
+    grape_juice: [Traube]
+    cherry_juice: [Kirsche]
 
 Rapps:
-  default: juice
+  category: drinks
+  products:
+    orange_juice: [Orange, O-Saft]
+    apple_juice: [Apfel]
+    multivitamin_juice: [Multi, Multivitamin]
+    apple_spritzer: [Schorle, Apfelschorle]
+    grape_juice: [Traube]
+    cherry_juice: [Kirsche]
+
+Coca-Cola:
+  aliases: [Coke, CocaCola]
+  default: coca_cola
+
+Pepsi:
+  default: pepsi
 
 Fanta:
-  default: soft_drinks
+  default: fanta
+
+Sprite:
+  default: sprite
+
+Mezzo Mix:
+  aliases: [Mezzomix]
+  default: mezzo_mix
+
+Fritz-Kola:
+  default: fritz_kola
+
+Afri Cola:
+  aliases: [AfriCola]
+  default: afri_cola
+
+Dr Pepper:
+  default: dr_pepper
+
+Red Bull:
+  default: red_bull
+
+Monster:
+  aliases: [Monster Energy]
+  default: monster_energy
 
 Fuze Tea:
   aliases: [Fuzetea]
-  default: soft_drinks
+  default: fuze_tea
 
-Crazy Wolf:
-  default: soft_drinks
+Lipton:
+  aliases: [Lipton Ice Tea, Lipton Eistee]
+  default: lipton_ice_tea
 
-Deit:
-  default: soft_drinks
+Schweppes:
+  default: schweppes
+
+Bionade:
+  default: bionade
+
+Club-Mate:
+  default: club_mate
 
 Bizzl:
-  default: soft_drinks
+  category: drinks
+  brand_as_food: true
+
+Deit:
+  category: drinks
+  brand_as_food: true
+
+Crazy Wolf:
+  category: drinks
+  brand_as_food: true
+
+Effect:
+  category: drinks
+  brand_as_food: true
+
+Rockstar:
+  category: drinks
+  brand_as_food: true
+
+Orangina:
+  category: drinks
+  brand_as_food: true
+
+Uludag:
+  category: drinks
+  brand_as_food: true
+
+Karamalz:
+  category: drinks
+  brand_as_food: true
+
+28 black:
+  category: drinks
+  brand_as_food: true
+
+Booster:
+  category: drinks
+  brand_as_food: true
+
+Snickers:
+  category: sweets
+  brand_as_food: true
+
+Twix:
+  category: sweets
+  brand_as_food: true
+
+Duplo:
+  category: sweets
+  brand_as_food: true
+
+Ricola:
+  category: sweets
+  brand_as_food: true
+
+Tic Tac:
+  category: sweets
+  brand_as_food: true
+
+Fisherman's Friend:
+  category: sweets
+  brand_as_food: true
+
+Werther's Original:
+  category: sweets
+  brand_as_food: true
 
 Paulaner:
   aliases: [Paul.]
   allow_fallback: false
   products:
-    soft_drinks: [Spezi, Spezi Z., Spezi Zero, Limo, Fassbrause]
-    beer: [Weißbier, Weissbier, Hefe, Hell, Münchner Hell, Pils, Salvator, Radler, Naturradler]
+    paulaner_spezi: [Spezi, Spezi Z., Spezi Zero]
+    lemon_soda: [Limo, Fassbrause]
+    radler: [Radler, Naturradler]
+    beer: [Weißbier, Weissbier, Hefe, Hell, Münchner Hell, Pils, Salvator]
 
 Krombacher:
   default: beer
   products:
-    soft_drinks: [Fassbrause, Spezi, Limo]
+    lemon_soda: [Fassbrause, Limo]
+    spezi: [Spezi]
+    radler: [Radler]
 
 Veltins:
   default: beer
   products:
-    soft_drinks: [Fassbrause]
+    lemon_soda: [Fassbrause, Limo]
+    spezi: [Spezi]
+    radler: [Radler]
 
 Schöfferhofer:
   default: beer
@@ -148,7 +307,7 @@ De Cecco:
   products:
     spaghetti: [Spaghetti]
     pasta: [Capellini, Galletti, Penne, Fusilli, Rigatoni, Linguine, Farfalle, Tagliatelle, Maccheroni, Pasta]
-    oil: [Olivenöl, Olivenoel]
+    olive_oil: [Olivenöl, Olivenoel]
     pesto: [Pesto]
 
 Delverde:
@@ -179,7 +338,12 @@ Maggi Asia Cup:
   default: ready_meal
 
 Herta Finesse:
-  default: cold_cuts
+  category: cold_cuts
+  products:
+    chicken_slices: [Hähnchen, Geflügel]
+    turkey_slices: [Pute]
+    ham: [Schinken]
+    salami: [Salami]
 
 Wagner Piccolinis:
   aliases: [Original Wagner Piccolinis]
@@ -187,7 +351,16 @@ Wagner Piccolinis:
 
 Ostmann:
   aliases: [Ostm.]
-  default: spices
+  category: spices
+
+Ankerkraut:
+  category: spices
+
+Just Spices:
+  category: spices
+
+BioWagner:
+  category: spices
 
 Kiri:
   default: cream_cheese
@@ -198,18 +371,25 @@ Fruchtzwerge:
 Funny-frisch:
   default: crisps
   products:
-    salty_snacks: [Brezel, Cracker, Flips, Erdnussflips, Ringli]
+    pretzel_sticks: [Salzstangen, Brezel]
+    crackers: [Cracker]
+    peanut_puffs: [Erdnussflips, Flips]
 
 Chio:
   default: crisps
   products:
-    hummus: [Dip]
-    salty_snacks: [Popcorn, Cracker, Mikrowellen-Popcorn]
+    crackers: [Cracker]
+    popcorn: [Popcorn, Mikrowellen-Popcorn]
+
+Chio Dip:
+  category: spreads
 
 Lorenz:
   default: crisps
   products:
-    salty_snacks: [Saltletts, Cracker, Salzstangen, Erdnusslocken, NicNac]
+    pretzel_sticks: [Saltletts, Salzstangen]
+    crackers: [Cracker]
+    peanut_puffs: [Erdnusslocken, NicNac]
 
 Crispy Rob:
   aliases: [Rob's]
@@ -217,7 +397,9 @@ Crispy Rob:
 
 Iglo:
   products:
-    fish_fillet: [Filegro, Schlemmerfilet, Schlemmer-Filet, Schlemmerf.]
+    fish_bake: [Schlemmerfilet, Schlemmer-Filet, Schlemmerf.]
+    fish_fillet: [Filegro]
+    frozen_peas: [Erbsen]
     frozen_spinach: [Rahm-Spinat, Rahmspinat, Blattspinat, Spinat]
     fish_fingers: [Stäbchen, Fischstäbchen, Backfischstäbchen]
 
@@ -271,7 +453,81 @@ Tchibo:
   default: coffee
 
 Teekanne:
-  default: tea
+  category: coffee_tea
+  products:
+    black_tea: [Schwarztee, Schwarzer Tee, Earl Grey, Darjeeling, Assam, English Breakfast]
+    green_tea: [Grüntee, Grüner Tee, Sencha, Matcha]
+    peppermint_tea: [Pfefferminze, Pfefferminz, Minze, Pfefferminztee, Minztee]
+    chamomile_tea: [Kamille, Kamillentee]
+    herbal_tea: [Kräutertee, Kräuter]
+    fruit_tea: [Früchtetee]
+    rooibos_tea: [Rooibos, Rotbusch]
+    chai_tea: [Chai]
+
+Meßmer:
+  category: coffee_tea
+  products:
+    black_tea: [Schwarztee, Schwarzer Tee, Earl Grey, Darjeeling, Assam, English Breakfast]
+    green_tea: [Grüntee, Grüner Tee, Sencha, Matcha]
+    peppermint_tea: [Pfefferminze, Pfefferminz, Minze, Pfefferminztee, Minztee]
+    chamomile_tea: [Kamille, Kamillentee]
+    herbal_tea: [Kräutertee, Kräuter]
+    fruit_tea: [Früchtetee]
+    rooibos_tea: [Rooibos, Rotbusch]
+    chai_tea: [Chai]
+
+Milford:
+  category: coffee_tea
+  products:
+    black_tea: [Schwarztee, Schwarzer Tee, Earl Grey, Darjeeling, Assam]
+    green_tea: [Grüntee, Grüner Tee]
+    peppermint_tea: [Pfefferminze, Pfefferminz, Minze, Pfefferminztee]
+    chamomile_tea: [Kamille, Kamillentee]
+    herbal_tea: [Kräutertee, Kräuter]
+    fruit_tea: [Früchtetee]
+    rooibos_tea: [Rooibos, Rotbusch]
+    chai_tea: [Chai]
+
+Yogi Tea:
+  category: coffee_tea
+  products:
+    black_tea: [Schwarztee, Schwarzer Tee]
+    green_tea: [Grüntee, Grüner Tee, Matcha]
+    peppermint_tea: [Pfefferminze, Pfefferminz, Minze]
+    chamomile_tea: [Kamille]
+    herbal_tea: [Kräutertee, Kräuter]
+    fruit_tea: [Früchtetee]
+    rooibos_tea: [Rooibos]
+    chai_tea: [Chai]
+
+Beyond Meat:
+  category: plant_protein
+  products:
+    veggie_burger: [Burger]
+    veggie_sausage: [Wurst, Bratwurst, Sausage]
+    veggie_mince: [Hack, Mince]
+
+Like Meat:
+  category: plant_protein
+  products:
+    veggie_burger: [Burger]
+    veggie_sausage: [Wurst, Bratwurst, Schinken]
+    veggie_mince: [Hack, Mince]
+
+Vivera:
+  category: plant_protein
+  products:
+    veggie_burger: [Burger]
+    veggie_sausage: [Wurst, Bratwurst]
+    veggie_mince: [Hack, Mince]
+
+The Vegetarian Butcher:
+  category: plant_protein
+  products:
+    veggie_burger: [Burger]
+    veggie_sausage: [Wurst, Bratwurst, Wiener]
+    veggie_mince: [Hack, Mince]
+    veggie_slices: [Aufschnitt]
 
 Ovomaltine:
   allow_fallback: false
@@ -318,14 +574,21 @@ Bonduelle:
   aliases: [Bond.]
   products:
     corn_can: [Goldmais, Mais]
-    beans_can: [Kidneybohnen, Kichererbsen, Linsen, Bohnen]
-    canned_vegetables: [Erbsen, Champignons]
+    kidney_beans: [Kidneybohnen]
+    white_beans: [weiße Bohnen, weisse Bohnen]
+    chickpeas: [Kichererbsen]
+    lentils: [Linsen]
+    canned_peas: [Erbsen]
+    canned_mushrooms: [Champignons]
 
 Gutfried:
   aliases: [Gutfr.]
+  category: cold_cuts
   products:
-    chicken_breast: [Hähnchen, Haehn., Brust]
-    cold_cuts: [Aufschnitt, Lyoner, Geflügelwurst, Fleischwurst]
+    chicken_slices: [Geflügelwurst, Hähnchen, Haehn., Brust, Chicken]
+    turkey_slices: [Pute, Turkey]
+    lyoner: [Lyoner]
+    fleischwurst: [Fleischwurst]
     sausages: [Wiener, Bockwurst, Geflügelwiener]
 
 Hellmann's:
@@ -333,3 +596,11 @@ Hellmann's:
   products:
     mayonnaise: [Real, Real Sq., Mayo, Mayonnaise]
     ketchup: [Ketchup]
+
+Thomy:
+  products:
+    sunflower_oil: [Sonnenblumen, Sonnenbl.]
+    rapeseed_oil: [Rapsöl, Rapsoel]
+    mayonnaise: [Mayonnaise, Mayo]
+    remoulade: [Remoulade]
+    mustard: [Senf]

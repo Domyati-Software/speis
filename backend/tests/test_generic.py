@@ -171,14 +171,23 @@ def test_trailing_noise_cannot_hide_an_invoice_or_an_extra_column(text: str) -> 
         parse_generic(text)
 
 
-@pytest.mark.parametrize("tax", [" *8", "*8"])
-def test_mixed_decimal_marks_and_starred_digit_tax_code_reconcile(tax: str) -> None:
-    text = f"EUR\nVolvic 8,10 8\n50% Ausverkauf -4,05\nPfand 1.50{tax}\nSumme 5,55 EUR"
-    assert [(line.name, line.units) for line in parse_generic(text).lines] == [("VOLVIC", 1)]
+def test_mixed_decimal_marks_and_starred_digit_tax_codes_reconcile() -> None:
+    text = "EUR\nVolvic  8,10  8\n50% Ausverkauf  -4.05\nPfand  1,50*8\nSumme  5,55 EUR"
+    assert [(r.name, r.units) for r in parse_generic(text).lines] == [("VOLVIC", 1)]
+    assert [(r.name, r.units) for r in parse_generic(text.replace("*8", "-8")).lines] == [
+        ("VOLVIC", 1)
+    ]
     with pytest.raises(NotAReceipt):
         parse_generic(text.replace("5,55", "5,54"))
     with pytest.raises(NotAReceipt):
-        parse_generic(text.replace(f"1.50{tax}", "1.508"))
+        parse_generic(text.replace("1,50*8", "1,508"))
+
+
+def test_a_percentage_in_a_product_name_is_not_an_inline_discount() -> None:
+    text = "EUR\nPizza 8,00 B\n25% Schokolade 2,00 B\nPfand 1,00 B\nSumme 11,00 EUR"
+    assert [line.name for line in parse_generic(text).lines] == ["PIZZA", "25% SCHOKOLADE"]
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("11,00", "7,00"))
 
 
 def test_unsigned_inline_discounts_reconcile_without_accepting_mismatched_rates() -> None:

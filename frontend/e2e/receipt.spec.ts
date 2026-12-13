@@ -476,3 +476,21 @@ test("a file that is not a photo is named so", async ({ page }) => {
 
   await expect(page.getByText("Das ist kein Foto.")).toBeVisible();
 });
+
+test("two brand flavours on one receipt share a single new food", async ({ page }) => {
+  await openAdd(page);
+  await upload(
+    page,
+    "ebon.pdf",
+    receiptPdf("BIZZL ORANGE        1,29 B", "BIZZL ZITRONE       1,29 B"),
+  );
+
+  const list = page.getByRole("region", { name: "Kassenbon" });
+  await list.getByRole("button", { name: /Bizzl · ORANGE.*anlegen/ }).click();
+  await list.getByRole("button", { name: /Bizzl · ZITRONE.*verwenden/ }).click();
+  await list.getByRole("button", { name: "2 hinzufügen" }).click();
+
+  const scanned = page.getByRole("region", { name: SCANNED });
+  await expect(scanned.getByRole("button", { name: /^Bizzl · ORANGE ~ / })).toBeVisible();
+  await expect(scanned.getByRole("button", { name: /^Bizzl · ZITRONE ~ / })).toBeVisible();
+});

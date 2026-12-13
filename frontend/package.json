@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && node scripts/build.ts && node --test scripts/check-build.ts",
+    "build": "node scripts/build.ts",
+    "check-build": "node --test scripts/check-build.ts",
     "preview": "vite preview",
     "check-i18n": "node scripts/check-i18n.ts",
     "generate-icons": "pwa-assets-generator",
