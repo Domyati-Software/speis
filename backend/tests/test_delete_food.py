@@ -117,3 +117,141 @@ async def test_shared_recipe_blocks_deletion_and_migration_without_changing_stoc
     migration = command("delete_food", food_id=source, replacement_id=MILK)
     assert (await anna.send(migration))[0]["reason"] == "recipe_conflict"
     assert (await anna.lots())[0]["food_id"] == source
+
+
+async def test_migration_requires_compatible_stock_units(anna: Home) -> None:
+    source = await custom(anna, "Eggs")
+    target = (await foods(anna))[source]["catalog_match_id"]
+    await anna.send(anna.add(source, units=2), anna.add(target, units=10, pack_size=10))
+
+    migrate = command("delete_food", food_id=source, replacement_id=target)
+    assert (await anna.send(migrate))[0]["reason"] == "incompatible_units"
+    assert {(lot["food_id"], lot["units"]) for lot in await anna.lots()} == {
+        (source, 2),
+        (target, 10),
+    }
+
+    await anna.send(command("set_pack_size", food_id=source, pack_size=6))
+    assert (await anna.send(migrate))[0]["status"] == "applied"
+    assert [(lot["food_id"], lot["units"]) for lot in await anna.lots()] == [(target, 12)]
+
+
+@pytest.mark.parametrize("stock", [2, 5])
+async def test_custom_minimum_and_automatic_list_use_combined_stock(anna: Home, stock: int) -> None:
+    source = await custom(anna)
+    await anna.send(
+        anna.add(MILK, units=stock), command("set_min_quantity", food_id=source, min_quantity=5)
+    )
+
+    await anna.send(command("delete_food", food_id=source, replacement_id=MILK))
+
+    assert (await foods(anna))[MILK]["min_quantity"] == 5
+    assert [(e["food_id"], e["quantity"], e["auto"]) for e in await anna.shopping()] == (
+        [(MILK, 3, True)] if stock == 2 else []
+    )
+
+
+async def test_explicit_catalog_minimum_wins_even_if_equal_to_default(anna: Home) -> None:
+    source = await custom(anna)
+    await anna.send(
+        command("set_min_quantity", food_id=source, min_quantity=5),
+        command("set_min_quantity", food_id=MILK, min_quantity=1),
+        command("delete_food", food_id=source, replacement_id=MILK),
+    )
+
+    assert source not in await foods(anna)
+    assert (await foods(anna))[MILK]["min_quantity"] == 1
+    assert [(e["food_id"], e["quantity"]) for e in await anna.shopping()] == [(MILK, 1)]
+
+
+@pytest.mark.parametrize(
+    "action", ["shopping_add", "shopping_set_quantity", "shopping_claim", "shopping_check"]
+)
+async def test_migration_keeps_automatic_entries_a_member_changed(anna: Home, action: str) -> None:
+    source = await custom(anna)
+    await anna.send(
+        anna.add(MILK, units=5),
+        command("set_min_quantity", food_id=source, min_quantity=2),
+        command(
+            action, food_id=source, **({"quantity": 3} if action == "shopping_set_quantity" else {})
+        ),
+    )
+    [before] = await anna.shopping()
+    await anna.send(command("delete_food", food_id=source, replacement_id=MILK))
+    [entry] = await anna.shopping()
+    assert entry["food_id"] == MILK
+    for field in ("quantity", "checked_at", "claimed_by"):
+        assert entry[field] == before[field]
+
+
+async def test_migration_does_not_uncheck_items_in_the_basket(anna: Home) -> None:
+    source = await custom(anna)
+    await anna.send(
+        command("shopping_add", food_id=source),
+        command("shopping_check", food_id=source),
+        command("shopping_add", food_id=MILK),
+    )
+    before = await anna.shopping()
+    [result] = await anna.send(command("delete_food", food_id=source, replacement_id=MILK))
+    assert result["reason"] == "shopping_conflict"
+    assert await anna.shopping() == before
+
+
+async def test_undo_uses_only_changed_keys_and_deleted_references(anna: Home) -> None:
+    source = await custom(anna)
+    await anna.send(
+        add := anna.add(MILK, variant="Bio"),
+        anna.add(source),
+        command("link_barcode", food_id=source, barcode="4006381333931"),
+        forget := command("forget_link", source="barcode", key="4006381333931"),
+    )
+    result = await anna.send(
+        command("delete_food", food_id=source, replacement_id=MILK),
+        command("undo", event_id=forget["id"]),
+        command("undo", event_id=add["id"]),
+    )
+    assert [r["status"] for r in result] == ["applied", "rejected", "applied"]
+    assert result[1]["reason"] == "cannot_undo"
+    assert [(lot["food_id"], lot["variant"]) for lot in await anna.lots()] == [(MILK, None)]
+    assert await anna.shopping() == []
+
+
+@pytest.mark.parametrize("requested,expected", [(1, 3), (4, 4)])
+async def test_manual_request_counts_toward_the_shortfall(
+    anna: Home, requested: int, expected: int
+) -> None:
+    source = await custom(anna)
+    await anna.send(
+        command("shopping_add", food_id=MILK, quantity=requested),
+        command("set_min_quantity", food_id=source, min_quantity=3),
+        command("delete_food", food_id=source, replacement_id=MILK),
+    )
+    assert [(e["food_id"], e["quantity"], e["auto"]) for e in await anna.shopping()] == [
+        (MILK, expected, False)
+    ]
+
+
+async def test_empty_switch_preserves_unrelated_undo_without_creating_demand(anna: Home) -> None:
+    source = await custom(anna)
+    result = await anna.send(
+        add := anna.add(MILK, variant="Bio"),
+        command("delete_food", food_id=source, replacement_id=MILK),
+        command("undo", event_id=add["id"]),
+    )
+    assert [r["status"] for r in result] == ["applied", "applied", "applied"]
+    assert await anna.lots() == []
+    assert await anna.shopping() == []
+
+
+async def test_plain_delete_blocks_same_batch_undo_of_deleted_stock(anna: Home) -> None:
+    source = await custom(anna)
+    result = await anna.send(
+        anna.add(source),
+        command("set_min_quantity", food_id=source, min_quantity=0),
+        gone := command("gone", lot=anna.key(source)),
+        command("delete_food", food_id=source),
+        command("undo", event_id=gone["id"]),
+    )
+    assert result[3]["status"] == "applied"
+    assert result[4]["reason"] == "cannot_undo"
+    assert await anna.lots() == []
