@@ -36,6 +36,9 @@ _INLINE_DISCOUNT = re.compile(r"\b(?:coupon|rabatt|discount|gutschein)\b", re.I)
 _PERCENT_DISCOUNT = re.compile(r"^(\d{1,2})\s*%\s+ausverkauf\b", re.I)
 _BARCODE = re.compile(r"(\d{13})\s*(?=\D)")
 _TAX_COLUMN = re.compile(r" {2,}[A-D]$")
+# The last letter can share an OCR box with a pack size ("1,5L C"). Elsewhere
+# keep a single space as part of the name ("Vitamin C").
+_TAX_SUFFIX = re.compile(r"( |\d\s*(?i:kg|g|ml|cl|l)) [A-D]$")
 
 
 class _Rules(NamedTuple):
@@ -247,7 +250,7 @@ def _items(lines: list[_Line]) -> list[ReceiptLine]:
             continue
         label = line.name or above or ""
         if tax_column and line.name:
-            label = re.sub(r" [A-D]$", "", label)
+            label = _TAX_SUFFIX.sub(r"\1", label)
         name = receipt_text(label)
         count = line.times
         if count is None and counted is not None and counted.times is not None:
