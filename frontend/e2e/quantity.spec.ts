@@ -1,6 +1,36 @@
 import { expect, test } from "@playwright/test";
 import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
+test("food detail shows a shopping quantity only for one unchecked variant", async ({ page }) => {
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Joghurt");
+  const item = { type: "shopping_add", food_id, occurred_at: new Date().toISOString() };
+  await sendCommands(page, id, [
+    { ...item, variant: "Mango", quantity: 2 },
+    { ...item, variant: "Natur", quantity: 5 },
+  ]);
+  await page.goto(`/h/${id}/food/${food_id}`);
+  const label = "Steht auf der Einkaufsliste";
+  const link = page.getByRole("link", { name: label });
+  await expect.soft(link).toHaveText(label);
+
+  await link.click();
+  await page.getByText("Joghurt · Mango", { exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Sorte", { exact: true }).fill("Vanille");
+  await sheet.getByRole("button", { name: "Sorte speichern" }).click();
+  const vanilla = page.getByRole("checkbox", { name: /Joghurt · Vanille/ });
+  await expect(vanilla).toBeVisible();
+  await page.goBack();
+  await expect.soft(link).toHaveText(label);
+
+  await link.click();
+  await vanilla.click();
+  await expect(vanilla).toBeChecked();
+  await page.goBack();
+  await expect(link).toHaveText(`${label} ×5`);
+});
+
 test("adding several onions increases only the selected batch and can be undone", async ({
   page,
 }) => {

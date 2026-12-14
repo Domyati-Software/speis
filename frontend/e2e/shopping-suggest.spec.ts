@@ -93,6 +93,37 @@ test("a number in front or behind says how many to buy", async ({ page }) => {
   await expect(quantity(page, "Zwiebeln")).toHaveText("4");
 });
 
+test("editing a variety offline keeps the item in place through sync", async ({
+  page,
+  context,
+}) => {
+  const id = await signIn(page);
+  const yogurt = await foodId(page, id, "Joghurt");
+  await sendCommands(page, id, [
+    {
+      type: "shopping_add",
+      food_id: yogurt,
+      occurred_at: new Date(Date.now() - 1000).toISOString(),
+    },
+    { type: "shopping_add", text: "Brot" },
+  ]);
+  await page.getByRole("link", { name: "Einkaufen" }).click();
+  const first = page.getByRole("checkbox").first();
+  await expect(first).toHaveAccessibleName("Joghurt");
+  await page.getByText("Joghurt", { exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Sorte", { exact: true }).fill("Mango");
+  await context.setOffline(true);
+  await sheet.getByRole("button", { name: "Sorte speichern" }).click();
+  await expect(page.getByText("1 noch nicht gesendet")).toBeVisible();
+  await expect(first).toHaveAccessibleName("Joghurt · Mango");
+
+  await context.setOffline(false);
+  await expect(page.getByText("1 noch nicht gesendet")).toBeHidden({ timeout: 35_000 });
+  await page.reload();
+  await expect(first).toHaveAccessibleName("Joghurt · Mango");
+});
+
 test("a food in the basket goes back on the list with a tap", async ({ page }) => {
   // The catalog arrives only after Zwiebeln is typed, as on a slow phone. The entry is still the
   // food, not a note that only reads the same.

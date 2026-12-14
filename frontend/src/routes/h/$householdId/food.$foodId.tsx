@@ -420,7 +420,7 @@ function OnTheList({
   const shopping = useShopping(householdId).data;
   const undoable = useUndoable(householdId);
   if (!shopping) return null;
-  const listed = shopping.find((item) => item.foodId === foodId && !item.checked);
+  const [listed, another] = shopping.filter((item) => item.foodId === foodId && !item.checked);
   const row =
     "pressable flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 text-left text-base font-extrabold";
   if (listed) {
@@ -433,7 +433,7 @@ function OnTheList({
         <Icon name="basket" className="text-brand-ink" />
         <span className="min-w-0 flex-1">
           {t("detail.onList")}
-          {listed.units > 1 && ` ×${listed.units}`}
+          {!another && listed.units > 1 && ` ×${listed.units}`}
         </span>
         <Icon name="chevronRight" className="text-ink-2" />
       </Link>

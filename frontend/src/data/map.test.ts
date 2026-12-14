@@ -359,20 +359,50 @@ describe("remembered links", () => {
 });
 
 describe("toShopping", () => {
+  const milk = {
+    id: "1",
+    food_id: "milk",
+    text: null,
+    quantity: 2,
+    auto: true,
+    added_by: null,
+    added_at: "2026-12-04T10:00:00Z",
+    checked_at: null,
+    checked_by: null,
+  };
+
+  it("keeps a restored row in time order across UTC offsets", () => {
+    const butter = { ...milk, id: "2", food_id: "butter" };
+    const restored = { ...milk, added_at: "2026-12-04T10:30:00+01:00" };
+    const entries = [butter, restored];
+    expect(toShopping(entries, foods, household, "de").map((item) => item.id)).toEqual([
+      "food:milk",
+      "food:butter",
+    ]);
+    expect(entries).toEqual([butter, restored]);
+  });
+
+  it("keeps simultaneous variants in the same order when sync replaces their row IDs", () => {
+    const oat = { ...milk, id: "2", variant: "Oat" };
+    const almond = { ...milk, variant: "almond" };
+    const pending = toShopping([almond, oat], foods, household, "en");
+    const synced = toShopping(
+      [
+        { ...oat, id: "3" },
+        { ...almond, id: "4" },
+      ],
+      foods,
+      household,
+      "en",
+    );
+    expect(pending.map((item) => item.variant)).toEqual(["Oat", "almond"]);
+    expect(synced).toEqual(pending);
+  });
+
   it("names food entries in the language and keys entries by food or text", () => {
     const items = toShopping(
       [
-        {
-          id: "1",
-          food_id: "milk",
-          text: null,
-          quantity: 2,
-          auto: true,
-          added_by: null,
-          added_at: "2026-12-04T10:00:00Z",
-          checked_at: null,
-          checked_by: null,
-        },
+        milk,
         {
           id: "2",
           food_id: null,

@@ -25,6 +25,8 @@ function RecipeDetail() {
   const { householdId, recipeId } = Route.useParams();
   const navigate = useNavigate();
   const matches = useRecipeMatches(householdId);
+  const shopping = useShopping(householdId).data;
+  const isListed = (foodId: string) => isOnShoppingList(shopping, foodId);
   const match = matches?.find((m) => m.recipe.id === recipeId);
   const [cooking, setCooking] = useState(false);
   const tallFooter = (match?.missing.length ?? 0) > 0;
@@ -61,8 +63,13 @@ function RecipeDetail() {
         </p>
       ) : (
         <>
-          <Body match={match} householdId={householdId} />
-          <Actions match={match} householdId={householdId} onCook={() => setCooking(true)} />
+          <Body isListed={isListed} match={match} householdId={householdId} />
+          <Actions
+            isListed={isListed}
+            match={match}
+            householdId={householdId}
+            onCook={() => setCooking(true)}
+          />
           {cooking && (
             <CookSheet
               match={match}
@@ -77,7 +84,13 @@ function RecipeDetail() {
   );
 }
 
-function Body({ match, householdId }: { match: RecipeMatch; householdId: string }) {
+type RecipeProps = {
+  match: RecipeMatch;
+  householdId: string;
+  isListed: (foodId: string) => boolean;
+};
+
+function Body({ match, householdId, isListed }: RecipeProps) {
   const { t } = useTranslation();
   const { recipe } = match;
   const staples = match.ingredients.filter((m) => m.status === "staple");
@@ -110,7 +123,12 @@ function Body({ match, householdId }: { match: RecipeMatch; householdId: string 
             {match.ingredients
               .filter((m) => m.status !== "staple")
               .map((m) => (
-                <IngredientRow key={m.ingredient.foodId} match={m} householdId={householdId} />
+                <IngredientRow
+                  listed={isListed(m.ingredient.foodId)}
+                  key={m.ingredient.foodId}
+                  match={m}
+                  householdId={householdId}
+                />
               ))}
             {staples.length > 0 && (
               <li className="flex min-h-12 items-center gap-3 border-divider border-t px-3.5 first:border-t-0">
@@ -144,14 +162,20 @@ function Body({ match, householdId }: { match: RecipeMatch; householdId: string 
   );
 }
 
-function IngredientRow({ match, householdId }: { match: IngredientMatch; householdId: string }) {
+function IngredientRow({
+  match,
+  householdId,
+  listed,
+}: {
+  match: IngredientMatch;
+  householdId: string;
+  listed: boolean;
+}) {
   const { t } = useTranslation();
   const badge = useBadge();
   const ingredientName = useIngredientName();
-  const shopping = useShopping(householdId).data;
   const undoable = useUndoable(householdId);
   const name = ingredientName(match);
-  const listed = isOnShoppingList(shopping, match.ingredient.foodId);
   const home = match.status === "home";
 
   return (
@@ -207,19 +231,10 @@ function IngredientRow({ match, householdId }: { match: IngredientMatch; househo
   );
 }
 
-function Actions({
-  match,
-  householdId,
-  onCook,
-}: {
-  match: RecipeMatch;
-  householdId: string;
-  onCook: () => void;
-}) {
+function Actions({ match, householdId, onCook, isListed }: RecipeProps & { onCook: () => void }) {
   const { t } = useTranslation();
-  const shopping = useShopping(householdId).data;
   const undoable = useUndoable(householdId);
-  const unlisted = match.missing.filter((m) => !isOnShoppingList(shopping, m.ingredient.foodId));
+  const unlisted = match.missing.filter((m) => !isListed(m.ingredient.foodId));
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-xl flex-col gap-2 bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">

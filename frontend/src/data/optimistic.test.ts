@@ -256,10 +256,13 @@ describe("applyCommand", () => {
     expect(shortfall(1, 10, 0)).toBe(1);
   });
 
-  it("sets the quantity of a list entry and leaves a missing entry off the list", () => {
-    const listed = applyCommand(
+  it("sets quantity without moving the entry or adding a missing one", () => {
+    const listed = applyAll(
       { lots: [], shopping: [], trips: [] },
-      { type: "shopping_add", id: "a", occurred_at: at, text: "Zwiebeln" },
+      [
+        { type: "shopping_add", id: "a", occurred_at: at, text: "Zwiebeln" },
+        { type: "shopping_add", id: "b", occurred_at: at, text: "Eier" },
+      ],
       context(),
     );
     const set = (text: string): Command => ({
@@ -270,7 +273,10 @@ describe("applyCommand", () => {
       quantity: 3,
     });
     const after = applyAll(listed, [set("zwiebeln"), set("Brot")], context());
-    expect(after.shopping).toMatchObject([{ text: "Zwiebeln", quantity: 3 }]);
+    expect(after.shopping).toMatchObject([
+      { text: "Zwiebeln", quantity: 3 },
+      { text: "Eier", quantity: 1 },
+    ]);
   });
 
   it("takes an added food off the shopping list, or lowers its quantity", () => {
