@@ -160,7 +160,11 @@ function sheetAround(grid: Grid, print: Print): { quad: Quad; whole: boolean } |
   if (!best) return null;
   const edged = onEdges(grid, best.quad);
   const quad = longEdges(grid, toFrame(grid, edged, seed), seed);
-  return { quad: aroundPrint(grid, quad, seed), whole: whole.length > 0 };
+  // A diagonal shadow can cut away most of a corner. Flattening that wedge as
+  // a sheet stretches the remaining print. Keep its enclosing rectangle instead.
+  const rect = minAreaRect(quad);
+  const sheet = area(quad) < 0.7 * area(rect) ? rect : quad;
+  return { quad: aroundPrint(grid, sheet, seed), whole: whole.length > 0 };
 }
 
 /** The quad with each side that runs through print moved out past it. A row of print runs on
