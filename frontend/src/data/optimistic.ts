@@ -216,6 +216,7 @@ function shopping(stock: ApiStock, command: Command, actor: string): ApiShopping
             ? {
                 ...entry,
                 quantity: entry.quantity + (command.quantity ?? 1),
+                auto: false,
                 checked_at: null,
                 checked_by: null,
               }
@@ -266,7 +267,7 @@ function shopping(stock: ApiStock, command: Command, actor: string): ApiShopping
           text: command.text?.trim(),
           variant: normalizeVariant(command.variant),
         }),
-        (entry) => (entry ? { ...entry, quantity: command.quantity } : null),
+        (entry) => (entry ? { ...entry, quantity: command.quantity, auto: false } : null),
       );
     case "shopping_set_variant": {
       const oldVariant = normalizeVariant(command.variant);

@@ -42,8 +42,8 @@ export function searchHave(
   stock: readonly StockItem[],
   query: string,
   language?: "de" | "en",
-): { food: FoodChoice | null; also: FoodChoice[] } {
-  if (query.trim() === "") return { food: null, also: [] };
+): { food: FoodChoice | null; also: FoodChoice[]; custom: FoodChoice[] } {
+  if (query.trim() === "") return { food: null, also: [], custom: [] };
   const inStock = new Set(stock.map((item) => item.foodId));
   const rank = (food: FoodChoice) =>
     (namedExactly(food.names, query) ? 0 : 2) + (inStock.has(food.id) ? 0 : 1);
@@ -52,5 +52,9 @@ export function searchHave(
     .sort((a, b) => rank(a.food) - rank(b.food) || a.index - b.index)
     .map(({ food }) => food);
   const [food = null, ...rest] = matches;
-  return { food, also: rest.filter((other) => inStock.has(other.id)).slice(0, 5) };
+  return {
+    food,
+    also: rest.filter((other) => inStock.has(other.id)).slice(0, 5),
+    custom: matches.filter((match) => match.custom),
+  };
 }

@@ -306,6 +306,13 @@ describe("Do I have", () => {
 
     expect(result.food?.id).toBe("eggs");
     expect(result.also.map((f) => f.id)).toEqual(["egg_noodles"]);
-    expect(searchHave(FOODS, stock, "  ")).toEqual({ food: null, also: [] });
+    expect(searchHave(FOODS, stock, "  ")).toEqual({ food: null, also: [], custom: [] });
+  });
+
+  it("keeps a custom product accessible when only its catalog match is in stock", () => {
+    const custom = { ...food("custom", "Eier"), custom: true };
+    const result = searchHave([...FOODS, custom], [lot("eggs", null)], "eier");
+    expect(result.food?.id).toBe("eggs");
+    expect(result.custom).toEqual([custom]);
   });
 });

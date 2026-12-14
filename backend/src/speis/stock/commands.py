@@ -70,6 +70,15 @@ class RenameFood(Struct, tag="rename_food", kw_only=True):
     name: FoodName
 
 
+class DeleteFood(Struct, tag="delete_food", kw_only=True):
+    """Remove a custom food, optionally moving it to the matching catalog food first."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    replacement_id: UUID | None = None
+
+
 class SetPackSize(Struct, tag="set_pack_size", kw_only=True):
     """Counts one of the household's custom foods by the piece, with `pack_size` pieces in a
     pack, or with None by its fill level again. Built-in foods keep the catalog's choice."""
@@ -269,6 +278,7 @@ Command = (
     | CreateCategory
     | CreateFood
     | RenameFood
+    | DeleteFood
     | SetPackSize
     | SetMinQuantity
     | CheckStock
@@ -311,6 +321,7 @@ CommandKind = Literal[
     "create_category",
     "create_food",
     "rename_food",
+    "delete_food",
     "set_pack_size",
     "set_min_quantity",
     "check_stock",
@@ -331,6 +342,10 @@ CommandKind = Literal[
 
 RejectReason = Literal[
     "food_not_found",
+    "food_in_use",
+    "recipe_conflict",
+    "shopping_conflict",
+    "incompatible_units",
     "location_not_found",
     "invalid_entry",
     "event_not_found",

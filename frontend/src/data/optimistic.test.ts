@@ -110,6 +110,18 @@ describe("applyCommand", () => {
     expect(after.shopping).toMatchObject([{ food_id: "milk", quantity: 3, auto: true }]);
   });
 
+  it("keeps a manually edited quantity when automatic entries are recalculated", () => {
+    const restock = applyCommand({ lots: [lot], shopping: [], trips: [] }, eat, context());
+    for (const type of ["shopping_add", "shopping_set_quantity"] as const) {
+      const updated = applyCommand(
+        restock,
+        { type, id: "edit", occurred_at: at, food_id: "milk", quantity: 2 },
+        context(),
+      );
+      expect(updated.shopping).toMatchObject([{ auto: false }]);
+    }
+  });
+
   it("never lowers what the list already asks for", () => {
     const entry = {
       id: "s",

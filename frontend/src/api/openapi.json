@@ -1672,6 +1672,9 @@
                                             "$ref": "#/components/schemas/RenameFood"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/DeleteFood"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/SetPackSize"
                                         },
                                         {
@@ -3969,6 +3972,10 @@
                         ],
                         "enum": [
                             "food_not_found",
+                            "food_in_use",
+                            "recipe_conflict",
+                            "shopping_conflict",
+                            "incompatible_units",
                             "location_not_found",
                             "invalid_entry",
                             "event_not_found",
@@ -4106,6 +4113,45 @@
                 ],
                 "title": "CreateFood"
             },
+            "DeleteFood": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "replacement_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "delete_food"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "DeleteFood"
+            },
             "DeleteRecipe": {
                 "properties": {
                     "id": {
@@ -4191,6 +4237,7 @@
                             "create_category",
                             "create_food",
                             "rename_food",
+                            "delete_food",
                             "set_pack_size",
                             "set_min_quantity",
                             "check_stock",
@@ -4291,6 +4338,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/RenameFood"
+                            },
+                            {
+                                "$ref": "#/components/schemas/DeleteFood"
                             },
                             {
                                 "$ref": "#/components/schemas/SetPackSize"
@@ -4525,6 +4575,17 @@
                         "oneOf": [
                             {
                                 "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "catalog_match_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
                             },
                             {
                                 "type": "null"

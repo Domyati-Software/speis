@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { del, get, set } from "idb-keyval";
 import { ApiError } from "./api";
-import { undoCommand } from "./commands";
+import { type DeleteFoodCommand, undoCommand } from "./commands";
 import type { Snapshot } from "./optimistic";
 import type { ApiStock, Command, CommandResult, SpeisData } from "./speis";
 
@@ -47,6 +47,7 @@ const LINK_COMMANDS = new Set<Command["type"]>([
   "link_barcode",
   "link_receipt_text",
   "forget_link",
+  "delete_food",
   "set_food",
   "undo",
 ]);
@@ -56,6 +57,7 @@ const FOOD_COMMANDS = new Set<Command["type"]>([
   "create_category",
   "create_food",
   "rename_food",
+  "delete_food",
   "set_pack_size",
   "set_min_quantity",
 ]);
@@ -108,14 +110,16 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
     change(entries.filter((entry) => !contained.has(entry.command.id)));
     // The shopping list lives in the stock just set, so a list change refetches nothing else.
     if (done.length > 0 && done.every((e) => e.command.type.startsWith("shopping_"))) return stock;
-    const recipes = done.some((e) => e.command.type.endsWith("_recipe"));
+    const removed = done.some((e) => e.command.type === "delete_food");
+    const recipes = removed || done.some((e) => e.command.type.endsWith("_recipe"));
     const links = done.some((e) => LINK_COMMANDS.has(e.command.type));
     for (const key of [
       keys.household(householdId),
-      keys.foods(householdId),
+      ...(foods ? [] : [keys.foods(householdId)]),
       ...(links ? [keys.barcodes(householdId), keys.receiptLinks(householdId)] : []),
       ["history", householdId],
       ["impact", householdId],
+      ...(removed ? [["waste", householdId]] : []),
       ...(recipes ? [keys.recipes(householdId)] : []),
     ]) {
       void queryClient.invalidateQueries({ queryKey: key });
@@ -260,6 +264,33 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
     },
 
     flush,
+
+    async deleteFood(householdId: string, command: DeleteFoodCommand | "refresh") {
+      if (command !== "refresh") {
+        await flush();
+        if (entries.some((entry) => entry.householdId === householdId)) {
+          throw new Error("Pending household changes");
+        }
+        const [result] = await data.send(householdId, [command]);
+        if (!result) throw new Error("Missing command result");
+        if (result.status === "rejected") {
+          if (result.reason === "food_not_found" || result.reason === "invalid_entry") {
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: keys.foods(householdId) }),
+              queryClient.invalidateQueries({ queryKey: keys.stock(householdId) }),
+            ]);
+          }
+          return result.reason ?? "invalid_entry";
+        }
+        change([...entries, { householdId, command, sent: true }]);
+      }
+      await flush();
+      return entries.some(
+        (entry) => entry.householdId === householdId && entry.command.type === "delete_food",
+      )
+        ? "refresh"
+        : null;
+    },
 
     /** Resolves once no batch is on its way, so a fetch cannot race a batch. */
     async settled(): Promise<void> {

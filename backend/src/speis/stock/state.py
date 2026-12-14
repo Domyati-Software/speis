@@ -5,12 +5,9 @@ from uuid import UUID
 
 import msgspec
 from msgspec import Struct
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food
 from speis.stock.apply import Lot, LotKey
-from speis.stock.commands import Command, LinkSource, Rejected, Saving
+from speis.stock.commands import Command, LinkSource, Saving
 from speis.stock.impact import Price
 
 LOT_FIELDS = Lot.__struct_fields__
@@ -91,15 +88,3 @@ class Record(StoredState, kw_only=True):
 class Context(Struct, frozen=True):
     household_id: UUID
     user_id: UUID
-
-
-async def require_food(db: AsyncSession, ctx: Context, food_id: UUID) -> Food:
-    food = await db.scalar(
-        select(Food).where(
-            Food.id == food_id,
-            Food.visible_to(ctx.household_id),
-        )
-    )
-    if food is None:
-        raise Rejected("food_not_found")
-    return food
