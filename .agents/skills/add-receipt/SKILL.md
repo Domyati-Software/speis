@@ -123,7 +123,7 @@ Check every store, including `other`, and every input type. Capture the initial 
 5. For a single paper photo, repeat the scanner test if the parser or matcher changed. Compare `frontend/test-results/receipt-corpus/<store>-<name>.json` with the labels in receipt order. Resolve each first suggestion with `load_catalog()` from `speis.foods.catalog`. Check the counts and prices again.
 6. **Before opening a PR**, require a correct first suggestion for every food and zero food suggestions for non-food rows. If public evidence cannot settle an item, finish the other rows, then ask the user about the specific label and keep the receipt pending. Never guess a food to reach 100%.
 
-When adding a store, update `frontend/src/add/ReceiptStores.tsx` and its logo in `frontend/public/stores/`. Check the add screen, onboarding and both languages of the home page. List each store only for the import methods it supports. Verify those lists in Playwright.
+When adding a store, update `frontend/src/add/ReceiptStores.tsx` and add the store's real logo to `frontend/public/stores/`, following the **add-store** skill. Never draw a placeholder. Check the add screen, onboarding and both languages of the home page. List each store only for the import methods it supports. Verify those lists in Playwright.
 
 ## 7. Ask another agent to simplify the code
 
