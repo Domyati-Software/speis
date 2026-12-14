@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Sheet } from "../../../add/FoodSearch";
 import { MAX_UNITS } from "../../../data/apply";
 import {
+  type DeleteFoodCommand,
   deleteFoodCommand,
   renameFoodCommand,
   setExpiryCommand,
@@ -63,13 +64,17 @@ import { VariantSheet } from "../../../ui/VariantSheet";
 
 export const Route = createFileRoute("/h/$householdId/food/$foodId")({
   component: FoodDetail,
+  remountDeps: ({ params }) => params,
 });
+
+type Removal = { command: DeleteFoodCommand; title: string };
 
 function FoodDetail() {
   const { t } = useTranslation();
   const { householdId, foodId } = Route.useParams();
   const router = useRouter();
   const canGoBack = useCanGoBack();
+  const [removal, setRemoval] = useState<Removal | null>(null);
   const name = useName();
   const categoryName = useCategoryName(householdId);
   const foods = useFoods(householdId);
@@ -126,7 +131,28 @@ function FoodDetail() {
                 : t("detail.noneLeft")
             }`}
           />
-          {food?.custom && match && <RemoveCustomFood key={match.id} food={food} target={match} />}
+          {food?.custom && match && (
+            <div className="flex items-center gap-3 rounded-2xl bg-brand-soft p-3">
+              <Tile short={match.short} icon={match.icon} tile={match.tile} />
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-ink">
+                  {t("detail.match", { name: name(match.names) })}
+                </p>
+                <button
+                  type="button"
+                  className="pressable min-h-11 text-left font-extrabold text-brand-ink underline"
+                  onClick={() =>
+                    setRemoval({
+                      command: deleteFoodCommand(food.id, match.id),
+                      title: t("detail.switchTitle", { name: name(match.names) }),
+                    })
+                  }
+                >
+                  {t("detail.migrate")}
+                </button>
+              </div>
+            </div>
+          )}
           {food && <MinQuantity householdId={householdId} food={food} />}
           {food?.custom && !food.homemade && (
             <CountedSwitch householdId={householdId} food={food} />
@@ -139,28 +165,63 @@ function FoodDetail() {
           ))}
           <RecognizedBy householdId={householdId} foodId={foodId} />
           <History householdId={householdId} foodId={foodId} />
-          {food?.custom && <RemoveCustomFood key={food.id} food={food} />}
+          {food?.custom && (
+            <button
+              type="button"
+              className="pressable min-h-11 font-extrabold text-danger-ink"
+              onClick={() =>
+                setRemoval({
+                  command: deleteFoodCommand(food.id),
+                  title: t("detail.deleteTitle", { name: name(food.names) }),
+                })
+              }
+            >
+              {t("detail.deleteCustom")}
+            </button>
+          )}
         </>
       )}
+      {removal && <ConfirmFoodRemoval {...removal} onClose={() => setRemoval(null)} />}
     </div>
   );
 }
 
-function RemoveCustomFood({ food, target }: { food: FoodChoice; target?: FoodChoice }) {
+function removalError(reason: ReturnType<typeof useDeleteFood>["data"]) {
+  switch (reason) {
+    case "food_in_use":
+      return "detail.inUse";
+    case "recipe_conflict":
+      return "detail.recipeConflict";
+    case "shopping_conflict":
+      return "detail.shoppingConflict";
+    case "incompatible_units":
+      return "detail.unitConflict";
+    case "food_not_found":
+    case "invalid_entry":
+      return "detail.productChanged";
+    case "refresh":
+      return "detail.refreshFailed";
+    default:
+      return "detail.removeFailed";
+  }
+}
+
+function ConfirmFoodRemoval({ command, title, onClose }: Removal & { onClose: () => void }) {
   const { t } = useTranslation();
-  const name = useName();
   const { householdId } = Route.useParams();
   const router = useRouter();
   const remove = useDeleteFood(householdId);
-  const [confirming, setConfirming] = useState(false);
+  const target = command.replacement_id;
+  const refresh = remove.data === "refresh" || (remove.isPending && remove.variables === "refresh");
+  const stale = remove.data === "food_not_found" || remove.data === "invalid_entry";
   const confirm = () => {
-    remove.mutate(deleteFoodCommand(food.id, target?.id), {
-      onSuccess: (result) => {
-        if (result.status === "rejected") return;
+    remove.mutate(refresh ? "refresh" : command, {
+      onSuccess: (error) => {
+        if (error) return;
         if (target) {
           void router.navigate({
             to: "/h/$householdId/food/$foodId",
-            params: { householdId, foodId: target.id },
+            params: { householdId, foodId: target },
             replace: true,
           });
         } else {
@@ -173,80 +234,43 @@ function RemoveCustomFood({ food, target }: { food: FoodChoice; target?: FoodCho
       },
     });
   };
-  const reason = remove.data?.reason;
-  const title = target
-    ? t("detail.switchTitle", { name: name(target.names) })
-    : t("detail.deleteTitle", { name: name(food.names) });
-  const cancel = () => {
-    if (remove.isPending) return;
-    remove.reset();
-    setConfirming(false);
-  };
   return (
-    <>
-      {target ? (
-        <div className="flex items-center gap-3 rounded-2xl bg-brand-soft p-3">
-          <Tile short={target.short} icon={target.icon} tile={target.tile} />
-          <div className="min-w-0">
-            <p className="text-sm font-bold text-ink">
-              {t("detail.match", { name: name(target.names) })}
-            </p>
-            <button
-              type="button"
-              className="pressable min-h-11 text-left font-extrabold text-brand-ink underline"
-              onClick={() => setConfirming(true)}
-            >
-              {t("detail.migrate")}
-            </button>
-          </div>
-        </div>
-      ) : (
+    <Sheet
+      label={title}
+      onClose={() => {
+        if (!remove.isPending) onClose();
+      }}
+    >
+      <h2 className="text-lg font-extrabold">{title}</h2>
+      {!refresh && (
+        <p className="text-sm font-semibold text-ink-2">
+          {t(target ? "detail.switchBody" : "detail.deleteBody")}
+        </p>
+      )}
+      {(remove.isError || remove.data) && (
+        <p role="alert" className="text-sm font-bold text-danger-ink">
+          {t(removalError(remove.data))}
+        </p>
+      )}
+      <div className="flex gap-2">
         <button
           type="button"
-          className="pressable min-h-11 font-extrabold text-danger-ink"
-          onClick={() => setConfirming(true)}
+          disabled={remove.isPending}
+          onClick={onClose}
+          className="pressable min-h-11 flex-1 rounded-full bg-track font-extrabold text-ink"
         >
-          {t("detail.deleteCustom")}
+          {t(refresh ? "detail.close" : "common.cancel")}
         </button>
-      )}
-      {confirming && (
-        <Sheet label={title} onClose={cancel}>
-          <h2 className="text-lg font-extrabold">{title}</h2>
-          <p className="text-sm font-semibold text-ink-2">
-            {t(target ? "detail.switchBody" : "detail.deleteBody")}
-          </p>
-          {(remove.isError || remove.data?.status === "rejected") && (
-            <p role="alert" className="text-sm font-bold text-danger-ink">
-              {t(
-                reason === "food_in_use"
-                  ? "detail.inUse"
-                  : reason === "recipe_conflict"
-                    ? "detail.recipeConflict"
-                    : "detail.removeFailed",
-              )}
-            </p>
-          )}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={remove.isPending}
-              onClick={cancel}
-              className="pressable min-h-11 flex-1 rounded-full bg-track font-extrabold text-ink"
-            >
-              {t("common.cancel")}
-            </button>
-            <button
-              type="button"
-              disabled={remove.isPending}
-              onClick={confirm}
-              className={`pressable min-h-11 flex-1 rounded-full font-extrabold text-white disabled:opacity-50 ${target ? "bg-brand" : "bg-danger"}`}
-            >
-              {t(target ? "detail.switchConfirm" : "detail.deleteConfirm")}
-            </button>
-          </div>
-        </Sheet>
-      )}
-    </>
+        <button
+          type="button"
+          disabled={remove.isPending || stale}
+          onClick={confirm}
+          className={`pressable min-h-11 flex-1 rounded-full font-extrabold text-white disabled:opacity-50 ${target || refresh ? "bg-brand" : "bg-danger"}`}
+        >
+          {t(refresh ? "detail.refresh" : target ? "detail.switchConfirm" : "detail.deleteConfirm")}
+        </button>
+      </div>
+    </Sheet>
   );
 }
 

@@ -193,10 +193,9 @@ export function renameFoodCommand(foodId: string, name: string): Command {
   return { type: "rename_food", ...stamp(), food_id: foodId, name: name.trim() };
 }
 
-export function deleteFoodCommand(
-  foodId: string,
-  replacementId?: string,
-): Extract<Command, { type: "delete_food" }> {
+export type DeleteFoodCommand = Extract<Command, { type: "delete_food" }>;
+
+export function deleteFoodCommand(foodId: string, replacementId?: string): DeleteFoodCommand {
   return {
     type: "delete_food",
     ...stamp(),
