@@ -10,6 +10,7 @@ from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lidl import parse_lidl
 from speis.receipts.lines import NotAReceipt, ParsedReceipt, merged
 from speis.receipts.rewe import parse_nahkauf, parse_rewe, parse_rewe_photo
+from speis.receipts.spar import parse_spar
 from speis.receipts.wolt import parse_wolt
 
 type Parser = Callable[[str], ParsedReceipt]
@@ -38,6 +39,7 @@ PHOTO_PARSERS: Parsers = {
     "edeka": parse_edeka_photo,
     "billa": parse_billa_photo,
     "lidl": parse_lidl,
+    "spar": parse_spar,
     OTHER: parse_generic,
 }
 # The names people know the stores by, as `RECEIPT_STORES` in the frontend shows them.
@@ -50,6 +52,7 @@ STORE_NAMES: Mapping[str, str] = {
     "aldi": "Aldi",
     "billa": "BILLA",
     "lidl": "Lidl",
+    "spar": "SPAR",
 }
 
 

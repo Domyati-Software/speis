@@ -88,6 +88,22 @@ def test_redact_blanks_paper_interior_only_and_strips_exif(tmp_path: Path) -> No
 
 
 @pytest.mark.ocr
+def test_redact_stops_at_the_paper_bottom_above_a_pale_patch(tmp_path: Path) -> None:
+    raw = _receipt_on_background(["Milch 1,19 A", "Butter 2,29 A", "SUMME: 3,48", "PAN 4111"])
+    image = Image.open(BytesIO(raw))
+    ImageDraw.Draw(image).rectangle((220, 880, 680, 899), fill=(238, 236, 228))
+    buf = BytesIO()
+    image.save(buf, format="JPEG", quality=95)
+
+    out = tmp_path / "redacted.jpg"
+    save_redacted(redact_receipt_bytes(buf.getvalue()), out)
+
+    table = Image.open(out).getpixel((450, 862))
+    assert isinstance(table, tuple)
+    assert table[2] > table[0] + 30
+
+
+@pytest.mark.ocr
 def test_redact_preserves_sideways_orientation_and_background(tmp_path: Path) -> None:
     raw = _receipt_on_background(
         [

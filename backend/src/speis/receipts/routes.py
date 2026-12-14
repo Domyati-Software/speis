@@ -27,7 +27,7 @@ from speis.foods.terms import search_foods
 from speis.foods.till import COUNTER_FOODS
 from speis.receipts.lines import AmountMissing, ItemsMissing, NotAReceipt, ParsedReceipt
 from speis.receipts.pdf import NotAPdf, pdf_text
-from speis.receipts.photo import NotAnImage, TooLarge, photo_text
+from speis.receipts.photo import NotAnImage, TooLarge, opened, photo_text
 from speis.receipts.stores import (
     PHOTO_PARSERS,
     UPLOAD_PARSERS,
@@ -150,6 +150,13 @@ async def read_photo(images: list[bytes]) -> str:
     towards OCR_SECONDS."""
     if len(images) > MAX_IMAGES:
         raise ClientException("receipt_too_large", status_code=413)
+    try:
+        for content in images:
+            opened(content)
+    except NotAnImage as error:
+        raise ClientException("not_an_image", status_code=422) from error
+    except TooLarge as error:
+        raise ClientException("receipt_too_large", status_code=413) from error
     return await in_worker(
         photo_text, images, OCR_SECONDS, (NotAnImage, "not_an_image"), (TooLarge,), OCR_LIMITER
     )

@@ -107,7 +107,7 @@ async def test_first_suggestion_on_labelled_receipt_names(
     assert suggestions["Weihenstephan Butter mild gesäuert 82%, 250 g"] == "butter"
     assert suggestions[">DIG. KÜCHENWAAGE"] is None
     assert suggestions["WC-STEIN"] is None
-    assert correct >= 326
+    assert correct >= 331
     assert nonfood_errors == 0
 
 

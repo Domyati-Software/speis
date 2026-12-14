@@ -59,8 +59,9 @@ def _rules(point: str) -> _Rules:
         rf"(?P<count>\d+)\s*(?:Stk|St)?\.?\s*{_TIMES}\s*(?P<price>{amount})"
         rf"|(?P<price2>{amount})\s*{_TIMES}\s*(?P<count2>\d*)"
     )
-    # A weight, `0,952 kg` or `1,614 kg x 1,29 EUR/kg`, which is one unit.
-    weight = rf"\d+{point}\d{{3}}\s*kg(?:\s*{_TIMES}\s*{amount}/kg)?"
+    # A weight, `0,952 kg` or `1,614 kg x 1,29 EUR/kg`, which is one unit. Austrian tills
+    # mark a net weight: `0,158 kg(N)`.
+    weight = rf"\d+{point}\d{{3}}\s*kg(?:\(N\))?(?:\s*{_TIMES}\s*{amount}/kg)?"
     # The amount closes the line, with the currency and a tax code such as `A`, `B *`, `*B`
     # or dm's `1` after it. A long name may run into it: `BED/PREPAC24,16 W`.
     # Do not let the name absorb a separate unit-price column. A deposit label

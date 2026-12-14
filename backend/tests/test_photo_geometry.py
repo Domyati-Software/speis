@@ -238,3 +238,60 @@ def test_medium_wide_boxes_track_local_slope_on_curved_paper() -> None:
         "Summe  5,55 EUR",
         "Visa  5,55 EUR",
     ]
+
+
+# A photo flattened from a receipt torn askew at the top: its rows slant 0.056 on the left and
+# 0.02 on the right, so the amounts sit lower on the right than the names they belong to.
+TORN = [
+    Word("SPAR", x=436.0, y=245.5, height=76.0, width=263.0, slope=0.019),
+    Word("Supermarkt Innsbruck", x=427.75, y=348.0, height=46.0, width=349.5, slope=0.0114),
+    Word("Andreas-Hofer-Strasse 44", x=419.75, y=384.25, height=42.5, width=395.5, slope=0.0152),
+    Word("6020 Innsbruck", x=428.0, y=420.25, height=42.5, width=245.0, slope=0.0245),
+    Word("Ihr Einkauf am 12.12.2026", x=422.0, y=491.0, height=45.0, width=651.0, slope=0.02),
+    Word("EUR", x=701.0, y=566.0, height=42.0, width=62.0, slope=0.0),
+    Word("ENJOY SANDWICH", x=169.5, y=587.0, height=46.0, width=266.0, slope=0.0376),
+    Word("2×2,29", x=186.25, y=624.0, height=47.0, width=231.5, slope=0.0563),  # noqa: RUF001
+    Word("MAYONNAISE", x=132.0, y=651.5, height=44.0, width=196.0, slope=0.0561),
+    Word("4,58 A", x=708.0, y=636.5, height=43.0, width=108.0, slope=0.0),
+    Word("0,20 A", x=706.75, y=669.75, height=44.5, width=110.5, slope=0.027),
+    Word("KETCHUP POR.", x=145.75, y=685.5, height=46.0, width=225.5, slope=0.0575),
+    Word("SPAR BIO-KAISERSEMM.", x=211.5, y=722.0, height=46.0, width=363.0, slope=0.0496),
+    Word("0,20 A", x=706.75, y=705.25, height=43.5, width=110.5, slope=0.027),
+    Word("LEBERKAESE", x=129.0, y=752.5, height=46.0, width=199.0, slope=0.0553),
+    Word("0,44 A", x=707.0, y=739.0, height=40.0, width=106.0, slope=0.0),
+    Word("0,158 kg(N)", x=171.25, y=790.0, height=46.0, width=212.5, slope=0.0563),
+    Word("19,90 EUR/kg", x=454.0, y=800.5, height=43.0, width=223.0, slope=0.0269),
+    Word("3,14 A", x=705.5, y=806.75, height=42.5, width=110.0, slope=0.0273),
+    Word("SUMME:", x=86.5, y=848.0, height=44.0, width=122.0, slope=0.0656),
+    Word("8,56", x=690.0, y=873.0, height=42.0, width=80.0, slope=0.0),
+]
+
+
+def test_a_slant_that_changes_across_the_page_keeps_amounts_on_their_rows() -> None:
+    assert [text(row) for row in lines(TORN)][6:12] == [
+        "ENJOY SANDWICH",
+        "2×2,29  4,58 A",  # noqa: RUF001
+        "MAYONNAISE  0,20 A",
+        "KETCHUP POR.  0,20 A",
+        "SPAR BIO-KAISERSEMM.  0,44 A",
+        "LEBERKAESE",
+    ]
+
+
+def test_curved_paper_whose_slant_differs_by_column_keeps_its_rows() -> None:
+    words = [
+        Word("-K-U-N-D-E-N-B-E-L-E-G-", x=359.0, y=386.0, height=20.0, width=159.0, slope=0.1258),
+        Word("Kartenzahlung", x=357.5, y=475.0, height=21.0, width=101.0, slope=0.1089),
+        Word("kontaktlos", x=362.5, y=491.5, height=20.0, width=80.0, slope=0.0625),
+        Word("Mit besten", x=651.5, y=506.0, height=27.0, width=104.0, slope=0.3365),
+        Word("VISA", x=362.5, y=506.0, height=22.0, width=40.0, slope=0.05),
+        Word("Rohstoffen", x=649.5, y=531.0, height=28.0, width=116.0, slope=0.3276),
+        Word("EUR 5,55", x=358.0, y=536.5, height=24.0, width=122.0, slope=0.0738),
+    ]
+    assert [text(row) for row in lines(words)] == [
+        "-K-U-N-D-E-N-B-E-L-E-G-",
+        "Kartenzahlung  Mit besten",
+        "kontaktlos  Rohstoffen",
+        "VISA",
+        "EUR 5,55",
+    ]

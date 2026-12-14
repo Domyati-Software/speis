@@ -443,7 +443,14 @@ def _paper_polygon_below(
         has_paper = paper_hits >= max(2, len(probes) // 5) or y <= max_box_y + 12
         sampled_rows.append((y, float(inner_l), float(inner_r), has_paper))
 
-    last_paper = max((i for i, row in enumerate(sampled_rows) if row[3]), default=-1)
+    # The paper is one piece: it ends at the first few rows in a row without paper, so a pale
+    # patch of table further down cannot pull the fill across the background.
+    last_paper = -1
+    for i, row in enumerate(sampled_rows):
+        if row[3]:
+            last_paper = i
+        elif last_paper >= 0 and i - last_paper >= _NON_PAPER_RUN:
+            break
     if last_paper < 0:
         return None
 

@@ -372,6 +372,12 @@ def test_kaufland_till_prefixes() -> None:
         ("rewe", "RITTER PILS", "beer"),
         ("lidl", "SÜSSSTOFF LAKTOSEFREI", "sweetener"),
         ("other", "SUPPENMAULTASCHEN", "maultaschen"),
+        ("spar", "SPAR BIO-KAISERSEMM.", "rolls"),
+        ("spar", "SEMMELBROESEL", "breadcrumbs"),
+        ("spar", "LEBERKAESE", "leberkaese"),
+        ("spar", "LEBERWURST", "liver_sausage"),
+        ("spar", "ENJOY SANDWICH", "sandwich"),
+        ("spar", "SANDWICHBROT", "toast"),
     ],
 )
 def test_till_terms_preserve_the_product(store: str, name: str, food: str) -> None:

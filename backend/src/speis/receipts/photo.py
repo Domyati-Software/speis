@@ -116,14 +116,26 @@ def upright(content: bytes) -> tuple[list[Word], Image.Image]:
     return [box_word(text, box) for text, box in read.boxes], image
 
 
+def opened(content: bytes) -> Image.Image:
+    """The image with only its header read, which is quick, so a file that is no image or has
+    more pixels than a phone photo is refused without waiting for OCR."""
+    try:
+        image = Image.open(BytesIO(content))
+    except Image.DecompressionBombError as error:
+        raise TooLarge from error
+    except (OSError, ValueError) as error:
+        raise NotAnImage from error
+    if image.width * image.height > MAX_PIXELS:
+        raise TooLarge
+    return image
+
+
 def upright_image(content: bytes) -> tuple[Image.Image, Read]:
     """The image turned upright, and what OCR finds on it. An upright image is read once, a
     turned one up to three times. OCR's own classifier stays off: it turns a box that it
     doubts upside down, and `0,99€` reads `366'0`."""
+    image = opened(content)
     try:
-        image = Image.open(BytesIO(content))
-        if image.width * image.height > MAX_PIXELS:
-            raise TooLarge
         image.draft("RGB", (LONG_EDGE, LONG_EDGE))
         image = ImageOps.exif_transpose(image).convert("RGB")
     except Image.DecompressionBombError as error:
@@ -290,13 +302,19 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
             w.y - (left_slope if w.x < middle else right_slope) * (w.x - middle) for w in words
         ]
     elif len(wide) >= 5:
+        turn = _turn([words[i] for i in wide], middle)
         levels = []
         for word, at in zip(words, baseline, strict=True):
             nearby = nsmallest(5, wide, key=lambda i: abs(baseline[i] - at))
             local = _weighted_median(
-                (words[i].slope, 1.0 / max(abs(baseline[i] - at), word.height, 1.0)) for i in nearby
+                (
+                    words[i].slope - turn * (words[i].x - middle),
+                    1.0 / max(abs(baseline[i] - at), word.height, 1.0),
+                )
+                for i in nearby
             )
-            levels.append(word.y - local * (word.x - middle))
+            dx = word.x - middle
+            levels.append(word.y - local * dx - turn * dx * dx / 2)
 
     found: list[list[Word]] = []
     first_level = 0.0
@@ -308,6 +326,28 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
             found.append([word])
             first_level = level
     return [sorted(line, key=lambda word: word.x) for line in found]
+
+
+def _turn(words: list[Word], middle: float) -> float:
+    """How much the slant grows per pixel to the right, as on a sheet flattened from a
+    perspective its corners did not fully capture. A least-squares fit over wide boxes,
+    weighted by width, that needs three on each side of the middle and counts only when it cuts
+    the spread of their slopes to a third."""
+    if sum(w.x < middle for w in words) < 3 or sum(w.x >= middle for w in words) < 3:
+        return 0.0
+    total = sum(w.width for w in words)
+    mean_x = sum(w.width * (w.x - middle) for w in words) / total
+    mean_slope = sum(w.width * w.slope for w in words) / total
+    spread = sum(w.width * (w.x - middle - mean_x) ** 2 for w in words)
+    turn = sum(w.width * (w.x - middle - mean_x) * (w.slope - mean_slope) for w in words) / spread
+    left = _deviation([w.slope - turn * (w.x - middle) for w in words])
+    return turn if 3 * left <= _deviation([w.slope for w in words]) else 0.0
+
+
+def _deviation(values: list[float]) -> float:
+    """The median distance from the median."""
+    center = median(values)
+    return median(abs(value - center) for value in values)
 
 
 def _weighted_median(values: Iterable[tuple[float, float]]) -> float:

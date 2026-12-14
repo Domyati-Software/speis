@@ -3,6 +3,7 @@ import time
 from io import BytesIO
 from pathlib import Path
 
+import anyio
 import pytest
 from PIL import Image
 
@@ -185,6 +186,25 @@ async def test_a_photo_too_large_for_a_receipt(anna: Home, content: bytes) -> No
     assert response.status_code == 413
     if len(content) <= routes.MAX_PHOTO_BYTES:
         assert response.json()["detail"] == "receipt_too_large"
+
+
+@pytest.mark.parametrize(
+    ("content", "status", "detail"),
+    [
+        (b"not a photo", 422, "not_an_image"),
+        (png(8000, 7000), 413, "receipt_too_large"),
+    ],
+    ids=["not-an-image", "pixels"],
+)
+async def test_an_upload_that_ocr_cannot_read_does_not_wait_for_ocr(
+    anna: Home, content: bytes, status: int, detail: str
+) -> None:
+    async with routes.OCR_LIMITER:
+        with anyio.fail_after(2):
+            response = await anna.read_receipt_photo(content)
+
+    assert response.status_code == status
+    assert response.json()["detail"] == detail
 
 
 async def test_a_photo_that_takes_too_long_to_read_is_too_large(
