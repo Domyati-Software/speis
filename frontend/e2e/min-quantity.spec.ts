@@ -38,7 +38,9 @@ test("cream kept at four goes on the list for what is missing", async ({ page })
   await expect(page.getByText("2 im Haus")).toBeVisible();
 
   await page.goto(`/h/${householdId}/shopping`);
-  await expect(page.getByRole("checkbox", { name: "Sahne" })).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "Sahne×2 von selbst hinzugefügt", exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("group", { name: "Wie viele Sahne" }).getByRole("status")).toHaveText(
     "2",
   );

@@ -84,7 +84,7 @@ function FoodDetail() {
   const units = lots.reduce((sum, lot) => sum + lot.units, 0);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(32px+env(safe-area-inset-bottom))]">
+    <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-4 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(32px+env(safe-area-inset-bottom))]">
       <div>
         <button
           type="button"
@@ -183,7 +183,7 @@ function FoodHeader({
     <header className="flex items-center gap-3.5">
       <Tile short={short} icon={icon} tile={tile} size="hero" homemade={homemade} />
       <div className="min-w-0 flex-1">
-        <h1 className="m-0 break-words text-[26px] font-extrabold leading-[1.15] hyphens-auto">
+        <h1 className="app-display hyphens-auto text-[26px] text-brand-ink sm:text-[32px]">
           {name(names)}
         </h1>
         <div className="text-sm font-semibold text-ink-2">{subtitle}</div>

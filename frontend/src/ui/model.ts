@@ -436,6 +436,13 @@ export function expiryBadge(
   };
 }
 
+export const STARTER_GOAL = 10;
+
+/** When lifetime statistics are missing, current stock still counts toward setup. */
+export function isStartingStock(count: number, totalAdded: number | null | undefined): boolean {
+  return count < STARTER_GOAL && (totalAdded ?? 0) < STARTER_GOAL;
+}
+
 export type UrgencyGroup = "today" | "next3" | "week" | "later";
 
 export const URGENCY_GROUPS: readonly UrgencyGroup[] = ["today", "next3", "week", "later"];
@@ -523,19 +530,28 @@ export function matchesQuery(text: string, query: string): boolean {
   return fold(text).includes(fold(query.trim()));
 }
 
-function rankMatch<T extends { names: Names }>(food: T, q: string, language: Language): number {
-  const tier = (name: string) => {
-    const n = fold(name);
-    if (n.startsWith(q)) return 0;
-    if (n.split(/[\s\-/]+/).some((word) => word.startsWith(q))) return 1;
-    return n.includes(q) ? 2 : 3;
-  };
-  const shown = tier(food.names[language] || food.names.de);
-  return shown < 3 ? shown : 3 + Math.min(...Object.values(food.names).map(tier));
+function matchStrength(name: string, q: string): number | undefined {
+  const n = fold(name);
+  if (!n.includes(q)) return undefined;
+  if (n === q) return 0;
+  const words = n.split(/[\s\-/]+/);
+  if (words.includes(q)) return 1;
+  if (n.startsWith(q)) return 2;
+  if (words.some((word) => word.startsWith(q))) return 3;
+  return 4;
+}
+
+/** Compare sources before match strength. Alias-only matches keep household order. */
+function rankMatch(names: Names, q: string, language: Language) {
+  const shown = matchStrength(names[language] || names.de, q);
+  if (shown !== undefined) return { source: 0, strength: shown };
+  const other = matchStrength(names[language === "de" ? "en" : "de"], q);
+  if (other !== undefined) return { source: 1, strength: other };
+  return { source: 2, strength: 0 };
 }
 
 /**
- * Foods whose name or alias contains the query, ranked with prefix and active-language matches
+ * Foods whose name or alias contains the query, ranked with whole names, words and active-language matches
  * first. When none contains the query, falls back to foods whose name or alias is inside the
  * query, longest first, so "Milch vom Bauern" or "Bio-Eier" still offers Milch or Eier.
  */
@@ -550,8 +566,8 @@ export function searchFoods<T extends { names: Names; aliases?: readonly string[
   if (direct.length > 0) {
     if (q === "") return direct;
     return direct
-      .map((food, index) => ({ food, index, rank: rankMatch(food, q, language) }))
-      .sort((a, b) => a.rank - b.rank || a.index - b.index)
+      .map((food) => ({ food, ...rankMatch(food.names, q, language) }))
+      .sort((a, b) => a.source - b.source || a.strength - b.strength)
       .map(({ food }) => food);
   }
   const longest = (food: T) =>
@@ -567,7 +583,7 @@ export function searchFoods<T extends { names: Names; aliases?: readonly string[
 
 /**
  * What the shopping list suggests while someone types. The name shown in `language` decides
- * first: one that starts with the text, then one with a word that does ("H-Milch" for "milch"),
+ * first: a full match, then a whole word ("H-Milch" for "milch"), then a name or word prefix,
  * then one that holds it. A food that matches only in the other language comes after those.
  * Within each group the order of `foods` stays, so the foods the household adds most come first.
  */

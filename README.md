@@ -39,7 +39,7 @@ the registered redirect URI.
 mise run check
 ```
 
-This runs the full suite, including generated-file comparisons, lint and type checks,
+This runs generated-file comparisons, lint and type checks,
 translations, pytest with real OCR, Vitest, the production build and its assertions.
 The comparisons leave your working files untouched.
 
@@ -100,6 +100,12 @@ same PR. The job compares the merge commit with its first parent and runs the
 relevant checks on that merge result. All backend runs include OCR. The selector
 in `tools/ci_scope.py` runs everything for shared files, unknown paths or an
 unavailable comparison. Update its tests when adding cross-project dependencies.
+
+Every PR with changes beyond documentation also runs the full receipt gallery
+suite in Chromium. A failure blocks `check`, including when the raw photo passes
+backend OCR but the scanner crops out an item. Install the browser once with
+`mise run install:chromium`, then run the suite with
+`mise run e2e -- receipt-corpus.spec.ts`.
 
 CI runs `pytest -m ocr` and `pytest -m 'not ocr'` concurrently on the same runner.
 The CI-only override in `compose/ci.yaml` puts PostgreSQL data on a 2 GiB

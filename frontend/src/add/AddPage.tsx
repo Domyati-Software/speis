@@ -22,7 +22,7 @@ export function AddPage({
   return (
     <section
       aria-label={title}
-      className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-canvas text-ink motion-safe:animate-[fade-in_150ms_ease-out]"
+      className="unpack-page z-50 bg-canvas text-ink motion-safe:animate-[fade-in_150ms_ease-out]"
     >
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-[max(16px,env(safe-area-inset-top))] pb-4">
         <div className="flex items-center gap-2.5">

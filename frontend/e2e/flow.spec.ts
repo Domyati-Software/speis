@@ -21,6 +21,7 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await signIn(page);
 
   await addMilkFromGrid(page);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("in den nächsten 3 Tagen");
   await expect(page.getByRole("progressbar", { name: "Küchen-Start" })).toHaveAttribute(
     "aria-valuenow",
     "1",

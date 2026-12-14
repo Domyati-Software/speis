@@ -55,7 +55,7 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
   await expect(page.getByRole("button", { name: "3 hinzugefügt" })).toBeVisible();
   const scanned = page.getByRole("region", { name: SCANNED });
   await expect(
-    scanned.getByRole("button", { name: /^×2 H-Milch · H-MILCH MINUS L ~ / }),
+    scanned.getByRole("button", { name: /^H-Milch · H-MILCH MINUS L ×2 ~ / }),
   ).toBeVisible();
   await expect(scanned.getByRole("button", { name: /^Sahne · SCHLAGSAHNE ~ / })).toBeVisible();
   await finishAndOpenInventory(page);
@@ -345,7 +345,7 @@ test("a photo from the gallery is cropped to the receipt before it is read", asy
 
   await openGallery(page, TORN_REWE_PHOTO);
 
-  const scanner = page.getByRole("region", { name: "Kassenbon fotografieren" });
+  const scanner = page.getByRole("dialog", { name: "Kassenbon fotografieren" });
   await expect(scanner.getByRole("heading", { name: "Ecken prüfen" })).toBeVisible();
   await expect(scanner.getByRole("button", { name: "Anderes Foto" })).toBeVisible();
   const photo = await scanner.locator("image").boundingBox();

@@ -63,11 +63,15 @@ test("on an iPhone, someone joins with a code and is shown the Home Screen steps
   await signUp(guest);
   await guest.getByLabel("Mit Einladungscode beitreten").fill("AAAA-AAAA");
   await guest.getByRole("button", { name: "Beitreten" }).click();
-  await expect(guest.getByText(/Diese Einladung ist abgelaufen/)).toBeVisible();
+  await expect(
+    guest.getByText(
+      "Diese Einladung ist abgelaufen oder wurde schon benutzt. Frag nach einem neuen Code.",
+    ),
+  ).toBeVisible();
   await guest.getByRole("link", { name: "Zur App" }).click();
   await guest.getByLabel("Mit Einladungscode beitreten").fill(code.toLowerCase());
   await guest.getByRole("button", { name: "Beitreten" }).click();
-
+  await expect(guest).toHaveURL(`/invite/${code.toLowerCase()}`);
   await expect(guest.getByText("Einladung in den Haushalt")).toBeVisible();
   await guest.getByRole("button", { name: "Beitreten" }).click();
   await expect(guest.getByRole("img", { name: "Schritt 1 von 6" })).toBeVisible();

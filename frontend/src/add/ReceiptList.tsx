@@ -138,10 +138,7 @@ export function ReceiptList({
   };
 
   return (
-    <section
-      aria-label={t("add.receipt.title")}
-      className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-canvas text-ink"
-    >
+    <section aria-label={t("add.receipt.title")} className="unpack-page z-50 bg-canvas text-ink">
       <header className="flex shrink-0 items-center gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-3">
         <button
           type="button"

@@ -19,13 +19,7 @@ test("write a recipe, see what is at home, cook it and keep the leftovers", asyn
     date_kind: "best_before",
     units,
   });
-  // Cook Tonight appears once the household finishes its first ten additions.
-  const milk = await add("Milch", 14);
-  await sendCommands(page, householdId, [
-    await add("Hackfleisch", 0),
-    await add("Tomaten", 2, 4),
-    ...Array(8).fill(milk),
-  ]);
+  await sendCommands(page, householdId, [await add("Hackfleisch", 0), await add("Tomaten", 2, 4)]);
 
   await page.getByRole("link", { name: "Rezepte" }).click();
   await expect(page.getByText("Dein erstes Rezept")).toBeVisible();
@@ -159,4 +153,33 @@ test("two draft ingredients share one category and are saved with their recipe",
     (await catalog()).foods.filter((f: { category: string }) => f.category === key),
   ).toHaveLength(2);
   await expect(page.getByRole("heading", { name: "Reiseteller" })).toBeVisible();
+});
+
+test("Enter and Save commit the first eligible ingredient for the same query", async ({ page }) => {
+  const id = await signIn(page);
+  const [milk, uht] = await Promise.all([foodId(page, id, "Milch"), foodId(page, id, "H-Milch")]);
+  await page.getByRole("link", { name: "Rezepte" }).click();
+  await page.getByRole("link", { name: "Rezept anlegen" }).click();
+  await page.getByLabel("Name").fill("Milchvergleich");
+  const ingredient = page.getByLabel("Neue Zutat");
+  await ingredient.fill("milch");
+  const selected = page.getByRole("option", { selected: true });
+  await expect(selected).toHaveAccessibleName("Milch");
+  await ingredient.press("Enter");
+  await ingredient.fill("milch");
+  await expect(selected).toHaveAccessibleName("H-Milch");
+  const saved = page.waitForRequest(
+    (request) => request.url().endsWith("/commands") && request.method() === "POST",
+  );
+  await page.getByRole("button", { name: "Speichern" }).click();
+  expect((await saved).postDataJSON()).toContainEqual(
+    expect.objectContaining({
+      type: "save_recipe",
+      ingredients: [
+        expect.objectContaining({ food_id: milk }),
+        expect.objectContaining({ food_id: uht }),
+      ],
+    }),
+  );
+  await expect(page.getByRole("heading", { name: "Milchvergleich" })).toBeVisible();
 });

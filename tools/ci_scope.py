@@ -62,7 +62,5 @@ if __name__ == "__main__":
     print(
         "Selected checks", sorted(selected) or ["documentation only"], file=sys.stderr
     )
-    for name in sorted(ALL):
-        print(f"{name}={str(name in selected).lower()}")
     tasks = " ::: ".join(f"check:{name}" for name in sorted(selected))
     print("tasks=" + (tasks or "docs"))

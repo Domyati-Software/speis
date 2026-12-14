@@ -83,15 +83,15 @@ export async function centerCard(card: Locator) {
   return box;
 }
 
-/** Drags a card on Eat soon to the left until its actions show. */
-export async function swipeLeft(page: Page, name: string) {
+/** Drags a card on Eat soon far enough to reveal its actions by default. */
+export async function swipeLeft(page: Page, name: string, distance = 280) {
   const card = page.getByRole("link").filter({ has: page.getByText(name, { exact: true }) });
   const box = await centerCard(card);
+  const x = box.x + box.width - 20;
   const y = box.y + box.height / 2;
-  await page.mouse.move(box.x + box.width - 20, y);
+  await page.mouse.move(x, y);
   await page.mouse.down();
-  for (let step = 1; step <= 10; step++)
-    await page.mouse.move(box.x + box.width - 20 - step * 28, y);
+  await page.mouse.move(x - distance, y, { steps: 10 });
   await page.mouse.up();
 }
 
@@ -140,7 +140,7 @@ export async function finishAndOpenInventory(page: Page) {
 export async function openGallery(page: Page, ...buffers: Buffer[]) {
   await page.getByRole("button", { name: "Bon-Foto" }).click();
   await page
-    .getByRole("region", { name: "Kassenbon fotografieren" })
+    .getByRole("dialog", { name: "Kassenbon fotografieren" })
     .getByLabel("Aus der Galerie")
     .setInputFiles(
       buffers.map((buffer, i) => ({ name: `bon-${i + 1}.jpg`, mimeType: "image/jpeg", buffer })),
@@ -152,7 +152,7 @@ export async function openGallery(page: Page, ...buffers: Buffer[]) {
 export async function openCornerCheck(page: Page, photo: Buffer, shot: string) {
   await openAdd(page);
   await openGallery(page, photo);
-  const scanner = page.getByRole("region", { name: "Kassenbon fotografieren" });
+  const scanner = page.getByRole("dialog", { name: "Kassenbon fotografieren" });
   await expect(scanner.getByRole("heading", { name: "Ecken prüfen" })).toBeVisible();
   await page.waitForTimeout(400);
   await page.screenshot({ path: shot });

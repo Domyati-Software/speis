@@ -28,7 +28,7 @@ function CategoryView() {
   const groups = byFood(items).map((group) => group.lots);
 
   return (
-    <div className="flex flex-col gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))]">
+    <div className="tab-page mx-auto max-w-2xl">
       <div className="flex items-center gap-2.5">
         <Link
           to="/h/$householdId/inventory/have"

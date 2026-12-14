@@ -8,6 +8,7 @@
     "save": "Speichern"
   },
   "tabs": {
+    "unpack": "Auspacken",
     "label": "Hauptmenü",
     "eatSoon": "Bald essen",
     "inventory": "Vorrat",
@@ -186,6 +187,8 @@
     "useBy": "Verbrauchen bis"
   },
   "shopping": {
+    "emptyTitle": "Deine Liste ist leer",
+    "autoEntry": "{{name}} von selbst hinzugefügt",
     "title": "Einkaufen",
     "openCount_one": "{{count}} offen",
     "openCount_other": "{{count}} offen",
@@ -196,7 +199,7 @@
     "addText": "„{{name}}“ so notieren",
     "onList": "Steht drauf · +{{more}}",
     "inBasket": "Im Korb · zurück auf die Liste",
-    "empty": "Die Liste ist leer. Was alle ist, landet hier von selbst.",
+    "empty": "Schreib auf, was du brauchst. Was zu Hause ausgeht, kommt automatisch dazu.",
     "toBuy": "Noch offen · {{count}}",
     "basket": "Im Korb · {{count}}",
     "unpackHint": "Kommt beim Auspacken in den Vorrat",
@@ -550,6 +553,8 @@
     "monthsAgo_other": "vor {{count}} Monaten"
   },
   "badge": {
+    "bestBeforeShort": "MHD",
+    "bestBeforeLong": "mindestens haltbar bis",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
     "weeks_one": "{{count}} Woche",
@@ -588,15 +593,16 @@
     "go": "Weiter"
   },
   "firstRun": {
+    "shortcuts": "Direkt hinzufügen",
     "title": "Die ersten 10 Dinge",
-    "body": "Starte mit dem, was schon im Kühlschrank & Vorrat steht — 2 Minuten jetzt, damit nichts mehr heimlich kippt.",
-    "photoTitle": "Kassenbon oder eBon",
-    "photoBody": "Bon fotografieren oder eBon hochladen — der ganze Einkauf in Sekunden.",
-    "scanTitle": "Kühlschrank & Vorrat scannen",
-    "scanBody": "Tür auf und einfach ein paar Barcodes scannen, die gerade vorne stehen.",
-    "typeTitle": "Oder einfach eintippen",
-    "typeBody": "Ohne Barcode? Milch, Brot, Gemüse oder Reste kurz eintippen oder antippen.",
-    "button": "Los geht's",
+    "body": "Trag ein, was du zu Hause hast. Speis zeigt dir, was du zuerst aufbrauchen solltest.",
+    "photoTitle": "Bon fotografieren",
+    "photoBody": "Einen Einkauf per Foto oder Screenshot erfassen.",
+    "scanTitle": "Barcode scannen",
+    "scanBody": "Die Kamera auf den Barcode der Packung richten.",
+    "typeTitle": "Lebensmittel suchen",
+    "typeBody": "Brot, Obst oder Gemüse nach Namen finden.",
+    "button": "Lebensmittel hinzufügen",
     "goal": {
       "label": "Küchen-Start",
       "title": "Damit „Hab ich noch?“ wirklich stimmt",

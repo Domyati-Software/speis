@@ -116,11 +116,11 @@ export function RecipeForm({
     <>
       <form
         onSubmit={save}
-        className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(112px+env(safe-area-inset-bottom))]"
+        className="mx-auto flex min-h-dvh max-w-xl flex-col gap-3 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(112px+env(safe-area-inset-bottom))]"
       >
         <div className="flex items-center gap-2.5">
           <RoundButton label={t("recipes.edit.cancel")} icon="close" onClick={leave} />
-          <h1 className="m-0 text-[22px] font-extrabold">
+          <h1 className="app-display text-[22px] text-brand-ink sm:text-[28px]">
             {recipe ? t("recipes.edit.title") : t("recipes.edit.titleNew")}
           </h1>
         </div>
@@ -157,7 +157,7 @@ export function RecipeForm({
         <section className="flex flex-col gap-1.5">
           <div className={`${LABEL} mr-2.5 flex gap-2`}>
             <span className="flex-1">{t("recipes.edit.ingredients")}</span>
-            <span className="w-[120px] normal-case tracking-normal">
+            <span className="w-[72px] min-[375px]:w-24 sm:w-[120px] normal-case tracking-normal">
               {t("recipes.edit.amount")}
             </span>
             <span className="w-11 text-center normal-case tracking-normal">
@@ -203,7 +203,7 @@ export function RecipeForm({
           </button>
         )}
 
-        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
+        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-xl bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
           <button
             type="submit"
             disabled={!draft.name.trim()}
@@ -235,7 +235,7 @@ export function RecipeForm({
 const LABEL = "mx-1 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3";
 
 const SMALL_INPUT =
-  "h-[38px] w-[120px] shrink-0 rounded-[10px] border-[1.5px] border-line bg-canvas px-2.5 text-sm font-semibold text-ink outline-none placeholder:text-ink-2 focus:border-brand";
+  "h-11 w-[72px] min-[375px]:w-24 sm:w-[120px] shrink-0 rounded-[10px] border-[1.5px] border-line bg-canvas px-2 text-base font-semibold text-ink outline-none placeholder:text-ink-2 focus:border-brand";
 
 function Ingredients({
   householdId,
@@ -316,9 +316,9 @@ function Ingredients({
                   type="button"
                   onClick={() => onRemove(ingredient.foodId)}
                   aria-label={t("recipes.edit.remove", { name: label })}
-                  className="inline-flex h-[34px] max-w-full items-center gap-1.5 rounded-full bg-brand-soft pr-2.5 pl-3 text-[15px] font-extrabold text-brand-ink"
+                  className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-brand-soft pr-2.5 pl-3 text-[15px] font-extrabold text-brand-ink"
                 >
-                  <span className="truncate">{label}</span>
+                  <span className="break-words [overflow-wrap:anywhere]">{label}</span>
                   <Icon name="close" size={14} />
                 </button>
               </span>
@@ -352,7 +352,7 @@ function Ingredients({
                 event.preventDefault();
                 if (commit().added) input.current?.focus();
               }}
-              className="h-[38px] min-w-0 flex-1 rounded-[10px] border-2 border-brand bg-card px-2.5 text-[15px] font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-2"
+              className="h-11 min-w-0 flex-1 rounded-[10px] border-2 border-brand bg-card px-2 text-base font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-2"
             />
             <input
               value={amount}
@@ -428,7 +428,7 @@ function Switch({
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative h-7 w-11 shrink-0 rounded-[14px] transition-colors ${checked ? "bg-brand" : "bg-bar-off"}`}
+      className={`relative h-7 w-11 shrink-0 rounded-[14px] transition-colors before:absolute before:inset-x-0 before:-inset-y-2 ${checked ? "bg-brand" : "bg-bar-off"}`}
     >
       <span
         className={`absolute top-[3px] size-[22px] rounded-full bg-white transition-[left] ${checked ? "left-[19px]" : "left-[3px]"}`}

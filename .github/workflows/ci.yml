@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Playwright 1.60 ships Chromium dependency lists through Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     steps:
       # Keep the PR merge commit and its parents for the base-to-merge diff.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,32 +37,33 @@ jobs:
         if: steps.scope.outputs.tasks != 'docs'
 
       - name: Cache uv downloads
-        if: steps.scope.outputs.backend == 'true' || steps.scope.outputs.generated == 'true'
+        if: steps.scope.outputs.tasks != 'docs'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/uv
           key: uv-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('backend/uv.lock', 'mise.toml') }}
 
       - name: Cache pnpm store
-        if: steps.scope.outputs.frontend == 'true' || steps.scope.outputs.generated == 'true'
+        if: steps.scope.outputs.tasks != 'docs'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/pnpm/store
           key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('frontend/pnpm-lock.yaml', 'mise.toml') }}
 
       - name: Start PostgreSQL
-        if: steps.scope.outputs.backend == 'true'
+        if: steps.scope.outputs.tasks != 'docs'
         env:
           COMPOSE_FILE: compose.yaml:compose/ci.yaml
         run: |
           docker compose up -d --wait db
           docker compose exec -T db createdb -U speis speis_test_ocr
 
-      - name: Run selected checks
+      - name: Run selected checks and receipt gallery imports
         if: steps.scope.outputs.tasks != 'docs'
         env:
           TASKS: ${{ steps.scope.outputs.tasks }}
           CI_TEST_POSTGRES: postgresql+asyncpg://speis:speis@127.0.0.1:54329
         run: |
           read -ra tasks <<< "${TASKS:?Missing CI selection}"
-          mise run "${tasks[@]}"
+          mise run "${tasks[@]}" ::: install:chromium --with-deps \
+            ::: e2e receipt-corpus.spec.ts --forbid-only --fail-on-flaky-tests

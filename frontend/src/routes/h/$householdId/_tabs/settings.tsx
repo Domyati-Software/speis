@@ -55,7 +55,7 @@ function HouseholdSettings() {
   const total = stats ? stats.eaten + stats.frozen + stats.discarded : 0;
 
   return (
-    <div className="flex flex-col gap-3.5 px-4 pt-[max(24px,env(safe-area-inset-top))]">
+    <div className="tab-page mx-auto max-w-2xl">
       <div className="flex items-center gap-2.5">
         <BackHome householdId={householdId} />
         {household ? (

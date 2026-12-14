@@ -28,6 +28,11 @@ run = "uv sync --locked"
 dir = "frontend"
 run = "pnpm install --frozen-lockfile"
 
+[tasks."install:chromium"]
+dir = "frontend"
+depends = ["install:frontend"]
+run = "pnpm exec playwright install --only-shell chromium"
+
 [tasks.install]
 depends = ["install:backend", "install:frontend"]
 
@@ -72,6 +77,8 @@ run = "bash tools/generate.sh --check"
 [tasks.e2e]
 description = "Playwright end-to-end test against a real backend on its own database"
 depends = ["db", "install"]
+# Share setup in CI, then let the build and backend OCR finish before starting Vite and OCR again.
+wait_for = ["install:chromium", "check:frontend", "test:backend"]
 run = "python tools/ports.py E2E uv run --directory backend --no-sync python -m tests.e2e"
 
 [tasks."lint:backend"]
@@ -132,7 +139,7 @@ run = "pnpm check-build"
 depends = ["lint:backend", "test:backend"]
 
 [tasks.check]
-description = "Run all CI checks without rewriting generated files"
+description = "Run checks without rewriting generated files. Run Playwright separately with e2e."
 depends = ["check:generated", "check:frontend", "check:backend"]
 run = "python -m unittest discover -s tools"
 

@@ -103,6 +103,14 @@ const bolognese: Recipe = {
 };
 
 describe("ingredientChoices", () => {
+  it("prefers a whole word over a prefix when the exact ingredient is already used", () => {
+    const choices = [food("rice", "Milchreis"), food("milk", "Milch"), food("uht", "H-Milch")];
+    expect(ingredientChoices(choices, "milch", new Set(["milk"])).map((f) => f.id)).toEqual([
+      "uht",
+      "rice",
+    ]);
+  });
+
   it("offers food that matches and leaves out pet food and the recipe's own ingredients", () => {
     const choices = [
       food("chicken", "Hähnchenbrust"),

@@ -4,6 +4,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -71,7 +72,18 @@ export function ReceiptScanner({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  useOverlay(onClose);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const dismiss = () => {
+    dialog.current?.close();
+    onClose();
+  };
+  useOverlay(dismiss);
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    element.showModal();
+    return () => element.close();
+  }, []);
   const video = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "live" });
   const source = phase.kind === "taking" ? phase.source : null;
@@ -135,9 +147,14 @@ export function ReceiptScanner({
   };
 
   return (
-    <section
+    <dialog
+      ref={dialog}
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
       aria-label={t("add.scan.title")}
-      className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-cam text-white motion-safe:animate-[fade-in_150ms_ease-out]"
+      className="unpack-page h-auto max-h-none w-full overflow-hidden bg-cam text-white motion-safe:animate-[fade-in_150ms_ease-out]"
     >
       {phase.kind === "check" ? (
         <Check
@@ -156,7 +173,7 @@ export function ReceiptScanner({
               onFiles(files);
             }
           }}
-          onClose={onClose}
+          onClose={dismiss}
           onUse={() => void use()}
         />
       ) : (
@@ -187,8 +204,9 @@ export function ReceiptScanner({
             )}
             <div className="absolute inset-x-4 top-[max(16px,env(safe-area-inset-top))] flex items-center gap-2">
               <button
+                ref={focusClose}
                 type="button"
-                onClick={onClose}
+                onClick={dismiss}
                 aria-label={t("add.scan.close")}
                 className="pressable flex size-11 items-center justify-center rounded-full bg-black/40"
               >
@@ -246,8 +264,13 @@ export function ReceiptScanner({
           </div>
         </>
       )}
-    </section>
+    </dialog>
   );
+}
+
+// Each switch between the live view and the corner check replaces the focused controls.
+function focusClose(button: HTMLButtonElement | null) {
+  button?.focus();
 }
 
 function inset(width: number, height: number, by: number): Quad {
@@ -345,6 +368,7 @@ function Check({
       <div className="flex shrink-0 items-center gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-3">
         <button
           type="button"
+          ref={focusClose}
           onClick={onClose}
           aria-label={t("add.scan.close")}
           className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-white"

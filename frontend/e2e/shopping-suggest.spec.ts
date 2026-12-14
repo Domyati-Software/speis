@@ -36,18 +36,19 @@ test("the shopping list suggests foods while typing", async ({ page }) => {
   await field.press("Escape");
   await expect(suggestions).toBeHidden();
   await field.fill("milch");
+  // The exact name comes first, then a name containing the whole word.
   await expect(suggestions.getByRole("option").nth(0)).toHaveAccessibleName("Milch");
-  await expect(suggestions.getByRole("option").nth(1)).toHaveAccessibleName("Milchreis");
+  await expect(suggestions.getByRole("option").nth(1)).toHaveAccessibleName("H-Milch");
 
   // With the keyboard: the arrow picks a suggestion, Enter adds it.
   await field.press("ArrowDown");
   await field.press("ArrowDown");
-  await expect(suggestions.getByRole("option", { name: /Milchreis/ })).toHaveAttribute(
+  await expect(suggestions.getByRole("option", { name: /H-Milch/ })).toHaveAttribute(
     "aria-selected",
     "true",
   );
   await field.press("Enter");
-  await expect(entry("Milchreis")).toBeVisible();
+  await expect(entry("H-Milch")).toBeVisible();
 
   // ArrowUp from nothing goes to the last option, ArrowDown wraps to the first, and + adds the
   // highlighted one too.
@@ -56,12 +57,12 @@ test("the shopping list suggests foods while typing", async ({ page }) => {
   await expect(suggestions.getByRole("option").last()).toHaveAttribute("aria-selected", "true");
   await field.press("ArrowDown");
   await field.press("ArrowDown");
-  await expect(suggestions.getByRole("option", { name: /^Milchreis/ })).toHaveAttribute(
+  await expect(suggestions.getByRole("option", { name: /^H-Milch/ })).toHaveAttribute(
     "aria-selected",
     "true",
   );
   await page.getByRole("button", { name: "Zur Liste hinzufügen" }).click();
-  await expect(quantity(page, "Milchreis")).toHaveText("2");
+  await expect(quantity(page, "H-Milch")).toHaveText("2");
   await expect(entry("Milch")).toBeHidden();
   await expect(field).toBeFocused();
 
@@ -117,7 +118,7 @@ test("a food in the basket goes back on the list with a tap", async ({ page }) =
   });
   await option.click();
   await expect(quantity(page, "Zwiebeln")).toHaveText("2");
-  await expect(entry("Zwiebeln")).not.toBeChecked();
+  await expect(entry("Zwiebeln×2")).not.toBeChecked();
 });
 
 test.describe("on a phone", () => {
