@@ -21,8 +21,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import ReceiptAlias, WaitingReceipt
+from speis.foods.catalog import built_in_food_id
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
+from speis.foods.till import COUNTER_FOODS
 from speis.receipts.lines import AmountMissing, ItemsMissing, NotAReceipt, ParsedReceipt
 from speis.receipts.pdf import NotAPdf, pdf_text
 from speis.receipts.photo import NotAnImage, TooLarge, photo_text
@@ -68,7 +70,7 @@ class NotFood(Struct, tag="not_food"):
 
 class ReceiptItem(Struct):
     """`text` is the key to link, `name` what the receipt printed. A line without a key, such as
-    a category of counter goods, is never linked and always needs a food picked."""
+    a category of counter goods, can have a suggestion but never a saved link."""
 
     text: str | None
     name: str
@@ -269,6 +271,12 @@ def parse_text(text: str, parsers: Parsers) -> StoreReceipt:
     return parsed
 
 
+def _counter_match(store: str, name: str) -> Suggested | Unknown:
+    if key := COUNTER_FOODS.get((store, name)):
+        return Suggested([built_in_food_id(key)], product=None)
+    return Unknown(product=None)
+
+
 async def match_receipt(
     db: AsyncSession, household_id: UUID, parsed: ParsedReceipt, store: str
 ) -> Receipt:
@@ -323,7 +331,7 @@ async def match_receipt(
                 text=line.text,
                 name=line.name,
                 units=line.units,
-                match=Unknown(product=None) if line.text is None else matches[line.text],
+                match=_counter_match(store, line.name) if line.text is None else matches[line.text],
                 unit_price_cents=line.unit_price_cents,
             )
             for line in parsed.lines

@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from speis.foods.catalog import built_in_food_id
 from speis.receipts import routes
 from speis.receipts.edeka import parse_edeka, parse_edeka_print
 from speis.receipts.lines import AmountMissing, NotAReceipt, ReceiptLine
@@ -241,9 +242,10 @@ async def test_a_category_line_never_takes_a_food_linked_before(anna: Home) -> N
         "EDEKA Center",
         "EUR",
         "Beleg Wurst/Schinken BED / PREPACK1,44",
+        "Beleg Theke BED / PREPACK2,00",
         "BIO AEPFEL 3,99 A",
-        "----------Posten: 2",
-        "Summe 5,43",
+        "----------Posten: 3",
+        "Summe 7,43",
     )
 
     receipt = (await anna.read_receipt(pdf)).json()
@@ -252,7 +254,13 @@ async def test_a_category_line_never_takes_a_food_linked_before(anna: Home) -> N
         "text": None,
         "name": "BELEG WURST/SCHINKEN",
         "units": 1,
-        "match": {"type": "unknown", "product": None},
+        "match": {
+            "type": "suggested",
+            "food_ids": [str(built_in_food_id("deli_meat"))],
+            "product": None,
+        },
         "unit_price_cents": 144,
     }
+    assert receipt["items"][1]["text"] is None
+    assert receipt["items"][1]["match"] == {"type": "unknown", "product": None}
     assert receipt["missing"] is None

@@ -67,10 +67,9 @@ test("the add screen names the stores whose receipts it reads", async ({ page })
   await openAdd(page);
 
   const stores = page.getByRole("list", { name: "Kassenbons von" });
-  for (const store of ["Kaufland", "REWE", "Nahkauf", "EDEKA", "Wolt Market"]) {
+  for (const store of ["Kaufland", "REWE", "Nahkauf", "EDEKA", "Wolt Market", "BILLA"]) {
     await expect(stores.getByRole("img", { name: store })).toBeVisible();
   }
-  await expect(stores.getByText("BILLA")).toBeVisible();
   await expect(page.getByLabel("eBon einlesen (PDF)")).toHaveAccessibleDescription(
     "Den digitalen eBon als PDF, einen Bon von Aldi, REWE oder BILLA als Foto, den Bon in der EDEKA-App als Screenshots. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
   );
@@ -401,7 +400,7 @@ test("a photo of an Aldi receipt opens as a list of its items", async ({ page })
     list.getByRole("button", { name: /^×2 Garnelen · GARNELEN ASC NATUR / }),
   ).toBeVisible();
   await expect(list.getByRole("checkbox", { name: "Lachs · BIO LACHS 200G" })).toBeChecked();
-  await expect(list.getByRole("button", { name: /^HERZHAFTE EDELSAL/ })).toBeVisible();
+  await expect(list.getByRole("checkbox", { name: "Salami · HERZHAFTE EDELSAL" })).toBeChecked();
 });
 
 test("a photo with items it could not read says how many", async ({ page }) => {
@@ -485,15 +484,15 @@ test("two brand flavours on one receipt share a single new food", async ({ page 
   await upload(
     page,
     "ebon.pdf",
-    receiptPdf("BIZZL ORANGE        1,29 B", "BIZZL ZITRONE       1,29 B"),
+    receiptPdf("CRAZY WOLF ORANGE   1,29 B", "CRAZY WOLF ZITRONE  1,29 B"),
   );
 
   const list = page.getByRole("region", { name: "Kassenbon" });
-  await list.getByRole("button", { name: /Bizzl · ORANGE.*anlegen/ }).click();
-  await list.getByRole("button", { name: /Bizzl · ZITRONE.*verwenden/ }).click();
+  await list.getByRole("button", { name: /Crazy Wolf · ORANGE.*anlegen/ }).click();
+  await list.getByRole("button", { name: /Crazy Wolf · ZITRONE.*verwenden/ }).click();
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
 
   const scanned = page.getByRole("region", { name: SCANNED });
-  await expect(scanned.getByRole("button", { name: /^Bizzl · ORANGE ~ / })).toBeVisible();
-  await expect(scanned.getByRole("button", { name: /^Bizzl · ZITRONE ~ / })).toBeVisible();
+  await expect(scanned.getByRole("button", { name: /^Crazy Wolf · ORANGE ~ / })).toBeVisible();
+  await expect(scanned.getByRole("button", { name: /^Crazy Wolf · ZITRONE ~ / })).toBeVisible();
 });

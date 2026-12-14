@@ -25,7 +25,6 @@ Bergland	brand_as_food		sweets
 Biscotto	brand_as_food		sweets
 Biscuit International Germany	brand_as_food		sweets
 Bismarck	brand_as_food		drinks
-Bizzl	brand_as_food		drinks
 Black Forest	brand_as_food		drinks
 Booster	brand_as_food		drinks
 Bronchibon	brand_as_food		sweets
@@ -44,7 +43,6 @@ Confiserie Mellinia	brand_as_food		sweets
 COVO	brand_as_food		sweets
 Crazy Wolf	brand_as_food		drinks
 Darguner Brauerei	brand_as_food		drinks
-Deit	brand_as_food		drinks
 DirTea	brand_as_food		drinks
 Divino Thüngersheim	brand_as_food		drinks
 Dontodent	brand_as_food		sweets
@@ -1095,7 +1093,6 @@ Funny-frisch	multi_food
 Füngers Feinkost	multi_food		
 Fürsten Krone	multi_food		
 Fürstenkrone	multi_food		
-G&G	multi_food		
 G'Vine	multi_food		
 Ga-Jol	multi_food		
 Gab	multi_food		
@@ -1604,7 +1601,6 @@ Laphroaig	multi_food
 Larco	multi_food		
 Larios	multi_food		
 Larsen	multi_food		
-Larsini	multi_food		
 Laru	multi_food		
 Las Cuarenta	multi_food		
 Laschinger	multi_food		
@@ -2411,6 +2407,7 @@ St. Hubertus-Tropfen	multi_food
 St. Magdalena Gries	multi_food		
 St. Mang	multi_food		
 Staatl. Fachingen	multi_food		
+Starbucks	multi_food		
 Staropramen	multi_food		
 Steinbeck	multi_food		
 Steinemann	multi_food		
@@ -2664,7 +2661,6 @@ Wback	multi_food
 Weber	multi_food		
 Wechsler's	multi_food		
 Wedel	multi_food		
-Wegenstein	multi_food		
 Weideglück	multi_food		
 Weight Watchers	multi_food		
 Wein	multi_food		
@@ -2761,7 +2757,6 @@ Ziegler	multi_food
 Zimbo	multi_food		
 Zimmermann	multi_food		
 Zoma	multi_food		
-ZooRoyal	multi_food		
 Zott	multi_food		
 Zottarella	multi_food		
 Zubrowka	multi_food		
@@ -3114,6 +3109,7 @@ Windmühlenmesser	non_food
 Woolite	non_food		
 Zewa	non_food		
 Zirkulin	non_food		
+ZooRoyal	non_food		
 Adler Schwarzwald	single_category		cold_cuts
 Alberts	single_category		plant_protein
 Ardilla	single_category		nuts_dried_fruit
@@ -3147,6 +3143,7 @@ Eurogroup Deutschland	single_category		nuts_dried_fruit
 Farmer	single_category		nuts_dried_fruit
 Farmer Naturals	single_category		nuts_dried_fruit
 For Foodies	single_category		spreads
+FranzLeopold	single_category		alcohol
 Fratelli Beretta	single_category		cold_cuts
 Gewürzvertrieb Nordrhein	single_category		spices
 Gouda's Glorie	single_category		sauces
@@ -3178,6 +3175,7 @@ La Costena	single_category		sauces
 La Gioiosa	single_category		alcohol
 Landena	single_category		sauces
 Landlust	single_category		alcohol
+Larsini	single_category		alcohol
 Lee Kum Kee	single_category		sauces
 Like	single_category		plant_protein
 Like Meat	single_category		plant_protein
@@ -3236,6 +3234,7 @@ Veggyness	single_category		plant_protein
 Villa am Weinberg	single_category		alcohol
 Vinetti	single_category		alcohol
 Vivera	single_category		plant_protein
+Wegenstein	single_category		alcohol
 Werder	single_category		sauces
 Werder Feinkost	single_category		sauces
 Westcliff	single_category		coffee_tea
@@ -3428,6 +3427,7 @@ Fromageries Perreault	single_food	cheese_sliced
 Froneri	single_food	ice_cream	
 Frozen Power	single_food	ice_cream	
 Fulfil	single_food	protein_bar	
+Full Speed	single_food	energy_drink	
 funnyfrisch	single_food	crisps	
 Fürst Bismarck	single_food	water	
 Fürst von Metternich	single_food	sparkling_wine	
@@ -3481,7 +3481,6 @@ Heiploeg International	single_food	shrimp
 Hela	single_food	ketchup	
 Henderson and Sons	single_food	crisps	
 Hofland	single_food	eggs	
-Hofstädter	single_food	sausages	
 Holste	single_food	baking_soda	
 Holsten	single_food	beer	
 HoWe	single_food	sausages	
@@ -3694,7 +3693,6 @@ Speedstar	single_food	energy_drink
 Spitz	single_food	biscuits	
 Sprehe feinkost	single_food	chicken_breast	
 Stangl	single_food	pickles	
-Starbucks	single_food	coffee	
 StarCake	single_food	cake	
 STAUD'S	single_food	jam	
 Steam Brew	single_food	beer	
@@ -3716,6 +3714,7 @@ THE HOUSE OF RICE	single_food	rice
 Thurländer	single_food	mixed_salad	
 Thurländer Salate	single_food	mixed_salad	
 Tizio	single_food	coffee	
+Tonis	single_food	eggs	
 Torney	single_food	mixed_salad	
 Touch	single_food	water	
 Touch Zero	single_food	water	
@@ -3761,16 +3760,24 @@ Andechser Natur	store_brand
 Arla	store_brand		
 Berchtesgadener Land	store_brand		
 Bergader	store_brand		
+BILLA	store_brand		
+BILLA Bio	store_brand		
+BILLA Free	store_brand		
+BILLA Genusswelt	store_brand		
+BILLA immer gut	store_brand		
+BILLA Simply Good	store_brand		
 BioBio	store_brand		
 Bioland	store_brand		
 Butcher's	store_brand		
 Bärenmarke	store_brand		
 Chef select	store_brand		
 Chiquita	store_brand		
+clever	store_brand		
 Combino	store_brand		
 Crownfield	store_brand		
 Cucina	store_brand		
 Cucina Nobile	store_brand		
+Da komm ich her!	store_brand		
 Deluxe	store_brand		
 Demeter	store_brand		
 Dennree	store_brand		
@@ -3785,6 +3792,7 @@ enerBiO	store_brand
 Food for Future	store_brand		
 Freshona	store_brand		
 Fyffes	store_brand		
+G&G	store_brand		
 Globus	store_brand		
 Golden Seafood	store_brand		
 Goldähren	store_brand		
@@ -3793,8 +3801,10 @@ Gut & Günstig	store_brand
 Gut Bio	store_brand		
 Gut Drei Eichen	store_brand		
 Gutes Land	store_brand		
+Hofstädter	store_brand		
 Italiamo	store_brand		
 ja!	store_brand		
+Ja! Natürlich	store_brand		
 Jeden Tag	store_brand		
 K-Bio	store_brand		
 K-Bio Organic	store_brand		
@@ -3822,6 +3832,8 @@ Netto	store_brand
 Netto MD	store_brand		
 Nur Nur Natur	store_brand		
 Ocean Sea	store_brand		
+Omis Schmankerl	store_brand		
+Omis Schmankerl von BILLA	store_brand		
 Penny	store_brand		
 Pikok	store_brand		
 REWE	store_brand		
@@ -3833,10 +3845,13 @@ REWE to go	store_brand
 San Fabio	store_brand		
 SanLucar	store_brand		
 Schwarzwaldmilch	store_brand		
+Simply Good	store_brand		
 Solevita	store_brand		
 Söbbeke	store_brand		
 Tegut	store_brand		
+Vegavita	store_brand		
 Vemondo	store_brand		
 Weihenstephan	store_brand		
 Wilhelm Brandenburg	store_brand		
+Wunderlinge	store_brand		
 Zespri	store_brand		

@@ -4,7 +4,8 @@ from speis.receipts.billa import parse_billa_photo
 from speis.receipts.lines import AmountMissing, NotAReceipt, ReceiptLine
 from speis.receipts.pdf import pdf_text
 from speis.receipts.stores import PARSERS, PHOTO_PARSERS, UPLOAD_PARSERS, Parsers, parse_receipt
-from tests.stock_helpers import text_pdf
+from tests.conftest import MakeUser
+from tests.stock_helpers import MILK, Home, command, text_pdf
 
 TILL = """Billa AG
 HEUTE GESPART 1.00 EUR
@@ -90,6 +91,42 @@ def test_a_bundle_discount_keeps_the_drink_even_when_ocr_loses_the_minus() -> No
         ReceiptLine("KAFFEE", "KAFFEE", 2, 95),
     ]
     assert receipt.missing is None
+
+
+@pytest.mark.parametrize("parsers", [PHOTO_PARSERS, UPLOAD_PARSERS])
+def test_price_markers_and_brand_codes_are_only_on_the_printed_key(parsers: Parsers) -> None:
+    receipt = parse_receipt(
+        "BILLA\nIC Coca-Cola Flasche C 1.65\n2 x 0.95\nIC CV Eiscafé Cappuc. C 1.90\n"
+        "CV Urquelle Still 1,5L C 0.45\nDKIH Karotten B 1.00\nIce Tea C 1.50\n"
+        "Summe EUR 6.50",
+        parsers,
+    )
+    assert receipt.missing is None
+    assert receipt.lines == [
+        ReceiptLine("IC COCA-COLA FLASCHE", "COCA-COLA FLASCHE", 1, 165),
+        ReceiptLine("IC CV EISCAFÉ CAPPUC.", "CLEVER EISCAFÉ CAPPUC.", 2, 95),
+        ReceiptLine("CV URQUELLE STILL 1,5L", "CLEVER URQUELLE STILL 1,5L", 1, 45),
+        ReceiptLine("DKIH KAROTTEN", "DA KOMM ICH HER! KAROTTEN", 1, 100),
+        ReceiptLine("ICE TEA", "ICE TEA", 1, 150),
+    ]
+
+
+def test_a_void_matches_the_same_product_without_its_price_marker() -> None:
+    receipt = parse_receipt(
+        "BILLA\nIC CV Brot B 1.30\nCV Brot B -1.30\nIC Milch B 1.00\nSumme EUR 1.00",
+        PHOTO_PARSERS,
+    )
+    assert receipt.lines == [ReceiptLine("IC MILCH", "MILCH", 1, 100)]
+
+
+async def test_expanding_clever_keeps_a_households_existing_link(make_user: MakeUser) -> None:
+    anna = await Home.of(await make_user("Anna"))
+    await anna.send(command("link_receipt_text", text="IC CV MILCH", food_id=MILK))
+    pdf = text_pdf("BILLA AG", "IC CV Milch B 1.49", "Summe EUR 1.49")
+
+    [item] = (await anna.read_receipt(pdf)).json()["items"]
+    assert item["name"] == "CLEVER MILCH"
+    assert item["match"] == {"type": "known", "food_id": MILK, "variant": None}
 
 
 def test_a_text_pdf_uses_the_billa_till_layout() -> None:

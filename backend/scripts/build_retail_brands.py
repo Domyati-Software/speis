@@ -1,4 +1,4 @@
-"""Derive the compact German retail brand catalog (`retail_brands.tsv`) from scraped/OFF snapshots.
+"""Derive the retail brand catalog (`retail_brands.tsv`) from store and OFF snapshots.
 
 Run from the backend directory:
     uv run python scripts/build_retail_brands.py
@@ -25,7 +25,8 @@ from pathlib import Path
 
 from speis.barcodes.rules import OffFood, match_categories
 from speis.foods.catalog import load_catalog, match_category_tags
-from speis.foods.product_names import is_non_food_title, words
+from speis.foods.product_names import is_non_food_title
+from speis.foods.product_text import words
 
 BACKEND = Path(__file__).resolve().parents[1]
 FOODS = BACKEND / "src/speis/foods"
@@ -105,7 +106,7 @@ LEGAL_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Major German supermarket, organic, and dairy private labels spanning food aisles (incl. produce).
+# Supermarket, organic, and dairy labels spanning food aisles (including produce).
 STORE_BRANDS = (
     # REWE Group (REWE, Penny, Nahkauf)
     "REWE",
@@ -121,6 +122,22 @@ STORE_BRANDS = (
     "San Fabio",
     "Food for Future",
     "Butcher's",
+    # BILLA Austria (https://www.billa.at/sortiment-und-eigenmarken/eigenmarken)
+    "BILLA",
+    "BILLA Bio",
+    "BILLA Free",
+    "BILLA Genusswelt",
+    "BILLA immer gut",
+    "BILLA Simply Good",
+    "clever",
+    "Da komm ich her!",
+    "Hofstädter",
+    "Ja! Natürlich",
+    "Omis Schmankerl",
+    "Omis Schmankerl von BILLA",
+    "Simply Good",
+    "Vegavita",
+    "Wunderlinge",
     # Schwarz Group (Lidl, Kaufland)
     "Lidl",
     "Milbona",
@@ -167,6 +184,7 @@ STORE_BRANDS = (
     "Edeka Herzstücke",
     "Edeka Genussmomente",
     "Gut & Günstig",
+    "G&G",
     "Netto",
     "Netto MD",
     "BioBio",
@@ -382,7 +400,7 @@ def build_brand_table(
     for name in EXTRA_NONFOOD_BRANDS:
         entries.setdefault(words(name), (name, "non_food", "", ""))
 
-    store_roots = {"aldi", "lidl", "rewe", "edeka", "penny", "netto", "kaufland", "globus"}
+    store_roots = {"aldi", "billa", "lidl", "rewe", "edeka", "penny", "netto", "kaufland", "globus"}
     for key, evidence in brands.items():
         if key in entries or key in food_names or not store_roots.isdisjoint(key):
             continue

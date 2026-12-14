@@ -16,14 +16,15 @@ test("someone new names their household and picks when the reminder comes", asyn
   await page.getByRole("button", { name: "Haushalt erstellen" }).click();
 
   await expect(page.getByRole("img", { name: "Schritt 2 von 6" })).toBeVisible();
-  for (const title of [
-    "Ein Foto. Der ganze Einkauf drin.",
-    "Oder ganz ohne Kamera.",
-    "Kein Bon? Dauert trotzdem nur Sekunden.",
-  ]) {
+  for (const title of ["Ein Foto. Der ganze Einkauf drin.", "Oder ganz ohne Kamera."]) {
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(page.getByRole("img", { name: "BILLA" })).toBeVisible();
     await page.getByRole("button", { name: "Weiter" }).click();
   }
+  await expect(
+    page.getByRole("heading", { name: "Kein Bon? Dauert trotzdem nur Sekunden." }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Weiter" }).click();
 
   await expect(page.getByRole("img", { name: "Schritt 5 von 6" })).toBeVisible();
   await expect(

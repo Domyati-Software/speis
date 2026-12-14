@@ -135,8 +135,7 @@ def _line(name: str) -> ReceiptLine:
 
 
 def _print_line(name: str) -> ReceiptLine:
-    """A line named by its category is no product: it has no key, so the user picks the food
-    each time and no link remembers it."""
+    """A counter subtotal has no key because the products can change on each visit."""
     if category := _CATEGORY.fullmatch(name):
         return ReceiptLine(None, category["category"], 1)
     return _line(name)
