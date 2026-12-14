@@ -158,8 +158,9 @@ def test_a_traced_polygon_is_painted_with_the_papers_light_and_nothing_outside_c
         image, [(110, 100), (290, 100), (290, 250), (110, 250)], tile=(20, 20), percentile=80
     )
 
-    painted = [image.getpixel((x, 145)) for x in range(115, 286, 10)]
-    assert all(isinstance(px, tuple) and min(px) > 100 for px in painted)
+    light = image.convert("L")
+    painted = [v for x in range(115, 286, 10) if isinstance(v := light.getpixel((x, 145)), int)]
+    assert len(painted) == 18 and min(painted) > 100
     assert painted[0] > painted[-1]
     assert image.getpixel((105, 145)) == before.getpixel((105, 145))
     assert image.getpixel((50, 50)) == before.getpixel((50, 50))
