@@ -38,7 +38,7 @@ test("the receipt scanner outlines the receipt, and its corners can be moved bef
 
   // The drawn receipt is no store's, so the server reads it and says whose it reads.
   await expect(
-    page.getByText(/Speis findet auf diesem Foto keine Artikel.*Aldi, REWE, EDEKA und BILLA/),
+    page.getByText(/Speis findet auf diesem Foto keine Artikel.*Aldi, REWE, EDEKA, BILLA und SPAR/),
   ).toBeVisible({ timeout: 30_000 });
   expect(uploaded).toBe(1);
   await expect(scanner).toBeHidden();

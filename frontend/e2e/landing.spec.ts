@@ -61,3 +61,20 @@ test("the homepage lists BILLA for photos and PDFs only", async ({ page }) => {
   await expect(supported.getByRole("img", { name: "REWE" })).toBeVisible();
   await expect(billa).toHaveCount(0);
 });
+
+test("the homepage lists SPAR for photos only", async ({ page }) => {
+  await page.goto("/en");
+  const logo = (method: string, store: string) =>
+    page
+      .locator("details", { hasText: method })
+      .getByRole("img", { name: store, includeHidden: true });
+  const spar = logo("Photograph a receipt", "SPAR");
+  await expect(spar).toBeVisible();
+  await expect
+    .poll(() => spar.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  for (const method of ["Upload a PDF receipt", "Forward by email"]) {
+    await expect(logo(method, "REWE")).toHaveCount(1);
+    await expect(logo(method, "SPAR")).toHaveCount(0);
+  }
+});
