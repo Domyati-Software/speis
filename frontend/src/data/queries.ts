@@ -31,6 +31,7 @@ import type {
   WaitingReceipt,
 } from "../ui/model";
 import { useLanguage, useName } from "../ui/parts";
+import type { DeleteFoodCommand } from "./commands";
 import type { CategoryInfo } from "./map";
 import {
   toCategories,
@@ -338,6 +339,14 @@ export function useHistory(householdId: string, foodId: string) {
       ]);
       return toHistory(page.events, household);
     },
+  });
+}
+
+export function useDeleteFood(householdId: string) {
+  const { sync } = useSpeis();
+  return useMutation({
+    networkMode: "always",
+    mutationFn: (command: DeleteFoodCommand | "refresh") => sync.deleteFood(householdId, command),
   });
 }
 

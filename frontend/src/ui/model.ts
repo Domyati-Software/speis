@@ -96,6 +96,7 @@ export type FoodChoice = {
   minQuantity: number;
   /** The household made this food, so it may rename it. */
   custom: boolean;
+  catalogMatchId?: string | null;
   /** A dish the household cooked: a custom food among the leftovers. */
   homemade: boolean;
   /** Varieties the catalog suggests, such as the types of flour. Never chosen on their own. */

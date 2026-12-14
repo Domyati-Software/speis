@@ -26,6 +26,7 @@ from speis.foods.catalog import (
     Names,
     ShelfLife,
     active_catalog_keys,
+    catalog_match,
     catalog_shelf_life,
     food_icon,
     load_catalog,
@@ -74,6 +75,7 @@ class FoodOut(Struct):
     """The variety is what tells two of this food apart, as with spices: the add sheet asks."""
     pack_size: int | None
     """Set for a food counted by the piece: the pieces in the pack the household adds."""
+    catalog_match_id: UUID | None = None
 
 
 class FoodCatalog(Struct):
@@ -125,6 +127,7 @@ def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location])
         variants=food.variants,
         needs_variant=food.needs_variant,
         pack_size=pack_size(food, habit),
+        catalog_match_id=catalog_match(food.name_de) if food.key is None else None,
     )
 
 
