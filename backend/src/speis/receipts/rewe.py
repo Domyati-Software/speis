@@ -33,6 +33,7 @@ _COLUMN = re.compile(r"\S+(?: \S+)*")
 _JOINED = re.compile(r"(?P<line>.*\S)\s+EUR")
 _UID = re.compile(r"UID\b|Steuernu")
 _AMOUNT = re.compile(AMOUNT)
+_WEIGHT = re.compile(r"\d+[.,]\d+\s*kg\s*[x\u00d7]", re.IGNORECASE)
 # Signs that identify a REWE photo when the header and store name are painted out.
 _PAYMENT = re.compile(rf"\bGeg\.?\s+\S+.*?(?:\bEUR\b|{AMOUNT})")
 _REWE_PRICE = re.compile(rf"{AMOUNT}\s+[AB](?:\s*\*)?$")
@@ -69,6 +70,8 @@ def _pdf_item(line: str) -> tuple[str, str] | None:
 def _photo_item(line: str) -> tuple[str, str] | None:
     """No amount, so `bought` drops deposits and empties by name. A first column that is only
     `EUR` is the currency of the total, which OCR may put on a line of its own."""
+    if _WEIGHT.match(line):
+        return None
     column = _COLUMN.match(line)
     if column is None or _HEADER.fullmatch(column[0]) or not named(column[0]):
         return None

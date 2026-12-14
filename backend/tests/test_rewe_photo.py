@@ -5,6 +5,18 @@ from speis.receipts.rewe import parse_rewe_photo
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 
+@pytest.mark.parametrize(("head", "foot"), [("N A H K A U F", ""), ("Markt", "www.nahkauf.de")])
+def test_nahkauf_uses_rewes_layout_and_skips_weight_calculations(head: str, foot: str) -> None:
+    receipt = parse_receipt(
+        f"{head}\nSteuernummer 123  EUR\nBANANE  1,29 B\n1,000 kg x  1,29 EUR/kg\n"
+        f"APFEL  2,50 B\nSUMME  EUR  3,79\n{foot}",
+        PHOTO_PARSERS,
+    )
+
+    assert receipt.store == "nahkauf"
+    assert receipt.lines == [ReceiptLine("BANANE", "BANANE", 1), ReceiptLine("APFEL", "APFEL", 1)]
+
+
 def test_a_rewe_photo_ignores_prices_that_ocr_garbled() -> None:
     text = """
     RENE Michael Weisbrod oHG

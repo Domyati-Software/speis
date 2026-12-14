@@ -139,13 +139,19 @@ def test_the_screenshots_of_an_edeka_receipt_read_every_product_of_its_pdf() -> 
     assert screenshots == products("edeka-b-ebon")
 
 
+def headerless_store(receipt: Path) -> str:
+    # Nahkauf prints REWE's till layout. Only its name or website distinguishes the two.
+    store = receipt.name.split("-", 1)[0]
+    return "rewe" if store == "nahkauf" else store
+
+
 @pytest.mark.parametrize("receipt", PHOTO_TEXTS, ids=lambda receipt: receipt.name)
 def test_the_text_of_a_receipt_reads_without_its_header(receipt: Path) -> None:
     lines = (receipt / "receipt.txt").read_text().splitlines()
     eur = next(i for i, line in enumerate(lines) if line.strip() == "EUR")
     parsed = parse_receipt("\n".join(lines[eur + 1 :]), PHOTO_PARSERS)
 
-    assert parsed.store == receipt.name.split("-", 1)[0]
+    assert parsed.store == headerless_store(receipt)
     assert msgspec.to_builtins({"rows": _rows(parsed.lines), "missing": parsed.missing}) == (
         expected(receipt)
     )
@@ -163,7 +169,7 @@ async def test_a_photo_of_a_receipt_reads_with_its_header_painted_out(
 
     assert response.status_code == 200, response.text
     answer = response.json()
-    assert answer["store"] == receipt.name.split("-", 1)[0]
+    assert answer["store"] == headerless_store(receipt)
     assert answer["missing"] == want["missing"]
     if answer["store"] == "aldi":
         assert [(item["text"], item["units"]) for item in answer["items"]] == [

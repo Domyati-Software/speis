@@ -28,7 +28,9 @@ CORPUS = Path(__file__).parents[1] / "tests" / "receipts" / "corpus"
 # Lidl's `Lidl Plus Rabatt`. SPAR only where it ends the line, as its own label starts an item:
 # `SPAR BIO-KAISERSEMM.`.
 STORE = re.compile(
-    r"ALDI|S[UÜ]D\b|REWE|EDEKA|E.?CENTER|PATSCHULL|KAUFLAND|K-?U-?N-?D-?E-?N|L[i1l]DL|\bSPAR$", re.I
+    r"ALDI|S[UÜ]D\b|REWE|N *A *H *K *A *U *F|EDEKA|E.?CENTER|PATSCHULL"
+    r"|KAUFLAND|K-?U-?N-?D-?E-?N|L[i1l]DL|\bSPAR$",
+    re.I,
 )
 
 
