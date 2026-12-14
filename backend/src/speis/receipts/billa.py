@@ -47,7 +47,7 @@ def parse_billa(text: str, *, photo: bool = False) -> ParsedReceipt:
         raise NotAReceipt
 
     items: list[ReceiptLine] = []
-    count = 1
+    next_count = 1
     taxed = 0
     read = 0
     start = header + 1 if header is not None else 0
@@ -56,22 +56,21 @@ def parse_billa(text: str, *, photo: bool = False) -> ParsedReceipt:
             total = subtotal
             break
         if quantity := _COUNT.fullmatch(line):
-            count = units(int(quantity[1]))
+            next_count = units(int(quantity[1]))
             continue
         match = _ITEM.fullmatch(line)
-        qty, count = count, 1
+        count, next_count = next_count, 1
         if not match or not named(match["name"]):
             continue
         name = receipt_text(match["name"])
-        amount = match["amount"].replace(".", ",")
-        if " " in amount:
-            if not photo:
-                continue
-            amount = amount.replace(" ", ",")
-        if name.endswith("NACHLASS"):
-            read -= abs(cents(amount))
+        if not photo and " " in match["amount"]:
             continue
-        read += cents(amount)
+        amount = match["amount"].replace(".", ",").replace(" ", ",")
+        price = cents(amount)
+        if name.endswith("NACHLASS"):
+            read -= abs(price)
+            continue
+        read += price
         if match["tax"]:
             taxed += 1
         if amount.startswith("-"):
@@ -80,11 +79,11 @@ def parse_billa(text: str, *, photo: bool = False) -> ParsedReceipt:
                     del items[i]
                     break
         elif (
-            bought(name, amount)
+            price
+            and bought(name, amount)
             and not name.startswith(("EINWEGPFAND", "NIMM MEHR", "PREISKORREKTUR"))
-            and cents(amount)
         ):
-            items.append(ReceiptLine(name, name, qty, unit_cents(amount, qty)))
+            items.append(ReceiptLine(name, name, count, unit_cents(amount, count)))
     if not items or (header is None and (taxed < 2 or "." not in total[1])):
         raise NotAReceipt
     short = cents(total[1].replace(".", ",")) - read
