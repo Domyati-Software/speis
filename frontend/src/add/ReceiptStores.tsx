@@ -8,8 +8,8 @@ export const STORES = [
   { key: "rewe", name: "REWE", pdf: true, photo: true, byEmail: true },
   { key: "nahkauf", name: "Nahkauf", pdf: true, photo: false, byEmail: true },
   { key: "edeka", name: "EDEKA", pdf: true, photo: true, byEmail: true },
-  { key: "wolt", name: "Wolt Market", pdf: true, photo: false, byEmail: true },
   { key: "billa", name: "BILLA", pdf: true, photo: true, byEmail: false },
+  { key: "wolt", name: "Wolt Market", pdf: true, photo: false, byEmail: true },
 ] as const;
 
 export type Store = (typeof STORES)[number];
