@@ -1,5 +1,5 @@
 """REWE receipt rules, for the text of an eBon PDF and of a photo, and for Nahkauf, whose tills
-print REWE's eBon. Pure: no database, no network."""
+print REWE's receipts. Pure: no database, no network."""
 
 import re
 from collections.abc import Callable
@@ -28,10 +28,10 @@ _ITEM = re.compile(rf"(?P<text>.*\S)\s+(?P<amount>{AMOUNT})\s+[A-Z](?:\s+\*)?")
 # The first column of a photo's line: the text up to the first gap between boxes.
 _COLUMN = re.compile(r"\S+(?: \S+)*")
 # OCR puts words of about one height on one line. The `EUR` over the prices stands between the
-# `UID Nr.` line, the last of the store's head, and the first item, so on a flat photo it can
-# join either.
+# last line of the store's head, REWE's `UID Nr.` or Nahkauf's `Steuernummer`, and the first
+# item, so on a flat photo it can join either.
 _JOINED = re.compile(r"(?P<line>.*\S)\s+EUR")
-_UID = re.compile(r"UID\b")
+_UID = re.compile(r"UID\b|Steuernu")
 _AMOUNT = re.compile(AMOUNT)
 # Signs that identify a REWE photo when the header and store name are painted out.
 _PAYMENT = re.compile(rf"\bGeg\.?\s+\S+.*?(?:\bEUR\b|{AMOUNT})")
@@ -100,6 +100,7 @@ _PHOTO = _Rules(
     total=re.compile(r"SUMME\b.*"),
     item=_photo_item,
 )
+_NAHKAUF_PHOTO = re.compile(rf"{_NAHKAUF.store.pattern}|nahkauf\.de", re.IGNORECASE)
 
 
 def parse_rewe(text: str) -> ParsedReceipt:
@@ -121,6 +122,17 @@ def parse_rewe_photo(text: str) -> ParsedReceipt:
         return _parse(text, _PHOTO)
     except NotAReceipt:
         return _parse_photo_without_name(text)
+
+
+def parse_nahkauf_photo(text: str) -> ParsedReceipt:
+    """The items of a photo of a Nahkauf receipt: REWE's till layout under Nahkauf's name, or
+    its website under the total. OCR may lose the `EUR` header, so the items start after it or
+    after the `Steuernummer` line."""
+    text = _header_apart(text)
+    if not _NAHKAUF_PHOTO.search(text):
+        raise NotAReceipt
+    items, _ = _photo_body(stripped(text))
+    return ParsedReceipt(items)
 
 
 def _header_apart(text: str) -> str:
@@ -171,17 +183,9 @@ def _parse_photo_without_name(text: str) -> ParsedReceipt:
     `UID` line, or from the top, up to the total. Other stores print `SUMME` too, so it takes a
     sign of REWE's till under the items and refuses a line that names another store."""
     lines = stripped(text)
-    end = next((i for i, line in enumerate(lines) if _PHOTO.total.fullmatch(line)), None)
-    if end is None:
-        raise NotAReceipt
-    start = next((i for i, line in enumerate(lines[:end]) if _HEADER.fullmatch(line)), None)
-    if start is None:
-        start = max((i for i, line in enumerate(lines[:end]) if _UID.match(line)), default=-1)
-    body_lines = lines[start + 1 : end]
-    items = _items_of(body_lines, _PHOTO)
+    items, (body_lines, end) = _photo_body(lines)
     if (
-        not items
-        or INVOICE.search(text)
+        INVOICE.search(text)
         or _POSTEN.search(text)
         or any(_OTHER_STORE.search(line) for line in lines if not _AMOUNT.search(line))
     ):
@@ -199,6 +203,22 @@ def _parse_photo_without_name(text: str) -> ParsedReceipt:
     if not (has_payment or has_stk or has_taxed_total):
         raise NotAReceipt
     return ParsedReceipt(items)
+
+
+def _photo_body(lines: list[str]) -> tuple[list[ReceiptLine], tuple[list[str], int]]:
+    """The items of a photo after the `EUR` header, or the last head line, or from the top, up to
+    the total; with the lines they stand on and the total's index."""
+    end = next((i for i, line in enumerate(lines) if _PHOTO.total.fullmatch(line)), None)
+    if end is None:
+        raise NotAReceipt
+    start = next((i for i, line in enumerate(lines[:end]) if _HEADER.fullmatch(line)), None)
+    if start is None:
+        start = max((i for i, line in enumerate(lines[:end]) if _UID.match(line)), default=-1)
+    body_lines = lines[start + 1 : end]
+    items = _items_of(body_lines, _PHOTO)
+    if not items:
+        raise NotAReceipt
+    return items, (body_lines, end)
 
 
 def _parse(text: str, rules: _Rules) -> ParsedReceipt:
