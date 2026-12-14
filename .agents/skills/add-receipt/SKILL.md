@@ -39,20 +39,27 @@ The repository is public. Never copy an unredacted photo or raw PDF into the wor
 
 ### Photos and screenshots
 
-Run the structure-preserving redaction script from `backend/` on each image to a temporary path outside the repo:
+From `backend/`, set `original` to the absolute source path. Keep drafts, masks and OCR output in a private directory outside the repo. Use a fresh output name for each image.
 
 ```sh
-uv run python scripts/redact_receipt.py <input-image> /tmp/redacted-1.jpg
+work=$(mktemp -d /tmp/speis-receipt.XXXXXXXX)
+candidate="$work/redacted-1.jpg"
+uv run python scripts/redact_receipt.py "$original" "$candidate"
 ```
 
-The script strips EXIF and GPS metadata, preserves the ICC colour profile that `frontend/src/scanner/findReceipt.ts` relies on, and fills only the receipt paper interior below the total line (keeping one safe structural line directly below the total when present, such as Aldi's `<N> Artikel` or REWE's `Geg. Mastercard EUR ...`) plus personal or payment boxes using the local paper colour. The background and outer paper edges stay intact.
+The script strips EXIF/GPS, keeps the ICC colour profile and estimates the paper interior below the total. Keep the items, quantities, prices, total and any safe structural line directly below it, such as Aldi's `<N> Artikel` or REWE's `Geg. Mastercard EUR ...`. Check the cut yourself. OCR can miss a total or a fragment of a signature.
 
-Inspect every redacted output image directly before adding it to the corpus:
+Adjust the cut with `--after <regex>` or `--cut-fraction <0-1>`. Cover individual identifiers with `--blank-text <regex>` or repeated `--blank-box x0,y0,x1,y1`. **`--skip-below-total` disables both the automatic footer fill and its OCR check.** Supply the entire replacement mask yourself. For shadows, curved edges, fingers or a footer cut off by the frame, use the [traced paper fill](references/photo-redaction.md) if the automatic fill spills, leaves ink or changes the scan.
 
-1. Confirm zero sensitive data remains, including card numbers, PAN, IBAN, terminal IDs, VU numbers, TSE signatures, barcodes, QR codes, loyalty or Payback numbers, customer names, order IDs, and personal notes.
-2. Confirm the redaction never extends over any border of the receipt — all physical paper edges and the surrounding background must remain untouched, with no full-width solid bar cutting across the background.
-3. Verify that redaction does not affect the frontend border detection algorithm (`frontend/src/scanner/findReceipt.ts`): run it on both the original image and the redacted image and confirm before and after deliver the same receipt borders.
-4. If anything sensitive survives, redaction crosses a paper edge, or border detection shifts, rerun with `--skip-below-total`, `--after <regex>`, `--cut-fraction <0-1>`, `--blank-text <regex>`, or `--blank-box x0,y0,x1,y1` and inspect and re-verify again.
+Set `candidate` to the file you intend to add. Verify **every saved output** before copying it into the corpus. Repeat after any edit or re-encode.
+
+1. Inspect at full resolution, including the header, margins, fingers and last pixel row. Reject any remaining sensitive data, including card numbers, PAN, IBAN, terminal IDs, VU numbers, TSE signatures, barcodes, QR codes, loyalty or Payback numbers, customer names, order IDs and personal notes. Check metadata and [rerun OCR on the saved bytes](references/photo-redaction.md#check-the-saved-file). OCR can miss visible fragments and codes.
+2. Compare with the original. Preserve the whole frame, every physical paper edge and the surrounding background. Reject any spill, crop or full-width bar.
+3. For paper photos, run the app's `openPhoto` and `look` (`findReceipt`) on both files from `frontend/` with the same scanner version.
+   ```sh
+   node ../.agents/skills/add-receipt/scripts/compare-borders.mjs "$original" "$candidate" "$work/borders-1.png"
+   ```
+   Inspect the overlay on the redacted photo. Solid magenta shows the original outline and dashed cyan shows the redacted outline. Both must follow the same borders and retain every purchase line. The helper prints the corners and flags missing detections or a changed detection method. It cannot judge clipping. If redaction moves a border, revise the mask. If the original already clips a row, fix the scanner and rerun both.
 
 ### PDFs
 
@@ -89,7 +96,7 @@ Work on a fresh git branch or worktree off `main`.
 From `backend/`, add the redacted files (or source PDF) to `backend/tests/receipts/corpus/<store>-<name>/`:
 
 ```sh
-uv run python scripts/add_receipt.py <store>-<name> /tmp/redacted-1.jpg
+uv run python scripts/add_receipt.py <store>-<name> "$candidate"
 ```
 
 1. Read `backend/tests/receipts/corpus/<store>-<name>/expected.json` and check every row (`text`, `name`, `units`) and `missing` against your ground truth from step 2.
