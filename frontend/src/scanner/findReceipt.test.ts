@@ -260,6 +260,20 @@ describe("findReceipt", () => {
     expectCornersNear(quadOf(found), ANGLED, 12);
   });
 
+  it("keeps the corners of a sheet seen steeply from its near end", () => {
+    // Its outline covers about 72% of its enclosing rectangle, just above a shadow's wedge.
+    const steep: Quad = [
+      { x: 85, y: 40 },
+      { x: 160, y: 40 },
+      { x: 205, y: 320 },
+      { x: 35, y: 320 },
+    ];
+    const found = findReceipt(photo({ sheet: steep, paper: WHITE, table: DARK_TABLE }));
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), steep, 12);
+  });
+
   it("keeps the first letters of rows under a diagonal shadow", () => {
     const sheet: Quad = [
       { x: 80, y: 40 },
