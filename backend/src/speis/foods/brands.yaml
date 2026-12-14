@@ -696,6 +696,20 @@ Thomy:
     remoulade: [Remoulade]
     mustard: [Senf]
 
+Max's World:
+  category: petfood
+  products:
+    dog_treats: [Snack, Snacks, Hundesnack, Kauknochen, Kauwürstchen, Dentalstöckchen, Filets, Filet, Streifen]
+    dog_wet_food: [Pastete, Festtagspastete]
+    dog_dry_food: [Kroketten]
+
+Mila's World:
+  category: petfood
+  products:
+    cat_treats: [Snack, Katzensticks, Sticks]
+    cat_wet_food: [Pastete, Festtagspastete, Mousse, Häppchen]
+    cat_dry_food: [Kroketten, Knusperkroketten]
+
 Whiskas:
   category: petfood
   products:

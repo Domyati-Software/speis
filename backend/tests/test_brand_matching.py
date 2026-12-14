@@ -199,6 +199,23 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("PFEFFERMINZTEE", "peppermint_tea"),
         ("JA! MARKENBUTTER", "butter"),
         ("JA DOPPELKEKS", "biscuits"),
+        ("Bio Organic Speisezwiebeln", "onions"),
+        ("Bio Organic Knoblauch", "garlic"),
+        ("MAX'S WORLD Kauknochen Rinderhaut", "dog_treats"),
+        ("MAX'S WORLD Kroketten", "dog_dry_food"),
+        ("MILA'S WORLD Häppchen in Sauce", "cat_wet_food"),
+        ("MILA'S WORLD Katzensticks", "cat_treats"),
+        # From the stores' own product listings.
+        ("Wasa Vollkorn", "crispbread"),
+        ("Funny-frisch Chipsfrisch Ungarisch", "crisps"),
+        ("Havana Club Especial", "rum"),
+        ("Tanqueray Dry Gin", "gin"),
+        ("Vita Cola 1,5l", "cola"),
+        # A store's few titles of a brand do not undo its default.
+        ("CORNY Schoko", "cereal_bars"),
+        ("De Beukelaer Prinzenrolle", "biscuits"),
+        ("Delverde Fusilli", "pasta"),
+        ("McCain Pommes Frites", "fries"),
     ],
 )
 def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
@@ -282,6 +299,8 @@ def test_brand_identity_and_single_category_fallbacks(
         "ZooRoyal Lachs",
         "Tafelkerzen Orange",
         "Taschenlampe LED",
+        "TIEFKÜHLTASCHE",
+        "Perm. Tragetasche",
     ],
 )
 def test_non_food_brands_and_housewares_are_never_matched_as_food(name: str) -> None:
@@ -305,6 +324,8 @@ def test_non_food_brands_and_housewares_are_never_matched_as_food(name: str) -> 
         "Berchtesgadener Land Multipack",
         "K-CLASSIC Multipack",
         "Jausensackerl Papier",
+        # Lidl's tea label: a flavour is no fruit.
+        "Lord Nelson Pfirsich",
         "1. FC Köln",
     ],
 )
@@ -341,6 +362,16 @@ def test_kaufland_till_prefixes() -> None:
         ("rewe", "Milchreis Naturelle", "rice_pudding"),
         ("rewe", "Kartoffel Gnocc. 500g", "gnocchi"),
         ("aldi", "Bio Schweinebratw. 300 g", "bratwurst"),
+        ("lidl", "ALPENVOLL.SALZCASHEW", "chocolate"),
+        ("lidl", "CASHEWKERNE", "cashews"),
+        ("lidl", "WEISSE SCHOKOL COOKIE", "chocolate"),
+        ("lidl", "ITAL.WURSTSP. CACCIA", "salami"),
+        ("lidl", "RITTER HONIG-SALZ-MA", "chocolate"),
+        ("edeka", "RITTER VOLL-NUSS", "chocolate"),
+        ("rewe", "RITTER SP.HALBBITTER", "chocolate"),
+        ("rewe", "RITTER PILS", "beer"),
+        ("lidl", "SÜSSSTOFF LAKTOSEFREI", "sweetener"),
+        ("other", "SUPPENMAULTASCHEN", "maultaschen"),
     ],
 )
 def test_till_terms_preserve_the_product(store: str, name: str, food: str) -> None:

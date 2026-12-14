@@ -41,9 +41,11 @@ _STORE_EXPANSIONS = {
 
 # Expand till terms for matching only. The printed name and household key stay intact.
 _TILL_WORDS = {
+    "alpenvoll": "Alpenvollmilchschokolade",
     "bratw": "Bratwurst",
     "broet": "Brötchen",
     "bruzz1kracher": "Bruzzlkracher",
+    "caccia": "Cacciatore",
     "edelsal": "Edelsalami",
     "flammkuchenb": "Flammkuchenboden",
     "gnocc": "Gnocchi",
@@ -60,9 +62,11 @@ _TILL_WORDS = {
     "raeucher1": "Räucherlachs",
     "raeucherl": "Räucherlachs",
     "sandw": "Sandwichbrot",
+    "schokol": "Schokolade",
     "schweinebratw": "Schweinebratwurst",
     "stufu": "Studentenfutter",
     "traub": "Trauben",
+    "wurstsp": "Wurstspezialität",
 }
 
 _TILL_PHRASES = {
@@ -70,6 +74,8 @@ _TILL_PHRASES = {
     r"galbani[. ]+ger": "Galbani Reibekäse",
     r"maxi[. ]+mix[. ]+kalender": "Kinder Maxi Mix",
     r"prot[. ]+pulver": "Proteinpulver",
+    # Tills shorten Ritter Sport to `RITTER`. Ritter Pils is a beer.
+    r"^ritter(?:[ .]+sp\b)?(?![ .-]*(?:sport|pils|bier))": "Ritter Sport",
     r"schmelzk[. ]+scheib": "Schmelzkäsescheiben",
     r"ser[. ]+schink": "Serrano Schinken",
     r"spian[. ]+picc": "Spianata Piccante",

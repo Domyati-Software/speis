@@ -24,8 +24,11 @@ from speis.receipts.lines import NotAReceipt
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 CORPUS = Path(__file__).parents[1] / "tests" / "receipts" / "corpus"
-# A word that names the store, wherever it stands: the footer's `ALDI SÜD`, `K-U-N-D-E-N-B-E-L-E-G`.
-STORE = re.compile(r"ALDI|S[UÜ]D\b|REWE|EDEKA|E.?CENTER|PATSCHULL|KAUFLAND|K-?U-?N-?D-?E-?N", re.I)
+# A word that names the store, wherever it stands: the footer's `ALDI SÜD`, `K-U-N-D-E-N-B-E-L-E-G`,
+# Lidl's `Lidl Plus Rabatt`.
+STORE = re.compile(
+    r"ALDI|S[UÜ]D\b|REWE|EDEKA|E.?CENTER|PATSCHULL|KAUFLAND|K-?U-?N-?D-?E-?N|L[i1l]DL", re.I
+)
 
 
 def blanked_pages(receipt: Path) -> list[bytes]:

@@ -4,6 +4,7 @@ import type { Language } from "../ui/model";
 /** In display order. Each key names a backend parser and a logo in public/stores. */
 export const STORES = [
   { key: "aldi", name: "Aldi", pdf: false, photo: true, byEmail: false },
+  { key: "lidl", name: "Lidl", pdf: false, photo: true, byEmail: false },
   { key: "kaufland", name: "Kaufland", pdf: true, photo: false, byEmail: false },
   { key: "rewe", name: "REWE", pdf: true, photo: true, byEmail: true },
   { key: "nahkauf", name: "Nahkauf", pdf: true, photo: false, byEmail: true },
