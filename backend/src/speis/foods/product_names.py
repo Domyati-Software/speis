@@ -15,7 +15,7 @@ import msgspec
 from speis.domain import Category, normalize_variant
 from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.foods.product_text import clean_name, clean_words, fold, raw_tokens, words
-from speis.foods.till import expand_till_name, without_till_prefix
+from speis.foods.till import expand_till_name, till_of, without_till_prefix
 
 BrandKind = Literal[
     "non_food",
@@ -648,7 +648,8 @@ def barcode_brand_kind(full_name: str, name: str, brands: str | None) -> str | N
 
 def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
     """Return search hints for a receipt line, or skip search for a non-food product."""
-    name = expand_till_name(name, store)
+    till = till_of(store)
+    name = expand_till_name(name, till)
     if is_non_food_product(name):
         return None
 
@@ -656,7 +657,7 @@ def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
     if (food := _names().get(tokens)) is not None:
         return ProductMatch(food)
 
-    if stripped := without_till_prefix(name, store):
+    if stripped := without_till_prefix(name, till):
         matched = _token_match(clean_words(stripped), clean_name(stripped), allow_flavors=True)
         if matched.preferred is not None or matched.suggested_category is not None:
             return matched

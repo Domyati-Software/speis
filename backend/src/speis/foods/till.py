@@ -22,6 +22,16 @@ COUNTER_FOODS = {
     ("edeka", "BELEG WURST/SCHINKEN"): "deli_meat",
 }
 
+# A store whose till prints another store's labels: Nahkauf is a REWE franchise and sells REWE's
+# goods under REWE's till names.
+_TILLS = {"nahkauf": "rewe"}
+
+
+def till_of(store: str) -> str:
+    """The store whose till labels `store` prints: `rewe` for Nahkauf, else the store itself."""
+    return _TILLS.get(store, store)
+
+
 # These names identify a product only at the given store, with no other qualifiers.
 _STORE_PRODUCTS = {
     "kaufland": {("protein", "scheiben"): "Protein Käsescheiben"},
@@ -91,9 +101,6 @@ def expand_till_name(name: str, store: str) -> str:
     """Apply store-specific readings before the common grocery abbreviations."""
     if store == "billa":
         name = billa_product_name(name)
-    # Nahkauf sells REWE products under the same till labels.
-    if store == "nahkauf":
-        store = "rewe"
     products = _STORE_PRODUCTS.get(store)
     if products and (product := products.get(clean_words(name))):
         return product

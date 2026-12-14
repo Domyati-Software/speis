@@ -15,6 +15,7 @@ import pytest
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 
 from scripts.blank_header import blanked_pages
+from speis.foods.till import till_of
 from speis.receipts.photo import OCR_THREADS
 from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, UPLOAD_PARSERS, parse_receipt
 from tests.conftest import MakeUser
@@ -148,9 +149,9 @@ def test_the_screenshots_of_an_edeka_receipt_read_every_product_of_its_pdf() -> 
 
 
 def headerless_store(receipt: Path) -> str:
-    # Nahkauf prints REWE's till layout. Only its name or website distinguishes the two.
-    store = receipt.name.split("-", 1)[0]
-    return "rewe" if store == "nahkauf" else store
+    """The store a receipt reads as without its name: its till's, as only the name tells Nahkauf
+    from REWE."""
+    return till_of(receipt.name.split("-", 1)[0])
 
 
 @pytest.mark.parametrize("receipt", PHOTO_TEXTS, ids=lambda receipt: receipt.name)
