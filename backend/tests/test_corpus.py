@@ -118,6 +118,14 @@ async def test_the_images_of_a_receipt_read_as_expected(anna: Home, receipt: Pat
     assert {"rows": rows, "missing": answer["missing"]} == expected(receipt)
 
 
+def unspaced(rows: list[dict[str, Any]]) -> list[tuple[str | None, str, int]]:
+    """Each row's text, name and units, without spaces: OCR spaces a name its own way."""
+    return [
+        (row["text"] and row["text"].replace(" ", ""), row["name"].replace(" ", ""), row["units"])
+        for row in rows
+    ]
+
+
 def products(receipt: str) -> list[tuple[str, int]]:
     """The rows with a key, each name without spaces: OCR spaces a name its own way, such as
     `W. SUESS SCHOKO` for the eBon's `W.SUESS SCHOKO`."""
@@ -176,5 +184,5 @@ async def test_a_photo_of_a_receipt_reads_with_its_header_painted_out(
             (row["text"], row["units"]) for row in want["rows"]
         ]
     else:
-        rows = [{key: item[key] for key in ("text", "name", "units")} for item in answer["items"]]
-        assert rows == want["rows"]
+        # Painting the header out moves OCR's boxes, so a name may read with other spaces.
+        assert unspaced(answer["items"]) == unspaced(want["rows"])
