@@ -82,7 +82,7 @@ _TILL_PHRASES = {
     r"ser[. ]+schink": "Serrano Schinken",
     r"spian[. ]+picc": "Spianata Piccante",
     # Oil or brine indicates a can. OCR can read the O of OEL as D.
-    rf"{_TUNA_FILLET}(?=[. ]+(?:saft|sb-öl|(?:in )?(?:öl|[od]el))\b)": "Thunfisch",
+    rf"{_TUNA_FILLET}(?=[. ]+(?:saft|(?:sb-|in )?(?:öl|[od]el))\b)": "Thunfisch",
     _TUNA_FILLET: "Thunfischfilet",
 }
 

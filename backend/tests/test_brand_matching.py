@@ -360,6 +360,7 @@ def test_kaufland_till_prefixes() -> None:
         ("nahkauf", "JAI BASMATI REIS", "rice"),
         ("nahkauf", "THUNFISCHFI.DEL", "tuna_can"),
         ("rewe", "THUNFISCHFI. ÖL", "tuna_can"),
+        ("rewe", "THUNFISCHFI. SB-OEL", "tuna_can"),
         ("nahkauf", "THUNFISCHFI.", "tuna_can"),
         ("rewe", "THUNFISCHFI. TK", "fish_fillet"),
         ("nahkauf", "THUNFISCHFI. FRISCH", "fish_fillet"),
