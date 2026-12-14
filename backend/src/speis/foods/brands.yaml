@@ -73,6 +73,9 @@ Gerolsteiner:
 Selters:
   default: water
 
+Urquelle Still:
+  default: water
+
 Volvic:
   default: water
   products:

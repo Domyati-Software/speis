@@ -1,0 +1,11 @@
+{
+  "rows": [
+    {"text": "IC COCA-COLA FLASCHE", "name": "IC COCA-COLA FLASCHE", "units": 1},
+    {"text": "IC CV EISCAFÉ CAPPUC.", "name": "IC CV EISCAFÉ CAPPUC.", "units": 2},
+    {"text": "JAUSENSACKERL XTRA", "name": "JAUSENSACKERL XTRA", "units": 1},
+    {"text": "SONNENBW./BEINSCHI", "name": "SONNENBW./BEINSCHI", "units": 1},
+    {"text": "IC CV URQUELLE STILL 1,5L", "name": "IC CV URQUELLE STILL 1,5L", "units": 1},
+    {"text": "IC INNOCENT SMOOTHIE", "name": "IC INNOCENT SMOOTHIE", "units": 1}
+  ],
+  "missing": null
+}

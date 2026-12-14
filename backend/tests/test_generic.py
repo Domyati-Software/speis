@@ -95,6 +95,34 @@ def test_a_count_line_belongs_to_the_item_whose_amount_it_gives() -> None:
     ]
 
 
+def test_a_separate_tax_column_can_precede_the_amount() -> None:
+    text = (
+        "Vitamin C  B  1.65\nNachlass  -1.65\nPfand  D  0.25\n"
+        "2x0.95\nKaffee  C  1.90\nSumme EUR 2.15"
+    )
+    assert [(line.name, line.units) for line in parse_generic(text).lines] == [
+        ("VITAMIN C", 1),
+        ("KAFFEE", 2),
+    ]
+
+
+def test_a_tax_column_does_not_remove_letters_within_product_names() -> None:
+    text = (
+        "Milch  B  1.00\nVitamin C  2.00\nBrot  C  3.00\nMineralwasser 1,5L C  0.45\nSumme EUR 6.45"
+    )
+    assert [line.name for line in parse_generic(text).lines] == [
+        "MILCH",
+        "VITAMIN C",
+        "BROT",
+        "MINERALWASSER 1,5L",
+    ]
+
+
+def test_one_isolated_letter_does_not_make_a_tax_column() -> None:
+    text = "Vitamin  C  1.00\nWasser  1.50\nSumme EUR 2.50"
+    assert [line.name for line in parse_generic(text).lines] == ["VITAMIN C", "WASSER"]
+
+
 def test_prices_with_a_currency_prefix_and_a_signed_void_read() -> None:
     text = "Milch 2 x €1,19 €2,38 A\nButter €2.29 A\nKekse €0,99\nKekse -€0,99\nSUMME €4,67"
 

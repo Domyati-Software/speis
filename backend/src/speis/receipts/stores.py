@@ -3,6 +3,7 @@
 from collections.abc import Callable, Mapping
 
 from speis.receipts.aldi import parse_aldi
+from speis.receipts.billa import parse_billa, parse_billa_photo
 from speis.receipts.edeka import parse_edeka_photo, parse_edeka_print
 from speis.receipts.generic import parse_generic
 from speis.receipts.kaufland import parse_kaufland
@@ -22,6 +23,7 @@ PARSERS: Parsers = {
     "rewe": parse_rewe,
     "edeka": parse_edeka_print,
     "wolt": parse_wolt,
+    "billa": parse_billa,
 }
 # A receipt the user uploads may be from any store: after every store's own rules, the rules
 # for a store without any read it as `other`. They take an exact sum of the amounts, so a photo
@@ -33,6 +35,7 @@ PHOTO_PARSERS: Parsers = {
     "aldi": parse_aldi,
     "rewe": parse_rewe_photo,
     "edeka": parse_edeka_photo,
+    "billa": parse_billa_photo,
     OTHER: parse_generic,
 }
 # The names people know the stores by, as `RECEIPT_STORES` in the frontend shows them.
@@ -43,6 +46,7 @@ STORE_NAMES: Mapping[str, str] = {
     "edeka": "EDEKA",
     "wolt": "Wolt Market",
     "aldi": "Aldi",
+    "billa": "BILLA",
 }
 
 

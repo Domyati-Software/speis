@@ -6,15 +6,14 @@ export type Store = { name: string; logo?: string };
 
 type ReceiptStore = Store &
   (
-    | { key: "kaufland"; byEmail: false }
+    | { key: "kaufland" | "billa"; byEmail: false }
     | { key: "rewe" | "nahkauf" | "edeka" | "wolt"; byEmail: true }
   );
 
 /**
  * The stores whose PDF receipts the backend parses, keyed like `PARSERS` in `receipts/stores.py`.
  * A store without a logo shows its name. `byEmail`: the store mails the eBon, so it can be
- * forwarded to the household's receipt address. Kaufland keeps it in its app. Wolt counts only
- * for Wolt Market orders: the backend drops a restaurant's receipt.
+ * forwarded to the household's receipt address. Wolt counts only for Wolt Market orders.
  */
 export const RECEIPT_STORES: readonly ReceiptStore[] = [
   { key: "kaufland", name: "Kaufland", logo: "/stores/kaufland.svg", byEmail: false },
@@ -22,13 +21,14 @@ export const RECEIPT_STORES: readonly ReceiptStore[] = [
   { key: "nahkauf", name: "Nahkauf", logo: "/stores/nahkauf.svg", byEmail: true },
   { key: "edeka", name: "EDEKA", logo: "/stores/edeka.svg", byEmail: true },
   { key: "wolt", name: "Wolt Market", logo: "/stores/wolt.svg", byEmail: true },
+  { key: "billa", name: "BILLA", byEmail: false },
 ];
 
 /** The stores whose receipts the backend reads from a photo or screenshots, in `PHOTO_PARSERS`
  * order. Aldi is read only from a photo. */
 export const PHOTO_STORES: readonly (Store & { key: string })[] = [
   { key: "aldi", name: "Aldi", logo: "/stores/aldi.svg" },
-  ...["rewe", "edeka"].map(
+  ...["rewe", "edeka", "billa"].map(
     (key) => RECEIPT_STORES.find((store) => store.key === key) as ReceiptStore,
   ),
 ];
