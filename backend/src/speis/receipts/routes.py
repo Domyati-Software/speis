@@ -24,6 +24,7 @@ from speis.db.models import ReceiptAlias, WaitingReceipt
 from speis.foods.catalog import built_in_food_id
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
+from speis.foods.till import COUNTER_FOODS
 from speis.receipts.lines import AmountMissing, ItemsMissing, NotAReceipt, ParsedReceipt
 from speis.receipts.pdf import NotAPdf, pdf_text
 from speis.receipts.photo import NotAnImage, TooLarge, photo_text
@@ -270,16 +271,9 @@ def parse_text(text: str, parsers: Parsers) -> StoreReceipt:
     return parsed
 
 
-_COUNTER_FOODS = {
-    "BELEG FRISCHFLEISCH + GEFLÜGEL": built_in_food_id("fresh_meat"),
-    "BELEG WURST/SCHINKEN": built_in_food_id("deli_meat"),
-}
-
-
-def _counter_match(name: str) -> Suggested | Unknown:
-    # A department subtotal can cover several products. Never infer a specific cut.
-    if food_id := _COUNTER_FOODS.get(name):
-        return Suggested([food_id], product=None)
+def _counter_match(store: str, name: str) -> Suggested | Unknown:
+    if key := COUNTER_FOODS.get((store, name)):
+        return Suggested([built_in_food_id(key)], product=None)
     return Unknown(product=None)
 
 
@@ -337,7 +331,7 @@ async def match_receipt(
                 text=line.text,
                 name=line.name,
                 units=line.units,
-                match=_counter_match(line.name) if line.text is None else matches[line.text],
+                match=_counter_match(store, line.name) if line.text is None else matches[line.text],
                 unit_price_cents=line.unit_price_cents,
             )
             for line in parsed.lines

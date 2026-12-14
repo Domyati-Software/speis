@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import csv
 import re
-import unicodedata
 from functools import cache
 from itertools import pairwise
 from pathlib import Path
@@ -15,25 +14,8 @@ import msgspec
 
 from speis.domain import Category, normalize_variant
 from speis.foods.catalog import built_in_food_id, load_catalog
-
-_UMLAUTS = str.maketrans(
-    {
-        "ä": "ae",
-        "ö": "oe",
-        "ü": "ue",
-        "é": "e",
-        "è": "e",
-        "ê": "e",
-        "á": "a",
-        "à": "a",
-        "â": "a",
-        "í": "i",
-        "ó": "o",
-        "ô": "o",
-        "ú": "u",
-        "ñ": "n",
-    }
-)
+from speis.foods.product_text import clean_name, clean_words, fold, raw_tokens, words
+from speis.foods.till import expand_till_name, without_till_prefix
 
 BrandKind = Literal[
     "non_food",
@@ -43,19 +25,6 @@ BrandKind = Literal[
     "single_category",
     "brand_as_food",
 ]
-
-
-def _fold(name: str) -> str:
-    # The receipt printer may spell the same umlaut as either Ü or UE, and OFF data can use NFD.
-    return unicodedata.normalize("NFC", name).casefold().translate(_UMLAUTS)
-
-
-def words(name: str) -> tuple[str, ...]:
-    return tuple(re.findall(r"[^\W_]+", _fold(name)))
-
-
-def _clean_words(name: str) -> tuple[str, ...]:
-    return words(_NOISE.sub(" ", name))
 
 
 @cache
@@ -197,17 +166,11 @@ def _brand_prefix[B](
     return None
 
 
-def _raw_tokens(name: str) -> tuple[str, list[tuple[str, int]]]:
-    cleaned = unicodedata.normalize("NFC", _NOISE.sub(" ", name))
-    tokens = [(_fold(match.group(0)), match.start()) for match in re.finditer(r"[^\W_]+", cleaned)]
-    return cleaned, tokens
-
-
 def _brand_prefix_raw[B](
     name: str, brands: dict[tuple[str, ...], B]
 ) -> tuple[B, tuple[str, ...], str | None] | None:
     """Longest brand prefix along with folded remainder tokens and original-case remainder."""
-    cleaned, raw = _raw_tokens(name)
+    cleaned, raw = raw_tokens(name)
     folded = tuple(token for token, _ in raw)
     for length in range(min(len(folded), _max_brand_tokens()), 0, -1):
         if (brand := brands.get(folded[:length])) is not None:
@@ -239,18 +202,6 @@ _NONFOOD_TITLE = re.compile(
     r"haarspray|haargel|haarkur|conditioner|peeling|mizellen|desinfektions|putztuch|wischmopp|"
     r"entkalker|rohrreiniger|fleckentferner|wc-stein|wc-reiniger|wc-gel|wc-frisch|haaracce|"
     r"winter-access|alu\s+grillschal)(?:$|[\s,./()\-_])"
-)
-
-# Noise stripped before matching: pack sizes, weights, fat percentages, and pasta/article numbers.
-_NOISE = re.compile(
-    r"(?:(?:\d+\s*[x\u00d7]\s*)?\d+(?:[.,]\d+)?\s*(?:kg|mg|gr|g|ml|cl|ltr|l)\b"
-    r"|\b\d+(?:[.,]\d+)?\s*%"
-    r"|\bfett\s*i\.?\s*tr\.?"
-    r"|\bmultipack\b"
-    r"|\b\d+\s*\+\s*\d+\b"
-    r"|\b\d+\s*er(?:\s*pack)?\b"
-    r"|\b(?:no|nr)\.?\s*\d+\b)",
-    re.IGNORECASE,
 )
 
 # Grocery qualifiers that surround a product noun without changing the food identity.
@@ -499,7 +450,7 @@ def _leading_nonfood_brand(tokens: tuple[str, ...]) -> bool:
 
 def is_non_food_title(name: str) -> bool:
     """Title evidence independent of the brand table, also used to build that table."""
-    return bool(_NONFOOD_TITLE.search(_fold(name)))
+    return bool(_NONFOOD_TITLE.search(fold(name)))
 
 
 def is_non_food_product(name: str, brands: str | None = None) -> bool:
@@ -653,7 +604,7 @@ def _resolve_barcode_probes(
 ) -> tuple[ProductMatch, str | None] | None:
     if is_non_food_product(full_name, brands):
         return None
-    name_tokens = _clean_words(name)
+    name_tokens = clean_words(name)
     probes = [name]
     for raw_brand in (brands or "").split(","):
         brand = raw_brand.strip()
@@ -661,8 +612,7 @@ def _resolve_barcode_probes(
             probes.append(f"{brand} {name}".strip())
     matches = [hit for probe in probes if (hit := _brand_match_with_kind(probe)) is not None]
     if not matches:
-        clean_name = normalize_variant(_NOISE.sub(" ", name).strip(" -\u2013,·|/:."))
-        return _token_match(name_tokens, clean_name or name or None, allow_flavors=True), None
+        return _token_match(name_tokens, clean_name(name) or name or None, allow_flavors=True), None
     preferred_hits = [(match, kind) for match, kind in matches if match.preferred is not None]
     foods = {match.preferred for match, _ in preferred_hits}
     if len(foods) == 1:
@@ -696,114 +646,21 @@ def barcode_brand_kind(full_name: str, name: str, brands: str | None) -> str | N
     return resolved[1] if resolved is not None else None
 
 
-# Till abbreviations seen on Kaufland receipts. The following words identify the food.
-_KAUFLAND_PREFIX = re.compile(r"^(?:KLC|KBIO|KFAV|KGOLD|KPUR)[ .-]+", re.IGNORECASE)
-_EDEKA_PREFIX = re.compile(r"^HERZ[. ]+", re.IGNORECASE)
-
-# Expand till terms for matching only. The printed name and household key stay intact.
-_TILL_WORDS = {
-    "bratw": "Bratwurst",
-    "broet": "Brötchen",
-    "bruzz1kracher": "Bruzzlkracher",
-    "edelsal": "Edelsalami",
-    "flammkuchenb": "Flammkuchenboden",
-    "gnocc": "Gnocchi",
-    "granapad": "Grana Padano",
-    "gutsleberw": "Gutsleberwurst",
-    "hackfl": "Hackfleisch",
-    "jogh": "Joghurt",
-    "kaiserg": "Kaisergemüse",
-    "leberw": "Leberwurst",
-    "markenbut": "Butter",
-    "miniromato": "Miniromatomaten",
-    "mortad": "Mortadella",
-    "porr": "Porridge",
-    "raeucher1": "Räucherlachs",
-    "raeucherl": "Räucherlachs",
-    "sandw": "Sandwichbrot",
-    "schweinebratw": "Schweinebratwurst",
-    "stufu": "Studentenfutter",
-    "traub": "Trauben",
-}
-
-_TILL_PHRASES = {
-    r"fol[. ]+ep1": "Fol Epi",
-    r"galbani[. ]+ger": "Galbani Reibekäse",
-    r"maxi[. ]+mix[. ]+kalender": "Kinder Maxi Mix",
-    r"prot[. ]+pulver": "Proteinpulver",
-    r"schmelzk[. ]+scheib": "Schmelzkäsescheiben",
-    r"ser[. ]+schink": "Serrano Schinken",
-    r"spian[. ]+picc": "Spianata Piccante",
-    r"thun[. ]+fil(?=[. ]+(?:saft|sb-öl|in öl))": "Thunfisch",
-    r"thun[. ]+fil": "Thunfischfilet",
-}
-
-
-def _expand_till_name(name: str, store: str | None) -> str:
-    if store == "kaufland":
-        name = re.sub(r"^ma[. ]*gat(?=\w)", "MA.GAT ", name, flags=re.IGNORECASE)
-        name = re.sub(r"^ma[. ]+(?=penne|ravioli|fix|helle)", "Maggi ", name, flags=re.IGNORECASE)
-        name = re.sub(r"^tala day light\b", "Taschenlampe", name, flags=re.IGNORECASE)
-        if _clean_words(name) == ("protein", "scheiben"):
-            return "Protein Käsescheiben"
-    elif store == "aldi":
-        name = re.sub(r"^topa\b", "Toilettenpapier", name, flags=re.IGNORECASE)
-    elif store == "edeka" and _clean_words(name) == ("g", "g", "thunfischfilet"):
-        return "Thunfischdose"
-    elif store == "rewe":
-        if _clean_words(name) == ("naturelle",):
-            return "Mineralwasser"
-        name = re.sub(
-            r"^w[. ]+s(?:ue|ü)(?:ss|ß)(?=[. ]+schoko)", "Vitalis", name, flags=re.IGNORECASE
-        )
-    for pattern, expansion in _TILL_PHRASES.items():
-        name = re.sub(rf"\b{pattern}\b", expansion, name, flags=re.IGNORECASE)
-    return re.sub(r"\w+", lambda m: _TILL_WORDS.get(_fold(m[0]), m[0]), name)
-
-
-# Common German supermarket receipt prefixes that strip cleanly on any store receipt.
-_GENERIC_STORE_PREFIX = re.compile(r"^(?:JA!?|WS|F&G)[ .-]+", re.IGNORECASE)
-_BILLA_BRANDS = {"CV": "CLEVER", "DKIH": "DA KOMM ICH HER!"}
-
-
-def billa_product_name(name: str) -> str:
-    """Drop the Immer Clever Preis flag and expand the brand printed after it."""
-    name = re.sub(r"^IC\s+", "", name, flags=re.IGNORECASE)
-    code, _, product = name.partition(" ")
-    if product and (brand := _BILLA_BRANDS.get(code.upper())):
-        return f"{brand} {product}"
-    return name
-
-
-def receipt_match(name: str, store: str | None = None) -> ProductMatch | None:
+def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
     """Return search hints for a receipt line, or skip search for a non-food product."""
-    if store == "billa":
-        name = billa_product_name(name)
-    name = _expand_till_name(name, store)
+    name = expand_till_name(name, store)
     if is_non_food_product(name):
         return None
 
-    tokens = _clean_words(name)
+    tokens = clean_words(name)
     if (food := _names().get(tokens)) is not None:
         return ProductMatch(food)
 
-    prefixes = [_GENERIC_STORE_PREFIX]
-    if store == "kaufland":
-        prefixes.insert(0, _KAUFLAND_PREFIX)
-    if store == "edeka":
-        prefixes.insert(0, _EDEKA_PREFIX)
-    for pattern in prefixes:
-        if prefix := pattern.match(name):
-            stripped_raw = name[prefix.end() :]
-            matched = _token_match(
-                _clean_words(stripped_raw),
-                normalize_variant(_NOISE.sub(" ", stripped_raw).strip(" -\u2013,·|/:.")),
-                allow_flavors=True,
-            )
-            if matched.preferred is not None or matched.suggested_category is not None:
-                return matched
+    if stripped := without_till_prefix(name, store):
+        matched = _token_match(clean_words(stripped), clean_name(stripped), allow_flavors=True)
+        if matched.preferred is not None or matched.suggested_category is not None:
+            return matched
 
     if result := _brand_match_with_kind(name):
         return result[0]
-    clean_name = normalize_variant(_NOISE.sub(" ", name).strip(" -\u2013,·|/:."))
-    return _token_match(tokens, clean_name, allow_flavors=True)
+    return _token_match(tokens, clean_name(name), allow_flavors=True)

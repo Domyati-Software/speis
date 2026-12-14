@@ -1,0 +1,107 @@
+"""Expand till labels without changing the printed keys used for household links."""
+
+import re
+
+from speis.foods.product_text import clean_words, fold
+
+_BILLA_BRANDS = {"CV": "CLEVER", "DKIH": "DA KOMM ICH HER!"}
+
+
+def billa_product_name(name: str) -> str:
+    """Drop the Immer Clever Preis flag and expand the brand printed after it."""
+    name = re.sub(r"^IC\s+", "", name, flags=re.IGNORECASE)
+    code, _, product = name.partition(" ")
+    if product and (brand := _BILLA_BRANDS.get(code.upper())):
+        return f"{brand} {product}"
+    return name
+
+
+# Only suggest broad food types for unlinked department totals.
+COUNTER_FOODS = {
+    ("edeka", "BELEG FRISCHFLEISCH + GEFLÜGEL"): "fresh_meat",
+    ("edeka", "BELEG WURST/SCHINKEN"): "deli_meat",
+}
+
+# These names identify a product only at the given store, with no other qualifiers.
+_STORE_PRODUCTS = {
+    "kaufland": {("protein", "scheiben"): "Protein Käsescheiben"},
+    "edeka": {("g", "g", "thunfischfilet"): "Thunfischdose"},
+    "rewe": {("naturelle",): "Mineralwasser"},
+}
+
+_STORE_EXPANSIONS = {
+    "aldi": {r"^topa\b": "Toilettenpapier"},
+    "kaufland": {
+        r"^ma[. ]*gat(?=\w)": "MA.GAT ",
+        r"^ma[. ]+(?=penne|ravioli|fix|helle)": "Maggi ",
+        r"^tala day light\b": "Taschenlampe",
+    },
+    "rewe": {r"^w[. ]+s(?:ue|ü)(?:ss|ß)(?=[. ]+schoko)": "Vitalis"},
+}
+
+# Expand till terms for matching only. The printed name and household key stay intact.
+_TILL_WORDS = {
+    "bratw": "Bratwurst",
+    "broet": "Brötchen",
+    "bruzz1kracher": "Bruzzlkracher",
+    "edelsal": "Edelsalami",
+    "flammkuchenb": "Flammkuchenboden",
+    "gnocc": "Gnocchi",
+    "granapad": "Grana Padano",
+    "gutsleberw": "Gutsleberwurst",
+    "hackfl": "Hackfleisch",
+    "jogh": "Joghurt",
+    "kaiserg": "Kaisergemüse",
+    "leberw": "Leberwurst",
+    "markenbut": "Butter",
+    "miniromato": "Miniromatomaten",
+    "mortad": "Mortadella",
+    "porr": "Porridge",
+    "raeucher1": "Räucherlachs",
+    "raeucherl": "Räucherlachs",
+    "sandw": "Sandwichbrot",
+    "schweinebratw": "Schweinebratwurst",
+    "stufu": "Studentenfutter",
+    "traub": "Trauben",
+}
+
+_TILL_PHRASES = {
+    r"fol[. ]+ep1": "Fol Epi",
+    r"galbani[. ]+ger": "Galbani Reibekäse",
+    r"maxi[. ]+mix[. ]+kalender": "Kinder Maxi Mix",
+    r"prot[. ]+pulver": "Proteinpulver",
+    r"schmelzk[. ]+scheib": "Schmelzkäsescheiben",
+    r"ser[. ]+schink": "Serrano Schinken",
+    r"spian[. ]+picc": "Spianata Piccante",
+    r"thun[. ]+fil(?=[. ]+(?:saft|sb-öl|in öl))": "Thunfisch",
+    r"thun[. ]+fil": "Thunfischfilet",
+}
+
+
+def expand_till_name(name: str, store: str) -> str:
+    """Apply store-specific readings before the common grocery abbreviations."""
+    if store == "billa":
+        name = billa_product_name(name)
+    products = _STORE_PRODUCTS.get(store)
+    if products and (product := products.get(clean_words(name))):
+        return product
+    for pattern, expansion in _STORE_EXPANSIONS.get(store, {}).items():
+        name = re.sub(pattern, expansion, name, flags=re.IGNORECASE)
+    for pattern, expansion in _TILL_PHRASES.items():
+        name = re.sub(rf"\b{pattern}\b", expansion, name, flags=re.IGNORECASE)
+    return re.sub(r"\w+", lambda m: _TILL_WORDS.get(fold(m[0]), m[0]), name)
+
+
+_GENERIC_PREFIX = re.compile(r"^(?:JA!?|WS|F&G)[ .-]+", re.IGNORECASE)
+_STORE_PREFIXES = {
+    "kaufland": re.compile(r"^(?:KLC|KBIO|KFAV|KGOLD|KPUR)[ .-]+", re.IGNORECASE),
+    "edeka": re.compile(r"^HERZ[. ]+", re.IGNORECASE),
+}
+
+
+def without_till_prefix(name: str, store: str) -> str | None:
+    """Try the product alone before allowing the prefix to influence the match."""
+    specific = _STORE_PREFIXES.get(store)
+    if prefix := (specific and specific.match(name)) or _GENERIC_PREFIX.match(name):
+        return name[prefix.end() :]
+    return None

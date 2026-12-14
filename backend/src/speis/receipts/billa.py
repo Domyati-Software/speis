@@ -2,7 +2,7 @@
 
 import re
 
-from speis.foods.product_names import billa_product_name
+from speis.foods.till import billa_product_name
 from speis.receipts.lines import (
     INVOICE,
     AmountMissing,

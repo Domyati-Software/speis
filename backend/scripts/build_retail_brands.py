@@ -25,7 +25,8 @@ from pathlib import Path
 
 from speis.barcodes.rules import OffFood, match_categories
 from speis.foods.catalog import load_catalog, match_category_tags
-from speis.foods.product_names import is_non_food_title, words
+from speis.foods.product_names import is_non_food_title
+from speis.foods.product_text import words
 
 BACKEND = Path(__file__).resolve().parents[1]
 FOODS = BACKEND / "src/speis/foods"

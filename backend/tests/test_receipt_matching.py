@@ -65,6 +65,12 @@ async def test_every_receipt_item_matches(
     assert not errors, "\n".join(errors)
 
 
+async def test_counter_suggestions_are_store_specific(db: AsyncSession) -> None:
+    receipt = ParsedReceipt([ReceiptLine(None, "BELEG WURST/SCHINKEN", 1)])
+    result = await match_receipt(db, UUID(int=0), receipt, "other")
+    assert result.items[0].match == Unknown(product=None)
+
+
 async def test_first_suggestion_on_labelled_receipt_names(
     db: AsyncSession, labels: dict[str, str]
 ) -> None:
