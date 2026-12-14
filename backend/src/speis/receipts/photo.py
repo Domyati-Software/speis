@@ -116,14 +116,26 @@ def upright(content: bytes) -> tuple[list[Word], Image.Image]:
     return [box_word(text, box) for text, box in read.boxes], image
 
 
+def opened(content: bytes) -> Image.Image:
+    """The image with only its header read, which is quick, so a file that is no image or has
+    more pixels than a phone photo is refused without waiting for OCR."""
+    try:
+        image = Image.open(BytesIO(content))
+    except Image.DecompressionBombError as error:
+        raise TooLarge from error
+    except (OSError, ValueError) as error:
+        raise NotAnImage from error
+    if image.width * image.height > MAX_PIXELS:
+        raise TooLarge
+    return image
+
+
 def upright_image(content: bytes) -> tuple[Image.Image, Read]:
     """The image turned upright, and what OCR finds on it. An upright image is read once, a
     turned one up to three times. OCR's own classifier stays off: it turns a box that it
     doubts upside down, and `0,99€` reads `366'0`."""
+    image = opened(content)
     try:
-        image = Image.open(BytesIO(content))
-        if image.width * image.height > MAX_PIXELS:
-            raise TooLarge
         image.draft("RGB", (LONG_EDGE, LONG_EDGE))
         image = ImageOps.exif_transpose(image).convert("RGB")
     except Image.DecompressionBombError as error:
