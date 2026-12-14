@@ -1,4 +1,15 @@
 # Receipt test data
 
-- `corpus/`: every real receipt Speis reads, with the rows it must give. See `corpus/README.md`.
-- `labels.tsv`: the answer key for matching receipt lines to foods. One line per printed name from the corpus, 375 in all, tab-separated: the name, then the right catalog key, or several right keys separated by `|` (`cheese|grated_cheese`), `none` for a line that is not food, or `?` when the name does not say. The operator confirmed the hard cases. Every key is a key in `foods.yaml`. [The matching test](../test_receipt_matching.py) checks the first suggestion for food lines and counts food suggestions on non-food lines. It excludes ambiguous labels from both scores.
+Each [corpus folder](corpus/README.md) records the rows Speis must read from one receipt. The [matching tests](../test_receipt_matching.py) then check what a household with no saved choices sees for those rows.
+
+For every new receipt, check each product against the original and add any new names to `labels.tsv`. Use the exact `row.name`, a tab and the correct key from `foods.yaml`. Separate equally valid keys with `|` and use `none` only for confirmed non-food purchases.
+
+Run the following from `backend/`, replacing the folder name as needed.
+
+```sh
+uv run pytest -q 'tests/test_receipt_matching.py::test_every_receipt_item_matches[billa-ybbs]'
+```
+
+The test discovers every corpus folder. Each food needs a correct first suggestion and non-food products must have no food suggestion. A missing label, an ambiguous `?`, or a category hint fails this check. The separate aggregate benchmark excludes `?` from its scores.
+
+`legacy_gaps.tsv` records unresolved rows from older receipts by folder and name. Remove rows as you resolve them. Never add new exceptions, even when a new receipt repeats an old name.

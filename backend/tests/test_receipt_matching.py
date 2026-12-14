@@ -1,6 +1,9 @@
+import json
+from collections.abc import AsyncIterator
 from pathlib import Path
 from uuid import UUID
 
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from speis.barcodes.routes import Suggested, Unknown
@@ -10,19 +13,66 @@ from speis.receipts.aldi import parse_aldi
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
 from speis.receipts.routes import match_receipt
 
-LABELS = Path(__file__).parent / "receipts" / "labels.tsv"
+RECEIPTS = Path(__file__).parent / "receipts"
+CORPUS = RECEIPTS / "corpus"
+LABELS = RECEIPTS / "labels.tsv"
+LEGACY_GAPS = (RECEIPTS / "legacy_gaps.tsv").read_text().splitlines()
 
 
-async def test_first_suggestion_on_labelled_receipt_names(settings: Settings) -> None:
-    labels = dict(line.split("\t") for line in LABELS.read_text().splitlines())
-    lines = [ReceiptLine(text=name, name=name, units=1) for name in labels]
+@pytest.fixture
+async def db(settings: Settings) -> AsyncIterator[AsyncSession]:
     engine = create_async_engine(settings.database_url)
     try:
-        async with AsyncSession(engine) as db:
-            receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), "other")
+        async with AsyncSession(engine) as session:
+            yield session
     finally:
         await engine.dispose()
 
+
+@pytest.fixture
+def labels() -> dict[str, str]:
+    lines = LABELS.read_text().splitlines()
+    result = dict(line.split("\t") for line in lines)
+    assert len(result) == len(lines), "Duplicate receipt label"
+    return result
+
+
+@pytest.mark.parametrize("slug", sorted(p.name for p in CORPUS.iterdir() if p.is_dir()))
+async def test_every_receipt_item_matches(
+    slug: str, db: AsyncSession, labels: dict[str, str]
+) -> None:
+    """Replay the rows checked by test_corpus with the real store and no household links."""
+    data = json.loads((CORPUS / slug / "expected.json").read_text())
+    lines = [ReceiptLine(**row) for row in data["rows"]]
+    store = slug.split("-", 1)[0]
+    receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), store)
+    keys = {food.id: food.key for food in load_catalog().foods}
+    gaps = {line.split("\t")[1] for line in LEGACY_GAPS if line.startswith(f"{slug}\t")}
+    errors = {}
+    assert lines and len(receipt.items) == len(lines)
+    for row in receipt.items:
+        expected = labels.get(row.name)
+        if expected == "none" and row.match == Unknown(product=None):
+            continue
+        if isinstance(row.match, Suggested):
+            actual = keys[row.match.food_ids[0]]
+            if expected and actual in expected.split("|"):
+                continue
+        else:
+            actual = row.match
+        errors[row.name] = f"{row.name}: expected {expected or 'a label'}, got {actual}"
+    unexpected = [message for name, message in errors.items() if name not in gaps]
+    assert not unexpected, "\n".join(unexpected)
+    assert not (gaps - errors.keys()), (
+        f"Remove resolved rows from legacy_gaps.tsv: {gaps - errors.keys()}"
+    )
+
+
+async def test_first_suggestion_on_labelled_receipt_names(
+    db: AsyncSession, labels: dict[str, str]
+) -> None:
+    lines = [ReceiptLine(text=name, name=name, units=1) for name in labels]
+    receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), "other")
     keys = {food.id: food.key for food in load_catalog().foods}
     by_name = {row.name: row.match for row in receipt.items}
     suggestions = {
@@ -70,7 +120,7 @@ async def test_first_suggestion_on_labelled_receipt_names(settings: Settings) ->
 
 
 async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
-    settings: Settings,
+    db: AsyncSession,
 ) -> None:
     names = [
         "Coca-Cola Zero",
@@ -88,12 +138,7 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         "Alpro Mandeldrink",
     ]
     lines = [ReceiptLine(text=name, name=name, units=1) for name in names]
-    engine = create_async_engine(settings.database_url)
-    try:
-        async with AsyncSession(engine) as db:
-            receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), "other")
-    finally:
-        await engine.dispose()
+    receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), "other")
 
     keys = {food.id: food.key for food in load_catalog().foods}
     by_name = {row.name: row.match for row in receipt.items}
@@ -127,7 +172,7 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         )
 
 
-async def test_brand_and_pack_on_an_aldi_receipt(settings: Settings) -> None:
+async def test_brand_and_pack_on_an_aldi_receipt(db: AsyncSession) -> None:
     receipt = parse_aldi(
         "ALDI SÜD\n"
         "755937 Winter-Access.,3er  9,99 B\n"
@@ -137,12 +182,7 @@ async def test_brand_and_pack_on_an_aldi_receipt(settings: Settings) -> None:
         "286613 Kinder Bueno 6+2  3,29 A\n"
         "Summe  25,25"
     )
-    engine = create_async_engine(settings.database_url)
-    try:
-        async with AsyncSession(engine) as db:
-            result = await match_receipt(db, UUID(int=0), receipt, "aldi")
-    finally:
-        await engine.dispose()
+    result = await match_receipt(db, UUID(int=0), receipt, "aldi")
     keys = {food.id: food.key for food in load_catalog().foods}
     assert [
         keys[row.match.food_ids[0]] if isinstance(row.match, Suggested) else None
