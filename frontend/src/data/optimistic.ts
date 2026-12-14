@@ -176,8 +176,9 @@ function setEntry(
 ): ApiShoppingEntry[] {
   const existing = shopping.find((entry) => shoppingId(entry) === id);
   const next = change(existing);
-  const rest = shopping.filter((entry) => shoppingId(entry) !== id);
-  return next ? [...rest, next] : rest;
+  if (!next) return shopping.filter((entry) => entry !== existing);
+  if (!existing) return [...shopping, next];
+  return shopping.map((entry) => (entry === existing ? next : entry));
 }
 
 /**

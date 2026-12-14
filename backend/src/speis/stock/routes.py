@@ -182,7 +182,7 @@ async def load_stock(db: AsyncSession, household_id: UUID) -> Stock:
     entries = await db.execute(
         select(*(getattr(ShoppingEntryRow, name) for name in SHOPPING_FIELDS))
         .where(ShoppingEntryRow.household_id == household_id)
-        .order_by(ShoppingEntryRow.added_at)
+        .order_by(ShoppingEntryRow.added_at, ShoppingEntryRow.id)
     )
     return Stock(
         lots=[Lot(**row._mapping) for row in lots],
