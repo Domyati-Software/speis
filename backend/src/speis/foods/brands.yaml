@@ -1,5 +1,5 @@
 # Curated brand overrides, product-line families, and receipt till abbreviations.
-# Bulk German retail brand classifications (non_food, single_food, store_brand, multi_food,
+# Bulk retail brand classifications (non_food, single_food, store_brand, multi_food,
 # single_category, brand_as_food) live in retail_brands.tsv, derived from retail_barcodes + store
 # snapshots via `uv run python scripts/build_retail_brands.py`.
 #
@@ -73,8 +73,13 @@ Gerolsteiner:
 Selters:
   default: water
 
-Urquelle Still:
+Urquelle:
+  aliases: [Clever Urquelle]
   default: water
+
+Clever Eiscafé:
+  category: drinks
+  brand_as_food: true
 
 Volvic:
   default: water

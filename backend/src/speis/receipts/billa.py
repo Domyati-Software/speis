@@ -2,6 +2,7 @@
 
 import re
 
+from speis.foods.product_names import billa_product_name
 from speis.receipts.lines import (
     INVOICE,
     AmountMissing,
@@ -62,7 +63,8 @@ def parse_billa(text: str, *, photo: bool = False) -> ParsedReceipt:
         count, next_count = next_count, 1
         if not match or not named(match["name"]):
             continue
-        name = receipt_text(match["name"])
+        printed = receipt_text(match["name"])
+        name = billa_product_name(printed)
         if not photo and " " in match["amount"]:
             continue
         amount = match["amount"].replace(".", ",").replace(" ", ",")
@@ -83,7 +85,7 @@ def parse_billa(text: str, *, photo: bool = False) -> ParsedReceipt:
             and bought(name, amount)
             and not name.startswith(("EINWEGPFAND", "NIMM MEHR", "PREISKORREKTUR"))
         ):
-            items.append(ReceiptLine(name, name, count, unit_cents(amount, count)))
+            items.append(ReceiptLine(printed, name, count, unit_cents(amount, count)))
     if not items or (header is None and (taxed < 2 or "." not in total[1])):
         raise NotAReceipt
     short = cents(total[1].replace(".", ",")) - read

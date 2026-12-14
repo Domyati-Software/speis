@@ -696,12 +696,22 @@ def barcode_brand_kind(full_name: str, name: str, brands: str | None) -> str | N
 _KAUFLAND_PREFIX = re.compile(r"^(?:KLC|KBIO|KFAV|KGOLD|KPUR)[ .-]+", re.IGNORECASE)
 # Common German supermarket receipt prefixes that strip cleanly on any store receipt.
 _GENERIC_STORE_PREFIX = re.compile(r"^(?:JA!?|WS|F&G)[ .-]+", re.IGNORECASE)
+_BILLA_BRANDS = {"CV": "CLEVER", "DKIH": "DA KOMM ICH HER!"}
+
+
+def billa_product_name(name: str) -> str:
+    """Drop the Immer Clever Preis flag and expand the brand printed after it."""
+    name = re.sub(r"^IC\s+", "", name, flags=re.IGNORECASE)
+    code, _, product = name.partition(" ")
+    if product and (brand := _BILLA_BRANDS.get(code.upper())):
+        return f"{brand} {product}"
+    return name
 
 
 def receipt_match(name: str, store: str | None = None) -> ProductMatch | None:
     """Return search hints for a receipt line, or skip search for a non-food product."""
     if store == "billa":
-        name = name.removeprefix("IC ").removeprefix("CV ")
+        name = billa_product_name(name)
     if is_non_food_product(name):
         return None
 

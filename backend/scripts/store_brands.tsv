@@ -667,7 +667,6 @@ Langnese Honig	multi_food
 Laphroaig	multi_food		
 Larco	multi_food		
 Larios	multi_food		
-Larsini	multi_food		
 Laru	multi_food		
 Lauffener	multi_food		
 Laurenza	multi_food		
@@ -1181,7 +1180,6 @@ Wawel	multi_food
 Weber	multi_food		
 Wechsler's	multi_food		
 Wedel	multi_food		
-Wegenstein	multi_food		
 Weinfreunde	multi_food		
 Weingut Diehl	multi_food		
 Weingut Dr. Bürklin-Wolf	multi_food		
@@ -1229,7 +1227,6 @@ ZED Candy Mammouth	multi_food
 Zeisner	multi_food		
 Zenker	multi_food		
 Ziegler	multi_food		
-ZooRoyal	multi_food		
 Zubrowka	multi_food		
 Zur Alten Mühle	multi_food		
 Zweigelt	multi_food		
@@ -1541,6 +1538,7 @@ Windmühlenmesser	non_food
 Woolite	non_food		
 Zewa	non_food		
 Zirkulin	non_food		
+ZooRoyal	non_food		
 28 black	brand_as_food		drinks
 7 Days	single_food	croissants	
 7 Hühnchen	single_food	pasta	
@@ -1562,8 +1560,10 @@ Eat Real	single_food	crisps
 Effect	brand_as_food		drinks
 endori	single_category		plant_protein
 Fever-Tree	brand_as_food		drinks
+FranzLeopold	single_category		alcohol
 Fritz Mühlenbäckerei	single_food	bread	
 Fritz-Kola	single_food	fritz_kola	
+Full Speed	single_food	energy_drink	
 Fuze Tea	single_food	fuze_tea	
 Gaggli	single_food	pasta	
 Goldblume	single_food	bread	
@@ -1573,6 +1573,7 @@ GÖNRGY	brand_as_food		drinks
 HeiMart	single_food	crisps	
 Innocent	single_category		drinks
 J.J. Darboven	single_food	coffee	
+Larsini	single_category		alcohol
 LEMONAID	brand_as_food		drinks
 Look-o-Look	single_food	gummy_bears	
 McCain	single_food	fries	
@@ -1587,9 +1588,11 @@ Pasta Rey	single_food	pasta
 PRIME	brand_as_food		drinks
 Red Band	single_food	gummy_bears	
 Tchibo	single_food	coffee	
+Tonis	single_food	eggs	
 True Fruits	brand_as_food		drinks
 Valdigrano di Flavio Pagani	single_food	pasta	
 VITA COLA	brand_as_food		drinks
 VIVIL	single_food	gummy_bears	
+Wegenstein	single_category		alcohol
 Youcook	single_food	ready_meal	
 Zabler	single_food	pasta	

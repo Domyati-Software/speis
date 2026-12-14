@@ -10,6 +10,7 @@ from litestar.testing import AsyncTestClient
 from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.foods.product_names import (
     ProductMatch,
+    barcode_brand_kind,
     barcode_match,
     is_non_food_product,
     receipt_match,
@@ -135,6 +136,19 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Chef select Feldsalat Mix", "lambs_lettuce"),
         ("Berchtesgadener Land Butter 250g", "butter"),
         ("K-CLASSIC Zucker 1kg", "sugar"),
+        ("Clever Urquelle Still 1,5L", "water"),
+        ("BILLA Free Naturjoghurt", "yogurt"),
+        ("Tonis Freilandeier M", "eggs"),
+        ("Full Speed Regular", "energy_drink"),
+        ("Hofstädter Rind-Hüftsteak", "beef"),
+        ("Hofstädter Frankfurter", "sausages"),
+        ("Hofstädter Schinken", "ham"),
+        ("Ja! Natürlich Topfen", "quark"),
+        ("Wunderlinge Erdäpfel", "potatoes"),
+        ("Vegavita Räuchertofu", "tofu"),
+        ("Simply Good Babyspinat", "spinach"),
+        ("Omis Schmankerl Linsensuppe", "soup"),
+        ("Wegenstein Rotwein", "red_wine"),
         # Short German compound head nouns
         ("APFELSAFT", "apple_juice"),
         ("ROGGENMEHL", "flour"),
@@ -167,6 +181,9 @@ def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
         ("Teekanne Heiße Liebe", "coffee_tea", "Heiße Liebe", None),
         ("Ostmann Sumach", "spices", "Sumach", None),
         ("Capri-Sun Fairy Drink", "drinks", "Fairy Drink", None),
+        ("Clever Eiscafé Cappuccino", "drinks", "Clever Eiscafé", "Cappuccino"),
+        ("FranzLeopold Marille", "alcohol", "Marille", None),
+        ("Larsini Hugo", "alcohol", "Hugo", None),
         ("Pizzagewürz", "spices", "Pizzagewürz", None),
         ("Minze geschnitten", "spices", "Minze geschnitten", None),
     ],
@@ -223,6 +240,7 @@ def test_brand_identity_and_single_category_fallbacks(
         "WC-STEIN",
         "Bekleidung Spaghetti Top Gr. M",
         "Vivess Spaghetti Top",
+        "ZooRoyal Lachs",
     ],
 )
 def test_non_food_brands_and_housewares_are_never_matched_as_food(name: str) -> None:
@@ -265,6 +283,23 @@ def test_kaufland_till_prefixes() -> None:
     assert receipt_match("KLC ALU GRILLSCHAL", "other") is None
 
 
+@pytest.mark.parametrize(
+    ("brand", "product", "food"),
+    [
+        ("BILLA Bio", "Äpfel", "apples"),
+        ("BILLA immer gut", "Zucker", "sugar"),
+        ("BILLA Genusswelt", "Schokolade", "chocolate"),
+        ("clever", "Vollmilch", "milk"),
+        ("Da komm ich her!", "Karotten", "carrots"),
+    ],
+)
+def test_billa_store_labels_use_the_product_name(brand: str, product: str, food: str) -> None:
+    title = f"{brand} {product}"
+    assert barcode_brand_kind(title, product, brand) == "store_brand"
+    assert barcode_match(title, product, brand) == ProductMatch(built_in_food_id(food))
+    assert receipt_match(title) == ProductMatch(built_in_food_id(food))
+
+
 def test_billa_price_markers_leave_the_brand_visible() -> None:
     assert receipt_match("IC CV URQUELLE STILL 1,5L", "billa") == ProductMatch(
         built_in_food_id("water")
@@ -272,6 +307,11 @@ def test_billa_price_markers_leave_the_brand_visible() -> None:
     smoothie = receipt_match("IC INNOCENT SMOOTHIE", "billa")
     assert smoothie is not None
     assert (smoothie.suggested_category, smoothie.suggested_name) == ("drinks", "SMOOTHIE")
+    coffee = receipt_match("IC CV EISCAFÉ CAPPUC.", "billa")
+    assert coffee == receipt_match("Clever Eiscafé CAPPUC.")
+    assert coffee is not None
+    assert (coffee.suggested_category, coffee.suggested_name) == ("drinks", "Clever Eiscafé")
+    assert receipt_match("IC CV EISCAFÉ CAPPUC.", "other") != coffee
 
 
 async def test_typed_search_understands_branded_product_titles(make_user: MakeUser) -> None:
@@ -283,6 +323,8 @@ async def test_typed_search_understands_branded_product_titles(make_user: MakeUs
         ("Barilla Pasta Nudeln Girandole No 34", "pasta"),
         ("Pringles Paprika", "crisps"),
         ("Coca-Cola Zero", "coca_cola"),
+        ("Clever Urquelle Still 1,5L", "water"),
+        ("Hofstädter Rind-Hüftsteak", "beef"),
     ]:
         response = await client.get(
             f"/api/households/{household_id}/foods/search", params={"q": query}
