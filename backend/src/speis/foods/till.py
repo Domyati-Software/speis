@@ -51,6 +51,7 @@ _TILL_WORDS = {
     "gutsleberw": "Gutsleberwurst",
     "hackfl": "Hackfleisch",
     "jogh": "Joghurt",
+    "kaisersemm": "Kaisersemmel",
     "kaiserg": "Kaisergemüse",
     "leberw": "Leberwurst",
     "markenbut": "Butter",

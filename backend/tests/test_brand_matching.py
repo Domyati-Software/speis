@@ -341,6 +341,12 @@ def test_kaufland_till_prefixes() -> None:
         ("rewe", "Milchreis Naturelle", "rice_pudding"),
         ("rewe", "Kartoffel Gnocc. 500g", "gnocchi"),
         ("aldi", "Bio Schweinebratw. 300 g", "bratwurst"),
+        ("spar", "SPAR BIO-KAISERSEMM.", "rolls"),
+        ("spar", "SEMMELBROESEL", "breadcrumbs"),
+        ("spar", "LEBERKAESE", "leberkaese"),
+        ("spar", "LEBERWURST", "liver_sausage"),
+        ("spar", "ENJOY SANDWICH", "sandwich"),
+        ("spar", "SANDWICHBROT", "toast"),
     ],
 )
 def test_till_terms_preserve_the_product(store: str, name: str, food: str) -> None:
