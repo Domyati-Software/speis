@@ -36,9 +36,8 @@ test("items nobody confirmed for weeks are unsure; a check sorts them out", asyn
     "aria-pressed",
     "true",
   );
-  await page.getByRole("link", { name: "Zurück zu Bald essen" }).click();
-
-  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("button", { name: "Zurück zu Bald essen" }).click();
+  await expect(page).toHaveURL(`/h/${householdId}/inventory`);
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
   await expect(page.getByText("Paprika", { exact: true })).toBeHidden();
   await expect(page.getByText(/unsicher sind/)).toBeHidden();

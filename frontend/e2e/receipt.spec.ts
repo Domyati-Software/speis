@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, type Request, test } from "@playwright/test";
-import { openAdd, openGallery, receiptPdf, textPdf } from "./support";
+import { finishAndOpenInventory, openAdd, openGallery, receiptPdf, textPdf } from "./support";
 
 /** A redacted photo of a paper Aldi receipt with 35 lines, two of them printed twice. */
 const ALDI_PHOTO = readFileSync(
@@ -43,7 +43,7 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
   await expect(list.getByText("PFAND")).toBeHidden();
   const milk = list.getByRole("checkbox", { name: "H-Milch · H-MILCH MINUS L" });
   await expect(milk).toBeChecked();
-  await expect(list.getByText("H-Milch · H-MILCH MINUS L ×2")).toBeVisible();
+  await expect(list.getByRole("button", { name: /^×2 H-Milch · H-MILCH MINUS L / })).toBeVisible();
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
   await expect(list.getByRole("img", { name: "Geraten, bitte prüfen" }).first()).toBeVisible();
   await expect(list.getByText("XQZJ VWKY")).toBeVisible();
@@ -55,11 +55,11 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
   await expect(page.getByRole("button", { name: "3 hinzugefügt" })).toBeVisible();
   const scanned = page.getByRole("region", { name: SCANNED });
   await expect(
-    scanned.getByRole("button", { name: /^H-Milch · H-MILCH MINUS L ×2 ~ / }),
+    scanned.getByRole("button", { name: /^×2 H-Milch · H-MILCH MINUS L ~ / }),
   ).toBeVisible();
   await expect(scanned.getByRole("button", { name: /^Sahne · SCHLAGSAHNE ~ / })).toBeVisible();
-  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
-  await expect(page.getByRole("link", { name: /^H-Milch/ })).toBeVisible();
+  await finishAndOpenInventory(page);
+  await expect(page.getByRole("link", { name: /^×2 H-Milch · H-MILCH MINUS L/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Sahne/ })).toBeVisible();
 });
 
@@ -99,7 +99,7 @@ test("a Kaufland receipt opens as a list with its counts", async ({ page }) => {
   await expect(list.getByText("2 Zeilen")).toBeVisible();
   await expect(list.getByText("PFANDARTIKEL")).toBeHidden();
   await expect(list.getByRole("checkbox", { name: "Milch · MILCH 3,5%" })).toBeChecked();
-  await expect(list.getByText("Sahne ×2")).toBeVisible();
+  await expect(list.getByRole("button", { name: /^×2 Sahne · SCHLAGSAHNE / })).toBeVisible();
 });
 
 test("a receipt from another store names the stores it reads", async ({ page }) => {
@@ -168,8 +168,8 @@ test("a row's form changes that line, and an unchecked line stays out", async ({
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
 
   await expect(page.getByRole("button", { name: "2 hinzugefügt" })).toBeVisible();
-  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
-  await expect(page.getByRole("link", { name: /^H-Milch/ })).toBeVisible();
+  await finishAndOpenInventory(page);
+  await expect(page.getByRole("link", { name: /^×2 H-Milch · H-MILCH MINUS L/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Sahne/ })).toBeHidden();
 });
 
@@ -396,7 +396,9 @@ test("a photo of an Aldi receipt opens as a list of its items", async ({ page })
   await expect(reading).toBeHidden();
   await expect(list.getByRole("status")).toBeHidden();
   await expect(list.getByRole("checkbox", { name: "Garnelen · GARNELEN ASC NATUR" })).toBeChecked();
-  await expect(list.getByText("Garnelen · GARNELEN ASC NATUR ×2")).toBeVisible();
+  await expect(
+    list.getByRole("button", { name: /^×2 Garnelen · GARNELEN ASC NATUR / }),
+  ).toBeVisible();
   await expect(list.getByRole("checkbox", { name: "Lachs · BIO LACHS 200G" })).toBeChecked();
   await expect(list.getByRole("button", { name: /^HERZHAFTE EDELSAL/ })).toBeVisible();
 });

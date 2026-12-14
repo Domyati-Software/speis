@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { fakeCamera } from "./camera";
-import { signIn } from "./support";
+import { finishAndOpenInventory, signIn } from "./support";
 
 const UNKNOWN = "4001234567891";
 
@@ -24,8 +24,8 @@ test("a package nobody scanned yet asks for the food once, then knows it", async
   await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
   await expect(page.getByRole("button", { name: /hinzugefügt$/ })).toBeVisible();
 
-  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
-  await expect(page.getByText("Joghurt", { exact: true })).toBeVisible();
+  await finishAndOpenInventory(page);
+  await expect(page.getByRole("link", { name: /^Joghurt / })).toBeVisible();
 
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   await page.getByRole("button", { name: "Barcode", exact: true }).click();
@@ -52,6 +52,6 @@ test("a new product gets a name and a category, and its estimate comes from the 
   await expect(
     list.getByRole("button", { name: /^Bio Feldsalat ~ 4 Tage · Kühlschrank/ }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
-  await expect(page.getByText("Bio Feldsalat", { exact: true })).toBeVisible();
+  await finishAndOpenInventory(page);
+  await expect(page.getByRole("link", { name: /^Bio Feldsalat / })).toBeVisible();
 });

@@ -70,10 +70,12 @@ test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ pag
   await page.reload();
   await expect(card).toHaveCount(2);
   await page.getByRole("button", { name: "2 Kassenbons warten Einklappen" }).click();
-  await expect(card).toBeHidden();
+  await expect(card).toHaveCount(0);
   await page.reload();
-  await expect(card).toBeHidden();
-  await page.getByRole("button", { name: "2 Kassenbons warten Aufklappen" }).click();
+  const expand = page.getByRole("button", { name: "2 Kassenbons warten Aufklappen" });
+  await expect(expand).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await expand.click();
   await expect(card).toHaveCount(2);
   await card.filter({ hasText: "1 Artikel" }).getByRole("button", { name: "Wegwerfen" }).click();
   await expect(card).toHaveCount(1);
@@ -84,10 +86,19 @@ test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ pag
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
 
   await expect(page.getByRole("button", { name: "2 hinzugefügt" })).toBeVisible();
-  await expect(card).toBeHidden();
-  await page.goto(`/h/${householdId}`);
-  await expect(page.getByText("H-Milch")).toBeVisible();
-  await expect(card).toBeHidden();
+  await expect(card).toHaveCount(0);
+  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
+  await expect(page).toHaveURL(`/h/${householdId}`);
+  // The discarded receipt stays on the server until its undo window closes.
+  await expect
+    .poll(async () =>
+      (await page.request.get(`/api/households/${householdId}/receipts/waiting`)).json(),
+    )
+    .toEqual([]);
+  await expect(card).toHaveCount(0);
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
+  await expect(page.getByRole("link", { name: /^H-Milch · H-MILCH MINUS L/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Sahne · SCHLAGSAHNE/ })).toBeVisible();
 });
 
 test("the Add screen stops asking to set up mail once an eBon arrived", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn, swipeLeft } from "./support";
+import { centerCard, day, foodId, fridge, sendCommands, signIn, swipeLeft } from "./support";
 
 test("move part of a lot from the fridge to the pantry, then the rest to the freezer", async ({
   page,
@@ -63,14 +63,15 @@ test("a long press on a card opens the move sheet, and so does a right click", a
   await page.reload();
 
   const card = page.getByRole("link", { name: /^Joghurt / });
-  const box = await card.boundingBox();
-  if (!box) throw new Error("card not visible");
+  const box = await centerCard(card);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.waitForTimeout(700);
-  await page.mouse.up();
   const sheet = page.getByRole("dialog", { name: "Wohin mit Joghurt?" });
-  await expect(sheet).toBeVisible();
+  await page.mouse.down();
+  try {
+    await expect(sheet).toBeVisible();
+  } finally {
+    await page.mouse.up();
+  }
   await expect(page).toHaveURL(new RegExp(`/h/${householdId}$`));
   await sheet.getByRole("button", { name: "Abbrechen" }).click();
 

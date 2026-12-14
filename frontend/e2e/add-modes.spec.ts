@@ -21,7 +21,7 @@ test("after the first item, quick add takes loose items in one go, with estimate
 
   await expect(page.getByText("3 Teile dazu")).toBeVisible();
   const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
-  await expect(list.getByRole("button", { name: /^Tomaten ×2 ~/ })).toBeVisible();
+  await expect(list.getByRole("button", { name: /^×2 Tomaten ~/ })).toBeVisible();
   await expect(list.getByRole("button", { name: /^Gurke ~/ })).toBeVisible();
 });
 
