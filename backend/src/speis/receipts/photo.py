@@ -173,7 +173,12 @@ def close_read(image: Image.Image, read: Read) -> Read:
     # Few boxes on a narrow strip: the header is torn or painted off, and so may be rows.
     sparse = len(read.boxes) < 10
     span = max(xs) - min(xs)
-    if stacked:
+    # A short, narrow receipt fits in one enlarged crop. Even a successful
+    # parse can miss entire items where the price column ran together.
+    compact = span <= image.width / 3 and max(ys) - min(ys) + 2 * height <= DETECT_EDGE / 2
+    if compact:
+        scale_x, scale_y = 2, 2
+    elif stacked:
         try:
             parsed = parse_receipt("\n".join(map(text, lines(words))), PHOTO_PARSERS)
         except NotAReceipt:
@@ -188,7 +193,7 @@ def close_read(image: Image.Image, read: Read) -> Read:
         scale_x, scale_y = 1, 1
     else:
         return read
-    margin = max(1, min(ceil(height / 2), 50))
+    margin = max(1, min(ceil(height if compact else height / 2), 50))
     side_pad = margin if scale_y > 1 else ceil(3 * height)
     left = max(0, floor(min(xs)) - side_pad)
     right = min(image.width, ceil(max(xs)) + side_pad)

@@ -48,6 +48,26 @@ def test_nearby_wide_boxes_outweigh_distant_header_slope() -> None:
     ]
 
 
+def test_a_narrow_block_of_print_is_enlarged_even_when_the_merged_rows_parse(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    image = Image.new("RGB", (1500, 2000))
+    labels = ["REWE", "EUR", "MILCH", "BROT", "SUMME"]
+    initial = photo.Read(
+        [
+            (label, [(600, y), (800, y), (800, y + 40), (600, y + 40)])
+            for y, label in zip(range(50, 300, 50), labels, strict=True)
+        ]
+        + [("129199", [(960, 150), (990, 150), (990, 240), (960, 240)])],
+        0.99,
+    )
+    ocr = Mock(return_value=photo.Read([], 0))
+    monkeypatch.setattr(photo, "ocr", ocr)
+
+    assert photo.close_read(image, initial) == initial
+    assert ocr.call_args.args[0].size == (940, 660)
+
+
 def test_sparse_close_read_pads_horizontally_without_upscaling_large_print(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
