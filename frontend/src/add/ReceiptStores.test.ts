@@ -3,9 +3,10 @@ import { storeName } from "./ReceiptStores";
 
 describe("storeName", () => {
   it("names the stores read from a PDF and from a photo", () => {
-    expect(["rewe", "aldi", "edeka", "billa"].map(storeName)).toEqual([
+    expect(["rewe", "aldi", "lidl", "edeka", "billa"].map(storeName)).toEqual([
       "REWE",
       "Aldi",
+      "Lidl",
       "EDEKA",
       "BILLA",
     ]);

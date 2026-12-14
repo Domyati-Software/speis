@@ -138,8 +138,12 @@ STORE_BRANDS = (
     "Simply Good",
     "Vegavita",
     "Wunderlinge",
-    # Schwarz Group (Lidl, Kaufland)
+    # Schwarz Group (Lidl, Kaufland). Lidl's labels carry its GS1 prefix 4056489; most of them
+    # sell one theme (Kania spices, Lord Nelson tea), so only those spanning aisles go here.
     "Lidl",
+    "Bio Organic",
+    "BioOrganic",
+    "Metzgerfrisch",
     "Milbona",
     "Chef select",
     "Freshona",
@@ -169,7 +173,6 @@ STORE_BRANDS = (
     "Milsani",
     "Gut Drei Eichen",
     "Mühlenhof",
-    "Metzgerfrisch",
     "Goldähren",
     "Golden Seafood",
     "King's Crown",

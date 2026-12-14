@@ -19,9 +19,9 @@ from speis.receipts.lines import (
     cents,
     named,
     receipt_text,
+    stated_count,
     stripped,
     unit_cents,
-    units,
 )
 
 _HEADER = re.compile(r"Einkauf vom\b.*")
@@ -157,7 +157,8 @@ def _items(
     for match in printed:
         name, amount = receipt_text(match["name"]), match["amount"]
         if bought(name, amount):
-            qty = _units(match)
+            groups = match.groupdict()
+            qty = stated_count(amount, groups.get("price"), groups.get("count")) or 1
             found.append(replace(line(name), units=qty, unit_price_cents=unit_cents(amount, qty)))
         elif amount.startswith("-"):
             cancelled = next(
@@ -167,15 +168,3 @@ def _items(
                 del found[cancelled]
     short = cents(total) - sum(cents(match["amount"]) for match in printed)
     return ParsedReceipt(found, AmountMissing(short) if short > 0 else None)
-
-
-def _units(item: re.Match[str]) -> int:
-    """The count printed on the line, or else the amount over the price of one when the price
-    divides it, or else 1: a misread price gives no count."""
-    price = item.groupdict().get("price")
-    if price is None:
-        return 1
-    if item["count"]:
-        return units(int(item["count"]))
-    each, paid = cents(price), cents(item["amount"])
-    return units(paid // each) if each > 0 and paid % each == 0 else 1

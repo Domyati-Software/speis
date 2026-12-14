@@ -67,8 +67,19 @@ def bought(name: str, amount: str) -> bool:
 
 
 def cents(amount: str) -> int:
-    """`-1,29` as -129."""
-    return int(amount.replace(",", ""))
+    """`-1,29` or `-1.29` as -129."""
+    return int(amount.replace(",", "").replace(".", ""))
+
+
+def stated_count(amount: str, price: str | None, count: str | None) -> int | None:
+    """The count printed after the price of one, or else the amount over that price when the
+    price divides it. None without a price, or when a misread price gives no count."""
+    if price is None:
+        return None
+    if count:
+        return units(int(count))
+    each, paid = cents(price), cents(amount)
+    return units(paid // each) if each > 0 and paid % each == 0 else None
 
 
 def unit_cents(amount: str, count: int) -> int | None:

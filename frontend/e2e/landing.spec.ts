@@ -62,6 +62,20 @@ test("the homepage lists BILLA for photos and PDFs only", async ({ page }) => {
   await expect(billa).toHaveCount(0);
 });
 
+test("the homepage lists Lidl for photos only", async ({ page }) => {
+  await page.goto("/en");
+  const supported = page.getByRole("list", { name: "Supported stores" });
+  const lidl = supported.getByRole("img", { name: "Lidl" });
+  await expect(lidl).toBeVisible();
+  await expect
+    .poll(() => lidl.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await page.getByText("Upload a PDF receipt").click();
+  await expect(lidl).toHaveCount(0);
+  await page.getByText("Photograph a receipt").click();
+  await expect(lidl).toBeVisible();
+});
+
 test("the homepage lists SPAR for photos only", async ({ page }) => {
   await page.goto("/en");
   const logo = (method: string, store: string) =>
