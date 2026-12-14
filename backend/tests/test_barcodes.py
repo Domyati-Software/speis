@@ -466,6 +466,9 @@ async def test_barcode_spice_hint_without_specific_food(
         ("Coca-Cola", "Coca-Cola Zero", "coca_cola"),
         ("Pepsi", "Pepsi Max", "pepsi"),
         ("Fanta", "Fanta Exotic", "fanta"),
+        ("Bizzl", "Bizzl Orange", "bizzl"),
+        ("Deit", "Tropische Früchte", "deit"),
+        ("HOFGLÜCK", "Speckstreifen", "bacon"),
         ("Sprite", "Sprite", "sprite"),
         ("Red Bull", "Red Bull Wassermelone", "red_bull"),
         ("Monster", "Monster Mango", "monster_energy"),
@@ -492,7 +495,7 @@ async def test_brand_can_identify_a_product_family(
 @pytest.mark.parametrize(
     ("brand", "name", "tags", "suggested_category", "suggested_name", "suggested_variant"),
     [
-        ("Bizzl", "Bizzl Orange", ["en:orange-soft-drinks"], "drinks", "Bizzl", "Orange"),
+        ("Crazy Wolf", "Crazy Wolf Mango", ["en:energy-drinks"], "drinks", "Crazy Wolf", "Mango"),
         ("Ricola", "Ricola Kräuter", ["en:candies", "en:gummies"], "sweets", "Ricola", "Kräuter"),
         ("Tic Tac", "Tic Tac Fresh Mint", ["en:gummies"], "sweets", "Tic Tac", "Fresh Mint"),
         (

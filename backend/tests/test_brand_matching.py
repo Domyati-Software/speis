@@ -83,6 +83,10 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Red Bull Wassermelone", "red_bull"),
         ("Monster Mango", "monster_energy"),
         ("Fanta Exotic", "fanta"),
+        ("Bizzl Orange", "bizzl"),
+        ("Bizzl Zitrone", "bizzl"),
+        ("Bizzl Mineralwasser", "water"),
+        ("Deit Tropische Früchte", "deit"),
         ("Coca-Cola Zero", "coca_cola"),
         ("Pepsi Max", "pepsi"),
         ("Sprite", "sprite"),
@@ -135,6 +139,33 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Cucina Mozzarella Classic", "mozzarella"),
         ("Chef select Feldsalat Mix", "lambs_lettuce"),
         ("Berchtesgadener Land Butter 250g", "butter"),
+        ("Berchtesgadener Land Frucht & Knusper Himbeere", "yogurt"),
+        ("Herta Finesse Putenbrust", "turkey_slices"),
+        ("Herta Finesse Schinken", "ham"),
+        ("Hofglück Bratwurst", "bratwurst"),
+        ("Hofglück Speckstreifen", "bacon"),
+        ("Speckstreifen 125 g", "bacon"),
+        ("Hofglück Lyoner in Streifen", "lyoner"),
+        ("The Wonder Grillspieße", "veggie_skewers"),
+        ("The Wonder Burger", "veggie_burger"),
+        ("Mutti Passierte Tomaten", "passata"),
+        ("Mutti Tomatenmark", "tomato_paste"),
+        ("Maggi Ravioli in Tomatensauce", "canned_ravioli"),
+        ("Knorr Fix Nudel Brokkoli Auflauf", "sauce_mix"),
+        ("Seitenbacher Protein Pulver", "protein_powder"),
+        ("G&G Paprika Mix 500 g", "bell_pepper"),
+        ("G&G Thunfischfilets im eigenen Saft", "tuna_can"),
+        ("K-Classic Thunfischfilets in Sonnenblumenöl", "tuna_can"),
+        ("G&G Thunfischfilet frisch", "fish_fillet"),
+        ("K-Classic Thunfischfilet TK", "fish_fillet"),
+        ("Thunfischfilet", "fish_fillet"),
+        ("Galbani Parmesan Ger.", "parmesan"),
+        ("Galbani Grana Padano Ger.", "parmesan"),
+        ("Galbani Grana Padano gerieben", "parmesan"),
+        ("Meggle Kräuterbutter Kräutertube", "butter"),
+        ("Meggle vegane Kräutertube", "veggie_spread"),
+        ("Whiskas Crunch mit Huhn", "cat_treats"),
+        ("Whiskas Trockenfutter Lachs", "cat_dry_food"),
         ("K-CLASSIC Zucker 1kg", "sugar"),
         ("Clever Urquelle Still 1,5L", "water"),
         ("Clever Eiscafé Cappuccino", "iced_coffee"),
@@ -179,9 +210,6 @@ def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
 @pytest.mark.parametrize(
     ("name", "expected_category", "expected_name", "expected_variant"),
     [
-        ("Bizzl Orange", "drinks", "Bizzl", "Orange"),
-        ("Bizzl Zitrone", "drinks", "Bizzl", "Zitrone"),
-        ("Deit Tropische Früchte", "drinks", "Deit", "Tropische Früchte"),
         ("Crazy Wolf", "drinks", "Crazy Wolf", None),
         ("Ricola Kräuter", "sweets", "Ricola", "Kräuter"),
         ("Tic Tac", "sweets", "Tic Tac", None),
@@ -252,6 +280,8 @@ def test_brand_identity_and_single_category_fallbacks(
         "Bekleidung Spaghetti Top Gr. M",
         "Vivess Spaghetti Top",
         "ZooRoyal Lachs",
+        "Tafelkerzen Orange",
+        "Taschenlampe LED",
     ],
 )
 def test_non_food_brands_and_housewares_are_never_matched_as_food(name: str) -> None:
@@ -293,6 +323,37 @@ def test_kaufland_till_prefixes() -> None:
     assert receipt_match("KLC ZUCKER 1KG", "other") == ProductMatch(built_in_food_id("sugar"))
     assert receipt_match("KLC ALU GRILLSCHAL", "kaufland") is None
     assert receipt_match("KLC ALU GRILLSCHAL", "other") is None
+
+
+@pytest.mark.parametrize(
+    ("store", "name", "food"),
+    [
+        ("edeka", "HERZ. TRAUBEN 500G", "grapes"),
+        ("edeka", "HOFGL. F. STREIFEN 125G", "bacon"),
+        ("edeka", "HERZ.SER.SCHINK. 80G", "cured_ham"),
+        ("kaufland", "Ma. GATGemüse", "soup"),
+        ("kaufland", "MA.RAVIOLI RIND", "canned_ravioli"),
+        ("kaufland", "KLC THUN. FIL. IN ÖL", "tuna_can"),
+        ("kaufland", "KLC THUN.FIL. TK", "fish_fillet"),
+        ("kaufland", "Protein Scheiben Brot", "bread"),
+        ("rewe", "W. SÜSS SCHOKO 400G", "muesli"),
+        ("rewe", "W. SUESS BONBONS", "hard_candy"),
+        ("rewe", "Milchreis Naturelle", "rice_pudding"),
+        ("rewe", "Kartoffel Gnocc. 500g", "gnocchi"),
+        ("aldi", "Bio Schweinebratw. 300 g", "bratwurst"),
+    ],
+)
+def test_till_terms_preserve_the_product(store: str, name: str, food: str) -> None:
+    assert receipt_match(name, store) == ProductMatch(built_in_food_id(food))
+
+
+def test_store_specific_abbreviations_do_not_apply_elsewhere() -> None:
+    assert receipt_match("F. STREIFEN", "edeka") != ProductMatch(built_in_food_id("bacon"))
+    assert receipt_match("TOPA 4LG", "aldi") is None
+    assert receipt_match("TOPA 4LG", "other") is not None
+    assert receipt_match("TALA DAY LIGHT F30", "kaufland") is None
+    assert receipt_match("TALA DAY LIGHT F30", "other") is not None
+    assert receipt_match("W.SÜSS SCHOKO", "other") != ProductMatch(built_in_food_id("muesli"))
 
 
 @pytest.mark.parametrize(

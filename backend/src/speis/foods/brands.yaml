@@ -32,6 +32,7 @@ Kinder:
       - Country
       - Pingui
       - Maxi King
+      - Maxi Mix
       - Milch-Schnitte
       - Milchschnitte
       - Happy Hippo
@@ -186,12 +187,12 @@ Club-Mate:
   default: club_mate
 
 Bizzl:
-  category: drinks
-  brand_as_food: true
+  default: bizzl
+  products:
+    water: [Mineralwasser, Wasser]
 
 Deit:
-  category: drinks
-  brand_as_food: true
+  default: deit
 
 Crazy Wolf:
   category: drinks
@@ -321,13 +322,23 @@ Delverde:
 Mutti:
   default: canned_tomatoes
   products:
-    passata: [Passata]
+    passata: [Passata, Pass. Tomaten, Passierte Tomaten]
     tomato_paste: [Tomatenmark, Doppio, Triplo]
     pasta_sauce: [Sugo, Sauce, Pesto]
 
 YouCook:
   aliases: [Youc.]
   default: ready_meal
+
+Prepmymeal:
+  aliases: [Prep.]
+  products:
+    butter_chicken: [Butter Chicken, Butter Chick.]
+    ready_meal: [Protein Pasta, Prot. Pasta]
+
+Teichners:
+  products:
+    frozen_pizza: [Pepper, Pepperoni]
 
 Jausensackerl:
   allow_fallback: false
@@ -352,13 +363,34 @@ Maggi Asia Cup:
   aliases: [MA.ASIA CUP]
   default: ready_meal
 
-Herta Finesse:
-  category: cold_cuts
+Maggi:
   products:
-    chicken_slices: [Hähnchen, Geflügel]
-    turkey_slices: [Pute]
+    ready_meal: [Penne Tomate Mozzarella, PenneTomMozza]
+    canned_ravioli: [Ravioli]
+    sauce_mix: [Helle Soße, Fix Spag., Fix Spaghetti]
+
+Knorr Fix:
+  aliases: [Kn. Fix]
+  products:
+    sauce_mix: [Nudel Brokkoli, Nud. Bro., Nudelauflauf]
+
+Herta Finesse:
+  default: deli_meat
+  products:
+    chicken_slices: [Hähnchen, Hähnchenbrust, Geflügel]
+    turkey_slices: [Pute, Putenbrust]
     ham: [Schinken]
     salami: [Salami]
+
+Hofglück:
+  aliases: [Hofgl., Hofgluec]
+  products:
+    bratwurst: [Bratwurst, Grillbratwurst]
+    bacon: [F. Streifen, Speckstreifen, Speck in Streifen]
+
+Aoste Stickado:
+  aliases: [Stickado]
+  default: salami
 
 Wagner Piccolinis:
   aliases: [Original Wagner Piccolinis]
@@ -422,7 +454,7 @@ Dr. Oetker Ristorante:
   default: frozen_pizza
 
 Dr. Oetker Vitalis:
-  aliases: [Oetk. Vit., Oetk. V. W.]
+  aliases: [Oetk. Vit., Oetk. V. W., Vitalis]
   default: muesli
 
 Coppenrath & Wiese:
@@ -462,6 +494,7 @@ Jacobs:
   default: coffee
 
 Dallmayr:
+  aliases: [Dallm.]
   default: coffee
 
 Tchibo:
@@ -549,6 +582,12 @@ The Vegetarian Butcher:
     veggie_mince: [Hack, Mince]
     veggie_slices: [Aufschnitt]
 
+The Wonder:
+  aliases: [Wonder, My Vay The Wonder]
+  products:
+    veggie_skewers: [Grillspieße, Flammspieße, Spieße, SpieBe]
+    veggie_burger: [Burger]
+
 Ovomaltine:
   allow_fallback: false
   products:
@@ -577,12 +616,44 @@ Weihenstephan:
     butter: [Streichzart, Butter]
     cream: [Kochcreme, Sahne, Schlagrahm]
 
+Frucht & Knusper:
+  aliases: [Frucht u. Knusper, B.L. Frucht & Knusper, Berchtesgadener Land Frucht & Knusper]
+  default: yogurt
+
+Landliebe:
+  aliases: [Landl.]
+  products:
+    butter: [Die Streichzarte, Mischstreichfett, Mischstrei.]
+
+Gallus Grand Cru:
+  default: semi_hard_cheese
+
+Thunfischfilets:
+  aliases:
+    - Thunfischfilet
+    - Gut & Günstig Thunfischfilets
+    - Gut & Günstig Thunfischfilet
+    - G&G Thunfischfilet
+    - G&G Thunfischfilets
+    - K-Classic Thunfischfilet
+    - K-Classic Thunfischfilets
+  default: fish_fillet
+  products:
+    tuna_can: [Dose, Aufguss, Saft, in Öl, in Sonnenblumenöl, in Olivenöl]
+
+Galbani:
+  products:
+    mozzarella: [Mozzarella, Fior di Latte]
+    parmesan: [Parmesan, Grana Padano, Parmigiano]
+
 Meggle:
   aliases: [Meg.]
   products:
     butter: [Streichzart, Kräuterbutter, Alpenbutter, Butter]
     baguette: [Baguette, Laugenbaguette]
     bread: [Ciabatta]
+    cheese_sliced: [Landkäse]
+    veggie_spread: [Vegane Kräutertube, Vegan Kräutertube, Veg KräuTub]
 
 Kerrygold:
   aliases: [Kerryg.]
@@ -624,3 +695,10 @@ Thomy:
     mayonnaise: [Mayonnaise, Mayo]
     remoulade: [Remoulade]
     mustard: [Senf]
+
+Whiskas:
+  category: petfood
+  products:
+    cat_treats: [Crunch, Knuspertaschen, Katzensnacks]
+    cat_wet_food: [Nassfutter, in Sauce, in Gelee]
+    cat_dry_food: [Trockenfutter]

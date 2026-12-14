@@ -16,7 +16,6 @@ from speis.receipts.routes import match_receipt
 RECEIPTS = Path(__file__).parent / "receipts"
 CORPUS = RECEIPTS / "corpus"
 LABELS = RECEIPTS / "labels.tsv"
-LEGACY_GAPS = (RECEIPTS / "legacy_gaps.tsv").read_text().splitlines()
 
 
 @pytest.fixture
@@ -34,6 +33,9 @@ def labels() -> dict[str, str]:
     lines = LABELS.read_text().splitlines()
     result = dict(line.split("\t") for line in lines)
     assert len(result) == len(lines), "Duplicate receipt label"
+    keys = {food.key for food in load_catalog().foods}
+    for name, label in result.items():
+        assert label == "none" or set(label.split("|")) <= keys, (name, label)
     return result
 
 
@@ -47,8 +49,7 @@ async def test_every_receipt_item_matches(
     store = slug.split("-", 1)[0]
     receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), store)
     keys = {food.id: food.key for food in load_catalog().foods}
-    gaps = {line.split("\t")[1] for line in LEGACY_GAPS if line.startswith(f"{slug}\t")}
-    errors = {}
+    errors = []
     assert lines and len(receipt.items) == len(lines)
     for row in receipt.items:
         expected = labels.get(row.name)
@@ -60,12 +61,8 @@ async def test_every_receipt_item_matches(
                 continue
         else:
             actual = row.match
-        errors[row.name] = f"{row.name}: expected {expected or 'a label'}, got {actual}"
-    unexpected = [message for name, message in errors.items() if name not in gaps]
-    assert not unexpected, "\n".join(unexpected)
-    assert not (gaps - errors.keys()), (
-        f"Remove resolved rows from legacy_gaps.tsv: {gaps - errors.keys()}"
-    )
+        errors.append(f"{row.name}: expected {expected or 'a label'}, got {actual}")
+    assert not errors, "\n".join(errors)
 
 
 async def test_first_suggestion_on_labelled_receipt_names(
@@ -74,7 +71,6 @@ async def test_first_suggestion_on_labelled_receipt_names(
     lines = [ReceiptLine(text=name, name=name, units=1) for name in labels]
     receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), "other")
     keys = {food.id: food.key for food in load_catalog().foods}
-    by_name = {row.name: row.match for row in receipt.items}
     suggestions = {
         row.name: keys[row.match.food_ids[0]] if isinstance(row.match, Suggested) else None
         for row in receipt.items
@@ -91,19 +87,9 @@ async def test_first_suggestion_on_labelled_receipt_names(
     assert suggestions["OSTM.KARDAMOM"] == "cardamom"
     assert suggestions["OSTM.NELKEN GANZ"] == "cloves"
     assert suggestions["FALA OMA'S HEFE"] == "fresh_yeast"
-    assert by_name["BIZZL ORANGE"] == Unknown(
-        product=None,
-        suggested_category="drinks",
-        suggested_name="Bizzl",
-        suggested_variant="ORANGE",
-    )
-    assert by_name["DEIT TROP.FRÜCHTE"] == Unknown(
-        product=None,
-        suggested_category="drinks",
-        suggested_name="Deit",
-        suggested_variant="TROP.FRÜCHTE",
-    )
-    foods = {name: label.split("|") for name, label in labels.items() if label not in {"?", "none"}}
+    assert suggestions["BIZZL ORANGE"] == "bizzl"
+    assert suggestions["DEIT TROP.FRÜCHTE"] == "deit"
+    foods = {name: label.split("|") for name, label in labels.items() if label != "none"}
     correct = sum(suggestions[name] in acceptable for name, acceptable in foods.items())
     nonfood_errors = sum(
         suggestions[name] is not None for name, label in labels.items() if label == "none"
@@ -115,7 +101,7 @@ async def test_first_suggestion_on_labelled_receipt_names(
     assert suggestions["Weihenstephan Butter mild gesäuert 82%, 250 g"] == "butter"
     assert suggestions[">DIG. KÜCHENWAAGE"] is None
     assert suggestions["WC-STEIN"] is None
-    assert correct >= 250
+    assert correct >= 326
     assert nonfood_errors == 0
 
 
@@ -146,6 +132,7 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
     for item_name, expected_key in [
         ("Coca-Cola Zero", "coca_cola"),
         ("Pepsi Max", "pepsi"),
+        ("Bizzl Orange", "bizzl"),
         ("Flying Goose Sriracha", "hot_sauce"),
         ("Alpro Mandeldrink", "almond_milk"),
     ]:
@@ -154,7 +141,6 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         assert keys[match.food_ids[0]] == expected_key
 
     for item_name, cat, sug_name, sug_var in [
-        ("Bizzl Orange", "drinks", "Bizzl", "Orange"),
         ("Ricola Kräuter", "sweets", "Ricola", "Kräuter"),
         ("Tic Tac", "sweets", "Tic Tac", None),
         ("Fisherman's Friend", "sweets", "Fisherman's Friend", None),

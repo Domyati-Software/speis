@@ -10,6 +10,12 @@ Run the following from `backend/`, replacing the folder name as needed.
 uv run pytest -q 'tests/test_receipt_matching.py::test_every_receipt_item_matches[billa-ybbs]'
 ```
 
-The test discovers every corpus folder. Each food needs a correct first suggestion and non-food products must have no food suggestion. A missing label, an ambiguous `?`, or a category hint fails this check. The separate aggregate benchmark excludes `?` from its scores.
+The test discovers every corpus folder. Each food needs a correct first suggestion and non-food products must have no food suggestion. A missing label, an ambiguous `?`, or a category hint fails this check.
 
-`legacy_gaps.tsv` records unresolved rows from older receipts by folder and name. Remove rows as you resolve them. Never add new exceptions, even when a new receipt repeats an old name.
+A department subtotal can cover several foods. Match only the broad type printed on the receipt and keep `text` null. Speis never applies a saved household link to such a row.
+
+## How to read ambiguous labels
+
+- ALDI uses the same item number for Herta Finesse [ham](https://www.aldi-sued.de/produkt/herta-finesse-100-g-schinken-000000000205207001) and [turkey breast](https://www.aldi-sued.de/produkt/herta-finesse-100-g-putenbrust-000000000205207003). Use `deli_meat` when the receipt omits the variety.
+- EDEKA prints `HOFGL.F.STREIFEN` for [Hofglück Speckstreifen](https://de.openfoodfacts.org/produkt/4314124702044/speckstreifen-hofgl%C3%BCck). The shopper identified the product by barcode `4314124702044`. Keep the abbreviation scoped to Hofglück.
+- Kaufland's `MA.HELLE SOSSE`, `MA.FIX SPAG.TO.MO.` and `KN.FIX NUD.BRO.AUF` refer to mixes the shopper prepares. See [Maggi Helle Sauce](https://www.maggi.de/produkte/maggi-helle-sauce-3er-pack), [Maggi Fix](https://www.maggi.de/produkte/maggi-fix-spaghetti-tomate-mozzarella) and [Knorr Fix](https://www.knorr.com/de/r/blumenkohl-hirse-auflauf.html/219027).

@@ -231,7 +231,8 @@ _NONFOOD_TITLE = re.compile(
     r"gesichtscreme|feuchtigkeitscreme|sonnencreme|sonnenmilch|lippenpflege|lippenbalsam|"
     r"deodorant|deospray|deoroller|parfuem|rasierer|rasierklingen|binden|tampons|slipeinlagen|"
     r"windeln|feuchttuecher|wattestaebchen|wattepads|katzenstreu|batterien?|knopfzellen?|"
-    r"teelicht|duftkerze|stabkerze|stumpenkerze|streichhoelzer|muellbeutel|biomuellbeutel|"
+    r"teelicht|duftkerze|stabkerze|stumpenkerze|tafelkerzen?|taschenlampe|streichhoelzer|"
+    r"muellbeutel|biomuellbeutel|"
     r"gefrierbeutel|alufolie|backpapier|frischhaltefolie|bekleidung|socken|boxershorts|t-shirt|"
     r"hoodie|beanie|handschuhe|rucksack|teigschaber|kuechenwaage|kuechengeraete|"
     r"blumenerde|duenger|insektenspray|mueckenabwehr|nagellack|mascara|eyeliner|lippenstift|"
@@ -697,6 +698,69 @@ def barcode_brand_kind(full_name: str, name: str, brands: str | None) -> str | N
 
 # Till abbreviations seen on Kaufland receipts. The following words identify the food.
 _KAUFLAND_PREFIX = re.compile(r"^(?:KLC|KBIO|KFAV|KGOLD|KPUR)[ .-]+", re.IGNORECASE)
+_EDEKA_PREFIX = re.compile(r"^HERZ[. ]+", re.IGNORECASE)
+
+# Expand till terms for matching only. The printed name and household key stay intact.
+_TILL_WORDS = {
+    "bratw": "Bratwurst",
+    "broet": "Brötchen",
+    "bruzz1kracher": "Bruzzlkracher",
+    "edelsal": "Edelsalami",
+    "flammkuchenb": "Flammkuchenboden",
+    "gnocc": "Gnocchi",
+    "granapad": "Grana Padano",
+    "gutsleberw": "Gutsleberwurst",
+    "hackfl": "Hackfleisch",
+    "jogh": "Joghurt",
+    "kaiserg": "Kaisergemüse",
+    "leberw": "Leberwurst",
+    "markenbut": "Butter",
+    "miniromato": "Miniromatomaten",
+    "mortad": "Mortadella",
+    "porr": "Porridge",
+    "raeucher1": "Räucherlachs",
+    "raeucherl": "Räucherlachs",
+    "sandw": "Sandwichbrot",
+    "schweinebratw": "Schweinebratwurst",
+    "stufu": "Studentenfutter",
+    "traub": "Trauben",
+}
+
+_TILL_PHRASES = {
+    r"fol[. ]+ep1": "Fol Epi",
+    r"galbani[. ]+ger": "Galbani Reibekäse",
+    r"maxi[. ]+mix[. ]+kalender": "Kinder Maxi Mix",
+    r"prot[. ]+pulver": "Proteinpulver",
+    r"schmelzk[. ]+scheib": "Schmelzkäsescheiben",
+    r"ser[. ]+schink": "Serrano Schinken",
+    r"spian[. ]+picc": "Spianata Piccante",
+    r"thun[. ]+fil(?=[. ]+(?:saft|sb-öl|in öl))": "Thunfisch",
+    r"thun[. ]+fil": "Thunfischfilet",
+}
+
+
+def _expand_till_name(name: str, store: str | None) -> str:
+    if store == "kaufland":
+        name = re.sub(r"^ma[. ]*gat(?=\w)", "MA.GAT ", name, flags=re.IGNORECASE)
+        name = re.sub(r"^ma[. ]+(?=penne|ravioli|fix|helle)", "Maggi ", name, flags=re.IGNORECASE)
+        name = re.sub(r"^tala day light\b", "Taschenlampe", name, flags=re.IGNORECASE)
+        if _clean_words(name) == ("protein", "scheiben"):
+            return "Protein Käsescheiben"
+    elif store == "aldi":
+        name = re.sub(r"^topa\b", "Toilettenpapier", name, flags=re.IGNORECASE)
+    elif store == "edeka" and _clean_words(name) == ("g", "g", "thunfischfilet"):
+        return "Thunfischdose"
+    elif store == "rewe":
+        if _clean_words(name) == ("naturelle",):
+            return "Mineralwasser"
+        name = re.sub(
+            r"^w[. ]+s(?:ue|ü)(?:ss|ß)(?=[. ]+schoko)", "Vitalis", name, flags=re.IGNORECASE
+        )
+    for pattern, expansion in _TILL_PHRASES.items():
+        name = re.sub(rf"\b{pattern}\b", expansion, name, flags=re.IGNORECASE)
+    return re.sub(r"\w+", lambda m: _TILL_WORDS.get(_fold(m[0]), m[0]), name)
+
+
 # Common German supermarket receipt prefixes that strip cleanly on any store receipt.
 _GENERIC_STORE_PREFIX = re.compile(r"^(?:JA!?|WS|F&G)[ .-]+", re.IGNORECASE)
 _BILLA_BRANDS = {"CV": "CLEVER", "DKIH": "DA KOMM ICH HER!"}
@@ -715,6 +779,7 @@ def receipt_match(name: str, store: str | None = None) -> ProductMatch | None:
     """Return search hints for a receipt line, or skip search for a non-food product."""
     if store == "billa":
         name = billa_product_name(name)
+    name = _expand_till_name(name, store)
     if is_non_food_product(name):
         return None
 
@@ -725,6 +790,8 @@ def receipt_match(name: str, store: str | None = None) -> ProductMatch | None:
     prefixes = [_GENERIC_STORE_PREFIX]
     if store == "kaufland":
         prefixes.insert(0, _KAUFLAND_PREFIX)
+    if store == "edeka":
+        prefixes.insert(0, _EDEKA_PREFIX)
     for pattern in prefixes:
         if prefix := pattern.match(name):
             stripped_raw = name[prefix.end() :]

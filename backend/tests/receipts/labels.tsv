@@ -1,6 +1,7 @@
 *MED. DIAG. SET	none
 *SHIATSU-MASS.-GER	none
 2 CENT OUG BEUTEL	none
+27ER TAFELKERZEN	none
 >DIG. KÜCHENWAAGE	none
 ABRAZO PADS	none
 AEPFEL	apples
@@ -13,8 +14,9 @@ AQUASALE MEERSALZ	salt
 AUFBEWAHRUNGSBOX	none
 AURORA WEIZENMEHL	flour
 Arla Finello Gratinkäse, 150 g	grated_cheese
-B.L.FRUCHT&KNUSPER	muesli|yogurt
+B.L.FRUCHT&KNUSPER	yogurt
 BACKPINSEL SILIKON	none
+BAK ROS BROET	rolls
 BANANE	bananas
 BANANE CHIQUITA	bananas
 BARILLA BASISSAUCE	pasta_sauce
@@ -29,11 +31,14 @@ BASMATI REIS	rice
 BATTERIEN AAA 8STK	none
 BAUERNKRUSTE	bread
 BEEF BBQ BURGER	minced_meat|beef
+BELEG FRISCHFLEISCH + GEFLÜGEL	fresh_meat
+BELEG WURST/SCHINKEN	deli_meat
 BERT.GRILL OLIVEN.	olive_oil
 BIO AEPFEL	apples
 BIO APFELMUS 360G	applesauce
 BIO CHAMPIG. 250G	mushrooms
 BIO HÄHN. BRUSTFIL	chicken_breast
+BIO KAI.5-KORNBROT	bread
 BIO KOMPOSTBEUTEL	none
 BIO LACHS 200G	salmon
 BIO PNL SALAMI 80G	salami
@@ -45,13 +50,13 @@ BIO-GOUDASCHEIBEN	gouda|cheese_sliced
 BIO-JOGH. + MÜSLI	yogurt
 BIO-SCHI/BACONW.	bacon|ham
 BIOL.R-HACKFLEISCH	minced_meat
-BIZZL ORANGE	?
+BIZZL ORANGE	bizzl
 BOND.GOLDMAIS	corn_can
 BONNE MAMAN ERDB.	jam
 BRIEFFACH UND MUL1	none
 BRIOCHE BUNS	burger_buns
 BROMBEEREN 125G	blackberries
-BRUZZ1KRACHER	?
+BRUZZ1KRACHER	bratwurst
 BUND-ZWIEBELN	spring_onions
 BURGER BRÖTCHEN	burger_buns
 BURGERSCHEIBEN	cheese_sliced|cheddar
@@ -69,11 +74,13 @@ COCA-COLA FLASCHE	coca_cola
 COPP.BRÖTCHEN	rolls
 CRISPY ROB PAPRIKA	crisps
 DA. HANDSCHUHE SZ	none
+DALLM.PRODOMO	coffee
+DALLM.ROESTKA	coffee
 DANONE YOPRO	protein_drink|protein_yogurt
 DANONE YOPRO SKYR	skyr|protein_yogurt|protein_drink
 DE CEC.CAPELLINI	pasta
 DE CEC.GALLETTI	pasta
-DEIT TROP.FRÜCHTE	?
+DEIT TROP.FRÜCHTE	deit
 DELIKAT-KNÄCKEBROT	crispbread
 DELV.MACCHERONELLI	pasta
 DEPOT STUMPENKERZE	none
@@ -91,16 +98,17 @@ FALA OMA'S HEFE	fresh_yeast
 FANTA LEMON	fanta
 FANTA LEMON O.Z.	fanta
 FIN.CHICKEN	chicken_breast|chicken_slices
+FLAMMKUCHENB.	flammkuchen_dough
 FLAMMKUCHENTEIG	flammkuchen_dough
 FLEISCHTOMATEN KG	tomatoes
 FLEISCHWURST	fleischwurst
 FLEISCHWURST RING	fleischwurst
 FLEX.STABFEUERZEUG	none
 FLEXI KORB EIMER	none
-FOL EP1 XXL	?
+FOL EP1 XXL	cheese_sliced
 FRISCHKAESE	cream_cheese
 FRISCHKÄSERING	cream_cheese
-FRUCHT U. KNUSPER	muesli|yogurt
+FRUCHT U. KNUSPER	yogurt
 FUSILLI NR.34	pasta
 G&G BBM DI.VO.BROT	bread
 G&G BRILLENPUTZT.	none
@@ -112,8 +120,9 @@ G&G MUELLBEUTEL	none
 G&G PAPRIKA MIX	bell_pepper
 G&G THUNFISCHFILET	tuna_can
 GAEA GR.OLIVEN	olives
+GALBANI GER.	grated_cheese
 GALBANI MOZZARELLA	mozzarella
-GALLUS GRAND CRU	?
+GALLUS GRAND CRU	semi_hard_cheese
 GARNELEN ASC NATUR	shrimp
 GEFL.MORTADELLA	mortadella
 GEROLST. MEDIUM	water
@@ -123,7 +132,7 @@ GOLDEN LONGS	fries
 GR. JOGHURT PUR	yogurt
 GRANA P. GER. 150G	parmesan|grated_cheese
 GRAVED LACHS	smoked_salmon
-GRIESSKLÖSSCHEN	?
+GRIESSKLÖSSCHEN	semolina_dumplings
 GRÜNL.SCHEIBEN	cheese_sliced
 GUTF.ROAST CHICKEN	chicken_slices|chicken_breast
 GUTFR.HAEHN.BRUST	chicken_slices|chicken_breast
@@ -139,7 +148,7 @@ HE. WINTERMÜTZE SZ	none
 HEINZ TOMA.KETCHUP	ketchup
 HELL.REAL SQ.	mayonnaise
 HENGLEIN GNOCCHI	gnocchi
-HERTA FINESSE 100G	?
+HERTA FINESSE 100G	deli_meat
 HERZ.BRIOCHE BUN	burger_buns
 HERZ.BURGER BUNS	burger_buns
 HERZ.CHORIZO EX.	salami
@@ -155,7 +164,7 @@ HERZ.SER.SCHINK.	cured_ham
 HERZ.TRAUB.KL.MIX	grapes
 HERZ.TRAUBEN	grapes
 HERZHAFTE EDELSAL	salami
-HOFGL.F.STREIFEN	?
+HOFGL.F.STREIFEN	bacon
 HOFGLUEC BRATW Z G	bratwurst
 HOHES C MULTI	multivitamin_juice
 HOHES C MULTI 1L	multivitamin_juice
@@ -183,6 +192,7 @@ K.SCHMELZK.SCHEIB.	cheese_sliced
 K.TROCKENBACKHEFE	dry_yeast
 K1. SANDW. DINKEL	toast|bread
 KABA 400G	cocoa
+KARTOFFEL GNOCC	gnocchi
 KARTOFFELN 2,5KG	potatoes
 KARTOFFELN DEA KG	potatoes
 KBIO-TOMATEN 500G	tomatoes
@@ -202,14 +212,14 @@ KLC ZUCKER 1KG	sugar
 KLC.CERVELATWURST	salami
 KLC.FRITTIERÖL	frying_oil
 KLC.GEMÜSEMAIS	corn_can
-KN.FIX NUD.BRO.AUF	ready_meal|pasta_sauce
+KN.FIX NUD.BRO.AUF	sauce_mix
 KNOBLAUCH 200G ST	garlic
 KOEL.MUES.JOG.HIM.	muesli
 KPUR.H.BRUSTFILET	chicken_breast
 KRÄUTER-MIX 3	frozen_herbs|herbes_de_provence
 KÜCHENHELFER	none
 LAKFR H-MILCH 1.5%	uht_milk
-LANDL.MISCHSTREI.	?
+LANDL.MISCHSTREI.	butter
 LAUGENBRÖTCHEN	rolls|pretzels
 LAUGENSTANGE	pretzels
 LEBERW KALBFL GOLD	liver_sausage
@@ -220,13 +230,13 @@ LENOR WSP BASIS 71	none
 LINGUINE NO.7	pasta
 MA.ASIA CUP BEEF	ready_meal
 MA.ASIA CUP CHICK.	ready_meal
-MA.FIX SPAG.TO.MO.	pasta_sauce
+MA.FIX SPAG.TO.MO.	sauce_mix
 MA.GAT HÜHNERSUPPE	soup
 MA.GAT KART.CREME	soup
 MA.GAT RINDFLEISCH	soup|stock_cubes
 MA.GAT STERNCHENS.	soup
 MA.GAT TOMATE	soup
-MA.HELLE SOSSE	stock_cubes|pasta_sauce
+MA.HELLE SOSSE	sauce_mix
 MA.PENNETOMMOZZA	ready_meal
 MA.RAVIOLI TOMATE	canned_ravioli
 MA.TERR.KART.STEIN	ready_meal|soup
@@ -237,12 +247,13 @@ MAGATGEMÜSE	soup
 MAISHÄHNCHEN	chicken_breast|chicken_legs
 MANGO 2ER	mango
 MASCARPONE	mascarpone
-MAXI MIX KALENDER	chocolate|gummy_bears|none
+MAXI MIX KALENDER	chocolate
+MBK BROETCHEN	rolls
 MEERSALZSCHINKEN	ham
 MEG.STREICHZART	butter|margarine
-MEGGLE BAGUETTE	?
+MEGGLE BAGUETTE	baguette
 MEGGLE BUTTERKÄSE	cheese_sliced|gouda
-MEGGLE LANDKÄSE	?
+MEGGLE LANDKÄSE	cheese_sliced
 MEGGLE VEG KRÄUTUB	margarine|butter|veggie_spread
 MEHRWEGTASCHE	none
 MEICA WIENER	sausages
@@ -284,10 +295,10 @@ PELY BIOMÜLLBEUTEL	none
 PERWOLL RENEW	none
 PESTO GENOVESE	pesto
 PETERSILIE 25G	parsley
-PFLAUMEN ROT	?
+PFLAUMEN ROT	plums
 PICK SALAMI	salami
 PISTAZIEN 250G	pistachios
-PREP.BUTTER CHICK.	ready_meal
+PREP.BUTTER CHICK.	butter_chicken
 PREP.PROT.PASTA	ready_meal|pasta
 PROTEIN SCHEIBEN	cheese_sliced
 PROTEINPUDD. SCH	protein_pudding
@@ -304,6 +315,7 @@ REWE frei von H-Milch 1,5%, 1 l	uht_milk
 REX.MAX.DEOSTICK W	none
 ROAST CHICKEN	chicken_breast|chicken_legs|chicken_slices
 ROMANA-MINI	romaine_lettuce
+RUCOLA BIO	rocket
 RUMPSTEAK PFEFFER	beef
 RUSTIKALES BAGUETT	baguette
 Rewe Beste Wahl High Protein Pudding Vanille 200g	protein_pudding
@@ -317,11 +329,12 @@ SAUCY NOODLES	ready_meal|pasta
 SCH.RÄUCHERL.300G	smoked_salmon
 SCHLAGSAH. LF 32%	cream
 SCHMAND LF 24%	schmand
-SEITEN.PROT.PULVER	?
+SEITEN.PROT.PULVER	protein_powder
 SELTERS MED.12X1L	water
 SELTERS MEDIUM	water
 SENSODYNE ZAHNCR.	none
 SERRANO	cured_ham
+SERRANO SCHINKEN	cured_ham
 SL ERDBEEREN	strawberries
 SONNENBW./BEINSCHI	filled_roll
 SPAGHETTI NO.12	spaghetti
@@ -330,18 +343,18 @@ SPEISEQU. LF 250G	quark
 SPEISEZWIEBELN ROT	onions
 SPICE Z.STOCHER200	none
 SPITZPAPRIKA MIX	bell_pepper
-STICKADO KLASSIK	?
+STICKADO KLASSIK	salami
 STIRNLAMPE 151257	none
 SUPPENMAULTASCHEN	maultaschen|soup
 SUPREMA CALABRESE	frozen_pizza
 SWIRL MÜLLBEUTEL	none
 Schwälbchen Schlagsahne 30%, 200 g	cream
-TALA DAY LIGHT F20	?
+TALA DAY LIGHT F20	none
 TASCHENTUCH BOX	none
 TATSY BACKFÖRMCHEN	none
 TCH.DA. THERMOSTRU	none
 TCH.KK.JU. PYJAMAL	none
-TEICHNERS PEPPER	?
+TEICHNERS PEPPER	frozen_pizza
 TEIGSCHABER	none
 TENA FOR MEN 2	none
 THOMY SONNENBL.ÖL	sunflower_oil
@@ -349,11 +362,12 @@ TK TASCHE GROSS	none
 TOMATE MINCHERRY	tomatoes
 TOMATEN 1 KG NETZ	tomatoes
 TOMATEN STUECKIG	canned_tomatoes
-TOPA 41G. 10X200	?
+TOPA 41G. 10X200	none
 TRAUBEN 500G ROT	grapes
 UNGAR. SALAMI	salami
 VEGGIE/VEGAN WURST	veggie_sausage
 VILEDA GLITZI	none
+VOLVIC	water
 VOLVIC NATURELLE	water
 W. SUESS SCHOKO	muesli
 W.SUESS SCHOKO	muesli
@@ -364,8 +378,9 @@ WEIH.H-MILCH 1,5	uht_milk
 WEIH.KOCHCREME	cream
 WEIHEN.STREICHZART	butter
 WEIZENMEHL	flour
+WHISKAS CRUNCH 100	cat_treats
 WIENER WÜRSTCHEN	sausages
-WONDER SPIEBE	?
+WONDER SPIEBE	veggie_skewers
 WS HÜFTSTEAK	beef
 Weihenstephan Butter mild gesäuert 82%, 250 g	butter
 Weihenstephan Sahne zum Kochen 15%, 250 g	cream

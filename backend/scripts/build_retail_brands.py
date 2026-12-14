@@ -183,6 +183,7 @@ STORE_BRANDS = (
     "Edeka Herzstücke",
     "Edeka Genussmomente",
     "Gut & Günstig",
+    "G&G",
     "Netto",
     "Netto MD",
     "BioBio",

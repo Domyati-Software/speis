@@ -25,7 +25,6 @@ Bergland	brand_as_food		sweets
 Biscotto	brand_as_food		sweets
 Biscuit International Germany	brand_as_food		sweets
 Bismarck	brand_as_food		drinks
-Bizzl	brand_as_food		drinks
 Black Forest	brand_as_food		drinks
 Booster	brand_as_food		drinks
 Bronchibon	brand_as_food		sweets
@@ -44,7 +43,6 @@ Confiserie Mellinia	brand_as_food		sweets
 COVO	brand_as_food		sweets
 Crazy Wolf	brand_as_food		drinks
 Darguner Brauerei	brand_as_food		drinks
-Deit	brand_as_food		drinks
 DirTea	brand_as_food		drinks
 Divino Thüngersheim	brand_as_food		drinks
 Dontodent	brand_as_food		sweets
@@ -1095,7 +1093,6 @@ Funny-frisch	multi_food
 Füngers Feinkost	multi_food		
 Fürsten Krone	multi_food		
 Fürstenkrone	multi_food		
-G&G	multi_food		
 G'Vine	multi_food		
 Ga-Jol	multi_food		
 Gab	multi_food		
@@ -3795,6 +3792,7 @@ enerBiO	store_brand
 Food for Future	store_brand		
 Freshona	store_brand		
 Fyffes	store_brand		
+G&G	store_brand		
 Globus	store_brand		
 Golden Seafood	store_brand		
 Goldähren	store_brand		
