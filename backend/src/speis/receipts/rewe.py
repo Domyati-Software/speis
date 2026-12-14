@@ -31,7 +31,7 @@ _COLUMN = re.compile(r"\S+(?: \S+)*")
 # last line of the store's head, REWE's `UID Nr.` or Nahkauf's `Steuernummer`, and the first
 # item, so on a flat photo it can join either.
 _JOINED = re.compile(r"(?P<line>.*\S)\s+EUR")
-_UID = re.compile(r"UID\b|Steuernu")
+_HEAD_END = re.compile(r"UID\b|Steuernu")
 _AMOUNT = re.compile(AMOUNT)
 _WEIGHT = re.compile(r"\d+[.,]\d+\s*kg\s*[x\u00d7]", re.IGNORECASE)
 # Signs that identify a REWE photo when the header and store name are painted out.
@@ -69,7 +69,8 @@ def _pdf_item(line: str) -> tuple[str, str] | None:
 
 def _photo_item(line: str) -> tuple[str, str] | None:
     """No amount, so `bought` drops deposits and empties by name. A first column that is only
-    `EUR` is the currency of the total, which OCR may put on a line of its own."""
+    `EUR` is the currency of the total, which OCR may put on a line of its own. The line under a
+    weighed item, `1,614 kg x 1,29 EUR/kg`, is no item either."""
     if _WEIGHT.match(line):
         return None
     column = _COLUMN.match(line)
@@ -134,13 +135,12 @@ def parse_nahkauf_photo(text: str) -> ParsedReceipt:
     text = _header_apart(text)
     if not _NAHKAUF_PHOTO.search(text):
         raise NotAReceipt
-    items, _ = _photo_body(stripped(text))
-    return ParsedReceipt(items)
+    return ParsedReceipt(_photo_body(stripped(text))[0])
 
 
 def _header_apart(text: str) -> str:
     """The text with an `EUR` header that OCR joined to the line above or below it on a line of
-    its own: under the `UID Nr.` line, or else over the first item."""
+    its own: under the last line of the head, or else over the first item."""
     lines = text.splitlines()
     priced = 0
     for i, line in enumerate(map(str.strip, lines)):
@@ -148,7 +148,7 @@ def _header_apart(text: str) -> str:
             break
         if (joined := _JOINED.fullmatch(line)) and not _AMOUNT.search(joined["line"]):
             other = joined["line"]
-            lines[i : i + 1] = [other, "EUR"] if _UID.match(other) else ["EUR", other]
+            lines[i : i + 1] = [other, "EUR"] if _HEAD_END.match(other) else ["EUR", other]
             return "\n".join(lines)
         if _AMOUNT.search(line):
             priced += 1
@@ -182,11 +182,11 @@ def _items_of(lines: list[str], rules: _Rules) -> list[ReceiptLine]:
 
 
 def _parse_photo_without_name(text: str) -> ParsedReceipt:
-    """The items of a photo whose `REWE` is painted out: after the `EUR` header, or the last
-    `UID` line, or from the top, up to the total. Other stores print `SUMME` too, so it takes a
-    sign of REWE's till under the items and refuses a line that names another store."""
+    """The items of a photo whose `REWE` is painted out, as `_photo_body` finds them. Other
+    stores print `SUMME` too, so it takes a sign of REWE's till under the items and refuses a line
+    that names another store."""
     lines = stripped(text)
-    items, (body_lines, end) = _photo_body(lines)
+    items, body_lines, end = _photo_body(lines)
     if (
         INVOICE.search(text)
         or _POSTEN.search(text)
@@ -208,7 +208,7 @@ def _parse_photo_without_name(text: str) -> ParsedReceipt:
     return ParsedReceipt(items)
 
 
-def _photo_body(lines: list[str]) -> tuple[list[ReceiptLine], tuple[list[str], int]]:
+def _photo_body(lines: list[str]) -> tuple[list[ReceiptLine], list[str], int]:
     """The items of a photo after the `EUR` header, or the last head line, or from the top, up to
     the total; with the lines they stand on and the total's index."""
     end = next((i for i, line in enumerate(lines) if _PHOTO.total.fullmatch(line)), None)
@@ -216,12 +216,12 @@ def _photo_body(lines: list[str]) -> tuple[list[ReceiptLine], tuple[list[str], i
         raise NotAReceipt
     start = next((i for i, line in enumerate(lines[:end]) if _HEADER.fullmatch(line)), None)
     if start is None:
-        start = max((i for i, line in enumerate(lines[:end]) if _UID.match(line)), default=-1)
+        start = max((i for i, line in enumerate(lines[:end]) if _HEAD_END.match(line)), default=-1)
     body_lines = lines[start + 1 : end]
     items = _items_of(body_lines, _PHOTO)
     if not items:
         raise NotAReceipt
-    return items, (body_lines, end)
+    return items, body_lines, end
 
 
 def _parse(text: str, rules: _Rules) -> ParsedReceipt:

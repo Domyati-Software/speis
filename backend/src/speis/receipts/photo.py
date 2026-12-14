@@ -173,9 +173,10 @@ def close_read(image: Image.Image, read: Read) -> Read:
     # Few boxes on a narrow strip: the header is torn or painted off, and so may be rows.
     sparse = len(read.boxes) < 10
     span = max(xs) - min(xs)
+    narrow = span <= image.width / 3
     # A short, narrow receipt is enlarged both ways first: even a read that parses can miss
     # whole items where the price column ran together.
-    compact = span <= image.width / 3 and max(ys) - min(ys) + 2 * height <= DETECT_EDGE / 2
+    compact = narrow and max(ys) - min(ys) + 2 * height <= DETECT_EDGE / 2
     if compact:
         scale_x, scale_y = 2, 2
     elif stacked:
@@ -187,7 +188,7 @@ def close_read(image: Image.Image, read: Read) -> Read:
             if parsed.missing is None:
                 return read
         scale_x, scale_y = 1, 2
-    elif span <= image.width / 3 and (sparse or height < SMALL_PRINT):
+    elif narrow and (sparse or height < SMALL_PRINT):
         scale_x, scale_y = 2, 2
     elif sparse and span <= image.width / 2:
         scale_x, scale_y = 1, 1
