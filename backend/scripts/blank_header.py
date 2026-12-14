@@ -25,7 +25,10 @@ from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 CORPUS = Path(__file__).parents[1] / "tests" / "receipts" / "corpus"
 # A word that names the store, wherever it stands: the footer's `ALDI SÜD`, `K-U-N-D-E-N-B-E-L-E-G`.
-STORE = re.compile(r"ALDI|S[UÜ]D\b|REWE|EDEKA|E.?CENTER|PATSCHULL|KAUFLAND|K-?U-?N-?D-?E-?N", re.I)
+# SPAR only where it ends the line, as its own label starts an item: `SPAR BIO-KAISERSEMM.`.
+STORE = re.compile(
+    r"ALDI|S[UÜ]D\b|REWE|EDEKA|E.?CENTER|PATSCHULL|KAUFLAND|K-?U-?N-?D-?E-?N|\bSPAR$", re.I
+)
 
 
 def blanked_pages(receipt: Path) -> list[bytes]:

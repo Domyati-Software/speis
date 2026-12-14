@@ -95,6 +95,17 @@ def test_a_count_line_belongs_to_the_item_whose_amount_it_gives() -> None:
     ]
 
 
+def test_a_net_weight_line_gives_its_amount_to_the_name_above() -> None:
+    text = "EUR\nLeberkaese\n0,158 kg(N) × 19,90 EUR/kg  3,14 A\nBrot  1,00 A\nSUMME:  4,14"  # noqa: RUF001
+
+    assert [(line.name, line.units) for line in parse_generic(text).lines] == [
+        ("LEBERKAESE", 1),
+        ("BROT", 1),
+    ]
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("kg(N)", "kg(X)"))
+
+
 def test_a_separate_tax_column_can_precede_the_amount() -> None:
     text = (
         "Vitamin C  B  1.65\nNachlass  -1.65\nPfand  D  0.25\n"

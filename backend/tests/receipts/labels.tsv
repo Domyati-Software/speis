@@ -93,6 +93,7 @@ EIER A FREILAN OKT	eggs
 EIER FH WEISS	eggs
 EIER FREILANDHALT.	eggs
 ELSÄSS.FLAMMKUCHEN	flammkuchen
+ENJOY SANDWICH	sandwich
 F&G RIND ENTRECOTE	entrecote
 FALA OMA'S HEFE	fresh_yeast
 FANTA LEMON	fanta
@@ -198,6 +199,7 @@ KARTOFFELN DEA KG	potatoes
 KBIO-TOMATEN 500G	tomatoes
 KBIOROHRZUCKER 1KG	sugar
 KERRYG.BURG.CHEDD.	cheddar|cheese_sliced
+KETCHUP POR.	ketchup
 KFAV GRANAPAD.150G	parmesan
 KFAV.GRANA PADANO	parmesan
 KFAV.SALAMI MILANO	salami
@@ -222,6 +224,7 @@ LAKFR H-MILCH 1.5%	uht_milk
 LANDL.MISCHSTREI.	butter
 LAUGENBRÖTCHEN	rolls|pretzels
 LAUGENSTANGE	pretzels
+LEBERKAESE	leberkaese
 LEBERW KALBFL GOLD	liver_sausage
 LEGO 11508	none
 LEGO77244	none
@@ -248,6 +251,7 @@ MAISHÄHNCHEN	chicken_breast|chicken_legs
 MANGO 2ER	mango
 MASCARPONE	mascarpone
 MAXI MIX KALENDER	chocolate
+MAYONNAISE	mayonnaise
 MBK BROETCHEN	rolls
 MEERSALZSCHINKEN	ham
 MEG.STREICHZART	butter|margarine
@@ -338,6 +342,7 @@ SERRANO SCHINKEN	cured_ham
 SL ERDBEEREN	strawberries
 SONNENBW./BEINSCHI	filled_roll
 SPAGHETTI NO.12	spaghetti
+SPAR BIO-KAISERSEMM.	rolls
 SPEISEKARTOFFEL	potatoes
 SPEISEQU. LF 250G	quark
 SPEISEZWIEBELN ROT	onions
