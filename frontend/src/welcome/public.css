@@ -5,6 +5,7 @@
 html:has(.speis-public) {
   color-scheme: light;
   background: white;
+  touch-action: auto;
 }
 html:has(.site-landing) {
   background: #fffcf4;
