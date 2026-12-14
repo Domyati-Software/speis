@@ -279,26 +279,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     undoEntry(entry);
     toast({
       message: t("flows.add.removed", { name: lotName(entry.food, entry.variant) }),
-      undo: () => {
-        if (entry.staged) {
-          step({ type: "restore_entry", entry });
-        } else {
-          step({
-            type: "add_now",
-            food: entry.food,
-            units: entry.units,
-            location: entry.location,
-            ...(entry.barcode ? { barcode: entry.barcode } : {}),
-            variant: entry.variant,
-            packSize: entry.packSize,
-            expiry: {
-              expiresOn: entry.expiresOn,
-              dateKind: entry.dateKind,
-              estimated: entry.estimated,
-            },
-          });
-        }
-      },
+      undo: () => step({ type: entry.staged ? "restore_entry" : "re_add", entry }),
     });
   };
 

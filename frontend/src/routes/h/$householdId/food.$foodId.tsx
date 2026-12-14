@@ -305,6 +305,7 @@ function FoodHeader({
   if (renaming && food) {
     return (
       <NameForm
+        maxLength={80}
         label={t("detail.nameLabel")}
         initial={name(names)}
         submitLabel={t("common.save")}

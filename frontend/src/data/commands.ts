@@ -295,7 +295,7 @@ export function shoppingTarget(name: string, foods: readonly FoodChoice[]): Shop
   return food ? { food_id: food.id } : { text };
 }
 
-function targetOf(item: ShoppingItem): ShoppingTarget {
+export function targetOf(item: ShoppingItem): ShoppingTarget {
   return item.foodId
     ? { food_id: item.foodId, ...(item.variant ? { variant: item.variant } : {}) }
     : { text: item.text ?? item.name };

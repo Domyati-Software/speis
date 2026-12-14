@@ -79,3 +79,10 @@ async def test_waste_for_an_earlier_month_shows_only_that_month(anna: Home) -> N
     assert log["month"] == previous
     assert log["months"][-1]["tally"]["thrown_away"] == 1
     assert len(log["entries"]) == 1
+
+
+async def test_discarding_an_absent_lot_is_not_a_waste_entry(anna: Home) -> None:
+    await anna.send(at(datetime.now().astimezone(), command("discard", lot=anna.key())))
+    log = (await anna.client.get(f"/api/households/{anna.id}/waste")).json()
+    assert log["entries"] == []
+    assert log["top"] == []

@@ -71,12 +71,13 @@ const FOOD_COMMANDS = new Set<Command["type"]>([
 
 export function createSync(data: SpeisData, queryClient: QueryClient) {
   let entries: readonly OutboxEntry[] = [];
-  const inFlight = new Set<string>();
+  const inFlight = new Set<OutboxEntry>();
   const snapshots = new Map<string, Snapshot>();
   const resultsListeners = new Set<(result: CommandResult) => void>();
   const listeners = new Set<() => void>();
-  let flushing: Promise<void> | null = null;
-  let again = false;
+  const flushing = new Map<string, Promise<void>>();
+  const revisions = new Map<string, number>();
+  let session = 0;
 
   const change = (next: readonly OutboxEntry[]) => {
     entries = next;
@@ -85,13 +86,18 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
   };
 
   /**
-   * Fetches the stock and, in the same step, drops the commands in `contained` from the outbox.
+   * Fetches the stock and, in the same step, drops the commands in `batch` from the outbox.
    * When one of them changed a food, the foods come along too, so a new name or minimum never
    * shows the server's old value in between.
    */
-  async function refresh(householdId: string, contained: ReadonlySet<string>): Promise<ApiStock> {
-    const changesFoods = entries.some(({ command }) => {
-      if (!contained.has(command.id)) return false;
+  async function refresh(
+    householdId: string,
+    batch: readonly OutboxEntry[],
+    account: number,
+  ): Promise<ApiStock> {
+    const revision = revisions.get(householdId);
+    const contained = new Set(batch);
+    const changesFoods = batch.some(({ command }) => {
       if (command.type === "check_stock") return !!command.minimum;
       if (command.type === "undo") {
         const before = snapshots.get(command.event_id);
@@ -103,23 +109,25 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
       data.stock(householdId),
       changesFoods ? data.foods(householdId) : undefined,
     ]);
+    if (account !== session) throw new Error("Session ended");
+    // A write started after this background read. Its refresh takes priority.
+    if (revision !== revisions.get(householdId)) return readStock(householdId);
     queryClient.setQueryData(keys.stock(householdId), stock);
     if (foods) queryClient.setQueryData(keys.foods(householdId), foods);
     if (contained.size === 0) return stock;
-    const done = entries.filter((e) => contained.has(e.command.id));
-    change(entries.filter((entry) => !contained.has(entry.command.id)));
+    change(entries.filter((entry) => !contained.has(entry)));
     // The shopping list lives in the stock just set, so a list change refetches nothing else.
-    if (done.length > 0 && done.every((e) => e.command.type.startsWith("shopping_"))) return stock;
-    const removed = done.some((e) => e.command.type === "delete_food");
-    const recipes = removed || done.some((e) => e.command.type.endsWith("_recipe"));
-    const links = done.some((e) => LINK_COMMANDS.has(e.command.type));
+    if (batch.every((e) => e.command.type.startsWith("shopping_"))) return stock;
+    const removed = batch.some((e) => e.command.type === "delete_food");
+    const recipes = removed || batch.some((e) => e.command.type.endsWith("_recipe"));
+    const links = batch.some((e) => LINK_COMMANDS.has(e.command.type));
     for (const key of [
       keys.household(householdId),
       ...(foods ? [] : [keys.foods(householdId)]),
       ...(links ? [keys.barcodes(householdId), keys.receiptLinks(householdId)] : []),
       ["history", householdId],
       ["impact", householdId],
-      ...(removed ? [["waste", householdId]] : []),
+      ["waste", householdId],
       ...(recipes ? [keys.recipes(householdId)] : []),
     ]) {
       void queryClient.invalidateQueries({ queryKey: key });
@@ -127,14 +135,21 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
     return stock;
   }
 
-  const sentIds = (householdId: string) =>
-    entries.filter((e) => e.sent && e.householdId === householdId).map((e) => e.command.id);
+  async function readStock(householdId: string): Promise<ApiStock> {
+    const account = session;
+    while (flushing.has(householdId)) await flushing.get(householdId);
+    if (account !== session) throw new Error("Session ended");
+    const sent = entries.filter((e) => e.sent && e.householdId === householdId);
+    return refresh(householdId, sent, account);
+  }
 
   // A malformed command from an older client can invalidate the whole request.
   // Retry smaller batches in order so categories still precede their foods.
-  async function submit(householdId: string, commands: Command[]): Promise<void> {
+  async function submit(householdId: string, commands: Command[], account: number): Promise<void> {
+    if (account !== session) return;
     try {
       const results = await data.send(householdId, commands);
+      if (account !== session) return;
       for (const result of results) {
         for (const listener of resultsListeners) listener(result);
         if (result.status === "rejected") {
@@ -148,65 +163,67 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
         return;
       }
       const middle = Math.floor(commands.length / 2);
-      await submit(householdId, commands.slice(0, middle));
-      await submit(householdId, commands.slice(middle));
+      await submit(householdId, commands.slice(0, middle), account);
+      await submit(householdId, commands.slice(middle), account);
     }
   }
 
   async function send(householdId: string, batch: readonly OutboxEntry[]): Promise<boolean> {
+    const account = session;
+    revisions.set(householdId, (revisions.get(householdId) ?? 0) + 1);
     const unsent = batch.filter((entry) => !entry.sent);
-    for (const entry of batch) inFlight.add(entry.command.id);
+    for (const entry of batch) inFlight.add(entry);
     try {
       if (unsent.length > 0)
         await submit(
           householdId,
           unsent.map((entry) => entry.command),
+          account,
         );
-      const done = new Set(batch.map((entry) => entry.command.id));
-      const fresh = await refresh(householdId, done).catch(() => undefined);
+      if (account !== session) return false;
+      const fresh = await refresh(householdId, batch, account).catch(() => undefined);
+      if (account !== session) return false;
       if (!fresh) {
-        change(
-          entries.map((entry) => (done.has(entry.command.id) ? { ...entry, sent: true } : entry)),
-        );
+        const done = new Set(batch);
+        change(entries.map((entry) => (done.has(entry) ? { ...entry, sent: true } : entry)));
         return false;
       }
       return true;
     } catch (error) {
-      if (!isPermanent(error)) return false;
+      if (account !== session || !isPermanent(error)) return false;
       console.error("Speis: dropping commands the server refused", error);
-      const dropped = new Set(unsent.map((entry) => entry.command.id));
-      change(entries.filter((entry) => !dropped.has(entry.command.id)));
+      const dropped = new Set(unsent);
+      change(entries.filter((entry) => !dropped.has(entry)));
       void queryClient.invalidateQueries({ queryKey: keys.stock(householdId) });
       return true;
     } finally {
-      for (const entry of batch) inFlight.delete(entry.command.id);
+      for (const entry of batch) inFlight.delete(entry);
     }
   }
 
-  async function run() {
-    do {
-      again = false;
-      const waiting = entries.filter((entry) => !inFlight.has(entry.command.id));
-      const households = [...new Set(waiting.map((entry) => entry.householdId))];
-      for (const householdId of households) {
-        const batch = waiting
-          .filter((entry) => entry.householdId === householdId)
-          .slice(0, MAX_BATCH);
-        if (!(await send(householdId, batch))) return;
-        if (batch.length === MAX_BATCH) again = true;
+  // One ordered queue per household. A failed refresh in one must not block another.
+  async function drain(householdId: string) {
+    while (true) {
+      const batch = entries.filter((e) => e.householdId === householdId).slice(0, MAX_BATCH);
+      if (!batch.length || !(await send(householdId, batch))) return;
+    }
+  }
+
+  async function settled() {
+    while (flushing.size) await Promise.all(flushing.values());
+  }
+
+  function flush() {
+    for (const id of new Set(entries.map((entry) => entry.householdId))) {
+      if (!flushing.has(id)) {
+        const account = session;
+        const task = drain(id).finally(() => {
+          if (account === session) flushing.delete(id);
+        });
+        flushing.set(id, task);
       }
-    } while (again);
-  }
-
-  function flush(): Promise<void> {
-    if (flushing) {
-      again = true;
-      return flushing;
     }
-    flushing = run().finally(() => {
-      flushing = null;
-    });
-    return flushing;
+    return settled();
   }
 
   return {
@@ -255,9 +272,12 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
 
     /** A command the server has not seen yet is simply dropped. Otherwise the server undoes it. */
     undo(householdId: string, commandId: string) {
-      const entry = entries.find((e) => e.command.id === commandId);
-      if (entry && !entry.sent && !inFlight.has(commandId)) {
-        change(entries.filter((entry) => entry.command.id !== commandId));
+      const entry = entries.find(
+        (e) => e.householdId === householdId && e.command.id === commandId,
+      );
+      if (entry && !entry.sent && !inFlight.has(entry)) {
+        snapshots.delete(commandId);
+        change(entries.filter((e) => e !== entry));
         return;
       }
       this.enqueue(householdId, [{ command: undoCommand(commandId) }]);
@@ -266,12 +286,15 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
     flush,
 
     async deleteFood(householdId: string, command: DeleteFoodCommand | "refresh") {
+      const account = session;
       if (command !== "refresh") {
         await flush();
+        if (account !== session) throw new Error("Session ended");
         if (entries.some((entry) => entry.householdId === householdId)) {
           throw new Error("Pending household changes");
         }
         const [result] = await data.send(householdId, [command]);
+        if (account !== session) throw new Error("Session ended");
         if (!result) throw new Error("Missing command result");
         if (result.status === "rejected") {
           if (result.reason === "food_not_found" || result.reason === "invalid_entry") {
@@ -292,18 +315,13 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
         : null;
     },
 
-    /** Resolves once no batch is on its way, so a fetch cannot race a batch. */
-    async settled(): Promise<void> {
-      while (flushing) await flushing;
-    },
-
-    /** The server's stock, fetched once no batch is on its way. */
-    async stock(householdId: string): Promise<ApiStock> {
-      await this.settled();
-      return refresh(householdId, new Set(sentIds(householdId)));
-    },
+    settled,
+    stock: readStock,
 
     async clear() {
+      session++;
+      flushing.clear();
+      revisions.clear();
       change([]);
       snapshots.clear();
       await del(STORAGE_KEY).catch(() => undefined);

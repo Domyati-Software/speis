@@ -37,8 +37,7 @@ async def replace_entries(
     """Applies shopping changes in two phases (deletes before inserts), so moving or undoing an
     entry across keys never collides on primary key."""
     before = {key: await find_entry(db, ctx, key) for key, _ in changes}
-    await write_entries(db, ctx, before, dict(changes))
-    return list(before.items())
+    return await write_entries(db, ctx, before, dict(changes))
 
 
 async def fulfil_shopping(
@@ -55,11 +54,8 @@ async def fulfil_shopping(
     if entry is None:
         return []
     remaining = entry.quantity - units
-    return await replace_entries(
-        db,
-        ctx,
-        [(key, structs.replace(entry, quantity=remaining) if remaining > 0 else None)],
-    )
+    new = structs.replace(entry, quantity=remaining) if remaining > 0 else None
+    return await write_entries(db, ctx, {key: entry}, {key: new})
 
 
 def counted_units(units: int, level: Level) -> int:
@@ -87,7 +83,7 @@ def _added(
         )
         if entry is not None
         else ShoppingEntry(
-            id=command.id,
+            id=uuid4(),
             food_id=command.food_id,
             variant=command.variant,
             text=text,
@@ -128,7 +124,8 @@ async def restock(
     entry = await find_entry(db, ctx, generic)
     if entry and entry.checked_at is not None:
         missing = 0
-    changes: list[tuple[ShoppingKey, ShoppingEntry | None]] = []
+    before: dict[ShoppingKey, ShoppingEntry | None] = {}
+    after: dict[ShoppingKey, ShoppingEntry | None] = {}
     requested = entry.quantity if entry else 0
     if purchase:
         variant = purchase.variant
@@ -144,7 +141,7 @@ async def restock(
         if missing and not target and not separate:
             new.auto = True
             new.added_by = None
-        changes.append((key, new))
+        before[key], after[key] = target, new
         missing = max(0, missing - purchase.packs) if separate else 0
     if missing > requested:
         new = (
@@ -162,8 +159,8 @@ async def restock(
                 checked_by=None,
             )
         )
-        changes.append((generic, new))
-    return await replace_entries(db, ctx, changes)
+        before[generic], after[generic] = entry, new
+    return await write_entries(db, ctx, before, after)
 
 
 def _claimed(entry: ShoppingEntry, user_id: UUID, *, claimed: bool) -> ShoppingEntry:
@@ -203,7 +200,9 @@ async def shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) -> 
         )
         return Record(
             food_id=command.food_id,
-            shopping=await replace_entries(db, ctx, [(old_key, None), (new_key, merged)]),
+            shopping=await write_entries(
+                db, ctx, {old_key: entry, new_key: target}, {old_key: None, new_key: merged}
+            ),
         )
     text = command.text.strip() if command.text is not None else None
     if (command.food_id is None) == (text is None) or text == "":
@@ -231,4 +230,6 @@ async def shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) -> 
             new = entry and structs.replace(entry, quantity=command.quantity, auto=False)
         case ShoppingRemove():
             new = None
-    return Record(food_id=command.food_id, shopping=await replace_entries(db, ctx, [(key, new)]))
+    return Record(
+        food_id=command.food_id, shopping=await write_entries(db, ctx, {key: entry}, {key: new})
+    )

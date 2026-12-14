@@ -365,3 +365,16 @@ async def test_an_owner_hands_over_the_household_and_then_can_leave(make_user: M
     assert stepped_down.json()["role"] == "member"
     await anna.post("/api/households", json={"name": "Wohnung"})
     assert (await anna.delete(f"{members}/{anna_id}")).status_code == 204
+
+
+async def test_blank_names_are_rejected_after_trimming(make_user: MakeUser) -> None:
+    home = await Home.of(await make_user("Anna"))
+    path = f"/api/households/{home.id}"
+    assert (await home.client.post("/api/households", json={"name": " "})).status_code == 400
+    assert (await home.client.patch(path, json={"name": " "})).status_code == 400
+    assert (
+        await home.client.post(f"{path}/locations", json={"name": " ", "kind": "other"})
+    ).status_code == 400
+    assert (
+        await home.client.patch(f"{path}/locations/{home.fridge}", json={"name": " "})
+    ).status_code == 400

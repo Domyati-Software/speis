@@ -7,6 +7,7 @@ from msgspec import Meta, Struct, structs
 from speis.domain import (
     Category,
     DateKind,
+    FoodName,
     LocationKind,
     NormalizesVariant,
     Variant,
@@ -31,7 +32,6 @@ from speis.stock.apply import (
     UseUp,
 )
 
-FoodName = Annotated[str, Meta(min_length=1, max_length=60)]
 ShoppingText = Annotated[str, Meta(min_length=1, max_length=80)]
 RECEIPT_TEXT_LENGTH = 80
 ReceiptText = Annotated[str, Meta(min_length=1, max_length=RECEIPT_TEXT_LENGTH)]
@@ -44,7 +44,7 @@ class CreateCategory(Struct, tag="create_category", kw_only=True):
 
     id: UUID
     occurred_at: datetime
-    name: FoodName
+    name: Category
 
     def __post_init__(self) -> None:
         structs.force_setattr(self, "name", " ".join(self.name.split()))

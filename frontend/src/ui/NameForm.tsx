@@ -6,6 +6,7 @@ import { Icon } from "./Icon";
 export function NameForm({
   label,
   initial = "",
+  maxLength = 60,
   placeholder,
   submitLabel,
   validate,
@@ -15,6 +16,7 @@ export function NameForm({
 }: {
   label: string;
   initial?: string;
+  maxLength?: number;
   placeholder?: string;
   submitLabel: string;
   validate?: (name: string) => string | undefined;
@@ -31,8 +33,11 @@ export function NameForm({
     const trimmed = name.trim();
     if (!trimmed || error || busy) return;
     setBusy(true);
-    await onSubmit(trimmed);
-    setBusy(false);
+    try {
+      await onSubmit(trimmed);
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <form
@@ -46,7 +51,7 @@ export function NameForm({
           aria-invalid={Boolean(error)}
           onChange={(event) => setName(event.target.value)}
           placeholder={placeholder}
-          maxLength={60}
+          maxLength={maxLength}
           // biome-ignore lint/a11y/noAutofocus: the field opens because the person asked to type
           autoFocus
           enterKeyHint="done"
