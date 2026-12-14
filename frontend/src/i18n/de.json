@@ -470,7 +470,7 @@
       "mailTitle": "eBons per Mail bekommen",
       "mailSetUp": "Einrichten",
       "stores": "Kassenbons von",
-      "hint": "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto, den Bon in der EDEKA-App als Screenshots. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
+      "hint": "Den digitalen eBon als PDF, einen Bon von Aldi, REWE oder BILLA als Foto, den Bon in der EDEKA-App als Screenshots. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
       "reading": "Kassenbon wird gelesen …",
       "readingPhotos_one": "Foto wird gelesen … Das dauert ein paar Sekunden.",
       "readingPhotos_other": "{{count}} Bilder werden gelesen … Das dauert ein paar Sekunden pro Bild.",
@@ -497,7 +497,7 @@
       "errors": {
         "unsupported_receipt": "Speis findet in diesem PDF keine Artikel, die die Summe ergeben. Jeden eBon liest es von {{stores}}.",
         "unsupported_photo": "Speis findet auf diesem Foto keine Artikel, die die Summe ergeben. Es liest Fotos und Screenshots von Kassenbons von {{stores}}, von anderen Läden, wenn jeder Preis scharf ist.",
-        "scanned_receipt": "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto und den Bon in der EDEKA-App als Screenshots.",
+        "scanned_receipt": "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF, einen Bon von Aldi, REWE oder BILLA als Foto und den Bon in der EDEKA-App als Screenshots.",
         "not_a_pdf": "Das ist kein PDF.",
         "not_an_image": "Das ist kein Foto.",
         "receipt_too_large": "Die Datei ist zu groß für einen Kassenbon.",

@@ -265,6 +265,15 @@ def test_kaufland_till_prefixes() -> None:
     assert receipt_match("KLC ALU GRILLSCHAL", "other") is None
 
 
+def test_billa_price_markers_leave_the_brand_visible() -> None:
+    assert receipt_match("IC CV URQUELLE STILL 1,5L", "billa") == ProductMatch(
+        built_in_food_id("water")
+    )
+    smoothie = receipt_match("IC INNOCENT SMOOTHIE", "billa")
+    assert smoothie is not None
+    assert (smoothie.suggested_category, smoothie.suggested_name) == ("drinks", "SMOOTHIE")
+
+
 async def test_typed_search_understands_branded_product_titles(make_user: MakeUser) -> None:
     client: AsyncTestClient = await make_user("Anna")
     household_id = await main_household(client)

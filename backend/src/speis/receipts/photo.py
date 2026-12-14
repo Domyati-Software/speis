@@ -145,40 +145,58 @@ def upright_image(content: bytes) -> tuple[Image.Image, Read]:
 
 
 def close_read(image: Image.Image, read: Read) -> Read:
-    """Read small print on a receipt that takes up a narrow strip of a photo. Enlarge the
-    strip in overlapping bands so the detector can still see the strokes in each letter."""
+    """Reread small print or merged rows in overlapping bands at a larger scale."""
     if not read.boxes:
         return read
     corners = [(float(x), float(y)) for _, box in read.boxes for x, y in box]
     xs, ys = zip(*corners, strict=True)
-    height = median(box_word(text, box).height for text, box in read.boxes)
+    words = [box_word(text, box) for text, box in read.boxes]
+    height = median(word.height for word in words)
+    # A column of prices can read as a single vertical run of digits. Stretch the
+    # rows apart without widening the letters.
+    stacked = any(
+        word.height >= 2 * height and word.height > word.width and re.search(r"\d\d", word.text)
+        for word in words
+    )
     # Few boxes on a narrow strip: the header is torn or painted off, and so may be rows.
     sparse = len(read.boxes) < 10
     span = max(xs) - min(xs)
-    narrow = span <= image.width / 3
-    if span > image.width / (2 if sparse else 3) or (height >= SMALL_PRINT and not sparse):
+    if stacked:
+        try:
+            parsed = parse_receipt("\n".join(map(text, lines(words))), PHOTO_PARSERS)
+        except NotAReceipt:
+            pass
+        else:
+            if parsed.missing is None:
+                return read
+        scale_x, scale_y = 1, 2
+    elif span <= image.width / 3 and (sparse or height < SMALL_PRINT):
+        scale_x, scale_y = 2, 2
+    elif sparse and span <= image.width / 2:
+        scale_x, scale_y = 1, 1
+    else:
         return read
     margin = max(1, min(ceil(height / 2), 50))
-    scale = 2 if narrow else 1
-    side_pad = margin if narrow else ceil(3 * height)
+    side_pad = margin if scale_y > 1 else ceil(3 * height)
     left = max(0, floor(min(xs)) - side_pad)
     right = min(image.width, ceil(max(xs)) + side_pad)
     top = max(0, floor(min(ys)) - (ceil(3 * height) if sparse else margin))
     bottom = min(image.height, ceil(max(ys)) + side_pad)
-    step = DETECT_EDGE // scale - 2 * margin
+    step = DETECT_EDGE // scale_y - 2 * margin
     boxes = []
     for start in range(top, bottom, step):
         end = min(start + step, bottom)
         band_top = max(top, start - margin)
         band_bottom = min(bottom, end + margin)
         band = image.crop((left, band_top, right, band_bottom))
-        if scale > 1:
-            band = band.resize((band.width * scale, band.height * scale), Image.Resampling.BILINEAR)
+        if scale_y > 1:
+            size = (band.width * scale_x, band.height * scale_y)
+            band = band.resize(size, Image.Resampling.BILINEAR)
         close = ocr(band)
-        for text, box in close.boxes:
-            box = [(float(x) / scale + left, float(y) / scale + band_top) for x, y in box]
-            if start <= box_word(text, box).y < end:
-                boxes.append((text, box))
+        for label, box in close.boxes:
+            box = [(float(x) / scale_x + left, float(y) / scale_y + band_top) for x, y in box]
+            if start <= box_word(label, box).y < end:
+                boxes.append((label, box))
     return Read(boxes, read.score) if len(boxes) > len(read.boxes) else read
 
 

@@ -470,7 +470,7 @@
       "mailTitle": "Get eBons by mail",
       "mailSetUp": "Set up",
       "stores": "Receipts from",
-      "hint": "The digital eBon as a PDF, an Aldi or REWE receipt as a photo, the receipt in the EDEKA app as screenshots. Other stores' receipts work when Speis can read every price.",
+      "hint": "The digital eBon as a PDF, an Aldi, REWE, or BILLA receipt as a photo, the receipt in the EDEKA app as screenshots. Other stores' receipts work when Speis can read every price.",
       "reading": "Reading the receipt…",
       "readingPhotos_one": "Reading the photo… This takes a few seconds.",
       "readingPhotos_other": "Reading {{count}} images… This takes a few seconds each.",
@@ -497,7 +497,7 @@
       "errors": {
         "unsupported_receipt": "Speis found no items in this PDF that add up to its total. It reads every eBon from {{stores}}.",
         "unsupported_photo": "Speis found no items in this photo that add up to its total. It reads photos and screenshots of receipts from {{stores}}, and of other stores when every price is sharp.",
-        "scanned_receipt": "That looks like a scan. Speis reads the digital eBon as a PDF, an Aldi or REWE receipt as a photo, and the receipt in the EDEKA app as screenshots.",
+        "scanned_receipt": "That looks like a scan. Speis reads the digital eBon as a PDF, an Aldi, REWE, or BILLA receipt as a photo, and the receipt in the EDEKA app as screenshots.",
         "not_a_pdf": "That is not a PDF.",
         "not_an_image": "That is not a photo.",
         "receipt_too_large": "That file is too big for a receipt.",

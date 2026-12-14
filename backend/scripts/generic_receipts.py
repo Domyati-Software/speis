@@ -12,8 +12,6 @@ import json
 import sys
 from pathlib import Path
 
-import msgspec
-
 from speis.receipts.generic import parse_generic
 from speis.receipts.lines import NotAReceipt, merged
 from speis.receipts.photo import photo_text
@@ -27,9 +25,10 @@ def outcome(text: str, expected: list[dict[str, object]] | None) -> str:
     """`same`, `diff` and the rows that differ, `read` for a text with no rows to expect, or
     `rejected`."""
     try:
-        rows = msgspec.to_builtins(merged(parse_generic(text).lines))
+        lines = merged(parse_generic(text).lines)
     except NotAReceipt:
         return "rejected"
+    rows = [{"text": line.text, "name": line.name, "units": line.units} for line in lines]
     if expected is None:
         return f"read {[row['name'] for row in rows]}"
     if rows == expected:

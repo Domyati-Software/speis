@@ -35,6 +35,7 @@ _DISCOUNT = re.compile(r"(?i)(?<![^\W\d_])(?:coupon|rabatt|discount|gutschein)")
 _INLINE_DISCOUNT = re.compile(r"\b(?:coupon|rabatt|discount|gutschein)\b", re.I)
 _PERCENT_DISCOUNT = re.compile(r"^(\d{1,2})\s*%\s+ausverkauf\b", re.I)
 _BARCODE = re.compile(r"(\d{13})\s*(?=\D)")
+_TAX_COLUMN = re.compile(r" {2,}[A-D]$")
 
 
 class _Rules(NamedTuple):
@@ -224,6 +225,10 @@ def _items(lines: list[_Line]) -> list[ReceiptLine]:
     """The bought items of the lines. A line without a name takes the text above it. A count
     line belongs to the item whose amount it gives, above it or under it. A negative line
     named like an earlier item takes it back, as a till does with a wrong scan."""
+    tax_column = (
+        sum(1 for line in lines if line.cents is not None and _TAX_COLUMN.search(line.name or ""))
+        >= 2
+    )
     items: list[ReceiptLine] = []
     above: str | None = None
     counted: _Line | None = None
@@ -240,7 +245,10 @@ def _items(lines: list[_Line]) -> list[ReceiptLine]:
         if line.cents is None:
             above = line.name
             continue
-        name = receipt_text(line.name or above or "")
+        label = line.name or above or ""
+        if tax_column and line.name:
+            label = re.sub(r" [A-D]$", "", label)
+        name = receipt_text(label)
         count = line.times
         if count is None and counted is not None and counted.times is not None:
             count = counted.times if counted.times * (counted.price or 0) == line.cents else None

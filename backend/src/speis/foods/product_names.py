@@ -700,6 +700,8 @@ _GENERIC_STORE_PREFIX = re.compile(r"^(?:JA!?|WS|F&G)[ .-]+", re.IGNORECASE)
 
 def receipt_match(name: str, store: str | None = None) -> ProductMatch | None:
     """Return search hints for a receipt line, or skip search for a non-food product."""
+    if store == "billa":
+        name = name.removeprefix("IC ").removeprefix("CV ")
     if is_non_food_product(name):
         return None
 
