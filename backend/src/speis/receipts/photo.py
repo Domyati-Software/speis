@@ -173,7 +173,13 @@ def close_read(image: Image.Image, read: Read) -> Read:
     # Few boxes on a narrow strip: the header is torn or painted off, and so may be rows.
     sparse = len(read.boxes) < 10
     span = max(xs) - min(xs)
-    if stacked:
+    narrow = span <= image.width / 3
+    # A short, narrow receipt is enlarged both ways first: even a read that parses can miss
+    # whole items where the price column ran together.
+    compact = narrow and max(ys) - min(ys) + 2 * height <= DETECT_EDGE / 2
+    if compact:
+        scale_x, scale_y = 2, 2
+    elif stacked:
         try:
             parsed = parse_receipt("\n".join(map(text, lines(words))), PHOTO_PARSERS)
         except NotAReceipt:
@@ -182,13 +188,16 @@ def close_read(image: Image.Image, read: Read) -> Read:
             if parsed.missing is None:
                 return read
         scale_x, scale_y = 1, 2
-    elif span <= image.width / 3 and (sparse or height < SMALL_PRINT):
+    elif narrow and (sparse or height < SMALL_PRINT):
         scale_x, scale_y = 2, 2
     elif sparse and span <= image.width / 2:
         scale_x, scale_y = 1, 1
     else:
         return read
-    margin = max(1, min(ceil(height / 2), 50))
+    # A compact receipt needs a whole line of margin: with half a line, the nahkauf-street photo
+    # loses its rows once its header is painted out. Every other reread keeps half a line, as a
+    # whole one misreads the small print of BILLA and Rossmann receipts.
+    margin = max(1, min(ceil(height if compact else height / 2), 50))
     side_pad = margin if scale_y > 1 else ceil(3 * height)
     left = max(0, floor(min(xs)) - side_pad)
     right = min(image.width, ceil(max(xs)) + side_pad)

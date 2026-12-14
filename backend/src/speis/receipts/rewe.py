@@ -1,5 +1,5 @@
 """REWE receipt rules, for the text of an eBon PDF and of a photo, and for Nahkauf, whose tills
-print REWE's eBon. Pure: no database, no network."""
+print REWE's receipts. Pure: no database, no network."""
 
 import re
 from collections.abc import Callable
@@ -28,11 +28,12 @@ _ITEM = re.compile(rf"(?P<text>.*\S)\s+(?P<amount>{AMOUNT})\s+[A-Z](?:\s+\*)?")
 # The first column of a photo's line: the text up to the first gap between boxes.
 _COLUMN = re.compile(r"\S+(?: \S+)*")
 # OCR puts words of about one height on one line. The `EUR` over the prices stands between the
-# `UID Nr.` line, the last of the store's head, and the first item, so on a flat photo it can
-# join either.
+# last line of the store's head, REWE's `UID Nr.` or Nahkauf's `Steuernummer`, and the first
+# item, so on a flat photo it can join either.
 _JOINED = re.compile(r"(?P<line>.*\S)\s+EUR")
-_UID = re.compile(r"UID\b")
+_HEAD_END = re.compile(r"UID\b|Steuernu")
 _AMOUNT = re.compile(AMOUNT)
+_WEIGHT = re.compile(r"\d+[.,]\d+\s*kg\s*[x\u00d7]", re.IGNORECASE)
 # Signs that identify a REWE photo when the header and store name are painted out.
 _PAYMENT = re.compile(rf"\bGeg\.?\s+\S+.*?(?:\bEUR\b|{AMOUNT})")
 _REWE_PRICE = re.compile(rf"{AMOUNT}\s+[AB](?:\s*\*)?$")
@@ -68,7 +69,10 @@ def _pdf_item(line: str) -> tuple[str, str] | None:
 
 def _photo_item(line: str) -> tuple[str, str] | None:
     """No amount, so `bought` drops deposits and empties by name. A first column that is only
-    `EUR` is the currency of the total, which OCR may put on a line of its own."""
+    `EUR` is the currency of the total, which OCR may put on a line of its own. The line under a
+    weighed item, `1,614 kg x 1,29 EUR/kg`, is no item either."""
+    if _WEIGHT.match(line):
+        return None
     column = _COLUMN.match(line)
     if column is None or _HEADER.fullmatch(column[0]) or not named(column[0]):
         return None
@@ -100,6 +104,7 @@ _PHOTO = _Rules(
     total=re.compile(r"SUMME\b.*"),
     item=_photo_item,
 )
+_NAHKAUF_PHOTO = re.compile(rf"{_NAHKAUF.store.pattern}|nahkauf\.de", re.IGNORECASE)
 
 
 def parse_rewe(text: str) -> ParsedReceipt:
@@ -123,9 +128,19 @@ def parse_rewe_photo(text: str) -> ParsedReceipt:
         return _parse_photo_without_name(text)
 
 
+def parse_nahkauf_photo(text: str) -> ParsedReceipt:
+    """The items of a photo of a Nahkauf receipt: REWE's till layout under Nahkauf's name, or
+    its website under the total. OCR may lose the `EUR` header, so the items start after it or
+    after the `Steuernummer` line."""
+    text = _header_apart(text)
+    if not _NAHKAUF_PHOTO.search(text):
+        raise NotAReceipt
+    return ParsedReceipt(_photo_body(stripped(text))[0])
+
+
 def _header_apart(text: str) -> str:
     """The text with an `EUR` header that OCR joined to the line above or below it on a line of
-    its own: under the `UID Nr.` line, or else over the first item."""
+    its own: under the last line of the head, or else over the first item."""
     lines = text.splitlines()
     priced = 0
     for i, line in enumerate(map(str.strip, lines)):
@@ -133,7 +148,7 @@ def _header_apart(text: str) -> str:
             break
         if (joined := _JOINED.fullmatch(line)) and not _AMOUNT.search(joined["line"]):
             other = joined["line"]
-            lines[i : i + 1] = [other, "EUR"] if _UID.match(other) else ["EUR", other]
+            lines[i : i + 1] = [other, "EUR"] if _HEAD_END.match(other) else ["EUR", other]
             return "\n".join(lines)
         if _AMOUNT.search(line):
             priced += 1
@@ -167,21 +182,13 @@ def _items_of(lines: list[str], rules: _Rules) -> list[ReceiptLine]:
 
 
 def _parse_photo_without_name(text: str) -> ParsedReceipt:
-    """The items of a photo whose `REWE` is painted out: after the `EUR` header, or the last
-    `UID` line, or from the top, up to the total. Other stores print `SUMME` too, so it takes a
-    sign of REWE's till under the items and refuses a line that names another store."""
+    """The items of a photo whose `REWE` is painted out, as `_photo_body` finds them. Other
+    stores print `SUMME` too, so it takes a sign of REWE's till under the items and refuses a line
+    that names another store."""
     lines = stripped(text)
-    end = next((i for i, line in enumerate(lines) if _PHOTO.total.fullmatch(line)), None)
-    if end is None:
-        raise NotAReceipt
-    start = next((i for i, line in enumerate(lines[:end]) if _HEADER.fullmatch(line)), None)
-    if start is None:
-        start = max((i for i, line in enumerate(lines[:end]) if _UID.match(line)), default=-1)
-    body_lines = lines[start + 1 : end]
-    items = _items_of(body_lines, _PHOTO)
+    items, body_lines, end = _photo_body(lines)
     if (
-        not items
-        or INVOICE.search(text)
+        INVOICE.search(text)
         or _POSTEN.search(text)
         or any(_OTHER_STORE.search(line) for line in lines if not _AMOUNT.search(line))
     ):
@@ -199,6 +206,22 @@ def _parse_photo_without_name(text: str) -> ParsedReceipt:
     if not (has_payment or has_stk or has_taxed_total):
         raise NotAReceipt
     return ParsedReceipt(items)
+
+
+def _photo_body(lines: list[str]) -> tuple[list[ReceiptLine], list[str], int]:
+    """The items of a photo after the `EUR` header, or the last head line, or from the top, up to
+    the total; with the lines they stand on and the total's index."""
+    end = next((i for i, line in enumerate(lines) if _PHOTO.total.fullmatch(line)), None)
+    if end is None:
+        raise NotAReceipt
+    start = next((i for i, line in enumerate(lines[:end]) if _HEADER.fullmatch(line)), None)
+    if start is None:
+        start = max((i for i, line in enumerate(lines[:end]) if _HEAD_END.match(line)), default=-1)
+    body_lines = lines[start + 1 : end]
+    items = _items_of(body_lines, _PHOTO)
+    if not items:
+        raise NotAReceipt
+    return items, body_lines, end
 
 
 def _parse(text: str, rules: _Rules) -> ParsedReceipt:

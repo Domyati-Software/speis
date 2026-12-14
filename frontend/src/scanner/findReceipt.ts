@@ -71,6 +71,9 @@ const BEYOND = 3;
 const CUT = 4;
 const TINT = 20;
 const SHADED = 0.4;
+// An outline that covers less than `WEDGE` of its enclosing rectangle is a wedge that a diagonal
+// shadow cut out of the sheet, not the sheet seen at an angle.
+const WEDGE = 0.7;
 
 type Grid = {
   columns: number;
@@ -160,7 +163,10 @@ function sheetAround(grid: Grid, print: Print): { quad: Quad; whole: boolean } |
   if (!best) return null;
   const edged = onEdges(grid, best.quad);
   const quad = longEdges(grid, toFrame(grid, edged, seed), seed);
-  return { quad: aroundPrint(grid, quad, seed), whole: whole.length > 0 };
+  // Flattening a wedge as the sheet would stretch the print left in it.
+  const rect = minAreaRect(quad);
+  const sheet = area(quad) < WEDGE * area(rect) ? rect : quad;
+  return { quad: aroundPrint(grid, sheet, seed), whole: whole.length > 0 };
 }
 
 /** The quad with each side that runs through print moved out past it. A row of print runs on

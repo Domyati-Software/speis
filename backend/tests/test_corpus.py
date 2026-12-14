@@ -15,6 +15,7 @@ import pytest
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 
 from scripts.blank_header import blanked_pages
+from speis.foods.till import till_of
 from speis.receipts.photo import OCR_THREADS
 from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, UPLOAD_PARSERS, parse_receipt
 from tests.conftest import MakeUser
@@ -118,6 +119,14 @@ async def test_the_images_of_a_receipt_read_as_expected(anna: Home, receipt: Pat
     assert {"rows": rows, "missing": answer["missing"]} == expected(receipt)
 
 
+def unspaced(rows: list[dict[str, Any]]) -> list[tuple[str | None, str, int]]:
+    """Each row's text, name and units, without spaces: OCR spaces a name its own way."""
+    return [
+        (row["text"] and row["text"].replace(" ", ""), row["name"].replace(" ", ""), row["units"])
+        for row in rows
+    ]
+
+
 def products(receipt: str) -> list[tuple[str, int]]:
     """The rows with a key, each name without spaces: OCR spaces a name its own way, such as
     `W. SUESS SCHOKO` for the eBon's `W.SUESS SCHOKO`."""
@@ -139,13 +148,19 @@ def test_the_screenshots_of_an_edeka_receipt_read_every_product_of_its_pdf() -> 
     assert screenshots == products("edeka-b-ebon")
 
 
+def headerless_store(receipt: Path) -> str:
+    """The store a receipt reads as without its name: its till's, as only the name tells Nahkauf
+    from REWE."""
+    return till_of(receipt.name.split("-", 1)[0])
+
+
 @pytest.mark.parametrize("receipt", PHOTO_TEXTS, ids=lambda receipt: receipt.name)
 def test_the_text_of_a_receipt_reads_without_its_header(receipt: Path) -> None:
     lines = (receipt / "receipt.txt").read_text().splitlines()
     eur = next(i for i, line in enumerate(lines) if line.strip() == "EUR")
     parsed = parse_receipt("\n".join(lines[eur + 1 :]), PHOTO_PARSERS)
 
-    assert parsed.store == receipt.name.split("-", 1)[0]
+    assert parsed.store == headerless_store(receipt)
     assert msgspec.to_builtins({"rows": _rows(parsed.lines), "missing": parsed.missing}) == (
         expected(receipt)
     )
@@ -163,12 +178,12 @@ async def test_a_photo_of_a_receipt_reads_with_its_header_painted_out(
 
     assert response.status_code == 200, response.text
     answer = response.json()
-    assert answer["store"] == receipt.name.split("-", 1)[0]
+    assert answer["store"] == headerless_store(receipt)
     assert answer["missing"] == want["missing"]
     if answer["store"] == "aldi":
         assert [(item["text"], item["units"]) for item in answer["items"]] == [
             (row["text"], row["units"]) for row in want["rows"]
         ]
     else:
-        rows = [{key: item[key] for key in ("text", "name", "units")} for item in answer["items"]]
-        assert rows == want["rows"]
+        # Painting the header out moves OCR's boxes, so a name may read with other spaces.
+        assert unspaced(answer["items"]) == unspaced(want["rows"])

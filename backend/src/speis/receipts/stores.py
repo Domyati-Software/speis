@@ -9,7 +9,7 @@ from speis.receipts.generic import parse_generic
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lidl import parse_lidl
 from speis.receipts.lines import NotAReceipt, ParsedReceipt, merged
-from speis.receipts.rewe import parse_nahkauf, parse_rewe, parse_rewe_photo
+from speis.receipts.rewe import parse_nahkauf, parse_nahkauf_photo, parse_rewe, parse_rewe_photo
 from speis.receipts.spar import parse_spar
 from speis.receipts.wolt import parse_wolt
 
@@ -35,6 +35,7 @@ OTHER = "other"
 UPLOAD_PARSERS: Parsers = {**PARSERS, OTHER: parse_generic}
 PHOTO_PARSERS: Parsers = {
     "aldi": parse_aldi,
+    "nahkauf": parse_nahkauf_photo,
     "rewe": parse_rewe_photo,
     "edeka": parse_edeka_photo,
     "billa": parse_billa_photo,

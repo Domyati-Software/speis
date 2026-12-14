@@ -5,6 +5,18 @@ from speis.receipts.rewe import parse_rewe_photo
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 
+@pytest.mark.parametrize(("head", "foot"), [("N A H K A U F", ""), ("Markt", "www.nahkauf.de")])
+def test_nahkauf_uses_rewes_layout_and_skips_weight_calculations(head: str, foot: str) -> None:
+    receipt = parse_receipt(
+        f"{head}\nSteuernummer 123  EUR\nBANANE  1,29 B\n1,000 kg x  1,29 EUR/kg\n"
+        f"APFEL  2,50 B\nSUMME  EUR  3,79\n{foot}",
+        PHOTO_PARSERS,
+    )
+
+    assert receipt.store == "nahkauf"
+    assert receipt.lines == [ReceiptLine("BANANE", "BANANE", 1), ReceiptLine("APFEL", "APFEL", 1)]
+
+
 def test_a_rewe_photo_ignores_prices_that_ocr_garbled() -> None:
     text = """
     RENE Michael Weisbrod oHG
@@ -111,3 +123,22 @@ def test_a_rewe_photo_without_header_or_store_name_reads_by_its_layout(
 def test_other_stores_or_bare_totals_without_rewe_are_not_rewe_photos(text: str) -> None:
     with pytest.raises(NotAReceipt):
         parse_rewe_photo(text)
+
+
+def test_a_rewe_photo_reads_the_weight_under_a_weighed_item_as_no_item() -> None:
+    text = """
+    REWE
+    EUR
+    BANANE  2,08 B
+    1,614 kg x  1,29 EUR/kg
+    APFEL BRAEBURN  4,25 B
+    1.420 KG X 2,99 EUR/KG
+    ZUCKER 1KG  1,19 B
+    SUMME  EUR  7,52
+    """
+
+    assert parse_rewe_photo(text).lines == [
+        ReceiptLine("BANANE", "BANANE", 1),
+        ReceiptLine("APFEL BRAEBURN", "APFEL BRAEBURN", 1),
+        ReceiptLine("ZUCKER 1KG", "ZUCKER 1KG", 1),
+    ]

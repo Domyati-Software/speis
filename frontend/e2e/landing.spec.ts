@@ -92,3 +92,13 @@ test("the homepage lists SPAR for photos only", async ({ page }) => {
     await expect(logo(method, "SPAR")).toHaveCount(0);
   }
 });
+
+test("the homepage lists Nahkauf for photos, PDFs and email", async ({ page }) => {
+  for (const path of ["/", "/en"]) {
+    await page.goto(path);
+    const methods = page.locator("#ereceipts details");
+    await expect(methods.first()).toContainText("Nahkauf");
+    await expect(methods.first().getByRole("img", { name: "Nahkauf" })).toBeVisible();
+    await expect(methods.locator('img[alt="Nahkauf"]')).toHaveCount(3);
+  }
+});

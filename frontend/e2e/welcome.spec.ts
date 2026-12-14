@@ -19,6 +19,7 @@ test("someone new names their household and picks when the reminder comes", asyn
   for (const title of ["Ein Foto. Der ganze Einkauf drin.", "Oder ganz ohne Kamera."]) {
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await expect(page.getByRole("img", { name: "BILLA" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Nahkauf" })).toBeVisible();
     await page.getByRole("button", { name: "Weiter" }).click();
   }
   await expect(
