@@ -26,7 +26,7 @@ COUNTER_FOODS = {
 _STORE_PRODUCTS = {
     "kaufland": {("protein", "scheiben"): "Protein Käsescheiben"},
     "edeka": {("g", "g", "thunfischfilet"): "Thunfischdose"},
-    "rewe": {("naturelle",): "Mineralwasser"},
+    "rewe": {("naturelle",): "Mineralwasser", ("thunfischfi",): "Thunfischdose"},
 }
 
 _STORE_EXPANSIONS = {
@@ -70,6 +70,7 @@ _TILL_WORDS = {
     "wurstsp": "Wurstspezialität",
 }
 
+_TUNA_FILLET = r"(?:thun[. ]+fil|thunfischfi)"
 _TILL_PHRASES = {
     r"fol[. ]+ep1": "Fol Epi",
     r"galbani[. ]+ger": "Galbani Reibekäse",
@@ -80,8 +81,9 @@ _TILL_PHRASES = {
     r"schmelzk[. ]+scheib": "Schmelzkäsescheiben",
     r"ser[. ]+schink": "Serrano Schinken",
     r"spian[. ]+picc": "Spianata Piccante",
-    r"thun[. ]+fil(?=[. ]+(?:saft|sb-öl|in öl))": "Thunfisch",
-    r"thun[. ]+fil": "Thunfischfilet",
+    # Oil or brine indicates a can. OCR can read the O of OEL as D.
+    rf"{_TUNA_FILLET}(?=[. ]+(?:saft|sb-öl|(?:in )?(?:öl|[od]el))\b)": "Thunfisch",
+    _TUNA_FILLET: "Thunfischfilet",
 }
 
 
@@ -89,6 +91,9 @@ def expand_till_name(name: str, store: str) -> str:
     """Apply store-specific readings before the common grocery abbreviations."""
     if store == "billa":
         name = billa_product_name(name)
+    # Nahkauf sells REWE products under the same till labels.
+    if store == "nahkauf":
+        store = "rewe"
     products = _STORE_PRODUCTS.get(store)
     if products and (product := products.get(clean_words(name))):
         return product
