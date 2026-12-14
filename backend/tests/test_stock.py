@@ -345,6 +345,19 @@ async def test_the_quantity_of_a_list_entry_can_be_set_and_undone(anna: Home) ->
     assert [(e["food_id"], e["quantity"]) for e in await anna.shopping()] == [(MILK, 1)]
 
 
+async def test_quantity_change_keeps_the_order_of_entries_added_together(anna: Home) -> None:
+    await anna.send(command("shopping_add", text="Brot"), command("shopping_add", text="Käse"))
+    first, second = await anna.shopping()
+    assert first["added_at"] == second["added_at"]
+
+    await anna.send(command("shopping_set_quantity", text=first["text"], quantity=2))
+
+    assert [(e["text"], e["quantity"]) for e in await anna.shopping()] == [
+        (first["text"], 2),
+        (second["text"], 1),
+    ]
+
+
 async def test_adds_teach_the_add_grid_and_the_prediction(anna: Home) -> None:
     await anna.send(
         anna.add(food_id=CREAM, expires_on="2026-12-08", date_kind="use_by"),
