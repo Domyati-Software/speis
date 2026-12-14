@@ -290,13 +290,19 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
             w.y - (left_slope if w.x < middle else right_slope) * (w.x - middle) for w in words
         ]
     elif len(wide) >= 5:
+        turn = _turn([words[i] for i in wide], middle)
         levels = []
         for word, at in zip(words, baseline, strict=True):
             nearby = nsmallest(5, wide, key=lambda i: abs(baseline[i] - at))
             local = _weighted_median(
-                (words[i].slope, 1.0 / max(abs(baseline[i] - at), word.height, 1.0)) for i in nearby
+                (
+                    words[i].slope - turn * (words[i].x - middle),
+                    1.0 / max(abs(baseline[i] - at), word.height, 1.0),
+                )
+                for i in nearby
             )
-            levels.append(word.y - local * (word.x - middle))
+            dx = word.x - middle
+            levels.append(word.y - local * dx - turn * dx * dx / 2)
 
     found: list[list[Word]] = []
     first_level = 0.0
@@ -308,6 +314,30 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
             found.append([word])
             first_level = level
     return [sorted(line, key=lambda word: word.x) for line in found]
+
+
+def _turn(words: list[Word], middle: float) -> float:
+    """How much the slant grows per pixel to the right, as on a photo flattened from a sheet
+    whose top was torn askew: by least squares over wide boxes, weighted by width. It takes
+    three on each side of the middle, and counts only when it leaves at most a third of the
+    spread of their slopes, which are coarse."""
+    if sum(w.x < middle for w in words) < 3 or sum(w.x >= middle for w in words) < 3:
+        return 0.0
+    total = sum(w.width for w in words)
+    mean_x = sum(w.width * (w.x - middle) for w in words) / total
+    mean_slope = sum(w.width * w.slope for w in words) / total
+    spread = sum(w.width * (w.x - middle - mean_x) ** 2 for w in words)
+    if not spread:
+        return 0.0
+    turn = sum(w.width * (w.x - middle - mean_x) * (w.slope - mean_slope) for w in words) / spread
+    left = _deviation([w.slope - turn * (w.x - middle) for w in words])
+    return turn if 3 * left <= _deviation([w.slope for w in words]) else 0.0
+
+
+def _deviation(values: list[float]) -> float:
+    """The median distance from the median."""
+    center = median(values)
+    return median(abs(value - center) for value in values)
 
 
 def _weighted_median(values: Iterable[tuple[float, float]]) -> float:
