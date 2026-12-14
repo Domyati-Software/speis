@@ -1,0 +1,48 @@
+---
+name: add-store
+description: >-
+  Add a new store to Speis: a receipt parser registered for its input types, the
+  store's own-label brands in the brand table, and the store in the add screen,
+  onboarding and home page. Use when a user brings a receipt from a store Speis
+  does not read yet, or asks to support a store or import its brands.
+---
+
+# Add store
+
+A store is supported when Speis reads its receipts under its own key, suggests the right food for its own labels, and lists it everywhere a user picks an import method. Lidl support is the worked example: `backend/src/speis/receipts/lidl.py`, its corpus folder `lidl-app`, and the Lidl rows in `scripts/build_retail_brands.py`.
+
+Run the **add-receipt** skill (`.agents/skills/add-receipt/SKILL.md`) for the first receipt. This skill covers what add-receipt leaves out: the parser for a store with no rules, the brands, and the frontend.
+
+## 1. Parser
+
+1. Read one real receipt into text first: `photo_text` from `speis.receipts.photo` for images, `pdf_text` for PDFs. Check what `parse_receipt(text, PHOTO_PARSERS)` gives today. The generic parser often already reads the rows as `other`; a store parser still earns its place by naming the store, reading prices and scoping matching.
+2. Write `backend/src/speis/receipts/<store>.py` after `billa.py`: header, total line, item regex, discounts, deposits, `AmountMissing` from the printed total. Derive a count OCR lost from line total over unit price.
+3. Register it in `backend/src/speis/receipts/stores.py`: `PHOTO_PARSERS` and/or `PARSERS` by input type, before `OTHER`, and `STORE_NAMES`.
+4. Recognise the receipt without its header. `tests/test_corpus.py` paints out everything above the first item and every word matching `STORE` in `backend/scripts/blank_header.py`; add the store's name there. Without the logo, accept only a layout signature no other store prints (Lidl: unit price before count, `zu zahlen`) plus an exact reconciliation with the total, so the generic parser still gets other stores' receipts.
+5. A test in `backend/tests/test_generic.py` that uses this store's fixture to exercise the generic path must move to a store that still has no parser.
+6. Add `backend/tests/test_<store>.py` with a small synthetic receipt: counts, weights, deposits, discounts, missing amount, headerless acceptance and refusal.
+
+## 2. Own-label brands
+
+Brands live in one table for every store (`backend/src/speis/foods/retail_brands.tsv`, no store column). Store-specific till readings go in `backend/src/speis/foods/till.py` under the store key, never in the brand table.
+
+1. **Find the store's labels with evidence.** Sources, best first:
+   - The store's product search or category API. Find the JSON endpoint the shop grid calls; walk the food categories (split one that hits a result cap into its subcategories) or sweep grocery nouns, keep food only, and write `{"<brand>": ["<title>", ...]}` to `/tmp`. Start at one request per 1.5 s, honour `Retry-After` on 429 and make the scraper resume by merging into its output. Keep the scraper beside it. Product titles never go in the repo.
+   - The store's GS1 company prefix in `backend/migrations/data/retail_barcodes_v1.csv.gz` (Lidl: `4056489`). A brand whose barcodes carry it is the store's label.
+   - The store's own-brand pages, cited in a comment as for BILLA.
+   Expect thin data from stores that sell little food online (Lidl.de search is almost all non-food; Wolt items have no brand field).
+2. **Rebuild with the titles.** `uv run python scripts/build_retail_brands.py --titles /tmp/<store>.json --output /tmp/brands.tsv`, then diff against the shipped table. Expect regressions as well as wins: one store's few titles can strip another brand's default (CORNY lost `cereal_bars`).
+3. **Keep only rows that improve a suggestion.** Write the kept rows to `backend/scripts/store_brands.tsv`, which overrides the barcode evidence in a plain rebuild. `test_default_brand_rebuild_matches_the_shipped_table` requires the plain rebuild to equal the shipped table, so regenerate with no `--titles` and commit both files.
+4. **Choose each label's kind by replay, not by name.** `uv run python scripts/compare_brand_kinds.py --store <store> <brand>...` replays the brand's barcode titles under another kind and prints every changed suggestion. Add a label to `STORE_BRANDS` only when the changes are right. Most themed labels stay `multi_food`: as `store_brand`, Lord Nelson tea flavours became fruit and Kania curry sauce became curry powder; only Bio Organic gained.
+5. A label that sells one theme with clear product words (Lidl's pet food Max's World, Mila's World) gets a curated entry in `backend/src/speis/foods/brands.yaml`, after `Whiskas`.
+6. Run `uv run python scripts/build_retail_brands.py`, read the diff of `retail_brands.tsv`, and add regression cases to `backend/tests/test_brand_matching.py`, each with a neighbour that must not change.
+
+## 3. Frontend
+
+1. Add the store to `STORES` in `frontend/src/add/ReceiptStores.tsx` with the input types it supports, German retailers first, and a mark in `frontend/public/stores/<store>.svg`.
+2. Update the copy that names stores per input type in `frontend/src/i18n/de.json` and `en.json` (`hint`, `scanned_receipt`, `ocrBody`, the landing `photo.body`), then the e2e strings that quote them.
+3. Add a Playwright case in `frontend/e2e/landing.spec.ts` that shows the store for its input types and hides it for the others.
+
+## 4. Verify
+
+From `backend/`: `uv run pytest -q`, `uv run ruff check && uv run ruff format --check && uv run pyright`, `uv run python -m scripts.evaluate_generic` (false accepts stay `0`). From `frontend/`: `pnpm biome check && pnpm tsc --noEmit && pnpm check-i18n` and the touched Playwright specs. Then add-receipt steps 7 and 8 for review and the PR.
