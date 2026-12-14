@@ -4,14 +4,15 @@ import { useTranslation } from "react-i18next";
 import { Sheet } from "../../../add/FoodSearch";
 import { MAX_UNITS } from "../../../data/apply";
 import {
-  addMoreCommand,
+  checkStockCommand,
+  lotEdit,
+  type RemovalOutcome,
   renameFoodCommand,
   setExpiryCommand,
   setLevelCommand,
   setMinQuantityCommand,
   setPackSizeCommand,
   shoppingAddCommand,
-  takeOutCommand,
 } from "../../../data/commands";
 import { isCounted } from "../../../data/map";
 import {
@@ -24,7 +25,6 @@ import {
   useStock,
 } from "../../../data/queries";
 import { LinkRow, LinkSheet } from "../../../household/Remembered";
-import { Stepper } from "../../../recipes/CookSheet";
 import { FixLotSheet, useSourceLine } from "../../../ui/FixSheet";
 import type { FoodIconName } from "../../../ui/foodIcons.gen";
 import { Icon, type IconName } from "../../../ui/Icon";
@@ -58,6 +58,7 @@ import {
 } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { SplitQuantities } from "../../../ui/SplitQuantities";
+import { Stepper } from "../../../ui/Stepper";
 import { canOpen, countLabel, partName, type StockAction } from "../../../ui/StockCard";
 import { useTakeOut } from "../../../ui/TakeOutSheet";
 import { useUndoable } from "../../../ui/toast";
@@ -131,12 +132,7 @@ function FoodDetail() {
 
           {lots.length > 0 && <SectionTitle>{t("detail.batches")}</SectionTitle>}
           {lots.map((lot) => (
-            <Batch
-              key={lot.id}
-              lot={lot}
-              householdId={householdId}
-              packSize={food?.packSize ?? null}
-            />
+            <Batch key={lot.id} lot={lot} householdId={householdId} />
           ))}
           <RecognizedBy householdId={householdId} foodId={foodId} />
           <History householdId={householdId} foodId={foodId} />
@@ -323,22 +319,31 @@ function OnTheList({
 function QuantitySheet({
   lot,
   onClose,
-  onAdd,
-  onRemove,
-  onSplit,
+  householdId,
 }: {
   lot: StockItem;
   onClose: () => void;
-  onAdd: (units: number) => void;
-  onRemove: (reason: "eaten" | "discarded" | "gone", units: number) => void;
-  onSplit: (eaten: number, discarded: number) => void;
+  householdId: string;
 }) {
+  const undoable = useUndoable(householdId);
   const { t } = useTranslation();
   const name = useLotName()(lot, lot.variant);
   const [total, setTotal] = useState(lot.units);
   const change = total - lot.units;
   const [eaten, setEaten] = useState<number | null>(null);
   const removed = -change;
+  function save(outcome: RemovalOutcome = "gone") {
+    const command = checkStockCommand(lot.foodId, [lotEdit(lot, total, outcome)]);
+    const message =
+      change > 0
+        ? t("detail.addedMore", { name, count: change })
+        : typeof outcome === "object"
+          ? t("flows.waste.headline", { eaten: outcome.eaten, thrown: removed - outcome.eaten })
+          : t(`actions.done.${outcome}`, { name: removed > 1 ? `${name} ×${removed}` : name });
+    onClose();
+    undoable(command, message);
+  }
+
   return (
     <Sheet label={t("detail.quantityTitle")} onClose={onClose}>
       <div className="flex flex-col gap-3 overflow-y-auto">
@@ -376,7 +381,7 @@ function QuantitySheet({
         {eaten !== null ? (
           <>
             <SplitQuantities removed={removed} eaten={eaten} onChange={setEaten} />
-            <PrimaryButton icon="check" onClick={() => onSplit(eaten, removed - eaten)}>
+            <PrimaryButton icon="check" onClick={() => save({ eaten })}>
               {t("common.save")}
             </PrimaryButton>
           </>
@@ -395,7 +400,7 @@ function QuantitySheet({
               <Stepper
                 value={total}
                 onChange={setTotal}
-                min={Math.max(0, lot.units - MAX_UNITS)}
+                min={0}
                 max={lot.units + MAX_UNITS}
                 fewer={t("add.fewer")}
                 more={t("add.more")}
@@ -406,12 +411,12 @@ function QuantitySheet({
                 <ActionButton
                   icon="check"
                   label={t("actions.eaten")}
-                  onClick={() => onRemove("eaten", -change)}
+                  onClick={() => save("eaten")}
                 />
                 <ActionButton
                   icon="bin"
                   label={t("actions.discarded")}
-                  onClick={() => onRemove("discarded", -change)}
+                  onClick={() => save("discarded")}
                 />
                 {removed >= 2 && (
                   <ActionButton
@@ -423,14 +428,14 @@ function QuantitySheet({
                 <ActionButton
                   icon="question"
                   label={t("actions.gone")}
-                  onClick={() => onRemove("gone", -change)}
+                  onClick={() => save("gone")}
                 />
               </div>
             ) : (
               <PrimaryButton
                 disabled={change === 0}
                 icon={change ? "plus" : undefined}
-                onClick={() => onAdd(change)}
+                onClick={() => save()}
               >
                 {change
                   ? t("detail.addAmount", {
@@ -455,15 +460,7 @@ function QuantitySheet({
 
 const LEVELS: Level[] = ["low", "half", "full"];
 
-function Batch({
-  lot,
-  householdId,
-  packSize,
-}: {
-  lot: StockItem;
-  householdId: string;
-  packSize: number | null;
-}) {
+function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
@@ -542,24 +539,7 @@ function Batch({
           key={lot.units}
           lot={lot}
           onClose={() => setAdjusting(false)}
-          onSplit={(eaten, discarded) => {
-            setAdjusting(false);
-            undoable(
-              [takeOutCommand(lot, "eaten", eaten), takeOutCommand(lot, "discarded", discarded)],
-              t("flows.waste.headline", { eaten, thrown: discarded }),
-            );
-          }}
-          onRemove={(reason, units) => {
-            setAdjusting(false);
-            takeOut.act(lot, reason, units);
-          }}
-          onAdd={(units) => {
-            setAdjusting(false);
-            undoable(
-              addMoreCommand(lot, units, packSize),
-              t("detail.addedMore", { name: lotName(lot, lot.variant), count: units }),
-            );
-          }}
+          householdId={householdId}
         />
       )}
 

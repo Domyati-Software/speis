@@ -7,7 +7,7 @@ import msgspec
 import pytest
 
 from speis.stock.apply import Lot, LotCommand, apply
-from speis.stock.service import counted_units, shortfall
+from speis.stock.shopping import counted_units, shortfall
 
 CASES_FILE = Path(__file__).parents[2] / "shared" / "stock-cases.json"
 SUITE = json.loads(CASES_FILE.read_text())

@@ -20,12 +20,13 @@ from speis.db.models import (
     Household,
     HouseholdImpactSettings,
     LotPrice,
+    LotRow,
     pack_size,
 )
 from speis.domain import PriceSource
 from speis.foods.catalog import catalog_price_cents
 from speis.stock.apply import LotKey
-from speis.stock.commands import AvoidDuplicate
+from speis.stock.commands import AvoidDuplicate, Saving
 
 MAX_RECENT_PRICES = 10
 RESCUE_WINDOW_DAYS = 3
@@ -190,10 +191,16 @@ async def record_event_impact(
 
 async def record_avoided_duplicate_impact(
     db: AsyncSession, household_id: UUID, food: Food, command: AvoidDuplicate
-) -> None:
+) -> Saving | None:
     """Count a skipped purchase once per household day, including concurrent skips."""
-    # FOR NO KEY UPDATE serializes the check without blocking foreign keys on new events.
-    household = await db.get_one(Household, household_id, with_for_update={"key_share": True})
+    stock = select(LotRow.food_id).where(
+        LotRow.household_id == household_id, LotRow.food_id == food.id, LotRow.units > 0
+    )
+    if command.variant is not None:
+        stock = stock.where(func.lower(LotRow.variant) == func.lower(command.variant))
+    if await db.scalar(stock.limit(1)) is None:
+        return None
+    household = await db.get_one(Household, household_id)
     zone = ZoneInfo(household.timezone)
     day = command.occurred_at.astimezone(zone).date()
     start = datetime.combine(day, time(), zone)
@@ -215,7 +222,7 @@ async def record_avoided_duplicate_impact(
         .limit(1)
     )
     if previous is not None:
-        return
+        return None
 
     receipts = select(LotPrice).where(
         LotPrice.household_id == household_id,
@@ -227,13 +234,15 @@ async def record_avoided_duplicate_impact(
     receipt = await db.scalar(receipts.order_by(LotPrice.expires_on, LotPrice.id).limit(1))
     price = Price(receipt.unit_price_cents, receipt.currency) if receipt else None
     cents, currency, exact = await resolve_unit_price(db, household_id, food, price)
+    value = max(1, cents * command.units)
     db.add(
         EventImpact(
             household_id=household_id,
             event_id=command.id,
-            value_cents=max(1, cents * command.units),
+            value_cents=value,
             currency=currency,
             value_exact=exact,
             rescued=True,
         )
     )
+    return Saving(value, currency, exact)

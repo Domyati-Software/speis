@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
-import { Stepper } from "../recipes/CookSheet";
 import { Icon } from "./Icon";
 import type { StockItem } from "./model";
 import { useLotName } from "./parts";
+import { Stepper } from "./Stepper";
 import { type StockAction, useStockAction } from "./StockCard";
 
 export type TakeOut = "eaten" | "discarded";
@@ -21,10 +21,8 @@ export function asksHowMany(item: StockItem, action: string): action is TakeOut 
 export function useTakeOut(householdId: string) {
   const stockAction = useStockAction(householdId);
   const [takingOut, setTakingOut] = useState<{ item: StockItem; action: TakeOut } | null>(null);
-  const act = (item: StockItem, action: StockAction, units?: number) =>
-    units === undefined && asksHowMany(item, action)
-      ? setTakingOut({ item, action })
-      : stockAction(item, action, units);
+  const act = (item: StockItem, action: StockAction) =>
+    asksHowMany(item, action) ? setTakingOut({ item, action }) : stockAction(item, action);
   const sheet = takingOut && (
     <TakeOutSheet
       item={takingOut.item}

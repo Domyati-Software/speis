@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Stepper } from "../recipes/CookSheet";
 import { Icon } from "./Icon";
+import { Stepper } from "./Stepper";
 
 export function SplitQuantities({
   removed,

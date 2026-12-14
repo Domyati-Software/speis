@@ -3,7 +3,13 @@ import type { Lot } from "../data/apply";
 import { applyAll } from "../data/optimistic";
 import type { ApiShoppingEntry } from "../data/speis";
 import type { FoodChoice, StockItem } from "./model";
-import { matchingStockLots, planShoppingStockCommands, resizeOutcome } from "./shoppingStockCheck";
+import {
+  type LotDraft,
+  matchingStockLots,
+  resizeOutcome,
+  type ShoppingStockCheck,
+  shoppingStockCommand,
+} from "./shoppingStockCheck";
 
 const food: FoodChoice = {
   id: "milk",
@@ -60,22 +66,38 @@ it("matches a variety regardless of case, or all varieties, opened first then so
   expect(matchingStockLots(stock, "milk", "OAT")).toEqual([opened, early]);
 });
 
-type Decision = Parameters<typeof planShoppingStockCommands>[0];
+type Decision = ShoppingStockCheck & {
+  drafts: Map<string, LotDraft>;
+  nextMinQuantity: number;
+  addToList: boolean;
+};
 const request: Decision = {
   food,
   variant: null,
   quantity: 1,
   lots: [early],
-  remainingByLotId: { [early.id]: 0 },
-  outcomeByLotId: { [early.id]: "eaten" },
+  drafts: new Map([[early.id, { remaining: 0, outcome: "eaten" }]]),
   addToList: true,
   nextMinQuantity: 1,
-  otherUnits: 0,
 };
 
-function shoppingAfter(change: Partial<Decision> = {}, shopping: ApiShoppingEntry[] = []) {
+function command(decision: Decision) {
+  return shoppingStockCommand(
+    decision,
+    decision.drafts,
+    decision.nextMinQuantity,
+    decision.addToList ? "buy" : "skip",
+    decision.lots.length,
+  );
+}
+
+function shoppingAfter(
+  change: Partial<Decision> = {},
+  shopping: ApiShoppingEntry[] = [],
+  additionalLots: StockItem[] = [],
+) {
   const decision = { ...request, ...change };
-  const lots: Lot[] = decision.lots.map((item) => ({
+  const lots: Lot[] = [...decision.lots, ...additionalLots].map((item) => ({
     ...item.key,
     units: item.units,
     level: item.level,
@@ -88,7 +110,7 @@ function shoppingAfter(change: Partial<Decision> = {}, shopping: ApiShoppingEntr
     last_confirmed_at: item.confirmedOn,
     last_confirmed_by: "me",
   }));
-  return applyAll({ lots, shopping, trips: [] }, planShoppingStockCommands(decision), {
+  return applyAll({ lots, shopping, trips: [] }, [command(decision)], {
     actor: "me",
     foods: new Map([[food.id, decision.food]]),
     snapshots: new Map(),
@@ -100,17 +122,26 @@ describe("shopping stock decisions", () => {
     const change: Decision = {
       ...request,
       lots: [early, late, opened],
-      remainingByLotId: { [early.id]: 0, [late.id]: 1, [opened.id]: 0 },
-      outcomeByLotId: { [early.id]: "discarded", [late.id]: { eaten: 1 } },
+      drafts: new Map<string, LotDraft>([
+        [early.id, { remaining: 0, outcome: "discarded" }],
+        [late.id, { remaining: 1, outcome: { eaten: 1 } }],
+        [opened.id, { remaining: 0, outcome: "gone" }],
+      ]),
     };
-    expect(planShoppingStockCommands(change)).toMatchObject([
-      { type: "discard", lot: early.key, units: 1 },
-      { type: "use_up", lot: late.key, units: 1 },
-      { type: "discard", lot: late.key, units: 1 },
-      { type: "gone", lot: opened.key, units: 1 },
-      { type: "confirm", lot: late.key },
-      { type: "shopping_add", quantity: 1 },
-    ]);
+    expect(command(change)).toMatchObject({
+      type: "check_stock",
+      edits: [
+        { lot: early.key, discarded: 1 },
+        { lot: late.key, eaten: 1, discarded: 1 },
+        { lot: opened.key, gone: 1 },
+      ],
+      purchase: { action: "buy", packs: 1 },
+    });
+  });
+
+  it("only confirms visible or edited lots", () => {
+    const check = { ...request, lots: [early, late, opened] };
+    expect(shoppingStockCommand(check, new Map(), 1, "buy", 1).edits).toEqual([{ lot: early.key }]);
   });
 
   it("keeps split counts valid and clears a reason when the user restores the lot", () => {
@@ -126,9 +157,8 @@ describe("shopping stock decisions", () => {
   });
 
   it("counts other varieties toward the minimum but still buys the requested variety", () => {
-    expect(planShoppingStockCommands({ ...request, otherUnits: 2, variant: "Oat" })).toMatchObject([
-      { type: "use_up", units: 1 },
-      { type: "shopping_add", quantity: 1, variant: "Oat" },
+    expect(shoppingAfter({ variant: "Oat" }, [], [late])).toMatchObject([
+      { quantity: 1, variant: "Oat", auto: false },
     ]);
   });
 
@@ -137,7 +167,7 @@ describe("shopping stock decisions", () => {
       shoppingAfter({
         food: { ...food, packSize: 6 },
         lots: [late],
-        remainingByLotId: { [late.id]: 2 },
+        drafts: new Map([[late.id, { remaining: 2, outcome: "gone" }]]),
         nextMinQuantity: 10,
       }),
     ).toMatchObject([{ quantity: 2 }]);
@@ -154,30 +184,31 @@ describe("shopping stock decisions", () => {
       ...entry,
       checked_at: "2026-12-01T10:00:00Z",
     }));
-    expect(shoppingAfter({ alreadyListed: { checked: true, units: 1 } }, checked)).toMatchObject([
-      { checked_at: null, quantity: 2 },
-    ]);
+    expect(shoppingAfter({}, checked)).toMatchObject([{ checked_at: null, quantity: 2 }]);
   });
 
   it("confirms remaining stock and records skipped packs without leaving an automatic entry", () => {
     const skip: Decision = {
       ...request,
       lots: [early, late],
-      remainingByLotId: { [early.id]: 0, [late.id]: 1 },
-      outcomeByLotId: { [early.id]: "eaten", [late.id]: "eaten" },
+      drafts: new Map([
+        [early.id, { remaining: 0, outcome: "eaten" }],
+        [late.id, { remaining: 1, outcome: "eaten" }],
+      ]),
       addToList: false,
       nextMinQuantity: 2,
       quantity: 3,
     };
-    expect(planShoppingStockCommands(skip)).toMatchObject([
-      { type: "use_up", lot: early.key, units: 1 },
-      { type: "use_up", lot: late.key, units: 2 },
-      { type: "confirm", lot: late.key },
-      { type: "set_min_quantity", min_quantity: 2 },
-      { type: "shopping_remove" },
-      { type: "avoid_duplicate", food_id: "milk", units: 3 },
-    ]);
+    expect(command(skip)).toMatchObject({
+      edits: [
+        { lot: early.key, eaten: 1 },
+        { lot: late.key, eaten: 2 },
+      ],
+      minimum: { previous: 1, quantity: 2 },
+      purchase: { action: "skip", packs: 3 },
+    });
     expect(shoppingAfter(skip)).toEqual([]);
+    expect(command({ ...request, addToList: false }).purchase?.action).toEqual("update");
   });
 
   it("keeps a shared generic row separate from a requested variety without overbuying", () => {
@@ -186,7 +217,6 @@ describe("shopping stock decisions", () => {
       ...request,
       variant: "Oat",
       nextMinQuantity: 3,
-      alreadyListed: { checked: false, units: 1 },
     };
     expect(shoppingAfter(buy, prior)).toMatchObject([
       { quantity: 2 },
@@ -201,7 +231,6 @@ describe("shopping stock decisions", () => {
       variant: "Oat",
       addToList: false,
       nextMinQuantity: 3,
-      alreadyListed: { checked: false, units: 1 },
     };
     expect(shoppingAfter(skip, prior)).toEqual(prior);
   });

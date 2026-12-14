@@ -231,9 +231,12 @@ test("checking dated lots and skipping a purchase updates stock and shows the sa
   await dialog.getByRole("button", { name: /nicht kaufen/ }).click();
   await expect(page.getByText(/Geld gespart! Sahne/)).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Sahne" })).toHaveCount(0);
-  expect((await response).request().postDataJSON().slice(0, 2)).toMatchObject([
-    { type: "discard", units: 1 },
-    { type: "gone", units: 1 },
+  expect((await response).request().postDataJSON()).toMatchObject([
+    {
+      type: "check_stock",
+      edits: [{ discarded: 1 }, { gone: 1 }, {}, {}],
+      purchase: { action: "skip" },
+    },
   ]);
   await expect(page.getByText(/Geld gespart! Sahne.*1,59\s€/)).toBeVisible();
   if (process.env.E2E_SHOTS)
@@ -295,11 +298,11 @@ test("shopping can split three missing items and undo both outcomes and the purc
   await dialog.getByRole("button", { name: "Aktualisieren & auf die Liste" }).click();
   const lot = { expires_on: day(11) };
   expect((await saved).request().postDataJSON()).toMatchObject([
-    { type: "use_up", units: 2, lot },
-    { type: "discard", units: 1, lot },
-    { type: "confirm" },
-    { type: "confirm" },
-    { type: "shopping_add", quantity: 1 },
+    {
+      type: "check_stock",
+      edits: [{}, { lot, eaten: 2, discarded: 1 }],
+      purchase: { action: "buy", packs: 1 },
+    },
   ]);
   const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
   await expect

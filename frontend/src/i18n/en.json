@@ -206,6 +206,7 @@
     "remove": "Off the list",
     "removed": "“{{name}}” taken off the list",
     "stock": {
+      "direct": "Stock is unavailable. Adding now puts the item straight on your list.",
       "atHome": "{{amount}} at home",
       "last": "Did your last {{name}} run out?",
       "oneLeft": "Speis still shows 1 at home.",
@@ -236,7 +237,8 @@
       "add": "Update & add to list",
       "skip": "Update — don't buy",
       "savedAmount": "Nice save! {{price}} saved — skipped {{name}}",
-      "saved": "Nice save! Skipped {{name}}",
+      "skipped": "Skipped {{name}}",
+      "updated": "Updated stock for {{name}}",
       "removed": "{{count}} {{name}} removed from stock, added to list"
     },
     "trip": {
@@ -565,6 +567,8 @@
     "best_before": "best before"
   },
   "sync": {
+    "changed": "Stock or the list changed. Please check the latest values.",
+    "rejected": "The change could not be saved.",
     "waiting_one": "{{count}} not sent yet",
     "waiting_other": "{{count}} not sent yet"
   },

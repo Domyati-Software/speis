@@ -2,12 +2,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
 import { MAX_UNITS } from "../data/apply";
+import type { RemovalOutcome } from "../data/commands";
 import { isCounted } from "../data/map";
-import { useImpact } from "../data/queries";
-import { Stepper } from "../recipes/CookSheet";
 import { Icon } from "./Icon";
 import { formatMoney } from "./impactFormat";
-import { daysBetween, relativeDay, type ShoppingItem, type StockItem } from "./model";
+import { daysBetween, relativeDay, type StockItem } from "./model";
 import {
   LevelBars,
   Pill,
@@ -19,12 +18,14 @@ import {
   useToday,
 } from "./parts";
 import { SplitQuantities } from "./SplitQuantities";
+import { Stepper } from "./Stepper";
 import { countLabel } from "./StockCard";
 import {
-  planShoppingStockCommands,
-  type RemovalOutcome,
+  type LotDraft,
   resizeOutcome,
+  type ShoppingAction,
   type ShoppingStockCheck,
+  shoppingStockCommand,
 } from "./shoppingStockCheck";
 import { useUndoable } from "./toast";
 
@@ -33,28 +34,26 @@ const PREVIEW_LOTS = 4;
 export function ShoppingStockSheet({
   householdId,
   check,
-  alreadyListed,
-  otherUnits,
   onClose,
 }: {
   householdId: string;
   check: ShoppingStockCheck;
-  alreadyListed?: ShoppingItem;
-  otherUnits: number;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const undoable = useUndoable(householdId);
   const { food, variant, lots, quantity } = check;
+  const language = useLanguage();
   const name = useLotName()(food, variant);
-  const [remaining, setRemaining] = useState<Record<string, number>>({});
-  const [outcomes, setOutcomes] = useState<Record<string, RemovalOutcome>>({});
+  const [drafts, setDrafts] = useState(new Map<string, LotDraft>());
+  const update = (id: string, remaining: number, outcome: RemovalOutcome) =>
+    setDrafts((current) => new Map(current).set(id, { remaining, outcome }));
   const [minimum, setMinimum] = useState(food.minQuantity);
   const [expanded, setExpanded] = useState(false);
   const total = lots.reduce((sum, lot) => sum + lot.units, 0);
   const single = total === 1;
   const manyLots = lots.length > PREVIEW_LOTS;
-  const left = lots.reduce((sum, lot) => sum + (remaining[lot.id] ?? lot.units), 0);
+  const left = lots.reduce((sum, lot) => sum + (drafts.get(lot.id)?.remaining ?? lot.units), 0);
   const subtitle = single
     ? t("shopping.stock.oneLeft")
     : manyLots
@@ -63,30 +62,30 @@ export function ShoppingStockSheet({
   const title = single
     ? t("shopping.stock.last", { name })
     : t("shopping.stock.several", { count: total, name });
-  const allGone = () => Object.fromEntries(lots.map((lot) => [lot.id, 0]));
+  const visible = expanded ? lots.length : PREVIEW_LOTS;
 
-  function submit(addToList: boolean, ranOut = false) {
-    const commands = planShoppingStockCommands({
-      ...check,
-      remainingByLotId: ranOut ? allGone() : remaining,
-      outcomeByLotId: ranOut ? Object.fromEntries(lots.map((lot) => [lot.id, "eaten"])) : outcomes,
-      nextMinQuantity: minimum,
-      addToList,
-      alreadyListed,
-      otherUnits,
-    });
-    const removed = ranOut ? total : total - left;
-    const skipped = commands.find((command) => command.type === "avoid_duplicate");
-    const message = skipped
-      ? {
-          tone: "success" as const,
-          message: <SavingsMessage householdId={householdId} eventId={skipped.id} name={name} />,
-        }
-      : removed > 0
-        ? t("shopping.stock.removed", { name, count: removed })
-        : t("shopping.added", { name });
+  function submit(action: ShoppingAction) {
+    const command = shoppingStockCommand(check, drafts, minimum, action, visible);
+    const removed = action === "ranOut" ? total : total - left;
     onClose();
-    undoable(commands, message);
+    if (command.purchase?.action === "skip") {
+      undoable(command, {
+        message: t("shopping.stock.skipped", { name }),
+        onSaving: (saving) =>
+          t("shopping.stock.savedAmount", {
+            name,
+            price: formatMoney(saving.value_cents, saving.currency, language, !saving.exact),
+          }),
+      });
+      return;
+    }
+    const message =
+      action === "skip"
+        ? t("shopping.stock.updated", { name })
+        : removed > 0
+          ? t("shopping.stock.removed", { name, count: removed })
+          : t("shopping.added", { name });
+    undoable(command, message);
   }
 
   return (
@@ -134,7 +133,19 @@ export function ShoppingStockSheet({
               <button
                 type="button"
                 className="pressable -my-2 py-2 text-brand-ink"
-                onClick={() => setRemaining(allGone())}
+                onClick={() =>
+                  setDrafts(
+                    new Map(
+                      lots.map((lot) => [
+                        lot.id,
+                        {
+                          remaining: 0,
+                          outcome: resizeOutcome(drafts.get(lot.id)?.outcome ?? "gone", lot.units),
+                        },
+                      ]),
+                    ),
+                  )
+                }
               >
                 {t("shopping.stock.allGone")}
               </button>
@@ -142,11 +153,10 @@ export function ShoppingStockSheet({
           </div>
         )}
         <div className="min-h-14 max-h-[min(260px,40dvh)] divide-y divide-divider overflow-y-auto overscroll-contain rounded-2xl border border-line bg-canvas [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {(expanded ? lots : lots.slice(0, PREVIEW_LOTS)).map((lot) => {
-            const count = remaining[lot.id] ?? lot.units;
-            const outcome = outcomes[lot.id] ?? "gone";
-            const setOutcome = (value: RemovalOutcome) =>
-              setOutcomes((current) => ({ ...current, [lot.id]: value }));
+          {lots.slice(0, visible).map((lot) => {
+            const count = drafts.get(lot.id)?.remaining ?? lot.units;
+            const outcome = drafts.get(lot.id)?.outcome ?? "gone";
+            const setOutcome = (value: RemovalOutcome) => update(lot.id, count, value);
             return (
               <div
                 key={lot.id}
@@ -160,8 +170,7 @@ export function ShoppingStockSheet({
                   single={single}
                   remaining={count}
                   onChange={(value) => {
-                    setRemaining((current) => ({ ...current, [lot.id]: value }));
-                    setOutcome(resizeOutcome(outcome, lot.units - value));
+                    update(lot.id, value, resizeOutcome(outcome, lot.units - value));
                   }}
                 />
                 {count < lot.units && (
@@ -221,13 +230,13 @@ export function ShoppingStockSheet({
         </div>
       </div>
       <div className="flex shrink-0 flex-col gap-2">
-        <PrimaryButton size="sm" onClick={() => submit(true, single)}>
+        <PrimaryButton size="sm" onClick={() => submit(single ? "ranOut" : "buy")}>
           {t(single ? "shopping.stock.ranOut" : "shopping.stock.add")}
         </PrimaryButton>
         <button
           type="button"
           className="pressable min-h-11 rounded-2xl border-[1.5px] border-line bg-card px-4 text-sm font-extrabold text-brand-ink"
-          onClick={() => submit(single)}
+          onClick={() => submit(single ? "buy" : "skip")}
         >
           {t(single ? "shopping.stock.buyMore" : "shopping.stock.skip")}
         </button>
@@ -235,7 +244,7 @@ export function ShoppingStockSheet({
           <button
             type="button"
             className="pressable min-h-11 text-sm font-extrabold text-ink-2"
-            onClick={() => submit(false)}
+            onClick={() => submit("skip")}
           >
             {t("shopping.stock.enough")}
           </button>
@@ -289,27 +298,6 @@ function RemovalPicker({
       )}
     </fieldset>
   );
-}
-
-function SavingsMessage({
-  householdId,
-  eventId,
-  name,
-}: {
-  householdId: string;
-  eventId: string;
-  name: string;
-}) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const impact = useImpact(householdId, "month").data;
-  const save = impact?.biggest_saves.find((entry) => entry.id === eventId);
-  return impact && save
-    ? t("shopping.stock.savedAmount", {
-        name,
-        price: formatMoney(save.value_cents, impact.currency, language, !save.exact),
-      })
-    : t("shopping.stock.saved", { name });
 }
 
 function LotRow({

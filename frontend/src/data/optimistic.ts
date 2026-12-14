@@ -7,12 +7,13 @@ import {
   normalizeVariant,
   touchedKeys,
 } from "./apply";
+import { type Minimum, minimumChange, type StockCheck } from "./commands";
 import { shoppingId } from "./map";
 import type { ApiShoppingEntry, ApiStock, Command } from "./speis";
 
 /** The lots and shopping entries a command changed, as they were before it. Undo restores them. */
 export type Snapshot = {
-  minimum?: Extract<Command, { type: "set_min_quantity" }>;
+  minimum?: Minimum;
   lots: [LotKey, Lot | null][];
   shopping: [string, ApiShoppingEntry | null][];
 };
@@ -98,6 +99,12 @@ function shoppingKeys(stock: ApiStock, command: Command): ShoppingKey[] {
       }
       return [{ food_id: command.food_id }];
     }
+    case "check_stock": {
+      const purchase = command.purchase;
+      if (purchase && purchase.action !== "buy") return [];
+      const generic = { food_id: command.food_id };
+      return purchase?.variant ? [generic, { ...generic, variant: purchase.variant }] : [generic];
+    }
     case "set_min_quantity":
       return [{ food_id: command.food_id }];
     case "shopping_add":
@@ -127,18 +134,20 @@ export function snapshot(
   command: Command,
   foods?: ReadonlyMap<string, Pick<FoodFacts, "minQuantity">>,
 ): Snapshot {
-  const previousMin =
-    command.type === "set_min_quantity" ? foods?.get(command.food_id)?.minQuantity : undefined;
+  const minimumFood = minimumChange(command)?.foodId;
+  const minimum = minimumFood ? foods?.get(minimumFood)?.minQuantity : undefined;
+  const keys =
+    command.type === "check_stock"
+      ? command.edits.map((edit) => edit.lot)
+      : isLotCommand(command)
+        ? touchedKeys(command)
+        : [];
   const lots = new Map(stock.lots.map((lot) => [lotId(lot), lot]));
   const entries = new Map(stock.shopping.map((entry) => [shoppingId(entry), entry]));
   return {
     minimum:
-      command.type === "set_min_quantity" && previousMin !== undefined
-        ? { ...command, min_quantity: previousMin }
-        : undefined,
-    lots: isLotCommand(command)
-      ? touchedKeys(command).map((key) => [key, lots.get(lotId(key)) ?? null])
-      : [],
+      minimumFood && minimum !== undefined ? { foodId: minimumFood, quantity: minimum } : undefined,
+    lots: keys.map((key) => [key, lots.get(lotId(key)) ?? null]),
     shopping: shoppingKeys(stock, command).map((key) => {
       const id = shoppingId(key);
       return [id, entries.get(id) ?? null];
@@ -330,12 +339,83 @@ function topUp(
   );
 }
 
+/** Project the final state only. The outbox retains the user's actual purchase request. */
+function applyCheck(stock: ApiStock, command: StockCheck, context: OptimisticContext): ApiStock {
+  const { food_id, purchase, minimum, edits } = command;
+  const byId = new Map(stock.lots.map((lot) => [lotId(lot), lot]));
+  let removed = false;
+  for (const edit of edits) {
+    const id = lotId(edit.lot);
+    const lot = byId.get(id);
+    const used = (edit.eaten ?? 0) + (edit.discarded ?? 0) + (edit.gone ?? 0);
+    if (!lot || used > lot.units) return stock;
+    removed ||= used > 0;
+    const units = lot.units - used + (edit.increase ?? 0);
+    if (!units) byId.delete(id);
+    else
+      byId.set(id, {
+        ...lot,
+        units,
+        ...(used ? { level: "full" as const, opened_on: null } : {}),
+        last_confirmed_at: command.occurred_at,
+        last_confirmed_by: context.actor,
+      });
+  }
+  const lots = [...byId.values()];
+  if (purchase && purchase.action !== "buy") return { ...stock, lots };
+  const facts = context.foods.get(food_id);
+  const generic = stock.shopping.find((entry) => entry.food_id === food_id && !entry.variant);
+  const missing =
+    (removed || minimum) && !generic?.checked_at
+      ? foodShortfall(
+          lots,
+          food_id,
+          minimum?.quantity ?? facts?.minQuantity ?? 1,
+          facts?.packSize ?? null,
+        )
+      : 0;
+  if (!purchase)
+    return { ...stock, lots, shopping: topUp(stock.shopping, food_id, missing, command) };
+  const variant = purchase.variant ?? null;
+  const separate = variant && generic;
+  const quantity = separate
+    ? purchase.packs
+    : Math.max(purchase.packs, missing - (generic?.quantity ?? 0));
+  const base = separate
+    ? {
+        ...stock,
+        shopping: topUp(stock.shopping, food_id, Math.max(0, missing - quantity), command),
+      }
+    : stock;
+  const entries = shopping(
+    base,
+    {
+      type: "shopping_add",
+      id: command.id,
+      occurred_at: command.occurred_at,
+      food_id,
+      variant,
+      quantity,
+    },
+    context.actor,
+  );
+  if (separate) return { ...stock, lots, shopping: entries };
+  return {
+    ...stock,
+    lots,
+    shopping: entries.map((entry) =>
+      entry.id === command.id && missing ? { ...entry, auto: true, added_by: null } : entry,
+    ),
+  };
+}
+
 /** The server's effects of one command, applied on the phone before the server has seen it. */
 export function applyCommand(
   stock: ApiStock,
   command: Command,
   context: OptimisticContext,
 ): ApiStock {
+  if (command.type === "check_stock") return applyCheck(stock, command, context);
   if (command.type === "avoid_duplicate") return stock;
   if (command.type === "undo") {
     const saved = context.snapshots.get(command.event_id);
@@ -370,5 +450,19 @@ export function applyAll(
   commands: readonly Command[],
   context: OptimisticContext,
 ): ApiStock {
-  return commands.reduce((current, command) => applyCommand(current, command, context), stock);
+  if (!commands.length) return stock;
+  // A later change to a minimum or pack size must not affect an earlier restock.
+  const foods = new Map(context.foods);
+  const projection = { ...context, foods };
+  for (const command of commands) {
+    stock = applyCommand(stock, command, projection);
+    const minimum = minimumChange(command, context.snapshots);
+    const id = command.type === "set_pack_size" ? command.food_id : minimum?.foodId;
+    if (!id) continue;
+    const facts = foods.get(id) ?? { minQuantity: 1, packSize: null, predictedDays: {} };
+    if (minimum) foods.set(id, { ...facts, minQuantity: minimum.quantity });
+    if (command.type === "set_pack_size")
+      foods.set(id, { ...facts, packSize: command.pack_size ?? null });
+  }
+  return stock;
 }

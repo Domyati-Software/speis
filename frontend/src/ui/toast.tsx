@@ -8,14 +8,16 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { useCommands } from "../data/queries";
-import type { Command } from "../data/speis";
+import { useCommands, useSpeis } from "../data/queries";
+import type { Command, CommandResult } from "../data/speis";
 import { Icon } from "./Icon";
 
 type Toast = {
   id: number;
-  message: ReactNode;
-  tone?: "success";
+  message: string;
+  tone?: "success" | "error";
+  commandId?: string;
+  onSaving?: (saving: NonNullable<CommandResult["saving"]>) => string;
   undo?: () => void;
   /** Runs when the toast goes away without an undo: the deferred half of a destructive action. */
   commit?: () => void;
@@ -53,11 +55,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToast(null);
   }, [settle]);
 
+  const toastId = toast?.id;
   useEffect(() => {
-    if (!toast) return;
+    if (!toastId) return;
     const timer = setTimeout(dismiss, 5000);
     return () => clearTimeout(timer);
-  }, [toast, dismiss]);
+  }, [toastId, dismiss]);
 
   useEffect(() => {
     const hidden = () => document.visibilityState === "hidden" && settle();
@@ -68,6 +71,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("pagehide", settle);
     };
   }, [settle]);
+
+  const { sync } = useSpeis();
+  useEffect(
+    () =>
+      sync.onResult((result) => {
+        if (result.status === "rejected") {
+          show({
+            tone: "error",
+            message: t(result.reason === "stock_changed" ? "sync.changed" : "sync.rejected"),
+          });
+          return;
+        }
+        const current = waiting.current;
+        if (result.saving && current?.commandId === result.id && current.onSaving) {
+          setToast({ ...current, tone: "success", message: current.onSaving(result.saving) });
+        }
+      }),
+    [show, sync, t],
+  );
 
   const success = toast?.tone === "success";
   return (
@@ -95,7 +117,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {success ? (
               <span aria-hidden="true">★</span>
             ) : (
-              <Icon name="check" size={20} className={TOAST_ICON} />
+              <Icon
+                name={toast.tone === "error" ? "warn" : "check"}
+                size={20}
+                className={TOAST_ICON}
+              />
             )}
             <span className="min-w-0 flex-1">{toast.message}</span>
             {toast.undo && (
@@ -134,14 +160,14 @@ export function useUndoable(householdId: string) {
   return useCallback(
     (
       next: Command | readonly Command[],
-      message: string | Pick<Toast, "message" | "tone">,
+      message: string | Pick<Toast, "message" | "onSaving">,
       before: readonly Command[] = [],
     ) => {
       const list = Array.isArray(next) ? next : [next];
       if (list.length === 0) return;
       send(...before, ...list);
       toast({
-        ...(typeof message === "string" ? { message } : message),
+        ...(typeof message === "string" ? { message } : { ...message, commandId: list[0]?.id }),
         undo: () => {
           for (const cmd of [...list].reverse()) undo(cmd.id);
         },

@@ -1,11 +1,10 @@
 from collections.abc import Callable, Sequence
-from datetime import date, datetime
 from math import ceil
 from typing import Any
 from uuid import UUID, uuid4
 
 import msgspec
-from msgspec import Struct, structs
+from msgspec import structs
 from sqlalchemy import and_, delete, func, insert, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,13 +17,11 @@ from speis.db.models import (
     FoodCategory,
     FoodHabit,
     FoodTerm,
+    Household,
     Location,
     LotRow,
     ReceiptAlias,
-    ShoppingEntryRow,
-    pack_size,
 )
-from speis.domain import Level
 from speis.foods.catalog import built_in_categories, catalog_shelf_life, tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
 from speis.foods.terms import insert_terms
@@ -33,7 +30,9 @@ from speis.receipts.lines import receipt_text
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.recipes.service import delete_recipe, save_recipe
 from speis.stock.apply import (
+    MAX_UNITS,
     Add,
+    Confirm,
     Discard,
     Freeze,
     Gone,
@@ -51,6 +50,7 @@ from speis.stock.apply import (
 from speis.stock.commands import (
     UNDOABLE,
     AvoidDuplicate,
+    CheckStock,
     Command,
     CommandResult,
     CreateCategory,
@@ -58,7 +58,7 @@ from speis.stock.commands import (
     ForgetLink,
     LinkBarcode,
     LinkReceiptText,
-    LinkSource,
+    LotEdit,
     Rejected,
     RenameFood,
     SetMinQuantity,
@@ -66,7 +66,6 @@ from speis.stock.commands import (
     ShoppingAdd,
     ShoppingCheck,
     ShoppingClaim,
-    ShoppingCommand,
     ShoppingRemove,
     ShoppingSetQuantity,
     ShoppingSetVariant,
@@ -81,82 +80,25 @@ from speis.stock.impact import (
     remember_receipt_price,
     set_lot_price,
 )
-
-LOT_FIELDS = Lot.__struct_fields__
-
-
-class ShoppingKey(Struct, frozen=True):
-    food_id: UUID | None
-    text: str | None
-    variant: str | None = None
-
-
-class ShoppingEntry(Struct, kw_only=True):
-    id: UUID
-    food_id: UUID | None
-    text: str | None
-    quantity: int
-    auto: bool
-    added_by: UUID | None
-    added_at: datetime
-    checked_at: datetime | None
-    checked_by: UUID | None
-    # Events stored before claims have no `claimed_by`.
-    claimed_by: UUID | None = None
-    # Events stored before shopping variants have no `variant`.
-    variant: str | None = None
-
-    @property
-    def key(self) -> ShoppingKey:
-        return ShoppingKey(self.food_id, self.text, self.variant)
-
-
-SHOPPING_FIELDS = ShoppingEntry.__struct_fields__
-
-
-class LinkKey(Struct, frozen=True):
-    """A barcode, or a receipt line's text, that the household linked to a food."""
-
-    source: LinkSource
-    key: str
-
-
-class LinkState(Struct, kw_only=True):
-    """What a link says. `food_id` None: the receipt line is not food. `pack_size` is a
-    barcode's, `store` and `name` a receipt line's."""
-
-    food_id: UUID | None
-    variant: str | None
-    linked_by: UUID | None
-    linked_at: datetime
-    picked: bool
-    pack_size: int | None = None
-    store: str | None = None
-    name: str | None = None
-
-
-class Record(Struct, kw_only=True):
-    """What an event stores besides the command: the state before it, for undo and history."""
-
-    food_id: UUID | None = None
-    units: int = 0
-    lot_expires_on: date | None = None
-    previous_min_quantity: int | None = None
-    prices: list[tuple[LotKey, Price | None]] = msgspec.field(default_factory=list)
-    lots: list[tuple[LotKey, Lot | None]] = msgspec.field(default_factory=list)
-    shopping: list[tuple[ShoppingKey, ShoppingEntry | None]] = msgspec.field(default_factory=list)
-    links: list[tuple[LinkKey, LinkState | None]] = msgspec.field(default_factory=list)
-
-
-class Context(Struct, frozen=True):
-    household_id: UUID
-    user_id: UUID
+from speis.stock.shopping import fulfil_shopping, replace_entries, restock, shopping
+from speis.stock.state import (
+    LOT_FIELDS,
+    Context,
+    LinkKey,
+    LinkState,
+    Record,
+    StoredState,
+    require_food,
+)
 
 
 async def run_commands(
     db: AsyncSession, household_id: UUID, user_id: UUID, commands: Sequence[Command]
 ) -> list[CommandResult]:
     """Applies commands in order, each once. A command id seen before is a duplicate."""
+    # Serialize writers before allocating event sequence numbers, including first inserts
+    # where there is no shopping row or habit to lock. Foreign key reads remain compatible.
+    await db.get_one(Household, household_id, with_for_update={"key_share": True})
     ctx = Context(household_id, user_id)
     results: list[CommandResult] = []
     for command in commands:
@@ -176,7 +118,7 @@ async def run_commands(
         )
         if inserted is None:
             await savepoint.commit()
-            results.append(CommandResult(command.id, "duplicate"))
+            results.append(CommandResult(command.id, "duplicate", None))
             continue
         try:
             record = await _handle(db, ctx, command)
@@ -184,27 +126,18 @@ async def run_commands(
             await savepoint.rollback()
             results.append(CommandResult(command.id, "rejected", rejection.reason))
             continue
-        payload = {
-            "command": command,
-            "lots": record.lots,
-            "prices": record.prices,
-            "shopping": record.shopping,
-            "links": record.links,
-        }
-        if record.previous_min_quantity is not None:
-            payload["previous_min_quantity"] = record.previous_min_quantity
         await db.execute(
             update(EventRow)
             .where(EventRow.household_id == household_id, EventRow.id == command.id)
             .values(
-                payload=msgspec.to_builtins(payload),
+                payload=record.payload(command),
                 food_id=record.food_id,
                 units=record.units,
                 lot_expires_on=record.lot_expires_on,
             )
         )
         await savepoint.commit()
-        results.append(CommandResult(command.id, "applied"))
+        results.append(CommandResult(command.id, "applied", None, record.saving))
     return results
 
 
@@ -219,7 +152,7 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
         case LinkBarcode():
             if not is_valid_barcode(command.barcode):
                 raise Rejected("invalid_barcode")
-            await _require_food(db, ctx, command.food_id)
+            await require_food(db, ctx, command.food_id)
             state = LinkState(
                 food_id=command.food_id,
                 variant=command.variant,
@@ -235,7 +168,7 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             if not text:
                 raise Rejected("invalid_entry")
             if command.food_id is not None:
-                await _require_food(db, ctx, command.food_id)
+                await require_food(db, ctx, command.food_id)
             link = await _replace_link(
                 db,
                 ctx,
@@ -264,19 +197,21 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             await _upsert_habit(db, ctx, food.id, pack_size=command.pack_size)
             return Record(food_id=food.id)
         case SetMinQuantity():
-            food = await _require_food(db, ctx, command.food_id)
+            food = await require_food(db, ctx, command.food_id)
             habit = await _locked_habit(db, ctx, food.id)
             previous = habit.min_quantity if habit else 1
             await _upsert_habit(db, ctx, food.id, min_quantity=command.min_quantity)
             return Record(
                 food_id=food.id,
                 previous_min_quantity=previous,
-                shopping=await _top_up(db, ctx, food, command.occurred_at),
+                shopping=await restock(db, ctx, food, command.occurred_at),
             )
+        case CheckStock():
+            return await _check_stock(db, ctx, command)
         case AvoidDuplicate():
-            food = await _require_food(db, ctx, command.food_id)
-            await record_avoided_duplicate_impact(db, ctx.household_id, food, command)
-            return Record(food_id=food.id, units=command.units)
+            food = await require_food(db, ctx, command.food_id)
+            saving = await record_avoided_duplicate_impact(db, ctx.household_id, food, command)
+            return Record(food_id=food.id, units=command.units, saving=saving)
         case (
             ShoppingAdd()
             | ShoppingCheck()
@@ -285,7 +220,7 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             | ShoppingSetVariant()
             | ShoppingRemove()
         ):
-            return await _shopping(db, ctx, command)
+            return await shopping(db, ctx, command)
         case SaveRecipe():
             await save_recipe(db, ctx.household_id, command)
             return Record()
@@ -403,18 +338,6 @@ async def _require_own_food(db: AsyncSession, ctx: Context, food_id: UUID) -> Fo
     return food
 
 
-async def _require_food(db: AsyncSession, ctx: Context, food_id: UUID) -> Food:
-    food = await db.scalar(
-        select(Food).where(
-            Food.id == food_id,
-            Food.visible_to(ctx.household_id),
-        )
-    )
-    if food is None:
-        raise Rejected("food_not_found")
-    return food
-
-
 async def _require_location(db: AsyncSession, ctx: Context, location_id: UUID) -> Location:
     location = await db.scalar(
         select(Location).where(
@@ -495,7 +418,7 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
                 command = structs.replace(
                     command, receipt_text=receipt_text(command.receipt_text) or None
                 )
-            food = await _require_food(db, ctx, command.food_id)
+            food = await require_food(db, ctx, command.food_id)
             location = await _require_location(db, ctx, command.location_id)
             if command.expires_on is None:
                 habit = await db.get(FoodHabit, (ctx.household_id, command.food_id))
@@ -507,7 +430,7 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
         case Move() | Freeze():
             await _require_location(db, ctx, command.to_location_id)
         case SetFood() if command.food_id is not None:
-            await _require_food(db, ctx, command.food_id)
+            await require_food(db, ctx, command.food_id)
         case _:
             pass
     keys = list(dict.fromkeys(touched_keys(command)))
@@ -546,9 +469,9 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
         packs = (
             command.units if command.pack_size is None else ceil(command.units / command.pack_size)
         )
-        record.shopping = await _fulfil_shopping(db, ctx, command.food_id, packs, command.variant)
+        record.shopping = await fulfil_shopping(db, ctx, command.food_id, packs, command.variant)
     elif isinstance(command, UseUp | Freeze | Discard | Gone | SetLevel) and source in before:
-        food = await _require_food(db, ctx, source.food_id)
+        food = await require_food(db, ctx, source.food_id)
         if isinstance(command, UseUp | Freeze | Discard) and outcome.units > 0:
             tag = command.__struct_config__.tag
             assert isinstance(tag, str)
@@ -564,7 +487,7 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
                 incoming,
             )
         if isinstance(command, UseUp | Discard | Gone | SetLevel):
-            record.shopping = await _top_up(db, ctx, food, command.occurred_at)
+            record.shopping = await restock(db, ctx, food, command.occurred_at)
     for key, old_price in prices.items():
         if key not in after:
             price = None
@@ -580,6 +503,126 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
         if price != old_price:
             await set_lot_price(db, ctx.household_id, key, price)
     return record
+
+
+async def _check_stock(db: AsyncSession, ctx: Context, command: CheckStock) -> Record:
+    food = await require_food(db, ctx, command.food_id)
+    keys = [edit.lot for edit in command.edits]
+    if not keys or len(set(keys)) != len(keys) or any(key.food_id != food.id for key in keys):
+        raise Rejected("invalid_entry")
+    before = await _lock_lots(db, ctx, keys)
+    for edit in command.edits:
+        if edit.lot not in before or edit.removed > before[edit.lot].units:
+            raise Rejected("stock_changed")
+        if (edit.increase and edit.removed) or (edit.gone and (edit.eaten or edit.discarded)):
+            raise Rejected("invalid_entry")
+    record = Record(food_id=food.id, lots=[(key, before[key]) for key in keys])
+    if command.minimum:
+        habit = await _locked_habit(db, ctx, food.id)
+        previous = habit.min_quantity if habit else 1
+        if previous != command.minimum.previous:
+            raise Rejected("stock_changed")
+        record.previous_min_quantity = previous
+        await _upsert_habit(db, ctx, food.id, min_quantity=command.minimum.quantity)
+
+    after = {}
+    for edit in command.edits:
+        lot = await _count_lot(db, ctx, command, food, before[edit.lot], edit, record)
+        if lot is not None:
+            after[edit.lot] = lot
+    await _write_lots(db, ctx, before, after)
+
+    purchase = command.purchase
+    if purchase and purchase.action == "skip":
+        skip = AvoidDuplicate(
+            id=uuid4(),
+            occurred_at=command.occurred_at,
+            food_id=food.id,
+            variant=purchase.variant,
+            units=purchase.packs,
+        )
+        await _effect(db, ctx, command, record, skip, skip.units)
+        record.saving = await record_avoided_duplicate_impact(db, ctx.household_id, food, skip)
+    elif purchase is None or purchase.action == "buy":
+        record.shopping = await restock(
+            db,
+            ctx,
+            food,
+            command.occurred_at,
+            purchase,
+            check_minimum=bool(command.minimum or any(edit.removed for edit in command.edits)),
+        )
+    return record
+
+
+async def _effect(
+    db: AsyncSession,
+    ctx: Context,
+    parent: CheckStock,
+    record: Record,
+    command: UseUp | Discard | Gone | Confirm | AvoidDuplicate,
+    units: int,
+    lot: Lot | None = None,
+) -> None:
+    """Keep usage, waste and savings in the regular history. Only the parent owns undo."""
+    payload = {"command": command, "parent_id": parent.id, "lots": [(lot.key, lot)] if lot else []}
+    await db.execute(
+        insert(EventRow).values(
+            id=command.id,
+            household_id=ctx.household_id,
+            user_id=ctx.user_id,
+            kind=command.__struct_config__.tag,
+            occurred_at=command.occurred_at,
+            food_id=parent.food_id,
+            units=units,
+            lot_expires_on=lot.expires_on if lot else None,
+            payload=msgspec.to_builtins(payload),
+        )
+    )
+    record.children.append(command.id)
+
+
+async def _count_lot(
+    db: AsyncSession,
+    ctx: Context,
+    parent: CheckStock,
+    food: Food,
+    lot: Lot,
+    edit: LotEdit,
+    record: Record,
+) -> Lot | None:
+    """A positive recount leaves pack purchases, price, dates and food habits alone."""
+    price = await lot_price(db, ctx.household_id, lot.key) if edit.removed else None
+    for kind, count in ((UseUp, edit.eaten), (Discard, edit.discarded), (Gone, edit.gone)):
+        # Merged lots can exceed the legacy per-event limit. All chunks share one savepoint.
+        while count:
+            units = min(count, MAX_UNITS)
+            count -= units
+            removal = kind(id=uuid4(), occurred_at=parent.occurred_at, lot=lot.key, units=units)
+            await _effect(db, ctx, parent, record, removal, units, lot)
+            if isinstance(removal, UseUp | Discard):
+                await record_event_impact(
+                    db,
+                    ctx.household_id,
+                    removal.id,
+                    "use_up" if isinstance(removal, UseUp) else "discard",
+                    food,
+                    lot.key,
+                    units,
+                    parent.occurred_at,
+                    price,
+                )
+            remaining = apply([lot], removal, ctx.user_id).stock
+            if not remaining:
+                record.prices.append((lot.key, price))
+                await set_lot_price(db, ctx.household_id, lot.key, None)
+                return None
+            lot = remaining[0]
+    if edit.increase:
+        lot = structs.replace(lot, units=lot.units + edit.increase)
+    confirm = Confirm(id=uuid4(), occurred_at=parent.occurred_at, lot=lot.key)
+    await _effect(db, ctx, parent, record, confirm, lot.units, lot)
+    return apply([lot], confirm, ctx.user_id).stock[0]
 
 
 async def _upsert_habit(db: AsyncSession, ctx: Context, food_id: UUID, **values: Any) -> None:
@@ -640,217 +683,6 @@ async def _remember_correction(
     await _upsert_habit(
         db, ctx, lot.food_id, recent_shelf_lives=_learned(habit, lot.location_id, days)
     )
-
-
-def _shopping_clause(key: ShoppingKey) -> Any:
-    if key.food_id is not None:
-        variant_clause = (
-            ShoppingEntryRow.variant.is_(None)
-            if key.variant is None
-            else ShoppingEntryRow.variant == key.variant
-        )
-        return and_(ShoppingEntryRow.food_id == key.food_id, variant_clause)
-    return func.lower(ShoppingEntryRow.text) == (key.text or "").lower()
-
-
-async def _find_entry(db: AsyncSession, ctx: Context, key: ShoppingKey) -> ShoppingEntry | None:
-    row = (
-        await db.execute(
-            select(*(getattr(ShoppingEntryRow, name) for name in SHOPPING_FIELDS))
-            .where(ShoppingEntryRow.household_id == ctx.household_id, _shopping_clause(key))
-            .with_for_update()
-        )
-    ).one_or_none()
-    return None if row is None else ShoppingEntry(**row._mapping)
-
-
-async def _replace_entries(
-    db: AsyncSession, ctx: Context, changes: Sequence[tuple[ShoppingKey, ShoppingEntry | None]]
-) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
-    """Applies shopping changes in two phases (deletes before inserts), so moving or undoing an
-    entry across keys never collides on primary key."""
-    recorded: list[tuple[ShoppingKey, ShoppingEntry | None]] = []
-    to_delete: list[ShoppingKey] = []
-    to_insert: list[ShoppingEntry] = []
-    for key, entry in changes:
-        before = await _find_entry(db, ctx, key)
-        recorded.append((key, before))
-        if before == entry:
-            continue
-        if before is not None:
-            to_delete.append(key)
-        if entry is not None:
-            to_insert.append(entry)
-    for key in to_delete:
-        await db.execute(
-            delete(ShoppingEntryRow).where(
-                ShoppingEntryRow.household_id == ctx.household_id, _shopping_clause(key)
-            )
-        )
-    for entry in to_insert:
-        await db.execute(
-            insert(ShoppingEntryRow).values(household_id=ctx.household_id, **structs.asdict(entry))
-        )
-    return recorded
-
-
-async def _fulfil_shopping(
-    db: AsyncSession, ctx: Context, food_id: UUID, units: int, variant: str | None = None
-) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
-    """Unpacking a food that is on the list takes it off, or lowers its quantity. `units` counts
-    packs: the list counts the boxes of eggs, not the eggs. Matches the exact variant first, then
-    falls back to a generic entry for the same food."""
-    key = ShoppingKey(food_id, None, variant)
-    entry = await _find_entry(db, ctx, key)
-    if entry is None and variant is not None:
-        key = ShoppingKey(food_id, None, None)
-        entry = await _find_entry(db, ctx, key)
-    if entry is None:
-        return []
-    remaining = entry.quantity - units
-    return await _replace_entries(
-        db,
-        ctx,
-        [(key, structs.replace(entry, quantity=remaining) if remaining > 0 else None)],
-    )
-
-
-def counted_units(units: int, level: Level) -> int:
-    """The units of a lot that count toward its food's minimum: a nearly empty opened unit does
-    not."""
-    return units - 1 if level == "low" else units
-
-
-def shortfall(min_quantity: int, pack: int, left: int) -> int:
-    """The packs to buy to get back to `min_quantity` units with `left` units at home. A unit is a
-    piece for a food counted by the piece, else a container, and a pack holds `pack` units."""
-    return ceil(max(0, min_quantity - left) / pack)
-
-
-async def _top_up(
-    db: AsyncSession, ctx: Context, food: Food, at: datetime
-) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
-    """With fewer than its minimum at home, a food goes on the shopping list for the difference.
-    An entry that already asks for as much or more stays as it is, and so does one in the basket."""
-    food_id = food.id
-    habit = await db.get(FoodHabit, (ctx.household_id, food_id), populate_existing=True)
-    lots = await db.execute(
-        select(LotRow.units, LotRow.level).where(
-            LotRow.household_id == ctx.household_id, LotRow.food_id == food_id
-        )
-    )
-    left = sum(counted_units(units, level) for units, level in lots)
-    missing = shortfall(habit.min_quantity if habit else 1, pack_size(food, habit) or 1, left)
-    if missing == 0:
-        return []
-    key = ShoppingKey(food_id, None)
-    entry = await _find_entry(db, ctx, key)
-    if entry is not None and (entry.quantity >= missing or entry.checked_at is not None):
-        return []
-    new = (
-        structs.replace(entry, quantity=missing)
-        if entry is not None
-        else ShoppingEntry(
-            id=uuid4(),
-            food_id=food_id,
-            text=None,
-            quantity=missing,
-            auto=True,
-            added_by=None,
-            added_at=at,
-            checked_at=None,
-            checked_by=None,
-        )
-    )
-    return await _replace_entries(db, ctx, [(key, new)])
-
-
-def _claimed(entry: ShoppingEntry, user_id: UUID, *, claimed: bool) -> ShoppingEntry:
-    """An entry in the basket needs nobody to get it, and only the member who claimed an entry
-    lets it go."""
-    if entry.checked_at is not None:
-        return entry
-    if claimed:
-        return structs.replace(entry, claimed_by=user_id)
-    if entry.claimed_by == user_id:
-        return structs.replace(entry, claimed_by=None)
-    return entry
-
-
-async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) -> Record:
-    if isinstance(command, ShoppingSetVariant):
-        await _require_food(db, ctx, command.food_id)
-        old_key = ShoppingKey(command.food_id, None, command.variant)
-        entry = await _find_entry(db, ctx, old_key)
-        if entry is None or command.variant == command.new_variant:
-            return Record(food_id=command.food_id)
-        new_key = ShoppingKey(command.food_id, None, command.new_variant)
-        target = await _find_entry(db, ctx, new_key)
-        merged = (
-            structs.replace(
-                target,
-                quantity=target.quantity + entry.quantity,
-                checked_at=None
-                if (target.checked_at is None or entry.checked_at is None)
-                else target.checked_at,
-                checked_by=None
-                if (target.checked_at is None or entry.checked_at is None)
-                else target.checked_by,
-            )
-            if target is not None
-            else structs.replace(entry, id=uuid4(), variant=command.new_variant)
-        )
-        return Record(
-            food_id=command.food_id,
-            shopping=await _replace_entries(db, ctx, [(old_key, None), (new_key, merged)]),
-        )
-    text = command.text.strip() if command.text is not None else None
-    if (command.food_id is None) == (text is None) or text == "":
-        raise Rejected("invalid_entry")
-    if command.food_id is None and command.variant is not None:
-        raise Rejected("invalid_entry")
-    if command.food_id is not None:
-        await _require_food(db, ctx, command.food_id)
-    key = ShoppingKey(command.food_id, text, command.variant)
-    entry = await _find_entry(db, ctx, key)
-    match command:
-        case ShoppingAdd():
-            new = (
-                structs.replace(
-                    entry,
-                    quantity=entry.quantity + command.quantity,
-                    checked_at=None,
-                    checked_by=None,
-                )
-                if entry is not None
-                else ShoppingEntry(
-                    id=command.id,
-                    food_id=command.food_id,
-                    variant=command.variant,
-                    text=text,
-                    quantity=command.quantity,
-                    auto=False,
-                    added_by=ctx.user_id,
-                    added_at=command.occurred_at,
-                    checked_at=None,
-                    checked_by=None,
-                )
-            )
-        case ShoppingCheck():
-            new = entry and (
-                structs.replace(
-                    entry, checked_at=command.occurred_at, checked_by=ctx.user_id, claimed_by=None
-                )
-                if command.checked
-                else structs.replace(entry, checked_at=None, checked_by=None)
-            )
-        case ShoppingClaim():
-            new = entry and _claimed(entry, ctx.user_id, claimed=command.claimed)
-        case ShoppingSetQuantity():
-            new = entry and structs.replace(entry, quantity=command.quantity)
-        case ShoppingRemove():
-            new = None
-    return Record(food_id=command.food_id, shopping=await _replace_entries(db, ctx, [(key, new)]))
 
 
 async def _create_category(db: AsyncSession, ctx: Context, command: CreateCategory) -> Record:
@@ -947,6 +779,30 @@ async def _rename_food(db: AsyncSession, ctx: Context, command: RenameFood) -> R
     return Record(food_id=food.id)
 
 
+async def _ensure_unchanged(db: AsyncSession, event: EventRow, stored: StoredState) -> None:
+    """Reject the entire undo if a newer event wrote one of its keys, even at the same value."""
+    later = select(EventRow.food_id, EventRow.payload).where(
+        EventRow.household_id == event.household_id,
+        EventRow.seq > event.seq,
+        or_(EventRow.food_id == event.food_id, EventRow.kind.in_(("set_food", "undo"))),
+        EventRow.id.not_in(stored.children),
+    )
+    lots = {key for key, _ in stored.lots}
+    entries = {key for key, _ in stored.shopping}
+    for food_id, payload in await db.execute(later):
+        other = msgspec.convert(payload, StoredState)
+        if (
+            stored.previous_min_quantity is not None
+            and other.previous_min_quantity is not None
+            and food_id == event.food_id
+        ):
+            raise Rejected("stock_changed")
+        if any(key in lots for key, _ in other.lots) or any(
+            key in entries for key, _ in other.shopping
+        ):
+            raise Rejected("stock_changed")
+
+
 async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
     event = await db.scalar(
         select(EventRow)
@@ -955,7 +811,7 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
     )
     if event is None:
         raise Rejected("event_not_found")
-    if event.kind not in UNDOABLE:
+    if event.kind not in UNDOABLE or event.payload.get("parent_id"):
         raise Rejected("cannot_undo")
     if event.undone_by is not None:
         return Record(food_id=event.food_id)
@@ -963,22 +819,24 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
     if event.payload.get("merged_snapshot"):
         raise Rejected("cannot_undo")
     stored = msgspec.convert(event.payload, StoredState)
-    if event.kind == "set_min_quantity":
-        if event.food_id is None or stored.previous_min_quantity is None:
+    if event.kind in ("set_min_quantity", "check_stock"):
+        await _ensure_unchanged(db, event, stored)
+    if event.kind == "set_min_quantity" and stored.previous_min_quantity is None:
+        raise Rejected("cannot_undo")
+    if stored.previous_min_quantity is not None:
+        if event.food_id is None:
             raise Rejected("cannot_undo")
         await _upsert_habit(db, ctx, event.food_id, min_quantity=stored.previous_min_quantity)
     lots = await _replace_lots(db, ctx, stored.lots) if stored.lots else []
     for key, price in stored.prices:
         await set_lot_price(db, ctx.household_id, key, price)
-    shopping = await _replace_entries(db, ctx, stored.shopping) if stored.shopping else []
+    shopping = await replace_entries(db, ctx, stored.shopping) if stored.shopping else []
     links = [await _replace_link(db, ctx, key, state) for key, state in stored.links]
+    if stored.children:
+        await db.execute(
+            update(EventRow)
+            .where(EventRow.household_id == ctx.household_id, EventRow.id.in_(stored.children))
+            .values(undone_by=command.id)
+        )
     event.undone_by = command.id
     return Record(food_id=event.food_id, lots=lots, shopping=shopping, links=links)
-
-
-class StoredState(Struct):
-    previous_min_quantity: int | None = None
-    prices: list[tuple[LotKey, Price | None]] = msgspec.field(default_factory=list)
-    lots: list[tuple[LotKey, Lot | None]] = msgspec.field(default_factory=list)
-    shopping: list[tuple[ShoppingKey, ShoppingEntry | None]] = msgspec.field(default_factory=list)
-    links: list[tuple[LinkKey, LinkState | None]] = msgspec.field(default_factory=list)

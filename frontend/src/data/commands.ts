@@ -12,7 +12,7 @@ import {
   type StockItem,
   toIsoDate,
 } from "../ui/model";
-import { normalizeVariant } from "./apply";
+import { MAX_UNITS, normalizeVariant } from "./apply";
 import type { Command } from "./speis";
 
 export type AddCommand = Extract<Command, { type: "add" }>;
@@ -37,25 +37,59 @@ export function nowIso(date = new Date()): string {
 
 const stamp = () => ({ id: newId(), occurred_at: nowIso() });
 
-/** Top up this exact lot. Counted foods are already in pieces here. */
-export function addMoreCommand(
-  item: StockItem,
-  units: number,
-  packSize: number | null,
-): AddCommand {
-  return {
-    type: "add",
-    ...stamp(),
-    ...item.key,
-    date_kind: item.dateKind,
-    estimated: item.estimated,
-    units,
-    pack_size: packSize,
-  };
+export type StockCheck = Extract<Command, { type: "check_stock" }>;
+export type Minimum = { foodId: string; quantity: number };
+
+export function minimumChange(
+  command: Command,
+  snapshots?: ReadonlyMap<string, { minimum?: Minimum }>,
+): Minimum | undefined {
+  if (command.type === "undo") return snapshots?.get(command.event_id)?.minimum;
+  if (command.type === "set_min_quantity")
+    return { foodId: command.food_id, quantity: command.min_quantity };
+  if (command.type === "check_stock" && command.minimum)
+    return { foodId: command.food_id, quantity: command.minimum.quantity };
 }
 
-export function takeOutCommand(item: StockItem, how: "eaten" | "discarded", units = 1): Command {
-  return { type: how === "eaten" ? "use_up" : "discard", ...stamp(), lot: item.key, units };
+export type LotEdit = StockCheck["edits"][number];
+export type RemovalOutcome = "eaten" | "discarded" | "gone" | { eaten: number };
+
+export function lotEdit(
+  item: StockItem,
+  remaining: number,
+  outcome: RemovalOutcome = "gone",
+): LotEdit {
+  const lot = item.key;
+  if (!Number.isInteger(remaining) || remaining < 0 || remaining > item.units + MAX_UNITS)
+    throw new RangeError("Invalid stock count");
+  const removed = item.units - remaining;
+  if (removed < 0) return { lot, increase: -removed };
+  if (!removed) return { lot };
+  if (typeof outcome === "string") return { lot, [outcome]: removed };
+  if (!Number.isInteger(outcome.eaten) || outcome.eaten < 1 || outcome.eaten >= removed)
+    throw new RangeError("Invalid split");
+  return { lot, eaten: outcome.eaten, discarded: removed - outcome.eaten };
+}
+
+export function checkStockCommand(
+  foodId: string,
+  edits: LotEdit[],
+  purchase?: StockCheck["purchase"],
+  minimum?: StockCheck["minimum"],
+): StockCheck {
+  return { type: "check_stock", ...stamp(), food_id: foodId, edits, purchase, minimum };
+}
+
+export function takeOutCommand(
+  item: StockItem,
+  how: "eaten" | "discarded" | "gone",
+  units = 1,
+): Command {
+  // A merged lot can be larger than one use_up, discard or gone event.
+  if (units > MAX_UNITS)
+    return checkStockCommand(item.foodId, [lotEdit(item, Math.max(0, item.units - units), how)]);
+  const type = { eaten: "use_up", discarded: "discard", gone: "gone" } as const;
+  return { type: type[how], ...stamp(), lot: item.key, units };
 }
 
 /** The freezer date comes from the food's expected shelf life there, so a replay gives the same lot. */
@@ -108,7 +142,7 @@ export function setExpiryCommand(
 
 /** The lot left the kitchen and nobody said how: logged as unknown, never as waste. */
 export function goneCommand(item: StockItem): Command {
-  return { type: "gone", ...stamp(), lot: item.key, units: item.units };
+  return takeOutCommand(item, "gone", item.units);
 }
 
 /** Re-keys the lot, so it merges with a lot of that variety in the same place and date. */
@@ -250,25 +284,10 @@ export function shoppingTarget(name: string, foods: readonly FoodChoice[]): Shop
   return food ? { food_id: food.id } : { text };
 }
 
-function targetOf(item: ShoppingItem | ShoppingTarget): ShoppingTarget {
-  if (!("foodId" in item)) return item;
+function targetOf(item: ShoppingItem): ShoppingTarget {
   return item.foodId
     ? { food_id: item.foodId, ...(item.variant ? { variant: item.variant } : {}) }
     : { text: item.text ?? item.name };
-}
-
-export function avoidDuplicateCommand(
-  foodId: string,
-  variant: string | null = null,
-  units = 1,
-): Command {
-  return {
-    type: "avoid_duplicate",
-    ...stamp(),
-    food_id: foodId,
-    variant: normalizeVariant(variant),
-    units,
-  };
 }
 
 export function shoppingAddCommand(target: ShoppingTarget, quantity = 1): Command {
@@ -288,10 +307,7 @@ export function shoppingClaimCommand(item: ShoppingItem, claimed: boolean): Comm
   return { type: "shopping_claim", ...stamp(), ...targetOf(item), claimed };
 }
 
-export function shoppingQuantityCommand(
-  item: ShoppingItem | ShoppingTarget,
-  quantity: number,
-): Command {
+export function shoppingQuantityCommand(item: ShoppingItem, quantity: number): Command {
   return { type: "shopping_set_quantity", ...stamp(), ...targetOf(item), quantity };
 }
 
@@ -309,6 +325,6 @@ export function shoppingVariantCommand(
   };
 }
 
-export function shoppingRemoveCommand(item: ShoppingItem | ShoppingTarget): Command {
+export function shoppingRemoveCommand(item: ShoppingItem): Command {
   return { type: "shopping_remove", ...stamp(), ...targetOf(item) };
 }

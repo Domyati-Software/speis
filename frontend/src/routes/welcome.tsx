@@ -4,7 +4,8 @@ import { isTour, WELCOME_STEPS, type WelcomeStep } from "../data/device";
 import { meQuery, useMe } from "../data/queries";
 import type { Language } from "../i18n";
 import { currentDevice, homeScreenMode, useInstall } from "../pwa/install";
-import { CreateOrJoin, HomeScreen, Reminder, Tour } from "../welcome/steps";
+import { CreateOrJoin, HomeScreen, Reminder } from "../welcome/steps";
+import { Tour } from "../welcome/Tour";
 
 const STEPS: readonly WelcomeStep[] = WELCOME_STEPS;
 

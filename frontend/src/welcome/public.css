@@ -1,5 +1,6 @@
 @import "@fontsource-variable/fraunces/wght.css";
 @import "@fontsource-variable/fraunces/wght-italic.css";
+@import "./illustrations.css";
 
 html:has(.speis-public) {
   color-scheme: light;
@@ -307,81 +308,6 @@ html:has(.speis-public[data-theme="dark"]) {
   background: var(--wash);
   border-color: var(--accent);
 }
-.pantry-art {
-  position: relative;
-  isolation: isolate;
-}
-.pantry-art > img {
-  width: 82%;
-  margin-left: 14%;
-}
-.pantry-marks {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  color: var(--sun);
-}
-.pantry-note,
-.shopping-aware-note,
-.shopping-preview {
-  color: #19392a;
-  border: 1px solid #163f252b;
-  border-radius: 22px;
-}
-.pantry-note {
-  background: #fff;
-  box-shadow:
-    0 10px 24px #243a2314,
-    0 2px 6px #243a230d;
-  position: absolute;
-  left: -2%;
-  bottom: -6%;
-  width: clamp(228px, 20vw, 270px);
-  padding: 16px 19px 10px;
-  font-size: 15px;
-  font-weight: 780;
-}
-.pantry-note strong {
-  font-weight: 880;
-  font-size: 18px;
-  letter-spacing: -0.025em;
-}
-.pantry-note > div {
-  padding-bottom: 7px;
-}
-.note-count {
-  border-radius: 50%;
-  background: #dfefde;
-  display: grid;
-  place-items: center;
-  width: 23px;
-  height: 23px;
-  font-size: 13px;
-  margin-left: auto;
-}
-.pantry-note li {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 46px;
-}
-.pantry-note .expiry-label {
-  margin-left: auto;
-  border-radius: 20px;
-  font-size: 12px;
-  padding: 3px 9px;
-  white-space: nowrap;
-  background: #e6f2e4;
-  color: #184e2f;
-}
-.pantry-note li:where(:first-child) .expiry-label {
-  background: #ffe5d9;
-  color: #85240f;
-}
-.pantry-note li:where(:nth-child(2)) .expiry-label {
-  background: #fff0cd;
-  color: #643e00;
-}
 .store-line {
   display: flex;
   justify-content: center;
@@ -484,166 +410,6 @@ html:has(.speis-public[data-theme="dark"]) {
 .receipt-method ul {
   margin-bottom: 24px;
   gap: 12px;
-}
-.receipt-scene,
-.shopping-scene {
-  display: grid;
-  place-items: center;
-  min-height: 450px;
-  border-radius: 32px;
-  padding: 46px 24px;
-  color: #1b3d2c;
-}
-.receipt-scene {
-  background:
-    var(--receipt-backdrop) radial-gradient(#416b4528 1px, transparent 1px) 0 0 / 16px 16px;
-}
-.paper,
-.shopping-preview {
-  background: #fffef9;
-  padding: 26px;
-  width: min(100%, 340px);
-  box-shadow: 0 12px 30px #2132161f;
-}
-.paper {
-  position: relative;
-  transform: rotate(-5deg);
-  font-weight: 800;
-}
-.paper::after {
-  content: "";
-  position: absolute;
-  inset: 100% 0 auto;
-  height: 9px;
-  background:
-    linear-gradient(135deg, #fffef9 50%, transparent 51%) 0 0 / 16px 100%,
-    linear-gradient(225deg, #fffef9 50%, transparent 51%) 0 0 / 16px 100%;
-}
-.paper strong,
-.shopping-preview strong {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  font-size: 17px;
-  font-weight: 900;
-}
-.paper strong {
-  padding-bottom: 16px;
-}
-.paper > div {
-  border-top: 1px dashed #b6c4b8;
-  padding: 14px 22px 14px 0;
-  font-size: 14px;
-  position: relative;
-}
-.paper > div svg {
-  position: absolute;
-  right: 0;
-  top: 35%;
-  color: #14613b;
-}
-.paper > div span {
-  display: block;
-  font: 12px / 1.6 monospace;
-  color: #37473f;
-}
-.paper .paper-code {
-  margin: 10px auto 0;
-  width: 58%;
-  border: 0;
-  background: repeating-linear-gradient(
-    90deg,
-    #223728 0 1px,
-    transparent 1px 5px,
-    #223728 5px 8px,
-    transparent 8px 10px,
-    #223728 10px 12px,
-    transparent 12px 14px
-  );
-}
-.shopping-scene {
-  align-content: center;
-  background: var(--shopping-backdrop);
-}
-.shopping-preview {
-  transform: rotate(3deg);
-}
-.shopping-aware-note {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: -12px;
-  padding: 14px 18px;
-  border-radius: 18px;
-  background: #fffef9;
-  box-shadow: 0 12px 30px #2132161f;
-  transform: translateX(clamp(0px, 20vw - 200px, 40px)) rotate(-2deg);
-  text-wrap: balance;
-  font-size: 15px;
-}
-.shopping-aware-note div span {
-  display: block;
-  color: #14613b;
-  font-size: 14px;
-  font-weight: 850;
-}
-.shopping-preview strong {
-  margin-bottom: 10px;
-}
-.shopping-preview strong span {
-  width: 10px;
-  height: 10px;
-  background: #419a51;
-  border-radius: 50%;
-  box-shadow: 0 0 0 5px #def1d9;
-  flex-shrink: 0;
-}
-.shopping-preview label {
-  display: flex;
-  align-items: center;
-  padding: 14px 0;
-  gap: 12px;
-  cursor: pointer;
-}
-.shopping-preview input {
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  margin-left: auto;
-  accent-color: #11633f;
-  cursor: pointer;
-  color-scheme: light;
-}
-.shopping-preview input:focus-visible {
-  outline-color: #11633f;
-}
-.shopping-preview label:hover b {
-  color: #11633f;
-}
-.shopping-preview :is(.packed, .unpacked) {
-  display: block;
-  font-size: 14px;
-  color: #37473f;
-  font-weight: 600;
-}
-.shopping-preview label:has(:checked) b {
-  text-decoration: line-through;
-}
-.shopping-preview label:has(:checked) .unpacked,
-.shopping-preview label:has(input:not(:checked)) .packed {
-  display: none;
-}
-.shopping-preview small {
-  display: block;
-  padding-top: 12px;
-  text-align: center;
-  font-size: 14px;
-  font-weight: 750;
-}
-.pantry-note li + li,
-.shopping-preview li + li,
-.shopping-preview small {
-  border-top: 1px solid #d6ded4;
 }
 .site-cta {
   background: #10482f;
@@ -760,27 +526,6 @@ html:has(.speis-public[data-theme="dark"]) {
     gap: 6px;
     padding: 0 11px;
   }
-  .shopping-aware-note {
-    font-size: 14px;
-    padding: 12px;
-    gap: 8px;
-  }
-  .pantry-note {
-    font-size: 14px;
-    padding: 12px 15px 7px;
-    bottom: -8%;
-    left: -4%;
-    width: 216px;
-    border-radius: 17px;
-  }
-  .pantry-note li {
-    min-height: 39px;
-  }
-  .pantry-note [data-tile] {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-  }
   .site-pair {
     gap: 6%;
   }
@@ -845,28 +590,6 @@ html:has(.speis-public[data-theme="dark"]) {
   .hero-actions {
     gap: 8px 12px;
   }
-  .pantry-art {
-    /* Keep the preview below the smile even on narrow screens. */
-    --overhang: clamp(60px, 196px - 34vw, 88px);
-    margin-bottom: calc(var(--overhang) - 36px);
-  }
-  .pantry-note {
-    left: 0;
-    bottom: calc(-1 * var(--overhang));
-    width: 204px;
-    padding: 10px 12px 6px;
-  }
-  .pantry-note strong {
-    font-size: 16px;
-  }
-  .pantry-note li {
-    gap: 6px;
-    min-height: 35px;
-    font-size: 13px;
-  }
-  .pantry-note .expiry-label {
-    padding-inline: 7px;
-  }
   .store-line {
     flex-direction: column;
     gap: 18px;
@@ -901,22 +624,6 @@ html:has(.speis-public[data-theme="dark"]) {
   .how-it-works h3 {
     margin: 0 0 6px;
     font-size: 20px;
-  }
-  .receipt-scene {
-    order: 2;
-  }
-  .receipt-scene,
-  .shopping-scene {
-    min-height: 0;
-    padding: 40px 24px;
-    border-radius: 24px;
-  }
-  .shopping-preview,
-  .paper {
-    padding: 20px;
-  }
-  .paper {
-    transform: rotate(-3deg);
   }
   .site-cta {
     flex-direction: column;
@@ -987,9 +694,6 @@ html:has(.speis-public[data-theme="dark"]) {
 @media (max-width: 359px) {
   .site-landing .site-mark img {
     display: none;
-  }
-  .pantry-note {
-    left: -3%;
   }
   .site-landing .site-tools {
     gap: 1px;

@@ -481,6 +481,8 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `rename_food` | `food_id`, `name` | Renames a custom food of this household, for search too. A built-in food id is `food_not_found`. |
 | `set_pack_size` | `food_id`, `pack_size` or null | Counts a custom food of this household by the piece, with `pack_size` pieces in a pack, or by its fill level again with null. Also replaces the pack the household remembers. A built-in food id is `food_not_found`: the catalog's `pack_size` decides for built-in foods. |
 | `set_min_quantity` | `food_id`, `min_quantity` (0 or more) | How many units of the food the household always wants at home: pieces for a food counted by the piece, else containers. Below it, the food goes on the shopping list for the packs that make up the difference (see below), and raising it tops the list up at once. A nearly empty opened unit does not count toward it. A food without a habit keeps 1, so it goes on the list when it runs out. 0 keeps it off the list. |
+| `check_stock` | `food_id`, `edits`, optional `minimum` and `purchase` | Applies one count across lots, a minimum change and a shopping decision together. See [Stock checks](#stock-checks). |
+| `avoid_duplicate` | `food_id`, `variant = null`, `units = 1` | Records a skipped purchase in packs. Credit requires matching stock and is limited to once per food and variety per household day. |
 | `shopping_add` | `food_id` or `text`, `quantity = 1` | Adds an entry, or adds to the quantity of the entry that exists and unchecks it. Text entries match without regard to case. |
 | `shopping_check` | `food_id` or `text`, `checked = true` | In the basket, or back out. Checking does not add stock, and clears the entry's claim. |
 | `shopping_claim` | `food_id` or `text`, `claimed = true` | "I'll get it" during a shopping trip, or with `claimed = false`, letting it go. A claim on a checked entry does nothing, a later claim takes the entry over, and only the claimer lets it go. An entry that is not on the list stays off it. |
@@ -488,7 +490,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `shopping_remove` | `food_id` or `text` | Removes the entry. |
 | `save_recipe` | `recipe_id`, `name`, `servings`, `steps = ""`, `ingredients` (`food_id`, `amount = ""`, `staple = false`) | Creates the recipe or replaces it entirely, ingredients included. The last save wins. A food listed twice is `invalid_entry`. Recipe ids are unique per household, so an id another household uses makes a new recipe here. |
 | `delete_recipe` | `recipe_id` | Deletes the recipe. A recipe that is already gone is a no-op. |
-| `undo` | `event_id` | Restores the lots and list entries that event changed to their state before it. |
+| `undo` | `event_id` | Restores the lots, prices, shopping entries and minimum changed by an eligible event. A stock check has one undo for the entire action. |
 
 `link_barcode` (`barcode`, `food_id`, `variant = null`, `pack_size = null`) is described in [Barcode resolution](#barcode-resolution), and `link_receipt_text` (`text`, `food_id` or null, `variant = null`) in [Receipt import](#receipt-import).
 
@@ -496,7 +498,7 @@ The frontend derives its types from the generated schema, for example `component
 
 ### How the server applies a command
 
-All commands in one request run in one database transaction, in list order. Each command runs in its own savepoint:
+Commands run in request order inside one transaction. Writers take a household row lock before allocating event sequence numbers. This also serializes first inserts when there is no shopping entry to lock. Each command has its own savepoint.
 
 1. Insert the event with `on conflict (household_id, id) do nothing`. If no row was inserted, the household has sent the command before; the same id from another household is a new command. The result is `duplicate`, and nothing else happens.
 2. Validate what the command names: a food must be built in or belong to the household, and a location must belong to the household. A failure rolls the savepoint back, so a rejected command leaves no event and a retry is rejected again.
@@ -505,29 +507,46 @@ All commands in one request run in one database transaction, in list order. Each
 5. Write the difference: delete, update, and insert lots. A lot whose `units` reaches zero is deleted.
 6. Run the effects:
    - `add` updates `food_habits` and fulfils the shopping list: an entry for the food loses `units` from its quantity and goes away at zero, checked or not.
-   - `use_up`, `discard`, `gone`, `set_level`, and `set_min_quantity` top up the shopping list to the food's minimum. `left` is the sum of `units` over the household's lots of the food, less one for each lot whose opened unit is at `low` (`counted_units()` in `stock/service.py`): a nearly empty unit does not count. The minimum counts pieces for a food counted by the piece and containers otherwise. A pack is `pack_size` units for a food counted by the piece, else 1. The food is short `ceil(max(0, min_quantity - left) / pack)` packs (`shortfall()` in `stock/service.py`). Eggs kept at 10 in packs of 10 go on the list ×1 with 6 left and stay off it with 13. At the default of 1, a food goes on the list only when none is left. When that is more than 0, the food's entry gets that quantity if it asked for less, keeping `auto` and `added_by`; with no entry, a new one gets it with `auto = true`. The quantity of an entry never goes down here, and a checked entry, which is in someone's basket, stays as it is. Kept at 4, cream with 2 left is on the list ×2. At the default of 1, the last milk set to `low` puts milk on the list ×1, and a second, sealed milk keeps it off. Kept at 3, two sealed and one nearly empty ask for 1. Nothing remembers a removed entry: it comes back only with the next `use_up`, `discard`, `gone`, or `set_level` that leaves the food short. The fridge check's **Less** sends `set_level` (or `use_up` for pieces) and **Gone** sends `gone`, so both take this path.
-7. Store the command, the touched lots before it, and the touched list entries before it in the event payload. `undo` restores exactly this state. An undo of an event that was already undone changes nothing. `create_food`, `rename_food`, `set_pack_size`, `set_min_quantity`, `link_barcode`, `link_receipt_text`, `save_recipe`, `delete_recipe`, and `undo` itself cannot be undone (`cannot_undo`). The phone undoes a recipe delete by saving the recipe again. Undo does not lower `add_count`.
+   - `use_up`, `discard`, `gone`, `set_level`, and `set_min_quantity` top up the shopping list to the food's minimum. `left` is the sum of `units` over the household's lots of the food, less one for each lot whose opened unit is at `low` (`counted_units()` in `stock/shopping.py`): a nearly empty unit does not count. The minimum counts pieces for a food counted by the piece and containers otherwise. A pack is `pack_size` units for a food counted by the piece, else 1. The food is short `ceil(max(0, min_quantity - left) / pack)` packs (`shortfall()` in `stock/shopping.py`). Eggs kept at 10 in packs of 10 go on the list ×1 with 6 left and stay off it with 13. At the default of 1, a food goes on the list only when none is left. When that is more than 0, the food's entry gets that quantity if it asked for less, keeping `auto` and `added_by`; with no entry, a new one gets it with `auto = true`. The quantity of an entry never goes down here, and a checked entry, which is in someone's basket, stays as it is. Kept at 4, cream with 2 left is on the list ×2. At the default of 1, the last milk set to `low` puts milk on the list ×1, and a second, sealed milk keeps it off. Kept at 3, two sealed and one nearly empty ask for 1. Nothing remembers a removed entry: it comes back only with the next `use_up`, `discard`, `gone`, or `set_level` that leaves the food short. The fridge check's **Less** sends `set_level` (or `use_up` for pieces) and **Gone** sends `gone`, so both take this path.
+7. Store the command and its before state in the event payload. An undo of an already undone event changes nothing. `create_food`, `rename_food`, `set_pack_size`, `link_barcode`, `link_receipt_text`, `save_recipe`, `delete_recipe`, and `undo` itself cannot be undone (`cannot_undo`). The phone undoes a recipe delete by saving the recipe again. Undo does not lower `add_count`.
 
-The response has one result per command:
+### Stock checks
+
+Each `check_stock` edit identifies a distinct lot of one food. The counts `eaten`, `discarded`, `gone` and `increase` default to zero. A zero edit confirms a lot. Eaten and discarded counts can be split. An unknown disappearance uses `gone`, including the “ran out” shortcut. An increase corrects the count and preserves the price, purchase history and shopping list. The service validates every edit before writing. A missing lot or an excessive removal rejects the entire check with `stock_changed`.
+
+The optional `minimum` contains `previous` and `quantity`. If the stored minimum differs from `previous`, the server rejects the check with `stock_changed`. Without a purchase decision, removing units or changing the minimum triggers ordinary restocking once all edits are applied.
+
+A `purchase` carries an action, a pack count and an optional variety. The server calculates the shopping change from current rows and the final shortfall. For `buy`, the generic request becomes the larger of the existing quantity plus the requested packs and the shortfall. A specific variety takes the whole request when there is no generic entry. Otherwise it receives the requested packs and the generic entry covers any remaining deficit without decreasing. An explicit purchase reopens its target if checked. Both `skip` and `update` leave the list alone. Only `skip` with matching stock remaining can earn avoided-purchase credit.
+
+The parent command owns the before state and the IDs of its history events. Removals from a merged lot can exceed 999 units. Each outcome is recorded in chunks of at most 999 under the same savepoint. Undoing the parent reverses the history and its impact together. Child events cannot be undone separately.
+
+Before undoing `check_stock` or `set_min_quantity`, the server checks later household events for writes to any affected lot, shopping key or minimum. An overlapping write rejects the whole undo with `stock_changed`, even if the value is equal. A legacy minimum event lacking a saved value returns `cannot_undo`.
+
+### Command results
+
+The response contains one result per command.
 
 ```python
-class CommandResult(Struct):
+class CommandResult(Struct, omit_defaults=True):
 	id: UUID
 	status: Literal["applied", "duplicate", "rejected"]
-	reason: Literal["food_not_found", "location_not_found", "invalid_entry", "event_not_found", "cannot_undo", "invalid_barcode"] | None
+	reason: Literal["food_not_found", "location_not_found", "invalid_entry", "event_not_found", "cannot_undo", "stock_changed", "invalid_barcode"] | None
+	saving: Saving | None = None
 ```
 
-`rejected` is only for commands that can never succeed, for example a `food_id` that does not exist in this household, or a shopping command with both or neither of `food_id` and `text` (`invalid_entry`). The phone drops rejected commands from its outbox and shows a short message. A malformed body, for example `units: 0`, answers `400` for the whole request.
+A newly credited skipped purchase returns `saving` with `value_cents`, `currency` and `exact`. The phone shows a neutral acknowledgement until that command returns credit. It never needs a monthly ranking to price a skip.
+
+A `rejected` result can mean a conflict or an invalid request such as a shopping entry with both a food and text. The phone drops the rejected command, reports the problem and refreshes the household state. A malformed body such as `units: 0` returns `400` for the whole request.
 
 ### Rules that make offline phones converge
 
-Two phones can send commands that were written against an older stock. The apply rules accept these commands and clamp them instead of failing:
+Two phones can send commands that were written against an older stock. Individual lot commands follow these rules. Stock checks use the stricter validation above.
 
 - `use_up` and `discard` remove at most the units that exist. Two phones that both use up the last milk end with no milk and two events. The second event records `units: 0`.
 - A command for a lot that no longer exists is applied as a no-op and recorded as an event.
 - `add`, `move`, `freeze`, `open`, `set_expiry`, and `set_variant` merge into the target lot if one already exists with that key. A merge adds the units and keeps the emptier opened unit, the earlier opening date, `use_by` if either lot has it, a typed date over an estimate, the first add, and the latest confirmation.
 
-With these rules, the result never depends on which phone syncs first, except for the order of events in the history. Two commands for the same lot that each assume the lot is still there, such as a move on one phone and a use-up on the other, can still end differently depending on order. Undo restores the state before its event and is therefore order dependent too. It is meant for the item the user just changed.
+Two commands for the same lot that each assume the lot is still there, such as a move on one phone and a use-up on the other, can still end differently depending on order. Legacy lot undo restores the state before its event and is therefore order dependent too. It is meant for the item the user just changed.
 
 ### The shared test cases
 
@@ -821,7 +840,7 @@ Chrome fires `beforeinstallprompt` once per page load, often before any screen m
 - After a batch, the app fetches `/stock` and, in one step, stores it and removes the batch from the outbox. The optimistic state therefore never shows a command twice or not at all. When the batch renamed a food, changed its pack size or its minimum, or created one, the app fetches `/foods` in the same step, so the food page never shows the old value in between. A `/stock` refetch waits for a running flush for the same reason.
 - When the server took a batch but the `/stock` fetch after it fails, for example because the connection dropped in between, the batch stays in the outbox marked `sent`. It keeps showing and is not sent again, and undo treats it as a command the server has. The next `/stock` fetch that succeeds, from the next flush or any refetch, removes it in the same step.
 - A network error or a 5xx, 401, 403 or 429 keeps the batch for the next flush. Any other 4xx means the server will never take it, so the app drops it.
-- Undo of a command still in the outbox removes it. Undo of a command the server has sends `undo`. The phone shows it at once by restoring the lots and shopping entries the command touched, from a snapshot taken when the user acted.
+- Undo of a command still in the outbox removes it. Undo of a command the server has sends `undo`. The phone immediately restores the affected lots, shopping entries and any changed minimum from a local snapshot. A stock check always occupies one outbox entry and one undo. The server response replaces this projection on conflict.
 - The tab bar shows a small marker while the outbox has commands, for example "2 Änderungen warten".
 - Barcode aliases are cached, and pending `link_barcode` commands count, so a known package resolves offline. An unknown code offline shows the search.
 

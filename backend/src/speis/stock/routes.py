@@ -20,12 +20,12 @@ from speis.db.models import EventImpact, EventRow, Household, LotRow, ShoppingEn
 from speis.stock.apply import Discard, Freeze, Lot, UseUp
 from speis.stock.commands import AvoidDuplicate, Command, CommandKind, CommandResult
 from speis.stock.impact import RESCUE_WINDOW_DAYS, household_locale_settings
-from speis.stock.service import (
+from speis.stock.service import run_commands
+from speis.stock.state import (
     LOT_FIELDS,
     SHOPPING_FIELDS,
     ShoppingEntry,
     StoredState,
-    run_commands,
 )
 from speis.stock.trips import Trip, running_trips
 

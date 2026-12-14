@@ -206,6 +206,7 @@
     "remove": "Von der Liste",
     "removed": "„{{name}}“ von der Liste genommen",
     "stock": {
+      "direct": "Der Vorrat ist noch nicht verfügbar. Beim Hinzufügen kommt der Artikel direkt auf die Liste.",
       "atHome": "{{amount}} zu Hause",
       "last": "Ist {{name}} jetzt alle?",
       "oneLeft": "Laut Speis hast du noch 1 zu Hause.",
@@ -236,7 +237,8 @@
       "add": "Aktualisieren & auf die Liste",
       "skip": "Aktualisieren — nicht kaufen",
       "savedAmount": "Geld gespart! {{name}} übersprungen · {{price}}",
-      "saved": "Geld gespart! {{name}} übersprungen",
+      "skipped": "{{name}} übersprungen",
+      "updated": "Vorrat für {{name}} aktualisiert",
       "removed": "{{count}} {{name}} aus dem Vorrat entfernt, auf die Liste gesetzt"
     },
     "trip": {
@@ -565,6 +567,8 @@
     "best_before": "mind. haltbar bis"
   },
   "sync": {
+    "changed": "Der Vorrat oder die Liste hat sich geändert. Bitte prüfe den aktuellen Stand.",
+    "rejected": "Die Änderung konnte nicht gespeichert werden.",
     "waiting_one": "{{count}} noch nicht gesendet",
     "waiting_other": "{{count}} noch nicht gesendet"
   },

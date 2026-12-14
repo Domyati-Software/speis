@@ -3,7 +3,7 @@ import { del, get, set } from "idb-keyval";
 import { ApiError } from "./api";
 import { undoCommand } from "./commands";
 import type { Snapshot } from "./optimistic";
-import type { ApiStock, Command, SpeisData } from "./speis";
+import type { ApiStock, Command, CommandResult, SpeisData } from "./speis";
 
 /** `sent`: the server has it, but no stock fetched since shows it. It stays to keep showing. */
 export type OutboxEntry = { householdId: string; command: Command; sent?: boolean };
@@ -42,7 +42,6 @@ function isPermanent(error: unknown): boolean {
   );
 }
 
-/** Commands that change what `/foods` returns for a food. */
 /** The commands that change what a barcode or receipt line is linked to. */
 const LINK_COMMANDS = new Set<Command["type"]>([
   "link_barcode",
@@ -52,13 +51,13 @@ const LINK_COMMANDS = new Set<Command["type"]>([
   "undo",
 ]);
 
+/** Commands that always require a fresh food catalog. */
 const FOOD_COMMANDS = new Set<Command["type"]>([
   "create_category",
   "create_food",
   "rename_food",
   "set_pack_size",
   "set_min_quantity",
-  "undo",
 ]);
 
 /**
@@ -72,6 +71,7 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
   let entries: readonly OutboxEntry[] = [];
   const inFlight = new Set<string>();
   const snapshots = new Map<string, Snapshot>();
+  const resultsListeners = new Set<(result: CommandResult) => void>();
   const listeners = new Set<() => void>();
   let flushing: Promise<void> | null = null;
   let again = false;
@@ -88,9 +88,15 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
    * shows the server's old value in between.
    */
   async function refresh(householdId: string, contained: ReadonlySet<string>): Promise<ApiStock> {
-    const changesFoods = entries.some(
-      (e) => contained.has(e.command.id) && FOOD_COMMANDS.has(e.command.type),
-    );
+    const changesFoods = entries.some(({ command }) => {
+      if (!contained.has(command.id)) return false;
+      if (command.type === "check_stock") return !!command.minimum;
+      if (command.type === "undo") {
+        const before = snapshots.get(command.event_id);
+        return !before || !!before.minimum;
+      }
+      return FOOD_COMMANDS.has(command.type);
+    });
     const [stock, foods] = await Promise.all([
       data.stock(householdId),
       changesFoods ? data.foods(householdId) : undefined,
@@ -126,6 +132,7 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
     try {
       const results = await data.send(householdId, commands);
       for (const result of results) {
+        for (const listener of resultsListeners) listener(result);
         if (result.status === "rejected") {
           console.warn(`Speis: command ${result.id} rejected: ${result.reason}`);
         }
@@ -218,6 +225,13 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
         window.removeEventListener("online", kick);
         document.removeEventListener("visibilitychange", visible);
         clearInterval(timer);
+      };
+    },
+
+    onResult(listener: (result: CommandResult) => void) {
+      resultsListeners.add(listener);
+      return () => {
+        resultsListeners.delete(listener);
       };
     },
 

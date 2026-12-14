@@ -71,14 +71,29 @@ test("adding two eggs increases the count by pieces", async ({ page }) => {
       units: 6,
       pack_size: 6,
     },
+    { type: "shopping_add", food_id, quantity: 1 },
   ]);
   await page.goto(`/h/${id}/food/${food_id}`);
   await page.getByRole("button", { name: /Menge von/ }).click();
   const dialog = page.getByRole("dialog", { name: "Menge ändern" });
   await dialog.getByRole("button", { name: "Eins mehr" }).click();
   await dialog.getByRole("button", { name: "Eins mehr" }).click();
+  const saved = page.waitForResponse((r) => r.url().endsWith("/commands"));
   await dialog.getByRole("button", { name: "2 Stück hinzufügen" }).click();
+  await saved;
+  const stock = await page.request.get(`/api/households/${id}/stock`);
+  expect(await stock.json()).toMatchObject({ lots: [{ units: 8 }], shopping: [{ quantity: 1 }] });
   await expect(page.getByRole("article").getByText("8 Stück")).toBeVisible();
+  const undo = page.waitForResponse((r) => r.url().endsWith("/commands"));
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await undo;
+  const catalog = await (await page.request.get(`/api/households/${id}/foods`)).json();
+  expect(catalog.foods.find((food: { id: string }) => food.id === food_id).add_count).toBe(1);
+  const restored = await page.request.get(`/api/households/${id}/stock`);
+  expect(await restored.json()).toMatchObject({
+    lots: [{ units: 6 }],
+    shopping: [{ quantity: 1 }],
+  });
 });
 
 for (const [type, reason, initial] of [
@@ -121,7 +136,14 @@ for (const [type, reason, initial] of [
     const saved = page.waitForResponse((response) => response.url().endsWith("/commands"));
     await dialog.getByRole("button", { name: reason }).click();
     const response = await saved;
-    expect(response.request().postDataJSON()).toMatchObject([{ type, units: 2, lot }]);
+    expect(response.request().postDataJSON()).toMatchObject([
+      {
+        type: "check_stock",
+        edits: [
+          { lot, [type === "use_up" ? "eaten" : type === "discard" ? "discarded" : "gone"]: 2 },
+        ],
+      },
+    ]);
     await expect(dialog).toBeHidden();
     const stock = await page.request.get(`/api/households/${id}/stock`);
     expect(await stock.json()).toMatchObject({
@@ -171,8 +193,7 @@ test("split three missing onions across eaten and discarded, then undo both", as
   const saved = page.waitForResponse((r) => r.url().endsWith("/commands"));
   await dialog.getByRole("button", { name: "Speichern" }).click();
   expect((await saved).request().postDataJSON()).toMatchObject([
-    { type: "use_up", units: 2, lot },
-    { type: "discard", units: 1, lot },
+    { type: "check_stock", edits: [{ lot, eaten: 2, discarded: 1 }] },
   ]);
   const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
   await expect

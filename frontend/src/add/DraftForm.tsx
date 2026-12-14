@@ -2,7 +2,6 @@ import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeVariant, VARIANT_LENGTH } from "../data/apply";
 import { useCategoryName } from "../data/queries";
-import { Stepper } from "../recipes/CookSheet";
 import { Icon } from "../ui/Icon";
 import {
   type DateKind,
@@ -13,6 +12,7 @@ import {
   type Location,
 } from "../ui/model";
 import { Choice, SectionLabel, Segmented, Tile, useLanguage, useName, useToday } from "../ui/parts";
+import { Stepper } from "../ui/Stepper";
 import { type Draft, type DraftEdit, variantMissing } from "./unpack";
 import { useVariantChips } from "./variants";
 

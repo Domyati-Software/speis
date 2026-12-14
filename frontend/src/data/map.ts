@@ -25,6 +25,7 @@ import {
   type WaitingReceipt,
 } from "../ui/model";
 import { keyOf, type Lot, lotId, variantFrom } from "./apply";
+import { minimumChange } from "./commands";
 import type { Snapshot } from "./optimistic";
 import type {
   Alias,
@@ -227,15 +228,20 @@ export function toPendingFood(
 }
 
 /** A food as the outbox will leave it: renamed, counted differently, or with a new minimum. */
-function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice {
+function withPending(
+  food: FoodChoice,
+  pending: readonly Command[],
+  snapshots?: ReadonlyMap<string, Snapshot>,
+): FoodChoice {
   let { names, minQuantity, packSize } = food;
   for (const command of pending) {
+    const change = minimumChange(command, snapshots);
+    if (change?.foodId === food.id) minQuantity = change.quantity;
     if (!("food_id" in command) || command.food_id !== food.id) continue;
     if (command.type === "rename_food") {
       const name = command.name.trim();
       names = { de: name, en: name };
     }
-    if (command.type === "set_min_quantity") minQuantity = command.min_quantity;
     if (command.type === "set_pack_size") packSize = command.pack_size ?? null;
   }
   if (names === food.names && minQuantity === food.minQuantity && packSize === food.packSize)
@@ -252,12 +258,9 @@ function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice 
 /** The household's frequent foods first, then the rest by how often they were added. */
 export function toFoods(
   catalog: ApiCatalog,
-  commands: readonly Command[] = [],
+  pending: readonly Command[] = [],
   snapshots?: ReadonlyMap<string, Snapshot>,
 ): FoodChoice[] {
-  const pending = commands.map((command) =>
-    command.type === "undo" ? (snapshots?.get(command.event_id)?.minimum ?? command) : command,
-  );
   const rank = new Map(catalog.frequent.map((id, index) => [id, index]));
   const categories = toCategories(catalog, pending);
   const tiles = new Map(categories.map((c) => [c.key, c.tile]));
@@ -276,7 +279,7 @@ export function toFoods(
           a.name.de.localeCompare(b.name.de),
       )
       .map((food) => toFood(food, tiles)),
-  ].map((food) => withPending(food, pending));
+  ].map((food) => withPending(food, pending, snapshots));
 }
 
 export function toStockItems(

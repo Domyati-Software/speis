@@ -322,6 +322,7 @@ async def test_avoided_packs_count_as_savings_without_changing_stock_or_usage(an
 
 
 async def test_skipped_purchases_deduplicate_by_household_day_food_and_variant(anna: Home) -> None:
+    await anna.send(anna.add(MILK, variant="Bio"), anna.add(CREAM))
     # Midnight in Berlin falls between the first two events, both on Dec 4 in UTC.
     await anna.send(
         command("avoid_duplicate", food_id=MILK, occurred_at="2026-12-04T22:59:00Z"),
@@ -337,6 +338,7 @@ async def test_skipped_purchases_deduplicate_by_household_day_food_and_variant(a
 
 
 async def test_concurrent_skips_only_save_once(anna: Home) -> None:
+    await anna.send(anna.add(MILK, variant="Bio"))
     await asyncio.gather(
         anna.send(command("avoid_duplicate", food_id=MILK, variant="Bio")),
         anna.send(command("avoid_duplicate", food_id=MILK, variant="bio")),
