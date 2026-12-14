@@ -4072,7 +4072,7 @@
                     },
                     "name": {
                         "type": "string",
-                        "maxLength": 60,
+                        "maxLength": 80,
                         "minLength": 1
                     },
                     "category": {
@@ -6464,7 +6464,7 @@
                     },
                     "name": {
                         "type": "string",
-                        "maxLength": 60,
+                        "maxLength": 80,
                         "minLength": 1
                     },
                     "type": {

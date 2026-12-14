@@ -167,3 +167,106 @@ describe("sync", () => {
     expect(queryClient.getQueryData(keys.stock(HOUSEHOLD))).toBe(server);
   });
 });
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+describe("sync across requests", () => {
+  it("flushes other households even if one cannot sync", async () => {
+    const { sync, state, queryClient } = setUp();
+    state.stockFails = true;
+    sync.enqueue("first", [{ command: add }]);
+    sync.enqueue("second", [{ command: { ...add, id: "other" } }]);
+    await sync.settled();
+    expect(queryClient.getQueryData(keys.stock("second"))).toEqual(server);
+    expect(sync.entries()).toEqual([{ householdId: "first", command: add, sent: true }]);
+  });
+
+  it("does not restore stale stock when a read started before an add", async () => {
+    const first = deferred<ApiStock>();
+    const started = deferred<void>();
+    const stock = vi
+      .fn(async () => server)
+      .mockImplementationOnce(() => {
+        started.resolve();
+        return first.promise;
+      });
+    const data = { stock, send: async () => [] } as unknown as SpeisData;
+    const client = new QueryClient();
+    const sync = createSync(data, client);
+    const read = sync.stock(HOUSEHOLD);
+    await started.promise;
+    sync.enqueue(HOUSEHOLD, [{ command: add }]);
+    await sync.settled();
+    first.resolve({ ...server, trips: [{ user_id: "old", started_at: add.occurred_at }] });
+    expect(await read).toEqual(server);
+    expect(client.getQueryData(keys.stock(HOUSEHOLD))).toEqual(server);
+  });
+
+  it("leaves the cache clear after sign-out during a refresh", async () => {
+    const pending = deferred<ApiStock>();
+    const started = deferred<void>();
+    const data = {
+      stock: () => {
+        started.resolve();
+        return pending.promise;
+      },
+      send: async () => [],
+    } as unknown as SpeisData;
+    const client = new QueryClient();
+    const sync = createSync(data, client);
+    sync.enqueue(HOUSEHOLD, [{ command: add }]);
+    await started.promise;
+    await sync.clear();
+    client.clear();
+    pending.resolve(server);
+    await sync.settled();
+    expect(client.getQueryData(keys.stock(HOUSEHOLD))).toBeUndefined();
+    expect(sync.entries()).toEqual([]);
+  });
+
+  it("starts a fresh queue after sign-out even if the previous session is stuck", async () => {
+    const pending = deferred<ApiStock>();
+    const started = deferred<void>();
+    const stock = vi
+      .fn(async () => server)
+      .mockImplementationOnce(() => {
+        started.resolve();
+        return pending.promise;
+      });
+    const data = { stock, send: async () => [] } as unknown as SpeisData;
+    const client = new QueryClient();
+    const sync = createSync(data, client);
+    sync.enqueue(HOUSEHOLD, [{ command: add }]);
+    await started.promise;
+    await sync.clear();
+    sync.enqueue(HOUSEHOLD, [{ command: add }]);
+    await sync.settled();
+    expect(stock).toHaveBeenCalledTimes(2);
+    expect(sync.entries()).toEqual([]);
+    pending.resolve(server);
+  });
+
+  it("invalidates cached waste totals after a discard", async () => {
+    const { sync, queryClient } = setUp();
+    const key = keys.waste(HOUSEHOLD, "2026-12");
+    queryClient.setQueryData(key, {});
+    sync.enqueue(HOUSEHOLD, [
+      {
+        command: {
+          type: "discard",
+          id: "d",
+          occurred_at: add.occurred_at,
+          lot: { food_id: "milk", location_id: "fridge", expires_on: null },
+        },
+      },
+    ]);
+    await sync.settled();
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+});

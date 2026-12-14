@@ -17,7 +17,7 @@ import {
   toStockItems,
   withPendingLinks,
 } from "./map";
-import { snapshot } from "./optimistic";
+import { prepareBatch } from "./optimistic";
 import type { Alias, ApiCatalog, ApiEvent, ApiFood, ApiHousehold, ReceiptLink } from "./speis";
 
 const ANNA = "00000000-0000-4000-8000-00000000000a";
@@ -176,21 +176,19 @@ describe("toFoods", () => {
 
   it("shows the previous minimum while an undo is waiting to sync", () => {
     const occurred_at = "2026-12-04T18:00:00+01:00";
-    const saved = snapshot(
+    const batch = prepareBatch(
       { lots: [], shopping: [], trips: [] },
+      [{ type: "set_min_quantity", id: "s", occurred_at, food_id: "milk", min_quantity: 1 }],
       {
-        type: "set_min_quantity",
-        id: "s",
-        occurred_at,
-        food_id: "milk",
-        min_quantity: 1,
+        actor: ANNA,
+        foods: new Map([["milk", { minQuantity: 0, packSize: null, predictedDays: {} }]]),
+        snapshots: new Map(),
       },
-      new Map([["milk", { minQuantity: 0 }]]),
     );
     const foods = toFoods(
       catalog,
       [{ type: "undo", id: "u", event_id: "s", occurred_at }],
-      new Map([["s", saved]]),
+      new Map(batch.map(({ command, before }) => [command.id, before])),
     );
     expect(foods.find((f) => f.id === "milk")?.minQuantity).toBe(0);
   });

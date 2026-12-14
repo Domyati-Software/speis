@@ -90,13 +90,11 @@ async def locked_habit(db: AsyncSession, ctx: Context, food_id: UUID) -> FoodHab
 
 def _shopping_clause(key: ShoppingKey) -> Any:
     if key.food_id is not None:
-        variant_clause = (
-            ShoppingEntryRow.variant.is_(None)
-            if key.variant is None
-            else ShoppingEntryRow.variant == key.variant
+        return and_(
+            ShoppingEntryRow.food_id == key.food_id,
+            ShoppingEntryRow.variant.is_not_distinct_from(key.variant),
         )
-        return and_(ShoppingEntryRow.food_id == key.food_id, variant_clause)
-    return func.lower(ShoppingEntryRow.text) == (key.text or "").lower()
+    return func.lower(ShoppingEntryRow.text) == func.lower(key.text)
 
 
 async def find_entry(db: AsyncSession, ctx: Context, key: ShoppingKey) -> ShoppingEntry | None:
@@ -115,18 +113,25 @@ async def write_entries(
     ctx: Context,
     before: dict[ShoppingKey, ShoppingEntry | None],
     after: dict[ShoppingKey, ShoppingEntry | None],
-) -> None:
-    for key, old in before.items():
-        if old is not None and after.get(key) != old:
-            await db.execute(
-                delete(ShoppingEntryRow).where(
-                    ShoppingEntryRow.household_id == ctx.household_id, _shopping_clause(key)
-                )
+) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
+    """Snapshot only changed keys. Delete before inserting so undo can move IDs across keys."""
+    changes = [
+        (key, before.get(key))
+        for key in dict.fromkeys([*before, *after])
+        if before.get(key) != after.get(key)
+    ]
+    ids = [old.id for _, old in changes if old is not None]
+    if ids:
+        await db.execute(
+            delete(ShoppingEntryRow).where(
+                ShoppingEntryRow.household_id == ctx.household_id, ShoppingEntryRow.id.in_(ids)
             )
-    for key, entry in after.items():
-        if entry is not None and before.get(key) != entry:
+        )
+    for key, _ in changes:
+        if (entry := after.get(key)) is not None:
             await db.execute(
                 insert(ShoppingEntryRow).values(
                     household_id=ctx.household_id, **structs.asdict(entry)
                 )
             )
+    return changes
