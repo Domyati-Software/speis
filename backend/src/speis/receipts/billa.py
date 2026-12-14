@@ -67,7 +67,7 @@ def parse_billa(text: str, *, photo: bool = False) -> ParsedReceipt:
         name = billa_product_name(printed)
         if not photo and " " in match["amount"]:
             continue
-        amount = match["amount"].replace(".", ",").replace(" ", ",")
+        amount = match["amount"].replace(" ", ",")
         price = cents(amount)
         if name.endswith("NACHLASS"):
             read -= abs(price)
@@ -88,7 +88,7 @@ def parse_billa(text: str, *, photo: bool = False) -> ParsedReceipt:
             items.append(ReceiptLine(printed, name, count, unit_cents(amount, count)))
     if not items or (header is None and (taxed < 2 or "." not in total[1])):
         raise NotAReceipt
-    short = cents(total[1].replace(".", ",")) - read
+    short = cents(total[1]) - read
     return ParsedReceipt(items, AmountMissing(short) if short > 0 else None)
 
 
