@@ -194,6 +194,9 @@ def close_read(image: Image.Image, read: Read) -> Read:
         scale_x, scale_y = 1, 1
     else:
         return read
+    # A compact receipt needs a whole line of margin: with half a line, the nahkauf-street photo
+    # loses its rows once its header is painted out. Every other reread keeps half a line, as a
+    # whole one misreads the small print of BILLA and Rossmann receipts.
     margin = max(1, min(ceil(height if compact else height / 2), 50))
     side_pad = margin if scale_y > 1 else ceil(3 * height)
     left = max(0, floor(min(xs)) - side_pad)
