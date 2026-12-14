@@ -57,7 +57,7 @@ Set `candidate` to the file you intend to add. Verify **every saved output** bef
 2. Compare with the original. Preserve the whole frame, every physical paper edge and the surrounding background. Reject any spill, crop or full-width bar.
 3. For paper photos, run the app's `openPhoto` and `look` (`findReceipt`) on both files from `frontend/` with the same scanner version.
    ```sh
-   node ../.agents/skills/add-receipt/scripts/compare-borders.mjs "$original" "$candidate" "$work/borders-1.png"
+   node scripts/compare-borders.ts "$original" "$candidate" "$work/borders-1.png"
    ```
    Inspect the overlay on the redacted photo. Solid magenta shows the original outline and dashed cyan shows the redacted outline. Both must follow the same borders and retain every purchase line. The helper prints the corners and flags missing detections or a changed detection method. It cannot judge clipping. If redaction moves a border, revise the mask. If the original already clips a row, fix the scanner and rerun both.
 
