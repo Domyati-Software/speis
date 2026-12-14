@@ -473,6 +473,9 @@ def _food_from_tokens(
         for word in core
         if (food := names.get((word,)) or _compound_food(word, allow_flavors=True))
     }
+    # In a drinks range, the mango in "Smoothie Mango" is a flavour.
+    if category is not None:
+        hits = {food for food in hits if food_cats[food] == category}
     if len(hits) == 1:
         return acceptable(hits.pop())
 

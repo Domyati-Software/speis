@@ -77,10 +77,6 @@ Urquelle:
   aliases: [Clever Urquelle]
   default: water
 
-Clever Eiscafé:
-  category: drinks
-  brand_as_food: true
-
 Volvic:
   default: water
   products:
@@ -333,6 +329,17 @@ YouCook:
   aliases: [Youc.]
   default: ready_meal
 
+Jausensackerl:
+  allow_fallback: false
+  products:
+    packed_lunch: [Xtra, Klassik, Vital, Feinschmecker]
+
+Sonnenblumenweckerl:
+  aliases: [Sonnenbw.]
+  default: rolls
+  products:
+    filled_roll: [Beinschi, Beinschinken, Schinken, Salami, Gouda]
+
 Maggi Guten Appetit:
   aliases: [MA.GAT]
   default: soup
@@ -459,6 +466,11 @@ Dallmayr:
 
 Tchibo:
   default: coffee
+
+Starbucks:
+  default: coffee
+  products:
+    iced_coffee: [Iced Coffee, Iced Latte, Eiskaffee, Eiscafé]
 
 Teekanne:
   category: coffee_tea

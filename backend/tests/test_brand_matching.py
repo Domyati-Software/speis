@@ -137,6 +137,17 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Berchtesgadener Land Butter 250g", "butter"),
         ("K-CLASSIC Zucker 1kg", "sugar"),
         ("Clever Urquelle Still 1,5L", "water"),
+        ("Clever Eiscafé Cappuccino", "iced_coffee"),
+        ("Iced coffee 250 ml", "iced_coffee"),
+        ("Starbucks Iced Coffee", "iced_coffee"),
+        ("Starbucks Iced Latte Vanilla", "iced_coffee"),
+        ("Starbucks Pike Place Roast", "coffee"),
+        ("Starbucks Kaffeebohnen", "coffee"),
+        ("Innocent Smoothie Mango", "smoothie"),
+        ("Jausensackerl Klassik", "packed_lunch"),
+        ("Sonnenblumenweckerl mit Beinschinken", "filled_roll"),
+        ("Sonnenbw./Gouda", "filled_roll"),
+        ("Sonnenblumenweckerl", "rolls"),
         ("BILLA Free Naturjoghurt", "yogurt"),
         ("Tonis Freilandeier M", "eggs"),
         ("Full Speed Regular", "energy_drink"),
@@ -181,7 +192,7 @@ def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
         ("Teekanne Heiße Liebe", "coffee_tea", "Heiße Liebe", None),
         ("Ostmann Sumach", "spices", "Sumach", None),
         ("Capri-Sun Fairy Drink", "drinks", "Fairy Drink", None),
-        ("Clever Eiscafé Cappuccino", "drinks", "Clever Eiscafé", "Cappuccino"),
+        ("Innocent Mango", "drinks", "Mango", None),
         ("FranzLeopold Marille", "alcohol", "Marille", None),
         ("Larsini Hugo", "alcohol", "Hugo", None),
         ("Pizzagewürz", "spices", "Pizzagewürz", None),
@@ -263,6 +274,7 @@ def test_non_food_brands_and_housewares_are_never_matched_as_food(name: str) -> 
         "Coppenrath & Wiese Multipack",
         "Berchtesgadener Land Multipack",
         "K-CLASSIC Multipack",
+        "Jausensackerl Papier",
         "1. FC Köln",
     ],
 )
@@ -304,14 +316,15 @@ def test_billa_price_markers_leave_the_brand_visible() -> None:
     assert receipt_match("IC CV URQUELLE STILL 1,5L", "billa") == ProductMatch(
         built_in_food_id("water")
     )
-    smoothie = receipt_match("IC INNOCENT SMOOTHIE", "billa")
-    assert smoothie is not None
-    assert (smoothie.suggested_category, smoothie.suggested_name) == ("drinks", "SMOOTHIE")
-    coffee = receipt_match("IC CV EISCAFÉ CAPPUC.", "billa")
-    assert coffee == receipt_match("Clever Eiscafé CAPPUC.")
-    assert coffee is not None
-    assert (coffee.suggested_category, coffee.suggested_name) == ("drinks", "Clever Eiscafé")
-    assert receipt_match("IC CV EISCAFÉ CAPPUC.", "other") != coffee
+    assert receipt_match("IC INNOCENT SMOOTHIE", "billa") == ProductMatch(
+        built_in_food_id("smoothie")
+    )
+    assert receipt_match("IC CV EISCAFÉ CAPPUC.", "billa") == ProductMatch(
+        built_in_food_id("iced_coffee")
+    )
+    assert receipt_match("IC CV URQUELLE STILL 1,5L", "other") != ProductMatch(
+        built_in_food_id("water")
+    )
 
 
 async def test_typed_search_understands_branded_product_titles(make_user: MakeUser) -> None:

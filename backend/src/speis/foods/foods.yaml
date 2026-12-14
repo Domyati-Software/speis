@@ -258,6 +258,8 @@ foods:
   - {key: broth, name: {de: Brühe, en: Broth}, aliases: [Fond, Gemüsebrühe, Hühnerbrühe], category: soups, icon: soup, location: fridge, shelf_life_days: {fridge: 4, freezer: 120}, off_categories: ["en:broths"]}
   - {key: stew, name: {de: Eintopf, en: Stew}, aliases: [], category: soups, icon: soup, location: fridge, shelf_life_days: {fridge: 4, freezer: 120}, off_categories: ["en:stews"]}
   - {key: ready_meal, name: {de: Fertiggericht, en: Ready meal}, aliases: [Fertigessen, Mikrowellengericht, convenience food], category: ready_meals, icon: microwave, location: fridge, shelf_life_days: {fridge: 5, freezer: 120}, off_categories: ["en:meals", "en:prepared-meals"]}
+  - {key: packed_lunch, name: {de: Lunchpaket, en: Packed lunch}, aliases: [Jausenpaket, Lunchpakete, Lunch pack], category: ready_meals, icon: food-container, location: fridge, shelf_life_days: {fridge: 1}, date_kind: use_by, off_categories: []}
+  - {key: filled_roll, name: {de: Belegtes Brötchen, en: Filled roll}, aliases: [Belegte Semmel, Belegtes Weckerl, Schinkensemmel, Schinkenweckerl, Filled bread roll], category: ready_meals, icon: bread-loaf, location: fridge, shelf_life_days: {fridge: 1}, date_kind: use_by, off_categories: []}
   - {key: lasagna, name: {de: Lasagne, en: Lasagna}, aliases: [], category: ready_meals, icon: microwave, location: fridge, shelf_life_days: {fridge: 5, freezer: 120}, off_categories: ["en:lasagne"]}
   - {key: butter_chicken, name: {de: Butter Chicken, en: Butter chicken}, aliases: [Murgh Makhani], category: ready_meals, icon: butter-chicken-outline, location: fridge, shelf_life_days: {fridge: 3, freezer: 90}, opened_days: 2, off_categories: ["en:butter-chicken"]}
   # Fresh pasta & dough
@@ -427,6 +429,8 @@ foods:
   - {key: cereal_bars, name: {de: Müsliriegel, en: Cereal bars}, aliases: [granola bar], category: sweets, icon: chocolate-bar, location: pantry, shelf_life_days: {pantry: 270}, off_categories: ["en:cereal-bars"]}
   # Drinks
   - {key: water, name: {de: Wasser, en: Water}, aliases: [Mineralwasser, Sprudel, stilles Wasser, Sprudelwasser, sparkling water], category: drinks, icon: glass-water, location: pantry, shelf_life_days: {pantry: 365}, off_categories: ["en:waters", "en:mineral-waters"]}
+  - {key: iced_coffee, name: {de: Eiskaffee, en: Iced coffee}, aliases: [Eiscafé, Eiskaffe, Iced latte], category: drinks, icon: coffee, location: fridge, shelf_life_days: {fridge: 7}, opened_days: 1, off_categories: ["en:iced-coffees"]}
+  - {key: smoothie, name: {de: Smoothie, en: Smoothie}, aliases: [Smoothies, Fruchtsmoothie, Fruit smoothie], category: drinks, icon: cup-soda, location: fridge, shelf_life_days: {fridge: 7}, opened_days: 1, off_categories: ["en:smoothies"]}
   - {key: orange_juice, name: {de: Orangensaft, en: Orange juice}, aliases: [O-Saft], category: drinks, icon: carton, location: pantry, shelf_life_days: {pantry: 270, fridge: 270}, opened_days: 5, off_categories: ["en:orange-juices"]}
   - {key: apple_juice, name: {de: Apfelsaft, en: Apple juice}, aliases: [], category: drinks, icon: carton, location: pantry, shelf_life_days: {pantry: 270, fridge: 270}, opened_days: 5, off_categories: ["en:apple-juices"]}
   - {key: multivitamin_juice, name: {de: Multivitaminsaft, en: Multivitamin juice}, aliases: [Multisaft], category: drinks, icon: carton, location: pantry, shelf_life_days: {pantry: 270, fridge: 270}, opened_days: 5, off_categories: ["en:multifruit-juices"]}

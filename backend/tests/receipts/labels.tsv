@@ -63,6 +63,9 @@ CHAR RUMPSTEAK	beef
 CHEDDAR SCHEIBEN	cheddar|cheese_sliced
 CLEMEN/MANDARIN	mandarins
 CLEMENTINEN 1,5KG	mandarins
+CLEVER EISCAFÉ CAPPUC.	iced_coffee
+CLEVER URQUELLE STILL 1,5L	water
+COCA-COLA FLASCHE	coca_cola
 COPP.BRÖTCHEN	rolls
 CRISPY ROB PAPRIKA	crisps
 DA. HANDSCHUHE SZ	none
@@ -164,11 +167,13 @@ HÄHNCHENBRUST	chicken_breast
 IGLO RAHM-SPINAT	frozen_spinach
 IGLO SCHLEMMERF.	fish_bake
 IGLO STÄBCHEN	fish_fingers
+INNOCENT SMOOTHIE	smoothie
 ISLÄN. RÄUCHER1.	smoked_salmon
 ITAL, SALAMI 100G	salami
 ITAL. MORTAD. 150G	mortadella
 JA DOPPELKEKS	biscuits
 JA! MARKENBUTTER	butter
+JAUSENSACKERL XTRA	packed_lunch
 Ja! Komfort Toilettenpapier 3-lagig, 4 x 220 Blatt	none
 K.MÜLLBEUTEL 120L	none
 K.OLIVEN SCHEIBEN	olives
@@ -318,6 +323,7 @@ SELTERS MEDIUM	water
 SENSODYNE ZAHNCR.	none
 SERRANO	cured_ham
 SL ERDBEEREN	strawberries
+SONNENBW./BEINSCHI	filled_roll
 SPAGHETTI NO.12	spaghetti
 SPEISEKARTOFFEL	potatoes
 SPEISEQU. LF 250G	quark
