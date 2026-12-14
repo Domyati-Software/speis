@@ -195,7 +195,7 @@ _NONFOOD_TITLE = re.compile(
     r"deodorant|deospray|deoroller|parfuem|rasierer|rasierklingen|binden|tampons|slipeinlagen|"
     r"windeln|feuchttuecher|wattestaebchen|wattepads|katzenstreu|batterien?|knopfzellen?|"
     r"teelicht|duftkerze|stabkerze|stumpenkerze|tafelkerzen?|taschenlampe|streichhoelzer|"
-    r"muellbeutel|biomuellbeutel|"
+    r"muellbeutel|biomuellbeutel|kuehltasche|tiefkuehltasche|tragetaschen?|einkaufstasche|"
     r"gefrierbeutel|alufolie|backpapier|frischhaltefolie|bekleidung|socken|boxershorts|t-shirt|"
     r"hoodie|beanie|handschuhe|rucksack|teigschaber|kuechenwaage|kuechengeraete|"
     r"blumenerde|duenger|insektenspray|mueckenabwehr|nagellack|mascara|eyeliner|lippenstift|"
