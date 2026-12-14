@@ -333,7 +333,7 @@ def brand_key(name: str) -> tuple[str, ...]:
 def build_brand_table(
     barcodes_path: Path,
     rewe_path: Path | None,
-    kaufland_path: Path | None,
+    title_paths: list[Path],
 ) -> list[BrandRow]:
     catalog = load_catalog()
     foods = catalog.foods
@@ -388,8 +388,8 @@ def build_brand_table(
             for source in ("regional", "shop", "flyer"):
                 evidence.titles.extend(info.get(source, []))
 
-    if kaufland_path:
-        for name, titles in json.loads(kaufland_path.read_text(encoding="utf-8")).items():
+    for path in title_paths:
+        for name, titles in json.loads(path.read_text(encoding="utf-8")).items():
             if key := brand_key(name):
                 observed.add(key)
                 brands.setdefault(key, Evidence(name)).titles.extend(titles)
@@ -428,11 +428,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--barcodes", type=Path, default=DEFAULT_BARCODES)
     parser.add_argument("--rewe", type=Path, default=None)
-    parser.add_argument("--kaufland", type=Path, default=None)
+    # A store's product titles by brand, `{"Milbona": ["Joghurt mild", ...]}`, such as a
+    # Kaufland or Lidl snapshot. Repeat for several stores.
+    parser.add_argument("--titles", type=Path, action="append", default=[])
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
 
-    rows = build_brand_table(args.barcodes, args.rewe, args.kaufland)
+    rows = build_brand_table(args.barcodes, args.rewe, args.titles)
     with args.output.open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file, delimiter="\t", lineterminator="\n")
         writer.writerow(("brand", "kind", "food", "category"))
