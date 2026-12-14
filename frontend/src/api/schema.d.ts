@@ -743,7 +743,7 @@ export interface components {
             /** @enum {string} */
             status: "applied" | "duplicate" | "rejected";
             /** @enum {null|string} */
-            reason?: "food_not_found" | "food_in_use" | "recipe_conflict" | "location_not_found" | "invalid_entry" | "event_not_found" | "cannot_undo" | "invalid_barcode" | null;
+            reason?: "food_not_found" | "food_in_use" | "recipe_conflict" | "shopping_conflict" | "incompatible_units" | "location_not_found" | "invalid_entry" | "event_not_found" | "cannot_undo" | "invalid_barcode" | null;
         };
         /** Confirm */
         Confirm: {

@@ -293,6 +293,8 @@ RejectReason = Literal[
     "food_not_found",
     "food_in_use",
     "recipe_conflict",
+    "shopping_conflict",
+    "incompatible_units",
     "location_not_found",
     "invalid_entry",
     "event_not_found",

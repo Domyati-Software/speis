@@ -5,9 +5,8 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import msgspec
-from msgspec import Struct, structs
-from sqlalchemy import and_, cast, delete, func, insert, or_, select, update
-from sqlalchemy.dialects.postgresql import JSONPATH
+from msgspec import structs
+from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,17 +17,13 @@ from speis.db.models import (
     Food,
     FoodCategory,
     FoodHabit,
-    FoodPriceHabit,
     FoodTerm,
     Location,
     LotRow,
     ReceiptAlias,
-    RecipeIngredient,
-    ShoppingEntryRow,
     pack_size,
 )
-from speis.domain import Level
-from speis.foods.catalog import built_in_categories, catalog_match, catalog_shelf_life, tile_label
+from speis.foods.catalog import built_in_categories, catalog_shelf_life, tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
 from speis.foods.terms import insert_terms
 from speis.receipts.aldi import readable_name
@@ -49,7 +44,6 @@ from speis.stock.apply import (
     SetLevel,
     UseUp,
     apply,
-    merge,
     touched_keys,
 )
 from speis.stock.commands import (
@@ -62,7 +56,6 @@ from speis.stock.commands import (
     ForgetLink,
     LinkBarcode,
     LinkReceiptText,
-    LinkSource,
     Rejected,
     RenameFood,
     SetMinQuantity,
@@ -76,8 +69,8 @@ from speis.stock.commands import (
     ShoppingSetVariant,
     Undo,
 )
+from speis.stock.food_migration import delete_food
 from speis.stock.impact import (
-    MAX_RECENT_PRICES,
     Price,
     household_locale_settings,
     lot_price,
@@ -85,75 +78,29 @@ from speis.stock.impact import (
     remember_receipt_price,
     set_lot_price,
 )
-
-LOT_FIELDS = Lot.__struct_fields__
-
-
-class ShoppingKey(Struct, frozen=True):
-    food_id: UUID | None
-    text: str | None
-    variant: str | None = None
-
-
-class ShoppingEntry(Struct, kw_only=True):
-    id: UUID
-    food_id: UUID | None
-    text: str | None
-    quantity: int
-    auto: bool
-    added_by: UUID | None
-    added_at: datetime
-    checked_at: datetime | None
-    checked_by: UUID | None
-    # Events stored before claims have no `claimed_by`.
-    claimed_by: UUID | None = None
-    # Events stored before shopping variants have no `variant`.
-    variant: str | None = None
-
-    @property
-    def key(self) -> ShoppingKey:
-        return ShoppingKey(self.food_id, self.text, self.variant)
+from speis.stock.storage import (
+    Context,
+    LinkKey,
+    LinkState,
+    ShoppingEntry,
+    ShoppingKey,
+    StoredState,
+    counted_units,
+    find_entry,
+    lock_lots,
+    locked_habit,
+    shortfall,
+    write_entries,
+    write_lots,
+)
 
 
-SHOPPING_FIELDS = ShoppingEntry.__struct_fields__
-
-
-class LinkKey(Struct, frozen=True):
-    """A barcode, or a receipt line's text, that the household linked to a food."""
-
-    source: LinkSource
-    key: str
-
-
-class LinkState(Struct, kw_only=True):
-    """What a link says. `food_id` None: the receipt line is not food. `pack_size` is a
-    barcode's, `store` and `name` a receipt line's."""
-
-    food_id: UUID | None
-    variant: str | None
-    linked_by: UUID | None
-    linked_at: datetime
-    picked: bool
-    pack_size: int | None = None
-    store: str | None = None
-    name: str | None = None
-
-
-class Record(Struct, kw_only=True):
+class Record(StoredState, kw_only=True):
     """What an event stores besides the command: the state before it, for undo and history."""
 
     food_id: UUID | None = None
     units: int = 0
     lot_expires_on: date | None = None
-    prices: list[tuple[LotKey, Price | None]] = msgspec.field(default_factory=list)
-    lots: list[tuple[LotKey, Lot | None]] = msgspec.field(default_factory=list)
-    shopping: list[tuple[ShoppingKey, ShoppingEntry | None]] = msgspec.field(default_factory=list)
-    links: list[tuple[LinkKey, LinkState | None]] = msgspec.field(default_factory=list)
-
-
-class Context(Struct, frozen=True):
-    household_id: UUID
-    user_id: UUID
 
 
 async def run_commands(
@@ -219,7 +166,14 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
         case RenameFood():
             return await _rename_food(db, ctx, command)
         case DeleteFood():
-            return await _delete_food(db, ctx, command)
+            source = await _require_own_food(db, ctx, command.food_id)
+            target = (
+                await _require_food(db, ctx, command.replacement_id)
+                if command.replacement_id
+                else None
+            )
+            await delete_food(db, ctx, source, target)
+            return Record(food_id=command.replacement_id)
         case LinkBarcode():
             if not is_valid_barcode(command.barcode):
                 raise Rejected("invalid_barcode")
@@ -426,61 +380,13 @@ async def _require_location(db: AsyncSession, ctx: Context, location_id: UUID) -
     return location
 
 
-def _key_clause(key: LotKey) -> Any:
-    return and_(
-        LotRow.food_id == key.food_id,
-        LotRow.location_id == key.location_id,
-        LotRow.expires_on.is_not_distinct_from(key.expires_on),
-        LotRow.variant.is_not_distinct_from(key.variant),
-    )
-
-
-async def _lock_lots(db: AsyncSession, ctx: Context, keys: Sequence[LotKey]) -> dict[LotKey, Lot]:
-    rows = await db.execute(
-        select(*(getattr(LotRow, name) for name in LOT_FIELDS))
-        .where(LotRow.household_id == ctx.household_id, or_(*(_key_clause(k) for k in keys)))
-        .with_for_update()
-    )
-    lots = [Lot(**row._mapping) for row in rows]
-    return {lot.key: lot for lot in lots}
-
-
-async def _write_lots(
-    db: AsyncSession,
-    ctx: Context,
-    before: dict[LotKey, Lot],
-    after: dict[LotKey, Lot],
-) -> None:
-    keys = list(dict.fromkeys([*before, *after]))
-    for key in keys:
-        if key in before and key not in after:
-            await db.execute(
-                delete(LotRow).where(LotRow.household_id == ctx.household_id, _key_clause(key))
-            )
-    for key in keys:
-        old, new = before.get(key), after.get(key)
-        if old is not None and new is not None and old != new:
-            await db.execute(
-                update(LotRow)
-                .where(LotRow.household_id == ctx.household_id, _key_clause(key))
-                .values(**structs.asdict(new))
-            )
-    inserts = [
-        {"household_id": ctx.household_id, **structs.asdict(after[key])}
-        for key in keys
-        if key in after and key not in before
-    ]
-    if inserts:
-        await db.execute(insert(LotRow), inserts)
-
-
 async def _replace_lots(
     db: AsyncSession, ctx: Context, states: Sequence[tuple[LotKey, Lot | None]]
 ) -> list[tuple[LotKey, Lot | None]]:
     keys = [key for key, _ in states]
-    before = await _lock_lots(db, ctx, keys)
+    before = await lock_lots(db, ctx, keys)
     after = {key: lot for key, lot in states if lot is not None}
-    await _write_lots(db, ctx, before, after)
+    await write_lots(db, ctx, before, after)
     return [(key, before.get(key)) for key in keys]
 
 
@@ -511,12 +417,12 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
         case _:
             pass
     keys = list(dict.fromkeys(touched_keys(command)))
-    before = await _lock_lots(db, ctx, keys)
+    before = await lock_lots(db, ctx, keys)
     if not isinstance(command, Add) and command.lot not in before:
         await _require_food(db, ctx, command.lot.food_id)
     outcome = apply(list(before.values()), command, ctx.user_id, needs_review=needs_review)
     after = {lot.key: lot for lot in outcome.stock}
-    await _write_lots(db, ctx, before, after)
+    await write_lots(db, ctx, before, after)
     source = command.lot if not isinstance(command, Add) else keys[0]
     prices = {
         key: await lot_price(db, ctx.household_id, key) if key in before else None for key in keys
@@ -596,14 +502,6 @@ async def _upsert_habit(db: AsyncSession, ctx: Context, food_id: UUID, **values:
     )
 
 
-async def _locked_habit(db: AsyncSession, ctx: Context, food_id: UUID) -> FoodHabit | None:
-    return await db.scalar(
-        select(FoodHabit)
-        .where(FoodHabit.household_id == ctx.household_id, FoodHabit.food_id == food_id)
-        .with_for_update()
-    )
-
-
 def _learned(habit: FoodHabit | None, location_id: UUID, days: int | None) -> dict[str, list[int]]:
     recent = dict(habit.recent_shelf_lives) if habit else {}
     if days is not None and days >= 0:
@@ -613,7 +511,7 @@ def _learned(habit: FoodHabit | None, location_id: UUID, days: int | None) -> di
 
 
 async def _remember_add(db: AsyncSession, ctx: Context, command: Add) -> None:
-    habit = await _locked_habit(db, ctx, command.food_id)
+    habit = await locked_habit(db, ctx, command.food_id)
     days = None
     if command.expires_on is not None and not command.estimated:
         days = (command.expires_on - command.occurred_at.date()).days
@@ -638,32 +536,10 @@ async def _remember_correction(
     days = (command.expires_on - lot.added_at.date()).days
     if days < 0:
         return
-    habit = await _locked_habit(db, ctx, lot.food_id)
+    habit = await locked_habit(db, ctx, lot.food_id)
     await _upsert_habit(
         db, ctx, lot.food_id, recent_shelf_lives=_learned(habit, lot.location_id, days)
     )
-
-
-def _shopping_clause(key: ShoppingKey) -> Any:
-    if key.food_id is not None:
-        variant_clause = (
-            ShoppingEntryRow.variant.is_(None)
-            if key.variant is None
-            else ShoppingEntryRow.variant == key.variant
-        )
-        return and_(ShoppingEntryRow.food_id == key.food_id, variant_clause)
-    return func.lower(ShoppingEntryRow.text) == (key.text or "").lower()
-
-
-async def _find_entry(db: AsyncSession, ctx: Context, key: ShoppingKey) -> ShoppingEntry | None:
-    row = (
-        await db.execute(
-            select(*(getattr(ShoppingEntryRow, name) for name in SHOPPING_FIELDS))
-            .where(ShoppingEntryRow.household_id == ctx.household_id, _shopping_clause(key))
-            .with_for_update()
-        )
-    ).one_or_none()
-    return None if row is None else ShoppingEntry(**row._mapping)
 
 
 async def _replace_entries(
@@ -671,29 +547,9 @@ async def _replace_entries(
 ) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
     """Applies shopping changes in two phases (deletes before inserts), so moving or undoing an
     entry across keys never collides on primary key."""
-    recorded: list[tuple[ShoppingKey, ShoppingEntry | None]] = []
-    to_delete: list[ShoppingKey] = []
-    to_insert: list[ShoppingEntry] = []
-    for key, entry in changes:
-        before = await _find_entry(db, ctx, key)
-        recorded.append((key, before))
-        if before == entry:
-            continue
-        if before is not None:
-            to_delete.append(key)
-        if entry is not None:
-            to_insert.append(entry)
-    for key in to_delete:
-        await db.execute(
-            delete(ShoppingEntryRow).where(
-                ShoppingEntryRow.household_id == ctx.household_id, _shopping_clause(key)
-            )
-        )
-    for entry in to_insert:
-        await db.execute(
-            insert(ShoppingEntryRow).values(household_id=ctx.household_id, **structs.asdict(entry))
-        )
-    return recorded
+    before = {key: await find_entry(db, ctx, key) for key, _ in changes}
+    await write_entries(db, ctx, before, dict(changes))
+    return list(before.items())
 
 
 async def _fulfil_shopping(
@@ -703,10 +559,10 @@ async def _fulfil_shopping(
     packs: the list counts the boxes of eggs, not the eggs. Matches the exact variant first, then
     falls back to a generic entry for the same food."""
     key = ShoppingKey(food_id, None, variant)
-    entry = await _find_entry(db, ctx, key)
+    entry = await find_entry(db, ctx, key)
     if entry is None and variant is not None:
         key = ShoppingKey(food_id, None, None)
-        entry = await _find_entry(db, ctx, key)
+        entry = await find_entry(db, ctx, key)
     if entry is None:
         return []
     remaining = entry.quantity - units
@@ -715,18 +571,6 @@ async def _fulfil_shopping(
         ctx,
         [(key, structs.replace(entry, quantity=remaining) if remaining > 0 else None)],
     )
-
-
-def counted_units(units: int, level: Level) -> int:
-    """The units of a lot that count toward its food's minimum: a nearly empty opened unit does
-    not."""
-    return units - 1 if level == "low" else units
-
-
-def shortfall(min_quantity: int, pack: int, left: int) -> int:
-    """The packs to buy to get back to `min_quantity` units with `left` units at home. A unit is a
-    piece for a food counted by the piece, else a container, and a pack holds `pack` units."""
-    return ceil(max(0, min_quantity - left) / pack)
 
 
 async def _top_up(
@@ -746,7 +590,7 @@ async def _top_up(
     if missing == 0:
         return []
     key = ShoppingKey(food_id, None)
-    entry = await _find_entry(db, ctx, key)
+    entry = await find_entry(db, ctx, key)
     if entry is not None and (entry.quantity >= missing or entry.checked_at is not None):
         return []
     new = (
@@ -782,7 +626,7 @@ def _claimed(entry: ShoppingEntry, user_id: UUID, *, claimed: bool) -> ShoppingE
 async def _move_entry(
     db: AsyncSession, ctx: Context, entry: ShoppingEntry, new_key: ShoppingKey
 ) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
-    target = await _find_entry(db, ctx, new_key)
+    target = await find_entry(db, ctx, new_key)
     merged = (
         structs.replace(
             target,
@@ -804,7 +648,7 @@ async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) ->
     if isinstance(command, ShoppingSetVariant):
         await _require_food(db, ctx, command.food_id)
         old_key = ShoppingKey(command.food_id, None, command.variant)
-        entry = await _find_entry(db, ctx, old_key)
+        entry = await find_entry(db, ctx, old_key)
         if entry is None or command.variant == command.new_variant:
             return Record(food_id=command.food_id)
         new_key = ShoppingKey(command.food_id, None, command.new_variant)
@@ -820,13 +664,14 @@ async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) ->
     if command.food_id is not None:
         await _require_food(db, ctx, command.food_id)
     key = ShoppingKey(command.food_id, text, command.variant)
-    entry = await _find_entry(db, ctx, key)
+    entry = await find_entry(db, ctx, key)
     match command:
         case ShoppingAdd():
             new = (
                 structs.replace(
                     entry,
                     quantity=entry.quantity + command.quantity,
+                    auto=False,
                     checked_at=None,
                     checked_by=None,
                 )
@@ -855,7 +700,7 @@ async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) ->
         case ShoppingClaim():
             new = entry and _claimed(entry, ctx.user_id, claimed=command.claimed)
         case ShoppingSetQuantity():
-            new = entry and structs.replace(entry, quantity=command.quantity)
+            new = entry and structs.replace(entry, quantity=command.quantity, auto=False)
         case ShoppingRemove():
             new = None
     return Record(food_id=command.food_id, shopping=await _replace_entries(db, ctx, [(key, new)]))
@@ -955,125 +800,6 @@ async def _rename_food(db: AsyncSession, ctx: Context, command: RenameFood) -> R
     return Record(food_id=food.id)
 
 
-async def _move_food_lots(db: AsyncSession, ctx: Context, source: UUID, target: UUID) -> None:
-    rows = await db.execute(
-        select(*(getattr(LotRow, name) for name in LOT_FIELDS))
-        .where(LotRow.household_id == ctx.household_id, LotRow.food_id.in_([source, target]))
-        .with_for_update()
-    )
-    lots = [Lot(**row._mapping) for row in rows]
-    before = {lot.key: lot for lot in lots}
-    after = {lot.key: lot for lot in lots if lot.food_id == target}
-    for lot in lots:
-        if lot.food_id != source:
-            continue
-        moved = structs.replace(lot, food_id=target)
-        price = await lot_price(db, ctx.household_id, lot.key)
-        if existing := after.get(moved.key):
-            moved = merge(existing, moved)
-            if price != await lot_price(db, ctx.household_id, moved.key):
-                price = None
-        after[moved.key] = moved
-        await set_lot_price(db, ctx.household_id, moved.key, price)
-    await _write_lots(db, ctx, before, after)
-
-
-async def _move_food_habits(db: AsyncSession, ctx: Context, source: UUID, target: UUID) -> None:
-    old = await _locked_habit(db, ctx, source)
-    if old:
-        current = await _locked_habit(db, ctx, target)
-        if current is None:
-            old.food_id = target
-        else:
-            current.add_count += old.add_count
-            if old.last_added_at and (
-                not current.last_added_at or old.last_added_at > current.last_added_at
-            ):
-                current.last_added_at = old.last_added_at
-                current.default_location_id = old.default_location_id
-            current.recent_shelf_lives = old.recent_shelf_lives | current.recent_shelf_lives
-            current.pack_size = current.pack_size or old.pack_size
-    prices = await db.get(FoodPriceHabit, (ctx.household_id, source), with_for_update=True)
-    if prices:
-        known = await db.get(FoodPriceHabit, (ctx.household_id, target), with_for_update=True)
-        if known is None:
-            prices.food_id = target
-        else:
-            known.recent_unit_prices_cents = (
-                prices.recent_unit_prices_cents + known.recent_unit_prices_cents
-            )[-MAX_RECENT_PRICES:]
-
-
-async def _migrate_food(db: AsyncSession, ctx: Context, source: UUID, target: UUID) -> None:
-    recipes = (
-        select(RecipeIngredient.recipe_id)
-        .where(
-            RecipeIngredient.household_id == ctx.household_id,
-            RecipeIngredient.food_id.in_([source, target]),
-        )
-        .group_by(RecipeIngredient.recipe_id)
-        .having(func.count() > 1)
-    )
-    if await db.scalar(recipes.limit(1)):
-        raise Rejected("recipe_conflict")
-    await _move_food_lots(db, ctx, source, target)
-    entries = await db.execute(
-        select(*(getattr(ShoppingEntryRow, name) for name in SHOPPING_FIELDS))
-        .where(
-            ShoppingEntryRow.household_id == ctx.household_id, ShoppingEntryRow.food_id == source
-        )
-        .with_for_update()
-    )
-    for row in entries:
-        entry = ShoppingEntry(**row._mapping)
-        await _move_entry(db, ctx, entry, ShoppingKey(target, None, entry.variant))
-    await _move_food_habits(db, ctx, source, target)
-    for model in (RecipeIngredient, BarcodeAlias, ReceiptAlias, EventRow):
-        await db.execute(
-            update(model)
-            .where(model.household_id == ctx.household_id, model.food_id == source)
-            .values(food_id=target)
-        )
-
-
-async def _delete_food(db: AsyncSession, ctx: Context, command: DeleteFood) -> Record:
-    food = await _require_own_food(db, ctx, command.food_id)
-    target = command.replacement_id
-    if target is None:
-        for model in (LotRow, ShoppingEntryRow, RecipeIngredient):
-            if await db.scalar(
-                select(model.food_id)
-                .where(model.household_id == ctx.household_id, model.food_id == food.id)
-                .limit(1)
-            ):
-                raise Rejected("food_in_use")
-    else:
-        replacement = await _require_food(db, ctx, target)
-        if replacement.key is None or catalog_match(food.name_de) != target:
-            raise Rejected("invalid_entry")
-        await _migrate_food(db, ctx, food.id, target)
-    snapshot_food_ids = [food.id] if target is None else [food.id, target]
-    await db.execute(
-        update(EventRow)
-        .where(
-            EventRow.household_id == ctx.household_id,
-            EventRow.kind.in_(UNDOABLE),
-            or_(
-                *(
-                    EventRow.payload.path_exists(
-                        cast(f'$.**.food_id ? (@ == "{food_id}")', JSONPATH)
-                    )
-                    for food_id in snapshot_food_ids
-                )
-            ),
-        )
-        .values(payload=EventRow.payload.concat({"merged_snapshot": True}))
-        .execution_options(synchronize_session=False)
-    )
-    await db.delete(food)
-    return Record(food_id=target)
-
-
 async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
     event = await db.scalar(
         select(EventRow)
@@ -1097,10 +823,3 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
     links = [await _replace_link(db, ctx, key, state) for key, state in stored.links]
     event.undone_by = command.id
     return Record(food_id=event.food_id, lots=lots, shopping=shopping, links=links)
-
-
-class StoredState(Struct):
-    prices: list[tuple[LotKey, Price | None]] = msgspec.field(default_factory=list)
-    lots: list[tuple[LotKey, Lot | None]] = msgspec.field(default_factory=list)
-    shopping: list[tuple[ShoppingKey, ShoppingEntry | None]] = msgspec.field(default_factory=list)
-    links: list[tuple[LinkKey, LinkState | None]] = msgspec.field(default_factory=list)
