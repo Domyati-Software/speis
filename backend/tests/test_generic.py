@@ -163,15 +163,15 @@ async def test_an_uploaded_receipt_of_any_store_is_read(anna: Home) -> None:
 
 @pytest.mark.ocr
 async def test_a_sharp_photo_of_a_receipt_of_any_store_is_read(anna: Home) -> None:
-    lidl = GENERIC / "receipts" / "lidl"
+    penny = GENERIC / "receipts" / "penny"
 
-    response = await anna.read_receipt_photo(photo((lidl / "receipt.txt").read_text()))
+    response = await anna.read_receipt_photo(photo((penny / "receipt.txt").read_text()))
 
     assert response.status_code == 200, response.text
     receipt = response.json()
     assert receipt["store"] == "other"
     rows = [{key: item[key] for key in ("text", "name", "units")} for item in receipt["items"]]
-    assert rows == expected(lidl)["rows"]
+    assert rows == expected(penny)["rows"]
 
 
 @pytest.mark.parametrize("suffix", [".", ",", ":", " |", " ctrl"])
