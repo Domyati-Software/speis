@@ -440,7 +440,14 @@ export function toShopping(
   household: Household,
   language: Language,
 ): ShoppingItem[] {
-  return entries.map((entry) => {
+  const ordered = [...entries].sort((a, b) => {
+    const byTime = Date.parse(a.added_at) - Date.parse(b.added_at);
+    if (byTime) return byTime;
+    const aId = shoppingId(a);
+    const bId = shoppingId(b);
+    return aId < bId ? -1 : aId > bId ? 1 : 0;
+  });
+  return ordered.map((entry) => {
     const food = entry.food_id ? foods.get(entry.food_id) : undefined;
     const variant = entry.variant ?? null;
     const baseName = food ? food.names[language] || food.names.de : (entry.text ?? "");
