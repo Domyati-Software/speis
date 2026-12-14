@@ -173,8 +173,8 @@ def close_read(image: Image.Image, read: Read) -> Read:
     # Few boxes on a narrow strip: the header is torn or painted off, and so may be rows.
     sparse = len(read.boxes) < 10
     span = max(xs) - min(xs)
-    # A short, narrow receipt fits in one enlarged crop. Even a successful
-    # parse can miss entire items where the price column ran together.
+    # A short, narrow receipt is enlarged both ways first: even a read that parses can miss
+    # whole items where the price column ran together.
     compact = span <= image.width / 3 and max(ys) - min(ys) + 2 * height <= DETECT_EDGE / 2
     if compact:
         scale_x, scale_y = 2, 2

@@ -123,3 +123,22 @@ def test_a_rewe_photo_without_header_or_store_name_reads_by_its_layout(
 def test_other_stores_or_bare_totals_without_rewe_are_not_rewe_photos(text: str) -> None:
     with pytest.raises(NotAReceipt):
         parse_rewe_photo(text)
+
+
+def test_a_rewe_photo_reads_the_weight_under_a_weighed_item_as_no_item() -> None:
+    text = """
+    REWE
+    EUR
+    BANANE  2,08 B
+    1,614 kg x  1,29 EUR/kg
+    APFEL BRAEBURN  4,25 B
+    1.420 KG X 2,99 EUR/KG
+    ZUCKER 1KG  1,19 B
+    SUMME  EUR  7,52
+    """
+
+    assert parse_rewe_photo(text).lines == [
+        ReceiptLine("BANANE", "BANANE", 1),
+        ReceiptLine("APFEL BRAEBURN", "APFEL BRAEBURN", 1),
+        ReceiptLine("ZUCKER 1KG", "ZUCKER 1KG", 1),
+    ]

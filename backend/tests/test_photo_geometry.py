@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 from speis.receipts import photo
 from speis.receipts.generic import parse_generic
 from speis.receipts.photo import Word, lines, recover_total, text
+from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 
 def test_opposing_column_slopes_keep_amounts_on_their_own_rows() -> None:
@@ -51,21 +52,42 @@ def test_nearby_wide_boxes_outweigh_distant_header_slope() -> None:
 def test_a_narrow_block_of_print_is_enlarged_even_when_the_merged_rows_parse(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    image = Image.new("RGB", (1500, 2000))
-    labels = ["REWE", "EUR", "MILCH", "BROT", "SUMME"]
-    initial = photo.Read(
+    def box(label: str, x: float, y: float, w: float, h: float) -> tuple[str, list]:
+        return (label, [(x, y), (x + w, y), (x + w, y + h), (x, y + h)])
+
+    # The prices read as one tall run, so `BROT` beside the second price is lost, yet the one
+    # row left still parses: REWE's photo rules leave prices out.
+    merged = photo.Read(
         [
-            (label, [(600, y), (800, y), (800, y + 40), (600, y + 40)])
-            for y, label in zip(range(50, 300, 50), labels, strict=True)
-        ]
-        + [("129199", [(960, 150), (990, 150), (990, 240), (960, 240)])],
+            box("REWE", 600, 50, 200, 40),
+            box("EUR", 900, 100, 60, 40),
+            box("MILCH", 600, 150, 200, 40),
+            box("129199", 960, 150, 30, 90),
+            box("SUMME", 600, 250, 200, 40),
+        ],
         0.99,
     )
-    ocr = Mock(return_value=photo.Read([], 0))
-    monkeypatch.setattr(photo, "ocr", ocr)
 
-    assert photo.close_read(image, initial) == initial
-    assert ocr.call_args.args[0].size == (940, 660)
+    def closer(crop: Image.Image) -> photo.Read:
+        rows = [("REWE", ""), ("", "EUR"), ("MILCH", "1,29 B"), ("BROT", "1,99 B"), ("SUMME", "")]
+        price_x = crop.width - 200
+        return photo.Read(
+            [
+                box(label, x, 40 + 100 * i, 160, 80)
+                for i, row in enumerate(rows)
+                for label, x in zip(row, (40, price_x), strict=True)
+                if label
+            ],
+            0.99,
+        )
+
+    monkeypatch.setattr(photo, "ocr", closer)
+
+    recovered = photo.close_read(Image.new("RGB", (1500, 2000)), merged)
+
+    words = [photo.box_word(label, box) for label, box in recovered.boxes]
+    parsed = parse_receipt("\n".join(map(text, lines(words))), PHOTO_PARSERS)
+    assert [line.name for line in parsed.lines] == ["MILCH", "BROT"]
 
 
 def test_sparse_close_read_pads_horizontally_without_upscaling_large_print(
