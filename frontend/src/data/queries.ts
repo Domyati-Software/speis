@@ -5,14 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-} from "react";
+import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { signOff } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
@@ -48,8 +41,8 @@ import {
   toWaitingReceipt,
   withPendingLinks,
 } from "./map";
-import { applyAll, type FoodFacts, snapshot } from "./optimistic";
-import type { Alias, ApiHousehold, Command, Role, SpeisData } from "./speis";
+import { applyAll, type FoodFacts, prepareBatch } from "./optimistic";
+import type { Alias, ApiCatalog, ApiHousehold, ApiStock, Command, Role, SpeisData } from "./speis";
 import { keys, type Sync } from "./sync";
 
 export { keys };
@@ -209,6 +202,19 @@ export function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice>
   return useFoodIndex(householdId).foods;
 }
 
+function foodFacts(catalog: ApiCatalog | undefined) {
+  return new Map<string, FoodFacts>(
+    (catalog?.foods ?? []).map((f) => [
+      f.id,
+      {
+        minQuantity: f.min_quantity,
+        packSize: f.pack_size ?? null,
+        predictedDays: f.predicted_days,
+      },
+    ]),
+  );
+}
+
 /** The server's stock with every command still in the outbox applied on top. */
 function useOptimisticStock(householdId: string) {
   const speis = useSpeis();
@@ -218,17 +224,11 @@ function useOptimisticStock(householdId: string) {
   const actor = useMe().data?.id ?? "";
   const stock = useMemo(() => {
     if (!server || !pending.length) return server;
-    const facts = new Map<string, FoodFacts>(
-      (catalog?.foods ?? []).map((f) => [
-        f.id,
-        {
-          minQuantity: f.min_quantity,
-          packSize: f.pack_size ?? null,
-          predictedDays: f.predicted_days,
-        },
-      ]),
-    );
-    return applyAll(server, pending, { actor, foods: facts, snapshots: speis.sync.snapshots });
+    return applyAll(server, pending, {
+      actor,
+      foods: foodFacts(catalog),
+      snapshots: speis.sync.snapshots,
+    });
   }, [server, pending, catalog, actor, speis.sync.snapshots]);
   return { stock, foods };
 }
@@ -368,21 +368,28 @@ export function useDeleteFood(householdId: string) {
  */
 export function useCommands(householdId: string) {
   const { sync } = useSpeis();
-  const { stock, foods } = useOptimisticStock(householdId);
-  const latest = useRef({ stock, foods });
-  latest.current = { stock, foods };
+  const queryClient = useQueryClient();
+  const actor = useMe().data?.id ?? "";
   const send = useCallback(
     (...commands: Command[]) => {
-      const { stock: current, foods } = latest.current;
-      sync.enqueue(
-        householdId,
-        commands.map((command) => ({
-          command,
-          before: current ? snapshot(current, command, foods) : undefined,
-        })),
-      );
+      // Read the outbox at dispatch time, including earlier sends in the same render.
+      const server = queryClient.getQueryData<ApiStock>(keys.stock(householdId));
+      if (!server) {
+        sync.enqueue(
+          householdId,
+          commands.map((command) => ({ command })),
+        );
+        return;
+      }
+      const pending = sync
+        .entries()
+        .filter((e) => e.householdId === householdId)
+        .map((e) => e.command);
+      const catalog = queryClient.getQueryData<ApiCatalog>(keys.foods(householdId));
+      const context = { actor, foods: foodFacts(catalog), snapshots: sync.snapshots };
+      sync.enqueue(householdId, prepareBatch(server, commands, context, pending));
     },
-    [sync, householdId],
+    [sync, householdId, queryClient, actor],
   );
   const undo = useCallback(
     (commandId: string) => sync.undo(householdId, commandId),

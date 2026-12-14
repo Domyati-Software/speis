@@ -155,4 +155,20 @@ dir = "backend"
 depends = ["install"]
 run = "uv run locust -f loadtest/locustfile.py --host http://127.0.0.1:8000"
 
+[tasks."loadtest:household"]
+description = "Benchmark a shared household of up to 30 members against an isolated API and database"
+dir = "backend"
+depends = ["db", "install:backend"]
+run = "uv run --locked python -m loadtest.local"
 
+[tasks."loadtest:client"]
+description = "Measure client operations, JSON serialization, outbox sync and receipt detection"
+dir = "frontend"
+depends = ["install:frontend"]
+run = "pnpm vitest run --config loadtest/vitest.config.ts"
+
+[tasks."loadtest:assets"]
+description = "Measure raw and gzipped production assets"
+dir = "frontend"
+depends = ["build"]
+run = "node loadtest/assets.ts"

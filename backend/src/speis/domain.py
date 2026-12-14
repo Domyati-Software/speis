@@ -21,6 +21,8 @@ TileHue = Literal[
     "grey",
     "tin",
 ]
+# Cooking creates a food with the recipe's full name.
+FoodName = Annotated[str, Meta(min_length=1, max_length=80)]
 Category = Annotated[str, Meta(min_length=1, max_length=60)]
 
 VARIANT_LENGTH = 40

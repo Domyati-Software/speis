@@ -82,6 +82,7 @@ export function Locations({ household }: { household: Household }) {
           renaming === location.id ? (
             <div key={location.id} className="border-divider border-t px-3.5 first:border-t-0">
               <NameForm
+                maxLength={40}
                 label={t("household.locations.nameLabel")}
                 initial={location.name}
                 submitLabel={t("common.save")}
@@ -173,6 +174,7 @@ function NewLocation({
   const [kind, setKind] = useState<LocationKind>("pantry");
   return (
     <NameForm
+      maxLength={40}
       label={t("household.locations.nameLabel")}
       placeholder={t("household.locations.namePlaceholder")}
       submitLabel={t("household.locations.addButton")}

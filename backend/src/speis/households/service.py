@@ -1,6 +1,7 @@
 from uuid import UUID, uuid4
 
-from sqlalchemy import insert, select
+from litestar.exceptions import NotFoundException
+from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Household, Location, Membership, User
@@ -87,3 +88,26 @@ async def find_membership(db: AsyncSession, user_id: UUID, household_id: UUID) -
             Membership.user_id == user_id, Membership.household_id == household_id
         )
     )
+
+
+async def lock_household(
+    db: AsyncSession, household_id: UUID, *, resource: str | None = None
+) -> Household:
+    """Lock a whole household, or just one resource within it, until commit.
+
+    A row lock cannot cover a lot or shopping entry before its first insert. For
+    one resource, take a transaction advisory lock and a shared household lock.
+    An exclusive household lock conflicts with all of these, so a multi-resource
+    batch never has to acquire individual locks in a particular order.
+    """
+    query = select(Household).where(Household.id == household_id)
+    if resource is None:
+        household = await db.scalar(query.with_for_update())
+    else:
+        key = func.hashtextextended(f"{household_id}:{resource}", 0)
+        household = await db.scalar(
+            query.add_columns(func.pg_advisory_xact_lock(key)).with_for_update(read=True)
+        )
+    if household is None:
+        raise NotFoundException()
+    return household

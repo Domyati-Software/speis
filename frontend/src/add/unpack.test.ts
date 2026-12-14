@@ -871,3 +871,49 @@ describe("fixing what a code added", () => {
     expect(sent).toMatchObject([{ type: "add", food_id: "eggs", units: 12, pack_size: 6 }]);
   });
 });
+
+describe("purchase commands", () => {
+  it("keeps packs whole across command limits and tracks every part for undo", () => {
+    const eggs = { ...milk, id: "eggs", packSize: 10 };
+    const normal = run([{ type: "add_now", food: eggs, units: 100 }]);
+    const staged = run([
+      { type: "stage_basket", items: [{ food: eggs, shoppingItem: listed("Eggs", "eggs", 100) }] },
+      { type: "commit_staged" },
+    ]);
+    for (const { state, send } of [normal, staged]) {
+      expect(send).toMatchObject([
+        { units: 990, pack_size: 10 },
+        { units: 10, pack_size: 10 },
+      ]);
+      expect(state.session[0]?.commands).toEqual(send.map((c) => c.id));
+    }
+  });
+
+  it("retains receipt text and exact unit price when editing an unpacked row", () => {
+    const original = run([{ type: "add_now", food: milk, units: 1 }]).state.session[0];
+    if (!original) throw new Error("nothing added");
+    const entry = {
+      ...original,
+      receiptText: "MILCH",
+      unitPriceCents: 115,
+      shoppingItems: [listed("Vollmilch", null), listed("Frischmilch", null)],
+    };
+    const restored = run([{ type: "re_add", entry }]);
+    expect(restored.send).toMatchObject([
+      { type: "add", receipt_text: "MILCH", unit_price_cents: 115 },
+      { type: "shopping_remove", text: "Vollmilch" },
+      { type: "shopping_remove", text: "Frischmilch" },
+    ]);
+    const result = run([
+      { type: "added", entries: [entry] },
+      { type: "edit_entry", entryId: "cmd-1" },
+      { type: "set_units", units: 2 },
+      { type: "commit" },
+    ]);
+    expect(result.send[0]).toMatchObject({
+      units: 2,
+      receipt_text: "MILCH",
+      unit_price_cents: 115,
+    });
+  });
+});

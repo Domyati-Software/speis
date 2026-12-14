@@ -335,6 +335,7 @@ class StockController(Controller):
             .where(
                 EventRow.household_id == household_id,
                 EventRow.kind == "discard",
+                EventRow.units > 0,
                 EventRow.undone_by.is_(None),
                 EventRow.occurred_at < at(_add_months(shown, 1)),
             )

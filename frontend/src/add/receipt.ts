@@ -16,8 +16,8 @@ import type {
   UnknownHint,
 } from "../ui/model";
 import { namedExactly } from "../ui/model";
+import { commit } from "./commit";
 import {
-  commit,
   type Draft,
   type DraftEdit,
   describedVariant,
@@ -223,7 +223,7 @@ export function receipt(
 }
 
 /**
- * One add for every checked row, and one link for every text whose choice differs from what
+ * Adds for every checked row, and one link for every text whose choice differs from what
  * the server remembers. A text's choice is the food of a checked row or not food; an unchecked
  * suggestion is no choice, so it links nothing.
  */

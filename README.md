@@ -118,6 +118,31 @@ It skips duplicate push runs after merges. If those protections are disabled,
 restore push checks on `main`. The full suite runs daily at 03:17 UTC and can
 also be started from the Actions tab with **Run workflow**.
 
+## Benchmarks
+
+Run these from the repository root. The household task starts a local API on a
+free port, migrates a disposable PostgreSQL database and drops it on exit.
+No running dev app is required.
+
+| Command | Workload |
+| --- | --- |
+| `mise run loadtest:household` | Fixed waves of up to 30 members in one home, including concurrent first inserts, receipts, and reconnecting with 500 offline adds |
+| `mise run loadtest:household -- --quick --household-size 4` | One wave per case for a four-person family, without warmups |
+| `mise run loadtest:household -- --mixed --household-size 30 -u 30 -r 30 -t 30s` | The four existing Locust personas sharing one household, including PDF and photo receipt uploads |
+| `mise run loadtest:client` | Node timings for optimistic updates, JSON encoding, sync, receipt processing, scanner and rendering |
+| `mise run loadtest:assets` | Production build sizes before and after gzip |
+
+Use `--household-size` from 1 to 30. Fixed waves use one Locust coordinator
+with a signed-in HTTP session per member. The mixed profile uses one Locust
+user per member and groups users on each worker. Both validate command
+results. The fixed profile also reads stock back to detect lost additions.
+See the [performance report](docs/review/07_performance.md) for lock
+comparisons, result exports and interpretation.
+
+The original `mise run loadtest` and `mise run loadtest:ui` still target the
+running development API on port 8000 and **write to its database**. They keep
+one household per user by default and accept `--household-size` after `--`.
+
 ## Regenerate the API types
 
 The backend defines the API. After you change a route or a msgspec struct, run:
