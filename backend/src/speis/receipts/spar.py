@@ -17,7 +17,6 @@ from speis.receipts.lines import (
     units,
 )
 
-_HEADER = re.compile(r"SPAR")
 # OCR reads `,` as `.` on some photos. SPAR prints the tax letter after the amount.
 _AMOUNT = r"-?\d{1,7}[,.]\d\d"
 _PRICED = rf"(?P<amount>{_AMOUNT})\s+[A-D]"
@@ -39,22 +38,22 @@ def parse_spar(text: str) -> ParsedReceipt:
             break
     else:
         raise NotAReceipt
-    header = next((i for i, line in enumerate(lines) if _HEADER.fullmatch(line)), None)
+    header = next((i for i, line in enumerate(lines) if line == "SPAR"), None)
 
     items: list[ReceiptLine] = []
     pending: str | None = None
     read = 0
     for line in lines[header + 1 if header is not None else 0 :]:
         counted = _COUNT.fullmatch(line)
-        detail = counted or _WEIGHT.fullmatch(line)
-        item = None if detail else _ITEM.fullmatch(line)
-        if detail and pending:
-            count = units(int(counted["count"])) if counted else 1
+        if detail := counted or _WEIGHT.fullmatch(line):
+            if not pending:
+                continue
             name, amount = pending, detail["amount"]
-        elif item and named(item["name"]):
+            count = units(int(counted["count"])) if counted else 1
+        elif (item := _ITEM.fullmatch(line)) and named(item["name"]):
             name, count, amount = receipt_text(item["name"]), 1, item["amount"]
         else:
-            pending = receipt_text(line) if named(line) and not detail else None
+            pending = receipt_text(line) if named(line) else None
             continue
         pending = None
         amount = amount.replace(".", ",")

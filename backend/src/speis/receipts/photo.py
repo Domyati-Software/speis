@@ -318,17 +318,15 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
 
 def _turn(words: list[Word], middle: float) -> float:
     """How much the slant grows per pixel to the right, as on a photo flattened from a sheet
-    whose top was torn askew: by least squares over wide boxes, weighted by width. It takes
-    three on each side of the middle, and counts only when it leaves at most a third of the
-    spread of their slopes, which are coarse."""
+    whose top was torn askew. A least-squares fit over wide boxes, weighted by width, that
+    needs three on each side of the middle and counts only when it cuts the spread of their
+    slopes to a third."""
     if sum(w.x < middle for w in words) < 3 or sum(w.x >= middle for w in words) < 3:
         return 0.0
     total = sum(w.width for w in words)
     mean_x = sum(w.width * (w.x - middle) for w in words) / total
     mean_slope = sum(w.width * w.slope for w in words) / total
     spread = sum(w.width * (w.x - middle - mean_x) ** 2 for w in words)
-    if not spread:
-        return 0.0
     turn = sum(w.width * (w.x - middle - mean_x) * (w.slope - mean_slope) for w in words) / spread
     left = _deviation([w.slope - turn * (w.x - middle) for w in words])
     return turn if 3 * left <= _deviation([w.slope for w in words]) else 0.0
