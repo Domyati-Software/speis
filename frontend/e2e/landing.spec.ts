@@ -11,7 +11,9 @@ test("homepage menu jumps to the example shopping list on a phone", async ({ pag
   await menu.click();
   await links.getByRole("link", { name: "Einkaufsliste" }).click();
   await expect(links).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Eine Liste für alle." })).toBeInViewport();
+  await expect(
+    page.getByRole("heading", { name: "Eine Einkaufsliste, die euren Vorrat kennt." }),
+  ).toBeInViewport();
 
   const bread = page.getByRole("checkbox", { name: "Sauerteigbrot" });
   await bread.check();

@@ -12,11 +12,13 @@ export function Sheet({
   onClose,
   children,
   tall = false,
+  surface = "canvas",
 }: {
   label: string;
   onClose: () => void;
   children: ReactNode;
   tall?: boolean;
+  surface?: "canvas" | "card";
 }) {
   useOverlay(onClose);
   return (
@@ -26,17 +28,17 @@ export function Sheet({
         aria-label={label}
         tabIndex={-1}
         onClick={onClose}
-        className="absolute inset-0 bg-black/45 motion-safe:animate-[fade-in_150ms_ease-out]"
+        className={`absolute inset-0 motion-safe:animate-[fade-in_150ms_ease-out] ${surface === "card" ? "bg-black/40" : "bg-black/45"}`}
       />
       <section
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={`relative flex w-full max-w-xl flex-col gap-3 rounded-t-[28px] bg-canvas sm:rounded-3xl sm:p-6 px-4 pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] text-ink motion-safe:animate-[toast-in_180ms_ease-out] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}
+        className={`relative flex w-full max-w-xl flex-col gap-3 rounded-t-[28px] px-4 text-ink sm:rounded-3xl sm:p-6 motion-safe:animate-[toast-in_180ms_ease-out] ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
       >
         <span
           aria-hidden="true"
-          className="h-[5px] w-10 self-center rounded-[3px] bg-bar-off sm:hidden"
+          className={`w-10 shrink-0 self-center rounded-full sm:hidden ${surface === "card" ? "h-1 bg-track" : "h-[5px] bg-bar-off"}`}
         />
         {children}
       </section>

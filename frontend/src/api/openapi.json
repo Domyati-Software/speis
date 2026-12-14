@@ -1681,6 +1681,12 @@
                                             "$ref": "#/components/schemas/SetMinQuantity"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/CheckStock"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/AvoidDuplicate"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/LinkBarcode"
                                         },
                                         {
@@ -3779,6 +3785,51 @@
                 ],
                 "title": "AmountMissing"
             },
+            "AvoidDuplicate": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
+                    "units": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 1.0,
+                        "default": 1
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "avoid_duplicate"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "AvoidDuplicate"
+            },
             "CategoryOut": {
                 "properties": {
                     "key": {
@@ -3845,6 +3896,61 @@
                 ],
                 "title": "CategoryOut"
             },
+            "CheckStock": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "edits": {
+                        "items": {
+                            "$ref": "#/components/schemas/LotEdit"
+                        },
+                        "type": "array"
+                    },
+                    "minimum": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/MinimumChange"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "purchase": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Purchase"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "check_stock"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "edits",
+                    "food_id",
+                    "id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "CheckStock"
+            },
             "CommandResult": {
                 "properties": {
                     "id": {
@@ -3874,14 +3980,26 @@
                             "invalid_entry",
                             "event_not_found",
                             "cannot_undo",
+                            "stock_changed",
                             "invalid_barcode",
                             null
+                        ]
+                    },
+                    "saving": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Saving"
+                            },
+                            {
+                                "type": "null"
+                            }
                         ]
                     }
                 },
                 "type": "object",
                 "required": [
                     "id",
+                    "reason",
                     "status"
                 ],
                 "title": "CommandResult"
@@ -4122,6 +4240,8 @@
                             "delete_food",
                             "set_pack_size",
                             "set_min_quantity",
+                            "check_stock",
+                            "avoid_duplicate",
                             "link_barcode",
                             "link_receipt_text",
                             "forget_link",
@@ -4227,6 +4347,12 @@
                             },
                             {
                                 "$ref": "#/components/schemas/SetMinQuantity"
+                            },
+                            {
+                                "$ref": "#/components/schemas/CheckStock"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AvoidDuplicate"
                             },
                             {
                                 "$ref": "#/components/schemas/LinkBarcode"
@@ -4910,7 +5036,8 @@
                         "type": "string",
                         "enum": [
                             "use_up",
-                            "freeze"
+                            "freeze",
+                            "avoid_duplicate"
                         ]
                     },
                     "units": {
@@ -5525,6 +5652,39 @@
                 ],
                 "title": "Lot"
             },
+            "LotEdit": {
+                "properties": {
+                    "lot": {
+                        "$ref": "#/components/schemas/LotKey"
+                    },
+                    "eaten": {
+                        "type": "integer",
+                        "minimum": 0.0,
+                        "default": 0
+                    },
+                    "discarded": {
+                        "type": "integer",
+                        "minimum": 0.0,
+                        "default": 0
+                    },
+                    "gone": {
+                        "type": "integer",
+                        "minimum": 0.0,
+                        "default": 0
+                    },
+                    "increase": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 0.0,
+                        "default": 0
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "lot"
+                ],
+                "title": "LotEdit"
+            },
             "LotKey": {
                 "properties": {
                     "food_id": {
@@ -5751,6 +5911,26 @@
                     "notify_trips"
                 ],
                 "title": "MembershipUpdate"
+            },
+            "MinimumChange": {
+                "properties": {
+                    "previous": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 0.0
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 0.0
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "previous",
+                    "quantity"
+                ],
+                "title": "MinimumChange"
             },
             "Move": {
                 "properties": {
@@ -5993,6 +6173,40 @@
                     "quantity"
                 ],
                 "title": "Product"
+            },
+            "Purchase": {
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": [
+                            "buy",
+                            "skip",
+                            "update"
+                        ]
+                    },
+                    "packs": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 1.0
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "action",
+                    "packs"
+                ],
+                "title": "Purchase"
             },
             "PushKey": {
                 "properties": {
@@ -6320,6 +6534,26 @@
                     "type"
                 ],
                 "title": "SaveRecipe"
+            },
+            "Saving": {
+                "properties": {
+                    "value_cents": {
+                        "type": "integer"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "exact": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "currency",
+                    "exact",
+                    "value_cents"
+                ],
+                "title": "Saving"
             },
             "SetExpiry": {
                 "properties": {

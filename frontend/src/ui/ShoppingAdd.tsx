@@ -2,7 +2,7 @@ import { type FormEvent, type KeyboardEvent, useId, useMemo, useRef, useState } 
 import { useTranslation } from "react-i18next";
 import { variantChips } from "../add/variants";
 import { normalizeVariant, variantFrom } from "../data/apply";
-import { shoppingAddCommand, shoppingTarget } from "../data/commands";
+import { type ShoppingTarget, shoppingAddCommand, shoppingTarget } from "../data/commands";
 import { shoppingId } from "../data/map";
 import { useBarcodeLinks, useCommands, useFoods, useLoadFoods, useStock } from "../data/queries";
 import { Icon } from "./Icon";
@@ -16,6 +16,9 @@ import {
   suggestFoods,
 } from "./model";
 import { Tile, useLanguage, useName } from "./parts";
+import { ShoppingStockSheet } from "./ShoppingStockSheet";
+import { countLabel } from "./StockCard";
+import { matchingStockLots, type ShoppingStockCheck } from "./shoppingStockCheck";
 
 type Option =
   | { kind: "food"; food: FoodChoice; variant: string | null }
@@ -102,6 +105,7 @@ export function ShoppingAdd({
   }, [stock, links]);
   const chipsFor = (food: FoodChoice) =>
     variantChips(usedVariants.get(food.id) ?? [], food.variants);
+  const [check, setCheck] = useState<ShoppingStockCheck | null>(null);
   const [text, setText] = useState("");
   // The highlighted option by its key, so a list that reorders under it never moves the choice.
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -126,10 +130,14 @@ export function ShoppingAdd({
   if (suggestions.length > 0 && !exact) options.push({ kind: "text", text: query });
   const active = options.findIndex((option) => keyOf(option) === activeKey);
   const open = !hidden && options.length > 0;
-  const listed = new Map(
-    items.flatMap((item) =>
-      item.foodId ? [[shoppingId({ food_id: item.foodId, variant: item.variant }), item]] : [],
-    ),
+  const listed = useMemo(
+    () =>
+      new Map(
+        items.flatMap((item) =>
+          item.foodId ? [[shoppingId({ food_id: item.foodId, variant: item.variant }), item]] : [],
+        ),
+      ),
+    [items],
   );
 
   const clear = () => {
@@ -137,13 +145,33 @@ export function ShoppingAdd({
     setActiveKey(null);
     input.current?.focus();
   };
+  const selection = (foodId: string, variant: string | null) => {
+    const item = listed.get(shoppingId({ food_id: foodId, variant }));
+    const lots = stock && (!item || item.checked) ? matchingStockLots(stock, foodId, variant) : [];
+    return { item, lots };
+  };
+  const add = (target: ShoppingTarget, catalog = foods) => {
+    if ("food_id" in target) {
+      const food = catalog?.find((f) => f.id === target.food_id);
+      const variant = target.variant ?? null;
+      const { lots } = selection(target.food_id, variant);
+      if (food && lots.length) {
+        input.current?.blur();
+        setCheck({ food, variant, quantity, lots });
+        return;
+      }
+    }
+    // A cold or offline stock query must never hold a submitted entry outside the outbox.
+    send(shoppingAddCommand(target, quantity));
+  };
+
   const pick = (option: Option) => {
     const target =
       option.kind === "food"
         ? { food_id: option.food.id, ...(option.variant ? { variant: option.variant } : {}) }
         : { text: option.text };
-    send(shoppingAddCommand(target, quantity));
     clear();
+    add(target);
   };
 
   /** What was typed is a food with exactly that name, or else a note. Before the catalog has
@@ -155,7 +183,7 @@ export function ShoppingAdd({
     if (!query) return;
     clear();
     const known = foods ?? (await loadFoods().catch(() => []));
-    send(shoppingAddCommand(shoppingTarget(query, known), quantity));
+    add(shoppingTarget(query, known), known);
   };
 
   const move = (step: number) => {
@@ -219,6 +247,11 @@ export function ShoppingAdd({
           <Icon name="plus" size={24} />
         </button>
       </form>
+      {query && !stock && (
+        <p role="status" className="m-0 px-1 text-xs font-semibold text-ink-2">
+          {t("shopping.stock.direct")}
+        </p>
+      )}
       <div
         id={listId}
         role="listbox"
@@ -228,10 +261,11 @@ export function ShoppingAdd({
       >
         {open &&
           options.map((option, index) => {
-            const item =
+            const { item, lots } =
               option.kind === "food"
-                ? listed.get(shoppingId({ food_id: option.food.id, variant: option.variant }))
-                : undefined;
+                ? selection(option.food.id, option.variant)
+                : { item: undefined, lots: [] };
+            const inStock = lots.reduce((sum, lot) => sum + lot.units, 0);
             const chips =
               option.kind === "food" && option.variant === null
                 ? chipsFor(option.food).slice(0, 4)
@@ -265,7 +299,16 @@ export function ShoppingAdd({
                           <span className="ml-1 text-xs font-semibold text-ink-2">×{quantity}</span>
                         )}
                       </span>
-                      {item && (
+                      {lots[0] && (
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-1 text-xs font-bold ${inStock === 1 ? "bg-brand-soft text-brand-ink" : "bg-amber-fill text-amber-fill-ink"}`}
+                        >
+                          {t("shopping.stock.atHome", {
+                            amount: countLabel(t, { ...lots[0], units: inStock }) ?? inStock,
+                          })}
+                        </span>
+                      )}
+                      {item && !lots.length && (
                         <span className="shrink-0 text-xs font-semibold text-ink-2">
                           {status(item)}
                         </span>
@@ -305,6 +348,13 @@ export function ShoppingAdd({
             );
           })}
       </div>
+      {check && (
+        <ShoppingStockSheet
+          householdId={householdId}
+          check={check}
+          onClose={() => setCheck(null)}
+        />
+      )}
     </div>
   );
 }

@@ -12,7 +12,7 @@ import {
   type StockItem,
   toIsoDate,
 } from "../ui/model";
-import { normalizeVariant } from "./apply";
+import { MAX_UNITS, normalizeVariant } from "./apply";
 import type { Command } from "./speis";
 
 export type AddCommand = Extract<Command, { type: "add" }>;
@@ -37,8 +37,59 @@ export function nowIso(date = new Date()): string {
 
 const stamp = () => ({ id: newId(), occurred_at: nowIso() });
 
-export function takeOutCommand(item: StockItem, how: "eaten" | "discarded", units = 1): Command {
-  return { type: how === "eaten" ? "use_up" : "discard", ...stamp(), lot: item.key, units };
+export type StockCheck = Extract<Command, { type: "check_stock" }>;
+export type Minimum = { foodId: string; quantity: number };
+
+export function minimumChange(
+  command: Command,
+  snapshots?: ReadonlyMap<string, { minimum?: Minimum }>,
+): Minimum | undefined {
+  if (command.type === "undo") return snapshots?.get(command.event_id)?.minimum;
+  if (command.type === "set_min_quantity")
+    return { foodId: command.food_id, quantity: command.min_quantity };
+  if (command.type === "check_stock" && command.minimum)
+    return { foodId: command.food_id, quantity: command.minimum.quantity };
+}
+
+export type LotEdit = StockCheck["edits"][number];
+export type RemovalOutcome = "eaten" | "discarded" | "gone" | { eaten: number };
+
+export function lotEdit(
+  item: StockItem,
+  remaining: number,
+  outcome: RemovalOutcome = "gone",
+): LotEdit {
+  const lot = item.key;
+  if (!Number.isInteger(remaining) || remaining < 0 || remaining > item.units + MAX_UNITS)
+    throw new RangeError("Invalid stock count");
+  const removed = item.units - remaining;
+  if (removed < 0) return { lot, increase: -removed };
+  if (!removed) return { lot };
+  if (typeof outcome === "string") return { lot, [outcome]: removed };
+  if (!Number.isInteger(outcome.eaten) || outcome.eaten < 1 || outcome.eaten >= removed)
+    throw new RangeError("Invalid split");
+  return { lot, eaten: outcome.eaten, discarded: removed - outcome.eaten };
+}
+
+export function checkStockCommand(
+  foodId: string,
+  edits: LotEdit[],
+  purchase?: StockCheck["purchase"],
+  minimum?: StockCheck["minimum"],
+): StockCheck {
+  return { type: "check_stock", ...stamp(), food_id: foodId, edits, purchase, minimum };
+}
+
+export function takeOutCommand(
+  item: StockItem,
+  how: "eaten" | "discarded" | "gone",
+  units = 1,
+): Command {
+  // A merged lot can be larger than one use_up, discard or gone event.
+  if (units > MAX_UNITS)
+    return checkStockCommand(item.foodId, [lotEdit(item, Math.max(0, item.units - units), how)]);
+  const type = { eaten: "use_up", discarded: "discard", gone: "gone" } as const;
+  return { type: type[how], ...stamp(), lot: item.key, units };
 }
 
 /** The freezer date comes from the food's expected shelf life there, so a replay gives the same lot. */
@@ -91,7 +142,7 @@ export function setExpiryCommand(
 
 /** The lot left the kitchen and nobody said how: logged as unknown, never as waste. */
 export function goneCommand(item: StockItem): Command {
-  return { type: "gone", ...stamp(), lot: item.key, units: item.units };
+  return takeOutCommand(item, "gone", item.units);
 }
 
 /** Re-keys the lot, so it merges with a lot of that variety in the same place and date. */
@@ -271,7 +322,10 @@ export function shoppingQuantityCommand(item: ShoppingItem, quantity: number): C
   return { type: "shopping_set_quantity", ...stamp(), ...targetOf(item), quantity };
 }
 
-export function shoppingVariantCommand(item: ShoppingItem, newVariant: string | null): Command {
+export function shoppingVariantCommand(
+  item: Pick<ShoppingItem, "foodId" | "variant">,
+  newVariant: string | null,
+): Command {
   if (!item.foodId) throw new Error("Only food shopping items can have a variant");
   return {
     type: "shopping_set_variant",

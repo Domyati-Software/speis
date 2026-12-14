@@ -53,6 +53,31 @@ async function sentButUnseen() {
 }
 
 describe("sync", () => {
+  it("cancels a queued stock check as one unit while an earlier batch is in flight", async () => {
+    const { sync, batches } = setUp();
+    sync.enqueue(HOUSEHOLD, [{ command: add }]);
+    const check: Command = {
+      type: "check_stock",
+      id: "count",
+      occurred_at: add.occurred_at,
+      food_id: "milk",
+      edits: [
+        {
+          lot: { food_id: "milk", location_id: "fridge", expires_on: null },
+          eaten: 1,
+          discarded: 1,
+        },
+      ],
+      minimum: { previous: 0, quantity: 2 },
+      purchase: { action: "buy", packs: 1 },
+    };
+    sync.enqueue(HOUSEHOLD, [{ command: check }]);
+    sync.undo(HOUSEHOLD, check.id);
+    await sync.settled();
+    expect(batches).toEqual([[add]]);
+    expect(sync.entries()).toEqual([]);
+  });
+
   it("isolates malformed commands without losing valid changes on either side", async () => {
     const { sync, batches } = setUp("bad");
     const log = vi.spyOn(console, "error").mockImplementation(() => {});

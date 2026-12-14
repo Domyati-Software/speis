@@ -25,16 +25,17 @@ from speis.foods.predict import REMEMBERED_SHELF_LIVES
 from speis.stock.apply import Lot, LotKey, merge
 from speis.stock.commands import UNDOABLE, Rejected
 from speis.stock.impact import MAX_RECENT_PRICES, lot_price, set_lot_price
-from speis.stock.storage import (
+from speis.stock.shopping import counted_units, shortfall
+from speis.stock.state import (
     LOT_FIELDS,
     SHOPPING_FIELDS,
     Context,
     ShoppingEntry,
     ShoppingKey,
     StoredState,
-    counted_units,
+)
+from speis.stock.storage import (
     locked_habit,
-    shortfall,
     write_entries,
     write_lots,
 )
@@ -103,8 +104,12 @@ async def _merge_habits(
             select(EventRow.food_id)
             .where(
                 EventRow.household_id == ctx.household_id,
-                EventRow.kind == "set_min_quantity",
                 EventRow.food_id.in_([source.id, target.id]),
+                EventRow.undone_by.is_(None),
+                or_(
+                    EventRow.kind == "set_min_quantity",
+                    EventRow.payload["previous_min_quantity"].as_integer().is_not(None),
+                ),
             )
             .distinct()
         )
@@ -206,7 +211,8 @@ async def _protect_snapshots(
     for event in events:
         snapshot = msgspec.convert(event.payload, StoredState)
         if (
-            any(key.food_id == source or key in lots for key, _ in snapshot.lots)
+            (event.food_id == source and snapshot.previous_min_quantity is not None)
+            or any(key.food_id == source or key in lots for key, _ in snapshot.lots)
             or any(key.food_id == source or key in lots for key, _ in snapshot.prices)
             or any(key.food_id == source or key in shopping for key, _ in snapshot.shopping)
             or any(state and state.food_id == source for _, state in snapshot.links)

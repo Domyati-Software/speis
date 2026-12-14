@@ -1,5 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
-import { signIn } from "./support";
+import { day, foodId, fridge, sendCommands, signIn } from "./support";
+
+function quantity(page: Page, name: string) {
+  return page.getByRole("group", { name: `Wie viele ${name}`, exact: true }).getByRole("status");
+}
 
 async function openShopping(page: Page) {
   await signIn(page);
@@ -7,8 +11,7 @@ async function openShopping(page: Page) {
   return {
     field: page.getByRole("combobox", { name: "Etwas hinzufügen" }),
     suggestions: page.getByRole("listbox", { name: "Vorschläge" }),
-    // An entry's name is its label, then the initial of whoever added it.
-    entry: (label: string) => page.getByRole("checkbox", { name: new RegExp(`^${label}( \\S)?$`) }),
+    entry: (name: string) => page.getByRole("checkbox", { name, exact: true }),
   };
 }
 
@@ -59,7 +62,7 @@ test("the shopping list suggests foods while typing", async ({ page }) => {
     "true",
   );
   await page.getByRole("button", { name: "Zur Liste hinzufügen" }).click();
-  await expect(entry("H-Milch×2")).toBeVisible();
+  await expect(quantity(page, "H-Milch")).toHaveText("2");
   await expect(entry("Milch")).toBeHidden();
   await expect(field).toBeFocused();
 
@@ -74,20 +77,20 @@ test("the shopping list suggests foods while typing", async ({ page }) => {
 });
 
 test("a number in front or behind says how many to buy", async ({ page }) => {
-  const { field, suggestions, entry } = await openShopping(page);
+  const { field, suggestions } = await openShopping(page);
 
   await field.fill("2x zwieb");
   await expect(suggestions.getByRole("option", { name: /^Zwiebeln×2/ })).toBeVisible();
   await suggestions.getByRole("option", { name: /^Zwiebeln/ }).click();
-  await expect(entry("Zwiebeln×2")).toBeVisible();
+  await expect(quantity(page, "Zwiebeln")).toHaveText("2");
 
   await field.fill("Eier 3x");
   await field.press("Enter");
-  await expect(entry("Eier×3")).toBeVisible();
+  await expect(quantity(page, "Eier")).toHaveText("3");
 
   await field.fill("2 Zwiebeln");
   await field.press("Enter");
-  await expect(entry("Zwiebeln×4")).toBeVisible();
+  await expect(quantity(page, "Zwiebeln")).toHaveText("4");
 });
 
 test("a food in the basket goes back on the list with a tap", async ({ page }) => {
@@ -114,6 +117,7 @@ test("a food in the basket goes back on the list with a tap", async ({ page }) =
     name: /Zwiebeln.*Im Korb · zurück auf die Liste/,
   });
   await option.click();
+  await expect(quantity(page, "Zwiebeln")).toHaveText("2");
   await expect(entry("Zwiebeln×2")).not.toBeChecked();
 });
 
@@ -133,4 +137,245 @@ test.describe("on a phone", () => {
     await expect(entry("Eier")).toBeVisible();
     await expect(field).toBeFocused();
   });
+});
+
+async function withCream(page: Page, lots: number[]) {
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Sahne");
+  const location_id = await fridge(page, id);
+  await sendCommands(page, id, [
+    ...lots.map((units, index) => ({
+      type: "add",
+      food_id,
+      location_id,
+      expires_on: day(10 + index),
+      date_kind: "best_before",
+      units,
+      unit_price_cents: 159,
+    })),
+  ]);
+  await page.goto(`/h/${id}/shopping`);
+  const field = page.getByRole("combobox", { name: "Etwas hinzufügen" });
+  await field.fill("Sahne");
+  const count = lots.reduce((total, units) => total + units, 0);
+  const suggestion = page.getByRole("option", { name: `Sahne ${count} zu Hause` });
+  await expect(suggestion).toBeVisible();
+  return { id, field, suggestion, dialog: page.getByRole("dialog") };
+}
+
+test("cancelling leaves the last unit alone, running out restocks once, undo restores it", async ({
+  page,
+}) => {
+  const { field, suggestion, dialog } = await withCream(page, [1]);
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/commands")) sent.push(request.postData() ?? "");
+  });
+  await suggestion.click();
+  await expect(dialog).toBeVisible();
+  if (process.env.E2E_SHOTS)
+    await page.screenshot({ animations: "disabled", path: `${process.env.E2E_SHOTS}/last.png` });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(sent).toHaveLength(0);
+  await field.fill("Sahne");
+  await field.press("Enter");
+  await dialog.getByRole("button", { name: "Ja, ist alle" }).click();
+  await expect(quantity(page, "Sahne")).toHaveText("1");
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(page.getByRole("checkbox", { name: "Sahne" })).toHaveCount(0);
+  await field.fill("Sahne");
+  await expect(suggestion).toBeVisible();
+});
+
+test("setting a minimum tops up once and undo turns it off again", async ({ page }) => {
+  const { field, suggestion, dialog } = await withCream(page, [1]);
+  await suggestion.click();
+  await dialog.getByRole("button", { name: "Eins weniger im Haus" }).click();
+  await dialog.getByRole("button", { name: "Doch nicht, 1 reicht" }).click();
+  await expect(page.getByText(/Geld gespart! Sahne/)).toBeVisible();
+  await field.fill("Sahne");
+  await suggestion.click();
+  const enable = dialog.getByRole("button", { name: /Minimum setzen/ });
+  await enable.click();
+  await dialog.getByRole("button", { name: /mehr kaufen/ }).click();
+  await expect(quantity(page, "Sahne")).toHaveText("1");
+  await field.fill("Sahne");
+  await expect(page.getByRole("option", { name: /Sahne.*Steht drauf/ })).toBeVisible();
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await field.fill("Sahne");
+  await suggestion.click();
+  await expect(enable).toBeVisible();
+});
+
+test("checking dated lots and skipping a purchase updates stock and shows the saving", async ({
+  page,
+}) => {
+  const { id, field, suggestion, dialog } = await withCream(page, [1, 2, 1, 1, 1]);
+  await suggestion.click();
+  const gone = dialog.getByRole("button", { name: "Leer", exact: true });
+  await expect(gone).toHaveCount(3);
+  const remaining = dialog.getByRole("status", { name: "Noch zu Hause" });
+  await expect(remaining).toHaveText("6");
+  if (process.env.E2E_SHOTS)
+    await page.screenshot({ animations: "disabled", path: `${process.env.E2E_SHOTS}/lots.png` });
+  await dialog.getByRole("button", { name: "Einen weiteren Posten anzeigen" }).click();
+  await expect(gone).toHaveCount(4);
+  await dialog.getByRole("button", { name: "Weniger anzeigen" }).click();
+  await gone.first().click();
+  await dialog.getByRole("button", { name: /Weg.*geworfen/ }).click();
+  await expect(remaining).toHaveText("5");
+  await dialog.getByRole("button", { name: "Eins weniger", exact: true }).click();
+  await expect(remaining).toHaveText("4");
+  await expect(dialog.getByText("· 1/2")).toBeVisible();
+  const response = page.waitForResponse((r) => r.url().endsWith("/commands"));
+  await dialog.getByRole("button", { name: /nicht kaufen/ }).click();
+  await expect(page.getByText(/Geld gespart! Sahne/)).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Sahne" })).toHaveCount(0);
+  expect((await response).request().postDataJSON()).toMatchObject([
+    {
+      type: "check_stock",
+      edits: [{ discarded: 1 }, { gone: 1 }, {}, {}],
+      purchase: { action: "skip" },
+    },
+  ]);
+  await expect(page.getByText(/Geld gespart! Sahne.*1,59\s€/)).toBeVisible();
+  if (process.env.E2E_SHOTS)
+    await page.screenshot({ animations: "disabled", path: `${process.env.E2E_SHOTS}/saved.png` });
+  await field.fill("Sahne");
+  await expect(page.getByRole("option", { name: "Sahne 4 zu Hause" })).toBeVisible();
+  await page.goto(`/h/${id}/waste`);
+  await expect(
+    page.getByRole("link", { name: /Sahne.*Doppelkauf vermieden.*1,59\s€.*eBon/ }),
+  ).toBeVisible();
+});
+
+test("skipping a second carton shows savings in Settings even before using any food", async ({
+  page,
+}) => {
+  const { id, suggestion, dialog } = await withCream(page, [1]);
+  await suggestion.click();
+  const saved = page.waitForResponse((r) => r.url().endsWith("/commands"));
+  await dialog.getByRole("button", { name: "Doch nicht, 1 reicht" }).click();
+  await saved;
+  await page.goto(`/h/${id}/settings`);
+  await expect(page.getByText(/Warenwert .*1,59/)).toBeVisible();
+  await page.getByRole("link", { name: "Eure Bilanz & Weggeworfen" }).click();
+  await expect(
+    page.getByRole("img", { name: "0 gegessen, 0 eingefroren, 0 weggeworfen" }),
+  ).toBeVisible();
+});
+
+test("shopping can split three missing items and undo both outcomes and the purchase", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 338, height: 648 });
+  const { id, suggestion, dialog } = await withCream(page, [3, 6]);
+  await suggestion.click();
+  const minus = dialog.getByRole("button", { name: "Eins weniger", exact: true }).nth(1);
+  const split = dialog.getByRole("button", { name: "Aufteilen" });
+  await minus.click();
+  await expect(split).toBeHidden();
+  await expect(dialog.getByRole("button", { name: "Weiß nicht" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await minus.click();
+  await minus.click();
+  await split.click();
+  const eaten = dialog.getByRole("group", { name: "Gegessen" });
+  const discarded = dialog.getByRole("group", { name: /Weg.*geworfen/ });
+  await expect(eaten.getByText("2")).toBeVisible();
+  await expect(discarded.getByText("1")).toBeInViewport();
+  await discarded.getByRole("button", { name: "Eins mehr" }).click();
+  await expect(eaten.getByText("1")).toBeVisible();
+  await eaten.getByRole("button", { name: "Eins mehr" }).click();
+  if (process.env.E2E_SHOTS)
+    await page.screenshot({
+      animations: "disabled",
+      path: `${process.env.E2E_SHOTS}/shopping-split.png`,
+    });
+  const saved = page.waitForResponse((r) => r.url().endsWith("/commands"));
+  await dialog.getByRole("button", { name: "Aktualisieren & auf die Liste" }).click();
+  const lot = { expires_on: day(11) };
+  expect((await saved).request().postDataJSON()).toMatchObject([
+    {
+      type: "check_stock",
+      edits: [{}, { lot, eaten: 2, discarded: 1 }],
+      purchase: { action: "buy", packs: 1 },
+    },
+  ]);
+  const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
+  await expect
+    .poll(stock)
+    .toMatchObject({ lots: [{ units: 3 }, { units: 3 }], shopping: [{ quantity: 1 }] });
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect.poll(stock).toMatchObject({
+    lots: expect.arrayContaining([expect.objectContaining({ ...lot, units: 6 })]),
+    shopping: [],
+  });
+});
+
+test("marking all gone clears even the collapsed lots and buys one replacement", async ({
+  page,
+}) => {
+  const { id, suggestion, dialog } = await withCream(page, [1, 2, 1, 1, 1]);
+  await suggestion.click();
+  await dialog.getByRole("button", { name: "Alle leer" }).click();
+  await expect(dialog.getByRole("status", { name: "Noch zu Hause" })).toHaveText("0");
+  const updated = page.waitForResponse((r) => r.url().endsWith("/commands"));
+  await dialog.getByRole("button", { name: "Aktualisieren & auf die Liste" }).click();
+  await updated;
+  await expect(quantity(page, "Sahne")).toHaveText("1");
+  const stock = await page.request.get(`/api/households/${id}/stock`);
+  expect(await stock.json()).toMatchObject({ lots: [], shopping: [{ quantity: 1 }] });
+});
+
+test("ten varieties keep the header and purchase actions visible while scrolling", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 338, height: 648 });
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Joghurt");
+  const location_id = await fridge(page, id);
+  const flavors = [
+    "Erdbeere",
+    "Natur",
+    "Vanille",
+    "Heidelbeere",
+    "Pfirsich",
+    "Kirsche",
+    "Mango",
+    "Kokos",
+    "Zitrone",
+    "Griechisch",
+  ];
+  await sendCommands(page, id, [
+    ...flavors.map((variant, index) => ({
+      type: "add",
+      food_id,
+      location_id,
+      variant,
+      expires_on: day(index + 1),
+      date_kind: "best_before",
+    })),
+    { type: "open", lot: { food_id, location_id, variant: flavors[0], expires_on: day(1) } },
+  ]);
+  await page.goto(`/h/${id}/shopping`);
+  await page.getByRole("combobox").fill("Joghurt");
+  await page.getByRole("option", { name: "Joghurt 10 zu Hause" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Offen", { exact: true })).toBeVisible();
+  const more = dialog.getByRole("button", { name: "6 weitere Posten anzeigen" });
+  await expect(more).toBeInViewport({ ratio: 1 });
+  if (process.env.E2E_SHOTS)
+    await page.screenshot({ animations: "disabled", path: `${process.env.E2E_SHOTS}/yogurt.png` });
+  await more.click();
+  const last = dialog.getByRole("group", { name: /Griechisch/ });
+  await last.getByRole("button", { name: "Leer" }).click();
+  await expect(dialog.getByRole("status", { name: "Noch zu Hause" })).toHaveText("9");
+  await expect(dialog.getByRole("button", { name: "Alle leer" })).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole("button", { name: /nicht kaufen/ })).toBeInViewport({ ratio: 1 });
+  await dialog.getByRole("button", { name: "Weniger anzeigen" }).click();
+  await expect(more).toBeInViewport({ ratio: 1 });
 });

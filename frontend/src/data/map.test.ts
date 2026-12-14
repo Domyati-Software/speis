@@ -17,6 +17,7 @@ import {
   toStockItems,
   withPendingLinks,
 } from "./map";
+import { snapshot } from "./optimistic";
 import type { Alias, ApiCatalog, ApiEvent, ApiFood, ApiHousehold, ReceiptLink } from "./speis";
 
 const ANNA = "00000000-0000-4000-8000-00000000000a";
@@ -171,6 +172,27 @@ describe("toFoods", () => {
       packSize: 4,
     });
     expect(pending.find((f) => f.id === "milk")?.minQuantity).toBe(4);
+  });
+
+  it("shows the previous minimum while an undo is waiting to sync", () => {
+    const occurred_at = "2026-12-04T18:00:00+01:00";
+    const saved = snapshot(
+      { lots: [], shopping: [], trips: [] },
+      {
+        type: "set_min_quantity",
+        id: "s",
+        occurred_at,
+        food_id: "milk",
+        min_quantity: 1,
+      },
+      new Map([["milk", { minQuantity: 0 }]]),
+    );
+    const foods = toFoods(
+      catalog,
+      [{ type: "undo", id: "u", event_id: "s", occurred_at }],
+      new Map([["s", saved]]),
+    );
+    expect(foods.find((f) => f.id === "milk")?.minQuantity).toBe(0);
   });
 
   it("keeps the tile letters the catalog gives, so look-alike names stay apart", () => {

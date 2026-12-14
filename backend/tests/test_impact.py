@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -288,3 +289,61 @@ async def test_mixed_receipt_prices_are_estimated(anna: Home) -> None:
     report = (await anna.client.get(f"/api/households/{anna.id}/impact?month=2026-12-01")).json()
     assert report["estimated_count"] == 2
     assert report["entries"] == []
+
+
+async def test_avoided_packs_count_as_savings_without_changing_stock_or_usage(anna: Home) -> None:
+    now = datetime.now().astimezone()
+    await anna.send(
+        at(now, anna.add(EGGS, units=10, pack_size=10, variant="Bio", unit_price_cents=349))
+    )
+    before = await anna.stock()
+    skip = at(now, command("avoid_duplicate", food_id=EGGS, variant=" Bio ", units=2))
+    await anna.send(skip, at(now, command("avoid_duplicate", food_id=EGGS, variant="Bio")))
+    assert await anna.stock() == before
+
+    url = f"/api/households/{anna.id}"
+    report = (await anna.client.get(f"{url}/impact")).json()
+    stats = (await anna.client.get(f"{url}/stats")).json()
+    assert report["rescued_items"] == report["exact_count"] == 2
+    assert report["rescued_cents"] == report["months"][-1]["saved_cents"] == 698
+    assert stats["rescued_cents_this_month"] == 698
+    assert report["tally"] == stats["this_month"] == {"eaten": 0, "frozen": 0, "thrown_away": 0}
+    [save] = report["biggest_saves"]
+    assert save["id"] == skip["id"]
+    assert (save["kind"], save["variant"], save["units"]) == ("avoid_duplicate", "Bio", 2)
+
+    await anna.send(at(now, command("undo", event_id=skip["id"])))
+    report = (await anna.client.get(f"{url}/impact")).json()
+    assert report["rescued_cents"] == report["months"][-1]["saved_cents"] == 0
+    assert report["biggest_saves"] == []
+    await anna.send(at(now, command("avoid_duplicate", food_id=EGGS, variant="Bio")))
+    stats = (await anna.client.get(f"{url}/stats")).json()
+    assert stats["rescued_cents_this_month"] == 349
+
+
+async def test_skipped_purchases_deduplicate_by_household_day_food_and_variant(anna: Home) -> None:
+    await anna.send(anna.add(MILK, variant="Bio"), anna.add(CREAM))
+    # Midnight in Berlin falls between the first two events, both on Dec 4 in UTC.
+    await anna.send(
+        command("avoid_duplicate", food_id=MILK, occurred_at="2026-12-04T22:59:00Z"),
+        command("avoid_duplicate", food_id=MILK, occurred_at="2026-12-04T23:01:00Z"),
+        command("avoid_duplicate", food_id=MILK, occurred_at="2026-12-05T07:00:00Z"),
+        command("avoid_duplicate", food_id=MILK, variant="Bio"),
+        command("avoid_duplicate", food_id=CREAM),
+    )
+
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact?month=2026-12-01")).json()
+    assert report["rescued_items"] == report["estimated_count"] == 4
+    assert report["rescued_cents"] == 3 * 115 + 119
+
+
+async def test_concurrent_skips_only_save_once(anna: Home) -> None:
+    await anna.send(anna.add(MILK, variant="Bio"))
+    await asyncio.gather(
+        anna.send(command("avoid_duplicate", food_id=MILK, variant="Bio")),
+        anna.send(command("avoid_duplicate", food_id=MILK, variant="bio")),
+    )
+
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact?month=2026-12-01")).json()
+    assert report["rescued_items"] == 1
+    assert report["rescued_cents"] == 115

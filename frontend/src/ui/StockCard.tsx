@@ -100,7 +100,7 @@ export function useStockAction(householdId: string) {
     const command = commandFor(action, item, freezer, today, units);
     if (!command) return;
     const named = lotName(item, item.variant);
-    const label = item.counted && units > 1 ? `${named} ×${units}` : named;
+    const label = units > 1 ? `${named} ×${units}` : named;
     const done = t(`actions.done.${action}`, { name: label });
     const food = foods?.find((f) => f.id === item.foodId);
     // The opened unit goes first, so what stays of this lot is sealed.

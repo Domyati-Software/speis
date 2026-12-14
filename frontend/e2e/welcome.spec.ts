@@ -15,7 +15,7 @@ test("someone new names their household and picks when the reminder comes", asyn
   await name.fill("WG Küche");
   await page.getByRole("button", { name: "Haushalt erstellen" }).click();
 
-  await expect(page.getByRole("img", { name: "Schritt 2 von 5" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Schritt 2 von 6" })).toBeVisible();
   for (const title of [
     "Ein Foto. Der ganze Einkauf drin.",
     "Oder ganz ohne Kamera.",
@@ -25,8 +25,17 @@ test("someone new names their household and picks when the reminder comes", asyn
     await page.getByRole("button", { name: "Weiter" }).click();
   }
 
+  await expect(page.getByRole("img", { name: "Schritt 5 von 6" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Einkaufen mit Blick in den Vorrat" }),
+  ).toBeVisible();
+  await expect(page.getByText("Aufgebraucht? Ein Tipp genügt.")).toBeVisible();
+  await expect(page.getByText(/So sparst du bei jedem Einkauf bares Geld/)).toBeVisible();
+  await expect(page.getByText("Grundvorrat automatisch auffüllen")).toBeVisible();
+  await page.getByRole("button", { name: "Weiter" }).click();
+
   await expect(page.getByRole("heading", { name: "Ein Hinweis am Tag, nie mehr" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Schritt 5 von 5" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Schritt 6 von 6" })).toBeVisible();
   await page.getByRole("button", { name: "17:00" }).click();
   await expect(page.getByRole("img", { name: "Beispiel-Mitteilung" })).toContainText("17:00");
   await page.getByRole("button", { name: "Mitteilungen erlauben" }).click();
@@ -59,16 +68,16 @@ test("on an iPhone, someone joins with a code and is shown the Home Screen steps
       "Diese Einladung ist abgelaufen oder wurde schon benutzt. Frag nach einem neuen Code.",
     ),
   ).toBeVisible();
-  await guest.goBack();
+  await guest.getByRole("link", { name: "Zur App" }).click();
   await guest.getByLabel("Mit Einladungscode beitreten").fill(code.toLowerCase());
   await guest.getByRole("button", { name: "Beitreten" }).click();
   await expect(guest).toHaveURL(`/invite/${code.toLowerCase()}`);
+  await expect(guest.getByText("Einladung in den Haushalt")).toBeVisible();
   await guest.getByRole("button", { name: "Beitreten" }).click();
-
-  await expect(guest.getByRole("img", { name: "Schritt 1 von 5" })).toBeVisible();
+  await expect(guest.getByRole("img", { name: "Schritt 1 von 6" })).toBeVisible();
   await guest.getByRole("button", { name: "Tour überspringen" }).click();
   await expect(guest.getByRole("heading", { name: "Speis auf den Home-Bildschirm" })).toBeVisible();
-  await expect(guest.getByRole("img", { name: "Schritt 4 von 5" })).toBeVisible();
+  await expect(guest.getByRole("img", { name: "Schritt 5 von 6" })).toBeVisible();
   await guest.getByRole("button", { name: "Später, im Browser weiter" }).click();
   await guest.getByRole("button", { name: "Nicht jetzt" }).click();
 
@@ -80,4 +89,20 @@ test("on an iPhone, someone joins with a code and is shown the Home Screen steps
   await guest.goto("/");
   await expect(guest).toHaveURL(`/h/${householdId}`);
   await phone.close();
+});
+
+test("the public shopping example shows how an extra carton saves a purchase", async ({ page }) => {
+  await page.goto("/#shopping");
+  await expect(
+    page.getByRole("heading", { name: "Eine Einkaufsliste, die euren Vorrat kennt." }),
+  ).toBeVisible();
+  await expect(page.getByText("Noch 1 Hafermilch im Vorrat")).toBeVisible();
+  await expect(page.getByText("Nicht gekauft · ~1,79 € gespart")).toBeVisible();
+
+  await page.goto("/en/#shopping");
+  await expect(
+    page.getByRole("heading", { name: "A shopping list that knows your home." }),
+  ).toBeVisible();
+  await expect(page.getByText("1 carton of oat milk in the pantry")).toBeVisible();
+  await expect(page.getByText("Skipped · You saved ~€1.79")).toBeVisible();
 });

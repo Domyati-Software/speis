@@ -73,11 +73,20 @@ export async function fridge(page: Page, householdId: string): Promise<string> {
   }, householdId);
 }
 
-/** Drags a card on Eat soon far enough to reveal its actions by default. */
-export async function swipeLeft(page: Page, name: string, distance = 280) {
-  const card = page.getByRole("link", { name: new RegExp(`^${name} `) }).first();
+/** Keep a card clear of the fixed bottom navigation for pointer gestures. */
+export async function centerCard(card: Locator) {
+  await card.evaluate((element) =>
+    element.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
   const box = await card.boundingBox();
   if (!box) throw new Error("card not visible");
+  return box;
+}
+
+/** Drags a card on Eat soon far enough to reveal its actions by default. */
+export async function swipeLeft(page: Page, name: string, distance = 280) {
+  const card = page.getByRole("link").filter({ has: page.getByText(name, { exact: true }) });
+  const box = await centerCard(card);
   const x = box.x + box.width - 20;
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);
@@ -119,6 +128,12 @@ export function textPdf(...lines: string[]): Buffer {
 export async function openAdd(page: Page) {
   await signIn(page);
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+}
+
+/** New households see setup progress at home. Inventory shows every unpacked item. */
+export async function finishAndOpenInventory(page: Page) {
+  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
 }
 
 /** Picks the JPEG photos from the gallery in the receipt scanner. */

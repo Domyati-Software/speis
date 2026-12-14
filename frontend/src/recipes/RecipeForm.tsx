@@ -7,8 +7,8 @@ import { useCommands, useFoodMap, useFoods, useHousehold } from "../data/queries
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, namedExactly } from "../ui/model";
 import { useLanguage, useName } from "../ui/parts";
+import { Stepper } from "../ui/Stepper";
 import { useToast } from "../ui/toast";
-import { Stepper } from "./CookSheet";
 import {
   deleteRecipeCommand,
   type Ingredient,
@@ -148,7 +148,7 @@ export function RecipeForm({
                 onChange={(servings) => change({ servings })}
                 fewer={t("recipes.cook.fewer")}
                 more={t("recipes.cook.more")}
-                compact
+                size="compact"
               />
             </span>
           </div>

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
-import { Stepper } from "../recipes/CookSheet";
 import { Icon } from "./Icon";
 import {
   addDays,
@@ -14,6 +13,7 @@ import {
   monthGrid,
 } from "./model";
 import { Choice, PrimaryButton, Segmented, useLanguage, useToday } from "./parts";
+import { Stepper } from "./Stepper";
 
 type Step = "plus2" | "week" | "month";
 const NO_TAPS: Record<Step, number> = { plus2: 0, week: 0, month: 0 };

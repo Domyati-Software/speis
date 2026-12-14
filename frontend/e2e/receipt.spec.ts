@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, type Request, test } from "@playwright/test";
-import { openAdd, openGallery, receiptPdf, textPdf } from "./support";
+import { finishAndOpenInventory, openAdd, openGallery, receiptPdf, textPdf } from "./support";
 
 /** A redacted photo of a paper Aldi receipt with 35 lines, two of them printed twice. */
 const ALDI_PHOTO = readFileSync(
@@ -58,8 +58,8 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
     scanned.getByRole("button", { name: /^H-Milch · H-MILCH MINUS L ×2 ~ / }),
   ).toBeVisible();
   await expect(scanned.getByRole("button", { name: /^Sahne · SCHLAGSAHNE ~ / })).toBeVisible();
-  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
-  await expect(page.getByRole("link", { name: /^H-Milch/ })).toBeVisible();
+  await finishAndOpenInventory(page);
+  await expect(page.getByRole("link", { name: /^×2 H-Milch · H-MILCH MINUS L/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Sahne/ })).toBeVisible();
 });
 
@@ -168,8 +168,8 @@ test("a row's form changes that line, and an unchecked line stays out", async ({
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
 
   await expect(page.getByRole("button", { name: "2 hinzugefügt" })).toBeVisible();
-  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
-  await expect(page.getByRole("link", { name: /^H-Milch/ })).toBeVisible();
+  await finishAndOpenInventory(page);
+  await expect(page.getByRole("link", { name: /^×2 H-Milch · H-MILCH MINUS L/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Sahne/ })).toBeHidden();
 });
 

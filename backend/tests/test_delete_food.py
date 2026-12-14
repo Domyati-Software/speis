@@ -164,6 +164,41 @@ async def test_explicit_catalog_minimum_wins_even_if_equal_to_default(anna: Home
     assert [(e["food_id"], e["quantity"]) for e in await anna.shopping()] == [(MILK, 1)]
 
 
+async def test_migration_preserves_minimum_set_during_stock_check(anna: Home) -> None:
+    source = await custom(anna)
+    check = command(
+        "check_stock",
+        food_id=source,
+        edits=[{"lot": anna.key(source)}],
+        minimum={"previous": 1, "quantity": 5},
+    )
+    results = await anna.send(
+        anna.add(MILK, units=2),
+        anna.add(source),
+        check,
+        command("delete_food", food_id=source, replacement_id=MILK),
+    )
+    assert all(result["status"] == "applied" for result in results)
+    assert (await foods(anna))[MILK]["min_quantity"] == 5
+    assert [(e["food_id"], e["quantity"]) for e in await anna.shopping()] == [(MILK, 2)]
+    [undo] = await anna.send(command("undo", event_id=check["id"]))
+    assert undo["reason"] == "cannot_undo"
+
+
+async def test_old_minimum_undo_cannot_change_the_catalog_minimum(anna: Home) -> None:
+    source = await custom(anna)
+    minimum = command("set_min_quantity", food_id=source, min_quantity=2)
+    results = await anna.send(
+        anna.add(source, units=4),
+        command("set_min_quantity", food_id=MILK, min_quantity=3),
+        minimum,
+        command("delete_food", food_id=source, replacement_id=MILK),
+        command("undo", event_id=minimum["id"]),
+    )
+    assert results[-1]["reason"] == "cannot_undo"
+    assert (await foods(anna))[MILK]["min_quantity"] == 3
+
+
 @pytest.mark.parametrize(
     "action", ["shopping_add", "shopping_set_quantity", "shopping_claim", "shopping_check"]
 )

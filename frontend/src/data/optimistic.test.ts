@@ -47,6 +47,37 @@ const add: Command = {
 const eat: Command = { type: "use_up", id: "c-eat", occurred_at: at, lot: key, units: 1 };
 
 describe("applyCommand", () => {
+  it("projects each check with the minimum in force at that point in the outbox", () => {
+    const home = { lots: [{ ...lot, units: 2 }], shopping: [], trips: [] };
+    const check: Command = {
+      type: "check_stock",
+      id: "count",
+      occurred_at: at,
+      food_id: "milk",
+      edits: [{ lot: key, gone: 1 }],
+    };
+    const raise: Command = {
+      ...check,
+      id: "raise",
+      edits: [{ lot: key }],
+      minimum: { previous: 1, quantity: 4 },
+      purchase: { action: "skip", packs: 1 },
+    };
+    expect(applyAll(home, [check, raise], context()).shopping).toEqual([]);
+    expect(applyAll(home, [raise, check], context()).shopping).toMatchObject([{ quantity: 3 }]);
+  });
+
+  it("counts a skipped purchase without changing stock or the list", () => {
+    const home = { lots: [lot], shopping: [], trips: [] };
+    const skip: Command = {
+      type: "avoid_duplicate",
+      id: "c-skip",
+      occurred_at: at,
+      food_id: "milk",
+    };
+    expect(applyCommand(home, skip, context())).toBe(home);
+  });
+
   it("puts the last unit on the shopping list, and nothing with no minimum, like the server", () => {
     const after = applyCommand({ lots: [lot], shopping: [], trips: [] }, eat, context());
     expect(after.lots).toEqual([]);

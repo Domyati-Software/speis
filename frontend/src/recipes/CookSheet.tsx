@@ -5,6 +5,7 @@ import { useCommands, useFoods, useHousehold } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { durationLabel, relativeDay, shortNames } from "../ui/model";
 import { Tile, useLanguage, useToday } from "../ui/parts";
+import { Stepper } from "../ui/Stepper";
 import { useToast } from "../ui/toast";
 import {
   type CookChoice,
@@ -218,53 +219,5 @@ function ChoiceRow({
         ))}
       </fieldset>
     </div>
-  );
-}
-
-export function Stepper({
-  value,
-  onChange,
-  fewer,
-  more,
-  min = 1,
-  max = 99,
-  compact = false,
-}: {
-  value: number;
-  onChange: (value: number) => void;
-  fewer: string;
-  more: string;
-  min?: number;
-  max?: number;
-  compact?: boolean;
-}) {
-  const step = `pressable flex items-center justify-center text-brand-ink disabled:opacity-40 ${compact ? "h-10 w-9" : "size-10 rounded-full border-[1.5px] border-line bg-card"}`;
-  return (
-    <span className={`flex items-center ${compact ? "gap-1" : "gap-3"}`}>
-      <button
-        type="button"
-        aria-label={fewer}
-        disabled={value <= min}
-        onClick={() => onChange(Math.max(min, value - 1))}
-        className={step}
-      >
-        <Icon name="minus" size={18} />
-      </button>
-      <span
-        aria-live="polite"
-        className={`text-center font-extrabold ${compact ? "w-5 text-lg" : "w-7 text-xl"}`}
-      >
-        {value}
-      </span>
-      <button
-        type="button"
-        aria-label={more}
-        disabled={value >= max}
-        onClick={() => onChange(Math.min(max, value + 1))}
-        className={step}
-      >
-        <Icon name="plus" size={18} />
-      </button>
-    </span>
   );
 }

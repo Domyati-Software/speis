@@ -21,8 +21,9 @@ test("the last milk going nearly empty puts it on the list, and undo takes it of
   await expect(page.getByText("Milch: jetzt fast leer")).toBeVisible();
 
   await page.getByRole("link", { name: "Zurück zu Bald essen" }).click();
+  await expect(page).toHaveURL(`/h/${householdId}`);
   await page.getByRole("link", { name: "Einkaufen" }).click();
-  const listed = page.getByRole("checkbox", { name: "Milch von selbst" });
+  const listed = page.getByRole("checkbox", { name: "Milch von selbst hinzugefügt", exact: true });
   await expect(listed).toBeVisible();
 
   await page.getByRole("button", { name: "Rückgängig" }).click();

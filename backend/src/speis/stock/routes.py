@@ -2,7 +2,7 @@ import hashlib
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from statistics import median_low
-from typing import Annotated, Any, Literal, cast
+from typing import Annotated, Any, Literal, cast, get_args
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -18,10 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import EventImpact, EventRow, Household, LotRow, ShoppingEntryRow, User
 from speis.stock.apply import Discard, Freeze, Lot, UseUp
-from speis.stock.commands import Command, CommandKind, CommandResult
+from speis.stock.commands import AvoidDuplicate, Command, CommandKind, CommandResult
 from speis.stock.impact import RESCUE_WINDOW_DAYS, household_locale_settings
 from speis.stock.service import run_commands
-from speis.stock.storage import (
+from speis.stock.state import (
     LOT_FIELDS,
     SHOPPING_FIELDS,
     ShoppingEntry,
@@ -120,11 +120,15 @@ class ImpactMonth(Struct):
     wasted_cents: int
 
 
+SaveKind = Literal["use_up", "freeze", "avoid_duplicate"]
+SAVE_KINDS = get_args(SaveKind)
+
+
 class ImpactSave(Struct):
     id: UUID
     food_id: UUID | None
     variant: str | None
-    kind: Literal["use_up", "freeze"]
+    kind: SaveKind
     units: int
     value_cents: int
     exact: bool
@@ -424,7 +428,7 @@ class StockController(Controller):
             .where(
                 EventRow.household_id == household_id,
                 EventRow.undone_by.is_(None),
-                EventRow.kind.in_(("use_up", "freeze", "discard")),
+                EventRow.kind.in_((*SAVE_KINDS, "discard")),
                 EventRow.occurred_at >= at(trend_months[0]),
                 EventRow.occurred_at < at(range_end),
             )
@@ -464,7 +468,7 @@ class StockController(Controller):
                 .where(
                     EventRow.household_id == household_id,
                     EventRow.undone_by.is_(None),
-                    EventRow.kind.in_(("use_up", "freeze", "discard")),
+                    EventRow.kind.in_((*SAVE_KINDS, "discard")),
                     EventRow.units > 0,
                     EventRow.occurred_at >= at(range_start),
                     EventRow.occurred_at < at(range_end),
@@ -513,21 +517,24 @@ class StockController(Controller):
                         exact=is_exact,
                     )
                 )
-            elif is_rescued and row.kind in ("use_up", "freeze"):
+            elif is_rescued and row.kind in SAVE_KINDS:
                 rescued_cents += val_cents
                 rescued_items += row.units
                 if is_exact:
                     exact_count += row.units
                 else:
                     estimated_count += row.units
-                cmd_type = UseUp if row.kind == "use_up" else Freeze
-                variant = msgspec.convert(row.payload["command"], cmd_type).lot.variant
+                if row.kind == "avoid_duplicate":
+                    variant = msgspec.convert(row.payload["command"], AvoidDuplicate).variant
+                else:
+                    cmd_type = UseUp if row.kind == "use_up" else Freeze
+                    variant = msgspec.convert(row.payload["command"], cmd_type).lot.variant
                 saves.append(
                     ImpactSave(
                         id=row.id,
                         food_id=row.food_id,
                         variant=variant,
-                        kind=cast(Literal["use_up", "freeze"], row.kind),
+                        kind=cast(SaveKind, row.kind),
                         units=row.units,
                         value_cents=val_cents,
                         exact=is_exact,
@@ -627,7 +634,7 @@ class StockController(Controller):
                     .where(
                         EventRow.household_id == household_id,
                         EventRow.undone_by.is_(None),
-                        EventRow.kind.in_(("use_up", "freeze")),
+                        EventRow.kind.in_(SAVE_KINDS),
                         EventImpact.rescued.is_(True),
                         EventRow.occurred_at >= start,
                         EventRow.occurred_at < end,

@@ -317,7 +317,7 @@ class LotPrice(Base):
 
 
 class EventImpact(Base):
-    """Write-time immutable money & environmental impact snapshot for use_up/freeze/discard."""
+    """Value saved or wasted at the time of a stock change or a skipped purchase."""
 
     __tablename__ = "event_impacts"
     __table_args__ = (

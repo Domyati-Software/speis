@@ -173,6 +173,13 @@ function Shopping() {
           </ul>
           <small id="shopping-demo">{t("landing.shopping.demo")}</small>
         </div>
+        <div className="shopping-aware-note">
+          <Icon name="fridgeCheck" size={24} className="shrink-0" />
+          <div>
+            <strong>{t("landing.shopping.mockAtHome")}</strong>
+            <span>{t("landing.shopping.mockSaved")}</span>
+          </div>
+        </div>
       </div>
     </section>
   );

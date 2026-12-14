@@ -20,6 +20,7 @@ from speis.stock.apply import (
     Discard,
     Freeze,
     Gone,
+    LotKey,
     Move,
     Open,
     SetExpiry,
@@ -97,6 +98,52 @@ class SetMinQuantity(Struct, tag="set_min_quantity", kw_only=True):
     occurred_at: datetime
     food_id: UUID
     min_quantity: Annotated[int, Meta(ge=0, le=MAX_UNITS)]
+
+
+class LotEdit(Struct, kw_only=True):
+    """Counts removed from a lot, or a correction upwards. Zero confirms the lot."""
+
+    lot: LotKey
+    eaten: Annotated[int, Meta(ge=0)] = 0
+    discarded: Annotated[int, Meta(ge=0)] = 0
+    gone: Annotated[int, Meta(ge=0)] = 0
+    increase: Annotated[int, Meta(ge=0, le=MAX_UNITS)] = 0
+
+    @property
+    def removed(self) -> int:
+        return self.eaten + self.discarded + self.gone
+
+
+class MinimumChange(Struct):
+    previous: Annotated[int, Meta(ge=0, le=MAX_UNITS)]
+    quantity: Annotated[int, Meta(ge=0, le=MAX_UNITS)]
+
+
+class Purchase(NormalizesVariant, Struct, kw_only=True):
+    action: Literal["buy", "skip", "update"]
+    packs: Units
+    variant: Variant | None = None
+
+
+class CheckStock(Struct, tag="check_stock", kw_only=True):
+    """One undoable count. Without a shopping decision, ordinary restock rules apply."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    edits: list[LotEdit]
+    minimum: MinimumChange | None = None
+    purchase: Purchase | None = None
+
+
+class AvoidDuplicate(NormalizesVariant, Struct, tag="avoid_duplicate", kw_only=True):
+    """Packs the household decided not to buy because it still had this food."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    variant: Variant | None = None
+    units: Units = 1
 
 
 class ShoppingAdd(NormalizesVariant, Struct, tag="shopping_add", kw_only=True):
@@ -234,6 +281,8 @@ Command = (
     | DeleteFood
     | SetPackSize
     | SetMinQuantity
+    | CheckStock
+    | AvoidDuplicate
     | LinkBarcode
     | LinkReceiptText
     | ForgetLink
@@ -275,6 +324,8 @@ CommandKind = Literal[
     "delete_food",
     "set_pack_size",
     "set_min_quantity",
+    "check_stock",
+    "avoid_duplicate",
     "link_barcode",
     "link_receipt_text",
     "forget_link",
@@ -299,6 +350,7 @@ RejectReason = Literal[
     "invalid_entry",
     "event_not_found",
     "cannot_undo",
+    "stock_changed",
     "invalid_barcode",
 ]
 
@@ -323,6 +375,9 @@ UNDOABLE: frozenset[str] = frozenset(
         "set_variant",
         "set_food",
         "forget_link",
+        "set_min_quantity",
+        "check_stock",
+        "avoid_duplicate",
         "shopping_add",
         "shopping_check",
         "shopping_set_quantity",
@@ -332,7 +387,14 @@ UNDOABLE: frozenset[str] = frozenset(
 )
 
 
-class CommandResult(Struct):
+class Saving(Struct):
+    value_cents: int
+    currency: str
+    exact: bool
+
+
+class CommandResult(Struct, omit_defaults=True):
     id: UUID
     status: Literal["applied", "duplicate", "rejected"]
-    reason: RejectReason | None = None
+    reason: RejectReason | None
+    saving: Saving | None = None

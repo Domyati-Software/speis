@@ -1,0 +1,206 @@
+import { expect, test } from "@playwright/test";
+import { day, foodId, fridge, sendCommands, signIn } from "./support";
+
+test("adding several onions increases only the selected batch and can be undone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 338, height: 648 });
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Zwiebeln");
+  const lot = {
+    food_id,
+    location_id: await fridge(page, id),
+    expires_on: day(25),
+    date_kind: "best_before",
+    estimated: true,
+  };
+  await sendCommands(page, id, [
+    { type: "add", ...lot, variant: "rot", units: 2 },
+    { type: "add", ...lot, variant: "weiß", units: 1 },
+  ]);
+  await page.goto(`/h/${id}/food/${food_id}`);
+  const red = page.getByRole("article").filter({ hasText: "rot" });
+  const adjust = red.getByRole("button", { name: /Menge von/ });
+  const dialog = page.getByRole("dialog", { name: "Menge ändern" });
+  if (process.env.E2E_SHOTS) {
+    await adjust.scrollIntoViewIfNeeded();
+    await red.screenshot({
+      animations: "disabled",
+      path: `${process.env.E2E_SHOTS}/onion-batch.png`,
+    });
+  }
+  await adjust.click();
+  await dialog.getByRole("button", { name: "Eins mehr" }).click();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(red.getByText("×2")).toBeVisible();
+
+  await adjust.click();
+  await dialog.getByRole("button", { name: "Eins mehr" }).click();
+  await dialog.getByRole("button", { name: "Eins mehr" }).click();
+  await dialog.getByRole("button", { name: "Eins mehr" }).click();
+  await expect(dialog.getByText("2 → 5")).toBeVisible();
+  if (process.env.E2E_SHOTS)
+    await page.screenshot({ animations: "disabled", path: `${process.env.E2E_SHOTS}/onions.png` });
+
+  const saved = page.waitForResponse((response) => response.url().endsWith("/commands"));
+  await dialog.getByRole("button", { name: "3 hinzufügen" }).click();
+  await expect(red.getByText("×5")).toBeVisible();
+  await expect(page.getByText("6 im Haus")).toBeVisible();
+  await saved;
+  const stock = await page.request.get(`/api/households/${id}/stock`);
+  const { lots } = await stock.json();
+  expect(lots).toHaveLength(2);
+  expect(lots).toContainEqual(expect.objectContaining({ ...lot, variant: "rot", units: 5 }));
+  expect(lots).toContainEqual(expect.objectContaining({ ...lot, variant: "weiß", units: 1 }));
+
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(red.getByText("×2")).toBeVisible();
+  await expect(page.getByText("3 im Haus")).toBeVisible();
+});
+
+test("adding two eggs increases the count by pieces", async ({ page }) => {
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Eier");
+  await sendCommands(page, id, [
+    {
+      type: "add",
+      food_id,
+      location_id: await fridge(page, id),
+      expires_on: day(7),
+      date_kind: "best_before",
+      units: 6,
+      pack_size: 6,
+    },
+    { type: "shopping_add", food_id, quantity: 1 },
+  ]);
+  await page.goto(`/h/${id}/food/${food_id}`);
+  await page.getByRole("button", { name: /Menge von/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Menge ändern" });
+  await dialog.getByRole("button", { name: "Eins mehr" }).click();
+  await dialog.getByRole("button", { name: "Eins mehr" }).click();
+  const saved = page.waitForResponse((r) => r.url().endsWith("/commands"));
+  await dialog.getByRole("button", { name: "2 Stück hinzufügen" }).click();
+  await saved;
+  const stock = await page.request.get(`/api/households/${id}/stock`);
+  expect(await stock.json()).toMatchObject({ lots: [{ units: 8 }], shopping: [{ quantity: 1 }] });
+  await expect(page.getByRole("article").getByText("8 Stück")).toBeVisible();
+  const undo = page.waitForResponse((r) => r.url().endsWith("/commands"));
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await undo;
+  const catalog = await (await page.request.get(`/api/households/${id}/foods`)).json();
+  expect(catalog.foods.find((food: { id: string }) => food.id === food_id).add_count).toBe(1);
+  const restored = await page.request.get(`/api/households/${id}/stock`);
+  expect(await restored.json()).toMatchObject({
+    lots: [{ units: 6 }],
+    shopping: [{ quantity: 1 }],
+  });
+});
+
+for (const [type, reason, initial] of [
+  ["use_up", "Gegessen", 6],
+  ["discard", /Weg.*geworfen/, 2],
+  ["gone", "Weiß nicht", 3],
+] as const) {
+  test(`decreasing stock asks before recording two units as ${type}`, async ({ page }) => {
+    await page.setViewportSize({ width: 338, height: 648 });
+    const id = await signIn(page);
+    const food_id = await foodId(page, id, type === "use_up" ? "Eier" : "Zwiebeln");
+    const lot = {
+      food_id,
+      location_id: await fridge(page, id),
+      expires_on: day(7),
+      variant: "Bio",
+    };
+    await sendCommands(page, id, [
+      { type: "add", ...lot, date_kind: "best_before", units: initial },
+    ]);
+    await page.goto(`/h/${id}/food/${food_id}`);
+    const adjust = page.getByRole("button", { name: /Menge von/ });
+    const dialog = page.getByRole("dialog", { name: "Menge ändern" });
+    const minus = dialog.getByRole("button", { name: "Eins weniger" });
+    await adjust.click();
+    await expect(dialog.getByRole("button", { name: "Speichern" })).toBeDisabled();
+    await minus.click();
+    await expect(dialog.getByText("Was ist passiert?")).toBeVisible();
+    await dialog.getByRole("button", { name: "Abbrechen" }).click();
+    await adjust.click();
+    await minus.click();
+    await minus.click();
+    await expect(dialog.getByText("2 weniger")).toBeVisible();
+    if (initial === 2) await expect(minus).toBeDisabled();
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({
+        animations: "disabled",
+        path: `${process.env.E2E_SHOTS}/${type}.png`,
+      });
+    const saved = page.waitForResponse((response) => response.url().endsWith("/commands"));
+    await dialog.getByRole("button", { name: reason }).click();
+    const response = await saved;
+    expect(response.request().postDataJSON()).toMatchObject([
+      {
+        type: "check_stock",
+        edits: [
+          { lot, [type === "use_up" ? "eaten" : type === "discard" ? "discarded" : "gone"]: 2 },
+        ],
+      },
+    ]);
+    await expect(dialog).toBeHidden();
+    const stock = await page.request.get(`/api/households/${id}/stock`);
+    expect(await stock.json()).toMatchObject({
+      lots: initial === 2 ? [] : [{ ...lot, units: initial - 2 }],
+    });
+    await page.getByRole("button", { name: "Rückgängig" }).click();
+    await expect(adjust).toHaveText(type === "use_up" ? "6 Stück" : `×${initial}`);
+  });
+}
+
+test("split three missing onions across eaten and discarded, then undo both", async ({ page }) => {
+  await page.setViewportSize({ width: 338, height: 648 });
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Zwiebeln");
+  const lot = { food_id, location_id: await fridge(page, id), expires_on: day(18), variant: "rot" };
+  await sendCommands(page, id, [
+    { type: "add", ...lot, date_kind: "best_before", units: 3 },
+    { type: "set_min_quantity", food_id, min_quantity: 3 },
+  ]);
+  await page.goto(`/h/${id}/food/${food_id}`);
+  const adjust = page.getByRole("button", { name: /Menge von/ });
+  await adjust.click();
+  const dialog = page.getByRole("dialog", { name: "Menge ändern" });
+  const minus = dialog.getByRole("button", { name: "Eins weniger" });
+  const split = dialog.getByRole("button", { name: "Aufteilen" });
+  await minus.click();
+  await expect(split).toBeHidden();
+  await minus.click();
+  await split.click();
+  await expect(dialog.getByText("2 aufteilen")).toBeVisible();
+  await dialog.getByRole("button", { name: "Zurück" }).click();
+  await minus.click();
+  await split.click();
+  const eaten = dialog.getByRole("group", { name: "Gegessen" });
+  const discarded = dialog.getByRole("group", { name: /Weg.*geworfen/ });
+  await discarded.getByRole("button", { name: "Eins mehr" }).click();
+  await expect(eaten.getByText("1")).toBeVisible();
+  await expect(discarded.getByText("2")).toBeVisible();
+  await eaten.getByRole("button", { name: "Eins mehr" }).click();
+  await expect(discarded.getByText("1")).toBeVisible();
+  await expect(eaten.getByText("2")).toBeVisible();
+  if (process.env.E2E_SHOTS)
+    await page.screenshot({
+      animations: "disabled",
+      path: `${process.env.E2E_SHOTS}/split-stock.png`,
+    });
+  const saved = page.waitForResponse((r) => r.url().endsWith("/commands"));
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  expect((await saved).request().postDataJSON()).toMatchObject([
+    { type: "check_stock", edits: [{ lot, eaten: 2, discarded: 1 }] },
+  ]);
+  const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
+  await expect
+    .poll(stock)
+    .toMatchObject({ lots: [], shopping: [{ food_id, auto: true, quantity: 3 }] });
+  await expect(page.getByText("2 gegessen, 1 weggeworfen")).toBeVisible();
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(adjust).toHaveText("×3");
+  await expect.poll(stock).toMatchObject({ lots: [{ ...lot, units: 3 }], shopping: [] });
+});

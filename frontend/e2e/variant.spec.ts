@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { fakeCamera } from "./camera";
-import { foodId, sendCommands, signIn } from "./support";
+import { fakeCamera, stopBarcodeCamera } from "./camera";
+import { finishAndOpenInventory, foodId, sendCommands, signIn } from "./support";
 
 const LINKED = "4006381333931";
 
@@ -30,6 +30,7 @@ test("each variety is its own row, and a linked barcode adds its variety", async
     list.getByRole("button", { name: /^Proteinpudding · Schoko .*gerade eben/ }),
   ).toBeVisible({ timeout: 20_000 });
 
+  await stopBarcodeCamera(page);
   let sheet = await pick(page, "Proteinpudding");
   await sheet
     .getByRole("group", { name: "Sorten" })
@@ -47,9 +48,7 @@ test("each variety is its own row, and a linked barcode adds its variety", async
 
   await expect(list.getByRole("button", { name: /^Proteinpudding · Vanille ~ / })).toBeVisible();
   await expect(list.getByRole("button", { name: /^Mehl · 405 ~ / })).toBeVisible();
-  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
-
-  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
+  await finishAndOpenInventory(page);
   await expect(page.getByRole("link", { name: /^×2 Proteinpudding · Schoko/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Proteinpudding · Vanille/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Mehl · 405/ })).toBeVisible();

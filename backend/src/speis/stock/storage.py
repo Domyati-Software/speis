@@ -1,83 +1,35 @@
 from collections.abc import Sequence
-from datetime import datetime
-from math import ceil
 from typing import Any
 from uuid import UUID
 
-import msgspec
-from msgspec import Struct, structs
+from msgspec import structs
 from sqlalchemy import and_, delete, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import FoodHabit, LotRow, ShoppingEntryRow
-from speis.domain import Level
+from speis.db.models import Food, FoodHabit, LotRow, ShoppingEntryRow
 from speis.stock.apply import Lot, LotKey
-from speis.stock.commands import LinkSource
-from speis.stock.impact import Price
-
-LOT_FIELDS = Lot.__struct_fields__
-
-
-class ShoppingKey(Struct, frozen=True):
-    food_id: UUID | None
-    text: str | None
-    variant: str | None = None
+from speis.stock.commands import Rejected
+from speis.stock.state import (
+    LOT_FIELDS,
+    SHOPPING_FIELDS,
+    Context,
+    ShoppingEntry,
+    ShoppingKey,
+)
 
 
-class ShoppingEntry(Struct, kw_only=True):
-    id: UUID
-    food_id: UUID | None
-    text: str | None
-    quantity: int
-    auto: bool
-    added_by: UUID | None
-    added_at: datetime
-    checked_at: datetime | None
-    checked_by: UUID | None
-    # Events stored before claims have no `claimed_by`.
-    claimed_by: UUID | None = None
-    # Events stored before shopping variants have no `variant`.
-    variant: str | None = None
-
-    @property
-    def key(self) -> ShoppingKey:
-        return ShoppingKey(self.food_id, self.text, self.variant)
-
-
-SHOPPING_FIELDS = ShoppingEntry.__struct_fields__
-
-
-class LinkKey(Struct, frozen=True):
-    """A barcode, or a receipt line's text, that the household linked to a food."""
-
-    source: LinkSource
-    key: str
-
-
-class LinkState(Struct, kw_only=True):
-    """What a link says. `food_id` None: the receipt line is not food. `pack_size` is a
-    barcode's, `store` and `name` a receipt line's."""
-
-    food_id: UUID | None
-    variant: str | None
-    linked_by: UUID | None
-    linked_at: datetime
-    picked: bool
-    pack_size: int | None = None
-    store: str | None = None
-    name: str | None = None
-
-
-class Context(Struct, frozen=True):
-    household_id: UUID
-    user_id: UUID
-
-
-class StoredState(Struct):
-    prices: list[tuple[LotKey, Price | None]] = msgspec.field(default_factory=list)
-    lots: list[tuple[LotKey, Lot | None]] = msgspec.field(default_factory=list)
-    shopping: list[tuple[ShoppingKey, ShoppingEntry | None]] = msgspec.field(default_factory=list)
-    links: list[tuple[LinkKey, LinkState | None]] = msgspec.field(default_factory=list)
+async def require_food(db: AsyncSession, ctx: Context, food_id: UUID) -> Food:
+    food = await db.scalar(
+        select(Food)
+        .where(
+            Food.id == food_id,
+            Food.visible_to(ctx.household_id),
+        )
+        .with_for_update(read=True, key_share=True)
+    )
+    if food is None:
+        raise Rejected("food_not_found")
+    return food
 
 
 def _key_clause(key: LotKey) -> Any:
@@ -156,18 +108,6 @@ async def find_entry(db: AsyncSession, ctx: Context, key: ShoppingKey) -> Shoppi
         )
     ).one_or_none()
     return None if row is None else ShoppingEntry(**row._mapping)
-
-
-def counted_units(units: int, level: Level) -> int:
-    """The units of a lot that count toward its food's minimum: a nearly empty opened unit does
-    not."""
-    return units - 1 if level == "low" else units
-
-
-def shortfall(min_quantity: int, pack: int, left: int) -> int:
-    """The packs to buy to get back to `min_quantity` units with `left` units at home. A unit is a
-    piece for a food counted by the piece, else a container, and a pack holds `pack` units."""
-    return ceil(max(0, min_quantity - left) / pack)
 
 
 async def write_entries(

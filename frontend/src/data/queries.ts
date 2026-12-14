@@ -49,7 +49,7 @@ import {
   withPendingLinks,
 } from "./map";
 import { applyAll, type FoodFacts, snapshot } from "./optimistic";
-import type { Alias, ApiHousehold, ApiStock, Command, Role, SpeisData } from "./speis";
+import type { Alias, ApiHousehold, Command, Role, SpeisData } from "./speis";
 import { keys, type Sync } from "./sync";
 
 export { keys };
@@ -58,7 +58,7 @@ export type Speis = { data: SpeisData; sync: Sync };
 
 export const SpeisContext = createContext<Speis | null>(null);
 
-function useSpeis(): Speis {
+export function useSpeis(): Speis {
   const speis = useContext(SpeisContext);
   if (!speis) throw new Error("useSpeis needs a SpeisContext provider");
   return speis;
@@ -128,10 +128,14 @@ export function usePendingCount(): number {
 }
 
 export function useFoods(householdId: string) {
-  const catalog = useQuery(foodsQuery(useSpeis(), householdId)).data;
+  const speis = useSpeis();
+  const catalog = useQuery(foodsQuery(speis, householdId)).data;
   const pending = usePending(householdId);
-  const data = useMemo(() => (catalog ? toFoods(catalog, pending) : undefined), [catalog, pending]);
-  return { data };
+  const data = useMemo(
+    () => (catalog ? toFoods(catalog, pending, speis.sync.snapshots) : undefined),
+    [catalog, pending, speis.sync.snapshots],
+  );
+  return { data, catalog };
 }
 
 /** Loads the foods as `useFoods` has them, for a choice that cannot wait for the next render:
@@ -145,7 +149,7 @@ export function useLoadFoods(householdId: string) {
       .entries()
       .filter((e) => e.householdId === householdId)
       .map((e) => e.command);
-    return toFoods(catalog, pending);
+    return toFoods(catalog, pending, speis.sync.snapshots);
   }, [speis, queryClient, householdId]);
 }
 
@@ -195,33 +199,42 @@ export function useCategoryName(householdId: string): (key: Category) => string 
   );
 }
 
+function useFoodIndex(householdId: string) {
+  const { data, catalog } = useFoods(householdId);
+  const foods = useMemo(() => data && new Map(data.map((food) => [food.id, food])), [data]);
+  return { foods, catalog };
+}
+
 export function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice> | undefined {
-  const foods = useFoods(householdId).data;
-  return useMemo(() => (foods ? new Map(foods.map((f) => [f.id, f])) : undefined), [foods]);
+  return useFoodIndex(householdId).foods;
 }
 
 /** The server's stock with every command still in the outbox applied on top. */
-function useOptimisticStock(householdId: string): ApiStock | undefined {
+function useOptimisticStock(householdId: string) {
   const speis = useSpeis();
   const server = useQuery(stockQuery(speis, householdId)).data;
   const pending = usePending(householdId);
-  const foods = useFoodMap(householdId);
+  const { foods, catalog } = useFoodIndex(householdId);
   const actor = useMe().data?.id ?? "";
-  return useMemo(() => {
-    if (!server) return undefined;
+  const stock = useMemo(() => {
+    if (!server || !pending.length) return server;
     const facts = new Map<string, FoodFacts>(
-      [...(foods?.values() ?? [])].map((f) => [
+      (catalog?.foods ?? []).map((f) => [
         f.id,
-        { minQuantity: f.minQuantity, packSize: f.packSize, predictedDays: f.predictedDays },
+        {
+          minQuantity: f.min_quantity,
+          packSize: f.pack_size ?? null,
+          predictedDays: f.predicted_days,
+        },
       ]),
     );
     return applyAll(server, pending, { actor, foods: facts, snapshots: speis.sync.snapshots });
-  }, [server, pending, foods, actor, speis.sync.snapshots]);
+  }, [server, pending, catalog, actor, speis.sync.snapshots]);
+  return { stock, foods };
 }
 
 export function useStock(householdId: string) {
-  const stock = useOptimisticStock(householdId);
-  const foods = useFoodMap(householdId);
+  const { stock, foods } = useOptimisticStock(householdId);
   const household = useHousehold(householdId).data;
   const data = useMemo(
     () => (stock && foods && household ? toStockItems(stock.lots, foods, household) : undefined),
@@ -231,8 +244,7 @@ export function useStock(householdId: string) {
 }
 
 export function useShopping(householdId: string) {
-  const stock = useOptimisticStock(householdId);
-  const foods = useFoodMap(householdId);
+  const { stock, foods } = useOptimisticStock(householdId);
   const household = useHousehold(householdId).data;
   const language = useLanguage();
   const data = useMemo(
@@ -356,17 +368,17 @@ export function useDeleteFood(householdId: string) {
  */
 export function useCommands(householdId: string) {
   const { sync } = useSpeis();
-  const stock = useOptimisticStock(householdId);
-  const latest = useRef(stock);
-  latest.current = stock;
+  const { stock, foods } = useOptimisticStock(householdId);
+  const latest = useRef({ stock, foods });
+  latest.current = { stock, foods };
   const send = useCallback(
     (...commands: Command[]) => {
-      const current = latest.current;
+      const { stock: current, foods } = latest.current;
       sync.enqueue(
         householdId,
         commands.map((command) => ({
           command,
-          before: current ? snapshot(current, command) : undefined,
+          before: current ? snapshot(current, command, foods) : undefined,
         })),
       );
     },

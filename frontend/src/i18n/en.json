@@ -33,6 +33,7 @@
     "pieceCount_other": "{{count}} pieces"
   },
   "actions": {
+    "gone": "Not sure",
     "eaten": "Eaten",
     "discarded": "Thrown away",
     "freeze": "Freeze",
@@ -43,6 +44,7 @@
     "done": {
       "eaten": "{{name}} eaten",
       "discarded": "{{name}} thrown away",
+      "gone": "Removed {{name}}",
       "freeze": "{{name}} frozen",
       "open": "{{name}} opened",
       "move": "{{name}}: now in {{place}}"
@@ -148,6 +150,15 @@
     "inStock_one": "{{count}} at home",
     "inStock_other": "{{count}} at home",
     "noneLeft": "none left",
+    "adjustQuantity": "Adjust quantity for {{name}}",
+    "quantityTitle": "Adjust quantity",
+    "whatHappened": "What happened?",
+    "split": "Split",
+    "splitTitle": "How many of each?",
+    "fewer": "{{count}} fewer",
+    "batchTotal": "Batch total",
+    "addAmount": "Add {{amount}}",
+    "addedMore": "Added {{name}} ×{{count}}",
     "changeDate": "Change date",
     "levelLabel": "Level",
     "confirmed": "Last checked {{when}}",
@@ -217,6 +228,42 @@
     "quantity": "How many {{name}}",
     "remove": "Off the list",
     "removed": "“{{name}}” taken off the list",
+    "stock": {
+      "direct": "Stock is unavailable. Adding now puts the item straight on your list.",
+      "atHome": "{{amount}} at home",
+      "last": "Did your last {{name}} run out?",
+      "oneLeft": "Speis still shows 1 at home.",
+      "several": "You still have {{count}} {{name}} at home",
+      "review": "Adjust what’s still at home.",
+      "expand": "Oldest first · tap below to see all {{count}}.",
+      "scroll": "Oldest first · scroll to see all {{count}}.",
+      "home": "At home",
+      "remaining": "Remaining at home",
+      "open": "Open",
+      "days": "{{count}}d",
+      "inDays": "In {{count}}d",
+      "minHint": "Auto-adds when below this",
+      "lots": "{{count}} lots",
+      "allGone": "Mark all gone",
+      "still": "Still here",
+      "gone": "Gone",
+      "more_one": "Show {{count}} more",
+      "more_other": "Show {{count}} more",
+      "fewer": "Show fewer",
+      "off": "Auto-restock off",
+      "setMin": "+ Set min",
+      "keep": "Always keep at least",
+      "keepPieces": "Always keep at least (pieces)",
+      "ranOut": "Yes, it ran out",
+      "buyMore": "No, still here — buy more",
+      "enough": "Never mind, 1 is enough",
+      "add": "Update & add to list",
+      "skip": "Update — don't buy",
+      "savedAmount": "Nice save! {{price}} saved — skipped {{name}}",
+      "skipped": "Skipped {{name}}",
+      "updated": "Updated stock for {{name}}",
+      "removed": "{{count}} {{name}} removed from stock, added to list"
+    },
     "trip": {
       "start": "I'm shopping",
       "startHint": "The others get a heads-up and can still add to the list.",
@@ -545,6 +592,8 @@
     "best_before": "best before"
   },
   "sync": {
+    "changed": "Stock or the list changed. Please check the latest values.",
+    "rejected": "The change could not be saved.",
     "waiting_one": "{{count}} not sent yet",
     "waiting_other": "{{count}} not sent yet"
   },
@@ -771,12 +820,12 @@
       "rangeMonth": "Month",
       "range3m": "3M",
       "rangeYear": "Year",
-      "rescuedKicker": "Near expiry",
+      "rescuedKicker": "Your savings",
       "howCalculated": "How it's calculated",
       "saved": "Food value",
-      "rescuedItems_one": "{{count}} item eaten or frozen near expiry",
-      "rescuedItems_other": "{{count}} items eaten or frozen near expiry",
-      "emptyHero": "Food you eat or freeze near expiry will appear here.",
+      "rescuedItems_one": "{{count}} item saved or skipped",
+      "rescuedItems_other": "{{count}} items saved or skipped",
+      "emptyHero": "Eat or freeze food near expiry, or skip a purchase you already have at home, to see your savings here.",
       "usageTitle": "What happened to your food",
       "usageHeadline": "{{pct}}% eaten or frozen",
       "trendTitle": "Saved vs. wasted",
@@ -785,10 +834,11 @@
       "biggestSaves": "Biggest saves",
       "savedEaten": "Eaten",
       "savedFrozen": "Frozen",
+      "savedAvoided": "Avoided double-buy",
       "exactTag": "eBon",
       "estTag": "~est.",
       "recapKicker": "{{month}} wrap-up",
-      "recapTitle": "Food worth {{money}} eaten or frozen near expiry",
+      "recapTitle": "You saved {{money}} by using food in time or skipping double-buys",
       "recapDismiss": "Dismiss recap",
       "settingsSummary": "Food value {{money}}",
       "settingsLink": "Food value and waste log",
@@ -796,6 +846,8 @@
       "sheetIntro": "A ~ marks an estimate.",
       "rule1Title": "Which items count?",
       "rule1Body": "Speis counts food logged as eaten or frozen from three days before its expiry date onward.",
+      "duplicateTitle": "What if I skip a purchase?",
+      "duplicateBody": "Skip buying something you already have at home and its price counts as savings. Speis counts each variety once a day.",
       "rule2Title": "Where do prices come from?",
       "rule2Body": "Speis uses the receipt price when available. Otherwise it estimates the value from past purchases or reference prices.",
       "sheetClose": "Got it"
@@ -855,6 +907,16 @@
           "b2Body": "Hold up a bottle or jar for a single add. No shutter button to press.",
           "b3Title": "One tap for loose food",
           "b3Body": "Bread, fruit, and leftovers sit ready in your favorites grid."
+        },
+        "shopping": {
+          "title": "Shop with your pantry in mind",
+          "body": "Your shared list shows what you already have as you type.",
+          "b1Title": "Ran out? Updated in one tap.",
+          "b1Body": "Finished the last carton? Take it out of stock and add it to the list in one go.",
+          "b2Title": "Catch double-buys before you shop.",
+          "b2Body": "Still have a spare in the pantry? Speis gives you a heads-up before you buy it twice, saving you money on every trip.",
+          "b3Title": "Auto-restock your staples.",
+          "b3Body": "Set a minimum for milk or eggs. Speis adds them to the list when you run low."
         }
       },
       "home": {
@@ -1134,7 +1196,7 @@
     "hero": {
       "title": "Your kitchen,",
       "accent": "at a glance.",
-      "subtitle": "Snap a photo of your receipt. Speis reminds you what to eat first and keeps your shared shopping list up to date.",
+      "subtitle": "Speis reads your receipts and reminds you what to eat soon. Your shared shopping list knows what’s already at home.",
       "ctaPrimary": "Get started free",
       "ctaSecondary": "How it works",
       "previewTitle": "Eat soon",
@@ -1152,8 +1214,8 @@
       "card1Body": "Snap a photo of a receipt or forward it by email. Speis identifies the groceries for you.",
       "card2Title": "Use food in time",
       "card2Body": "See what to eat first across your fridge, freezer, and pantry before you start cooking.",
-      "card3Title": "Shop together",
-      "card3Body": "Low stock goes on your shared list. See who’s picking up each item while you shop."
+      "card3Title": "A list that knows your home",
+      "card3Body": "Spot double-buys, update your stock when you run out, and split the list in real time as you shop."
     },
     "ocr": {
       "title": "From receipt to pantry.",
@@ -1176,8 +1238,8 @@
       "storesLabel": "Supported stores"
     },
     "shopping": {
-      "title": "One list for everyone.",
-      "body": "When you’re running low on something, Speis adds it to the household shopping list.",
+      "title": "A shopping list that knows your home.",
+      "body": "Add oat milk and Speis checks your fridge and pantry first. Used the last carton? One tap takes it out of stock. Still have a spare? Skip the purchase. Set a minimum and Speis adds your staples to the list when you run low.",
       "liveTitle": "Already at the store?",
       "liveBody": "Tap “I’m shopping” so everyone at home can add last-minute items. Use “I’ll get it” to divide up the list and avoid buying things twice.",
       "demo": "Try checking an item off the list.",
@@ -1188,7 +1250,9 @@
       "mockItem2": "Sourdough bread",
       "mockClaim2": "Still needed",
       "mockItem3": "Fresh basil",
-      "mockClaim3": "Just added"
+      "mockClaim3": "Just added",
+      "mockAtHome": "1 carton of oat milk in the pantry",
+      "mockSaved": "Skipped · You saved ~€1.79"
     },
     "cta": {
       "title": "Waste less food. Spend less time tracking it.",

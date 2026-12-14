@@ -4,8 +4,11 @@ import { useTranslation } from "react-i18next";
 import { Sheet } from "../../../add/FoodSearch";
 import { MAX_UNITS } from "../../../data/apply";
 import {
+  checkStockCommand,
   type DeleteFoodCommand,
   deleteFoodCommand,
+  lotEdit,
+  type RemovalOutcome,
   renameFoodCommand,
   setExpiryCommand,
   setLevelCommand,
@@ -25,7 +28,6 @@ import {
   useStock,
 } from "../../../data/queries";
 import { LinkRow, LinkSheet } from "../../../household/Remembered";
-import { Stepper } from "../../../recipes/CookSheet";
 import { FixLotSheet, useSourceLine } from "../../../ui/FixSheet";
 import type { FoodIconName } from "../../../ui/foodIcons.gen";
 import { Icon, type IconName } from "../../../ui/Icon";
@@ -47,6 +49,7 @@ import {
   Avatar,
   ExpiryStack,
   LevelBars,
+  PrimaryButton,
   SectionTitle,
   SkeletonList,
   SwitchRow,
@@ -57,7 +60,9 @@ import {
   useToday,
 } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
-import { canOpen, countLabel, partName, type StockAction, showsTimes } from "../../../ui/StockCard";
+import { SplitQuantities } from "../../../ui/SplitQuantities";
+import { Stepper } from "../../../ui/Stepper";
+import { canOpen, countLabel, partName, type StockAction } from "../../../ui/StockCard";
 import { useTakeOut } from "../../../ui/TakeOutSheet";
 import { useUndoable } from "../../../ui/toast";
 import { VariantSheet } from "../../../ui/VariantSheet";
@@ -448,6 +453,148 @@ function OnTheList({
   );
 }
 
+function QuantitySheet({
+  lot,
+  onClose,
+  householdId,
+}: {
+  lot: StockItem;
+  onClose: () => void;
+  householdId: string;
+}) {
+  const undoable = useUndoable(householdId);
+  const { t } = useTranslation();
+  const name = useLotName()(lot, lot.variant);
+  const [total, setTotal] = useState(lot.units);
+  const change = total - lot.units;
+  const [eaten, setEaten] = useState<number | null>(null);
+  const removed = -change;
+  function save(outcome: RemovalOutcome = "gone") {
+    const command = checkStockCommand(lot.foodId, [lotEdit(lot, total, outcome)]);
+    const message =
+      change > 0
+        ? t("detail.addedMore", { name, count: change })
+        : typeof outcome === "object"
+          ? t("flows.waste.headline", { eaten: outcome.eaten, thrown: removed - outcome.eaten })
+          : t(`actions.done.${outcome}`, { name: removed > 1 ? `${name} ×${removed}` : name });
+    onClose();
+    undoable(command, message);
+  }
+
+  return (
+    <Sheet label={t("detail.quantityTitle")} onClose={onClose}>
+      <div className="flex flex-col gap-3 overflow-y-auto">
+        <div className="flex items-center justify-between gap-2">
+          {eaten !== null && (
+            <button
+              type="button"
+              aria-label={t("common.back")}
+              onClick={() => setEaten(null)}
+              className="pressable flex size-10 shrink-0 items-center justify-center rounded-full bg-track"
+            >
+              <Icon name="back" size={20} />
+            </button>
+          )}
+          <div className="min-w-0">
+            <h2 aria-live="polite" className="m-0 text-[21px] font-extrabold leading-tight">
+              {eaten !== null
+                ? t("detail.splitTitle", { count: removed })
+                : change < 0
+                  ? t("detail.whatHappened")
+                  : t("detail.quantityTitle")}
+            </h2>
+            <p className="mt-1 mb-0 break-words text-sm font-semibold text-ink-2">
+              {name} · {lot.location.name}
+            </p>
+          </div>
+          {eaten === null ? (
+            <ExpiryStack item={lot} />
+          ) : (
+            <span className="shrink-0 text-sm font-bold tabular-nums text-ink-2">
+              {lot.units} → {total}
+            </span>
+          )}
+        </div>
+        {eaten !== null ? (
+          <>
+            <SplitQuantities removed={removed} eaten={eaten} onChange={setEaten} />
+            <PrimaryButton icon="check" onClick={() => save({ eaten })}>
+              {t("common.save")}
+            </PrimaryButton>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-3">
+              <div className="flex flex-col gap-1">
+                <span className="text-xs font-bold text-ink-2">
+                  {change < 0 ? t("detail.fewer", { count: -change }) : t("detail.batchTotal")}
+                </span>
+                <span className="text-lg font-extrabold tabular-nums">
+                  {change !== 0 && <span className="text-ink-2">{lot.units} → </span>}
+                  {countLabel(t, { ...lot, units: total }) ?? total}
+                </span>
+              </div>
+              <Stepper
+                value={total}
+                onChange={setTotal}
+                min={0}
+                max={lot.units + MAX_UNITS}
+                fewer={t("add.fewer")}
+                more={t("add.more")}
+              />
+            </div>
+            {change < 0 ? (
+              <div className="flex min-h-14 gap-1.5">
+                <ActionButton
+                  icon="check"
+                  label={t("actions.eaten")}
+                  onClick={() => save("eaten")}
+                />
+                <ActionButton
+                  icon="bin"
+                  label={t("actions.discarded")}
+                  onClick={() => save("discarded")}
+                />
+                {removed >= 2 && (
+                  <ActionButton
+                    icon="split"
+                    label={t("detail.split")}
+                    onClick={() => setEaten(removed - 1)}
+                  />
+                )}
+                <ActionButton
+                  icon="question"
+                  label={t("actions.gone")}
+                  onClick={() => save("gone")}
+                />
+              </div>
+            ) : (
+              <PrimaryButton
+                disabled={change === 0}
+                icon={change ? "plus" : undefined}
+                onClick={() => save()}
+              >
+                {change
+                  ? t("detail.addAmount", {
+                      amount: countLabel(t, { ...lot, units: change }) ?? change,
+                    })
+                  : t("common.save")}
+              </PrimaryButton>
+            )}
+          </>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          className="-my-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
+        >
+          {t("common.cancel")}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
 const LEVELS: Level[] = ["low", "half", "full"];
 
 function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
@@ -458,6 +605,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
   const { send } = useCommands(householdId);
   const undoable = useUndoable(householdId);
   const [editing, setEditing] = useState(false);
+  const [adjusting, setAdjusting] = useState(false);
   const [moving, setMoving] = useState(false);
   const [naming, setNaming] = useState(false);
   const [fixing, setFixing] = useState(false);
@@ -470,19 +618,32 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
   return (
     <article className="flex flex-col gap-3 rounded-[18px] bg-card p-3.5">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="m-0 min-w-0 text-base font-extrabold">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+          <h2 className="m-0 min-w-0 text-base font-extrabold max-[360px]:text-sm">
+            <button
+              type="button"
+              onClick={() => setMoving(true)}
+              disabled={!canMove}
+              aria-label={t("detail.moveLabel", { place: lot.location.name })}
+              className="pressable -my-2 -ml-1 inline-flex min-h-11 items-center gap-1 rounded-xl px-1 text-left"
+            >
+              <span className="break-words">{lot.location.name}</span>
+              {canMove && <Icon name="chevronDown" size={16} className="text-ink-2" />}
+            </button>
+          </h2>
           <button
             type="button"
-            onClick={() => setMoving(true)}
-            disabled={!canMove}
-            aria-label={t("detail.moveLabel", { place: lot.location.name })}
-            className="pressable -my-2 -ml-1 inline-flex min-h-11 items-center gap-1 rounded-xl px-1 text-left"
+            aria-label={t("detail.adjustQuantity", { name: lotName(lot, lot.variant) })}
+            aria-haspopup="dialog"
+            onClick={() => setAdjusting(true)}
+            className="pressable -my-2 flex min-h-11 items-center rounded-full"
           >
-            <span className="break-words">{lot.location.name}</span>
-            {showsTimes(lot) && <span className="font-semibold text-ink-2">×{lot.units}</span>}
-            {canMove && <Icon name="chevronDown" size={16} className="text-ink-2" />}
+            <span className="inline-flex items-center gap-1 rounded-full bg-track py-1 pr-1.5 pl-2.5 text-[13px] font-bold text-ink-2 tabular-nums">
+              {countLabel(t, lot) ?? `×${lot.units}`}
+              <Icon name="plusMinus" size={14} className="text-brand-ink" />
+            </span>
           </button>
-        </h2>
+        </div>
         <button
           type="button"
           onClick={() => setEditing(!editing)}
@@ -510,9 +671,16 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
       )}
       {takeOut.sheet}
 
-      {lot.counted ? (
-        <div className="text-base font-extrabold">{countLabel(t, lot)}</div>
-      ) : (
+      {adjusting && (
+        <QuantitySheet
+          key={lot.units}
+          lot={lot}
+          onClose={() => setAdjusting(false)}
+          householdId={householdId}
+        />
+      )}
+
+      {!lot.counted && (
         <fieldset
           aria-label={t("detail.levelLabel")}
           className="m-0 min-w-0 border-0 flex gap-1 rounded-[14px] bg-track p-1"

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
-import { Stepper } from "../recipes/CookSheet";
 import { Icon } from "./Icon";
 import type { StockItem } from "./model";
 import { useLotName } from "./parts";
+import { Stepper } from "./Stepper";
 import { type StockAction, useStockAction } from "./StockCard";
 
 export type TakeOut = "eaten" | "discarded";
