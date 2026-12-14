@@ -873,7 +873,7 @@
         "worksWith": "Works with",
         "photo": {
           "title": "One photo.\nWhole shop inside.",
-          "body": "Other pantry apps make you type or scan 20 items one by one, so everyone quits after a week.\nSnap your paper receipt and Speis stocks your whole haul with expiry dates already guessed.",
+          "body": "Snap a photo of your Aldi or REWE receipt. In Austria, you can also use a BILLA receipt.\nSpeis identifies your groceries and estimates how long each item will keep.",
           "previewLabel": "Example of a paper receipt turning into stocked items with estimated dates",
           "receiptHeader": "Supermarket receipt",
           "receiptTotal": "TOTAL EUR",
@@ -1230,7 +1230,7 @@
     },
     "ereceipts": {
       "ocrTitle": "Photograph a receipt",
-      "ocrBody": "Take a photo or upload a screenshot. You can also scan individual barcodes as you unpack.",
+      "ocrBody": "Photograph your receipt from Aldi, REWE, or BILLA (Austria). You can also upload screenshots from the EDEKA app or scan barcodes as you unpack.",
       "pdfTitle": "Upload a PDF receipt",
       "pdfBody": "Save the digital receipt from your supermarket app and open the PDF in Speis.",
       "mailTitle": "Forward by email",

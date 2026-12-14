@@ -41,3 +41,23 @@ test("desktop homepage supports keyboard navigation in English", async ({ page }
   await page.getByText("Upload a PDF receipt").press("Enter");
   await expect(page.getByText(/Save the digital receipt/)).toBeVisible();
 });
+
+test("the homepage lists BILLA for photos and PDFs only", async ({ page }) => {
+  await page.goto("/");
+  const stores = page.getByRole("list", { name: "Liest Kassenbons von" });
+  const logo = stores.getByRole("img", { name: "BILLA" });
+  await expect(logo).toBeVisible();
+  await expect
+    .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+
+  await page.goto("/en");
+  const supported = page.getByRole("list", { name: "Supported stores" });
+  const billa = supported.getByRole("img", { name: "BILLA" });
+  await expect(billa).toBeVisible();
+  await page.getByText("Upload a PDF receipt").click();
+  await expect(billa).toBeVisible();
+  await page.getByText("Forward by email").click();
+  await expect(supported.getByRole("img", { name: "REWE" })).toBeVisible();
+  await expect(billa).toHaveCount(0);
+});

@@ -117,11 +117,13 @@ Check every store, including `other`, and every input type. Capture the initial 
    Check that `Suggested.food_ids[0]` resolves to the intended food. A lower-ranked candidate, a category hint, a create-food prompt, an `Unknown`, or a saved alias cannot count. Non-food products must receive no food suggestion.
 3. Investigate every miss and wrong first choice. Fix the earliest cause and add a regression case for the reusable rule, including a nearby product it must leave alone.
    - Fix lost text, counts and prices in OCR or the parser. Distinguish promotional flags from brands. For example, BILLA's `IC` marks a price and `CV` identifies Clever. Scope ambiguous abbreviations to the store.
-   - Check `foods/product_names.py`, `foods/brands.yaml` and `foods/terms.py` under `backend/src/speis/`. Follow comparable stores. For bulk classifications, check `backend/scripts/build_retail_brands.py` and `backend/scripts/store_brands.tsv`.
+   - Check `foods/till.py`, `foods/product_names.py`, `foods/brands.yaml` and `foods/terms.py` under `backend/src/speis/`. Follow comparable stores. For bulk classifications, check `backend/scripts/build_retail_brands.py` and `backend/scripts/store_brands.tsv`.
    - Reuse the correct food or add a verified synonym in `foods/foods.yaml`. When the product represents a missing food type, add a reusable catalog entry with both languages and appropriate storage defaults. Keep varieties and brands distinct from food types. Never hard-code a receipt, price, or household answer. After changing brand inputs or catalog mappings, run `uv run python scripts/build_retail_brands.py` from `backend/` and inspect the generated diff.
 4. Rerun the strict check and `uv run pytest tests/test_receipt_matching.py tests/test_brand_matching.py tests/test_catalog.py`. Check every receipt in the suite without exceptions. Run `mise run check` at the root.
 5. For a single paper photo, repeat the scanner test if the parser or matcher changed. Compare `frontend/test-results/receipt-corpus/<store>-<name>.json` with the labels in receipt order. Resolve each first suggestion with `load_catalog()` from `speis.foods.catalog`. Check the counts and prices again.
 6. **Before opening a PR**, require a correct first suggestion for every food and zero food suggestions for non-food rows. If public evidence cannot settle an item, finish the other rows, then ask the user about the specific label and keep the receipt pending. Never guess a food to reach 100%.
+
+When adding a store, update `frontend/src/add/ReceiptStores.tsx` and its logo in `frontend/public/stores/`. Check the add screen, onboarding and both languages of the home page. List each store only for the import methods it supports. Verify those lists in Playwright.
 
 ## 7. Ask another agent to simplify the code
 

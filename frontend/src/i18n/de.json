@@ -873,7 +873,7 @@
         "worksWith": "Klappt mit",
         "photo": {
           "title": "Ein Foto.\nDer ganze Einkauf drin.",
-          "body": "Bei anderen Apps tippst oder scannst du 20 Sachen einzeln ab — das hält niemand lange durch.\nMit Speis fotografierst du einfach den Kassenbon, und dein ganzer Einkauf landet samt Haltbarkeit im Vorrat.",
+          "body": "Fotografiere deinen Bon von Aldi oder REWE. In Österreich klappt das auch mit BILLA.\nSpeis erkennt die Lebensmittel und schätzt, wie lange sie halten.",
           "previewLabel": "Beispiel, wie ein Kassenbon zu Vorräten mit geschätzter Haltbarkeit wird",
           "receiptHeader": "Kassenbon",
           "receiptTotal": "SUMME EUR",
@@ -1230,7 +1230,7 @@
     },
     "ereceipts": {
       "ocrTitle": "Kassenbon fotografieren",
-      "ocrBody": "Nimm den Bon mit deiner Kamera auf oder lade einen Screenshot hoch. Einzelne Produkte kannst du beim Auspacken auch per Barcode scannen.",
+      "ocrBody": "Fotografiere deinen Bon von Aldi, REWE oder BILLA (Österreich). Du kannst auch Screenshots aus der EDEKA-App hochladen oder beim Auspacken Barcodes scannen.",
       "pdfTitle": "eBon als PDF hochladen",
       "pdfBody": "Speichere den digitalen Bon aus der Supermarkt-App und öffne die PDF in Speis.",
       "mailTitle": "Per E-Mail weiterleiten",
