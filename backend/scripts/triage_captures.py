@@ -360,6 +360,14 @@ def read_captures(folders: dict[str, Path], *, ocr: bool) -> list[Pulled]:
     return pulled
 
 
+def not_read(folder: Path, chosen: set[str]) -> set[str]:
+    """The chosen captures that triage cannot read here: gone, or without a `record.json`."""
+    folders = capture_folders(folder)
+    return {
+        key for key in chosen if not (key in folders and (folders[key] / "record.json").exists())
+    }
+
+
 def incomplete(folders: dict[str, Path], now: float) -> list[str]:
     """The captures with files but no `record.json`, the newest file a day old or older."""
     stale = []
@@ -582,10 +590,10 @@ def main() -> None:
         return
     if options.check:
         left, chosen = of_group(result.findings, options.check.read_text())
-        absent = chosen - capture_folders(options.folder).keys()
+        absent = not_read(options.folder, chosen)
         print(summary(Triage(left, len(chosen))), end="")
         if left or absent or not chosen:
-            sys.exit(f"Not passed: {len(left)} findings, {len(absent)} captures not here")
+            sys.exit(f"Not passed: {len(left)} findings, {len(absent)} captures not read here")
         print("Passed: no capture of the group has a finding")
         return
     print(summary(result), end="")

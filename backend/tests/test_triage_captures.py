@@ -20,6 +20,7 @@ from scripts.triage_captures import (
     Kind,
     Triage,
     keys,
+    not_read,
     of_group,
     summary,
     triage,
@@ -605,3 +606,12 @@ async def test_ocr_reads_the_images_again(tmp_path: Path, settings: Settings) ->
 
     assert [finding.kind for finding in stored.findings] == ["rows_missed"]
     assert again.findings == []
+
+
+def test_a_chosen_capture_without_its_record_is_not_checked(tmp_path: Path) -> None:
+    """A capture triage skips cannot pass the check of its group."""
+    read, lost = (capture(tmp_path, text("rewe-ebon"), []) for _ in range(2))
+    (tmp_path / lost / "record.json").unlink()
+    never_here = f"{HOUSEHOLD}/{uuid4()}"
+
+    assert not_read(tmp_path, {read, lost, never_here}) == {lost, never_here}
