@@ -13,12 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.barcodes.off import OffProduct, fetch_product, without_brand
 from speis.barcodes.retail import retail_product
-from speis.barcodes.rules import (
-    OffFood,
-    is_valid_barcode,
-    match_categories,
-    specific_by_name_word,
-)
+from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
 from speis.config import Settings
 from speis.db.models import BarcodeAlias, Food, User
 from speis.domain import Category, Locale
@@ -158,8 +153,9 @@ async def _resolve_product(
             suggested_name=match.suggested_name or product.name,
             suggested_variant=match.suggested_variant,
         )
-    foods: list[OffFood] = []
-    if source.categories_tags or match.preferred:
+    if match.preferred and brand_kind in ("curated", "single_food"):
+        return Suggested([match.preferred], product)
+    if source.categories_tags:
         rows = await db.execute(
             select(Food.id, Food.off_categories, Food.off_name_words)
             .where(
@@ -169,15 +165,10 @@ async def _resolve_product(
             .order_by(Food.key)
         )
         foods = [OffFood(*row) for row in rows]
-    preferred = match.preferred and specific_by_name_word(match.preferred, full_name or "", foods)
-    if preferred and brand_kind in ("curated", "single_food"):
-        return Suggested([preferred], product)
-    if source.categories_tags and (
-        matches := match_categories(source.categories_tags, full_name or "", foods)
-    ):
-        return Suggested(matches, product)
-    if preferred:
-        return Suggested([preferred], product)
+        if matches := match_categories(source.categories_tags, full_name or "", foods):
+            return Suggested(matches, product)
+    if match.preferred:
+        return Suggested([match.preferred], product)
     if match.suggested_category is not None:
         return Unknown(
             product,

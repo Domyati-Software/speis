@@ -12,6 +12,7 @@ from uuid import UUID
 
 import msgspec
 
+from speis.barcodes.rules import OffFood, specific_by_name_word
 from speis.domain import Category, normalize_variant
 from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.foods.product_text import clean_name, clean_words, fold, raw_tokens, words
@@ -592,12 +593,26 @@ def _brand_match_with_kind(name: str) -> tuple[ProductMatch, str] | None:
     return None
 
 
+@cache
+def _off_foods() -> tuple[OffFood, ...]:
+    """In key order, like the barcode tag query, so a tie picks the same food."""
+    foods = sorted(load_catalog().foods, key=lambda food: food.key)
+    return tuple(OffFood(food.id, food.off_categories, food.off_name_words) for food in foods)
+
+
+def _specific(match: ProductMatch, name: str) -> ProductMatch:
+    if match.preferred is None:
+        return match
+    preferred = specific_by_name_word(match.preferred, name, _off_foods())
+    return msgspec.structs.replace(match, preferred=preferred)
+
+
 def brand_food(name: str) -> UUID | None:
     """Only boost recognized brands in typed search, leaving ordinary prefix matches alone."""
     if is_non_food_product(name):
         return None
     result = _brand_match_with_kind(name)
-    return result[0].preferred if result else None
+    return _specific(result[0], name).preferred if result else None
 
 
 def _resolve_barcode_probes(
@@ -638,7 +653,7 @@ def _resolve_barcode_probes(
 def barcode_match(full_name: str, name: str, brands: str | None) -> ProductMatch | None:
     """Check the printed title for non-food evidence before matching the brand-free variety."""
     resolved = _resolve_barcode_probes(full_name, name, brands)
-    return resolved[0] if resolved is not None else None
+    return _specific(resolved[0], full_name) if resolved is not None else None
 
 
 def barcode_brand_kind(full_name: str, name: str, brands: str | None) -> str | None:
@@ -649,6 +664,11 @@ def barcode_brand_kind(full_name: str, name: str, brands: str | None) -> str | N
 
 def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
     """Return search hints for a receipt line, or skip search for a non-food product."""
+    match = _receipt_hints(name, store)
+    return _specific(match, name) if match is not None else None
+
+
+def _receipt_hints(name: str, store: str) -> ProductMatch | None:
     till = till_of(store)
     name = expand_till_name(name, till)
     if is_non_food_product(name):

@@ -779,8 +779,6 @@ Milupa:
 
 Aptamil:
   default: infant_formula
-  products:
-    bottled_formula: [trinkfertig, Liter]
 
 Humana:
   category: baby_food

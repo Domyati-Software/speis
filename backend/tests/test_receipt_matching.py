@@ -6,12 +6,12 @@ from uuid import UUID
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from speis.barcodes.routes import Suggested, Unknown
+from speis.barcodes.routes import Resolution, Suggested, Unknown
 from speis.config import Settings
-from speis.foods.catalog import load_catalog
+from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
-from speis.receipts.routes import match_receipt
+from speis.receipts.routes import NotFood, match_receipt
 
 RECEIPTS = Path(__file__).parent / "receipts"
 CORPUS = RECEIPTS / "corpus"
@@ -108,7 +108,7 @@ async def test_first_suggestion_on_labelled_receipt_names(
     assert suggestions["Weihenstephan Butter mild gesäuert 82%, 250 g"] == "butter"
     assert suggestions[">DIG. KÜCHENWAAGE"] is None
     assert suggestions["WC-STEIN"] is None
-    assert correct >= 362
+    assert correct >= 375
     assert nonfood_errors == 0
 
 
@@ -132,29 +132,26 @@ async def test_first_suggestion_on_labelled_receipt_names(
 async def test_receipt_names_suggest_the_newer_catalog_foods(
     db: AsyncSession, name: str, key: str
 ) -> None:
-    receipt = ParsedReceipt([ReceiptLine(text=name, name=name, units=1)])
-    match = (await match_receipt(db, UUID(int=0), receipt, "other")).items[0].match
+    match = await _match_line(db, name)
     assert isinstance(match, Suggested)
-    assert match.food_ids[0] == next(f.id for f in load_catalog().foods if f.key == key)
+    assert match.food_ids[0] == built_in_food_id(key)
 
 
 async def test_baby_brand_food_without_a_known_product_word_suggests_baby_food(
     db: AsyncSession,
 ) -> None:
-    receipt = ParsedReceipt(
-        [ReceiptLine(text="HIPP STERNCHENNUDELN", name="HIPP STERNCHENNUDELN", units=1)]
-    )
-    match = (await match_receipt(db, UUID(int=0), receipt, "other")).items[0].match
+    match = await _match_line(db, "HIPP STERNCHENNUDELN")
     assert isinstance(match, Unknown)
     assert match.suggested_category == "baby_food"
 
 
 async def test_a_shot_glass_is_not_a_baby_jar(db: AsyncSession) -> None:
-    receipt = ParsedReceipt(
-        [ReceiptLine(text="SCHNAPSGLÄSCHEN 6ER", name="SCHNAPSGLÄSCHEN 6ER", units=1)]
-    )
-    match = (await match_receipt(db, UUID(int=0), receipt, "other")).items[0].match
-    assert match == Unknown(product=None)
+    assert await _match_line(db, "SCHNAPSGLÄSCHEN 6ER") == Unknown(product=None)
+
+
+async def _match_line(db: AsyncSession, name: str) -> Resolution | NotFood:
+    receipt = ParsedReceipt([ReceiptLine(text=name, name=name, units=1)])
+    return (await match_receipt(db, UUID(int=0), receipt, "other")).items[0].match
 
 
 async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
