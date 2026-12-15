@@ -60,7 +60,9 @@ class Photo(Struct, frozen=True):
     @classmethod
     def checked(cls, content: bytes) -> "Photo":
         with opened(content) as image:
-            fmt = image.format or "bin"
+            # A JPEG with a second picture, such as a phone's HDR gain map, opens as MPO.
+            # To the models and the bucket it is a JPEG.
+            fmt = "JPEG" if image.format == "MPO" else image.format or "bin"
             mime = Image.MIME.get(fmt, "application/octet-stream")
             return cls(content, mime, "jpg" if fmt == "JPEG" else fmt.lower())
 

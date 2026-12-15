@@ -26,7 +26,7 @@ from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
 from speis.foods.till import COUNTER_FOODS
 from speis.receipts import collect
-from speis.receipts.collect import Collector, OcrRead, ReviewIn
+from speis.receipts.collect import Collector, OcrRead, ReviewIn, ocr_read
 from speis.receipts.lines import (
     AmountMissing,
     ItemsMissing,
@@ -171,13 +171,11 @@ async def read_photo(images: list[bytes]) -> str:
     )
 
 
-async def ocr_read(images: list[bytes]) -> OcrRead:
-    text = ""
+async def read_ours(images: list[bytes]) -> OcrRead:
     try:
-        text = await read_photo(images)
-        return OcrRead(text, parse_text(text, PHOTO_PARSERS), None)
+        return ocr_read(await read_photo(images))
     except ClientException as error:
-        return OcrRead(text, None, error.detail)
+        return OcrRead("", None, error.detail)
 
 
 class ReceiptsController(Controller):
@@ -214,7 +212,7 @@ class ReceiptsController(Controller):
         capture_id = None
         if collector:
             result = await collector.collect(
-                household_id, checked, lambda: ocr_read(images), deadline=deadline
+                household_id, checked, lambda: read_ours(images), deadline=deadline
             )
             if result.receipt is None:
                 raise ClientException("unreadable_photo", status_code=422)

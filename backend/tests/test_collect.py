@@ -459,6 +459,40 @@ async def test_a_redacted_photo_is_read_and_kept_cut_at_its_total() -> None:
     )
     assert b"blanked photo" in bucket.objects.values()
     assert b"photo" not in bucket.objects.values()
+    assert record["ocr"]["error"] is None
+    assert [line["text"] for line in record["ocr"]["receipt"]["lines"]] == ["H-MILCH"]
+
+
+# EDEKA's app receipt of one line is read by its footer, which redaction cuts.
+FOOTER_TEXT = "MILCH 1,00€\nSumme 1,00 €\nVielen Dank für deinen Einkauf!"
+
+
+async def test_a_redacted_capture_stores_what_our_ocr_reads_of_the_kept_text() -> None:
+    bucket = FakeBucket()
+    collector = redacting(bucket, True, [])
+    receipt = routes.parse_text(FOOTER_TEXT, routes.PHOTO_PARSERS)
+
+    assert (await submit(collector, OcrRead(FOOTER_TEXT, receipt, None))).capture_id
+    record = await written(collector, bucket)
+
+    assert record["answered_by"] == "model-a"
+    assert record["ocr"]["receipt"] is None
+    assert record["ocr"]["error"] == "unsupported_receipt"
+
+
+async def test_our_answer_stays_when_redaction_cuts_what_it_was_read_by(
+    settings: Settings, fake_google: FakeGoogle, bucket: FakeBucket, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ocr_reads(monkeypatch, FOOTER_TEXT)
+
+    async def redact(images: list[Photo]) -> list[Photo]:
+        return [jpeg(b"blanked")]
+
+    async with member(settings, fake_google, Collector(bucket, {}, redact), "otto") as home:
+        response = await home.read_receipt_photo(b"photo")
+    assert response.status_code == 200
+    assert [item["name"] for item in response.json()["items"]] == ["MILCH"]
+    assert response.json()["capture_id"] is None
 
 
 @pytest.mark.parametrize(
@@ -741,3 +775,13 @@ async def test_search_and_review_limits_are_independent() -> None:
     result = await submit(Collector(FakeBucket(), {}), OcrRead("", unkeyed, None))
     assert result.receipt == unkeyed
     assert result.capture_id is None
+
+
+def test_a_photo_with_a_second_picture_goes_out_as_a_jpeg() -> None:
+    """Phones save HDR photos as MPO, a JPEG with a gain map. The models take no `image/mpo`."""
+    out = BytesIO()
+    first, second = Image.new("RGB", (8, 8), "white"), Image.new("RGB", (8, 8), "gray")
+    first.save(out, "MPO", save_all=True, append_images=[second])
+
+    assert Image.open(BytesIO(out.getvalue())).format == "MPO"
+    assert routes.check_photo([out.getvalue()]) == [Photo(out.getvalue(), "image/jpeg", "jpg")]

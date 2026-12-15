@@ -8,7 +8,7 @@ import pytest
 import respx
 
 from scripts import cli_receipts, gemini_cost
-from scripts.receipt_benchmark import Pdf, score
+from scripts.receipt_benchmark import Pdf, prepare, receipts, score
 from speis.receipts.gemini import API
 from speis.receipts.lines import ReceiptLine
 from speis.receipts.pdf import pdf_text
@@ -74,4 +74,19 @@ def test_a_prefix_alone_is_not_a_product_match() -> None:
     assert score([{"name": "TEE", "units": 1}], [ReceiptLine("TEELICHTER", "TEELICHTER", 1)]) == (
         0,
         0,
+    )
+
+
+async def test_photo_mode_sends_the_images_of_a_folder_that_also_has_text(tmp_path: Path) -> None:
+    folder = tmp_path / "both"
+    folder.mkdir()
+    (folder / "receipt.txt").write_text("MILCH 1,09")
+    for name in ("2.jpg", "1.jpg", "10.jpg"):
+        (folder / name).write_bytes(b"image")
+    options = argparse.Namespace(corpus=tmp_path, only=None, pdf=False, from_ocr=False)
+
+    assert receipts(options) == [folder]
+    assert await prepare(folder, options) == (
+        [folder / "1.jpg", folder / "2.jpg", folder / "10.jpg"],
+        3,
     )

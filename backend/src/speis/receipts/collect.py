@@ -172,15 +172,21 @@ def _folder(household_id: UUID, capture_id: UUID) -> str:
     return f"receipts/{household_id}/{capture_id}"
 
 
-def _safe_ocr(ocr: OcrRead) -> OcrRead | None:
-    text = redacted_text(ocr.text)
-    if text is None:
-        return None
+def ocr_read(text: str) -> OcrRead:
+    """What our OCR's `text` reads as, with the error the route answers when it reads nothing."""
     try:
         receipt = parse_receipt(text, PHOTO_PARSERS)
     except NotAReceipt:
-        receipt = None
-    return OcrRead(text, receipt, ocr.error)
+        return OcrRead(text, None, "unsupported_receipt")
+    if not fits_search_budget(receipt):
+        return OcrRead(text, None, "receipt_too_large")
+    return OcrRead(text, receipt, None)
+
+
+def _safe_ocr(ocr: OcrRead) -> OcrRead | None:
+    """Our read of the text redaction keeps. None when no total is found to cut below."""
+    text = redacted_text(ocr.text)
+    return None if text is None else ocr_read(text)
 
 
 class Collector:

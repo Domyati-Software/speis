@@ -52,5 +52,4 @@ def test_model_uses_the_same_links_and_grouping_as_ocr(store: str, label: str, t
     assert [(line.text, line.units) for line in model.lines] == [
         (line.text, line.units) for line in parsed.lines
     ]
-    if store != "aldi":
-        assert model.lines[0].name == parsed.lines[0].name
+    assert model.lines[0].name == parsed.lines[0].name

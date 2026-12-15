@@ -36,11 +36,12 @@ _COUNT = re.compile(r"(?P<count>\d+)\s+Artikel\b.*")
 _KEY = re.compile(r"ALDI (?P<number>\d{6})")
 
 
-def article_key(printed: str) -> str:
-    """Use the article number even when a model includes the name after it."""
+def article_line(printed: str) -> tuple[str, str]:
+    """The key and name of a line as a model reads it, as the parser keys and names it: the
+    article number, and the name without the number. A line without a number keeps its name."""
     if item := _ITEM.fullmatch(printed):
-        return f"ALDI {item['number']}"
-    return receipt_text(printed)
+        return f"ALDI {item['number']}", receipt_text(item["name"] or item["number"])
+    return receipt_text(printed), printed
 
 
 def readable_name(text: str, name: str | None) -> str | None:
@@ -99,7 +100,7 @@ def parse_aldi(text: str) -> ParsedReceipt:
         name = receipt_text(item["name"] or item["number"])
         amount = _AMOUNT.search(item["rest"] or "")
         if bought(name, amount[0] if amount else ""):
-            items.append(ReceiptLine(article_key(item["number"]), name, 1))
+            items.append(ReceiptLine(f"ALDI {item['number']}", name, 1))
     count = next((int(m["count"]) for m in map(_COUNT.fullmatch, text.splitlines()) if m), read)
     return ParsedReceipt(
         items,

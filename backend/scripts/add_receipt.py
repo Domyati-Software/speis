@@ -91,6 +91,11 @@ def inputs_of(folder: Path) -> list[Path]:
     """A receipt's text, or its images in upload order."""
     if (folder / "receipt.txt").exists():
         return [folder / "receipt.txt"]
+    return images_of(folder)
+
+
+def images_of(folder: Path) -> list[Path]:
+    """A receipt's numbered images in upload order."""
     return sorted((p for p in folder.iterdir() if p.stem.isdigit()), key=lambda p: int(p.stem))
 
 

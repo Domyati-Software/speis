@@ -10,7 +10,7 @@ from time import perf_counter
 from msgspec import Struct
 
 from loadtest.payloads import text_to_pdf
-from scripts.add_receipt import CORPUS, inputs_of
+from scripts.add_receipt import CORPUS, images_of
 from speis.receipts.lines import ReceiptLine, receipt_text
 from speis.receipts.model_read import IMAGES, PROMPT
 from speis.receipts.photo import Photo, photo_text
@@ -52,7 +52,7 @@ async def prepare(receipt: Path, options: argparse.Namespace) -> tuple[Sent, int
     if options.pdf:
         lines = (receipt / "receipt.txt").read_text().splitlines()
         return Pdf(text_to_pdf(lines)), 0
-    paths = inputs_of(receipt)
+    paths = images_of(receipt)
     if options.from_ocr:
         start = perf_counter()
         text = await asyncio.to_thread(photo_text, [path.read_bytes() for path in paths])
