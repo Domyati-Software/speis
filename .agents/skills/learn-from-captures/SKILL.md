@@ -73,7 +73,7 @@ A capture whose draft passes approval's checks, or whose receipt is approved, ha
 | Kind | What it means |
 | --- | --- |
 | `duplicate` | Byte-identical complete images of the capture kept, in the same household. Nothing is wrong with the code. |
-| `possible_duplicate` | The same store and rows (name, units, unit price), at least 2, as an earlier capture, but other images. Its other findings stay. A person decides. A pair told apart with `--distinct` is not reported again. |
+| `possible_duplicate` | The same rows (name, units, unit price), at least 2, as an earlier capture of the household, but other images, whatever store the models named. Its other findings stay. A person decides. A pair told apart with `--distinct` is not reported again. |
 | `incomplete` | Images or a review but no `record.json` for a day: the upload stopped. |
 | `expired` | The receipts bucket no longer has it. Only reported when `R2_BUCKET` is set and the bucket was listed. |
 | `unreadable` | Neither OCR nor a model read any lines. |
