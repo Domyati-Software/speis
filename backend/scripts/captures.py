@@ -1,17 +1,32 @@
-"""What the capture scripts share: where captures and the extended set live, which chain a
-receipt's header names, and which model read counts. It imports no database, so promotion and
-forgetting run without one."""
+"""What the capture scripts share: where captures and the extended set live, the private ledger of
+what became of each capture, the two buckets, which chain a receipt's header names, and which
+model read counts. It imports no database, so promotion and forgetting run without one.
 
+From the repository root, `uv --directory backend run python -m scripts.captures captures` (or
+`approved`) checks the roots, makes the folder private and prints its real path, for the pull
+tasks in mise.toml."""
+
+import json
 import os
 import re
 import secrets
+import subprocess
+import sys
 from pathlib import Path
+from typing import Protocol
+from uuid import UUID
+
+import msgspec
+from msgspec import Struct
 
 from speis.receipts.collect import Capture, ModelRead
 from speis.receipts.lines import AMOUNT
 
 REPO = Path(__file__).resolve().parents[2]
+R2 = REPO / "tools" / "r2.sh"
 _SHARE = Path.home() / ".local" / "share" / "speis"
+LEDGER = "ledger.json"
+STAGES = ("drafts", "approved")
 
 
 class Refused(Exception):
@@ -28,24 +43,163 @@ def eval_root() -> Path:
     return Path(os.environ.get("SPEIS_EVAL") or _SHARE / "eval")
 
 
-def separate(eval_set: Path, captures: Path) -> None:
-    """Refuses an extended set that overlaps the captures or lies in the repository, where an
-    upload would take raw captures along or git would see the receipts."""
-    eval_set, captures = eval_set.resolve(), captures.resolve()
+class Roots(Struct, frozen=True):
+    """The real paths of the captures and the extended set, checked by `roots`."""
+
+    captures: Path
+    eval_set: Path
+
+    @property
+    def drafts(self) -> Path:
+        return self.eval_set / "drafts"
+
+    @property
+    def approved(self) -> Path:
+        return self.eval_set / "approved"
+
+
+def roots(captures: Path, eval_set: Path) -> Roots:
+    """Refuses roots that lie in this checkout or hold it, that overlap, or a stage folder that a
+    link takes elsewhere: git would see the receipts, or an upload would take raw captures
+    along."""
+    captures, eval_set = captures.resolve(), eval_set.resolve()
+    for root in (captures, eval_set):
+        if root.is_relative_to(REPO) or REPO.is_relative_to(root):
+            raise Refused(f"{root} overlaps the checkout {REPO}")
     if eval_set.is_relative_to(captures) or captures.is_relative_to(eval_set):
         raise Refused(f"the extended set {eval_set} overlaps the captures {captures}")
-    if eval_set.is_relative_to(REPO):
-        raise Refused(f"the extended set {eval_set} is inside the repository")
+    for stage in STAGES:
+        if (eval_set / stage).resolve() != eval_set / stage:
+            raise Refused(f"{eval_set / stage} is a link to {(eval_set / stage).resolve()}")
+    return Roots(captures, eval_set)
 
 
-def write_private(path: Path, text: str) -> None:
+def private_dir(path: Path) -> Path:
+    """`path`, readable only by this user, and every missing parent the same."""
+    for folder in [*reversed(path.parents), path]:
+        if not folder.exists():
+            folder.mkdir(mode=0o700)
+    path.chmod(0o700)
+    return path
+
+
+def write_private(path: Path, content: str | bytes) -> None:
     """Replace `path` whole with a file only this user reads. A crash leaves the old or the new."""
+    data = content.encode() if isinstance(content, str) else content
     temp = path.with_name(f".{path.name}.{secrets.token_hex(4)}")
-    with os.fdopen(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as file:
-        file.write(text)
+    with os.fdopen(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as file:
+        file.write(data)
         file.flush()
         os.fsync(file.fileno())
     os.replace(temp, path)
+
+
+def capture_key(folder: Path, captures: Path) -> str:
+    """`<household>/<capture>`, as in the bucket. Refuses a folder that is not a capture's in
+    `captures`, so no other path becomes a prefix to delete."""
+    folder = folder.resolve()
+    key = f"{folder.parent.name}/{folder.name}"
+    try:
+        canonical = key == f"{UUID(folder.parent.name)}/{UUID(folder.name)}"
+    except ValueError:
+        canonical = False
+    if not canonical or folder.parents[1] != captures.resolve():
+        raise Refused(f"{folder} is not a capture folder {captures}/<household>/<capture>")
+    return key
+
+
+def read_capture(folder: Path, key: str) -> Capture:
+    """The capture's `record.json`, refused when it is missing or names another capture."""
+    if not (folder / "record.json").is_file():
+        raise Refused(f"{key} has no record.json on this machine")
+    capture = msgspec.json.decode((folder / "record.json").read_bytes(), type=Capture)
+    if f"{capture.household_id}/{capture.id}" != key:
+        raise Refused(f"{key}: its record.json is the record of another capture")
+    return capture
+
+
+class Entry(Struct, omit_defaults=True, forbid_unknown_fields=True):
+    """What became of one capture. `receipt` is the extended set's folder promotion wrote,
+    `pages` the sha256 of each image it kept, `manifest` the sha256 of the `manifest.json` that
+    approval wrote, and `forgetting` says forget began to delete the capture."""
+
+    receipt: str | None = None
+    pages: list[str] = []
+    manifest: str | None = None
+    forgetting: bool = False
+
+
+type Ledger = dict[str, Entry]
+
+
+def read_ledger(captures: Path) -> Ledger:
+    """Each capture's entry by its key. The ledger stays beside the captures on this machine."""
+    path = captures / LEDGER
+    if not path.exists():
+        return {}
+    return msgspec.json.decode(path.read_bytes(), type=Ledger)
+
+
+def write_ledger(captures: Path, ledger: Ledger) -> None:
+    write_private(captures / LEDGER, msgspec.json.format(msgspec.json.encode(ledger)) + b"\n")
+
+
+def entry_of(ledger: Ledger, receipt: str) -> tuple[str, Entry]:
+    """The capture that became `receipt`, and its entry."""
+    for key, entry in ledger.items():
+        if entry.receipt == receipt:
+            return key, entry
+    raise Refused(f"no capture in the ledger became {receipt}")
+
+
+class Bucket(Protocol):
+    def etags(self, bucket: str, prefix: str) -> dict[str, str]:
+        """Each key under `prefix` and its ETag, without quotes."""
+        ...
+
+    def get(self, bucket: str, key: str) -> bytes: ...
+
+    def put(self, bucket: str, key: str, path: Path) -> None: ...
+
+    def remove(self, bucket: str, prefix: str) -> None: ...
+
+
+class AwsCli:
+    def _run(self, *args: str) -> bytes:
+        done = subprocess.run(["bash", str(R2), *args], capture_output=True)
+        if done.returncode:
+            raise Refused(done.stderr.decode(errors="replace").strip())
+        return done.stdout
+
+    def etags(self, bucket: str, prefix: str) -> dict[str, str]:
+        listed = self._run(
+            "s3api", "list-objects-v2", "--bucket", bucket, "--prefix", prefix,
+            "--query", "Contents[].[Key, ETag]", "--output", "json",
+        )  # fmt: skip
+        return {key: etag.strip('"') for key, etag in json.loads(listed) or []}
+
+    def get(self, bucket: str, key: str) -> bytes:
+        return self._run("s3", "cp", "--only-show-errors", f"s3://{bucket}/{key}", "-")
+
+    def put(self, bucket: str, key: str, path: Path) -> None:
+        self._run("s3", "cp", "--only-show-errors", str(path), f"s3://{bucket}/{key}")
+
+    def remove(self, bucket: str, prefix: str) -> None:
+        self._run("s3", "rm", "--only-show-errors", "--recursive", f"s3://{bucket}/{prefix}")
+
+
+def buckets() -> tuple[str | None, str]:
+    """The receipts bucket, $R2_BUCKET or None, and the training bucket, $R2_TRAINING_BUCKET
+    else `speis-belege-training`. Refuses one bucket in both roles."""
+    receipts = os.environ.get("R2_BUCKET") or None
+    training = os.environ.get("R2_TRAINING_BUCKET") or "speis-belege-training"
+    distinct(receipts, training)
+    return receipts, training
+
+
+def distinct(receipts: str | None, training: str) -> None:
+    if receipts == training:
+        raise Refused(f"R2_BUCKET and R2_TRAINING_BUCKET both name {training}")
 
 
 # The name of each major German and Austrian grocery or drugstore chain, as OCR reads it in the
@@ -92,16 +246,23 @@ CHAINS: dict[str, re.Pattern[str]] = {
         "real": r"\breal\s*,\s*-|\breal\s+(?:gmbh|markt)",
     }.items()
 }
-_PRICED = re.compile(rf"{AMOUNT}(?!\d)")
+# A price as a till or OCR prints it, with a decimal comma or point: `1,99`, `1.99`.
+_PRICE = AMOUNT.replace(",", "[,.]")
+_PRICED = re.compile(rf"(?<![\d.,]){_PRICE}(?![\d.,]*\d)")
+# A line that is only a price, maybe with a tax letter or `EUR`: the price of the line above.
+_PRICE_ONLY = re.compile(rf"\W*(?:EUR\s*)?{_PRICE}\s*(?:EUR|€)?\s*\*?\s*[A-Z]?\W*", re.I)
 # Three or more single letters with a space between, as a till spaces a logo: `P E N N Y`.
 _SPACED = re.compile(r"(?<!\S)(?:\w ){2,}\w(?!\S)")
 
 
 def header(text: str) -> list[str]:
-    """The lines before the first priced row, each with spaced letters joined."""
+    """The lines before the first priced row, each with spaced letters joined. A price alone on
+    its line belongs to the line above, which is then a row too."""
     lines = []
     for line in text.splitlines():
         if _PRICED.search(line):
+            if _PRICE_ONLY.fullmatch(line) and lines:
+                lines.pop()
             break
         lines.append(_SPACED.sub(lambda spaced: spaced[0].replace(" ", ""), line))
     return lines
@@ -121,3 +282,20 @@ def reference(capture: Capture) -> ModelRead | None:
     reads = [read for read in capture.models if read.receipt and read.receipt.lines]
     answered = [read for read in reads if read.model == capture.answered_by]
     return next(iter(answered or reads), None)
+
+
+def main() -> None:
+    """Print the real path of the captures or the approved set, made private, for a pull."""
+    where = sys.argv[1] if len(sys.argv) > 1 else ""
+    try:
+        checked = roots(captures_root(), eval_root())
+    except Refused as refused:
+        sys.exit(f"Not pulled: {refused}")
+    folders = {"captures": checked.captures, "approved": checked.approved}
+    if where not in folders:
+        sys.exit("give captures or approved")
+    print(private_dir(folders[where]))
+
+
+if __name__ == "__main__":
+    main()

@@ -10,10 +10,12 @@ food the member added for each row, `?` where there is none. Both are drafts: ch
 label against the photo, and every image for personal data, then approve the folder with
 `scripts.approve_capture`, which uploads it.
 
-Nothing in the folder names the household or the capture. Which capture became which folder goes
-into `promoted.tsv` beside the captures, which stays on this machine, so `scripts.forget_capture`
-can delete the capture once its folder is in the training bucket. The name goes there before the
-folder is written, so a promotion cut short resumes under the same name.
+Nothing in the folder names the household or the capture. Which capture became which folder, and
+the sha256 of each image promotion wrote, go into `ledger.json` beside the captures, which stays
+on this machine, so approval can refuse a draft that lost a page and `scripts.forget_capture` can
+delete the capture once its folder is in the training bucket. The entry is written before the
+folder, so a promotion cut short resumes under the same name. Every folder and file it writes is
+readable only by this user.
 """
 
 import argparse
@@ -21,62 +23,33 @@ import secrets
 import shutil
 import sys
 from pathlib import Path
-from uuid import UUID
 
 import msgspec
 
 from scripts.add_receipt import expected, images_of
 from scripts.captures import (
     CHAINS,
+    STAGES,
+    Entry,
     Refused,
+    capture_key,
     captures_root,
     eval_root,
+    private_dir,
+    read_capture,
+    read_ledger,
     reference,
-    separate,
+    roots,
+    write_ledger,
     write_private,
 )
+from scripts.extended_receipt import sha256
 from speis.foods.catalog import load_catalog
 from speis.receipts.collect import Capture, Review
 from speis.receipts.lines import NotAReceipt, ParsedReceipt
 from speis.receipts.photo import photo_text
 from speis.receipts.redact import redacted_photo
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
-
-PROMOTED = "promoted.tsv"
-STAGES = ("drafts", "approved")
-
-
-def capture_key(folder: Path, captures: Path) -> str:
-    """`<household>/<capture>`, as in the bucket. Refuses a folder that is not a capture's in
-    `captures`, so no other path becomes a prefix to delete."""
-    folder = folder.resolve()
-    try:
-        key = f"{UUID(folder.parent.name)}/{UUID(folder.name)}"
-    except ValueError:
-        key = None
-    if key is None or folder.parents[1] != captures.resolve():
-        raise Refused(f"{folder} is not a capture folder {captures}/<household>/<capture>")
-    return key
-
-
-def read_capture(folder: Path, key: str) -> Capture:
-    """The capture's `record.json`, refused when it names another household or capture."""
-    capture = msgspec.json.decode((folder / "record.json").read_bytes(), type=Capture)
-    if f"{capture.household_id}/{capture.id}" != key:
-        raise Refused(f"{folder}/record.json is the record of another capture")
-    return capture
-
-
-def promoted(captures: Path) -> dict[str, str]:
-    """Each promoted capture's key and the folder it became."""
-    path = captures / PROMOTED
-    if not path.exists():
-        return {}
-    return dict(line.split("\t") for line in path.read_text().splitlines())
-
-
-def write_promoted(captures: Path, folders: dict[str, str]) -> None:
-    write_private(captures / PROMOTED, "".join(f"{key}\t{name}\n" for key, name in folders.items()))
 
 
 def source_images(capture: Capture, folder: Path) -> list[bytes]:
@@ -138,12 +111,12 @@ def promote(folder: Path, store: str, *, captures: Path, eval_set: Path) -> Path
     """Write the capture's draft folder in `eval_set/drafts` and return it."""
     if store not in PHOTO_PARSERS and store not in CHAINS:
         raise Refused(f"{store} is no photo parser's store and no chain in CHAINS")
-    separate(eval_set, captures)
-    key = capture_key(folder, captures)
+    checked = roots(captures, eval_set)
+    key = capture_key(folder, checked.captures)
     capture = read_capture(folder, key)
-    folders = promoted(captures)
-    name = folders.get(key)
-    if name and any((eval_set / stage / name).exists() for stage in STAGES):
+    ledger = read_ledger(checked.captures)
+    name = ledger[key].receipt if key in ledger else None
+    if name and any((checked.eval_set / stage / name).exists() for stage in STAGES):
         raise Refused(f"already promoted to {name}")
     review = None
     if (folder / "review.json").exists():
@@ -151,16 +124,17 @@ def promote(folder: Path, store: str, *, captures: Path, eval_set: Path) -> Path
     images = redacted(capture, source_images(capture, folder))
     parsed = draft_rows(capture, images)
     if name is None or not name.startswith(f"{store}-"):
-        name = new_name(store, eval_set)
-        write_promoted(captures, folders | {key: name})
-    drafts = eval_set / "drafts"
+        name = new_name(store, checked.eval_set)
+    ledger[key] = Entry(receipt=name, pages=[sha256(image) for image in images])
+    write_ledger(checked.captures, ledger)
+    drafts = private_dir(checked.drafts)
     partial = drafts / f".{name}.partial"
     shutil.rmtree(partial, ignore_errors=True)
-    partial.mkdir(parents=True)
+    private_dir(partial)
     for number, image in enumerate(images, 1):
-        (partial / f"{number}.jpg").write_bytes(image)
-    (partial / "expected.json").write_text(expected(parsed))
-    (partial / "labels.tsv").write_text(draft_labels(parsed, review))
+        write_private(partial / f"{number}.jpg", image)
+    write_private(partial / "expected.json", expected(parsed))
+    write_private(partial / "labels.tsv", draft_labels(parsed, review))
     partial.rename(drafts / name)
     return drafts / name
 

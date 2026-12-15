@@ -12,7 +12,7 @@ from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
 from speis.receipts.routes import NotFood, match_receipt
-from tests.test_corpus import EXTENDED, receipt_id
+from tests.test_corpus import EXTENDED, receipt_id, with_extended
 
 RECEIPTS = Path(__file__).parent / "receipts"
 CORPUS = RECEIPTS / "corpus"
@@ -41,18 +41,18 @@ def labels() -> dict[str, str]:
 
 
 @pytest.mark.parametrize(
-    "folder", [*sorted(p for p in CORPUS.iterdir() if p.is_dir()), *EXTENDED], ids=receipt_id
+    "folder", with_extended(sorted(p for p in CORPUS.iterdir() if p.is_dir())), ids=receipt_id
 )
 async def test_every_receipt_item_matches(
     folder: Path, db: AsyncSession, labels: dict[str, str]
 ) -> None:
     """Replay the rows checked by test_corpus with the real store and no household links. An
-    extended receipt brings its own labels.tsv."""
+    extended receipt brings its own labels.tsv and uses only those."""
     data = json.loads((folder / "expected.json").read_text())
     lines = [ReceiptLine(**row) for row in data["rows"]]
     store = folder.name.split("-", 1)[0]
-    if (own := folder / "labels.tsv").exists():
-        labels = labels | dict(line.split("\t") for line in own.read_text().splitlines())
+    if folder in EXTENDED:
+        labels = dict(line.split("\t") for line in (folder / "labels.tsv").read_text().splitlines())
     receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), store)
     keys = {food.id: food.key for food in load_catalog().foods}
     errors = []

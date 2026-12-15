@@ -47,12 +47,12 @@ depends = ["db", "install"]
 run = "uv run alembic upgrade head && uv run litestar speis sync-foods"
 
 [tasks."captures:pull"]
-description = "Copy new receipt captures from the R2 bucket to a folder outside the repository"
-run = 'bash tools/r2.sh s3 sync --only-show-errors "s3://${R2_BUCKET:?R2_BUCKET is not set: add it to .env}/receipts" "${SPEIS_CAPTURES:-$HOME/.local/share/speis/captures}"'
+description = "Copy new receipt captures from the R2 bucket to a private folder outside the repository"
+run = 'dest=$(uv --directory backend run --quiet python -m scripts.captures captures) && bash tools/r2.sh s3 sync --only-show-errors "s3://${R2_BUCKET:?R2_BUCKET is not set: add it to .env}/receipts" "$dest"'
 
 [tasks."captures:pull-eval"]
 description = "Copy the approved extended test set from the training bucket"
-run = 'bash tools/r2.sh s3 sync --only-show-errors "s3://${R2_TRAINING_BUCKET:-speis-belege-training}" "${SPEIS_EVAL:-$HOME/.local/share/speis/eval}/approved"'
+run = 'dest=$(uv --directory backend run --quiet python -m scripts.captures approved) && bash tools/r2.sh s3 sync --only-show-errors "s3://${R2_TRAINING_BUCKET:-speis-belege-training}" "$dest"'
 
 [tasks.dev]
 description = "Start the backend and Vite on available local ports"

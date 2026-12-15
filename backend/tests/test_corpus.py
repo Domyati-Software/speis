@@ -5,6 +5,8 @@ says how to add one."""
 import asyncio
 import json
 import os
+import subprocess
+import sys
 from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
@@ -15,6 +17,8 @@ import pytest
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 
 from scripts.blank_header import blanked_pages
+from scripts.captures import Refused
+from scripts.extended_receipt import check_receipt, layout, manifest_of
 from speis.foods.till import till_of
 from speis.receipts.photo import OCR_THREADS
 from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, UPLOAD_PARSERS, parse_receipt
@@ -33,21 +37,79 @@ PHOTO_TEXTS = [
 
 
 def extended(folder: str | None) -> list[Path]:
-    """The private extended set, photos laid out like the corpus, as `mise run captures:pull-eval`
-    copies it from the training bucket. CI never sets it."""
+    """The private extended set, approved receipts laid out like the corpus, as `mise run
+    captures:pull-eval` copies it from the training bucket. CI never sets it. Every folder must
+    pass `check_receipt`, and there must be one."""
     if not folder:
         return []
     if not Path(folder).is_dir():
         pytest.exit(f"SPEIS_EXTENDED_CORPUS={folder} is no folder: run mise run captures:pull-eval")
-    return sorted(path for path in Path(folder).iterdir() if path.is_dir())
+    receipts = sorted(path.resolve() for path in Path(folder).iterdir() if path.is_dir())
+    if not receipts:
+        pytest.exit(f"SPEIS_EXTENDED_CORPUS={folder} holds no receipt")
+    for receipt in receipts:
+        try:
+            check_receipt(receipt)
+        except Refused as refused:
+            pytest.exit(f"SPEIS_EXTENDED_CORPUS holds a receipt that is not approved: {refused}")
+    return receipts
 
 
 EXTENDED = extended(os.environ.get("SPEIS_EXTENDED_CORPUS"))
 
 
+def with_extended(receipts: list[Path]) -> list[Any]:
+    """`receipts` and then the extended set, marked `extended`, so `-m extended` runs it alone."""
+    marked = [pytest.param(receipt, marks=pytest.mark.extended) for receipt in EXTENDED]
+    return [*receipts, *marked]
+
+
 def test_a_missing_extended_set_stops_the_tests_with_its_reason(tmp_path: Path) -> None:
     with pytest.raises(pytest.exit.Exception, match="captures:pull-eval"):
         extended(str(tmp_path / "missing"))
+
+
+def approved_receipt(folder: Path) -> Path:
+    """`folder` as a one-row approved receipt of the extended set."""
+    folder.mkdir(parents=True)
+    (folder / "1.jpg").write_bytes(b"jpeg")
+    row = {"text": "SALAMI", "name": "SALAMI", "units": 1}
+    (folder / "expected.json").write_text(json.dumps({"rows": [row], "missing": None}))
+    (folder / "labels.tsv").write_text("SALAMI\tsalami\n")
+    (folder / "manifest.json").write_bytes(manifest_of(layout(folder, approved=False)))
+    return folder
+
+
+def test_an_extended_set_holds_only_approved_receipts(tmp_path: Path) -> None:
+    with pytest.raises(pytest.exit.Exception, match="holds no receipt"):
+        extended(str(tmp_path))
+
+    receipt = approved_receipt(tmp_path / "rewe-0123456789ab")
+    assert extended(str(tmp_path)) == [receipt]
+
+    (receipt / "2.jpg").write_bytes(b"a page the manifest lacks")
+    with pytest.raises(pytest.exit.Exception, match="not approved"):
+        extended(str(tmp_path))
+
+
+def test_the_extended_marker_selects_the_extended_set_alone(tmp_path: Path) -> None:
+    approved_receipt(tmp_path / "rewe-0123456789ab")
+    command = [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"]
+    collected = subprocess.run(
+        [*command, "-m", "extended", "tests/test_corpus.py", "tests/test_receipt_matching.py"],
+        cwd=Path(__file__).parents[1],
+        env=os.environ | {"SPEIS_EXTENDED_CORPUS": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert [line for line in collected.stdout.splitlines() if "::" in line] == [
+        "tests/test_corpus.py::test_the_images_of_a_receipt_read_as_expected"
+        "[extended-rewe-0123456789ab]",
+        "tests/test_receipt_matching.py::test_every_receipt_item_matches"
+        "[extended-rewe-0123456789ab]",
+    ]
 
 
 def receipt_id(receipt: Path) -> str:
@@ -128,7 +190,7 @@ def test_ebon_corpus_receipts_extract_positive_unit_prices() -> None:
 
 
 @pytest.mark.ocr
-@pytest.mark.parametrize("receipt", [*IMAGES, *EXTENDED], ids=receipt_id)
+@pytest.mark.parametrize("receipt", with_extended(IMAGES), ids=receipt_id)
 @pytest.mark.usefixtures("masked_pages")
 async def test_the_images_of_a_receipt_read_as_expected(anna: Home, receipt: Path) -> None:
     """About 2 s per image on one core, plus model loading on the first photo."""

@@ -1,0 +1,378 @@
+"""A capture leaves the receipts bucket and this machine only once the training bucket holds its
+approved receipt as approval recorded it, or a person found it unlearnable, or it is a
+byte-identical duplicate. Whatever goes wrong keeps it."""
+
+import shutil
+from collections.abc import Callable
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+
+from scripts import forget_capture
+from scripts.captures import Refused, read_ledger, write_ledger
+from scripts.extended_receipt import manifest_of
+from scripts.forget_capture import forget
+from tests.test_promote_capture import (
+    NAME,
+    RECEIPTS,
+    TRAINING,
+    FakeBucket,
+    Roots,
+    approved,
+    drafted,
+)
+from tests.test_triage_captures import HOUSEHOLD, capture
+
+
+@pytest.fixture
+def roots(tmp_path: Path) -> Roots:
+    return tmp_path / "captures", tmp_path / "eval"
+
+
+def promoted(roots: Roots, bucket: FakeBucket) -> Path:
+    """A pulled capture promoted, approved and uploaded, with both folders on this machine."""
+    folder, draft = drafted(roots, bucket)
+    approved(bucket, roots, draft)
+    return folder
+
+
+def key_of(folder: Path) -> str:
+    return f"{folder.parent.name}/{folder.name}"
+
+
+def run(
+    bucket: FakeBucket,
+    roots: Roots,
+    *folders: Path,
+    receipts: str | None = RECEIPTS,
+    training: str = TRAINING,
+    unlearnable: str | None = None,
+    duplicate_of: Path | None = None,
+    local_only: bool = False,
+    yes: bool = False,
+) -> bool:
+    captures, eval_set = roots
+    return forget(
+        list(folders),
+        bucket,
+        captures=captures,
+        receipts=receipts,
+        training=training,
+        eval_set=eval_set,
+        unlearnable=unlearnable,
+        duplicate_of=duplicate_of,
+        local_only=local_only,
+        yes=yes,
+    )
+
+
+def test_a_dry_run_deletes_nothing(roots: Roots) -> None:
+    bucket = FakeBucket()
+    folder = promoted(roots, bucket)
+    before = {name: dict(objects) for name, objects in bucket.objects.items()}
+
+    assert run(bucket, roots, folder, receipts=None)
+    assert run(bucket, roots, folder)
+    assert bucket.objects == before
+    assert folder.exists()
+
+
+def test_a_promoted_capture_goes_once_the_training_bucket_matches_its_manifest(
+    roots: Roots, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bucket = FakeBucket()
+    folder = promoted(roots, bucket)
+
+    assert run(bucket, roots, folder, yes=True)
+
+    assert bucket.objects[RECEIPTS] == {}
+    assert len(bucket.objects[TRAINING]) == 5
+    assert not folder.exists()
+    assert read_ledger(roots[0]) == {}
+    assert (roots[1] / "approved" / NAME).exists()
+    assert (
+        capsys.readouterr().out
+        == f"{key_of(folder)}: deleted from s3://{RECEIPTS} and here (promoted)\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        lambda objects: objects.pop(f"{NAME}/2.jpg"),
+        lambda objects: objects.update({f"{NAME}/2.jpg": b"a stale draft"}),
+        lambda objects: objects.update({f"{NAME}/3.jpg": b"another page"}),
+    ],
+)
+def test_a_capture_stays_until_the_training_bucket_matches_its_manifest(
+    damage: Callable[[dict[str, bytes]], object], roots: Roots
+) -> None:
+    bucket = FakeBucket()
+    folder = promoted(roots, bucket)
+    damage(bucket.objects[TRAINING])
+
+    assert not run(bucket, roots, folder, yes=True)
+    assert len(bucket.objects[RECEIPTS]) == 2
+    assert folder.exists()
+
+
+def test_a_draft_never_approved_keeps_its_capture(roots: Roots) -> None:
+    bucket = FakeBucket()
+    folder, _ = drafted(roots, bucket)
+
+    assert not run(bucket, roots, folder, yes=True)
+    assert folder.exists()
+
+
+def manifest_only(approved: Path) -> None:
+    (approved / "manifest.json").write_text('{"files": []}')
+
+
+def remade(approved: Path) -> None:
+    """The approved folder made again without page 2, its manifest and bucket copy alike."""
+    (approved / "2.jpg").unlink()
+    files = [approved / name for name in ("1.jpg", "expected.json", "labels.tsv")]
+    (approved / "manifest.json").write_bytes(manifest_of(files))
+
+
+@pytest.mark.parametrize("replace", [manifest_only, remade])
+def test_a_replaced_approved_receipt_deletes_nothing(
+    replace: Callable[[Path], None], roots: Roots
+) -> None:
+    bucket = FakeBucket()
+    folder = promoted(roots, bucket)
+    target = roots[1] / "approved" / NAME
+    replace(target)
+    bucket.objects[TRAINING] = {
+        f"{NAME}/{path.name}": path.read_bytes() for path in target.iterdir()
+    }
+
+    assert not run(bucket, roots, folder, yes=True)
+    assert len(bucket.objects[RECEIPTS]) == 2
+    assert folder.exists()
+
+
+def test_an_unpromoted_capture_stays_unless_it_is_unlearnable(
+    roots: Roots, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bucket = FakeBucket()
+    folder, _ = drafted(roots, bucket)
+    write_ledger(roots[0], {})
+
+    assert not run(bucket, roots, folder, yes=True)
+    assert folder.exists()
+    with pytest.raises(Refused, match="needs a reason"):
+        run(bucket, roots, folder, yes=True, unlearnable=" ")
+    assert folder.exists()
+
+    assert run(bucket, roots, folder, yes=True, unlearnable="blurry SALAMI")
+    assert bucket.objects[RECEIPTS] == {}
+    assert not folder.exists()
+    assert "SALAMI" not in capsys.readouterr().out
+
+
+def test_an_unlearnable_capture_needs_its_record_here(roots: Roots) -> None:
+    bucket = FakeBucket()
+    folder, _ = drafted(roots, bucket)
+    (folder / "record.json").unlink()
+
+    with pytest.raises(Refused, match=r"has no record\.json"):
+        run(bucket, roots, folder, yes=True, unlearnable="blurry")
+
+    assert len(bucket.objects[RECEIPTS]) == 2
+
+
+def test_a_capture_never_here_is_not_deleted(roots: Roots) -> None:
+    """A key from anywhere, such as a review's text, that names no capture on this machine."""
+    bucket = FakeBucket()
+    folder = roots[0] / str(HOUSEHOLD) / str(uuid4())
+    bucket.objects[RECEIPTS][f"receipts/{key_of(folder)}/1.jpg"] = b""
+
+    assert not run(bucket, roots, folder, yes=True, unlearnable="duplicate")
+    bucket.objects[RECEIPTS].clear()
+    assert not run(bucket, roots, folder, yes=True, unlearnable="duplicate")
+
+
+def test_a_capture_gone_from_this_machine_counts_as_deleted_once_marked_and_empty(
+    roots: Roots,
+) -> None:
+    bucket = FakeBucket()
+    folder = promoted(roots, bucket)
+    shutil.rmtree(folder)
+
+    assert not run(bucket, roots, folder, yes=True)
+    ledger = read_ledger(roots[0])
+    ledger[key_of(folder)].forgetting = True
+    write_ledger(roots[0], ledger)
+    assert not run(bucket, roots, folder, yes=True)
+    assert not run(bucket, roots, folder, receipts=None)
+
+    bucket.objects[RECEIPTS].clear()
+    assert run(bucket, roots, folder, yes=True)
+    assert read_ledger(roots[0]) == {}
+
+
+def test_a_run_cut_short_after_the_bucket_completes(
+    roots: Roots, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bucket = FakeBucket()
+    folder = promoted(roots, bucket)
+    ledger = read_ledger(roots[0])
+
+    def denied(path: Path) -> None:
+        raise PermissionError(13, "Permission denied", str(path))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(forget_capture.shutil, "rmtree", denied)
+        assert not run(bucket, roots, folder, yes=True)
+    assert bucket.objects[RECEIPTS] == {}
+    assert read_ledger(roots[0])[key_of(folder)].forgetting
+    assert read_ledger(roots[0])[key_of(folder)].receipt == ledger[key_of(folder)].receipt
+
+    assert run(bucket, roots, folder, yes=True)
+    assert not folder.exists()
+    assert read_ledger(roots[0]) == {}
+
+
+def test_swapped_buckets_delete_nothing(roots: Roots) -> None:
+    """R2_BUCKET names the training bucket: the capture is not there, so nothing goes."""
+    bucket = FakeBucket()
+    folder, _ = drafted(roots, bucket)
+
+    assert not run(
+        bucket, roots, folder, receipts=TRAINING, training=RECEIPTS, unlearnable="x", yes=True
+    )
+    assert folder.exists()
+    with pytest.raises(Refused, match="both name"):
+        run(bucket, roots, folder, receipts=TRAINING, training=TRAINING, unlearnable="x", yes=True)
+
+
+@pytest.mark.parametrize("where", ["outside", "parent", "other record", "linked"])
+def test_only_a_capture_folder_under_the_captures_can_be_forgotten(
+    where: str, roots: Roots, tmp_path: Path
+) -> None:
+    bucket = FakeBucket()
+    folder, _ = drafted(roots, bucket)
+    if where == "outside":
+        target = tmp_path / "elsewhere" / folder.parent.name / folder.name
+        shutil.copytree(folder, target)
+    elif where == "parent":
+        target = folder.parent
+    elif where == "other record":
+        target = folder.parent / str(uuid4())
+        shutil.copytree(folder, target)
+    else:
+        shutil.copytree(folder, tmp_path / "elsewhere" / folder.name)
+        target = folder.parent / str(uuid4())
+        target.symlink_to(tmp_path / "elsewhere" / folder.name)
+
+    with pytest.raises(Refused, match=r"not a capture folder|record of another capture"):
+        run(bucket, roots, target, unlearnable="blurry", yes=True)
+
+    assert len(bucket.objects[RECEIPTS]) == 2
+    assert folder.exists()
+
+
+def test_a_dry_run_needs_no_receipts_bucket(
+    roots: Roots, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    captures, eval_set = roots
+    folder = captures / capture(captures, "", [], answered_by=None)
+    monkeypatch.setenv("SPEIS_CAPTURES", str(captures))
+    monkeypatch.setenv("SPEIS_EVAL", str(eval_set))
+    monkeypatch.delenv("R2_BUCKET", raising=False)
+
+    monkeypatch.setattr("sys.argv", ["forget_capture", str(folder)])
+    with pytest.raises(SystemExit) as dry:
+        forget_capture.main()
+    monkeypatch.setattr("sys.argv", ["forget_capture", str(folder), "--yes"])
+    with pytest.raises(SystemExit, match="need R2_BUCKET"):
+        forget_capture.main()
+
+    assert dry.value.code == 1
+    assert "kept: not promoted" in capsys.readouterr().out
+    assert folder.exists()
+
+
+def duplicates(roots: Roots, bucket: FakeBucket, second: list[bytes]) -> tuple[Path, Path]:
+    """Two captures of one household in the receipts bucket, the first with two pages."""
+    captures = roots[0]
+    folders = []
+    for pages in ([b"page one", b"page two"], second):
+        folder = captures / capture(captures, "", [], answered_by=None, images=2)
+        for number, page in enumerate(pages, 1):
+            (folder / f"{number}.jpg").write_bytes(page)
+        bucket.objects[RECEIPTS][f"receipts/{key_of(folder)}/record.json"] = b""
+        folders.append(folder)
+    return folders[0], folders[1]
+
+
+@pytest.mark.parametrize(
+    ("second", "gone"),
+    [
+        ([b"page one", b"page two"], True),
+        ([b"page one", b"page 2"], False),
+        ([b"page one"], False),
+    ],
+)
+def test_a_duplicate_goes_only_with_the_same_images(
+    second: list[bytes], gone: bool, roots: Roots
+) -> None:
+    bucket = FakeBucket()
+    kept, duplicate = duplicates(roots, bucket, second)
+
+    assert run(bucket, roots, duplicate, duplicate_of=kept, yes=True) is gone
+    assert duplicate.exists() is not gone
+    assert kept.exists()
+    with pytest.raises(Refused, match="is the capture kept"):
+        run(bucket, roots, kept, duplicate_of=kept, yes=True)
+
+
+def test_a_capture_the_bucket_no_longer_has_goes_from_this_machine_alone(roots: Roots) -> None:
+    bucket = FakeBucket()
+    folder, _ = drafted(roots, bucket)
+    write_ledger(roots[0], {})
+    incomplete = roots[0] / str(HOUSEHOLD) / str(uuid4())
+    incomplete.mkdir()
+    (incomplete / "1.jpg").write_bytes(b"jpeg")
+
+    assert not run(bucket, roots, folder, local_only=True, yes=True)
+    assert folder.exists()
+    with pytest.raises(Refused, match="need R2_BUCKET"):
+        run(bucket, roots, folder, receipts=None, local_only=True)
+
+    bucket.objects[RECEIPTS].clear()
+    assert not run(bucket, roots, folder, yes=True, unlearnable="blurry")
+    assert run(bucket, roots, folder, incomplete, local_only=True, yes=True)
+    assert not folder.exists()
+    assert not incomplete.exists()
+
+
+def test_an_unlearnable_promoted_capture_takes_its_draft_along(roots: Roots) -> None:
+    bucket = FakeBucket()
+    folder, draft = drafted(roots, bucket)
+    other, approved_draft = drafted(roots, bucket, name="rewe-0123456789ac")
+    target = approved(bucket, roots, approved_draft)
+
+    assert run(bucket, roots, folder, other, unlearnable="blurry", yes=True)
+
+    assert not draft.exists()
+    assert target.exists()
+    assert read_ledger(roots[0]) == {}
+
+
+def test_forgotten_captures_leave_the_details(roots: Roots) -> None:
+    bucket = FakeBucket()
+    folder = promoted(roots, bucket)
+    other = f"{HOUSEHOLD}/{uuid4()}"
+    details = roots[0] / "triage.tsv"
+    details.write_text(
+        f"rows_missed\trewe\t{key_of(folder)}\t\tread as other\n"
+        f"units\trewe\t{other}\tSALAMI\treads 1, kept 2\n"
+    )
+
+    assert run(bucket, roots, folder, yes=True)
+
+    assert details.read_text() == f"units\trewe\t{other}\tSALAMI\treads 1, kept 2\n"
+    assert details.stat().st_mode & 0o777 == 0o600
