@@ -1,0 +1,173 @@
+"""The triage script replays today's code on pulled captures and reports only what it still gets
+wrong, one finding per problem."""
+
+import json
+import shutil
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import msgspec
+import pytest
+
+from scripts.triage_captures import Finding, Kind, Triage, triage
+from speis.config import Settings
+from speis.foods.catalog import built_in_food_id
+from speis.receipts.collect import Capture, ModelRead, Outcome, Review, ReviewedLine, ocr_read
+from speis.receipts.lines import ReceiptLine
+from speis.receipts.stores import StoreReceipt
+from tests.test_receipt_matching import CORPUS
+
+HOUSEHOLD = UUID("00000000-0000-0000-0000-00000000beef")
+GEMINI = "gemini-4-hydrogen"
+
+
+def rows(slug: str) -> list[ReceiptLine]:
+    data = json.loads((CORPUS / slug / "expected.json").read_text())
+    return [ReceiptLine(**row) for row in data["rows"]]
+
+
+def text(slug: str) -> str:
+    return (CORPUS / slug / "receipt.txt").read_text()
+
+
+def model(lines: list[ReceiptLine], store: str) -> ModelRead:
+    return ModelRead(GEMINI, 9.2, StoreReceipt(lines, store=store))
+
+
+def reviewed(
+    name: str, outcome: Outcome = "added", food: str = "salami", units: int = 1
+) -> ReviewedLine:
+    """`food` is a catalog key, or any other key for a food the household made itself."""
+    added = outcome == "added"
+    return ReviewedLine(
+        text=name,
+        name=name,
+        read_units=1,
+        units=units,
+        offered="unknown",
+        offered_food_id=None,
+        offered_variant=None,
+        outcome=outcome,
+        food_id=built_in_food_id(food) if added else None,
+        food_name=food if added else None,
+        variant=None,
+    )
+
+
+def capture(
+    folder: Path,
+    ocr_text: str,
+    models: list[ModelRead],
+    answered_by: str | None = "ocr",
+    review: list[ReviewedLine] | None = None,
+) -> str:
+    """Write a capture as `mise run captures:pull` leaves it and return its name."""
+    record = Capture(
+        id=uuid4(),
+        received_at=datetime.now(UTC),
+        household_id=HOUSEHOLD,
+        images=1,
+        redacted=False,
+        answered_by=answered_by,
+        ocr=ocr_read(ocr_text),
+        models=models,
+    )
+    path = folder / str(HOUSEHOLD) / str(record.id)
+    path.mkdir(parents=True)
+    (path / "record.json").write_bytes(msgspec.json.encode(record))
+    if review is not None:
+        lines = Review(record.id, HOUSEHOLD, datetime.now(UTC), review)
+        (path / "review.json").write_bytes(msgspec.json.encode(lines))
+    return f"{HOUSEHOLD}/{record.id}"
+
+
+def rewe(folder: Path, review: list[ReviewedLine]) -> str:
+    """A REWE receipt that today's OCR and Gemini read alike."""
+    return capture(folder, text("rewe-ebon"), [model(rows("rewe-ebon"), "rewe")], review=review)
+
+
+async def test_a_capture_read_and_matched_right_has_no_findings(
+    tmp_path: Path, settings: Settings
+) -> None:
+    rewe(tmp_path, [reviewed("HAEHNCHENSALAMI")])
+
+    assert await triage(tmp_path, settings.database_url) == Triage([], checked=1, skipped=0)
+
+
+async def test_unreadable(tmp_path: Path, settings: Settings) -> None:
+    timed_out = ModelRead(GEMINI, 80.0, error="timeout")
+    name = capture(tmp_path, "", [timed_out], answered_by=None)
+
+    result = await triage(tmp_path, settings.database_url)
+
+    detail = f"OCR unsupported_receipt, {GEMINI} timeout"
+    assert result.findings == [Finding(name, None, "unreadable", None, detail)]
+
+
+async def test_new_store(tmp_path: Path, settings: Settings) -> None:
+    wolt = rows("wolt-market-1")
+    name = capture(tmp_path, text("wolt-market-1"), [model(wolt, "other")], answered_by=GEMINI)
+
+    result = await triage(tmp_path, settings.database_url)
+
+    detail = f"OCR unsupported_receipt, {GEMINI} read {len(wolt)} rows"
+    assert result.findings == [Finding(name, "other", "new_store", None, detail)]
+
+
+async def test_rows_missed(tmp_path: Path, settings: Settings) -> None:
+    seen = [*rows("rewe-ebon"), ReceiptLine("ZITRONEN", "ZITRONEN", 1)]
+    name = capture(tmp_path, text("rewe-ebon"), [model(seen, "rewe")])
+
+    result = await triage(tmp_path, settings.database_url)
+
+    detail = f"OCR read {len(seen) - 1} of the {len(seen)} rows {GEMINI} read"
+    assert result.findings == [Finding(name, "rewe", "rows_missed", None, detail)]
+
+
+@pytest.mark.parametrize(
+    ("line", "kind", "detail"),
+    [
+        (
+            reviewed("HAEHNCHENSALAMI", food="ham"),
+            "wrong_first",
+            "added as ham, suggests salami first",
+        ),
+        (
+            reviewed(">DIG. KÜCHENWAAGE", food="flour"),
+            "missed_food",
+            "added as flour, suggests nothing",
+        ),
+        (reviewed("HAEHNCHENSALAMI", "not_food"), "false_food", "not_food, suggests salami"),
+        (reviewed("HAEHNCHENSALAMI", food="omas_salami"), "custom_food", "added as omas_salami"),
+        (reviewed("HAEHNCHENSALAMI", units=2), "units", "read 1, kept 2"),
+    ],
+)
+async def test_review_corrections(
+    line: ReviewedLine, kind: Kind, detail: str, tmp_path: Path, settings: Settings
+) -> None:
+    name = rewe(tmp_path, [reviewed("HAEHNCHENSALAMI"), line])
+
+    result = await triage(tmp_path, settings.database_url)
+
+    assert result.findings == [Finding(name, "rewe", kind, line.name, detail)]
+
+
+async def test_a_capture_with_a_skip_file_is_left_out(tmp_path: Path, settings: Settings) -> None:
+    name = capture(tmp_path, "", [], answered_by=None)
+    (tmp_path / name / "skip").write_text("blurry, not a receipt\n")
+
+    assert await triage(tmp_path, settings.database_url) == Triage([], checked=0, skipped=1)
+
+
+@pytest.mark.ocr
+async def test_ocr_reads_the_images_again(tmp_path: Path, settings: Settings) -> None:
+    """Stored OCR text that read nothing no longer counts once OCR reads the image."""
+    name = capture(tmp_path, "", [model(rows("rewe-sideways"), "rewe")], answered_by=GEMINI)
+    shutil.copy(CORPUS / "rewe-sideways" / "1.jpg", tmp_path / name / "1.jpg")
+
+    stored = await triage(tmp_path, settings.database_url)
+    again = await triage(tmp_path, settings.database_url, ocr=True)
+
+    assert [finding.kind for finding in stored.findings] == ["new_store"]
+    assert again.findings == []
