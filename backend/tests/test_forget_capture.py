@@ -305,38 +305,57 @@ def test_a_dry_run_needs_no_receipts_bucket(
     assert folder.exists()
 
 
-def duplicates(roots: Roots, bucket: FakeBucket, second: list[bytes]) -> tuple[Path, Path]:
-    """Two captures of one household in the receipts bucket, the first with two pages."""
+def duplicates(
+    roots: Roots, bucket: FakeBucket, second: list[bytes], second_there: list[bytes] | None = None
+) -> tuple[Path, Path]:
+    """Two two-page captures of one household, here and in the receipts bucket, the second with
+    `second` here and `second_there`, else the same, in the bucket."""
     captures = roots[0]
     folders = []
-    for pages in ([b"page one", b"page two"], second):
+    for here, there in (([b"page one", b"page two"],) * 2, (second, second_there or second)):
         folder = captures / capture(captures, "", [], answered_by=None, images=2)
-        for number, page in enumerate(pages, 1):
+        for number, page in enumerate(here, 1):
             (folder / f"{number}.jpg").write_bytes(page)
-        bucket.objects[RECEIPTS][f"receipts/{key_of(folder)}/record.json"] = b""
+        prefix = f"receipts/{key_of(folder)}"
+        bucket.objects[RECEIPTS] |= {f"{prefix}/{n}.jpg": page for n, page in enumerate(there, 1)}
+        bucket.objects[RECEIPTS][f"{prefix}/record.json"] = b""
         folders.append(folder)
     return folders[0], folders[1]
 
 
 @pytest.mark.parametrize(
-    ("second", "gone"),
+    ("second", "second_there", "gone"),
     [
-        ([b"page one", b"page two"], True),
-        ([b"page one", b"page 2"], False),
-        ([b"page one"], False),
+        ([b"page one", b"page two"], None, True),
+        ([b"page one", b"page 2"], None, False),
+        ([b"page one"], None, False),
+        # Page 2 of the kept capture copied over this capture's own page 2.
+        ([b"page one", b"page two"], [b"page one", b"page 2!!"], False),
+        ([b"page one", b"page two"], [b"page one"], False),
+        ([b"page one", b"page two"], [b"page one", b"page two", b"page three"], False),
     ],
 )
 def test_a_duplicate_goes_only_with_the_same_images(
-    second: list[bytes], gone: bool, roots: Roots
+    second: list[bytes], second_there: list[bytes] | None, gone: bool, roots: Roots
 ) -> None:
     bucket = FakeBucket()
-    kept, duplicate = duplicates(roots, bucket, second)
+    kept, duplicate = duplicates(roots, bucket, second, second_there)
 
     assert run(bucket, roots, duplicate, duplicate_of=kept, yes=True) is gone
     assert duplicate.exists() is not gone
     assert kept.exists()
     with pytest.raises(Refused, match="is the capture kept"):
         run(bucket, roots, kept, duplicate_of=kept, yes=True)
+
+
+def test_a_duplicate_needs_the_kept_captures_own_images(roots: Roots) -> None:
+    bucket = FakeBucket()
+    kept, duplicate = duplicates(roots, bucket, [b"page one", b"page two"])
+    bucket.objects[RECEIPTS][f"receipts/{key_of(kept)}/2.jpg"] = b"page 2"
+
+    assert not run(bucket, roots, duplicate, duplicate_of=kept, yes=True)
+    assert not run(bucket, roots, duplicate, duplicate_of=kept, receipts=None)
+    assert duplicate.exists()
 
 
 def test_a_capture_the_bucket_no_longer_has_goes_from_this_machine_alone(roots: Roots) -> None:

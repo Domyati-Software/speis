@@ -6,6 +6,7 @@ From the repository root, `uv --directory backend run python -m scripts.captures
 `approved`) checks the roots, makes the folder private and prints its real path, for the pull
 tasks in mise.toml."""
 
+import hashlib
 import json
 import os
 import re
@@ -125,10 +126,12 @@ def read_capture(folder: Path, key: str) -> Capture:
 
 class Entry(Struct, omit_defaults=True, forbid_unknown_fields=True):
     """What became of one capture. `receipt` is the extended set's folder promotion wrote,
-    `pages` the sha256 of each image it kept, `manifest` the sha256 of the `manifest.json` that
-    approval wrote, and `forgetting` says forget began to delete the capture."""
+    `sources` the md5 of each image it read, as the receipts bucket has it, `pages` the sha256
+    of each image it kept, `manifest` the sha256 of the `manifest.json` that approval wrote, and
+    `forgetting` says forget began to delete the capture."""
 
     receipt: str | None = None
+    sources: list[str] = []
     pages: list[str] = []
     manifest: str | None = None
     forgetting: bool = False
@@ -205,6 +208,28 @@ def buckets() -> tuple[str | None, str]:
 def distinct(receipts: str | None, training: str) -> None:
     if receipts == training:
         raise Refused(f"R2_BUCKET and R2_TRAINING_BUCKET both name {training}")
+
+
+def pulled_pages(
+    folder: Path, key: str, capture: Capture, bucket: Bucket, receipts: str
+) -> list[bytes]:
+    """The capture's images `1.jpg` to `<images>.jpg`. Refused unless this machine and the
+    receipts bucket hold exactly those, each with the bucket's md5 as its ETag, so a page
+    copied over another here never passes for the capture's own."""
+    want = [f"{number}.jpg" for number in range(1, capture.images + 1)]
+    here = sorted(path.name for path in folder.iterdir() if path.stem.isdigit())
+    if here != sorted(want):
+        raise Refused(f"record.json counts {capture.images} images, this machine has {here}")
+    prefix = f"receipts/{key}/"
+    listed = bucket.etags(receipts, prefix)
+    there = {name.removeprefix(prefix): etag for name, etag in listed.items()}
+    if (remote := sorted(there.keys() - {"record.json", "review.json"})) != sorted(want):
+        raise Refused(f"record.json counts {capture.images} images, s3://{receipts} has {remote}")
+    pages = [(folder / name).read_bytes() for name in want]
+    md5s = [hashlib.md5(page).hexdigest() for page in pages]
+    if changed := [name for name, md5 in zip(want, md5s, strict=True) if there[name] != md5]:
+        raise Refused(f"{changed} on this machine differ from s3://{receipts}")
+    return pages
 
 
 # The name of each major German and Austrian grocery or drugstore chain, as OCR reads it in the

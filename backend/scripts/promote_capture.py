@@ -2,7 +2,8 @@
 
 Turns a pulled capture into a draft receipt of the extended test set: a folder
 `drafts/<store>-<random>` in $SPEIS_EVAL, else ~/.local/share/speis/eval, laid out like
-tests/receipts/corpus. The capture must have every image its `record.json` counts. Unless
+tests/receipts/corpus. The capture must have every image its `record.json` counts, each as the
+receipts bucket $R2_BUCKET has it, so a page replaced on this machine is refused. Unless
 collection redacted the capture already, each image is redacted as collection does it
 (`redacted_photo`), and a photo that redaction cannot cut is refused. `expected.json` holds
 today's read of the redacted images, else the reference model's, and `labels.tsv` the catalog
@@ -10,12 +11,12 @@ food the member added for each row, `?` where there is none. Both are drafts: ch
 label against the photo, and every image for personal data, then approve the folder with
 `scripts.approve_capture`, which uploads it.
 
-Nothing in the folder names the household or the capture. Which capture became which folder, and
-the sha256 of each image promotion wrote, go into `ledger.json` beside the captures, which stays
-on this machine, so approval can refuse a draft that lost a page and `scripts.forget_capture` can
-delete the capture once its folder is in the training bucket. The entry is written before the
-folder, so a promotion cut short resumes under the same name. Every folder and file it writes is
-readable only by this user.
+Nothing in the folder names the household or the capture. Which capture became which folder, the
+md5 of each image promotion read and the sha256 of each image it wrote go into `ledger.json`
+beside the captures, which stays on this machine, so approval can refuse a draft that lost a page
+and `scripts.forget_capture` can delete the capture once its folder is in the training bucket.
+The entry is written before the folder, so a promotion cut short resumes under the same name.
+Every folder and file it writes is readable only by this user.
 """
 
 import argparse
@@ -26,16 +27,20 @@ from pathlib import Path
 
 import msgspec
 
-from scripts.add_receipt import expected, images_of
+from scripts.add_receipt import expected
 from scripts.captures import (
     CHAINS,
     STAGES,
+    AwsCli,
+    Bucket,
     Entry,
     Refused,
+    buckets,
     capture_key,
     captures_root,
     eval_root,
     private_dir,
+    pulled_pages,
     read_capture,
     read_ledger,
     reference,
@@ -43,21 +48,13 @@ from scripts.captures import (
     write_ledger,
     write_private,
 )
-from scripts.extended_receipt import sha256
+from scripts.extended_receipt import md5, sha256
 from speis.foods.catalog import load_catalog
 from speis.receipts.collect import Capture, Review
 from speis.receipts.lines import NotAReceipt, ParsedReceipt
 from speis.receipts.photo import photo_text
 from speis.receipts.redact import redacted_photo
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
-
-
-def source_images(capture: Capture, folder: Path) -> list[bytes]:
-    """`1.jpg` to `<images>.jpg`, refused when a pull left any out."""
-    names = [path.name for path in images_of(folder)]
-    if not names or names != [f"{number}.jpg" for number in range(1, capture.images + 1)]:
-        raise Refused(f"record.json counts {capture.images} images, the folder has {names}")
-    return [(folder / name).read_bytes() for name in names]
 
 
 def redacted(capture: Capture, images: list[bytes]) -> list[bytes]:
@@ -107,7 +104,9 @@ def new_name(store: str, eval_set: Path) -> str:
             return name
 
 
-def promote(folder: Path, store: str, *, captures: Path, eval_set: Path) -> Path:
+def promote(
+    folder: Path, store: str, bucket: Bucket, *, receipts: str, captures: Path, eval_set: Path
+) -> Path:
     """Write the capture's draft folder in `eval_set/drafts` and return it."""
     if store not in PHOTO_PARSERS and store not in CHAINS:
         raise Refused(f"{store} is no photo parser's store and no chain in CHAINS")
@@ -121,11 +120,16 @@ def promote(folder: Path, store: str, *, captures: Path, eval_set: Path) -> Path
     review = None
     if (folder / "review.json").exists():
         review = msgspec.json.decode((folder / "review.json").read_bytes(), type=Review)
-    images = redacted(capture, source_images(capture, folder))
+    sources = pulled_pages(folder, key, capture, bucket, receipts)
+    images = redacted(capture, sources)
     parsed = draft_rows(capture, images)
     if name is None or not name.startswith(f"{store}-"):
         name = new_name(store, checked.eval_set)
-    ledger[key] = Entry(receipt=name, pages=[sha256(image) for image in images])
+    ledger[key] = Entry(
+        receipt=name,
+        sources=[md5(source) for source in sources],
+        pages=[sha256(image) for image in images],
+    )
     write_ledger(checked.captures, ledger)
     drafts = private_dir(checked.drafts)
     partial = drafts / f".{name}.partial"
@@ -145,8 +149,16 @@ def main() -> None:
     args.add_argument("store", help="a photo parser's store or a chain from CHAINS")
     options = args.parse_args()
     try:
+        receipts, _ = buckets()
+        if receipts is None:
+            raise Refused("promotion compares the images with the receipts bucket: set R2_BUCKET")
         target = promote(
-            options.folder, options.store, captures=captures_root(), eval_set=eval_root()
+            options.folder,
+            options.store,
+            AwsCli(),
+            receipts=receipts,
+            captures=captures_root(),
+            eval_set=eval_root(),
         )
     except Refused as refused:
         sys.exit(f"Not promoted: {refused}")

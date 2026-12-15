@@ -11,7 +11,8 @@ holds, and otherwise stays and fails the run:
   receipt, or a possible duplicate they compared with the capture kept. Its draft goes too. An
   approved receipt never goes.
 - `--duplicate-of <kept folder>`: the two captures have byte-identical complete images. The
-  script compares them itself.
+  script compares them itself, once each capture's images here are the ones the receipts bucket
+  has for it.
 
 Each folder must be a capture's folder in $SPEIS_CAPTURES, else ~/.local/share/speis/captures.
 The two exceptions need its `record.json` on this machine, naming the same household and capture.
@@ -35,7 +36,6 @@ import shutil
 import sys
 from pathlib import Path
 
-from scripts.add_receipt import images_of
 from scripts.captures import (
     AwsCli,
     Bucket,
@@ -48,6 +48,7 @@ from scripts.captures import (
     captures_root,
     distinct,
     eval_root,
+    pulled_pages,
     read_capture,
     read_ledger,
     roots,
@@ -70,16 +71,22 @@ def promoted_problem(entry: Entry, checked: Roots, bucket: Bucket, training: str
     return None
 
 
-def same_images(folder: Path, key: str, kept: Path, kept_key: str) -> str | None:
-    """Why `folder` is no byte-identical duplicate of `kept`, None when it is."""
+def same_images(
+    folder: Path, key: str, kept: Path, kept_key: str, bucket: Bucket, receipts: str | None
+) -> str | None:
+    """Why `folder` is no byte-identical duplicate of `kept`, None when it is. Each capture's
+    pages here must first be its own in the receipts bucket."""
     capture, other = read_capture(folder, key), read_capture(kept, kept_key)
     if key == kept_key or capture.household_id != other.household_id:
         return "not another capture of the same household"
-    pages = [images_of(path) for path in (folder, kept)]
-    want = [f"{number}.jpg" for number in range(1, capture.images + 1)]
-    if capture.images != other.images or any([p.name for p in ps] != want for ps in pages):
-        return "no complete set of images like the capture kept"
-    if any(a.read_bytes() != b.read_bytes() for a, b in zip(*pages, strict=True)):
+    if receipts is None:
+        return "comparing the images with the receipts bucket needs R2_BUCKET"
+    try:
+        pages = pulled_pages(folder, key, capture, bucket, receipts)
+        kept_pages = pulled_pages(kept, kept_key, other, bucket, receipts)
+    except Refused as refused:
+        return str(refused)
+    if pages != kept_pages:
         return "other images than the capture kept"
     return None
 
@@ -134,7 +141,7 @@ def forget(
                 ok = False
             continue
         if kept is not None:
-            why, problem = "duplicate", same_images(folder, key, *kept)
+            why, problem = "duplicate", same_images(folder, key, *kept, bucket, receipts)
         elif unlearnable is not None:
             why, problem = "unlearnable", None
         elif entry.receipt is not None:

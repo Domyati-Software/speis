@@ -68,6 +68,21 @@ def roots(tmp_path: Path) -> Roots:
     return tmp_path / "captures", tmp_path / "eval"
 
 
+def pulled(bucket: FakeBucket, folder: Path) -> FakeBucket:
+    """`bucket` holding the capture `folder` as this machine has it."""
+    key = f"{folder.parent.name}/{folder.name}"
+    files = folder.iterdir() if folder.is_dir() else []
+    bucket.objects[RECEIPTS] |= {f"receipts/{key}/{path.name}": path.read_bytes() for path in files}
+    return bucket
+
+
+def promoting(folder: Path, store: str, roots: Roots, bucket: FakeBucket | None = None) -> Path:
+    """Promote the capture `folder`, the receipts bucket holding it as pulled unless given."""
+    captures, eval_set = roots
+    bucket = bucket or pulled(FakeBucket(), folder)
+    return promote(folder, store, bucket, receipts=RECEIPTS, captures=captures, eval_set=eval_set)
+
+
 def passes(folder: Path) -> None:
     """The extended tests, passing."""
 
@@ -124,7 +139,7 @@ def test_a_promoted_capture_is_a_redacted_draft_without_its_household(roots: Roo
     original = CORPUS / "rewe-sideways" / "1.jpg"
     shutil.copy(original, captures / name / "1.jpg")
 
-    target = promote(captures / name, "rewe", captures=captures, eval_set=eval_set)
+    target = promoting(captures / name, "rewe", roots)
 
     assert target.parent == eval_set / "drafts"
     assert re.fullmatch(r"rewe-[0-9a-f]{12}", target.name)
@@ -147,9 +162,15 @@ def test_a_promoted_capture_is_a_redacted_draft_without_its_household(roots: Roo
     for file in target.iterdir():
         assert str(HOUSEHOLD).encode() not in file.read_bytes()
         assert name.split("/")[1].encode() not in file.read_bytes()
-    assert read_ledger(captures) == {name: Entry(receipt=target.name, pages=[sha256(image)])}
+    assert read_ledger(captures) == {
+        name: Entry(
+            receipt=target.name,
+            sources=[hashlib.md5(original.read_bytes()).hexdigest()],
+            pages=[sha256(image)],
+        )
+    }
     with pytest.raises(Refused, match=f"already promoted to {target.name}"):
-        promote(captures / name, "rewe", captures=captures, eval_set=eval_set)
+        promoting(captures / name, "rewe", roots)
 
 
 @pytest.fixture
@@ -176,10 +197,36 @@ def test_a_capture_missing_an_image_is_refused(
         (folder / file).write_bytes(b"jpeg")
 
     with pytest.raises(Refused, match=f"counts {counted} images"):
-        promote(folder, "rewe", captures=captures, eval_set=eval_set)
+        promoting(folder, "rewe", roots)
 
     assert not eval_set.exists()
     assert read_ledger(captures) == {}
+
+
+@pytest.mark.usefixtures("unread")
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda bucket, key: bucket.update({f"receipts/{key}/1.jpg": b"another capture's page"}),
+        lambda bucket, key: bucket.pop(f"receipts/{key}/1.jpg"),
+        lambda bucket, key: bucket.update({f"receipts/{key}/2.jpg": b"a page"}),
+    ],
+)
+def test_only_the_pages_the_receipts_bucket_has_are_promoted(
+    change: Callable[[dict[str, bytes], str], object], roots: Roots
+) -> None:
+    """A page copied over this capture's here never becomes its approved copy."""
+    captures, eval_set = roots
+    folder = redacted_capture(captures)
+    (folder / "1.jpg").write_bytes(b"jpeg")
+    bucket = pulled(FakeBucket(), folder)
+    change(bucket.objects[RECEIPTS], f"{folder.parent.name}/{folder.name}")
+
+    with pytest.raises(Refused, match="s3://"):
+        promoting(folder, "rewe", roots, bucket)
+
+    assert read_ledger(captures) == {}
+    assert not eval_set.exists()
 
 
 @pytest.mark.usefixtures("unread")
@@ -196,9 +243,9 @@ def test_a_promotion_cut_short_resumes_under_its_name(
     with monkeypatch.context() as patch:
         patch.setattr(promote_capture, "expected", interrupted)
         with pytest.raises(KeyboardInterrupt):
-            promote(folder, "rewe", captures=captures, eval_set=eval_set)
+            promoting(folder, "rewe", roots)
     [reserved] = [entry.receipt for entry in read_ledger(captures).values()]
-    target = promote(folder, "rewe", captures=captures, eval_set=eval_set)
+    target = promoting(folder, "rewe", roots)
 
     assert target.name == reserved
     assert [path.name for path in (eval_set / "drafts").iterdir()] == [reserved]
@@ -210,7 +257,7 @@ def test_a_promotion_is_readable_only_by_this_user(roots: Roots) -> None:
     folder = redacted_capture(captures)
     (folder / "1.jpg").write_bytes(b"jpeg")
 
-    target = promote(folder, "rewe", captures=captures, eval_set=eval_set)
+    target = promoting(folder, "rewe", roots)
 
     for path in [eval_set, eval_set / "drafts", target]:
         assert path.stat().st_mode & 0o777 == 0o700, path
@@ -219,11 +266,11 @@ def test_a_promotion_is_readable_only_by_this_user(roots: Roots) -> None:
 
 
 def test_a_capture_is_promoted_only_to_a_known_store(roots: Roots) -> None:
-    captures, eval_set = roots
+    captures = roots[0]
     name = capture(captures, "", [], answered_by=None)
 
     with pytest.raises(Refused, match="no chain in CHAINS"):
-        promote(captures / name, "pennny", captures=captures, eval_set=eval_set)
+        promoting(captures / name, "pennny", roots)
 
 
 @pytest.mark.parametrize(
@@ -254,7 +301,7 @@ def test_a_stage_linked_elsewhere_is_refused(stage: str, roots: Roots) -> None:
     (eval_set / stage).symlink_to(captures)
 
     with pytest.raises(Refused, match="is a link"):
-        promote(captures / name, "rewe", captures=captures, eval_set=eval_set)
+        promoting(captures / name, "rewe", roots)
 
 
 def test_a_pull_into_the_checkout_is_refused(
@@ -275,13 +322,13 @@ def test_a_pull_into_the_checkout_is_refused(
 
 
 def test_a_record_of_another_capture_is_refused(roots: Roots) -> None:
-    captures, eval_set = roots
+    captures = roots[0]
     name = capture(captures, "", [], answered_by=None)
     moved = captures / str(HOUSEHOLD) / str(uuid4())
     (captures / name).rename(moved)
 
     with pytest.raises(Refused, match="record of another capture"):
-        promote(moved, "rewe", captures=captures, eval_set=eval_set)
+        promoting(moved, "rewe", roots)
 
 
 def test_an_approved_draft_is_uploaded_and_verified(roots: Roots) -> None:
