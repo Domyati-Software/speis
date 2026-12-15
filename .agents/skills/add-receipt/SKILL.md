@@ -14,7 +14,7 @@ Add a real receipt to `backend/tests/receipts/corpus/`. Verify both the printed 
 
 Ask the user for any detail missing from their request. Skip questions they already answered.
 
-- **Source files.** Path to the photo, scrolling screenshots in order, or PDF.
+- **Source files.** Path to the photo, scrolling screenshots in order, or PDF. A capture folder from the R2 bucket counts too (**learn-from-captures** skill): its numbered images in order.
 - **Name.** Short lowercase slug without the store prefix, such as `rossdorf-curved` or `dm-eco`. The corpus folder becomes `<store>-<name>` or `other-<name>` and must match `[a-z]+-[a-z0-9-]+`.
 - **Type of paper.**
   - **Paper photo.** Single photo of a physical receipt. Note the paper condition, such as thermal white, blue or grey eco paper, curled, creased, torn, or faint print.
