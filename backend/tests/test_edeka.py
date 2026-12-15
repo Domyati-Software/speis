@@ -319,6 +319,7 @@ def test_a_kassenbon_subtotal_above_the_amounts_read_names_what_is_missing() -> 
         "*** KASSENBON ***\nSennenkäse  1,39\nZWISCHENSUMME  1,39",
         "EDEKA\nSennenkäse  1,39\nZWISCHENSUMME  1,39",
         "EDEKA\n*** KASSENBON ***\nSennenkäse  1,39\nSUMME  1,39",
+        "EDEKA\n*** KASSENBON ***\nZWISCHENSUMME  1,00",
     ],
 )
 def test_text_without_edeka_kassenbon_and_subtotal_is_no_kassenbon(text: str) -> None:

@@ -143,6 +143,8 @@ def parse_edeka_kassenbon(text: str) -> ParsedReceipt:
         for name, amount in names
         if bought(name, str(amount or ""))
     ]
+    if not found:
+        raise NotAReceipt
     short = subtotal - sum(amounts) if subtotal is not None else 0
     return ParsedReceipt(found, AmountMissing(short) if short > 0 else None)
 
