@@ -433,3 +433,47 @@ def test_a_dry_run_after_a_run_cut_short_changes_nothing(
     assert run(bucket, roots, folder, yes=True)
     assert not draft.exists()
     assert read_ledger(roots[0]) == {}
+
+
+def test_a_duplicate_cut_short_while_deleting_goes_on_the_next_run(
+    roots: Roots, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its images were found the same before deleting began, so what is left of it goes."""
+    bucket = FakeBucket()
+    kept, duplicate = duplicates(roots, bucket, [b"page one", b"page two"])
+    first_page = f"receipts/{key_of(duplicate)}/1.jpg"
+
+    def cut_short(name: str, prefix: str) -> None:
+        del bucket.objects[name][first_page]
+        raise OSError("connection reset")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(bucket, "remove", cut_short)
+        with pytest.raises(OSError, match="connection reset"):
+            run(bucket, roots, duplicate, duplicate_of=kept, yes=True)
+
+    assert run(bucket, roots, duplicate, duplicate_of=kept, yes=True)
+    assert not duplicate.exists()
+    assert not any(
+        key.startswith(f"receipts/{key_of(duplicate)}/") for key in bucket.objects[RECEIPTS]
+    )
+    assert kept.exists()
+
+
+def test_a_draft_is_looked_for_where_it_was_promoted(roots: Roots, tmp_path: Path) -> None:
+    """With SPEIS_EVAL changed since promotion, forget keeps the capture rather than leave the
+    draft behind unseen."""
+    bucket = FakeBucket()
+    folder, draft = drafted(roots, bucket)
+    ledger = read_ledger(roots[0])
+    ledger[key_of(folder)].eval_set = str(roots[1].resolve())
+    write_ledger(roots[0], ledger)
+
+    assert not run(
+        bucket, (roots[0], tmp_path / "elsewhere"), folder, unlearnable="blurry", yes=True
+    )
+    assert folder.exists()
+    assert draft.exists()
+
+    assert run(bucket, roots, folder, unlearnable="blurry", yes=True)
+    assert not draft.exists()

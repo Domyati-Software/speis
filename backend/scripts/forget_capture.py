@@ -139,6 +139,10 @@ def forget(
         ledger = read_ledger(checked.captures)
         entry = ledger.get(key, Entry())
         prefix = f"receipts/{key}/"
+        if entry.eval_set is not None and Path(entry.eval_set) != checked.eval_set:
+            print(f"{key}: kept: promoted to {entry.eval_set}, so set SPEIS_EVAL to it")
+            ok = False
+            continue
         if not folder.exists():
             if not (entry.forgetting and receipts and not bucket.etags(receipts, prefix)):
                 print(f"{key}: kept: not on this machine")
@@ -154,7 +158,9 @@ def forget(
                 ok = False
             continue
         if kept is not None:
-            why, problem = "duplicate", same_images(folder, key, *kept, bucket, receipts)
+            # Once forgetting began, the images were found the same and may be partly deleted.
+            same = None if entry.forgetting else same_images(folder, key, *kept, bucket, receipts)
+            why, problem = "duplicate", same
         elif unlearnable is not None:
             why, problem = "unlearnable", None
         elif entry.receipt is not None:

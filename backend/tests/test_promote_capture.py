@@ -167,6 +167,7 @@ def test_a_promoted_capture_is_a_redacted_draft_without_its_household(roots: Roo
             receipt=target.name,
             sources=[hashlib.md5(original.read_bytes()).hexdigest()],
             pages=[sha256(image)],
+            eval_set=str(eval_set.resolve()),
         )
     }
     with pytest.raises(Refused, match=f"already promoted to {target.name}"):
@@ -663,3 +664,25 @@ def test_promotion_and_forgetting_import_no_database() -> None:
     )
 
     assert loaded.stdout.strip() == ""
+
+
+@pytest.mark.usefixtures("unread")
+def test_a_promotion_cut_short_and_redone_for_another_store_leaves_nothing(
+    roots: Roots, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captures, eval_set = roots
+    folder = redacted_capture(captures)
+    (folder / "1.jpg").write_bytes(b"jpeg")
+
+    def interrupted(*_: object) -> str:
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(promote_capture, "expected", interrupted)
+        with pytest.raises(KeyboardInterrupt):
+            promoting(folder, "other", roots)
+    target = promoting(folder, "rewe", roots)
+
+    assert [path.name for path in (eval_set / "drafts").iterdir()] == [target.name]
+    [entry] = read_ledger(captures).values()
+    assert entry.eval_set == str(eval_set.resolve())

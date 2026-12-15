@@ -123,11 +123,16 @@ def promote(
     sources = pulled_pages(folder, key, capture, bucket, receipts)
     images = redacted(capture, sources)
     parsed = draft_rows(capture, images)
-    if name is None or not name.startswith(f"{store}-"):
+    if name is not None and not name.startswith(f"{store}-"):
+        # A promotion cut short under another store leaves its partial folder behind.
+        shutil.rmtree(checked.drafts / f".{name}.partial", ignore_errors=True)
+        name = None
+    if name is None:
         name = new_name(store, checked.eval_set)
     ledger[key] = msgspec.structs.replace(
         ledger.get(key, Entry()),
         receipt=name,
+        eval_set=str(checked.eval_set),
         sources=[md5(source) for source in sources],
         pages=[sha256(image) for image in images],
     )

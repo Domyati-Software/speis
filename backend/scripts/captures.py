@@ -134,9 +134,11 @@ class Entry(Struct, omit_defaults=True, forbid_unknown_fields=True):
     `sources` the md5 of each image it read, as the receipts bucket has it, `pages` the sha256
     of each image it kept, `manifest` the sha256 of the `manifest.json` that approval wrote, and
     `forgetting` says forget began to delete the capture. `distinct` holds the captures a person
-    found to be other purchases, though they read the same rows."""
+    found to be other purchases, though they read the same rows. `eval_set` is the extended set
+    promotion wrote to, so forget finds the draft there whatever SPEIS_EVAL says later."""
 
     receipt: str | None = None
+    eval_set: str | None = None
     sources: list[str] = []
     pages: list[str] = []
     manifest: str | None = None
