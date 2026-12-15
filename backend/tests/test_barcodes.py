@@ -549,6 +549,15 @@ async def test_brand_identity_barcode_suggests_brand_and_category(
         ("01416220", "meat_salad"),  # was mixed_salad
         ("26026527", "meat_salad"),  # was the spreads category
         ("4013109011873", "baking_mix"),  # Kathi, was cake through the brand
+        ("4070308125534", "baking_mix"),  # Backmischung Schokokuchen, untagged
+        ("4006363101435", "baking_mix"),  # Vollkornbrot-Backmischung, untagged
+        ("4011351050428", "potato_salad"),  # Kartoffelsalat mit Speck, untagged
+        ("4337256200868", "meat_salad"),  # Fleischsalat mit Gurken, untagged
+        ("7613287054166", "meal_mix"),  # Maggi Fix Gulasch, was beef through the brand
+        ("8718114835808", "meal_mix"),  # Knorr Fix Seelachs, was pollock through the brand
+        ("8720182494450", "meal_mix"),  # Hähnchen Tikka Masala Fix, was chicken_breast by name
+        ("4012712012383", "red_cabbage"),  # Gourmet-Rotkohl, Fix & Fertig is not a mix
+        ("4013200255039", "lemon_juice"),  # Rinatura Limetten Fix 100ml
         ("4020500920154", "canned_herring"),  # Appel, was fish_fillet through the brand
         ("20012472", "salami"),  # en:pork-salami, was pork
         ("4251099601791", "baby_jar"),  # Alete Abendbrei 190g jar, was baby_porridge

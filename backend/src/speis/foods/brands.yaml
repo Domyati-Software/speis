@@ -367,12 +367,12 @@ Maggi:
   products:
     ready_meal: [Penne Tomate Mozzarella, PenneTomMozza]
     canned_ravioli: [Ravioli]
-    sauce_mix: [Helle Soße, Fix Spag., Fix Spaghetti]
+    sauce_mix: [Helle Soße]
+    meal_mix: [Fix]
 
 Knorr Fix:
   aliases: [Kn. Fix]
-  products:
-    sauce_mix: [Nudel Brokkoli, Nud. Bro., Nudelauflauf]
+  default: meal_mix
 
 Herta Finesse:
   default: deli_meat

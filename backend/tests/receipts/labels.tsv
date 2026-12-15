@@ -216,7 +216,7 @@ KLC ZUCKER 1KG	sugar
 KLC.CERVELATWURST	salami
 KLC.FRITTIERÖL	frying_oil
 KLC.GEMÜSEMAIS	corn_can
-KN.FIX NUD.BRO.AUF	sauce_mix
+KN.FIX NUD.BRO.AUF	meal_mix
 KNOBLAUCH 200G ST	garlic
 KOEL.MUES.JOG.HIM.	muesli
 KPUR.H.BRUSTFILET	chicken_breast
@@ -235,7 +235,7 @@ LENOR WSP BASIS 71	none
 LINGUINE NO.7	pasta
 MA.ASIA CUP BEEF	ready_meal
 MA.ASIA CUP CHICK.	ready_meal
-MA.FIX SPAG.TO.MO.	sauce_mix
+MA.FIX SPAG.TO.MO.	meal_mix
 MA.GAT HÜHNERSUPPE	soup
 MA.GAT KART.CREME	soup
 MA.GAT RINDFLEISCH	soup|stock_cubes

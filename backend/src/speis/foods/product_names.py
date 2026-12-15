@@ -232,6 +232,12 @@ _FLAVOR_KEYS = """
 """
 _FLAVORS = frozenset(built_in_food_id(key) for key in _FLAVOR_KEYS.split())
 
+# Foods whose word names what the pack is, while other food words name what it makes or holds:
+# "Backmischung Schokokuchen" is a baking mix, "Fix Gulasch" a meal mix, "Kartoffelsalat mit
+# Speck" a potato salad.
+_CARRIER_KEYS = "baking_mix meal_mix potato_salad meat_salad"
+_CARRIERS = frozenset(built_in_food_id(key) for key in _CARRIER_KEYS.split())
+
 
 # Explicit 3-4 character German food head nouns safe for compound-ending matching.
 _SHORT_COMPOUND_HEADS = frozenset(
@@ -411,6 +417,9 @@ def _food_from_tokens(
                 return acceptable(spice_food)
 
     core = stripped or tokens
+    # "Rotkohl Fix & Fertig" is ready to heat. Only a bare "Fix" names a meal mix.
+    if "fertig" in core:
+        core = tuple(word for word in core if word != "fix")
     if len(core) == 1:
         return acceptable(_compound_food(core[0], allow_flavors=allow_flavors))
 
@@ -432,6 +441,8 @@ def _food_from_tokens(
         hits = {food for food in hits if food_cats[food] == category}
     if len(hits) == 1:
         return acceptable(hits.pop())
+    if len(carriers := hits & _CARRIERS) == 1:
+        return acceptable(carriers.pop())
 
     # In "Paprika-Salami" the final noun wins when all other hits are flavours.
     if hits:

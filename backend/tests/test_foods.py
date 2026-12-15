@@ -88,6 +88,14 @@ async def test_opened_baby_food_keeps_only_as_long_as_its_pack_allows(
     assert food["opened_days"] == opened_days
 
 
+async def test_baking_and_meal_mixes_share_a_category_of_their_own(make_user: MakeUser) -> None:
+    body = await catalog(await make_user("Anna"))
+    mixes = {food["key"] for food in body["foods"] if food["category"] == "mixes"}
+    assert mixes == {"baking_mix", "meal_mix", "sauce_mix"}
+    category = next(c for c in body["categories"] if c["key"] == "mixes")
+    assert category["name"] == {"de": "Back- & Fixmischungen", "en": "Baking & meal mixes"}
+
+
 async def test_custom_categories_are_reusable_and_scoped_to_the_household(
     make_user: MakeUser,
 ) -> None:

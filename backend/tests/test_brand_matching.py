@@ -151,7 +151,7 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Mutti Passierte Tomaten", "passata"),
         ("Mutti Tomatenmark", "tomato_paste"),
         ("Maggi Ravioli in Tomatensauce", "canned_ravioli"),
-        ("Knorr Fix Nudel Brokkoli Auflauf", "sauce_mix"),
+        ("Knorr Fix Nudel Brokkoli Auflauf", "meal_mix"),
         ("Seitenbacher Protein Pulver", "protein_powder"),
         ("G&G Paprika Mix 500 g", "bell_pepper"),
         ("G&G Thunfischfilets im eigenen Saft", "tuna_can"),
