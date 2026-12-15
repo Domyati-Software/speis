@@ -9,12 +9,12 @@ holds, and otherwise stays and fails the run:
   into the ledger.
 - `--unlearnable "<reason>"`: a person found nothing to learn, such as a blurry photo, not a
   receipt, or a possible duplicate they compared with the capture kept.
-
-Whatever is left here of the capture's receipt, its draft, a promotion or approval cut short,
-goes with the capture. An approved receipt never goes.
 - `--duplicate-of <kept folder>`: the two captures have byte-identical complete images. The
   script compares them itself, once each capture's images here are the ones the receipts bucket
   has for it.
+
+Whatever is left here of the capture's receipt, its draft, a promotion or approval cut short,
+goes with the capture. An approved receipt never goes.
 
 Each folder must be a capture's folder in $SPEIS_CAPTURES, else ~/.local/share/speis/captures.
 The two exceptions need its `record.json` on this machine, naming the same household and capture.
