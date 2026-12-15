@@ -77,11 +77,13 @@ class StoreReceipt(ParsedReceipt, frozen=True, kw_only=True):
 def parse_receipt(text: str, parsers: Parsers) -> StoreReceipt:
     """The items of the first store that the text is a receipt of. Lines with the same text are
     one row, whatever the store: Aldi prints a line per item, and Kaufland or EDEKA print the
-    same product again further down."""
+    same product again further down. Rules that read no product did not read the receipt, so
+    the next store's rules, or else the user's correction, take over from an empty receipt."""
     for store, parse in parsers.items():
         try:
             parsed = parse(text)
         except NotAReceipt:
             continue
-        return StoreReceipt(merged(parsed.lines), parsed.missing, store=store)
+        if parsed.lines:
+            return StoreReceipt(merged(parsed.lines), parsed.missing, store=store)
     raise NotAReceipt
