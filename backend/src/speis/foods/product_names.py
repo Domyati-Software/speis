@@ -222,15 +222,18 @@ _QUALIFIERS = frozenset(
 )
 
 
-# Foods that frequently appear as flavours or scents on non-produce brands (chips, soda, cosmetics).
+# Foods that frequently appear as flavours or scents on non-produce brands (chips, soda, cosmetics),
+# or as a shape: a doughnut names pizza bites, ice cream and peanut rings.
 _FLAVOR_KEYS = """
     apples apricots avocado bananas basil bell_pepper black_pepper blackberries blueberries
-    cherries chili chili_powder cinnamon cucumber curry_powder garlic garlic_powder ginger grapes
-    honey honeydew_melon kiwi lemons limes mandarins mango mint nectarines onions oranges oregano
-    paprika_powder parsley peaches pears pineapple plums raspberries salt strawberries tomatoes
-    watermelon
+    cherries chili chili_powder cinnamon cucumber curry_powder donuts garlic garlic_powder ginger
+    grapes honey honeydew_melon kiwi lemons limes mandarins mango mint nectarines onions oranges
+    oregano paprika_powder parsley peaches pears pineapple plums raspberries salt strawberries
+    tomatoes watermelon
 """
 _FLAVORS = frozenset(built_in_food_id(key) for key in _FLAVOR_KEYS.split())
+_FLAVOR_MARKERS = frozenset(words("geschmack flavour flavor aroma"))
+_FLAVOR_JOINS = frozenset(words("und and mit with"))
 
 
 # Explicit 3-4 character German food head nouns safe for compound-ending matching.
@@ -421,12 +424,21 @@ def _food_from_tokens(
     if len(bigram_matches) == 1:
         return bigram_matches.pop()
 
-    # Single-token / compound hits across the remaining words.
-    hits = {
-        food
-        for word in core
-        if (food := names.get((word,)) or _compound_food(word, allow_flavors=True))
-    }
+    # Single-token / compound hits across the remaining words. The foods just before `Geschmack`
+    # or `Flavour` name the flavour, not the product, when the last of them is a flavour food:
+    # "Tasty Donut Flavour Kaugummi", `Truthahn-, Salbei- & Zwiebel-Geschmack`. Neither
+    # "Gouda Geschmack" nor "den natürlichen Geschmack" names one.
+    found = [names.get((word,)) or _compound_food(word, allow_flavors=True) for word in core]
+    flavour: set[int] = set()
+    for end, word in enumerate(core):
+        if word not in _FLAVOR_MARKERS:
+            continue
+        start = end
+        while start > 0 and (found[start - 1] is not None or core[start - 1] in _FLAVOR_JOINS):
+            start -= 1
+        if end and found[end - 1] in _FLAVORS:
+            flavour.update(range(start, end))
+    hits = {food for i, food in enumerate(found) if food is not None and i not in flavour}
     # In a drinks range, the mango in "Smoothie Mango" is a flavour.
     if category is not None:
         hits = {food for food in hits if food_cats[food] == category}

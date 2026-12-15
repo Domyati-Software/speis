@@ -224,7 +224,15 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Rewe Beste Wahl Urväter Schnitten 500g", "bread"),
         # Doughnuts, tartlets and seasoning mixes have foods of their own.
         ("Mini Donuts", "donuts"),
-        ("Lemon Donut", "donuts"),
+        ("Schoko Donuts", "donuts"),
+        # A doughnut's name or shape on another product leaves that product.
+        ("Mini Pizzadonut Flammkuchen", "flammkuchen"),
+        ("Donut chocolat cake", "cake"),
+        ("Donut Ringe", "peanut_puffs"),
+        ("Donuts Erdnuss Original", "peanut_puffs"),
+        # A food named before `Geschmack` that is no flavour food stays the product.
+        ("Gouda Geschmack", "gouda"),
+        ("Heinz Tomato Ketchup Gewürzgurken Geschmack", "ketchup"),
         ("Croissant", "croissants"),
         ("Apfel-Streuseltörtchen", "cake"),
         ("Universal Würzmischung", "seasoning_mix"),
@@ -486,3 +494,22 @@ async def test_typed_search_understands_branded_product_titles(make_user: MakeUs
         )
         assert response.status_code == 200
         assert response.json()[0]["key"] == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "flavour"),
+    [
+        ("Tasty Donut Flavour Kaugummi", "donuts"),
+        ("Gelato Crunchy Donut", "donuts"),
+        ("Kessel Chips Sweet-Chili-Geschmack", "chili"),
+        ("Getränkesirup Orangen-Geschmack", "oranges"),
+    ],
+)
+def test_a_flavour_is_not_the_product(name: str, flavour: str) -> None:
+    match = receipt_match(name)
+    assert match is None or match.preferred != built_in_food_id(flavour)
+
+
+def test_an_ice_cream_with_doughnut_pieces_scans_as_ice_cream() -> None:
+    match = barcode_match("Gelato Crunchy Donut", "Gelato Crunchy Donut", "Bruno Gelato")
+    assert match == ProductMatch(built_in_food_id("ice_cream"))
