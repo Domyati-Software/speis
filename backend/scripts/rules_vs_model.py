@@ -13,8 +13,9 @@ Each receipt gets one verdict:
 - rules refused: no store's rules read it, but the model lists products.
 - rules empty: a store's rules took it and found no products, but the model lists some.
 - differ: both list products, not the same ones.
-- store missed: only the rules for a store without any read it, but the model names the store,
-  such as dm, which may have no rules yet.
+- store missed: only the generic rules read it, but the model names a store with rules of its own.
+- no store rules: only the generic rules read it, and the model names a store Speis has no rules
+  for yet, such as dm: a candidate for rules of its own.
 - model empty: the rules list products and the model none.
 """
 
@@ -48,6 +49,7 @@ class Verdict(StrEnum):
     RULES_EMPTY = "rules empty"
     DIFFER = "differ"
     STORE_MISSED = "store missed"
+    NO_STORE_RULES = "no store rules"
     MODEL_EMPTY = "model empty"
     MODEL_REFUSED = "model refused"
 
@@ -89,8 +91,10 @@ def compare(rules: StoreReceipt | None, model: StoreReceipt | None) -> Compared:
         verdict = Verdict.MODEL_EMPTY
     elif model_only or rules_only or wrong_units:
         verdict = Verdict.DIFFER
-    elif rules.store == OTHER and model.store != OTHER:
+    elif rules.store == OTHER and model.store in PHOTO_PARSERS and model.store != OTHER:
         verdict = Verdict.STORE_MISSED
+    elif rules.store == OTHER and model.store != OTHER:
+        verdict = Verdict.NO_STORE_RULES
     else:
         verdict = Verdict.AGREE
     # The store the model names, else the one the rules found, else `other`.
