@@ -11,9 +11,10 @@ from typing import Annotated
 import msgspec
 from msgspec import Meta, Struct
 
+from scripts.add_receipt import expected
 from scripts.captures import Bucket, Refused, md5, page_names, sha256
 from speis.foods.catalog import load_catalog
-from speis.receipts.lines import AmountMissing, ItemsMissing
+from speis.receipts.lines import AmountMissing, ItemsMissing, ParsedReceipt, ReceiptLine
 
 EXPECTED = "expected.json"
 LABELS = "labels.tsv"
@@ -114,9 +115,10 @@ def checked_draft(folder: Path) -> dict[str, bytes]:
     files = layout(folder, approved=False)
     rows = expected_rows(folder)
     found = labels(folder, rows)
+    read = [ReceiptLine(row.text, row.name, row.units) for row in rows.rows]
     return receipt_files(
         [path.read_bytes() for path in files if IMAGE.fullmatch(path.name)],
-        msgspec.json.format(msgspec.json.encode(rows), indent=2) + b"\n",
+        expected(ParsedReceipt(read, rows.missing)).encode(),
         "".join(f"{name}\t{label}\n" for name, label in found.items()).encode(),
     )
 
