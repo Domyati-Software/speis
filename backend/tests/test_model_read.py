@@ -37,6 +37,8 @@ def test_model_rows_can_be_added_and_linked(price: int, expected: int | None) ->
     ("store", "label", "text"),
     [
         ("aldi", "123456 MILCH", "ALDI SÜD\n123456 MILCH  1,00 A\n123456 MILCH  1,00 A\nSumme"),
+        ("aldi", "5001 Eier", "ALDI SÜD\n5001 Eier  1,19 A\n5001 Eier  1,19 A\nSumme"),
+        ("aldi", "BANANEN LOSE", "ALDI\n" + "BANANEN LOSE  C\nkg  EURO/kg  EURO\n" * 2 + "Summe"),
         (
             "edeka",
             "Beleg Wurst/Schinken BED / PREPACK",
