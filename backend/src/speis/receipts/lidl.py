@@ -18,8 +18,9 @@ from speis.receipts.lines import (
     unit_cents,
 )
 
-# The logo, which OCR reads as `LiDL` or `Lidl`.
-_HEADER = re.compile(r"L[i1l]DL", re.I)
+# The logo, which OCR reads as `LiDL` or `Lidl`, or as `LDL` in the app, where a diamond stands
+# for the dot of the `i`.
+_HEADER = re.compile(r"L[i1l]?DL", re.I)
 _AMOUNT = r"-?\d{1,4}[.,]\d\d"
 _TOTAL = re.compile(rf"zu\s+zahlen\s+({_AMOUNT})", re.I)
 # `Geflügelsalami  1,69 x  6  10,14 A`. OCR may lose the `x` or the count, which the amount

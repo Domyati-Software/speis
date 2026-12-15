@@ -110,3 +110,27 @@ def test_without_the_logo_a_count_must_follow_a_real_price(price: str) -> None:
 
     with pytest.raises(NotAReceipt):
         parse_lidl(text)
+
+
+def test_the_app_logo_reads_as_lidl_when_ocr_loses_its_i() -> None:
+    # The app's logo puts a diamond where the `i` dot goes, and OCR drops the letter.
+    text = """LDL
+Musterstrasse 1
+Bonkopie
+EUR
+Kohlrabi Stk  1,18 A
+2 x 0,59
+Rapsöl 1l  1,19 A
+Pfand 0,25 M  0,25 B
+Pfandrückgabe  -0,25 B
+zu zahlen  2,37
+"""
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "lidl"
+    assert receipt.missing is None
+    assert [(line.name, line.units) for line in receipt.lines] == [
+        ("KOHLRABI STK", 2),
+        ("RAPSÖL 1L", 1),
+    ]
