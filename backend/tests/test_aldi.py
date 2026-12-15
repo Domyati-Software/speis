@@ -11,7 +11,7 @@ from speis.receipts import routes
 from speis.receipts.aldi import article_line, parse_aldi, readable_name
 from speis.receipts.lines import ItemsMissing, NotAReceipt, ParsedReceipt, ReceiptLine
 from speis.receipts.photo import Word, lines, text
-from speis.receipts.stores import parse_receipt
+from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 from tests.conftest import MakeUser
 from tests.stock_helpers import Home
 
@@ -187,6 +187,55 @@ def test_an_aldi_nord_receipt_without_article_numbers_reads_names_counts_and_wei
             ReceiptLine("WRAPS", "WRAPS", 1),
         ]
     )
+
+
+def test_an_aldi_nord_photo_cut_above_its_header_reads_by_its_layout() -> None:
+    """Without `ALDI` the signs are Aldi Nord's own: item lines with tax letters C and D, and
+    its weight block. OCR garbled one count, which the amount over the price gives instead."""
+    text = """
+    UNSERE ÖFFNUNGSZEITEN
+    MO.-SA. 8.00 UHR - 20.00 UHR
+    12 x  1,09
+    13,08  D
+    MANDEL-/KOKOSNUSSDRINK
+    MANDARINEN  1,45  C
+    ee x  0,59
+    RADIESCHEN  2,36  C
+    BANANEN LOSE  C
+    kg  EURO/kg  EURO
+    1,422  0,99  1,41
+    ZUGBANDSÄCKE  2,59  D
+    KG  1,99  C
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "aldi"
+    assert receipt.lines == [
+        ReceiptLine("MANDEL-/KOKOSNUSSDRINK", "MANDEL-/KOKOSNUSSDRINK", 12),
+        ReceiptLine("MANDARINEN", "MANDARINEN", 1),
+        ReceiptLine("RADIESCHEN", "RADIESCHEN", 4),
+        ReceiptLine("BANANEN LOSE", "BANANEN LOSE", 1),
+        ReceiptLine("ZUGBANDSÄCKE", "ZUGBANDSÄCKE", 1),
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "BANANE  2,08 B\n1,614 kg x  1,29 EUR/kg\nMILCH  1,19 B\nBROT  2,49 B\nSUMME  EUR  5,76",
+        "Bananen  1,14 A\n0,760 kg x  1,50 EUR/kg\nMilch  1,19 A\n2 x 0,79\nBrot  1,58 A\n"
+        "zu zahlen  3,91",
+        "MBK BROETCHEN 0,55 € x 4  2,20 A\nBIO KAI.5-KORNBROT  5,05 A\nPosten: 2\nSUMME  €  7,25",
+        "Joghurt 150g  0,98 B\n2 x 0,49\nBananen  1,14 B\n0,760 kg x  1,50 EUR/kg\n"
+        "SUMME [3]  2,12\n-K-U-N-D-E-N-B-E-L-E-G-",
+        "MANDARINEN  1,45  C\nBAUMKUCHEN  2,59  C\nZUGBANDSÄCKE  2,59  D\nSumme  6,63",
+    ],
+    ids=["rewe", "lidl", "edeka", "netto", "tax-letters-alone"],
+)
+def test_a_photo_without_aldis_header_or_its_signs_is_not_an_aldi_receipt(text: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_aldi(text)
 
 
 def test_an_aldi_receipt_with_tax_letters_a_and_b_but_no_article_numbers_is_not_read() -> None:
