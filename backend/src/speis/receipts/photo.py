@@ -12,6 +12,7 @@ from math import ceil, floor
 from statistics import median
 from typing import Any, NamedTuple
 
+import anyio
 from msgspec import Struct
 from PIL import Image, ImageOps
 
@@ -34,6 +35,9 @@ SURE = 0.9
 # A box this close to where one screenshot meets the next was cut by it.
 EDGE = 4
 OCR_THREADS = min(4, os.process_cpu_count() or 1)
+# OCR holds hundreds of MB (see below), so one image is read at a time, by a photo upload or by
+# receipt collection, and the others wait their turn.
+OCR_LIMITER = anyio.CapacityLimiter(1)
 # glibc keeps memory that OCR freed until the worker exits. Other C libraries have no call for it.
 _malloc_trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
 

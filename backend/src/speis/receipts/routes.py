@@ -1,18 +1,18 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
 import anyio
 import anyio.to_process
 import msgspec
-from litestar import Controller, delete, get, post
+from litestar import Controller, delete, get, post, put
 from litestar.datastructures import UploadFile
 from litestar.di import NamedDependency
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import ClientException, NotFoundException
-from litestar.params import Body, FromPath
+from litestar.params import Body, FromPath, JSONBody, SkipValidation
 from msgspec import Struct
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
@@ -25,9 +25,10 @@ from speis.foods.catalog import built_in_food_id
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
 from speis.foods.till import COUNTER_FOODS
+from speis.receipts.collect import Collector, ModelReads, OcrRead, ReviewIn, answer
 from speis.receipts.lines import AmountMissing, ItemsMissing, NotAReceipt, ParsedReceipt
 from speis.receipts.pdf import NotAPdf, pdf_text
-from speis.receipts.photo import NotAnImage, TooLarge, opened, photo_text
+from speis.receipts.photo import OCR_LIMITER, NotAnImage, TooLarge, opened, photo_text
 from speis.receipts.stores import (
     PHOTO_PARSERS,
     UPLOAD_PARSERS,
@@ -45,9 +46,6 @@ MAX_IMAGES = 8
 # OCR of an upright image takes about 2 s on one core, and one taken sideways or upside down
 # is read up to three times.
 OCR_SECONDS = 90
-# OCR holds hundreds of MB (see photo.py), so one photo is read at a time and the others wait
-# their turn.
-OCR_LIMITER = anyio.CapacityLimiter(1)
 # Each distinct line is one search. A big shop fills well under a hundred.
 MAX_LINES = 200
 
@@ -86,6 +84,8 @@ class Receipt(Struct):
     items: list[ReceiptItem]
     missing: ItemsMissing | AmountMissing | None
     store: str
+    # The photo's capture when receipt collection kept it: send the review there once added.
+    capture_id: UUID | None = None
 
 
 class ReceiptLink(Struct):
@@ -145,9 +145,9 @@ async def read_receipt(content: bytes, parsers: Parsers) -> StoreReceipt:
     return parse_text(text, parsers)
 
 
-async def read_photo(images: list[bytes]) -> str:
-    """The text of the images, one OCR at a time. Waiting for the photo ahead of it counts
-    towards OCR_SECONDS."""
+def check_photo(images: list[bytes]) -> None:
+    """Refuses too many images, or one that is no image or has more pixels than a phone photo,
+    from their headers alone."""
     if len(images) > MAX_IMAGES:
         raise ClientException("receipt_too_large", status_code=413)
     try:
@@ -157,6 +157,12 @@ async def read_photo(images: list[bytes]) -> str:
         raise ClientException("not_an_image", status_code=422) from error
     except TooLarge as error:
         raise ClientException("receipt_too_large", status_code=413) from error
+
+
+async def read_photo(images: list[bytes]) -> str:
+    """The text of the images, one OCR at a time. Waiting for the photo ahead of it counts
+    towards OCR_SECONDS."""
+    check_photo(images)
     return await in_worker(
         photo_text, images, OCR_SECONDS, (NotAnImage, "not_an_image"), (TooLarge,), OCR_LIMITER
     )
@@ -184,14 +190,74 @@ class ReceiptsController(Controller):
         household_id: FromPath[UUID],
         data: Annotated[PhotoUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
         db_session: NamedDependency[AsyncSession],
+        collector: NamedDependency[SkipValidation[Collector | None]],
     ) -> Receipt:
         """The items of a photo of a paper receipt, or of the screenshots of one receipt, like a
-        PDF's. Stores nothing and keeps no image. A body over 16 MB answers 413 before it is
-        read, and so do more than 8 images, an image with more pixels than a phone photo, or
-        images that take too long to read."""
-        text = await read_photo([await file.read() for file in data.file])
-        receipt = parse_text(text, PHOTO_PARSERS)
-        return await match_receipt(db_session, household_id, receipt, receipt.store)
+        PDF's. A body over 16 MB answers 413 before it is read, and so do more than 8 images, an
+        image with more pixels than a phone photo, or images that take too long to read.
+
+        With receipt collection off, this is our OCR's read, and nothing is kept. With it on,
+        every model in RECEIPT_MODELS reads the photo while our OCR does, and the member gets
+        the first read with lines in the order RECEIPT_MODELS names (see `collect.py`). When none
+        has lines, it answers 422 `unreadable_photo`, asking for a clearer photo. The images
+        and every read of them are kept either way, and `capture_id` names them."""
+        images = [await file.read() for file in data.file]
+        if not collector:
+            text = await read_photo(images)
+            receipt = parse_text(text, PHOTO_PARSERS)
+            return await match_receipt(db_session, household_id, receipt, receipt.store)
+        check_photo(images)
+        received_at = datetime.now(UTC)
+        ours = OcrRead("", None, None)
+        models: ModelReads | None = None
+
+        async def read_ours() -> None:
+            nonlocal ours
+            try:
+                text = await read_photo(images)
+            except ClientException as error:
+                ours = OcrRead("", None, error.detail)
+                return
+            try:
+                ours = OcrRead(text, parse_text(text, PHOTO_PARSERS), None)
+            except ClientException as error:
+                ours = OcrRead(text, None, error.detail)
+
+        async def read_theirs() -> None:
+            nonlocal models
+            models = await collector.read(images)
+
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(read_ours)
+            tasks.start_soon(read_theirs)
+        chosen = answer(
+            collector.order,
+            [read for read in (models.reads if models else []) if fits(read.receipt)],
+            ours,
+        )
+        capture_id = collector.keep(
+            household_id, received_at, images, ours, models, chosen[0] if chosen else None
+        )
+        if chosen is None:
+            raise ClientException("unreadable_photo", status_code=422)
+        receipt = chosen[1]
+        matched = await match_receipt(db_session, household_id, receipt, receipt.store)
+        matched.capture_id = capture_id
+        return matched
+
+    @put("/captures/{capture_id:uuid}/review", status_code=204)
+    async def review(
+        self,
+        household_id: FromPath[UUID],
+        capture_id: FromPath[UUID],
+        data: JSONBody[ReviewIn],
+        collector: NamedDependency[SkipValidation[Collector | None]],
+    ) -> None:
+        """How the member left each line of a collected photo when they added it, kept next to
+        the capture for training. 404 while receipt collection is off."""
+        if not collector:
+            raise NotFoundException()
+        await collector.review(capture_id, household_id, data.lines)
 
     @get("/links")
     async def links(
@@ -265,6 +331,11 @@ class ReceiptsController(Controller):
                 WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id
             )
         )
+
+
+def fits(receipt: StoreReceipt | None) -> bool:
+    """A model's read is no answer with more distinct lines than a receipt has, like our own."""
+    return receipt is not None and len({line.text for line in receipt.lines}) <= MAX_LINES
 
 
 def parse_text(text: str, parsers: Parsers) -> StoreReceipt:

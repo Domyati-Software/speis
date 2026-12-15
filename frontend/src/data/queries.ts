@@ -42,7 +42,16 @@ import {
   withPendingLinks,
 } from "./map";
 import { applyAll, type FoodFacts, prepareBatch } from "./optimistic";
-import type { Alias, ApiCatalog, ApiHousehold, ApiStock, Command, Role, SpeisData } from "./speis";
+import type {
+  Alias,
+  ApiCatalog,
+  ApiHousehold,
+  ApiReviewedLine,
+  ApiStock,
+  Command,
+  Role,
+  SpeisData,
+} from "./speis";
 import { keys, type Sync } from "./sync";
 
 export { keys };
@@ -501,7 +510,7 @@ export function useReadReceipt(householdId: string) {
         .map((e) => e.command);
       const map = new Map(toFoods(catalog, pending).map((f) => [f.id, f]));
       const links = pending.flatMap((c) => (c.type === "link_receipt_text" ? [c] : []));
-      const { items, missing, store } = toReceipt(answer, map);
+      const { items, missing, store, captureId } = toReceipt(answer, map);
       const withPending = items.map((item): ReceiptItem => {
         const linked = links.findLast((link) => link.text === item.text);
         if (!linked) return item;
@@ -510,7 +519,7 @@ export function useReadReceipt(householdId: string) {
         const variant = linked.variant ?? null;
         return food ? { ...item, match: { kind: "known", food, variant } } : item;
       });
-      return { items: withPending, missing, store };
+      return { items: withPending, missing, store, captureId };
     },
     [speis, queryClient, householdId],
   );
@@ -544,6 +553,20 @@ export function useThrowAwayReceipt(householdId: string) {
       }
     },
     [data, queryClient, householdId],
+  );
+}
+
+/**
+ * Sends how the member left each line of a collected receipt photo, for training. It goes once,
+ * without waiting: a review that fails to arrive is lost, and nothing the member sees changes.
+ */
+export function useReviewCapture(householdId: string) {
+  const data = useData();
+  return useCallback(
+    (captureId: string, lines: ApiReviewedLine[]) => {
+      void data.reviewCapture(householdId, captureId, lines).catch(() => undefined);
+    },
+    [data, householdId],
   );
 }
 

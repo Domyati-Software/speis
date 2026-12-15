@@ -793,6 +793,216 @@ Every real receipt that Speis reads sits in `backend/tests/receipts/corpus/<stor
 
 `backend/scripts/add_receipt.py <store>-<name> <file>…` adds a receipt. A PDF becomes `receipt.txt`, its text cut after the first `Summe` line, and the script refuses one without that line or whose rows the cut changes; the PDF itself never goes into the repository. Images are copied in order as they are, so a photo must be cropped or painted over below the items first: the repository is public, and a receipt prints card numbers and a TSE signature under them. The script then writes `expected.json` from what Speis reads today and prints the rows to check against the receipt. With only a name it reads that folder again and rewrites `expected.json`, after a rule changes on purpose, and the diff shows every row that moved. The folder's README says the same for whoever adds the next receipt.
 
+### Receipt collection
+
+When the four `R2_*` settings are set, every model in `RECEIPT_MODELS` reads each receipt photo while our OCR does, the member gets the best read, and every photo is stored for later training with what each reader made of it. The prompt and JSON schema the models get are in `receipts/model_read.py`.
+
+`POST /receipts/photo` checks the images' headers first (`check_photo()`), so a file that is no image or too large answers 422 or 413 before any model is called. Then our OCR (`read_photo()` and the parsers) and `Collector.read()` in `receipts/collect.py` run at the same time, and the route waits for both. The member gets the first read with lines in the order `RECEIPT_MODELS` names the readers (`answer()`, `Settings.answer_order`). `ocr` names our OCR, which always reads and comes last unless named. With `RECEIPT_MODELS=gemini,haiku`, the order is:
+
+1. Gemini's read. It is the one we pay most for, and was the most accurate measured.
+2. Haiku's read.
+3. Our OCR's read.
+4. None: the route answers `422 unreadable_photo`, and the app asks for a clearer photo of the whole receipt, flat and in good light.
+
+`haiku,ocr,gemini` puts Haiku first and our OCR before Gemini. A model whose API key is not set is left out of the order and reads nothing, and the app logs a warning on start. Without either key, only our OCR reads and answers, and the photos are still kept.
+
+A model's read with no lines, or with more distinct lines than `MAX_LINES`, counts as no read. With collection off, the route answers with our OCR's read as before, `422 unsupported_receipt` included.
+
+The member waits for the slowest model. Each model gets `MODEL_SECONDS` (80 s), and one that takes longer is recorded as timed out and its read is not used. This keeps a request under the 100 s that a proxy such as Cloudflare allows. On the Aldi corpus photo on 2026-12-15, our OCR took 2.9 s, Haiku 7.6 s and Gemini 9.2 s, so the member waited 9.2 s instead of 2.9 s. On the real photos from 2026-12-12, Haiku took 25 to 84 s and Gemini 6 to 37 s, so a crumpled photo can take the full 80 s.
+
+`Collector.keep()` then queues the capture and returns at once, so writing to the bucket adds no wait. Each process holds up to 16 captures waiting to be written (`WAITING`) and writes up to 4 at once (`AT_ONCE`). If more arrive, the collector logs a warning and the capture is not kept. `record.json` records `answered_by`: the model ID, `ocr`, or null when the member was asked for a clearer photo. Photos that no reader could read are kept too, since they are the most useful for training.
+
+- `gemini` calls `gemini-4-hydrogen` with thinking level `low` and media resolution `high`. The request times out after 180 s. After a 503 or 429, it waits 10 s and then 30 s before it tries again.
+- `haiku` calls `claude-haiku-5-5` through the `anthropic` SDK. It streams the answer because one crumpled photo took 22,000 output tokens. The SDK retries on its own.
+
+A model that fails, times out or refuses does not stop the capture or the answer. Its entry records the error, and the next reader in the order answers.
+
+Each capture goes to `receipts/<capture id>/` in the bucket, with the images as `1.jpg`, `2.jpg` … in upload order and then `record.json`. `record.json` is written last, so a folder without it is a capture that stopped partway. It is a `Capture`:
+
+```python
+class Capture(Struct):
+    id: UUID
+    received_at: datetime                 # UTC
+    household_id: UUID
+    images: int
+    redacted: bool                        # REDACT_RECEIPTS was on: images and ocr.text end at the total
+    answered_by: str | None               # the model ID or "ocr" whose read the member got, null: none
+    ocr: OcrRead                          # text, receipt (StoreReceipt or None), error ("unsupported_receipt" or None)
+    models: list[ModelRead]               # model ID, seconds, receipt or error, billed: the usage the API reported
+```
+
+`billed` is Gemini's `usageMetadata` or Claude's `usage` as the API returned it. Cost can therefore be calculated later at any price. `receipts/r2.py` uploads with an S3 `PUT` signed with AWS Signature Version 4, and needs no extra library. Its tests check the signer against the signed examples in the S3 documentation. A capture that the bucket rejects is logged and lost, and the collector goes on with the next one. Photos still waiting when the app stops are lost.
+
+The capture ID is made when the capture is queued, and `POST /receipts/photo` returns it as `capture_id` in the `Receipt`. It is null when collection is off or the capture was not kept. When the member taps **Add** in the review list, the app sends `PUT /api/households/{id}/receipts/captures/{capture_id}/review` with one line for each row. The collector writes it, with the household and the time, as `review.json` next to `record.json`:
+
+```python
+class ReviewedLine(Struct):
+    text: str | None                      # the alias key, null for a counter category
+    name: str                             # as printed
+    read_units: int                       # as read from the receipt
+    units: int                            # as the member left them
+    offered: "known" | "suggested" | "unknown" | "not_food"   # what matching gave
+    offered_food_id: UUID | None
+    offered_variant: str | None
+    outcome: "added" | "unchecked" | "not_food" | "no_food"   # what the member kept
+    food_id: UUID | None                  # the food of an added or unchecked line
+    food_name: str | None                 # its German name, since a custom food can be deleted later
+    variant: str | None
+```
+
+A correction is where `outcome` and the food differ from `offered`, or `units` from `read_units`. `reviewedLines()` in `add/receipt.ts` builds the lines from the review state. Each row keeps what was offered when the receipt was read (`ReceiptRow.offered`). The app sends the review once, without waiting, and drops it if the request fails. Nothing the member sees depends on it. The review records only what the member decided:
+
+- A receipt the member closes without tapping **Add** sends no review.
+- Lines the reader missed cannot be added in the review list, so the review does not show them. `record.json` has the models' reads of them.
+- A review can arrive before `record.json` is written, because the models take up to a few minutes. It can also be left alone in its folder when the capture is dropped (`REDACT_RECEIPTS` without a total) or lost.
+- A photo that no reader reads answers 422 without a capture ID, so it has no review. A photo that only a model reads does get a review.
+- The server takes the review only from a member of the household in the path. It does not check that the capture belongs to that household, but the ID is a random UUID that only that household's member received. `review.json` records `household_id`, so a mismatch with `record.json` shows.
+
+With `REDACT_RECEIPTS` off, which is the default, the images are stored as the phone sent them, with the payment section. The last card digits and the TSE signature on it are not secrets: card rules allow those digits on receipts, and the TSE signature belongs to the till, not the shopper. The privacy concern is the receipt itself: tied to a household, it shows what they bought, where and when, which is personal data. With collection on it also goes to Google and Anthropic, so before turning collection on in production, the privacy policy has to name both and a data processing agreement with each has to be in place.
+
+With `REDACT_RECEIPTS=true`, the collector redacts each photo before any model reads it or the bucket stores it:
+
+- `redact_in_worker()` runs `redacted_photo()` from `receipts/redact.py` on each image in turn, in the OCR worker. This is the code that `scripts/redact_receipt.py` uses for the corpus. It finds the total line, keeps one safe line below it (`Geg. VISA`, `2 Artikel`), and fills everything below that cut with the paper's colour. It also blanks boxes above the cut that look like a customer name, IBAN, card or loyalty number, terminal or TSE field, and strips EXIF and GPS data. The corpus script fills only the paper inside its outline. Collection fills across the whole image down to its bottom edge (`to_image_bottom`). On the crumpled EDEKA photo, the outline came out inside the paper and left the barcode, the cashier line and parts of the TSE block readable, and the OCR check below did not read them.
+- Images before the first one with a total are kept with only the boxes blanked. The images after it show only what came after the total, so they are left out.
+- When no image has a total, or OCR still reads a box with a letter or digit below the cut, no model reads the photo and it is not kept, with a log line. The member gets our OCR's read, or `unreadable_photo`. OCR's text is cut the same way by `redacted_text()`, which keeps the lines up to the total and the safe line, without the identifier lines. When the text has no total, the models' reads still answer, but the capture is not kept.
+- Redacting reads each image with OCR twice: once to find the cut and once to check it. That takes about 3 to 4.5 s per photo on a laptop, on the same single OCR worker as our own read of the photo (`OCR_LIMITER`), and the models start only after it. So redaction adds about 3 to 4.5 s to what the member waits. Collection redacts one image at a time (`REDACTING`). Redaction times out after 180 s, waiting included, and then no model reads the photo.
+
+On the two real photos from 2026-12-12, both were redacted and kept. The cut fell under `Geg. VISA` on the REWE receipt and under `Visa` on the EDEKA receipt. OCR of the stored images reads every product line and the total, and nothing below the cut. Before blank boxes were ignored, the REWE photo was dropped, because the check read a `_` at the edge of the paper as text. A photo without a total that OCR finds goes to no model and is not kept, so with this setting the models rescue and collect fewer of the photos that OCR reads badly. How many fewer has not been measured.
+
+### Gemini receipt reading cost
+
+Speis does not call Gemini yet. `receipts/gemini.py` sends receipt images to the Gemini API and returns the same `StoreReceipt` that the parsers return, plus the tokens that Gemini reports in `usageMetadata`. `backend/scripts/gemini_cost.py` sends every photo receipt in the corpus once. For each receipt, it prints the tokens, the cost, the call time, and how many `expected.json` rows Gemini read with the correct units:
+
+```sh
+cd backend
+GEMINI_API_KEY=... uv run python -m scripts.gemini_cost --input-price 1.50 --output-price 7.50
+```
+
+To rerun some receipts, add `--only <folder>…`. To keep each answer, add `--save <dir>`. Prices are in USD per million tokens. The script waits and tries again when it gets a 429 or a 5xx.
+
+A row counts as read when one of Gemini's lines matches it with a `SequenceMatcher` ratio of at least 0.75, without any leading article number. Each Gemini line can match only one row. An exact comparison scored 2 of 68 rows, although the answers were correct. Gemini returns the Aldi article number in the name, and keeps BILLA's `IC` and `CV` markers. The parsers drop these markers or write them out differently. `expected.json` also contains OCR misreadings: Gemini reads `Kl. Sandw.`, and the corpus has `K1. SANDW.`.
+
+Measured on 2026-12-14 with model `gemini-4-hydrogen`, thinking level `low` and media resolution `high` on the free tier. The prices are $1.50 per million input tokens and $7.50 per million output tokens, with thinking billed as output. These prices come from third-party price lists, not from Google.
+
+| Receipt | Images | Input tokens | Output tokens | Thinking tokens | USD | Seconds | Rows read |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| other-tegut-eco-1 | 1 | 1576 | 69 | 285 | 0.0050 | 4.2 | 1/1 |
+| edeka-paper | 1 | 1576 | 152 | 218 | 0.0051 | 4.0 | 3/3 |
+| aldi-dark | 1 | 1628 | 194 | 290 | 0.0061 | 2.6 | 6/6 |
+| aldi-angled | 1 | 1585 | 306 | 286 | 0.0068 | 5.4 | 6/6 |
+| billa-ybbs | 1 | 1576 | 277 | 438 | 0.0077 | 8.2 | 6/6 |
+| edeka-b | 3 | 3756 | 358 | 539 | 0.0124 | 7.6 | 8/8 |
+| aldi-cut-at-banner | 1 | 1600 | 1180 | 1063 | 0.0192 | 9.2 | 21/21 |
+| aldi-sued | 1 | 1592 | 1582 | 1492 | 0.0254 | 11.1 | 33/33 |
+| edeka-c | 5 | 5920 | 1362 | 1607 | 0.0312 | 12.8 | 33/33 |
+| edeka-a | 5 | 5920 | 1165 | 1885 | 0.0318 | 12.2 | 37/37 |
+
+Gemini read all 154 rows of these 10 receipts with the correct units. The median receipt costs $0.010, and the mean gives $15 per 1000 receipts. Each image costs about 1,100 input tokens, which is about $0.002. Output and thinking tokens cost most, and they increase with the number of lines. A receipt therefore costs about $0.005 plus $0.0006 for each line. On `aldi-sued`, output and thinking tokens are 90 % of the cost. A call takes 3 to 13 s, compared with 2 to 3 s for OCR. Several calls first failed with a 503.
+
+The free tier allows 5 requests per minute and 20 per day. The daily limit stopped the run before these receipts: `edeka-paper-coupon`, `lidl-app`, `other-rossmann`, `rewe-sideways`, `rewe-torn-flattened`, `rewe-torn-single-item` and `spar-innsbruck`. Our OCR already reads every receipt in the corpus, and `expected.json` comes from it. The result therefore shows that Gemini matches OCR on receipts that OCR reads. It does not show how Gemini performs on receipts that OCR fails to read. For `edeka-a`, the most expensive receipt, these options were compared with the same model, thinking level `low` and prices. `--from-ocr` sends the text that `photo_text` reads instead of the five screenshots. OCR takes 4.6 s and produces 1665 characters.
+
+| Sent | Input tokens | Image tokens | Output tokens | Thinking tokens | USD | Seconds | Rows read |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Images, resolution `high` | 5920 | 5400 | 1165 | 1885 | 0.0318 | 12.2 | 37/37 |
+| Images, resolution `low` | 1840 | 1320 | 1977 | 1866 | 0.0316 | 14.4 | 37/37 |
+| OCR text | 1484 | 0 | 1977 | 1442 | 0.0279 | 12.8 | 37/37 |
+
+All three answers contain the same 39 lines with the same prices, but the output tokens were 1165 in one run and 1977 in the others. This variation is about $0.006 per call, which is as large as the savings. Therefore, compare the runs with output tokens kept at 1165. With that value, resolution `low` costs $0.026 (20 % less), and OCR text costs $0.022 (31 % less). OCR text also uses about 440 fewer thinking tokens. With 5 screenshots, resolution `low` saves 4080 image tokens. A photo has about 1100 image tokens at resolution `high`, so a photo saves much less. `gemini-4-hydrogen` returns 400 for thinking level `minimal`, so `low` is the lowest level available. Media resolution `medium` has not been measured.
+
+`backend/scripts/cli_receipts.py` sends the same prompt and JSON schema through the local CLIs. It uses `--cli claude` for Claude Haiku (`claude-haiku-5-5`, default effort) and `--cli codex` for `gpt-6-luna`, the cheapest Codex model, at reasoning effort `low`. The script scores answers in the same way as the Gemini script. Claude runs without tools, settings, MCP servers or skills, and uses a one-line system prompt. The CLI reports the list-price cost, which includes writing the prompt to the 1-hour cache. Codex adds about 13,700 input tokens of agent instructions to every call. The script measures these tokens with an empty prompt and subtracts them. Codex reports only tokens, so no cost is shown for `gpt-6-luna`.
+
+Measured on 2026-12-14 on all 17 photo receipts with images:
+
+| Model | Rows read | Correct units | Median USD | USD per 1000 | Median seconds |
+| --- | --- | --- | --- | --- | --- |
+| Claude Haiku | 213/213 | 212/213 | 0.0016 | 2.30 | 4.7 |
+| `gpt-6-luna` | 208/213 | 203/213 | not priced | not priced | 6.4 |
+
+On the 10 receipts that Gemini also read, Haiku costs $2.43 per 1000 receipts, compared with $15.07 for Gemini. Haiku also reads `rewe-sideways`, `rewe-torn-flattened` and `rewe-torn-single-item` completely. Gemini did not run on these receipts. Haiku makes one error on `billa-ybbs`: it reads `CV Eiscafé Cappuc.` as 1 unit. The receipt has 2, and Gemini reads 2. `gpt-6-luna` makes the same error. It also returns no lines for `other-tegut-eco-1` and gets units wrong on `edeka-c`. On `rewe-sideways`, it reads count lines such as `2 Stk x 2,69` as items, keeps deposit and empties lines that the prompt excludes, and misreads names such as `JOPRO` and `BROTKAESE`.
+
+PDFs are measured with `--pdf` in both scripts. The repository stores only the text of each PDF. The scripts therefore build a PDF from each of the 13 `receipt.txt` files with `text_to_pdf()` in `loadtest/payloads.py`, which the load test also uses. Gemini receives the PDF as `application/pdf` `inlineData`, and Claude receives it as a `document` block. `codex exec` accepts only images, so `gpt-6-luna` is not measured. The page from `text_to_pdf()` was A4 height. Lines below the edge were in the text layer but were not drawn. Gemini read those lines, and Haiku did not: it read 44 of the 60 rows on `kaufland-2`, which has 97 lines. The page now grows with the number of lines. An EDEKA department line, such as `Beleg Wurst/Schinken BED / PREPACK`, now counts as read when its name starts with the expected name, because the parser drops the text after the department.
+
+Measured on 2026-12-14 on all 13 PDF receipts, with the models and settings above:
+
+| Model | Rows read | Correct units | Median USD | USD per 1000 | Max USD | Median seconds |
+| --- | --- | --- | --- | --- | --- | --- |
+| Gemini 4 Hydrogen | 298/298 | 298/298 | 0.0132 | 16.73 | 0.0388 | 7.1 |
+| Claude Haiku | 298/298 | 298/298 | 0.0013 | 1.39 | 0.0035 | 7.4 |
+
+Each page costs Gemini about 1,070 image tokens, and `kaufland-2` costs 1,102. As with photos, output and thinking tokens make up most of the cost. Haiku's cost includes reading the system prompt and schema from the cache, which the photo run wrote. On the first PDF run, the median was $0.0017. Sending only the PDF text, without the page, has not been measured.
+
+The corpus photos are cropped below the items, and OCR reads them correctly. Two photos taken on 2026-12-12 were measured as well. These photos are 1500 x 2000 px and show the whole receipt: the payment data, a hand holding it, and a car park behind it. One is a REWE receipt with 9 products, and the other is an EDEKA receipt with 40 products. The photos contain card and TSE data, so they are not in the repository. Their expected rows were transcribed from the photos. The amounts add up to the printed totals of 40,27 € and 153,85 €, and the EDEKA units add up to its `Posten: 56`. Run them with `--corpus <dir>`, which both scripts accept. The directory holds one folder for each receipt, with `1.jpg` and `expected.json`, as in the corpus.
+
+Each receipt was sent in four ways:
+
+- the photo as it is
+- the photo cut off below the total, which removes the payment data
+- our OCR's text of the photo (`--from-ocr`)
+- the photo after the app's own crop
+
+For the app's crop, `findReceipt()` and `flatten()` ran unchanged in Node. They use the sizes in `add/scan.ts`: the receipt is found at 360 px and flattened from the still at up to 2000 px, and the result is saved as JPEG quality 0.9. The app found the EDEKA receipt correctly. On the REWE receipt, it put the two bottom corners on the hand and the sky, too high on the receipt. The flattened image squeezes the lower half, so names do not line up with their prices. In the app, the user can move the corners on the check screen. This test sent the photo without that correction.
+
+Results on 2026-12-14. Each cell gives the rows read and the correct units, then the cost in USD and the seconds:
+
+| Reader | Sent | REWE (9 rows) | EDEKA (40 rows) |
+| --- | --- | --- | --- |
+| Our OCR | photo | 6 read, 3 units correct, 1.6 s | `unsupported_receipt`, 2.1 s |
+| Our OCR | app crop | 6 read, 4 units correct, 0.8 s | `unsupported_receipt`, 1.8 s |
+| Gemini 4 Hydrogen | photo | 9, 9, 0.0136, 6.8 | 40, 39, 0.0223, 11.9 |
+| Gemini 4 Hydrogen | cut below total | 9, 9, 0.0125, 5.8 | 40, 40, 0.0245, 9.8 |
+| Gemini 4 Hydrogen | OCR text | 6, 3, 0.0121, 8.8 | 40, 39, 0.0274, 11.6 |
+| Gemini 4 Hydrogen | app crop | 9, 9, 0.0123, 25.5 | 40, 39, 0.0281, 37.3 |
+| Claude Haiku | photo | 9, 6, 0.0059, 35.3 | 40, 40, 0.0060, 32.8 |
+| Claude Haiku | cut below total | 9, 6, 0.0058, 40.1 | 40, 40, 0.0061, 35.3 |
+| Claude Haiku | OCR text | 6, 3, 0.0030, 19.6 | 38, 37, 0.0032, 17.9 |
+| Claude Haiku | app crop | 9, 7, 0.0037, 25.2 | 40, 31, 0.0119, 84.4 |
+
+What these runs show:
+
+- **The payment data costs nothing extra.** Gemini counts about 1,060 to 1,100 tokens for any photo, whatever it shows, and the answer lists only the products. Cutting off the payment data, or cropping as the app does, changes the cost by less than identical calls vary.
+- **A full photo costs more than a corpus photo.** Gemini costs $0.012 to $0.028 for these photos, and its corpus median is $0.010. Haiku costs $0.004 to $0.012, compared with a corpus median of $0.0016, and takes 25 to 84 s. Almost all of the difference is output and thinking tokens. Haiku wrote about 10,000 output tokens for each full photo, and 22,000 for the app crop of the EDEKA receipt.
+- **Gemini makes one error.** A thumb covers the `H` of the second `Herz.Mascarpone`. Gemini returns that line as `erz.Mascarpone`, so the row has 1 unit instead of 2. The photo cut below the total, which keeps the thumb, was read correctly once.
+- **Haiku gets units wrong.** On the REWE receipt, it gives the `2 Stk x` count of a deposit line to the product above it. On the app crop of the EDEKA receipt, it moves nine `x 2` and `x 3` counts to the line next to them.
+- **OCR text does not help.** The models cannot recover lines that OCR did not read, so they are no better than our OCR on the REWE receipt. For Gemini, OCR text costs no less than the photo.
+- **Gemini's response time varies.** With token counts unchanged, Gemini took 25 to 37 s for the app crops, compared with 6 to 12 s for the photos. The first EDEKA request exceeded the client's 60 s timeout. The script now prints the error type, because a timeout printed as an empty message.
+
+These photos affect the fallback design:
+
+- **The fallback condition must detect a bad read.** On the REWE photo, our OCR got 6 of the 9 rows wrong or missed them, and added junk rows such as `D 0. 25 EURO`. Because nothing reports `missing`, a fallback that runs only on `missing` would never call Gemini. A check that the amounts add up to the printed total would detect it.
+- **The EDEKA photo fails in the parser, not in OCR.** OCR reads the text cleanly. Because the receipt is tilted, the `EUR` header is on the same line as the first item, and `parse_edeka_print` needs the header on its own line.
+
+#### Redacting the payment data
+
+Collection stores each photo with everything below the total: the card block, the TSE block, the barcode, the cashier and, on REWE, the bonus balance. Two ways to black this out were measured on 2026-12-15 on the two real photos.
+
+**Gemini finds the regions.** A separate Gemini 4 Hydrogen call (thinking low) got the photo and was asked for boxes around the card payment block, the TSE block and loyalty data. The boxes were in `box_2d` form, `[ymin, xmin, ymax, xmax]` scaled to 0 to 1000.
+
+**Our OCR finds the total.** OCR already finds every line and where it is. Everything below the bottom edge of the line that starts with `SUMME`, `zu zahlen` or `Gesamtbetrag` is blacked out, along the tilt of that line and across the whole width of the image.
+
+| Way | Cost per 1000 photos | Time | Result |
+| --- | --- | --- | --- |
+| Gemini boxes, high resolution | $5.50 to $5.80 | 3 s | 1 of 2 card boxes and 2 of 2 TSE boxes on the right lines |
+| Gemini boxes, low resolution | $4.40 to $7.50 | 4.5 to 6 s | REWE: no card box. EDEKA: a card box over 2 letters of `SUMME` |
+| Our OCR, below the total | $0 | about 6 ms after OCR | everything below the total black on both photos, every product line kept |
+
+The Gemini boxes, blacked out at high resolution:
+
+- **REWE:** the card box covers the `SUMME` line instead of the `Geg. VISA` line below it. The TSE box covers most of the TSE block, but the date, till and operator lines under it stay readable. A third box covers the bonus advert and the bonus balance.
+- **EDEKA:** the card box covers `Posten`, `SUMME` and the last two product lines (`G&G Zwiebeln`, `Rek.Kaminbriketts`), which loses training data. The VAT table, the barcode and its number, and the line naming the cashier and till stay readable. The TSE box covers most of the TSE block.
+
+Gemini roughly finds the TSE block but puts the card box on the total. An upright box on a tilted receipt also catches the lines next to it. Our OCR needs no call, and its cut follows the tilt.
+
+A redacted photo costs as much to read as the original. Gemini read each photo three times as it was sent and three times redacted:
+
+| Sent | Per 1000 receipts | Rows by name | Units right |
+| --- | --- | --- | --- |
+| Photo | $20.80 to $21.10 | 49/49 | 48/49 |
+| Redacted by our OCR | $18.30 to $20.00 | 49/49 | 47/49 |
+
+The difference in cost is within the run-to-run noise: EDEKA's output varied by about 470 tokens between identical calls. The missing REWE unit comes from three `FUZE TEA` lines half covered by a thumb. Gemini sometimes reads them as `E TEA`, `ZE TEA` and `UZE TEA`, which then do not merge into one row. The same photo saved again without redaction did this in 2 of 3 runs, so redaction does not cause it.
+
+This measurement used a black fill from a test script. Collection now uses `receipts/redact.py`, the code behind `scripts/redact_receipt.py`, behind `REDACT_RECEIPTS` (see [Receipt collection](#receipt-collection)). A photo without a total is dropped there. The stored image keeps the orientation the phone showed. It has been checked on the two real photos and on drawn receipts in the tests, not yet over the corpus.
+
 ### Review list
 
 The phone shows the answer as a review list, kept in its own reducer in `add/receipt.ts`, apart from the unpack reducer. Each line is one row, and its state is a union, so a checked row always has a food:
@@ -926,6 +1136,11 @@ How [the design's Shopping trips](design.md#shopping-trips) are built. The route
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | `uv run vapid --gen && uv run vapid --applicationServerKey` in `backend/` prints the public key; the private key is `private_key.pem` without its first and last line, on one line | Pushes: the daily reminder. Push is on when both are set. The VAPID subject is `PUBLIC_URL` |
 | `EMAIL_INGEST_SECRET` | 32 random bytes, base64 | The Cloudflare Email Worker sends it with each receipt mail |
 | `EMAIL_INGEST_MAIL_DOMAIN` | `bon.speis.jsorial.com` | The domain of the household receipt addresses |
+| `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | `https://<account id>.r2.cloudflarestorage.com`, `speis-receipts`, and an R2 API token with write access to that bucket | [Receipt collection](#receipt-collection). Collection is on when all four are set |
+| `RECEIPT_MODELS` | `gemini,haiku` or `haiku,ocr,gemini` (the default is empty) | The models that read each collected photo besides our OCR, in the order their reads answer the member. `ocr` places our OCR, last unless named. A model without its key is left out. Requires the R2 settings |
+| `REDACT_RECEIPTS` | `true` (the default is `false`) | Blank each collected photo and its OCR text below the total before any model reads it or it is stored. Requires the R2 settings |
+| `GEMINI_API_KEY` | | For `gemini` in `RECEIPT_MODELS`. Without it, Gemini reads nothing |
+| `ANTHROPIC_API_KEY` | | For `haiku` in `RECEIPT_MODELS`. Without it, Haiku reads nothing |
 | `ALEXA_SKILL_ID` | | Phase 2, rejects requests from other skills |
 
 ## Build and deployment

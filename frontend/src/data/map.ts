@@ -561,7 +561,7 @@ export function toScanResult(
 }
 
 export function toReceipt(
-  { items, missing, store }: ApiReceipt,
+  { items, missing, store, capture_id }: ApiReceipt,
   foods: ReadonlyMap<string, FoodChoice>,
 ): Receipt {
   return {
@@ -577,6 +577,7 @@ export function toReceipt(
     })),
     missing,
     store,
+    captureId: capture_id ?? null,
   };
 }
 

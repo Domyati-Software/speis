@@ -1,0 +1,531 @@
+"""With receipt collection on, every model reads a receipt photo while our OCR does, the member
+gets the first read with lines (the models in order, then ours), and the photo goes to the
+bucket with every read of it."""
+
+import json
+import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from typing import Any
+from uuid import uuid4
+
+import anyio
+import httpx
+import pytest
+import respx
+from litestar.testing import AsyncTestClient
+from msgspec import structs
+
+from speis.app import create_app
+from speis.config import Settings
+from speis.receipts import collect, photo, routes
+from speis.receipts.collect import (
+    Collector,
+    OcrRead,
+    Reader,
+    answer,
+    gemini_reader,
+    redact_in_worker,
+)
+from speis.receipts.gemini import API
+from speis.receipts.lines import ReceiptLine
+from speis.receipts.redact import redacted_text
+from speis.receipts.stores import StoreReceipt
+from tests.conftest import PUBLIC_URL, FakeGoogle, sign_in
+from tests.stock_helpers import Home
+from tests.test_redact_receipt import _receipt_on_background as receipt_photo
+
+# Photo text, with two spaces between the columns as OCR puts them.
+REWE_TEXT = "REWE Markt GmbH\nEUR\nH-MILCH  1,09 B\nSUMME  EUR  1,09"
+EDEKA_TEXT = "Wir lieben Lebensmittel\nHerz.Rosenbrö 1,59 € X 3 EUR"
+MODEL_READ = StoreReceipt([ReceiptLine("H-MILCH", "H-MILCH", 2, 109)], store="rewe")
+
+
+class FakeBucket:
+    def __init__(self) -> None:
+        self.objects: dict[str, bytes] = {}
+
+    async def put(self, key: str, body: bytes, content_type: str) -> None:
+        self.objects[key] = body
+
+    async def record(self) -> dict[str, Any]:
+        """The first `record.json` written, once it is there."""
+        with anyio.fail_after(5):
+            while True:
+                for key, body in self.objects.items():
+                    if key.endswith("/record.json"):
+                        return json.loads(body)
+                await anyio.sleep(0.01)
+
+
+async def reads_milk(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
+    return MODEL_READ, {"input_tokens": 1500, "output_tokens": 300}
+
+
+async def fails(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
+    raise RuntimeError("overloaded")
+
+
+@pytest.fixture
+def bucket() -> FakeBucket:
+    return FakeBucket()
+
+
+@asynccontextmanager
+async def member(
+    settings: Settings, fake_google: FakeGoogle, collector: Collector | None, name: str
+) -> AsyncIterator[Home]:
+    async with AsyncTestClient(
+        app=create_app(settings, collector=collector), base_url=PUBLIC_URL
+    ) as client:
+        client.follow_redirects = False
+        client.headers["origin"] = PUBLIC_URL
+        response = await sign_in(
+            client, fake_google, sub=f"sub-{name}", email=f"{name}@example.com"
+        )
+        assert response.status_code == 302
+        yield await Home.of(client)
+
+
+@pytest.fixture
+async def anna(
+    settings: Settings, fake_google: FakeGoogle, bucket: FakeBucket
+) -> AsyncIterator[Home]:
+    collector = Collector(bucket, {"model-a": fails, "model-b": reads_milk})
+    async with member(settings, fake_google, collector, "anna") as home:
+        yield home
+
+
+def ocr_reads(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    """Our OCR reads `text` from any upload, without the seconds the real OCR takes."""
+
+    async def read_photo(images: list[bytes]) -> str:
+        return text
+
+    monkeypatch.setattr(routes, "read_photo", read_photo)
+    monkeypatch.setattr(routes, "check_photo", lambda images: None)
+
+
+async def test_the_member_gets_the_first_model_that_reads_the_photo(
+    anna: Home, bucket: FakeBucket, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ocr_reads(monkeypatch, REWE_TEXT)
+
+    response = await anna.read_receipt_photo(b"first", b"second")
+
+    assert response.status_code == 200
+    assert [(item["name"], item["units"]) for item in response.json()["items"]] == [("H-MILCH", 2)]
+    record = await bucket.record()
+    folder = f"receipts/{response.json()['capture_id']}"
+    assert record["id"] == response.json()["capture_id"]
+    assert bucket.objects[f"{folder}/1.jpg"] == b"first"
+    assert bucket.objects[f"{folder}/2.jpg"] == b"second"
+    assert record["household_id"] == anna.id
+    assert record["images"] == 2
+    assert record["redacted"] is False
+    assert record["answered_by"] == "model-b"
+    assert record["ocr"]["text"] == REWE_TEXT
+    assert record["ocr"]["receipt"]["store"] == "rewe"
+    assert record["ocr"]["error"] is None
+    model_a, model_b = record["models"]
+    assert model_a["model"] == "model-a"
+    assert model_a["receipt"] is None
+    assert "overloaded" in model_a["error"]
+    assert model_b["model"] == "model-b"
+    assert model_b["receipt"]["lines"] == [
+        {"text": "H-MILCH", "name": "H-MILCH", "units": 2, "unit_price_cents": 109}
+    ]
+    assert model_b["billed"] == {"input_tokens": 1500, "output_tokens": 300}
+
+
+async def test_a_model_reads_a_photo_no_parser_reads(
+    anna: Home, bucket: FakeBucket, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ocr_reads(monkeypatch, EDEKA_TEXT)
+
+    response = await anna.read_receipt_photo(b"edeka")
+
+    assert response.status_code == 200
+    assert [item["name"] for item in response.json()["items"]] == ["H-MILCH"]
+    record = await bucket.record()
+    assert record["ocr"] == {"text": EDEKA_TEXT, "receipt": None, "error": "unsupported_receipt"}
+    assert record["answered_by"] == "model-b"
+
+
+@pytest.mark.parametrize(
+    ("text", "status", "answered_by"),
+    [(REWE_TEXT, 200, "ocr"), (EDEKA_TEXT, 422, None)],
+    ids=["ours reads it", "no one reads it"],
+)
+async def test_our_read_answers_when_no_model_does_and_else_a_clearer_photo_is_asked_for(
+    settings: Settings,
+    fake_google: FakeGoogle,
+    bucket: FakeBucket,
+    monkeypatch: pytest.MonkeyPatch,
+    text: str,
+    status: int,
+    answered_by: str | None,
+) -> None:
+    async def no_lines(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
+        return StoreReceipt([], store="other"), {}
+
+    ocr_reads(monkeypatch, text)
+    collector = Collector(bucket, {"model-a": fails, "model-b": no_lines})
+    async with member(settings, fake_google, collector, "ben") as home:
+        response = await home.read_receipt_photo(b"photo")
+
+    assert response.status_code == status
+    if status == 422:
+        assert response.json()["detail"] == "unreadable_photo"
+    else:
+        assert [(i["name"], i["units"]) for i in response.json()["items"]] == [("H-MILCH", 1)]
+    assert (await bucket.record())["answered_by"] == answered_by
+
+
+async def test_the_models_read_while_our_ocr_does(
+    settings: Settings,
+    fake_google: FakeGoogle,
+    bucket: FakeBucket,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The test client runs the app on its own event loop, in another thread.
+    model_started = threading.Event()
+    ocr_saw_it: list[bool] = []
+
+    async def model(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
+        model_started.set()
+        return MODEL_READ, {}
+
+    async def read_photo(images: list[bytes]) -> str:
+        ocr_saw_it.append(await anyio.to_thread.run_sync(model_started.wait, 5))
+        return REWE_TEXT
+
+    monkeypatch.setattr(routes, "read_photo", read_photo)
+    monkeypatch.setattr(routes, "check_photo", lambda images: None)
+    async with member(settings, fake_google, Collector(bucket, {"model": model}), "cleo") as home:
+        response = await home.read_receipt_photo(b"photo")
+
+    assert response.status_code == 200
+    assert ocr_saw_it == [True]
+
+
+async def test_a_model_that_takes_too_long_is_recorded_as_timed_out(
+    settings: Settings,
+    fake_google: FakeGoogle,
+    bucket: FakeBucket,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def slow(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
+        await anyio.sleep(30)
+        return MODEL_READ, {}
+
+    monkeypatch.setattr(collect, "MODEL_SECONDS", 0.2)
+    ocr_reads(monkeypatch, REWE_TEXT)
+    collector = Collector(bucket, {"slow": slow, "model-b": reads_milk})
+    async with member(settings, fake_google, collector, "dora") as home:
+        with anyio.fail_after(10):
+            response = await home.read_receipt_photo(b"photo")
+
+    assert response.status_code == 200
+    record = await bucket.record()
+    assert record["answered_by"] == "model-b"
+    assert "TimeoutError" in record["models"][0]["error"]
+
+
+async def test_a_file_that_is_no_image_goes_to_no_model(
+    settings: Settings, fake_google: FakeGoogle, bucket: FakeBucket
+) -> None:
+    asked: list[str] = []
+
+    async def model(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
+        asked.append("model")
+        return MODEL_READ, {}
+
+    async with member(settings, fake_google, Collector(bucket, {"model": model}), "emil") as home:
+        response = await home.read_receipt_photo(b"no image")
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "not_an_image"
+    assert asked == []
+    assert bucket.objects == {}
+
+
+def test_the_answer_is_the_first_read_with_lines_in_the_order() -> None:
+    empty = collect.ModelRead("empty", 1.0, receipt=StoreReceipt([], store="other"))
+    failed = collect.ModelRead("failed", 1.0, error="overloaded")
+    read = collect.ModelRead("read", 1.0, receipt=MODEL_READ)
+    ours = StoreReceipt([ReceiptLine("H-MILCH", "H-MILCH", 1, 109)], store="rewe")
+
+    order = ["empty", "failed", "read", "ocr"]
+
+    assert answer(order, [empty, failed, read], OcrRead("text", ours, None)) == ("read", MODEL_READ)
+    assert answer(order, [empty, failed], OcrRead("text", ours, None)) == ("ocr", ours)
+    assert answer(["ocr", "read"], [read], OcrRead("text", ours, None)) == ("ocr", ours)
+    assert answer(["ocr", "read"], [read], OcrRead("text", None, "unsupported_receipt")) == (
+        "read",
+        MODEL_READ,
+    )
+    assert answer(order, [failed], OcrRead("text", None, "unsupported_receipt")) is None
+
+
+def keep(collector: Collector, ocr: OcrRead, models: collect.ModelReads | None) -> Any:
+    return collector.keep(uuid4(), datetime.now(UTC), [b"photo"], ocr, models, None)
+
+
+async def written(collector: Collector, bucket: FakeBucket) -> dict[str, Any]:
+    """The first capture the collector writes, once it has."""
+    records: list[dict[str, Any]] = []
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(collector.run)
+        records.append(await bucket.record())
+        tasks.cancel_scope.cancel()
+    return records[0]
+
+
+def test_captures_beyond_the_waiting_limit_are_not_kept() -> None:
+    collector = Collector(FakeBucket(), {})
+    ocr = OcrRead("text", None, None)
+
+    ids = [keep(collector, ocr, None) for _ in range(collect.WAITING + 1)]
+
+    assert None not in ids[:-1]
+    assert ids[-1] is None
+
+
+async def test_a_bucket_failure_loses_one_capture_not_the_collector() -> None:
+    class Flaky(FakeBucket):
+        failed = False
+
+        async def put(self, key: str, body: bytes, content_type: str) -> None:
+            if not self.failed:
+                self.failed = True
+                raise httpx.ConnectError("R2 is down")
+            await super().put(key, body, content_type)
+
+    bucket = Flaky()
+    collector = Collector(bucket, {})
+    ocr = OcrRead("text", None, "unsupported_receipt")
+    collector.keep(uuid4(), datetime.now(UTC), [b"lost"], ocr, None, None)
+    collector.keep(uuid4(), datetime.now(UTC), [b"kept"], ocr, None, None)
+
+    with anyio.fail_after(5):
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(collector.run)
+            await bucket.record()
+            tasks.cancel_scope.cancel()
+    assert b"kept" in bucket.objects.values()
+
+
+def gemini_answer(lines: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "candidates": [
+            {"content": {"parts": [{"text": json.dumps({"store": "rewe", "lines": lines})}]}}
+        ],
+        "usageMetadata": {"promptTokenCount": 1300, "candidatesTokenCount": 90},
+    }
+
+
+async def test_gemini_is_asked_again_while_it_is_overloaded(
+    respx_mock: respx.Router, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(collect, "GEMINI_WAITS", (0, 0))
+    route = respx_mock.post(f"{API}/{collect.GEMINI_MODEL}:generateContent")
+    milk = {"name": "H-MILCH", "units": 1, "unit_price_cents": 109}
+    route.side_effect = [
+        httpx.Response(503),
+        httpx.Response(429),
+        httpx.Response(200, json=gemini_answer([milk])),
+    ]
+    async with httpx.AsyncClient() as http:
+        receipt, billed = await gemini_reader(http, "key")([b"photo"])
+
+    assert receipt.lines == [ReceiptLine("H-MILCH", "H-MILCH", 1, 109)]
+    assert billed == {"promptTokenCount": 1300, "candidatesTokenCount": 90}
+
+
+async def test_gemini_gives_up_after_three_overloaded_answers(
+    respx_mock: respx.Router, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(collect, "GEMINI_WAITS", (0, 0))
+    route = respx_mock.post(f"{API}/{collect.GEMINI_MODEL}:generateContent")
+    route.respond(503)
+
+    async with httpx.AsyncClient() as http:
+        with pytest.raises(httpx.HTTPStatusError):
+            await gemini_reader(http, "key")([b"photo"])
+    assert route.call_count == 3
+
+
+async def test_a_capture_of_no_models_keeps_the_photo_and_our_read() -> None:
+    bucket = FakeBucket()
+    collector = Collector(bucket, {})
+    models = await collector.read([b"photo"])
+
+    keep(collector, OcrRead("text", None, "unsupported_receipt"), models)
+    record = await written(collector, bucket)
+
+    assert record["models"] == []
+    assert len(bucket.objects) == 2
+
+
+PAID_TEXT = (
+    "REWE Markt GmbH\nKunde Anna Muster\nEUR\nH-MILCH  1,09 B\nSUMME  EUR  1,09\n"
+    "Geg. Mastercard  EUR  1,09\nPAN ************1234\nTSE-Signatur: Kqp1/PANY\nTerminal 99887766"
+)
+
+
+def redacting(bucket: FakeBucket, redacts: bool, seen: list[list[bytes]]) -> Collector:
+    async def redact(images: list[bytes]) -> list[bytes] | None:
+        return [b"blanked " + image for image in images] if redacts else None
+
+    async def reads(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
+        seen.append(images)
+        return MODEL_READ, {}
+
+    readers: dict[str, Reader] = {"model-a": reads}
+    return Collector(bucket, readers, redact)
+
+
+async def test_a_redacted_photo_is_read_and_kept_cut_at_its_total() -> None:
+    bucket = FakeBucket()
+    seen: list[list[bytes]] = []
+    collector = redacting(bucket, True, seen)
+    receipt = StoreReceipt([ReceiptLine("H-MILCH", "H-MILCH", 1, 109)], store="rewe")
+
+    models = await collector.read([b"photo"])
+    keep(collector, OcrRead(PAID_TEXT, receipt, None), models)
+    record = await written(collector, bucket)
+
+    assert seen == [[b"blanked photo"]]
+    assert record["redacted"] is True
+    assert record["ocr"]["text"] == (
+        "REWE Markt GmbH\nEUR\nH-MILCH  1,09 B\nSUMME  EUR  1,09\nGeg. Mastercard  EUR  1,09"
+    )
+    assert b"blanked photo" in bucket.objects.values()
+    assert b"photo" not in bucket.objects.values()
+
+
+@pytest.mark.parametrize(
+    ("text", "redacts"),
+    [(PAID_TEXT, False), ("REWE Markt GmbH\nH-MILCH  1,09 B\nPAN ************1234", True)],
+    ids=["no total on the image", "no total in the text"],
+)
+async def test_a_photo_that_cannot_be_redacted_is_not_kept(text: str, redacts: bool) -> None:
+    bucket = FakeBucket()
+    seen: list[list[bytes]] = []
+    collector = redacting(bucket, redacts, seen)
+
+    models = await collector.read([b"photo"])
+
+    assert keep(collector, OcrRead(text, None, "unsupported_receipt"), models) is None
+    assert seen == ([[b"blanked photo"]] if redacts else [])
+
+
+def test_ocr_text_is_cut_after_the_total_and_the_safe_line_below_it() -> None:
+    assert redacted_text("ALDI\n2 Artikel\nSumme 3,48\n2 Artikel\nKartenzahlung 4111\nTSE") == (
+        "ALDI\n2 Artikel\nSumme 3,48\n2 Artikel"
+    )
+    assert redacted_text("Milch 1,19\nZwischensumme 1,19\nZu zahlen\n1,19\nIBAN DE12") == (
+        "Milch 1,19\nZwischensumme 1,19\nZu zahlen\n1,19"
+    )
+    assert redacted_text("Milch 1,19\nZwischensumme 1,19") is None
+
+
+@pytest.mark.ocr
+async def test_images_are_redacted_up_to_the_one_with_the_total() -> None:
+    items = receipt_photo(["LIDL MARKT", "EUR", "Milch 1,19 A", "Butter 2,29 A"])
+    total = receipt_photo(
+        ["Kaese 3,49 A", "SUMME EUR 6,97", "PAN 4111222233334444", "TSE Signatur ABCDEF99"]
+    )
+    after = receipt_photo(["Terminal 99887766", "Vielen Dank"])
+
+    redacted = await redact_in_worker([items, total, after])
+
+    assert redacted is not None
+    assert len(redacted) == 2
+    text = await anyio.to_process.run_sync(photo.photo_text, redacted)
+    assert "Butter" in text
+    assert "6,97" in text
+    assert "4111222233334444" not in text
+    assert "ABCDEF99" not in text
+    assert await redact_in_worker([items]) is None
+
+
+def reviewed_line(**changes: Any) -> dict[str, Any]:
+    line = {
+        "text": "H-MILCH",
+        "name": "H-MILCH",
+        "read_units": 1,
+        "units": 2,
+        "offered": "suggested",
+        "offered_food_id": str(uuid4()),
+        "offered_variant": None,
+        "outcome": "added",
+        "food_id": str(uuid4()),
+        "food_name": "Milch",
+        "variant": "H-Milch",
+    }
+    return {**line, **changes}
+
+
+async def test_the_review_of_a_collected_photo_goes_next_to_it(
+    anna: Home, bucket: FakeBucket, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ocr_reads(monkeypatch, REWE_TEXT)
+    capture_id = (await anna.read_receipt_photo(b"photo")).json()["capture_id"]
+    lines = [reviewed_line(), reviewed_line(text="PFAND", name="PFAND", outcome="not_food")]
+
+    response = await anna.client.put(
+        f"/api/households/{anna.id}/receipts/captures/{capture_id}/review", json={"lines": lines}
+    )
+
+    assert response.status_code == 204
+    review = json.loads(bucket.objects[f"receipts/{capture_id}/review.json"])
+    assert review["capture_id"] == capture_id
+    assert review["household_id"] == anna.id
+    assert review["lines"] == lines
+    assert (await bucket.record())["id"] == capture_id
+
+
+async def test_a_review_needs_known_outcomes(anna: Home) -> None:
+    response = await anna.client.put(
+        f"/api/households/{anna.id}/receipts/captures/{uuid4()}/review",
+        json={"lines": [reviewed_line(outcome="maybe")]},
+    )
+
+    assert response.status_code == 400
+
+
+async def test_without_collection_a_photo_has_no_capture_and_takes_no_review(
+    settings: Settings, fake_google: FakeGoogle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ocr_reads(monkeypatch, REWE_TEXT)
+    async with member(settings, fake_google, None, "fritz") as home:
+        read = await home.read_receipt_photo(b"photo")
+        review = await home.client.put(
+            f"/api/households/{home.id}/receipts/captures/{uuid4()}/review",
+            json={"lines": [reviewed_line()]},
+        )
+
+    assert read.json()["capture_id"] is None
+    assert review.status_code == 404
+
+
+def test_the_collector_reads_with_the_models_that_have_a_key_in_the_order_named(
+    settings: Settings,
+) -> None:
+    with_keys = structs.replace(
+        settings,
+        r2_endpoint="https://account.r2.cloudflarestorage.com",
+        r2_bucket="receipts",
+        r2_access_key_id="id",
+        r2_secret_access_key="secret",
+        receipt_models="haiku,ocr,gemini",
+        anthropic_api_key="a",
+    )
+
+    collector = collect.collector_for(with_keys)
+
+    assert collector is not None
+    assert collector.order == [collect.HAIKU_MODEL, "ocr"]

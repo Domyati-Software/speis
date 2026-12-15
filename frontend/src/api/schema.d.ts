@@ -555,6 +555,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/receipts/captures/{capture_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Review */
+        put: operations["ApiHouseholdsHouseholdIdReceiptsCapturesCaptureIdReviewReview"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/receipts/waiting": {
         parameters: {
             query?: never;
@@ -1318,6 +1335,7 @@ export interface components {
             items: components["schemas"]["ReceiptItem"][];
             missing: components["schemas"]["ItemsMissing"] | components["schemas"]["AmountMissing"] | null;
             store: string;
+            capture_id?: string | null;
         };
         /** ReceiptAddress */
         ReceiptAddress: {
@@ -1370,6 +1388,26 @@ export interface components {
             name: string;
             /** @constant */
             type: "rename_food";
+        };
+        /** ReviewIn */
+        ReviewIn: {
+            lines: components["schemas"]["ReviewedLine"][];
+        };
+        /** ReviewedLine */
+        ReviewedLine: {
+            text: string | null;
+            name: string;
+            read_units: number;
+            units: number;
+            /** @enum {string} */
+            offered: "known" | "suggested" | "unknown" | "not_food";
+            offered_food_id: string | null;
+            offered_variant: string | null;
+            /** @enum {string} */
+            outcome: "added" | "unchecked" | "not_food" | "no_food";
+            food_id: string | null;
+            food_name: string | null;
+            variant: string | null;
         };
         /** SaveRecipe */
         SaveRecipe: {
@@ -3109,6 +3147,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Receipt"];
                 };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdReceiptsCapturesCaptureIdReviewReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+                capture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad request syntax or unsupported method */
             400: {

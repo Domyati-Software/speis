@@ -5,7 +5,7 @@ import {
   creationCommands,
   type FoodCreation,
 } from "../data/commands";
-import type { Command } from "../data/speis";
+import type { ApiReviewedLine, Command } from "../data/speis";
 import type {
   DateKind,
   FoodChoice,
@@ -46,6 +46,14 @@ function sameChoice(a: Choice | undefined, b: Choice): boolean {
   return a?.foodId === b.foodId && a.variant === b.variant;
 }
 
+/** What Speis offered for a line when the receipt was read. */
+type Offered = {
+  kind: ApiReviewedLine["offered"];
+  foodId: string | null;
+  variant: string | null;
+  units: number;
+};
+
 /** One line of the receipt in the review list. Only a row with a food can be checked. */
 export type ReceiptRow = {
   /** The alias key, null for a line that is never linked: picking its food links nothing. */
@@ -55,6 +63,8 @@ export type ReceiptRow = {
   /** A food line's draft has the same units. */
   units: number;
   unitPriceCents?: number | null;
+  /** Kept for the review of a collected photo, which says what the member changed. */
+  offered: Offered;
   line:
     | { kind: "food"; draft: Draft; checked: boolean; suggested: boolean }
     | ({ kind: "needs_food" } & UnknownHint)
@@ -71,6 +81,8 @@ export type ReceiptReview = {
   store: string;
   /** Custom foods created during review; sent only when the receipt is actually added. */
   pendingCreates?: readonly FoodCreation[];
+  /** The photo's capture when receipt collection kept it. */
+  captureId: string | null;
 };
 
 export type ReceiptEvent =
@@ -95,12 +107,16 @@ function printedProduct(row: { text: string | null; name: string }): string | nu
 }
 
 export function receiptReview(
-  { items, missing, store }: Receipt,
+  { items, missing, store, captureId }: Receipt,
   context: UnpackContext,
 ): ReceiptReview {
   const linked = new Map<string, Choice>();
   const rows = items.map(({ text, name, units, match, unitPriceCents }): ReceiptRow => {
-    const price = unitPriceCents == null ? {} : { unitPriceCents };
+    const offered: Offered =
+      match.kind === "known" || match.kind === "suggested"
+        ? { kind: match.kind, foodId: match.food.id, variant: match.variant, units }
+        : { kind: match.kind, foodId: null, variant: null, units };
+    const price = { ...(unitPriceCents == null ? {} : { unitPriceCents }), offered };
     if (match.kind === "unknown") {
       return {
         text,
@@ -136,7 +152,34 @@ export function receiptReview(
       line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
     };
   });
-  return { rows, linked, missing, store, pendingCreates: [] };
+  return { rows, linked, missing, store, pendingCreates: [], captureId };
+}
+
+/** How the member left each line when they added the receipt, for its capture. */
+export function reviewedLines({ rows }: ReceiptReview): ApiReviewedLine[] {
+  return rows.map(({ text, name, units, offered, line }) => {
+    const food = line.kind === "food" ? line.draft.food : null;
+    return {
+      text,
+      name,
+      read_units: offered.units,
+      units,
+      offered: offered.kind,
+      offered_food_id: offered.foodId,
+      offered_variant: offered.variant,
+      outcome:
+        line.kind === "food"
+          ? line.checked
+            ? "added"
+            : "unchecked"
+          : line.kind === "not_food"
+            ? "not_food"
+            : "no_food",
+      food_id: food?.id ?? null,
+      food_name: food?.names.de ?? null,
+      variant: line.kind === "food" ? normalizeVariant(line.draft.variant) : null,
+    };
+  });
 }
 
 export function receipt(

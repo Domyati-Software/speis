@@ -7,9 +7,10 @@ import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 from scripts.add_receipt import cut
-from scripts.redact_receipt import paint_paper, redact_receipt_bytes, save_redacted
+from scripts.redact_receipt import paint_paper, save_redacted
 from speis.receipts import photo
 from speis.receipts.generic import parse_generic
+from speis.receipts.redact import redact_receipt_bytes
 
 _FAKE_ICC = b"fake-icc-profile-bytes"
 
@@ -173,3 +174,16 @@ def test_a_polygon_too_thin_to_sample_the_paper_is_refused() -> None:
         paint_paper(
             image, [(100, 100), (300, 100), (300, 103), (100, 103)], tile=(40, 40), percentile=80
         )
+
+
+@pytest.mark.ocr
+def test_redact_to_the_image_bottom_blanks_the_background_below_the_total_too() -> None:
+    raw = _receipt_on_background(["Milch 1,19 A", "Butter 2,29 A", "SUMME EUR 3,48", "PAN 4111"])
+
+    image = redact_receipt_bytes(raw, to_image_bottom=True).image
+
+    above = image.getpixel((60, 80))
+    below = image.getpixel((60, 880))
+    assert isinstance(above, tuple) and isinstance(below, tuple)
+    assert above[2] > above[0] + 30
+    assert below[2] < below[0] + 30

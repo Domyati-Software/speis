@@ -9,6 +9,7 @@ import {
   type ReceiptReview,
   receipt,
   receiptReview,
+  reviewedLines,
 } from "./receipt";
 
 const locations: Location[] = [
@@ -57,7 +58,7 @@ function context() {
 
 function review(items: ReceiptItem[], events: ReceiptEvent[] = []): ReceiptReview {
   const ctx = context();
-  const start = receiptReview({ items, missing: null, store: "rewe" }, ctx);
+  const start = receiptReview({ items, missing: null, store: "rewe", captureId: null }, ctx);
   return events.reduce((state, event) => receipt(state, event, ctx), start);
 }
 
@@ -147,7 +148,12 @@ describe("receipt review list", () => {
       match: { kind: "suggested", food: cream, variant: null },
     };
     const state = receiptReview(
-      { items: [aldi], missing: { type: "items_missing", count: 2 }, store: "aldi" },
+      {
+        items: [aldi],
+        missing: { type: "items_missing", count: 2 },
+        store: "aldi",
+        captureId: null,
+      },
       context(),
     );
 
@@ -244,6 +250,7 @@ describe("receipt review list", () => {
       text: "TRAGETASCHE",
       name: "TRAGETASCHE",
       units: 1,
+      offered: { kind: "not_food", foodId: null, variant: null, units: 1 },
       line: { kind: "needs_food" },
     });
     expect(added(state)).toEqual([]);
@@ -468,5 +475,82 @@ describe("receipt review list", () => {
   it("lets an explicit null variant on pick clear the printed product description", () => {
     const state = review([waterLine], [{ type: "pick", index: 0, food: water, variant: null }]);
     expect(added(state)).toEqual(["add water×2 pantry", "link NATURELLE=water"]);
+  });
+
+  it("reviews each line as Speis offered it and as the member left it", () => {
+    const state = review(
+      [milkLine, creamLine, creamLine, waterLine, bagLine],
+      [
+        { type: "set_units", index: 0, units: 3 },
+        { type: "pick", index: 1, food: water, variant: null },
+        { type: "toggle", index: 2 },
+      ],
+    );
+    const line = (text: string, units: number) => ({ text, name: text, read_units: units });
+
+    expect(reviewedLines(state)).toEqual([
+      {
+        ...line("H-MILCH", 2),
+        units: 3,
+        offered: "known",
+        offered_food_id: "milk",
+        offered_variant: "H-MILCH",
+        outcome: "added",
+        food_id: "milk",
+        food_name: "milk",
+        variant: "H-MILCH",
+      },
+      {
+        ...line("SAHNE", 1),
+        units: 1,
+        offered: "suggested",
+        offered_food_id: "cream",
+        offered_variant: null,
+        outcome: "added",
+        food_id: "water",
+        food_name: "water",
+        variant: null,
+      },
+      {
+        ...line("SAHNE", 1),
+        units: 1,
+        offered: "suggested",
+        offered_food_id: "cream",
+        offered_variant: null,
+        outcome: "unchecked",
+        food_id: "water",
+        food_name: "water",
+        variant: null,
+      },
+      {
+        ...line("NATURELLE", 2),
+        units: 2,
+        offered: "unknown",
+        offered_food_id: null,
+        offered_variant: null,
+        outcome: "no_food",
+        food_id: null,
+        food_name: null,
+        variant: null,
+      },
+      {
+        ...line("TRAGETASCHE", 1),
+        units: 1,
+        offered: "not_food",
+        offered_food_id: null,
+        offered_variant: null,
+        outcome: "not_food",
+        food_id: null,
+        food_name: null,
+        variant: null,
+      },
+    ]);
+  });
+
+  it("keeps the capture of a collected photo for its review", () => {
+    const ctx = context();
+    const read = { items: [milkLine], missing: null, store: "rewe", captureId: "capture-1" };
+
+    expect(receiptReview(read, ctx).captureId).toBe("capture-1");
   });
 });
