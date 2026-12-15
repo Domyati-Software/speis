@@ -6,6 +6,8 @@ from uuid import UUID
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
+from scripts.extended_receipt import expected_rows
+from scripts.extended_receipt import labels as extended_labels
 from speis.barcodes.routes import Resolution, Suggested, Unknown
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id, load_catalog
@@ -47,13 +49,15 @@ async def test_every_receipt_item_matches(
     lines = [ReceiptLine(**row) for row in data["rows"]]
     store = folder.name.split("-", 1)[0]
     if folder.parent != CORPUS:
-        labels = dict(line.split("\t") for line in (folder / "labels.tsv").read_text().splitlines())
+        wanted = extended_labels(folder, expected_rows(folder), catalog=False)
+    else:
+        wanted = labels
     receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), store)
     keys = {food.id: food.key for food in load_catalog().foods}
     errors = []
     assert lines and len(receipt.items) == len(lines)
     for row in receipt.items:
-        expected = labels.get(row.name)
+        expected = wanted.get(row.name)
         if expected == "none" and row.match == Unknown(product=None):
             continue
         if isinstance(row.match, Suggested):
