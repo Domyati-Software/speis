@@ -257,12 +257,15 @@ _SPACED = re.compile(r"(?<!\S)(?:\w ){2,}\w(?!\S)")
 
 def header(text: str) -> list[str]:
     """The lines before the first priced row, each with spaced letters joined. A price alone on
-    its line belongs to the line above, which is then a row too."""
+    its line belongs to the line above it that is not blank, which is then a row too."""
     lines = []
     for line in text.splitlines():
         if _PRICED.search(line):
-            if _PRICE_ONLY.fullmatch(line) and lines:
-                lines.pop()
+            if _PRICE_ONLY.fullmatch(line):
+                while lines and not lines[-1].strip():
+                    lines.pop()
+                if lines:
+                    lines.pop()
             break
         lines.append(_SPACED.sub(lambda spaced: spaced[0].replace(" ", ""), line))
     return lines

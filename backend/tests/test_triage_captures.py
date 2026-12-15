@@ -158,6 +158,7 @@ SHOP = "Hofladen Sonnenschein\nBauernbrot  3,20"
         ("Hofladen Sonnenschein\nALNATURA HAFER  1.99", None),
         ("Hofladen Sonnenschein\nSpar Mix\n2,49", None),
         ("Hofladen Sonnenschein\nSpar Mix\n2,49 A\nBauernbrot  3,20", None),
+        ("Hofladen\nALNATURA HAFER\n\n1,99", None),
         ("Hofladen Sonnenschein\nDatum 15.12.2026\nALNATURA\nBauernbrot  3,20", "alnatura"),
     ],
 )
