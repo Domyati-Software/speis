@@ -3,7 +3,7 @@ wrong, one finding per problem."""
 
 import json
 import shutil
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -61,25 +61,32 @@ def capture(
     models: list[ModelRead],
     answered_by: str | None = "ocr",
     review: list[ReviewedLine] | None = None,
+    *,
+    household: UUID = HOUSEHOLD,
+    received_at: datetime | None = None,
+    image: bytes | None = None,
 ) -> str:
-    """Write a capture as `mise run captures:pull` leaves it and return its name."""
+    """Write a capture as `mise run captures:pull` leaves it and return its name. `image` is the
+    bytes of its one photo, none without."""
     record = Capture(
         id=uuid4(),
-        received_at=datetime.now(UTC),
-        household_id=HOUSEHOLD,
+        received_at=received_at or datetime.now(UTC),
+        household_id=household,
         images=1,
         redacted=False,
         answered_by=answered_by,
         ocr=ocr_read(ocr_text),
         models=models,
     )
-    path = folder / str(HOUSEHOLD) / str(record.id)
+    path = folder / str(household) / str(record.id)
     path.mkdir(parents=True)
     (path / "record.json").write_bytes(msgspec.json.encode(record))
+    if image is not None:
+        (path / "1.jpg").write_bytes(image)
     if review is not None:
-        lines = Review(record.id, HOUSEHOLD, datetime.now(UTC), review)
+        lines = Review(record.id, household, datetime.now(UTC), review)
         (path / "review.json").write_bytes(msgspec.json.encode(lines))
-    return f"{HOUSEHOLD}/{record.id}"
+    return f"{household}/{record.id}"
 
 
 def rewe(folder: Path, review: list[ReviewedLine]) -> str:
@@ -197,6 +204,82 @@ async def test_review_corrections(
     result = await triage(tmp_path, settings.database_url)
 
     assert result.findings == [Finding(name, "rewe", kind, line.name, detail)]
+
+
+EARLIER = datetime(2026, 12, 1, tzinfo=UTC)
+LATER = EARLIER + timedelta(hours=1)
+
+
+async def test_a_photo_uploaded_twice_counts_once(tmp_path: Path, settings: Settings) -> None:
+    seen = [*rows("rewe-ebon"), ReceiptLine("ZITRONEN", "ZITRONEN", 1)]
+    first = capture(
+        tmp_path, text("rewe-ebon"), [model(seen, "rewe")], received_at=EARLIER, image=b"photo"
+    )
+    # The same bytes read differently, as a model can.
+    milk = [ReceiptLine("H-MILCH", "H-MILCH", 1)]
+    again = capture(tmp_path, "", [model(milk, "rewe")], GEMINI, received_at=LATER, image=b"photo")
+
+    result = await triage(tmp_path, settings.database_url)
+
+    detail = f"OCR read {len(seen) - 1} of the {len(seen)} rows {GEMINI} read"
+    assert sorted(result.findings, key=lambda finding: finding.kind) == [
+        Finding(again, "rewe", "duplicate", None, f"of {first}"),
+        Finding(first, "rewe", "rows_missed", None, detail),
+    ]
+
+
+async def test_a_receipt_scanned_twice_keeps_the_reviewed_capture(
+    tmp_path: Path, settings: Settings
+) -> None:
+    read = [model(rows("rewe-ebon"), "rewe")]
+    unreviewed = capture(tmp_path, text("rewe-ebon"), read, received_at=EARLIER, image=b"one")
+    reviewed_later = capture(
+        tmp_path,
+        text("rewe-ebon"),
+        read,
+        review=[reviewed("HAEHNCHENSALAMI")],
+        received_at=LATER,
+        image=b"two",
+    )
+
+    result = await triage(tmp_path, settings.database_url)
+
+    assert result.findings == [
+        Finding(unreviewed, "rewe", "duplicate", None, f"of {reviewed_later}")
+    ]
+
+
+async def test_households_never_share_a_receipt(tmp_path: Path, settings: Settings) -> None:
+    read = [model(rows("rewe-ebon"), "rewe")]
+    capture(tmp_path, text("rewe-ebon"), read, image=b"photo")
+    capture(tmp_path, text("rewe-ebon"), read, household=uuid4(), image=b"photo")
+
+    assert await triage(tmp_path, settings.database_url) == Triage([], checked=2)
+
+
+async def test_one_line_receipts_read_alike_are_not_duplicates(
+    tmp_path: Path, settings: Settings
+) -> None:
+    milk = [ReceiptLine("H-MILCH", "H-MILCH", 1)]
+    for _ in range(2):
+        capture(tmp_path, "REWE Markt GmbH\nEUR\nH-MILCH", [model(milk, "rewe")], GEMINI)
+
+    result = await triage(tmp_path, settings.database_url)
+
+    assert [finding.kind for finding in result.findings] == ["rows_missed", "rows_missed"]
+
+
+async def test_a_different_unit_count_is_another_receipt(
+    tmp_path: Path, settings: Settings
+) -> None:
+    once = rows("rewe-ebon")
+    twice = [msgspec.structs.replace(once[0], units=once[0].units + 1), *once[1:]]
+    for read in (once, twice):
+        capture(tmp_path, "", [model(read, "rewe")], GEMINI)
+
+    result = await triage(tmp_path, settings.database_url)
+
+    assert [finding.kind for finding in result.findings] == ["rows_missed", "rows_missed"]
 
 
 @pytest.mark.ocr

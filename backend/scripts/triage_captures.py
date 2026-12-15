@@ -12,15 +12,21 @@ out on the next run. The store is the chain the text names, so a chain without a
 promoted to the extended set, or could teach nothing, is gone from the folder after
 `scripts.forget_capture`.
 
+A receipt scanned again in the same household counts once. Its other captures, with the same
+images or the same read, are reported as `duplicate` of the one kept: the reviewed one, else the
+first received.
+
 Matching a review runs on a database of its own on the Compose server (`mise run db`), with this
 checkout's migrations and catalog, made for the run and dropped after it, as the tests do.
 """
 
 import argparse
 import asyncio
+import hashlib
 import os
 import re
 from collections import Counter
+from collections.abc import Hashable
 from pathlib import Path
 from typing import Literal
 from uuid import UUID
@@ -90,6 +96,7 @@ CHAINS: dict[str, re.Pattern[str]] = {
 }
 
 type Kind = Literal[
+    "duplicate",  # a receipt the household scanned again: the detail names the capture kept
     "unreadable",  # neither today's OCR nor any model read lines
     "new_chain",  # a chain no photo parser reads
     "generic_miss",  # no chain: the generic parser rejects it or misses rows the model read
@@ -123,6 +130,17 @@ def reference(capture: Capture) -> ModelRead | None:
     reads = [read for read in capture.models if read.receipt and read.receipt.lines]
     answered = [read for read in reads if read.model == capture.answered_by]
     return next(iter(answered or reads), None)
+
+
+def read_key(capture: Capture, today: OcrRead) -> Hashable | None:
+    """The store and the multiset of rows (name, units, unit price) of today's read, else the
+    reference model's. None below 2 rows, so one-line receipts never count as the same."""
+    model = reference(capture)
+    receipt = today.receipt or (model.receipt if model else None)
+    if receipt is None or len(receipt.lines) < 2:
+        return None
+    rows = Counter((row.name, row.units, row.unit_price_cents) for row in receipt.lines)
+    return store_of(today, model), frozenset(rows.items())
 
 
 def chain_of(text: str) -> str | None:
@@ -210,6 +228,7 @@ class Pulled(Struct, frozen=True):
     capture: Capture
     review: Review | None
     today: OcrRead
+    images: str | None  # sha256 over the images in upload order, None without images
 
 
 def read_captures(folder: Path, *, ocr: bool) -> list[Pulled]:
@@ -221,13 +240,46 @@ def read_captures(folder: Path, *, ocr: bool) -> list[Pulled]:
         review = None
         if (path / "review.json").exists():
             review = msgspec.json.decode((path / "review.json").read_bytes(), type=Review)
-        text = photo_text([p.read_bytes() for p in images_of(path)]) if ocr else capture.ocr.text
-        pulled.append(Pulled(path.relative_to(folder).as_posix(), capture, review, ocr_read(text)))
+        images = [p.read_bytes() for p in images_of(path)]
+        text = photo_text(images) if ocr else capture.ocr.text
+        digest = hashlib.sha256(b"".join(hashlib.sha256(image).digest() for image in images))
+        name = path.relative_to(folder).as_posix()
+        pulled.append(
+            Pulled(name, capture, review, ocr_read(text), digest.hexdigest() if images else None)
+        )
     return pulled
+
+
+def duplicates(pulled: list[Pulled]) -> dict[str, str]:
+    """Each duplicate capture's name, mapped to the name of the capture kept in its stead. Captures
+    of one household with the same images or the same `read_key` are one receipt, also through a
+    third. The kept one is reviewed, else received first."""
+    root = list(range(len(pulled)))
+
+    def find(index: int) -> int:
+        while root[index] != index:
+            index = root[index]
+        return index
+
+    first: dict[Hashable, int] = {}
+    for index, capture in enumerate(pulled):
+        household = capture.capture.household_id
+        keys = [("images", capture.images), ("read", read_key(capture.capture, capture.today))]
+        for key in [(household, kind, value) for kind, value in keys if value is not None]:
+            root[find(index)] = find(first.setdefault(key, index))
+    groups: dict[int, list[Pulled]] = {}
+    for index, capture in enumerate(pulled):
+        groups.setdefault(find(index), []).append(capture)
+    dropped = {}
+    for group in groups.values():
+        kept = min(group, key=lambda c: (c.review is None, c.capture.received_at, c.capture.id))
+        dropped |= {capture.name: kept.name for capture in group if capture is not kept}
+    return dropped
 
 
 async def triage(folder: Path, database_url: str, *, ocr: bool = False) -> Triage:
     pulled = await asyncio.to_thread(read_captures, folder, ocr=ocr)
+    dropped = duplicates(pulled)
     keys = {food.id: food.key for food in load_catalog().foods}
     findings: list[Finding] = []
     engine = create_async_engine(database_url)
@@ -235,6 +287,9 @@ async def triage(folder: Path, database_url: str, *, ocr: bool = False) -> Triag
         async with AsyncSession(engine) as db:
             for capture in pulled:
                 store = store_of(capture.today, reference(capture.capture))
+                if kept := dropped.get(capture.name):
+                    findings.append(Finding(capture.name, store, "duplicate", None, f"of {kept}"))
+                    continue
                 if read := read_finding(capture.capture, capture.today, store):
                     kind, detail = read
                     findings.append(Finding(capture.name, store, kind, None, detail))
