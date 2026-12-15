@@ -4,11 +4,12 @@
 
 A PDF becomes `receipt.txt`: its text, cut after the total, so the payment lines under it stay
 out of the repo, and the PDF itself never goes in. Wolt prints the customer's name and the order
-ID above the items; the script blanks both. Images are copied as 1.jpg, 2.jpg … in the
-order given, as they are: crop or blank a photo below the items first. Then the script writes
-`expected.json` from what Speis reads today and prints the rows to check against the receipt.
-With no files it reads the folder's inputs again and rewrites `expected.json`, after a rule
-changed on purpose.
+ID above the items; the script blanks both. Flink prints the customer's address there; the
+script drops every line between the first and the items that the rows do not need. Images are
+copied as 1.jpg, 2.jpg … in the order given, as they are: crop or blank a photo below the items
+first. Then the script writes `expected.json` from what Speis reads today and prints the rows to
+check against the receipt. With no files it reads the folder's inputs again and rewrites
+`expected.json`, after a rule changed on purpose.
 """
 
 import json
@@ -27,9 +28,11 @@ from speis.receipts.stores import PHOTO_PARSERS, UPLOAD_PARSERS, Parsers, parse_
 CORPUS = Path(__file__).parents[1] / "tests" / "receipts" / "corpus"
 _NAME = re.compile(r"[a-z]+-[a-z0-9-]+")
 # REWE's `SUMME EUR 67,86`, Kaufland's and EDEKA's `Summe 37,62`, Wolt's
-# `Total in EUR (incl. VAT)  31.25`, and generic stores' `Zu zahlen` / `Endsumme` / `Gesamt`,
-# but never `Zwischensumme`.
-_TOTAL = re.compile(r"\s*(?:summe|endsumme|gesamt\w*|total|zu\s+zahlen)\b.*", re.IGNORECASE)
+# `Total in EUR (incl. VAT)  31.25`, Flink's `Rechnungsbetrag 34,38 €`, and generic stores'
+# `Zu zahlen` / `Endsumme` / `Gesamt`, but never `Zwischensumme`.
+_TOTAL = re.compile(
+    r"\s*(?:summe|endsumme|gesamt\w*|total|zu\s+zahlen|rechnungsbetrag)\b.*", re.IGNORECASE
+)
 _SUBTOTAL = re.compile(r"\s*zwischensumme\b.*", re.IGNORECASE)
 # Wolt's `Customer Anna Muster` and `Order ID 6ae31edd…`, in German `Kunde` and `Bestellnummer`.
 _PRIVATE = re.compile(r"(?P<label>\s*(?:Customer|Order ID|Kunde|Bestellnummer))\s.*")
@@ -66,8 +69,9 @@ def given(paths: list[Path]) -> dict[str, bytes]:
 
 
 def cut(text: str) -> str:
-    """The text up to and with the first total line that preserves the parsed rows. Refuses a
-    text without one, or one whose rows every candidate cut would change."""
+    """The text up to and with the first total line that preserves the parsed rows, without the
+    lines after the first that the rows do not need. Refuses a text without one, or one whose
+    rows every candidate cut would change."""
     lines = [_PRIVATE.sub(r"\g<label>", line) for line in text.splitlines()]
     candidates = [
         i
@@ -78,13 +82,22 @@ def cut(text: str) -> str:
         sys.exit("no total line to cut the text at: nothing added")
     full = parse(text, UPLOAD_PARSERS)
     for end in candidates:
-        head = "\n".join(lines[: end + 1]) + "\n"
-        try:
-            if parse_receipt(head, UPLOAD_PARSERS) == full:
-                return head
-        except NotAReceipt:
-            continue
+        if reads_as(full, lines[: end + 1]):
+            # The latest start that keeps the rows. Lines 1 to start - 1 are dropped.
+            start = next(
+                start
+                for start in range(end, 0, -1)
+                if reads_as(full, [lines[0], *lines[start : end + 1]])
+            )
+            return "\n".join([lines[0], *lines[start : end + 1]]) + "\n"
     sys.exit("cut at the total line, the receipt reads differently: nothing added")
+
+
+def reads_as(full: ParsedReceipt, lines: list[str]) -> bool:
+    try:
+        return parse_receipt("\n".join(lines) + "\n", UPLOAD_PARSERS) == full
+    except NotAReceipt:
+        return False
 
 
 def inputs_of(folder: Path) -> list[Path]:

@@ -100,7 +100,7 @@ Hohes C:
   products:
     orange_juice: [Orange, O-Saft]
     apple_juice: [Apfel]
-    multivitamin_juice: [Multi, Multivitamin]
+    multivitamin_juice: [Multi, Multivitamin, Plus Eisen]
     apple_spritzer: [Schorle, Apfelschorle]
     grape_juice: [Traube]
     cherry_juice: [Kirsche]
@@ -475,6 +475,10 @@ Harry:
   products:
     toast: ["Sammy's Super-Sandwich", Sandwich, Toast]
     bread: [Brot, Vital, Kruste, Vollkorn]
+
+Golden Toast:
+  products:
+    toast: [American Sandwich, Sandwich, Toast]
 
 Langnese:
   products:

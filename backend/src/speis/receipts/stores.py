@@ -5,6 +5,7 @@ from collections.abc import Callable, Mapping
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.billa import parse_billa, parse_billa_photo
 from speis.receipts.edeka import parse_edeka_photo, parse_edeka_print
+from speis.receipts.flink import parse_flink
 from speis.receipts.generic import parse_generic
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lidl import parse_lidl
@@ -25,6 +26,7 @@ PARSERS: Parsers = {
     "rewe": parse_rewe,
     "edeka": parse_edeka_print,
     "wolt": parse_wolt,
+    "flink": parse_flink,
     "billa": parse_billa,
 }
 # A receipt the user uploads may be from any store: after every store's own rules, the rules
@@ -50,6 +52,7 @@ STORE_NAMES: Mapping[str, str] = {
     "nahkauf": "Nahkauf",
     "edeka": "EDEKA",
     "wolt": "Wolt Market",
+    "flink": "Flink",
     "aldi": "Aldi",
     "billa": "BILLA",
     "lidl": "Lidl",

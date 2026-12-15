@@ -102,3 +102,20 @@ test("the homepage lists Nahkauf for photos, PDFs and email", async ({ page }) =
     await expect(methods.locator('img[alt="Nahkauf"]')).toHaveCount(3);
   }
 });
+
+test("the homepage lists Flink for PDFs and email only", async ({ page }) => {
+  await page.goto("/en");
+  const logo = (method: string, store: string) =>
+    page
+      .locator("details", { hasText: method })
+      .getByRole("img", { name: store, includeHidden: true });
+  for (const method of ["Upload a PDF receipt", "Forward by email"]) {
+    await expect(logo(method, "Flink")).toHaveCount(1);
+  }
+  await expect(logo("Photograph a receipt", "REWE")).toHaveCount(1);
+  await expect(logo("Photograph a receipt", "Flink")).toHaveCount(0);
+  const flink = logo("Upload a PDF receipt", "Flink");
+  await expect
+    .poll(() => flink.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+});
