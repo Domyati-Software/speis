@@ -240,7 +240,8 @@ foods:
   - {key: crispbread, name: {de: Knäckebrot, en: Crispbread}, aliases: [Knäcke], category: bread, icon: crispbread, location: pantry, shelf_life_days: {pantry: 180}, off_categories: ["en:crispbreads"]}
   - {key: rusk, name: {de: Zwieback, en: Rusk}, aliases: [], category: bread, icon: crispbread, location: pantry, shelf_life_days: {pantry: 180}, off_categories: ["en:rusks"]}
   - {key: rice_cakes, name: {de: Reiswaffeln, en: Rice cakes}, aliases: [], category: bread, icon: crispbread, location: pantry, shelf_life_days: {pantry: 180}, off_categories: ["en:puffed-rice-cakes"]}
-  - {key: cake, name: {de: Kuchen, en: Cake}, aliases: [Torte, Muffins, Rührkuchen, Käsekuchen, cheesecake], category: cake, icon: cake-slice, location: pantry, shelf_life_days: {pantry: 3, fridge: 4, freezer: 90}, off_categories: ["en:cakes"]}
+  - {key: cake, name: {de: Kuchen, en: Cake}, aliases: [Torte, Törtchen, Muffins, Rührkuchen, Käsekuchen, cheesecake], category: cake, icon: cake-slice, location: pantry, shelf_life_days: {pantry: 3, fridge: 4, freezer: 90}, off_categories: ["en:cakes"]}
+  - {key: donuts, name: {de: Donuts, en: Doughnuts}, aliases: [Donut, Doughnut, donut], category: cake, icon: donut, location: pantry, shelf_life_days: {pantry: 2, freezer: 60}, off_categories: ["en:donuts"]}
   # Frozen
   - {key: frozen_vegetables, name: {de: TK-Gemüse, en: Frozen vegetables}, aliases: [Tiefkühlgemüse, Erbsen und Möhren, Gemüsemischung, Kaisergemüse], category: frozen_produce, icon: snowflake, location: freezer, shelf_life_days: {freezer: 365}, off_categories: ["en:frozen-vegetables"]}
   - {key: frozen_peas, name: {de: TK-Erbsen, en: Frozen peas}, aliases: [Erbsen tiefgekühlt], category: frozen_produce, icon: snowflake, location: freezer, shelf_life_days: {freezer: 365}, off_categories: ["en:frozen-peas"]}
@@ -322,6 +323,7 @@ foods:
   - {key: paprika_powder, name: {de: Paprikapulver, en: Paprika powder}, aliases: [Paprika edelsüß, Paprika rosenscharf, Paprika geräuchert, Gewürzpaprika, paprika], category: spices, icon: mortar-pestle, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:paprika"]}
   - {key: cinnamon, name: {de: Zimt, en: Cinnamon}, aliases: [], category: spices, icon: mortar-pestle, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:cinnamon", "en:cinnamon-powder"]}
   - {key: curry_powder, name: {de: Curry, en: Curry powder}, aliases: [Currypulver], category: spices, icon: mortar-pestle, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:curry-powders"]}
+  - {key: seasoning_mix, name: {de: Würzmischung, en: Seasoning mix}, aliases: [Gewürzmischung, Würzer, Gewürzzubereitung, spice mix, seasoning], category: spices, icon: mortar-pestle, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:spice-mix"]}
   - {key: oregano, name: {de: Oregano, en: Oregano}, aliases: [], category: spices, icon: mortar-pestle, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:oregano"]}
   - {key: cumin, name: {de: Kreuzkümmel, en: Cumin}, aliases: [Cumin], category: spices, icon: mortar-pestle, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:cumin"]}
   - {key: turmeric, name: {de: Kurkuma, en: Turmeric}, aliases: [], category: spices, icon: mortar-pestle, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:turmeric"]}

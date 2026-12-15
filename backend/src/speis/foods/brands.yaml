@@ -52,6 +52,18 @@ Haribo:
 Katjes:
   default: gummy_bears
 
+# Nimm2 sells hard candy and, as Lachgummi (`LG` on a till), fruit gum.
+Nimm2:
+  aliases: [nimm 2]
+  default: hard_candy
+  products:
+    gummy_bears: [Lachgummi, Lach Gummi, LG]
+
+# Nestlé's crisp cereal chips coated in chocolate, which tills print as one word.
+Choclait Chips:
+  aliases: [Choclait, Choclaitchips]
+  default: chocolate
+
 Ritter Sport:
   default: chocolate
 
@@ -399,6 +411,13 @@ Wagner Piccolinis:
 Ostmann:
   aliases: [Ostm.]
   category: spices
+
+# Mustard, and the gherkins tills print as `BAUTZ. ... GURKEN`.
+Bautz'ner:
+  aliases: [Bautz., Bautzner]
+  default: mustard
+  products:
+    pickles: [Gurken, Gewürzgurken, Gurkensticks]
 
 Ankerkraut:
   category: spices

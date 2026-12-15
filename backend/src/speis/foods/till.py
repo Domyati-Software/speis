@@ -63,6 +63,7 @@ _TILL_WORDS = {
     "gutsleberw": "Gutsleberwurst",
     "hackfl": "Hackfleisch",
     "jogh": "Joghurt",
+    "kinderbueno": "Kinder Bueno",
     "kaisersemm": "Kaisersemmel",
     "kaiserg": "Kaisergemüse",
     "leberw": "Leberwurst",
@@ -76,6 +77,7 @@ _TILL_WORDS = {
     "schokol": "Schokolade",
     "schweinebratw": "Schweinebratwurst",
     "stufu": "Studentenfutter",
+    "toert": "Törtchen",
     "traub": "Trauben",
     "wurstsp": "Wurstspezialität",
 }
@@ -93,6 +95,8 @@ _TILL_PHRASES = {
     r"sandw[. ]+scheiben": "Scheiben",
     r"ser[. ]+schink": "Serrano Schinken",
     r"spian[. ]+picc": "Spianata Piccante",
+    # The head of a compound such as `TOMATEN-WUERZ.`, Ostmann's Tomaten-Würzer: a seasoning.
+    r"(?<=-)wuerz": "Würzer",
     # Oil or brine indicates a can. OCR can read the O of OEL as D.
     rf"{_TUNA_FILLET}(?=[. ]+(?:saft|(?:sb-|in )?(?:öl|[od]el))\b)": "Thunfisch",
     _TUNA_FILLET: "Thunfischfilet",

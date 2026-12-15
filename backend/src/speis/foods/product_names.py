@@ -217,7 +217,7 @@ _QUALIFIERS = frozenset(
         braune rot rote gruen gruene gelb gelbe weiss weisse schwarz schwarze klein gross jung
         mittelalt alt sanft sanfte der die das zum kochen backen braten mix pack beutel glas flasche
         packung stueck stk mini maxi xxl deutsch deutsche dt marken delikatess feinkost edelsuess
-        scharf suess herzhaft herzhafte pikant geraeuchert
+        dose ds scharf suess herzhaft herzhafte pikant geraeuchert
     """)
 )
 
