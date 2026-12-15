@@ -812,7 +812,7 @@ For an eligible capture the collector queues the write and returns at once, so w
 
 A model that fails, times out or refuses does not stop the capture or the answer. Its entry records the error, and the next reader in the order answers.
 
-Each capture goes to `receipts/<household id>/<capture id>/`. Image names start at 1 in upload order. Both providers and the bucket use the format Pillow detected, so a PNG is `1.png` with `image/png`. Redacted images are JPEG. The writer uploads `record.json` last as the completion marker. Its structure is `Capture`.
+Each capture goes to `receipts/<household id>/<capture id>/`. Image names start at 1 in upload order. Before the models read them, `shrink_in_thread()` gives every image the size the phone would have sent (`for_models()` in `receipts/photo.py`): upright, at most 2000 px on its long edge (`LONG_EDGE`), a JPEG without EXIF. A JPEG the phone already shrank goes as it is. A file the phone could not draw, such as a 48 MP original or a large PNG, would otherwise cost more image tokens than the text needs and can be larger than the 5 MB Anthropic takes. It runs in a thread, two uploads at a time (`SHRINKING`), while our OCR reads the originals, and after any redaction. The bucket keeps the images the models read, so a capture's images are all `1.jpg`, `2.jpg` and so on with `image/jpeg`. Shrinking that fails leaves the models without the photo, as failed redaction does. The writer uploads `record.json` last as the completion marker. Its structure is `Capture`.
 
 ```python
 class Capture(Struct):

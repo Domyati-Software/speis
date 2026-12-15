@@ -2,6 +2,7 @@
 gets the first read with lines (the models in order, then ours), and the photo goes to the
 bucket with every read of it."""
 
+import base64
 import json
 import threading
 from collections.abc import AsyncIterator
@@ -669,12 +670,13 @@ async def test_collector_skips_missing_keys(
         assert collector.order == order
 
 
-async def test_png_goes_to_both_providers_and_storage_and_clients_close(
+async def test_a_large_png_goes_to_both_providers_and_storage_shrunk_and_clients_close(
     settings: Settings, respx_mock: respx.Router, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Anthropic uses a separate transport, intercept its call at the SDK boundary.
+    # A PNG the phone could not shrink, larger than the models need.
     buffer = BytesIO()
-    Image.new("RGB", (4, 4)).save(buffer, "PNG")
+    Image.new("RGB", (4000, 1000), "white").save(buffer, "PNG")
     content = buffer.getvalue()
     google = respx_mock.post(f"{API}/{gemini.MODEL}:generateContent").respond(
         json=gemini_answer([])
@@ -706,18 +708,16 @@ async def test_png_goes_to_both_providers_and_storage_and_clients_close(
             await uploaded_record.wait()
     assert http.is_closed
     assert anthropic.is_closed()
-    assert (
-        json.loads(google.calls.last.request.content)["contents"][0]["parts"][0]["inlineData"][
-            "mimeType"
-        ]
-        == "image/png"
-    )
+    sent = json.loads(google.calls.last.request.content)["contents"][0]["parts"][0]["inlineData"]
+    assert sent["mimeType"] == "image/jpeg"
+    assert Image.open(BytesIO(base64.b64decode(sent["data"]))).size == (photo.LONG_EDGE, 500)
     block = stream.call_args.kwargs["messages"][0]["content"][0]
-    assert block["source"]["media_type"] == "image/png"
+    assert block["source"]["media_type"] == "image/jpeg"
+    assert block["source"]["data"] == sent["data"]
     uploaded = puts.calls[0].request
-    assert uploaded.url.path.endswith("/1.png")
-    assert uploaded.headers["content-type"] == "image/png"
-    assert uploaded.content == content
+    assert uploaded.url.path.endswith("/1.jpg")
+    assert uploaded.headers["content-type"] == "image/jpeg"
+    assert uploaded.content == base64.b64decode(sent["data"])
 
 
 @pytest.mark.parametrize("stall", ["redaction", "model", "ocr"])
@@ -785,3 +785,28 @@ def test_a_photo_with_a_second_picture_goes_out_as_a_jpeg() -> None:
 
     assert Image.open(BytesIO(out.getvalue())).format == "MPO"
     assert routes.check_photo([out.getvalue()]) == [Photo(out.getvalue(), "image/jpeg", "jpg")]
+
+
+def encoded(image: Image.Image, fmt: str, **options: Any) -> bytes:
+    out = BytesIO()
+    image.save(out, fmt, **options)
+    return out.getvalue()
+
+
+def test_a_photo_the_phone_shrank_goes_to_the_models_as_it_is() -> None:
+    small = Photo(encoded(Image.new("RGB", (1500, 2000)), "JPEG"), "image/jpeg", "jpg")
+    assert photo.for_models(small) is small
+
+
+def test_a_photo_larger_than_ocr_reads_goes_to_the_models_upright_at_its_long_edge() -> None:
+    exif = Image.Exif()
+    exif[0x0112] = 6  # Turn a quarter clockwise: the 6000 x 3000 photo is 3000 x 6000 upright.
+    raw = Image.new("RGB", (6000, 3000), "white")
+    big = Photo(encoded(raw, "JPEG", exif=exif), "image/jpeg", "jpg")
+
+    shrunk = photo.for_models(big)
+
+    image = Image.open(BytesIO(shrunk.content))
+    assert (shrunk.media_type, shrunk.suffix, image.format) == ("image/jpeg", "jpg", "JPEG")
+    assert image.size == (1000, photo.LONG_EDGE)
+    assert not image.getexif()

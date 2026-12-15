@@ -16,6 +16,7 @@ from uuid import UUID, uuid4
 import anthropic
 import anyio
 import anyio.to_process
+import anyio.to_thread
 import httpx
 import msgspec
 from msgspec import Meta, Struct
@@ -24,7 +25,7 @@ from speis.config import Settings
 from speis.receipts import gemini, haiku
 from speis.receipts.lines import NotAReceipt, fits_search_budget
 from speis.receipts.model_read import ModelAnswer
-from speis.receipts.photo import OCR_LIMITER, Photo
+from speis.receipts.photo import OCR_LIMITER, Photo, for_models
 from speis.receipts.r2 import R2Bucket
 from speis.receipts.redact import redacted_photo, redacted_text
 from speis.receipts.stores import PHOTO_PARSERS, StoreReceipt, parse_receipt
@@ -39,6 +40,8 @@ AT_ONCE = 4
 # The member waits for every model, so one that takes longer is recorded as timed out. Haiku took
 # up to 84 s on a crumpled photo. A proxy such as Cloudflare ends a request after 100 s.
 MODEL_SECONDS = 80
+# Uploads shrunk for the models at once. Each holds its decoded images.
+SHRINKING = anyio.CapacityLimiter(2)
 # Redacting an image reads it with OCR twice, on the worker that photo uploads use. One image of
 # collection at a time waits for that worker, so a user's photo waits behind one at most.
 REDACTING = anyio.CapacityLimiter(1)
@@ -93,6 +96,7 @@ class Collected(Struct, frozen=True):
 
 type Reader = Callable[[list[Photo]], Awaitable[ModelAnswer]]
 type Redactor = Callable[[list[Photo]], Awaitable[list[Photo] | None]]
+type Shrinker = Callable[[list[Photo]], Awaitable[list[Photo]]]
 type Ocr = Callable[[], Awaitable[OcrRead]]
 
 
@@ -191,7 +195,8 @@ def _safe_ocr(ocr: OcrRead) -> OcrRead | None:
 
 class Collector:
     """`readers` are the models by model ID. `order` is the answer order of model IDs and OCR,
-    by default the readers as given, then OCR. `redact` is on with REDACT_RECEIPTS."""
+    by default the readers as given, then OCR. `redact` is on with REDACT_RECEIPTS. `shrink` sizes
+    the images for the models and the bucket after any redaction."""
 
     def __init__(
         self,
@@ -199,10 +204,12 @@ class Collector:
         readers: Mapping[str, Reader],
         redact: Redactor | None = None,
         order: list[str] | None = None,
+        shrink: Shrinker | None = None,
     ) -> None:
         self._bucket = bucket
         self._readers = readers
         self._redact = redact
+        self._shrink = shrink
         self.order = order if order is not None else [*readers, OCR]
         self._send, self._receive = anyio.create_memory_object_stream[Write](WAITING)
 
@@ -227,6 +234,13 @@ class Collector:
                         prepared = await self._redact(images)
                 except Exception:
                     logger.exception("Redacting a receipt photo failed")
+                    prepared = None
+            if prepared is not None and self._shrink:
+                try:
+                    with anyio.fail_after(deadline - anyio.current_time()):
+                        prepared = await self._shrink(prepared)
+                except Exception:
+                    logger.exception("Shrinking a receipt photo for the models failed")
                     prepared = None
             models = []
             if prepared is not None:
@@ -295,6 +309,13 @@ class Collector:
         async with self._receive, anyio.create_task_group() as tasks:
             for _ in range(AT_ONCE):
                 tasks.start_soon(consume)
+
+
+async def shrink_in_thread(images: list[Photo]) -> list[Photo]:
+    """The images shrunk for the models, off the event loop. A 48 MP PNG decodes to about 150 MB,
+    so two uploads shrink at a time."""
+    async with SHRINKING:
+        return await anyio.to_thread.run_sync(lambda: [for_models(image) for image in images])
 
 
 async def _ocr(ocr: Ocr, deadline: float) -> OcrRead:
@@ -390,4 +411,5 @@ async def _configured(settings: Settings, stack: AsyncExitStack) -> Collector:
             continue
         readers[model] = build(key)
         order.append(model)
-    return Collector(bucket, readers, redact_in_worker if settings.redact_receipts else None, order)
+    redact = redact_in_worker if settings.redact_receipts else None
+    return Collector(bucket, readers, redact, order, shrink_in_thread)

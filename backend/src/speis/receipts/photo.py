@@ -67,6 +67,22 @@ class Photo(Struct, frozen=True):
             return cls(content, mime, "jpg" if fmt == "JPEG" else fmt.lower())
 
 
+def for_models(photo: Photo) -> Photo:
+    """The photo as the models get it: upright, at most LONG_EDGE on its long side, a JPEG
+    without EXIF. A phone sends it so already, and then it goes as it is. A file the phone could
+    not shrink, such as a 48 MP original, would cost more image tokens than the text needs and
+    can be larger than Anthropic takes (5 MB)."""
+    with opened(photo.content) as image:
+        if photo.media_type == "image/jpeg" and max(image.size) <= LONG_EDGE:
+            return photo
+        image.draft("RGB", (LONG_EDGE, LONG_EDGE))
+        shrunk = ImageOps.exif_transpose(image).convert("RGB")
+    shrunk.thumbnail((LONG_EDGE, LONG_EDGE))
+    out = BytesIO()
+    shrunk.save(out, "JPEG", quality=90)
+    return Photo(out.getvalue(), "image/jpeg", "jpg")
+
+
 class Word(Struct, frozen=True):
     """A box of text that OCR found: its middle, size, and how far its top edge falls per
     pixel to the right, 0 on a level photo."""
