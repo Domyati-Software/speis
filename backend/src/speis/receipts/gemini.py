@@ -11,14 +11,10 @@ from msgspec import Struct
 
 from speis.receipts.model_read import (
     IMAGES,
-    OCR_TEXT,
-    PDF,
     PROMPT,
     SCHEMA,
     Answer,
     ModelAnswer,
-    Pdf,
-    Sent,
     answered_receipt,
 )
 from speis.receipts.photo import Photo
@@ -45,30 +41,23 @@ class GeminiRead(ModelAnswer, frozen=True):
     usage: Usage
 
 
+type Parts = list[dict[str, object]]
+
+
+def inline_data(content: bytes, mime: str) -> dict[str, object]:
+    return {"inlineData": {"mimeType": mime, "data": base64.b64encode(content).decode()}}
+
+
+def image_parts(images: list[Photo]) -> Parts:
+    return [
+        *(inline_data(i.content, i.media_type) for i in images),
+        {"text": f"{IMAGES}\n{PROMPT}"},
+    ]
+
+
 def request_body(
-    receipt: Sent, thinking: ThinkingLevel, resolution: MediaResolution
+    parts: Parts, thinking: ThinkingLevel, resolution: MediaResolution
 ) -> dict[str, object]:
-    if isinstance(receipt, str):
-        parts = [{"text": f"{OCR_TEXT}\n{receipt}\n\n{PROMPT}"}]
-    elif isinstance(receipt, Pdf):
-        data = base64.b64encode(receipt.content).decode()
-        parts = [
-            {"inlineData": {"mimeType": "application/pdf", "data": data}},
-            {"text": f"{PDF}\n{PROMPT}"},
-        ]
-    else:
-        parts = [
-            *(
-                {
-                    "inlineData": {
-                        "mimeType": image.media_type,
-                        "data": base64.b64encode(image.content).decode(),
-                    }
-                }
-                for image in receipt
-            ),
-            {"text": f"{IMAGES}\n{PROMPT}"},
-        ]
     return {
         "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {
@@ -84,7 +73,7 @@ async def read_with_gemini(
     client: httpx.AsyncClient,
     api_key: str,
     model: str,
-    receipt: Sent,
+    parts: Parts,
     thinking: ThinkingLevel = "low",
     resolution: MediaResolution = "high",
 ) -> GeminiRead:
@@ -92,7 +81,7 @@ async def read_with_gemini(
     response = await client.post(
         f"{API}/{model}:generateContent",
         headers={"x-goog-api-key": api_key},
-        json=request_body(receipt, thinking, resolution),
+        json=request_body(parts, thinking, resolution),
     )
     response.raise_for_status()
     return parse_response(response.json())
@@ -103,14 +92,15 @@ def retryable(status: int) -> bool:
 
 
 async def read_photo(client: httpx.AsyncClient, api_key: str, images: list[Photo]) -> GeminiRead:
+    parts = image_parts(images)
     for wait in WAITS:
         try:
-            return await read_with_gemini(client, api_key, MODEL, images)
+            return await read_with_gemini(client, api_key, MODEL, parts)
         except httpx.HTTPStatusError as error:
             if not retryable(error.response.status_code):
                 raise
         await anyio.sleep(wait)
-    return await read_with_gemini(client, api_key, MODEL, images)
+    return await read_with_gemini(client, api_key, MODEL, parts)
 
 
 def parse_response(payload: dict) -> GeminiRead:

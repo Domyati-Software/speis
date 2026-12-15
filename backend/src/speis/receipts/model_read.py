@@ -9,16 +9,11 @@ from speis.foods.till import billa_product_name
 from speis.receipts.aldi import article_key
 from speis.receipts.edeka import counter_category
 from speis.receipts.lines import ReceiptLine, merged, receipt_text, units
-from speis.receipts.photo import Photo
 from speis.receipts.stores import OTHER, PHOTO_PARSERS, StoreReceipt
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS
 from speis.stock.commands import RECEIPT_TEXT_LENGTH
 
 IMAGES = "This is a supermarket receipt, as a photo or as screenshots of a store app in order."
-PDF = "This is a supermarket receipt as a PDF, such as a store's eBon."
-OCR_TEXT = """This is the OCR text of a supermarket receipt, read from a photo or from screenshots
-of a store app in order. OCR may misread letters, split a line, or put a price on the wrong line.
-"""
 PROMPT = """List every purchased product line between the header and the total, top to bottom.
 - name: exactly as printed, abbreviations and article numbers included. Do not expand them.
 - units: how many of it were bought, from a count line such as `2 Stk x 1,89` or `0,55 € x 4`.
@@ -66,14 +61,6 @@ class AnswerLine(Struct):
 class Answer(Struct):
     store: str
     lines: list[AnswerLine]
-
-
-class Pdf(Struct, frozen=True):
-    content: bytes
-
-
-type Sent = list[Photo] | str | Pdf
-"""Images, the text our OCR read from them, or a PDF."""
 
 
 def answered_receipt(answer: Answer) -> StoreReceipt:

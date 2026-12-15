@@ -5,7 +5,8 @@ import json
 import httpx
 import respx
 
-from speis.receipts.gemini import API, read_with_gemini
+from scripts.gemini_cost import parts_for
+from speis.receipts.gemini import API, image_parts, read_with_gemini
 from speis.receipts.lines import ReceiptLine
 from speis.receipts.photo import Photo
 
@@ -50,7 +51,7 @@ async def test_gemini_reads_a_receipt_with_its_cost(respx_mock: respx.Router) ->
     )
     async with httpx.AsyncClient() as client:
         read = await read_with_gemini(
-            client, "key", "gemini-x", [Photo(b"jpeg", "image/jpeg", "jpg")]
+            client, "key", "gemini-x", image_parts([Photo(b"jpeg", "image/jpeg", "jpg")])
         )
 
     assert route.calls.last.request.headers["x-goog-api-key"] == "key"
@@ -69,7 +70,7 @@ async def test_a_store_speis_does_not_know_is_other(respx_mock: respx.Router) ->
     )
     async with httpx.AsyncClient() as client:
         read = await read_with_gemini(
-            client, "key", "gemini-x", [Photo(b"jpeg", "image/jpeg", "jpg")]
+            client, "key", "gemini-x", image_parts([Photo(b"jpeg", "image/jpeg", "jpg")])
         )
     assert read.receipt.store == "other"
 
@@ -81,7 +82,7 @@ async def test_ocr_text_goes_as_text_without_images(respx_mock: respx.Router) ->
         )
     )
     async with httpx.AsyncClient() as client:
-        read = await read_with_gemini(client, "key", "gemini-x", "EDEKA\nMILCH 1,09 A")
+        read = await read_with_gemini(client, "key", "gemini-x", parts_for("EDEKA\nMILCH 1,09 A"))
 
     parts = json.loads(route.calls.last.request.content)["contents"][0]["parts"]
     assert [part.keys() for part in parts] == [{"text"}]

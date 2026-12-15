@@ -19,20 +19,18 @@ from time import perf_counter
 
 import msgspec
 
-from scripts.gemini_cost import CORPUS, images, pdf_receipts, photo_receipts, receipt_pdf, score
-from speis.receipts.model_read import (
-    IMAGES,
-    OCR_TEXT,
-    PDF,
-    PROMPT,
-    SCHEMA,
-    Answer,
+from scripts.receipt_benchmark import (
     Pdf,
-    answered_receipt,
+    Sent,
+    add_inputs,
+    photos,
+    prepare,
+    prompt_for,
+    receipts,
+    score,
 )
-from speis.receipts.photo import photo_text
-
-SYSTEM = "You read supermarket receipts and answer only with the requested JSON."
+from speis.receipts.haiku import SYSTEM, image_blocks
+from speis.receipts.model_read import SCHEMA, Answer, answered_receipt
 
 
 @dataclass
@@ -42,20 +40,6 @@ class Run:
     input_tokens: int
     output_tokens: int
     usd: float | None
-
-
-def image_paths(receipt: Path) -> list[Path]:
-    paths = (p for p in receipt.iterdir() if p.stem.isdigit())
-    return sorted(paths, key=lambda p: int(p.stem))
-
-
-type CliSent = list[Path] | str | Pdf
-
-
-def prompt_for(sent: CliSent) -> str:
-    if isinstance(sent, str):
-        return f"{OCR_TEXT}\n{sent}\n\n{PROMPT}"
-    return f"{PDF}\n{PROMPT}" if isinstance(sent, Pdf) else f"{IMAGES}\n{PROMPT}"
 
 
 async def run(command: list[str], stdin: bytes | None = None, cwd: Path | None = None) -> bytes:
@@ -72,18 +56,8 @@ async def run(command: list[str], stdin: bytes | None = None, cwd: Path | None =
     return out
 
 
-async def ask_claude(options: argparse.Namespace, sent: CliSent) -> Run:
-    content: list[dict] = [
-        {
-            "type": "image",
-            "source": {
-                "type": "base64",
-                "media_type": "image/jpeg",
-                "data": base64.b64encode(path.read_bytes()).decode(),
-            },
-        }
-        for path in (sent if isinstance(sent, list) else [])
-    ]
+async def ask_claude(options: argparse.Namespace, sent: Sent) -> Run:
+    content = image_blocks(photos(sent)) if isinstance(sent, list) else []
     if isinstance(sent, Pdf):
         data = base64.b64encode(sent.content).decode()
         content.append(
@@ -118,7 +92,7 @@ async def ask_claude(options: argparse.Namespace, sent: CliSent) -> Run:
     )
 
 
-async def ask_codex(options: argparse.Namespace, sent: CliSent, overhead: int) -> Run:
+async def ask_codex(options: argparse.Namespace, sent: Sent, overhead: int) -> Run:
     if isinstance(sent, Pdf):
         raise ValueError("codex exec takes images only, no PDF")
     with tempfile.TemporaryDirectory() as folder:
@@ -165,15 +139,13 @@ async def main() -> None:
     args.add_argument("--cli", choices=["claude", "codex"], required=True)
     args.add_argument("--model", help="default haiku for claude, gpt-6-luna for codex")
     args.add_argument("--effort", help="reasoning effort; codex defaults to low")
-    args.add_argument("--only", nargs="*", help="corpus folder names")
-    args.add_argument("--corpus", type=Path, default=CORPUS, help="folder of receipt folders")
-    args.add_argument("--pdf", action="store_true", help="the PDF receipts, sent as PDFs")
-    args.add_argument("--from-ocr", action="store_true", help="send our OCR's text, not images")
-    args.add_argument("--save", type=Path, help="folder to write each answer to")
+    add_inputs(args)
     args.add_argument("--parallel", type=int, default=4)
     args.add_argument("--input-price", type=float, help="codex: USD per 1M input tokens")
     args.add_argument("--output-price", type=float, help="codex: USD per 1M output tokens")
     options = args.parse_args()
+    if options.cli == "codex" and options.pdf:
+        args.error("codex exec cannot read PDFs")
     options.model = options.model or ("haiku" if options.cli == "claude" else "gpt-6-luna")
 
     overhead = await codex_overhead(options) if options.cli == "codex" else 0
@@ -181,15 +153,11 @@ async def main() -> None:
     print(f"{options.cli} {options.model} effort={options.effort or 'default'}, {sending}")
     if overhead:
         print(f"codex instructions: {overhead} input tokens, subtracted below")
-    corpus = pdf_receipts() if options.pdf else photo_receipts(options.corpus)
-    receipts = [r for r in corpus if not options.only or r.name in options.only]
     limit = asyncio.Semaphore(options.parallel)
 
     async def one(receipt: Path) -> tuple[Path, Run | Exception]:
         async with limit:
-            sent: CliSent = receipt_pdf(receipt) if options.pdf else image_paths(receipt)
-            if options.from_ocr:
-                sent = await asyncio.to_thread(photo_text, images(receipt))
+            sent, _ = await prepare(receipt, options)
             try:
                 if options.cli == "claude":
                     return receipt, await ask_claude(options, sent)
@@ -198,7 +166,7 @@ async def main() -> None:
                 return receipt, error
 
     print("receipt               in_tok out_tok      USD     s  rows  units")
-    results = await asyncio.gather(*map(one, receipts))
+    results = await asyncio.gather(*map(one, receipts(options)))
     costs, seconds, totals = [], [], [0, 0, 0]
     for receipt, outcome in results:
         if isinstance(outcome, Exception):
