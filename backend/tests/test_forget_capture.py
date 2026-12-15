@@ -248,7 +248,9 @@ def test_swapped_buckets_delete_nothing(roots: Roots) -> None:
         run(bucket, roots, folder, receipts=TRAINING, training=TRAINING, unlearnable="x", yes=True)
 
 
-@pytest.mark.parametrize("where", ["outside", "parent", "other record", "linked"])
+@pytest.mark.parametrize(
+    "where", ["outside", "parent", "other record", "linked", "linked here", "household linked"]
+)
 def test_only_a_capture_folder_under_the_captures_can_be_forgotten(
     where: str, roots: Roots, tmp_path: Path
 ) -> None:
@@ -262,12 +264,20 @@ def test_only_a_capture_folder_under_the_captures_can_be_forgotten(
     elif where == "other record":
         target = folder.parent / str(uuid4())
         shutil.copytree(folder, target)
-    else:
+    elif where == "linked":
         shutil.copytree(folder, tmp_path / "elsewhere" / folder.name)
         target = folder.parent / str(uuid4())
         target.symlink_to(tmp_path / "elsewhere" / folder.name)
+    elif where == "linked here":
+        # Another capture of the captures, valid in itself, behind the name of this one.
+        target = folder.parent / str(uuid4())
+        target.symlink_to(folder)
+    else:
+        household = roots[0] / str(uuid4())
+        household.symlink_to(folder.parent)
+        target = household / folder.name
 
-    with pytest.raises(Refused, match=r"not a capture folder|record of another capture"):
+    with pytest.raises(Refused, match=r"not a capture folder|record of another capture|a link"):
         run(bucket, roots, target, unlearnable="blurry", yes=True)
 
     assert len(bucket.objects[RECEIPTS]) == 2

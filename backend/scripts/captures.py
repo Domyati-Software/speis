@@ -96,14 +96,19 @@ def write_private(path: Path, content: str | bytes) -> None:
 
 def capture_key(folder: Path, captures: Path) -> str:
     """`<household>/<capture>`, as in the bucket. Refuses a folder that is not a capture's in
-    `captures`, so no other path becomes a prefix to delete."""
-    folder = folder.resolve()
+    `captures`, so no other path becomes a prefix to delete, and a household or capture folder
+    that is a link, so the key named is the key deleted."""
+    named = Path(os.path.normpath(folder.absolute()))
+    if linked := [path for path in (named.parent, named) if path.is_symlink()]:
+        raise Refused(f"{linked[0]} is a link")
+    folder = named.resolve()
     key = f"{folder.parent.name}/{folder.name}"
     try:
         canonical = key == f"{UUID(folder.parent.name)}/{UUID(folder.name)}"
     except ValueError:
         canonical = False
-    if not canonical or folder.parents[1] != captures.resolve():
+    named_key = f"{named.parent.name}/{named.name}"
+    if not canonical or named_key != key or folder.parents[1] != captures.resolve():
         raise Refused(f"{folder} is not a capture folder {captures}/<household>/<capture>")
     return key
 
