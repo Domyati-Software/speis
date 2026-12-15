@@ -153,11 +153,8 @@ def test_only_the_pages_the_receipts_bucket_has_are_promoted(
     assert not roots.eval_set.exists()
 
 
-@pytest.mark.usefixtures("unread")
-def test_a_promotion_cut_short_resumes_under_its_name(
-    roots: Roots, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    folder = redacted_capture(roots.captures)
+def cut_short(folder: Path, store: str, roots: Roots, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Promote the capture `folder`, cut short as it writes the draft's `expected.json`."""
 
     def interrupted(*_: object) -> str:
         raise KeyboardInterrupt
@@ -165,7 +162,15 @@ def test_a_promotion_cut_short_resumes_under_its_name(
     with monkeypatch.context() as patch:
         patch.setattr(promote_capture, "expected", interrupted)
         with pytest.raises(KeyboardInterrupt):
-            promoting(folder, "rewe", roots)
+            promoting(folder, store, roots)
+
+
+@pytest.mark.usefixtures("unread")
+def test_a_promotion_cut_short_resumes_under_its_name(
+    roots: Roots, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = redacted_capture(roots.captures)
+    cut_short(folder, "rewe", roots, monkeypatch)
     [entry] = read_ledger(roots.captures).captures.values()
     assert entry.promotion
     reserved = entry.promotion.receipt
@@ -440,23 +445,20 @@ def test_approval_uploads_only_what_it_checked(roots: Roots) -> None:
     assert all(hidden.encode() not in content for content in bucket.objects[TRAINING].values())
 
 
-class Planting(FakeBucket):
-    """Writes a `record.json` into the approved folder as approval begins to upload it."""
-
-    def __init__(self, eval_set: Path) -> None:
-        super().__init__()
-        self.eval_set = eval_set
-
-    def etags(self, bucket: str, prefix: str) -> dict[str, str]:
-        approved = self.eval_set / "approved" / NAME
-        if prefix == "receipts/" and approved.exists():
-            (approved / "record.json").write_text("{}")
-        return super().etags(bucket, prefix)
-
-
-def test_approval_uploads_only_the_files_its_manifest_names(roots: Roots) -> None:
-    bucket = Planting(roots.eval_set)
+def test_approval_uploads_only_the_files_its_manifest_names(
+    roots: Roots, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bucket = FakeBucket()
     _, folder = drafted(roots, bucket)
+    etags = bucket.etags
+
+    def planting(name: str, prefix: str) -> dict[str, str]:
+        """Writes a `record.json` into the approved folder as approval begins to upload it."""
+        if prefix == "receipts/" and (roots.approved / NAME).exists():
+            (roots.approved / NAME / "record.json").write_text("{}")
+        return etags(name, prefix)
+
+    monkeypatch.setattr(bucket, "etags", planting)
 
     with pytest.raises(Refused, match=r"record\.json"):
         approved(bucket, roots, folder)
@@ -516,9 +518,16 @@ def test_a_prefix_holding_another_receipt_is_left_alone(roots: Roots) -> None:
     assert bucket.objects[TRAINING] == {f"{NAME}/1.jpg": b"another receipt"}
 
 
-def test_an_upload_that_does_not_verify_is_refused(roots: Roots) -> None:
-    bucket = FakeBucket(corrupt=True)
+def test_an_upload_that_does_not_verify_is_refused(
+    roots: Roots, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bucket = FakeBucket()
     _, folder = drafted(roots, bucket)
+
+    def corrupted(name: str, key: str, path: Path) -> None:
+        bucket.objects[name][key] = path.read_bytes()[:-1] + b"?"
+
+    monkeypatch.setattr(bucket, "put", corrupted)
 
     with pytest.raises(Refused, match="has other content"):
         approved(bucket, roots, folder)
@@ -583,14 +592,7 @@ def test_a_promotion_cut_short_and_redone_for_another_store_leaves_nothing(
     roots: Roots, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = redacted_capture(roots.captures)
-
-    def interrupted(*_: object) -> str:
-        raise KeyboardInterrupt
-
-    with monkeypatch.context() as patch:
-        patch.setattr(promote_capture, "expected", interrupted)
-        with pytest.raises(KeyboardInterrupt):
-            promoting(folder, "other", roots)
+    cut_short(folder, "other", roots, monkeypatch)
     target = promoting(folder, "rewe", roots)
 
     assert [path.name for path in roots.drafts.iterdir()] == [target.name]
@@ -606,14 +608,7 @@ def test_a_capture_is_promoted_again_only_where_it_was_promoted(
     """With SPEIS_EVAL changed since a promotion, a second one would leave the first draft where
     forget no longer looks."""
     folder = redacted_capture(roots.captures)
-
-    def interrupted(*_: object) -> str:
-        raise KeyboardInterrupt
-
-    with monkeypatch.context() as patch:
-        patch.setattr(promote_capture, "expected", interrupted)
-        with pytest.raises(KeyboardInterrupt):
-            promoting(folder, "rewe", roots)
+    cut_short(folder, "rewe", roots, monkeypatch)
     with pytest.raises(Refused, match="set SPEIS_EVAL"):
         promoting(folder, "rewe", Roots(roots.captures, tmp_path / "elsewhere"))
 

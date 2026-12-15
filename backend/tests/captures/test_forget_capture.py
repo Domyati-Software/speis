@@ -215,7 +215,7 @@ def test_a_run_cut_short_after_the_bucket_completes(
         raise PermissionError(13, "Permission denied", str(path))
 
     with monkeypatch.context() as patch:
-        patch.setattr(forget_capture.shutil, "rmtree", denied)
+        patch.setattr(shutil, "rmtree", denied)
         assert not run(bucket, roots, folder, yes=True)
     assert bucket.objects[RECEIPTS] == {}
     assert read_ledger(roots.captures).captures[key_of(folder)].forgetting
@@ -411,7 +411,7 @@ def test_a_dry_run_after_a_run_cut_short_changes_nothing(
         rmtree(path)
 
     with monkeypatch.context() as patch:
-        patch.setattr(forget_capture.shutil, "rmtree", draft_denied)
+        patch.setattr(shutil, "rmtree", draft_denied)
         assert not run(bucket, roots, folder, unlearnable="blurry", yes=True)
     ledger = (roots.captures / "ledger.json").read_bytes()
 

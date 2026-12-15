@@ -105,11 +105,10 @@ LABELS = "SALAMI\tsalami\n"
 
 
 class FakeBucket:
-    """Buckets as keys and their bytes. `corrupt` stores every upload with a byte flipped."""
+    """Buckets as keys and their bytes."""
 
-    def __init__(self, *, corrupt: bool = False) -> None:
+    def __init__(self) -> None:
         self.objects: dict[str, dict[str, bytes]] = {RECEIPTS: {}, TRAINING: {}}
-        self.corrupt = corrupt
 
     def etags(self, bucket: str, prefix: str) -> dict[str, str]:
         return {
@@ -122,8 +121,7 @@ class FakeBucket:
         return self.objects[bucket][key]
 
     def put(self, bucket: str, key: str, path: Path) -> None:
-        content = path.read_bytes()
-        self.objects[bucket][key] = content[:-1] + b"?" if self.corrupt else content
+        self.objects[bucket][key] = path.read_bytes()
 
     def remove(self, bucket: str, prefix: str) -> None:
         for key in self.etags(bucket, prefix):
