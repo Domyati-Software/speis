@@ -12,11 +12,7 @@ from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
 from speis.receipts.routes import NotFood, match_receipt
-from tests.test_corpus import EXTENDED, receipt_id, with_extended
-
-RECEIPTS = Path(__file__).parent / "receipts"
-CORPUS = RECEIPTS / "corpus"
-LABELS = RECEIPTS / "labels.tsv"
+from tests.corpus import CORPUS, LABELS, receipt_id, with_extended
 
 
 @pytest.fixture
@@ -51,7 +47,7 @@ async def test_every_receipt_item_matches(
     data = json.loads((folder / "expected.json").read_text())
     lines = [ReceiptLine(**row) for row in data["rows"]]
     store = folder.name.split("-", 1)[0]
-    if folder in EXTENDED:
+    if folder.parent != CORPUS:
         labels = dict(line.split("\t") for line in (folder / "labels.tsv").read_text().splitlines())
     receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), store)
     keys = {food.id: food.key for food in load_catalog().foods}

@@ -17,15 +17,14 @@ import pytest
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 
 from scripts.blank_header import blanked_pages
-from scripts.captures import Refused
-from scripts.extended_receipt import check_receipt, layout, manifest_of
+from scripts.extended_receipt import layout, manifest_of
 from speis.foods.till import till_of
 from speis.receipts.photo import OCR_THREADS
 from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, UPLOAD_PARSERS, parse_receipt
 from tests.conftest import MakeUser
+from tests.corpus import CORPUS, extended, receipt_id, with_extended
 from tests.stock_helpers import Home
 
-CORPUS = Path(__file__).parent / "receipts" / "corpus"
 RECEIPTS = sorted(path for path in CORPUS.iterdir() if path.is_dir())
 TEXTS = [receipt for receipt in RECEIPTS if (receipt / "receipt.txt").exists()]
 IMAGES = [receipt for receipt in RECEIPTS if receipt not in TEXTS]
@@ -34,35 +33,6 @@ PHOTO_TEXTS = [
     for receipt in TEXTS
     if (store := receipt.name.split("-", 1)[0]) != OTHER and store in PHOTO_PARSERS
 ]
-
-
-def extended(folder: str | None) -> list[Path]:
-    """The private extended set, approved receipts laid out like the corpus, as `mise run
-    captures:pull-eval` copies it from the training bucket. CI never sets it. Every folder must
-    pass `check_receipt`, and there must be one. A label may name a food this checkout's catalog
-    lacks, so a run on main before a fix that adds it still counts: that matching case fails."""
-    if not folder:
-        return []
-    if not Path(folder).is_dir():
-        pytest.exit(f"SPEIS_EXTENDED_CORPUS={folder} is no folder: run mise run captures:pull-eval")
-    receipts = sorted(path.resolve() for path in Path(folder).iterdir() if path.is_dir())
-    if not receipts:
-        pytest.exit(f"SPEIS_EXTENDED_CORPUS={folder} holds no receipt")
-    for receipt in receipts:
-        try:
-            check_receipt(receipt, catalog=False)
-        except Refused as refused:
-            pytest.exit(f"SPEIS_EXTENDED_CORPUS holds a receipt that is not approved: {refused}")
-    return receipts
-
-
-EXTENDED = extended(os.environ.get("SPEIS_EXTENDED_CORPUS"))
-
-
-def with_extended(receipts: list[Path]) -> list[Any]:
-    """`receipts` and then the extended set, marked `extended`, so `-m extended` runs it alone."""
-    marked = [pytest.param(receipt, marks=pytest.mark.extended) for receipt in EXTENDED]
-    return [*receipts, *marked]
 
 
 def test_a_missing_extended_set_stops_the_tests_with_its_reason(tmp_path: Path) -> None:
@@ -120,8 +90,17 @@ def test_the_extended_marker_selects_the_extended_set_alone(tmp_path: Path) -> N
     ]
 
 
-def receipt_id(receipt: Path) -> str:
-    return receipt.name if receipt.parent == CORPUS else f"extended-{receipt.name}"
+def test_a_bad_extended_set_stops_only_the_corpus_suites(tmp_path: Path) -> None:
+    command = [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"]
+    collected = subprocess.run(
+        [*command, "tests/captures"],
+        cwd=Path(__file__).parents[1],
+        env=os.environ | {"SPEIS_EXTENDED_CORPUS": str(tmp_path / "missing")},
+        capture_output=True,
+        text=True,
+    )
+
+    assert collected.returncode == 0, collected.stdout
 
 
 def expected(receipt: Path) -> dict[str, Any]:

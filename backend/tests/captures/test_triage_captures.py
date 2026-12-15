@@ -8,7 +8,7 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import msgspec
 import pytest
@@ -26,88 +26,11 @@ from scripts.triage_captures import (
     write_details,
 )
 from speis.config import Settings
-from speis.foods.catalog import built_in_food_id
-from speis.receipts.collect import Capture, ModelRead, Outcome, Review, ReviewedLine, ocr_read
+from speis.receipts.collect import ModelRead, ReviewedLine
 from speis.receipts.lines import ReceiptLine
-from speis.receipts.stores import STORE_NAMES, StoreReceipt
-from tests.test_receipt_matching import CORPUS
-
-HOUSEHOLD = UUID("00000000-0000-0000-0000-00000000beef")
-GEMINI = "gemini-4-hydrogen"
-
-
-def rows(slug: str) -> list[ReceiptLine]:
-    data = json.loads((CORPUS / slug / "expected.json").read_text())
-    return [ReceiptLine(**row) for row in data["rows"]]
-
-
-def text(slug: str) -> str:
-    return (CORPUS / slug / "receipt.txt").read_text()
-
-
-def model(lines: list[ReceiptLine], store: str) -> ModelRead:
-    return ModelRead(GEMINI, 9.2, StoreReceipt(lines, store=store))
-
-
-def reviewed(
-    name: str,
-    outcome: Outcome = "added",
-    food: str = "salami",
-    units: int = 1,
-    read_units: int = 1,
-) -> ReviewedLine:
-    """`food` is a catalog key, or any other key for a food the household made itself."""
-    added = outcome == "added"
-    return ReviewedLine(
-        text=name,
-        name=name,
-        read_units=read_units,
-        units=units,
-        offered="unknown",
-        offered_food_id=None,
-        offered_variant=None,
-        outcome=outcome,
-        food_id=built_in_food_id(food) if added else None,
-        food_name=food if added else None,
-        variant=None,
-    )
-
-
-def capture(
-    folder: Path,
-    ocr_text: str,
-    models: list[ModelRead],
-    answered_by: str | None = "ocr",
-    review: list[ReviewedLine] | None = None,
-    *,
-    household: UUID = HOUSEHOLD,
-    received_at: datetime | None = None,
-    image: bytes | None = None,
-    images: int = 1,
-    redacted: bool = False,
-) -> str:
-    """Write a capture as `mise run captures:pull` leaves it and return its name. `image` is the
-    bytes of its one photo, none without. `images` is the count `record.json` gives."""
-    record = Capture(
-        id=uuid4(),
-        received_at=received_at or datetime.now(UTC),
-        household_id=household,
-        images=images,
-        redacted=redacted,
-        answered_by=answered_by,
-        ocr=ocr_read(ocr_text),
-        models=models,
-    )
-    path = folder / str(household) / str(record.id)
-    path.mkdir(parents=True)
-    (path / "record.json").write_bytes(msgspec.json.encode(record))
-    if image is not None:
-        (path / "1.jpg").write_bytes(image)
-    if review is not None:
-        lines = Review(record.id, household, datetime.now(UTC), review)
-        (path / "review.json").write_bytes(msgspec.json.encode(lines))
-    return f"{household}/{record.id}"
-
+from speis.receipts.stores import STORE_NAMES
+from tests.captures.build import GEMINI, HOUSEHOLD, capture, model, reviewed, rows, text
+from tests.corpus import CORPUS
 
 UNALIGNED = "no row of this text today, matched by name"
 

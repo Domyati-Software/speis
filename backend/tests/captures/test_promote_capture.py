@@ -8,7 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable, Set
+from collections.abc import Callable
 from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
@@ -18,62 +18,29 @@ from PIL import Image
 
 from scripts import approve_capture, promote_capture
 from scripts import captures as captures_module
-from scripts.approve_capture import approve, run_extended_tests
+from scripts.approve_capture import run_extended_tests
 from scripts.captures import REPO, Entry, Ledger, Promotion, Refused, read_ledger, write_ledger
 from scripts.extended_receipt import layout, manifest_of, sha256
 from scripts.promote_capture import promote
-from tests.test_receipt_matching import CORPUS
-from tests.test_triage_captures import GEMINI, HOUSEHOLD, capture, model, reviewed, rows
-
-RECEIPTS = "speis-belege"
-TRAINING = "speis-belege-training"
-NAME = "rewe-0123456789ab"
-PAGES = [b"page one", b"page two"]
-ROWS = '{"rows": [{"text": "SALAMI", "name": "SALAMI", "units": 1}], "missing": null}\n'
-LABELS = "SALAMI\tsalami\n"
-
-
-class FakeBucket:
-    """Buckets as keys and their bytes. `corrupt` stores every upload with a byte flipped."""
-
-    def __init__(self, *, corrupt: bool = False) -> None:
-        self.objects: dict[str, dict[str, bytes]] = {RECEIPTS: {}, TRAINING: {}}
-        self.corrupt = corrupt
-
-    def etags(self, bucket: str, prefix: str) -> dict[str, str]:
-        return {
-            key: hashlib.md5(content).hexdigest()
-            for key, content in self.objects[bucket].items()
-            if key.startswith(prefix)
-        }
-
-    def get(self, bucket: str, key: str) -> bytes:
-        return self.objects[bucket][key]
-
-    def put(self, bucket: str, key: str, path: Path) -> None:
-        content = path.read_bytes()
-        self.objects[bucket][key] = content[:-1] + b"?" if self.corrupt else content
-
-    def remove(self, bucket: str, prefix: str) -> None:
-        for key in self.etags(bucket, prefix):
-            del self.objects[bucket][key]
-
-
-type Roots = tuple[Path, Path]
-
-
-@pytest.fixture
-def roots(tmp_path: Path) -> Roots:
-    """The captures and the extended set, side by side."""
-    return tmp_path / "captures", tmp_path / "eval"
-
-
-def pulled(bucket: FakeBucket, folder: Path) -> FakeBucket:
-    """`bucket` holding the capture `folder` as this machine has it."""
-    key = f"{folder.parent.name}/{folder.name}"
-    files = folder.iterdir() if folder.is_dir() else []
-    bucket.objects[RECEIPTS] |= {f"receipts/{key}/{path.name}": path.read_bytes() for path in files}
-    return bucket
+from tests.captures.build import (
+    GEMINI,
+    HOUSEHOLD,
+    LABELS,
+    NAME,
+    RECEIPTS,
+    ROWS,
+    TRAINING,
+    FakeBucket,
+    Roots,
+    approved,
+    capture,
+    drafted,
+    model,
+    pulled,
+    reviewed,
+    rows,
+)
+from tests.corpus import CORPUS
 
 
 def promoting(folder: Path, store: str, roots: Roots, bucket: FakeBucket | None = None) -> Path:
@@ -81,52 +48,6 @@ def promoting(folder: Path, store: str, roots: Roots, bucket: FakeBucket | None 
     captures, eval_set = roots
     bucket = bucket or pulled(FakeBucket(), folder)
     return promote(folder, store, bucket, receipts=RECEIPTS, captures=captures, eval_set=eval_set)
-
-
-def passes(folder: Path) -> None:
-    """The extended tests, passing."""
-
-
-def drafted(roots: Roots, bucket: FakeBucket, name: str = NAME) -> tuple[Path, Path]:
-    """A pulled capture, in the receipts bucket too, and its checked two-page draft with its
-    ledger entry, as promotion leaves them. Returns the capture's folder and the draft."""
-    captures, eval_set = roots
-    key = capture(captures, "", [], answered_by=None)
-    (captures / key / "1.jpg").write_bytes(b"jpeg")
-    bucket.objects[RECEIPTS] |= {f"receipts/{key}/1.jpg": b"", f"receipts/{key}/record.json": b""}
-    ledger = read_ledger(captures)
-    pages = [sha256(page) for page in PAGES]
-    ledger.captures[key] = Entry(Promotion(name, str(eval_set.resolve()), pages))
-    write_ledger(captures, ledger)
-    folder = eval_set / "drafts" / name
-    folder.mkdir(parents=True)
-    for number, page in enumerate(PAGES, 1):
-        (folder / f"{number}.jpg").write_bytes(page)
-    (folder / "expected.json").write_text(ROWS)
-    (folder / "labels.tsv").write_text(LABELS)
-    return captures / key, folder
-
-
-def approved(
-    bucket: FakeBucket,
-    roots: Roots,
-    folder: Path,
-    *,
-    receipts: str = RECEIPTS,
-    masked: Set[int] = frozenset(),
-    check: Callable[[Path], None] = passes,
-) -> Path:
-    captures, eval_set = roots
-    return approve(
-        folder,
-        bucket,
-        receipts=receipts,
-        training=TRAINING,
-        captures=captures,
-        eval_set=eval_set,
-        masked=masked,
-        check=check,
-    )
 
 
 @pytest.mark.ocr

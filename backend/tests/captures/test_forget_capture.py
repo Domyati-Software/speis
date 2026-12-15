@@ -13,21 +13,18 @@ from scripts import forget_capture
 from scripts.captures import Ledger, Refused, read_ledger, write_ledger
 from scripts.extended_receipt import manifest_of
 from scripts.forget_capture import forget
-from tests.test_promote_capture import (
+from tests.captures.build import (
+    HOUSEHOLD,
     NAME,
     RECEIPTS,
     TRAINING,
     FakeBucket,
     Roots,
     approved,
+    capture,
     drafted,
+    key_of,
 )
-from tests.test_triage_captures import HOUSEHOLD, capture
-
-
-@pytest.fixture
-def roots(tmp_path: Path) -> Roots:
-    return tmp_path / "captures", tmp_path / "eval"
 
 
 def promoted(roots: Roots, bucket: FakeBucket) -> Path:
@@ -35,10 +32,6 @@ def promoted(roots: Roots, bucket: FakeBucket) -> Path:
     folder, draft = drafted(roots, bucket)
     approved(bucket, roots, draft)
     return folder
-
-
-def key_of(folder: Path) -> str:
-    return f"{folder.parent.name}/{folder.name}"
 
 
 def run(
