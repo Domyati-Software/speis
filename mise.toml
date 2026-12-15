@@ -4,6 +4,7 @@ node = "26"
 uv = "0.13"
 pnpm = "12"
 lefthook = "2"
+aws-cli = "2"
 
 [env]
 LITESTAR_APP = "speis.app:create_app"
@@ -44,6 +45,10 @@ run = "[ -n \"$CI\" ] || docker compose up -d --no-recreate --wait db"
 dir = "backend"
 depends = ["db", "install"]
 run = "uv run alembic upgrade head && uv run litestar speis sync-foods"
+
+[tasks."captures:pull"]
+description = "Copy new receipt captures from the R2 bucket to a folder outside the repository"
+run = 'AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto aws s3 sync "s3://$R2_BUCKET/receipts" "${SPEIS_CAPTURES:-$HOME/.local/share/speis/captures}" --endpoint-url "$R2_ENDPOINT"'
 
 [tasks.dev]
 description = "Start the backend and Vite on available local ports"
