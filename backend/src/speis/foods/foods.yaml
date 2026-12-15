@@ -310,6 +310,7 @@ foods:
   - {key: balsamic_vinegar, name: {de: Balsamico, en: Balsamic vinegar}, aliases: [Aceto Balsamico], category: oils_vinegar, icon: amphora, location: pantry, shelf_life_days: {pantry: 1095}, off_categories: ["en:balsamic-vinegars"]}
   - {key: apple_cider_vinegar, name: {de: Apfelessig, en: Apple cider vinegar}, aliases: [], category: oils_vinegar, icon: amphora, location: pantry, shelf_life_days: {pantry: 1095}, off_categories: ["en:apple-cider-vinegars"]}
   - {key: white_wine_vinegar, name: {de: Weißweinessig, en: White wine vinegar}, aliases: [Weinessig, Branntweinessig], category: oils_vinegar, icon: amphora, location: pantry, shelf_life_days: {pantry: 1095}, off_categories: ["en:wine-vinegars"]}
+  - {key: lemon_juice, name: {de: Zitronensaft, en: Lemon juice}, aliases: [Zitronensaftkonzentrat, Limettensaft, lime juice], category: oils_vinegar, icon: bottle-plastic, location: pantry, shelf_life_days: {pantry: 365}, opened_days: 90, off_categories: ["en:lemon-juice", "en:lime-juices", "de:Zitronensaft", "de:Limettensaft"]}
   # Spices
   - {key: salt, name: {de: Salz, en: Salt}, aliases: [Meersalz, Jodsalz, Speisesalz], category: spices, icon: salt-shaker, location: pantry, shelf_life_days: {pantry: 1825}, off_categories: ["en:salts"]}
   - {key: herb_salt, name: {de: Kräutersalz, en: Herb salt}, aliases: [], category: spices, icon: salt-shaker, location: pantry, shelf_life_days: {pantry: 730}, off_categories: []}

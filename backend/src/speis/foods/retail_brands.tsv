@@ -89,7 +89,6 @@ HEJ	brand_as_food		sweets
 Hell Energy	brand_as_food		drinks
 Hella	brand_as_food		drinks
 Hermann PF Getränke	brand_as_food		drinks
-Hitchcock	brand_as_food		drinks
 Hitschler	brand_as_food		sweets
 Hohes C	brand_as_food		drinks
 Holy	brand_as_food		drinks
@@ -239,7 +238,6 @@ Vitafit	brand_as_food		drinks
 Vitamalz	brand_as_food		drinks
 Vivaris	brand_as_food		drinks
 VIVIL	brand_as_food		sweets
-Voelkel	brand_as_food		drinks
 Volvic	brand_as_food		drinks
 Volvic Aro	brand_as_food		drinks
 Vöslauer	brand_as_food		drinks
@@ -717,7 +715,6 @@ Chêne d'argent	multi_food
 Cinzano	multi_food		
 Cirio	multi_food		
 Ciroc	multi_food		
-Citrovin	multi_food		
 Citterio	multi_food		
 City	multi_food		
 Clama	multi_food		
@@ -1343,6 +1340,7 @@ Highland Park	multi_food
 Hilcona	multi_food		
 Hipp	multi_food		
 HIT	multi_food		
+Hitchcock	multi_food		
 hitschies	multi_food		
 Hitzkopf	multi_food		
 HMF Food	multi_food		
@@ -2611,6 +2609,7 @@ Viva con Agua	multi_food
 viva vital	multi_food		
 Viña Albali	multi_food		
 vly	multi_food		
+Voelkel	multi_food		
 Vogtlandmilch	multi_food		
 Vogue	multi_food		
 Volkacher Kirchberg	multi_food		
@@ -3317,6 +3316,7 @@ Chiemgauer	single_food	sausages
 Chivers	single_food	jam	
 Choco Nussa	single_food	chocolate_spread	
 Chocqlate	single_food	chocolate	
+Citrovin	single_food	lemon_juice	
 Columbus Frischei	single_food	eggs	
 Compliment	single_food	biscuits	
 Conditess	single_food	cake	

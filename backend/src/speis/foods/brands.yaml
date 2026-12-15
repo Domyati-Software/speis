@@ -720,3 +720,14 @@ Whiskas:
     cat_treats: [Crunch, Knuspertaschen, Katzensnacks]
     cat_wet_food: [Nassfutter, in Sauce, in Gelee]
     cat_dry_food: [Trockenfutter]
+
+Voelkel:
+  category: drinks
+  products:
+    lemon_juice: [Zitronensaft, Zitronendirektsaft, Limettensaft, Zitrone pur, Limette pur]
+    apple_cider_vinegar: [Apfelessig]
+
+Hitchcock:
+  category: drinks
+  products:
+    lemon_juice: [Zitronensaft, Zitronendirektsaft, Limettensaft, Zitrone pur, Limette pur]

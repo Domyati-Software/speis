@@ -95,6 +95,7 @@ async def test_first_suggestion_on_labelled_receipt_names(
     assert suggestions["FALA OMA'S HEFE"] == "fresh_yeast"
     assert suggestions["BIZZL ORANGE"] == "bizzl"
     assert suggestions["DEIT TROP.FRÜCHTE"] == "deit"
+    assert suggestions["ZITRONENSAFT"] == "lemon_juice"
     foods = {name: label.split("|") for name, label in labels.items() if label != "none"}
     correct = sum(suggestions[name] in acceptable for name, acceptable in foods.items())
     nonfood_errors = sum(

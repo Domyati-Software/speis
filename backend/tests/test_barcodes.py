@@ -539,6 +539,7 @@ async def test_brand_identity_barcode_suggests_brand_and_category(
     [
         ("4070765022759", "oat_milk"),
         ("4001513000613", "water"),
+        ("4337256765237", "lemon_juice"),
     ],
 )
 async def test_indexed_barcode_suggests_food_until_household_overrides_it(
@@ -561,6 +562,8 @@ async def test_indexed_barcode_suggests_food_until_household_overrides_it(
         # Stripping Volvic and Capri-Sun leaves varieties starting with non-food brand names.
         ("3057640503368", "drinks", "Volvic Essence"),
         ("4000177170700", "drinks", "Fairy Drink"),
+        # The brand is pinned to drinks, so the carrot juice is not carrots.
+        ("4015533053849", "drinks", "Bio Demeter Feldfrische Möhre"),
     ],
 )
 async def test_indexed_category_brand_barcode_suggests_category_until_household_overrides_it(
