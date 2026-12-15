@@ -31,6 +31,7 @@ from scripts.receipt_benchmark import (
 )
 from speis.receipts.haiku import SYSTEM, image_blocks
 from speis.receipts.model_read import SCHEMA, Answer, answered_receipt
+from speis.receipts.photo import for_models
 
 
 @dataclass
@@ -57,7 +58,7 @@ async def run(command: list[str], stdin: bytes | None = None, cwd: Path | None =
 
 
 async def ask_claude(options: argparse.Namespace, sent: Sent) -> Run:
-    content = image_blocks(photos(sent)) if isinstance(sent, list) else []
+    content = image_blocks([for_models(p) for p in photos(sent)]) if isinstance(sent, list) else []
     if isinstance(sent, Pdf):
         data = base64.b64encode(sent.content).decode()
         content.append(

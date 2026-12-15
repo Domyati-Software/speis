@@ -76,10 +76,13 @@ def comparable(name: str) -> str:
     return re.sub(r"^\d{4,}\s+", "", receipt_text(name))
 
 
-def score(expected: list[dict], got: list[ReceiptLine]) -> tuple[int, int]:
-    """Count similar names and correct quantities, using each model row at most once."""
+def paired(
+    expected: list[dict], got: list[ReceiptLine]
+) -> tuple[list[tuple[dict, ReceiptLine | None]], list[ReceiptLine]]:
+    """Each expected row with the most similar line, using each line at most once, and the lines
+    no row took."""
     left = list(got)
-    names = units = 0
+    pairs: list[tuple[dict, ReceiptLine | None]] = []
     for row in expected:
         want = comparable(row["name"])
         ratio, best = max(
@@ -89,6 +92,13 @@ def score(expected: list[dict], got: list[ReceiptLine]) -> tuple[int, int]:
         )
         if best is not None and ratio >= SIMILAR:
             left.remove(best)
-            names += 1
-            units += best.units == row["units"]
-    return names, units
+            pairs.append((row, best))
+        else:
+            pairs.append((row, None))
+    return pairs, left
+
+
+def score(expected: list[dict], got: list[ReceiptLine]) -> tuple[int, int]:
+    """Count similar names and correct quantities, using each model row at most once."""
+    found = [(row, line) for row, line in paired(expected, got)[0] if line is not None]
+    return len(found), sum(line.units == row["units"] for row, line in found)
