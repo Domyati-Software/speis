@@ -13,6 +13,7 @@ import {
   type MemberHue,
   type MemberRef,
   type Receipt,
+  type ReceiptItem,
   type RememberedLink,
   type ScanResult,
   type ShoppingItem,
@@ -511,18 +512,23 @@ export function toHistory(events: readonly ApiEvent[], household: Household): Hi
   });
 }
 
+function offeredFoodId(match: ApiReceipt["items"][number]["match"]): string | null {
+  if (match.type === "known") return match.food_id;
+  if (match.type === "suggested") return match.food_ids[0] ?? null;
+  return null;
+}
+
 function matchedFood(
   resolution: Resolution,
   foods: ReadonlyMap<string, FoodChoice>,
 ): FoodMatch | null {
   if (resolution.type === "unknown") return null;
-  const known = resolution.type === "known";
-  const food = foods.get(known ? resolution.food_id : (resolution.food_ids[0] ?? ""));
+  const food = foods.get(offeredFoodId(resolution) ?? "");
   if (!food) return null;
   return {
     kind: resolution.type,
     food,
-    variant: known ? resolution.variant : null,
+    variant: resolution.type === "known" ? resolution.variant : null,
   };
 }
 
@@ -563,18 +569,32 @@ export function toScanResult(
 export function toReceipt(
   { items, missing, store, capture_id }: ApiReceipt,
   foods: ReadonlyMap<string, FoodChoice>,
+  links: readonly Extract<Command, { type: "link_receipt_text" }>[] = [],
 ): Receipt {
   return {
-    items: items.map(({ text, name, units, match, unit_price_cents }) => ({
-      text,
-      name,
-      units,
-      unitPriceCents: unit_price_cents ?? null,
-      match:
-        match.type === "not_food"
-          ? { kind: "not_food" }
-          : (matchedFood(match, foods) ?? { kind: "unknown", ...toUnknownHint(match) }),
-    })),
+    items: items.map(({ text, name, units, match, unit_price_cents }): ReceiptItem => {
+      const offered = {
+        kind: match.type,
+        foodId: offeredFoodId(match),
+        variant: match.type === "known" ? match.variant : null,
+        units,
+      };
+      const row = { text, name, units, offered, unitPriceCents: unit_price_cents ?? null };
+      const linked = links.findLast((link) => link.text === text);
+      if (linked) {
+        if (linked.food_id === null) return { ...row, match: { kind: "not_food" } };
+        const food = foods.get(linked.food_id);
+        if (food)
+          return { ...row, match: { kind: "known", food, variant: linked.variant ?? null } };
+      }
+      return {
+        ...row,
+        match:
+          match.type === "not_food"
+            ? { kind: "not_food" }
+            : (matchedFood(match, foods) ?? { kind: "unknown", ...toUnknownHint(match) }),
+      };
+    }),
     missing,
     store,
     captureId: capture_id ?? null,

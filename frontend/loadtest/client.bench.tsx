@@ -179,6 +179,7 @@ test("client", async () => {
     text: `ITEM ${i}`,
     name: `ITEM ${i}`,
     units: 1,
+    offered: { kind: "known" as const, foodId: food.id, variant: "Fresh", units: 1 },
     match: { kind: "known" as const, food, variant: "Fresh" },
     unitPriceCents: 119,
   }));

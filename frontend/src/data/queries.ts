@@ -17,7 +17,6 @@ import type {
   LocationKind,
   Me,
   Receipt,
-  ReceiptItem,
   RememberedLink,
   ScanResult,
   ShoppingTrip,
@@ -510,16 +509,7 @@ export function useReadReceipt(householdId: string) {
         .map((e) => e.command);
       const map = new Map(toFoods(catalog, pending).map((f) => [f.id, f]));
       const links = pending.flatMap((c) => (c.type === "link_receipt_text" ? [c] : []));
-      const { items, missing, store, captureId } = toReceipt(answer, map);
-      const withPending = items.map((item): ReceiptItem => {
-        const linked = links.findLast((link) => link.text === item.text);
-        if (!linked) return item;
-        if (linked.food_id === null) return { ...item, match: { kind: "not_food" } };
-        const food = map.get(linked.food_id);
-        const variant = linked.variant ?? null;
-        return food ? { ...item, match: { kind: "known", food, variant } } : item;
-      });
-      return { items: withPending, missing, store, captureId };
+      return toReceipt(answer, map, links);
     },
     [speis, queryClient, householdId],
   );

@@ -125,6 +125,18 @@ class ReviewedLine(Struct, frozen=True):
     food_name: Text | None
     variant: Text | None
 
+    def __post_init__(self) -> None:
+        offered_food = self.offered in ("known", "suggested")
+        if offered_food != (self.offered_food_id is not None):
+            raise ValueError("offered_food_id must agree with offered")
+        if self.offered != "known" and self.offered_variant is not None:
+            raise ValueError("only a known link has an offered variant")
+        has_food = self.outcome in ("added", "unchecked")
+        if has_food != (self.food_id is not None) or has_food != (self.food_name is not None):
+            raise ValueError("food_id and food_name must agree with outcome")
+        if not has_food and self.variant is not None:
+            raise ValueError("a variant needs a food")
+
 
 class ReviewIn(Struct, frozen=True):
     lines: Annotated[list[ReviewedLine], Meta(max_length=MAX_REVIEW_ROWS)]

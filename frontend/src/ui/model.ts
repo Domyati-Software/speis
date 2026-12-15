@@ -212,6 +212,13 @@ export type ReceiptItem = {
   text: string | null;
   name: string;
   units: number;
+  /** The server match before catalog lookup and pending household links. */
+  offered: {
+    kind: "known" | "suggested" | "unknown" | "not_food";
+    foodId: string | null;
+    variant: string | null;
+    units: number;
+  };
   match: FoodMatch | ({ kind: "unknown" } & UnknownHint) | { kind: "not_food" };
   unitPriceCents?: number | null;
 };

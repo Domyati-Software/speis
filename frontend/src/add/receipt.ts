@@ -13,6 +13,7 @@ import type {
   Location,
   Missing,
   Receipt,
+  ReceiptItem,
   UnknownHint,
 } from "../ui/model";
 import { namedExactly } from "../ui/model";
@@ -46,14 +47,6 @@ function sameChoice(a: Choice | undefined, b: Choice): boolean {
   return a?.foodId === b.foodId && a.variant === b.variant;
 }
 
-/** What Speis offered for a line when the receipt was read. */
-type Offered = {
-  kind: ApiReviewedLine["offered"];
-  foodId: string | null;
-  variant: string | null;
-  units: number;
-};
-
 /** One line of the receipt in the review list. Only a row with a food can be checked. */
 export type ReceiptRow = {
   /** The alias key, null for a line that is never linked: picking its food links nothing. */
@@ -64,7 +57,7 @@ export type ReceiptRow = {
   units: number;
   unitPriceCents?: number | null;
   /** Kept for the review of a collected photo, which says what the member changed. */
-  offered: Offered;
+  offered: ReceiptItem["offered"];
   line:
     | { kind: "food"; draft: Draft; checked: boolean; suggested: boolean }
     | ({ kind: "needs_food" } & UnknownHint)
@@ -111,18 +104,12 @@ export function receiptReview(
   context: UnpackContext,
 ): ReceiptReview {
   const linked = new Map<string, Choice>();
-  const rows = items.map(({ text, name, units, match, unitPriceCents }): ReceiptRow => {
-    const offered: Offered =
-      match.kind === "known" || match.kind === "suggested"
-        ? { kind: match.kind, foodId: match.food.id, variant: match.variant, units }
-        : { kind: match.kind, foodId: null, variant: null, units };
-    const price = { ...(unitPriceCents == null ? {} : { unitPriceCents }), offered };
+  const rows = items.map(({ text, name, units, match, unitPriceCents, offered }): ReceiptRow => {
+    const price = unitPriceCents == null ? {} : { unitPriceCents };
+    const row = { text, name, units, offered, ...price };
     if (match.kind === "unknown") {
       return {
-        text,
-        name,
-        units,
-        ...price,
+        ...row,
         line: {
           kind: "needs_food",
           suggestedCategory: match.suggestedCategory ?? null,
@@ -133,7 +120,7 @@ export function receiptReview(
     }
     if (match.kind === "not_food") {
       if (text !== null) linked.set(text, NOT_FOOD);
-      return { text, name, units, ...price, line: { kind: "not_food" } };
+      return { ...row, line: { kind: "not_food" } };
     }
     if (match.kind === "known" && text !== null) {
       linked.set(text, { foodId: match.food.id, variant: match.variant });
@@ -145,10 +132,7 @@ export function receiptReview(
       ...price,
     });
     return {
-      text,
-      name,
-      units,
-      ...price,
+      ...row,
       line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
     };
   });

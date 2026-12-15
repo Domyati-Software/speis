@@ -541,7 +541,17 @@ async def test_the_review_of_a_collected_photo_goes_next_to_it(
 ) -> None:
     ocr_reads(monkeypatch, REWE_TEXT)
     capture_id = (await anna.read_receipt_photo(b"photo")).json()["capture_id"]
-    lines = [reviewed_line(), reviewed_line(text="PFAND", name="PFAND", outcome="not_food")]
+    lines = [
+        reviewed_line(),
+        reviewed_line(
+            text="PFAND",
+            name="PFAND",
+            outcome="not_food",
+            food_id=None,
+            food_name=None,
+            variant=None,
+        ),
+    ]
 
     response = await anna.client.put(
         f"/api/households/{anna.id}/receipts/captures/{capture_id}/review", json={"lines": lines}
@@ -555,13 +565,30 @@ async def test_the_review_of_a_collected_photo_goes_next_to_it(
     assert (await bucket.record())["id"] == capture_id
 
 
-async def test_a_review_needs_known_outcomes(anna: Home) -> None:
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"outcome": "maybe"},
+        {"outcome": "not_food"},
+        {"outcome": "no_food", "food_id": None, "food_name": None},
+        {"food_id": None},
+        {"outcome": "unchecked", "food_name": None},
+        {"offered": "unknown"},
+        {"offered": "known", "offered_food_id": None},
+        {"offered": "not_food", "offered_food_id": None, "offered_variant": "Bio"},
+        {"offered_variant": "Bio"},
+    ],
+)
+async def test_a_review_requires_consistent_offers_and_outcomes(
+    anna: Home, bucket: FakeBucket, changes: dict
+) -> None:
     response = await anna.client.put(
         f"/api/households/{anna.id}/receipts/captures/{uuid4()}/review",
-        json={"lines": [reviewed_line(outcome="maybe")]},
+        json={"lines": [reviewed_line(**changes)]},
     )
 
     assert response.status_code == 400
+    assert bucket.objects == {}
 
 
 async def test_without_collection_a_photo_has_no_capture_and_takes_no_review(
