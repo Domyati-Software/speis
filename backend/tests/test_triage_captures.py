@@ -547,16 +547,17 @@ async def test_captures_told_apart_are_no_possible_duplicates_of_each_other(
 
 
 def test_the_check_of_a_group_takes_the_first_key_of_each_line() -> None:
-    """A capture whose `--keys` line names a chosen capture as the one kept is not chosen."""
-    kept, other, chosen = (f"{HOUSEHOLD}/{uuid4()}" for _ in range(3))
+    """A capture named second on a line, as the one kept for a possible duplicate, is not
+    chosen, so its findings never block the group."""
+    kept, chosen = (f"{HOUSEHOLD}/{uuid4()}" for _ in range(2))
     findings = [
-        Finding(other, "rewe", "possible_duplicate", None, f"reads the rows of {kept}", kept),
-        Finding(chosen, "rewe", "rows_missed", None, "read as other"),
+        Finding(kept, "rewe", "rows_missed", None, "read as other"),
+        Finding(chosen, "rewe", "possible_duplicate", None, f"reads the rows of {kept}", kept),
     ]
 
-    left, group = of_group(findings, f"{kept}\n{chosen} {kept}\n\n")
+    left, group = of_group(findings, f"{chosen} {kept}\n\n")
 
-    assert group == {kept, chosen}
+    assert group == {chosen}
     assert left == [findings[1]]
 
 
