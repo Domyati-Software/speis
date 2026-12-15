@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 import msgspec
 import pytest
 
-from scripts.triage_captures import Finding, Kind, Triage, triage
+from scripts.triage_captures import Finding, Kind, Triage, chain_of, triage
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id
 from speis.receipts.collect import Capture, ModelRead, Outcome, Review, ReviewedLine, ocr_read
@@ -102,17 +102,63 @@ async def test_unreadable(tmp_path: Path, settings: Settings) -> None:
     result = await triage(tmp_path, settings.database_url)
 
     detail = f"OCR unsupported_receipt, {GEMINI} timeout"
-    assert result.findings == [Finding(name, None, "unreadable", None, detail)]
+    assert result.findings == [Finding(name, "other", "unreadable", None, detail)]
 
 
-async def test_new_store(tmp_path: Path, settings: Settings) -> None:
+# A Penny receipt as OCR reads one: the name run into `Markt`. REWE's parser reads it.
+PENNY = "PENNYMarkt  GmbH\nHauptstr. 5\nBANANEN  1,29 A\nH-MILCH 3,5%  1,09 A\nSUMME  EUR  2,38"
+# A local shop. Its tax table prints `Netto`, and Müller is a baker, not the drugstore.
+LOCAL = "Hofladen Sonnenschein\nBäckerei Müller\nBauernbrot  3,20\nSumme  3,20\nNetto  2,99"
+
+
+@pytest.mark.parametrize(
+    ("ocr_text", "chain"),
+    [
+        (PENNY, "penny"),
+        ("NETTO Marken-Discount AG & Co. KG", "netto"),
+        ("Netto ApS & Co. KG\nStavenhagen", "nettodk"),
+        ("dm-drogerie markt\nALNATURA HAFERDRINK  1,95", "dm"),
+        ("Drogerie Müller GmbH", "mueller"),
+        (LOCAL, None),
+        ("MUELLER JOGHURT  0,79\nNetto  0,74", None),
+    ],
+)
+def test_the_chain_is_the_first_one_named(ocr_text: str, chain: str | None) -> None:
+    assert chain_of(ocr_text) == chain
+
+
+async def test_new_chain(tmp_path: Path, settings: Settings) -> None:
     wolt = rows("wolt-market-1")
     name = capture(tmp_path, text("wolt-market-1"), [model(wolt, "other")], answered_by=GEMINI)
+    bananas = [ReceiptLine("BANANEN", "BANANEN", 1), ReceiptLine("H-MILCH 3,5%", "H-MILCH 3,5%", 1)]
+    penny = capture(tmp_path, PENNY, [model(bananas, "other")])
 
     result = await triage(tmp_path, settings.database_url)
 
-    detail = f"OCR unsupported_receipt, {GEMINI} read {len(wolt)} rows"
-    assert result.findings == [Finding(name, "other", "new_store", None, detail)]
+    assert sorted(result.findings, key=lambda finding: finding.store) == [
+        Finding(penny, "penny", "new_chain", None, f"{GEMINI} read 2 rows"),
+        Finding(name, "wolt", "new_chain", None, f"{GEMINI} read {len(wolt)} rows"),
+    ]
+
+
+async def test_generic_miss(tmp_path: Path, settings: Settings) -> None:
+    bread = [ReceiptLine("BAUERNBROT", "Bauernbrot", 1)]
+    name = capture(tmp_path, LOCAL, [model(bread, "other")], answered_by=GEMINI)
+
+    result = await triage(tmp_path, settings.database_url)
+
+    detail = f"OCR unsupported_receipt, {GEMINI} read 1 rows"
+    assert result.findings == [Finding(name, "other", "generic_miss", None, detail)]
+
+
+async def test_a_store_whose_parser_rejects_its_receipt(tmp_path: Path, settings: Settings) -> None:
+    milk = [ReceiptLine("H-MILCH", "H-MILCH", 1)]
+    name = capture(tmp_path, "REWE Markt GmbH\nEUR\nH-MILCH", [model(milk, "rewe")], GEMINI)
+
+    result = await triage(tmp_path, settings.database_url)
+
+    detail = f"OCR unsupported_receipt, {GEMINI} read 1 rows"
+    assert result.findings == [Finding(name, "rewe", "rows_missed", None, detail)]
 
 
 async def test_rows_missed(tmp_path: Path, settings: Settings) -> None:
@@ -169,5 +215,5 @@ async def test_ocr_reads_the_images_again(tmp_path: Path, settings: Settings) ->
     stored = await triage(tmp_path, settings.database_url)
     again = await triage(tmp_path, settings.database_url, ocr=True)
 
-    assert [finding.kind for finding in stored.findings] == ["new_store"]
+    assert [finding.kind for finding in stored.findings] == ["rows_missed"]
     assert again.findings == []

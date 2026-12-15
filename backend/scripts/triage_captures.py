@@ -3,7 +3,8 @@
 Replays today's code on the receipt captures that `mise run captures:pull` copied from the
 bucket, and prints only what it still gets wrong: a count per kind and store, largest first,
 then one tab-separated line per finding in the same order. A problem that a change fixed drops
-out on the next run.
+out on the next run. The store is the chain the text names, so a chain without a parser gets one
+(`new_chain`) and a local shop improves the generic parser (`generic_miss`).
 
 `folder` holds `<household>/<capture>/` folders and defaults to $SPEIS_CAPTURES, else
 ~/.local/share/speis/captures. A capture folder with a `skip` file, one line saying why, is left
@@ -17,6 +18,7 @@ checkout's migrations and catalog, made for the run and dropped after it, as the
 import argparse
 import asyncio
 import os
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Literal
@@ -37,17 +39,60 @@ from speis.receipts.collect import Capture, ModelRead, OcrRead, Review, Reviewed
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
 from speis.receipts.photo import photo_text
 from speis.receipts.routes import match_receipt
-from speis.receipts.stores import OTHER
+from speis.receipts.stores import OTHER, PHOTO_PARSERS
 from tests.database import local_database
 
 CAPTURES = Path.home() / ".local" / "share" / "speis" / "captures"
 # Matching as a new household sees it: no saved links.
 NEW_HOUSEHOLD = UUID(int=0)
 
+# The header of each major German and Austrian grocery or drugstore chain, as OCR reads it. A
+# chain that no photo parser reads gets a parser of its own (add-store), a local shop only
+# improves the generic parser. The models cannot say which: they name only the stores Speis reads.
+CHAINS: dict[str, re.Pattern[str]] = {
+    slug: re.compile(pattern, re.I)
+    for slug, pattern in {
+        "aldi": r"\baldi",
+        "hofer": r"\bhofer\b",
+        "lidl": r"\bl[i1l]dl\b",
+        "nahkauf": r"\bnah\s*kauf",
+        "edeka": r"\bedeka|\bmarktkauf|\bnah\s*(?:&|und)\s*gut\b|\be\s*center\b",
+        "rewe": r"\brewe\b",
+        "penny": r"\bpenny",
+        # Netto Marken-Discount and the Danish Netto are different chains, and a till prints
+        # `Netto` alone in its tax table.
+        "netto": r"marken\s*-?\s*discount",
+        "nettodk": r"\bnetto\b.*\baps\b|\bstavenhagen\b",
+        "kaufland": r"\bkaufland",
+        "norma": r"\bnorma\b",
+        "globus": r"\bglobus\b",
+        "tegut": r"\btegut",
+        "alnatura": r"\balnatura",
+        "denns": r"\bdenn'?s\b",
+        "biocompany": r"\bbio\s*company",
+        "famila": r"\bfamila",
+        "combi": r"\bcombi\b",
+        "hit": r"\bhit\s+(?:markt|handel|ullrich)",
+        "real": r"\breal\s*,\s*-|\breal\s+(?:gmbh|markt)",
+        "dm": r"\bdm\s*-?\s*drogerie|drogerie\s*markt",
+        "rossmann": r"\bro(?:ss|ß)mann",
+        # Müller is also a dairy brand on every other receipt.
+        "mueller": r"\bm(?:ü|ue|u)ller\s+(?:drogerie|handels)|drogerie\s+m(?:ü|ue|u)ller",
+        "budni": r"\bbudni",
+        "metro": r"\bmetro\b",
+        "spar": r"\b(?:euro|inter)?spar\b",
+        "billa": r"\bbilla\b",
+        "mpreis": r"\bm\s*-?\s*preis\b",
+        "flink": r"\bflink\b",
+        "wolt": r"\bwolt\b",
+    }.items()
+}
+
 type Kind = Literal[
     "unreadable",  # neither today's OCR nor any model read lines
-    "new_store",  # today's OCR reads no receipt, a model read lines
-    "rows_missed",  # today's OCR misses rows that the reference model read
+    "new_chain",  # a chain no photo parser reads
+    "generic_miss",  # no chain: the generic parser rejects it or misses rows the model read
+    "rows_missed",  # a store with a parser: it rejects the receipt or misses rows the model read
     "wrong_first",  # added with a catalog food, matching suggests another one first
     "missed_food",  # added with a catalog food, matching suggests none
     "false_food",  # not food or left without a food, matching suggests a food
@@ -57,11 +102,11 @@ type Kind = Literal[
 
 
 class Finding(Struct, frozen=True):
-    """`capture` is `<household>/<capture>`. `store` is today's OCR's, else the reference model's.
-    `row` is the printed name."""
+    """`capture` is `<household>/<capture>`. `store` is a `PHOTO_PARSERS` key, a `CHAINS` slug or
+    `other`. `row` is the printed name."""
 
     capture: str
-    store: str | None
+    store: str
     kind: Kind
     row: str | None
     detail: str
@@ -80,22 +125,47 @@ def reference(capture: Capture) -> ModelRead | None:
     return next(iter(answered or reads), None)
 
 
-def read_finding(capture: Capture, ocr: OcrRead) -> tuple[Kind, str] | None:
-    """What today's OCR gets wrong against the reference model's read."""
+def chain_of(text: str) -> str | None:
+    """The chain named first in the text, so the header wins over a brand among the items."""
+    for line in text.splitlines():
+        for slug, header in CHAINS.items():
+            if header.search(line):
+                return slug
+    return None
+
+
+def store_of(today: OcrRead, model: ModelRead | None) -> str:
+    """The chain the text names, else the store today's parser reads, as without a header, else
+    the store the model read, else `other`. The name comes first: REWE's parser reads a Penny
+    receipt too."""
+    if chain := chain_of(today.text):
+        return chain
+    if today.receipt and today.receipt.store != OTHER:
+        return today.receipt.store
+    return model.receipt.store if model and model.receipt else OTHER
+
+
+def read_finding(capture: Capture, today: OcrRead, store: str) -> tuple[Kind, str] | None:
+    """What today's parsers get wrong against the reference model's read."""
     model = reference(capture)
-    if ocr.receipt is None and model is None:
+    if today.receipt is None and model is None:
         errors = [f"{read.model} {read.error or 'no lines'}" for read in capture.models]
-        return "unreadable", ", ".join([f"OCR {ocr.error}", *errors])
+        return "unreadable", ", ".join([f"OCR {today.error}", *errors])
     if model is None:
         return None
     assert model.receipt
     rows = model.receipt.lines
-    if ocr.receipt is None:
-        return "new_store", f"OCR {ocr.error}, {model.model} read {len(rows)} rows"
+    if store not in PHOTO_PARSERS:
+        return "new_chain", f"{model.model} read {len(rows)} rows"
+    kind: Kind = "generic_miss" if store == OTHER else "rows_missed"
+    if today.receipt is None:
+        return kind, f"OCR {today.error}, {model.model} read {len(rows)} rows"
+    if today.receipt.store != store:
+        return kind, f"read as {today.receipt.store}"
     expected = [{"name": row.name, "units": row.units} for row in rows]
-    names, _ = score(expected, ocr.receipt.lines)
+    names, _ = score(expected, today.receipt.lines)
     if names < len(rows):
-        return "rows_missed", f"OCR read {names} of the {len(rows)} rows {model.model} read"
+        return kind, f"OCR read {names} of the {len(rows)} rows {model.model} read"
     return None
 
 
@@ -131,11 +201,6 @@ async def review_findings(
         if line.outcome == "added" and line.units != line.read_units:
             found.append((line.name, "units", f"read {line.read_units}, kept {line.units}"))
     return found
-
-
-def store_of(ocr: OcrRead, model: ModelRead | None) -> str | None:
-    read = ocr.receipt or (model.receipt if model else None)
-    return read.store if read else None
 
 
 class Pulled(Struct, frozen=True):
@@ -174,11 +239,13 @@ async def triage(folder: Path, database_url: str, *, ocr: bool = False) -> Triag
         async with AsyncSession(engine) as db:
             for capture in pulled:
                 store = store_of(capture.today, reference(capture.capture))
-                if read := read_finding(capture.capture, capture.today):
+                if read := read_finding(capture.capture, capture.today, store):
                     kind, detail = read
                     findings.append(Finding(capture.name, store, kind, None, detail))
                 if capture.review:
-                    found = await review_findings(db, capture.review, store or OTHER, keys)
+                    # The member's matching ran with `other` for a store no parser reads.
+                    matched = store if store in PHOTO_PARSERS else OTHER
+                    found = await review_findings(db, capture.review, matched, keys)
                     for row, kind, detail in found:
                         findings.append(Finding(capture.name, store, kind, row, detail))
     finally:
@@ -188,10 +255,10 @@ async def triage(folder: Path, database_url: str, *, ocr: bool = False) -> Triag
 
 def ordered(
     findings: list[Finding],
-) -> tuple[list[tuple[tuple[Kind, str | None], int]], list[Finding]]:
+) -> tuple[list[tuple[tuple[Kind, str], int]], list[Finding]]:
     """Groups of (kind, store) by size, largest first, and the findings in that order."""
-    sizes = Counter[tuple[Kind, str | None]]((finding.kind, finding.store) for finding in findings)
-    groups = sorted(sizes.items(), key=lambda group: (-group[1], group[0][0], group[0][1] or ""))
+    sizes = Counter[tuple[Kind, str]]((finding.kind, finding.store) for finding in findings)
+    groups = sorted(sizes.items(), key=lambda group: (-group[1], *group[0]))
     rank = {group: index for index, (group, _) in enumerate(groups)}
     return groups, sorted(findings, key=lambda f: (rank[f.kind, f.store], f.capture, f.row or ""))
 
@@ -213,14 +280,14 @@ def main() -> None:
     groups, findings = ordered(result.findings)
     print(f"{result.checked} captures checked, {result.skipped} skipped")
     for (kind, store), size in groups:
-        print(f"{size:5}  {kind:<12} {store or '-'}")
+        print(f"{size:5}  {kind:<12} {store}")
     print()
     for finding in findings:
         print(
             "\t".join(
                 [
                     finding.kind,
-                    finding.store or "-",
+                    finding.store,
                     finding.capture,
                     finding.row or "",
                     finding.detail,
