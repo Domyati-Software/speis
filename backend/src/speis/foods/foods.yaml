@@ -226,7 +226,7 @@ foods:
   - {key: plums, name: {de: Pflaumen, en: Plums}, aliases: [Zwetschgen], category: fruit, icon: peach, location: pantry, shelf_life_days: {pantry: 4, fridge: 7}, off_categories: ["en:plums"]}
   - {key: cherries, name: {de: Kirschen, en: Cherries}, aliases: [], category: fruit, icon: cherry, location: fridge, shelf_life_days: {fridge: 4}, off_categories: ["en:cherries"]}
   # Bread & bakery
-  - {key: bread, name: {de: Brot, en: Bread}, aliases: [Vollkornbrot, Mischbrot, Roggenbrot, Sauerteigbrot, Bauernbrot, Dinkelbrot, loaf], category: bread, icon: bread-loaf, location: pantry, shelf_life_days: {pantry: 5, freezer: 90}, off_categories: ["en:breads"]}
+  - {key: bread, name: {de: Brot, en: Bread}, aliases: [Vollkornbrot, Mischbrot, Roggenbrot, Sauerteigbrot, Bauernbrot, Dinkelbrot, Urväter Schnitten, loaf], category: bread, icon: bread-loaf, location: pantry, shelf_life_days: {pantry: 5, freezer: 90}, off_categories: ["en:breads"]}
   - {key: baguette, name: {de: Baguette, en: Baguette}, aliases: [Stangenweißbrot], category: bread, icon: baguette-outline, location: pantry, shelf_life_days: {pantry: 2, freezer: 90}, off_categories: ["en:baguettes"]}
   - {key: toast, name: {de: Toastbrot, en: Toast}, aliases: [Toast, Sandwichbrot, Buttertoast, sliced bread], category: bread, icon: toast, location: pantry, shelf_life_days: {pantry: 7, freezer: 90}, off_categories: ["en:sliced-breads", "en:sandwich-breads"]}
   - {key: rolls, name: {de: Brötchen, en: Bread rolls}, aliases: [Semmeln, Kaisersemmel, Wecken, Schrippen, Laugenbrötchen, Aufbackbrötchen, rolls, Rosinenbrötchen], category: bread, icon: bread-roll, location: pantry, shelf_life_days: {pantry: 2, freezer: 60}, off_categories: ["en:bread-rolls"], pack_size: 1}

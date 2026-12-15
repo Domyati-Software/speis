@@ -216,6 +216,12 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("De Beukelaer Prinzenrolle", "biscuits"),
         ("Delverde Fusilli", "pasta"),
         ("McCain Pommes Frites", "fries"),
+        # Flink prints full product titles.
+        ("Golden Toast American Sandwich 375g", "toast"),
+        ("Golden Toast Burger Brötchen", "burger_buns"),
+        ("Hohes C Plus Eisen 1l", "multivitamin_juice"),
+        ("Hohes C Multivitamin", "multivitamin_juice"),
+        ("Rewe Beste Wahl Urväter Schnitten 500g", "bread"),
     ],
 )
 def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
@@ -386,6 +392,8 @@ def test_kaufland_till_prefixes() -> None:
         ("spar", "LEBERWURST", "liver_sausage"),
         ("spar", "ENJOY SANDWICH", "sandwich"),
         ("spar", "SANDWICHBROT", "toast"),
+        ("flink", "Hochland Sandw. Scheiben Gouda 150g", "gouda"),
+        ("other", "K1. SANDW. DINKEL", "toast"),
     ],
 )
 def test_till_terms_preserve_the_product(store: str, name: str, food: str) -> None:

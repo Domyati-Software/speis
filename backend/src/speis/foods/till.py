@@ -89,6 +89,8 @@ _TILL_PHRASES = {
     # Tills shorten Ritter Sport to `RITTER`. Ritter Pils is a beer.
     r"^ritter(?:[ .]+sp\b)?(?![ .-]*(?:sport|pils|bier))": "Ritter Sport",
     r"schmelzk[. ]+scheib": "Schmelzkäsescheiben",
+    # `Sandw. Scheiben Gouda` is cheese sliced for sandwiches, not sandwich bread.
+    r"sandw[. ]+scheiben": "Scheiben",
     r"ser[. ]+schink": "Serrano Schinken",
     r"spian[. ]+picc": "Spianata Piccante",
     # Oil or brine indicates a can. OCR can read the O of OEL as D.
