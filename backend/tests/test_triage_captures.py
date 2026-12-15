@@ -2,7 +2,9 @@
 wrong, one finding per problem."""
 
 import json
+import os
 import shutil
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -10,8 +12,8 @@ from uuid import UUID, uuid4
 import msgspec
 import pytest
 
-from scripts.captures import chain_of
-from scripts.triage_captures import Finding, Kind, Triage, summary, triage, write_details
+from scripts.captures import Entry, chain_of, write_ledger
+from scripts.triage_captures import Finding, Kind, Triage, keys, summary, triage, write_details
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id
 from speis.receipts.collect import Capture, ModelRead, Outcome, Review, ReviewedLine, ocr_read
@@ -96,6 +98,9 @@ def capture(
     return f"{household}/{record.id}"
 
 
+UNALIGNED = "no row of this text today, matched by name"
+
+
 def rewe(folder: Path, review: list[ReviewedLine]) -> str:
     """A REWE receipt that today's OCR and Gemini read alike."""
     return capture(folder, text("rewe-ebon"), [model(rows("rewe-ebon"), "rewe")], review=review)
@@ -148,6 +153,12 @@ SHOP = "Hofladen Sonnenschein\nBauernbrot  3,20"
         ("Müller Drogeriemarkt", "mueller"),
         ("Budnikowsky Drogeriemarkt", "budni"),
         ("P E N N Y Markt GmbH\nBANANEN  1,29 A", "penny"),
+        # A price with a decimal point, or alone on the next line, ends the header too.
+        (f"{SHOP}\nALNATURA HAFER 1.99", None),
+        ("Hofladen Sonnenschein\nALNATURA HAFER  1.99", None),
+        ("Hofladen Sonnenschein\nSpar Mix\n2,49", None),
+        ("Hofladen Sonnenschein\nSpar Mix\n2,49 A\nBauernbrot  3,20", None),
+        ("Hofladen Sonnenschein\nDatum 15.12.2026\nALNATURA\nBauernbrot  3,20", "alnatura"),
     ],
 )
 def test_the_chain_is_the_first_one_named(ocr_text: str, chain: str | None) -> None:
@@ -172,6 +183,17 @@ async def test_a_new_chain_read_by_ocr_alone(tmp_path: Path, settings: Settings)
     [finding] = result.findings
     assert (finding.capture, finding.store, finding.kind) == (penny, "penny", "new_chain")
     assert finding.detail.startswith("no model read")
+
+
+async def test_a_chain_its_parser_does_not_read_without_a_model(
+    tmp_path: Path, settings: Settings
+) -> None:
+    """The Penny receipt with EDEKA's name: EDEKA's parser rejects it, OCR alone read it."""
+    name = capture(tmp_path, PENNY.replace("PENNYMarkt", "EDEKA Markt"), [])
+
+    result = await triage(tmp_path, settings.database_url)
+
+    assert result.findings == [Finding(name, "edeka", "rows_missed", None, "read as other")]
 
 
 async def test_a_store_speis_reads_without_a_photo_parser(
@@ -241,7 +263,10 @@ async def test_review_corrections(
 
     result = await triage(tmp_path, settings.database_url)
 
-    assert result.findings == [Finding(name, "rewe", kind, line.name, detail)]
+    found = [Finding(name, "rewe", kind, line.name, detail)]
+    if line.name not in text("rewe-ebon"):
+        found.append(Finding(name, "rewe", "unaligned", line.name, UNALIGNED))
+    assert result.findings == found
 
 
 async def test_units_a_fix_reads_right_are_no_finding(tmp_path: Path, settings: Settings) -> None:
@@ -257,9 +282,8 @@ async def test_units_of_a_row_today_does_not_read(tmp_path: Path, settings: Sett
 
     result = await triage(tmp_path, settings.database_url)
 
-    detail = "no row of this text today, then read 1, kept 2"
-    assert [f for f in result.findings if f.kind == "units"] == [
-        Finding(name, "rewe", "units", "ZITRONEN", detail)
+    assert [f for f in result.findings if f.kind in ("units", "unaligned")] == [
+        Finding(name, "rewe", "unaligned", "ZITRONEN", UNALIGNED)
     ]
 
 
@@ -287,6 +311,89 @@ def test_the_summary_names_no_capture_and_the_details_stay_private(tmp_path: Pat
     )
 
 
+async def test_a_review_writes_no_line_of_its_own(tmp_path: Path, settings: Settings) -> None:
+    """A custom food named like a line of `triage.tsv` stays in its field, and `--keys` names
+    only the captures that have findings."""
+    planted = f"x\nduplicate\trewe\t{HOUSEHOLD}/{uuid4()}\t\tof\r\x1b"
+    name = rewe(tmp_path, [reviewed("HAEHNCHENSALAMI", food=planted)])
+
+    result = await triage(tmp_path, settings.database_url)
+    write_details(result.findings, tmp_path / "triage.tsv")
+
+    [line] = (tmp_path / "triage.tsv").read_text().splitlines()
+    assert line.split("\t") == [
+        "custom_food",
+        "rewe",
+        name,
+        "HAEHNCHENSALAMI",
+        f"added as x\\nduplicate\\trewe\\t{planted.split(chr(9))[2]}\\t\\tof\\r\\u001b",
+    ]
+    assert keys(result.findings, "duplicate", None) == []
+    assert keys(result.findings, None, "rewe") == [name]
+
+
+async def test_leftovers_on_this_machine(tmp_path: Path, settings: Settings) -> None:
+    """Images without a record for a day, and captures the bucket no longer has."""
+    stale, fresh = (tmp_path / str(HOUSEHOLD) / str(uuid4()) for _ in range(2))
+    for folder in (stale, fresh):
+        folder.mkdir(parents=True)
+        (folder / "1.jpg").write_bytes(b"jpeg")
+    day_ago = time.time() - 25 * 60 * 60
+    os.utime(stale / "1.jpg", (day_ago, day_ago))
+    kept = rewe(tmp_path, [reviewed("HAEHNCHENSALAMI")])
+    expired = capture(tmp_path, "", [], answered_by=None)
+    listed = {kept, f"{HOUSEHOLD}/{stale.name}", f"{HOUSEHOLD}/{fresh.name}"}
+
+    result = await triage(tmp_path, settings.database_url, listed=listed)
+
+    assert sorted((f.kind, f.capture) for f in result.findings) == [
+        ("expired", expired),
+        ("incomplete", f"{HOUSEHOLD}/{stale.name}"),
+    ]
+    assert result.checked == 4
+
+
+def promoted_with(captures: Path, name: str, labels: str) -> Path:
+    """The capture `name` promoted to a draft whose `labels.tsv` is `labels`. Returns the
+    extended set."""
+    eval_set = captures.parent / "eval"
+    draft = eval_set / "drafts" / "rewe-0123456789ab"
+    draft.mkdir(parents=True)
+    (draft / "labels.tsv").write_text(labels)
+    write_ledger(captures, {name: Entry(receipt=draft.name)})
+    return eval_set
+
+
+@pytest.mark.parametrize(
+    ("label", "found"),
+    [
+        ("salami", []),
+        ("ham|salami", []),
+        ("ham", [("custom_food", "labelled ham, suggests salami")]),
+        (None, [("custom_food", "added as omas_salami")]),
+    ],
+)
+async def test_a_custom_food_counts_against_its_label(
+    label: str | None, found: list[tuple[str, str]], tmp_path: Path, settings: Settings
+) -> None:
+    captures = tmp_path / "captures"
+    name = rewe(captures, [reviewed("HAEHNCHENSALAMI", food="omas_salami")])
+    labels = f"HAEHNCHENSALAMI\t{label}\n" if label else ""
+    eval_set = promoted_with(captures, name, labels)
+
+    result = await triage(captures, settings.database_url, eval_set=eval_set)
+
+    assert [(f.kind, f.detail) for f in result.findings] == found
+
+
+async def test_matching_replays_todays_row(tmp_path: Path, settings: Settings) -> None:
+    """The member's read named the row otherwise: matching takes today's name of the same text."""
+    line = msgspec.structs.replace(reviewed("HAEHNCHENSALAMI"), name="HAEHN 4711")
+    rewe(tmp_path, [line])
+
+    assert await triage(tmp_path, settings.database_url) == Triage([], checked=1)
+
+
 EARLIER = datetime(2026, 12, 1, tzinfo=UTC)
 LATER = EARLIER + timedelta(hours=1)
 
@@ -304,15 +411,18 @@ async def test_a_photo_uploaded_twice_counts_once(tmp_path: Path, settings: Sett
 
     detail = f"OCR read {len(seen) - 1} of the {len(seen)} rows {GEMINI} read"
     assert sorted(result.findings, key=lambda finding: finding.kind) == [
-        Finding(again, "rewe", "duplicate", None, f"of {first}"),
+        Finding(again, "rewe", "duplicate", None, f"of {first}", first),
         Finding(first, "rewe", "rows_missed", None, detail),
     ]
 
 
-async def test_a_receipt_scanned_twice_keeps_the_reviewed_capture(
+async def test_the_same_rows_are_only_a_possible_duplicate(
     tmp_path: Path, settings: Settings
 ) -> None:
-    read = [model(rows("rewe-ebon"), "rewe")]
+    """Two photos of one basket, or one receipt photographed twice: a person compares them. The
+    capture keeps its other findings, and a capture missing a page is no duplicate."""
+    seen = [*rows("rewe-ebon"), ReceiptLine("ZITRONEN", "ZITRONEN", 1)]
+    read = [model(seen, "rewe")]
     unreviewed = capture(tmp_path, text("rewe-ebon"), read, received_at=EARLIER, image=b"one")
     reviewed_later = capture(
         tmp_path,
@@ -322,12 +432,22 @@ async def test_a_receipt_scanned_twice_keeps_the_reviewed_capture(
         received_at=LATER,
         image=b"two",
     )
+    partial = capture(tmp_path, "", read, GEMINI, received_at=LATER, image=b"one", images=2)
 
     result = await triage(tmp_path, settings.database_url)
 
-    assert result.findings == [
-        Finding(unreviewed, "rewe", "duplicate", None, f"of {reviewed_later}")
-    ]
+    missed = f"OCR read {len(seen) - 1} of the {len(seen)} rows {GEMINI} read"
+    unread = f"{GEMINI} read {len(seen)} rows"
+    possible = f"reads the rows of {reviewed_later}"
+    assert sorted(result.findings, key=lambda f: (f.capture, f.kind)) == sorted(
+        [
+            Finding(unreviewed, "rewe", "possible_duplicate", None, possible, reviewed_later),
+            Finding(unreviewed, "rewe", "rows_missed", None, missed),
+            Finding(reviewed_later, "rewe", "rows_missed", None, missed),
+            Finding(partial, "rewe", "rows_missed", None, f"OCR unsupported_receipt, {unread}"),
+        ],
+        key=lambda f: (f.capture, f.kind),
+    )
 
 
 async def test_households_never_share_a_receipt(tmp_path: Path, settings: Settings) -> None:
