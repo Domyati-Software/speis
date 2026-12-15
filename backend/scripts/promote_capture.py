@@ -114,7 +114,10 @@ def promote(
     key = capture_key(folder, checked.captures)
     capture = read_capture(folder, key)
     ledger = read_ledger(checked.captures)
-    name = ledger[key].receipt if key in ledger else None
+    entry = ledger.get(key, Entry())
+    if entry.eval_set is not None and Path(entry.eval_set) != checked.eval_set:
+        raise Refused(f"promoted to {entry.eval_set} before, so set SPEIS_EVAL to it")
+    name = entry.receipt
     if name and any((checked.eval_set / stage / name).exists() for stage in STAGES):
         raise Refused(f"already promoted to {name}")
     review = None

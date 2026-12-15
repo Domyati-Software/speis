@@ -686,3 +686,28 @@ def test_a_promotion_cut_short_and_redone_for_another_store_leaves_nothing(
     assert [path.name for path in (eval_set / "drafts").iterdir()] == [target.name]
     [entry] = read_ledger(captures).values()
     assert entry.eval_set == str(eval_set.resolve())
+
+
+@pytest.mark.usefixtures("unread")
+def test_a_capture_is_promoted_again_only_where_it_was_promoted(
+    roots: Roots, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With SPEIS_EVAL changed since a promotion, a second one would leave the first draft where
+    forget no longer looks."""
+    captures, eval_set = roots
+    folder = redacted_capture(captures)
+    (folder / "1.jpg").write_bytes(b"jpeg")
+
+    def interrupted(*_: object) -> str:
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(promote_capture, "expected", interrupted)
+        with pytest.raises(KeyboardInterrupt):
+            promoting(folder, "rewe", roots)
+    with pytest.raises(Refused, match="set SPEIS_EVAL"):
+        promoting(folder, "rewe", (captures, tmp_path / "elsewhere"))
+
+    [entry] = read_ledger(captures).values()
+    assert entry.eval_set == str(eval_set.resolve())
+    assert not (tmp_path / "elsewhere" / "drafts").exists()
