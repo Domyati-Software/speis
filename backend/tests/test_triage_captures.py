@@ -641,10 +641,9 @@ async def test_one_receipt_is_a_possible_duplicate_whatever_store_the_models_nam
 ) -> None:
     """Two scans of one receipt whose models disagree on the store still reach a person."""
     lines = rows("rewe-ebon")
-    first = capture(tmp_path, text("rewe-ebon"), [model(lines, "rewe")], received_at=EARLIER)
-    second = capture(
-        tmp_path, text("rewe-ebon"), [model(lines, "penny")], received_at=LATER, image=b"two"
-    )
+    headerless = "\n".join(text("rewe-ebon").splitlines()[3:])
+    first = capture(tmp_path, headerless, [model(lines, "rewe")], received_at=EARLIER)
+    second = capture(tmp_path, headerless, [model(lines, "penny")], received_at=LATER, image=b"two")
 
     result = await triage(tmp_path, settings.database_url)
 
