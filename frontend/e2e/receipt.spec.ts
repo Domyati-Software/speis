@@ -403,6 +403,35 @@ test("a photo of an Aldi receipt opens as a list of its items", async ({ page })
   await expect(list.getByRole("checkbox", { name: "Salami · HERZHAFTE EDELSAL" })).toBeChecked();
 });
 
+test("adding a collected photo sends how each line was left to its capture", async ({ page }) => {
+  const captureId = "6f9c2d4e-0b1a-4c3d-9e8f-7a6b5c4d3e2f";
+  await page.route("**/receipts/photo", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), capture_id: captureId } });
+  });
+  await page.route(`**/receipts/captures/${captureId}/review`, (route) =>
+    route.fulfill({ status: 204 }),
+  );
+  await openAdd(page);
+  await uploadPhoto(page, ALDI_PHOTO);
+  const list = page.getByRole("region", { name: "Kassenbon" });
+  await expect(list.getByText("33 Zeilen")).toBeVisible({ timeout: 30_000 });
+
+  await list.getByRole("checkbox", { name: "Garnelen · GARNELEN ASC NATUR" }).uncheck();
+  const review = page.waitForRequest(`**/receipts/captures/${captureId}/review`);
+  await list.getByRole("button", { name: /hinzufügen$/ }).click();
+
+  const { lines } = (await review).postDataJSON() as {
+    lines: { name: string; outcome: string; read_units: number; units: number }[];
+  };
+  expect(lines).toHaveLength(33);
+  expect(lines.find((line) => line.name === "GARNELEN ASC NATUR")).toMatchObject({
+    outcome: "unchecked",
+    read_units: 2,
+  });
+  expect(lines.find((line) => line.name === "BIO LACHS 200G")).toMatchObject({ outcome: "added" });
+});
+
 test("a photo with items it could not read says how many", async ({ page }) => {
   await page.route("**/receipts/photo", async (route) => {
     const response = await route.fetch();

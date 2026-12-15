@@ -14,6 +14,7 @@ const MAX_RECEIPT_BYTES = 2 * 1024 * 1024;
 
 const RECEIPT_ERRORS = [
   "unsupported_receipt",
+  "unreadable_photo",
   "scanned_receipt",
   "not_a_pdf",
   "not_an_image",

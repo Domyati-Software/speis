@@ -12,6 +12,7 @@ from math import ceil, floor
 from statistics import median
 from typing import Any, NamedTuple
 
+import anyio
 from msgspec import Struct
 from PIL import Image, ImageOps
 
@@ -34,6 +35,9 @@ SURE = 0.9
 # A box this close to where one screenshot meets the next was cut by it.
 EDGE = 4
 OCR_THREADS = min(4, os.process_cpu_count() or 1)
+# OCR holds hundreds of MB (see below), so one image is read at a time, by a photo upload or by
+# receipt collection, and the others wait their turn.
+OCR_LIMITER = anyio.CapacityLimiter(1)
 # glibc keeps memory that OCR freed until the worker exits. Other C libraries have no call for it.
 _malloc_trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
 
@@ -46,6 +50,37 @@ class NotAnImage(Exception):
 
 class TooLarge(Exception):
     """The image has more pixels than a phone photo."""
+
+
+class Photo(Struct, frozen=True):
+    content: bytes
+    media_type: str
+    suffix: str
+
+    @classmethod
+    def checked(cls, content: bytes) -> "Photo":
+        with opened(content) as image:
+            # A JPEG with a second picture, such as a phone's HDR gain map, opens as MPO.
+            # To the models and the bucket it is a JPEG.
+            fmt = "JPEG" if image.format == "MPO" else image.format or "bin"
+            mime = Image.MIME.get(fmt, "application/octet-stream")
+            return cls(content, mime, "jpg" if fmt == "JPEG" else fmt.lower())
+
+
+def for_models(photo: Photo) -> Photo:
+    """The photo as the models get it: upright, at most LONG_EDGE on its long side, a JPEG
+    without EXIF. A phone sends it so already, and then it goes as it is. A file the phone could
+    not shrink, such as a 48 MP original, would cost more image tokens than the text needs and
+    can be larger than Anthropic takes (5 MB)."""
+    with opened(photo.content) as image:
+        if photo.media_type == "image/jpeg" and max(image.size) <= LONG_EDGE:
+            return photo
+        image.draft("RGB", (LONG_EDGE, LONG_EDGE))
+        shrunk = ImageOps.exif_transpose(image).convert("RGB")
+    shrunk.thumbnail((LONG_EDGE, LONG_EDGE))
+    out = BytesIO()
+    shrunk.save(out, "JPEG", quality=90)
+    return Photo(out.getvalue(), "image/jpeg", "jpg")
 
 
 class Word(Struct, frozen=True):

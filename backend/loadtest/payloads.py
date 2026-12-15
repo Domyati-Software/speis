@@ -65,9 +65,11 @@ def _pdf_escape(line: str) -> str:
 
 
 def text_to_pdf(lines: list[str], *, compress: bool = True) -> bytes:
-    """Build a minimal single-page PDF containing `lines`, readable by `pypdf`."""
+    """Build a minimal single-page PDF containing `lines`, readable by `pypdf`. The page is at
+    least A4 high and as long as the receipt, so every line is on it, as on a store's eBon."""
+    height = max(842, 42 + 11 * len(lines))
     commands = " ".join(f"({_pdf_escape(line)}) '" for line in lines)
-    stream = f"BT /F1 9 Tf 11 TL 20 800 Td {commands} ET".encode("latin-1")
+    stream = f"BT /F1 9 Tf 11 TL 20 {height - 42} Td {commands} ET".encode("latin-1")
     if compress:
         stream = zlib.compress(stream)
     filter_part = " /Filter /FlateDecode" if compress else ""
@@ -75,8 +77,8 @@ def text_to_pdf(lines: list[str], *, compress: bool = True) -> bytes:
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 360 842] /Contents 4 0 R"
-        b" /Resources << /Font << /F1 5 0 R >> >> >>",
+        f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 360 {height}] /Contents 4 0 R".encode()
+        + b" /Resources << /Font << /F1 5 0 R >> >> >>",
         contents + b"\nstream\n" + stream + b"\nendstream",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>",
     ]

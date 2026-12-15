@@ -36,6 +36,14 @@ _COUNT = re.compile(r"(?P<count>\d+)\s+Artikel\b.*")
 _KEY = re.compile(r"ALDI (?P<number>\d{6})")
 
 
+def article_line(printed: str) -> tuple[str, str]:
+    """The key and name of a line as a model reads it, as the parser keys and names it: the
+    article number, and the name without the number. A line without a number keeps its name."""
+    if item := _ITEM.fullmatch(printed):
+        return f"ALDI {item['number']}", receipt_text(item["name"] or item["number"])
+    return receipt_text(printed), printed
+
+
 def readable_name(text: str, name: str | None) -> str | None:
     """What a person can call the receipt line keyed `text`: its printed `name`, else the key,
     which other stores print. An Aldi key is an article number, and so is the name of a line

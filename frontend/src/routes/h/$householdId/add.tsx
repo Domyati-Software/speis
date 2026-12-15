@@ -36,6 +36,7 @@ import {
   type ReceiptReview,
   receipt,
   receiptReview,
+  reviewedLines,
 } from "../../../add/receipt";
 import { ListChips, SessionList, UnpackList } from "../../../add/UnpackLists";
 import {
@@ -57,6 +58,7 @@ import {
   useFoods,
   useHousehold,
   useResolveBarcode,
+  useReviewCapture,
   useShopping,
   useThrowAwayReceipt,
   useTrips,
@@ -160,6 +162,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const resolve = useResolveBarcode(householdId);
   const waiting = useWaitingReceipts(householdId).data ?? [];
   const throwAwayReceipt = useThrowAwayReceipt(householdId);
+  const reviewCapture = useReviewCapture(householdId);
 
   const [state, setState] = useState(initialUnpack);
   const stateRef = useRef(initialUnpack);
@@ -403,6 +406,8 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     const { entries, send: commands } = commitReceipt(overlay.review, context);
     send(...commands);
     if (overlay.waitingId) void throwAwayReceipt(overlay.waitingId).catch(() => undefined);
+    const { captureId } = overlay.review;
+    if (captureId) reviewCapture(captureId, reviewedLines(overlay.review));
     step({ type: "added", entries });
     setOverlay(null);
     toastAdded(t("flows.quick.added", { count: addedCount(entries) }), since);

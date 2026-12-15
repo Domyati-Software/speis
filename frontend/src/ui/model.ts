@@ -212,6 +212,13 @@ export type ReceiptItem = {
   text: string | null;
   name: string;
   units: number;
+  /** The server match before catalog lookup and pending household links. */
+  offered: {
+    kind: "known" | "suggested" | "unknown" | "not_food";
+    foodId: string | null;
+    variant: string | null;
+    units: number;
+  };
   match: FoodMatch | ({ kind: "unknown" } & UnknownHint) | { kind: "not_food" };
   unitPriceCents?: number | null;
 };
@@ -222,8 +229,14 @@ export type Missing =
   | { type: "items_missing"; count: number }
   | { type: "amount_missing"; cents: number };
 
-/** `store` is the parser that read it: rewe, aldi, ... */
-export type Receipt = { items: ReceiptItem[]; missing: Missing | null; store: string };
+/** `store` is the parser that read it: rewe, aldi, ... `captureId` is the photo's capture when
+ * receipt collection kept it, which takes the review once the receipt is added. */
+export type Receipt = {
+  items: ReceiptItem[];
+  missing: Missing | null;
+  store: string;
+  captureId: string | null;
+};
 
 /** A receipt that arrived by email and waits for someone to review it. */
 export type WaitingReceipt = { id: string; store: string; receivedAt: string; lines: number };

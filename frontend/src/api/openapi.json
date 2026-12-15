@@ -2921,6 +2921,89 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/receipts/captures/{capture_id}/review": {
+            "put": {
+                "summary": "Review",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptsCapturesCaptureIdReviewReview",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "capture_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReviewIn"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {}
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/receipts/waiting": {
             "get": {
                 "summary": "Waiting",
@@ -6243,6 +6326,17 @@
                     },
                     "store": {
                         "type": "string"
+                    },
+                    "capture_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -6481,6 +6575,135 @@
                     "type"
                 ],
                 "title": "RenameFood"
+            },
+            "ReviewIn": {
+                "properties": {
+                    "lines": {
+                        "items": {
+                            "$ref": "#/components/schemas/ReviewedLine"
+                        },
+                        "type": "array",
+                        "maxItems": 200
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "lines"
+                ],
+                "title": "ReviewIn"
+            },
+            "ReviewedLine": {
+                "properties": {
+                    "text": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 500
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "read_units": {
+                        "type": "integer"
+                    },
+                    "units": {
+                        "type": "integer"
+                    },
+                    "offered": {
+                        "type": "string",
+                        "enum": [
+                            "known",
+                            "suggested",
+                            "unknown",
+                            "not_food"
+                        ]
+                    },
+                    "offered_food_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "offered_variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 500
+                    },
+                    "outcome": {
+                        "type": "string",
+                        "enum": [
+                            "added",
+                            "unchecked",
+                            "not_food",
+                            "no_food"
+                        ]
+                    },
+                    "food_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "food_name": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 500
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 500
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "food_name",
+                    "name",
+                    "offered",
+                    "offered_food_id",
+                    "offered_variant",
+                    "outcome",
+                    "read_units",
+                    "text",
+                    "units",
+                    "variant"
+                ],
+                "title": "ReviewedLine"
             },
             "SaveRecipe": {
                 "properties": {
