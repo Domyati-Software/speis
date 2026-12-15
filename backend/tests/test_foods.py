@@ -69,6 +69,25 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
     }
 
 
+@pytest.mark.parametrize(
+    ("key", "opened_days"),
+    [
+        ("baby_jar", 1),
+        ("fruit_pouch", 1),
+        ("bottled_formula", 1),
+        ("baby_porridge", 2),
+        ("infant_formula", 21),
+    ],
+)
+async def test_opened_baby_food_keeps_only_as_long_as_its_pack_allows(
+    make_user: MakeUser, key: str, opened_days: int
+) -> None:
+    anna = await make_user("Anna")
+    food = next(food for food in (await catalog(anna))["foods"] if food["key"] == key)
+    assert food["category"] == "baby_food"
+    assert food["opened_days"] == opened_days
+
+
 async def test_custom_categories_are_reusable_and_scoped_to_the_household(
     make_user: MakeUser,
 ) -> None:
