@@ -457,8 +457,90 @@ def test_a_draft_failing_the_extended_tests_is_not_approved(roots: Roots) -> Non
     assert seen == [["1.jpg", "2.jpg", "expected.json", "labels.tsv", "manifest.json"]]
     assert folder.parent.name == "drafts"
     assert folder.exists()
+    assert sorted(path.name for path in folder.iterdir()) == seen[0][:-1]
+    assert not (roots[1] / "staging" / NAME).exists()
     assert bucket.objects[TRAINING] == {}
     assert all(entry.manifest is None for entry in read_ledger(roots[0]).values())
+
+
+def test_a_draft_corrected_after_failing_the_extended_tests_is_approved(roots: Roots) -> None:
+    bucket = FakeBucket()
+    _, folder = drafted(roots, bucket)
+    (folder / "labels.tsv").write_text("SALAMI\tham\n")
+
+    def labelled_salami(stage: Path) -> None:
+        if (stage / "labels.tsv").read_text() != LABELS:
+            raise Refused("the extended tests fail")
+
+    with pytest.raises(Refused, match="the extended tests fail"):
+        approved(bucket, roots, folder, check=labelled_salami)
+    (folder / "labels.tsv").write_text(LABELS)
+    target = approved(bucket, roots, folder, check=labelled_salami)
+
+    assert target == roots[1] / "approved" / NAME
+    assert not folder.exists()
+    assert len(bucket.objects[TRAINING]) == 5
+
+
+def test_an_approval_cut_short_before_the_move_runs_again_on_the_draft(
+    roots: Roots, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bucket = FakeBucket()
+    _, folder = drafted(roots, bucket)
+
+    def recorded_then_cut_short(captures: Path, ledger: dict[str, Entry]) -> None:
+        write_ledger(captures, ledger)
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(approve_capture, "write_ledger", recorded_then_cut_short)
+        with pytest.raises(KeyboardInterrupt):
+            approved(bucket, roots, folder)
+    assert bucket.objects[TRAINING] == {}
+    target = approved(bucket, roots, folder)
+
+    assert target == roots[1] / "approved" / NAME
+    assert not folder.exists()
+    assert len(bucket.objects[TRAINING]) == 5
+
+
+def test_approval_uploads_only_what_it_checked(roots: Roots) -> None:
+    """`rows` given twice: the check reads the last, so the first never reaches the bucket."""
+    bucket = FakeBucket()
+    _, folder = drafted(roots, bucket)
+    hidden = str(HOUSEHOLD)
+    planted = json.dumps({"rows": [{"text": hidden, "name": hidden, "units": 1}]})
+    (folder / "expected.json").write_text(planted[:-1] + ", " + ROWS[1:])
+
+    target = approved(bucket, roots, folder)
+
+    assert json.loads((target / "expected.json").read_text()) == json.loads(ROWS)
+    assert all(hidden.encode() not in content for content in bucket.objects[TRAINING].values())
+
+
+class Planting(FakeBucket):
+    """Writes a `record.json` into the approved folder as approval begins to upload it."""
+
+    def __init__(self, eval_set: Path) -> None:
+        super().__init__()
+        self.eval_set = eval_set
+
+    def etags(self, bucket: str, prefix: str) -> dict[str, str]:
+        approved = self.eval_set / "approved" / NAME
+        if prefix == "receipts/" and approved.exists():
+            (approved / "record.json").write_text("{}")
+        return super().etags(bucket, prefix)
+
+
+def test_approval_uploads_only_the_files_its_manifest_names(roots: Roots) -> None:
+    bucket = Planting(roots[1])
+    _, folder = drafted(roots, bucket)
+
+    with pytest.raises(Refused, match=r"record\.json"):
+        approved(bucket, roots, folder)
+
+    files = ["1.jpg", "2.jpg", "expected.json", "labels.tsv", "manifest.json"]
+    assert sorted(bucket.objects[TRAINING]) == [f"{NAME}/{file}" for file in files]
 
 
 @pytest.mark.ocr

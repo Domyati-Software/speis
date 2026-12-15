@@ -8,12 +8,17 @@ or `none`, or whose images are not the pages promotion wrote, as the ledger reco
 you masked by hand differs from what promotion wrote: name it with `--masked`. A dropped page is
 refused all the same.
 
-It then writes `manifest.json` with each file's sha256 and md5, runs the extended tests on this
-draft alone and refuses when they fail, records the manifest's sha256 in the ledger, moves the
-folder from `drafts/` to `approved/`, copies its files alone to `s3://<training bucket>/<folder>/`
-and verifies them with `check_receipt`: R2 sets the ETag of a single-part upload to its md5. It
-refuses a prefix that holds anything else, and a training bucket that holds any `receipts/` key,
-which only the receipts bucket has. Run it again on the approved folder after an upload cut short.
+It checks a private copy in `staging/`, never the draft itself: the images as they are, and
+`expected.json` and `labels.tsv` encoded again from what it checked, so a key given twice or
+anything else the check passed over stays behind. It writes the copy's `manifest.json` with each
+file's sha256 and md5, runs the extended tests on the copy alone and refuses when they fail, so
+you can correct the draft and run it again. It then records the manifest's sha256 in the ledger,
+moves the copy to `approved/`, deletes the draft, copies the files the manifest names and then
+the manifest to `s3://<training bucket>/<folder>/` and verifies them with `check_receipt`: R2
+sets the ETag of a single-part upload to its md5. It refuses a prefix that holds anything else,
+and a training bucket that holds any `receipts/` key, which only the receipts bucket has. Run it
+again on the approved folder after an upload cut short, or on the draft after an approval cut
+short before the move.
 
 It prints the folder and what it did, never a row or a label. The buckets are $R2_BUCKET and
 $R2_TRAINING_BUCKET, else `speis-belege-training`, which must differ. The aws CLI reaches them
@@ -22,6 +27,7 @@ with the R2_* values from .env through tools/r2.sh.
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -33,6 +39,7 @@ from scripts.captures import (
     AwsCli,
     Bucket,
     Refused,
+    Roots,
     buckets,
     captures_root,
     distinct,
@@ -48,6 +55,7 @@ from scripts.extended_receipt import (
     MANIFEST,
     check_receipt,
     checked_draft,
+    layout,
     manifest_of,
     md5,
     sha256,
@@ -76,16 +84,28 @@ def run_extended_tests(folder: Path) -> None:
         )
 
 
-def same_pages(files: list[Path], pages: list[str], masked: Set[int]) -> None:
+def same_pages(files: dict[str, bytes], pages: list[str], masked: Set[int]) -> None:
     """Refuses images that are not the pages promotion wrote, but for the `masked` ones."""
-    images = [path for path in files if path.suffix == ".jpg"]
+    images = [content for name, content in files.items() if name.endswith(".jpg")]
     if len(images) != len(pages):
         raise Refused(f"promotion wrote {len(pages)} pages, the draft has {len(images)}")
     if extra := sorted(masked - set(range(1, len(pages) + 1))):
         raise Refused(f"there is no page {extra} to mask")
     for number, (image, page) in enumerate(zip(images, pages, strict=True), 1):
-        if number not in masked and sha256(image.read_bytes()) != page:
+        if number not in masked and sha256(image) != page:
             raise Refused(f"page {number} is not the page promotion wrote: pass --masked {number}")
+
+
+def staged(checked: Roots, name: str, files: dict[str, bytes]) -> Path:
+    """A private copy of the checked draft in `staging/`, with its manifest. It replaces what
+    an approval cut short left there."""
+    stage = private_dir(checked.staging) / name
+    shutil.rmtree(stage, ignore_errors=True)
+    private_dir(stage)
+    for file, content in files.items():
+        write_private(stage / file, content)
+    write_private(stage / MANIFEST, manifest_of(layout(stage, approved=False)))
+    return stage
 
 
 def approve(
@@ -105,32 +125,40 @@ def approve(
     folder = folder.resolve()
     ledger = read_ledger(checked.captures)
     key, entry = entry_of(ledger, folder.name)
-    if folder.parent == checked.drafts:
-        files = checked_draft(folder)
-        same_pages(files, entry.pages, masked)
+    draft = checked.drafts / folder.name
+    if folder == draft:
         target = checked.approved / folder.name
         if target.exists():
             raise Refused(f"{target} exists already")
-        write_private(folder / MANIFEST, manifest_of(files))
-        check(folder)
-        ledger[key].manifest = check_receipt(folder)
+        files = checked_draft(folder)
+        same_pages(files, entry.pages, masked)
+        stage = staged(checked, folder.name, files)
+        try:
+            check(stage)
+            approved = check_receipt(stage)
+        except Refused:
+            shutil.rmtree(stage)
+            raise
+        ledger[key].manifest = approved.digest
         write_ledger(checked.captures, ledger)
-        folder = folder.rename(private_dir(checked.approved) / folder.name)
+        folder = stage.rename(private_dir(checked.approved) / folder.name)
     elif folder.parent == checked.approved:
-        if check_receipt(folder) != entry.manifest:
+        approved = check_receipt(folder)
+        if approved.digest != entry.manifest:
             raise Refused(f"{folder.name}/{MANIFEST} is not the manifest approval recorded")
     else:
         raise Refused(f"{folder} is no draft in {checked.drafts}, nor in {checked.approved}")
-    upload(bucket, training, folder)
+    shutil.rmtree(draft, ignore_errors=True)
+    upload(bucket, training, folder, approved.files)
     return folder
 
 
-def upload(bucket: Bucket, training: str, folder: Path) -> None:
-    """Copy the approved `folder` to the training bucket, the manifest last, and verify it."""
+def upload(bucket: Bucket, training: str, folder: Path, files: list[str]) -> None:
+    """Copy `files` of the approved `folder` to the training bucket, the manifest last, and
+    verify them."""
     if bucket.etags(training, "receipts/"):
         raise Refused(f"s3://{training} holds receipts/, so it is the receipts bucket")
-    files = sorted(folder.iterdir(), key=lambda path: path.name == MANIFEST)
-    want = {f"{folder.name}/{path.name}": path for path in files}
+    want = {f"{folder.name}/{name}": folder / name for name in files}
     have = bucket.etags(training, f"{folder.name}/")
     if other := sorted(k for k in have if k not in want or have[k] != md5(want[k].read_bytes())):
         raise Refused(f"s3://{training}/{folder.name}/ already holds other content: {other}")

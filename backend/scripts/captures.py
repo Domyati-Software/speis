@@ -58,6 +58,11 @@ class Roots(Struct, frozen=True):
     def approved(self) -> Path:
         return self.eval_set / "approved"
 
+    @property
+    def staging(self) -> Path:
+        """Where approval checks a private copy of a draft before it moves it to `approved`."""
+        return self.eval_set / "staging"
+
 
 def roots(captures: Path, eval_set: Path) -> Roots:
     """Refuses roots that lie in this checkout or hold it, that overlap, or a stage folder that a
@@ -69,7 +74,7 @@ def roots(captures: Path, eval_set: Path) -> Roots:
             raise Refused(f"{root} overlaps the checkout {REPO}")
     if eval_set.is_relative_to(captures) or captures.is_relative_to(eval_set):
         raise Refused(f"the extended set {eval_set} overlaps the captures {captures}")
-    for stage in STAGES:
+    for stage in (*STAGES, "staging"):
         if (eval_set / stage).resolve() != eval_set / stage:
             raise Refused(f"{eval_set / stage} is a link to {(eval_set / stage).resolve()}")
     return Roots(captures, eval_set)

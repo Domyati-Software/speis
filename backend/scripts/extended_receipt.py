@@ -97,11 +97,18 @@ def labels(folder: Path, rows: Expected) -> dict[str, str]:
     return found
 
 
-def checked_draft(folder: Path) -> list[Path]:
-    """The draft's files once its layout, rows and labels hold."""
+def checked_draft(folder: Path) -> dict[str, bytes]:
+    """The draft's files by name once its layout, rows and labels hold: the images as they are,
+    `expected.json` and `labels.tsv` encoded again from what was checked, so a key given twice or
+    anything else the check passed over stays behind."""
     files = layout(folder, approved=False)
-    labels(folder, expected_rows(folder))
-    return files
+    rows = expected_rows(folder)
+    found = labels(folder, rows)
+    images = {path.name: path.read_bytes() for path in files if _IMAGE.fullmatch(path.name)}
+    return images | {
+        "expected.json": msgspec.json.format(msgspec.json.encode(rows), indent=2) + b"\n",
+        "labels.tsv": "".join(f"{name}\t{label}\n" for name, label in found.items()).encode(),
+    }
 
 
 def md5(content: bytes) -> str:
@@ -120,10 +127,18 @@ def manifest_of(files: list[Path]) -> bytes:
     return msgspec.json.format(msgspec.json.encode(Manifest(entries))) + b"\n"
 
 
-def check_receipt(folder: Path, remote: tuple[Bucket, str] | None = None) -> str:
-    """The sha256 of the approved receipt's `manifest.json`, once its layout, rows and labels
-    hold, the manifest names exactly its files with their sha256 and md5, and, given a bucket,
-    the bucket's `<folder>/` holds exactly those files and the manifest, the same."""
+class Approved(Struct, frozen=True):
+    """An approved receipt that passed `check_receipt`: the sha256 of its `manifest.json`, and
+    the files to upload, those the manifest names and then the manifest."""
+
+    digest: str
+    files: list[str]
+
+
+def check_receipt(folder: Path, remote: tuple[Bucket, str] | None = None) -> Approved:
+    """The approved receipt, once its layout, rows and labels hold, the manifest names exactly
+    its files with their sha256 and md5, and, given a bucket, the bucket's `<folder>/` holds
+    exactly those files and the manifest, the same."""
     files = layout(folder, approved=True)
     labels(folder, expected_rows(folder))
     content = (folder / MANIFEST).read_bytes()
@@ -138,7 +153,7 @@ def check_receipt(folder: Path, remote: tuple[Bucket, str] | None = None) -> str
         bucket, training = remote
         if problems := remote_problems(bucket, training, folder.name, manifest, content):
             raise Refused(f"s3://{training}/{folder.name}/ " + ", ".join(problems))
-    return sha256(content)
+    return Approved(sha256(content), [*(file.name for file in manifest.files), MANIFEST])
 
 
 def remote_problems(
