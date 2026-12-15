@@ -30,10 +30,24 @@ PHOTO_TEXTS = [
     for receipt in TEXTS
     if (store := receipt.name.split("-", 1)[0]) != OTHER and store in PHOTO_PARSERS
 ]
-# The private extended set, photos laid out like the corpus, as `mise run captures:pull-eval`
-# copies it from the training bucket. CI never sets it.
-_EXTENDED = os.environ.get("SPEIS_EXTENDED_CORPUS")
-EXTENDED = sorted(path for path in Path(_EXTENDED).iterdir() if path.is_dir()) if _EXTENDED else []
+
+
+def extended(folder: str | None) -> list[Path]:
+    """The private extended set, photos laid out like the corpus, as `mise run captures:pull-eval`
+    copies it from the training bucket. CI never sets it."""
+    if not folder:
+        return []
+    if not Path(folder).is_dir():
+        pytest.exit(f"SPEIS_EXTENDED_CORPUS={folder} is no folder: run mise run captures:pull-eval")
+    return sorted(path for path in Path(folder).iterdir() if path.is_dir())
+
+
+EXTENDED = extended(os.environ.get("SPEIS_EXTENDED_CORPUS"))
+
+
+def test_a_missing_extended_set_stops_the_tests_with_its_reason(tmp_path: Path) -> None:
+    with pytest.raises(pytest.exit.Exception, match="captures:pull-eval"):
+        extended(str(tmp_path / "missing"))
 
 
 def receipt_id(receipt: Path) -> str:
