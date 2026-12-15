@@ -129,31 +129,38 @@ def read_capture(folder: Path, key: str) -> Capture:
     return capture
 
 
-class Entry(Struct, omit_defaults=True, forbid_unknown_fields=True):
-    """What became of one capture. `receipt` is the extended set's folder promotion wrote,
-    `sources` the md5 of each image it read, as the receipts bucket has it, `pages` the sha256
-    of each image it kept, `manifest` the sha256 of the `manifest.json` that approval wrote, and
-    `forgetting` says forget began to delete the capture. `distinct` holds the captures a person
-    found to be other purchases, though they read the same rows. `eval_set` is the extended set
-    promotion wrote to, so forget finds the draft there whatever SPEIS_EVAL says later."""
+class Promotion(Struct, forbid_unknown_fields=True):
+    """What promotion made of a capture: `receipt`, the extended set's folder it wrote,
+    `eval_set`, the extended set it wrote to, so forget finds the draft there whatever SPEIS_EVAL
+    says later, `pages`, the sha256 of each image it kept, and `manifest`, the sha256 of the
+    `manifest.json` that approval wrote."""
 
-    receipt: str | None = None
-    eval_set: str | None = None
-    sources: list[str] = []
-    pages: list[str] = []
+    receipt: str
+    eval_set: str
+    pages: list[str]
     manifest: str | None = None
+
+
+class Entry(Struct, omit_defaults=True, forbid_unknown_fields=True):
+    """What became of one capture. `forgetting` says forget began to delete it."""
+
+    promotion: Promotion | None = None
     forgetting: bool = False
-    distinct: list[str] = []
 
 
-type Ledger = dict[str, Entry]
+class Ledger(Struct, omit_defaults=True, forbid_unknown_fields=True):
+    """Each capture's entry by its key, and the pairs of captures a person found to be other
+    purchases, though they read the same rows."""
+
+    captures: dict[str, Entry] = {}
+    apart: list[tuple[str, str]] = []
 
 
 def read_ledger(captures: Path) -> Ledger:
-    """Each capture's entry by its key. The ledger stays beside the captures on this machine."""
+    """The ledger stays beside the captures on this machine."""
     path = captures / LEDGER
     if not path.exists():
-        return {}
+        return Ledger()
     return msgspec.json.decode(path.read_bytes(), type=Ledger)
 
 
@@ -161,11 +168,11 @@ def write_ledger(captures: Path, ledger: Ledger) -> None:
     write_private(captures / LEDGER, msgspec.json.format(msgspec.json.encode(ledger)) + b"\n")
 
 
-def entry_of(ledger: Ledger, receipt: str) -> tuple[str, Entry]:
-    """The capture that became `receipt`, and its entry."""
-    for key, entry in ledger.items():
-        if entry.receipt == receipt:
-            return key, entry
+def promotion_of(ledger: Ledger, receipt: str) -> Promotion:
+    """The promotion of the capture that became `receipt`."""
+    for entry in ledger.captures.values():
+        if entry.promotion is not None and entry.promotion.receipt == receipt:
+            return entry.promotion
     raise Refused(f"no capture in the ledger became {receipt}")
 
 

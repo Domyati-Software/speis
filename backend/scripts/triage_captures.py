@@ -190,11 +190,12 @@ def truths(captures: Path, eval_set: Path) -> dict[str, Truth]:
     """Each promoted capture's approved receipt, else its draft once that passes approval's
     checks, by the capture's key."""
     found = {}
-    for key, entry in read_ledger(captures).items():
-        if entry.receipt is None:
+    for key, entry in read_ledger(captures).captures.items():
+        if entry.promotion is None:
             continue
-        approved = eval_set / "approved" / entry.receipt
-        folder = approved if approved.is_dir() else eval_set / "drafts" / entry.receipt
+        name = entry.promotion.receipt
+        approved = eval_set / "approved" / name
+        folder = approved if approved.is_dir() else eval_set / "drafts" / name
         if not folder.is_dir():
             continue
         try:
@@ -203,7 +204,7 @@ def truths(captures: Path, eval_set: Path) -> dict[str, Truth]:
             else:
                 checked_draft(folder)
             rows = expected_rows(folder)
-            store = entry.receipt.split("-", 1)[0]
+            store = name.split("-", 1)[0]
             found[key] = Truth(store, rows, checked_labels(folder, rows, catalog=False))
         except Refused:
             continue
@@ -435,8 +436,7 @@ async def triage(
     pulled = await asyncio.to_thread(read_captures, live, ocr=ocr)
     dropped = grouped(pulled, lambda capture: capture.images)
     kept = [capture for capture in pulled if capture.name not in dropped]
-    ledger = read_ledger(folder)
-    apart = {frozenset((key, other)) for key, entry in ledger.items() for other in entry.distinct}
+    apart = {frozenset(pair) for pair in read_ledger(folder).apart}
     possible = grouped(kept, lambda capture: read_key(capture.capture, capture.today), apart)
     keys = {food.id: food.key for food in load_catalog().foods}
     eval_set = eval_set or eval_root()
@@ -489,9 +489,13 @@ async def triage(
 def receipt_labels(captures: Path, eval_set: Path) -> dict[str, dict[str, str]]:
     """The labels of each promoted capture's receipt, approved, else drafted, by row name."""
     found = {}
-    for key, entry in read_ledger(captures).items():
-        paths = [eval_set / stage / str(entry.receipt) / "labels.tsv" for stage in STAGES[::-1]]
-        if entry.receipt and (path := next((p for p in paths if p.exists()), None)):
+    for key, entry in read_ledger(captures).captures.items():
+        if entry.promotion is None:
+            continue
+        paths = [
+            eval_set / stage / entry.promotion.receipt / "labels.tsv" for stage in STAGES[::-1]
+        ]
+        if path := next((p for p in paths if p.exists()), None):
             lines = path.read_text().splitlines()
             found[key] = dict(line.split("\t", 1) for line in lines if "\t" in line)
     return found

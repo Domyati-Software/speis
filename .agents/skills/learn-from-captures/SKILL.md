@@ -155,7 +155,7 @@ while read -r key; do
 done < "$captures/group.txt"
 ```
 
-The store is a photo parser's store or a chain from `CHAINS`. The script needs `R2_BUCKET`, and refuses a capture whose images here are not exactly the ones the receipts bucket has for it, by count and md5: pull again. It redacts the images as collection does unless the capture was redacted already, and refuses a photo it cannot cut below the total. It writes `$eval_set/drafts/<store>-<random>/` in the corpus's layout: the images, `expected.json` with today's read (the model's if today reads nothing) and `labels.tsv` with the member's added foods, `?` for the rest. It records the md5 of each page it read and the sha256 of each page it wrote in the ledger, and prints the drafts. A promotion cut short resumes under the same name when you run it again.
+The store is a photo parser's store or a chain from `CHAINS`. The script needs `R2_BUCKET`, and refuses a capture whose images here are not exactly the ones the receipts bucket has for it, by count and md5: pull again. It redacts the images as collection does unless the capture was redacted already, and refuses a photo it cannot cut below the total. It writes `$eval_set/drafts/<store>-<random>/` in the corpus's layout: the images, `expected.json` with today's read (the model's if today reads nothing) and `labels.tsv` with the member's added foods, `?` for the rest. It records the sha256 of each page it wrote in the ledger, and prints the drafts. A promotion cut short resumes under the same name when you run it again.
 
 Check each draft before approval:
 

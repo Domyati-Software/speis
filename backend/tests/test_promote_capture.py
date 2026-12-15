@@ -19,7 +19,7 @@ from PIL import Image
 from scripts import approve_capture, promote_capture
 from scripts import captures as captures_module
 from scripts.approve_capture import approve, run_extended_tests
-from scripts.captures import REPO, Entry, Refused, read_ledger, write_ledger
+from scripts.captures import REPO, Entry, Ledger, Promotion, Refused, read_ledger, write_ledger
 from scripts.extended_receipt import layout, manifest_of, sha256
 from scripts.promote_capture import promote
 from tests.test_receipt_matching import CORPUS
@@ -95,7 +95,8 @@ def drafted(roots: Roots, bucket: FakeBucket, name: str = NAME) -> tuple[Path, P
     (captures / key / "1.jpg").write_bytes(b"jpeg")
     bucket.objects[RECEIPTS] |= {f"receipts/{key}/1.jpg": b"", f"receipts/{key}/record.json": b""}
     ledger = read_ledger(captures)
-    ledger[key] = Entry(receipt=name, pages=[sha256(page) for page in PAGES])
+    pages = [sha256(page) for page in PAGES]
+    ledger.captures[key] = Entry(Promotion(name, str(eval_set.resolve()), pages))
     write_ledger(captures, ledger)
     folder = eval_set / "drafts" / name
     folder.mkdir(parents=True)
@@ -162,13 +163,8 @@ def test_a_promoted_capture_is_a_redacted_draft_without_its_household(roots: Roo
     for file in target.iterdir():
         assert str(HOUSEHOLD).encode() not in file.read_bytes()
         assert name.split("/")[1].encode() not in file.read_bytes()
-    assert read_ledger(captures) == {
-        name: Entry(
-            receipt=target.name,
-            sources=[hashlib.md5(original.read_bytes()).hexdigest()],
-            pages=[sha256(image)],
-            eval_set=str(eval_set.resolve()),
-        )
+    assert read_ledger(captures).captures == {
+        name: Entry(Promotion(target.name, str(eval_set.resolve()), [sha256(image)]))
     }
     with pytest.raises(Refused, match=f"already promoted to {target.name}"):
         promoting(captures / name, "rewe", roots)
@@ -201,7 +197,7 @@ def test_a_capture_missing_an_image_is_refused(
         promoting(folder, "rewe", roots)
 
     assert not eval_set.exists()
-    assert read_ledger(captures) == {}
+    assert read_ledger(captures) == Ledger()
 
 
 @pytest.mark.usefixtures("unread")
@@ -226,7 +222,7 @@ def test_only_the_pages_the_receipts_bucket_has_are_promoted(
     with pytest.raises(Refused, match="s3://"):
         promoting(folder, "rewe", roots, bucket)
 
-    assert read_ledger(captures) == {}
+    assert read_ledger(captures) == Ledger()
     assert not eval_set.exists()
 
 
@@ -245,7 +241,9 @@ def test_a_promotion_cut_short_resumes_under_its_name(
         patch.setattr(promote_capture, "expected", interrupted)
         with pytest.raises(KeyboardInterrupt):
             promoting(folder, "rewe", roots)
-    [reserved] = [entry.receipt for entry in read_ledger(captures).values()]
+    [entry] = read_ledger(captures).captures.values()
+    assert entry.promotion
+    reserved = entry.promotion.receipt
     target = promoting(folder, "rewe", roots)
 
     assert target.name == reserved
@@ -353,8 +351,9 @@ def test_an_approved_draft_is_uploaded_and_verified(roots: Roots) -> None:
     assert sorted(bucket.objects[TRAINING]) == [
         f"{NAME}/{file}" for file in [*files, "manifest.json"]
     ]
-    entry = read_ledger(roots[0])[f"{key.parent.name}/{key.name}"]
-    assert entry.manifest == hashlib.sha256(manifest).hexdigest()
+    promotion = read_ledger(roots[0]).captures[f"{key.parent.name}/{key.name}"].promotion
+    assert promotion
+    assert promotion.manifest == hashlib.sha256(manifest).hexdigest()
 
 
 def rows_of(*names: str) -> str:
@@ -399,7 +398,8 @@ def test_an_unchecked_draft_is_not_approved(
 
     assert folder.exists()
     assert bucket.objects[TRAINING] == {}
-    assert all(entry.manifest is None for entry in read_ledger(roots[0]).values())
+    entries = read_ledger(roots[0]).captures.values()
+    assert all(entry.promotion and entry.promotion.manifest is None for entry in entries)
 
 
 def test_a_refusal_names_no_row_or_label(
@@ -461,7 +461,8 @@ def test_a_draft_failing_the_extended_tests_is_not_approved(roots: Roots) -> Non
     assert sorted(path.name for path in folder.iterdir()) == seen[0][:-1]
     assert not (roots[1] / "staging" / NAME).exists()
     assert bucket.objects[TRAINING] == {}
-    assert all(entry.manifest is None for entry in read_ledger(roots[0]).values())
+    entries = read_ledger(roots[0]).captures.values()
+    assert all(entry.promotion and entry.promotion.manifest is None for entry in entries)
 
 
 def test_a_draft_corrected_after_failing_the_extended_tests_is_approved(roots: Roots) -> None:
@@ -489,7 +490,7 @@ def test_an_approval_cut_short_before_the_move_runs_again_on_the_draft(
     bucket = FakeBucket()
     _, folder = drafted(roots, bucket)
 
-    def recorded_then_cut_short(captures: Path, ledger: dict[str, Entry]) -> None:
+    def recorded_then_cut_short(captures: Path, ledger: Ledger) -> None:
         write_ledger(captures, ledger)
         raise KeyboardInterrupt
 
@@ -684,8 +685,9 @@ def test_a_promotion_cut_short_and_redone_for_another_store_leaves_nothing(
     target = promoting(folder, "rewe", roots)
 
     assert [path.name for path in (eval_set / "drafts").iterdir()] == [target.name]
-    [entry] = read_ledger(captures).values()
-    assert entry.eval_set == str(eval_set.resolve())
+    [entry] = read_ledger(captures).captures.values()
+    assert entry.promotion
+    assert entry.promotion.eval_set == str(eval_set.resolve())
 
 
 @pytest.mark.usefixtures("unread")
@@ -708,6 +710,7 @@ def test_a_capture_is_promoted_again_only_where_it_was_promoted(
     with pytest.raises(Refused, match="set SPEIS_EVAL"):
         promoting(folder, "rewe", (captures, tmp_path / "elsewhere"))
 
-    [entry] = read_ledger(captures).values()
-    assert entry.eval_set == str(eval_set.resolve())
+    [entry] = read_ledger(captures).captures.values()
+    assert entry.promotion
+    assert entry.promotion.eval_set == str(eval_set.resolve())
     assert not (tmp_path / "elsewhere" / "drafts").exists()

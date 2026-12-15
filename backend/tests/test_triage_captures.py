@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 import msgspec
 import pytest
 
-from scripts.captures import CHAINS, Entry, chain_of, write_ledger
+from scripts.captures import CHAINS, Entry, Ledger, Promotion, chain_of, write_ledger
 from scripts.forget_capture import tell_apart
 from scripts.triage_captures import (
     Finding,
@@ -373,7 +373,7 @@ def promoted_with(captures: Path, name: str, labels: str) -> Path:
     draft = eval_set / "drafts" / "rewe-0123456789ab"
     draft.mkdir(parents=True)
     (draft / "labels.tsv").write_text(labels)
-    write_ledger(captures, {name: Entry(receipt=draft.name)})
+    write_ledger(captures, Ledger({name: Entry(Promotion(draft.name, str(eval_set), []))}))
     return eval_set
 
 
@@ -413,7 +413,7 @@ def checked_draft_of(captures: Path, key: str, change: Callable[[Path], object])
     names = dict.fromkeys(row.name for row in rows("rewe-ebon"))
     (draft / "labels.tsv").write_text("".join(f"{name}\t{public[name]}\n" for name in names))
     change(draft)
-    write_ledger(captures, {key: Entry(receipt=draft.name)})
+    write_ledger(captures, Ledger({key: Entry(Promotion(draft.name, str(eval_set), []))}))
     return eval_set
 
 

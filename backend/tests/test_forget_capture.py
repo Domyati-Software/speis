@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 
 from scripts import forget_capture
-from scripts.captures import Refused, read_ledger, write_ledger
+from scripts.captures import Ledger, Refused, read_ledger, write_ledger
 from scripts.extended_receipt import manifest_of
 from scripts.forget_capture import forget
 from tests.test_promote_capture import (
@@ -89,7 +89,7 @@ def test_a_promoted_capture_goes_once_the_training_bucket_matches_its_manifest(
     assert bucket.objects[RECEIPTS] == {}
     assert len(bucket.objects[TRAINING]) == 5
     assert not folder.exists()
-    assert read_ledger(roots[0]) == {}
+    assert read_ledger(roots[0]) == Ledger()
     assert (roots[1] / "approved" / NAME).exists()
     assert (
         capsys.readouterr().out
@@ -158,7 +158,7 @@ def test_an_unpromoted_capture_stays_unless_it_is_unlearnable(
 ) -> None:
     bucket = FakeBucket()
     folder, _ = drafted(roots, bucket)
-    write_ledger(roots[0], {})
+    write_ledger(roots[0], Ledger())
 
     assert not run(bucket, roots, folder, yes=True)
     assert folder.exists()
@@ -203,14 +203,14 @@ def test_a_capture_gone_from_this_machine_counts_as_deleted_once_marked_and_empt
 
     assert not run(bucket, roots, folder, yes=True)
     ledger = read_ledger(roots[0])
-    ledger[key_of(folder)].forgetting = True
+    ledger.captures[key_of(folder)].forgetting = True
     write_ledger(roots[0], ledger)
     assert not run(bucket, roots, folder, yes=True)
     assert not run(bucket, roots, folder, receipts=None)
 
     bucket.objects[RECEIPTS].clear()
     assert run(bucket, roots, folder, yes=True)
-    assert read_ledger(roots[0]) == {}
+    assert read_ledger(roots[0]) == Ledger()
 
 
 def test_a_run_cut_short_after_the_bucket_completes(
@@ -227,12 +227,13 @@ def test_a_run_cut_short_after_the_bucket_completes(
         patch.setattr(forget_capture.shutil, "rmtree", denied)
         assert not run(bucket, roots, folder, yes=True)
     assert bucket.objects[RECEIPTS] == {}
-    assert read_ledger(roots[0])[key_of(folder)].forgetting
-    assert read_ledger(roots[0])[key_of(folder)].receipt == ledger[key_of(folder)].receipt
+    assert read_ledger(roots[0]).captures[key_of(folder)].forgetting
+    promotion = ledger.captures[key_of(folder)].promotion
+    assert read_ledger(roots[0]).captures[key_of(folder)].promotion == promotion
 
     assert run(bucket, roots, folder, yes=True)
     assert not folder.exists()
-    assert read_ledger(roots[0]) == {}
+    assert read_ledger(roots[0]) == Ledger()
 
 
 def test_swapped_buckets_delete_nothing(roots: Roots) -> None:
@@ -361,7 +362,7 @@ def test_a_duplicate_needs_the_kept_captures_own_images(roots: Roots) -> None:
 def test_a_capture_the_bucket_no_longer_has_goes_from_this_machine_alone(roots: Roots) -> None:
     bucket = FakeBucket()
     folder, _ = drafted(roots, bucket)
-    write_ledger(roots[0], {})
+    write_ledger(roots[0], Ledger())
     incomplete = roots[0] / str(HOUSEHOLD) / str(uuid4())
     incomplete.mkdir()
     (incomplete / "1.jpg").write_bytes(b"jpeg")
@@ -388,7 +389,7 @@ def test_an_unlearnable_promoted_capture_takes_its_draft_along(roots: Roots) -> 
 
     assert not draft.exists()
     assert target.exists()
-    assert read_ledger(roots[0]) == {}
+    assert read_ledger(roots[0]) == Ledger()
 
 
 def test_forgotten_captures_leave_the_details(roots: Roots) -> None:
@@ -432,7 +433,7 @@ def test_a_dry_run_after_a_run_cut_short_changes_nothing(
 
     assert run(bucket, roots, folder, yes=True)
     assert not draft.exists()
-    assert read_ledger(roots[0]) == {}
+    assert read_ledger(roots[0]) == Ledger()
 
 
 def test_a_duplicate_cut_short_while_deleting_goes_on_the_next_run(
@@ -465,9 +466,6 @@ def test_a_draft_is_looked_for_where_it_was_promoted(roots: Roots, tmp_path: Pat
     draft behind unseen."""
     bucket = FakeBucket()
     folder, draft = drafted(roots, bucket)
-    ledger = read_ledger(roots[0])
-    ledger[key_of(folder)].eval_set = str(roots[1].resolve())
-    write_ledger(roots[0], ledger)
 
     assert not run(
         bucket, (roots[0], tmp_path / "elsewhere"), folder, unlearnable="blurry", yes=True

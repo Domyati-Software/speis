@@ -11,10 +11,10 @@ food the member added for each row, `?` where there is none. Both are drafts: ch
 label against the photo, and every image for personal data, then approve the folder with
 `scripts.approve_capture`, which uploads it.
 
-Nothing in the folder names the household or the capture. Which capture became which folder, the
-md5 of each image promotion read and the sha256 of each image it wrote go into `ledger.json`
-beside the captures, which stays on this machine, so approval can refuse a draft that lost a page
-and `scripts.forget_capture` can delete the capture once its folder is in the training bucket.
+Nothing in the folder names the household or the capture. Which capture became which folder and
+the sha256 of each image promotion wrote go into `ledger.json` beside the captures, which stays
+on this machine, so approval can refuse a draft that lost a page and `scripts.forget_capture` can
+delete the capture once its folder is in the training bucket.
 The entry is written before the folder, so a promotion cut short resumes under the same name.
 Every folder and file it writes is readable only by this user.
 """
@@ -34,6 +34,7 @@ from scripts.captures import (
     AwsCli,
     Bucket,
     Entry,
+    Promotion,
     Refused,
     buckets,
     capture_key,
@@ -48,7 +49,7 @@ from scripts.captures import (
     write_ledger,
     write_private,
 )
-from scripts.extended_receipt import md5, sha256
+from scripts.extended_receipt import sha256
 from speis.foods.catalog import load_catalog
 from speis.receipts.collect import Capture, Review
 from speis.receipts.lines import NotAReceipt, ParsedReceipt
@@ -114,17 +115,16 @@ def promote(
     key = capture_key(folder, checked.captures)
     capture = read_capture(folder, key)
     ledger = read_ledger(checked.captures)
-    entry = ledger.get(key, Entry())
-    if entry.eval_set is not None and Path(entry.eval_set) != checked.eval_set:
-        raise Refused(f"promoted to {entry.eval_set} before, so set SPEIS_EVAL to it")
-    name = entry.receipt
+    entry = ledger.captures.get(key, Entry())
+    if entry.promotion and Path(entry.promotion.eval_set) != checked.eval_set:
+        raise Refused(f"promoted to {entry.promotion.eval_set} before, so set SPEIS_EVAL to it")
+    name = entry.promotion.receipt if entry.promotion else None
     if name and any((checked.eval_set / stage / name).exists() for stage in STAGES):
         raise Refused(f"already promoted to {name}")
     review = None
     if (folder / "review.json").exists():
         review = msgspec.json.decode((folder / "review.json").read_bytes(), type=Review)
-    sources = pulled_pages(folder, key, capture, bucket, receipts)
-    images = redacted(capture, sources)
+    images = redacted(capture, pulled_pages(folder, key, capture, bucket, receipts))
     parsed = draft_rows(capture, images)
     if name is not None and not name.startswith(f"{store}-"):
         # A promotion cut short under another store leaves its partial folder behind.
@@ -132,13 +132,9 @@ def promote(
         name = None
     if name is None:
         name = new_name(store, checked.eval_set)
-    ledger[key] = msgspec.structs.replace(
-        ledger.get(key, Entry()),
-        receipt=name,
-        eval_set=str(checked.eval_set),
-        sources=[md5(source) for source in sources],
-        pages=[sha256(image) for image in images],
-    )
+    pages = [sha256(image) for image in images]
+    promotion = Promotion(name, str(checked.eval_set), pages)
+    ledger.captures[key] = msgspec.structs.replace(entry, promotion=promotion)
     write_ledger(checked.captures, ledger)
     drafts = private_dir(checked.drafts)
     partial = drafts / f".{name}.partial"

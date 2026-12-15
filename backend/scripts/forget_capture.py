@@ -48,6 +48,7 @@ from scripts.captures import (
     Bucket,
     Entry,
     Ledger,
+    Promotion,
     Refused,
     Roots,
     buckets,
@@ -65,18 +66,20 @@ from scripts.captures import (
 from scripts.extended_receipt import check_receipt
 
 
-def promoted_problem(entry: Entry, checked: Roots, bucket: Bucket, training: str) -> str | None:
+def promoted_problem(
+    promotion: Promotion, checked: Roots, bucket: Bucket, training: str
+) -> str | None:
     """Why the training bucket does not hold the capture's approved receipt, None when it does."""
-    if entry.manifest is None or entry.receipt is None:
+    if promotion.manifest is None:
         return "promoted but not approved"
     try:
         approved = check_receipt(
-            checked.approved / entry.receipt, (bucket, training), catalog=False
+            checked.approved / promotion.receipt, (bucket, training), catalog=False
         )
     except (Refused, FileNotFoundError) as refused:
         return str(refused)
-    if approved.digest != entry.manifest:
-        return f"{entry.receipt}/manifest.json is not the one approval recorded"
+    if approved.digest != promotion.manifest:
+        return f"{promotion.receipt}/manifest.json is not the one approval recorded"
     return None
 
 
@@ -137,10 +140,10 @@ def forget(
     forgotten = []
     for key, folder in keys.items():
         ledger = read_ledger(checked.captures)
-        entry = ledger.get(key, Entry())
+        entry = ledger.captures.get(key, Entry())
         prefix = f"receipts/{key}/"
-        if entry.eval_set is not None and Path(entry.eval_set) != checked.eval_set:
-            print(f"{key}: kept: promoted to {entry.eval_set}, so set SPEIS_EVAL to it")
+        if entry.promotion and Path(entry.promotion.eval_set) != checked.eval_set:
+            print(f"{key}: kept: promoted to {entry.promotion.eval_set}, so set SPEIS_EVAL to it")
             ok = False
             continue
         if not folder.exists():
@@ -150,7 +153,7 @@ def forget(
             elif not yes:
                 print(f"{key}: deleted already, would delete what is left of it here")
             elif removed(key, leftovers(checked, entry)):
-                del ledger[key]
+                del ledger.captures[key]
                 write_ledger(checked.captures, ledger)
                 print(f"{key}: deleted already, and what was left of it here")
                 forgotten.append(key)
@@ -163,8 +166,8 @@ def forget(
             why, problem = "duplicate", same
         elif unlearnable is not None:
             why, problem = "unlearnable", None
-        elif entry.receipt is not None:
-            why, problem = "promoted", promoted_problem(entry, checked, bucket, training)
+        elif entry.promotion is not None:
+            why, problem = "promoted", promoted_problem(entry.promotion, checked, bucket, training)
         elif local_only:
             why, problem = "gone from the receipts bucket", None
         else:
@@ -211,14 +214,14 @@ def remove(
 ) -> bool:
     """Mark the capture in the ledger, delete it and what is left of its receipt here, then its
     entry. False, with the mark kept, when this machine keeps a copy."""
-    entry = ledger.setdefault(key, Entry())
+    entry = ledger.captures.setdefault(key, Entry())
     entry.forgetting = True
     write_ledger(checked.captures, ledger)
     if not local_only:
         bucket.remove(receipts, f"receipts/{key}/")
     if not removed(key, [folder, *leftovers(checked, entry)]):
         return False
-    del ledger[key]
+    del ledger.captures[key]
     write_ledger(checked.captures, ledger)
     return True
 
@@ -226,9 +229,9 @@ def remove(
 def leftovers(checked: Roots, entry: Entry) -> list[Path]:
     """The capture's draft, a promotion cut short and approval's copy, never its approved
     receipt."""
-    if entry.receipt is None:
+    if entry.promotion is None:
         return []
-    name = entry.receipt
+    name = entry.promotion.receipt
     return [checked.drafts / name, checked.drafts / f".{name}.partial", checked.staging / name]
 
 
@@ -265,10 +268,9 @@ def tell_apart(pair: list[Path], *, captures: Path, eval_set: Path) -> list[str]
     if keys[0] == keys[1]:
         raise Refused("--distinct needs two captures")
     ledger = read_ledger(checked.captures)
-    for key, other in (keys, keys[::-1]):
-        entry = ledger.setdefault(key, Entry())
-        if other not in entry.distinct:
-            entry.distinct.append(other)
+    low, high = sorted(keys)
+    if (low, high) not in ledger.apart:
+        ledger.apart.append((low, high))
     write_ledger(checked.captures, ledger)
     return keys
 

@@ -43,9 +43,9 @@ from scripts.captures import (
     buckets,
     captures_root,
     distinct,
-    entry_of,
     eval_root,
     private_dir,
+    promotion_of,
     read_ledger,
     roots,
     write_ledger,
@@ -124,14 +124,14 @@ def approve(
     checked = roots(captures, eval_set)
     folder = folder.resolve()
     ledger = read_ledger(checked.captures)
-    key, entry = entry_of(ledger, folder.name)
+    promotion = promotion_of(ledger, folder.name)
     draft = checked.drafts / folder.name
     if folder == draft:
         target = checked.approved / folder.name
         if target.exists():
             raise Refused(f"{target} exists already")
         files = checked_draft(folder)
-        same_pages(files, entry.pages, masked)
+        same_pages(files, promotion.pages, masked)
         stage = staged(checked, folder.name, files)
         try:
             check(stage)
@@ -139,12 +139,12 @@ def approve(
         except Refused:
             shutil.rmtree(stage)
             raise
-        ledger[key].manifest = approved.digest
+        promotion.manifest = approved.digest
         write_ledger(checked.captures, ledger)
         folder = stage.rename(private_dir(checked.approved) / folder.name)
     elif folder.parent == checked.approved:
         approved = check_receipt(folder)
-        if approved.digest != entry.manifest:
+        if approved.digest != promotion.manifest:
             raise Refused(f"{folder.name}/{MANIFEST} is not the manifest approval recorded")
     else:
         raise Refused(f"{folder} is no draft in {checked.drafts}, nor in {checked.approved}")
