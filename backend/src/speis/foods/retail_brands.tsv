@@ -1750,10 +1750,8 @@ Mark Brandenburg	multi_food
 Marka Hellas	multi_food		
 Markgräfler	multi_food		
 Markt frisch	multi_food		
-Markt Tag	multi_food		
 Marktliebe	multi_food		
 Marktliebe Regional	multi_food		
-Markttag	multi_food		
 Markus Molitor	multi_food		
 Marlboro	multi_food		
 Marner Feinkost	multi_food		
@@ -3889,6 +3887,8 @@ Küstengold	store_brand
 Landjunker	store_brand		
 Landliebe	store_brand		
 Lidl	store_brand		
+Markt Tag	store_brand		
+Markttag	store_brand		
 Metzgerfrisch	store_brand		
 Milbona	store_brand		
 Milsani	store_brand		
