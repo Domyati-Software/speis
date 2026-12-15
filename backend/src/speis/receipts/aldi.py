@@ -36,6 +36,13 @@ _COUNT = re.compile(r"(?P<count>\d+)\s+Artikel\b.*")
 _KEY = re.compile(r"ALDI (?P<number>\d{6})")
 
 
+def article_key(printed: str) -> str:
+    """Use the article number even when a model includes the name after it."""
+    if item := _ITEM.fullmatch(printed):
+        return f"ALDI {item['number']}"
+    return receipt_text(printed)
+
+
 def readable_name(text: str, name: str | None) -> str | None:
     """What a person can call the receipt line keyed `text`: its printed `name`, else the key,
     which other stores print. An Aldi key is an article number, and so is the name of a line
@@ -92,7 +99,7 @@ def parse_aldi(text: str) -> ParsedReceipt:
         name = receipt_text(item["name"] or item["number"])
         amount = _AMOUNT.search(item["rest"] or "")
         if bought(name, amount[0] if amount else ""):
-            items.append(ReceiptLine(f"ALDI {item['number']}", name, 1))
+            items.append(ReceiptLine(article_key(item["number"]), name, 1))
     count = next((int(m["count"]) for m in map(_COUNT.fullmatch, text.splitlines()) if m), read)
     return ParsedReceipt(
         items,

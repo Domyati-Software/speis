@@ -134,10 +134,16 @@ def _line(name: str) -> ReceiptLine:
     return ReceiptLine(name, name, 1)
 
 
-def _print_line(name: str) -> ReceiptLine:
+def counter_category(name: str) -> str | None:
     """A counter subtotal has no key because the products can change on each visit."""
     if category := _CATEGORY.fullmatch(name):
-        return ReceiptLine(None, category["category"], 1)
+        return category["category"]
+    return None
+
+
+def _print_line(name: str) -> ReceiptLine:
+    if category := counter_category(name):
+        return ReceiptLine(None, category, 1)
     return _line(name)
 
 

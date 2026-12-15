@@ -5,8 +5,13 @@ from typing import Any
 
 from msgspec import Struct
 
+from speis.foods.till import billa_product_name
+from speis.receipts.aldi import article_key
+from speis.receipts.edeka import counter_category
 from speis.receipts.lines import ReceiptLine, merged, receipt_text, units
 from speis.receipts.stores import OTHER, PHOTO_PARSERS, StoreReceipt
+from speis.stock.apply import MAX_UNIT_PRICE_CENTS
+from speis.stock.commands import RECEIPT_TEXT_LENGTH
 
 IMAGES = "This is a supermarket receipt, as a photo or as screenshots of a store app in order."
 PDF = "This is a supermarket receipt as a PDF, such as a store's eBon."
@@ -67,10 +72,23 @@ type Sent = list[bytes] | str | Pdf
 
 def answered_receipt(answer: Answer) -> StoreReceipt:
     """The receipt a model's answer describes, keyed and merged as the parsers do."""
-    lines = [
-        ReceiptLine(receipt_text(line.name), line.name, units(line.units), line.unit_price_cents)
-        for line in answer.lines
-        if receipt_text(line.name)
-    ]
     store = answer.store if answer.store in PHOTO_PARSERS else OTHER
+    lines = []
+    for line in answer.lines:
+        name = line.name.strip()
+        key: str | None = receipt_text(name)
+        if not key:
+            continue
+        if store == "aldi":
+            key = article_key(name)
+        elif store == "edeka" and (category := counter_category(key)):
+            key, name = None, category
+        elif store == "billa":
+            name = billa_product_name(key)
+        price = line.unit_price_cents
+        if price is not None and not 1 <= price <= MAX_UNIT_PRICE_CENTS:
+            price = None
+        lines.append(
+            ReceiptLine(key, name[:RECEIPT_TEXT_LENGTH].rstrip(), units(line.units), price)
+        )
     return StoreReceipt(merged(lines), store=store)
