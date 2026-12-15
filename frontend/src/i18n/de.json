@@ -401,7 +401,8 @@
         "rewe": "Schalte in der REWE-App den eBon ein. REWE schickt dir dann jeden Kassenbon per Mail, und du leitest die Mail hierher weiter.",
         "nahkauf": "Nahkauf schickt den eBon über die REWE-App. Schalte ihn dort ein, und leite die Mail hierher weiter.",
         "edeka": "Schalte in der EDEKA-App den digitalen Kassenbon per Mail ein, und leite die Mail mit dem eBon hierher weiter.",
-        "wolt": "Wolt schickt nach jeder Bestellung bei Wolt Market einen Beleg als PDF per Mail. Leite die Mail hierher weiter. Bestellungen bei Restaurants werden übersprungen."
+        "wolt": "Wolt schickt nach jeder Bestellung bei Wolt Market einen Beleg als PDF per Mail. Leite die Mail hierher weiter. Bestellungen bei Restaurants werden übersprungen.",
+        "flink": "Flink schickt nach jeder Bestellung eine Rechnung als PDF per Mail. Leite die Mail hierher weiter."
       },
       "mailboxes": {
         "title": "Deine anderen Postfächer",
@@ -896,7 +897,7 @@
           "b1Title": "eBon-PDF einlesen",
           "b1Body": "Aus der REWE-, Kaufland- oder EDEKA-App speichern und den ganzen Einkauf auf einmal übernehmen.",
           "b2Title": "Automatisch per E-Mail",
-          "b2Body": "Einmal unter Haushalt einrichten. Jeder neue eBon von REWE, EDEKA oder Wolt landet von selbst in Speis.",
+          "b2Body": "Einmal unter Haushalt einrichten. Jeder neue eBon von REWE, EDEKA, Wolt oder Flink landet von selbst in Speis.",
           "tip": "Speis nimmt nur Mails von deinen eigenen Adressen an. Sonst kann niemand deine Liste füllen."
         },
         "scan": {

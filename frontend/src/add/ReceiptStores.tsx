@@ -12,6 +12,7 @@ export const STORES = [
   { key: "billa", name: "BILLA", pdf: true, photo: true, byEmail: false },
   { key: "spar", name: "SPAR", pdf: false, photo: true, byEmail: false },
   { key: "wolt", name: "Wolt Market", pdf: true, photo: false, byEmail: true },
+  { key: "flink", name: "Flink", pdf: true, photo: false, byEmail: true },
 ] as const;
 
 export type Store = (typeof STORES)[number];

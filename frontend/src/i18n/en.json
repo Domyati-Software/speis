@@ -401,7 +401,8 @@
         "rewe": "Turn on the eBon in the REWE app. REWE then mails each receipt to you, and you forward that mail here.",
         "nahkauf": "Nahkauf mails its eBon through the REWE app. Turn on the eBon there, and forward the mail here.",
         "edeka": "Turn on the digital receipt by mail in the EDEKA app, and forward the mail with the eBon here.",
-        "wolt": "Wolt mails a receipt PDF after each Wolt Market order. Forward that mail here. Restaurant orders are skipped."
+        "wolt": "Wolt mails a receipt PDF after each Wolt Market order. Forward that mail here. Restaurant orders are skipped.",
+        "flink": "Flink mails an invoice PDF after each order. Forward that mail here."
       },
       "mailboxes": {
         "title": "Your other mailboxes",
@@ -896,7 +897,7 @@
           "b1Title": "Drop in an eBon PDF",
           "b1Body": "Save the eBon from your REWE, Kaufland, or EDEKA app and import the whole shop at once.",
           "b2Title": "Auto-forward by email",
-          "b2Body": "Set it up once under Household. Every future eBon from REWE, EDEKA, or Wolt lands in Speis automatically.",
+          "b2Body": "Set it up once under Household. Every future eBon from REWE, EDEKA, Wolt, or Flink lands in Speis automatically.",
           "tip": "Speis only accepts mail from your own addresses. Nobody else can touch your list."
         },
         "scan": {

@@ -67,7 +67,7 @@ test("the add screen names the stores whose receipts it reads", async ({ page })
   await openAdd(page);
 
   const stores = page.getByRole("list", { name: "Kassenbons von" });
-  for (const store of ["Kaufland", "REWE", "Nahkauf", "EDEKA", "BILLA", "Wolt Market"]) {
+  for (const store of ["Kaufland", "REWE", "Nahkauf", "EDEKA", "BILLA", "Wolt Market", "Flink"]) {
     await expect(stores.getByRole("img", { name: store })).toBeVisible();
   }
   await expect(page.getByLabel("eBon einlesen (PDF)")).toHaveAccessibleDescription(
@@ -109,7 +109,7 @@ test("a receipt from another store names the stores it reads", async ({ page }) 
 
   await expect(
     page.getByText(
-      "Speis findet in diesem PDF keine Artikel, die die Summe ergeben. Jeden eBon liest es von Kaufland, REWE, Nahkauf, EDEKA, BILLA und Wolt Market.",
+      "Speis findet in diesem PDF keine Artikel, die die Summe ergeben. Jeden eBon liest es von Kaufland, REWE, Nahkauf, EDEKA, BILLA, Wolt Market und Flink.",
     ),
   ).toBeVisible();
 });
