@@ -29,12 +29,12 @@ import msgspec
 
 from scripts.add_receipt import expected
 from scripts.captures import (
-    STAGES,
     AwsCli,
     Bucket,
     Entry,
     Promotion,
     Refused,
+    Roots,
     buckets,
     capture_key,
     captures_root,
@@ -99,11 +99,11 @@ def draft_labels(parsed: ParsedReceipt, review: Review | None) -> str:
     return "".join(f"{name}\t{kept.get(name, '?')}\n" for name in names)
 
 
-def new_name(store: str, eval_set: Path) -> str:
+def new_name(store: str, checked: Roots) -> str:
     """`<store>-` and 48 random bits, used by no folder of the extended set."""
     while True:
         name = f"{store}-{secrets.token_hex(6)}"
-        if not any((eval_set / stage / name).exists() for stage in STAGES):
+        if not checked.receipt(name).taken():
             return name
 
 
@@ -121,30 +121,29 @@ def promote(
     if entry.promotion and Path(entry.promotion.eval_set) != checked.eval_set:
         raise Refused(f"promoted to {entry.promotion.eval_set} before, so set SPEIS_EVAL to it")
     name = entry.promotion.receipt if entry.promotion else None
-    if name and any((checked.eval_set / stage / name).exists() for stage in STAGES):
+    if name and checked.receipt(name).taken():
         raise Refused(f"already promoted to {name}")
     review = read_review(folder)
     images = redacted(capture, pulled_pages(folder, key, capture, bucket, receipts))
     parsed = draft_rows(capture, images)
     if name is not None and not name.startswith(f"{store}-"):
         # A promotion cut short under another store leaves its partial folder behind.
-        shutil.rmtree(checked.drafts / f".{name}.partial", ignore_errors=True)
+        shutil.rmtree(checked.receipt(name).partial, ignore_errors=True)
         name = None
     if name is None:
-        name = new_name(store, checked.eval_set)
+        name = new_name(store, checked)
     pages = [sha256(image) for image in images]
     promotion = Promotion(name, str(checked.eval_set), pages)
     ledger.captures[key] = msgspec.structs.replace(entry, promotion=promotion)
     write_ledger(checked.captures, ledger)
-    drafts = private_dir(checked.drafts)
-    partial = drafts / f".{name}.partial"
-    shutil.rmtree(partial, ignore_errors=True)
-    private_dir(partial)
+    receipt = checked.receipt(name)
+    private_dir(checked.drafts)
+    shutil.rmtree(receipt.partial, ignore_errors=True)
+    private_dir(receipt.partial)
     files = receipt_files(images, expected(parsed).encode(), draft_labels(parsed, review).encode())
     for file, content in files.items():
-        write_private(partial / file, content)
-    partial.rename(drafts / name)
-    return drafts / name
+        write_private(receipt.partial / file, content)
+    return receipt.partial.rename(receipt.draft)
 
 
 def main() -> None:

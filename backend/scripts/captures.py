@@ -25,7 +25,6 @@ REPO = Path(__file__).resolve().parents[2]
 R2 = REPO / "tools" / "r2.sh"
 _SHARE = Path.home() / ".local" / "share" / "speis"
 LEDGER = "ledger.json"
-STAGES = ("drafts", "approved")
 
 
 class Refused(Exception):
@@ -42,8 +41,27 @@ def eval_root() -> Path:
     return Path(os.environ.get("SPEIS_EVAL") or _SHARE / "eval")
 
 
+class Receipt(Struct, frozen=True):
+    """Where a receipt of the extended set can be: the `partial` folder promotion writes, the
+    `draft` it becomes, the `staging` copy approval checks and the `approved` folder."""
+
+    partial: Path
+    draft: Path
+    staging: Path
+    approved: Path
+
+    def taken(self) -> bool:
+        """Promotion finished it, so its name is used."""
+        return self.draft.exists() or self.approved.exists()
+
+    def leftovers(self) -> list[Path]:
+        """All of it but the approved folder, which never goes."""
+        return [self.draft, self.partial, self.staging]
+
+
 class Roots(Struct, frozen=True):
-    """The real paths of the captures and the extended set, checked by `roots`."""
+    """The captures and the extended set. Every script that writes takes them from `roots`,
+    which checks them."""
 
     captures: Path
     eval_set: Path
@@ -61,6 +79,14 @@ class Roots(Struct, frozen=True):
         """Where approval checks a private copy of a draft before it moves it to `approved`."""
         return self.eval_set / "staging"
 
+    def receipt(self, name: str) -> Receipt:
+        return Receipt(
+            self.drafts / f".{name}.partial",
+            self.drafts / name,
+            self.staging / name,
+            self.approved / name,
+        )
+
 
 def roots(captures: Path, eval_set: Path) -> Roots:
     """Refuses roots that lie in this checkout or hold it, that overlap, or a stage folder that a
@@ -72,10 +98,11 @@ def roots(captures: Path, eval_set: Path) -> Roots:
             raise Refused(f"{root} overlaps the checkout {REPO}")
     if eval_set.is_relative_to(captures) or captures.is_relative_to(eval_set):
         raise Refused(f"the extended set {eval_set} overlaps the captures {captures}")
-    for stage in (*STAGES, "staging"):
-        if (eval_set / stage).resolve() != eval_set / stage:
-            raise Refused(f"{eval_set / stage} is a link to {(eval_set / stage).resolve()}")
-    return Roots(captures, eval_set)
+    checked = Roots(captures, eval_set)
+    for stage in (checked.drafts, checked.approved, checked.staging):
+        if stage.resolve() != stage:
+            raise Refused(f"{stage} is a link to {stage.resolve()}")
+    return checked
 
 
 def private_dir(path: Path) -> Path:

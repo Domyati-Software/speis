@@ -64,6 +64,7 @@ from scripts.captures import (
     Bucket,
     Ledger,
     Refused,
+    Roots,
     buckets,
     capture_key,
     captures_root,
@@ -219,7 +220,7 @@ class Truth(Struct, frozen=True):
     labels: dict[str, str]
 
 
-def promoted(ledger: Ledger, eval_set: Path) -> tuple[dict[str, Truth], dict[str, dict[str, str]]]:
+def promoted(ledger: Ledger, roots: Roots) -> tuple[dict[str, Truth], dict[str, dict[str, str]]]:
     """Each promoted capture's checked receipt, by the capture's key. A capture whose receipt
     fails approval's checks, such as a draft still labelled `?`, gives the labels of its receipt
     instead, approved, else drafted, by row name."""
@@ -227,7 +228,8 @@ def promoted(ledger: Ledger, eval_set: Path) -> tuple[dict[str, Truth], dict[str
     for key, entry in ledger.captures.items():
         if entry.promotion is None:
             continue
-        folders = [eval_set / stage / entry.promotion.receipt for stage in ("approved", "drafts")]
+        receipt = roots.receipt(entry.promotion.receipt)
+        folders = [receipt.approved, receipt.draft]
         try:
             truths[key] = checked_truth(*folders)
         except Refused:
@@ -499,7 +501,7 @@ async def triage(
     dropped = grouped(pulled, lambda capture: capture.images)
     kept = [capture for capture in pulled if capture.name not in dropped]
     possible = grouped(kept, read_key, {frozenset(pair) for pair in ledger.apart})
-    truths, labels = promoted(ledger, eval_set or eval_root())
+    truths, labels = promoted(ledger, Roots(folder, eval_set or eval_root()))
     foods = {food.id: food.key for food in load_catalog().foods}
     run = Run(dropped, possible, truths, labels, foods)
     engine = create_async_engine(database_url)

@@ -100,7 +100,8 @@ def same_pages(files: dict[str, bytes], pages: list[str], masked: Set[int]) -> N
 def staged(checked: Roots, name: str, files: dict[str, bytes]) -> Path:
     """A private copy of the checked draft in `staging/`, with its manifest. It replaces what
     an approval cut short left there."""
-    stage = private_dir(checked.staging) / name
+    private_dir(checked.staging)
+    stage = checked.receipt(name).staging
     shutil.rmtree(stage, ignore_errors=True)
     private_dir(stage)
     for file, content in files.items():
@@ -126,11 +127,10 @@ def approve(
     folder = folder.resolve()
     ledger = read_ledger(checked.captures)
     promotion = promotion_of(ledger, folder.name)
-    draft = checked.drafts / folder.name
-    if folder == draft:
-        target = checked.approved / folder.name
-        if target.exists():
-            raise Refused(f"{target} exists already")
+    receipt = checked.receipt(folder.name)
+    if folder == receipt.draft:
+        if receipt.approved.exists():
+            raise Refused(f"{receipt.approved} exists already")
         files = checked_draft(folder)
         same_pages(files, promotion.pages, masked)
         stage = staged(checked, folder.name, files)
@@ -142,14 +142,15 @@ def approve(
             raise
         promotion.manifest = approved.digest
         write_ledger(checked.captures, ledger)
-        folder = stage.rename(private_dir(checked.approved) / folder.name)
-    elif folder.parent == checked.approved:
+        private_dir(checked.approved)
+        folder = stage.rename(receipt.approved)
+    elif folder == receipt.approved:
         approved = check_receipt(folder)
         if approved.digest != promotion.manifest:
             raise Refused(f"{folder.name}/{MANIFEST} is not the manifest approval recorded")
     else:
         raise Refused(f"{folder} is no draft in {checked.drafts}, nor in {checked.approved}")
-    shutil.rmtree(draft, ignore_errors=True)
+    shutil.rmtree(receipt.draft, ignore_errors=True)
     upload(bucket, training, folder, approved.files)
     return folder
 

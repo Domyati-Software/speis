@@ -76,7 +76,7 @@ def promoted_problem(
         return "promoted but not approved"
     try:
         approved = check_receipt(
-            checked.approved / promotion.receipt, (bucket, training), catalog=False
+            checked.receipt(promotion.receipt).approved, (bucket, training), catalog=False
         )
     except (Refused, FileNotFoundError) as refused:
         return str(refused)
@@ -238,18 +238,10 @@ def remove(key: str, folder: Path, ledger: Ledger, run: Run, *, local_only: bool
     write_ledger(run.checked.captures, ledger)
     if not local_only:
         run.bucket.remove(run.receipts, f"receipts/{key}/")
-    removed([folder, *leftovers(run.checked, entry)])
+    promotion = entry.promotion
+    removed([folder, *(run.checked.receipt(promotion.receipt).leftovers() if promotion else [])])
     del ledger.captures[key]
     write_ledger(run.checked.captures, ledger)
-
-
-def leftovers(checked: Roots, entry: Entry) -> list[Path]:
-    """The capture's draft, a promotion cut short and approval's copy, never its approved
-    receipt."""
-    if entry.promotion is None:
-        return []
-    name = entry.promotion.receipt
-    return [checked.drafts / name, checked.drafts / f".{name}.partial", checked.staging / name]
 
 
 def removed(paths: list[Path]) -> None:
