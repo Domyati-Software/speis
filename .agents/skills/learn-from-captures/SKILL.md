@@ -2,20 +2,28 @@
 name: learn-from-captures
 description: >-
   Turn the receipt photos that collection keeps in the R2 bucket into fixes:
-  pull them, triage what today's code still gets wrong, and fix the largest
-  group with add-receipt or add-store. Use when asked to learn from captures,
-  work the capture queue, or improve receipt reading from real uploads.
+  pull them, triage what today's code still gets wrong, fix the largest group
+  with add-store, add-receipt or the generic parser, promote the captures to
+  the private extended test set, and delete them. Use when asked to learn from
+  captures, work the capture queue, or improve receipt reading from real uploads.
 ---
 
 # Learn from captures
 
-With collection on, every photo upload lands in the R2 bucket as `receipts/<household>/<capture>/`: the images `1.jpg`, `2.jpg` …, `record.json` (`Capture` in `backend/src/speis/receipts/collect.py`, every read of the photo) and, once the member added the receipt, `review.json` (`Review`, what they kept). This skill pulls them, finds the ones today's code still gets wrong, and feeds them to **add-receipt** or **add-store**.
+With collection on, every photo upload lands in the receipts bucket as `receipts/<household>/<capture>/`: the images `1.jpg`, `2.jpg` …, `record.json` (`Capture` in `backend/src/speis/receipts/collect.py`, every read of the photo) and, once the member added the receipt, `review.json` (`Review`, what they kept). This skill finds the captures today's code still gets wrong, fixes the code, keeps each learned capture as a redacted receipt of the extended test set, and deletes the capture.
 
-Captures are personal data and the repository is public. They stay in a folder outside the repository, `$SPEIS_CAPTURES` or `~/.local/share/speis/captures`. Never copy a capture into the workspace, a test or a commit, and never paste receipt contents into a PR, issue or chat outside this machine. Only a capture redacted and added through **add-receipt** enters the corpus.
+There are two tiers of test receipts:
+
+- **The corpus** in `backend/tests/receipts/corpus/`: public, redacted by hand, one receipt per distinct failure. **add-receipt** adds to it.
+- **The extended set** in the training bucket `speis-belege-training`: private, redacted automatically, unlinked from households, one receipt per learned capture. Nothing deletes from it.
+
+Captures are personal data and the repository is public. They stay outside the repository, in `$SPEIS_CAPTURES` or `~/.local/share/speis/captures`, and the extended set in `$SPEIS_EVAL` or `~/.local/share/speis/eval`. Never copy either into the workspace, a test or a commit. In a PR, give counts, never receipt contents.
+
+A bucket rule deletes each capture 90 days after upload. Work the queue at least monthly.
 
 ## 1. Set up once
 
-`captures:pull` reads the bucket with the app's own `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` from the root `.env`, which mise loads. A worktree has no `.env` of its own: copy or link the main checkout's. Never print the values or commit them.
+The workflow has its own R2 token, with Object Read & Write on the receipts bucket and the training bucket. Put it in the root `.env`, which mise loads, as `R2_LEARN_ACCESS_KEY_ID` and `R2_LEARN_SECRET_ACCESS_KEY`, next to the app's `R2_ENDPOINT` and `R2_BUCKET`. `R2_TRAINING_BUCKET` defaults to `speis-belege-training`. A worktree has no `.env` of its own: copy or link the main checkout's. Never print the values or commit them.
 
 ## 2. Pull
 
@@ -23,7 +31,7 @@ Captures are personal data and the repository is public. They stay in a folder o
 mise run captures:pull
 ```
 
-It runs `aws s3 sync`, which copies only what is new and never deletes a local file.
+It runs `aws s3 sync` on `receipts/` only, which copies what is new and never deletes a local file. `mise run captures:pull-eval` copies the extended set, on a machine that lacks it.
 
 ## 3. Triage
 
@@ -33,9 +41,9 @@ From `backend/`, with the Compose database running (`mise run db`):
 uv run python -m scripts.triage_captures
 ```
 
-The store is the chain the OCR text names first, header first, from `CHAINS` in the script; else the store today's parser reads; else the store the model read; else `other`. The models cannot name a chain Speis does not read: they answer `other` for Penny. The reference model is the one the member got, else the first with lines.
-
 The script makes its own database with this checkout's migrations and catalog, replays today's parsers on the OCR text in each `record.json` and today's matching on each `review.json`, and prints a count per kind and store, largest first, then one tab-separated line per finding: kind, store, capture, row, detail. Add `--ocr` after a change to `receipts/photo.py`, so OCR reads the images again. A finding that a change fixed is gone on the next run.
+
+The store is the chain the OCR text names first, header first, from `CHAINS` in the script; else the store today's parser reads; else the store the model read; else `other`. The models cannot name a chain Speis does not read: they answer `other` for Penny. The reference model is the one the member got, else the first with lines.
 
 | Kind | What today's code gets wrong |
 | --- | --- |
@@ -65,8 +73,43 @@ With **add-receipt**, the capture folder is the source. The images are already J
 
 The review and the model reads are hints for ground truth, never ground truth. A member can add the wrong food, and a model can invent a row. Build ground truth from the photo per add-receipt step 2.
 
-A capture nothing can be learned from, such as a blurry photo or not a receipt, gets a one-line `skip` file in its folder with the reason. Triage leaves it out and counts it.
+## 5. Promote each learned capture
 
-## 5. Check the group is gone
+For each capture of the group, from `backend/`:
+
+```sh
+uv run python -m scripts.promote_capture "$SPEIS_CAPTURES/<household>/<capture>" <store>
+```
+
+`<store>` is a photo parser's store or a chain from `CHAINS`. The script redacts the images as collection does unless the capture was redacted already, and refuses a photo it cannot cut below the total. It writes `$SPEIS_EVAL/<store>-<random>/` in the corpus's layout: the images, `expected.json` with today's read (the model's if today reads nothing) and `labels.tsv` with the member's added foods, `?` for the rest. Both files are drafts. Check every row, `missing` and every label against the photo per add-receipt step 2, and correct the files. Leave no `?`.
+
+Then copy the checked folders to the training bucket:
+
+```sh
+mise run captures:push-eval
+```
+
+## 6. Evaluate the extended set
+
+From `backend/`, before the fix (on `main`) and after it:
+
+```sh
+SPEIS_EXTENDED_CORPUS="${SPEIS_EVAL:-$HOME/.local/share/speis/eval}" \
+  uv run pytest tests/test_corpus.py tests/test_receipt_matching.py -k extended
+```
+
+Each extended receipt must read as its `expected.json` says and give each food row its label as the first suggestion. Put the passed and failed counts before and after in the PR. CI never sets the variable.
+
+## 7. Forget
+
+Delete each capture once its receipt is in the training bucket:
+
+```sh
+uv run python -m scripts.forget_capture "$SPEIS_CAPTURES/<household>/<capture>"...
+```
+
+Without `--yes` it prints what it would delete. With `--yes` it checks that the training bucket has the receipt's `expected.json`, `labels.tsv` and every image, then deletes the capture from the receipts bucket and this machine and drops its line from `promoted.tsv`. A capture nothing can be learned from, such as a blurry photo, not a receipt or a duplicate, goes without promotion with `--unlearnable "<reason>"`. A forgotten capture drops out of the next triage.
+
+## 8. Check the group is gone
 
 Rerun the triage. The group you fixed must be gone, and no other group may have grown.
