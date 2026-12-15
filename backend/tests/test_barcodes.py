@@ -540,6 +540,21 @@ async def test_brand_identity_barcode_suggests_brand_and_category(
         ("4070765022759", "oat_milk"),
         ("4001513000613", "water"),
         ("4337256765237", "lemon_juice"),
+        ("4066447889772", "baby_jar"),  # Bio Tomatengemüse mit Nudeln, was pasta
+        ("4018852029526", "baby_porridge"),  # Bebivita Milchbrei
+        ("4066447950465", "fruit_pouch"),  # babylove Quetschie, was desserts
+        ("4056631001950", "infant_formula"),  # Aptamil Anfangsmilch PRE, was milk
+        ("4008638951202", "instant_noodles"),  # was pasta
+        ("4021900131546", "potato_salad"),  # was mixed_salad
+        ("01416220", "meat_salad"),  # was mixed_salad
+        ("26026527", "meat_salad"),  # was the spreads category
+        ("4013109011873", "baking_mix"),  # Kathi, was cake through the brand
+        ("4020500920154", "canned_herring"),  # Appel, was fish_fillet through the brand
+        ("20012472", "salami"),  # en:pork-salami, was pork
+        ("4251099601791", "baby_jar"),  # Alete Abendbrei 190g jar, was baby_porridge
+        ("4056631002414", "bottled_formula"),  # Aptamil Pre 4x200ml trinkfertig
+        ("4000540020175", "frying_oil"),  # Biskin Reines Pflanzenöl
+        ("7640161878952", "olive_oil"),  # Holle olive oil despite the baby brand
     ],
 )
 async def test_indexed_barcode_suggests_food_until_household_overrides_it(
@@ -562,8 +577,14 @@ async def test_indexed_barcode_suggests_food_until_household_overrides_it(
         # Stripping Volvic and Capri-Sun leaves varieties starting with non-food brand names.
         ("3057640503368", "drinks", "Volvic Essence"),
         ("4000177170700", "drinks", "Fairy Drink"),
+        ("4001929011975", "meat", "Gourmet-Geflügel-Frikadellen"),
+        ("4003246075265", "baby_food", "Fleischzubereitung Rind"),
+        # A HiPP product without a known product word stays baby food.
+        ("4062300255326", "baby_food", "Bio Sternchennudeln mit italenischem Gemüse"),
         # The brand is pinned to drinks, so the carrot juice is not carrots.
         ("4015533053849", "drinks", "Bio Demeter Feldfrische Möhre"),
+        # "Gläschen" alone does not make a dessert a baby jar.
+        ("4061458142762", "desserts", "Dessert im Gläschen - Praliné"),
     ],
 )
 async def test_indexed_category_brand_barcode_suggests_category_until_household_overrides_it(
@@ -584,6 +605,23 @@ async def test_indexed_category_brand_barcode_suggests_category_until_household_
     await anna.send(command("link_barcode", barcode=code, food_id=MILK))
     assert (await resolve(anna, code)).json() == {"type": "known", "food_id": MILK, "variant": None}
     assert not upstream.called
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "4062300419391",  # HiPP Haut und Haar Waschgel
+        "4058172458682",  # babylove Feuchtetücher
+        "4058172434044",  # babylove Pflegecreme, was cream
+    ],
+)
+async def test_baby_brand_care_products_are_not_baby_food(
+    anna: Home, respx_mock: respx.Router, code: str
+) -> None:
+    open_food_facts(respx_mock, code).respond(json={"status": 0})
+    result = (await resolve(anna, code)).json()
+    assert result["type"] == "unknown"
+    assert result.get("suggested_category") is None
 
 
 async def test_indexed_barcode_preserves_leading_zeroes(

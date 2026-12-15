@@ -731,3 +731,83 @@ Hitchcock:
   category: drinks
   products:
     lemon_juice: [Zitronensaft, Zitronendirektsaft, Limettensaft, Zitrone pur, Limette pur]
+
+# Pinned because new category tags on a few of their products would otherwise reclassify them.
+Forest Gum:
+  category: sweets
+  brand_as_food: true
+
+Berger:
+  category: cold_cuts
+
+# Herring in sauce: the sauce word ("Senf", "Teriyaki") must not become the food.
+Appel:
+  aliases: [Appel Feinkost, Appels]
+  products:
+    canned_herring: [Hering, Heringe, Heringsfilet, Heringsfilets, Herings Filet, Herings Filets, Brathering, Bratheringe]
+
+Lysell:
+  products:
+    herring: [Gabelröllchen, Matjes, Rollmops, Bismarckhering]
+
+# Baby food brands fall back to the category. Their care products (Waschgel, Feuchtetücher) are
+# caught earlier by the non-food title words in product_names.py.
+Bebivita:
+  aliases: [Bebevita]
+  category: baby_food
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch, Milchnahrung]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
+    fruit_pouch: [Quetschi, Quetschie, Quetschobst]
+    baby_jar: [Menü, Babymenü, Kindermenü, Gläschen, Abendbrei]
+
+Alete:
+  category: baby_food
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei]
+    fruit_pouch: [Quetschi, Quetschie]
+    baby_jar: [Menü, Babymenü, Gläschen, Abendbrei]
+
+Milupa:
+  aliases: [Milumil]
+  category: baby_food
+  products:
+    infant_formula: [Milumil, Pre, Anfangsmilch, Folgemilch, Kindermilch, Aptamil]
+    bottled_formula: [trinkfertig, Liter]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
+
+Aptamil:
+  default: infant_formula
+  products:
+    bottled_formula: [trinkfertig, Liter]
+
+Humana:
+  category: baby_food
+  products:
+    infant_formula: [Pre, Premilch, Anfangsmilch, Folgemilch, Kindermilch, Kindergetränk, Spezialnahrung, ProBalance, Expert]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei]
+
+Hipp:
+  category: baby_food
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch, Combiotik]
+    baby_porridge: [Milchbrei, Getreidebrei, Porridge]
+    fruit_pouch: [Quetschi, Quetschie, Quetschies]
+    baby_jar: [Menü, Babymenü, Mittagsbrei, Babybrei, Gemüsebrei, Gläschen, Abendbrei]
+
+Babylove:
+  aliases: [DM Babylove]
+  category: baby_food
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
+    fruit_pouch: [Quetschi, Quetschie]
+    baby_jar: [Menü, Babymenü, Kindermenü, Gläschen, Abendbrei]
+
+Holle:
+  category: baby_food
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch, Ziegenmilch]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
+    fruit_pouch: [Quetschi, Quetschie]

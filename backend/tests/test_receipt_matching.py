@@ -108,8 +108,52 @@ async def test_first_suggestion_on_labelled_receipt_names(
     assert suggestions["Weihenstephan Butter mild gesäuert 82%, 250 g"] == "butter"
     assert suggestions[">DIG. KÜCHENWAAGE"] is None
     assert suggestions["WC-STEIN"] is None
-    assert correct >= 331
+    assert correct >= 362
     assert nonfood_errors == 0
+
+
+@pytest.mark.parametrize(
+    ("name", "key"),
+    [
+        ("KARTOFFELSALAT", "potato_salad"),
+        ("FLEISCHSALAT", "meat_salad"),
+        ("INSTANTNUDELN", "instant_noodles"),
+        ("KATHI BACKMISCHUNG", "baking_mix"),
+        ("APPEL HERINGSFILET", "canned_herring"),
+        ("HIPP ABENDBREI", "baby_jar"),
+        ("HIPP MILCHBREI", "baby_porridge"),
+        ("HIPP QUETSCHIE", "fruit_pouch"),
+        ("APTAMIL PRE", "infant_formula"),
+        ("APTAMIL TRINKFERTIG", "bottled_formula"),
+        ("BEBIVITA FOLGEMILCH", "infant_formula"),
+    ],
+)
+async def test_receipt_names_suggest_the_newer_catalog_foods(
+    db: AsyncSession, name: str, key: str
+) -> None:
+    receipt = ParsedReceipt([ReceiptLine(text=name, name=name, units=1)])
+    match = (await match_receipt(db, UUID(int=0), receipt, "other")).items[0].match
+    assert isinstance(match, Suggested)
+    assert match.food_ids[0] == next(f.id for f in load_catalog().foods if f.key == key)
+
+
+async def test_baby_brand_food_without_a_known_product_word_suggests_baby_food(
+    db: AsyncSession,
+) -> None:
+    receipt = ParsedReceipt(
+        [ReceiptLine(text="HIPP STERNCHENNUDELN", name="HIPP STERNCHENNUDELN", units=1)]
+    )
+    match = (await match_receipt(db, UUID(int=0), receipt, "other")).items[0].match
+    assert isinstance(match, Unknown)
+    assert match.suggested_category == "baby_food"
+
+
+async def test_a_shot_glass_is_not_a_baby_jar(db: AsyncSession) -> None:
+    receipt = ParsedReceipt(
+        [ReceiptLine(text="SCHNAPSGLÄSCHEN 6ER", name="SCHNAPSGLÄSCHEN 6ER", units=1)]
+    )
+    match = (await match_receipt(db, UUID(int=0), receipt, "other")).items[0].match
+    assert match == Unknown(product=None)
 
 
 async def test_receipt_matching_preserves_brand_identity_and_specific_foods(

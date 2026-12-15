@@ -32,7 +32,6 @@ BubbleGo	brand_as_food		drinks
 Böhme	brand_as_food		sweets
 Cadbury	brand_as_food		sweets
 Capri-Sonne	brand_as_food		drinks
-Capri-Sun	brand_as_food		drinks
 Carstens	brand_as_food		sweets
 Casali	brand_as_food		sweets
 Cavendish & Harvey	brand_as_food		sweets
@@ -62,7 +61,6 @@ Fisherman's Friend	brand_as_food		sweets
 Flirt	brand_as_food		drinks
 Fonti di Crodo	brand_as_food		drinks
 Foodpartners	brand_as_food		drinks
-Forest Gum	brand_as_food		sweets
 Frankenbrunnen	brand_as_food		drinks
 Freeway	brand_as_food		drinks
 Fresh & Free	brand_as_food		sweets
@@ -289,7 +287,6 @@ Ahama	multi_food
 ahead	multi_food		
 Ahoj-Brause	multi_food		
 Aia	multi_food		
-Ajinomoto	multi_food		
 Akashi	multi_food		
 AKI	multi_food		
 Aktien Zwick'l	multi_food		
@@ -363,9 +360,9 @@ Ankerkraut	multi_food
 ANTERSDORFER	multi_food		
 Antica	multi_food		
 Antica Sambuca	multi_food		
-Aoste	multi_food		
 Apostels	multi_food		
 Apothic	multi_food		
+Appel	multi_food		
 Appel Feinkost	multi_food		
 Appenzeller	multi_food		
 Aptamil	multi_food		
@@ -391,6 +388,7 @@ Asia Green Garden	multi_food
 Asian Home Gourmet	multi_food		
 Asmussen	multi_food		
 Astenhof	multi_food		
+Astenhof Frischgeflügel	multi_food		
 Auchentoshan	multi_food		
 Auer	multi_food		
 Auggener	multi_food		
@@ -402,6 +400,7 @@ Baackes & Heimes	multi_food
 Babybel	multi_food		
 Babydream	multi_food		
 babylove	multi_food		
+Babylove DM	multi_food		
 Bacardi	multi_food		
 Back Bord	multi_food		
 Back Family	multi_food		
@@ -448,6 +447,7 @@ Baumann's	multi_food
 Bavaria	multi_food		
 Bayernland	multi_food		
 Bayreuther Brauhaus	multi_food		
+Bazar	multi_food		
 BBQ Zeit zum Grillen	multi_food		
 BE-KIND	multi_food		
 Bebivita	multi_food		
@@ -481,10 +481,12 @@ Ben's Original	multi_food
 Bensdorp	multi_food		
 Berentzen	multi_food		
 Bergader Bergbauern	multi_food		
+Berger	multi_food		
 Berida	multi_food		
 Berief	multi_food		
 Berliner Bärensiegel	multi_food		
 Berliner Kindl	multi_food		
+Bernard Matthews	multi_food		
 Bernbacher	multi_food		
 Berschneider	multi_food		
 Bertoldi	multi_food		
@@ -515,11 +517,13 @@ Bio Zentrale	multi_food
 Bio-Gourmet	multi_food		
 bio-verde	multi_food		
 Biobäckerei Schubert	multi_food		
+Biofino	multi_food		
 Biogold	multi_food		
 BioGourmet	multi_food		
 Biogreno	multi_food		
 Biokorn	multi_food		
 BIOLINE	multi_food		
+BioLust	multi_food		
 Bionor Culinessa	multi_food		
 BioPrimo	multi_food		
 Biorebe	multi_food		
@@ -569,6 +573,7 @@ Boursin	multi_food
 Bouvet-Ladubay	multi_food		
 Bowmore	multi_food		
 Brancott Estate	multi_food		
+Brandenburg	multi_food		
 Brandt	multi_food		
 Brandt Schokoladen	multi_food		
 Brauerei Braunschweig	multi_food		
@@ -579,6 +584,7 @@ Bravo Snack Me!	multi_food
 Breadies	multi_food		
 Bree	multi_food		
 Bresso	multi_food		
+Breu	multi_food		
 Brigitta	multi_food		
 Bristot	multi_food		
 Brockmans	multi_food		
@@ -606,6 +612,7 @@ Bussy	multi_food
 Butaris	multi_food		
 Butcher's Burger	multi_food		
 Butchers	multi_food		
+Butcher‘s Barbecue	multi_food		
 Buttella	multi_food		
 Byodo	multi_food		
 Bäcker Bachmeier	multi_food		
@@ -614,7 +621,6 @@ Bären Marke	multi_food
 Bärenjäger	multi_food		
 Böhmer	multi_food		
 Böhnlein	multi_food		
-Böklunder	multi_food		
 Bölkstoff	multi_food		
 Bönsel	multi_food		
 Bördegold	multi_food		
@@ -644,6 +650,7 @@ Cantine di Dolianova	multi_food
 Cantine Scrimaglio	multi_food		
 Cantine Settesoli	multi_food		
 Caotina	multi_food		
+Capri-Sun	multi_food		
 Captains Tea	multi_food		
 Carapelli	multi_food		
 Carat	multi_food		
@@ -656,7 +663,6 @@ Carpe Diem	multi_food
 Carrefour BIO	multi_food		
 Carstens Lübecker	multi_food		
 Casa Deliziosa	multi_food		
-Casa Modena	multi_food		
 Casa Pietra	multi_food		
 Casa Zarrella	multi_food		
 Casal Garcia	multi_food		
@@ -715,7 +721,6 @@ Chêne d'argent	multi_food
 Cinzano	multi_food		
 Cirio	multi_food		
 Ciroc	multi_food		
-Citterio	multi_food		
 City	multi_food		
 Clama	multi_food		
 Clarkys	multi_food		
@@ -761,9 +766,9 @@ Cremisée	multi_food
 Cremovo	multi_food		
 Crown Yard	multi_food		
 Culinea	multi_food		
-Cup Noodles	multi_food		
 Cupper Tea	multi_food		
 Cuvee Angelique	multi_food		
+Cux-Fleisch	multi_food		
 Côté Marché	multi_food		
 D'Antelli	multi_food		
 D'arbo	multi_food		
@@ -826,7 +831,6 @@ Dickmann's	multi_food
 Die Frischebox	multi_food		
 Die jungen Frank'n	multi_food		
 Die Rostocker	multi_food		
-Die Thüringer	multi_food		
 Die Weinmacher	multi_food		
 Diebels	multi_food		
 Dieter Hein	multi_food		
@@ -842,6 +846,7 @@ Dithmarscher	multi_food
 Ditsch	multi_food		
 Dittmann	multi_food		
 diverse	multi_food		
+DM Babylove	multi_food		
 dm Bio	multi_food		
 dm Sportness	multi_food		
 DMK	multi_food		
@@ -868,6 +873,7 @@ Dr. Faust	multi_food
 DR. HÖHL’S	multi_food		
 Dr. Karg's	multi_food		
 Dr. Loosen	multi_food		
+Dr. Mannah's	multi_food		
 Dr. Oetker	multi_food		
 Dr. Quendt	multi_food		
 Dr. Rauch	multi_food		
@@ -891,9 +897,9 @@ Dunkin	multi_food
 Duval	multi_food		
 Délifrance	multi_food		
 Dölling	multi_food		
-DöllingHareico	multi_food		
 Dörffler	multi_food		
 E + G	multi_food		
+E&H	multi_food		
 Eat Happy	multi_food		
 Eat Plants	multi_food		
 EatHappy	multi_food		
@@ -954,6 +960,7 @@ Escal	multi_food
 ESN	multi_food		
 Esser	multi_food		
 Estrella	multi_food		
+Estyria Naturprodukte	multi_food		
 Etelser	multi_food		
 Ethiquable	multi_food		
 Etorki	multi_food		
@@ -964,6 +971,7 @@ Eurogroup España	multi_food
 Eurogroup Italia	multi_food		
 Evian	multi_food		
 EVO	multi_food		
+Excellent Buffet	multi_food		
 Exotic Food	multi_food		
 Exquisa	multi_food		
 Exquisit	multi_food		
@@ -1046,10 +1054,12 @@ Folonari	multi_food
 Fontaine	multi_food		
 Foodmaker	multi_food		
 foodspring	multi_food		
+Forest Gum	multi_food		
 Fossa Eugenia	multi_food		
 Four Roses	multi_food		
 Francois Dulac	multi_food		
 Frank Juice	multi_food		
+Frank Rosin	multi_food		
 Franken	multi_food		
 Franken Prädikatswein	multi_food		
 Frankenland	multi_food		
@@ -1058,6 +1068,7 @@ FrantaStique!	multi_food
 Franziskaner	multi_food		
 Frascati	multi_food		
 Fratelli	multi_food		
+Fratelli Parmigiani	multi_food		
 Frau Antje	multi_food		
 Freche Freunde	multi_food		
 Freeman's	multi_food		
@@ -1100,7 +1111,6 @@ Fuchs-Gruppe	multi_food
 Fude+Serrahn Milchprodukte	multi_food		
 Fuego	multi_food		
 Fulya	multi_food		
-Füngers Feinkost	multi_food		
 Fürsten Krone	multi_food		
 Fürstenkrone	multi_food		
 G'Vine	multi_food		
@@ -1129,6 +1139,7 @@ Genuss der Saison	multi_food
 Genuss Plus	multi_food		
 Genuss pur	multi_food		
 Genuss Welt	multi_food		
+GenussGut	multi_food		
 Genusswelt	multi_food		
 Georg Goess	multi_food		
 Gepa	multi_food		
@@ -1143,6 +1154,7 @@ Gin 27	multi_food
 Gin Sul	multi_food		
 Giovanni Ferrari	multi_food		
 Giovanni Rana	multi_food		
+Girone & Sohn Nahrungsmittel	multi_food		
 Gizeh	multi_food		
 Glaseritalia	multi_food		
 Glen Grant	multi_food		
@@ -1185,11 +1197,11 @@ GOSCH Sylt	multi_food
 Gourmeat	multi_food		
 Govinda	multi_food		
 Grafschafter	multi_food		
+Grafschafter Krautfabrik	multi_food		
 Grand Dessert	multi_food		
 Grand Marnier	multi_food		
 Grander Katenschinken	multi_food		
 Grandessa	multi_food		
-Grandi Salumifici Italiani	multi_food		
 Grandiso	multi_food		
 Grant's	multi_food		
 Grasovka	multi_food		
@@ -1201,6 +1213,7 @@ Green Force	multi_food
 Green Horn	multi_food		
 Greenland	multi_food		
 Greenyard Fresh	multi_food		
+Greisinger	multi_food		
 Greizer	multi_food		
 Griesson	multi_food		
 Griesson - de Beukelaer	multi_food		
@@ -1232,6 +1245,7 @@ Gustoland	multi_food
 Gustoni	multi_food		
 Gustoria	multi_food		
 Gut Bartenhof	multi_food		
+Gut Erkenloh	multi_food		
 Gut gunstig	multi_food		
 Gut Langenhof	multi_food		
 Gut Ponholz	multi_food		
@@ -1259,6 +1273,7 @@ Halloween	multi_food
 Hamburger Hafenschätze	multi_food		
 Hamfelder Hof	multi_food		
 HaMix Lebensmittelwerk	multi_food		
+Hammer Muhle	multi_food		
 Hammer Mühle	multi_food		
 Hammermühle	multi_food		
 Handl	multi_food		
@@ -1269,6 +1284,7 @@ Hansano	multi_food
 Hansematz	multi_food		
 Hansen	multi_food		
 Happy Cat	multi_food		
+Happy Cheeze	multi_food		
 Happy Harvest	multi_food		
 Happy Snacks	multi_food		
 Hardegger	multi_food		
@@ -1278,6 +1294,7 @@ Harry	multi_food
 Harry-Brot	multi_food		
 Hartkorn	multi_food		
 Hartl's	multi_food		
+Hartmann	multi_food		
 Harvest Basket	multi_food		
 Harvest Best	multi_food		
 Harvest Moon	multi_food		
@@ -1310,6 +1327,7 @@ hello taste	multi_food
 Hellriegel	multi_food		
 Hellriegel Bella Donna	multi_food		
 Hellriegel Raffinesse	multi_food		
+Helma	multi_food		
 Hemme	multi_food		
 Hemme Milch	multi_food		
 Hendrick's	multi_food		
@@ -1346,6 +1364,7 @@ Hitzkopf	multi_food
 HMF Food	multi_food		
 HMF Food Production	multi_food		
 HMK Vertrieb	multi_food		
+HN Produktion	multi_food		
 Hochgenuss	multi_food		
 Hochland	multi_food		
 Hochwald	multi_food		
@@ -1369,6 +1388,7 @@ Honigland	multi_food
 Hoppe	multi_food		
 Hot Mamas	multi_food		
 Houdek	multi_food		
+Houdek Arzberg	multi_food		
 Hubba Bubba	multi_food		
 Huber	multi_food		
 Huberti	multi_food		
@@ -1414,6 +1434,7 @@ J.P. Chenet	multi_food
 Jack Daniel's	multi_food		
 Jack Link's	multi_food		
 Jack's Farm	multi_food		
+Jacobs Douwe Egberts	multi_food		
 Jagdfürst	multi_food		
 Jakordia	multi_food		
 Jameson	multi_food		
@@ -1427,9 +1448,11 @@ Jim Beam	multi_food
 Johannsen	multi_food		
 Johnnie Walker	multi_food		
 Jolly Time	multi_food		
+Jomi	multi_food		
 Jordan Olivenöl	multi_food		
 Joya	multi_food		
 JPS	multi_food		
+JT Global Food	multi_food		
 Jules Mumm	multi_food		
 Julia	multi_food		
 Juliusspital	multi_food		
@@ -1457,6 +1480,7 @@ Kalnik	multi_food
 Kaltenburger	multi_food		
 Kaltern	multi_food		
 KaMa	multi_food		
+Kampsen	multi_food		
 Kania	multi_food		
 Kanne	multi_food		
 Kapuziner	multi_food		
@@ -1466,7 +1490,9 @@ Karlskrone	multi_food
 Karolinka	multi_food		
 Kartoffel Deyerling Dollbergen	multi_food		
 Karwendel	multi_food		
+Kathi	multi_food		
 Katlenburger	multi_food		
+Kato	multi_food		
 Kattus	multi_food		
 Kauffmann	multi_food		
 kclassic	multi_food		
@@ -1492,12 +1518,14 @@ Kithara	multi_food
 Kitkat	multi_food		
 Klas	multi_food		
 Kleehof	multi_food		
+Kleinemas	multi_food		
 Kleiner Feigling	multi_food		
 Kloster Andechs	multi_food		
 Kloster Eberbach	multi_food		
 Kloster Scheyern	multi_food		
 Klosterfrau	multi_food		
 Klüvers	multi_food		
+Knabber Nossi	multi_food		
 Knack&Back	multi_food		
 Knirps	multi_food		
 Knorr	multi_food		
@@ -1684,6 +1712,7 @@ Luna	multi_food
 Lutz	multi_food		
 Lutèce	multi_food		
 Lycka	multi_food		
+Lysell	multi_food		
 Lyttos	multi_food		
 Lörch	multi_food		
 Lübzer	multi_food		
@@ -1715,6 +1744,8 @@ Marathon	multi_food
 Marca Italia	multi_food		
 Maretti	multi_food		
 Mariacron	multi_food		
+Maribel	multi_food		
+Maris Food	multi_food		
 Mark Brandenburg	multi_food		
 Marka Hellas	multi_food		
 Markgräfler	multi_food		
@@ -1729,7 +1760,6 @@ Marner Feinkost	multi_food
 Marques de Riscal	multi_food		
 Marqués de Cáceres	multi_food		
 Mars	multi_food		
-Martelli	multi_food		
 Martermühle	multi_food		
 Martin Schongauer	multi_food		
 Martini	multi_food		
@@ -1762,13 +1792,13 @@ Meeraner	multi_food
 Meggle	multi_food		
 Mehlig & Heller	multi_food		
 Meica	multi_food		
-Meienburg	multi_food		
 Meierbaer & Albro Spezialbrot	multi_food		
 Meierei Horst	multi_food		
 Meiko-Konservenfabrik	multi_food		
 Mein Beerenglück	multi_food		
 Mein Menü	multi_food		
 mein veggie Tag	multi_food		
+Meine Fleischerei	multi_food		
 Meine Kuchenwelt	multi_food		
 Meine Käserei	multi_food		
 Meine Käsetheke	multi_food		
@@ -1788,6 +1818,7 @@ Mestemacher	multi_food
 Metaxa	multi_food		
 Metten	multi_food		
 Metzger Meyer	multi_food		
+METZGEREI WILHELM BRANDENBURG	multi_food		
 Mexican Style	multi_food		
 Mibell	multi_food		
 Michel Schneider	multi_food		
@@ -1811,6 +1842,7 @@ milona	multi_food
 Milprima	multi_food		
 Milram	multi_food		
 Milsa	multi_food		
+Milumil	multi_food		
 Milupa	multi_food		
 Minderleinsmühle	multi_food		
 Mineau	multi_food		
@@ -1818,6 +1850,7 @@ Ming Chu	multi_food
 Minions	multi_food		
 Minus L	multi_food		
 MinusL	multi_food		
+Minuto	multi_food		
 Mio-Olio	multi_food		
 Mionetto	multi_food		
 Mirabeau	multi_food		
@@ -1868,6 +1901,7 @@ Murnauer Kaffeerösterei	multi_food
 mutters Beste	multi_food		
 MUTTI	multi_food		
 My Best Veggie	multi_food		
+my smile	multi_food		
 Mylos	multi_food		
 Mählmann Gemüsebau	multi_food		
 Männl Urbackstube	multi_food		
@@ -1875,6 +1909,7 @@ Mövenpick	multi_food
 Mühlen	multi_food		
 Mühlengold	multi_food		
 Müller	multi_food		
+Müller Fleisch	multi_food		
 Müller's Hausmacher Wurst	multi_food		
 Müller's Mühle	multi_food		
 Müllermilch	multi_food		
@@ -1928,7 +1963,6 @@ Nierstaler	multi_food
 Niersteiner Weingenossenschaft	multi_food		
 Niklas	multi_food		
 Nippon	multi_food		
-Nissin	multi_food		
 Nixe	multi_food		
 No Name	multi_food		
 Noilly Prat	multi_food		
@@ -2010,6 +2044,7 @@ OYAKATA	multi_food
 P&E	multi_food		
 P. Heumanns's	multi_food		
 Pacific Bird	multi_food		
+Packlhof	multi_food		
 Paddy	multi_food		
 Paderborner	multi_food		
 Pahmeyer	multi_food		
@@ -2034,6 +2069,7 @@ Paul Söbbeke	multi_food
 Paulaner	multi_food		
 Paulsen	multi_food		
 Paysan Breton	multi_food		
+PE.WE.	multi_food		
 Peachtree	multi_food		
 Pema	multi_food		
 Penninger	multi_food		
@@ -2060,7 +2096,6 @@ Pfeifer	multi_food
 Pfiff	multi_food		
 Philipp Koch	multi_food		
 Piccardo & Savore	multi_food		
-Pick	multi_food		
 Pickerd	multi_food		
 Pico Food	multi_food		
 Pilos	multi_food		
@@ -2115,6 +2150,7 @@ Prince Rich Taste	multi_food
 Prinzen Rolle	multi_food		
 Privatmolkerei Bauer	multi_food		
 Privatmolkerei Bechtel	multi_food		
+Pronutra	multi_food		
 Provamel	multi_food		
 Président	multi_food		
 Puda	multi_food		
@@ -2130,6 +2166,7 @@ Pülleken	multi_food
 QUALITÉ SUISSE	multi_food		
 Quarki	multi_food		
 Que Viva Espana	multi_food		
+Querbeet	multi_food		
 Quixx Energy	multi_food		
 Quäse	multi_food		
 R&S	multi_food		
@@ -2141,6 +2178,7 @@ Rana	multi_food
 Rapso	multi_food		
 RAPUNZEL	multi_food		
 Rasgón	multi_food		
+Rasting	multi_food		
 RATSHERRN	multi_food		
 Ratz Fatz	multi_food		
 Rauch Happy Day	multi_food		
@@ -2148,6 +2186,7 @@ Rawbite	multi_food
 RBW	multi_food		
 Ready to eat	multi_food		
 Real Thai	multi_food		
+Recker Convenience	multi_food		
 Recla	multi_food		
 Redlefsen	multi_food		
 Redoro	multi_food		
@@ -2157,7 +2196,6 @@ Reh Kendermann	multi_food
 Rehm	multi_food		
 Reichenau Gemüse	multi_food		
 Reichsrat von Buhl	multi_food		
-Reinert	multi_food		
 Reis-Fit	multi_food		
 Reishunger	multi_food		
 Reiter	multi_food		
@@ -2191,6 +2229,7 @@ Rocky Mountain	multi_food
 Roi De Trefle	multi_food		
 Roku Gin	multi_food		
 Roland	multi_food		
+Rolffes	multi_food		
 Rolnik	multi_food		
 Romanza Amaretto	multi_food		
 Romy	multi_food		
@@ -2203,6 +2242,7 @@ Rookhus	multi_food
 Rossini	multi_food		
 Rossmann	multi_food		
 rossmann ener Bio	multi_food		
+Rothaus	multi_food		
 Rothschild	multi_food		
 Rotkäppchen	multi_food		
 Rotkäppchen-Mumm	multi_food		
@@ -2238,7 +2278,6 @@ Salatkönig	multi_food
 Sales & Service Aktuell	multi_food		
 Salitos	multi_food		
 Saltletts	multi_food		
-Salumifici Granterre	multi_food		
 Salzbrenner	multi_food		
 SalzburgMilch	multi_food		
 Samlip	multi_food		
@@ -2317,6 +2356,7 @@ Sieben Schwaben	multi_food
 Siegbert	multi_food		
 Siegfried	multi_food		
 Sierra Tequila	multi_food		
+Signature Foods	multi_food		
 SilberQuelle	multi_food		
 Silvaner	multi_food		
 Simon	multi_food		
@@ -2334,6 +2374,7 @@ Slyrs	multi_food
 SMARTIES	multi_food		
 Smirnoff	multi_food		
 Snack Fun	multi_food		
+Snack It	multi_food		
 Snack Time	multi_food		
 Snackline	multi_food		
 Snatt's	multi_food		
@@ -2381,6 +2422,7 @@ Spreequell	multi_food
 Spreewald	multi_food		
 Spreewald-Feldmann	multi_food		
 Spreewaldhof	multi_food		
+Sprehe	multi_food		
 Springer	multi_food		
 Sprizzero	multi_food		
 Squeeze Cheese	multi_food		
@@ -2408,7 +2450,6 @@ Stick & Lembke	multi_food
 sticklembke	multi_food		
 Stieffenhofer	multi_food		
 Stilfser	multi_food		
-Stockmeyer	multi_food		
 Stolichnaya	multi_food		
 Stolle	multi_food		
 Stollenwerk	multi_food		
@@ -2423,6 +2464,7 @@ suchard express	multi_food
 Sucofin	multi_food		
 Sun Lolly	multi_food		
 Sun Snacks	multi_food		
+SunSan	multi_food		
 Suntat	multi_food		
 Suntory	multi_food		
 Surig	multi_food		
@@ -2436,6 +2478,8 @@ Sylter Salatfrische	multi_food
 Sändmännchen und seine Freunde	multi_food		
 Söbbeke Pauls Biomolkerei	multi_food		
 Söhnlein Brillant	multi_food		
+Sölde	multi_food		
+Südbayerische Fleischwaren	multi_food		
 Südtirol St. Magdalener	multi_food		
 Süßspeise	multi_food		
 T.M.A.	multi_food		
@@ -2449,13 +2493,14 @@ Tanqueray Gin	multi_food
 Tante Fanny	multi_food		
 Tante Tomate	multi_food		
 Tao	multi_food		
-Tarczynski	multi_food		
 Tarczyński	multi_food		
 Tartex	multi_food		
 Taschki	multi_food		
 Taste of Asia	multi_food		
 Taste of British Isles	multi_food		
+taste to go	multi_food		
 Tastino	multi_food		
+Tasty	multi_food		
 tat	multi_food		
 Tavernello	multi_food		
 Taylor & Colledge	multi_food		
@@ -2475,11 +2520,9 @@ Teruzzi & Puthod	multi_food
 Tesoros del Sur	multi_food		
 tetesept:	multi_food		
 Teutoburger Ölmühle	multi_food		
-Thai Chef	multi_food		
 Thalheimer Bauernwurst	multi_food		
 The Botanist	multi_food		
 The Duke	multi_food		
-The family butchers	multi_food		
 The Famous Grouse	multi_food		
 The Glenlivet	multi_food		
 The Glenrothes	multi_food		
@@ -2507,6 +2550,7 @@ Tofutown	multi_food
 Toms	multi_food		
 Toms Spunk	multi_food		
 Toni M.	multi_food		
+Tony's	multi_food		
 TOP MARE	multi_food		
 Top Taste	multi_food		
 Toque du chef	multi_food		
@@ -2529,7 +2573,6 @@ TSC Food Products	multi_food
 TSI Consumer Goods	multi_food		
 Tuc	multi_food		
 Tuffi	multi_food		
-Tukan	multi_food		
 Tulip	multi_food		
 Tullamore Dew	multi_food		
 Turm	multi_food		
@@ -2585,11 +2628,9 @@ Vicenzi	multi_food
 Videca	multi_food		
 Vielanker Brauerei	multi_food		
 Vieux Château Saint Emilion	multi_food		
-Vifon	multi_food		
 Viking	multi_food		
 Villa Gusto	multi_food		
 Villa Puccini	multi_food		
-Villani	multi_food		
 Vinella	multi_food		
 Vinho Rose Portugal	multi_food		
 Vinzenzmurr	multi_food		
@@ -2627,7 +2668,6 @@ WaldiBen	multi_food
 Waldkauz	multi_food		
 Walkers	multi_food		
 Walkers Shortbread	multi_food		
-Walter Popps	multi_food		
 Waltham	multi_food		
 Wan Kwai	multi_food		
 Wander	multi_food		
@@ -2658,6 +2698,7 @@ Wernsing Feinkost	multi_food
 Werther's Original	multi_food		
 Werz	multi_food		
 Wesa Feinkost	multi_food		
+Westfalenland	multi_food		
 Westland	multi_food		
 Westminster	multi_food		
 WG - Möglingen	multi_food		
@@ -2673,8 +2714,9 @@ Wiesenkiez	multi_food
 Wiesn Schmankerl	multi_food		
 Willms	multi_food		
 Willms Fleisch	multi_food		
+Willms Weißwasser	multi_food		
+Wilmersburger	multi_food		
 Wilthener	multi_food		
-Wiltmann	multi_food		
 windau	multi_food		
 Wingert Foods	multi_food		
 Winiary	multi_food		
@@ -2687,6 +2729,7 @@ Winzerkeller Sommerach	multi_food
 Wodka Gorbatschow	multi_food		
 Wohlgemuth Süßwaren	multi_food		
 Wojnar's	multi_food		
+Wolf	multi_food		
 Wolfberger	multi_food		
 Wolfenweiler	multi_food		
 Wolfram Berge	multi_food		
@@ -2725,7 +2768,6 @@ Zentrale Handelsgesellschaft mbH	multi_food
 Zetti	multi_food		
 Zeus	multi_food		
 Ziegler	multi_food		
-Zimbo	multi_food		
 Zimmermann	multi_food		
 Zoma	multi_food		
 Zott	multi_food		
@@ -2736,6 +2778,7 @@ Zuivelhoeve	multi_food
 Zum Dorfkrug	multi_food		
 Zur Alten Mühle	multi_food		
 Zweigelt	multi_food		
+Züger	multi_food		
 Züger Frischkäse	multi_food		
 Ökoland	multi_food		
 Ölmühle Hartmann	multi_food		
@@ -3083,12 +3126,12 @@ Zirkulin	non_food
 ZooRoyal	non_food		
 Adler Schwarzwald	single_category		cold_cuts
 Alberts	single_category		plant_protein
+Aoste	single_category		cold_cuts
 Ardilla	single_category		nuts_dried_fruit
 ATCO	single_category		nuts_dried_fruit
 Bautz'ner	single_category		sauces
 Bellafonde	single_category		spreads
 Bempflinger Lebensmittel	single_category		sauces
-Berger	single_category		cold_cuts
 Beyond Meat	single_category		plant_protein
 Billie Green	single_category		plant_protein
 Bio Ole	single_category		sauces
@@ -3096,13 +3139,17 @@ Biofarm	single_category		nuts_dried_fruit
 Born	single_category		sauces
 Brinkers	single_category		spreads
 Bull's-Eye	single_category		sauces
+Bunte Burger	single_category		plant_protein
 Burger Liebe	single_category		sauces
+Böklunder	single_category		cold_cuts
 Callowfit	single_category		sauces
 Cantine Caviro	single_category		alcohol
 Captain Morgan	single_category		alcohol
+Casa Modena	single_category		cold_cuts
 Cavit	single_category		alcohol
 Chantré	single_category		alcohol
 Chovi	single_category		sauces
+Citterio	single_category		cold_cuts
 Clarky's	single_category		nuts_dried_fruit
 Conserve Italia	single_category		canned
 Cornwall	single_category		coffee_tea
@@ -3113,18 +3160,24 @@ Damiano	single_category		spreads
 Delikato	single_category		sauces
 Develey	single_category		sauces
 Die Sonnenwinzer	single_category		alcohol
+Die Thüringer	single_category		cold_cuts
+DöllingHareico	single_category		cold_cuts
+Eggelbusch	single_category		cold_cuts
+ElPozo	single_category		cold_cuts
 endori	single_category		plant_protein
 Eurogroup Deutschland	single_category		nuts_dried_fruit
 Farmer	single_category		nuts_dried_fruit
 Farmer Naturals	single_category		nuts_dried_fruit
 Farmer's Snack	single_category		nuts_dried_fruit
+Fattoria Vegetale	single_category		plant_protein
 For Foodies	single_category		spreads
 FranzLeopold	single_category		alcohol
 Fratelli Beretta	single_category		cold_cuts
+Füngers Feinkost	single_category		spreads
 Gewürzvertrieb Nordrhein	single_category		spices
 Gouda's Glorie	single_category		sauces
-Grafschafter Krautfabrik	single_category		spreads
 Grand Sud	single_category		alcohol
+Grandi Salumifici Italiani	single_category		cold_cuts
 Grashoff	single_category		spreads
 Green Heart	single_category		spreads
 Green Legend	single_category		plant_protein
@@ -3137,11 +3190,11 @@ Heinrich Kühlmann	single_category		spreads
 Heinz	single_category		sauces
 Hellmann's	single_category		sauces
 Hermann Wein	single_category		cold_cuts
+Herta Finesse	single_category		cold_cuts
 InnFood	single_category		spreads
 Innocent	single_category		drinks
 ISFI Spices	single_category		spices
 J | Hettinger	single_category		alcohol
-Jacobs Douwe Egberts	single_category		coffee_tea
 Jose Cuervo	single_category		alcohol
 Kikkoman	single_category		sauces
 King Cuisine	single_category		spreads
@@ -3158,14 +3211,18 @@ Lee Kum Kee	single_category		sauces
 Like	single_category		plant_protein
 Like Meat	single_category		plant_protein
 Lukull	single_category		sauces
+LUNTER	single_category		plant_protein
 Maestri Vernacoli	single_category		alcohol
 Maille	single_category		sauces
-Maribel	single_category		spreads
+MARKEN METZGER	single_category		cold_cuts
 Marschland Naturkost	single_category		canned
+Martelli	single_category		cold_cuts
+Marten	single_category		cold_cuts
 Mary Land	single_category		nuts_dried_fruit
 Maryland	single_category		nuts_dried_fruit
 Max Kiene	single_category		nuts_dried_fruit
 Meatless Farm	single_category		plant_protein
+Meienburg	single_category		nuts_dried_fruit
 Mouton Cadet	single_category		alcohol
 Mumm & Co.	single_category		alcohol
 Märsch	single_category		nuts_dried_fruit
@@ -3180,16 +3237,20 @@ OVO	single_category		cold_cuts
 P&W	single_category		sauces
 Pabst & Richarz	single_category		alcohol
 Papa Joe‘s	single_category		sauces
+peaceful delicious	single_category		plant_protein
+Pick	single_category		cold_cuts
+Plant Republic	single_category		plant_protein
 Ponnath Die Meistermetzger	single_category		cold_cuts
 Pure One	single_category		nuts_dried_fruit
-Querbeet	single_category		plant_protein
 Quorn	single_category		plant_protein
 Raimund Hofmann	single_category		spices
 Ravini	single_category		alcohol
 Regalo	single_category		sauces
+Reinert	single_category		cold_cuts
 Richard Janssen	single_category		nuts_dried_fruit
 Rigoni di Asiago	single_category		spreads
 Roleski	single_category		sauces
+Salumifici Granterre	single_category		cold_cuts
 Saucen Liebe	single_category		sauces
 sauels	single_category		cold_cuts
 Schamel	single_category		sauces
@@ -3199,22 +3260,29 @@ Sereno	single_category		nuts_dried_fruit
 Sharwood's	single_category		sauces
 Sierra	single_category		alcohol
 Smart Organic	single_category		spreads
-Sölde	single_category		cold_cuts
-Südbayerische Fleischwaren	single_category		cold_cuts
+Stockmeyer	single_category		cold_cuts
+suntree	single_category		nuts_dried_fruit
 Taifun	single_category		plant_protein
 Tails	single_category		alcohol
+Tarczynski	single_category		cold_cuts
 Teekanne Organics	single_category		coffee_tea
+tempehmanufaktur	single_category		plant_protein
 Tenuta Frescobaldi	single_category		alcohol
 Terrasana	single_category		spreads
+The family butchers	single_category		cold_cuts
 The Vegetarian Butcher	single_category		plant_protein
 Thomy	single_category		sauces
 Tropica	single_category		alcohol
 Truffle Chef	single_category		sauces
+Tukan	single_category		plant_protein
+Unser Frischepack	single_category		cold_cuts
 Vegafit	single_category		plant_protein
 Veggyness	single_category		plant_protein
 Villa am Weinberg	single_category		alcohol
+Villani	single_category		cold_cuts
 Vinetti	single_category		alcohol
 Vivera	single_category		plant_protein
+Walter Popps	single_category		spreads
 Wegenstein	single_category		alcohol
 Werder	single_category		sauces
 Werder Feinkost	single_category		sauces
@@ -3222,12 +3290,14 @@ Westcliff	single_category		coffee_tea
 Westminster Tea	single_category		coffee_tea
 Wilhelm Reuss	single_category		spreads
 Wilken Tee	single_category		coffee_tea
-Wolf	single_category		cold_cuts
+Wiltmann	single_category		cold_cuts
 Wunderbraeu	single_category		alcohol
 WZG	single_category		alcohol
 Yogi Tea	single_category		coffee_tea
 YogiTea	single_category		coffee_tea
+Zimbo	single_category		cold_cuts
 Zonin	single_category		alcohol
+zur Mühlen Gruppe	single_category		cold_cuts
 Zwergenwiese	single_category		spreads
 11er Nahrungsmittel	single_food	roesti	
 28 black	single_food	energy_drink	
@@ -3239,6 +3309,7 @@ Actimel	single_food	yogurt
 Activia	single_food	yogurt	
 After Eight	single_food	chocolate	
 Agrarfrost	single_food	fries	
+Ajinomoto	single_food	instant_noodles	
 Alb-Gold	single_food	pasta	
 Aldoni	single_food	frozen_pizza	
 Algida	single_food	ice_cream	
@@ -3249,7 +3320,6 @@ Amica Chips	single_food	crisps
 AMPER	single_food	energy_drink	
 Anheuser-Busch InBev	single_food	beer	
 Anthon Berg	single_food	chocolate	
-Appel	single_food	fish_fillet	
 AQUA Wellness	single_food	water	
 Aquasale	single_food	salt	
 Arizona	single_food	iced_tea	
@@ -3378,7 +3448,6 @@ ESKIMO	single_food	ice_cream
 Eszet	single_food	chocolate	
 Euro Fine Fish	single_food	fish_fillet	
 European Pizza Group	single_food	frozen_pizza	
-Excellent Buffet	single_food	mixed_salad	
 F. W. Praum	single_food	biscuits	
 Fage	single_food	yogurt	
 Falkenfelser	single_food	beer	
@@ -3495,7 +3564,6 @@ Joghurt mit der Ecke	single_food	yogurt
 Kamar	single_food	sausages	
 Kambly	single_food	biscuits	
 Karina	single_food	chocolate	
-Kathi	single_food	cake	
 Kellogg's	single_food	muesli	
 Kettle	single_food	crisps	
 Klaas Puul	single_food	shrimp	
@@ -3528,7 +3596,6 @@ Little Moons	single_food	ice_cream
 Look-o-Look	single_food	gummy_bears	
 Lotus	single_food	biscuits	
 Lovechock	single_food	chocolate	
-Lysell	single_food	fish_fillet	
 Läkaa	single_food	biscuits	
 Lätta	single_food	margarine	
 Lünebest	single_food	yogurt	
@@ -3543,8 +3610,6 @@ Mama Zulas BBQ	single_food	bbq_sauce
 Mani Bläuel	single_food	olives	
 Mantua Surgelati	single_food	frozen_pizza	
 Marabou	single_food	chocolate	
-Maris Food	single_food	fish_fillet	
-Marten	single_food	pork	
 Maître Truffout	single_food	chocolate	
 MBP Milchprodukte	single_food	gouda	
 McCain	single_food	fries	
@@ -3571,7 +3636,7 @@ Moser Roth	single_food	chocolate
 Mount Hagen	single_food	coffee	
 Moët & Chandon	single_food	sparkling_wine	
 Mr. Brownie	single_food	cake	
-Mr. Wang	single_food	pasta	
+Mr. Wang	single_food	instant_noodles	
 Mrs Muffin	single_food	cake	
 Mucci	single_food	ice_cream	
 Mumm	single_food	sparkling_wine	
@@ -3587,6 +3652,7 @@ Naturalis	single_food	water
 Nescafe Dolce Gusto	single_food	coffee	
 Nescafé	single_food	coffee	
 NewCoffee	single_food	coffee	
+Nissin	single_food	instant_noodles	
 NOMOO	single_food	ice_cream	
 Nora	single_food	biscuits	
 Nordgetreide	single_food	muesli	
@@ -3630,6 +3696,7 @@ Power System	single_food	protein_bar
 primadonna	single_food	olive_oil	
 Pringles	single_food	crisps	
 Pro Delight	single_food	ice_cream	
+PROfutura	single_food	infant_formula	
 Quellbrunn	single_food	water	
 Rachelli	single_food	ice_cream	
 Ragusa	single_food	chocolate	
@@ -3659,7 +3726,7 @@ Saguaro	single_food	water
 Saldoro	single_food	salt	
 Saliter	single_food	milk	
 Samt	single_food	jam	
-Samyang	single_food	pasta	
+Samyang	single_food	instant_noodles	
 San Miguel	single_food	beer	
 Sapori	single_food	biscuits	
 Saskia	single_food	water	
@@ -3677,7 +3744,6 @@ Schöller	single_food	ice_cream
 Scoops Ahoy	single_food	ice_cream	
 Seitz	single_food	pasta	
 Senseo	single_food	coffee	
-Signature Foods	single_food	mixed_salad	
 Silverstone	single_food	rum	
 Snack Day	single_food	crisps	
 Snaxters	single_food	crisps	
@@ -3706,6 +3772,7 @@ TanteLy	single_food	honey
 Tassimo	single_food	coffee	
 Taste of	single_food	rice	
 Tchibo	single_food	coffee	
+Thai Chef	single_food	instant_noodles	
 THE HOUSE OF RICE	single_food	rice	
 Thurländer	single_food	mixed_salad	
 Thurländer Salate	single_food	mixed_salad	
@@ -3719,13 +3786,14 @@ Tress	single_food	pasta
 True Dates	single_food	dates	
 True Fruits	single_food	smoothie	
 Tschibo	single_food	coffee	
-TSI Consumer Foods	single_food	pasta	
+TSI Consumer Foods	single_food	instant_noodles	
 Turmbräu	single_food	beer	
 Turtle	single_food	muesli	
 Valdigrano di Flavio Pagani	single_food	pasta	
 Valdo	single_food	sparkling_wine	
 Velike!	single_food	oat_milk	
 Veuve Clicquot	single_food	sparkling_wine	
+Vifon	single_food	instant_noodles	
 Vilsa	single_food	water	
 Vilsa Brunnen	single_food	water	
 VITA COLA	single_food	cola	
