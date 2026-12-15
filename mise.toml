@@ -48,7 +48,15 @@ run = "uv run alembic upgrade head && uv run litestar speis sync-foods"
 
 [tasks."captures:pull"]
 description = "Copy new receipt captures from the R2 bucket to a folder outside the repository"
-run = 'AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto aws s3 sync "s3://$R2_BUCKET/receipts" "${SPEIS_CAPTURES:-$HOME/.local/share/speis/captures}" --endpoint-url "$R2_ENDPOINT"'
+run = 'bash tools/r2.sh s3 sync "s3://${R2_BUCKET:?R2_BUCKET is not set: add it to .env}/receipts" "${SPEIS_CAPTURES:-$HOME/.local/share/speis/captures}"'
+
+[tasks."captures:push-eval"]
+description = "Copy the redacted extended test set to the training bucket, which keeps it"
+run = 'bash tools/r2.sh s3 sync "${SPEIS_EVAL:-$HOME/.local/share/speis/eval}" "s3://${R2_TRAINING_BUCKET:-speis-belege-training}"'
+
+[tasks."captures:pull-eval"]
+description = "Copy the redacted extended test set from the training bucket"
+run = 'bash tools/r2.sh s3 sync "s3://${R2_TRAINING_BUCKET:-speis-belege-training}" "${SPEIS_EVAL:-$HOME/.local/share/speis/eval}"'
 
 [tasks.dev]
 description = "Start the backend and Vite on available local ports"
