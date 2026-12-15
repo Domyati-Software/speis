@@ -740,6 +740,15 @@ Forest Gum:
 Berger:
   category: cold_cuts
 
+# Ham, salami and sausages. Sausages alone pass the table's purity bar, which would make its
+# Kochschinken a sausage.
+Zimbo:
+  category: cold_cuts
+
+# Baked snacks, not the Wolf sausage brand.
+Wolf Butterback:
+  category: bread
+
 # Herring in sauce: the sauce word ("Senf", "Teriyaki") must not become the food.
 Appel:
   aliases: [Appel Feinkost, Appels]

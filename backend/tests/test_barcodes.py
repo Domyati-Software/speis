@@ -551,6 +551,13 @@ async def test_brand_identity_barcode_suggests_brand_and_category(
         ("4013109011873", "baking_mix"),  # Kathi, was cake through the brand
         ("4020500920154", "canned_herring"),  # Appel, was fish_fillet through the brand
         ("20012472", "salami"),  # en:pork-salami, was pork
+        # A species tag says the animal, not the cut: Open Food Facts lists it after en:hams or
+        # en:sausages, so on a food it outranked the cold cut.
+        ("20126599", "ham"),  # Sunca de porc: en:hams, en:pork; was pork
+        ("4305720062267", "sausages"),  # Wiener Würstchen: en:sausages, en:pork; was pork
+        ("20001506", "chicken_breast"),  # Hähnchenbrustfilet stays through en:chicken-breasts
+        ("2168070000004", "pork"),  # ja! Schweine-Nackensteak, was beef through "Steak"
+        ("22148780", "chicken_breast"),  # Hähnchenschnitzel, not pork through "Schnitzel"
         ("4251099601791", "baby_jar"),  # Alete Abendbrei 190g jar, was baby_porridge
         ("4056631002414", "bottled_formula"),  # Aptamil Pre 4x200ml trinkfertig
         ("4056631003411", "bottled_formula"),  # Aptamil ha pre 2x90ml, through the tags' name words
@@ -589,6 +596,12 @@ async def test_indexed_barcode_suggests_food_until_household_overrides_it(
         ("4015533053849", "drinks", "Bio Demeter Feldfrische Möhre"),
         # "Gläschen" alone does not make a dessert a baby jar.
         ("4061458142762", "desserts", "Dessert im Gläschen - Praliné"),
+        # Cooked Kasseler is a cold cut although en:pork comes after en:prepared-meats.
+        ("20665616", "cold_cuts", "Kasselerbraten, gegart"),
+        # Fresh pork tagged only by its species stays meat.
+        ("20173913", "meat", "Schweine-Nackensteaks"),
+        # Wolf Butterback bakes snacks; Wolf alone is a sausage brand.
+        ("2781780000005", "bread", "Dinkelschleife mit Käse"),
     ],
 )
 async def test_indexed_category_brand_barcode_suggests_category_until_household_overrides_it(
