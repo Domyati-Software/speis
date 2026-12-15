@@ -42,7 +42,6 @@ from scripts.captures import (
     Roots,
     buckets,
     captures_root,
-    distinct,
     eval_root,
     md5,
     private_dir,
@@ -114,7 +113,6 @@ def approve(
     folder: Path,
     bucket: Bucket,
     *,
-    receipts: str | None,
     training: str,
     captures: Path,
     eval_set: Path,
@@ -122,7 +120,6 @@ def approve(
     check: Callable[[Path], None] = run_extended_tests,
 ) -> Path:
     """Approve the draft `folder`, or take an approved one, upload it and return it."""
-    distinct(receipts, training)
     checked = roots(captures, eval_set)
     folder = folder.resolve()
     ledger = read_ledger(checked.captures)
@@ -178,11 +175,10 @@ def main() -> None:
     )
     options = args.parse_args()
     try:
-        receipts, training = buckets()
+        _, training = buckets()
         folder = approve(
             options.folder,
             AwsCli(),
-            receipts=receipts,
             training=training,
             captures=captures_root(),
             eval_set=eval_root(),

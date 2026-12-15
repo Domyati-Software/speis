@@ -255,12 +255,18 @@ def test_approval_runs_the_extended_tests_on_the_draft_alone(
             run_extended_tests(folder)
 
 
-def test_approval_needs_two_buckets(roots: Roots) -> None:
+def test_approval_needs_two_buckets(roots: Roots, monkeypatch: pytest.MonkeyPatch) -> None:
     bucket = FakeBucket()
     _, folder = drafted(roots, bucket)
+    monkeypatch.setattr(approve_capture, "AwsCli", lambda: bucket)
+    monkeypatch.setenv("SPEIS_CAPTURES", str(roots.captures))
+    monkeypatch.setenv("SPEIS_EVAL", str(roots.eval_set))
+    monkeypatch.setenv("R2_BUCKET", TRAINING)
+    monkeypatch.setenv("R2_TRAINING_BUCKET", TRAINING)
+    monkeypatch.setattr("sys.argv", ["approve_capture", str(folder)])
 
-    with pytest.raises(Refused, match="both name"):
-        approved(bucket, roots, folder, receipts=TRAINING)
+    with pytest.raises(SystemExit, match="both name"):
+        approve_capture.main()
 
     assert folder.parent.name == "drafts"
     assert bucket.objects[TRAINING] == {}

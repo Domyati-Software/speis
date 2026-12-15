@@ -227,7 +227,7 @@ def test_a_run_cut_short_after_the_bucket_completes(
     assert read_ledger(roots.captures) == Ledger()
 
 
-def test_swapped_buckets_delete_nothing(roots: Roots) -> None:
+def test_swapped_buckets_delete_nothing(roots: Roots, monkeypatch: pytest.MonkeyPatch) -> None:
     """R2_BUCKET names the training bucket: the capture is not there, so nothing goes."""
     bucket = FakeBucket()
     folder, _ = drafted(roots, bucket)
@@ -236,8 +236,16 @@ def test_swapped_buckets_delete_nothing(roots: Roots) -> None:
         bucket, roots, folder, receipts=TRAINING, training=RECEIPTS, unlearnable="x", yes=True
     )
     assert folder.exists()
-    with pytest.raises(Refused, match="both name"):
-        run(bucket, roots, folder, receipts=TRAINING, training=TRAINING, unlearnable="x", yes=True)
+    monkeypatch.setattr(forget_capture, "AwsCli", lambda: bucket)
+    monkeypatch.setenv("SPEIS_CAPTURES", str(roots.captures))
+    monkeypatch.setenv("SPEIS_EVAL", str(roots.eval_set))
+    monkeypatch.setenv("R2_BUCKET", TRAINING)
+    monkeypatch.setenv("R2_TRAINING_BUCKET", TRAINING)
+    monkeypatch.setattr("sys.argv", ["forget_capture", str(folder), "--unlearnable", "x", "--yes"])
+    with pytest.raises(SystemExit, match="both name"):
+        forget_capture.main()
+    assert folder.exists()
+    assert len(bucket.objects[RECEIPTS]) == 2
 
 
 @pytest.mark.parametrize(

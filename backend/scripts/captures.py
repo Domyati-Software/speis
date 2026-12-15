@@ -262,13 +262,9 @@ def buckets() -> tuple[str | None, str]:
     else `speis-belege-training`. Refuses one bucket in both roles."""
     receipts = os.environ.get("R2_BUCKET") or None
     training = os.environ.get("R2_TRAINING_BUCKET") or "speis-belege-training"
-    distinct(receipts, training)
-    return receipts, training
-
-
-def distinct(receipts: str | None, training: str) -> None:
     if receipts == training:
         raise Refused(f"R2_BUCKET and R2_TRAINING_BUCKET both name {training}")
+    return receipts, training
 
 
 def pulled_pages(

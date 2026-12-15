@@ -56,7 +56,6 @@ from scripts.captures import (
     buckets,
     capture_key,
     captures_root,
-    distinct,
     eval_root,
     pulled_pages,
     read_capture,
@@ -126,7 +125,6 @@ def forget(
         raise Refused("give --unlearnable or --duplicate-of, not both")
     if (yes or local_only) and receipts is None:
         raise Refused("deleting, and --local-only, need R2_BUCKET")
-    distinct(receipts, training)
     checked = roots(captures, eval_set)
     keys = {capture_key(folder, checked.captures): folder.resolve() for folder in folders}
     exception = unlearnable is not None or duplicate_of is not None

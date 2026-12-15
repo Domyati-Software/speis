@@ -166,14 +166,12 @@ def approved(
     roots: Roots,
     folder: Path,
     *,
-    receipts: str = RECEIPTS,
     masked: Set[int] = frozenset(),
     check: Callable[[Path], None] = passes,
 ) -> Path:
     return approve(
         folder,
         bucket,
-        receipts=receipts,
         training=TRAINING,
         captures=roots.captures,
         eval_set=roots.eval_set,
