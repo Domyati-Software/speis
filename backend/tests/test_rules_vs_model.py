@@ -86,3 +86,9 @@ def test_a_model_that_sees_no_receipt_in_what_the_rules_read_refused_it() -> Non
     assert result.verdict == Verdict.MODEL_REFUSED
     assert result.store == "other"
     assert result.rules_only == ["Produkt A x15"]
+
+
+def test_a_store_without_rules_is_told_apart_from_rules_that_missed() -> None:
+    rules = receipt("other", ("BALEA DUSCHE", 1))
+
+    assert compare(rules, receipt("dm", ("Balea Dusche", 1))).verdict == Verdict.NO_STORE_RULES
