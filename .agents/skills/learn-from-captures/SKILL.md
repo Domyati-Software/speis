@@ -45,8 +45,11 @@ The script makes its own database with this checkout's migrations and catalog, r
 
 The store is the chain the OCR text names first, header first, from `CHAINS` in the script; else the store today's parser reads; else the store the model read; else `other`. The models cannot name a chain Speis does not read: they answer `other` for Penny. The reference model is the one the member got, else the first with lines.
 
+A receipt scanned more than once counts once. Two captures of one household are the same receipt when their images are byte-identical, or when they read the same store and the same rows (name, units, unit price), today's OCR read first, else the reference model's, with at least 2 rows. Triage keeps the capture with a review, else the first received, and reports each other one only as `duplicate`.
+
 | Kind | What today's code gets wrong |
 | --- | --- |
+| `duplicate` | The same receipt as the capture the detail names. Nothing is wrong with the code. |
 | `unreadable` | Neither OCR nor a model read any lines. |
 | `new_chain` | A major chain that no photo parser reads, such as Penny or dm. |
 | `generic_miss` | A shop that is no chain, and the generic parser rejects it or misses rows the reference model read. |
@@ -67,6 +70,7 @@ Take the largest (kind, store) group. Batch several captures of one store into o
 | `generic_miss` | Improve `backend/src/speis/receipts/generic.py` per add-receipt step 4: store-agnostic, and false accepts on `backend/tests/receipts/generic/not/` stay 0. Look at the photo first: a chain shop whose header OCR lost, or that prints only the merchant's name, takes its chain's route. |
 | `rows_missed` | Fix that store's parser in `backend/src/speis/receipts/<store>.py` with the **add-receipt** skill. |
 | `unreadable`, `wrong_first`, `missed_food`, `false_food`, `units` | The **add-receipt** skill. |
+| `duplicate` | `uv run python -m scripts.forget_capture "$SPEIS_CAPTURES/<household>/<capture>" --unlearnable "duplicate of <household>/<kept capture>"`, then again with `--yes`. Nothing is promoted. |
 | `custom_food` | A catalog gap: add the food to `backend/src/speis/foods/foods.yaml`, or a synonym to an existing one, with a regression case in `backend/tests/test_receipt_matching.py`. Prefer a new food or tag over a new category. |
 
 With **add-receipt**, the capture folder is the source. The images are already JPEGs of at most 2000 px. With `"redacted": false` in `record.json` they still show the payment section and need redaction per add-receipt step 3. One receipt per distinct failure is enough for the corpus.
