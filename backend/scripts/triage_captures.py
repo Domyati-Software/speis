@@ -126,14 +126,16 @@ class Triage(Struct, frozen=True):
 
 
 def read_key(capture: Capture, today: OcrRead) -> Hashable | None:
-    """The store and the multiset of rows (name, units, unit price) of today's read, else the
-    reference model's. None below 2 rows, so one-line receipts never count as the same."""
+    """The multiset of rows (name, units, unit price) of today's read, else the reference
+    model's. None below 2 rows, so one-line receipts never count as the same. No store: two
+    models may name different stores for one receipt, and a person compares the photos anyway."""
     model = reference(capture)
     receipt = today.receipt or (model.receipt if model else None)
     if receipt is None or len(receipt.lines) < 2:
         return None
-    rows = Counter((row.name, row.units, row.unit_price_cents) for row in receipt.lines)
-    return store_of(today, model), frozenset(rows.items())
+    return frozenset(
+        Counter((row.name, row.units, row.unit_price_cents) for row in receipt.lines).items()
+    )
 
 
 def store_of(today: OcrRead, model: ModelRead | None) -> str:

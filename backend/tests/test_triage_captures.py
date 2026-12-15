@@ -634,3 +634,19 @@ async def test_a_chain_the_model_names_beats_the_parser_that_reads_it(
 
 def test_every_store_the_models_name_is_a_chain_triage_knows() -> None:
     assert set(STORE_NAMES) <= set(CHAINS)
+
+
+async def test_one_receipt_is_a_possible_duplicate_whatever_store_the_models_name(
+    tmp_path: Path, settings: Settings
+) -> None:
+    """Two scans of one receipt whose models disagree on the store still reach a person."""
+    lines = rows("rewe-ebon")
+    first = capture(tmp_path, text("rewe-ebon"), [model(lines, "rewe")], received_at=EARLIER)
+    second = capture(
+        tmp_path, text("rewe-ebon"), [model(lines, "penny")], received_at=LATER, image=b"two"
+    )
+
+    result = await triage(tmp_path, settings.database_url)
+
+    assert [f.capture for f in result.findings if f.kind == "possible_duplicate"] == [second]
+    assert first != second
