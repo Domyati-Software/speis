@@ -30,6 +30,14 @@ PHOTO_TEXTS = [
     for receipt in TEXTS
     if (store := receipt.name.split("-", 1)[0]) != OTHER and store in PHOTO_PARSERS
 ]
+# The private extended set, photos laid out like the corpus, as `mise run captures:pull-eval`
+# copies it from the training bucket. CI never sets it.
+_EXTENDED = os.environ.get("SPEIS_EXTENDED_CORPUS")
+EXTENDED = sorted(path for path in Path(_EXTENDED).iterdir() if path.is_dir()) if _EXTENDED else []
+
+
+def receipt_id(receipt: Path) -> str:
+    return receipt.name if receipt.parent == CORPUS else f"extended-{receipt.name}"
 
 
 def expected(receipt: Path) -> dict[str, Any]:
@@ -106,7 +114,7 @@ def test_ebon_corpus_receipts_extract_positive_unit_prices() -> None:
 
 
 @pytest.mark.ocr
-@pytest.mark.parametrize("receipt", IMAGES, ids=lambda receipt: receipt.name)
+@pytest.mark.parametrize("receipt", [*IMAGES, *EXTENDED], ids=receipt_id)
 @pytest.mark.usefixtures("masked_pages")
 async def test_the_images_of_a_receipt_read_as_expected(anna: Home, receipt: Path) -> None:
     """About 2 s per image on one core, plus model loading on the first photo."""
