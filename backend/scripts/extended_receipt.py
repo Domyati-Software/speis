@@ -3,7 +3,6 @@ and the extended tests read it: the images `1.jpg` to `N.jpg`, `expected.json`, 
 once approved, `manifest.json`, and nothing else. `check_receipt` is the one check of an approved
 receipt for all of them."""
 
-import hashlib
 import re
 from pathlib import Path
 from typing import Annotated
@@ -11,7 +10,7 @@ from typing import Annotated
 import msgspec
 from msgspec import Meta, Struct
 
-from scripts.captures import Bucket, Refused
+from scripts.captures import Bucket, Refused, md5, sha256
 from speis.foods.catalog import load_catalog
 from speis.receipts.lines import AmountMissing, ItemsMissing
 
@@ -110,14 +109,6 @@ def checked_draft(folder: Path) -> dict[str, bytes]:
         "expected.json": msgspec.json.format(msgspec.json.encode(rows), indent=2) + b"\n",
         "labels.tsv": "".join(f"{name}\t{label}\n" for name, label in found.items()).encode(),
     }
-
-
-def md5(content: bytes) -> str:
-    return hashlib.md5(content).hexdigest()
-
-
-def sha256(content: bytes) -> str:
-    return hashlib.sha256(content).hexdigest()
 
 
 def manifest_of(files: list[Path]) -> bytes:

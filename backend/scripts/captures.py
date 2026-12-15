@@ -186,6 +186,15 @@ class Bucket(Protocol):
     def remove(self, bucket: str, prefix: str) -> None: ...
 
 
+def md5(content: bytes) -> str:
+    """What R2 gives as the ETag of an object uploaded in one part."""
+    return hashlib.md5(content).hexdigest()
+
+
+def sha256(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
 class AwsCli:
     def _run(self, *args: str) -> bytes:
         done = subprocess.run(["bash", str(R2), *args], capture_output=True)
@@ -240,7 +249,7 @@ def pulled_pages(
     if (remote := sorted(there.keys() - {"record.json", "review.json"})) != sorted(want):
         raise Refused(f"record.json counts {capture.images} images, s3://{receipts} has {remote}")
     pages = [(folder / name).read_bytes() for name in want]
-    md5s = [hashlib.md5(page).hexdigest() for page in pages]
+    md5s = [md5(page) for page in pages]
     if changed := [name for name, md5 in zip(want, md5s, strict=True) if there[name] != md5]:
         raise Refused(f"{changed} on this machine differ from s3://{receipts}")
     return pages

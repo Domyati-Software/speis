@@ -45,11 +45,11 @@ from scripts.captures import (
     read_ledger,
     reference,
     roots,
+    sha256,
     write_ledger,
     write_private,
 )
 from scripts.chains import CHAINS
-from scripts.extended_receipt import sha256
 from speis.foods.catalog import load_catalog
 from speis.receipts.collect import Capture, Review
 from speis.receipts.lines import NotAReceipt, ParsedReceipt

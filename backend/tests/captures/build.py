@@ -11,8 +11,7 @@ from uuid import UUID, uuid4
 import msgspec
 
 from scripts.approve_capture import approve
-from scripts.captures import Entry, Promotion, Roots, read_ledger, write_ledger
-from scripts.extended_receipt import sha256
+from scripts.captures import Entry, Promotion, Roots, read_ledger, sha256, write_ledger
 from speis.foods.catalog import built_in_food_id
 from speis.receipts.collect import Capture, ModelRead, Outcome, Review, ReviewedLine, ocr_read
 from speis.receipts.lines import ReceiptLine

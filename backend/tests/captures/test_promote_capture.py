@@ -19,8 +19,8 @@ from scripts.captures import (
     Refused,
     Roots,
     read_ledger,
+    sha256,
 )
-from scripts.extended_receipt import sha256
 from scripts.promote_capture import promote
 from tests.captures.build import (
     GEMINI,

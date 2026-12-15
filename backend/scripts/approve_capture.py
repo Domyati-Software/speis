@@ -44,10 +44,12 @@ from scripts.captures import (
     captures_root,
     distinct,
     eval_root,
+    md5,
     private_dir,
     promotion_of,
     read_ledger,
     roots,
+    sha256,
     write_ledger,
     write_private,
 )
@@ -57,8 +59,6 @@ from scripts.extended_receipt import (
     checked_draft,
     layout,
     manifest_of,
-    md5,
-    sha256,
 )
 
 EXTENDED_TESTS = ["tests/test_corpus.py", "tests/test_receipt_matching.py"]
