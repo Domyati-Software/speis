@@ -14,7 +14,7 @@ from uuid import uuid4
 import msgspec
 import pytest
 
-from scripts.captures import CHAINS, Entry, Ledger, Promotion, chain_of, write_ledger
+from scripts.captures import Entry, Ledger, Promotion, write_ledger
 from scripts.forget_capture import tell_apart
 from scripts.triage_captures import (
     Finding,
@@ -29,8 +29,17 @@ from scripts.triage_captures import (
 from speis.config import Settings
 from speis.receipts.collect import ModelRead, ReviewedLine
 from speis.receipts.lines import ReceiptLine
-from speis.receipts.stores import STORE_NAMES
-from tests.captures.build import GEMINI, HOUSEHOLD, capture, model, reviewed, rows, text
+from tests.captures.build import (
+    GEMINI,
+    HOUSEHOLD,
+    LOCAL,
+    PENNY,
+    capture,
+    model,
+    reviewed,
+    rows,
+    text,
+)
 from tests.corpus import CORPUS, corpus_receipt
 
 UNALIGNED = "no row of this text today, matched by name"
@@ -76,48 +85,6 @@ async def test_unreadable(tmp_path: Path, findings: Findings) -> None:
 
     detail = f"OCR unsupported_receipt, {GEMINI} timeout"
     assert await findings(tmp_path) == Counter([Finding(name, "other", "unreadable", None, detail)])
-
-
-# A Penny receipt as OCR reads one: the name run into `Markt`. REWE's parser reads it.
-PENNY = "PENNYMarkt  GmbH\nHauptstr. 5\nBANANEN  1,29 A\nH-MILCH 3,5%  1,09 A\nSUMME  EUR  2,38"
-# A local shop. Its tax table prints `Netto`, and Müller is a baker, not the drugstore.
-LOCAL = "Hofladen Sonnenschein\nBäckerei Müller\nBauernbrot  3,20\nSumme  3,20\nNetto  2,99"
-SHOP = "Hofladen Sonnenschein\nBauernbrot  3,20"
-
-
-@pytest.mark.parametrize(
-    ("ocr_text", "chain"),
-    [
-        (PENNY, "penny"),
-        ("NETTO Marken-Discount AG & Co. KG", "netto"),
-        ("Netto ApS & Co. KG\nStavenhagen", "nettodk"),
-        ("dm-drogerie markt\nALNATURA HAFERDRINK  1,95", "dm"),
-        ("Drogerie Müller GmbH", "mueller"),
-        (LOCAL, None),
-        ("MUELLER JOGHURT  0,79\nNetto  0,74", None),
-        # Only the header, the lines before the first priced row, names the chain.
-        (f"{SHOP}\nALNATURA HAFERDRINK  1,95", None),
-        (f"{SHOP}\nSpar-Preis  1,99", None),
-        (f"{SHOP}\nSpar Mix  2,49", None),
-        ("Hofladen Sonnenschein\n1 m Preis\nBauernbrot  3,20", None),
-        ("Hofladen Sonnenschein\nWochen-Spar-Aktion\nBauernbrot  3,20", None),
-        # A name wins over a generic word, and OCR mangles names.
-        ("RSSMANN\nMeinDrogeriemarkt", "rossmann"),
-        ("Rossmann Drogeriemarkt GmbH", "rossmann"),
-        ("Müller Drogeriemarkt", "mueller"),
-        ("Budnikowsky Drogeriemarkt", "budni"),
-        ("P E N N Y Markt GmbH\nBANANEN  1,29 A", "penny"),
-        # A price with a decimal point, or alone on the next line, ends the header too.
-        (f"{SHOP}\nALNATURA HAFER 1.99", None),
-        ("Hofladen Sonnenschein\nALNATURA HAFER  1.99", None),
-        ("Hofladen Sonnenschein\nSpar Mix\n2,49", None),
-        ("Hofladen Sonnenschein\nSpar Mix\n2,49 A\nBauernbrot  3,20", None),
-        ("Hofladen\nALNATURA HAFER\n\n1,99", None),
-        ("Hofladen Sonnenschein\nDatum 15.12.2026\nALNATURA\nBauernbrot  3,20", "alnatura"),
-    ],
-)
-def test_the_chain_is_the_first_one_named(ocr_text: str, chain: str | None) -> None:
-    assert chain_of(ocr_text) == chain
 
 
 async def test_new_chain(tmp_path: Path, findings: Findings) -> None:
@@ -563,10 +530,6 @@ async def test_a_chain_the_model_names_beats_the_parser_that_reads_it(
     assert [(f.capture, f.store, f.kind) for f in result.findings] == [
         (penny, "penny", "new_chain")
     ]
-
-
-def test_every_store_the_models_name_is_a_chain_triage_knows() -> None:
-    assert set(STORE_NAMES) <= set(CHAINS)
 
 
 async def test_one_receipt_is_a_possible_duplicate_whatever_store_the_models_name(
