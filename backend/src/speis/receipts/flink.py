@@ -3,6 +3,7 @@
 import re
 
 from speis.receipts.lines import (
+    AMOUNT,
     AmountMissing,
     NotAReceipt,
     ParsedReceipt,
@@ -16,15 +17,14 @@ from speis.receipts.lines import (
 )
 
 _STORE = re.compile(r"\bFlink SE\b")
-_AMOUNT = r"-?\d+,\d\d"
 _HEADER = re.compile(r"Pos\s+Bezeichnung\s+Steuersatz\s+Menge\s+Betrag")
-_TOTAL = re.compile(rf"Rechnungsbetrag\s+(?P<amount>{_AMOUNT})\s*€")
+_TOTAL = re.compile(rf"Rechnungsbetrag\s+(?P<amount>{AMOUNT})\s*€")
 # `1 Orange 1,5 kg (Spanien)` starts a row, its position first.
 _START = re.compile(r"(?P<pos>\d+)\s+(?P<text>.*)")
 # `7,0% 1 3,36 € 3,59 €` ends it: VAT, quantity, net and gross amount. A fee prints no quantity:
 # `Liefergebühr - 7.0% 7,0% 3,25 € 3,48 €`.
 _END = re.compile(
-    rf"(?P<text>.*?)\s*\d+,\d%\s+(?:(?P<quantity>\d+)\s+)?{_AMOUNT}\s*€\s+(?P<amount>{_AMOUNT})\s*€"
+    rf"(?P<text>.*?)\s*\d+,\d%\s+(?:(?P<quantity>\d+)\s+)?{AMOUNT}\s*€\s+(?P<amount>{AMOUNT})\s*€"
 )
 
 

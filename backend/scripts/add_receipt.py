@@ -7,10 +7,9 @@ out of the repo, and the PDF itself never goes in. Wolt prints the customer's na
 ID above the items; the script blanks both. Flink prints the customer's address there; the
 script drops every line between the first and the items that the rows do not need. Images are
 copied as 1.jpg, 2.jpg … in the order given, as they are: crop or blank a photo below the items
-first. Then the script writes
-`expected.json` from what Speis reads today and prints the rows to check against the receipt.
-With no files it reads the folder's inputs again and rewrites `expected.json`, after a rule
-changed on purpose.
+first. Then the script writes `expected.json` from what Speis reads today and prints the rows to
+check against the receipt. With no files it reads the folder's inputs again and rewrites
+`expected.json`, after a rule changed on purpose.
 """
 
 import json
