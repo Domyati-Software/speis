@@ -45,7 +45,8 @@ PHOTO_PARSERS: Parsers = {
     "spar": parse_spar,
     OTHER: parse_generic,
 }
-# The names people know the stores by, as `RECEIPT_STORES` in the frontend shows them.
+# The names people know the stores by, as `storeName` in the frontend shows them. The stores after
+# SPAR have no rules yet, so only a model reads their receipts, and names them by these keys.
 STORE_NAMES: Mapping[str, str] = {
     "kaufland": "Kaufland",
     "rewe": "REWE",
@@ -57,6 +58,15 @@ STORE_NAMES: Mapping[str, str] = {
     "billa": "BILLA",
     "lidl": "Lidl",
     "spar": "SPAR",
+    "netto": "Netto",
+    "penny": "PENNY",
+    "norma": "NORMA",
+    "globus": "Globus",
+    "tegut": "tegut",
+    "alnatura": "Alnatura",
+    "dm": "dm",
+    "rossmann": "Rossmann",
+    "mueller": "Müller",
 }
 
 

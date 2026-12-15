@@ -9,11 +9,12 @@ repository, and nothing is written into it: OCR text and model answers are kept 
 
 Each receipt gets one verdict:
 - agree: the rules give the model's rows with the same units, or both say it is no receipt.
+- model refused: the rules list products, but the model says it is no receipt.
 - rules refused: no store's rules read it, but the model lists products.
 - rules empty: a store's rules took it and found no products, but the model lists some.
 - differ: both list products, not the same ones.
-- store missed: only the rules for a store without any read it, but the model names a store
-  that has rules of its own.
+- store missed: only the rules for a store without any read it, but the model names the store,
+  such as dm, which may have no rules yet.
 - model empty: the rules list products and the model none.
 """
 
@@ -31,7 +32,7 @@ import msgspec
 from scripts.cli_receipts import ask_claude
 from scripts.receipt_benchmark import paired
 from speis.receipts.lines import NotAReceipt
-from speis.receipts.model_read import Answer, answered_receipt
+from speis.receipts.model_read import Answer, answered_or_none
 from speis.receipts.photo import photo_text
 from speis.receipts.stores import OTHER, PHOTO_PARSERS, StoreReceipt, parse_receipt
 
@@ -48,6 +49,7 @@ class Verdict(StrEnum):
     DIFFER = "differ"
     STORE_MISSED = "store missed"
     MODEL_EMPTY = "model empty"
+    MODEL_REFUSED = "model refused"
 
 
 @dataclass(frozen=True)
@@ -64,11 +66,11 @@ class Compared:
     wrong_units: list[str]
 
 
-def compare(rules: StoreReceipt | None, model: StoreReceipt) -> Compared:
-    """The verdict on one receipt, from what the rules read (None when they refused it) and what
-    the model read."""
+def compare(rules: StoreReceipt | None, model: StoreReceipt | None) -> Compared:
+    """The verdict on one receipt, from what the rules read and what the model read, each None
+    when it says it is no receipt."""
     got = rules.lines if rules else []
-    rows = [{"name": line.name, "units": line.units} for line in model.lines]
+    rows = [{"name": line.name, "units": line.units} for line in model.lines] if model else []
     pairs, unmatched = paired(rows, got)
     model_only = [f"{row['name']} x{row['units']}" for row, line in pairs if line is None]
     wrong_units = [
@@ -77,7 +79,9 @@ def compare(rules: StoreReceipt | None, model: StoreReceipt) -> Compared:
         if line is not None and line.units != row["units"]
     ]
     rules_only = [f"{line.name} x{line.units}" for line in unmatched]
-    if rules is None:
+    if model is None:
+        verdict = Verdict.MODEL_REFUSED if got else Verdict.AGREE
+    elif rules is None:
         verdict = Verdict.RULES_REFUSED if rows else Verdict.AGREE
     elif not got:
         verdict = Verdict.RULES_EMPTY if rows else Verdict.AGREE
@@ -89,8 +93,8 @@ def compare(rules: StoreReceipt | None, model: StoreReceipt) -> Compared:
         verdict = Verdict.STORE_MISSED
     else:
         verdict = Verdict.AGREE
-    # The model names a store for a receipt the rules refuse. When neither has one, `other`.
-    store = rules.store if rules and model.store == OTHER else model.store
+    # The store the model names, else the one the rules found, else `other`.
+    store = model.store if model and model.store != OTHER else rules.store if rules else OTHER
     return Compared(
         verdict,
         store,
@@ -167,7 +171,7 @@ async def compared(
             )
         except Exception as error:
             return receipt, error
-    return receipt, compare(rules_read(text), answered_receipt(answer))
+    return receipt, compare(rules_read(text), answered_or_none(answer))
 
 
 def report(results: list[tuple[Path, Compared | Exception]], details: bool) -> None:

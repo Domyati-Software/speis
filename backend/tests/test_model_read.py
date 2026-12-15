@@ -4,8 +4,9 @@ from uuid import uuid4
 import msgspec
 import pytest
 
-from speis.receipts.model_read import Answer, AnswerLine, answered_receipt
-from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
+from speis.receipts.lines import NotAReceipt
+from speis.receipts.model_read import SCHEMA, Answer, AnswerLine, answered_receipt
+from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, parse_receipt
 from speis.stock.apply import Add
 from speis.stock.commands import LinkReceiptText
 
@@ -55,3 +56,24 @@ def test_model_uses_the_same_links_and_grouping_as_ocr(store: str, label: str, t
         (line.text, line.units) for line in parsed.lines
     ]
     assert model.lines[0].name == parsed.lines[0].name
+
+
+def test_a_model_that_sees_no_receipt_is_refused_like_the_rules_refuse_it() -> None:
+    answer = Answer("other", [AnswerLine("Produkt A", 15, 1000)], is_receipt=False)
+    with pytest.raises(NotAReceipt):
+        answered_receipt(answer)
+
+
+def test_a_model_names_every_store_with_rules_and_the_big_ones_without() -> None:
+    stores = set(SCHEMA["properties"]["store"]["enum"])
+    assert set(PARSERS) | set(PHOTO_PARSERS) <= stores
+    assert {"netto", "penny", "norma", "dm", "rossmann"} <= stores
+    assert all(store == store.lower() for store in stores)
+    assert next(iter(SCHEMA["properties"])) == "is_receipt"
+
+
+@pytest.mark.parametrize(("store", "expected"), [("netto", "netto"), ("kaufland", "kaufland")])
+def test_a_store_keeps_its_key_without_photo_rules(store: str, expected: str) -> None:
+    receipt = answered_receipt(Answer(store, [AnswerLine("Milch", 1, 100)]))
+    assert receipt.store == expected
+    assert answered_receipt(Answer("corner shop", [])).store == OTHER

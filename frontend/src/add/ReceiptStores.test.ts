@@ -12,7 +12,11 @@ describe("storeName", () => {
     ]);
   });
 
-  it("knows no name for a store without rules of its own", () => {
+  it("names a store a model read, without rules of its own", () => {
+    expect(["netto", "dm", "mueller"].map(storeName)).toEqual(["Netto", "dm", "Müller"]);
+  });
+
+  it("knows no name for a store the backend does not know", () => {
     expect(storeName("other")).toBeNull();
   });
 });

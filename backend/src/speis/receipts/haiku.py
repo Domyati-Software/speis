@@ -6,7 +6,7 @@ from typing import Any
 import anthropic
 import msgspec
 
-from speis.receipts.model_read import IMAGES, PROMPT, SCHEMA, Answer, ModelAnswer, answered_receipt
+from speis.receipts.model_read import IMAGES, PROMPT, SCHEMA, Answer, ModelAnswer, answered_or_none
 from speis.receipts.photo import Photo
 
 MODEL = "claude-haiku-5-5"
@@ -48,4 +48,4 @@ async def read_with_haiku(client: anthropic.AsyncAnthropic, images: list[Photo])
         raise Refused(message.stop_reason)
     text = next(block.text for block in message.content if block.type == "text")
     answer = msgspec.json.decode(text, type=Answer)
-    return ModelAnswer(answered_receipt(answer), message.usage.model_dump(mode="json"))
+    return ModelAnswer(answered_or_none(answer), message.usage.model_dump(mode="json"))
