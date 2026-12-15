@@ -134,7 +134,7 @@ uv run python -m scripts.forget_capture "$captures/$key" --unlearnable "same rec
 When the photos show two different purchases, record it. It deletes nothing, and triage no longer reports the pair:
 
 ```sh
-uv run python -m scripts.forget_capture --distinct "$captures/$key" "$captures/$kept"
+uv run python -m scripts.triage_captures --distinct "$captures/$key" "$captures/$kept"
 ```
 
 Local leftovers go from this machine alone, once the bucket no longer has them:

@@ -15,7 +15,6 @@ import msgspec
 import pytest
 
 from scripts.captures import Entry, Ledger, Promotion, write_ledger
-from scripts.forget_capture import tell_apart
 from scripts.triage_captures import (
     Finding,
     Kind,
@@ -23,6 +22,7 @@ from scripts.triage_captures import (
     keys,
     of_group,
     summary,
+    tell_apart,
     triage,
     write_details,
 )

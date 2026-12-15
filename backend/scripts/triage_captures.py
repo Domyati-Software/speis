@@ -31,7 +31,9 @@ a capture without one, since a model can invent a row and a member can add the w
 Captures of one household with byte-identical complete images are one receipt: the others are
 `duplicate` of the one kept, the reviewed one, else the first received. Captures that only read
 the same rows are `possible_duplicate`, keep their other findings, and a person compares them.
-A pair a person told apart with `scripts.forget_capture --distinct` is no longer reported.
+`--distinct <capture> <other>` reads nothing: it records in the ledger beside the captures that
+two captures a person compared are different purchases, so they are no longer reported as
+possible duplicates of each other.
 
 A folder with images or a review but no `record.json` for a day is `incomplete`. With $R2_BUCKET
 set, a capture the receipts bucket no longer has is `expired`, after the bucket was listed.
@@ -70,9 +72,12 @@ from scripts.captures import (
     captures_root,
     eval_root,
     page_names,
+    read_capture,
     read_ledger,
     read_review,
     reference,
+    roots,
+    write_ledger,
     write_private,
 )
 from scripts.chains import chain_of
@@ -580,6 +585,23 @@ def bucket_listing(bucket: Bucket) -> set[str] | None:
     return {"/".join(key.split("/")[1:3]) for key in listing}
 
 
+def tell_apart(pair: list[Path], *, captures: Path, eval_set: Path) -> list[str]:
+    """Record in the ledger that the two captures are different purchases, though they read the
+    same rows, so triage no longer reports them as possible duplicates. Returns their keys."""
+    checked = roots(captures, eval_set)
+    keys = [capture_key(folder, checked.captures) for folder in pair]
+    for folder, key in zip(pair, keys, strict=True):
+        read_capture(folder.resolve(), key)
+    if keys[0] == keys[1]:
+        raise Refused("--distinct needs two captures")
+    ledger = read_ledger(checked.captures)
+    low, high = sorted(keys)
+    if (low, high) not in ledger.apart:
+        ledger.apart.append((low, high))
+    write_ledger(checked.captures, ledger)
+    return keys
+
+
 def main() -> None:
     args = argparse.ArgumentParser(description="Print what today's code gets wrong on captures")
     args.add_argument("folder", type=Path, nargs="?", default=captures_root())
@@ -593,12 +615,26 @@ def main() -> None:
     args.add_argument("--kind", choices=get_args(Kind.__value__), help="only this kind")
     args.add_argument("--store", help="only this store")
     args.add_argument(
+        "--distinct",
+        type=Path,
+        nargs=2,
+        metavar=("CAPTURE", "OTHER"),
+        help="record that two possible duplicates are different purchases, and read nothing",
+    )
+    args.add_argument(
         "--check",
         type=Path,
         metavar="GROUP",
         help="fail unless no capture GROUP names has a finding",
     )
     options = args.parse_args()
+    if options.distinct:
+        try:
+            pair = tell_apart(options.distinct, captures=options.folder, eval_set=eval_root())
+        except Refused as refused:
+            sys.exit(f"Not told apart: {refused}")
+        print(f"{pair[0]} and {pair[1]}: different purchases")
+        return
     listed = bucket_listing(AwsCli())
     with local_database() as url:
         config = Config(Path(__file__).parents[1] / "alembic.ini")
