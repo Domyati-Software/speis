@@ -405,3 +405,31 @@ def test_forgotten_captures_leave_the_details(roots: Roots) -> None:
 
     assert details.read_text() == f"units\trewe\t{other}\tSALAMI\treads 1, kept 2\n"
     assert details.stat().st_mode & 0o777 == 0o600
+
+
+def test_a_dry_run_after_a_run_cut_short_changes_nothing(
+    roots: Roots, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The capture went, its draft stayed: a dry run keeps the mark, the next run takes the
+    draft and only then drops the mark."""
+    bucket = FakeBucket()
+    folder, draft = drafted(roots, bucket)
+    rmtree = shutil.rmtree
+
+    def draft_denied(path: Path) -> None:
+        if path == draft:
+            raise PermissionError(13, "Permission denied", str(path))
+        rmtree(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(forget_capture.shutil, "rmtree", draft_denied)
+        assert not run(bucket, roots, folder, unlearnable="blurry", yes=True)
+    ledger = (roots[0] / "ledger.json").read_bytes()
+
+    assert run(bucket, roots, folder)
+    assert (roots[0] / "ledger.json").read_bytes() == ledger
+    assert draft.exists()
+
+    assert run(bucket, roots, folder, yes=True)
+    assert not draft.exists()
+    assert read_ledger(roots[0]) == {}

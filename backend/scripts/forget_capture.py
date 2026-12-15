@@ -8,8 +8,10 @@ holds, and otherwise stays and fails the run:
   bucket, and its `manifest.json`, here and in the bucket, is the one whose sha256 approval wrote
   into the ledger.
 - `--unlearnable "<reason>"`: a person found nothing to learn, such as a blurry photo, not a
-  receipt, or a possible duplicate they compared with the capture kept. Its draft goes too. An
-  approved receipt never goes.
+  receipt, or a possible duplicate they compared with the capture kept.
+
+Whatever is left here of the capture's receipt, its draft, a promotion or approval cut short,
+goes with the capture. An approved receipt never goes.
 - `--duplicate-of <kept folder>`: the two captures have byte-identical complete images. The
   script compares them itself, once each capture's images here are the ones the receipts bucket
   has for it.
@@ -19,7 +21,8 @@ The two exceptions need its `record.json` on this machine, naming the same house
 The first deletion needs the capture in the receipts bucket, so a training bucket given as
 $R2_BUCKET deletes nothing. The ledger marks a capture before deleting it, so a run cut short can
 run again: a capture gone from this machine counts as deleted only when the ledger marked it and
-the receipts bucket has nothing under its prefix.
+the receipts bucket has nothing under its prefix. The mark goes only once nothing of the capture
+is left here. A dry run changes nothing, not even the ledger.
 
 `--local-only` deletes from this machine alone a capture the receipts bucket no longer has, such
 as one that triage reports `expired` or `incomplete`. A promoted one still needs its approved
@@ -133,13 +136,17 @@ def forget(
         entry = ledger.get(key, Entry())
         prefix = f"receipts/{key}/"
         if not folder.exists():
-            if entry.forgetting and receipts and not bucket.etags(receipts, prefix):
-                ledger.pop(key, None)
+            if not (entry.forgetting and receipts and not bucket.etags(receipts, prefix)):
+                print(f"{key}: kept: not on this machine")
+                ok = False
+            elif not yes:
+                print(f"{key}: deleted already, would delete what is left of it here")
+            elif removed(key, leftovers(checked, entry)):
+                del ledger[key]
                 write_ledger(checked.captures, ledger)
-                print(f"{key}: already deleted")
+                print(f"{key}: deleted already, and what was left of it here")
                 forgotten.append(key)
             else:
-                print(f"{key}: kept: not on this machine")
                 ok = False
             continue
         if kept is not None:
@@ -163,7 +170,7 @@ def forget(
             print(f"{key}: would delete from {where} ({why})")
             continue
         assert receipts
-        if remove(key, folder, ledger, checked, bucket, receipts, local_only, exception):
+        if remove(key, folder, ledger, checked, bucket, receipts, local_only):
             print(f"{key}: deleted from {where} ({why})")
             forgotten.append(key)
         else:
@@ -191,27 +198,40 @@ def remove(
     bucket: Bucket,
     receipts: str,
     local_only: bool,
-    exception: bool,
 ) -> bool:
-    """Mark the capture in the ledger, delete it, its draft after an exception, then its entry.
-    False, with the mark kept, when this machine keeps a copy."""
+    """Mark the capture in the ledger, delete it and what is left of its receipt here, then its
+    entry. False, with the mark kept, when this machine keeps a copy."""
     entry = ledger.setdefault(key, Entry())
     entry.forgetting = True
     write_ledger(checked.captures, ledger)
     if not local_only:
         bucket.remove(receipts, f"receipts/{key}/")
-    draft = checked.drafts / entry.receipt if exception and entry.receipt else None
-    for path in (folder, draft):
+    if not removed(key, [folder, *leftovers(checked, entry)]):
+        return False
+    del ledger[key]
+    write_ledger(checked.captures, ledger)
+    return True
+
+
+def leftovers(checked: Roots, entry: Entry) -> list[Path]:
+    """The capture's draft, a promotion cut short and approval's copy, never its approved
+    receipt."""
+    if entry.receipt is None:
+        return []
+    name = entry.receipt
+    return [checked.drafts / name, checked.drafts / f".{name}.partial", checked.staging / name]
+
+
+def removed(key: str, paths: list[Path]) -> bool:
+    """Delete `paths`, or say which stays."""
+    for path in paths:
         try:
-            if path is not None:
-                shutil.rmtree(path)
+            shutil.rmtree(path)
         except FileNotFoundError:
             pass
         except OSError as error:
             print(f"{key}: {path} stays on this machine: {error.strerror}")
             return False
-    del ledger[key]
-    write_ledger(checked.captures, ledger)
     return True
 
 
