@@ -15,7 +15,7 @@ from speis.receipts.model_read import (
     SCHEMA,
     Answer,
     ModelAnswer,
-    answered_receipt,
+    answered_or_none,
 )
 from speis.receipts.photo import Photo
 
@@ -121,4 +121,4 @@ def parse_response(payload: dict) -> GeminiRead:
         output_tokens=meta.get("candidatesTokenCount", 0),
         thinking_tokens=meta.get("thoughtsTokenCount", 0),
     )
-    return GeminiRead(answered_receipt(answer), meta, usage)
+    return GeminiRead(answered_or_none(answer), meta, usage)
