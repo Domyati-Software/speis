@@ -4,9 +4,11 @@ wrong, one finding per problem."""
 import json
 import os
 import time
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 import msgspec
@@ -32,11 +34,31 @@ from tests.captures.build import GEMINI, HOUSEHOLD, capture, model, reviewed, ro
 from tests.corpus import CORPUS, corpus_receipt
 
 UNALIGNED = "no row of this text today, matched by name"
+EBON = rows("rewe-ebon")
+# The rows of the REWE eBon and one that OCR does not read, as a model may read them.
+ZITRONEN_READ = [*EBON, ReceiptLine("ZITRONEN", "ZITRONEN", 1)]
+MISSED = f"OCR read {len(ZITRONEN_READ) - 1} of the {len(ZITRONEN_READ)} rows {GEMINI} read"
+MILK = [ReceiptLine("H-MILCH", "H-MILCH", 1)]
+MILK_TEXT = "REWE Markt GmbH\nEUR\nH-MILCH"
+# The REWE eBon without the lines that name the store.
+HEADERLESS = "\n".join(text("rewe-ebon").splitlines()[3:])
+
+type Findings = Callable[..., Awaitable[Counter[Finding]]]
+
+
+@pytest.fixture
+def findings(settings: Settings) -> Findings:
+    """Triage on a folder, its findings in any order."""
+
+    async def run(folder: Path, **options: Any) -> Counter[Finding]:
+        return Counter((await triage(folder, settings.database_url, **options)).findings)
+
+    return run
 
 
 def rewe(folder: Path, review: list[ReviewedLine]) -> str:
     """A REWE receipt that today's OCR and Gemini read alike."""
-    return capture(folder, text("rewe-ebon"), [model(rows("rewe-ebon"), "rewe")], review=review)
+    return capture(folder, text("rewe-ebon"), [model(EBON, "rewe")], review=review)
 
 
 async def test_a_capture_read_and_matched_right_has_no_findings(
@@ -48,14 +70,12 @@ async def test_a_capture_read_and_matched_right_has_no_findings(
     assert result == Triage([], checked=1, here=frozenset({name}))
 
 
-async def test_unreadable(tmp_path: Path, settings: Settings) -> None:
+async def test_unreadable(tmp_path: Path, findings: Findings) -> None:
     timed_out = ModelRead(GEMINI, 80.0, error="timeout")
     name = capture(tmp_path, "", [timed_out], answered_by=None)
 
-    result = await triage(tmp_path, settings.database_url)
-
     detail = f"OCR unsupported_receipt, {GEMINI} timeout"
-    assert result.findings == [Finding(name, "other", "unreadable", None, detail)]
+    assert await findings(tmp_path) == Counter([Finding(name, "other", "unreadable", None, detail)])
 
 
 # A Penny receipt as OCR reads one: the name run into `Markt`. REWE's parser reads it.
@@ -100,13 +120,13 @@ def test_the_chain_is_the_first_one_named(ocr_text: str, chain: str | None) -> N
     assert chain_of(ocr_text) == chain
 
 
-async def test_new_chain(tmp_path: Path, settings: Settings) -> None:
+async def test_new_chain(tmp_path: Path, findings: Findings) -> None:
     bananas = [ReceiptLine("BANANEN", "BANANEN", 1), ReceiptLine("H-MILCH 3,5%", "H-MILCH 3,5%", 1)]
     penny = capture(tmp_path, PENNY, [model(bananas, "other")])
 
-    result = await triage(tmp_path, settings.database_url)
-
-    assert result.findings == [Finding(penny, "penny", "new_chain", None, f"{GEMINI} read 2 rows")]
+    assert await findings(tmp_path) == Counter(
+        [Finding(penny, "penny", "new_chain", None, f"{GEMINI} read 2 rows")]
+    )
 
 
 async def test_a_new_chain_read_by_ocr_alone(tmp_path: Path, settings: Settings) -> None:
@@ -121,56 +141,49 @@ async def test_a_new_chain_read_by_ocr_alone(tmp_path: Path, settings: Settings)
 
 
 async def test_a_chain_its_parser_does_not_read_without_a_model(
-    tmp_path: Path, settings: Settings
+    tmp_path: Path, findings: Findings
 ) -> None:
     """The Penny receipt with EDEKA's name: EDEKA's parser rejects it, OCR alone read it."""
     name = capture(tmp_path, PENNY.replace("PENNYMarkt", "EDEKA Markt"), [])
 
-    result = await triage(tmp_path, settings.database_url)
-
-    assert result.findings == [Finding(name, "edeka", "rows_missed", None, "read as other")]
+    assert await findings(tmp_path) == Counter(
+        [Finding(name, "edeka", "rows_missed", None, "read as other")]
+    )
 
 
 async def test_a_store_speis_reads_without_a_photo_parser(
-    tmp_path: Path, settings: Settings
+    tmp_path: Path, findings: Findings
 ) -> None:
     wolt = rows("wolt-market-1")
     name = capture(tmp_path, text("wolt-market-1"), [model(wolt, "other")], answered_by=GEMINI)
 
-    result = await triage(tmp_path, settings.database_url)
-
     detail = f"{GEMINI} read {len(wolt)} rows"
-    assert result.findings == [Finding(name, "wolt", "photo_parser_missing", None, detail)]
+    assert await findings(tmp_path) == Counter(
+        [Finding(name, "wolt", "photo_parser_missing", None, detail)]
+    )
 
 
-async def test_generic_miss(tmp_path: Path, settings: Settings) -> None:
+async def test_generic_miss(tmp_path: Path, findings: Findings) -> None:
     bread = [ReceiptLine("BAUERNBROT", "Bauernbrot", 1)]
     name = capture(tmp_path, LOCAL, [model(bread, "other")], answered_by=GEMINI)
 
-    result = await triage(tmp_path, settings.database_url)
+    detail = f"OCR unsupported_receipt, {GEMINI} read 1 rows"
+    assert await findings(tmp_path) == Counter(
+        [Finding(name, "other", "generic_miss", None, detail)]
+    )
+
+
+async def test_a_store_whose_parser_rejects_its_receipt(tmp_path: Path, findings: Findings) -> None:
+    name = capture(tmp_path, MILK_TEXT, [model(MILK, "rewe")], GEMINI)
 
     detail = f"OCR unsupported_receipt, {GEMINI} read 1 rows"
-    assert result.findings == [Finding(name, "other", "generic_miss", None, detail)]
+    assert await findings(tmp_path) == Counter([Finding(name, "rewe", "rows_missed", None, detail)])
 
 
-async def test_a_store_whose_parser_rejects_its_receipt(tmp_path: Path, settings: Settings) -> None:
-    milk = [ReceiptLine("H-MILCH", "H-MILCH", 1)]
-    name = capture(tmp_path, "REWE Markt GmbH\nEUR\nH-MILCH", [model(milk, "rewe")], GEMINI)
+async def test_rows_missed(tmp_path: Path, findings: Findings) -> None:
+    name = capture(tmp_path, text("rewe-ebon"), [model(ZITRONEN_READ, "rewe")])
 
-    result = await triage(tmp_path, settings.database_url)
-
-    detail = f"OCR unsupported_receipt, {GEMINI} read 1 rows"
-    assert result.findings == [Finding(name, "rewe", "rows_missed", None, detail)]
-
-
-async def test_rows_missed(tmp_path: Path, settings: Settings) -> None:
-    seen = [*rows("rewe-ebon"), ReceiptLine("ZITRONEN", "ZITRONEN", 1)]
-    name = capture(tmp_path, text("rewe-ebon"), [model(seen, "rewe")])
-
-    result = await triage(tmp_path, settings.database_url)
-
-    detail = f"OCR read {len(seen) - 1} of the {len(seen)} rows {GEMINI} read"
-    assert result.findings == [Finding(name, "rewe", "rows_missed", None, detail)]
+    assert await findings(tmp_path) == Counter([Finding(name, "rewe", "rows_missed", None, MISSED)])
 
 
 @pytest.mark.parametrize(
@@ -192,16 +205,14 @@ async def test_rows_missed(tmp_path: Path, settings: Settings) -> None:
     ],
 )
 async def test_review_corrections(
-    line: ReviewedLine, kind: Kind, detail: str, tmp_path: Path, settings: Settings
+    line: ReviewedLine, kind: Kind, detail: str, tmp_path: Path, findings: Findings
 ) -> None:
     name = rewe(tmp_path, [reviewed("HAEHNCHENSALAMI"), line])
-
-    result = await triage(tmp_path, settings.database_url)
 
     found = [Finding(name, "rewe", kind, line.name, detail)]
     if line.name not in text("rewe-ebon"):
         found.append(Finding(name, "rewe", "unaligned", line.name, UNALIGNED))
-    assert result.findings == found
+    assert await findings(tmp_path) == Counter(found)
 
 
 async def test_units_a_fix_reads_right_are_no_finding(tmp_path: Path, settings: Settings) -> None:
@@ -282,10 +293,9 @@ async def test_leftovers_on_this_machine(tmp_path: Path, settings: Settings) -> 
 
     result = await triage(tmp_path, settings.database_url, listed=listed)
 
-    assert sorted((f.kind, f.capture) for f in result.findings) == [
-        ("expired", expired),
-        ("incomplete", f"{HOUSEHOLD}/{stale.name}"),
-    ]
+    assert Counter((f.kind, f.capture) for f in result.findings) == Counter(
+        [("expired", expired), ("incomplete", f"{HOUSEHOLD}/{stale.name}")]
+    )
     assert result.checked == 4
 
 
@@ -350,13 +360,23 @@ def relabel(draft: Path) -> None:
     ("change", "found"),
     [
         (lambda draft: None, []),
-        (add_row, [("rows_missed", None, "OCR read 18 rows, 18 of the 19 its receipt has")]),
+        (
+            add_row,
+            [
+                (
+                    "rows_missed",
+                    None,
+                    f"OCR read {len(EBON)} rows, {len(EBON)} of the "
+                    f"{len(EBON) + 1} its receipt has",
+                )
+            ],
+        ),
         (relabel, [("wrong_first", "HAEHNCHENSALAMI", "labelled ham, suggests salami")]),
         # A label left to check: the draft is no truth yet.
         (
             lambda draft: (draft / "labels.tsv").write_text("HAEHNCHENSALAMI\t?\n"),
             [
-                ("rows_missed", None, f"OCR read 18 of the 19 rows {GEMINI} read"),
+                ("rows_missed", None, MISSED),
                 ("wrong_first", "HAEHNCHENSALAMI", "added as ham, suggests salami first"),
             ],
         ),
@@ -371,7 +391,7 @@ async def test_a_checked_receipt_replaces_the_model_and_the_review(
     """The model invented a row and the member added the wrong food. Once a person checked the
     receipt, only what it says counts."""
     captures = tmp_path / "captures"
-    phantom = [*rows("rewe-ebon"), ReceiptLine("PHANTOM", "PHANTOM", 1)]
+    phantom = [*EBON, ReceiptLine("PHANTOM", "PHANTOM", 1)]
     review = [reviewed("HAEHNCHENSALAMI", food="ham")]
     key = capture(captures, text("rewe-ebon"), [model(phantom, "rewe")], review=review)
     eval_set = checked_draft_of(captures, key, change)
@@ -394,33 +414,28 @@ EARLIER = datetime(2026, 12, 1, tzinfo=UTC)
 LATER = EARLIER + timedelta(hours=1)
 
 
-async def test_a_photo_uploaded_twice_counts_once(tmp_path: Path, settings: Settings) -> None:
-    seen = [*rows("rewe-ebon"), ReceiptLine("ZITRONEN", "ZITRONEN", 1)]
-    first = capture(
-        tmp_path, text("rewe-ebon"), [model(seen, "rewe")], received_at=EARLIER, pages=[b"photo"]
-    )
+async def test_a_photo_uploaded_twice_counts_once(tmp_path: Path, findings: Findings) -> None:
+    read = [model(ZITRONEN_READ, "rewe")]
+    first = capture(tmp_path, text("rewe-ebon"), read, received_at=EARLIER, pages=[b"photo"])
     # The same bytes read differently, as a model can.
-    milk = [ReceiptLine("H-MILCH", "H-MILCH", 1)]
     again = capture(
-        tmp_path, "", [model(milk, "rewe")], GEMINI, received_at=LATER, pages=[b"photo"]
+        tmp_path, "", [model(MILK, "rewe")], GEMINI, received_at=LATER, pages=[b"photo"]
     )
 
-    result = await triage(tmp_path, settings.database_url)
-
-    detail = f"OCR read {len(seen) - 1} of the {len(seen)} rows {GEMINI} read"
-    assert sorted(result.findings, key=lambda finding: finding.kind) == [
-        Finding(again, "rewe", "duplicate", None, f"of {first}", first),
-        Finding(first, "rewe", "rows_missed", None, detail),
-    ]
+    assert await findings(tmp_path) == Counter(
+        [
+            Finding(again, "rewe", "duplicate", None, f"of {first}", first),
+            Finding(first, "rewe", "rows_missed", None, MISSED),
+        ]
+    )
 
 
 async def test_the_same_rows_are_only_a_possible_duplicate(
-    tmp_path: Path, settings: Settings
+    tmp_path: Path, findings: Findings
 ) -> None:
     """Two photos of one basket, or one receipt photographed twice: a person compares them. The
     capture keeps its other findings, and a capture missing a page is no duplicate."""
-    seen = [*rows("rewe-ebon"), ReceiptLine("ZITRONEN", "ZITRONEN", 1)]
-    read = [model(seen, "rewe")]
+    read = [model(ZITRONEN_READ, "rewe")]
     unreviewed = capture(tmp_path, text("rewe-ebon"), read, received_at=EARLIER, pages=[b"one"])
     reviewed_later = capture(
         tmp_path,
@@ -432,37 +447,34 @@ async def test_the_same_rows_are_only_a_possible_duplicate(
     )
     partial = capture(tmp_path, "", read, GEMINI, received_at=LATER, pages=[b"one"], images=2)
 
-    result = await triage(tmp_path, settings.database_url)
-
-    missed = f"OCR read {len(seen) - 1} of the {len(seen)} rows {GEMINI} read"
-    unread = f"{GEMINI} read {len(seen)} rows"
+    unread = f"OCR unsupported_receipt, {GEMINI} read {len(ZITRONEN_READ)} rows"
     possible = f"reads the rows of {reviewed_later}"
-    assert sorted(result.findings, key=lambda f: (f.capture, f.kind)) == sorted(
+    assert await findings(tmp_path) == Counter(
         [
             Finding(unreviewed, "rewe", "possible_duplicate", None, possible, reviewed_later),
-            Finding(unreviewed, "rewe", "rows_missed", None, missed),
-            Finding(reviewed_later, "rewe", "rows_missed", None, missed),
-            Finding(partial, "rewe", "rows_missed", None, f"OCR unsupported_receipt, {unread}"),
-        ],
-        key=lambda f: (f.capture, f.kind),
+            Finding(unreviewed, "rewe", "rows_missed", None, MISSED),
+            Finding(reviewed_later, "rewe", "rows_missed", None, MISSED),
+            Finding(partial, "rewe", "rows_missed", None, unread),
+        ]
     )
 
 
 async def test_captures_told_apart_are_no_possible_duplicates_of_each_other(
-    tmp_path: Path, settings: Settings
+    tmp_path: Path, findings: Findings
 ) -> None:
     captures, eval_set = tmp_path / "captures", tmp_path / "eval"
-    read = [model(rows("rewe-ebon"), "rewe")]
+    read = [model(EBON, "rewe")]
     first, second, third = (
         capture(captures, text("rewe-ebon"), read, received_at=at, pages=[image])
         for at, image in [(EARLIER, b"one"), (LATER, b"two"), (LATER + timedelta(hours=1), b"3")]
     )
 
     tell_apart([captures / second, captures / first], captures=captures, eval_set=eval_set)
-    result = await triage(captures, settings.database_url, eval_set=eval_set)
 
     detail = f"reads the rows of {first}"
-    assert result.findings == [Finding(third, "rewe", "possible_duplicate", None, detail, first)]
+    assert await findings(captures, eval_set=eval_set) == Counter(
+        [Finding(third, "rewe", "possible_duplicate", None, detail, first)]
+    )
 
 
 def test_the_check_of_a_group_takes_the_first_key_of_each_line() -> None:
@@ -481,7 +493,7 @@ def test_the_check_of_a_group_takes_the_first_key_of_each_line() -> None:
 
 
 async def test_households_never_share_a_receipt(tmp_path: Path, settings: Settings) -> None:
-    read = [model(rows("rewe-ebon"), "rewe")]
+    read = [model(EBON, "rewe")]
     first = capture(tmp_path, text("rewe-ebon"), read, pages=[b"photo"])
     other = capture(tmp_path, text("rewe-ebon"), read, household=uuid4(), pages=[b"photo"])
 
@@ -492,9 +504,8 @@ async def test_households_never_share_a_receipt(tmp_path: Path, settings: Settin
 async def test_one_line_receipts_read_alike_are_not_duplicates(
     tmp_path: Path, settings: Settings
 ) -> None:
-    milk = [ReceiptLine("H-MILCH", "H-MILCH", 1)]
     for _ in range(2):
-        capture(tmp_path, "REWE Markt GmbH\nEUR\nH-MILCH", [model(milk, "rewe")], GEMINI)
+        capture(tmp_path, MILK_TEXT, [model(MILK, "rewe")], GEMINI)
 
     result = await triage(tmp_path, settings.database_url)
 
@@ -504,7 +515,7 @@ async def test_one_line_receipts_read_alike_are_not_duplicates(
 async def test_a_different_unit_count_is_another_receipt(
     tmp_path: Path, settings: Settings
 ) -> None:
-    once = rows("rewe-ebon")
+    once = EBON
     twice = [msgspec.structs.replace(once[0], units=once[0].units + 1), *once[1:]]
     for read in (once, twice):
         capture(tmp_path, "", [model(read, "rewe")], GEMINI)
@@ -545,9 +556,7 @@ async def test_a_chain_the_model_names_beats_the_parser_that_reads_it(
     tmp_path: Path, settings: Settings
 ) -> None:
     """REWE's parser reads a Penny receipt whose header OCR lost, but the model names Penny."""
-    lines = rows("rewe-ebon")
-    headerless = "\n".join(text("rewe-ebon").splitlines()[3:])
-    penny = capture(tmp_path, headerless, [model(lines, "penny")])
+    penny = capture(tmp_path, HEADERLESS, [model(EBON, "penny")])
 
     result = await triage(tmp_path, settings.database_url)
 
@@ -564,11 +573,9 @@ async def test_one_receipt_is_a_possible_duplicate_whatever_store_the_models_nam
     tmp_path: Path, settings: Settings
 ) -> None:
     """Two scans of one receipt whose models disagree on the store still reach a person."""
-    lines = rows("rewe-ebon")
-    headerless = "\n".join(text("rewe-ebon").splitlines()[3:])
-    first = capture(tmp_path, headerless, [model(lines, "rewe")], received_at=EARLIER)
+    first = capture(tmp_path, HEADERLESS, [model(EBON, "rewe")], received_at=EARLIER)
     second = capture(
-        tmp_path, headerless, [model(lines, "penny")], received_at=LATER, pages=[b"two"]
+        tmp_path, HEADERLESS, [model(EBON, "penny")], received_at=LATER, pages=[b"two"]
     )
 
     result = await triage(tmp_path, settings.database_url)
