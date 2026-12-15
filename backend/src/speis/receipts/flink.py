@@ -18,6 +18,11 @@ from speis.receipts.lines import (
 
 _STORE = re.compile(r"\bFlink SE\b")
 _HEADER = re.compile(r"Pos\s+Bezeichnung\s+Steuersatz\s+Menge\s+Betrag")
+# The header's own second and third line: `(Netto)` and `Betrag`.
+_HEADER_REST = re.compile(r"\(Netto\)|Betrag")
+# `Seite 1/2` ends a page. Its footer and the next page's head, with the customer's address,
+# run until the item header repeats.
+_PAGE_END = re.compile(r"Seite\s+\d+/\d+")
 _TOTAL = re.compile(rf"Rechnungsbetrag\s+(?P<amount>{AMOUNT})\s*€")
 # `1 Orange 1,5 kg (Spanien)` starts a row, its position first.
 _START = re.compile(r"(?P<pos>\d+)\s+(?P<text>.*)")
@@ -31,15 +36,21 @@ _END = re.compile(
 def parse_flink(text: str) -> ParsedReceipt:
     """The products between the item header and the invoice total. A long name wraps onto the
     next lines, and the last line of a row ends with its amounts. Rows are numbered, so a wrapped
-    line that starts with a number is no new row. Deposit and fees count towards the total but
-    are not bought."""
+    line that starts with a number is no new row, and a row may wrap onto the next page. Deposit
+    and fees count towards the total but are not bought."""
     if not _STORE.search(text):
         raise NotAReceipt
     items: list[ReceiptLine] = []
     read_cents = 0
     position = 0
     name: list[str] | None = None
+    between_pages = False
     for line in body(text, _HEADER, _TOTAL):
+        if between_pages or _PAGE_END.fullmatch(line):
+            between_pages = not _HEADER.fullmatch(line)
+            continue
+        if _HEADER_REST.fullmatch(line):
+            continue
         if (start := _START.fullmatch(line)) and int(start["pos"]) == position + 1:
             position += 1
             name, line = [], start["text"]

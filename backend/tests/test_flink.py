@@ -48,6 +48,32 @@ schonend gegart 100g
     assert parsed.missing is None
 
 
+def test_a_name_wrapped_onto_the_next_page_leaves_out_the_page_break() -> None:
+    """Between the pages Flink prints its footer and the next page's head, with the customer's
+    address, then the item header again."""
+    page_break = """Seite 1/2
+Zahlungsempfänger Flink SE
+Flink SE - Brunnenstraße 19-21 - 10119 Berlin
+Anna Muster Kontrollstellen-Nr. DE-ÖKO-037
+12345 Musterstadt Steuer-Nr. 30/050/76124
+Pos Bezeichnung Steuersatz Menge Betrag
+(Netto)
+Betrag"""
+    text = invoice(
+        f"""1 Gurke 7,0% 1 0,89 € 0,95 €
+2 Herta Saftschinken
+{page_break}
+schonend gegart 100g
+7,0% 1 2,51 € 2,69 €""",
+        "3,64",
+    )
+
+    assert [line.name for line in parse_flink(text).lines] == [
+        "Gurke",
+        "Herta Saftschinken schonend gegart 100g",
+    ]
+
+
 def test_a_discount_is_not_bought() -> None:
     text = invoice(
         """1 Gurke 7,0% 1 0,89 € 0,95 €
