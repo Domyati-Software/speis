@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from io import BytesIO
 from statistics import median
 from typing import Any, NamedTuple
@@ -140,41 +140,20 @@ def _find_cut_line(
     xs = [x for b in boxes for x, _ in b.corners]
     receipt_width = max(xs) - min(xs)
 
-    target_idx = next(
-        (
-            i
-            for i, line in enumerate(row_texts)
-            if (
-                after_pattern.search(line)
-                if after_pattern is not None
-                else _TOTAL.search(line) and not _SUBTOTAL.search(line)
-            )
-        ),
-        None,
-    )
+    def near(i: int) -> bool:
+        gap = median(w.y for w in rows[i + 1]) - median(w.y for w in rows[i])
+        return gap <= max(max(w.height for w in rows[i]) * 3.0, 24.0)
 
-    if target_idx is None:
-        return None, global_slope
-
-    keep_idx = target_idx
-    if after_pattern is None:
-        # When curved paper puts the total amount (`EUR 6,27`) on the row right after `SUMME`,
-        # keep that amount row as part of the total.
-        if not _AMOUNT.search(row_texts[keep_idx]) and keep_idx + 1 < len(rows):
-            next_text = row_texts[keep_idx + 1]
-            if _AMOUNT.search(next_text) and not _KEEP_AFTER_TOTAL.match(next_text.strip()):
-                keep_idx += 1
-
-        # Keep one safe structural line directly below the total when present (e.g. Aldi's
-        # `35 Artikel` or REWE's `Geg. Mastercard EUR 2,99`), never one containing card digits.
-        if keep_idx + 1 < len(rows):
-            next_text = row_texts[keep_idx + 1].strip()
-            if _KEEP_AFTER_TOTAL.match(next_text) and not _LONG_DIGITS.search(next_text):
-                cur_y = median(w.y for w in rows[keep_idx])
-                next_y = median(w.y for w in rows[keep_idx + 1])
-                row_h = max(w.height for w in rows[keep_idx])
-                if next_y - cur_y <= max(row_h * 3.0, 24.0):
-                    keep_idx += 1
+    if after_pattern is not None:
+        target = next((i for i, line in enumerate(row_texts) if after_pattern.search(line)), None)
+        if target is None:
+            return None, global_slope
+        target_idx = keep_idx = target
+    else:
+        cut = _total_rows(row_texts, near)
+        if cut is None:
+            return None, global_slope
+        target_idx, keep_idx = cut
 
     kept_boxes = [by_word[id(w)] for r in rows[target_idx : keep_idx + 1] for w in r]
     last_row_boxes = [by_word[id(w)] for w in rows[keep_idx]]
@@ -624,11 +603,10 @@ def redacted_photo(content: bytes) -> Redacted:
     return Redacted(encoded(result), result.cut_y_at_x0 is not None, left)
 
 
-def redacted_text(text: str) -> str | None:
-    """OCR's text of a receipt cut the way `redact_receipt_bytes` cuts the image: the lines up to
-    the total and the one safe line after it, without the lines that hold personal or payment
-    identifiers. None when no line is a total."""
-    lines = text.splitlines()
+def _total_rows(
+    lines: Sequence[str], near: Callable[[int], bool] = lambda _: True
+) -> tuple[int, int] | None:
+    """The total and the last row to keep, including a split amount and one safe line."""
     total = next(
         (i for i, line in enumerate(lines) if _TOTAL.search(line) and not _SUBTOTAL.search(line)),
         None,
@@ -646,6 +624,18 @@ def redacted_text(text: str) -> str | None:
         end += 1
     if end < len(lines):
         after = lines[end].strip()
-        if _KEEP_AFTER_TOTAL.match(after) and not _LONG_DIGITS.search(after):
+        if _KEEP_AFTER_TOTAL.match(after) and not _LONG_DIGITS.search(after) and near(end - 1):
             end += 1
+    return total, end - 1
+
+
+def redacted_text(text: str) -> str | None:
+    """OCR's text of a receipt cut the way `redact_receipt_bytes` cuts the image: the lines up to
+    the total and the one safe line after it, without the lines that hold personal or payment
+    identifiers. None when no line is a total."""
+    lines = text.splitlines()
+    cut = _total_rows(lines)
+    if cut is None:
+        return None
+    end = cut[1] + 1
     return "\n".join(line for line in lines[:end] if not _SENSITIVE_BOX.search(line))

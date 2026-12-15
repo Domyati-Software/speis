@@ -117,7 +117,7 @@ async def test_the_member_gets_the_first_model_that_reads_the_photo(
     assert response.status_code == 200
     assert [(item["name"], item["units"]) for item in response.json()["items"]] == [("H-MILCH", 2)]
     record = await bucket.record()
-    folder = f"receipts/{response.json()['capture_id']}"
+    folder = f"receipts/{anna.id}/{response.json()['capture_id']}"
     assert record["id"] == response.json()["capture_id"]
     assert bucket.objects[f"{folder}/1.jpg"] == b"first"
     assert bucket.objects[f"{folder}/2.jpg"] == b"second"
@@ -283,14 +283,48 @@ async def written(collector: Collector, bucket: FakeBucket) -> dict[str, Any]:
     return records[0]
 
 
-def test_captures_beyond_the_waiting_limit_are_not_kept() -> None:
-    collector = Collector(FakeBucket(), {})
+async def test_captures_beyond_the_waiting_limit_are_not_kept() -> None:
+    release = anyio.Event()
+    full = anyio.Event()
+
+    class Blocked(FakeBucket):
+        active = 0
+
+        async def put(self, key: str, body: bytes, content_type: str) -> None:
+            self.active += 1
+            if self.active == collect.AT_ONCE:
+                full.set()
+            await release.wait()
+            self.active -= 1
+            await super().put(key, body, content_type)
+
+    bucket = Blocked()
+    collector = Collector(bucket, {})
     ocr = OcrRead("text", None, None)
+    with anyio.fail_after(5):
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(collector.run)
+            for _ in range(collect.AT_ONCE):
+                assert keep(collector, ocr, None)
+            await full.wait()
+            for _ in range(collect.WAITING):
+                assert keep(collector, ocr, None)
+                await anyio.sleep(0)
+            assert keep(collector, ocr, None) is None
+            release.set()
+            await bucket.record()
+            assert keep(collector, ocr, None)
+            tasks.cancel_scope.cancel()
 
-    ids = [keep(collector, ocr, None) for _ in range(collect.WAITING + 1)]
 
-    assert None not in ids[:-1]
-    assert ids[-1] is None
+async def test_reviews_are_isolated_by_household(bucket: FakeBucket) -> None:
+    collector = Collector(bucket, {})
+    first, second, capture = uuid4(), uuid4(), uuid4()
+    await collector.review(capture, first, [])
+    await collector.review(capture, second, [])
+    assert set(bucket.objects) == {
+        f"receipts/{home}/{capture}/review.json" for home in (first, second)
+    }
 
 
 async def test_a_bucket_failure_loses_one_capture_not_the_collector() -> None:
@@ -370,7 +404,7 @@ async def test_a_capture_of_no_models_keeps_the_photo_and_our_read() -> None:
 
 
 PAID_TEXT = (
-    "REWE Markt GmbH\nKunde Anna Muster\nEUR\nH-MILCH  1,09 B\nSUMME  EUR  1,09\n"
+    "REWE Markt GmbH\nEUR\nKunde Anna Muster\nH-MILCH  1,09 B\nSUMME  EUR  1,09\n"
     "Geg. Mastercard  EUR  1,09\nPAN ************1234\nTSE-Signatur: Kqp1/PANY\nTerminal 99887766"
 )
 
@@ -391,13 +425,15 @@ async def test_a_redacted_photo_is_read_and_kept_cut_at_its_total() -> None:
     bucket = FakeBucket()
     seen: list[list[bytes]] = []
     collector = redacting(bucket, True, seen)
-    receipt = StoreReceipt([ReceiptLine("H-MILCH", "H-MILCH", 1, 109)], store="rewe")
+    receipt = routes.parse_text(PAID_TEXT, routes.PHOTO_PARSERS)
+    assert receipt.lines[0].name == "KUNDE ANNA MUSTER"
 
     models = await collector.read([b"photo"])
     keep(collector, OcrRead(PAID_TEXT, receipt, None), models)
     record = await written(collector, bucket)
 
     assert seen == [[b"blanked photo"]]
+    assert "muster" not in json.dumps(record).lower()
     assert record["redacted"] is True
     assert record["ocr"]["text"] == (
         "REWE Markt GmbH\nEUR\nH-MILCH  1,09 B\nSUMME  EUR  1,09\nGeg. Mastercard  EUR  1,09"
@@ -420,6 +456,20 @@ async def test_a_photo_that_cannot_be_redacted_is_not_kept(text: str, redacts: b
 
     assert keep(collector, OcrRead(text, None, "unsupported_receipt"), models) is None
     assert seen == ([[b"blanked photo"]] if redacts else [])
+
+
+async def test_removed_ocr_rows_cannot_be_echoed_in_a_review(
+    settings: Settings, fake_google: FakeGoogle, bucket: FakeBucket, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ocr_reads(monkeypatch, PAID_TEXT)
+
+    async def redact(images: list[bytes]) -> list[bytes]:
+        return [b"blanked"]
+
+    async with member(settings, fake_google, Collector(bucket, {}, redact), "otto") as home:
+        response = await home.read_receipt_photo(b"photo")
+    assert response.status_code == 200
+    assert response.json()["capture_id"] is None
 
 
 def test_ocr_text_is_cut_after_the_total_and_the_safe_line_below_it() -> None:
@@ -481,7 +531,7 @@ async def test_the_review_of_a_collected_photo_goes_next_to_it(
     )
 
     assert response.status_code == 204
-    review = json.loads(bucket.objects[f"receipts/{capture_id}/review.json"])
+    review = json.loads(bucket.objects[f"receipts/{anna.id}/{capture_id}/review.json"])
     assert review["capture_id"] == capture_id
     assert review["household_id"] == anna.id
     assert review["lines"] == lines

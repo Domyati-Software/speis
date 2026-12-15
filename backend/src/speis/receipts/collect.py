@@ -4,7 +4,7 @@ With collection on, the photo route has every model in RECEIPT_MODELS read the p
 OCR reads it (`Collector.read`), waits for all of them, and answers with the first that read
 it, in the order RECEIPT_MODELS names them, our OCR last unless named (`answer`). A model gets
 MODEL_SECONDS. Then `Collector.keep` queues the capture, and in the background the images and
-`record.json` (a `Capture`) go to the R2 bucket under `receipts/<capture id>/`. `record.json`
+`record.json` (a `Capture`) go to the R2 bucket under `receipts/<household id>/<capture id>/`. `record.json`
 goes last, so a folder without it is a capture that stopped halfway. When the member adds the
 receipt, the app sends how they left each line, and `review.json` (a `Review`) goes next to it.
 
@@ -26,16 +26,17 @@ import anyio.to_process
 import httpx
 import msgspec
 from litestar import Litestar
-from msgspec import Meta, Struct, structs
+from msgspec import Meta, Struct
 
 from speis.config import Settings
 from speis.receipts.gemini import read_with_gemini
 from speis.receipts.haiku import MODEL as HAIKU_MODEL
 from speis.receipts.haiku import read_with_haiku
+from speis.receipts.lines import NotAReceipt
 from speis.receipts.photo import OCR_LIMITER
 from speis.receipts.r2 import R2Bucket
 from speis.receipts.redact import redacted_photo, redacted_text
-from speis.receipts.stores import StoreReceipt
+from speis.receipts.stores import PHOTO_PARSERS, StoreReceipt, parse_receipt
 
 logger = logging.getLogger(__name__)
 
@@ -168,6 +169,21 @@ def answer(
     return None
 
 
+def _folder(household_id: UUID, capture_id: UUID) -> str:
+    return f"receipts/{household_id}/{capture_id}"
+
+
+def _safe_ocr(ocr: OcrRead) -> OcrRead | None:
+    text = redacted_text(ocr.text)
+    if text is None:
+        return None
+    try:
+        receipt = parse_receipt(text, PHOTO_PARSERS)
+    except NotAReceipt:
+        receipt = None
+    return OcrRead(text, receipt, ocr.error)
+
+
 class Collector:
     """`readers` are the models by model ID. `order` is the answer order of model IDs and OCR,
     by default the readers as given, then OCR. `redact` is on with REDACT_RECEIPTS. Run
@@ -221,11 +237,13 @@ class Collector:
         """Queues the capture to be written and returns at once, with its ID. None when it is
         not kept: it was to be redacted and could not be, or too many wait."""
         if self._redact:
-            text = redacted_text(ocr.text)
-            if models is None or text is None:
-                logger.info("Dropped a receipt photo: no total to redact below")
+            safe = _safe_ocr(ocr)
+            if models is None or safe is None:
                 return None
-            ocr = structs.replace(ocr, text=text)
+            # A review echoes the selected lines. Never invite one for removed text.
+            if answered_by == OCR and safe.receipt != ocr.receipt:
+                return None
+            ocr = safe
         if models is not None:
             images = models.images
         capture = Capture(
@@ -250,29 +268,29 @@ class Collector:
         written, and stays without one when the capture is lost."""
         review = Review(capture_id, household_id, datetime.now(UTC), lines)
         body = msgspec.json.format(msgspec.json.encode(review), indent=2)
-        await self._bucket.put(f"receipts/{capture_id}/review.json", body, "application/json")
+        await self._bucket.put(
+            f"{_folder(household_id, capture_id)}/review.json", body, "application/json"
+        )
 
     async def write(self, write: Write) -> None:
         """Raises when the bucket fails."""
-        folder = f"receipts/{write.capture.id}"
+        folder = _folder(write.capture.household_id, write.capture.id)
         for number, image in enumerate(write.images, start=1):
             await self._bucket.put(f"{folder}/{number}.jpg", image, "image/jpeg")
         record = msgspec.json.format(msgspec.json.encode(write.capture), indent=2)
         await self._bucket.put(f"{folder}/record.json", record, "application/json")
 
     async def run(self) -> None:
-        limiter = anyio.CapacityLimiter(AT_ONCE)
-
-        async def one(write: Write) -> None:
-            async with limiter:
+        async def consume() -> None:
+            async for write in self._receive:
                 try:
                     await self.write(write)
                 except Exception:
                     logger.exception("Writing a receipt capture failed")
 
-        async with anyio.create_task_group() as tasks, self._receive:
-            async for write in self._receive:
-                tasks.start_soon(one, write)
+        async with self._receive, anyio.create_task_group() as tasks:
+            for _ in range(AT_ONCE):
+                tasks.start_soon(consume)
 
     def lifespan(self) -> Callable[[Litestar], AbstractAsyncContextManager[None]]:
         """Captures still waiting to be written when the app stops are lost."""
