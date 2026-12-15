@@ -48,15 +48,11 @@ run = "uv run alembic upgrade head && uv run litestar speis sync-foods"
 
 [tasks."captures:pull"]
 description = "Copy new receipt captures from the R2 bucket to a folder outside the repository"
-run = 'bash tools/r2.sh s3 sync "s3://${R2_BUCKET:?R2_BUCKET is not set: add it to .env}/receipts" "${SPEIS_CAPTURES:-$HOME/.local/share/speis/captures}"'
-
-[tasks."captures:push-eval"]
-description = "Copy the redacted extended test set to the training bucket, which keeps it"
-run = 'bash tools/r2.sh s3 sync "${SPEIS_EVAL:-$HOME/.local/share/speis/eval}" "s3://${R2_TRAINING_BUCKET:-speis-belege-training}"'
+run = 'bash tools/r2.sh s3 sync --only-show-errors "s3://${R2_BUCKET:?R2_BUCKET is not set: add it to .env}/receipts" "${SPEIS_CAPTURES:-$HOME/.local/share/speis/captures}"'
 
 [tasks."captures:pull-eval"]
-description = "Copy the redacted extended test set from the training bucket"
-run = 'bash tools/r2.sh s3 sync "s3://${R2_TRAINING_BUCKET:-speis-belege-training}" "${SPEIS_EVAL:-$HOME/.local/share/speis/eval}"'
+description = "Copy the approved extended test set from the training bucket"
+run = 'bash tools/r2.sh s3 sync --only-show-errors "s3://${R2_TRAINING_BUCKET:-speis-belege-training}" "${SPEIS_EVAL:-$HOME/.local/share/speis/eval}/approved"'
 
 [tasks.dev]
 description = "Start the backend and Vite on available local ports"
