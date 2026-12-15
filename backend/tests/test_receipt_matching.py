@@ -12,7 +12,7 @@ from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
 from speis.receipts.routes import NotFood, match_receipt
-from tests.corpus import CORPUS, LABELS, receipt_id, with_extended
+from tests.corpus import CORPUS, LABELS, corpus_labels, receipt_id, with_extended
 
 
 @pytest.fixture
@@ -27,9 +27,8 @@ async def db(settings: Settings) -> AsyncIterator[AsyncSession]:
 
 @pytest.fixture
 def labels() -> dict[str, str]:
-    lines = LABELS.read_text().splitlines()
-    result = dict(line.split("\t") for line in lines)
-    assert len(result) == len(lines), "Duplicate receipt label"
+    result = corpus_labels()
+    assert len(result) == len(LABELS.read_text().splitlines()), "Duplicate receipt label"
     keys = {food.key for food in load_catalog().foods}
     for name, label in result.items():
         assert label == "none" or set(label.split("|")) <= keys, (name, label)

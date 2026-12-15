@@ -1,7 +1,9 @@
 """The public corpus in tests/receipts and the private extended set beside it. Reading the
 extended set can stop the run, so only `with_extended` does, and only the corpus suites call it."""
 
+import json
 import os
+from collections.abc import Mapping, Sequence
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -9,10 +11,58 @@ from typing import Any
 import pytest
 
 from scripts.captures import Refused
-from scripts.extended_receipt import check_receipt
+from scripts.extended_receipt import MANIFEST, check_receipt, layout, manifest_of
 
 CORPUS = Path(__file__).parent / "receipts" / "corpus"
 LABELS = CORPUS.parent / "labels.tsv"
+SALAMI = {"text": "SALAMI", "name": "SALAMI", "units": 1}
+
+
+def corpus_labels() -> dict[str, str]:
+    """The public `labels.tsv`: each row name of the corpus with its label."""
+    return dict(line.split("\t") for line in LABELS.read_text().splitlines())
+
+
+def receipt(
+    folder: Path,
+    rows: Sequence[Mapping[str, Any]] = (SALAMI,),
+    labels: Mapping[str, str] | None = None,
+    pages: Sequence[bytes] = (b"jpeg",),
+    *,
+    missing: object = None,
+    manifest: bool = False,
+) -> Path:
+    """`folder` laid out as a receipt of the extended set: `pages` as its images, `rows` and
+    `missing` in `expected.json`, and `labels` by row name, each row `salami` without. With
+    `manifest` it is approved."""
+    folder.mkdir(parents=True)
+    for number, page in enumerate(pages, 1):
+        (folder / f"{number}.jpg").write_bytes(page)
+    (folder / "expected.json").write_text(json.dumps({"rows": list(rows), "missing": missing}))
+    labels = labels if labels is not None else {row["name"]: "salami" for row in rows}
+    (folder / "labels.tsv").write_text("".join(f"{n}\t{v}\n" for n, v in labels.items()))
+    if manifest:
+        (folder / MANIFEST).write_bytes(manifest_of(layout(folder, approved=False)))
+    return folder
+
+
+def corpus_receipt(
+    folder: Path,
+    slug: str,
+    pages: Sequence[bytes] | None = None,
+    relabelled: Mapping[str, str] | None = None,
+    *,
+    manifest: bool = False,
+) -> Path:
+    """`folder` as a receipt with the rows and images of the corpus's `slug`, each row with its
+    public label but those `relabelled`."""
+    data = json.loads((CORPUS / slug / "expected.json").read_text())
+    public = corpus_labels()
+    labels = {row["name"]: public[row["name"]] for row in data["rows"]} | dict(relabelled or {})
+    if pages is None:
+        images = sorted((CORPUS / slug).glob("*.jpg"), key=lambda path: int(path.stem))
+        pages = [path.read_bytes() for path in images]
+    return receipt(folder, data["rows"], labels, pages, missing=data["missing"], manifest=manifest)
 
 
 def extended(folder: str | None) -> list[Path]:

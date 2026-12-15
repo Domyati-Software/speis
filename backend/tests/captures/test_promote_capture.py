@@ -5,10 +5,9 @@ the extended tests and verified in the bucket."""
 import hashlib
 import json
 import re
-import shutil
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
@@ -20,7 +19,7 @@ from scripts import approve_capture, promote_capture
 from scripts import captures as captures_module
 from scripts.approve_capture import run_extended_tests
 from scripts.captures import REPO, Entry, Ledger, Promotion, Refused, read_ledger, write_ledger
-from scripts.extended_receipt import layout, manifest_of, sha256
+from scripts.extended_receipt import manifest_of, sha256
 from scripts.promote_capture import promote
 from tests.captures.build import (
     GEMINI,
@@ -40,7 +39,7 @@ from tests.captures.build import (
     reviewed,
     rows,
 )
-from tests.corpus import CORPUS
+from tests.corpus import CORPUS, corpus_receipt
 
 
 def promoting(folder: Path, store: str, roots: Roots, bucket: FakeBucket | None = None) -> Path:
@@ -57,9 +56,9 @@ def test_a_promoted_capture_is_a_redacted_draft_without_its_household(roots: Roo
         reviewed("HA-BRUSTFILET", food="chicken_breast"),
         reviewed("UNGAR. SALAMI", "not_food"),
     ]
-    name = capture(captures, "", [model(rows("rewe-sideways"), "rewe")], GEMINI, review)
     original = CORPUS / "rewe-sideways" / "1.jpg"
-    shutil.copy(original, captures / name / "1.jpg")
+    read = [model(rows("rewe-sideways"), "rewe")]
+    name = capture(captures, "", read, GEMINI, review, pages=[original.read_bytes()])
 
     target = promoting(captures / name, "rewe", roots)
 
@@ -97,11 +96,13 @@ def unread(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(promote_capture, "photo_text", lambda images: "")
 
 
-def redacted_capture(captures: Path, *, images: int = 1) -> Path:
-    """A capture collection redacted, read by Gemini, with `images` in its record and none on
-    disk."""
+def redacted_capture(
+    captures: Path, pages: Sequence[bytes] = (b"jpeg",), *, images: int | None = None
+) -> Path:
+    """A capture collection redacted, read by Gemini, with `pages` on disk and `images` in its
+    record, else as many."""
     read = [model(rows("rewe-ebon"), "rewe")]
-    return captures / capture(captures, "", read, GEMINI, images=images, redacted=True)
+    return captures / capture(captures, "", read, GEMINI, pages=pages, images=images, redacted=True)
 
 
 @pytest.mark.usefixtures("unread")
@@ -110,7 +111,7 @@ def test_a_capture_missing_an_image_is_refused(
     on_disk: list[str], counted: int, roots: Roots
 ) -> None:
     captures, eval_set = roots
-    folder = redacted_capture(captures, images=counted)
+    folder = redacted_capture(captures, [], images=counted)
     for file in on_disk:
         (folder / file).write_bytes(b"jpeg")
 
@@ -136,7 +137,6 @@ def test_only_the_pages_the_receipts_bucket_has_are_promoted(
     """A page copied over this capture's here never becomes its approved copy."""
     captures, eval_set = roots
     folder = redacted_capture(captures)
-    (folder / "1.jpg").write_bytes(b"jpeg")
     bucket = pulled(FakeBucket(), folder)
     change(bucket.objects[RECEIPTS], f"{folder.parent.name}/{folder.name}")
 
@@ -153,7 +153,6 @@ def test_a_promotion_cut_short_resumes_under_its_name(
 ) -> None:
     captures, eval_set = roots
     folder = redacted_capture(captures)
-    (folder / "1.jpg").write_bytes(b"jpeg")
 
     def interrupted(*_: object) -> str:
         raise KeyboardInterrupt
@@ -175,7 +174,6 @@ def test_a_promotion_cut_short_resumes_under_its_name(
 def test_a_promotion_is_readable_only_by_this_user(roots: Roots) -> None:
     captures, eval_set = roots
     folder = redacted_capture(captures)
-    (folder / "1.jpg").write_bytes(b"jpeg")
 
     target = promoting(folder, "rewe", roots)
 
@@ -474,16 +472,7 @@ def test_approval_runs_the_extended_tests_on_the_draft_alone(
     """A corpus photo as a draft, labelled right or with one wrong label: the extended tests read
     it with OCR and match its rows in a pytest of their own, with its labels alone."""
     folder = roots[1] / "drafts" / "rewe-00000000000a"
-    folder.mkdir(parents=True)
-    for file in ("1.jpg", "expected.json"):
-        shutil.copy(CORPUS / "rewe-sideways" / file, folder / file)
-    public = dict(
-        line.split("\t") for line in (CORPUS.parent / "labels.tsv").read_text().splitlines()
-    )
-    rows = json.loads((folder / "expected.json").read_text())["rows"]
-    labels = {row["name"]: public[row["name"]] for row in rows} | {"HA-BRUSTFILET": label}
-    (folder / "labels.tsv").write_text("".join(f"{n}\t{v}\n" for n, v in labels.items()))
-    (folder / "manifest.json").write_bytes(manifest_of(layout(folder, approved=False)))
+    corpus_receipt(folder, "rewe-sideways", relabelled={"HA-BRUSTFILET": label}, manifest=True)
 
     if passed:
         run_extended_tests(folder)
@@ -594,7 +583,6 @@ def test_a_promotion_cut_short_and_redone_for_another_store_leaves_nothing(
 ) -> None:
     captures, eval_set = roots
     folder = redacted_capture(captures)
-    (folder / "1.jpg").write_bytes(b"jpeg")
 
     def interrupted(*_: object) -> str:
         raise KeyboardInterrupt
@@ -619,7 +607,6 @@ def test_a_capture_is_promoted_again_only_where_it_was_promoted(
     forget no longer looks."""
     captures, eval_set = roots
     folder = redacted_capture(captures)
-    (folder / "1.jpg").write_bytes(b"jpeg")
 
     def interrupted(*_: object) -> str:
         raise KeyboardInterrupt

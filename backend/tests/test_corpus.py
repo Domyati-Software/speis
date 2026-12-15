@@ -17,12 +17,11 @@ import pytest
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 
 from scripts.blank_header import blanked_pages
-from scripts.extended_receipt import layout, manifest_of
 from speis.foods.till import till_of
 from speis.receipts.photo import OCR_THREADS
 from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, UPLOAD_PARSERS, parse_receipt
 from tests.conftest import MakeUser
-from tests.corpus import CORPUS, extended, receipt_id, with_extended
+from tests.corpus import CORPUS, extended, receipt, receipt_id, with_extended
 from tests.stock_helpers import Home
 
 RECEIPTS = sorted(path for path in CORPUS.iterdir() if path.is_dir())
@@ -40,38 +39,28 @@ def test_a_missing_extended_set_stops_the_tests_with_its_reason(tmp_path: Path) 
         extended(str(tmp_path / "missing"))
 
 
-def approved_receipt(folder: Path, label: str = "salami") -> Path:
-    """`folder` as a one-row approved receipt of the extended set."""
-    folder.mkdir(parents=True)
-    (folder / "1.jpg").write_bytes(b"jpeg")
-    row = {"text": "SALAMI", "name": "SALAMI", "units": 1}
-    (folder / "expected.json").write_text(json.dumps({"rows": [row], "missing": None}))
-    (folder / "labels.tsv").write_text(f"SALAMI\t{label}\n")
-    (folder / "manifest.json").write_bytes(manifest_of(layout(folder, approved=False)))
-    return folder
-
-
 def test_an_extended_set_holds_only_approved_receipts(tmp_path: Path) -> None:
     with pytest.raises(pytest.exit.Exception, match="holds no receipt"):
         extended(str(tmp_path))
 
-    receipt = approved_receipt(tmp_path / "rewe-0123456789ab")
-    assert extended(str(tmp_path)) == [receipt]
+    approved = receipt(tmp_path / "rewe-0123456789ab", manifest=True)
+    assert extended(str(tmp_path)) == [approved]
 
-    (receipt / "2.jpg").write_bytes(b"a page the manifest lacks")
+    (approved / "2.jpg").write_bytes(b"a page the manifest lacks")
     with pytest.raises(pytest.exit.Exception, match="not approved"):
         extended(str(tmp_path))
 
 
 def test_an_extended_receipt_may_name_a_food_the_catalog_lacks(tmp_path: Path) -> None:
     """Before the fix that adds the food, on main: only its matching case fails."""
-    receipt = approved_receipt(tmp_path / "rewe-0123456789ab", label="omas_salami")
+    labels = {"SALAMI": "omas_salami"}
+    approved = receipt(tmp_path / "rewe-0123456789ab", labels=labels, manifest=True)
 
-    assert extended(str(tmp_path)) == [receipt]
+    assert extended(str(tmp_path)) == [approved]
 
 
 def test_the_extended_marker_selects_the_extended_set_alone(tmp_path: Path) -> None:
-    approved_receipt(tmp_path / "rewe-0123456789ab")
+    receipt(tmp_path / "rewe-0123456789ab", manifest=True)
     command = [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"]
     collected = subprocess.run(
         [*command, "-m", "extended", "tests/test_corpus.py", "tests/test_receipt_matching.py"],

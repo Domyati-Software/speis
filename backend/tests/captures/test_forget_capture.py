@@ -24,6 +24,7 @@ from tests.captures.build import (
     capture,
     drafted,
     key_of,
+    pulled_capture,
 )
 
 
@@ -150,8 +151,7 @@ def test_an_unpromoted_capture_stays_unless_it_is_unlearnable(
     roots: Roots, capsys: pytest.CaptureFixture[str]
 ) -> None:
     bucket = FakeBucket()
-    folder, _ = drafted(roots, bucket)
-    write_ledger(roots[0], Ledger())
+    folder = pulled_capture(roots, bucket)
 
     assert not run(bucket, roots, folder, yes=True)
     assert folder.exists()
@@ -307,9 +307,7 @@ def duplicates(
     captures = roots[0]
     folders = []
     for here, there in (([b"page one", b"page two"],) * 2, (second, second_there or second)):
-        folder = captures / capture(captures, "", [], answered_by=None, images=2)
-        for number, page in enumerate(here, 1):
-            (folder / f"{number}.jpg").write_bytes(page)
+        folder = captures / capture(captures, "", [], answered_by=None, pages=here, images=2)
         prefix = f"receipts/{key_of(folder)}"
         bucket.objects[RECEIPTS] |= {f"{prefix}/{n}.jpg": page for n, page in enumerate(there, 1)}
         bucket.objects[RECEIPTS][f"{prefix}/record.json"] = b""
@@ -354,8 +352,7 @@ def test_a_duplicate_needs_the_kept_captures_own_images(roots: Roots) -> None:
 
 def test_a_capture_the_bucket_no_longer_has_goes_from_this_machine_alone(roots: Roots) -> None:
     bucket = FakeBucket()
-    folder, _ = drafted(roots, bucket)
-    write_ledger(roots[0], Ledger())
+    folder = pulled_capture(roots, bucket)
     incomplete = roots[0] / str(HOUSEHOLD) / str(uuid4())
     incomplete.mkdir()
     (incomplete / "1.jpg").write_bytes(b"jpeg")

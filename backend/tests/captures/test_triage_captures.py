@@ -3,7 +3,6 @@ wrong, one finding per problem."""
 
 import json
 import os
-import shutil
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -30,7 +29,7 @@ from speis.receipts.collect import ModelRead, ReviewedLine
 from speis.receipts.lines import ReceiptLine
 from speis.receipts.stores import STORE_NAMES
 from tests.captures.build import GEMINI, HOUSEHOLD, capture, model, reviewed, rows, text
-from tests.corpus import CORPUS
+from tests.corpus import CORPUS, corpus_receipt
 
 UNALIGNED = "no row of this text today, matched by name"
 
@@ -327,15 +326,7 @@ def checked_draft_of(captures: Path, key: str, change: Callable[[Path], object])
     """The capture `key` promoted to a draft a person checked, with the rows of the corpus's
     rewe-ebon and their public labels, then `change`d. Returns the extended set."""
     eval_set = captures.parent / "eval"
-    draft = eval_set / "drafts" / "rewe-0123456789ab"
-    draft.mkdir(parents=True)
-    (draft / "1.jpg").write_bytes(b"jpeg")
-    shutil.copy(CORPUS / "rewe-ebon" / "expected.json", draft / "expected.json")
-    public = dict(
-        line.split("\t") for line in (CORPUS.parent / "labels.tsv").read_text().splitlines()
-    )
-    names = dict.fromkeys(row.name for row in rows("rewe-ebon"))
-    (draft / "labels.tsv").write_text("".join(f"{name}\t{public[name]}\n" for name in names))
+    draft = corpus_receipt(eval_set / "drafts" / "rewe-0123456789ab", "rewe-ebon", [b"jpeg"])
     change(draft)
     write_ledger(captures, Ledger({key: Entry(Promotion(draft.name, str(eval_set), []))}))
     return eval_set
@@ -406,11 +397,13 @@ LATER = EARLIER + timedelta(hours=1)
 async def test_a_photo_uploaded_twice_counts_once(tmp_path: Path, settings: Settings) -> None:
     seen = [*rows("rewe-ebon"), ReceiptLine("ZITRONEN", "ZITRONEN", 1)]
     first = capture(
-        tmp_path, text("rewe-ebon"), [model(seen, "rewe")], received_at=EARLIER, image=b"photo"
+        tmp_path, text("rewe-ebon"), [model(seen, "rewe")], received_at=EARLIER, pages=[b"photo"]
     )
     # The same bytes read differently, as a model can.
     milk = [ReceiptLine("H-MILCH", "H-MILCH", 1)]
-    again = capture(tmp_path, "", [model(milk, "rewe")], GEMINI, received_at=LATER, image=b"photo")
+    again = capture(
+        tmp_path, "", [model(milk, "rewe")], GEMINI, received_at=LATER, pages=[b"photo"]
+    )
 
     result = await triage(tmp_path, settings.database_url)
 
@@ -428,16 +421,16 @@ async def test_the_same_rows_are_only_a_possible_duplicate(
     capture keeps its other findings, and a capture missing a page is no duplicate."""
     seen = [*rows("rewe-ebon"), ReceiptLine("ZITRONEN", "ZITRONEN", 1)]
     read = [model(seen, "rewe")]
-    unreviewed = capture(tmp_path, text("rewe-ebon"), read, received_at=EARLIER, image=b"one")
+    unreviewed = capture(tmp_path, text("rewe-ebon"), read, received_at=EARLIER, pages=[b"one"])
     reviewed_later = capture(
         tmp_path,
         text("rewe-ebon"),
         read,
         review=[reviewed("HAEHNCHENSALAMI")],
         received_at=LATER,
-        image=b"two",
+        pages=[b"two"],
     )
-    partial = capture(tmp_path, "", read, GEMINI, received_at=LATER, image=b"one", images=2)
+    partial = capture(tmp_path, "", read, GEMINI, received_at=LATER, pages=[b"one"], images=2)
 
     result = await triage(tmp_path, settings.database_url)
 
@@ -461,7 +454,7 @@ async def test_captures_told_apart_are_no_possible_duplicates_of_each_other(
     captures, eval_set = tmp_path / "captures", tmp_path / "eval"
     read = [model(rows("rewe-ebon"), "rewe")]
     first, second, third = (
-        capture(captures, text("rewe-ebon"), read, received_at=at, image=image)
+        capture(captures, text("rewe-ebon"), read, received_at=at, pages=[image])
         for at, image in [(EARLIER, b"one"), (LATER, b"two"), (LATER + timedelta(hours=1), b"3")]
     )
 
@@ -489,8 +482,8 @@ def test_the_check_of_a_group_takes_the_first_key_of_each_line() -> None:
 
 async def test_households_never_share_a_receipt(tmp_path: Path, settings: Settings) -> None:
     read = [model(rows("rewe-ebon"), "rewe")]
-    first = capture(tmp_path, text("rewe-ebon"), read, image=b"photo")
-    other = capture(tmp_path, text("rewe-ebon"), read, household=uuid4(), image=b"photo")
+    first = capture(tmp_path, text("rewe-ebon"), read, pages=[b"photo"])
+    other = capture(tmp_path, text("rewe-ebon"), read, household=uuid4(), pages=[b"photo"])
 
     result = await triage(tmp_path, settings.database_url)
     assert result == Triage([], checked=2, here=frozenset({first, other}))
@@ -524,8 +517,9 @@ async def test_a_different_unit_count_is_another_receipt(
 @pytest.mark.ocr
 async def test_ocr_reads_the_images_again(tmp_path: Path, settings: Settings) -> None:
     """Stored OCR text that read nothing no longer counts once OCR reads the image."""
-    name = capture(tmp_path, "", [model(rows("rewe-sideways"), "rewe")], answered_by=GEMINI)
-    shutil.copy(CORPUS / "rewe-sideways" / "1.jpg", tmp_path / name / "1.jpg")
+    photo = (CORPUS / "rewe-sideways" / "1.jpg").read_bytes()
+    read = [model(rows("rewe-sideways"), "rewe")]
+    capture(tmp_path, "", read, answered_by=GEMINI, pages=[photo])
 
     stored = await triage(tmp_path, settings.database_url)
     again = await triage(tmp_path, settings.database_url, ocr=True)
@@ -573,7 +567,9 @@ async def test_one_receipt_is_a_possible_duplicate_whatever_store_the_models_nam
     lines = rows("rewe-ebon")
     headerless = "\n".join(text("rewe-ebon").splitlines()[3:])
     first = capture(tmp_path, headerless, [model(lines, "rewe")], received_at=EARLIER)
-    second = capture(tmp_path, headerless, [model(lines, "penny")], received_at=LATER, image=b"two")
+    second = capture(
+        tmp_path, headerless, [model(lines, "penny")], received_at=LATER, pages=[b"two"]
+    )
 
     result = await triage(tmp_path, settings.database_url)
 

@@ -3,7 +3,7 @@ buckets, and receipts of the extended set as promotion and approval leave them."
 
 import hashlib
 import json
-from collections.abc import Callable, Set
+from collections.abc import Callable, Sequence, Set
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -17,7 +17,7 @@ from speis.foods.catalog import built_in_food_id
 from speis.receipts.collect import Capture, ModelRead, Outcome, Review, ReviewedLine, ocr_read
 from speis.receipts.lines import ReceiptLine
 from speis.receipts.stores import StoreReceipt
-from tests.corpus import CORPUS
+from tests.corpus import CORPUS, SALAMI, receipt
 
 HOUSEHOLD = UUID("00000000-0000-0000-0000-00000000beef")
 GEMINI = "gemini-4-hydrogen"
@@ -69,17 +69,17 @@ def capture(
     *,
     household: UUID = HOUSEHOLD,
     received_at: datetime | None = None,
-    image: bytes | None = None,
-    images: int = 1,
+    pages: Sequence[bytes] = (),
+    images: int | None = None,
     redacted: bool = False,
 ) -> str:
-    """Write a capture as `mise run captures:pull` leaves it and return its name. `image` is the
-    bytes of its one photo, none without. `images` is the count `record.json` gives."""
+    """Write a capture as `mise run captures:pull` leaves it and return its name. `pages` are
+    its photos from `1.jpg` on, `images` the count `record.json` gives, else as many, at least 1."""
     record = Capture(
         id=uuid4(),
         received_at=received_at or datetime.now(UTC),
         household_id=household,
-        images=images,
+        images=images if images is not None else max(len(pages), 1),
         redacted=redacted,
         answered_by=answered_by,
         ocr=ocr_read(ocr_text),
@@ -88,8 +88,8 @@ def capture(
     path = folder / str(household) / str(record.id)
     path.mkdir(parents=True)
     (path / "record.json").write_bytes(msgspec.json.encode(record))
-    if image is not None:
-        (path / "1.jpg").write_bytes(image)
+    for number, page in enumerate(pages, 1):
+        (path / f"{number}.jpg").write_bytes(page)
     if review is not None:
         lines = Review(record.id, household, datetime.now(UTC), review)
         (path / "review.json").write_bytes(msgspec.json.encode(lines))
@@ -100,7 +100,7 @@ RECEIPTS = "speis-belege"
 TRAINING = "speis-belege-training"
 NAME = "rewe-0123456789ab"
 PAGES = [b"page one", b"page two"]
-ROWS = '{"rows": [{"text": "SALAMI", "name": "SALAMI", "units": 1}], "missing": null}\n'
+ROWS = json.dumps({"rows": [SALAMI], "missing": None}) + "\n"
 LABELS = "SALAMI\tsalami\n"
 
 
@@ -145,24 +145,24 @@ def passes(folder: Path) -> None:
     """The extended tests, passing."""
 
 
+def pulled_capture(roots: Roots, bucket: FakeBucket) -> Path:
+    """A capture never promoted, here and in the receipts bucket alike. Returns its folder."""
+    captures = roots[0]
+    folder = captures / capture(captures, "", [], answered_by=None, pages=[b"jpeg"])
+    pulled(bucket, folder)
+    return folder
+
+
 def drafted(roots: Roots, bucket: FakeBucket, name: str = NAME) -> tuple[Path, Path]:
-    """A pulled capture, in the receipts bucket too, and its checked two-page draft with its
-    ledger entry, as promotion leaves them. Returns the capture's folder and the draft."""
+    """A pulled capture and its checked two-page draft with its ledger entry, as promotion
+    leaves them. Returns the capture's folder and the draft."""
     captures, eval_set = roots
-    key = capture(captures, "", [], answered_by=None)
-    (captures / key / "1.jpg").write_bytes(b"jpeg")
-    bucket.objects[RECEIPTS] |= {f"receipts/{key}/1.jpg": b"", f"receipts/{key}/record.json": b""}
+    folder = pulled_capture(roots, bucket)
     ledger = read_ledger(captures)
     pages = [sha256(page) for page in PAGES]
-    ledger.captures[key] = Entry(Promotion(name, str(eval_set.resolve()), pages))
+    ledger.captures[key_of(folder)] = Entry(Promotion(name, str(eval_set.resolve()), pages))
     write_ledger(captures, ledger)
-    folder = eval_set / "drafts" / name
-    folder.mkdir(parents=True)
-    for number, page in enumerate(PAGES, 1):
-        (folder / f"{number}.jpg").write_bytes(page)
-    (folder / "expected.json").write_text(ROWS)
-    (folder / "labels.tsv").write_text(LABELS)
-    return captures / key, folder
+    return folder, receipt(eval_set / "drafts" / name, pages=PAGES)
 
 
 def approved(
