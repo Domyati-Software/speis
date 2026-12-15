@@ -157,7 +157,7 @@ class Pulled(Struct, frozen=True):
     images: str | None  # sha256 over every image record.json counts, None when one is missing
 
 
-def read_key(capture: Pulled) -> Hashable | None:
+def rows_read(capture: Pulled) -> Hashable | None:
     """The multiset of rows (name, units, unit price) of today's read, else the reference
     model's. None below 2 rows, so one-line receipts never count as the same. No store: two
     models may name different stores for one receipt, and a person compares the photos anyway."""
@@ -451,15 +451,15 @@ def incomplete(folders: dict[str, Path], now: float) -> list[str]:
 
 def grouped(
     pulled: list[Pulled],
-    key: Callable[[Pulled], Hashable | None],
+    identity: Callable[[Pulled], Hashable | None],
     apart: Set[frozenset[str]] = frozenset(),
 ) -> dict[str, str]:
-    """Each capture of one household that shares a `key` with one before it, mapped to the
+    """Each capture of one household that shares an `identity` with one before it, mapped to the
     first of those a person did not tell `apart` from it. The reviewed captures come first,
     then the first received, so a group without pairs told apart maps to the one it keeps."""
     groups: dict[tuple[UUID, Hashable], list[Pulled]] = {}
     for capture in sorted(pulled, key=lambda c: (c.review is None, c.capture.received_at, c.name)):
-        if (value := key(capture)) is not None:
+        if (value := identity(capture)) is not None:
             groups.setdefault((capture.capture.household_id, value), []).append(capture)
     found = {}
     for group in groups.values():
@@ -505,7 +505,7 @@ async def triage(
     ledger = read_ledger(folder)
     dropped = grouped(pulled, lambda capture: capture.images)
     kept = [capture for capture in pulled if capture.name not in dropped]
-    possible = grouped(kept, read_key, {frozenset(pair) for pair in ledger.apart})
+    possible = grouped(kept, rows_read, {frozenset(pair) for pair in ledger.apart})
     truths, labels = promoted(ledger, Roots(folder, eval_set or eval_root()))
     foods = {food.id: food.key for food in load_catalog().foods}
     run = Run(dropped, possible, truths, labels, foods)
@@ -551,7 +551,7 @@ def write_details(findings: list[Finding], path: Path) -> None:
     write_private(path, "".join("\t".join(map(escaped, row)) + "\n" for row in rows))
 
 
-def keys(findings: list[Finding], kind: Kind | None, store: str | None) -> list[str]:
+def key_lines(findings: list[Finding], kind: Kind | None, store: str | None) -> list[str]:
     """One line per capture with a selected finding: its key, and the key of the capture kept for
     a (possible) duplicate. Both are keys of capture folders, never text a member wrote."""
     lines = (
@@ -582,7 +582,7 @@ def bucket_listing(bucket: Bucket) -> set[str] | None:
             file=sys.stderr,
         )
         return None
-    return {"/".join(key.split("/")[1:3]) for key in listing}
+    return {"/".join(name.split("/")[1:3]) for name in listing}
 
 
 def tell_apart(pair: list[Path], *, captures: Path, eval_set: Path) -> list[str]:
@@ -644,7 +644,7 @@ def main() -> None:
         asyncio.run(run_sync_foods(url))
         result = asyncio.run(triage(options.folder, url, ocr=options.ocr, listed=listed))
     if options.keys:
-        for line in keys(result.findings, options.kind, options.store):
+        for line in key_lines(result.findings, options.kind, options.store):
             print(line)
         return
     if options.check:

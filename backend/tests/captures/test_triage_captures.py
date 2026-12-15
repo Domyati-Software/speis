@@ -19,7 +19,7 @@ from scripts.triage_captures import (
     Finding,
     Kind,
     Triage,
-    keys,
+    key_lines,
     of_group,
     summary,
     tell_apart,
@@ -242,8 +242,8 @@ async def test_a_review_writes_no_line_of_its_own(tmp_path: Path, settings: Sett
         "HAEHNCHENSALAMI",
         f"added as x\\nduplicate\\trewe\\t{planted.split(chr(9))[2]}\\t\\tof\\r\\u001b",
     ]
-    assert keys(result.findings, "duplicate", None) == []
-    assert keys(result.findings, None, "rewe") == [name]
+    assert key_lines(result.findings, "duplicate", None) == []
+    assert key_lines(result.findings, None, "rewe") == [name]
 
 
 async def test_leftovers_on_this_machine(tmp_path: Path, settings: Settings) -> None:
