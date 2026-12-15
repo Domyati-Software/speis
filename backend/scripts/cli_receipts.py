@@ -30,7 +30,7 @@ from scripts.receipt_benchmark import (
     score,
 )
 from speis.receipts.haiku import SYSTEM, image_blocks
-from speis.receipts.model_read import SCHEMA, Answer, answered_receipt
+from speis.receipts.model_read import SCHEMA, Answer, answered_or_none
 from speis.receipts.photo import for_models
 
 
@@ -174,7 +174,8 @@ async def main() -> None:
             print(f"{receipt.name:22}failed: {outcome}")
             continue
         rows = json.loads((receipt / "expected.json").read_text())["rows"]
-        lines = answered_receipt(outcome.answer).lines
+        read = answered_or_none(outcome.answer)
+        lines = read.lines if read else []
         names, right_units = score(rows, lines)
         totals = [totals[0] + len(rows), totals[1] + names, totals[2] + right_units]
         seconds.append(outcome.seconds)

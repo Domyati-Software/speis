@@ -3,6 +3,7 @@
 import json
 
 import httpx
+import pytest
 import respx
 
 from scripts.gemini_cost import parts_for
@@ -39,6 +40,7 @@ async def test_gemini_reads_a_receipt_with_its_cost(respx_mock: respx.Router) ->
     route = respx_mock.post(f"{API}/gemini-x:generateContent").respond(
         json=answer(
             {
+                "is_receipt": True,
                 "store": "aldi",
                 "lines": [
                     {"name": "Bio  Lachs 200g", "units": 1, "unit_price_cents": 499},
@@ -55,6 +57,7 @@ async def test_gemini_reads_a_receipt_with_its_cost(respx_mock: respx.Router) ->
         )
 
     assert route.calls.last.request.headers["x-goog-api-key"] == "key"
+    assert read.receipt is not None
     assert read.receipt.store == "aldi"
     assert read.receipt.lines == [
         ReceiptLine("BIO LACHS 200G", "Bio  Lachs 200g", 1, 499),
@@ -64,21 +67,44 @@ async def test_gemini_reads_a_receipt_with_its_cost(respx_mock: respx.Router) ->
     assert (read.usage.output_tokens, read.usage.thinking_tokens) == (140, 60)
 
 
-async def test_a_store_speis_does_not_know_is_other(respx_mock: respx.Router) -> None:
+@pytest.mark.parametrize(
+    ("store", "expected"), [("netto", "netto"), ("dm", "dm"), ("corner shop", "other")]
+)
+async def test_a_store_without_rules_keeps_its_key(
+    respx_mock: respx.Router, store: str, expected: str
+) -> None:
     respx_mock.post(f"{API}/gemini-x:generateContent").respond(
-        json=answer({"store": "netto", "lines": []})
+        json=answer({"is_receipt": True, "store": store, "lines": []})
     )
     async with httpx.AsyncClient() as client:
         read = await read_with_gemini(
             client, "key", "gemini-x", image_parts([Photo(b"jpeg", "image/jpeg", "jpg")])
         )
-    assert read.receipt.store == "other"
+    assert read.receipt is not None
+    assert read.receipt.store == expected
+
+
+async def test_no_receipt_is_none_with_its_cost(respx_mock: respx.Router) -> None:
+    line = {"name": "Produkt A", "units": 15, "unit_price_cents": 1000}
+    respx_mock.post(f"{API}/gemini-x:generateContent").respond(
+        json=answer({"is_receipt": False, "store": "other", "lines": [line]})
+    )
+    async with httpx.AsyncClient() as client:
+        read = await read_with_gemini(
+            client, "key", "gemini-x", image_parts([Photo(b"jpeg", "image/jpeg", "jpg")])
+        )
+    assert read.receipt is None
+    assert read.usage.prompt_tokens == 1300
 
 
 async def test_ocr_text_goes_as_text_without_images(respx_mock: respx.Router) -> None:
     route = respx_mock.post(f"{API}/gemini-x:generateContent").respond(
         json=answer(
-            {"store": "edeka", "lines": [{"name": "MILCH", "units": 1, "unit_price_cents": None}]}
+            {
+                "is_receipt": True,
+                "store": "edeka",
+                "lines": [{"name": "MILCH", "units": 1, "unit_price_cents": None}],
+            }
         )
     )
     async with httpx.AsyncClient() as client:
@@ -87,4 +113,5 @@ async def test_ocr_text_goes_as_text_without_images(respx_mock: respx.Router) ->
     parts = json.loads(route.calls.last.request.content)["contents"][0]["parts"]
     assert [part.keys() for part in parts] == [{"text"}]
     assert "MILCH 1,09 A" in parts[0]["text"]
+    assert read.receipt is not None
     assert read.receipt.lines == [ReceiptLine("MILCH", "MILCH", 1, None)]

@@ -20,14 +20,26 @@ export const RECEIPT_STORES = STORES.filter((store) => store.pdf);
 export const PHOTO_STORES = STORES.filter((store) => store.photo);
 export const EMAIL_STORES = STORES.filter((store) => store.byEmail);
 
-/** The backend's key for a receipt of a store without rules of its own, whose name it does
- * not know. */
+/** Stores without rules of their own yet, whose receipts only a model reads and names. */
+const MODEL_STORES = [
+  { key: "netto", name: "Netto" },
+  { key: "penny", name: "PENNY" },
+  { key: "norma", name: "NORMA" },
+  { key: "globus", name: "Globus" },
+  { key: "tegut", name: "tegut" },
+  { key: "alnatura", name: "Alnatura" },
+  { key: "dm", name: "dm" },
+  { key: "rossmann", name: "Rossmann" },
+  { key: "mueller", name: "Müller" },
+] as const;
+
+/** The backend's key for a receipt of a store whose name it does not know. */
 export const OTHER_STORE = "other";
 
-/** "REWE" for the backend's store key `rewe`, "Aldi" for `aldi`, null for `other`. */
+/** "REWE" for the backend's store key `rewe`, "dm" for `dm`, null for `other`. */
 export function storeName(key: string): string | null {
   if (key === OTHER_STORE) return null;
-  return STORES.find((store) => store.key === key)?.name ?? key;
+  return [...STORES, ...MODEL_STORES].find((store) => store.key === key)?.name ?? key;
 }
 
 /** "Kaufland und REWE": the stores as one phrase, for a message. */
