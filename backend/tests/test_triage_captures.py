@@ -92,7 +92,7 @@ async def test_a_capture_read_and_matched_right_has_no_findings(
 ) -> None:
     rewe(tmp_path, [reviewed("HAEHNCHENSALAMI")])
 
-    assert await triage(tmp_path, settings.database_url) == Triage([], checked=1, skipped=0)
+    assert await triage(tmp_path, settings.database_url) == Triage([], checked=1)
 
 
 async def test_unreadable(tmp_path: Path, settings: Settings) -> None:
@@ -197,13 +197,6 @@ async def test_review_corrections(
     result = await triage(tmp_path, settings.database_url)
 
     assert result.findings == [Finding(name, "rewe", kind, line.name, detail)]
-
-
-async def test_a_capture_with_a_skip_file_is_left_out(tmp_path: Path, settings: Settings) -> None:
-    name = capture(tmp_path, "", [], answered_by=None)
-    (tmp_path / name / "skip").write_text("blurry, not a receipt\n")
-
-    assert await triage(tmp_path, settings.database_url) == Triage([], checked=0, skipped=1)
 
 
 @pytest.mark.ocr

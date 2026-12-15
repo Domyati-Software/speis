@@ -7,9 +7,10 @@ out on the next run. The store is the chain the text names, so a chain without a
 (`new_chain`) and a local shop improves the generic parser (`generic_miss`).
 
 `folder` holds `<household>/<capture>/` folders and defaults to $SPEIS_CAPTURES, else
-~/.local/share/speis/captures. A capture folder with a `skip` file, one line saying why, is left
-out and counted. The OCR text stored in `record.json` is parsed again. With `--ocr`, OCR reads
-the images again, for a change to `receipts/photo.py`.
+~/.local/share/speis/captures. The OCR text stored in `record.json` is parsed again. With
+`--ocr`, OCR reads the images again, for a change to `receipts/photo.py`. A capture that was
+promoted to the extended set, or could teach nothing, is gone from the folder after
+`scripts.forget_capture`.
 
 Matching a review runs on a database of its own on the Compose server (`mise run db`), with this
 checkout's migrations and catalog, made for the run and dropped after it, as the tests do.
@@ -115,7 +116,6 @@ class Finding(Struct, frozen=True):
 class Triage(Struct, frozen=True):
     findings: list[Finding]
     checked: int
-    skipped: int
 
 
 def reference(capture: Capture) -> ModelRead | None:
@@ -212,26 +212,22 @@ class Pulled(Struct, frozen=True):
     today: OcrRead
 
 
-def read_captures(folder: Path, *, ocr: bool) -> tuple[list[Pulled], int]:
-    """Every capture with a `record.json`, and how many more have a `skip` file."""
+def read_captures(folder: Path, *, ocr: bool) -> list[Pulled]:
+    """Every capture with a `record.json`."""
     pulled = []
-    skipped = 0
     for record in sorted(folder.glob("*/*/record.json")):
         path = record.parent
-        if (path / "skip").exists():
-            skipped += 1
-            continue
         capture = msgspec.json.decode(record.read_bytes(), type=Capture)
         review = None
         if (path / "review.json").exists():
             review = msgspec.json.decode((path / "review.json").read_bytes(), type=Review)
         text = photo_text([p.read_bytes() for p in images_of(path)]) if ocr else capture.ocr.text
         pulled.append(Pulled(path.relative_to(folder).as_posix(), capture, review, ocr_read(text)))
-    return pulled, skipped
+    return pulled
 
 
 async def triage(folder: Path, database_url: str, *, ocr: bool = False) -> Triage:
-    pulled, skipped = await asyncio.to_thread(read_captures, folder, ocr=ocr)
+    pulled = await asyncio.to_thread(read_captures, folder, ocr=ocr)
     keys = {food.id: food.key for food in load_catalog().foods}
     findings: list[Finding] = []
     engine = create_async_engine(database_url)
@@ -250,7 +246,7 @@ async def triage(folder: Path, database_url: str, *, ocr: bool = False) -> Triag
                         findings.append(Finding(capture.name, store, kind, row, detail))
     finally:
         await engine.dispose()
-    return Triage(findings, len(pulled), skipped)
+    return Triage(findings, len(pulled))
 
 
 def ordered(
@@ -278,7 +274,7 @@ def main() -> None:
         asyncio.run(run_sync_foods(url))
         result = asyncio.run(triage(options.folder, url, ocr=options.ocr))
     groups, findings = ordered(result.findings)
-    print(f"{result.checked} captures checked, {result.skipped} skipped")
+    print(f"{result.checked} captures checked")
     for (kind, store), size in groups:
         print(f"{size:5}  {kind:<12} {store}")
     print()
