@@ -191,15 +191,15 @@ def truths(captures: Path, eval_set: Path) -> dict[str, Truth]:
     for key, entry in read_ledger(captures).items():
         if entry.receipt is None:
             continue
-        approved, draft = (eval_set / stage / entry.receipt for stage in ("approved", "drafts"))
+        approved = eval_set / "approved" / entry.receipt
+        folder = approved if approved.is_dir() else eval_set / "drafts" / entry.receipt
+        if not folder.is_dir():
+            continue
         try:
-            if approved.is_dir():
-                check_receipt(approved, catalog=False)
-            elif draft.is_dir():
-                checked_draft(draft)
+            if folder == approved:
+                check_receipt(folder, catalog=False)
             else:
-                continue
-            folder = approved if approved.is_dir() else draft
+                checked_draft(folder)
             rows = expected_rows(folder)
             store = entry.receipt.split("-", 1)[0]
             found[key] = Truth(store, rows, checked_labels(folder, rows, catalog=False))
