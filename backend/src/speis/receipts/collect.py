@@ -60,8 +60,8 @@ class OcrRead(Struct, frozen=True):
 
 
 class ModelRead(Struct, frozen=True):
-    """One model's read of the photo, or why it has none. `billed` is the usage the model's
-    API reported, as it sent it."""
+    """One model's read of the photo, or why it has none, such as `not_a_receipt`. `billed` is
+    the usage the model's API reported, as it sent it."""
 
     model: str
     seconds: float
@@ -334,7 +334,10 @@ async def _read(name: str, reader: Reader, images: list[Photo], deadline: float)
     except Exception as error:
         logger.warning("%s could not read a receipt photo: %r", name, error)
         return ModelRead(name, anyio.current_time() - start, error=repr(error))
-    return ModelRead(name, anyio.current_time() - start, result.receipt, billed=result.billed)
+    seconds = anyio.current_time() - start
+    if result.receipt is None:
+        return ModelRead(name, seconds, error="not_a_receipt", billed=result.billed)
+    return ModelRead(name, seconds, result.receipt, billed=result.billed)
 
 
 async def redact_in_worker(images: list[Photo]) -> list[Photo] | None:

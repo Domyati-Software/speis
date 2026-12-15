@@ -112,7 +112,7 @@ async def main() -> None:
                 + (u.output_tokens + u.thinking_tokens) * options.output_price
             ) / 1e6
             rows = json.loads((receipt / "expected.json").read_text())["rows"]
-            names, right_units = score(rows, read.receipt.lines)
+            names, right_units = score(rows, read.receipt.lines if read.receipt else [])
             costs.append(usd)
             seconds.append(took)
             totals = [totals[0] + len(rows), totals[1] + names, totals[2] + right_units]

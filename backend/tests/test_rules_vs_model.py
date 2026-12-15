@@ -72,3 +72,17 @@ def test_a_store_receipt_only_the_generic_rules_read_is_a_missed_store() -> None
     rules = receipt("other", ("RAHMSPINAT", 1))
 
     assert compare(rules, receipt("lidl", ("Rahmspinat", 1))).verdict == Verdict.STORE_MISSED
+
+
+def test_a_model_that_sees_no_receipt_agrees_with_rules_that_refuse_it() -> None:
+    result = compare(None, None)
+
+    assert (result.verdict, result.store, result.model) == (Verdict.AGREE, "other", 0)
+
+
+def test_a_model_that_sees_no_receipt_in_what_the_rules_read_refused_it() -> None:
+    result = compare(receipt("other", ("Produkt A", 15)), None)
+
+    assert result.verdict == Verdict.MODEL_REFUSED
+    assert result.store == "other"
+    assert result.rules_only == ["Produkt A x15"]

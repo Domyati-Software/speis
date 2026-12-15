@@ -163,6 +163,25 @@ async def test_a_model_reads_a_photo_no_parser_reads(
     assert record["answered_by"] == "model-b"
 
 
+async def test_a_model_that_sees_no_receipt_is_recorded_with_what_it_billed(
+    settings: Settings, fake_google: FakeGoogle, bucket: FakeBucket, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def no_receipt(images: list[Photo]) -> ModelAnswer:
+        return ModelAnswer(None, {"input_tokens": 1500, "output_tokens": 20})
+
+    ocr_reads(monkeypatch, REWE_TEXT)
+    collector = Collector(bucket, {"model-a": no_receipt, "model-b": reads_milk})
+    async with member(settings, fake_google, collector, "carl") as home:
+        response = await home.read_receipt_photo(b"photo")
+
+    assert response.status_code == 200
+    record = await bucket.record()
+    assert record["answered_by"] == "model-b"
+    model_a = record["models"][0]
+    assert (model_a["receipt"], model_a["error"]) == (None, "not_a_receipt")
+    assert model_a["billed"] == {"input_tokens": 1500, "output_tokens": 20}
+
+
 @pytest.mark.parametrize(
     ("text", "status", "answered_by"),
     [(REWE_TEXT, 200, "ocr"), (EDEKA_TEXT, 422, None)],
