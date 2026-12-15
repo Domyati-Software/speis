@@ -73,9 +73,10 @@ def expected_rows(folder: Path) -> Expected:
         raise Refused(f"{folder.name}/expected.json: {error}") from None
 
 
-def labels(folder: Path, rows: Expected) -> dict[str, str]:
+def labels(folder: Path, rows: Expected, *, catalog: bool = True) -> dict[str, str]:
     """`labels.tsv`: each row name of `expected.json` once, with a catalog key, keys joined by
-    `|`, or `none`. The refusals name lines, never their text."""
+    `|`, or `none`. Without `catalog` a label may name a food today's catalog lacks, such as one
+    a fix adds. The refusals name lines, never their text."""
     keys = {food.key for food in load_catalog().foods}
     names = {row.name for row in rows.rows}
     found: dict[str, str] = {}
@@ -89,7 +90,7 @@ def labels(folder: Path, rows: Expected) -> dict[str, str]:
             raise Refused(f"{where} names no row of expected.json")
         if name in found:
             raise Refused(f"{where} repeats a row")
-        if label != "none" and not set(label.split("|")) <= keys:
+        if catalog and label != "none" and not set(label.split("|")) <= keys:
             raise Refused(f"{where} has no catalog key or none")
         found[name] = label
     if len(found) < len(names):
@@ -135,12 +136,14 @@ class Approved(Struct, frozen=True):
     files: list[str]
 
 
-def check_receipt(folder: Path, remote: tuple[Bucket, str] | None = None) -> Approved:
+def check_receipt(
+    folder: Path, remote: tuple[Bucket, str] | None = None, *, catalog: bool = True
+) -> Approved:
     """The approved receipt, once its layout, rows and labels hold, the manifest names exactly
     its files with their sha256 and md5, and, given a bucket, the bucket's `<folder>/` holds
-    exactly those files and the manifest, the same."""
+    exactly those files and the manifest, the same. `catalog` as for `labels`."""
     files = layout(folder, approved=True)
-    labels(folder, expected_rows(folder))
+    labels(folder, expected_rows(folder), catalog=catalog)
     content = (folder / MANIFEST).read_bytes()
     try:
         manifest = msgspec.json.decode(content, type=Manifest)

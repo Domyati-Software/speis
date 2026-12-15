@@ -39,7 +39,8 @@ PHOTO_TEXTS = [
 def extended(folder: str | None) -> list[Path]:
     """The private extended set, approved receipts laid out like the corpus, as `mise run
     captures:pull-eval` copies it from the training bucket. CI never sets it. Every folder must
-    pass `check_receipt`, and there must be one."""
+    pass `check_receipt`, and there must be one. A label may name a food this checkout's catalog
+    lacks, so a run on main before a fix that adds it still counts: that matching case fails."""
     if not folder:
         return []
     if not Path(folder).is_dir():
@@ -49,7 +50,7 @@ def extended(folder: str | None) -> list[Path]:
         pytest.exit(f"SPEIS_EXTENDED_CORPUS={folder} holds no receipt")
     for receipt in receipts:
         try:
-            check_receipt(receipt)
+            check_receipt(receipt, catalog=False)
         except Refused as refused:
             pytest.exit(f"SPEIS_EXTENDED_CORPUS holds a receipt that is not approved: {refused}")
     return receipts
@@ -69,13 +70,13 @@ def test_a_missing_extended_set_stops_the_tests_with_its_reason(tmp_path: Path) 
         extended(str(tmp_path / "missing"))
 
 
-def approved_receipt(folder: Path) -> Path:
+def approved_receipt(folder: Path, label: str = "salami") -> Path:
     """`folder` as a one-row approved receipt of the extended set."""
     folder.mkdir(parents=True)
     (folder / "1.jpg").write_bytes(b"jpeg")
     row = {"text": "SALAMI", "name": "SALAMI", "units": 1}
     (folder / "expected.json").write_text(json.dumps({"rows": [row], "missing": None}))
-    (folder / "labels.tsv").write_text("SALAMI\tsalami\n")
+    (folder / "labels.tsv").write_text(f"SALAMI\t{label}\n")
     (folder / "manifest.json").write_bytes(manifest_of(layout(folder, approved=False)))
     return folder
 
@@ -90,6 +91,13 @@ def test_an_extended_set_holds_only_approved_receipts(tmp_path: Path) -> None:
     (receipt / "2.jpg").write_bytes(b"a page the manifest lacks")
     with pytest.raises(pytest.exit.Exception, match="not approved"):
         extended(str(tmp_path))
+
+
+def test_an_extended_receipt_may_name_a_food_the_catalog_lacks(tmp_path: Path) -> None:
+    """Before the fix that adds the food, on main: only its matching case fails."""
+    receipt = approved_receipt(tmp_path / "rewe-0123456789ab", label="omas_salami")
+
+    assert extended(str(tmp_path)) == [receipt]
 
 
 def test_the_extended_marker_selects_the_extended_set_alone(tmp_path: Path) -> None:

@@ -63,7 +63,9 @@ def promoted_problem(entry: Entry, checked: Roots, bucket: Bucket, training: str
     if entry.manifest is None or entry.receipt is None:
         return "promoted but not approved"
     try:
-        approved = check_receipt(checked.approved / entry.receipt, (bucket, training))
+        approved = check_receipt(
+            checked.approved / entry.receipt, (bucket, training), catalog=False
+        )
     except (Refused, FileNotFoundError) as refused:
         return str(refused)
     if approved.digest != entry.manifest:
