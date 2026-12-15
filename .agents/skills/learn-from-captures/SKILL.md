@@ -33,13 +33,16 @@ From `backend/`, with the Compose database running (`mise run db`):
 uv run python -m scripts.triage_captures
 ```
 
+The store is the chain the OCR text names first, header first, from `CHAINS` in the script; else the store today's parser reads; else the store the model read; else `other`. The models cannot name a chain Speis does not read: they answer `other` for Penny. The reference model is the one the member got, else the first with lines.
+
 The script makes its own database with this checkout's migrations and catalog, replays today's parsers on the OCR text in each `record.json` and today's matching on each `review.json`, and prints a count per kind and store, largest first, then one tab-separated line per finding: kind, store, capture, row, detail. Add `--ocr` after a change to `receipts/photo.py`, so OCR reads the images again. A finding that a change fixed is gone on the next run.
 
 | Kind | What today's code gets wrong |
 | --- | --- |
 | `unreadable` | Neither OCR nor a model read any lines. |
-| `new_store` | OCR text parses as no receipt, but a model read rows. |
-| `rows_missed` | OCR misses rows the reference model read: the model the member got, else the first with lines. |
+| `new_chain` | A major chain that no photo parser reads, such as Penny or dm. |
+| `generic_miss` | A shop that is no chain, and the generic parser rejects it or misses rows the reference model read. |
+| `rows_missed` | A store with a parser, and the parser rejects it or misses rows the reference model read. |
 | `wrong_first` | The member added a catalog food, matching suggests another first. |
 | `missed_food` | The member added a catalog food, matching suggests none. |
 | `false_food` | The member marked the row not food or left it without one, matching suggests a food. |
@@ -50,9 +53,15 @@ The script makes its own database with this checkout's migrations and catalog, r
 
 Take the largest (kind, store) group. Batch several captures of one store into one PR.
 
-- `new_store` → the **add-store** skill, with the capture's images as the first receipt.
-- `rows_missed`, `unreadable`, `wrong_first`, `missed_food`, `false_food`, `units` → the **add-receipt** skill, with the capture folder as the source. The images are already JPEGs of at most 2000 px. With `"redacted": false` in `record.json` they still show the payment section and need redaction per add-receipt step 3. One receipt per distinct failure is enough for the corpus.
-- `custom_food` → a catalog gap. Add the food to `backend/src/speis/foods/foods.yaml`, or a synonym to an existing one, with a regression case in `backend/tests/test_receipt_matching.py`. Prefer a new food or tag over a new category.
+| Kind | Route |
+| --- | --- |
+| `new_chain` | The **add-store** skill, with the capture's images as the first receipt. Look at the photo first to confirm the chain: OCR can mangle the header. |
+| `generic_miss` | Improve `backend/src/speis/receipts/generic.py` per add-receipt step 4: store-agnostic, and false accepts on `backend/tests/receipts/generic/not/` stay 0. Look at the photo first: a chain shop whose header OCR lost, or that prints only the merchant's name, takes its chain's route. |
+| `rows_missed` | Fix that store's parser in `backend/src/speis/receipts/<store>.py` with the **add-receipt** skill. |
+| `unreadable`, `wrong_first`, `missed_food`, `false_food`, `units` | The **add-receipt** skill. |
+| `custom_food` | A catalog gap: add the food to `backend/src/speis/foods/foods.yaml`, or a synonym to an existing one, with a regression case in `backend/tests/test_receipt_matching.py`. Prefer a new food or tag over a new category. |
+
+With **add-receipt**, the capture folder is the source. The images are already JPEGs of at most 2000 px. With `"redacted": false` in `record.json` they still show the payment section and need redaction per add-receipt step 3. One receipt per distinct failure is enough for the corpus.
 
 The review and the model reads are hints for ground truth, never ground truth. A member can add the wrong food, and a model can invent a row. Build ground truth from the photo per add-receipt step 2.
 
