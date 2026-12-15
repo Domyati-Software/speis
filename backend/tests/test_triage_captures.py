@@ -20,7 +20,6 @@ from scripts.triage_captures import (
     Kind,
     Triage,
     keys,
-    not_read,
     of_group,
     summary,
     triage,
@@ -121,9 +120,10 @@ def rewe(folder: Path, review: list[ReviewedLine]) -> str:
 async def test_a_capture_read_and_matched_right_has_no_findings(
     tmp_path: Path, settings: Settings
 ) -> None:
-    rewe(tmp_path, [reviewed("HAEHNCHENSALAMI")])
+    name = rewe(tmp_path, [reviewed("HAEHNCHENSALAMI")])
 
-    assert await triage(tmp_path, settings.database_url) == Triage([], checked=1)
+    result = await triage(tmp_path, settings.database_url)
+    assert result == Triage([], checked=1, here=frozenset({name}))
 
 
 async def test_unreadable(tmp_path: Path, settings: Settings) -> None:
@@ -284,9 +284,10 @@ async def test_review_corrections(
 
 async def test_units_a_fix_reads_right_are_no_finding(tmp_path: Path, settings: Settings) -> None:
     """The reader the member got saw 2, they kept 1, and today's parser reads 1."""
-    rewe(tmp_path, [reviewed("HAEHNCHENSALAMI", read_units=2, units=1)])
+    name = rewe(tmp_path, [reviewed("HAEHNCHENSALAMI", read_units=2, units=1)])
 
-    assert await triage(tmp_path, settings.database_url) == Triage([], checked=1)
+    result = await triage(tmp_path, settings.database_url)
+    assert result == Triage([], checked=1, here=frozenset({name}))
 
 
 async def test_units_of_a_row_today_does_not_read(tmp_path: Path, settings: Settings) -> None:
@@ -469,9 +470,10 @@ async def test_a_checked_receipt_replaces_the_model_and_the_review(
 async def test_matching_replays_todays_row(tmp_path: Path, settings: Settings) -> None:
     """The member's read named the row otherwise: matching takes today's name of the same text."""
     line = msgspec.structs.replace(reviewed("HAEHNCHENSALAMI"), name="HAEHN 4711")
-    rewe(tmp_path, [line])
+    name = rewe(tmp_path, [line])
 
-    assert await triage(tmp_path, settings.database_url) == Triage([], checked=1)
+    result = await triage(tmp_path, settings.database_url)
+    assert result == Triage([], checked=1, here=frozenset({name}))
 
 
 EARLIER = datetime(2026, 12, 1, tzinfo=UTC)
@@ -564,10 +566,11 @@ def test_the_check_of_a_group_takes_the_first_key_of_each_line() -> None:
 
 async def test_households_never_share_a_receipt(tmp_path: Path, settings: Settings) -> None:
     read = [model(rows("rewe-ebon"), "rewe")]
-    capture(tmp_path, text("rewe-ebon"), read, image=b"photo")
-    capture(tmp_path, text("rewe-ebon"), read, household=uuid4(), image=b"photo")
+    first = capture(tmp_path, text("rewe-ebon"), read, image=b"photo")
+    other = capture(tmp_path, text("rewe-ebon"), read, household=uuid4(), image=b"photo")
 
-    assert await triage(tmp_path, settings.database_url) == Triage([], checked=2)
+    result = await triage(tmp_path, settings.database_url)
+    assert result == Triage([], checked=2, here=frozenset({first, other}))
 
 
 async def test_one_line_receipts_read_alike_are_not_duplicates(
@@ -608,13 +611,17 @@ async def test_ocr_reads_the_images_again(tmp_path: Path, settings: Settings) ->
     assert again.findings == []
 
 
-def test_a_chosen_capture_without_its_record_is_not_checked(tmp_path: Path) -> None:
+async def test_a_chosen_capture_without_its_record_is_not_checked(
+    tmp_path: Path, settings: Settings
+) -> None:
     """A capture triage skips cannot pass the check of its group."""
     read, lost = (capture(tmp_path, text("rewe-ebon"), []) for _ in range(2))
     (tmp_path / lost / "record.json").unlink()
     never_here = f"{HOUSEHOLD}/{uuid4()}"
 
-    assert not_read(tmp_path, {read, lost, never_here}) == {lost, never_here}
+    result = await triage(tmp_path, settings.database_url)
+
+    assert {read, lost, never_here} - result.here == {lost, never_here}
 
 
 async def test_a_chain_the_model_names_beats_the_parser_that_reads_it(

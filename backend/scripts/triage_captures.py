@@ -49,7 +49,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Callable, Hashable, Set
 from pathlib import Path
-from typing import Literal, get_args
+from typing import Literal, NamedTuple, get_args
 from uuid import UUID
 
 import msgspec
@@ -60,9 +60,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from scripts.add_receipt import images_of
 from scripts.captures import (
-    STAGES,
     AwsCli,
     Bucket,
+    Ledger,
     Refused,
     buckets,
     capture_key,
@@ -121,16 +121,40 @@ class Finding(Struct, frozen=True):
 
 
 class Triage(Struct, frozen=True):
+    """The findings, how many capture folders there are, and the keys of those with a
+    `record.json`, which triage read."""
+
     findings: list[Finding]
     checked: int
+    here: frozenset[str] = frozenset()
 
 
-def read_key(capture: Capture, today: OcrRead) -> Hashable | None:
+class Problem(NamedTuple):
+    """What today's code gets wrong on one capture: a finding without its capture and store."""
+
+    kind: Kind
+    detail: str
+    row: str | None = None
+    of: str | None = None
+
+
+class Pulled(Struct, frozen=True):
+    """A capture as pulled, with what today's OCR makes of it."""
+
+    name: str
+    capture: Capture
+    review: Review | None
+    today: OcrRead
+    model: ModelRead | None  # the reference model's read
+    images: str | None  # sha256 over every image record.json counts, None when one is missing
+
+
+def read_key(capture: Pulled) -> Hashable | None:
     """The multiset of rows (name, units, unit price) of today's read, else the reference
     model's. None below 2 rows, so one-line receipts never count as the same. No store: two
     models may name different stores for one receipt, and a person compares the photos anyway."""
-    model = reference(capture)
-    receipt = today.receipt or (model.receipt if model else None)
+    model = capture.model
+    receipt = capture.today.receipt or (model.receipt if model else None)
     if receipt is None or len(receipt.lines) < 2:
         return None
     return frozenset(
@@ -138,10 +162,11 @@ def read_key(capture: Capture, today: OcrRead) -> Hashable | None:
     )
 
 
-def store_of(today: OcrRead, model: ModelRead | None) -> str:
+def store_of(capture: Pulled) -> str:
     """The chain the text names, else the store the model named, else the store today's parser
     reads, else `other`. A named store comes before a parser's: REWE's parser reads a Penny
     receipt too, and the models name every store in STORE_NAMES."""
+    today, model = capture.today, capture.model
     if chain := chain_of(today.text):
         return chain
     if model and model.receipt and model.receipt.store != OTHER:
@@ -149,32 +174,38 @@ def store_of(today: OcrRead, model: ModelRead | None) -> str:
     return today.receipt.store if today.receipt else OTHER
 
 
-def read_finding(capture: Capture, today: OcrRead, store: str) -> tuple[Kind, str] | None:
+def miss_kind(store: str) -> Kind:
+    """Who should have read a receipt of `store`: a parser to write, a photo parser to write,
+    the generic parser, or the store's photo parser."""
+    if store not in PHOTO_PARSERS:
+        return "photo_parser_missing" if store in PARSERS else "new_chain"
+    return "generic_miss" if store == OTHER else "rows_missed"
+
+
+def read_finding(capture: Pulled, store: str) -> Problem | None:
     """What today's parsers get wrong against the reference model's read. A store no photo parser
     reads is wrong even without a model read: the OCR text named it."""
-    model = reference(capture)
+    today, model, kind = capture.today, capture.model, miss_kind(store)
     if store not in PHOTO_PARSERS:
-        kind = "photo_parser_missing" if store in PARSERS else "new_chain"
         if model and model.receipt:
-            return kind, f"{model.model} read {len(model.receipt.lines)} rows"
+            return Problem(kind, f"{model.model} read {len(model.receipt.lines)} rows")
         read = len(today.receipt.lines) if today.receipt else 0
-        return kind, f"no model read, OCR read {read} rows"
+        return Problem(kind, f"no model read, OCR read {read} rows")
     if today.receipt is None and model is None:
-        errors = [f"{read.model} {read.error or 'no lines'}" for read in capture.models]
-        return "unreadable", ", ".join([f"OCR {today.error}", *errors])
-    kind: Kind = "generic_miss" if store == OTHER else "rows_missed"
+        errors = [f"{read.model} {read.error or 'no lines'}" for read in capture.capture.models]
+        return Problem("unreadable", ", ".join([f"OCR {today.error}", *errors]))
     if today.receipt and today.receipt.store != store:
-        return kind, f"read as {today.receipt.store}"
+        return Problem(kind, f"read as {today.receipt.store}")
     if model is None:
         return None
     assert model.receipt
     rows = model.receipt.lines
     if today.receipt is None:
-        return kind, f"OCR {today.error}, {model.model} read {len(rows)} rows"
+        return Problem(kind, f"OCR {today.error}, {model.model} read {len(rows)} rows")
     expected = [{"name": row.name, "units": row.units} for row in rows]
     names, _ = score(expected, today.receipt.lines)
     if names < len(rows):
-        return kind, f"OCR read {names} of the {len(rows)} rows {model.model} read"
+        return Problem(kind, f"OCR read {names} of the {len(rows)} rows {model.model} read")
     return None
 
 
@@ -186,62 +217,68 @@ class Truth(Struct, frozen=True):
     labels: dict[str, str]
 
 
-def truths(captures: Path, eval_set: Path) -> dict[str, Truth]:
-    """Each promoted capture's approved receipt, else its draft once that passes approval's
-    checks, by the capture's key."""
-    found = {}
-    for key, entry in read_ledger(captures).captures.items():
+def promoted(ledger: Ledger, eval_set: Path) -> tuple[dict[str, Truth], dict[str, dict[str, str]]]:
+    """Each promoted capture's checked receipt, by the capture's key. A capture whose receipt
+    fails approval's checks, such as a draft still labelled `?`, gives the labels of its receipt
+    instead, approved, else drafted, by row name."""
+    truths, labels = {}, {}
+    for key, entry in ledger.captures.items():
         if entry.promotion is None:
             continue
-        name = entry.promotion.receipt
-        approved = eval_set / "approved" / name
-        folder = approved if approved.is_dir() else eval_set / "drafts" / name
-        if not folder.is_dir():
-            continue
+        folders = [eval_set / stage / entry.promotion.receipt for stage in ("approved", "drafts")]
         try:
-            if folder == approved:
-                check_receipt(folder, catalog=False)
-            else:
-                checked_draft(folder)
-            rows = expected_rows(folder)
-            store = name.split("-", 1)[0]
-            found[key] = Truth(store, rows, checked_labels(folder, rows, catalog=False))
+            truths[key] = checked_truth(*folders)
         except Refused:
-            continue
-    return found
+            paths = [folder / "labels.tsv" for folder in folders]
+            if path := next((path for path in paths if path.exists()), None):
+                lines = path.read_text().splitlines()
+                labels[key] = dict(line.split("\t", 1) for line in lines if "\t" in line)
+    return truths, labels
 
 
-def truth_finding(today: OcrRead, truth: Truth) -> tuple[Kind, str] | None:
+def checked_truth(approved: Path, draft: Path) -> Truth:
+    """The approved receipt, else the draft once it passes approval's checks."""
+    if approved.is_dir():
+        folder = approved
+        check_receipt(folder, catalog=False)
+    elif draft.is_dir():
+        folder = draft
+        checked_draft(folder)
+    else:
+        raise Refused(f"{draft.name} is neither approved nor drafted")
+    rows = expected_rows(folder)
+    labels = checked_labels(folder, rows, catalog=False)
+    return Truth(folder.name.split("-", 1)[0], rows, labels)
+
+
+def truth_finding(today: OcrRead, truth: Truth) -> Problem | None:
     """What today's parsers get wrong against the capture's checked receipt, as the extended
     tests compare them: every row's text, name and units, in order, and `missing`."""
     rows = [(row.text, row.name, row.units) for row in truth.rows.rows]
+    kind = miss_kind(truth.store)
     if truth.store not in PHOTO_PARSERS:
-        kind = "photo_parser_missing" if truth.store in PARSERS else "new_chain"
-        return kind, f"its receipt has {len(rows)} rows"
-    kind: Kind = "generic_miss" if truth.store == OTHER else "rows_missed"
+        return Problem(kind, f"its receipt has {len(rows)} rows")
     if today.receipt is None:
-        return kind, f"OCR {today.error}, its receipt has {len(rows)} rows"
+        return Problem(kind, f"OCR {today.error}, its receipt has {len(rows)} rows")
     if today.receipt.store != truth.store:
-        return kind, f"read as {today.receipt.store}"
+        return Problem(kind, f"read as {today.receipt.store}")
     read = [(line.text, line.name, line.units) for line in today.receipt.lines]
     if read == rows and today.receipt.missing == truth.rows.missing:
         return None
     alike = (Counter(rows) & Counter(read)).total()
-    return kind, f"OCR read {len(read)} rows, {alike} of the {len(rows)} its receipt has"
+    return Problem(kind, f"OCR read {len(read)} rows, {alike} of the {len(rows)} its receipt has")
 
 
-async def label_findings(
-    db: AsyncSession, truth: Truth, keys: dict[UUID, str]
-) -> list[tuple[str, Kind, str]]:
+async def label_findings(db: AsyncSession, truth: Truth, foods: dict[UUID, str]) -> list[Problem]:
     """What matching gets wrong against the labels of the capture's checked receipt, as the
     extended tests replay its rows."""
     lines = [ReceiptLine(row.text, row.name, row.units) for row in truth.rows.rows]
     receipt = await match_receipt(db, NEW_HOUSEHOLD, ParsedReceipt(lines), truth.store)
-    found: list[tuple[str, Kind, str]] = []
+    found: list[Problem] = []
     for line, item in zip(lines, receipt.items, strict=True):
         label = truth.labels[line.name]
         first = item.match.food_ids[0] if isinstance(item.match, Suggested) else None
-        suggested = keys.get(first, str(first)) if first else None
+        suggested = foods.get(first, str(first)) if first else None
         if label == "none" and item.match == Unknown(product=None):
             continue
         if suggested in label.split("|"):
@@ -249,32 +286,34 @@ async def label_findings(
         kind = (
             "false_food" if label == "none" else "missed_food" if first is None else "wrong_first"
         )
-        found.append((line.name, kind, f"labelled {label}, suggests {suggested or 'nothing'}"))
+        detail = f"labelled {label}, suggests {suggested or 'nothing'}"
+        found.append(Problem(kind, detail, line.name))
     return found
 
 
 def food_finding(
-    line: ReviewedLine, first: UUID | None, keys: dict[UUID, str], label: str | None
-) -> tuple[Kind, str] | None:
+    line: ReviewedLine, first: UUID | None, foods: dict[UUID, str], label: str | None
+) -> Problem | None:
     """What matching gets wrong against the food the member kept. A food the catalog lacks is
     checked against `label`, the row's label in the capture's draft or approved receipt."""
-    suggested = keys.get(first, str(first)) if first else None
+    suggested = foods.get(first, str(first)) if first else None
     if line.outcome in ("not_food", "no_food") and suggested is not None:
-        return "false_food", f"{line.outcome}, suggests {suggested}"
+        return Problem("false_food", f"{line.outcome}, suggests {suggested}", line.name)
     if line.outcome != "added":
         return None
     assert line.food_id
-    want = keys.get(line.food_id)
+    want = foods.get(line.food_id)
     if want is None:
         if label is None:
-            return "custom_food", f"added as {line.food_name}"
+            return Problem("custom_food", f"added as {line.food_name}", line.name)
         if (suggested or "none") in label.split("|"):
             return None
-        return "custom_food", f"labelled {label}, suggests {suggested or 'nothing'}"
+        detail = f"labelled {label}, suggests {suggested or 'nothing'}"
+        return Problem("custom_food", detail, line.name)
     if suggested is None:
-        return "missed_food", f"added as {want}, suggests nothing"
+        return Problem("missed_food", f"added as {want}, suggests nothing", line.name)
     if first != line.food_id:
-        return "wrong_first", f"added as {want}, suggests {suggested} first"
+        return Problem("wrong_first", f"added as {want}, suggests {suggested} first", line.name)
     return None
 
 
@@ -288,9 +327,9 @@ async def review_findings(
     review: Review,
     today: StoreReceipt | None,
     store: str,
-    keys: dict[UUID, str],
+    foods: dict[UUID, str],
     labels: dict[str, str],
-) -> list[tuple[str, Kind, str]]:
+) -> list[Problem]:
     """Matching replays today's row for each reviewed line of the same text, else the reviewed
     name, and says so when today's read has rows at all."""
     rows: dict[tuple[str, str], ReceiptLine] = {}
@@ -304,28 +343,59 @@ async def review_findings(
         for line, row in zip(review.lines, replayed, strict=True)
     ]
     receipt = await match_receipt(db, NEW_HOUSEHOLD, ParsedReceipt(lines), store)
-    found: list[tuple[str, Kind, str]] = []
+    found: list[Problem] = []
     for line, row, item in zip(review.lines, replayed, receipt.items, strict=True):
         first = item.match.food_ids[0] if isinstance(item.match, Suggested) else None
         name = row.name if row else line.name
-        if finding := food_finding(line, first, keys, labels.get(name)):
-            found.append((line.name, *finding))
+        if problem := food_finding(line, first, foods, labels.get(name)):
+            found.append(problem)
         if today and row is None:
-            found.append((line.name, "unaligned", "no row of this text today, matched by name"))
+            found.append(
+                Problem("unaligned", "no row of this text today, matched by name", line.name)
+            )
         read = units[aligned(line)]
         if row and line.outcome == "added" and read != line.units:
-            found.append((line.name, "units", f"reads {read}, kept {line.units}"))
+            found.append(Problem("units", f"reads {read}, kept {line.units}", line.name))
     return found
 
 
-class Pulled(Struct, frozen=True):
-    """A capture as pulled, with what today's OCR makes of it."""
+class Run(Struct, frozen=True):
+    """What triage knows before it compares each capture: the captures each duplicates, the
+    checked receipts, the labels of receipts not yet checked, and each catalog food's key."""
 
-    name: str
-    capture: Capture
-    review: Review | None
-    today: OcrRead
-    images: str | None  # sha256 over every image record.json counts, None when one is missing
+    dropped: dict[str, str]
+    possible: dict[str, str]
+    truths: dict[str, Truth]
+    labels: dict[str, dict[str, str]]
+    foods: dict[UUID, str]
+
+    def store(self, capture: Pulled) -> str:
+        truth = self.truths.get(capture.name)
+        return truth.store if truth else store_of(capture)
+
+
+async def problems(db: AsyncSession, capture: Pulled, store: str, run: Run) -> list[Problem]:
+    """What today's code gets wrong on one capture: against its checked receipt when it has one,
+    else against the reference model's read and the member's review."""
+    if of := run.dropped.get(capture.name):
+        return [Problem("duplicate", f"of {of}", of=of)]
+    found: list[Problem] = []
+    if of := run.possible.get(capture.name):
+        found.append(Problem("possible_duplicate", f"reads the rows of {of}", of=of))
+    if truth := run.truths.get(capture.name):
+        if read := truth_finding(capture.today, truth):
+            found.append(read)
+        return found + await label_findings(db, truth, run.foods)
+    if read := read_finding(capture, store):
+        found.append(read)
+    if capture.review:
+        # The member's matching ran with `other` for a store no parser reads.
+        matched = store if store in PHOTO_PARSERS else OTHER
+        labels = run.labels.get(capture.name, {})
+        found += await review_findings(
+            db, capture.review, capture.today.receipt, matched, run.foods, labels
+        )
+    return found
 
 
 DAY = 24 * 60 * 60
@@ -343,11 +413,9 @@ def capture_folders(folder: Path) -> dict[str, Path]:
 
 
 def read_captures(folders: dict[str, Path], *, ocr: bool) -> list[Pulled]:
-    """Every capture with a `record.json`."""
+    """Each capture from its folder's `record.json`."""
     pulled = []
     for name, path in folders.items():
-        if not (path / "record.json").exists():
-            continue
         capture = msgspec.json.decode((path / "record.json").read_bytes(), type=Capture)
         review = None
         if (path / "review.json").exists():
@@ -357,27 +425,19 @@ def read_captures(folders: dict[str, Path], *, ocr: bool) -> list[Pulled]:
         text = photo_text(images) if ocr else capture.ocr.text
         complete = [p.name for p in paths] == [f"{n}.jpg" for n in range(1, capture.images + 1)]
         digest = hashlib.sha256(b"".join(hashlib.sha256(image).digest() for image in images))
-        pulled.append(
-            Pulled(name, capture, review, ocr_read(text), digest.hexdigest() if complete else None)
-        )
+        sha = digest.hexdigest() if complete else None
+        pulled.append(Pulled(name, capture, review, ocr_read(text), reference(capture), sha))
     return pulled
 
 
-def not_read(folder: Path, chosen: set[str]) -> set[str]:
-    """The chosen captures that triage cannot read here: gone, or without a `record.json`."""
-    folders = capture_folders(folder)
-    return {
-        key for key in chosen if not (key in folders and (folders[key] / "record.json").exists())
-    }
-
-
 def incomplete(folders: dict[str, Path], now: float) -> list[str]:
-    """The captures with files but no `record.json`, the newest file a day old or older."""
+    """The captures among `folders`, which have no `record.json`, whose newest file is a day old
+    or older."""
     stale = []
     for name, path in folders.items():
         files = [file for file in path.iterdir() if file.is_file()]
         newest = max((file.stat().st_mtime for file in files), default=now)
-        if not (path / "record.json").exists() and now - newest >= DAY:
+        if now - newest >= DAY:
             stale.append(name)
     return stale
 
@@ -425,80 +485,35 @@ async def triage(
 ) -> Triage:
     """`listed` holds the captures the receipts bucket has, None when it was not listed."""
     folders = capture_folders(folder)
-    findings: list[Finding] = []
+    here = frozenset(name for name, path in folders.items() if (path / "record.json").exists())
     gone = set() if listed is None else folders.keys() - listed
-    findings += [
+    findings = [
         Finding(name, OTHER, "expired", None, "not in the receipts bucket") for name in gone
     ]
-    stale = incomplete({k: v for k, v in folders.items() if k not in gone}, now or time.time())
-    findings += [Finding(name, OTHER, "incomplete", None, "no record.json") for name in stale]
     live = {name: path for name, path in folders.items() if name not in gone}
-    pulled = await asyncio.to_thread(read_captures, live, ocr=ocr)
+    stale = incomplete({k: v for k, v in live.items() if k not in here}, now or time.time())
+    findings += [Finding(name, OTHER, "incomplete", None, "no record.json") for name in stale]
+    readable = {name: path for name, path in live.items() if name in here}
+    pulled = await asyncio.to_thread(read_captures, readable, ocr=ocr)
+    ledger = read_ledger(folder)
     dropped = grouped(pulled, lambda capture: capture.images)
     kept = [capture for capture in pulled if capture.name not in dropped]
-    apart = {frozenset(pair) for pair in read_ledger(folder).apart}
-    possible = grouped(kept, lambda capture: read_key(capture.capture, capture.today), apart)
-    keys = {food.id: food.key for food in load_catalog().foods}
-    eval_set = eval_set or eval_root()
-    labels = receipt_labels(folder, eval_set)
-    checked = truths(folder, eval_set)
+    possible = grouped(kept, read_key, {frozenset(pair) for pair in ledger.apart})
+    truths, labels = promoted(ledger, eval_set or eval_root())
+    foods = {food.id: food.key for food in load_catalog().foods}
+    run = Run(dropped, possible, truths, labels, foods)
     engine = create_async_engine(database_url)
     try:
         async with AsyncSession(engine) as db:
             for capture in pulled:
-                truth = checked.get(capture.name)
-                store = (
-                    truth.store if truth else store_of(capture.today, reference(capture.capture))
-                )
-                if of := dropped.get(capture.name):
-                    findings.append(Finding(capture.name, store, "duplicate", None, f"of {of}", of))
-                    continue
-                if of := possible.get(capture.name):
-                    detail = f"reads the rows of {of}"
-                    findings.append(
-                        Finding(capture.name, store, "possible_duplicate", None, detail, of)
-                    )
-                if truth:
-                    if read := truth_finding(capture.today, truth):
-                        kind, detail = read
-                        findings.append(Finding(capture.name, store, kind, None, detail))
-                    for row, kind, detail in await label_findings(db, truth, keys):
-                        findings.append(Finding(capture.name, store, kind, row, detail))
-                    continue
-                if read := read_finding(capture.capture, capture.today, store):
-                    kind, detail = read
-                    findings.append(Finding(capture.name, store, kind, None, detail))
-                if capture.review:
-                    # The member's matching ran with `other` for a store no parser reads.
-                    matched = store if store in PHOTO_PARSERS else OTHER
-                    found = await review_findings(
-                        db,
-                        capture.review,
-                        capture.today.receipt,
-                        matched,
-                        keys,
-                        labels.get(capture.name, {}),
-                    )
-                    for row, kind, detail in found:
-                        findings.append(Finding(capture.name, store, kind, row, detail))
+                store = run.store(capture)
+                findings += [
+                    Finding(capture.name, store, p.kind, p.row, p.detail, p.of)
+                    for p in await problems(db, capture, store, run)
+                ]
     finally:
         await engine.dispose()
-    return Triage(findings, len(folders))
-
-
-def receipt_labels(captures: Path, eval_set: Path) -> dict[str, dict[str, str]]:
-    """The labels of each promoted capture's receipt, approved, else drafted, by row name."""
-    found = {}
-    for key, entry in read_ledger(captures).captures.items():
-        if entry.promotion is None:
-            continue
-        paths = [
-            eval_set / stage / entry.promotion.receipt / "labels.tsv" for stage in STAGES[::-1]
-        ]
-        if path := next((p for p in paths if p.exists()), None):
-            lines = path.read_text().splitlines()
-            found[key] = dict(line.split("\t", 1) for line in lines if "\t" in line)
-    return found
+    return Triage(findings, len(folders), here)
 
 
 def ordered(
@@ -596,7 +611,7 @@ def main() -> None:
         return
     if options.check:
         left, chosen = of_group(result.findings, options.check.read_text())
-        absent = not_read(options.folder, chosen)
+        absent = chosen - result.here
         print(summary(Triage(left, len(chosen))), end="")
         if left or absent or not chosen:
             sys.exit(f"Not passed: {len(left)} findings, {len(absent)} captures not read here")
