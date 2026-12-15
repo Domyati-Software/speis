@@ -387,9 +387,6 @@ async def _take_mail(
         except ClientException as error:
             refused.append(str(error.detail))
             continue
-        if not receipt.lines:
-            refused.append(f"no_items ({receipt.store})")
-            continue
         receipts.append(receipt)
         db_session.add(
             WaitingReceipt(
