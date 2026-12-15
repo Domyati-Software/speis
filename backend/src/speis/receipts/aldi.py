@@ -13,8 +13,8 @@ from speis.receipts.lines import (
     bought,
     named,
     receipt_text,
+    stated_count,
     stripped,
-    units,
 )
 
 # The number, then the name up to the first gap between columns and the price when OCR read
@@ -37,11 +37,17 @@ _COUNT = re.compile(r"(?P<count>\d+)\s+Artikel\b.*")
 _KEY = re.compile(r"ALDI (?P<number>\d{4,6})")
 # Aldi Nord until 2020 printed no article numbers, and tax letters C and D.
 _NORD_TAXED = re.compile(r".*\s[CD]")
-# The count of the item under it: `12 x  1,09`.
-_NORD_EACH = re.compile(rf"(?P<count>\d{{1,3}})\s*[xX×]\s*{_AMOUNT.pattern}(?:\s+[CD])?")  # noqa: RUF001
+_NORD_PRICED = re.compile(rf"(?P<name>\S+(?: \S+)*)\s+{_AMOUNT.pattern}\s*[CD]")
+_PRICED_AB = re.compile(rf".*\s{_AMOUNT.pattern}\s*[AB]")
+# The count of the item under it: `12 x  1,09`, whose count OCR may read as letters.
+_NORD_EACH = re.compile(
+    rf"(?:(?P<count>\d{{1,3}})\s*|[^\W\d_]{{1,2}}\s+)[xX×]\s*(?P<price>{_AMOUNT.pattern})(?:\s+[CD])?"  # noqa: RUF001
+)
 # The weight under a weighed item, `kg  EURO/kg  EURO` over `1,422  0,99  1,41`, whose
-# heading OCR may split or read as `FURO/kg`.
-_NORD_WEIGHT = re.compile(r"kg\b.*|.*/kg\b.*")
+# heading OCR may split or read as `FURO/kg`. Other stores print the weight on one line,
+# `0,512 kg x 3,99 EUR/kg`, and no heading.
+_NORD_WEIGHT = re.compile(r"(?i:kg\b.*|.*/kg\b.*)")
+_NORD_WEIGHT_HEADING = re.compile(r"(?i:kg\s+\S+/kg\b.*)")
 _NORD_CANCEL = re.compile(r".*\sMINUS\b.*")
 _COLUMN = re.compile(r"\S+(?: \S+)*")
 
@@ -64,12 +70,22 @@ def readable_name(text: str, name: str | None) -> str | None:
 
 
 def _body_without_header(text: str) -> list[str]:
-    """The item lines when the `ALDI` header is missing: at least two priced 6-digit item lines,
-    and an Aldi tax letter, item count, letter-spaced total, or banner."""
+    """The lines when the `ALDI` header is missing, in today's layout or Aldi Nord's old one,
+    on signs of their own: see `_numbered_start` and `_nord_layout`."""
     if INVOICE.search(text):
         raise NotAReceipt
     lines = stripped(text)
     before_end = list(takewhile(lambda line: not _END.fullmatch(line), lines))
+    if (start := _numbered_start(lines, before_end)) is not None:
+        return lines[start:]
+    if _nord_layout(lines, before_end):
+        return lines
+    raise NotAReceipt
+
+
+def _numbered_start(lines: list[str], before_end: list[str]) -> int | None:
+    """Where today's items start without the header: at least two priced 6-digit item lines,
+    and an Aldi tax letter, item count, letter-spaced total, or banner."""
     priced = [
         match
         for line in before_end
@@ -81,13 +97,27 @@ def _body_without_header(text: str) -> list[str]:
         or any(_SPACED_TOTAL.fullmatch(line) for line in lines)
     )
     if len(priced) < 2 or not has_sign:
-        raise NotAReceipt
-    start = next(
+        return None
+    return next(
         i
         for i, line in enumerate(lines)
         if (match := _ITEM.fullmatch(line)) and match["name"] and named(match["name"])
     )
-    return lines[start:]
+
+
+def _nord_layout(lines: list[str], before_end: list[str]) -> bool:
+    """Aldi Nord's old layout without the header: at least three priced item lines with tax
+    letter C or D, more than with A or B, which every other store prints, and Aldi Nord's
+    weight heading `kg  EURO/kg  EURO`, its letter-spaced total, or its banner."""
+    taxed = sum(
+        bool((match := _NORD_PRICED.fullmatch(line)) and named(match["name"]))
+        for line in before_end
+    )
+    other_letters = sum(bool(_PRICED_AB.fullmatch(line)) for line in before_end)
+    has_sign = any(_NORD_WEIGHT_HEADING.fullmatch(line) for line in before_end) or any(
+        _SPACED_TOTAL.fullmatch(line) for line in lines
+    )
+    return taxed >= 3 and taxed > other_letters and has_sign
 
 
 def _item(line: str) -> re.Match[str] | None:
@@ -144,19 +174,28 @@ def _nord_items(lines: list[str]) -> list[ReceiptLine]:
         len(lines),
     )
     items: list[ReceiptLine] = []
-    count = 1
+    each: re.Match[str] | None = None
     for line in lines[start:]:
-        if each := _NORD_EACH.fullmatch(line):
-            count = units(int(each["count"]))
+        if count_line := _NORD_EACH.fullmatch(line):
+            each = count_line
             continue
         name = receipt_text(column[0]) if (column := _COLUMN.match(line)) else ""
         if _NORD_WEIGHT.fullmatch(line) or not named(name):
             continue
+        amount = found[0] if (found := _AMOUNT.search(line)) else ""
         if _NORD_CANCEL.fullmatch(line):
             taken_back = [i for i, item in enumerate(items) if item.name == name]
             if taken_back:
                 del items[taken_back[-1]]
-        elif bought(name, amount[0] if (amount := _AMOUNT.search(line)) else ""):
-            items.append(ReceiptLine(name, name, count))
-        count = 1
+        elif bought(name, amount):
+            items.append(ReceiptLine(name, name, _nord_units(each, amount)))
+        each = None
     return items
+
+
+def _nord_units(each: re.Match[str] | None, amount: str) -> int:
+    """The units of an item under the count line `each`: its count, or the item's amount over
+    the price of one when OCR lost the count. 1 without a count line."""
+    if each is None or not (each["count"] or amount):
+        return 1
+    return stated_count(amount, each["price"], each["count"]) or 1
