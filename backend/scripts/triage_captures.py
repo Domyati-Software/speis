@@ -68,12 +68,14 @@ from scripts.captures import (
     capture_key,
     captures_root,
     eval_root,
+    page_names,
     read_ledger,
+    read_review,
     reference,
     write_private,
 )
 from scripts.chains import chain_of
-from scripts.extended_receipt import Expected, check_receipt, checked_draft, expected_rows
+from scripts.extended_receipt import LABELS, Expected, check_receipt, checked_draft, expected_rows
 from scripts.extended_receipt import labels as checked_labels
 from scripts.receipt_benchmark import score
 from speis.barcodes.routes import Suggested, Unknown
@@ -229,7 +231,7 @@ def promoted(ledger: Ledger, eval_set: Path) -> tuple[dict[str, Truth], dict[str
         try:
             truths[key] = checked_truth(*folders)
         except Refused:
-            paths = [folder / "labels.tsv" for folder in folders]
+            paths = [folder / LABELS for folder in folders]
             if path := next((path for path in paths if path.exists()), None):
                 lines = path.read_text().splitlines()
                 labels[key] = dict(line.split("\t", 1) for line in lines if "\t" in line)
@@ -417,13 +419,11 @@ def read_captures(folders: dict[str, Path], *, ocr: bool) -> list[Pulled]:
     pulled = []
     for name, path in folders.items():
         capture = msgspec.json.decode((path / "record.json").read_bytes(), type=Capture)
-        review = None
-        if (path / "review.json").exists():
-            review = msgspec.json.decode((path / "review.json").read_bytes(), type=Review)
+        review = read_review(path)
         paths = images_of(path)
         images = [p.read_bytes() for p in paths]
         text = photo_text(images) if ocr else capture.ocr.text
-        complete = [p.name for p in paths] == [f"{n}.jpg" for n in range(1, capture.images + 1)]
+        complete = [p.name for p in paths] == page_names(capture.images)
         digest = hashlib.sha256(b"".join(hashlib.sha256(image).digest() for image in images))
         sha = digest.hexdigest() if complete else None
         pulled.append(Pulled(name, capture, review, ocr_read(text), reference(capture), sha))

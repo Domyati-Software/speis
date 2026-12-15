@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from scripts.captures import Refused
-from scripts.extended_receipt import MANIFEST, check_receipt, layout, manifest_of
+from scripts.extended_receipt import MANIFEST, check_receipt, layout, manifest_of, receipt_files
 
 CORPUS = Path(__file__).parent / "receipts" / "corpus"
 LABELS = CORPUS.parent / "labels.tsv"
@@ -36,11 +36,11 @@ def receipt(
     `missing` in `expected.json`, and `labels` by row name, each row `salami` without. With
     `manifest` it is approved."""
     folder.mkdir(parents=True)
-    for number, page in enumerate(pages, 1):
-        (folder / f"{number}.jpg").write_bytes(page)
-    (folder / "expected.json").write_text(json.dumps({"rows": list(rows), "missing": missing}))
     labels = labels if labels is not None else {row["name"]: "salami" for row in rows}
-    (folder / "labels.tsv").write_text("".join(f"{n}\t{v}\n" for n, v in labels.items()))
+    expected = json.dumps({"rows": list(rows), "missing": missing}).encode()
+    tsv = "".join(f"{name}\t{label}\n" for name, label in labels.items()).encode()
+    for file, content in receipt_files(pages, expected, tsv).items():
+        (folder / file).write_bytes(content)
     if manifest:
         (folder / MANIFEST).write_bytes(manifest_of(layout(folder, approved=False)))
     return folder

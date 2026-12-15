@@ -4,21 +4,23 @@ once approved, `manifest.json`, and nothing else. `check_receipt` is the one che
 receipt for all of them."""
 
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated
 
 import msgspec
 from msgspec import Meta, Struct
 
-from scripts.captures import Bucket, Refused, md5, sha256
+from scripts.captures import Bucket, Refused, md5, page_names, sha256
 from speis.foods.catalog import load_catalog
 from speis.receipts.lines import AmountMissing, ItemsMissing
 
+EXPECTED = "expected.json"
+LABELS = "labels.tsv"
 MANIFEST = "manifest.json"
-TEXTS = ("expected.json", "labels.tsv")
 # `<store>-` and 48 random bits, as promotion names a receipt.
 NAME = re.compile(r"[a-z]+-[0-9a-f]{12}")
-_IMAGE = re.compile(r"[1-9][0-9]*\.jpg")
+IMAGE = re.compile(r"[1-9][0-9]*\.jpg")
 
 
 class Row(Struct, frozen=True, forbid_unknown_fields=True):
@@ -44,6 +46,14 @@ class Manifest(Struct, frozen=True, forbid_unknown_fields=True):
     files: list[File]
 
 
+def receipt_files(images: Sequence[bytes], expected: bytes, labels: bytes) -> dict[str, bytes]:
+    """A receipt's files by name, in `layout`'s order, without the manifest."""
+    return dict(zip(page_names(len(images)), images, strict=True)) | {
+        EXPECTED: expected,
+        LABELS: labels,
+    }
+
+
 def layout(folder: Path, *, approved: bool) -> list[Path]:
     """The receipt's files in order: its images, `expected.json` and `labels.tsv`, without the
     manifest. Refuses a gap in the images, a missing file, a link, or any other file, and the
@@ -51,10 +61,10 @@ def layout(folder: Path, *, approved: bool) -> list[Path]:
     if not NAME.fullmatch(folder.name):
         raise Refused(f"{folder.name} is not named <store>-<12 hex digits>")
     present = {path.name: path for path in folder.iterdir()}
-    images = sorted((name for name in present if _IMAGE.fullmatch(name)), key=lambda n: int(n[:-4]))
-    if not images or images != [f"{number}.jpg" for number in range(1, len(images) + 1)]:
+    images = sorted((name for name in present if IMAGE.fullmatch(name)), key=lambda n: int(n[:-4]))
+    if not images or images != page_names(len(images)):
         raise Refused(f"{folder.name} has the images {images}, not 1.jpg on")
-    names = [*images, *TEXTS, *([MANIFEST] if approved else [])]
+    names = [*images, EXPECTED, LABELS, *([MANIFEST] if approved else [])]
     if others := sorted(present.keys() - set(names)):
         raise Refused(f"{folder.name} holds {others}, which a receipt does not have")
     if missing := [name for name in names if name not in present]:
@@ -67,9 +77,9 @@ def layout(folder: Path, *, approved: bool) -> list[Path]:
 
 def expected_rows(folder: Path) -> Expected:
     try:
-        return msgspec.json.decode((folder / "expected.json").read_bytes(), type=Expected)
+        return msgspec.json.decode((folder / EXPECTED).read_bytes(), type=Expected)
     except msgspec.DecodeError as error:
-        raise Refused(f"{folder.name}/expected.json: {error}") from None
+        raise Refused(f"{folder.name}/{EXPECTED}: {error}") from None
 
 
 def labels(folder: Path, rows: Expected, *, catalog: bool = True) -> dict[str, str]:
@@ -79,8 +89,8 @@ def labels(folder: Path, rows: Expected, *, catalog: bool = True) -> dict[str, s
     keys = {food.key for food in load_catalog().foods}
     names = {row.name for row in rows.rows}
     found: dict[str, str] = {}
-    for number, line in enumerate((folder / "labels.tsv").read_text().splitlines(), 1):
-        where = f"{folder.name}/labels.tsv line {number}"
+    for number, line in enumerate((folder / LABELS).read_text().splitlines(), 1):
+        where = f"{folder.name}/{LABELS} line {number}"
         fields = line.split("\t")
         if len(fields) != 2:
             raise Refused(f"{where} has {len(fields)} columns, not 2")
@@ -93,7 +103,7 @@ def labels(folder: Path, rows: Expected, *, catalog: bool = True) -> dict[str, s
             raise Refused(f"{where} has no catalog key or none")
         found[name] = label
     if len(found) < len(names):
-        raise Refused(f"{folder.name}/labels.tsv lacks {len(names) - len(found)} row names")
+        raise Refused(f"{folder.name}/{LABELS} lacks {len(names) - len(found)} row names")
     return found
 
 
@@ -104,11 +114,11 @@ def checked_draft(folder: Path) -> dict[str, bytes]:
     files = layout(folder, approved=False)
     rows = expected_rows(folder)
     found = labels(folder, rows)
-    images = {path.name: path.read_bytes() for path in files if _IMAGE.fullmatch(path.name)}
-    return images | {
-        "expected.json": msgspec.json.format(msgspec.json.encode(rows), indent=2) + b"\n",
-        "labels.tsv": "".join(f"{name}\t{label}\n" for name, label in found.items()).encode(),
-    }
+    return receipt_files(
+        [path.read_bytes() for path in files if IMAGE.fullmatch(path.name)],
+        msgspec.json.format(msgspec.json.encode(rows), indent=2) + b"\n",
+        "".join(f"{name}\t{label}\n" for name, label in found.items()).encode(),
+    )
 
 
 def manifest_of(files: list[Path]) -> bytes:

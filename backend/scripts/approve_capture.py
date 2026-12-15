@@ -54,6 +54,7 @@ from scripts.captures import (
     write_private,
 )
 from scripts.extended_receipt import (
+    IMAGE,
     MANIFEST,
     check_receipt,
     checked_draft,
@@ -86,7 +87,7 @@ def run_extended_tests(folder: Path) -> None:
 
 def same_pages(files: dict[str, bytes], pages: list[str], masked: Set[int]) -> None:
     """Refuses images that are not the pages promotion wrote, but for the `masked` ones."""
-    images = [content for name, content in files.items() if name.endswith(".jpg")]
+    images = [content for name, content in files.items() if IMAGE.fullmatch(name)]
     if len(images) != len(pages):
         raise Refused(f"promotion wrote {len(pages)} pages, the draft has {len(images)}")
     if extra := sorted(masked - set(range(1, len(pages) + 1))):

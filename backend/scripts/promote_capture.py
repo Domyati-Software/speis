@@ -43,6 +43,7 @@ from scripts.captures import (
     pulled_pages,
     read_capture,
     read_ledger,
+    read_review,
     reference,
     roots,
     sha256,
@@ -50,6 +51,7 @@ from scripts.captures import (
     write_private,
 )
 from scripts.chains import CHAINS
+from scripts.extended_receipt import EXPECTED, LABELS, receipt_files
 from speis.foods.catalog import load_catalog
 from speis.receipts.collect import Capture, Review
 from speis.receipts.lines import NotAReceipt, ParsedReceipt
@@ -121,9 +123,7 @@ def promote(
     name = entry.promotion.receipt if entry.promotion else None
     if name and any((checked.eval_set / stage / name).exists() for stage in STAGES):
         raise Refused(f"already promoted to {name}")
-    review = None
-    if (folder / "review.json").exists():
-        review = msgspec.json.decode((folder / "review.json").read_bytes(), type=Review)
+    review = read_review(folder)
     images = redacted(capture, pulled_pages(folder, key, capture, bucket, receipts))
     parsed = draft_rows(capture, images)
     if name is not None and not name.startswith(f"{store}-"):
@@ -140,10 +140,9 @@ def promote(
     partial = drafts / f".{name}.partial"
     shutil.rmtree(partial, ignore_errors=True)
     private_dir(partial)
-    for number, image in enumerate(images, 1):
-        write_private(partial / f"{number}.jpg", image)
-    write_private(partial / "expected.json", expected(parsed))
-    write_private(partial / "labels.tsv", draft_labels(parsed, review))
+    files = receipt_files(images, expected(parsed).encode(), draft_labels(parsed, review).encode())
+    for file, content in files.items():
+        write_private(partial / file, content)
     partial.rename(drafts / name)
     return drafts / name
 
@@ -168,8 +167,8 @@ def main() -> None:
     except Refused as refused:
         sys.exit(f"Not promoted: {refused}")
     print(f"{target}\n")
-    print((target / "expected.json").read_text())
-    print((target / "labels.tsv").read_text())
+    print((target / EXPECTED).read_text())
+    print((target / LABELS).read_text())
     print(
         "Check every row and label against the photos, and every image for personal data, "
         f"then run: uv run python -m scripts.approve_capture {target}"

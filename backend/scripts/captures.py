@@ -19,7 +19,7 @@ from uuid import UUID
 import msgspec
 from msgspec import Struct
 
-from speis.receipts.collect import Capture, ModelRead
+from speis.receipts.collect import Capture, ModelRead, Review
 
 REPO = Path(__file__).resolve().parents[2]
 R2 = REPO / "tools" / "r2.sh"
@@ -117,6 +117,11 @@ def capture_key(folder: Path, captures: Path) -> str:
     return key
 
 
+def page_names(count: int) -> list[str]:
+    """The names of a capture's or a receipt's `count` images, `1.jpg` on."""
+    return [f"{number}.jpg" for number in range(1, count + 1)]
+
+
 def read_capture(folder: Path, key: str) -> Capture:
     """The capture's `record.json`, refused when it is missing or names another capture."""
     if not (folder / "record.json").is_file():
@@ -125,6 +130,12 @@ def read_capture(folder: Path, key: str) -> Capture:
     if f"{capture.household_id}/{capture.id}" != key:
         raise Refused(f"{key}: its record.json is the record of another capture")
     return capture
+
+
+def read_review(folder: Path) -> Review | None:
+    """The capture's `review.json`, None when the member did not review it."""
+    path = folder / "review.json"
+    return msgspec.json.decode(path.read_bytes(), type=Review) if path.exists() else None
 
 
 class Promotion(Struct, forbid_unknown_fields=True):
@@ -239,7 +250,7 @@ def pulled_pages(
     """The capture's images `1.jpg` to `<images>.jpg`. Refused unless this machine and the
     receipts bucket hold exactly those, each with the bucket's md5 as its ETag, so a page
     copied over another here never passes for the capture's own."""
-    want = [f"{number}.jpg" for number in range(1, capture.images + 1)]
+    want = page_names(capture.images)
     here = sorted(path.name for path in folder.iterdir() if path.stem.isdigit())
     if here != sorted(want):
         raise Refused(f"record.json counts {capture.images} images, this machine has {here}")
