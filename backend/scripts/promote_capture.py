@@ -23,7 +23,7 @@ from uuid import UUID
 import msgspec
 
 from scripts.add_receipt import expected, images_of
-from scripts.triage_captures import CHAINS, reference
+from scripts.captures import CHAINS, reference
 from speis.foods.catalog import load_catalog
 from speis.receipts.collect import Capture, Review
 from speis.receipts.lines import NotAReceipt, ParsedReceipt

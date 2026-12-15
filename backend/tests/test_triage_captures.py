@@ -10,7 +10,8 @@ from uuid import UUID, uuid4
 import msgspec
 import pytest
 
-from scripts.triage_captures import Finding, Kind, Triage, chain_of, triage
+from scripts.captures import chain_of
+from scripts.triage_captures import Finding, Kind, Triage, summary, triage, write_details
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id
 from speis.receipts.collect import Capture, ModelRead, Outcome, Review, ReviewedLine, ocr_read
@@ -36,14 +37,18 @@ def model(lines: list[ReceiptLine], store: str) -> ModelRead:
 
 
 def reviewed(
-    name: str, outcome: Outcome = "added", food: str = "salami", units: int = 1
+    name: str,
+    outcome: Outcome = "added",
+    food: str = "salami",
+    units: int = 1,
+    read_units: int = 1,
 ) -> ReviewedLine:
     """`food` is a catalog key, or any other key for a food the household made itself."""
     added = outcome == "added"
     return ReviewedLine(
         text=name,
         name=name,
-        read_units=1,
+        read_units=read_units,
         units=units,
         offered="unknown",
         offered_food_id=None,
@@ -65,15 +70,17 @@ def capture(
     household: UUID = HOUSEHOLD,
     received_at: datetime | None = None,
     image: bytes | None = None,
+    images: int = 1,
+    redacted: bool = False,
 ) -> str:
     """Write a capture as `mise run captures:pull` leaves it and return its name. `image` is the
-    bytes of its one photo, none without."""
+    bytes of its one photo, none without. `images` is the count `record.json` gives."""
     record = Capture(
         id=uuid4(),
         received_at=received_at or datetime.now(UTC),
         household_id=household,
-        images=1,
-        redacted=False,
+        images=images,
+        redacted=redacted,
         answered_by=answered_by,
         ocr=ocr_read(ocr_text),
         models=models,
@@ -116,6 +123,7 @@ async def test_unreadable(tmp_path: Path, settings: Settings) -> None:
 PENNY = "PENNYMarkt  GmbH\nHauptstr. 5\nBANANEN  1,29 A\nH-MILCH 3,5%  1,09 A\nSUMME  EUR  2,38"
 # A local shop. Its tax table prints `Netto`, and Müller is a baker, not the drugstore.
 LOCAL = "Hofladen Sonnenschein\nBäckerei Müller\nBauernbrot  3,20\nSumme  3,20\nNetto  2,99"
+SHOP = "Hofladen Sonnenschein\nBauernbrot  3,20"
 
 
 @pytest.mark.parametrize(
@@ -128,6 +136,18 @@ LOCAL = "Hofladen Sonnenschein\nBäckerei Müller\nBauernbrot  3,20\nSumme  3,20
         ("Drogerie Müller GmbH", "mueller"),
         (LOCAL, None),
         ("MUELLER JOGHURT  0,79\nNetto  0,74", None),
+        # Only the header, the lines before the first priced row, names the chain.
+        (f"{SHOP}\nALNATURA HAFERDRINK  1,95", None),
+        (f"{SHOP}\nSpar-Preis  1,99", None),
+        (f"{SHOP}\nSpar Mix  2,49", None),
+        ("Hofladen Sonnenschein\n1 m Preis\nBauernbrot  3,20", None),
+        ("Hofladen Sonnenschein\nWochen-Spar-Aktion\nBauernbrot  3,20", None),
+        # A name wins over a generic word, and OCR mangles names.
+        ("RSSMANN\nMeinDrogeriemarkt", "rossmann"),
+        ("Rossmann Drogeriemarkt GmbH", "rossmann"),
+        ("Müller Drogeriemarkt", "mueller"),
+        ("Budnikowsky Drogeriemarkt", "budni"),
+        ("P E N N Y Markt GmbH\nBANANEN  1,29 A", "penny"),
     ],
 )
 def test_the_chain_is_the_first_one_named(ocr_text: str, chain: str | None) -> None:
@@ -135,17 +155,35 @@ def test_the_chain_is_the_first_one_named(ocr_text: str, chain: str | None) -> N
 
 
 async def test_new_chain(tmp_path: Path, settings: Settings) -> None:
-    wolt = rows("wolt-market-1")
-    name = capture(tmp_path, text("wolt-market-1"), [model(wolt, "other")], answered_by=GEMINI)
     bananas = [ReceiptLine("BANANEN", "BANANEN", 1), ReceiptLine("H-MILCH 3,5%", "H-MILCH 3,5%", 1)]
     penny = capture(tmp_path, PENNY, [model(bananas, "other")])
 
     result = await triage(tmp_path, settings.database_url)
 
-    assert sorted(result.findings, key=lambda finding: finding.store) == [
-        Finding(penny, "penny", "new_chain", None, f"{GEMINI} read 2 rows"),
-        Finding(name, "wolt", "new_chain", None, f"{GEMINI} read {len(wolt)} rows"),
-    ]
+    assert result.findings == [Finding(penny, "penny", "new_chain", None, f"{GEMINI} read 2 rows")]
+
+
+async def test_a_new_chain_read_by_ocr_alone(tmp_path: Path, settings: Settings) -> None:
+    """Collection runs OCR alone by default, and REWE's parser reads the Penny receipt."""
+    penny = capture(tmp_path, PENNY, [])
+
+    result = await triage(tmp_path, settings.database_url)
+
+    [finding] = result.findings
+    assert (finding.capture, finding.store, finding.kind) == (penny, "penny", "new_chain")
+    assert finding.detail.startswith("no model read")
+
+
+async def test_a_store_speis_reads_without_a_photo_parser(
+    tmp_path: Path, settings: Settings
+) -> None:
+    wolt = rows("wolt-market-1")
+    name = capture(tmp_path, text("wolt-market-1"), [model(wolt, "other")], answered_by=GEMINI)
+
+    result = await triage(tmp_path, settings.database_url)
+
+    detail = f"{GEMINI} read {len(wolt)} rows"
+    assert result.findings == [Finding(name, "wolt", "photo_parser_missing", None, detail)]
 
 
 async def test_generic_miss(tmp_path: Path, settings: Settings) -> None:
@@ -193,7 +231,7 @@ async def test_rows_missed(tmp_path: Path, settings: Settings) -> None:
         ),
         (reviewed("HAEHNCHENSALAMI", "not_food"), "false_food", "not_food, suggests salami"),
         (reviewed("HAEHNCHENSALAMI", food="omas_salami"), "custom_food", "added as omas_salami"),
-        (reviewed("HAEHNCHENSALAMI", units=2), "units", "read 1, kept 2"),
+        (reviewed("HAEHNCHENSALAMI", units=2), "units", "reads 1, kept 2"),
     ],
 )
 async def test_review_corrections(
@@ -204,6 +242,49 @@ async def test_review_corrections(
     result = await triage(tmp_path, settings.database_url)
 
     assert result.findings == [Finding(name, "rewe", kind, line.name, detail)]
+
+
+async def test_units_a_fix_reads_right_are_no_finding(tmp_path: Path, settings: Settings) -> None:
+    """The reader the member got saw 2, they kept 1, and today's parser reads 1."""
+    rewe(tmp_path, [reviewed("HAEHNCHENSALAMI", read_units=2, units=1)])
+
+    assert await triage(tmp_path, settings.database_url) == Triage([], checked=1)
+
+
+async def test_units_of_a_row_today_does_not_read(tmp_path: Path, settings: Settings) -> None:
+    lemons = reviewed("ZITRONEN", read_units=1, units=2)
+    name = rewe(tmp_path, [lemons])
+
+    result = await triage(tmp_path, settings.database_url)
+
+    detail = "no row of this text today, then read 1, kept 2"
+    assert [f for f in result.findings if f.kind == "units"] == [
+        Finding(name, "rewe", "units", "ZITRONEN", detail)
+    ]
+
+
+def test_the_summary_names_no_capture_and_the_details_stay_private(tmp_path: Path) -> None:
+    name = f"{HOUSEHOLD}/{uuid4()}"
+    findings = [
+        Finding(name, "rewe", "wrong_first", "HAEHNCHENSALAMI", "added as ham"),
+        Finding(name, "penny", "new_chain", None, "no model read, OCR read 2 rows"),
+        Finding(f"{HOUSEHOLD}/{uuid4()}", "rewe", "wrong_first", "SALAMI", "added as ham"),
+    ]
+
+    printed = summary(Triage(findings, checked=2))
+    write_details(findings, tmp_path / "triage.tsv")
+
+    assert printed.splitlines() == [
+        "2 captures checked",
+        "    2  wrong_first          rewe",
+        "    1  new_chain            penny",
+    ]
+    details = tmp_path / "triage.tsv"
+    assert details.stat().st_mode & 0o777 == 0o600
+    assert (
+        details.read_text().splitlines()[2]
+        == f"new_chain\tpenny\t{name}\t\tno model read, OCR read 2 rows"
+    )
 
 
 EARLIER = datetime(2026, 12, 1, tzinfo=UTC)
