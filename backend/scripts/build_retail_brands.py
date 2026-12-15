@@ -193,6 +193,10 @@ STORE_BRANDS = (
     "BioBio",
     "Gutes Land",
     "Kornmühle",
+    # Netto's fruit and vegetables, also on its GS1 prefix 4316268:
+    # https://www.lebensmittelzeitung.net/handel/nachrichten/Neue-Eigenmarke-Netto-launcht-Markttag-131298
+    "Markttag",
+    "Markt Tag",
     # Organic, regional & drugstore food labels
     "Alnatura",
     "dmBio",

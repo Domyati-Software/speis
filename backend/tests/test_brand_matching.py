@@ -201,6 +201,10 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("JA DOPPELKEKS", "biscuits"),
         ("Bio Organic Speisezwiebeln", "onions"),
         ("Bio Organic Knoblauch", "garlic"),
+        # Netto's fruit and vegetables. Mushrooms read as mushrooms under either kind.
+        ("Markttag Mandarinen", "mandarins"),
+        ("Markt Tag Rote Zwiebeln", "onions"),
+        ("Markttag Kulturchampignons", "mushrooms"),
         ("MAX'S WORLD Kauknochen Rinderhaut", "dog_treats"),
         ("MAX'S WORLD Kroketten", "dog_dry_food"),
         ("MILA'S WORLD Häppchen in Sauce", "cat_wet_food"),

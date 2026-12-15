@@ -5,6 +5,7 @@ import type { Language } from "../ui/model";
 export const STORES = [
   { key: "aldi", name: "Aldi", pdf: false, photo: true, byEmail: false },
   { key: "lidl", name: "Lidl", pdf: false, photo: true, byEmail: false },
+  { key: "netto", name: "Netto", pdf: false, photo: true, byEmail: false },
   { key: "kaufland", name: "Kaufland", pdf: true, photo: false, byEmail: false },
   { key: "rewe", name: "REWE", pdf: true, photo: true, byEmail: true },
   { key: "nahkauf", name: "Nahkauf", pdf: true, photo: true, byEmail: true },
@@ -22,7 +23,6 @@ export const EMAIL_STORES = STORES.filter((store) => store.byEmail);
 
 /** Stores without rules of their own yet, whose receipts only a model reads and names. */
 const MODEL_STORES = [
-  { key: "netto", name: "Netto" },
   { key: "penny", name: "PENNY" },
   { key: "norma", name: "NORMA" },
   { key: "globus", name: "Globus" },

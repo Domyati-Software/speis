@@ -38,6 +38,8 @@ def test_model_rows_can_be_added_and_linked(price: int, expected: int | None) ->
     ("store", "label", "text"),
     [
         ("aldi", "123456 MILCH", "ALDI SÜD\n123456 MILCH  1,00 A\n123456 MILCH  1,00 A\nSumme"),
+        ("aldi", "5001 Eier", "ALDI SÜD\n5001 Eier  1,19 A\n5001 Eier  1,19 A\nSumme"),
+        ("aldi", "BANANEN LOSE", "ALDI\n" + "BANANEN LOSE  C\nkg  EURO/kg  EURO\n" * 2 + "Summe"),
         (
             "edeka",
             "Beleg Wurst/Schinken BED / PREPACK",
@@ -70,7 +72,7 @@ def test_a_model_names_every_store_with_rules_and_the_big_ones_without() -> None
     assert next(iter(SCHEMA["properties"])) == "is_receipt"
 
 
-@pytest.mark.parametrize(("store", "expected"), [("netto", "netto"), ("kaufland", "kaufland")])
+@pytest.mark.parametrize(("store", "expected"), [("penny", "penny"), ("kaufland", "kaufland")])
 def test_a_store_keeps_its_key_without_photo_rules(store: str, expected: str) -> None:
     receipt = answered_receipt(Answer(store, [AnswerLine("Milch", 1, 100)]))
     assert receipt.store == expected
