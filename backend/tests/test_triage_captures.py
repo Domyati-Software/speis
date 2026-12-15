@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -13,7 +14,17 @@ import msgspec
 import pytest
 
 from scripts.captures import Entry, chain_of, write_ledger
-from scripts.triage_captures import Finding, Kind, Triage, keys, summary, triage, write_details
+from scripts.forget_capture import tell_apart
+from scripts.triage_captures import (
+    Finding,
+    Kind,
+    Triage,
+    keys,
+    of_group,
+    summary,
+    triage,
+    write_details,
+)
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id
 from speis.receipts.collect import Capture, ModelRead, Outcome, Review, ReviewedLine, ocr_read
@@ -387,6 +398,73 @@ async def test_a_custom_food_counts_against_its_label(
     assert [(f.kind, f.detail) for f in result.findings] == found
 
 
+def checked_draft_of(captures: Path, key: str, change: Callable[[Path], object]) -> Path:
+    """The capture `key` promoted to a draft a person checked, with the rows of the corpus's
+    rewe-ebon and their public labels, then `change`d. Returns the extended set."""
+    eval_set = captures.parent / "eval"
+    draft = eval_set / "drafts" / "rewe-0123456789ab"
+    draft.mkdir(parents=True)
+    (draft / "1.jpg").write_bytes(b"jpeg")
+    shutil.copy(CORPUS / "rewe-ebon" / "expected.json", draft / "expected.json")
+    public = dict(
+        line.split("\t") for line in (CORPUS.parent / "labels.tsv").read_text().splitlines()
+    )
+    names = dict.fromkeys(row.name for row in rows("rewe-ebon"))
+    (draft / "labels.tsv").write_text("".join(f"{name}\t{public[name]}\n" for name in names))
+    change(draft)
+    write_ledger(captures, {key: Entry(receipt=draft.name)})
+    return eval_set
+
+
+def add_row(draft: Path) -> None:
+    expected = json.loads((draft / "expected.json").read_text())
+    expected["rows"].append({"text": "ZITRONEN", "name": "ZITRONEN", "units": 1})
+    (draft / "expected.json").write_text(json.dumps(expected))
+    (draft / "labels.tsv").write_text((draft / "labels.tsv").read_text() + "ZITRONEN\tlemons\n")
+
+
+def relabel(draft: Path) -> None:
+    labels = (draft / "labels.tsv").read_text()
+    (draft / "labels.tsv").write_text(
+        labels.replace("HAEHNCHENSALAMI\tsalami", "HAEHNCHENSALAMI\tham")
+    )
+
+
+@pytest.mark.parametrize(
+    ("change", "found"),
+    [
+        (lambda draft: None, []),
+        (add_row, [("rows_missed", None, "OCR read 18 rows, 18 of the 19 its receipt has")]),
+        (relabel, [("wrong_first", "HAEHNCHENSALAMI", "labelled ham, suggests salami")]),
+        # A label left to check: the draft is no truth yet.
+        (
+            lambda draft: (draft / "labels.tsv").write_text("HAEHNCHENSALAMI\t?\n"),
+            [
+                ("rows_missed", None, f"OCR read 18 of the 19 rows {GEMINI} read"),
+                ("wrong_first", "HAEHNCHENSALAMI", "added as ham, suggests salami first"),
+            ],
+        ),
+    ],
+)
+async def test_a_checked_receipt_replaces_the_model_and_the_review(
+    change: Callable[[Path], object],
+    found: list[tuple[str, str | None, str]],
+    tmp_path: Path,
+    settings: Settings,
+) -> None:
+    """The model invented a row and the member added the wrong food. Once a person checked the
+    receipt, only what it says counts."""
+    captures = tmp_path / "captures"
+    phantom = [*rows("rewe-ebon"), ReceiptLine("PHANTOM", "PHANTOM", 1)]
+    review = [reviewed("HAEHNCHENSALAMI", food="ham")]
+    key = capture(captures, text("rewe-ebon"), [model(phantom, "rewe")], review=review)
+    eval_set = checked_draft_of(captures, key, change)
+
+    result = await triage(captures, settings.database_url, eval_set=eval_set)
+
+    assert [(f.kind, f.row, f.detail) for f in result.findings] == found
+
+
 async def test_matching_replays_todays_row(tmp_path: Path, settings: Settings) -> None:
     """The member's read named the row otherwise: matching takes today's name of the same text."""
     line = msgspec.structs.replace(reviewed("HAEHNCHENSALAMI"), name="HAEHN 4711")
@@ -449,6 +527,37 @@ async def test_the_same_rows_are_only_a_possible_duplicate(
         ],
         key=lambda f: (f.capture, f.kind),
     )
+
+
+async def test_captures_told_apart_are_no_possible_duplicates_of_each_other(
+    tmp_path: Path, settings: Settings
+) -> None:
+    captures, eval_set = tmp_path / "captures", tmp_path / "eval"
+    read = [model(rows("rewe-ebon"), "rewe")]
+    first, second, third = (
+        capture(captures, text("rewe-ebon"), read, received_at=at, image=image)
+        for at, image in [(EARLIER, b"one"), (LATER, b"two"), (LATER + timedelta(hours=1), b"3")]
+    )
+
+    tell_apart([captures / second, captures / first], captures=captures, eval_set=eval_set)
+    result = await triage(captures, settings.database_url, eval_set=eval_set)
+
+    detail = f"reads the rows of {first}"
+    assert result.findings == [Finding(third, "rewe", "possible_duplicate", None, detail, first)]
+
+
+def test_the_check_of_a_group_takes_the_first_key_of_each_line() -> None:
+    """A capture whose `--keys` line names a chosen capture as the one kept is not chosen."""
+    kept, other, chosen = (f"{HOUSEHOLD}/{uuid4()}" for _ in range(3))
+    findings = [
+        Finding(other, "rewe", "possible_duplicate", None, f"reads the rows of {kept}", kept),
+        Finding(chosen, "rewe", "rows_missed", None, "read as other"),
+    ]
+
+    left, group = of_group(findings, f"{kept}\n{chosen} {kept}\n\n")
+
+    assert group == {kept, chosen}
+    assert left == [findings[1]]
 
 
 async def test_households_never_share_a_receipt(tmp_path: Path, settings: Settings) -> None:

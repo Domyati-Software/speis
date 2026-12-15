@@ -9,6 +9,8 @@ escaped, so a review's text never makes a line of its own. With `--keys` it prin
 key of each capture with a finding, one per line, followed by the key of the capture kept for a
 `duplicate` or `possible_duplicate`; `--kind` and `--store` select the findings. Act on these
 keys, never on lines of `triage.tsv`. A problem that a change fixed drops out on the next run.
+`--check <group>` takes the first key of each line of a file `--keys` wrote, and fails unless
+none of those captures has a finding and each is on this machine.
 
 The store is the chain the receipt's header names, so a chain Speis does not read gets a parser
 (`new_chain`), a store Speis reads only in uploads gets a photo parser (`photo_parser_missing`),
@@ -21,9 +23,15 @@ promoted to the extended set, or could teach nothing, is gone from the folder af
 `scripts.forget_capture`. A food the catalog lacks counts as matched once today's first
 suggestion is the label that the capture's draft or approved receipt gives its row.
 
+A capture whose approved receipt, or draft that passes approval's checks, a person checked is
+compared with that receipt alone, as the extended tests compare it: today's read with its rows,
+and today's matching of its rows with its labels. The model reads and the review only count for
+a capture without one, since a model can invent a row and a member can add the wrong food.
+
 Captures of one household with byte-identical complete images are one receipt: the others are
 `duplicate` of the one kept, the reviewed one, else the first received. Captures that only read
 the same rows are `possible_duplicate`, keep their other findings, and a person compares them.
+A pair a person told apart with `scripts.forget_capture --distinct` is no longer reported.
 
 A folder with images or a review but no `record.json` for a day is `incomplete`. With $R2_BUCKET
 set, a capture the receipts bucket no longer has is `expired`, after the bucket was listed.
@@ -39,7 +47,7 @@ import sys
 import time
 import unicodedata
 from collections import Counter
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Set
 from pathlib import Path
 from typing import Literal, get_args
 from uuid import UUID
@@ -65,8 +73,10 @@ from scripts.captures import (
     reference,
     write_private,
 )
+from scripts.extended_receipt import Expected, check_receipt, checked_draft, expected_rows
+from scripts.extended_receipt import labels as checked_labels
 from scripts.receipt_benchmark import score
-from speis.barcodes.routes import Suggested
+from speis.barcodes.routes import Suggested, Unknown
 from speis.cli import run_sync_foods
 from speis.foods.catalog import load_catalog
 from speis.receipts.collect import Capture, ModelRead, OcrRead, Review, ReviewedLine, ocr_read
@@ -164,6 +174,80 @@ def read_finding(capture: Capture, today: OcrRead, store: str) -> tuple[Kind, st
     if names < len(rows):
         return kind, f"OCR read {names} of the {len(rows)} rows {model.model} read"
     return None
+
+
+class Truth(Struct, frozen=True):
+    """A capture's checked draft or approved receipt: what a person found it says."""
+
+    store: str
+    rows: Expected
+    labels: dict[str, str]
+
+
+def truths(captures: Path, eval_set: Path) -> dict[str, Truth]:
+    """Each promoted capture's approved receipt, else its draft once that passes approval's
+    checks, by the capture's key."""
+    found = {}
+    for key, entry in read_ledger(captures).items():
+        if entry.receipt is None:
+            continue
+        approved, draft = (eval_set / stage / entry.receipt for stage in ("approved", "drafts"))
+        try:
+            if approved.is_dir():
+                check_receipt(approved, catalog=False)
+            elif draft.is_dir():
+                checked_draft(draft)
+            else:
+                continue
+            folder = approved if approved.is_dir() else draft
+            rows = expected_rows(folder)
+            store = entry.receipt.split("-", 1)[0]
+            found[key] = Truth(store, rows, checked_labels(folder, rows, catalog=False))
+        except Refused:
+            continue
+    return found
+
+
+def truth_finding(today: OcrRead, truth: Truth) -> tuple[Kind, str] | None:
+    """What today's parsers get wrong against the capture's checked receipt, as the extended
+    tests compare them: every row's text, name and units, in order, and `missing`."""
+    rows = [(row.text, row.name, row.units) for row in truth.rows.rows]
+    if truth.store not in PHOTO_PARSERS:
+        kind = "photo_parser_missing" if truth.store in STORE_NAMES else "new_chain"
+        return kind, f"its receipt has {len(rows)} rows"
+    kind: Kind = "generic_miss" if truth.store == OTHER else "rows_missed"
+    if today.receipt is None:
+        return kind, f"OCR {today.error}, its receipt has {len(rows)} rows"
+    if today.receipt.store != truth.store:
+        return kind, f"read as {today.receipt.store}"
+    read = [(line.text, line.name, line.units) for line in today.receipt.lines]
+    if read == rows and today.receipt.missing == truth.rows.missing:
+        return None
+    alike = (Counter(rows) & Counter(read)).total()
+    return kind, f"OCR read {len(read)} rows, {alike} of the {len(rows)} its receipt has"
+
+
+async def label_findings(
+    db: AsyncSession, truth: Truth, keys: dict[UUID, str]
+) -> list[tuple[str, Kind, str]]:
+    """What matching gets wrong against the labels of the capture's checked receipt, as the
+    extended tests replay its rows."""
+    lines = [ReceiptLine(row.text, row.name, row.units) for row in truth.rows.rows]
+    receipt = await match_receipt(db, NEW_HOUSEHOLD, ParsedReceipt(lines), truth.store)
+    found: list[tuple[str, Kind, str]] = []
+    for line, item in zip(lines, receipt.items, strict=True):
+        label = truth.labels[line.name]
+        first = item.match.food_ids[0] if isinstance(item.match, Suggested) else None
+        suggested = keys.get(first, str(first)) if first else None
+        if label == "none" and item.match == Unknown(product=None):
+            continue
+        if suggested in label.split("|"):
+            continue
+        kind = (
+            "false_food" if label == "none" else "missed_food" if first is None else "wrong_first"
+        )
+        found.append((line.name, kind, f"labelled {label}, suggests {suggested or 'nothing'}"))
+    return found
 
 
 def food_finding(
@@ -287,22 +371,24 @@ def incomplete(folders: dict[str, Path], now: float) -> list[str]:
     return stale
 
 
-def kept_of(group: list[Pulled]) -> Pulled:
-    """The capture a group keeps: the reviewed one, else the first received."""
-    return min(group, key=lambda c: (c.review is None, c.capture.received_at, c.capture.id))
-
-
-def grouped(pulled: list[Pulled], key: Callable[[Pulled], Hashable | None]) -> dict[str, str]:
-    """Each capture of one household that shares a `key` with another, mapped to the capture its
-    group keeps, which maps to nothing."""
+def grouped(
+    pulled: list[Pulled],
+    key: Callable[[Pulled], Hashable | None],
+    apart: Set[frozenset[str]] = frozenset(),
+) -> dict[str, str]:
+    """Each capture of one household that shares a `key` with one before it, mapped to the
+    first of those a person did not tell `apart` from it. The reviewed captures come first,
+    then the first received, so a group without pairs told apart maps to the one it keeps."""
     groups: dict[tuple[UUID, Hashable], list[Pulled]] = {}
-    for capture in pulled:
+    for capture in sorted(pulled, key=lambda c: (c.review is None, c.capture.received_at, c.name)):
         if (value := key(capture)) is not None:
             groups.setdefault((capture.capture.household_id, value), []).append(capture)
     found = {}
     for group in groups.values():
-        kept = kept_of(group)
-        found |= {capture.name: kept.name for capture in group if capture is not kept}
+        for index, capture in enumerate(group):
+            like = (o for o in group[:index] if frozenset((capture.name, o.name)) not in apart)
+            if (of := next(like, None)) is not None:
+                found[capture.name] = of.name
     return found
 
 
@@ -339,14 +425,21 @@ async def triage(
     pulled = await asyncio.to_thread(read_captures, live, ocr=ocr)
     dropped = grouped(pulled, lambda capture: capture.images)
     kept = [capture for capture in pulled if capture.name not in dropped]
-    possible = grouped(kept, lambda capture: read_key(capture.capture, capture.today))
+    ledger = read_ledger(folder)
+    apart = {frozenset((key, other)) for key, entry in ledger.items() for other in entry.distinct}
+    possible = grouped(kept, lambda capture: read_key(capture.capture, capture.today), apart)
     keys = {food.id: food.key for food in load_catalog().foods}
-    labels = receipt_labels(folder, eval_set or eval_root())
+    eval_set = eval_set or eval_root()
+    labels = receipt_labels(folder, eval_set)
+    checked = truths(folder, eval_set)
     engine = create_async_engine(database_url)
     try:
         async with AsyncSession(engine) as db:
             for capture in pulled:
-                store = store_of(capture.today, reference(capture.capture))
+                truth = checked.get(capture.name)
+                store = (
+                    truth.store if truth else store_of(capture.today, reference(capture.capture))
+                )
                 if of := dropped.get(capture.name):
                     findings.append(Finding(capture.name, store, "duplicate", None, f"of {of}", of))
                     continue
@@ -355,6 +448,13 @@ async def triage(
                     findings.append(
                         Finding(capture.name, store, "possible_duplicate", None, detail, of)
                     )
+                if truth:
+                    if read := truth_finding(capture.today, truth):
+                        kind, detail = read
+                        findings.append(Finding(capture.name, store, kind, None, detail))
+                    for row, kind, detail in await label_findings(db, truth, keys):
+                        findings.append(Finding(capture.name, store, kind, row, detail))
+                    continue
                 if read := read_finding(capture.capture, capture.today, store):
                     kind, detail = read
                     findings.append(Finding(capture.name, store, kind, None, detail))
@@ -426,6 +526,13 @@ def keys(findings: list[Finding], kind: Kind | None, store: str | None) -> list[
     return list(dict.fromkeys(lines))
 
 
+def of_group(findings: list[Finding], group: str) -> tuple[list[Finding], set[str]]:
+    """The findings of the captures that `group`, lines as `--keys` prints them, names first on
+    a line, and those captures. A capture kept for a duplicate is not chosen by its line."""
+    chosen = {line.split()[0] for line in group.splitlines() if line.strip()}
+    return [finding for finding in findings if finding.capture in chosen], chosen
+
+
 def bucket_listing(bucket: Bucket) -> set[str] | None:
     """The captures the receipts bucket has, None without $R2_BUCKET or when listing fails."""
     try:
@@ -454,6 +561,12 @@ def main() -> None:
     )
     args.add_argument("--kind", choices=get_args(Kind.__value__), help="only this kind")
     args.add_argument("--store", help="only this store")
+    args.add_argument(
+        "--check",
+        type=Path,
+        metavar="GROUP",
+        help="fail unless no capture GROUP names has a finding",
+    )
     options = args.parse_args()
     listed = bucket_listing(AwsCli())
     with local_database() as url:
@@ -466,6 +579,14 @@ def main() -> None:
     if options.keys:
         for line in keys(result.findings, options.kind, options.store):
             print(line)
+        return
+    if options.check:
+        left, chosen = of_group(result.findings, options.check.read_text())
+        absent = chosen - capture_folders(options.folder).keys()
+        print(summary(Triage(left, len(chosen))), end="")
+        if left or absent or not chosen:
+            sys.exit(f"Not passed: {len(left)} findings, {len(absent)} captures not here")
+        print("Passed: no capture of the group has a finding")
         return
     print(summary(result), end="")
     if options.details:

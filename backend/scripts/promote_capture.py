@@ -125,7 +125,8 @@ def promote(
     parsed = draft_rows(capture, images)
     if name is None or not name.startswith(f"{store}-"):
         name = new_name(store, checked.eval_set)
-    ledger[key] = Entry(
+    ledger[key] = msgspec.structs.replace(
+        ledger.get(key, Entry()),
         receipt=name,
         sources=[md5(source) for source in sources],
         pages=[sha256(image) for image in images],

@@ -24,6 +24,10 @@ run again: a capture gone from this machine counts as deleted only when the ledg
 the receipts bucket has nothing under its prefix. The mark goes only once nothing of the capture
 is left here. A dry run changes nothing, not even the ledger.
 
+`--distinct <capture> <other>` deletes nothing. It records in the ledger that two captures a
+person compared are different purchases, though they read the same rows, so triage no longer
+reports them as possible duplicates of each other.
+
 `--local-only` deletes from this machine alone a capture the receipts bucket no longer has, such
 as one that triage reports `expired` or `incomplete`. A promoted one still needs its approved
 receipt verified, or `--unlearnable`.
@@ -245,9 +249,34 @@ def drop_details(captures: Path, forgotten: set[str]) -> None:
     write_private(details, "".join(line for line in lines if line.split("\t")[2] not in forgotten))
 
 
+def tell_apart(pair: list[Path], *, captures: Path, eval_set: Path) -> list[str]:
+    """Record in the ledger that the two captures are different purchases, though they read the
+    same rows, so triage no longer reports them as possible duplicates. Returns their keys."""
+    checked = roots(captures, eval_set)
+    keys = [capture_key(folder, checked.captures) for folder in pair]
+    for folder, key in zip(pair, keys, strict=True):
+        read_capture(folder.resolve(), key)
+    if keys[0] == keys[1]:
+        raise Refused("--distinct needs two captures")
+    ledger = read_ledger(checked.captures)
+    for key, other in (keys, keys[::-1]):
+        entry = ledger.setdefault(key, Entry())
+        if other not in entry.distinct:
+            entry.distinct.append(other)
+    write_ledger(checked.captures, ledger)
+    return keys
+
+
 def main() -> None:
     args = argparse.ArgumentParser(description="Delete captures that taught what they can")
-    args.add_argument("folders", type=Path, nargs="+", help="capture folders")
+    args.add_argument("folders", type=Path, nargs="*", help="capture folders")
+    args.add_argument(
+        "--distinct",
+        type=Path,
+        nargs=2,
+        metavar=("CAPTURE", "OTHER"),
+        help="record that two possible duplicates are different purchases, and delete nothing",
+    )
     args.add_argument("--unlearnable", metavar="REASON", help="delete without promotion")
     args.add_argument(
         "--duplicate-of", type=Path, metavar="KEPT", help="delete a byte-identical duplicate"
@@ -257,7 +286,13 @@ def main() -> None:
     )
     args.add_argument("--yes", action="store_true", help="delete; without it, only print")
     options = args.parse_args()
+    if bool(options.distinct) == bool(options.folders):
+        args.error("give capture folders, or --distinct and two captures")
     try:
+        if options.distinct:
+            keys = tell_apart(options.distinct, captures=captures_root(), eval_set=eval_root())
+            print(f"{keys[0]} and {keys[1]}: different purchases")
+            return
         receipts, training = buckets()
         ok = forget(
             options.folders,

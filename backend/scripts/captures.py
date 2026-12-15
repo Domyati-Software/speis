@@ -133,13 +133,15 @@ class Entry(Struct, omit_defaults=True, forbid_unknown_fields=True):
     """What became of one capture. `receipt` is the extended set's folder promotion wrote,
     `sources` the md5 of each image it read, as the receipts bucket has it, `pages` the sha256
     of each image it kept, `manifest` the sha256 of the `manifest.json` that approval wrote, and
-    `forgetting` says forget began to delete the capture."""
+    `forgetting` says forget began to delete the capture. `distinct` holds the captures a person
+    found to be other purchases, though they read the same rows."""
 
     receipt: str | None = None
     sources: list[str] = []
     pages: list[str] = []
     manifest: str | None = None
     forgetting: bool = False
+    distinct: list[str] = []
 
 
 type Ledger = dict[str, Entry]
