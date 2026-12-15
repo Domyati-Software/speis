@@ -70,7 +70,7 @@ def test_a_model_names_every_store_with_rules_and_the_big_ones_without() -> None
     assert next(iter(SCHEMA["properties"])) == "is_receipt"
 
 
-@pytest.mark.parametrize(("store", "expected"), [("netto", "netto"), ("kaufland", "kaufland")])
+@pytest.mark.parametrize(("store", "expected"), [("penny", "penny"), ("kaufland", "kaufland")])
 def test_a_store_keeps_its_key_without_photo_rules(store: str, expected: str) -> None:
     receipt = answered_receipt(Answer(store, [AnswerLine("Milch", 1, 100)]))
     assert receipt.store == expected

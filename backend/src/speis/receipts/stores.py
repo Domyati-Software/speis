@@ -10,6 +10,7 @@ from speis.receipts.generic import parse_generic
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lidl import parse_lidl
 from speis.receipts.lines import NotAReceipt, ParsedReceipt, merged
+from speis.receipts.netto import parse_netto
 from speis.receipts.rewe import parse_nahkauf, parse_nahkauf_photo, parse_rewe, parse_rewe_photo
 from speis.receipts.spar import parse_spar
 from speis.receipts.wolt import parse_wolt
@@ -43,10 +44,11 @@ PHOTO_PARSERS: Parsers = {
     "billa": parse_billa_photo,
     "lidl": parse_lidl,
     "spar": parse_spar,
+    "netto": parse_netto,
     OTHER: parse_generic,
 }
 # The names people know the stores by, as `storeName` in the frontend shows them. The stores after
-# SPAR have no rules yet, so only a model reads their receipts, and names them by these keys.
+# Netto have no rules yet, so only a model reads their receipts, and names them by these keys.
 STORE_NAMES: Mapping[str, str] = {
     "kaufland": "Kaufland",
     "rewe": "REWE",
