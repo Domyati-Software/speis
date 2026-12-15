@@ -43,6 +43,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from msgspec import Struct
+
 from scripts.captures import (
     AwsCli,
     Bucket,
@@ -136,60 +138,84 @@ def forget(
         kept = (duplicate_of.resolve(), capture_key(duplicate_of, checked.captures))
         if kept[1] in keys:
             raise Refused(f"{kept[1]} is the capture kept, so it is not forgotten")
-    ok = True
-    forgotten = []
+    run = Run(checked, bucket, receipts, training, unlearnable, kept, local_only, yes)
+    ok, forgotten = True, set[str]()
     for key, folder in keys.items():
-        ledger = read_ledger(checked.captures)
-        entry = ledger.captures.get(key, Entry())
-        prefix = f"receipts/{key}/"
-        if entry.promotion and Path(entry.promotion.eval_set) != checked.eval_set:
-            print(f"{key}: kept: promoted to {entry.promotion.eval_set}, so set SPEIS_EVAL to it")
+        try:
+            print(f"{key}: {forget_one(key, folder, run)}")
+        except Stays as stays:
+            print(f"{key}: {stays}")
             ok = False
             continue
-        if not folder.exists():
-            if not (entry.forgetting and receipts and not bucket.etags(receipts, prefix)):
-                print(f"{key}: kept: not on this machine")
-                ok = False
-            elif not yes:
-                print(f"{key}: deleted already, would delete what is left of it here")
-            elif removed(key, leftovers(checked, entry)):
-                del ledger.captures[key]
-                write_ledger(checked.captures, ledger)
-                print(f"{key}: deleted already, and what was left of it here")
-                forgotten.append(key)
-            else:
-                ok = False
-            continue
-        if kept is not None:
-            # Once forgetting began, the images were found the same and may be partly deleted.
-            same = None if entry.forgetting else same_images(folder, key, *kept, bucket, receipts)
-            why, problem = "duplicate", same
-        elif unlearnable is not None:
-            why, problem = "unlearnable", None
-        elif entry.promotion is not None:
-            why, problem = "promoted", promoted_problem(entry.promotion, checked, bucket, training)
-        elif local_only:
-            why, problem = "gone from the receipts bucket", None
-        else:
-            why, problem = "", "not promoted, so promote it or pass --unlearnable"
-        if problem is None and receipts is not None:
-            problem = bucket_problem(bucket.etags(receipts, prefix), entry, receipts, local_only)
-        if problem is not None:
-            print(f"{key}: kept: {problem}")
-            ok = False
-            continue
-        where = "this machine" if local_only else f"s3://{receipts or '$R2_BUCKET'} and here"
-        if not yes:
-            print(f"{key}: would delete from {where} ({why})")
-            continue
-        assert receipts
-        if remove(key, folder, ledger, checked, bucket, receipts, local_only):
-            print(f"{key}: deleted from {where} ({why})")
-            forgotten.append(key)
-        else:
-            ok = False
-    drop_details(checked.captures, set(forgotten))
+        if yes:
+            forgotten.add(key)
+    drop_details(checked.captures, forgotten)
     return ok
+
+
+class Stays(Exception):
+    """The capture stays: the message is what to print after its key."""
+
+
+class Run(Struct, frozen=True):
+    """What one run of forget was given, its roots checked."""
+
+    checked: Roots
+    bucket: Bucket
+    receipts: str | None
+    training: str
+    unlearnable: str | None
+    kept: tuple[Path, str] | None
+    local_only: bool
+    yes: bool
+
+
+def forget_one(key: str, folder: Path, run: Run) -> str:
+    """Delete the capture, or say what would go, and return what to print after its key."""
+    ledger = read_ledger(run.checked.captures)
+    entry = ledger.captures.get(key, Entry())
+    prefix = f"receipts/{key}/"
+    if entry.promotion and Path(entry.promotion.eval_set) != run.checked.eval_set:
+        raise Stays(f"kept: promoted to {entry.promotion.eval_set}, so set SPEIS_EVAL to it")
+    if not folder.exists():
+        if not (entry.forgetting and run.receipts and not run.bucket.etags(run.receipts, prefix)):
+            raise Stays("kept: not on this machine")
+        if not run.yes:
+            return "deleted already, would delete what is left of it here"
+        remove(key, folder, ledger, run, local_only=True)
+        return "deleted already, and what was left of it here"
+    why = justification(key, folder, entry, run)
+    if run.receipts is not None and (
+        problem := bucket_problem(
+            run.bucket.etags(run.receipts, prefix), entry, run.receipts, run.local_only
+        )
+    ):
+        raise Stays(f"kept: {problem}")
+    where = "this machine" if run.local_only else f"s3://{run.receipts or '$R2_BUCKET'} and here"
+    if not run.yes:
+        return f"would delete from {where} ({why})"
+    remove(key, folder, ledger, run, local_only=run.local_only)
+    return f"deleted from {where} ({why})"
+
+
+def justification(key: str, folder: Path, entry: Entry, run: Run) -> str:
+    """Why the capture may go. Raises Stays when nothing lets it."""
+    if run.kept is not None:
+        # Once forgetting began, the images were found the same and may be partly deleted.
+        if not entry.forgetting and (
+            problem := same_images(folder, key, *run.kept, run.bucket, run.receipts)
+        ):
+            raise Stays(f"kept: {problem}")
+        return "duplicate"
+    if run.unlearnable is not None:
+        return "unlearnable"
+    if entry.promotion is not None:
+        if problem := promoted_problem(entry.promotion, run.checked, run.bucket, run.training):
+            raise Stays(f"kept: {problem}")
+        return "promoted"
+    if run.local_only:
+        return "gone from the receipts bucket"
+    raise Stays("kept: not promoted, so promote it or pass --unlearnable")
 
 
 def bucket_problem(
@@ -203,27 +229,18 @@ def bucket_problem(
     return None
 
 
-def remove(
-    key: str,
-    folder: Path,
-    ledger: Ledger,
-    checked: Roots,
-    bucket: Bucket,
-    receipts: str,
-    local_only: bool,
-) -> bool:
+def remove(key: str, folder: Path, ledger: Ledger, run: Run, *, local_only: bool) -> None:
     """Mark the capture in the ledger, delete it and what is left of its receipt here, then its
-    entry. False, with the mark kept, when this machine keeps a copy."""
+    entry. Raises Stays, with the mark kept, when this machine keeps a copy."""
+    assert run.receipts
     entry = ledger.captures.setdefault(key, Entry())
     entry.forgetting = True
-    write_ledger(checked.captures, ledger)
+    write_ledger(run.checked.captures, ledger)
     if not local_only:
-        bucket.remove(receipts, f"receipts/{key}/")
-    if not removed(key, [folder, *leftovers(checked, entry)]):
-        return False
+        run.bucket.remove(run.receipts, f"receipts/{key}/")
+    removed([folder, *leftovers(run.checked, entry)])
     del ledger.captures[key]
-    write_ledger(checked.captures, ledger)
-    return True
+    write_ledger(run.checked.captures, ledger)
 
 
 def leftovers(checked: Roots, entry: Entry) -> list[Path]:
@@ -235,17 +252,15 @@ def leftovers(checked: Roots, entry: Entry) -> list[Path]:
     return [checked.drafts / name, checked.drafts / f".{name}.partial", checked.staging / name]
 
 
-def removed(key: str, paths: list[Path]) -> bool:
-    """Delete `paths`, or say which stays."""
+def removed(paths: list[Path]) -> None:
+    """Delete `paths`. Raises Stays naming the first that stays."""
     for path in paths:
         try:
             shutil.rmtree(path)
         except FileNotFoundError:
             pass
         except OSError as error:
-            print(f"{key}: {path} stays on this machine: {error.strerror}")
-            return False
-    return True
+            raise Stays(f"{path} stays on this machine: {error.strerror}") from error
 
 
 def drop_details(captures: Path, forgotten: set[str]) -> None:
