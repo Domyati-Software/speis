@@ -68,7 +68,7 @@ async def test_gemini_reads_a_receipt_with_its_cost(respx_mock: respx.Router) ->
 
 
 @pytest.mark.parametrize(
-    ("store", "expected"), [("netto", "netto"), ("dm", "dm"), ("corner shop", "other")]
+    ("store", "expected"), [("penny", "penny"), ("dm", "dm"), ("corner shop", "other")]
 )
 async def test_a_store_without_rules_keeps_its_key(
     respx_mock: respx.Router, store: str, expected: str

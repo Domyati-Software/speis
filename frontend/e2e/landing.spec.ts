@@ -93,6 +93,23 @@ test("the homepage lists SPAR for photos only", async ({ page }) => {
   }
 });
 
+test("the homepage lists Netto for photos only", async ({ page }) => {
+  await page.goto("/en");
+  const logo = (method: string, store: string) =>
+    page
+      .locator("details", { hasText: method })
+      .getByRole("img", { name: store, includeHidden: true });
+  const netto = logo("Photograph a receipt", "Netto");
+  await expect(netto).toBeVisible();
+  await expect
+    .poll(() => netto.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  for (const method of ["Upload a PDF receipt", "Forward by email"]) {
+    await expect(logo(method, "REWE")).toHaveCount(1);
+    await expect(logo(method, "Netto")).toHaveCount(0);
+  }
+});
+
 test("the homepage lists Nahkauf for photos, PDFs and email", async ({ page }) => {
   for (const path of ["/", "/en"]) {
     await page.goto(path);
