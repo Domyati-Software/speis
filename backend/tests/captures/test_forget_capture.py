@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 
 from scripts import forget_capture
-from scripts.captures import Ledger, Refused, read_ledger, write_ledger
+from scripts.captures import Ledger, Refused, Roots, read_ledger, write_ledger
 from scripts.extended_receipt import manifest_of
 from scripts.forget_capture import forget
 from tests.captures.build import (
@@ -19,7 +19,6 @@ from tests.captures.build import (
     RECEIPTS,
     TRAINING,
     FakeBucket,
-    Roots,
     approved,
     capture,
     drafted,
@@ -46,14 +45,13 @@ def run(
     local_only: bool = False,
     yes: bool = False,
 ) -> bool:
-    captures, eval_set = roots
     return forget(
         list(folders),
         bucket,
-        captures=captures,
+        captures=roots.captures,
         receipts=receipts,
         training=training,
-        eval_set=eval_set,
+        eval_set=roots.eval_set,
         unlearnable=unlearnable,
         duplicate_of=duplicate_of,
         local_only=local_only,
@@ -83,8 +81,8 @@ def test_a_promoted_capture_goes_once_the_training_bucket_matches_its_manifest(
     assert bucket.objects[RECEIPTS] == {}
     assert len(bucket.objects[TRAINING]) == 5
     assert not folder.exists()
-    assert read_ledger(roots[0]) == Ledger()
-    assert (roots[1] / "approved" / NAME).exists()
+    assert read_ledger(roots.captures) == Ledger()
+    assert (roots.approved / NAME).exists()
     assert (
         capsys.readouterr().out
         == f"{key_of(folder)}: deleted from s3://{RECEIPTS} and here (promoted)\n"
@@ -136,7 +134,7 @@ def test_a_replaced_approved_receipt_deletes_nothing(
 ) -> None:
     bucket = FakeBucket()
     folder = promoted(roots, bucket)
-    target = roots[1] / "approved" / NAME
+    target = roots.approved / NAME
     replace(target)
     bucket.objects[TRAINING] = {
         f"{NAME}/{path.name}": path.read_bytes() for path in target.iterdir()
@@ -179,7 +177,7 @@ def test_an_unlearnable_capture_needs_its_record_here(roots: Roots) -> None:
 def test_a_capture_never_here_is_not_deleted(roots: Roots) -> None:
     """A key from anywhere, such as a review's text, that names no capture on this machine."""
     bucket = FakeBucket()
-    folder = roots[0] / str(HOUSEHOLD) / str(uuid4())
+    folder = roots.captures / str(HOUSEHOLD) / str(uuid4())
     bucket.objects[RECEIPTS][f"receipts/{key_of(folder)}/1.jpg"] = b""
 
     assert not run(bucket, roots, folder, yes=True, unlearnable="duplicate")
@@ -195,15 +193,15 @@ def test_a_capture_gone_from_this_machine_counts_as_deleted_once_marked_and_empt
     shutil.rmtree(folder)
 
     assert not run(bucket, roots, folder, yes=True)
-    ledger = read_ledger(roots[0])
+    ledger = read_ledger(roots.captures)
     ledger.captures[key_of(folder)].forgetting = True
-    write_ledger(roots[0], ledger)
+    write_ledger(roots.captures, ledger)
     assert not run(bucket, roots, folder, yes=True)
     assert not run(bucket, roots, folder, receipts=None)
 
     bucket.objects[RECEIPTS].clear()
     assert run(bucket, roots, folder, yes=True)
-    assert read_ledger(roots[0]) == Ledger()
+    assert read_ledger(roots.captures) == Ledger()
 
 
 def test_a_run_cut_short_after_the_bucket_completes(
@@ -211,7 +209,7 @@ def test_a_run_cut_short_after_the_bucket_completes(
 ) -> None:
     bucket = FakeBucket()
     folder = promoted(roots, bucket)
-    ledger = read_ledger(roots[0])
+    ledger = read_ledger(roots.captures)
 
     def denied(path: Path) -> None:
         raise PermissionError(13, "Permission denied", str(path))
@@ -220,13 +218,13 @@ def test_a_run_cut_short_after_the_bucket_completes(
         patch.setattr(forget_capture.shutil, "rmtree", denied)
         assert not run(bucket, roots, folder, yes=True)
     assert bucket.objects[RECEIPTS] == {}
-    assert read_ledger(roots[0]).captures[key_of(folder)].forgetting
+    assert read_ledger(roots.captures).captures[key_of(folder)].forgetting
     promotion = ledger.captures[key_of(folder)].promotion
-    assert read_ledger(roots[0]).captures[key_of(folder)].promotion == promotion
+    assert read_ledger(roots.captures).captures[key_of(folder)].promotion == promotion
 
     assert run(bucket, roots, folder, yes=True)
     assert not folder.exists()
-    assert read_ledger(roots[0]) == Ledger()
+    assert read_ledger(roots.captures) == Ledger()
 
 
 def test_swapped_buckets_delete_nothing(roots: Roots) -> None:
@@ -267,7 +265,7 @@ def test_only_a_capture_folder_under_the_captures_can_be_forgotten(
         target = folder.parent / str(uuid4())
         target.symlink_to(folder)
     else:
-        household = roots[0] / str(uuid4())
+        household = roots.captures / str(uuid4())
         household.symlink_to(folder.parent)
         target = household / folder.name
 
@@ -281,10 +279,9 @@ def test_only_a_capture_folder_under_the_captures_can_be_forgotten(
 def test_a_dry_run_needs_no_receipts_bucket(
     roots: Roots, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    captures, eval_set = roots
-    folder = captures / capture(captures, "", [], answered_by=None)
-    monkeypatch.setenv("SPEIS_CAPTURES", str(captures))
-    monkeypatch.setenv("SPEIS_EVAL", str(eval_set))
+    folder = roots.captures / capture(roots.captures, "", [], answered_by=None)
+    monkeypatch.setenv("SPEIS_CAPTURES", str(roots.captures))
+    monkeypatch.setenv("SPEIS_EVAL", str(roots.eval_set))
     monkeypatch.delenv("R2_BUCKET", raising=False)
 
     monkeypatch.setattr("sys.argv", ["forget_capture", str(folder)])
@@ -304,10 +301,11 @@ def duplicates(
 ) -> tuple[Path, Path]:
     """Two two-page captures of one household, here and in the receipts bucket, the second with
     `second` here and `second_there`, else the same, in the bucket."""
-    captures = roots[0]
     folders = []
     for here, there in (([b"page one", b"page two"],) * 2, (second, second_there or second)):
-        folder = captures / capture(captures, "", [], answered_by=None, pages=here, images=2)
+        folder = roots.captures / capture(
+            roots.captures, "", [], answered_by=None, pages=here, images=2
+        )
         prefix = f"receipts/{key_of(folder)}"
         bucket.objects[RECEIPTS] |= {f"{prefix}/{n}.jpg": page for n, page in enumerate(there, 1)}
         bucket.objects[RECEIPTS][f"{prefix}/record.json"] = b""
@@ -353,7 +351,7 @@ def test_a_duplicate_needs_the_kept_captures_own_images(roots: Roots) -> None:
 def test_a_capture_the_bucket_no_longer_has_goes_from_this_machine_alone(roots: Roots) -> None:
     bucket = FakeBucket()
     folder = pulled_capture(roots, bucket)
-    incomplete = roots[0] / str(HOUSEHOLD) / str(uuid4())
+    incomplete = roots.captures / str(HOUSEHOLD) / str(uuid4())
     incomplete.mkdir()
     (incomplete / "1.jpg").write_bytes(b"jpeg")
 
@@ -379,14 +377,14 @@ def test_an_unlearnable_promoted_capture_takes_its_draft_along(roots: Roots) -> 
 
     assert not draft.exists()
     assert target.exists()
-    assert read_ledger(roots[0]) == Ledger()
+    assert read_ledger(roots.captures) == Ledger()
 
 
 def test_forgotten_captures_leave_the_details(roots: Roots) -> None:
     bucket = FakeBucket()
     folder = promoted(roots, bucket)
     other = f"{HOUSEHOLD}/{uuid4()}"
-    details = roots[0] / "triage.tsv"
+    details = roots.captures / "triage.tsv"
     details.write_text(
         f"rows_missed\trewe\t{key_of(folder)}\t\tread as other\n"
         f"units\trewe\t{other}\tSALAMI\treads 1, kept 2\n"
@@ -415,15 +413,15 @@ def test_a_dry_run_after_a_run_cut_short_changes_nothing(
     with monkeypatch.context() as patch:
         patch.setattr(forget_capture.shutil, "rmtree", draft_denied)
         assert not run(bucket, roots, folder, unlearnable="blurry", yes=True)
-    ledger = (roots[0] / "ledger.json").read_bytes()
+    ledger = (roots.captures / "ledger.json").read_bytes()
 
     assert run(bucket, roots, folder)
-    assert (roots[0] / "ledger.json").read_bytes() == ledger
+    assert (roots.captures / "ledger.json").read_bytes() == ledger
     assert draft.exists()
 
     assert run(bucket, roots, folder, yes=True)
     assert not draft.exists()
-    assert read_ledger(roots[0]) == Ledger()
+    assert read_ledger(roots.captures) == Ledger()
 
 
 def test_a_duplicate_cut_short_while_deleting_goes_on_the_next_run(
@@ -458,7 +456,11 @@ def test_a_draft_is_looked_for_where_it_was_promoted(roots: Roots, tmp_path: Pat
     folder, draft = drafted(roots, bucket)
 
     assert not run(
-        bucket, (roots[0], tmp_path / "elsewhere"), folder, unlearnable="blurry", yes=True
+        bucket,
+        Roots(roots.captures, tmp_path / "elsewhere"),
+        folder,
+        unlearnable="blurry",
+        yes=True,
     )
     assert folder.exists()
     assert draft.exists()

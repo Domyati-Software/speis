@@ -18,7 +18,16 @@ from PIL import Image
 from scripts import approve_capture, promote_capture
 from scripts import captures as captures_module
 from scripts.approve_capture import run_extended_tests
-from scripts.captures import REPO, Entry, Ledger, Promotion, Refused, read_ledger, write_ledger
+from scripts.captures import (
+    REPO,
+    Entry,
+    Ledger,
+    Promotion,
+    Refused,
+    Roots,
+    read_ledger,
+    write_ledger,
+)
 from scripts.extended_receipt import manifest_of, sha256
 from scripts.promote_capture import promote
 from tests.captures.build import (
@@ -30,7 +39,6 @@ from tests.captures.build import (
     ROWS,
     TRAINING,
     FakeBucket,
-    Roots,
     approved,
     capture,
     drafted,
@@ -44,25 +52,25 @@ from tests.corpus import CORPUS, corpus_receipt
 
 def promoting(folder: Path, store: str, roots: Roots, bucket: FakeBucket | None = None) -> Path:
     """Promote the capture `folder`, the receipts bucket holding it as pulled unless given."""
-    captures, eval_set = roots
     bucket = bucket or pulled(FakeBucket(), folder)
-    return promote(folder, store, bucket, receipts=RECEIPTS, captures=captures, eval_set=eval_set)
+    return promote(
+        folder, store, bucket, receipts=RECEIPTS, captures=roots.captures, eval_set=roots.eval_set
+    )
 
 
 @pytest.mark.ocr
 def test_a_promoted_capture_is_a_redacted_draft_without_its_household(roots: Roots) -> None:
-    captures, eval_set = roots
     review = [
         reviewed("HA-BRUSTFILET", food="chicken_breast"),
         reviewed("UNGAR. SALAMI", "not_food"),
     ]
     original = CORPUS / "rewe-sideways" / "1.jpg"
     read = [model(rows("rewe-sideways"), "rewe")]
-    name = capture(captures, "", read, GEMINI, review, pages=[original.read_bytes()])
+    name = capture(roots.captures, "", read, GEMINI, review, pages=[original.read_bytes()])
 
-    target = promoting(captures / name, "rewe", roots)
+    target = promoting(roots.captures / name, "rewe", roots)
 
-    assert target.parent == eval_set / "drafts"
+    assert target.parent == roots.drafts
     assert re.fullmatch(r"rewe-[0-9a-f]{12}", target.name)
     assert sorted(path.name for path in target.iterdir()) == [
         "1.jpg",
@@ -83,11 +91,11 @@ def test_a_promoted_capture_is_a_redacted_draft_without_its_household(roots: Roo
     for file in target.iterdir():
         assert str(HOUSEHOLD).encode() not in file.read_bytes()
         assert name.split("/")[1].encode() not in file.read_bytes()
-    assert read_ledger(captures).captures == {
-        name: Entry(Promotion(target.name, str(eval_set.resolve()), [sha256(image)]))
+    assert read_ledger(roots.captures).captures == {
+        name: Entry(Promotion(target.name, str(roots.eval_set.resolve()), [sha256(image)]))
     }
     with pytest.raises(Refused, match=f"already promoted to {target.name}"):
-        promoting(captures / name, "rewe", roots)
+        promoting(roots.captures / name, "rewe", roots)
 
 
 @pytest.fixture
@@ -110,16 +118,15 @@ def redacted_capture(
 def test_a_capture_missing_an_image_is_refused(
     on_disk: list[str], counted: int, roots: Roots
 ) -> None:
-    captures, eval_set = roots
-    folder = redacted_capture(captures, [], images=counted)
+    folder = redacted_capture(roots.captures, [], images=counted)
     for file in on_disk:
         (folder / file).write_bytes(b"jpeg")
 
     with pytest.raises(Refused, match=f"counts {counted} images"):
         promoting(folder, "rewe", roots)
 
-    assert not eval_set.exists()
-    assert read_ledger(captures) == Ledger()
+    assert not roots.eval_set.exists()
+    assert read_ledger(roots.captures) == Ledger()
 
 
 @pytest.mark.usefixtures("unread")
@@ -135,24 +142,22 @@ def test_only_the_pages_the_receipts_bucket_has_are_promoted(
     change: Callable[[dict[str, bytes], str], object], roots: Roots
 ) -> None:
     """A page copied over this capture's here never becomes its approved copy."""
-    captures, eval_set = roots
-    folder = redacted_capture(captures)
+    folder = redacted_capture(roots.captures)
     bucket = pulled(FakeBucket(), folder)
     change(bucket.objects[RECEIPTS], f"{folder.parent.name}/{folder.name}")
 
     with pytest.raises(Refused, match="s3://"):
         promoting(folder, "rewe", roots, bucket)
 
-    assert read_ledger(captures) == Ledger()
-    assert not eval_set.exists()
+    assert read_ledger(roots.captures) == Ledger()
+    assert not roots.eval_set.exists()
 
 
 @pytest.mark.usefixtures("unread")
 def test_a_promotion_cut_short_resumes_under_its_name(
     roots: Roots, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    captures, eval_set = roots
-    folder = redacted_capture(captures)
+    folder = redacted_capture(roots.captures)
 
     def interrupted(*_: object) -> str:
         raise KeyboardInterrupt
@@ -161,34 +166,32 @@ def test_a_promotion_cut_short_resumes_under_its_name(
         patch.setattr(promote_capture, "expected", interrupted)
         with pytest.raises(KeyboardInterrupt):
             promoting(folder, "rewe", roots)
-    [entry] = read_ledger(captures).captures.values()
+    [entry] = read_ledger(roots.captures).captures.values()
     assert entry.promotion
     reserved = entry.promotion.receipt
     target = promoting(folder, "rewe", roots)
 
     assert target.name == reserved
-    assert [path.name for path in (eval_set / "drafts").iterdir()] == [reserved]
+    assert [path.name for path in roots.drafts.iterdir()] == [reserved]
 
 
 @pytest.mark.usefixtures("unread")
 def test_a_promotion_is_readable_only_by_this_user(roots: Roots) -> None:
-    captures, eval_set = roots
-    folder = redacted_capture(captures)
+    folder = redacted_capture(roots.captures)
 
     target = promoting(folder, "rewe", roots)
 
-    for path in [eval_set, eval_set / "drafts", target]:
+    for path in [roots.eval_set, roots.drafts, target]:
         assert path.stat().st_mode & 0o777 == 0o700, path
-    for path in [captures / "ledger.json", *target.iterdir()]:
+    for path in [roots.captures / "ledger.json", *target.iterdir()]:
         assert path.stat().st_mode & 0o777 == 0o600, path
 
 
 def test_a_capture_is_promoted_only_to_a_known_store(roots: Roots) -> None:
-    captures = roots[0]
-    name = capture(captures, "", [], answered_by=None)
+    name = capture(roots.captures, "", [], answered_by=None)
 
     with pytest.raises(Refused, match="no chain in CHAINS"):
-        promoting(captures / name, "pennny", roots)
+        promoting(roots.captures / name, "pennny", roots)
 
 
 @pytest.mark.parametrize(
@@ -205,7 +208,7 @@ def test_a_capture_is_promoted_only_to_a_known_store(roots: Roots) -> None:
 def test_the_roots_lie_apart_from_each_other_and_the_checkout(
     where: Callable[[Path, Path], tuple[Path, Path]], roots: Roots
 ) -> None:
-    captures, eval_set = where(*roots)
+    captures, eval_set = where(roots.captures, roots.eval_set)
 
     with pytest.raises(Refused, match=r"overlaps"):
         captures_module.roots(captures, eval_set)
@@ -213,13 +216,12 @@ def test_the_roots_lie_apart_from_each_other_and_the_checkout(
 
 @pytest.mark.parametrize("stage", ["drafts", "approved"])
 def test_a_stage_linked_elsewhere_is_refused(stage: str, roots: Roots) -> None:
-    captures, eval_set = roots
-    name = capture(captures, "", [model(rows("rewe-ebon"), "rewe")], GEMINI, redacted=True)
-    eval_set.mkdir()
-    (eval_set / stage).symlink_to(captures)
+    name = capture(roots.captures, "", [model(rows("rewe-ebon"), "rewe")], GEMINI, redacted=True)
+    roots.eval_set.mkdir()
+    (roots.eval_set / stage).symlink_to(roots.captures)
 
     with pytest.raises(Refused, match="is a link"):
-        promoting(captures / name, "rewe", roots)
+        promoting(roots.captures / name, "rewe", roots)
 
 
 def test_a_pull_into_the_checkout_is_refused(
@@ -240,10 +242,9 @@ def test_a_pull_into_the_checkout_is_refused(
 
 
 def test_a_record_of_another_capture_is_refused(roots: Roots) -> None:
-    captures = roots[0]
-    name = capture(captures, "", [], answered_by=None)
-    moved = captures / str(HOUSEHOLD) / str(uuid4())
-    (captures / name).rename(moved)
+    name = capture(roots.captures, "", [], answered_by=None)
+    moved = roots.captures / str(HOUSEHOLD) / str(uuid4())
+    (roots.captures / name).rename(moved)
 
     with pytest.raises(Refused, match="record of another capture"):
         promoting(moved, "rewe", roots)
@@ -255,7 +256,7 @@ def test_an_approved_draft_is_uploaded_and_verified(roots: Roots) -> None:
 
     target = approved(bucket, roots, folder)
 
-    assert target == roots[1] / "approved" / NAME
+    assert target == roots.approved / NAME
     assert not folder.exists()
     files = ["1.jpg", "2.jpg", "expected.json", "labels.tsv"]
     manifest = (target / "manifest.json").read_bytes()
@@ -270,7 +271,7 @@ def test_an_approved_draft_is_uploaded_and_verified(roots: Roots) -> None:
     assert sorted(bucket.objects[TRAINING]) == [
         f"{NAME}/{file}" for file in [*files, "manifest.json"]
     ]
-    promotion = read_ledger(roots[0]).captures[f"{key.parent.name}/{key.name}"].promotion
+    promotion = read_ledger(roots.captures).captures[f"{key.parent.name}/{key.name}"].promotion
     assert promotion
     assert promotion.manifest == hashlib.sha256(manifest).hexdigest()
 
@@ -317,7 +318,7 @@ def test_an_unchecked_draft_is_not_approved(
 
     assert folder.exists()
     assert bucket.objects[TRAINING] == {}
-    entries = read_ledger(roots[0]).captures.values()
+    entries = read_ledger(roots.captures).captures.values()
     assert all(entry.promotion and entry.promotion.manifest is None for entry in entries)
 
 
@@ -327,8 +328,8 @@ def test_a_refusal_names_no_row_or_label(
     bucket = FakeBucket()
     _, folder = drafted(roots, bucket)
     (folder / "labels.tsv").write_text("SALAMI\tsalami\nSALAMI\tham\n")
-    monkeypatch.setenv("SPEIS_CAPTURES", str(roots[0]))
-    monkeypatch.setenv("SPEIS_EVAL", str(roots[1]))
+    monkeypatch.setenv("SPEIS_CAPTURES", str(roots.captures))
+    monkeypatch.setenv("SPEIS_EVAL", str(roots.eval_set))
     monkeypatch.setattr("sys.argv", ["approve_capture", str(folder)])
 
     with pytest.raises(SystemExit) as refused:
@@ -378,9 +379,9 @@ def test_a_draft_failing_the_extended_tests_is_not_approved(roots: Roots) -> Non
     assert folder.parent.name == "drafts"
     assert folder.exists()
     assert sorted(path.name for path in folder.iterdir()) == seen[0][:-1]
-    assert not (roots[1] / "staging" / NAME).exists()
+    assert not (roots.staging / NAME).exists()
     assert bucket.objects[TRAINING] == {}
-    entries = read_ledger(roots[0]).captures.values()
+    entries = read_ledger(roots.captures).captures.values()
     assert all(entry.promotion and entry.promotion.manifest is None for entry in entries)
 
 
@@ -398,7 +399,7 @@ def test_a_draft_corrected_after_failing_the_extended_tests_is_approved(roots: R
     (folder / "labels.tsv").write_text(LABELS)
     target = approved(bucket, roots, folder, check=labelled_salami)
 
-    assert target == roots[1] / "approved" / NAME
+    assert target == roots.approved / NAME
     assert not folder.exists()
     assert len(bucket.objects[TRAINING]) == 5
 
@@ -420,7 +421,7 @@ def test_an_approval_cut_short_before_the_move_runs_again_on_the_draft(
     assert bucket.objects[TRAINING] == {}
     target = approved(bucket, roots, folder)
 
-    assert target == roots[1] / "approved" / NAME
+    assert target == roots.approved / NAME
     assert not folder.exists()
     assert len(bucket.objects[TRAINING]) == 5
 
@@ -454,7 +455,7 @@ class Planting(FakeBucket):
 
 
 def test_approval_uploads_only_the_files_its_manifest_names(roots: Roots) -> None:
-    bucket = Planting(roots[1])
+    bucket = Planting(roots.eval_set)
     _, folder = drafted(roots, bucket)
 
     with pytest.raises(Refused, match=r"record\.json"):
@@ -471,7 +472,7 @@ def test_approval_runs_the_extended_tests_on_the_draft_alone(
 ) -> None:
     """A corpus photo as a draft, labelled right or with one wrong label: the extended tests read
     it with OCR and match its rows in a pytest of their own, with its labels alone."""
-    folder = roots[1] / "drafts" / "rewe-00000000000a"
+    folder = roots.drafts / "rewe-00000000000a"
     corpus_receipt(folder, "rewe-sideways", relabelled={"HA-BRUSTFILET": label}, manifest=True)
 
     if passed:
@@ -581,8 +582,7 @@ def test_promotion_and_forgetting_import_no_database() -> None:
 def test_a_promotion_cut_short_and_redone_for_another_store_leaves_nothing(
     roots: Roots, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    captures, eval_set = roots
-    folder = redacted_capture(captures)
+    folder = redacted_capture(roots.captures)
 
     def interrupted(*_: object) -> str:
         raise KeyboardInterrupt
@@ -593,10 +593,10 @@ def test_a_promotion_cut_short_and_redone_for_another_store_leaves_nothing(
             promoting(folder, "other", roots)
     target = promoting(folder, "rewe", roots)
 
-    assert [path.name for path in (eval_set / "drafts").iterdir()] == [target.name]
-    [entry] = read_ledger(captures).captures.values()
+    assert [path.name for path in roots.drafts.iterdir()] == [target.name]
+    [entry] = read_ledger(roots.captures).captures.values()
     assert entry.promotion
-    assert entry.promotion.eval_set == str(eval_set.resolve())
+    assert entry.promotion.eval_set == str(roots.eval_set.resolve())
 
 
 @pytest.mark.usefixtures("unread")
@@ -605,8 +605,7 @@ def test_a_capture_is_promoted_again_only_where_it_was_promoted(
 ) -> None:
     """With SPEIS_EVAL changed since a promotion, a second one would leave the first draft where
     forget no longer looks."""
-    captures, eval_set = roots
-    folder = redacted_capture(captures)
+    folder = redacted_capture(roots.captures)
 
     def interrupted(*_: object) -> str:
         raise KeyboardInterrupt
@@ -616,9 +615,9 @@ def test_a_capture_is_promoted_again_only_where_it_was_promoted(
         with pytest.raises(KeyboardInterrupt):
             promoting(folder, "rewe", roots)
     with pytest.raises(Refused, match="set SPEIS_EVAL"):
-        promoting(folder, "rewe", (captures, tmp_path / "elsewhere"))
+        promoting(folder, "rewe", Roots(roots.captures, tmp_path / "elsewhere"))
 
-    [entry] = read_ledger(captures).captures.values()
+    [entry] = read_ledger(roots.captures).captures.values()
     assert entry.promotion
-    assert entry.promotion.eval_set == str(eval_set.resolve())
+    assert entry.promotion.eval_set == str(roots.eval_set.resolve())
     assert not (tmp_path / "elsewhere" / "drafts").exists()

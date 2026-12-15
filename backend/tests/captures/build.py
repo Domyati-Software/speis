@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 import msgspec
 
 from scripts.approve_capture import approve
-from scripts.captures import Entry, Promotion, read_ledger, write_ledger
+from scripts.captures import Entry, Promotion, Roots, read_ledger, write_ledger
 from scripts.extended_receipt import sha256
 from speis.foods.catalog import built_in_food_id
 from speis.receipts.collect import Capture, ModelRead, Outcome, Review, ReviewedLine, ocr_read
@@ -130,9 +130,6 @@ class FakeBucket:
             del self.objects[bucket][key]
 
 
-type Roots = tuple[Path, Path]
-
-
 def pulled(bucket: FakeBucket, folder: Path) -> FakeBucket:
     """`bucket` holding the capture `folder` as this machine has it."""
     key = f"{folder.parent.name}/{folder.name}"
@@ -147,8 +144,7 @@ def passes(folder: Path) -> None:
 
 def pulled_capture(roots: Roots, bucket: FakeBucket) -> Path:
     """A capture never promoted, here and in the receipts bucket alike. Returns its folder."""
-    captures = roots[0]
-    folder = captures / capture(captures, "", [], answered_by=None, pages=[b"jpeg"])
+    folder = roots.captures / capture(roots.captures, "", [], answered_by=None, pages=[b"jpeg"])
     pulled(bucket, folder)
     return folder
 
@@ -156,13 +152,12 @@ def pulled_capture(roots: Roots, bucket: FakeBucket) -> Path:
 def drafted(roots: Roots, bucket: FakeBucket, name: str = NAME) -> tuple[Path, Path]:
     """A pulled capture and its checked two-page draft with its ledger entry, as promotion
     leaves them. Returns the capture's folder and the draft."""
-    captures, eval_set = roots
     folder = pulled_capture(roots, bucket)
-    ledger = read_ledger(captures)
+    ledger = read_ledger(roots.captures)
     pages = [sha256(page) for page in PAGES]
-    ledger.captures[key_of(folder)] = Entry(Promotion(name, str(eval_set.resolve()), pages))
-    write_ledger(captures, ledger)
-    return folder, receipt(eval_set / "drafts" / name, pages=PAGES)
+    ledger.captures[key_of(folder)] = Entry(Promotion(name, str(roots.eval_set.resolve()), pages))
+    write_ledger(roots.captures, ledger)
+    return folder, receipt(roots.drafts / name, pages=PAGES)
 
 
 def approved(
@@ -174,14 +169,13 @@ def approved(
     masked: Set[int] = frozenset(),
     check: Callable[[Path], None] = passes,
 ) -> Path:
-    captures, eval_set = roots
     return approve(
         folder,
         bucket,
         receipts=receipts,
         training=TRAINING,
-        captures=captures,
-        eval_set=eval_set,
+        captures=roots.captures,
+        eval_set=roots.eval_set,
         masked=masked,
         check=check,
     )
