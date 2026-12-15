@@ -156,3 +156,35 @@ def test_an_unpromoted_capture_stays_unless_it_is_unlearnable(tmp_path: Path) ->
     assert run([folder], unlearnable="blurry")
     assert bucket.objects[RECEIPTS] == set()
     assert not folder.exists()
+
+
+def test_a_capture_stays_when_its_receipt_is_not_on_this_machine(tmp_path: Path) -> None:
+    bucket = FakeBucket()
+    folder, eval_set = promoted(tmp_path, bucket)
+    pushed(bucket, "1.jpg", "expected.json", "labels.tsv")
+    shutil.rmtree(eval_set / "rewe-abc123")
+
+    ok = forget([folder], bucket, receipts=RECEIPTS, training=TRAINING, eval_set=eval_set, yes=True)
+
+    assert not ok
+    assert bucket.objects[RECEIPTS]
+    assert folder.exists()
+
+
+def test_only_a_capture_folder_can_be_forgotten(tmp_path: Path) -> None:
+    bucket = FakeBucket()
+    folder, eval_set = promoted(tmp_path, bucket)
+
+    with pytest.raises(SystemExit, match="not a capture folder"):
+        forget(
+            [folder.parent],
+            bucket,
+            receipts=RECEIPTS,
+            training=TRAINING,
+            eval_set=eval_set,
+            unlearnable="blurry",
+            yes=True,
+        )
+
+    assert bucket.objects[RECEIPTS]
+    assert folder.exists()

@@ -1150,7 +1150,7 @@ How [the design's Shopping trips](design.md#shopping-trips) are built. The route
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | `uv run vapid --gen && uv run vapid --applicationServerKey` in `backend/` prints the public key; the private key is `private_key.pem` without its first and last line, on one line | Pushes: the daily reminder. Push is on when both are set. The VAPID subject is `PUBLIC_URL` |
 | `EMAIL_INGEST_SECRET` | 32 random bytes, base64 | The Cloudflare Email Worker sends it with each receipt mail |
 | `EMAIL_INGEST_MAIL_DOMAIN` | `bon.speis.jsorial.com` | The domain of the household receipt addresses |
-| `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | `https://<account id>.r2.cloudflarestorage.com`, `speis-receipts`, and an R2 API token with write access to that bucket | [Receipt collection](#receipt-collection). Collection is on when all four are set |
+| `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | `https://<account id>.r2.cloudflarestorage.com`, `speis-belege`, and an R2 API token with write access to that bucket | [Receipt collection](#receipt-collection). Collection is on when all four are set |
 | `RECEIPT_MODELS` | `gemini,haiku` or `haiku,ocr,gemini` (the default is empty) | The models that read each collected photo besides our OCR, in the order their reads answer the member. `ocr` places our OCR, last unless named. A model without its key is left out. Requires the R2 settings |
 | `REDACT_RECEIPTS` | `true` (the default is `false`) | Blank each collected photo and its OCR text below the total before any model reads it or it is stored. Requires the R2 settings |
 | `GEMINI_API_KEY` | | For `gemini` in `RECEIPT_MODELS`. Without it, Gemini reads nothing |
@@ -1208,9 +1208,9 @@ The app runs at `https://speis.jsorial.com`. Before the first deploy, you add a 
 
    The R2 free tier includes 10 GB of storage. A compressed dump of this database stays in the megabyte range, so 30 daily backups fit easily.
 6. Set up receipt collection in Cloudflare R2:
-   1. Create the buckets `speis-receipts` for captures and `speis-belege-training` for the extended test set.
-   2. Delete captures 90 days after upload: `npx wrangler r2 bucket lifecycle add speis-receipts expire-raw-captures receipts/ --expire-days 90`. The training bucket gets no lifecycle rule.
-   3. Create two R2 API tokens. The server's token has **Object Read & Write** on `speis-receipts` only and goes into the `R2_*` settings in Coolify. The learning workflow's token has **Object Read & Write** on both buckets and goes into a developer's `.env` as `R2_LEARN_ACCESS_KEY_ID` and `R2_LEARN_SECRET_ACCESS_KEY`. Enter the keys in Coolify or `.env`, not in a chat or the repository.
+   1. Create the buckets `speis-belege` for captures and `speis-belege-training` for the extended test set.
+   2. Delete captures 90 days after upload: `npx wrangler r2 bucket lifecycle add speis-belege expire-raw-captures receipts/ --expire-days 90`. The training bucket gets no lifecycle rule.
+   3. Create two R2 API tokens. The server's token has **Object Read & Write** on `speis-belege` only and goes into the `R2_*` settings in Coolify. The learning workflow's token has **Object Read & Write** on both buckets and goes into a developer's `.env` as `R2_LEARN_ACCESS_KEY_ID` and `R2_LEARN_SECRET_ACCESS_KEY`. Enter the keys in Coolify or `.env`, not in a chat or the repository.
 7. Phase 2: add a scheduled task `litestar speis expiry-check` that runs every hour. The task sends each member their reminder when the household's local time reaches their `digest_time`, 08:00 unless they picked another. One task then serves every time zone.
 
 ### Continuous integration

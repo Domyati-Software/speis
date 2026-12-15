@@ -51,9 +51,12 @@ class AwsCli:
 
 
 def missing_from_training(name: str, eval_set: Path, have: set[str]) -> list[str]:
-    """The files of the capture's eval folder that the training bucket lacks."""
+    """The files of the capture's eval folder that the training bucket lacks. Without the local
+    folder the script cannot tell how many images it has, so it names the folder."""
     local = eval_set / name
-    images = [path.name for path in images_of(local)] if local.exists() else ["1.jpg"]
+    if not local.is_dir():
+        return [f"{local} (not on this machine)"]
+    images = [path.name for path in images_of(local)]
     return [
         key
         for key in (f"{name}/{file}" for file in ["expected.json", "labels.tsv", *images])

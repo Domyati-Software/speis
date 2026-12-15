@@ -18,6 +18,7 @@ import os
 import secrets
 import sys
 from pathlib import Path
+from uuid import UUID
 
 import msgspec
 
@@ -39,8 +40,12 @@ class Refused(Exception):
 
 
 def capture_key(folder: Path) -> str:
-    """`<household>/<capture>`, as in the bucket."""
-    return f"{folder.parent.name}/{folder.name}"
+    """`<household>/<capture>`, as in the bucket. Refuses a folder that is not a capture's, so
+    no other path becomes a prefix to delete."""
+    try:
+        return f"{UUID(folder.parent.name)}/{UUID(folder.name)}"
+    except ValueError:
+        sys.exit(f"{folder} is not a capture folder <captures>/<household>/<capture>")
 
 
 def promoted(captures: Path) -> dict[str, str]:
