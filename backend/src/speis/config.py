@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from typing import Annotated, Literal, cast
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 import msgspec
@@ -13,9 +13,7 @@ class ConfigError(Exception):
     pass
 
 
-type ReceiptModel = Literal["gemini", "haiku"]
-type ReceiptReader = ReceiptModel | Literal["ocr"]
-_READERS = r"^((gemini|haiku|ocr)(,(gemini|haiku|ocr))*)?$"
+ReceiptReader = Literal["gemini", "haiku", "ocr"]
 
 
 class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
@@ -48,7 +46,9 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     # The readers of each collected photo, in the order their reads answer the member, such as
     # `haiku,gemini,ocr`. Our OCR (`ocr`) always reads, last unless named. A model whose key is
     # not set is left out.
-    receipt_models: Annotated[str, msgspec.Meta(pattern=_READERS)] = ""
+    receipt_readers: tuple[ReceiptReader, ...] = msgspec.field(
+        name="RECEIPT_MODELS", default=("ocr",)
+    )
     # Blank the paper below the total of each collected image, and cut OCR's text there, before
     # any model reads it or it is stored. A photo without a total found is then not collected.
     redact_receipts: bool = False
@@ -72,8 +72,6 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
             raise ValueError(
                 "Set R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY together"
             )
-        if self.receipt_models and not self.collect_on:
-            raise ValueError("RECEIPT_MODELS needs the R2 bucket that their answers go to")
         if self.redact_receipts and not self.collect_on:
             raise ValueError("REDACT_RECEIPTS needs the R2 bucket that collected photos go to")
         key = self.vapid_private_key
@@ -87,37 +85,6 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     @property
     def collect_on(self) -> bool:
         return self.r2_endpoint is not None
-
-    @property
-    def answer_order(self) -> tuple[ReceiptReader, ...]:
-        """The readers whose reads answer the member, first choice first: the models named in
-        RECEIPT_MODELS whose key is set, and our OCR, last unless named."""
-        named: list[ReceiptReader] = [
-            cast(ReceiptReader, name) for name in self.receipt_models.split(",") if name
-        ]
-        readers: dict[ReceiptReader, None] = dict.fromkeys([*named, "ocr"])
-        return tuple(name for name in readers if self._has_key(name))
-
-    @property
-    def models(self) -> tuple[ReceiptModel, ...]:
-        """The models that read each collected photo."""
-        return tuple(name for name in self.answer_order if name != "ocr")
-
-    @property
-    def models_without_key(self) -> tuple[ReceiptModel, ...]:
-        """The models RECEIPT_MODELS names that are left out for want of a key."""
-        named = self.receipt_models.split(",")
-        models: tuple[ReceiptModel, ...] = ("gemini", "haiku")
-        return tuple(m for m in models if m in named and not self._has_key(m))
-
-    def _has_key(self, reader: ReceiptReader) -> bool:
-        match reader:
-            case "gemini":
-                return self.gemini_api_key is not None
-            case "haiku":
-                return self.anthropic_api_key is not None
-            case "ocr":
-                return True
 
 
 def public_key_of(private_key: str) -> str | None:
@@ -135,6 +102,14 @@ LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1"})
 
 def load_settings(env: Mapping[str, str]) -> Settings:
     try:
-        return msgspec.convert(dict(env), Settings, strict=False)
+        names = env.get("RECEIPT_MODELS", "")
+        readers = dict.fromkeys(names.split(",") if names else [])
+        readers["ocr"] = None
+        settings = msgspec.convert(
+            {**env, "RECEIPT_MODELS": tuple(readers)}, Settings, strict=False
+        )
+        if names and not settings.collect_on:
+            raise ConfigError("RECEIPT_MODELS needs the R2 bucket that their answers go to")
+        return settings
     except msgspec.ValidationError as error:
         raise ConfigError(f"Invalid environment: {error}") from error

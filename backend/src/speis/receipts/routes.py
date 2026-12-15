@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -25,10 +25,17 @@ from speis.foods.catalog import built_in_food_id
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
 from speis.foods.till import COUNTER_FOODS
-from speis.receipts.collect import Collector, ModelReads, OcrRead, ReviewIn, answer
-from speis.receipts.lines import AmountMissing, ItemsMissing, NotAReceipt, ParsedReceipt
+from speis.receipts import collect
+from speis.receipts.collect import Collector, OcrRead, ReviewIn
+from speis.receipts.lines import (
+    AmountMissing,
+    ItemsMissing,
+    NotAReceipt,
+    ParsedReceipt,
+    fits_search_budget,
+)
 from speis.receipts.pdf import NotAPdf, pdf_text
-from speis.receipts.photo import OCR_LIMITER, NotAnImage, TooLarge, opened, photo_text
+from speis.receipts.photo import OCR_LIMITER, NotAnImage, Photo, TooLarge, photo_text
 from speis.receipts.stores import (
     PHOTO_PARSERS,
     UPLOAD_PARSERS,
@@ -46,8 +53,6 @@ MAX_IMAGES = 8
 # OCR of an upright image takes about 2 s on one core, and one taken sideways or upside down
 # is read up to three times.
 OCR_SECONDS = 90
-# Each distinct line is one search. A big shop fills well under a hundred.
-MAX_LINES = 200
 
 
 @dataclass
@@ -145,14 +150,13 @@ async def read_receipt(content: bytes, parsers: Parsers) -> StoreReceipt:
     return parse_text(text, parsers)
 
 
-def check_photo(images: list[bytes]) -> None:
+def check_photo(images: list[bytes]) -> list[Photo]:
     """Refuses too many images, or one that is no image or has more pixels than a phone photo,
     from their headers alone."""
     if len(images) > MAX_IMAGES:
         raise ClientException("receipt_too_large", status_code=413)
     try:
-        for content in images:
-            opened(content)
+        return [Photo.checked(content) for content in images]
     except NotAnImage as error:
         raise ClientException("not_an_image", status_code=422) from error
     except TooLarge as error:
@@ -162,10 +166,18 @@ def check_photo(images: list[bytes]) -> None:
 async def read_photo(images: list[bytes]) -> str:
     """The text of the images, one OCR at a time. Waiting for the photo ahead of it counts
     towards OCR_SECONDS."""
-    check_photo(images)
     return await in_worker(
         photo_text, images, OCR_SECONDS, (NotAnImage, "not_an_image"), (TooLarge,), OCR_LIMITER
     )
+
+
+async def ocr_read(images: list[bytes]) -> OcrRead:
+    text = ""
+    try:
+        text = await read_photo(images)
+        return OcrRead(text, parse_text(text, PHOTO_PARSERS), None)
+    except ClientException as error:
+        return OcrRead(text, None, error.detail)
 
 
 class ReceiptsController(Controller):
@@ -192,55 +204,24 @@ class ReceiptsController(Controller):
         db_session: NamedDependency[AsyncSession],
         collector: NamedDependency[SkipValidation[Collector | None]],
     ) -> Receipt:
-        """The items of a photo of a paper receipt, or of the screenshots of one receipt, like a
-        PDF's. A body over 16 MB answers 413 before it is read, and so do more than 8 images, an
-        image with more pixels than a phone photo, or images that take too long to read.
-
-        With receipt collection off, this is our OCR's read, and nothing is kept. With it on,
-        every model in RECEIPT_MODELS reads the photo while our OCR does, and the member gets
-        the first read with lines in the order RECEIPT_MODELS names (see `collect.py`). When none
-        has lines, it answers 422 `unreadable_photo`, asking for a clearer photo. The images
-        and every read of them are kept either way, and `capture_id` names them."""
+        """Read up to eight photos or screenshots of one receipt (16 MB total).
+        Excess size or pixel count returns 413. Without collection, OCR errors pass through.
+        With collection, wait for all readers and return the first usable read in configured
+        order, or 422 unreadable_photo. Only a queued capture has a capture_id."""
+        deadline = anyio.current_time() + collect.READ_SECONDS
         images = [await file.read() for file in data.file]
-        if not collector:
-            text = await read_photo(images)
-            receipt = parse_text(text, PHOTO_PARSERS)
-            return await match_receipt(db_session, household_id, receipt, receipt.store)
-        check_photo(images)
-        received_at = datetime.now(UTC)
-        ours = OcrRead("", None, None)
-        models: ModelReads | None = None
-
-        async def read_ours() -> None:
-            nonlocal ours
-            try:
-                text = await read_photo(images)
-            except ClientException as error:
-                ours = OcrRead("", None, error.detail)
-                return
-            try:
-                ours = OcrRead(text, parse_text(text, PHOTO_PARSERS), None)
-            except ClientException as error:
-                ours = OcrRead(text, None, error.detail)
-
-        async def read_theirs() -> None:
-            nonlocal models
-            models = await collector.read(images)
-
-        async with anyio.create_task_group() as tasks:
-            tasks.start_soon(read_ours)
-            tasks.start_soon(read_theirs)
-        chosen = answer(
-            collector.order,
-            [read for read in (models.reads if models else []) if fits(read.receipt)],
-            ours,
-        )
-        capture_id = collector.keep(
-            household_id, received_at, images, ours, models, chosen[0] if chosen else None
-        )
-        if chosen is None:
-            raise ClientException("unreadable_photo", status_code=422)
-        receipt = chosen[1]
+        checked = check_photo(images)
+        capture_id = None
+        if collector:
+            result = await collector.collect(
+                household_id, checked, lambda: ocr_read(images), deadline=deadline
+            )
+            if result.receipt is None:
+                raise ClientException("unreadable_photo", status_code=422)
+            receipt = result.receipt
+            capture_id = result.capture_id
+        else:
+            receipt = parse_text(await read_photo(images), PHOTO_PARSERS)
         matched = await match_receipt(db_session, household_id, receipt, receipt.store)
         matched.capture_id = capture_id
         return matched
@@ -333,18 +314,13 @@ class ReceiptsController(Controller):
         )
 
 
-def fits(receipt: StoreReceipt | None) -> bool:
-    """A model's read is no answer with more distinct lines than a receipt has, like our own."""
-    return receipt is not None and len({line.text for line in receipt.lines}) <= MAX_LINES
-
-
 def parse_text(text: str, parsers: Parsers) -> StoreReceipt:
     """The receipt as the first of `parsers` that knows the store reads it."""
     try:
         parsed = parse_receipt(text, parsers)
     except NotAReceipt as error:
         raise ClientException("unsupported_receipt", status_code=422) from error
-    if len({line.text for line in parsed.lines if line.text is not None}) > MAX_LINES:
+    if not fits_search_budget(parsed):
         raise ClientException("receipt_too_large", status_code=413)
     return parsed
 

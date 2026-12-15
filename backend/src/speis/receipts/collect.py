@@ -1,22 +1,15 @@
-"""Receipt photos read by the models beside our OCR, and kept to train on.
+"""Read a receipt concurrently, choose in configured order, and queue its training capture.
 
-With collection on, the photo route has every model in RECEIPT_MODELS read the photo while our
-OCR reads it (`Collector.read`), waits for all of them, and answers with the first that read
-it, in the order RECEIPT_MODELS names them, our OCR last unless named (`answer`). A model gets
-MODEL_SECONDS. Then `Collector.keep` queues the capture, and in the background the images and
-`record.json` (a `Capture`) go to the R2 bucket under `receipts/<household id>/<capture id>/`. `record.json`
-goes last, so a folder without it is a capture that stopped halfway. When the member adds the
-receipt, the app sends how they left each line, and `review.json` (a `Review`) goes next to it.
+Only prepared images and the corresponding OCR projection reach the bounded writers.
+Images go first and record.json last, so a failed upload leaves no completion marker.
+"""
 
-The images are as the phone sent them, payment data and all, unless REDACT_RECEIPTS is on. Then
-the paper below the total is blanked in each image before any model sees it, OCR's text is cut
-there too, and a photo whose total cannot be found goes to no model and is not kept."""
-
+import asyncio
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
-from time import perf_counter
+from functools import partial
 from typing import Annotated, Any, Literal, Protocol
 from uuid import UUID, uuid4
 
@@ -25,15 +18,13 @@ import anyio
 import anyio.to_process
 import httpx
 import msgspec
-from litestar import Litestar
 from msgspec import Meta, Struct
 
 from speis.config import Settings
-from speis.receipts.gemini import read_with_gemini
-from speis.receipts.haiku import MODEL as HAIKU_MODEL
-from speis.receipts.haiku import read_with_haiku
-from speis.receipts.lines import NotAReceipt
-from speis.receipts.photo import OCR_LIMITER
+from speis.receipts import gemini, haiku
+from speis.receipts.lines import NotAReceipt, fits_search_budget
+from speis.receipts.model_read import ModelAnswer
+from speis.receipts.photo import OCR_LIMITER, Photo
 from speis.receipts.r2 import R2Bucket
 from speis.receipts.redact import redacted_photo, redacted_text
 from speis.receipts.stores import PHOTO_PARSERS, StoreReceipt, parse_receipt
@@ -51,8 +42,9 @@ MODEL_SECONDS = 80
 # Redacting an image reads it with OCR twice, on the worker that photo uploads use. One image of
 # collection at a time waits for that worker, so a user's photo waits behind one at most.
 REDACTING = anyio.CapacityLimiter(1)
-# Waiting for the worker counts.
-REDACT_SECONDS = 180
+# Leave time for matching under the proxy's 100 s limit.
+READ_SECONDS = 95
+MAX_REVIEW_ROWS = 200
 
 
 class OcrRead(Struct, frozen=True):
@@ -76,7 +68,7 @@ class ModelRead(Struct, frozen=True):
 
 
 class Capture(Struct, frozen=True):
-    """`record.json`: one photo upload and every read of it. The images are `1.jpg` … next to it.
+    """`record.json`: one photo upload and every read of it. Images are numbered from 1.
     With `redacted`, the images and `ocr.text` end at the total, and every read was of them.
     `answered_by` is the model ID, or `ocr`, whose read the member got, or None when no read
     had lines and the member was asked for a clearer photo."""
@@ -94,18 +86,14 @@ class Capture(Struct, frozen=True):
 OCR = "ocr"
 
 
-class ModelReads(Struct, frozen=True):
-    """The images as the models got them, and each model's read of them."""
-
-    images: list[bytes]
-    reads: list[ModelRead]
+class Collected(Struct, frozen=True):
+    receipt: StoreReceipt | None
+    capture_id: UUID | None
 
 
-type Reader = Callable[[list[bytes]], Awaitable[tuple[StoreReceipt, dict[str, Any]]]]
-"""A model's read of the images: the receipt and the usage its API reported."""
-
-type Redactor = Callable[[list[bytes]], Awaitable[list[bytes] | None]]
-"""The images with everything below the total blanked, or None when that cannot be done."""
+type Reader = Callable[[list[Photo]], Awaitable[ModelAnswer]]
+type Redactor = Callable[[list[Photo]], Awaitable[list[Photo] | None]]
+type Ocr = Callable[[], Awaitable[OcrRead]]
 
 
 class Bucket(Protocol):
@@ -139,8 +127,7 @@ class ReviewedLine(Struct, frozen=True):
 
 
 class ReviewIn(Struct, frozen=True):
-    # As many as a receipt has lines (MAX_LINES in routes.py).
-    lines: Annotated[list[ReviewedLine], Meta(max_length=200)]
+    lines: Annotated[list[ReviewedLine], Meta(max_length=MAX_REVIEW_ROWS)]
 
 
 class Review(Struct, frozen=True):
@@ -154,7 +141,7 @@ class Review(Struct, frozen=True):
 
 class Write(Struct, frozen=True):
     capture: Capture
-    images: list[bytes]
+    images: list[Photo]
 
 
 def answer(
@@ -164,7 +151,7 @@ def answer(
     None when none has."""
     receipts = {read.model: read.receipt for read in reads} | {OCR: ocr.receipt}
     for name in order:
-        if (receipt := receipts.get(name)) and receipt.lines:
+        if (receipt := receipts.get(name)) and receipt.lines and fits_search_budget(receipt):
             return name, receipt
     return None
 
@@ -186,8 +173,7 @@ def _safe_ocr(ocr: OcrRead) -> OcrRead | None:
 
 class Collector:
     """`readers` are the models by model ID. `order` is the answer order of model IDs and OCR,
-    by default the readers as given, then OCR. `redact` is on with REDACT_RECEIPTS. Run
-    `lifespan` with the app."""
+    by default the readers as given, then OCR. `redact` is on with REDACT_RECEIPTS."""
 
     def __init__(
         self,
@@ -202,60 +188,58 @@ class Collector:
         self.order = order if order is not None else [*readers, OCR]
         self._send, self._receive = anyio.create_memory_object_stream[Write](WAITING)
 
-    async def read(self, images: list[bytes]) -> ModelReads | None:
-        """Every model's read of the images, all at once. With REDACT_RECEIPTS they read the
-        images redacted, and None when that cannot be done: then no model reads them."""
-        if self._redact:
-            try:
-                redacted = await self._redact(images)
-            except Exception:
-                logger.exception("Redacting a receipt photo failed")
-                redacted = None
-            if redacted is None:
-                logger.info("No model reads a receipt photo: no total to redact below")
-                return None
-            images = redacted
-        reads: dict[str, ModelRead] = {}
-
-        async def read(name: str) -> None:
-            reads[name] = await _read(name, self._readers[name], images)
-
-        async with anyio.create_task_group() as tasks:
-            for name in self._readers:
-                tasks.start_soon(read, name)
-        return ModelReads(images, [reads[name] for name in self._readers])
-
-    def keep(
+    async def collect(
         self,
         household_id: UUID,
-        received_at: datetime,
-        images: list[bytes],
-        ocr: OcrRead,
-        models: ModelReads | None,
-        answered_by: str | None,
-    ) -> UUID | None:
-        """Queues the capture to be written and returns at once, with its ID. None when it is
-        not kept: it was to be redacted and could not be, or too many wait."""
-        if self._redact:
-            safe = _safe_ocr(ocr)
-            if models is None or safe is None:
-                return None
-            # A review echoes the selected lines. Never invite one for removed text.
-            if answered_by == OCR and safe.receipt != ocr.receipt:
-                return None
-            ocr = safe
-        if models is not None:
-            images = models.images
+        images: list[Photo],
+        ocr: Ocr,
+        *,
+        deadline: float | None = None,
+    ) -> Collected:
+        """Wait for all readers, including lower-priority ones, within one time budget."""
+        received = datetime.now(UTC)
+        if deadline is None:
+            deadline = anyio.current_time() + READ_SECONDS
+        async with asyncio.TaskGroup() as tasks:
+            local = tasks.create_task(_ocr(ocr, deadline))
+            prepared = images
+            if self._redact:
+                try:
+                    with anyio.fail_after(deadline - anyio.current_time()):
+                        prepared = await self._redact(images)
+                except Exception:
+                    logger.exception("Redacting a receipt photo failed")
+                    prepared = None
+            models = []
+            if prepared is not None:
+                models = [
+                    tasks.create_task(_read(name, reader, prepared, deadline))
+                    for name, reader in self._readers.items()
+                ]
+
+        ours = local.result()
+        reads = [task.result() for task in models]
+        chosen = answer(self.order, reads, ours)
+        winner, receipt = chosen or (None, None)
+        if prepared is None or (receipt and len(receipt.lines) > MAX_REVIEW_ROWS):
+            return Collected(receipt, None)
+        safe = _safe_ocr(ours) if self._redact else ours
+        # A review echoes the selected lines. Never invite one for removed text.
+        if safe is None or (winner == OCR and safe.receipt != receipt):
+            return Collected(receipt, None)
         capture = Capture(
             id=uuid4(),
-            received_at=received_at,
+            received_at=received,
             household_id=household_id,
-            images=len(images),
+            images=len(prepared),
             redacted=self._redact is not None,
-            answered_by=answered_by,
-            ocr=ocr,
-            models=models.reads if models else [],
+            answered_by=winner,
+            ocr=safe,
+            models=reads,
         )
+        return Collected(receipt, self._keep(capture, prepared))
+
+    def _keep(self, capture: Capture, images: list[Photo]) -> UUID | None:
         try:
             self._send.send_nowait(Write(capture, images))
         except anyio.WouldBlock:
@@ -276,7 +260,9 @@ class Collector:
         """Raises when the bucket fails."""
         folder = _folder(write.capture.household_id, write.capture.id)
         for number, image in enumerate(write.images, start=1):
-            await self._bucket.put(f"{folder}/{number}.jpg", image, "image/jpeg")
+            await self._bucket.put(
+                f"{folder}/{number}.{image.suffix}", image.content, image.media_type
+            )
         record = msgspec.json.format(msgspec.json.encode(write.capture), indent=2)
         await self._bucket.put(f"{folder}/record.json", record, "application/json")
 
@@ -292,68 +278,67 @@ class Collector:
             for _ in range(AT_ONCE):
                 tasks.start_soon(consume)
 
-    def lifespan(self) -> Callable[[Litestar], AbstractAsyncContextManager[None]]:
-        """Captures still waiting to be written when the app stops are lost."""
 
-        @asynccontextmanager
-        async def run_with_app(_: Litestar) -> AsyncIterator[None]:
-            async with anyio.create_task_group() as tasks:
-                tasks.start_soon(self.run)
-                yield
-                tasks.cancel_scope.cancel()
-
-        return run_with_app
-
-
-async def _read(name: str, reader: Reader, images: list[bytes]) -> ModelRead:
-    start = perf_counter()
+async def _ocr(ocr: Ocr, deadline: float) -> OcrRead:
     try:
-        with anyio.fail_after(MODEL_SECONDS):
-            receipt, billed = await reader(images)
+        with anyio.fail_after(deadline - anyio.current_time()):
+            return await ocr()
+    except TimeoutError:
+        return OcrRead("", None, "receipt_too_large")
+
+
+async def _read(name: str, reader: Reader, images: list[Photo], deadline: float) -> ModelRead:
+    start = anyio.current_time()
+    try:
+        with anyio.fail_after(min(MODEL_SECONDS, deadline - start)):
+            result = await reader(images)
     except Exception as error:
         logger.warning("%s could not read a receipt photo: %r", name, error)
-        return ModelRead(name, perf_counter() - start, error=repr(error))
-    return ModelRead(name, perf_counter() - start, receipt=receipt, billed=billed)
+        return ModelRead(name, anyio.current_time() - start, error=repr(error))
+    return ModelRead(name, anyio.current_time() - start, result.receipt, billed=result.billed)
 
 
-async def redact_in_worker(images: list[bytes]) -> list[bytes] | None:
+async def redact_in_worker(images: list[Photo]) -> list[Photo] | None:
     """Each image redacted by `redacted_photo` in the OCR worker, up to the first with a total.
     The images after it show only what came after the total, so they are left out. None when no
     image has a total, or when OCR still reads text below a cut."""
-    kept: list[bytes] = []
-    for content in images:
-        with anyio.fail_after(REDACT_SECONDS):
-            async with REDACTING:
-                image = await anyio.to_process.run_sync(
-                    redacted_photo, content, cancellable=True, limiter=OCR_LIMITER
-                )
+    kept: list[Photo] = []
+    for photo in images:
+        async with REDACTING:
+            image = await anyio.to_process.run_sync(
+                redacted_photo, photo.content, cancellable=True, limiter=OCR_LIMITER
+            )
         if image.left_below:
             logger.warning("Redaction left text below the total: %d boxes", len(image.left_below))
             return None
-        kept.append(image.image)
+        kept.append(Photo(image.image, "image/jpeg", "jpg"))
         if image.cut:
             return kept
     return None
 
 
-GEMINI_MODEL = "gemini-4-hydrogen"
-# The timeout of the HTTP client that Gemini and the bucket share. MODEL_SECONDS ends a read first.
-GEMINI_SECONDS = 180
-# Gemini answers 503 when it is overloaded and 429 at its rate limit, each for a while.
-GEMINI_WAITS = (10, 30)
+@asynccontextmanager
+async def collector_for(
+    settings: Settings, override: Collector | None = None
+) -> AsyncIterator[Collector | None]:
+    """Own the clients and writers for one app lifespan. Stop writers before closing clients."""
+    async with AsyncExitStack() as stack:
+        collector = override
+        if collector is None and settings.collect_on:
+            collector = await _configured(settings, stack)
+        if collector is None:
+            yield None
+            return
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(collector.run)
+            yield collector
+            tasks.cancel_scope.cancel()
 
 
-def collector_for(settings: Settings) -> Collector | None:
-    """The collector the settings ask for, or None when collection is off."""
-    if not settings.collect_on:
-        return None
+async def _configured(settings: Settings, stack: AsyncExitStack) -> Collector:
     assert settings.r2_endpoint and settings.r2_bucket
     assert settings.r2_access_key_id and settings.r2_secret_access_key
-    for model in settings.models_without_key:
-        logger.warning(
-            "RECEIPT_MODELS names %s, but its API key is not set: it reads nothing", model
-        )
-    http = httpx.AsyncClient(timeout=GEMINI_SECONDS)
+    http = await stack.enter_async_context(httpx.AsyncClient(timeout=180))
     bucket = R2Bucket(
         http,
         settings.r2_endpoint,
@@ -361,34 +346,30 @@ def collector_for(settings: Settings) -> Collector | None:
         settings.r2_access_key_id,
         settings.r2_secret_access_key,
     )
+
+    def claude(key: str) -> Reader:
+        client = anthropic.AsyncAnthropic(api_key=key)
+        stack.push_async_callback(client.close)
+        return partial(haiku.read_with_haiku, client)
+
+    providers: dict[str, tuple[str, str | None, Callable[[str], Reader]]] = {
+        "gemini": (
+            gemini.MODEL,
+            settings.gemini_api_key,
+            lambda key: partial(gemini.read_photo, http, key),
+        ),
+        "haiku": (haiku.MODEL, settings.anthropic_api_key, claude),
+    }
     readers: dict[str, Reader] = {}
-    if settings.gemini_api_key and "gemini" in settings.models:
-        readers[GEMINI_MODEL] = gemini_reader(http, settings.gemini_api_key)
-    if settings.anthropic_api_key and "haiku" in settings.models:
-        claude = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
-
-        async def haiku(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
-            read = await read_with_haiku(claude, images)
-            return read.receipt, read.billed
-
-        readers[HAIKU_MODEL] = haiku
-    ids = {"gemini": GEMINI_MODEL, "haiku": HAIKU_MODEL, "ocr": OCR}
-    order = [ids[name] for name in settings.answer_order]
+    order = []
+    for name in settings.receipt_readers:
+        if name == OCR:
+            order.append(OCR)
+            continue
+        model, key, build = providers[name]
+        if key is None:
+            logger.warning("RECEIPT_MODELS names %s, but its API key is not set", name)
+            continue
+        readers[model] = build(key)
+        order.append(model)
     return Collector(bucket, readers, redact_in_worker if settings.redact_receipts else None, order)
-
-
-def gemini_reader(http: httpx.AsyncClient, api_key: str) -> Reader:
-    async def read(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
-        for wait in (*GEMINI_WAITS, None):
-            try:
-                answer = await read_with_gemini(http, api_key, GEMINI_MODEL, images)
-            except httpx.HTTPStatusError as error:
-                status = error.response.status_code
-                if wait is None or (status != 429 and status < 500):
-                    raise
-                await anyio.sleep(wait)
-                continue
-            return answer.receipt, answer.billed
-        raise AssertionError("unreachable")
-
-    return read

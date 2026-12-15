@@ -2,8 +2,9 @@
 parsers give, plus what the call cost in tokens."""
 
 import base64
-from typing import Any, Literal
+from typing import Literal
 
+import anyio
 import httpx
 import msgspec
 from msgspec import Struct
@@ -15,12 +16,15 @@ from speis.receipts.model_read import (
     PROMPT,
     SCHEMA,
     Answer,
+    ModelAnswer,
     Pdf,
     Sent,
     answered_receipt,
 )
-from speis.receipts.stores import StoreReceipt
+from speis.receipts.photo import Photo
 
+MODEL = "gemini-4-hydrogen"
+WAITS = (10, 30)
 API = "https://generativelanguage.googleapis.com/v1beta/models"
 type ThinkingLevel = Literal["minimal", "low", "medium", "high"]
 type MediaResolution = Literal["low", "medium", "high"]
@@ -35,12 +39,10 @@ class Usage(Struct, frozen=True):
     thinking_tokens: int
 
 
-class GeminiRead(Struct, frozen=True):
+class GeminiRead(ModelAnswer, frozen=True):
     """`billed` is Gemini's `usageMetadata` as it sent it."""
 
-    receipt: StoreReceipt
     usage: Usage
-    billed: dict[str, Any]
 
 
 def request_body(
@@ -57,7 +59,12 @@ def request_body(
     else:
         parts = [
             *(
-                {"inlineData": {"mimeType": "image/jpeg", "data": base64.b64encode(image).decode()}}
+                {
+                    "inlineData": {
+                        "mimeType": image.media_type,
+                        "data": base64.b64encode(image.content).decode(),
+                    }
+                }
                 for image in receipt
             ),
             {"text": f"{IMAGES}\n{PROMPT}"},
@@ -91,6 +98,21 @@ async def read_with_gemini(
     return parse_response(response.json())
 
 
+def retryable(status: int) -> bool:
+    return status == 429 or 500 <= status < 600
+
+
+async def read_photo(client: httpx.AsyncClient, api_key: str, images: list[Photo]) -> GeminiRead:
+    for wait in WAITS:
+        try:
+            return await read_with_gemini(client, api_key, MODEL, images)
+        except httpx.HTTPStatusError as error:
+            if not retryable(error.response.status_code):
+                raise
+        await anyio.sleep(wait)
+    return await read_with_gemini(client, api_key, MODEL, images)
+
+
 def parse_response(payload: dict) -> GeminiRead:
     text = "".join(
         part.get("text", "")
@@ -109,4 +131,4 @@ def parse_response(payload: dict) -> GeminiRead:
         output_tokens=meta.get("candidatesTokenCount", 0),
         thinking_tokens=meta.get("thoughtsTokenCount", 0),
     )
-    return GeminiRead(answered_receipt(answer), usage, meta)
+    return GeminiRead(answered_receipt(answer), meta, usage)

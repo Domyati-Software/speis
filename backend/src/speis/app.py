@@ -1,7 +1,10 @@
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig, SQLAlchemyPlugin
 from litestar import Litestar, Router, get
+from litestar.datastructures import State
 from litestar.di import NamedDependency, Provide
 from litestar.openapi import OpenAPIConfig
 from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
@@ -97,8 +100,16 @@ def create_app(
         sender = push or WebPush(settings.vapid_private_key, settings.public_url)
     sessions = alchemy.create_session_maker()
     reminders = [send_reminders_every_quarter_hour(sessions, sender)] if sender else []
-    collector = collector or collector_for(settings)
-    collecting = [collector.lifespan()] if collector else []
+
+    @asynccontextmanager
+    async def collecting(app: Litestar) -> AsyncIterator[None]:
+        async with collector_for(settings, collector) as active:
+            app.state.collector = active
+            yield
+
+    def provide_collector(state: State) -> Collector | None:
+        return state.collector
+
     public_handlers = [
         health,
         AuthController,
@@ -147,13 +158,13 @@ def create_app(
             refresh_session_cookie,
             log_access,
         ],
-        lifespan=[forget_old_receipts_hourly(alchemy), *reminders, *collecting],
+        lifespan=[forget_old_receipts_hourly(alchemy), *reminders, collecting],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
         dependencies={
             "settings": Provide(lambda: settings, sync_to_thread=False),
             "db_session": Provide(committing_session(alchemy)),
             "push": Provide(lambda: sender, sync_to_thread=False),
-            "collector": Provide(lambda: collector, sync_to_thread=False),
+            "collector": Provide(provide_collector, sync_to_thread=False),
             "sessions": Provide(lambda: sessions, sync_to_thread=False),
         },
         openapi_config=OpenAPIConfig(title="Speis", version="0.1.0", path="/api/schema"),

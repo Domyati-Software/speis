@@ -6,30 +6,35 @@ import json
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from functools import partial
+from io import BytesIO
 from typing import Any
+from unittest.mock import Mock
 from uuid import uuid4
 
 import anyio
+import anyio.lowlevel
 import httpx
 import pytest
 import respx
 from litestar.testing import AsyncTestClient
 from msgspec import structs
+from PIL import Image
 
 from speis.app import create_app
 from speis.config import Settings
-from speis.receipts import collect, photo, routes
+from speis.receipts import collect, gemini, haiku, photo, routes
 from speis.receipts.collect import (
     Collector,
     OcrRead,
     Reader,
     answer,
-    gemini_reader,
     redact_in_worker,
 )
 from speis.receipts.gemini import API
 from speis.receipts.lines import ReceiptLine
+from speis.receipts.model_read import ModelAnswer
+from speis.receipts.photo import Photo
 from speis.receipts.redact import redacted_text
 from speis.receipts.stores import StoreReceipt
 from tests.conftest import PUBLIC_URL, FakeGoogle, sign_in
@@ -59,11 +64,11 @@ class FakeBucket:
                 await anyio.sleep(0.01)
 
 
-async def reads_milk(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
-    return MODEL_READ, {"input_tokens": 1500, "output_tokens": 300}
+async def reads_milk(images: list[Photo]) -> ModelAnswer:
+    return ModelAnswer(MODEL_READ, {"input_tokens": 1500, "output_tokens": 300})
 
 
-async def fails(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
+async def fails(images: list[Photo]) -> ModelAnswer:
     raise RuntimeError("overloaded")
 
 
@@ -97,6 +102,10 @@ async def anna(
         yield home
 
 
+def jpeg(content: bytes) -> Photo:
+    return Photo(content, "image/jpeg", "jpg")
+
+
 def ocr_reads(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
     """Our OCR reads `text` from any upload, without the seconds the real OCR takes."""
 
@@ -104,7 +113,7 @@ def ocr_reads(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
         return text
 
     monkeypatch.setattr(routes, "read_photo", read_photo)
-    monkeypatch.setattr(routes, "check_photo", lambda images: None)
+    monkeypatch.setattr(routes, "check_photo", lambda images: list(map(jpeg, images)))
 
 
 async def test_the_member_gets_the_first_model_that_reads_the_photo(
@@ -167,8 +176,8 @@ async def test_our_read_answers_when_no_model_does_and_else_a_clearer_photo_is_a
     status: int,
     answered_by: str | None,
 ) -> None:
-    async def no_lines(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
-        return StoreReceipt([], store="other"), {}
+    async def no_lines(images: list[Photo]) -> ModelAnswer:
+        return ModelAnswer(StoreReceipt([], store="other"), {})
 
     ocr_reads(monkeypatch, text)
     collector = Collector(bucket, {"model-a": fails, "model-b": no_lines})
@@ -193,16 +202,16 @@ async def test_the_models_read_while_our_ocr_does(
     model_started = threading.Event()
     ocr_saw_it: list[bool] = []
 
-    async def model(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
+    async def model(images: list[Photo]) -> ModelAnswer:
         model_started.set()
-        return MODEL_READ, {}
+        return ModelAnswer(MODEL_READ, {})
 
     async def read_photo(images: list[bytes]) -> str:
         ocr_saw_it.append(await anyio.to_thread.run_sync(model_started.wait, 5))
         return REWE_TEXT
 
     monkeypatch.setattr(routes, "read_photo", read_photo)
-    monkeypatch.setattr(routes, "check_photo", lambda images: None)
+    monkeypatch.setattr(routes, "check_photo", lambda images: list(map(jpeg, images)))
     async with member(settings, fake_google, Collector(bucket, {"model": model}), "cleo") as home:
         response = await home.read_receipt_photo(b"photo")
 
@@ -216,9 +225,9 @@ async def test_a_model_that_takes_too_long_is_recorded_as_timed_out(
     bucket: FakeBucket,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    async def slow(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
+    async def slow(images: list[Photo]) -> ModelAnswer:
         await anyio.sleep(30)
-        return MODEL_READ, {}
+        return ModelAnswer(MODEL_READ, {})
 
     monkeypatch.setattr(collect, "MODEL_SECONDS", 0.2)
     ocr_reads(monkeypatch, REWE_TEXT)
@@ -238,9 +247,9 @@ async def test_a_file_that_is_no_image_goes_to_no_model(
 ) -> None:
     asked: list[str] = []
 
-    async def model(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
+    async def model(images: list[Photo]) -> ModelAnswer:
         asked.append("model")
-        return MODEL_READ, {}
+        return ModelAnswer(MODEL_READ, {})
 
     async with member(settings, fake_google, Collector(bucket, {"model": model}), "emil") as home:
         response = await home.read_receipt_photo(b"no image")
@@ -269,8 +278,13 @@ def test_the_answer_is_the_first_read_with_lines_in_the_order() -> None:
     assert answer(order, [failed], OcrRead("text", None, "unsupported_receipt")) is None
 
 
-def keep(collector: Collector, ocr: OcrRead, models: collect.ModelReads | None) -> Any:
-    return collector.keep(uuid4(), datetime.now(UTC), [b"photo"], ocr, models, None)
+async def submit(
+    collector: Collector, ocr: OcrRead, content: bytes = b"photo"
+) -> collect.Collected:
+    async def local() -> OcrRead:
+        return ocr
+
+    return await collector.collect(uuid4(), [jpeg(content)], local)
 
 
 async def written(collector: Collector, bucket: FakeBucket) -> dict[str, Any]:
@@ -305,15 +319,15 @@ async def test_captures_beyond_the_waiting_limit_are_not_kept() -> None:
         async with anyio.create_task_group() as tasks:
             tasks.start_soon(collector.run)
             for _ in range(collect.AT_ONCE):
-                assert keep(collector, ocr, None)
+                assert (await submit(collector, ocr)).capture_id
             await full.wait()
             for _ in range(collect.WAITING):
-                assert keep(collector, ocr, None)
-                await anyio.sleep(0)
-            assert keep(collector, ocr, None) is None
+                assert (await submit(collector, ocr)).capture_id
+                await anyio.lowlevel.checkpoint()
+            assert (await submit(collector, ocr)).capture_id is None
             release.set()
             await bucket.record()
-            assert keep(collector, ocr, None)
+            assert (await submit(collector, ocr)).capture_id
             tasks.cancel_scope.cancel()
 
 
@@ -340,8 +354,8 @@ async def test_a_bucket_failure_loses_one_capture_not_the_collector() -> None:
     bucket = Flaky()
     collector = Collector(bucket, {})
     ocr = OcrRead("text", None, "unsupported_receipt")
-    collector.keep(uuid4(), datetime.now(UTC), [b"lost"], ocr, None, None)
-    collector.keep(uuid4(), datetime.now(UTC), [b"kept"], ocr, None, None)
+    await submit(collector, ocr, b"lost")
+    await submit(collector, ocr, b"kept")
 
     with anyio.fail_after(5):
         async with anyio.create_task_group() as tasks:
@@ -363,8 +377,8 @@ def gemini_answer(lines: list[dict[str, Any]]) -> dict[str, Any]:
 async def test_gemini_is_asked_again_while_it_is_overloaded(
     respx_mock: respx.Router, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(collect, "GEMINI_WAITS", (0, 0))
-    route = respx_mock.post(f"{API}/{collect.GEMINI_MODEL}:generateContent")
+    monkeypatch.setattr(gemini, "WAITS", (0, 0))
+    route = respx_mock.post(f"{API}/{gemini.MODEL}:generateContent")
     milk = {"name": "H-MILCH", "units": 1, "unit_price_cents": 109}
     route.side_effect = [
         httpx.Response(503),
@@ -372,7 +386,13 @@ async def test_gemini_is_asked_again_while_it_is_overloaded(
         httpx.Response(200, json=gemini_answer([milk])),
     ]
     async with httpx.AsyncClient() as http:
-        receipt, billed = await gemini_reader(http, "key")([b"photo"])
+        bucket = FakeBucket()
+        collector = Collector(bucket, {"gemini": partial(gemini.read_photo, http, "key")})
+        result = await submit(collector, OcrRead("", None, None))
+        record = await written(collector, bucket)
+    receipt = result.receipt
+    assert receipt is not None
+    billed = record["models"][0]["billed"]
 
     assert receipt.lines == [ReceiptLine("H-MILCH", "H-MILCH", 1, 109)]
     assert billed == {"promptTokenCount": 1300, "candidatesTokenCount": 90}
@@ -381,22 +401,22 @@ async def test_gemini_is_asked_again_while_it_is_overloaded(
 async def test_gemini_gives_up_after_three_overloaded_answers(
     respx_mock: respx.Router, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(collect, "GEMINI_WAITS", (0, 0))
-    route = respx_mock.post(f"{API}/{collect.GEMINI_MODEL}:generateContent")
+    monkeypatch.setattr(gemini, "WAITS", (0, 0))
+    route = respx_mock.post(f"{API}/{gemini.MODEL}:generateContent")
     route.respond(503)
 
     async with httpx.AsyncClient() as http:
-        with pytest.raises(httpx.HTTPStatusError):
-            await gemini_reader(http, "key")([b"photo"])
+        collector = Collector(FakeBucket(), {"gemini": partial(gemini.read_photo, http, "key")})
+        result = await submit(collector, OcrRead("", None, None))
+        assert result.receipt is None
     assert route.call_count == 3
 
 
 async def test_a_capture_of_no_models_keeps_the_photo_and_our_read() -> None:
     bucket = FakeBucket()
     collector = Collector(bucket, {})
-    models = await collector.read([b"photo"])
 
-    keep(collector, OcrRead("text", None, "unsupported_receipt"), models)
+    await submit(collector, OcrRead("text", None, "unsupported_receipt"))
     record = await written(collector, bucket)
 
     assert record["models"] == []
@@ -410,12 +430,12 @@ PAID_TEXT = (
 
 
 def redacting(bucket: FakeBucket, redacts: bool, seen: list[list[bytes]]) -> Collector:
-    async def redact(images: list[bytes]) -> list[bytes] | None:
-        return [b"blanked " + image for image in images] if redacts else None
+    async def redact(images: list[Photo]) -> list[Photo] | None:
+        return [jpeg(b"blanked " + image.content) for image in images] if redacts else None
 
-    async def reads(images: list[bytes]) -> tuple[StoreReceipt, dict[str, Any]]:
-        seen.append(images)
-        return MODEL_READ, {}
+    async def reads(images: list[Photo]) -> ModelAnswer:
+        seen.append([i.content for i in images])
+        return ModelAnswer(MODEL_READ, {})
 
     readers: dict[str, Reader] = {"model-a": reads}
     return Collector(bucket, readers, redact)
@@ -428,8 +448,7 @@ async def test_a_redacted_photo_is_read_and_kept_cut_at_its_total() -> None:
     receipt = routes.parse_text(PAID_TEXT, routes.PHOTO_PARSERS)
     assert receipt.lines[0].name == "KUNDE ANNA MUSTER"
 
-    models = await collector.read([b"photo"])
-    keep(collector, OcrRead(PAID_TEXT, receipt, None), models)
+    await submit(collector, OcrRead(PAID_TEXT, receipt, None))
     record = await written(collector, bucket)
 
     assert seen == [[b"blanked photo"]]
@@ -452,9 +471,7 @@ async def test_a_photo_that_cannot_be_redacted_is_not_kept(text: str, redacts: b
     seen: list[list[bytes]] = []
     collector = redacting(bucket, redacts, seen)
 
-    models = await collector.read([b"photo"])
-
-    assert keep(collector, OcrRead(text, None, "unsupported_receipt"), models) is None
+    assert (await submit(collector, OcrRead(text, None, "unsupported_receipt"))).capture_id is None
     assert seen == ([[b"blanked photo"]] if redacts else [])
 
 
@@ -463,8 +480,8 @@ async def test_removed_ocr_rows_cannot_be_echoed_in_a_review(
 ) -> None:
     ocr_reads(monkeypatch, PAID_TEXT)
 
-    async def redact(images: list[bytes]) -> list[bytes]:
-        return [b"blanked"]
+    async def redact(images: list[Photo]) -> list[Photo]:
+        return [jpeg(b"blanked")]
 
     async with member(settings, fake_google, Collector(bucket, {}, redact), "otto") as home:
         response = await home.read_receipt_photo(b"photo")
@@ -490,16 +507,16 @@ async def test_images_are_redacted_up_to_the_one_with_the_total() -> None:
     )
     after = receipt_photo(["Terminal 99887766", "Vielen Dank"])
 
-    redacted = await redact_in_worker([items, total, after])
+    redacted = await redact_in_worker(routes.check_photo([items, total, after]))
 
     assert redacted is not None
     assert len(redacted) == 2
-    text = await anyio.to_process.run_sync(photo.photo_text, redacted)
+    text = await anyio.to_process.run_sync(photo.photo_text, [i.content for i in redacted])
     assert "Butter" in text
     assert "6,97" in text
     assert "4111222233334444" not in text
     assert "ABCDEF99" not in text
-    assert await redact_in_worker([items]) is None
+    assert await redact_in_worker(routes.check_photo([items])) is None
 
 
 def reviewed_line(**changes: Any) -> dict[str, Any]:
@@ -562,20 +579,138 @@ async def test_without_collection_a_photo_has_no_capture_and_takes_no_review(
     assert review.status_code == 404
 
 
-def test_the_collector_reads_with_the_models_that_have_a_key_in_the_order_named(
-    settings: Settings,
-) -> None:
-    with_keys = structs.replace(
+def configured(settings: Settings, **changes: Any) -> Settings:
+    return structs.replace(
         settings,
         r2_endpoint="https://account.r2.cloudflarestorage.com",
         r2_bucket="receipts",
         r2_access_key_id="id",
         r2_secret_access_key="secret",
-        receipt_models="haiku,ocr,gemini",
-        anthropic_api_key="a",
+        receipt_readers=("haiku", "ocr", "gemini"),
+        **changes,
     )
 
-    collector = collect.collector_for(with_keys)
 
-    assert collector is not None
-    assert collector.order == [collect.HAIKU_MODEL, "ocr"]
+@pytest.mark.parametrize(
+    ("keys", "order"),
+    [
+        ({}, ["ocr"]),
+        ({"anthropic_api_key": "a"}, [haiku.MODEL, "ocr"]),
+        ({"gemini_api_key": "g"}, ["ocr", gemini.MODEL]),
+        ({"anthropic_api_key": "a", "gemini_api_key": "g"}, [haiku.MODEL, "ocr", gemini.MODEL]),
+    ],
+)
+async def test_collector_skips_missing_keys(
+    settings: Settings, keys: dict, order: list[str]
+) -> None:
+    async with collect.collector_for(configured(settings, **keys)) as collector:
+        assert collector is not None
+        assert collector.order == order
+
+
+async def test_png_goes_to_both_providers_and_storage_and_clients_close(
+    settings: Settings, respx_mock: respx.Router, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Anthropic uses a separate transport, intercept its call at the SDK boundary.
+    buffer = BytesIO()
+    Image.new("RGB", (4, 4)).save(buffer, "PNG")
+    content = buffer.getvalue()
+    google = respx_mock.post(f"{API}/{gemini.MODEL}:generateContent").respond(
+        json=gemini_answer([])
+    )
+    uploaded_record = anyio.Event()
+
+    def upload(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/record.json"):
+            uploaded_record.set()
+        return httpx.Response(200)
+
+    puts = respx_mock.put().mock(side_effect=upload)
+    http = httpx.AsyncClient()
+    anthropic = collect.anthropic.AsyncAnthropic(api_key="a")
+    stream = Mock(side_effect=haiku.Refused)
+    monkeypatch.setattr(anthropic.messages, "stream", stream)
+    monkeypatch.setattr(collect.anthropic, "AsyncAnthropic", lambda **kwargs: anthropic)
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: http)
+
+    async def local() -> OcrRead:
+        return OcrRead("", None, None)
+
+    with anyio.fail_after(5):
+        async with collect.collector_for(
+            configured(settings, anthropic_api_key="a", gemini_api_key="g")
+        ) as collector:
+            assert collector
+            await collector.collect(uuid4(), routes.check_photo([content]), local)
+            await uploaded_record.wait()
+    assert http.is_closed
+    assert anthropic.is_closed()
+    assert (
+        json.loads(google.calls.last.request.content)["contents"][0]["parts"][0]["inlineData"][
+            "mimeType"
+        ]
+        == "image/png"
+    )
+    block = stream.call_args.kwargs["messages"][0]["content"][0]
+    assert block["source"]["media_type"] == "image/png"
+    uploaded = puts.calls[0].request
+    assert uploaded.url.path.endswith("/1.png")
+    assert uploaded.headers["content-type"] == "image/png"
+    assert uploaded.content == content
+
+
+@pytest.mark.parametrize("stall", ["redaction", "model", "ocr"])
+async def test_request_deadline_preserves_completed_reads(
+    stall: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(collect, "READ_SECONDS", 0.15)
+    seen = []
+
+    async def redact(images: list[Photo]) -> list[Photo]:
+        await anyio.sleep(0.02)
+        if stall == "redaction":
+            await anyio.sleep_forever()
+        return [jpeg(b"safe")]
+
+    async def model(images: list[Photo]) -> ModelAnswer:
+        seen.extend(images)
+        if stall == "model":
+            await anyio.sleep_forever()
+        return ModelAnswer(MODEL_READ, {})
+
+    async def local() -> OcrRead:
+        if stall == "ocr":
+            await anyio.sleep_forever()
+        return OcrRead(REWE_TEXT, routes.parse_text(REWE_TEXT, routes.PHOTO_PARSERS), None)
+
+    bucket = FakeBucket()
+    collector = Collector(bucket, {"model": model}, redact)
+    with anyio.fail_after(3):
+        result = await collector.collect(uuid4(), [jpeg(b"one"), jpeg(b"two")], local)
+    assert result.receipt
+    assert result.receipt.lines[0].units == (2 if stall == "ocr" else 1)
+    assert seen == ([] if stall == "redaction" else [jpeg(b"safe")])
+    if stall == "model":
+        assert "TimeoutError" in (await written(collector, bucket))["models"][0]["error"]
+    else:
+        assert result.capture_id is None
+
+
+async def test_search_and_review_limits_are_independent() -> None:
+    keys = [ReceiptLine(str(i), str(i), 1) for i in range(201)]
+    counter = ReceiptLine(None, "BELEG WURST/SCHINKEN", 1)
+
+    async def too_many_keys(images: list[Photo]) -> ModelAnswer:
+        return ModelAnswer(StoreReceipt(keys, store="other"), {})
+
+    async def long_receipt(images: list[Photo]) -> ModelAnswer:
+        return ModelAnswer(StoreReceipt([*keys[:200], counter], store="edeka"), {})
+
+    collector = Collector(FakeBucket(), {"too_many": too_many_keys, "long": long_receipt})
+    result = await submit(collector, OcrRead("", MODEL_READ, None))
+    assert result.receipt and result.receipt.store == "edeka"
+    assert result.capture_id is None
+    unkeyed = StoreReceipt([counter] * 201, store="edeka")
+    result = await submit(Collector(FakeBucket(), {}), OcrRead("", unkeyed, None))
+    assert result.receipt == unkeyed
+    assert result.capture_id is None

@@ -7,6 +7,7 @@ import respx
 
 from speis.receipts.gemini import API, read_with_gemini
 from speis.receipts.lines import ReceiptLine
+from speis.receipts.photo import Photo
 
 
 def answer(body: dict) -> dict:
@@ -48,7 +49,9 @@ async def test_gemini_reads_a_receipt_with_its_cost(respx_mock: respx.Router) ->
         )
     )
     async with httpx.AsyncClient() as client:
-        read = await read_with_gemini(client, "key", "gemini-x", [b"jpeg"])
+        read = await read_with_gemini(
+            client, "key", "gemini-x", [Photo(b"jpeg", "image/jpeg", "jpg")]
+        )
 
     assert route.calls.last.request.headers["x-goog-api-key"] == "key"
     assert read.receipt.store == "aldi"
@@ -65,7 +68,9 @@ async def test_a_store_speis_does_not_know_is_other(respx_mock: respx.Router) ->
         json=answer({"store": "netto", "lines": []})
     )
     async with httpx.AsyncClient() as client:
-        read = await read_with_gemini(client, "key", "gemini-x", [b"jpeg"])
+        read = await read_with_gemini(
+            client, "key", "gemini-x", [Photo(b"jpeg", "image/jpeg", "jpg")]
+        )
     assert read.receipt.store == "other"
 
 

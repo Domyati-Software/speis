@@ -5,10 +5,9 @@ from typing import Any
 
 import anthropic
 import msgspec
-from msgspec import Struct
 
-from speis.receipts.model_read import IMAGES, PROMPT, SCHEMA, Answer, answered_receipt
-from speis.receipts.stores import StoreReceipt
+from speis.receipts.model_read import IMAGES, PROMPT, SCHEMA, Answer, ModelAnswer, answered_receipt
+from speis.receipts.photo import Photo
 
 MODEL = "claude-haiku-5-5"
 SYSTEM = "You read supermarket receipts and answer only with the requested JSON."
@@ -16,29 +15,26 @@ SYSTEM = "You read supermarket receipts and answer only with the requested JSON.
 MAX_TOKENS = 32_000
 
 
-class HaikuRead(Struct, frozen=True):
-    """`billed` is the `usage` of Claude's answer as it sent it."""
-
-    receipt: StoreReceipt
-    billed: dict[str, Any]
-
-
 class Refused(Exception):
     """Claude stopped without a complete answer: a refusal or the token limit."""
 
 
-async def read_with_haiku(client: anthropic.AsyncAnthropic, images: list[bytes]) -> HaikuRead:
-    content: list[Any] = [
+def image_blocks(images: list[Photo]) -> list[Any]:
+    return [
         {
             "type": "image",
             "source": {
                 "type": "base64",
-                "media_type": "image/jpeg",
-                "data": base64.standard_b64encode(image).decode(),
+                "media_type": image.media_type,
+                "data": base64.standard_b64encode(image.content).decode(),
             },
         }
         for image in images
     ]
+
+
+async def read_with_haiku(client: anthropic.AsyncAnthropic, images: list[Photo]) -> ModelAnswer:
+    content = image_blocks(images)
     content.append({"type": "text", "text": f"{IMAGES}\n{PROMPT}"})
     async with client.messages.stream(
         model=MODEL,
@@ -52,4 +48,4 @@ async def read_with_haiku(client: anthropic.AsyncAnthropic, images: list[bytes])
         raise Refused(message.stop_reason)
     text = next(block.text for block in message.content if block.type == "text")
     answer = msgspec.json.decode(text, type=Answer)
-    return HaikuRead(answered_receipt(answer), message.usage.model_dump(mode="json"))
+    return ModelAnswer(answered_receipt(answer), message.usage.model_dump(mode="json"))

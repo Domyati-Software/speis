@@ -8,6 +8,9 @@ from msgspec.structs import replace
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
 from speis.stock.commands import RECEIPT_TEXT_LENGTH
 
+MAX_SEARCH_KEYS = 200
+
+
 _SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT")
 # An amount as every store prints it: `-1,29`.
 AMOUNT = r"-?\d+,\d\d"
@@ -53,6 +56,11 @@ class ParsedReceipt(Struct, frozen=True):
 
     lines: list[ReceiptLine]
     missing: ItemsMissing | AmountMissing | None = None
+
+
+def fits_search_budget(receipt: ParsedReceipt) -> bool:
+    """Matching searches once per distinct linkable text. Counter rows need no search."""
+    return len({line.text for line in receipt.lines if line.text is not None}) <= MAX_SEARCH_KEYS
 
 
 def receipt_text(text: str) -> str:

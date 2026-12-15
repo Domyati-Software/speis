@@ -19,10 +19,10 @@ import httpx
 import msgspec
 
 from loadtest.payloads import text_to_pdf
-from speis.receipts.gemini import GeminiRead, read_with_gemini
+from speis.receipts.gemini import GeminiRead, read_with_gemini, retryable
 from speis.receipts.lines import ReceiptLine, receipt_text
 from speis.receipts.model_read import Pdf, Sent
-from speis.receipts.photo import photo_text
+from speis.receipts.photo import Photo, photo_text
 
 SIMILAR = 0.75
 CORPUS = Path(__file__).resolve().parents[1] / "tests" / "receipts" / "corpus"
@@ -91,7 +91,7 @@ async def patient_read(
             )
         except httpx.HTTPStatusError as error:
             status = error.response.status_code
-            if status != 429 and status < 500:
+            if not retryable(status):
                 raise
             print(f"  {status}, waiting {wait} s", flush=True)
             await asyncio.sleep(wait)
@@ -132,7 +132,7 @@ async def main() -> None:
     async with httpx.AsyncClient(timeout=120) as client:
         for receipt in receipts:
             pictures = [] if options.pdf else images(receipt)
-            sent: Sent = receipt_pdf(receipt) if options.pdf else pictures
+            sent: Sent = receipt_pdf(receipt) if options.pdf else list(map(Photo.checked, pictures))
             if options.from_ocr:
                 start = perf_counter()
                 sent = await asyncio.to_thread(photo_text, pictures)

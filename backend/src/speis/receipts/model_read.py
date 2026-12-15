@@ -9,6 +9,7 @@ from speis.foods.till import billa_product_name
 from speis.receipts.aldi import article_key
 from speis.receipts.edeka import counter_category
 from speis.receipts.lines import ReceiptLine, merged, receipt_text, units
+from speis.receipts.photo import Photo
 from speis.receipts.stores import OTHER, PHOTO_PARSERS, StoreReceipt
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS
 from speis.stock.commands import RECEIPT_TEXT_LENGTH
@@ -51,6 +52,11 @@ SCHEMA: dict[str, Any] = {
 }
 
 
+class ModelAnswer(Struct, frozen=True):
+    receipt: StoreReceipt
+    billed: dict[str, Any]
+
+
 class AnswerLine(Struct):
     name: str
     units: int
@@ -66,7 +72,7 @@ class Pdf(Struct, frozen=True):
     content: bytes
 
 
-type Sent = list[bytes] | str | Pdf
+type Sent = list[Photo] | str | Pdf
 """Images, the text our OCR read from them, or a PDF."""
 
 

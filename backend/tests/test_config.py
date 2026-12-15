@@ -119,7 +119,7 @@ def test_receipt_collection_is_off_without_a_bucket() -> None:
     settings = load_settings(VALID_ENV)
 
     assert not settings.collect_on
-    assert settings.models == ()
+    assert settings.receipt_readers == ("ocr",)
     assert not settings.redact_receipts
 
 
@@ -135,32 +135,23 @@ def test_receipt_collection_runs_the_named_models() -> None:
     settings = load_settings(env)
 
     assert settings.collect_on
-    assert settings.models == ("gemini", "haiku")
-    assert settings.answer_order == ("gemini", "haiku", "ocr")
+    assert settings.receipt_readers == ("gemini", "haiku", "ocr")
 
 
 @pytest.mark.parametrize(
-    ("models", "keys", "order"),
+    ("models", "order"),
     [
-        (
-            "haiku,gemini",
-            {"GEMINI_API_KEY": "g", "ANTHROPIC_API_KEY": "a"},
-            ("haiku", "gemini", "ocr"),
-        ),
-        ("ocr,gemini", {"GEMINI_API_KEY": "g"}, ("ocr", "gemini")),
-        ("gemini,haiku", {"ANTHROPIC_API_KEY": "a"}, ("haiku", "ocr")),
-        ("gemini,haiku", {}, ("ocr",)),
-        ("gemini,gemini,ocr,ocr", {"GEMINI_API_KEY": "g"}, ("gemini", "ocr")),
+        ("haiku,gemini", ("haiku", "gemini", "ocr")),
+        ("ocr,gemini", ("ocr", "gemini")),
+        ("gemini,gemini,ocr,ocr", ("gemini", "ocr")),
+        ("", ("ocr",)),
     ],
-    ids=["haiku first", "ocr first", "no gemini key", "no keys", "named twice"],
 )
-def test_receipt_models_set_the_answer_order_of_those_with_a_key(
-    models: str, keys: dict[str, str], order: tuple[str, ...]
+def test_receipt_readers_keep_the_first_position_of_each_name(
+    models: str, order: tuple[str, ...]
 ) -> None:
-    settings = load_settings({**VALID_ENV, **R2, "RECEIPT_MODELS": models, **keys})
-
-    assert settings.answer_order == order
-    assert settings.models == tuple(name for name in order if name != "ocr")
+    settings = load_settings({**VALID_ENV, **R2, "RECEIPT_MODELS": models})
+    assert settings.receipt_readers == order
 
 
 @pytest.mark.parametrize("missing", sorted(R2))
@@ -174,6 +165,7 @@ def test_the_bucket_needs_all_four_settings(missing: str) -> None:
 @pytest.mark.parametrize(
     ("env", "message"),
     [
+        ({"RECEIPT_MODELS": "ocr"}, "needs the R2 bucket"),
         ({"RECEIPT_MODELS": "gemini", "GEMINI_API_KEY": "g"}, "needs the R2 bucket"),
         ({**R2, "RECEIPT_MODELS": "gpt"}, "RECEIPT_MODELS"),
         ({"REDACT_RECEIPTS": "true"}, "REDACT_RECEIPTS needs the R2 bucket"),

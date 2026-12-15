@@ -52,6 +52,19 @@ class TooLarge(Exception):
     """The image has more pixels than a phone photo."""
 
 
+class Photo(Struct, frozen=True):
+    content: bytes
+    media_type: str
+    suffix: str
+
+    @classmethod
+    def checked(cls, content: bytes) -> "Photo":
+        with opened(content) as image:
+            fmt = image.format or "bin"
+            mime = Image.MIME.get(fmt, "application/octet-stream")
+            return cls(content, mime, "jpg" if fmt == "JPEG" else fmt.lower())
+
+
 class Word(Struct, frozen=True):
     """A box of text that OCR found: its middle, size, and how far its top edge falls per
     pixel to the right, 0 on a level photo."""
