@@ -553,6 +553,10 @@ async def test_brand_identity_barcode_suggests_brand_and_category(
         ("20012472", "salami"),  # en:pork-salami, was pork
         ("4251099601791", "baby_jar"),  # Alete Abendbrei 190g jar, was baby_porridge
         ("4056631002414", "bottled_formula"),  # Aptamil Pre 4x200ml trinkfertig
+        ("4056631003411", "bottled_formula"),  # Aptamil ha pre 2x90ml, through the tags' name words
+        ("8445290478153", "bottled_formula"),  # BEBA Pre Anfangsmilch 200ml, untagged, by name
+        ("4002971244502", "protein_pudding"),  # Ehrmann High Protein Grieß Pudding, untagged
+        ("4056489216162", "protein_pudding"),  # Lidl High Protein Pudding, was pudding by brand
         ("4000540020175", "frying_oil"),  # Biskin Reines Pflanzenöl
         ("7640161878952", "olive_oil"),  # Holle olive oil despite the baby brand
     ],

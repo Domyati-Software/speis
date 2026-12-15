@@ -125,6 +125,7 @@ async def test_first_suggestion_on_labelled_receipt_names(
         ("HIPP QUETSCHIE", "fruit_pouch"),
         ("APTAMIL PRE", "infant_formula"),
         ("APTAMIL TRINKFERTIG", "bottled_formula"),
+        ("APTAMIL PRE 4X200ML", "bottled_formula"),
         ("BEBIVITA FOLGEMILCH", "infant_formula"),
     ],
 )

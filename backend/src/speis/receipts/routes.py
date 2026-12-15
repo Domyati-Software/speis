@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from functools import cache
 from typing import Annotated
 from uuid import UUID
 
@@ -19,9 +20,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
-from speis.barcodes.rules import SUGGESTIONS
+from speis.barcodes.rules import SUGGESTIONS, OffFood, specific_by_name_word
 from speis.db.models import ReceiptAlias, WaitingReceipt
-from speis.foods.catalog import built_in_food_id
+from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
 from speis.foods.till import COUNTER_FOODS
@@ -329,6 +330,11 @@ def _counter_match(store: str, name: str) -> Suggested | Unknown:
     return Unknown(product=None)
 
 
+@cache
+def _catalog_foods() -> tuple[OffFood, ...]:
+    return tuple(OffFood(f.id, f.off_categories, f.off_name_words) for f in load_catalog().foods)
+
+
 async def match_receipt(
     db: AsyncSession, household_id: UUID, parsed: ParsedReceipt, store: str
 ) -> Receipt:
@@ -363,8 +369,11 @@ async def match_receipt(
                 suggested_variant=hints.suggested_variant,
             )
             continue
+        preferred = hints.preferred and specific_by_name_word(
+            hints.preferred, name, _catalog_foods()
+        )
         ids = await search_foods(
-            db, household_id, name, SUGGESTIONS, preferred=hints.preferred, excluded=hints.excluded
+            db, household_id, name, SUGGESTIONS, preferred=preferred, excluded=hints.excluded
         )
         if ids:
             matches[text] = Suggested(food_ids=ids, product=None)
