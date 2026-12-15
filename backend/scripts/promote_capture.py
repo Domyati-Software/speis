@@ -29,7 +29,6 @@ import msgspec
 
 from scripts.add_receipt import expected
 from scripts.captures import (
-    CHAINS,
     STAGES,
     AwsCli,
     Bucket,
@@ -49,6 +48,7 @@ from scripts.captures import (
     write_ledger,
     write_private,
 )
+from scripts.chains import CHAINS
 from scripts.extended_receipt import sha256
 from speis.foods.catalog import load_catalog
 from speis.receipts.collect import Capture, Review

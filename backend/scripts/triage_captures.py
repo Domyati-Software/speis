@@ -67,12 +67,12 @@ from scripts.captures import (
     buckets,
     capture_key,
     captures_root,
-    chain_of,
     eval_root,
     read_ledger,
     reference,
     write_private,
 )
+from scripts.chains import chain_of
 from scripts.extended_receipt import Expected, check_receipt, checked_draft, expected_rows
 from scripts.extended_receipt import labels as checked_labels
 from scripts.receipt_benchmark import score
