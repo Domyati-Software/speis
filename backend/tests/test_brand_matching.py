@@ -226,6 +226,28 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Hohes C Plus Eisen 1l", "multivitamin_juice"),
         ("Hohes C Multivitamin", "multivitamin_juice"),
         ("Rewe Beste Wahl Urväter Schnitten 500g", "bread"),
+        # Doughnuts, tartlets and seasoning mixes have foods of their own.
+        ("Mini Donuts", "donuts"),
+        ("Schoko Donuts", "donuts"),
+        # A doughnut's name or shape on another product leaves that product.
+        ("Mini Pizzadonut Flammkuchen", "flammkuchen"),
+        ("Donut chocolat cake", "cake"),
+        ("Donut Ringe", "peanut_puffs"),
+        ("Donuts Erdnuss Original", "peanut_puffs"),
+        # A food named before `Geschmack` that is no flavour food stays the product.
+        ("Gouda Geschmack", "gouda"),
+        ("Heinz Tomato Ketchup Gewürzgurken Geschmack", "ketchup"),
+        ("Croissant", "croissants"),
+        ("Apfel-Streuseltörtchen", "cake"),
+        ("Universal Würzmischung", "seasoning_mix"),
+        ("Asia Würzer", "seasoning_mix"),
+        ("Kräutersalz", "herb_salt"),
+        ("Choclait Chips Original", "chocolate"),
+        ("Nimm2 Lachgummi Joghurt", "gummy_bears"),
+        ("nimm2 Lach Gummi Happies", "gummy_bears"),
+        ("nimm2 Bonbons", "hard_candy"),
+        ("Bautz'ner Gewürzgurken", "pickles"),
+        ("Bautz'ner Senf mittelscharf", "mustard"),
     ],
 )
 def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
@@ -398,6 +420,20 @@ def test_kaufland_till_prefixes() -> None:
         ("spar", "SANDWICHBROT", "toast"),
         ("flink", "Hochland Sandw. Scheiben Gouda 150g", "gouda"),
         ("other", "K1. SANDW. DINKEL", "toast"),
+        # A Netto receipt, and the neighbours each fix must leave alone.
+        ("netto", "BO-PINKY DONUT 62G", "donuts"),
+        ("netto", "BO-DONUT VM 55G", "donuts"),
+        ("netto", "KINDERBUENO 6+2 172GDY", "chocolate"),
+        ("netto", "YES TOERT. CARAMEL 3X32G", "cake"),
+        ("netto", "MILKA TENDER MILCH 37G", "cake"),
+        ("netto", "CHOCLAITCHIPS SORT. 115G", "chocolate"),
+        ("netto", "OST.TOMATEN-WUERZ.DS 60G", "seasoning_mix"),
+        ("netto", "GOUDA WUERZ.", "gouda"),
+        ("netto", "MAIS DS 300G", "corn_can"),
+        ("netto", "NIMM2 LG SORT. AB 225G D", "gummy_bears"),
+        ("netto", "KATJES WUNDERLAND 200G", "gummy_bears"),
+        ("netto", "BAUTZ.SPREET.GURKEN 360G", "pickles"),
+        ("netto", "SALATGURKE", "cucumber"),
     ],
 )
 def test_till_terms_preserve_the_product(store: str, name: str, food: str) -> None:
@@ -462,3 +498,22 @@ async def test_typed_search_understands_branded_product_titles(make_user: MakeUs
         )
         assert response.status_code == 200
         assert response.json()[0]["key"] == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "flavour"),
+    [
+        ("Tasty Donut Flavour Kaugummi", "donuts"),
+        ("Gelato Crunchy Donut", "donuts"),
+        ("Kessel Chips Sweet-Chili-Geschmack", "chili"),
+        ("Getränkesirup Orangen-Geschmack", "oranges"),
+    ],
+)
+def test_a_flavour_is_not_the_product(name: str, flavour: str) -> None:
+    match = receipt_match(name)
+    assert match is None or match.preferred != built_in_food_id(flavour)
+
+
+def test_an_ice_cream_with_doughnut_pieces_scans_as_ice_cream() -> None:
+    match = barcode_match("Gelato Crunchy Donut", "Gelato Crunchy Donut", "Bruno Gelato")
+    assert match == ProductMatch(built_in_food_id("ice_cream"))
