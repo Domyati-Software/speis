@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 import msgspec
 import pytest
 
-from scripts.captures import Entry, chain_of, write_ledger
+from scripts.captures import CHAINS, Entry, chain_of, write_ledger
 from scripts.forget_capture import tell_apart
 from scripts.triage_captures import (
     Finding,
@@ -30,7 +30,7 @@ from speis.config import Settings
 from speis.foods.catalog import built_in_food_id
 from speis.receipts.collect import Capture, ModelRead, Outcome, Review, ReviewedLine, ocr_read
 from speis.receipts.lines import ReceiptLine
-from speis.receipts.stores import StoreReceipt
+from speis.receipts.stores import STORE_NAMES, StoreReceipt
 from tests.test_receipt_matching import CORPUS
 
 HOUSEHOLD = UUID("00000000-0000-0000-0000-00000000beef")
@@ -615,3 +615,22 @@ def test_a_chosen_capture_without_its_record_is_not_checked(tmp_path: Path) -> N
     never_here = f"{HOUSEHOLD}/{uuid4()}"
 
     assert not_read(tmp_path, {read, lost, never_here}) == {lost, never_here}
+
+
+async def test_a_chain_the_model_names_beats_the_parser_that_reads_it(
+    tmp_path: Path, settings: Settings
+) -> None:
+    """REWE's parser reads a Penny receipt whose header OCR lost, but the model names Penny."""
+    lines = rows("rewe-ebon")
+    headerless = "\n".join(text("rewe-ebon").splitlines()[3:])
+    penny = capture(tmp_path, headerless, [model(lines, "penny")])
+
+    result = await triage(tmp_path, settings.database_url)
+
+    assert [(f.capture, f.store, f.kind) for f in result.findings] == [
+        (penny, "penny", "new_chain")
+    ]
+
+
+def test_every_store_the_models_name_is_a_chain_triage_knows() -> None:
+    assert set(STORE_NAMES) <= set(CHAINS)

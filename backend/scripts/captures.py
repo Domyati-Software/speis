@@ -243,9 +243,10 @@ def pulled_pages(
 
 # The name of each major German and Austrian grocery or drugstore chain, as OCR reads it in the
 # header. A chain that no photo parser reads gets a parser of its own (add-store), a local shop
-# only improves the generic parser. The models cannot say which: they name only the stores Speis
-# reads. Names come before generic words, and spar and mpreis must start the line, so `Spar-Preis`
-# or `1 m Preis` among the items never names a chain.
+# only improves the generic parser. Its keys include every store in STORE_NAMES, which the models
+# name, so a chain reads the same whether the header or a model named it. Names come before generic
+# words, and spar and mpreis must start the line, so `Spar-Preis` or `1 m Preis` among the items
+# never names a chain.
 CHAINS: dict[str, re.Pattern[str]] = {
     slug: re.compile(pattern, re.I)
     for slug, pattern in {

@@ -83,7 +83,7 @@ from speis.receipts.collect import Capture, ModelRead, OcrRead, Review, Reviewed
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
 from speis.receipts.photo import photo_text
 from speis.receipts.routes import match_receipt
-from speis.receipts.stores import OTHER, PHOTO_PARSERS, STORE_NAMES, StoreReceipt
+from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, StoreReceipt
 from tests.database import local_database
 
 # Matching as a new household sees it: no saved links.
@@ -137,14 +137,14 @@ def read_key(capture: Capture, today: OcrRead) -> Hashable | None:
 
 
 def store_of(today: OcrRead, model: ModelRead | None) -> str:
-    """The chain the text names, else the store today's parser reads, as without a header, else
-    the store the model read, else `other`. The name comes first: REWE's parser reads a Penny
-    receipt too."""
+    """The chain the text names, else the store the model named, else the store today's parser
+    reads, else `other`. A named store comes before a parser's: REWE's parser reads a Penny
+    receipt too, and the models name every store in STORE_NAMES."""
     if chain := chain_of(today.text):
         return chain
-    if today.receipt and today.receipt.store != OTHER:
-        return today.receipt.store
-    return model.receipt.store if model and model.receipt else OTHER
+    if model and model.receipt and model.receipt.store != OTHER:
+        return model.receipt.store
+    return today.receipt.store if today.receipt else OTHER
 
 
 def read_finding(capture: Capture, today: OcrRead, store: str) -> tuple[Kind, str] | None:
@@ -152,7 +152,7 @@ def read_finding(capture: Capture, today: OcrRead, store: str) -> tuple[Kind, st
     reads is wrong even without a model read: the OCR text named it."""
     model = reference(capture)
     if store not in PHOTO_PARSERS:
-        kind = "photo_parser_missing" if store in STORE_NAMES else "new_chain"
+        kind = "photo_parser_missing" if store in PARSERS else "new_chain"
         if model and model.receipt:
             return kind, f"{model.model} read {len(model.receipt.lines)} rows"
         read = len(today.receipt.lines) if today.receipt else 0
@@ -213,7 +213,7 @@ def truth_finding(today: OcrRead, truth: Truth) -> tuple[Kind, str] | None:
     tests compare them: every row's text, name and units, in order, and `missing`."""
     rows = [(row.text, row.name, row.units) for row in truth.rows.rows]
     if truth.store not in PHOTO_PARSERS:
-        kind = "photo_parser_missing" if truth.store in STORE_NAMES else "new_chain"
+        kind = "photo_parser_missing" if truth.store in PARSERS else "new_chain"
         return kind, f"its receipt has {len(rows)} rows"
     kind: Kind = "generic_miss" if truth.store == OTHER else "rows_missed"
     if today.receipt is None:
