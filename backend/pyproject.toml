@@ -43,6 +43,8 @@ select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
 
 [tool.pyright]
 include = ["src", "tests", "migrations", "scripts", "loadtest"]
+# Each OCR engine there runs in its own virtual environment with its own libraries.
+exclude = ["scripts/ocr_compare/engines", "**/__pycache__", "**/.*"]
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
