@@ -2275,6 +2275,7 @@ Salakis	multi_food
 Salate	multi_food		
 Salatkönig	multi_food		
 Sales & Service Aktuell	multi_food		
+Saliter	multi_food		
 Salitos	multi_food		
 Saltletts	multi_food		
 Salzbrenner	multi_food		
@@ -3724,7 +3725,6 @@ Roncadin	single_food	frozen_pizza
 Rosenmehl	single_food	flour	
 Saguaro	single_food	water	
 Saldoro	single_food	salt	
-Saliter	single_food	milk	
 Samt	single_food	jam	
 Samyang	single_food	instant_noodles	
 San Miguel	single_food	beer	
