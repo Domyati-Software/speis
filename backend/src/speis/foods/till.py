@@ -23,12 +23,14 @@ COUNTER_FOODS = {
 }
 
 # A store whose till prints another store's labels: Nahkauf is a REWE franchise and sells REWE's
-# goods under REWE's till names.
-_TILLS = {"nahkauf": "rewe"}
+# goods under REWE's till names, and HOFER is Aldi Süd in Austria, whose till keys its lines by
+# Aldi's article numbers.
+_TILLS = {"nahkauf": "rewe", "hofer": "aldi"}
 
 
 def till_of(store: str) -> str:
-    """The store whose till labels `store` prints: `rewe` for Nahkauf, else the store itself."""
+    """The store whose till labels `store` prints: `rewe` for Nahkauf, `aldi` for HOFER, else
+    the store itself."""
     return _TILLS.get(store, store)
 
 
@@ -132,14 +134,17 @@ _TILL_PHRASES = {
 
 
 def expand_till_name(name: str, store: str) -> str:
-    """Apply store-specific readings before the common grocery abbreviations."""
-    if store == "billa":
+    """Apply store-specific readings before the common grocery abbreviations: those of the till
+    `store` prints, then the store's own, as HOFER prints Aldi's names but sells Austria's bread."""
+    till = till_of(store)
+    if till == "billa":
         name = billa_product_name(name)
-    products = _STORE_PRODUCTS.get(store)
+    products = _STORE_PRODUCTS.get(till)
     if products and (product := products.get(clean_words(name))):
         return product
-    for pattern, expansion in _STORE_EXPANSIONS.get(store, {}).items():
-        name = re.sub(pattern, expansion, name, flags=re.IGNORECASE)
+    for key in dict.fromkeys((till, store)):
+        for pattern, expansion in _STORE_EXPANSIONS.get(key, {}).items():
+            name = re.sub(pattern, expansion, name, flags=re.IGNORECASE)
     for pattern, expansion in _TILL_PHRASES.items():
         name = re.sub(rf"\b{pattern}\b", expansion, name, flags=re.IGNORECASE)
     return re.sub(r"\w+", lambda m: _TILL_WORDS.get(fold(m[0]), m[0]), name)

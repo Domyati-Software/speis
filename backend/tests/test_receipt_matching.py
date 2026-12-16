@@ -389,6 +389,18 @@ async def test_german_till_names_keep_their_food(db: AsyncSession) -> None:
     assert await first_suggestions(db, GERMAN_NAMES, "rewe") == GERMAN_NAMES
 
 
+@pytest.mark.parametrize(
+    ("store", "food"),
+    [("billa", "bread"), ("spar", "bread"), ("hofer", "bread"), ("aldi", "rolls")],
+)
+async def test_a_wecken_is_a_loaf_in_austria_even_on_aldis_till(
+    db: AsyncSession, store: str, food: str
+) -> None:
+    # HOFER prints Aldi's till names, but its Wecken is Austrian.
+    names: dict[str, str | None] = {"ZQX WECKEN": food}
+    assert await first_suggestions(db, names, store) == names
+
+
 async def test_a_branded_flavour_finds_no_dish_named_after_it(db: AsyncSession) -> None:
     # Strudel, Knödel and Krapfen name their filling. A branded flavour is not that dish.
     flavours: dict[str, str | None] = {"SMIRNOFF APFEL": None, "SMIRNOFF MARILLEN": None}
