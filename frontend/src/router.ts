@@ -39,7 +39,7 @@ export async function getRouter() {
         throttleTime: 100,
       }),
       maxAge: WEEK_MS,
-      buster: "2",
+      buster: "3",
       dehydrateOptions: {
         shouldDehydrateQuery: (query) =>
           query.state.status === "success" &&
