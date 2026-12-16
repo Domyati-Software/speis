@@ -244,6 +244,36 @@ _SHORT_COMPOUND_HEADS = frozenset(
     """)
 )
 
+# A cut such as "Schnitzel" or "Gulasch" stands for one animal's meat food. The animal a title
+# names ("Kalbs-Schnitzel", "Hirschgulasch") decides instead, and an animal without a food of its
+# own leaves the title without one.
+_ANIMAL_STEMS: dict[str, str | None] = {
+    stem: key
+    for key, stems in (
+        ("chicken_breast", "haehnchen huehnchen huehner huhn hendl chicken"),
+        ("turkey_breast", "puten pute truthahn turkey"),
+        ("pork", "schweine schweins schwein pork"),
+        ("beef", "rinder rinds rind kalbs kalb beef veal"),
+        (None, "wildschwein wild hirsch reh gams lamm hammel ente gaense gans kaninchen lamb duck"),
+    )
+    for stem in stems.split()
+}
+# Longest stem first, so "wildschwein" is game rather than pork.
+_ANIMAL_PREFIX = re.compile("|".join(sorted(_ANIMAL_STEMS, key=len, reverse=True)))
+_ANIMAL_FOODS = frozenset(built_in_food_id(key) for key in _ANIMAL_STEMS.values() if key)
+
+
+def _named_animal(tokens: tuple[str, ...], food: UUID) -> UUID | None:
+    """Replace an animal's meat food with the one animal the title names, if it names another."""
+    if food not in _ANIMAL_FOODS:
+        return food
+    keys = {_ANIMAL_STEMS[match[0]] for word in tokens if (match := _ANIMAL_PREFIX.match(word))}
+    named = {built_in_food_id(key) if key else None for key in keys}
+    if not named or food in named:
+        return food
+    return named.pop() if len(named) == 1 else None
+
+
 _SPICE_MODIFIERS = frozenset(
     words("""
         gemahlen gerebelt ganz granuliert getrocknet gewuerz gewuerzmischung
@@ -375,6 +405,8 @@ def _food_from_tokens(
 
     def acceptable(food: UUID | None) -> UUID | None:
         if food is None:
+            return None
+        if (food := _named_animal(tokens, food)) is None:
             return None
         if not allow_flavors and food in _FLAVORS:
             return None
