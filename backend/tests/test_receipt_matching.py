@@ -134,6 +134,10 @@ async def test_first_suggestion_on_labelled_receipt_names(
         ("BEBIVITA FOLGEMILCH", "infant_formula"),
         ("POWERADE MOUNTAIN BLAST 0,5", "sports_drink"),
         ("GATORADE ORANGE 0,5L", "sports_drink"),
+        ("HOFM.MARKKLÖSSC.", "marrow_dumplings"),
+        ("CASA ANTIPASTI", "mixed_antipasti"),
+        ("TEIGW.VOLLK.MUSCHEL", "pasta"),
+        ("MIESMUSCHELN", "mussels"),
     ],
 )
 async def test_receipt_names_suggest_the_newer_catalog_foods(
