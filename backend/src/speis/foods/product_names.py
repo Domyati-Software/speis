@@ -278,7 +278,9 @@ _ANIMAL_STEMS: dict[str, str | None] = {
         ("turkey_breast", "puten pute truthahn turkey"),
         ("pork", "schweine schweins schwein pork"),
         ("beef", "rinder rinds rind kalbs kalb beef veal"),
-        (None, "wildschwein wild hirsch reh gams lamm hammel ente gaense gans kaninchen lamb duck"),
+        ("lamb", "lamm hammel lamb"),
+        ("game", "wildschwein wild hirsch reh gams venison"),
+        (None, "ente gaense gans kaninchen duck"),
     )
     for stem in stems.split()
 }

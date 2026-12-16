@@ -339,6 +339,17 @@ AUSTRIAN_NAMES: dict[str, str | None] = {
     "ZQX SPINAT KNOEDEL": "dumplings",
     "ZQX KNOEDEL BROT": "bread",
     "ZQX MOHN-STOLLEN": "cake",
+    "ZQX REH-GULASCH": "game",
+    "ZQX REHRAGOUT GESCHNITTEN": "game",
+    "ZQX WILDSCHWEINSCHNITZEL": "game",
+    "ZQX LAMMKEULE": "lamb",
+    "ZQX OSTER-  LAMM 320G": "cake",
+    "ZQX HIRSCHWURST": "sausages",
+    "ZQX WILDLACHS": "salmon",
+    "ZQX HIRSCH GOLD BIER": "beer",
+    "ZQX REHRUECKEN": None,
+    "LAMB.1KGZQXMISCH.": None,
+    "ZQX CHILL & GAME KARTON": None,
 }
 
 

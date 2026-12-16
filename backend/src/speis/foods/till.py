@@ -116,6 +116,10 @@ _TILL_PHRASES = {
     # apart as a catalog alias, its filling word would let fuzzy search find the dish for a
     # branded flavour, `SMIRNOFF APFEL`. Only these fillings make a strudel a cake.
     r"(apfel|topfen|mohn|nuss|milchrahm)[- ]+strudel": r"\1strudel",
+    # `LAMB.1KGGEBAECKMISCH.` is Lambertz' biscuit assortment, not lamb.
+    r"lamb(?=\.)": "Lambertz",
+    # An Osterlamm is a cake baked in the shape of a lamb.
+    r"oster[- ]+lamm": "Osterlamm",
     r"(semmel|kartoffel|topfen|speck|grammel|germ|marillen)[- ]+(kn(?:ö|oe)del)": r"\1\2",
     # Any word before a closing Knödel names its filling, `ZQX SPINAT KNOEDEL 6 STK`. In
     # `ZQX KNOEDEL BROT` the Knödel names what the bread is for.
