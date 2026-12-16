@@ -520,11 +520,65 @@ def page_lines(
             cut_bottom and word.y + word.height / 2 >= height - EDGE
         )
 
-    rows = [line for line in lines(words) if not any(map(cut, line))]
+    rows = reseated([line for line in lines(words) if not any(map(cut, line))])
     transcript = [text(row) for row in rows]
     if image is not None:
         recover_total(image, rows, transcript)
     return transcript
+
+
+_AMOUNT_WORD = re.compile(r"-?\d+,\d\d\s*\*?[A-Z]{0,2}")
+_COUNT_WORD = re.compile(r"\d{1,2}")
+_COUNTED = re.compile(r"(\d+),(\d\d)\s*€?\s*[xX×]\s+(\d+)\s+(\d+),(\d\d)\b")  # noqa: RUF001
+
+
+def reseated(rows: list[list[Word]]) -> list[list[Word]]:
+    """The rows with the price column put back where a crease lifted it a whole row. A slipped
+    block starts at a line of only an amount and ends at the first line whose price column has
+    none: every price column of the block, with its counts, goes one line down. Arithmetic
+    must prove it: a count line in the block reads `price x count` and the count times the
+    price only after the move."""
+    for top, row in enumerate(rows):
+        if _name(row) or not _amount(row):
+            continue
+        bottom = next((i for i in range(top + 1, len(rows)) if not _amount(rows[i])), None)
+        if bottom is None or any(not _name(rows[i]) for i in range(top + 1, bottom + 1)):
+            continue
+        moved = [list(row) for row in rows]
+        for i in range(bottom, top, -1):
+            own = _column(rows[i]) if i == bottom else []
+            moved[i] = _name(rows[i]) + own + _column(rows[i - 1])
+        moved = moved[:top] + moved[top + 1 :]
+        block = range(top, bottom)
+        if any(_adds_up(moved[i]) for i in block) and not any(
+            _adds_up(rows[i]) for i in range(top, bottom + 1)
+        ):
+            return reseated(moved)
+    return rows
+
+
+def _column(row: list[Word]) -> list[Word]:
+    """The row's trailing amounts and counts: the price column."""
+    n = len(row)
+    while n and (_AMOUNT_WORD.fullmatch(row[n - 1].text) or _COUNT_WORD.fullmatch(row[n - 1].text)):
+        n -= 1
+    return row[n:]
+
+
+def _name(row: list[Word]) -> list[Word]:
+    return row[: len(row) - len(_column(row))]
+
+
+def _amount(row: list[Word]) -> bool:
+    return any(_AMOUNT_WORD.fullmatch(word.text) for word in _column(row))
+
+
+def _adds_up(row: list[Word]) -> bool:
+    """Whether a count line's amount is its count times its price."""
+    found = _COUNTED.search(text(row))
+    return found is not None and int(found[3]) * int(found[1] + found[2]) == int(
+        found[4] + found[5]
+    )
 
 
 def stitch(pages: list[list[str]]) -> list[str]:
