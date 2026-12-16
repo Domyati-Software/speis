@@ -497,7 +497,7 @@ def _food_from_tokens(
     # Schweinsbraten und Liptauer".
     if _JOINS.intersection(core):
         end = next(i for i, word in enumerate(core) if word in _JOINS)
-        before = {food for food in found[:end] if food in hits}
+        before = {food for food in found[:end] if food is not None and food in hits}
         if len(before) == 1:
             product = before.pop()
             # A roll with ham or cheese is a filled roll: "Semmerl mit Schinken".
@@ -506,9 +506,8 @@ def _food_from_tokens(
                 return acceptable(_FILLED_ROLL)
             return acceptable(product)
 
-    # A grape names what a rosé, sparkling wine or juice is made of: "Zweigelt Rosé",
-    # "Veltliner Sekt", "Traubensaft St. Laurent".
-    # A sparkling rosé is a sparkling wine: "Rosé Spumante".
+    # A grape names what a rosé, sparkling wine or juice is made of: "Blaufränkisch Rosé",
+    # "Veltliner Sekt", "Traubensaft St. Laurent". A sparkling rosé is a sparkling wine.
     styles = [style for style in _WINE_STYLES if style in hits]
     if styles and hits - set(styles) <= _WINES:
         return acceptable(styles[0])
