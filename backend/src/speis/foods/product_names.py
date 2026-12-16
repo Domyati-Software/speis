@@ -227,15 +227,16 @@ _QUALIFIERS = frozenset(
 # or as a shape: a doughnut names pizza bites, ice cream and peanut rings.
 _FLAVOR_KEYS = """
     apples apricots avocado bananas basil bell_pepper black_pepper blackberries blueberries
-    cherries chili chili_powder cinnamon cucumber curry_powder donuts garlic garlic_powder ginger
-    grapes honey honeydew_melon kiwi lemons limes mandarins mango mint nectarines onions oranges
-    oregano paprika_powder parsley peaches pears pineapple plums raspberries salt strawberries
-    tomatoes watermelon
+    cherries chili chili_powder cinnamon cucumber curry_powder donuts garlic garlic_powder
+    ginger grapes honey honeydew_melon horseradish kiwi lemons limes mandarins mango mint
+    nectarines onions oranges oregano paprika_powder parsley peaches pears pineapple plums
+    pumpkin_seeds raspberries red_currants salt strawberries tomatoes watermelon
 """
 _FLAVORS = frozenset(built_in_food_id(key) for key in _FLAVOR_KEYS.split())
 _MIXES = frozenset(built_in_food_id(key) for key in ("baking_mix", "sauce_mix", "seasoning_mix"))
 _MILK = built_in_food_id("milk")
 _SALT = built_in_food_id("salt")
+_FILLED_ROLL = built_in_food_id("filled_roll")
 _FLAVOR_MARKERS = frozenset(words("geschmack flavour flavor aroma"))
 _FLAVOR_JOINS = frozenset(words("und and mit with"))
 
@@ -491,12 +492,19 @@ def _food_from_tokens(
         end = next(i for i, word in enumerate(core) if word in ("mit", "with"))
         before = {food for food in found[:end] if food in hits}
         if len(before) == 1:
-            return acceptable(before.pop())
+            product = before.pop()
+            # A roll with ham or cheese is a filled roll: "Semmerl mit Schinken".
+            fillings = {food_cats[food] for food in found[end:] if food is not None}
+            if food_cats[product] == "bread" and fillings & {"cold_cuts", "cheese", "meat", "fish"}:
+                return acceptable(_FILLED_ROLL)
+            return acceptable(product)
 
     # A mix names what it makes or seasons: "Backmischung Striezel", "Gewürzzubereitung
-    # Apfelstrudel".
+    # Apfelstrudel". A soup names the dish the others fill: "Debreziner Würstelsuppe".
     if len(mixes := hits & _MIXES) == 1:
         return acceptable(mixes.pop())
+    if len(soups := {food for food in hits if food_cats[food] == "soups"}) == 1:
+        return acceptable(soups.pop())
 
     # Meat names what a sausage is made of: "Hendl-Frankfurter", "Karree-Speck".
     made_of = {food for food in hits if food_cats[food] == "cold_cuts"}
