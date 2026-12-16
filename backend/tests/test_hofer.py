@@ -80,9 +80,57 @@ def test_without_its_name_a_hofer_receipt_reads_as_aldi_whose_till_prints_it() -
         "ALDI SÜD\n665935 Schmand LF 24%  0,99 A\nSumme  0,99",
         "Andreas Hofer-Straße 44\nSPAR\nMAYONNAISE  0,20 A\nSUMME:  0,20",
         "HOFER KG\nRechnungsnummer 1\n200021 BIO-Kefir 500ml  1,29 A",
+        "SPAR\nHOFER STRASSE 21\n123456\nBUTTER  2,29 A\nMILCH  1,29 A\nSUMME:  3,58",
+        "123456 Brezel  0,49 A\n234567 Semmel  0,29 A\nHOFER KG\nHauptplatz 1",
     ],
-    ids=["aldi", "street-name", "invoice"],
+    ids=["aldi", "street-name", "invoice", "street-above-items", "name-under-items"],
 )
 def test_text_that_is_not_a_hofer_receipt(text: str) -> None:
     with pytest.raises(NotAReceipt):
         parse_hofer(text)
+
+
+def test_a_street_named_after_hofer_leaves_the_receipt_to_its_store() -> None:
+    text = "SPAR\nHOFER STRASSE 21\n123456\nBUTTER  2,29 A\nMILCH  1,29 A\nSUMME:  3,58"
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "spar"
+    assert [line.name for line in receipt.lines] == ["BUTTER", "MILCH"]
+
+
+def test_nothing_on_the_card_slip_is_an_item() -> None:
+    text = RECEIPT.replace("***Cardholder Receipt***\n", "***Cardholder Receipt***\n123123\n")
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.lines == ROWS
+    assert receipt.missing is None
+
+
+@pytest.mark.parametrize(
+    "deposit",
+    [
+        "80000999  Einweg  Pfand  0,25 C",
+        "80000999 Einweg Pfand 0,25 C",
+        "80000999 Einweg Pfand  0,25",
+    ],
+    ids=["wide-gaps", "single-gaps", "no-tax-letter"],
+)
+def test_the_deposit_under_a_drink_is_read_but_bought_by_no_one(deposit: str) -> None:
+    text = RECEIPT.replace("80000472 Einweg Pfand  0,25 C", deposit)
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.lines == ROWS
+    assert receipt.missing is None
+
+
+@pytest.mark.parametrize("header", ["ALDI SÜD", "HOFER KG"])
+def test_a_drink_whose_name_mentions_its_deposit_is_still_bought(header: str) -> None:
+    text = f"{header}\n123456 Quellwasser zzgl. Pfand  0,89 B\n234567 Butter  1,99 A\n2 Artikel"
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert [line.text for line in receipt.lines] == ["ALDI 123456", "ALDI 234567"]
+    assert receipt.missing is None
