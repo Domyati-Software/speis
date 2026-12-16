@@ -222,6 +222,21 @@ def test_mixed_decimal_marks_and_starred_digit_tax_codes_reconcile() -> None:
         parse_generic(text.replace("1,50*8", "1,508"))
 
 
+def test_a_digit_tax_code_against_the_euro_sign_and_a_counted_deposit_reconcile() -> None:
+    text = (
+        "Haferkekse 175G  2,29 € 7\n"
+        "Apfelschorle 0,5  1,59€7\n"
+        "Pfand MW 1x0,15 E (Pfand)  0,15 € 7\n"
+        "Summe  4,03 €"
+    )
+    assert [line.name for line in parse_generic(text).lines] == [
+        "HAFERKEKSE 175G",
+        "APFELSCHORLE 0,5",
+    ]
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("4,03", "4,02"))
+
+
 def test_a_percentage_in_a_product_name_is_not_an_inline_discount() -> None:
     text = "EUR\nPizza 8,00 B\n25% Schokolade 2,00 B\nPfand 1,00 B\nSumme 11,00 EUR"
     assert [line.name for line in parse_generic(text).lines] == ["PIZZA", "25% SCHOKOLADE"]

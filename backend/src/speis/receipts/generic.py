@@ -63,14 +63,15 @@ def _rules(point: str) -> _Rules:
     # mark a net weight: `0,158 kg(N)`.
     weight = rf"\d+{point}\d{{3}}\s*kg(?:\(N\))?(?:\s*{_TIMES}\s*{amount}/kg)?"
     # The amount closes the line, with the currency and a tax code such as `A`, `B *`, `*B`
-    # or dm's `1` after it. A long name may run into it: `BED/PREPAC24,16 W`.
+    # or a digit as dm's `1` or `1,89€4`. A long name may run into it: `BED/PREPAC24,16 W`.
     # Do not let the name absorb a separate unit-price column. A deposit label
-    # legitimately includes its denomination ("Pfand 0,25"), even before a price.
-    price_token = rf"(?<![\d.,])(?:{_MONEY}|-?{_NUMBER})(?=[AB]?[.,*:|]?(?:\s|$))"
+    # legitimately includes its denomination ("Pfand 0,25" or "Pfand 1x0,25"), even before
+    # a price.
+    price_token = rf"(?<![\d.,])(?<!\d[xX])(?:{_MONEY}|-?{_NUMBER})(?=[AB]?[.,*:|]?(?:\s|$))"
     name = rf"(?P<name>(?:(?i:pfand)\s+{_NUMBER})?(?:(?!{price_token}).)*?)"
     item = (
         rf"{name}(?:(?:^|\s+)(?:{count}|{weight}))?\s*(?P<amount>{amount})"
-        rf"(?:\s*\*?[A-Z]{{1,2}}|(?:\s+|\s*[*-])\d)?{_NOISE}"
+        rf"(?:\s*\*?[A-Z]{{1,2}}|(?:\s+|\s*[*-]|(?<=€))\d)?{_NOISE}"
     )
     return _Rules(re.compile(item), re.compile(count))
 

@@ -49,6 +49,25 @@ def test_nearby_wide_boxes_outweigh_distant_header_slope() -> None:
     ]
 
 
+def test_long_name_boxes_set_the_slant_of_a_row_over_short_price_boxes() -> None:
+    """Under a crease the narrow price column tilts the other way than the names. The long
+    names measure the slant of their rows better, so each price stays on its name's row."""
+    words = [
+        Word("0,99 € 7", x=520, y=320, height=30, width=110, slope=-0.03),
+        Word("Apfelschorle 0,75", x=210, y=330, height=30, width=340, slope=0.065),
+        Word("1,59 € 7", x=520, y=345, height=30, width=110, slope=-0.045),
+        Word("Pfand 0,15", x=150, y=356, height=30, width=220, slope=0.065),
+        Word("0,15 € 7", x=520, y=370, height=30, width=110, slope=-0.03),
+        Word("Vielen Dank", x=190, y=1940, height=34, width=180, slope=-0.08),
+        Word("Auf Wiedersehen", x=210, y=1970, height=36, width=220, slope=-0.08),
+    ]
+    assert [text(row) for row in lines(words)][:3] == [
+        "0,99 € 7",
+        "Apfelschorle 0,75  1,59 € 7",
+        "Pfand 0,15  0,15 € 7",
+    ]
+
+
 def test_a_narrow_block_of_print_is_enlarged_even_when_the_merged_rows_parse(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
