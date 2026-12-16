@@ -81,6 +81,8 @@ _TILL_WORDS = {
     "miniromato": "Miniromatomaten",
     "mortad": "Mortadella",
     "porr": "Porridge",
+    # OCR of a blurry photo.
+    "protetin": "Protein",
     "raeucher1": "Räucherlachs",
     "raeucherl": "Räucherlachs",
     "sandw": "Sandwichbrot",
@@ -99,6 +101,8 @@ _TILL_PHRASES = {
     r"fol[. ]+ep1": "Fol Epi",
     r"galbani[. ]+ger": "Galbani Reibekäse",
     r"maxi[. ]+mix[. ]+kalender": "Kinder Maxi Mix",
+    # OCR reads `Powerbar` on a blurry photo as `Poverbar`, `Povertar` or `Povertrar`.
+    r"pover(?:b|tr?)ar": "PowerBar",
     r"prot[. ]+pulver": "Proteinpulver",
     # Tills shorten Ritter Sport to `RITTER`. Ritter Pils is a beer.
     r"^ritter(?:[ .]+sp\b)?(?![ .-]*(?:sport|pils|bier))": "Ritter Sport",

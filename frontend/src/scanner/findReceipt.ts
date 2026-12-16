@@ -71,6 +71,11 @@ const BEYOND = 3;
 const CUT = 4;
 const TINT = 20;
 const SHADED = 0.4;
+// A sheet holds the print on it. A side that print runs on past even then, such as one along the
+// hand that holds the sheet, with no blank paper beyond, cuts rows off: an outline that leaves
+// more than this share of the print out is no outline of the sheet, and the print is. On the
+// corpus, outlines of the sheet hold at least 98% of the print, and one along a thumb 89%.
+const HOLDS = 0.97;
 // An outline that covers less than `WEDGE` of its enclosing rectangle is a wedge that a diagonal
 // shadow cut out of the sheet, not the sheet seen at an angle.
 const WEDGE = 0.7;
@@ -166,7 +171,9 @@ function sheetAround(grid: Grid, print: Print): { quad: Quad; whole: boolean } |
   // Flattening a wedge as the sheet would stretch the print left in it.
   const rect = minAreaRect(quad);
   const sheet = area(quad) < WEDGE * area(rect) ? rect : quad;
-  return { quad: aroundPrint(grid, sheet, seed), whole: whole.length > 0 };
+  const outline = aroundPrint(grid, sheet, seed);
+  if (holds(grid, outline, print.cells) < HOLDS) return null;
+  return { quad: outline, whole: whole.length > 0 };
 }
 
 /** The quad with each side that runs through print moved out past it. A row of print runs on

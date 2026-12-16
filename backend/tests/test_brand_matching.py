@@ -545,6 +545,9 @@ def test_billa_price_markers_leave_the_brand_visible() -> None:
         # A dm receipt.
         ("Powerbar 40% Prot.Rgl Choco40g", "protein_bar"),
         ("Powerbar 40% Protein Caram 40g", "protein_bar"),
+        # OCR of the same rows on a blurry photo.
+        ("POVERTAR 40% PROT PG) CHOCO40G", "protein_bar"),
+        ("POVERBAR 40% PROTETIN CARAM 40G", "protein_bar"),
         ("PowerBar Natural Energy Cacao Crunch", "cereal_bars"),
         ("All Stars Protein Bar Hazelnut", "protein_bar"),
         # dm's own labels: a product word decides, a flavour does not.
@@ -571,9 +574,44 @@ def test_dm_labels_without_a_product_word_keep_their_shelf() -> None:
     assert water is not None and water.preferred is None
     assert water.suggested_category == "drinks"
     assert water.suggested_name == "Ivorell"
-    for name in ("PowerBar Energize Gel", "Sportness Pre-Workout Booster, Tropical-Geschmack"):
+    for name in (
+        "PowerBar Energize Gel",
+        "POVERBAR ENERGIZE GEL",
+        "Sportness Pre-Workout Booster, Tropical-Geschmack",
+    ):
         match = receipt_match(name, "dm")
         assert match is not None and match.preferred is None
+
+
+@pytest.mark.parametrize(
+    ("name", "food"),
+    [
+        # Rossmann's own labels: a product word decides, a flavour does not.
+        ("enerBiO Haferflocken 500g", "oats"),
+        ("enerBiO Rote Linsen", "lentils"),
+        ("Babydream Quetschi Erdbeere Apfel Kokos", "fruit_pouch"),
+        ("Babydream Kinderteller Karotten mit Süßkartoffeln und Lachs", "baby_jar"),
+        ("Babydream Gläschen Karotte", "baby_jar"),
+        ("Babydream Bio Rapsöl", "rapeseed_oil"),
+        ("Babydream Zwieback", "rusk"),
+        ("WellMix Proteinriegel Chocolate Brownie", "protein_bar"),
+        ("WellMix Veganes Protein Schoko", "protein_powder"),
+        ("WellMix Whey Protein Vanille", "protein_powder"),
+        ("WellMix Porridge", "oats"),
+        ("WellMix Sport Chocolate Crisp", "protein_bar"),
+    ],
+)
+def test_rossmann_labels_use_the_product_word(name: str, food: str) -> None:
+    assert receipt_match(name, "rossmann") == ProductMatch(built_in_food_id(food))
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["enerBiO Curry-Bratlinge", "enerBiO Kesselchips Meersalz", "WellMix Vital Kost Vanille"],
+)
+def test_rossmann_labels_without_a_product_word_suggest_no_flavour(name: str) -> None:
+    match = receipt_match(name, "rossmann")
+    assert match is not None and match.preferred is None
 
 
 async def test_typed_search_understands_branded_product_titles(make_user: MakeUser) -> None:
