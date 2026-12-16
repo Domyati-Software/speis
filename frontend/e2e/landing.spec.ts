@@ -136,3 +136,21 @@ test("the homepage lists Flink for PDFs and email only", async ({ page }) => {
     .poll(() => flink.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0);
 });
+
+test("the homepage lists dm for photos and PDFs only", async ({ page }) => {
+  await page.goto("/en");
+  const logo = (method: string, store: string) =>
+    page
+      .locator("details", { hasText: method })
+      .getByRole("img", { name: store, includeHidden: true });
+  for (const method of ["Photograph a receipt", "Upload a PDF receipt"]) {
+    await expect(logo(method, "dm")).toHaveCount(1);
+  }
+  await expect(logo("Forward by email", "REWE")).toHaveCount(1);
+  await expect(logo("Forward by email", "dm")).toHaveCount(0);
+  const dm = logo("Photograph a receipt", "dm");
+  await expect(dm).toBeVisible();
+  await expect
+    .poll(() => dm.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+});
