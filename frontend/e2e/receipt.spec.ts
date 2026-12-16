@@ -48,8 +48,17 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
   await expect(list.getByRole("img", { name: "Geraten, bitte prüfen" }).first()).toBeVisible();
   await expect(list.getByText("XQZJ VWKY")).toBeVisible();
   await expect(page.getByRole("region", { name: SCANNED })).toBeHidden();
+  await expect(list.getByText("1 Zeile kennt Speis noch nicht.", { exact: false })).toBeVisible();
 
+  // A line still without a food is left out, so adding asks first.
   await list.getByRole("button", { name: "3 hinzufügen" }).click();
+  const skip = page.getByRole("dialog", { name: "1 Zeile ohne Lebensmittel" });
+  await expect(skip.getByText("XQZJ VWKY")).toBeVisible();
+  await skip.getByRole("button", { name: "Zurück zum Kassenbon" }).click();
+  await expect(skip).toBeHidden();
+  await expect(list).toBeVisible();
+  await list.getByRole("button", { name: "3 hinzufügen" }).click();
+  await skip.getByRole("button", { name: "Trotzdem 3 hinzufügen" }).click();
 
   await expect(list).toBeHidden();
   await expect(page.getByRole("button", { name: "3 hinzugefügt" })).toBeVisible();
@@ -428,7 +437,11 @@ test("adding a collected photo sends how each line was left to its capture", asy
 
   await list.getByRole("checkbox", { name: "Garnelen · GARNELEN ASC NATUR" }).uncheck();
   const review = page.waitForRequest(`**/receipts/captures/${captureId}/review`);
-  await list.getByRole("button", { name: /hinzufügen$/ }).click();
+  await list.getByRole("button", { name: /^\d+ hinzufügen$/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Trotzdem/ })
+    .click();
 
   const { lines } = (await review).postDataJSON() as {
     lines: { name: string; outcome: string; read_units: number; units: number }[];
