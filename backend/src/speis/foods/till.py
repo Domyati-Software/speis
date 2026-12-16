@@ -112,6 +112,14 @@ _TILL_PHRASES = {
     # Oil, water or brine, also after one more word, indicates a can.
     rf"{_TUNA_FILLET}(?={_CANNED_IN})": "Thunfisch",
     _TUNA_FILLET: "Thunfischfilet",
+    # A strudel or Knödel split at its filling, `ZQX NUSS-STRUDEL`, is the one-word dish. Spelled
+    # apart as a catalog alias, its filling word would let fuzzy search find the dish for a
+    # branded flavour, `SMIRNOFF APFEL`. Only these fillings make a strudel a cake.
+    r"(apfel|topfen|mohn|nuss|milchrahm)[- ]+strudel": r"\1strudel",
+    r"(semmel|kartoffel|topfen|speck|grammel|germ|marillen)[- ]+(kn(?:ö|oe)del)": r"\1\2",
+    # Any word before a closing Knödel names its filling, `ZQX SPINAT KNOEDEL 6 STK`. In
+    # `ZQX KNOEDEL BROT` the Knödel names what the bread is for.
+    r"([a-zäöüß]+)[- ]+(kn(?:ö|oe)del)(?=[ .]*(?:\d|$))": r"\1\2",
 }
 
 

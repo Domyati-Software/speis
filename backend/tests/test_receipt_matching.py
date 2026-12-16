@@ -329,6 +329,16 @@ AUSTRIAN_NAMES: dict[str, str | None] = {
     "ZQX NUSS-STRUDEL": "cake",
     "ZQX KAESEKNACKER": "sausages",
     "ZQX BUTTER 250G": "butter",
+    "ZQX APFEL STRUDEL": "cake",
+    "ZQX MOHN-STRUDEL": "cake",
+    "ZQX GEZOGENER STRUDEL": None,
+    "ZQX KARTOFFEL-KNOEDEL": "dumplings",
+    "ZQX SPECK KNOEDEL": "dumplings",
+    "ZQX MARILLEN KNOEDEL": "dumplings",
+    "ZQX 8 TOPFEN  KNOEDEL 440G": "dumplings",
+    "ZQX SPINAT KNOEDEL": "dumplings",
+    "ZQX KNOEDEL BROT": "bread",
+    "ZQX MOHN-STOLLEN": "cake",
 }
 
 
@@ -366,6 +376,12 @@ async def test_austrian_till_names_suggest_their_food(db: AsyncSession) -> None:
 
 async def test_german_till_names_keep_their_food(db: AsyncSession) -> None:
     assert await first_suggestions(db, GERMAN_NAMES, "rewe") == GERMAN_NAMES
+
+
+async def test_a_branded_flavour_finds_no_dish_named_after_it(db: AsyncSession) -> None:
+    # Strudel, Knödel and Krapfen name their filling. A branded flavour is not that dish.
+    flavours: dict[str, str | None] = {"SMIRNOFF APFEL": None, "SMIRNOFF MARILLEN": None}
+    assert await first_suggestions(db, flavours, "spar") == flavours
 
 
 @pytest.mark.parametrize("name", ["HAUSH.PLÄTZCHEN-PRESSE", "KNOBLAUCHPRESSE"])
