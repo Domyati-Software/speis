@@ -328,6 +328,7 @@ AUSTRIAN_NAMES: dict[str, str | None] = {
     "ZQX SALZSTANGERL MIT SCHINKEN": "filled_roll",
     "ZQX NUSS-STRUDEL": "cake",
     "ZQX KAESEKNACKER": "sausages",
+    "ZQX BUTTER 250G": "butter",
 }
 
 

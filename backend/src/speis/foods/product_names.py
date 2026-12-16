@@ -558,15 +558,21 @@ def _food_from_tokens(
     if len(made_of) == 1 and meats and all(food_cats[food] == "meat" for food in meats):
         return acceptable(made_of.pop())
     # Milk or cream names what a cheese, yogurt, butter or sauce is made of:
-    # "ZQX GOUDA AUS HEUMILCH", "ZQX RAHM-TILSITER", "ZQX SAHNE MEERRETTICH".
+    # "ZQX GOUDA AUS HEUMILCH", "ZQX RAHM-TILSITER", "ZQX SAHNE MEERRETTICH". The two words
+    # side by side may spell one food, split by the till or by OCR: "ZQX BUTTER MILCH".
     for source in _DAIRY_SOURCES:
         dairy = {
             food
             for food in hits - {source}
             if food_cats[food] in ("cheese", "dairy", "desserts", "sauces")
         }
-        if source in hits and len(dairy) == 1 and hits - _FLAVORS <= dairy | {source}:
-            return acceptable(dairy.pop())
+        if source not in hits or len(dairy) != 1 or not hits - _FLAVORS <= dairy | {source}:
+            continue
+        product = dairy.pop()
+        for a, b in pairwise(core):
+            if {names.get((a,)), names.get((b,))} == {product, source}:
+                product = names.get((a + b,)) or product
+        return acceptable(product)
 
     # The one food that is not a flavour wins: "ZQX FRUCHTJOGHURT ERDBEERE". Salt after
     # it may be the product: "Kräuter Butter Salz" seasons herb butter.
