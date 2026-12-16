@@ -302,6 +302,15 @@ AUSTRIAN_NAMES = {
     "ZQX SCHMELZKAESE ECKEN": "cheese_sliced",
     "ZQX RAHM-CAMEMBERT": "camembert",
     "ZQX MISCHFETT": "margarine",
+    # Gaps on the HOFER range
+    "ZQX VERHACKERTES": "lard",
+    "ZQX SPECKWUERFEL": "bacon",
+    "ZQX ZUCKERREINKERL": "croissants",
+    "ZQX HAMBURGER BROETCHEN 4STK": "burger_buns",
+    "ZQX HALSPASTILLEN": "cough_drops",
+    "ZQX BITTERLIMONADE": "tonic_water",
+    "ZQX ZITRONENLIMONADE": "lemon_soda",
+    "ZQX MAISHENDL UNTERKEULEN": "chicken_legs",
 }
 
 
