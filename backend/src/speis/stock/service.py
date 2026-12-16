@@ -513,7 +513,9 @@ async def _remember_correction(
     """A date typed for a sealed lot teaches the next estimate for this food in this place."""
     if command.estimated or command.expires_on is None or lot.opened_on is not None:
         return
-    days = (command.expires_on - lot.added_at.date()).days
+    # The day of the add where the date was typed, as an add counts from its own local day.
+    added_on = lot.added_at.astimezone(command.occurred_at.tzinfo).date()
+    days = (command.expires_on - added_on).days
     if days < 0:
         return
     habit = await locked_habit(db, ctx, lot.food_id)

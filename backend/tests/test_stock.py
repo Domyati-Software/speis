@@ -398,6 +398,33 @@ async def test_estimates_do_not_teach_the_prediction_but_a_typed_date_does(anna:
     assert cream["predictions"][anna.fridge] == {"days": 9, "learned_from": 1}
 
 
+async def test_a_date_typed_after_midnight_counts_from_the_local_day_of_the_add(
+    anna: Home,
+) -> None:
+    # 00:30 in Berlin on 17 December is still the 16th in UTC.
+    await anna.send(
+        anna.add(
+            food_id=CREAM,
+            expires_on="2026-12-20",
+            estimated=True,
+            occurred_at="2026-12-17T00:30:00+01:00",
+        )
+    )
+    await anna.send(
+        command(
+            "set_expiry",
+            lot=anna.key(food_id=CREAM, expires_on="2026-12-20"),
+            expires_on="2026-12-24",
+            date_kind="use_by",
+            occurred_at="2026-12-17T00:40:00+01:00",
+        )
+    )
+
+    body = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()
+    cream = next(f for f in body["foods"] if f["id"] == CREAM)
+    assert cream["predictions"][anna.fridge] == {"days": 7, "learned_from": 1}
+
+
 async def test_an_estimated_correction_teaches_nothing(anna: Home) -> None:
     await anna.send(anna.add(food_id=CREAM, expires_on="2026-12-11", estimated=True))
     await anna.send(
