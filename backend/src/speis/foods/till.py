@@ -39,8 +39,14 @@ _STORE_PRODUCTS = {
     "rewe": {("naturelle",): "Mineralwasser", ("thunfischfi",): "Thunfischdose"},
 }
 
+# In Austria a Wecken is a loaf of bread; in Germany it is a roll.
+_AUSTRIAN_BREAD = {r"wecken\b": "brot"}
+
 _STORE_EXPANSIONS = {
     "aldi": {r"^topa\b": "Toilettenpapier"},
+    "billa": _AUSTRIAN_BREAD,
+    "hofer": _AUSTRIAN_BREAD,
+    "spar": _AUSTRIAN_BREAD,
     "kaufland": {
         r"^ma[. ]*gat(?=\w)": "MA.GAT ",
         r"^ma[. ]+(?=penne|ravioli|fix|helle)": "Maggi ",
@@ -58,6 +64,9 @@ _TILL_WORDS = {
     "caccia": "Cacciatore",
     "edelsal": "Edelsalami",
     "frankfurt": "Frankfurter",
+    # Whole words only: a Nussknacker is no sausage and Traubenkernöl no pumpkin seed oil.
+    "knacker": "Knackwurst",
+    "kernoel": "Kürbiskernöl",
     "flammkuchenb": "Flammkuchenboden",
     "gnocc": "Gnocchi",
     "granapad": "Grana Padano",
@@ -83,7 +92,9 @@ _TILL_WORDS = {
     "wurstsp": "Wurstspezialität",
 }
 
-_TUNA_FILLET = r"(?:thun[. ]+fil|thunfischfi)"
+_TUNA_FILLET = r"(?:thun[. ]+fil|thunfischfi(?:lets?)?)"
+# OCR can read the O of OEL as D.
+_CANNED_IN = r"(?:[. ]+\w+)?[. ]+(?:saft|aufguss|(?:sb-|in )?(?:\w*(?:öl|oel)|[od]el|wasser))\b"
 _TILL_PHRASES = {
     r"fol[. ]+ep1": "Fol Epi",
     r"galbani[. ]+ger": "Galbani Reibekäse",
@@ -98,8 +109,8 @@ _TILL_PHRASES = {
     r"spian[. ]+picc": "Spianata Piccante",
     # The head of a compound such as `TOMATEN-WUERZ.`, Ostmann's Tomaten-Würzer: a seasoning.
     r"(?<=-)wuerz": "Würzer",
-    # Oil or brine indicates a can. OCR can read the O of OEL as D.
-    rf"{_TUNA_FILLET}(?=[. ]+(?:saft|(?:sb-|in )?(?:öl|[od]el))\b)": "Thunfisch",
+    # Oil, water or brine, also after one more word, indicates a can.
+    rf"{_TUNA_FILLET}(?={_CANNED_IN})": "Thunfisch",
     _TUNA_FILLET: "Thunfischfilet",
 }
 

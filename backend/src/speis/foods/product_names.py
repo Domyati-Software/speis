@@ -239,6 +239,8 @@ _SALT = built_in_food_id("salt")
 _FILLED_ROLL = built_in_food_id("filled_roll")
 _CHICKEN = built_in_food_id("chicken_breast")
 _CHICKEN_LEGS = built_in_food_id("chicken_legs")
+_ROLLS = built_in_food_id("rolls")
+_MINCED_MEAT = built_in_food_id("minced_meat")
 _WINES = frozenset(built_in_food_id(key) for key in ("red_wine", "white_wine"))
 _WINE_STYLES = tuple(
     built_in_food_id(key) for key in ("grape_juice", "sparkling_wine", "rose_wine")
@@ -246,6 +248,17 @@ _WINE_STYLES = tuple(
 _FLAVOR_MARKERS = frozenset(words("geschmack flavour flavor aroma"))
 _FLAVOR_JOINS = frozenset(words("und and mit with"))
 _JOINS = frozenset(words("mit with in aus"))
+# Words that name a cut of meat or fish but not the animal it comes from. A compound that the
+# catalog only knows by such an ending is a cut too: "Minutensteak", but not "Schweinefilet".
+_CUTS = frozenset(
+    words("""
+        steak steaks schnitzel schnitzerl filet filets filetschnitzel karree schopf keule keulen
+        oberkeulen unterkeulen keulenviertel keulenschnitzel keulenschnitzerl oberkeulenschnitzel
+    """)
+)
+_CUT_ENDINGS = tuple(words("steak steaks schnitzel schnitzerl filet filets karree"))
+# Endings of a German adjective of origin, which describes the food after it.
+_ORIGIN_ENDINGS = ("ische", "ischer", "isches", "ischen")
 
 
 # Explicit 3-4 character German food head nouns safe for compound-ending matching.
@@ -484,58 +497,78 @@ def _food_from_tokens(
             flavour.update(range(start, end))
     hits = {food for i, food in enumerate(found) if food is not None and i not in flavour}
     # The food before a closing `Art` names a style when another food names the product:
-    # "Gewürzgurken Polnische Art" are not a sausage, "Frankfurter Art" still is one.
+    # "ZQX GEWUERZGURKEN POLNISCHE ART" are not a sausage, "Frankfurter Art" still is one.
     style = {found[-2]} if core[-1] == "art" else set()
     hits = hits - style or hits
+    # An adjective of origin describes the food after it: "ZQX POLNISCHE GURKEN" are cucumbers.
+    origin = {
+        found[i]
+        for i, word in enumerate(core)
+        if word.endswith(_ORIGIN_ENDINGS) and any(food is not None for food in found[i + 1 :])
+    }
+    hits = hits - origin or hits
+    # A cut names no animal when another word does: "ZQX PUTEN OBERKEULEN", "ZQX LACHS KARREE".
+    # Keulen are chicken legs when the animal is a chicken.
+    cuts = {
+        found[i]
+        for i, word in enumerate(core)
+        if word in _CUTS or (word.endswith(_CUT_ENDINGS) and (word,) not in names)
+    } & hits
+    animals = {food for food in hits - cuts if food_cats[food] in ("meat", "fish")}
+    if animals and cuts and not (animals == {_CHICKEN} and cuts == {_CHICKEN_LEGS}):
+        hits -= cuts
     # In a drinks range, the mango in "Smoothie Mango" is a flavour.
     if category is not None:
         hits = {food for food in hits if food_cats[food] == category}
     if len(hits) == 1:
         return acceptable(hits.pop())
 
-    # What comes with a product is not the product: "Cabanossi mit Käse", "Sandwich mit
-    # Schweinsbraten und Liptauer".
+    # What comes with a product is not the product: "ZQX CABANOSSI MIT KAESE",
+    # "ZQX THUNFISCHFILETS IN OLIVENOEL".
     if _JOINS.intersection(core):
         end = next(i for i, word in enumerate(core) if word in _JOINS)
         before = {food for food in found[:end] if food is not None and food in hits}
         if len(before) == 1:
             product = before.pop()
-            # A roll with ham or cheese is a filled roll: "Semmerl mit Schinken".
+            # A roll with ham or cheese is a filled roll: "ZQX SEMMERL MIT SCHINKEN".
             fillings = {food_cats[food] for food in found[end:] if food is not None}
-            if food_cats[product] == "bread" and fillings & {"cold_cuts", "cheese", "meat", "fish"}:
+            if product == _ROLLS and fillings & {"cold_cuts", "cheese", "meat", "fish"}:
                 return acceptable(_FILLED_ROLL)
             return acceptable(product)
 
-    # A grape names what a rosé, sparkling wine or juice is made of: "Blaufränkisch Rosé",
-    # "Veltliner Sekt", "Traubensaft St. Laurent". A sparkling rosé is a sparkling wine.
+    # A grape names what a rosé, sparkling wine or juice is made of: "ZQX BLAUFRAENKISCH ROSE",
+    # "ZQX GRUENER VELTLINER SEKT". A sparkling rosé is a sparkling wine.
     styles = [style for style in _WINE_STYLES if style in hits]
     if styles and hits - set(styles) <= _WINES:
         return acceptable(styles[0])
-    # Hendl names the bird and Keulen its cut: "Maishendl-Oberkeulen".
+    # Hendl names the bird and Keulen its cut: "ZQX MAISHENDL OBERKEULEN".
     if hits == {_CHICKEN, _CHICKEN_LEGS}:
         return acceptable(_CHICKEN_LEGS)
-    # A mix names what it makes or seasons: "Backmischung Striezel", "Gewürzzubereitung
-    # Apfelstrudel". A soup names the dish the others fill: "Debreziner Würstelsuppe".
+    # A mix names what it makes or seasons: "ZQX BACKMISCHUNG STRIEZEL". A soup names the dish
+    # the others fill: "ZQX DEBREZINER WUERSTELSUPPE".
     if len(mixes := hits & _MIXES) == 1:
         return acceptable(mixes.pop())
     if len(soups := {food for food in hits if food_cats[food] == "soups"}) == 1:
         return acceptable(soups.pop())
 
-    # Meat names what a sausage is made of: "Hendl-Frankfurter", "Karree-Speck".
-    made_of = {food for food in hits if food_cats[food] == "cold_cuts"}
+    # Meat names what a sausage or minced meat is made of: "ZQX HENDL FRANKFURTER",
+    # "ZQX KARREE-SPECK", "ZQX PUTEN-FASCHIERTES".
+    made_of = {food for food in hits if food_cats[food] == "cold_cuts" or food == _MINCED_MEAT}
     meats = hits - _FLAVORS - made_of
     if len(made_of) == 1 and meats and all(food_cats[food] == "meat" for food in meats):
         return acceptable(made_of.pop())
-    # Milk or cream names what cheese, yogurt or butter is made of: "Gouda aus Heumilch",
-    # "Rahm-Tilsiter".
+    # Milk or cream names what a cheese, yogurt, butter or sauce is made of:
+    # "ZQX GOUDA AUS HEUMILCH", "ZQX RAHM-TILSITER", "ZQX SAHNE MEERRETTICH".
     for source in _DAIRY_SOURCES:
         dairy = {
-            food for food in hits - {source} if food_cats[food] in ("cheese", "dairy", "desserts")
+            food
+            for food in hits - {source}
+            if food_cats[food] in ("cheese", "dairy", "desserts", "sauces")
         }
-        if source in hits and len(dairy) == 1 and hits - _FLAVORS == dairy | {source}:
+        if source in hits and len(dairy) == 1 and hits - _FLAVORS <= dairy | {source}:
             return acceptable(dairy.pop())
 
-    # The one food that is not a flavour wins: "Paprika-Salami", "Joghurt Erdbeere". Salt after
+    # The one food that is not a flavour wins: "ZQX FRUCHTJOGHURT ERDBEERE". Salt after
     # it may be the product: "Kräuter Butter Salz" seasons herb butter.
     if len(products := hits - _FLAVORS) == 1 and found[-1] != _SALT:
         return acceptable(products.pop())

@@ -156,7 +156,7 @@ async def test_receipt_names_suggest_the_newer_catalog_foods(
 
 
 # Invented till names in Austrian German, each next to a neighbour that must keep its food.
-AUSTRIAN_NAMES = {
+AUSTRIAN_NAMES: dict[str, str | None] = {
     # Meat and sausages
     "ZQX RINDERFASCHIERTES": "minced_meat",
     "ZQX PUTEN-FASCHIERTES": "minced_meat",
@@ -183,7 +183,7 @@ AUSTRIAN_NAMES = {
     "ZQX MOHNWECKERL": "rolls",
     "ZQX SEMMERL": "rolls",
     "ZQX KORNSTANGERL": "rolls",
-    "ZQX SALZSTANGERL": "pretzel_sticks",
+    "ZQX SALZSTANGERL": "rolls",
     "ZQX LAUGENSTANGERL": "pretzels",
     "ZQX SEMMEL-BROESEL": "breadcrumbs",
     "ZQX BUTTERKIPFERL": "croissants",
@@ -315,18 +315,56 @@ AUSTRIAN_NAMES = {
     "ZQX FASCHIERTES GEMISCHT AUS RIND UND SCHWEIN": "minced_meat",
     "ZQX RINDFLEISCH GEKOCHT": "beef",
     "ZQX SEMMELBROESEL AUS KAISERSEMMELN": "breadcrumbs",
+    # Found in review: the food a name describes, not its origin, cut or side
+    "ZQX POLNISCHE GURKEN": "cucumber",
+    "ZQX POLNISCHE AEPFEL": "apples",
+    "ZQX STEAK AUS SCHWEINEFILET": "pork",
+    "ZQX KNAECKEBROT MIT EMMENTALER": "crispbread",
+    "ZQX BAGUETTE MIT GOUDA UEBERBACKEN": "baguette",
+    "ZQX SAHNE MEERRETTICH": "horseradish",
+    "ZQX PUTEN OBERKEULEN": "turkey_breast",
+    "ZQX LACHS KARREE": "salmon",
+    "ZQX BUTTER MILCH": "buttermilk",
+    "ZQX SALZSTANGERL MIT SCHINKEN": "filled_roll",
+    "ZQX NUSS-STRUDEL": "cake",
+    "ZQX KAESEKNACKER": "sausages",
 }
 
 
-async def test_austrian_till_names_suggest_their_food(db: AsyncSession) -> None:
-    lines = [ReceiptLine(text=name, name=name, units=1) for name in AUSTRIAN_NAMES]
-    receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), "spar")
+# Invented till names at a German store, where the Austrian readings must not apply. The
+# tuna names start with the word that brands.yaml reads as a product line.
+# Names with no catalog food fall through to search, as on main.
+GERMAN_NAMES: dict[str, str | None] = {
+    "ZQX WECKEN": "rolls",
+    "ZQX DINKELWECKEN": "rolls",
+    "ZQX LAUGENWECKEN": "rolls",
+    "THUNFISCHFILETS 250G": "fish_fillet",
+    "THUNFISCHFILETS IN OLIVENOEL": "tuna_can",
+    "ZQX EDELSTAHL NUSSKNACKER": None,
+    "ZQX SPINATSTRUDEL": "spinach",
+    "ZQX TRAUBENKERNOEL": "grapes",
+    "ZQX MOHNSTRUDEL": "cake",
+}
+
+
+async def first_suggestions(
+    db: AsyncSession, names: dict[str, str | None], store: str
+) -> dict[str, str | None]:
+    lines = [ReceiptLine(text=name, name=name, units=1) for name in names]
+    receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), store)
     keys = {food.id: food.key for food in load_catalog().foods}
-    actual = {
+    return {
         row.name: keys[row.match.food_ids[0]] if isinstance(row.match, Suggested) else None
         for row in receipt.items
     }
-    assert actual == AUSTRIAN_NAMES
+
+
+async def test_austrian_till_names_suggest_their_food(db: AsyncSession) -> None:
+    assert await first_suggestions(db, AUSTRIAN_NAMES, "spar") == AUSTRIAN_NAMES
+
+
+async def test_german_till_names_keep_their_food(db: AsyncSession) -> None:
+    assert await first_suggestions(db, GERMAN_NAMES, "rewe") == GERMAN_NAMES
 
 
 @pytest.mark.parametrize("name", ["HAUSH.PLÄTZCHEN-PRESSE", "KNOBLAUCHPRESSE"])
