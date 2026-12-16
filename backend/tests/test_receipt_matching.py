@@ -155,6 +155,246 @@ async def test_receipt_names_suggest_the_newer_catalog_foods(
     assert match.food_ids[0] == built_in_food_id(key)
 
 
+# Invented till names in Austrian German, each next to a neighbour that must keep its food.
+AUSTRIAN_NAMES: dict[str, str | None] = {
+    # Meat and sausages
+    "ZQX RINDERFASCHIERTES": "minced_meat",
+    "ZQX PUTEN-FASCHIERTES": "minced_meat",
+    "ZQX HENDL KNACKER": "sausages",
+    "ZQX HENDL FILET": "chicken_breast",
+    "ZQX HENDLKEULEN": "chicken_legs",
+    "ZQX HENDL FRANKFURTER": "sausages",
+    "ZQX BRATHENDL GEWUERZSALZ": "seasoning_mix",
+    "ZQX KAESEKRAINER 3STK": "sausages",
+    "ZQX DEBREZINER": "sausages",
+    "ZQX KALBSBRATWUERSTEL": "bratwurst",
+    "ZQX EXTRAWURST": "lyoner",
+    "ZQX CABANOSSI": "salami",
+    "ZQX TIROLER LANDJAEGER": "salami",
+    "ZQX POLNISCHE": "fleischwurst",
+    "ZQX GEWUERZGURKEN POLNISCHE ART": "pickles",
+    "ZQX BEIRIED": "beef",
+    "ZQX TAFELSPITZ": "beef",
+    "ZQX SCHWEINSKARREE": "pork",
+    "ZQX KARREE-SPECK": "bacon",
+    "ZQX BREZE KNUSPER-STELZE": "pretzels",
+    # Bakery and dairy
+    "ZQX KORNSPITZ 4STK": "rolls",
+    "ZQX MOHNWECKERL": "rolls",
+    "ZQX SEMMERL": "rolls",
+    "ZQX KORNSTANGERL": "rolls",
+    "ZQX SALZSTANGERL": "rolls",
+    "ZQX LAUGENSTANGERL": "pretzels",
+    "ZQX SEMMEL-BROESEL": "breadcrumbs",
+    "ZQX BUTTERKIPFERL": "croissants",
+    "ZQX VANILLEKIPFERL": "biscuits",
+    "ZQX MARILLENKRAPFEN": "krapfen",
+    "ZQX TOPFENSTRUDEL": "cake",
+    "ZQX BACKMISCHUNG STRIEZEL": "baking_mix",
+    "ZQX FRISCHGERM": "fresh_yeast",
+    "ZQX TROCKENGERM 3X7G": "dry_yeast",
+    "ZQX EIERFLECKERL": "pasta",
+    "ZQX SCHLAGOBERS 36%": "cream",
+    "ZQX ERDBEEROBERS-TOERTCHEN": "cake",
+    "ZQX HEUMILCH 3,5%": "milk",
+    "ZQX GOUDA AUS HEUMILCH": "gouda",
+    "ZQX HEUMILCH TEEBUTTER": "butter",
+    # The product, not its flavour or what comes with it
+    "ZQX FRUCHTJOGHURT ERDBEERE": "yogurt",
+    "ZQX ERDBEEREN 500G": "strawberries",
+    "ZQX SENF MIT HONIG": "mustard",
+    "ZQX HONIG 500G": "honey",
+    "ZQX CABANOSSI MIT KAESE": "salami",
+    "ZQX SEMMERL MIT SCHINKEN": "filled_roll",
+    "ZQX EIWEISSBROT MIT MANDELN": "bread",
+    # Produce, condiments and the foods Austria adds
+    "ZQX KREN": "horseradish",
+    "ZQX APFELKREN 150G": "horseradish",
+    "ZQX SENF MITTELSCHARF": "mustard",
+    "ZQX KREN-FRISCHKAESE": "cream_cheese",
+    "ZQX KOHLSPROSSEN 500G": "brussels_sprouts",
+    "ZQX VOGERLSALAT 125G": "lambs_lettuce",
+    "ZQX EISBERGSALAT": "iceberg_lettuce",
+    "ZQX HAEUPTELSALAT": "butterhead_lettuce",
+    "ZQX FISOLEN TK": "green_beans",
+    "ZQX MARILLEN 500G": "apricots",
+    "ZQX MARILLENMARMELADE": "jam",
+    "ZQX ZWETSCHKEN": "plums",
+    "ZQX RIBISEL ROT": "red_currants",
+    "ZQX WEICHSELN IM GLAS": "cherries",
+    "ZQX PARADEISER RISPEN": "tomatoes",
+    "ZQX PARADEISMARK": "tomato_paste",
+    "ZQX ROTE RUEBEN": "beetroot",
+    "ZQX EIERSCHWAMMERL": "mushrooms",
+    "ZQX GURKERL": "pickles",
+    "ZQX PFEFFERONI": "chili",
+    "ZQX JUNGZWIEBEL": "spring_onions",
+    "ZQX AJVAR MILD": "ajvar",
+    "ZQX TOMATENKETCHUP": "ketchup",
+    "ZQX KUERBISKERNOEL": "pumpkin_seed_oil",
+    "ZQX KUERBISKERNE": "pumpkin_seeds",
+    "ZQX GRAMMELSCHMALZ": "lard",
+    "ZQX BUTTERSCHMALZ": "butter",
+    "ZQX SEMMELKNOEDEL": "dumplings",
+    "ZQX KNOEDELBROT": "bread",
+    "ZQX GNOCCHI": "gnocchi",
+    "ZQX CEVAPCICI": "cevapcici",
+    "ZQX LEBERKNOEDELSUPPE": "soup",
+    "ZQX DEBREZINER WUERSTELSUPPE": "soup",
+    # Cuts of meat, cold cuts and fish
+    "ZQX MAISHENDL OBERKEULEN": "chicken_legs",
+    "ZQX MAISHENDL BRUSTFILET": "chicken_breast",
+    "ZQX HENDL KEULENSCHNITZERL": "chicken_legs",
+    "ZQX HUEHNERFILET NATUR": "chicken_breast",
+    "ZQX PUTENBRUSTFILET": "turkey_breast",
+    "ZQX RINDSSCHNITZEL": "beef",
+    "ZQX SCHWEINSSCHNITZEL": "pork",
+    "ZQX SCHOPFSTEAK VOM SCHWEIN": "pork",
+    "ZQX SIEDEFLEISCH": "beef",
+    "ZQX SELCHFLEISCH": "pork",
+    "ZQX SCHINKENSPECKSTIFTERL": "bacon",
+    "ZQX KANTWURST": "salami",
+    "ZQX KAESEWURST": "sausages",
+    "ZQX HUEHNER-EXTRAWURST": "lyoner",
+    "ZQX BRATENAUFSCHNITT": "deli_meat",
+    "ZQX PROSCIUTTO COTTO": "ham",
+    "ZQX PROSCIUTTO CRUDO": "cured_ham",
+    "ZQX REGENBOGENFORELLEN": "trout",
+    "ZQX LACHSFORELLENFILET": "trout",
+    "ZQX LACHSFILETS": "salmon",
+    "ZQX ALASKA SEELACHSFILET": "pollock",
+    "ZQX PANGASIUSFILETS": "fish_fillet",
+    "ZQX THUNFISCHFILETS IN OLIVENOEL": "tuna_can",
+    "ZQX OLIVENOEL EXTRA VERGINE": "olive_oil",
+    # Wine grapes and what they make
+    "ZQX GRUENER VELTLINER 0,75L": "white_wine",
+    "ZQX GRUENER VELTLINER SEKT": "sparkling_wine",
+    "ZQX WELSCHRIESLING": "white_wine",
+    "ZQX GELBER MUSKATELLER": "white_wine",
+    "ZQX WIENER GEMISCHTER SATZ": "white_wine",
+    "ZQX MERLOT": "red_wine",
+    "ZQX BLAUFRAENKISCH": "red_wine",
+    "ZQX BLAUFRAENKISCH ROSE": "rose_wine",
+    "ZQX TRAUBENSAFT ST. LAURENT": "grape_juice",
+    "ZQX TRAUBENSAFT ROT": "grape_juice",
+    "ZQX SCHILCHER": "rose_wine",
+    "ZQX MUSKATELLER FRIZZANTE": "sparkling_wine",
+    "ZQX NEUBURGER LEBERKAESE": "leberkaese",
+    "ZQX LAURENT CHAMPAGNE BRUT": "sparkling_wine",
+    # Cheese, dairy and bakery
+    "ZQX WEISSER WECKEN 500G": "bread",
+    "ZQX KAISERSEMMEL": "rolls",
+    "ZQX LINZERAUGEN": "biscuits",
+    "ZQX LINZER KIPFERL": "biscuits",
+    "ZQX BUTTERKIPFERL 2STK": "croissants",
+    "ZQX LINZERSCHNITTE": "cake",
+    "ZQX MARMORGUGELHUPF": "cake",
+    "ZQX SPEKULATIUS": "biscuits",
+    "ZQX TOPFENCREME ERDBEERE": "quark",
+    "ZQX MAGERTOPFEN 250G": "quark",
+    "ZQX TILSITER SCHEIBEN": "semi_hard_cheese",
+    "ZQX RAHM-TILSITER": "semi_hard_cheese",
+    "ZQX RAHM EMMENTALER": "emmental",
+    "ZQX SCHLAGOBERS 250ML": "cream",
+    "ZQX EDAMER": "semi_hard_cheese",
+    "ZQX RACLETTEKAESE": "semi_hard_cheese",
+    "ZQX TOASTKAESE": "cheese_sliced",
+    "ZQX SCHMELZKAESE ECKEN": "cheese_sliced",
+    "ZQX RAHM-CAMEMBERT": "camembert",
+    "ZQX MISCHFETT": "margarine",
+    # Gaps on the HOFER range
+    "ZQX VERHACKERTES": "lard",
+    "ZQX SPECKWUERFEL": "bacon",
+    "ZQX ZUCKERREINKERL": "croissants",
+    "ZQX HAMBURGER BROETCHEN 4STK": "burger_buns",
+    "ZQX HALSPASTILLEN": "cough_drops",
+    "ZQX BITTERLIMONADE": "tonic_water",
+    "ZQX ZITRONENLIMONADE": "lemon_soda",
+    "ZQX MAISHENDL UNTERKEULEN": "chicken_legs",
+    # What a product is made from
+    "ZQX FASCHIERTES GEMISCHT AUS RIND UND SCHWEIN": "minced_meat",
+    "ZQX RINDFLEISCH GEKOCHT": "beef",
+    "ZQX SEMMELBROESEL AUS KAISERSEMMELN": "breadcrumbs",
+    # Found in review: the food a name describes, not its origin, cut or side
+    "ZQX POLNISCHE GURKEN": "cucumber",
+    "ZQX POLNISCHE AEPFEL": "apples",
+    "ZQX STEAK AUS SCHWEINEFILET": "pork",
+    "ZQX KNAECKEBROT MIT EMMENTALER": "crispbread",
+    "ZQX BAGUETTE MIT GOUDA UEBERBACKEN": "baguette",
+    "ZQX SAHNE MEERRETTICH": "horseradish",
+    "ZQX PUTEN OBERKEULEN": "turkey_breast",
+    "ZQX LACHS KARREE": "salmon",
+    "ZQX BUTTER MILCH": "buttermilk",
+    "ZQX SALZSTANGERL MIT SCHINKEN": "filled_roll",
+    "ZQX NUSS-STRUDEL": "cake",
+    "ZQX KAESEKNACKER": "sausages",
+    "ZQX BUTTER 250G": "butter",
+    "ZQX APFEL STRUDEL": "cake",
+    "ZQX MOHN-STRUDEL": "cake",
+    "ZQX GEZOGENER STRUDEL": None,
+    "ZQX KARTOFFEL-KNOEDEL": "dumplings",
+    "ZQX SPECK KNOEDEL": "dumplings",
+    "ZQX MARILLEN KNOEDEL": "dumplings",
+    "ZQX 8 TOPFEN  KNOEDEL 440G": "dumplings",
+    "ZQX SPINAT KNOEDEL": "dumplings",
+    "ZQX KNOEDEL BROT": "bread",
+    "ZQX MOHN-STOLLEN": "cake",
+    "ZQX REH-GULASCH": "game",
+    "ZQX REHRAGOUT GESCHNITTEN": "game",
+    "ZQX WILDSCHWEINSCHNITZEL": "game",
+    "ZQX LAMMKEULE": "lamb",
+    "ZQX OSTER-  LAMM 320G": "cake",
+    "ZQX HIRSCHWURST": "sausages",
+    "ZQX WILDLACHS": "salmon",
+    "ZQX HIRSCH GOLD BIER": "beer",
+    "ZQX REHRUECKEN": None,
+    "LAMB.1KGZQXMISCH.": None,
+    "ZQX CHILL & GAME KARTON": None,
+}
+
+
+# Invented till names at a German store, where the Austrian readings must not apply. The
+# tuna names start with the word that brands.yaml reads as a product line.
+# Names with no catalog food fall through to search, as on main.
+GERMAN_NAMES: dict[str, str | None] = {
+    "ZQX WECKEN": "rolls",
+    "ZQX DINKELWECKEN": "rolls",
+    "ZQX LAUGENWECKEN": "rolls",
+    "THUNFISCHFILETS 250G": "fish_fillet",
+    "THUNFISCHFILETS IN OLIVENOEL": "tuna_can",
+    "ZQX EDELSTAHL NUSSKNACKER": None,
+    "ZQX SPINATSTRUDEL": "spinach",
+    "ZQX TRAUBENKERNOEL": "grapes",
+    "ZQX MOHNSTRUDEL": "cake",
+}
+
+
+async def first_suggestions(
+    db: AsyncSession, names: dict[str, str | None], store: str
+) -> dict[str, str | None]:
+    lines = [ReceiptLine(text=name, name=name, units=1) for name in names]
+    receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), store)
+    keys = {food.id: food.key for food in load_catalog().foods}
+    return {
+        row.name: keys[row.match.food_ids[0]] if isinstance(row.match, Suggested) else None
+        for row in receipt.items
+    }
+
+
+async def test_austrian_till_names_suggest_their_food(db: AsyncSession) -> None:
+    assert await first_suggestions(db, AUSTRIAN_NAMES, "spar") == AUSTRIAN_NAMES
+
+
+async def test_german_till_names_keep_their_food(db: AsyncSession) -> None:
+    assert await first_suggestions(db, GERMAN_NAMES, "rewe") == GERMAN_NAMES
+
+
+async def test_a_branded_flavour_finds_no_dish_named_after_it(db: AsyncSession) -> None:
+    # Strudel, Knödel and Krapfen name their filling. A branded flavour is not that dish.
+    flavours: dict[str, str | None] = {"SMIRNOFF APFEL": None, "SMIRNOFF MARILLEN": None}
+    assert await first_suggestions(db, flavours, "spar") == flavours
+
+
 @pytest.mark.parametrize("name", ["HAUSH.PLÄTZCHEN-PRESSE", "KNOBLAUCHPRESSE"])
 async def test_a_kitchen_press_suggests_no_food(db: AsyncSession, name: str) -> None:
     assert not isinstance(await _match_line(db, name), Suggested)
@@ -175,6 +415,34 @@ async def test_a_shot_glass_is_not_a_baby_jar(db: AsyncSession) -> None:
 async def _match_line(db: AsyncSession, name: str) -> Resolution | NotFood:
     receipt = ParsedReceipt([ReceiptLine(text=name, name=name, units=1)])
     return (await match_receipt(db, UUID(int=0), receipt, "other")).items[0].match
+
+
+@pytest.mark.parametrize(
+    ("name", "key"),
+    [
+        ("S-Budget Pfeffer schwarz gemahlen", "black_pepper"),
+        ("S-Budget Erdbeeren", "strawberries"),
+        ("SPAR High Protein Drink Himbeere", "protein_drink"),
+        ("SPAR High Protein Dessert Vanille", "protein_pudding"),
+        ("Tann Bauchspeck geschnitten", "bacon"),
+        ("Tann Leberkäse", "leberkaese"),
+    ],
+)
+async def test_spar_labels_suggest_the_product(db: AsyncSession, name: str, key: str) -> None:
+    match = await _match_line(db, name)
+    assert isinstance(match, Suggested), match
+    assert match.food_ids[0] == built_in_food_id(key)
+
+
+@pytest.mark.parametrize(
+    ("name", "flavour"),
+    [("S-Budget Eiscreme Erdbeere", "strawberries"), ("Tann Bratwurst Chili", "chili")],
+)
+async def test_a_spar_label_flavour_is_not_the_product(
+    db: AsyncSession, name: str, flavour: str
+) -> None:
+    match = await _match_line(db, name)
+    assert not isinstance(match, Suggested) or built_in_food_id(flavour) not in match.food_ids[:1]
 
 
 async def test_receipt_matching_preserves_brand_identity_and_specific_foods(

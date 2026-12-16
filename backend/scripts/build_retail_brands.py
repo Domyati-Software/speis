@@ -131,13 +131,19 @@ STORE_BRANDS = (
     "BILLA Simply Good",
     "clever",
     "Da komm ich her!",
-    "Hofstädter",
     "Ja! Natürlich",
     "Omis Schmankerl",
     "Omis Schmankerl von BILLA",
     "Simply Good",
     "Vegavita",
     "Wunderlinge",
+    # SPAR Austria (https://www.spar.at/eigenmarken). The meat labels Tann and maxi.Fleisch and
+    # BILLA's Hofstädter are multi_food in store_brands.tsv: as store_brand, a flavour became the
+    # food ("Chili Käsekrainer" was chili).
+    "SPAR",
+    "SPAR Natur*pur",
+    "SPAR Premium",
+    "S-Budget",
     # Schwarz Group (Lidl, Kaufland). Lidl's labels carry its GS1 prefix 4056489; most of them
     # sell one theme (Kania spices, Lord Nelson tea), so only those spanning aisles go here.
     "Lidl",
@@ -200,7 +206,6 @@ STORE_BRANDS = (
     # Organic, regional & drugstore food labels
     "Alnatura",
     "dmBio",
-    "enerBiO",
     "Dennree",
     "Demeter",
     "Bioland",

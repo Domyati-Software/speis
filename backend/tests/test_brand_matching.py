@@ -308,9 +308,13 @@ def test_a_sliced_food_keeps_its_food(name: str, expected: str) -> None:
         ("Rindergulasch", "beef"),
         # Minced meat is no animal's food, so the animal leaves it alone.
         ("Hackfleisch Schwein", "minced_meat"),
-        # Animals without a food of their own get no species default.
-        ("Hirschgulasch geschnitten", None),
-        ("Lammschnitzel", None),
+        # Game and lamb have foods of their own.
+        ("Hirschgulasch geschnitten", "game"),
+        ("ZQX Reh-Steak aus der Keule", "game"),
+        ("Lammschnitzel", "lamb"),
+        ("ZQX Lamm-Kotelett", "lamb"),
+        # An animal without a food of its own gets no species default.
+        ("Gänsegulasch", None),
         # An English animal word counts too, so "Wild" here is no game.
         ("Wild Prairie Beef Jerky", "beef"),
     ],
@@ -550,12 +554,35 @@ def test_store_specific_abbreviations_do_not_apply_elsewhere() -> None:
         ("BILLA Genusswelt", "Schokolade", "chocolate"),
         ("clever", "Vollmilch", "milk"),
         ("Da komm ich her!", "Karotten", "carrots"),
+        ("SPAR", "Vollmilch", "milk"),
+        ("S-Budget", "Pfeffer schwarz gemahlen", "black_pepper"),
+        ("SPAR Natur*pur", "Bio-Kümmel", "caraway"),
+        ("SPAR Premium", "Zimt gemahlen", "cinnamon"),
+        ("S-Budget", "Erdbeeren", "strawberries"),
+        # "High Protein" names the product, not a SPAR label: the flavour is no food.
+        ("SPAR", "High Protein Drink Kokos", "protein_drink"),
+        ("SPAR", "High Protein Dessert Karamell", "protein_pudding"),
     ],
 )
-def test_billa_store_labels_use_the_product_name(brand: str, product: str, food: str) -> None:
+def test_austrian_store_labels_use_the_product_name(brand: str, product: str, food: str) -> None:
     title = f"{brand} {product}"
     assert barcode_brand_kind(title, product, brand) == "store_brand"
     assert barcode_match(title, product, brand) == ProductMatch(built_in_food_id(food))
+    assert receipt_match(title) == ProductMatch(built_in_food_id(food))
+
+
+@pytest.mark.parametrize(
+    ("brand", "product", "food"),
+    [
+        ("Tann", "Bauchspeck geschnitten", "bacon"),
+        ("Tann", "Leberkäse", "leberkaese"),
+        ("Hofstädter", "Schinkenspeck geschnitten", "bacon"),
+        ("maxi.Fleisch", "Schweineschnitzel geschnitten", "pork"),
+    ],
+)
+def test_austrian_meat_labels_name_the_cut(brand: str, product: str, food: str) -> None:
+    title = f"{brand} {product}"
+    assert barcode_brand_kind(title, product, brand) == "multi_food"
     assert receipt_match(title) == ProductMatch(built_in_food_id(food))
 
 
@@ -572,6 +599,81 @@ def test_billa_price_markers_leave_the_brand_visible() -> None:
     assert receipt_match("IC CV URQUELLE STILL 1,5L", "other") != ProductMatch(
         built_in_food_id("water")
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "food"),
+    [
+        # A dm receipt.
+        ("Powerbar 40% Prot.Rgl Choco40g", "protein_bar"),
+        ("Powerbar 40% Protein Caram 40g", "protein_bar"),
+        # OCR of the same rows on a blurry photo.
+        ("POVERTAR 40% PROT PG) CHOCO40G", "protein_bar"),
+        ("POVERBAR 40% PROTETIN CARAM 40G", "protein_bar"),
+        ("PowerBar Natural Energy Cacao Crunch", "cereal_bars"),
+        ("All Stars Protein Bar Hazelnut", "protein_bar"),
+        # dm's own labels: a product word decides, a flavour does not.
+        ("dmBio Haferflocken zart 500g", "oats"),
+        ("Sportness Proteinriegel 36%, Lemon-Cheesecake-Geschmack", "protein_bar"),
+        ("Sportness Proteinpulver, Protein Shake Vegan, Vanille Geschmack", "protein_powder"),
+        ("Sportness Proteindrink, Clear Whey, Wildberry Geschmack", "protein_drink"),
+        ("Mivolis Arzneitee, Thymian Tee", "herbal_tea"),
+        ("Thymian gerebelt", "thyme"),
+        ("Mivolis Halsbonbons Salbei", "cough_drops"),
+        ("Mivolis Pastillen, Fresh Minze", "mints"),
+        ("Mivolis Molke-Riegel mit Bourbon Vanille", "protein_bar"),
+        ("Bourbon Vanilleschote", "vanilla_pod"),
+        ("Ivorell Natürliches Mineralwasser, Still", "water"),
+        ("babylove Hirse Getreidebrei", "baby_porridge"),
+    ],
+)
+def test_dm_labels_use_the_product_word(name: str, food: str) -> None:
+    assert receipt_match(name, "dm") == ProductMatch(built_in_food_id(food))
+
+
+def test_dm_labels_without_a_product_word_keep_their_shelf() -> None:
+    water = receipt_match("Ivorell Erfrischungsgetränk, Fruity Water Zitrone", "dm")
+    assert water is not None and water.preferred is None
+    assert water.suggested_category == "drinks"
+    assert water.suggested_name == "Ivorell"
+    for name in (
+        "PowerBar Energize Gel",
+        "POVERBAR ENERGIZE GEL",
+        "Sportness Pre-Workout Booster, Tropical-Geschmack",
+    ):
+        match = receipt_match(name, "dm")
+        assert match is not None and match.preferred is None
+
+
+@pytest.mark.parametrize(
+    ("name", "food"),
+    [
+        # Rossmann's own labels: a product word decides, a flavour does not.
+        ("enerBiO Haferflocken 500g", "oats"),
+        ("enerBiO Rote Linsen", "lentils"),
+        ("Babydream Quetschi Erdbeere Apfel Kokos", "fruit_pouch"),
+        ("Babydream Kinderteller Karotten mit Süßkartoffeln und Lachs", "baby_jar"),
+        ("Babydream Gläschen Karotte", "baby_jar"),
+        ("Babydream Bio Rapsöl", "rapeseed_oil"),
+        ("Babydream Zwieback", "rusk"),
+        ("WellMix Proteinriegel Chocolate Brownie", "protein_bar"),
+        ("WellMix Veganes Protein Schoko", "protein_powder"),
+        ("WellMix Whey Protein Vanille", "protein_powder"),
+        ("WellMix Porridge", "oats"),
+        ("WellMix Sport Chocolate Crisp", "protein_bar"),
+    ],
+)
+def test_rossmann_labels_use_the_product_word(name: str, food: str) -> None:
+    assert receipt_match(name, "rossmann") == ProductMatch(built_in_food_id(food))
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["enerBiO Curry-Bratlinge", "enerBiO Kesselchips Meersalz", "WellMix Vital Kost Vanille"],
+)
+def test_rossmann_labels_without_a_product_word_suggest_no_flavour(name: str) -> None:
+    match = receipt_match(name, "rossmann")
+    assert match is not None and match.preferred is None
 
 
 async def test_typed_search_understands_branded_product_titles(make_user: MakeUser) -> None:
@@ -600,6 +702,7 @@ async def test_typed_search_understands_branded_product_titles(make_user: MakeUs
         ("Gelato Crunchy Donut", "donuts"),
         ("Kessel Chips Sweet-Chili-Geschmack", "chili"),
         ("Getränkesirup Orangen-Geschmack", "oranges"),
+        ("Hofstädter Krakauer Pfeffer", "black_pepper"),
     ],
 )
 def test_a_flavour_is_not_the_product(name: str, flavour: str) -> None:

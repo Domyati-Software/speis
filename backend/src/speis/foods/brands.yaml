@@ -652,6 +652,13 @@ Ehrmann High Protein Joghurt:
   aliases: [Ehr. Protein Jogh.]
   default: protein_yogurt
 
+# dm prints `Powerbar 40% Prot.Rgl Choco40g`.
+PowerBar:
+  aliases: [Power Bar]
+  products:
+    protein_bar: [Protein, Prot, Proteinplus]
+    cereal_bars: [Natural Energy, Cereal Bar]
+
 Weihenstephan:
   aliases: [Weihen., Weih.]
   products:
@@ -759,6 +766,41 @@ Whiskas:
     cat_wet_food: [Nassfutter, in Sauce, in Gelee]
     cat_dry_food: [Trockenfutter]
 
+# dm's own labels (GS1 prefixes 4010355, 4058172, 4066447, 4067796, 4070765). A flavour such as
+# `Thymian` in `Mivolis Thymian Tee` names no product of theirs.
+Sportness:
+  products:
+    protein_bar: [Proteinriegel, Protein Riegel, Prot Rgl, Protein Bar]
+    protein_powder: [Proteinpulver]
+    protein_drink: [Proteindrink, Protein Drink, Proteinshake]
+
+Mivolis:
+  products:
+    cough_drops: [Halsbonbons, Hustenbonbons]
+    protein_bar: [Molke Riegel]
+    herbal_tea: [Tee, Kräutertee, Arzneitee]
+    mints: [Pastillen, Mints]
+
+Ivorell:
+  category: drinks
+  brand_as_food: true
+  products:
+    water: [Mineralwasser]
+
+# Rossmann's sports label (GS1 prefixes 4305615, 4068134). A flavour such as `Vanille` in
+# `WellMix Vital Kost Vanille` names no product of theirs.
+WellMix:
+  allow_fallback: false
+  products:
+    protein_bar: [Proteinriegel, Protein Riegel, Protein Bar]
+    protein_powder: [Proteinpulver, Whey Protein, Veganes Protein]
+    protein_drink: [Proteindrink, Protein Drink, Proteinshake]
+    oats: [Porridge]
+
+# Its bars. The `WellMix` entry above would otherwise shadow their `WellMix SPORT` retail row.
+WellMix Sport:
+  default: protein_bar
+
 Voelkel:
   category: drinks
   products:
@@ -840,6 +882,15 @@ Babylove:
     baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
     fruit_pouch: [Quetschi, Quetschie]
     baby_jar: [Menü, Babymenü, Kindermenü, Gläschen, Abendbrei]
+
+# Rossmann's baby label (GS1 prefixes 4305615, 4068134). No category: its oil, muesli and rusks
+# keep their own food.
+Babydream:
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei]
+    fruit_pouch: [Quetschi, Quetschie]
+    baby_jar: [Menü, Babymenü, Kindermenü, Kinderteller, Gläschen, Abendbrei]
 
 Holle:
   category: baby_food

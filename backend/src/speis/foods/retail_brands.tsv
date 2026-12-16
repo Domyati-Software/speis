@@ -938,6 +938,7 @@ Emmi Caffè Latte	multi_food
 Emmi's	multi_food		
 Ener Bio	multi_food		
 Ener Bio Rossmann	multi_food		
+enerBiO	multi_food		
 Englert	multi_food		
 Entremont	multi_food		
 Entrup	multi_food		
@@ -1376,6 +1377,7 @@ Hofgut	multi_food
 Hofmaier	multi_food		
 Hofmolkerei Kneißl	multi_food		
 Hofpfisterei	multi_food		
+Hofstädter	multi_food		
 Holla die Waldfee	multi_food		
 Holle	multi_food		
 Holstensegen	multi_food		
@@ -1768,6 +1770,7 @@ Matroschka	multi_food
 Mautner Markhof	multi_food		
 Max Balance	multi_food		
 Maxi Nutrition	multi_food		
+maxi.Fleisch	multi_food		
 Maximal G	multi_food		
 Maximum Natur	multi_food		
 Maybach	multi_food		
@@ -2484,6 +2487,7 @@ Take Away	multi_food
 Take It Veggie	multi_food		
 Takovo Eurocrem	multi_food		
 Talisker	multi_food		
+Tann	multi_food		
 Tannenhof	multi_food		
 Tanqueray Gin	multi_food		
 Tante Fanny	multi_food		
@@ -3852,7 +3856,6 @@ Edeka	store_brand
 Edeka Bio	store_brand		
 Edeka Genussmomente	store_brand		
 Edeka Herzstücke	store_brand		
-enerBiO	store_brand		
 Food for Future	store_brand		
 Freshona	store_brand		
 Fyffes	store_brand		
@@ -3865,7 +3868,6 @@ Gut & Günstig	store_brand
 Gut Bio	store_brand		
 Gut Drei Eichen	store_brand		
 Gutes Land	store_brand		
-Hofstädter	store_brand		
 Italiamo	store_brand		
 ja!	store_brand		
 Ja! Natürlich	store_brand		
@@ -3908,11 +3910,15 @@ REWE Bio	store_brand
 REWE Feine Welt	store_brand		
 REWE Regional	store_brand		
 REWE to go	store_brand		
+S-Budget	store_brand		
 San Fabio	store_brand		
 SanLucar	store_brand		
 Schwarzwaldmilch	store_brand		
 Simply Good	store_brand		
 Solevita	store_brand		
+SPAR	store_brand		
+SPAR Natur*pur	store_brand		
+SPAR Premium	store_brand		
 Söbbeke	store_brand		
 Tegut	store_brand		
 Vegavita	store_brand		
