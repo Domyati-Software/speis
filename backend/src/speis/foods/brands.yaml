@@ -412,6 +412,12 @@ Ostmann:
   aliases: [Ostm.]
   category: spices
 
+# A spice house: its `SUPPENG` is the seasoning, never the fresh soup greens.
+Fuchs:
+  category: spices
+  products:
+    seasoning_mix: [Suppeng, Suppengew, Suppengewürz]
+
 # Mustard, and the gherkins tills print as `BAUTZ. ... GURKEN`.
 Bautz'ner:
   aliases: [Bautz., Bautzner]

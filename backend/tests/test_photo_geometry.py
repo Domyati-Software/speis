@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 
 from speis.receipts import photo
 from speis.receipts.generic import parse_generic
-from speis.receipts.photo import Word, lines, recover_total, text
+from speis.receipts.photo import Word, lines, recover_total, reseated, text
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 
@@ -66,6 +66,64 @@ def test_long_name_boxes_set_the_slant_of_a_row_over_short_price_boxes() -> None
         "Apfelschorle 0,75  1,59 € 7",
         "Pfand 0,15  0,15 € 7",
     ]
+
+
+def _rows(*rows: tuple[str, ...]) -> list[list[Word]]:
+    return [
+        [Word(part, x=100 + 300 * i, y=0, height=30) for i, part in enumerate(row)] for row in rows
+    ]
+
+
+def test_a_price_column_a_crease_lifted_a_row_goes_back_under_its_names() -> None:
+    """The count line `0,75 € x  4` lost its amount to the line above, which reads its
+    product: every amount from the lone one on goes one line down."""
+    slipped = _rows(
+        ("Milch", "1,19 A"),
+        ("2,49 A",),
+        ("Butter", "0,99 A"),
+        ("Nudeln", "3,00 A"),
+        ("Joghurt 0,75 € x", "4"),
+        ("Brot", "2,20 A"),
+    )
+    assert [text(row) for row in reseated(slipped)] == [
+        "Milch  1,19 A",
+        "Butter  2,49 A",
+        "Nudeln  0,99 A",
+        "Joghurt 0,75 € x  4  3,00 A",
+        "Brot  2,20 A",
+    ]
+
+
+def test_a_lifted_count_moves_down_with_its_amount() -> None:
+    """The count can lift with the prices. Then the slip ends at the first line without one."""
+    slipped = _rows(
+        ("Milch", "1,19 A"),
+        ("2,49 A",),
+        ("Butter", "0,99 A"),
+        ("Nudeln", "4", "3,00 A"),
+        ("Joghurt 0,75 € x", "2,20 A"),
+        ("Brot",),
+        ("Salz", "0,49 A"),
+    )
+    assert [text(row) for row in reseated(slipped)] == [
+        "Milch  1,19 A",
+        "Butter  2,49 A",
+        "Nudeln  0,99 A",
+        "Joghurt 0,75 € x  4  3,00 A",
+        "Brot  2,20 A",
+        "Salz  0,49 A",
+    ]
+
+
+def test_amounts_stay_where_the_count_does_not_prove_a_slip() -> None:
+    rows = _rows(
+        ("Milch", "1,19 A"),
+        ("2,49 A",),
+        ("Butter", "0,99 A"),
+        ("Nudeln", "3,10 A"),
+        ("Joghurt 0,75 € x", "4"),
+    )
+    assert reseated(rows) == rows
 
 
 def test_a_narrow_block_of_print_is_enlarged_even_when_the_merged_rows_parse(
