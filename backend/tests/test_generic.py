@@ -10,7 +10,7 @@ import msgspec
 import pytest
 
 from speis.receipts.generic import parse_generic
-from speis.receipts.lines import NotAReceipt
+from speis.receipts.lines import AmountMissing, NotAReceipt
 from speis.receipts.stores import PARSERS, UPLOAD_PARSERS, parse_receipt
 from tests.conftest import MakeUser
 from tests.receipt_image import photo
@@ -235,6 +235,15 @@ def test_a_digit_tax_code_against_the_euro_sign_and_a_counted_deposit_reconcile(
     ]
     with pytest.raises(NotAReceipt):
         parse_generic(text.replace("4,03", "4,02"))
+
+
+def test_an_amount_whose_name_ocr_lost_is_missing() -> None:
+    parsed = parse_generic(
+        "Haferkekse 175G  2,29 € 7\n1,79 € 7\nApfelschorle 0,5  1,59 € 7\nSumme  5,67 €"
+    )
+    assert [line.name for line in parsed.lines] == ["HAFERKEKSE 175G", "APFELSCHORLE 0,5"]
+    assert parsed.missing == AmountMissing(179)
+    assert parse_generic("Milch  1,15 A\nBrot  2,00 A\nSumme  3,15 €").missing is None
 
 
 def test_a_percentage_in_a_product_name_is_not_an_inline_discount() -> None:

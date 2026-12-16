@@ -10,6 +10,7 @@ from speis.barcodes.rules import is_valid_barcode
 from speis.receipts.lines import (
     INVOICE,
     TAX_WORD,
+    AmountMissing,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
@@ -117,14 +118,14 @@ def parse_generic(text: str) -> ParsedReceipt:
         raise NotAReceipt
     for rules in _RULE_SETS:
         lines = [_read(line, rules) for line in texts[:end]]
-        if items := _paid_items(lines, amount, subtotal):
-            return ParsedReceipt(items)
+        if (receipt := _paid_items(lines, amount, subtotal)) and receipt.lines:
+            return receipt
     raise NotAReceipt
 
 
 def _paid_items(
     lines: list[_Line], total: int, subtotal: tuple[int, int] | None
-) -> list[ReceiptLine]:
+) -> ParsedReceipt | None:
     """The items whose prices add up to the total. A till may print a coupon or discount
     between the subtotal and the total without its minus, so when every positive line there
     names one, they come off the subtotal, which the items must then add up to."""
@@ -139,7 +140,7 @@ def _paid_items(
                 or any(line.tax for line in after)
                 or amount - sum(abs(line.cents or 0) for line in after) != total
             ):
-                return []
+                return None
             return _checked_items(
                 lines[:end] + [line for line in after if (line.cents or 0) < 0], start
             )
@@ -149,10 +150,11 @@ def _paid_items(
         if (
             alt is not None
             and (start is None or alt < start)
-            and (items := _checked_items(discounted, alt))
+            and (receipt := _checked_items(discounted, alt))
+            and receipt.lines
         ):
-            return items
-    return [] if start is None else _checked_items(lines, start)
+            return receipt
+    return None if start is None else _checked_items(lines, start)
 
 
 def _negate_inline_discounts(lines: list[_Line]) -> list[_Line] | None:
@@ -176,9 +178,9 @@ def _negate_inline_discounts(lines: list[_Line]) -> list[_Line] | None:
     return out if changed else None
 
 
-def _checked_items(lines: list[_Line], start: int) -> list[ReceiptLine]:
+def _checked_items(lines: list[_Line], start: int) -> ParsedReceipt | None:
     if any(line.tax for line in lines[start:]):
-        return []
+        return None
     first = start - 1 if start > 0 and lines[start - 1].cents is None else start
     return _items(lines[first:])
 
@@ -226,15 +228,17 @@ def _start(lines: list[_Line], total: int) -> int | None:
     return None if taken is None else priced[-taken]
 
 
-def _items(lines: list[_Line]) -> list[ReceiptLine]:
-    """The bought items of the lines. A line without a name takes the text above it. A count
-    line belongs to the item whose amount it gives, above it or under it. A negative line
-    named like an earlier item takes it back, as a till does with a wrong scan."""
+def _items(lines: list[_Line]) -> ParsedReceipt:
+    """The bought items of the lines. A line without a name takes the text above it, and one
+    with neither, as when OCR lost the name, is missing. A count line belongs to the item whose
+    amount it gives, above it or under it. A negative line named like an earlier item takes it
+    back, as a till does with a wrong scan."""
     tax_column = (
         sum(1 for line in lines if line.cents is not None and _TAX_COLUMN.search(line.name or ""))
         >= 2
     )
     items: list[ReceiptLine] = []
+    unnamed = 0
     above: str | None = None
     counted: _Line | None = None
     last: tuple[int, int] | None = None
@@ -262,7 +266,9 @@ def _items(lines: list[_Line]) -> list[ReceiptLine]:
             taken = next((i for i in reversed(range(len(items))) if items[i].name == name), None)
             if taken is not None:
                 del items[taken]
-        elif name and bought(name, ""):
+        elif not name:
+            unnamed += line.cents
+        elif bought(name, ""):
             items.append(ReceiptLine(name, name, units(count or 1)))
             last = (len(items) - 1, line.cents)
-    return items
+    return ParsedReceipt(items, AmountMissing(unnamed) if unnamed else None)
