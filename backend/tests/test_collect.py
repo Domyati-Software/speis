@@ -30,6 +30,7 @@ from speis.receipts.collect import (
     OcrRead,
     Reader,
     answer,
+    ocr_read,
     redact_in_worker,
 )
 from speis.receipts.gemini import API
@@ -182,34 +183,37 @@ async def test_a_model_that_sees_no_receipt_is_recorded_with_what_it_billed(
     assert model_a["billed"] == {"input_tokens": 1500, "output_tokens": 20}
 
 
-@pytest.mark.parametrize(
-    ("text", "status", "answered_by"),
-    [(REWE_TEXT, 200, "ocr"), (EDEKA_TEXT, 422, None)],
-    ids=["ours reads it", "no one reads it"],
-)
-async def test_our_read_answers_when_no_model_does_and_else_a_clearer_photo_is_asked_for(
-    settings: Settings,
-    fake_google: FakeGoogle,
-    bucket: FakeBucket,
-    monkeypatch: pytest.MonkeyPatch,
-    text: str,
-    status: int,
-    answered_by: str | None,
-) -> None:
-    async def no_lines(images: list[Photo]) -> ModelAnswer:
-        return ModelAnswer(StoreReceipt([], store="other"), {})
+async def no_lines(images: list[Photo]) -> ModelAnswer:
+    return ModelAnswer(StoreReceipt([], store="other"), {})
 
-    ocr_reads(monkeypatch, text)
+
+async def test_our_read_answers_when_no_model_does(
+    settings: Settings, fake_google: FakeGoogle, bucket: FakeBucket, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ocr_reads(monkeypatch, REWE_TEXT)
     collector = Collector(bucket, {"model-a": fails, "model-b": no_lines})
     async with member(settings, fake_google, collector, "ben") as home:
         response = await home.read_receipt_photo(b"photo")
 
-    assert response.status_code == status
-    if status == 422:
-        assert response.json()["detail"] == "unreadable_photo"
-    else:
-        assert [(i["name"], i["units"]) for i in response.json()["items"]] == [("H-MILCH", 1)]
-    assert (await bucket.record())["answered_by"] == answered_by
+    assert response.status_code == 200
+    assert [(i["name"], i["units"]) for i in response.json()["items"]] == [("H-MILCH", 1)]
+    assert (await bucket.record())["answered_by"] == "ocr"
+
+
+async def test_a_photo_no_one_reads_asks_for_a_clearer_one_and_is_not_kept(
+    settings: Settings, fake_google: FakeGoogle, bucket: FakeBucket, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ocr_reads(monkeypatch, EDEKA_TEXT)
+    collector = Collector(bucket, {"model-a": fails, "model-b": no_lines})
+    async with member(settings, fake_google, collector, "ben") as home:
+        response = await home.read_receipt_photo(b"photo")
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "unreadable_photo"
+    assert (
+        await submit(collector, OcrRead(EDEKA_TEXT, None, "unsupported_receipt"))
+    ).capture_id is None
+    assert bucket.objects == {}
 
 
 async def test_the_models_read_while_our_ocr_does(
@@ -334,7 +338,7 @@ async def test_captures_beyond_the_waiting_limit_are_not_kept() -> None:
 
     bucket = Blocked()
     collector = Collector(bucket, {})
-    ocr = OcrRead("text", None, None)
+    ocr = ocr_read(REWE_TEXT)
     with anyio.fail_after(5):
         async with anyio.create_task_group() as tasks:
             tasks.start_soon(collector.run)
@@ -373,7 +377,7 @@ async def test_a_bucket_failure_loses_one_capture_not_the_collector() -> None:
 
     bucket = Flaky()
     collector = Collector(bucket, {})
-    ocr = OcrRead("text", None, "unsupported_receipt")
+    ocr = ocr_read(REWE_TEXT)
     await submit(collector, ocr, b"lost")
     await submit(collector, ocr, b"kept")
 
@@ -436,10 +440,11 @@ async def test_a_capture_of_no_models_keeps_the_photo_and_our_read() -> None:
     bucket = FakeBucket()
     collector = Collector(bucket, {})
 
-    await submit(collector, OcrRead("text", None, "unsupported_receipt"))
+    await submit(collector, ocr_read(REWE_TEXT))
     record = await written(collector, bucket)
 
     assert record["models"] == []
+    assert record["answered_by"] == "ocr"
     assert len(bucket.objects) == 2
 
 
@@ -697,8 +702,9 @@ async def test_a_large_png_goes_to_both_providers_and_storage_shrunk_and_clients
     buffer = BytesIO()
     Image.new("RGB", (4000, 1000), "white").save(buffer, "PNG")
     content = buffer.getvalue()
+    milk = {"name": "H-MILCH", "units": 1, "unit_price_cents": 109}
     google = respx_mock.post(f"{API}/{gemini.MODEL}:generateContent").respond(
-        json=gemini_answer([])
+        json=gemini_answer([milk])
     )
     uploaded_record = anyio.Event()
 

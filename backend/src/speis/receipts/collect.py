@@ -73,8 +73,8 @@ class ModelRead(Struct, frozen=True):
 class Capture(Struct, frozen=True):
     """`record.json`: one photo upload and every read of it. Images are numbered from 1.
     With `redacted`, the images and `ocr.text` end at the total, and every read was of them.
-    `answered_by` is the model ID, or `ocr`, whose read the member got, or None when no read
-    had lines and the member was asked for a clearer photo."""
+    `answered_by` is the model ID, or `ocr`, whose read the member got. Photos no reader could
+    read are not kept; None appears only in captures kept before that."""
 
     id: UUID
     received_at: datetime
@@ -252,8 +252,12 @@ class Collector:
         ours = local.result()
         reads = [task.result() for task in models]
         chosen = answer(self.order, reads, ours)
-        winner, receipt = chosen or (None, None)
-        if prepared is None or (receipt and len(receipt.lines) > MAX_REVIEW_ROWS):
+        if chosen is None:
+            # No reader saw a receipt. The member is asked for a clearer photo, and an upload
+            # that may be no receipt at all is never stored.
+            return Collected(None, None)
+        winner, receipt = chosen
+        if prepared is None or len(receipt.lines) > MAX_REVIEW_ROWS:
             return Collected(receipt, None)
         safe = _safe_ocr(ours) if self._redact else ours
         # A review echoes the selected lines. Never invite one for removed text.
