@@ -32,7 +32,7 @@ _ITEM = re.compile(
 _SUBTOTAL = re.compile(rf"Zwischensumme:?\s*{_EURO}?({_AMOUNT})")
 _TOTAL = re.compile(rf"Summe:?\s*{_EURO}?({_AMOUNT})")
 # The eBon's `Du hast insgesamt €0,73 gespart!`, the paper's `Sie haben insgesamt ...`.
-_SAVED = re.compile(rf".*\binsgesamt\s+{_EURO}?({_AMOUNT})\s+gespart\b.*")
+_SAVED = re.compile(rf"\binsgesamt\s+{_EURO}?({_AMOUNT})\s+gespart\b")
 
 
 def parse_rossmann(text: str) -> ParsedReceipt:
@@ -49,7 +49,7 @@ def parse_rossmann(text: str) -> ParsedReceipt:
     end, subtotal = found[0], cents(found[1][1])
     saved = 0
     for line in lines[end + 1 :]:
-        if line_saved := _SAVED.fullmatch(line):
+        if line_saved := _SAVED.search(line):
             saved = cents(line_saved[1])
         elif line_total := _TOTAL.fullmatch(line):
             total = cents(line_total[1])

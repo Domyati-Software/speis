@@ -137,38 +137,20 @@ test("the homepage lists Flink for PDFs and email only", async ({ page }) => {
     .toBeGreaterThan(0);
 });
 
-test("the homepage lists dm for photos and PDFs only", async ({ page }) => {
-  await page.goto("/en");
-  const logo = (method: string, store: string) =>
-    page
-      .locator("details", { hasText: method })
-      .getByRole("img", { name: store, includeHidden: true });
-  for (const method of ["Photograph a receipt", "Upload a PDF receipt"]) {
-    await expect(logo(method, "dm")).toHaveCount(1);
-  }
-  await expect(logo("Forward by email", "REWE")).toHaveCount(1);
-  await expect(logo("Forward by email", "dm")).toHaveCount(0);
-  const dm = logo("Photograph a receipt", "dm");
-  await expect(dm).toBeVisible();
-  await expect
-    .poll(() => dm.evaluate((img: HTMLImageElement) => img.naturalWidth))
-    .toBeGreaterThan(0);
-});
-
-test("the homepage lists Rossmann for photos and PDFs only", async ({ page }) => {
-  await page.goto("/en");
-  const logo = (method: string, store: string) =>
-    page
-      .locator("details", { hasText: method })
-      .getByRole("img", { name: store, includeHidden: true });
-  for (const method of ["Photograph a receipt", "Upload a PDF receipt"]) {
-    await expect(logo(method, "Rossmann")).toHaveCount(1);
-  }
-  await expect(logo("Forward by email", "REWE")).toHaveCount(1);
-  await expect(logo("Forward by email", "Rossmann")).toHaveCount(0);
-  const rossmann = logo("Photograph a receipt", "Rossmann");
-  await expect(rossmann).toBeVisible();
-  await expect
-    .poll(() => rossmann.evaluate((img: HTMLImageElement) => img.naturalWidth))
-    .toBeGreaterThan(0);
-});
+for (const store of ["dm", "Rossmann"]) {
+  test(`the homepage lists ${store} for photos and PDFs only`, async ({ page }) => {
+    await page.goto("/en");
+    const logo = (method: string, name: string) =>
+      page.locator("details", { hasText: method }).getByRole("img", { name, includeHidden: true });
+    for (const method of ["Photograph a receipt", "Upload a PDF receipt"]) {
+      await expect(logo(method, store)).toHaveCount(1);
+    }
+    await expect(logo("Forward by email", "REWE")).toHaveCount(1);
+    await expect(logo("Forward by email", store)).toHaveCount(0);
+    const photo = logo("Photograph a receipt", store);
+    await expect(photo).toBeVisible();
+    await expect
+      .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+  });
+}

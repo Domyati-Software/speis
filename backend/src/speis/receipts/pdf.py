@@ -5,8 +5,6 @@ from pypdf import PdfReader
 # A REWE eBon or a Kaufland receipt is one to three pages. Wolt prints its receipt on the first
 # two and its terms of use after it, so only the first pages are read.
 MAX_PAGES = 10
-# The Rossmann eBon draws its spaces with the emoji variation selector, which pypdf returns as is.
-_SPACES = str.maketrans({"\ufe0f": " "})
 
 
 class NotAPdf(Exception):
@@ -21,6 +19,7 @@ def pdf_text(content: bytes) -> str:
         raise NotAPdf
     try:
         pages = PdfReader(BytesIO(content)).pages[:MAX_PAGES]
-        return "\n".join(page.extract_text() for page in pages).translate(_SPACES)
+        # The Rossmann eBon draws its spaces with the emoji variation selector.
+        return "\n".join(page.extract_text() for page in pages).replace("\ufe0f", " ")
     except Exception as error:
         raise NotAPdf from error
