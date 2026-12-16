@@ -218,7 +218,7 @@ _QUALIFIERS = frozenset(
         braune rot rote gruen gruene gelb gelbe weiss weisse schwarz schwarze klein gross jung
         mittelalt alt sanft sanfte der die das zum kochen backen braten mix pack beutel glas flasche
         packung stueck stk mini maxi xxl deutsch deutsche dt marken delikatess feinkost edelsuess
-        dose ds scharf suess herzhaft herzhafte pikant geraeuchert
+        dose ds scharf suess herzhaft herzhafte pikant geraeuchert geschnitten
     """)
 )
 
@@ -246,7 +246,7 @@ _SHORT_COMPOUND_HEADS = frozenset(
 
 _SPICE_MODIFIERS = frozenset(
     words("""
-        gemahlen gerebelt ganz geschnitten granuliert getrocknet gewuerz gewuerzmischung
+        gemahlen gerebelt ganz granuliert getrocknet gewuerz gewuerzmischung
         gewuerzzubereitung ground whole dried seasoning
     """)
 )

@@ -259,6 +259,27 @@ def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # "geschnitten" is how a food is cut, not a sign of a spice.
+        ("Bauernbrot geschnitten", "bread"),
+        ("Bauchspeck geschnitten", "bacon"),
+        ("Kochschinken geschnitten", "ham"),
+        ("Gouda geschnitten", "gouda"),
+        ("Zwiebeln geschnitten", "onions"),
+        # A cut spice or herb keeps it.
+        ("Rosmarin geschnitten", "rosemary"),
+        ("Schnittlauch geschnitten", "chives"),
+        ("Ingwer geschnitten", "ginger"),
+        ("Zwiebeln granuliert", "onion_powder"),
+    ],
+)
+def test_a_sliced_food_keeps_its_food(name: str, expected: str) -> None:
+    assert receipt_match(name) == ProductMatch(built_in_food_id(expected))
+    assert barcode_match(name, name, None) == ProductMatch(built_in_food_id(expected))
+
+
+@pytest.mark.parametrize(
     ("name", "expected_category", "expected_name", "expected_variant"),
     [
         ("Crazy Wolf", "drinks", "Crazy Wolf", None),
@@ -275,7 +296,7 @@ def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
         ("FranzLeopold Marille", "alcohol", "Marille", None),
         ("Larsini Hugo", "alcohol", "Hugo", None),
         ("Pizzagewürz", "spices", "Pizzagewürz", None),
-        ("Minze geschnitten", "spices", "Minze geschnitten", None),
+        ("Minze gerebelt", "spices", "Minze gerebelt", None),
     ],
 )
 def test_brand_identity_and_single_category_fallbacks(
