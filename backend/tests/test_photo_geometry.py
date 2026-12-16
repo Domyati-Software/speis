@@ -199,6 +199,39 @@ def test_sparse_close_read_pads_horizontally_without_upscaling_large_print(
     assert min(xs) < 540
 
 
+def test_a_photo_no_parser_reads_is_detected_again_on_its_text_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Detection weighs the whole photo: beside a large blank area it can lose a faint price
+    column that it finds on the print alone."""
+    names = [
+        Word(label, x=600, y=y, height=40, width=200)
+        for label, y in [("MILCH", 500), ("BROT", 550), ("SUMME", 600)]
+    ]
+    seen: list[tuple[int, int]] = []
+
+    def on_the_print(crop: Image.Image) -> photo.Read:
+        seen.append(crop.size)
+        rows = [("MILCH", "1,29 B"), ("BROT", "1,99 B"), ("SUMME EUR", "3,28")]
+        boxes = []
+        for y, (name, amount) in zip((120, 170, 220), rows, strict=True):
+            boxes.append((name, [(120, y), (320, y), (320, y + 40), (120, y + 40)]))
+            boxes.append((amount, [(340, y), (400, y), (400, y + 40), (340, y + 40)]))
+        return photo.Read(boxes, 0.99)
+
+    monkeypatch.setattr(photo, "ocr", on_the_print)
+    image = Image.new("RGB", (1500, 2000), "white")
+    transcript = [text(row) for row in lines(names)]
+
+    retry = photo.retry_photo(image, names, transcript)
+
+    assert seen == [(440, 380)]
+    parsed = parse_receipt("\n".join(retry), PHOTO_PARSERS)
+    assert [line.name for line in parsed.lines] == ["MILCH", "BROT"]
+    assert photo.retry_photo(image, names, retry) == retry
+    assert seen == [(440, 380)]
+
+
 def test_touching_decimal_boxes_on_a_slanted_row_form_one_amount() -> None:
     words = [
         Word("Nudeln", x=60, y=54, height=22, slope=0.4, width=72),
