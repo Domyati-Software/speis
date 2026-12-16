@@ -13,6 +13,7 @@ from speis.receipts.lidl import parse_lidl
 from speis.receipts.lines import NotAReceipt, ParsedReceipt, merged
 from speis.receipts.netto import parse_netto
 from speis.receipts.rewe import parse_nahkauf, parse_nahkauf_photo, parse_rewe, parse_rewe_photo
+from speis.receipts.rossmann import parse_rossmann
 from speis.receipts.spar import parse_spar
 from speis.receipts.wolt import parse_wolt
 
@@ -31,6 +32,7 @@ PARSERS: Parsers = {
     "flink": parse_flink,
     "billa": parse_billa,
     "dm": parse_dm,
+    "rossmann": parse_rossmann,
 }
 # A receipt the user uploads may be from any store: after every store's own rules, the rules
 # for a store without any read it as `other`. They take an exact sum of the amounts, so a photo
@@ -48,10 +50,12 @@ PHOTO_PARSERS: Parsers = {
     "spar": parse_spar,
     "netto": parse_netto,
     "dm": parse_dm_photo,
+    "rossmann": parse_rossmann,
     OTHER: parse_generic,
 }
-# The names people know the stores by, as `storeName` in the frontend shows them. The stores after
-# dm have no rules yet, so only a model reads their receipts, and names them by these keys.
+# The names people know the stores by, as `storeName` in the frontend shows them. Only a model
+# reads the receipts of a store that neither PARSERS nor PHOTO_PARSERS names, and names them by
+# these keys.
 STORE_NAMES: Mapping[str, str] = {
     "kaufland": "Kaufland",
     "rewe": "REWE",
