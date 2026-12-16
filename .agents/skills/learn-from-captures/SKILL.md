@@ -28,7 +28,7 @@ Captures are other households' purchases and the repository is public. **A captu
 
 This overrides add-receipt step 6, which adds a receipt's literal row names: for a fix learned from a capture, invent a name of the same pattern. The full receipt lives only in the extended set. In a PR, give counts, never receipt contents.
 
-Captures stay in `${SPEIS_CAPTURES:-$HOME/.local/share/speis/captures}` and the extended set in `${SPEIS_EVAL:-$HOME/.local/share/speis/eval}`, both outside the repository. Every script refuses a root inside the checkout, roots that overlap, and a `drafts/` or `approved/` folder that is a link. They make their folders readable only by you.
+Captures stay in `${SPEIS_CAPTURES:-$HOME/.local/share/speis/captures}` and the extended set in `${SPEIS_EVAL:-$HOME/.local/share/speis/eval}`, both outside the repository. Every script refuses a root inside the checkout, roots that overlap, and a `drafts/`, `staging/` or `approved/` folder that is a link. They make their folders readable only by you.
 
 One machine works the queue. Only it has `ledger.json` beside the captures, which says which capture became which receipt, with the pages promotion wrote and the manifest approval recorded.
 
@@ -64,7 +64,7 @@ uv run python -m scripts.triage_captures --details
 
 It replays today's parsers and matching on each capture in a database of its own and prints a count per kind and store, largest first. With `--details` it also writes `$captures/triage.tsv`, readable only by you, one line per finding. Read a finding there; never paste it into a PR or a chat, and never take capture keys from it, since a review's text lands in it. Take keys from `--keys` (step 4). Add `--ocr` after a change to `receipts/photo.py`. A finding that a change fixed is gone on the next run. The script's docstring says how it decides each kind.
 
-The store is the chain the receipt's header names (`backend/scripts/chains.py`), else the one today's parser reads, else the one the model read, else `other`. Once a capture's draft passes approval's checks, or its receipt is approved, triage compares the capture with that receipt alone, as the extended tests do, and no longer with the model reads or the review.
+The store is the chain the receipt's header names (`backend/scripts/chains.py`), else the one a model named, else the one today's parser reads, else `other`. A named store comes first because REWE's parser reads a Penny receipt too. Once a capture's draft passes approval's checks, or its receipt is approved, triage compares the capture with that receipt alone, as the extended tests do, and no longer with the model reads or the review.
 
 | Kind | What it means |
 | --- | --- |

@@ -368,7 +368,7 @@ async def review_findings(
     return found
 
 
-class Run(Struct, frozen=True):
+class TriageRun(Struct, frozen=True):
     """What triage knows before it compares each capture: the captures each duplicates, the
     checked receipts, the labels of receipts not yet checked, and each catalog food's key."""
 
@@ -383,7 +383,7 @@ class Run(Struct, frozen=True):
         return truth.store if truth else store_of(capture)
 
 
-async def problems(db: AsyncSession, capture: Pulled, store: str, run: Run) -> list[Problem]:
+async def problems(db: AsyncSession, capture: Pulled, store: str, run: TriageRun) -> list[Problem]:
     """What today's code gets wrong on one capture: against its checked receipt when it has one,
     else against the reference model's read and the member's review."""
     if of := run.dropped.get(capture.name):
@@ -508,7 +508,7 @@ async def triage(
     possible = grouped(kept, rows_read, {frozenset(pair) for pair in ledger.apart})
     truths, labels = promoted(ledger, Roots(folder, eval_set or eval_root()))
     foods = {food.id: food.key for food in load_catalog().foods}
-    run = Run(dropped, possible, truths, labels, foods)
+    run = TriageRun(dropped, possible, truths, labels, foods)
     engine = create_async_engine(database_url)
     try:
         async with AsyncSession(engine) as db:
@@ -629,6 +629,8 @@ def main() -> None:
     )
     options = args.parse_args()
     if options.distinct:
+        if options.keys or options.check or options.details or options.ocr:
+            args.error("--distinct reads nothing: give it alone")
         try:
             pair = tell_apart(options.distinct, captures=options.folder, eval_set=eval_root())
         except Refused as refused:

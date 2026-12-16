@@ -3,6 +3,7 @@ wrong, one finding per problem."""
 
 import json
 import os
+import sys
 import time
 from collections import Counter
 from collections.abc import Awaitable, Callable
@@ -14,6 +15,7 @@ from uuid import uuid4
 import msgspec
 import pytest
 
+from scripts import triage_captures
 from scripts.captures import Entry, Ledger, Promotion, write_ledger
 from scripts.triage_captures import (
     Finding,
@@ -545,3 +547,18 @@ async def test_one_receipt_is_a_possible_duplicate_whatever_store_the_models_nam
 
     assert [f.capture for f in result.findings if f.kind == "possible_duplicate"] == [second]
     assert first != second
+
+
+@pytest.mark.parametrize("other", ["--keys", "--details", "--ocr", "--check=group.txt"])
+def test_telling_two_captures_apart_takes_no_other_option(
+    other: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pair = [f"{HOUSEHOLD}/{uuid4()}", f"{HOUSEHOLD}/{uuid4()}"]
+    argv = ["triage_captures", str(tmp_path), "--distinct", *pair, other]
+    monkeypatch.setattr(sys, "argv", argv)
+
+    with pytest.raises(SystemExit) as stopped:
+        triage_captures.main()
+
+    assert stopped.value.code == 2
+    assert "give it alone" in capsys.readouterr().err

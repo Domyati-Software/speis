@@ -132,7 +132,7 @@ def forget(
         kept = (duplicate_of.resolve(), capture_key(duplicate_of, checked.captures))
         if kept[1] in keys:
             raise Refused(f"{kept[1]} is the capture kept, so it is not forgotten")
-    run = Run(checked, bucket, receipts, training, unlearnable, kept, local_only, yes)
+    run = ForgetRun(checked, bucket, receipts, training, unlearnable, kept, local_only, yes)
     ok, forgotten = True, set[str]()
     for key, folder in keys.items():
         try:
@@ -151,7 +151,7 @@ class Stays(Exception):
     """The capture stays: the message is what to print after its key."""
 
 
-class Run(Struct, frozen=True):
+class ForgetRun(Struct, frozen=True):
     """What one run of forget was given, its roots checked."""
 
     checked: Roots
@@ -164,7 +164,7 @@ class Run(Struct, frozen=True):
     yes: bool
 
 
-def forget_one(key: str, folder: Path, run: Run) -> str:
+def forget_one(key: str, folder: Path, run: ForgetRun) -> str:
     """Delete the capture, or say what would go, and return what to print after its key."""
     ledger = read_ledger(run.checked.captures)
     entry = ledger.captures.get(key, Entry())
@@ -192,7 +192,7 @@ def forget_one(key: str, folder: Path, run: Run) -> str:
     return f"deleted from {where} ({why})"
 
 
-def justification(key: str, folder: Path, entry: Entry, run: Run) -> str:
+def justification(key: str, folder: Path, entry: Entry, run: ForgetRun) -> str:
     """Why the capture may go. Raises Stays when nothing lets it."""
     if run.kept is not None:
         # Once forgetting began, the images were found the same and may be partly deleted.
@@ -223,7 +223,7 @@ def bucket_problem(
     return None
 
 
-def remove(key: str, folder: Path, ledger: Ledger, run: Run, *, local_only: bool) -> None:
+def remove(key: str, folder: Path, ledger: Ledger, run: ForgetRun, *, local_only: bool) -> None:
     """Mark the capture in the ledger, delete it and what is left of its receipt here, then its
     entry. Raises Stays, with the mark kept, when this machine keeps a copy."""
     assert run.receipts
