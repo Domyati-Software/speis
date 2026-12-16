@@ -93,6 +93,28 @@ test("the homepage lists SPAR for photos only", async ({ page }) => {
   }
 });
 
+test("the homepage lists HOFER for photos only, in both languages", async ({ page }) => {
+  for (const [path, photo, pdf, email] of [
+    ["/en", "Photograph a receipt", "Upload a PDF receipt", "Forward by email"],
+    ["/", "Kassenbon fotografieren", "eBon als PDF hochladen", "Per E-Mail weiterleiten"],
+  ] as const) {
+    await page.goto(path);
+    const logo = (method: string, store: string) =>
+      page
+        .locator("details", { hasText: method })
+        .getByRole("img", { name: store, includeHidden: true });
+    const hofer = logo(photo, "HOFER");
+    await expect(hofer).toBeVisible();
+    await expect
+      .poll(() => hofer.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+    for (const method of [pdf, email]) {
+      await expect(logo(method, "REWE")).toHaveCount(1);
+      await expect(logo(method, "HOFER")).toHaveCount(0);
+    }
+  }
+});
+
 test("the homepage lists Netto for photos only", async ({ page }) => {
   await page.goto("/en");
   const logo = (method: string, store: string) =>
