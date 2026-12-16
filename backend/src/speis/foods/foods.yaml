@@ -480,6 +480,7 @@ foods:
   - {key: lemon_soda, name: {de: Zitronenlimonade, en: Lemonade}, aliases: [Zitronenlimo, Limo, Limonade], category: drinks, icon: can-soda, location: pantry, shelf_life_days: {pantry: 270}, opened_days: 3, off_categories: ["en:lemonades"]}
   - {key: iced_tea, name: {de: Eistee, en: Iced tea}, aliases: [Ice Tea], category: drinks, icon: cup-soda, location: pantry, shelf_life_days: {pantry: 270}, opened_days: 3, off_categories: ["en:iced-teas"]}
   - {key: energy_drink, name: {de: Energy Drink, en: Energy drink}, aliases: [Energydrink], category: drinks, icon: can-soda, location: pantry, shelf_life_days: {pantry: 270}, opened_days: 3, off_categories: ["en:energy-drinks"]}
+  - {key: sports_drink, name: {de: Sportgetränk, en: Sports drink}, aliases: [Iso Drink, Isotonisches Getränk, Powerade, Gatorade, Isostar], category: drinks, icon: cup-soda, location: pantry, shelf_life_days: {pantry: 270}, opened_days: 3, off_categories: ["en:sports-drinks"]}
   - {key: tonic_water, name: {de: Tonic Water, en: Tonic water}, aliases: [Bitter Lemon, Ginger Ale], category: drinks, icon: can-soda, location: pantry, shelf_life_days: {pantry: 270}, opened_days: 3, off_categories: ["en:tonic-water"]}
   - {key: mate, name: {de: Mate, en: Mate drink}, aliases: [Mate-Tee, Mio Mio], category: drinks, icon: cup-soda, location: pantry, shelf_life_days: {pantry: 270}, opened_days: 3, off_categories: []}
   # Alcohol
