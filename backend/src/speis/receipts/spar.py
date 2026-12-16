@@ -23,9 +23,11 @@ _AMOUNT = r"-?\d{1,7}[,.]\d\d"
 _PRICED = rf"(?P<amount>{_AMOUNT})\s+[A-EK]"
 # EUROSPAR and INTERSPAR print their own name over the items.
 _HEADER = re.compile(r"(?:EURO|INTER)?SPAR")
-# Another store's name starting a line, as its header prints it.
+# Another store's header: its name alone on a line, or with its company form or region, such
+# as `HOFER KG` or `ALDI SÜD`. A street such as `Hofer Straße 21` is no header.
 _OTHER_STORE = re.compile(
-    r"\W*(?:BILLA|HOFER|ALDI|LIDL|PENNY|MPREIS|NETTO|REWE|EDEKA|KAUFLAND|UNIMARKT|ADEG|MERKUR)\b",
+    r"\W*(?:BILLA|HOFER|ALDI|LIDL|PENNY|MPREIS|NETTO|REWE|EDEKA|KAUFLAND|UNIMARKT|ADEG|MERKUR)"
+    r"(?:\s+(?:AG|KG|GMBH|S(?:Ü|UE)D|NORD|(?:Ö|OE)STERREICH|PLUS|CORSO))*\W*",
     re.IGNORECASE,
 )
 _SUBTOTAL = re.compile(r"ZWISCHENSUMME\b", re.IGNORECASE)
@@ -37,8 +39,8 @@ _WEIGHT = re.compile(rf"\d+[,.]\d+\s*kg\b.*\s{_PRICED}")
 
 def parse_spar(text: str) -> ParsedReceipt:
     """A name line carries its amount, or the count or weight line under it does. Weighed goods
-    are one unit, and a subtotal is no item. A line that names another store refuses the text.
-    Without a `SPAR`, `EUROSPAR` or `INTERSPAR` header, the amounts read must add up to the total
+    are one unit, and a subtotal is no item. Without a `SPAR`, `EUROSPAR` or `INTERSPAR` header,
+    another store's header refuses the text, and the amounts read must add up to the total
     exactly."""
     if INVOICE.search(text):
         raise NotAReceipt
@@ -49,9 +51,9 @@ def parse_spar(text: str) -> ParsedReceipt:
             break
     else:
         raise NotAReceipt
-    if any(_OTHER_STORE.match(line) for line in lines):
-        raise NotAReceipt
     header = next((i for i, line in enumerate(lines) if _HEADER.fullmatch(line)), None)
+    if header is None and any(_OTHER_STORE.fullmatch(line) for line in lines):
+        raise NotAReceipt
 
     items: list[ReceiptLine] = []
     pending: str | None = None
