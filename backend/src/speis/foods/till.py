@@ -57,6 +57,7 @@ _TILL_WORDS = {
     "bruzz1kracher": "Bruzzlkracher",
     "caccia": "Cacciatore",
     "edelsal": "Edelsalami",
+    "frankfurt": "Frankfurter",
     "flammkuchenb": "Flammkuchenboden",
     "gnocc": "Gnocchi",
     "granapad": "Grana Padano",

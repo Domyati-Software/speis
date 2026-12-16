@@ -155,6 +155,43 @@ async def test_receipt_names_suggest_the_newer_catalog_foods(
     assert match.food_ids[0] == built_in_food_id(key)
 
 
+# Invented till names in Austrian German, each next to a neighbour that must keep its food.
+AUSTRIAN_NAMES = {
+    # Meat and sausages
+    "ZQX RINDERFASCHIERTES": "minced_meat",
+    "ZQX PUTEN-FASCHIERTES": "minced_meat",
+    "ZQX HENDL KNACKER": "sausages",
+    "ZQX HENDL FILET": "chicken_breast",
+    "ZQX HENDLKEULEN": "chicken_legs",
+    "ZQX HENDL FRANKFURTER": "sausages",
+    "ZQX BRATHENDL GEWUERZSALZ": "seasoning_mix",
+    "ZQX KAESEKRAINER 3STK": "sausages",
+    "ZQX DEBREZINER": "sausages",
+    "ZQX KALBSBRATWUERSTEL": "bratwurst",
+    "ZQX EXTRAWURST": "lyoner",
+    "ZQX CABANOSSI": "salami",
+    "ZQX TIROLER LANDJAEGER": "salami",
+    "ZQX POLNISCHE": "fleischwurst",
+    "ZQX GEWUERZGURKEN POLNISCHE ART": "pickles",
+    "ZQX BEIRIED": "beef",
+    "ZQX TAFELSPITZ": "beef",
+    "ZQX SCHWEINSKARREE": "pork",
+    "ZQX KARREE-SPECK": "bacon",
+    "ZQX BREZE KNUSPER-STELZE": "pretzels",
+}
+
+
+async def test_austrian_till_names_suggest_their_food(db: AsyncSession) -> None:
+    lines = [ReceiptLine(text=name, name=name, units=1) for name in AUSTRIAN_NAMES]
+    receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), "spar")
+    keys = {food.id: food.key for food in load_catalog().foods}
+    actual = {
+        row.name: keys[row.match.food_ids[0]] if isinstance(row.match, Suggested) else None
+        for row in receipt.items
+    }
+    assert actual == AUSTRIAN_NAMES
+
+
 @pytest.mark.parametrize("name", ["HAUSH.PLÄTZCHEN-PRESSE", "KNOBLAUCHPRESSE"])
 async def test_a_kitchen_press_suggests_no_food(db: AsyncSession, name: str) -> None:
     assert not isinstance(await _match_line(db, name), Suggested)
