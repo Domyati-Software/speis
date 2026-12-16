@@ -127,7 +127,7 @@ export function Reminder({
       }
       // Signing up waits for the service worker, so the steps go on without it.
       if ("Notification" in window && Notification.permission === "granted") {
-        void signUp(data).catch(() => undefined);
+        void signUp(data, me.id).catch(() => undefined);
       }
     } catch {
       // Permission request failure should still allow saving the reminder preference.

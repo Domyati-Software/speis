@@ -24,6 +24,28 @@ def alembic_config(settings: Settings) -> Config:
     return config
 
 
+async def test_indexed_undo_protects_history_written_before_upgrade(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.downgrade, config, "b37c4a71d286")
+    home = await Home.of(await make_user("Anna"))
+    first = stock_command("shopping_add", text="Soap")
+    second = stock_command("shopping_add", text="soap")
+    await home.send(first, second)
+    await asyncio.to_thread(command.upgrade, config, "head")
+
+    [blocked] = await home.send(stock_command("undo", event_id=first["id"]))
+    assert blocked["reason"] == "stock_changed"
+    assert (await home.shopping())[0]["quantity"] == 2
+    results = await home.send(
+        stock_command("undo", event_id=second["id"]),
+        stock_command("undo", event_id=first["id"]),
+    )
+    assert [r["status"] for r in results] == ["applied", "applied"]
+    assert await home.shopping() == []
+
+
 async def test_existing_users_get_a_main_household(settings: Settings) -> None:
     config = alembic_config(settings)
     await asyncio.to_thread(command.downgrade, config, "c7f87d2d2ddf")
@@ -636,6 +658,7 @@ async def test_degeneralize_foods_migrates_spices_drinks_custom_foods_and_aliase
 
     await engine.dispose()
 
+    await asyncio.to_thread(command.upgrade, config, "head")
     # Undo on a migrated add event must remove the migrated destination lot cleanly.
     undo_result = await home.send(stock_command("undo", event_id=add_pfeffer["id"]))
     assert undo_result[0]["status"] == "applied"

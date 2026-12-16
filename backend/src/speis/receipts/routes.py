@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from typing import Annotated
 from uuid import UUID
 
@@ -20,9 +21,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
-from speis.db.models import ReceiptAlias, WaitingReceipt
+from speis.db.models import Membership, ReceiptAlias, WaitingReceipt
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
+from speis.households.service import lock_member_household
 from speis.receipts.lines import AmountMissing, ItemsMissing, NotAReceipt, ParsedReceipt
 from speis.receipts.pdf import NotAPdf, pdf_text
 from speis.receipts.photo import NotAnImage, TooLarge, photo_text
@@ -30,8 +32,9 @@ from speis.receipts.stores import (
     PHOTO_PARSERS,
     UPLOAD_PARSERS,
     Parsers,
+    ReceiptTooLarge,
     StoreReceipt,
-    parse_receipt,
+    parse_text,
 )
 
 MAX_BYTES = 2 * 1024 * 1024
@@ -109,48 +112,50 @@ class WaitingReceiptSummary(Struct):
     lines: int
 
 
-async def in_worker[T](
-    read: Callable[[T], str],
-    content: T,
+class ScannedReceipt(Exception):
+    pass
+
+
+def _pdf_job(content: bytes, parsers: Parsers) -> StoreReceipt:
+    text = pdf_text(content)
+    if not text.strip():
+        raise ScannedReceipt
+    return parse_text(text, parsers, MAX_LINES)
+
+
+def _photo_job(images: list[bytes]) -> StoreReceipt:
+    return parse_text(photo_text(images), PHOTO_PARSERS, MAX_LINES)
+
+
+async def in_worker(
+    job: Callable[[], StoreReceipt],
     seconds: float,
-    unreadable: tuple[type[Exception], str],
-    too_large: tuple[type[Exception], ...],
     limiter: anyio.CapacityLimiter | None = None,
-) -> str:
-    """The text `read` finds in an upload. A crafted file can keep a reader busy for days, so
-    it runs in a worker process that is killed after `seconds`. Waiting for a free worker
-    counts too."""
-    error_type, code = unreadable
+) -> StoreReceipt:
+    """Bound the whole job, including capacity wait, extraction and parsing."""
     try:
         with anyio.fail_after(seconds):
-            return await anyio.to_process.run_sync(read, content, cancellable=True, limiter=limiter)
-    except error_type as error:
-        raise ClientException(code, status_code=422) from error
-    except (*too_large, TimeoutError) as error:
+            return await anyio.to_process.run_sync(job, cancellable=True, limiter=limiter)
+    except ScannedReceipt as error:
+        raise ClientException("scanned_receipt", status_code=422) from error
+    except NotAReceipt as error:
+        raise ClientException("unsupported_receipt", status_code=422) from error
+    except NotAPdf as error:
+        raise ClientException("not_a_pdf", status_code=422) from error
+    except NotAnImage as error:
+        raise ClientException("not_an_image", status_code=422) from error
+    except (TooLarge, ReceiptTooLarge, TimeoutError) as error:
         raise ClientException("receipt_too_large", status_code=413) from error
 
 
-async def read_pdf(content: bytes) -> str:
-    """The receipt's text, read within READ_SECONDS."""
-    return await in_worker(pdf_text, content, READ_SECONDS, (NotAPdf, "not_a_pdf"), ())
-
-
 async def read_receipt(content: bytes, parsers: Parsers) -> StoreReceipt:
-    """The store and lines of a receipt PDF, as the first of `parsers` that reads it."""
-    text = await read_pdf(content)
-    if not text.strip():
-        raise ClientException("scanned_receipt", status_code=422)
-    return parse_text(text, parsers)
+    return await in_worker(partial(_pdf_job, content, parsers), READ_SECONDS)
 
 
-async def read_photo(images: list[bytes]) -> str:
-    """The text of the images, one OCR at a time. Waiting for the photo ahead of it counts
-    towards OCR_SECONDS."""
+async def read_photo(images: list[bytes]) -> StoreReceipt:
     if len(images) > MAX_IMAGES:
         raise ClientException("receipt_too_large", status_code=413)
-    return await in_worker(
-        photo_text, images, OCR_SECONDS, (NotAnImage, "not_an_image"), (TooLarge,), OCR_LIMITER
-    )
+    return await in_worker(partial(_photo_job, images), OCR_SECONDS, OCR_LIMITER)
 
 
 class ReceiptsController(Controller):
@@ -180,8 +185,7 @@ class ReceiptsController(Controller):
         PDF's. Stores nothing and keeps no image. A body over 16 MB answers 413 before it is
         read, and so do more than 8 images, an image with more pixels than a phone photo, or
         images that take too long to read."""
-        text = await read_photo([await file.read() for file in data.file])
-        receipt = parse_text(text, PHOTO_PARSERS)
+        receipt = await read_photo([await file.read() for file in data.file])
         return await match_receipt(db_session, household_id, receipt, receipt.store)
 
     @get("/links")
@@ -248,25 +252,16 @@ class ReceiptsController(Controller):
         self,
         household_id: FromPath[UUID],
         receipt_id: FromPath[UUID],
+        membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> None:
         """Gone for everyone. A receipt that is already gone answers the same."""
+        await lock_member_household(db_session, household_id, membership.user_id)
         await db_session.execute(
             sql_delete(WaitingReceipt).where(
                 WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id
             )
         )
-
-
-def parse_text(text: str, parsers: Parsers) -> StoreReceipt:
-    """The receipt as the first of `parsers` that knows the store reads it."""
-    try:
-        parsed = parse_receipt(text, parsers)
-    except NotAReceipt as error:
-        raise ClientException("unsupported_receipt", status_code=422) from error
-    if len({line.text for line in parsed.lines if line.text is not None}) > MAX_LINES:
-        raise ClientException("receipt_too_large", status_code=413)
-    return parsed
 
 
 async def match_receipt(

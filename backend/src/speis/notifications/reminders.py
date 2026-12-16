@@ -121,8 +121,8 @@ def send_reminders_every_quarter_hour(
             await anyio.sleep(CHECK_SECONDS)
             try:
                 await send_due_reminders(sessionmaker, datetime.now().astimezone(), push)
-            except Exception:
-                logger.exception("Sending the daily reminders failed")
+            except Exception as error:
+                logger.error("Sending the daily reminders failed (%s)", type(error).__name__)
 
     @asynccontextmanager
     async def lifespan(_: Litestar) -> AsyncIterator[None]:

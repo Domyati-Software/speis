@@ -65,3 +65,17 @@ def parse_receipt(text: str, parsers: Parsers) -> StoreReceipt:
             continue
         return StoreReceipt(merged(parsed.lines), parsed.missing, store=store)
     raise NotAReceipt
+
+
+class ReceiptTooLarge(Exception):
+    pass
+
+
+def parse_text(text: str, parsers: Parsers, max_items: int) -> StoreReceipt:
+    """Bound the extracted text and the number of item lookups it can trigger."""
+    if len(text) > 256_000 or len(text.splitlines()) > 4_000:
+        raise ReceiptTooLarge
+    parsed = parse_receipt(text, parsers)
+    if len({line.text for line in parsed.lines if line.text is not None}) > max_items:
+        raise ReceiptTooLarge
+    return parsed

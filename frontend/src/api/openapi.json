@@ -5903,13 +5903,28 @@
             "MembershipUpdate": {
                 "properties": {
                     "notify_trips": {
-                        "type": "boolean"
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "notify_expiry": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
-                "required": [
-                    "notify_trips"
-                ],
+                "required": [],
                 "title": "MembershipUpdate"
             },
             "MinimumChange": {

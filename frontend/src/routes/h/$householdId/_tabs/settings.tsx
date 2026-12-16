@@ -46,8 +46,7 @@ function HouseholdSettings() {
   };
 
   const signOut = async () => {
-    await signOutAndForget();
-    await navigate({ to: "/login" });
+    if (await signOutAndForget()) await navigate({ to: "/login" });
   };
 
   const stats = household?.thisMonth;

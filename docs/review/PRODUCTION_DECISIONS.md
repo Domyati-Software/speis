@@ -4,6 +4,23 @@ Each decision links to its GitHub issue. No production rollout, data repair
 or schema migration was performed. The 30-person assumption is a benchmark
 input. Nothing in this patch limits how many people can join a household.
 
+## Security follow-up after the review
+
+The implementation now covers several decisions recorded below. The original measurements and issue links describe the reviewed revision. No live issue status or deployment was changed.
+
+- **#126** The server rejects stale undo with `stock_changed` for conflicting lots, shopping rows, prices, links and minimum quantities. Existing event history stays intact.
+- **#128** Each account has a separate queue. Tabs retry failed writes in order and coordinate cancellation and delivery using IndexedDB. Sign-out asks before discarding unsent work. The app warns users when it cannot save a pending edit locally. There is still no durable recovery screen for rejected commands.
+- **#130** Mail and push diagnostics omit sensitive sender, authentication and endpoint information. Mail parsing finishes before taking the household lock. Provider delivery guarantees and historical log retention remain operational decisions.
+- **#132** Household writes recheck access after taking their lock. Concurrent invitations used by the same person for one household consume one code. An incoming receipt or forwarding request requires current authorization at storage time.
+
+### Rolling out the changes
+
+1. Sync pending edits on existing devices before updating. Older commands have no author ID and stay in their original storage. The new client cannot replay them under a new login.
+2. Apply Alembic revisions `b37c4a71d286` and `d643f3ca09ab` before serving the new API. The container runs migrations on startup. Schedule the upgrade when event writes can pause while PostgreSQL builds the undo index.
+3. Request new forwarding confirmations for any pending requests made before the upgrade. Devices without a complete push enrollment need a fresh opt-in.
+
+The review measured the cost of the undo index on PostgreSQL 17. With 10,000 unrelated shopping events, median check times fell from 100.5–107.5 ms to 0.81–1.14 ms. On a temporary copy of the table, the median time to insert 1,000 synthetic events rose from 6.43 ms to 21.11 ms. These local measurements isolate the database operations. Production results will depend on how often the same records change.
+
 ## Before rollout
 
 ### 1. Accept the coordination cost or change batch size · [#125](https://github.com/John98Zakaria/speis/issues/125)

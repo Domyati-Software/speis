@@ -31,8 +31,26 @@ function upload(files: Blob[], name: string): FormData {
 }
 
 /** The Speis API on openapi-fetch. Answers come back in the API's own shapes. */
-export function createApiData(baseUrl = ""): SpeisData {
+export function createApiData(
+  baseUrl = "",
+  session?: {
+    userId: string;
+    expired: () => void;
+    active: () => boolean;
+  },
+): SpeisData {
   const api = createClient<paths>({ baseUrl });
+  if (session)
+    api.use({
+      onRequest({ request }) {
+        if (!session.active()) throw new ApiError(401, null);
+        request.headers.set("X-Speis-User", session.userId);
+      },
+      onResponse({ response }) {
+        if (!session.active()) throw new ApiError(401, null);
+        if (response.status === 401) session.expired();
+      },
+    });
   const household = (id: string) => ({ params: { path: { household_id: id } } });
 
   return {
@@ -148,11 +166,11 @@ export function createApiData(baseUrl = ""): SpeisData {
     endTrip: async (id) => {
       await ok(api.DELETE("/api/households/{household_id}/shopping/trip", household(id)));
     },
-    setNotifyTrips: (id, on) =>
+    setNotifications: (id, setting, on) =>
       ok(
         api.PATCH("/api/households/{household_id}/membership", {
           ...household(id),
-          body: { notify_trips: on },
+          body: setting === "notifyTrips" ? { notify_trips: on } : { notify_expiry: on },
         }),
       ),
     createInvite: (id) => ok(api.POST("/api/households/{household_id}/invites", household(id))),

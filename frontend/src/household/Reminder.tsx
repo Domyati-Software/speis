@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useData, useMe, useSetNotifyTrips, useUpdateMe } from "../data/queries";
+import { useData, useMe, useSetNotifications, useUpdateMe } from "../data/queries";
 import { type PushState, usePush } from "../pwa/push";
 import { Icon } from "../ui/Icon";
 import { SectionTitle, SwitchRow } from "../ui/parts";
@@ -19,7 +19,7 @@ function PushRow({
   onSignUp,
 }: {
   state: PushState;
-  time: string;
+  time: string | null;
   busy: boolean;
   onAllow: () => void;
   onSignUp: () => void;
@@ -30,7 +30,7 @@ function PushRow({
       return (
         <p className={`${ROW} flex items-center gap-2 text-brand-ink`}>
           <Icon name="check" size={16} />
-          {t("flows.reminder.on", { time })}
+          {time ? t("flows.reminder.on", { time }) : t("flows.reminder.registered")}
         </p>
       );
     case "not-signed-up":
@@ -62,15 +62,35 @@ function PushRow({
   }
 }
 
+function NotificationSwitch({
+  save,
+  ...props
+}: Omit<ComponentProps<typeof SwitchRow>, "onChange" | "busy"> & {
+  save: (on: boolean) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const change = useServerChange();
+  return (
+    <SwitchRow
+      {...props}
+      busy={busy}
+      onChange={(on) => {
+        setBusy(true);
+        void change(() => save(on)).finally(() => setBusy(false));
+      }}
+    />
+  );
+}
+
 /** When the daily reminder arrives, whether this phone gets it, and whether you hear when
  * someone of this household goes shopping. */
 export function Reminder({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const me = useMe().data;
   const updateMe = useUpdateMe();
-  const setNotifyTrips = useSetNotifyTrips(householdId);
+  const setNotifications = useSetNotifications(householdId);
   const change = useServerChange();
-  const push = usePush(useData());
+  const push = usePush(useData(), me?.id);
   const [busy, setBusy] = useState(false);
   if (!me) return null;
   const household = me.households.find((h) => h.id === householdId);
@@ -108,7 +128,7 @@ export function Reminder({ householdId }: { householdId: string }) {
         {push.state && (
           <PushRow
             state={push.state}
-            time={me.digestTime}
+            time={household?.notifyExpiry ? me.digestTime : null}
             busy={busy}
             onAllow={() => act(push.allow)}
             onSignUp={() => act(push.signUp)}
@@ -116,11 +136,19 @@ export function Reminder({ householdId }: { householdId: string }) {
         )}
       </div>
       {household && (
-        <SwitchRow
+        <NotificationSwitch
+          title={t("flows.reminder.expiry")}
+          line={t("flows.reminder.expiryHint", { household: household.name })}
+          checked={household.notifyExpiry}
+          save={(on) => setNotifications("notifyExpiry", on)}
+        />
+      )}
+      {household && (
+        <NotificationSwitch
           title={t("flows.reminder.trips")}
           line={t("flows.reminder.tripsHint", { household: household.name })}
           checked={household.notifyTrips}
-          onChange={(on) => void change(() => setNotifyTrips(on))}
+          save={(on) => setNotifications("notifyTrips", on)}
         />
       )}
     </section>

@@ -352,6 +352,8 @@ async def test_each_mail_logs_one_line_that_says_what_became_of_it(
         "Dropped receipt mail: no PDF is a readable receipt: unsupported_receipt",
         "Kept receipt mail: rewe (18 lines); not kept: unsupported_receipt",
     ]
+    assert "eve@example.com" not in str(vars(records[2]))
+    assert "Authentication-Results" not in str(vars(records[2]))
     assert records[1].__dict__["recipient_domain"] == "x.test"
     assert records[4].__dict__["refused"] == ["unsupported_receipt"]
 
@@ -898,3 +900,50 @@ def test_the_stores_have_the_names_the_frontend_shows() -> None:
     assert shown
     assert {key: STORE_NAMES[key] for key in shown} == shown
     assert set(STORE_NAMES) | {OTHER} == set(PARSERS) | set(PHOTO_PARSERS)
+
+
+@pytest.mark.parametrize("event", ["leave", "rotate", "remove"])
+async def test_forwarding_needs_current_authorization(
+    anna: Home, client: AsyncTestClient, make_user: MakeUser, event: str
+) -> None:
+    ben = await join(anna, await make_user("Ben"))
+    mailbox = "family@web.example"
+    await add_mailbox(ben, mailbox)
+    await add_mailbox(anna, mailbox)
+    address = await receipt_address(anna)
+    raw = gmail_confirmation(requester=mailbox)
+    await deliver(client, raw, address)
+    base = f"/api/households/{anna.id}"
+    await anna.client.delete(f"{base}/receipt-mailboxes/{mailbox}")
+    assert len(await forwarding_requests(anna)) == 1
+    if event == "leave":
+        user = (await ben.client.get("/api/me")).json()["id"]
+        await ben.client.delete(f"{base}/members/{user}")
+    elif event == "remove":
+        await ben.client.delete(f"{base}/receipt-mailboxes/{mailbox}")
+        await add_mailbox(ben, mailbox)
+    else:
+        await anna.client.post(f"{base}/receipt-address")
+        await deliver(client, raw, address)
+    assert await forwarding_requests(anna) == []
+
+
+async def test_rotating_address_during_pdf_processing_discards_mail(
+    anna: Home, client: AsyncTestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from speis.receipts import inbound
+    from speis.receipts.stores import Parsers, StoreReceipt
+
+    address = await receipt_address(anna)
+    parse = inbound.read_receipt
+
+    async def rotate_then_parse(content: bytes, parsers: Parsers) -> StoreReceipt:
+        response = await anna.client.post(f"/api/households/{anna.id}/receipt-address")
+        assert response.status_code == 200
+        return await parse(content, parsers)
+
+    monkeypatch.setattr(inbound, "read_receipt", rotate_then_parse)
+    await deliver(client, receipt_mail(("eBon.pdf", TWO_ITEMS)), address)
+    assert await receipt_address(anna) != address
+    assert await waiting(anna) == []
+    assert await household_mail_at(anna) is None

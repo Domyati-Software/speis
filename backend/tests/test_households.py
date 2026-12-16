@@ -1,3 +1,4 @@
+import asyncio
 import re
 import uuid
 
@@ -378,3 +379,102 @@ async def test_blank_names_are_rejected_after_trimming(make_user: MakeUser) -> N
     assert (
         await home.client.patch(f"{path}/locations/{home.fridge}", json={"name": " "})
     ).status_code == 400
+
+
+async def test_removing_a_newcomer_gives_them_a_private_household(make_user: MakeUser) -> None:
+    anna, ben = await make_user("Anna"), await make_user("Ben")
+    old, shared = await main_household(ben), await main_household(anna)
+    ben_id = (await ben.get("/api/me")).json()["id"]
+    await ben.post(f"/api/invites/{await invite(anna)}/accept")
+    await ben.put("/api/me", json={"main_household_id": shared})
+    assert (await ben.delete(f"/api/households/{old}/members/{ben_id}")).status_code == 204
+    assert (await anna.delete(f"/api/households/{shared}/members/{ben_id}")).status_code == 204
+    assert (await ben.get(f"/api/households/{shared}")).status_code == 404
+    assert (await ben.post(f"/api/households/{shared}/invites")).status_code == 404
+    me = (await ben.get("/api/me")).json()
+    [home] = me["households"]
+    assert home["id"] == me["main_household_id"] and home["id"] not in (old, shared)
+    assert home["role"] == "owner" and home["member_count"] == 1
+
+
+async def test_concurrent_demotions_preserve_an_owner(make_user: MakeUser) -> None:
+    anna, ben = await make_user("Anna"), await make_user("Ben")
+    await ben.post(f"/api/invites/{await invite(anna)}/accept")
+    home = f"/api/households/{await main_household(anna)}"
+    first, second = [
+        f"{home}/members/{m['user_id']}" for m in (await anna.get(home)).json()["members"]
+    ]
+    assert (await anna.patch(second, json={"role": "owner"})).status_code == 200
+    changes = await asyncio.gather(
+        anna.patch(second, json={"role": "member"}), ben.patch(first, json={"role": "member"})
+    )
+    assert sorted(r.status_code for r in changes) == [200, 403]
+    assert sum(m["role"] == "owner" for m in (await anna.get(home)).json()["members"]) == 1
+
+
+async def test_expiry_and_trip_notifications_are_independent(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    url = f"/api/households/{await main_household(anna)}/membership"
+    response = await anna.patch(url, json={"notify_expiry": False})
+    [home] = response.json()["households"]
+    assert home["notify_trips"] and not home["notify_expiry"]
+    await anna.patch(url, json={"notify_trips": False})
+    [home] = (await anna.get("/api/me")).json()["households"]
+    assert not home["notify_expiry"] and not home["notify_trips"]
+
+
+async def test_changes_from_a_previous_login_are_rejected(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    me = (await anna.get("/api/me")).json()
+    response = await anna.put(
+        "/api/me", json={"digest_time": "09:00"}, headers={"x-speis-user": str(uuid.uuid4())}
+    )
+    assert response.status_code == 401
+    assert (await anna.get("/api/me", headers={"x-speis-user": me["id"]})).json() == me
+
+
+async def test_two_invites_for_one_join_consume_only_one_code(make_user: MakeUser) -> None:
+    anna, ben = await make_user("Anna"), await make_user("Ben")
+    codes = [await invite(anna), await invite(anna)]
+    joined = await asyncio.gather(*(ben.post(f"/api/invites/{code}/accept") for code in codes))
+    assert all(r.is_success for r in joined)
+    assert len((await ben.get("/api/me")).json()["households"]) == 2
+    previews = [await anna.get(f"/api/invites/{code}") for code in codes]
+    assert sorted(r.status_code for r in previews) == [200, 404]
+
+
+@pytest.mark.parametrize("operation", ["rename", "stock"])
+async def test_writes_recheck_access_after_waiting(
+    make_user: MakeUser, monkeypatch: pytest.MonkeyPatch, operation: str
+) -> None:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from speis.db.models import Household
+    from speis.households import service
+
+    anna, ben = await make_user("Anna"), await make_user("Ben")
+    await ben.post(f"/api/invites/{await invite(anna)}/accept")
+    shared = await Home.of(anna)
+    path = f"/api/households/{shared.id}"
+    member = f"{path}/members/{(await ben.get('/api/me')).json()['id']}"
+    assert (await anna.patch(member, json={"role": "owner"})).is_success
+    lock = service.lock_household
+
+    async def change_access_first(
+        db: AsyncSession, household_id: uuid.UUID, *, resource: str | None = None
+    ) -> Household:
+        monkeypatch.setattr(service, "lock_household", lock)
+        if operation == "rename":
+            assert (await anna.patch(member, json={"role": "member"})).is_success
+        else:
+            assert (await anna.delete(member)).is_success
+        return await lock(db, household_id, resource=resource)
+
+    monkeypatch.setattr(service, "lock_household", change_access_first)
+    if operation == "rename":
+        assert (await ben.patch(path, json={"name": "Changed"})).status_code == 403
+        assert (await anna.get(path)).json()["name"] != "Changed"
+    else:
+        response = await ben.post(f"{path}/commands", json=[shared.add()])
+        assert response.status_code == 404
+        assert await shared.lots() == []

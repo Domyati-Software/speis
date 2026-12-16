@@ -2,6 +2,7 @@ import type { components } from "../api/schema";
 import type { Language, LocationKind } from "../ui/model";
 
 type Schemas = components["schemas"];
+export type NotificationSetting = "notifyExpiry" | "notifyTrips";
 export type ApiMe = Schemas["Me"];
 export type ApiForwardingRequest = Schemas["ForwardingRequest"];
 export type ApiHousehold = Schemas["HouseholdDetail"];
@@ -59,7 +60,7 @@ export interface SpeisData {
   startTrip(householdId: string): Promise<void>;
   endTrip(householdId: string): Promise<void>;
   /** Whether the caller hears about the household's shopping trips. */
-  setNotifyTrips(householdId: string, on: boolean): Promise<ApiMe>;
+  setNotifications(householdId: string, setting: NotificationSetting, on: boolean): Promise<ApiMe>;
   createInvite(householdId: string): Promise<Schemas["InviteOut"]>;
   previewInvite(code: string): Promise<Schemas["InvitePreview"]>;
   acceptInvite(code: string): Promise<Schemas["HouseholdSummary"]>;

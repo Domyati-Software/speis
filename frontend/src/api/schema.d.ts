@@ -1229,7 +1229,8 @@ export interface components {
         };
         /** MembershipUpdate */
         MembershipUpdate: {
-            notify_trips: boolean;
+            notify_trips?: boolean | null;
+            notify_expiry?: boolean | null;
         };
         /** MinimumChange */
         MinimumChange: {

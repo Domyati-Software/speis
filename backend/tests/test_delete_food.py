@@ -290,3 +290,31 @@ async def test_plain_delete_blocks_same_batch_undo_of_deleted_stock(anna: Home) 
     assert result[3]["status"] == "applied"
     assert result[4]["reason"] == "cannot_undo"
     assert await anna.lots() == []
+
+
+async def test_manual_variant_stays_manual_after_merging_into_an_automatic_item(anna: Home) -> None:
+    source = await custom(anna)
+    await anna.send(
+        command("set_min_quantity", food_id=source, min_quantity=2),
+        command("shopping_add", food_id=source, variant="Bio", quantity=3),
+        command("shopping_set_variant", food_id=source, variant="Bio", new_variant=None),
+        anna.add(MILK, units=2),
+        command("delete_food", food_id=source, replacement_id=MILK),
+    )
+    [entry] = await anna.shopping()
+    assert (entry["food_id"], entry["quantity"], entry["auto"]) == (MILK, 5, False)
+
+
+@pytest.mark.parametrize("action", ["shopping_check", "shopping_claim"])
+async def test_migration_must_not_lose_remaining_demand(anna: Home, action: str) -> None:
+    source = await custom(anna)
+    await anna.send(
+        command("set_min_quantity", food_id=MILK, min_quantity=5),
+        command("shopping_add", food_id=source),
+        command(action, food_id=source),
+    )
+    before = await anna.shopping()
+    [result] = await anna.send(command("delete_food", food_id=source, replacement_id=MILK))
+    assert result["reason"] == "shopping_conflict"
+    assert await anna.shopping() == before
+    assert source in await foods(anna)

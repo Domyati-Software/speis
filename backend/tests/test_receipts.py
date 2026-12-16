@@ -537,3 +537,21 @@ async def test_a_text_printed_twice_is_one_row_searched_once(
     items = [(item["text"], item["units"]) for item in response.json()["items"]]
     assert items == [("MILCH", 2), ("BROT", 1)]
     assert [call.args[2] for call in search.await_args_list] == ["MILCH", "BROT"]
+
+
+@pytest.mark.parametrize("text", ["A" * 256001, "A\n" * 4001])
+def test_extraction_limits_apply_before_receipt_parsers(text: str) -> None:
+    from speis.receipts.stores import ReceiptTooLarge, parse_text
+
+    with pytest.raises(ReceiptTooLarge):
+        parse_text(text, PARSERS, routes.MAX_LINES)
+
+
+def test_blank_photo_is_unsupported_even_with_one_parser(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(routes, "PHOTO_PARSERS", {"rewe": parse_rewe_photo})
+    monkeypatch.setattr(routes, "photo_text", lambda _: " ")
+    monkeypatch.setattr(routes, "pdf_text", lambda _: " ")
+    with pytest.raises(NotAReceipt):
+        routes._photo_job([b""])
+    with pytest.raises(routes.ScannedReceipt):
+        routes._pdf_job(b"", PARSERS)

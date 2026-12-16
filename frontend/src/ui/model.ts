@@ -33,6 +33,7 @@ export type HouseholdRef = {
   members: number;
   /** Whether you hear about this household's shopping trips. */
   notifyTrips: boolean;
+  notifyExpiry: boolean;
 };
 
 export type Me = {

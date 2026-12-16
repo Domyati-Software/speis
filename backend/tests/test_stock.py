@@ -16,6 +16,7 @@ from tests.stock_helpers import (
     SALT,
     Home,
     command,
+    join,
     receipt_pdf,
     summary,
 )
@@ -934,3 +935,28 @@ async def test_avoided_purchase_requires_a_known_food_and_replays_once(anna: Hom
     results = await anna.send(command("avoid_duplicate", food_id=str(uuid.uuid4())), skip, skip)
     assert results[0]["reason"] == "food_not_found"
     assert [r["status"] for r in results] == ["rejected", "applied", "duplicate"]
+
+
+async def test_stale_undo_cannot_erase_another_members_units(
+    anna: Home, make_user: MakeUser
+) -> None:
+    ben = await join(anna, await make_user("Ben"))
+    first, second = anna.add(units=1), ben.add(units=2)
+    await anna.send(first)
+    await ben.send(second)
+    [result] = await anna.send(command("undo", event_id=first["id"]))
+    assert result["reason"] == "stock_changed"
+    assert [lot["units"] for lot in await anna.lots()] == [3]
+    await ben.send(command("undo", event_id=second["id"]))
+    assert [lot["units"] for lot in await anna.lots()] == [1]
+    await anna.send(command("undo", event_id=first["id"]))
+    assert not await anna.lots()
+
+
+async def test_undo_respects_later_shopping_edits_in_a_batch(anna: Home) -> None:
+    first = command("shopping_add", text="Soap")
+    results = await anna.send(
+        first, command("shopping_add", text="soap"), command("undo", event_id=first["id"])
+    )
+    assert results[-1]["reason"] == "stock_changed"
+    assert [item["quantity"] for item in await anna.shopping()] == [2]

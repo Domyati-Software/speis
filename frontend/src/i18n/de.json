@@ -309,6 +309,7 @@
     "switch": "Haushalt wechseln",
     "main": "Haupthaushalt",
     "language": "Sprache",
+    "discardPending": "Einige Änderungen sind noch nicht gesendet. Abmelden und diese Änderungen auf diesem Gerät verwerfen?",
     "signOut": "Abmelden",
     "invite": "Jemanden einladen",
     "inviteFailed": "Code ließ sich nicht erstellen. Bist du online?",
@@ -328,7 +329,7 @@
     "makeOwner": "Darf auch verwalten",
     "makeMember": "Nicht mehr verwalten",
     "remove": "Aus dem Haushalt nehmen",
-    "removed": "{{name}} ist nicht mehr dabei",
+    "removed": "{{name}} wird aus dem Haushalt genommen",
     "leave": {
       "button": "„{{name}}“ verlassen",
       "only": "Das ist dein einziger Haushalt. Leg erst einen neuen an oder tritt einem bei.",
@@ -592,6 +593,7 @@
     "best_before": "mind. haltbar bis"
   },
   "sync": {
+    "storageFailed": "Nicht gespeichert. Tab offen lassen.",
     "changed": "Der Vorrat oder die Liste hat sich geändert. Bitte prüfe den aktuellen Stand.",
     "rejected": "Die Änderung konnte nicht gespeichert werden.",
     "waiting_one": "{{count}} noch nicht gesendet",
@@ -979,6 +981,9 @@
       "blockedHow": "Zum Erlauben schalte Mitteilungen für Speis ein: in den Website-Einstellungen des Browsers, oder auf dem iPhone unter Einstellungen › Mitteilungen › Speis.",
       "homeScreenOnly": "Auf dem iPhone kommen Erinnerungen nur in der App vom Home-Bildschirm.",
       "unsupported": "Dieser Browser kann keine Erinnerungen zeigen.",
+      "expiry": "Tägliche Erinnerungen",
+      "expiryHint": "Sag mir, wenn Lebensmittel in {{household}} bald ablaufen.",
+      "registered": "Mitteilungen sind auf diesem Handy eingerichtet.",
       "trips": "Wenn jemand einkaufen ist",
       "tripsHint": "Eine Mitteilung, wenn jemand aus {{household}} einkaufen geht."
     },

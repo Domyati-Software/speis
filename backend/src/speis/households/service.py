@@ -1,11 +1,13 @@
+from dataclasses import dataclass
 from uuid import UUID, uuid4
 
-from litestar.exceptions import NotFoundException
-from sqlalchemy import func, insert, select
+from litestar.exceptions import ClientException, NotFoundException, PermissionDeniedException
+from sqlalchemy import delete, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Household, Location, Membership, User
-from speis.domain import Locale, LocationKind
+from speis.domain import Locale, LocationKind, Role
+from speis.receipts.authorizations import purge_confirmations
 
 DEFAULT_LOCATIONS: dict[Locale, list[tuple[LocationKind, str]]] = {
     "de": [("fridge", "Kühlschrank"), ("freezer", "Gefrierfach"), ("pantry", "Vorratskammer")],
@@ -100,7 +102,11 @@ async def lock_household(
     An exclusive household lock conflicts with all of these, so a multi-resource
     batch never has to acquire individual locks in a particular order.
     """
-    query = select(Household).where(Household.id == household_id)
+    query = (
+        select(Household)
+        .where(Household.id == household_id)
+        .execution_options(populate_existing=True)
+    )
     if resource is None:
         household = await db.scalar(query.with_for_update())
     else:
@@ -111,3 +117,101 @@ async def lock_household(
     if household is None:
         raise NotFoundException()
     return household
+
+
+async def lock_member_household(
+    db: AsyncSession,
+    household_id: UUID,
+    user_id: UUID,
+    *,
+    resource: str | None = None,
+    owner_required: bool = False,
+) -> tuple[Household, Membership]:
+    """Membership can change while a request waits behind another household write."""
+    household = await lock_household(db, household_id, resource=resource)
+    member = await db.get(
+        Membership, {"user_id": user_id, "household_id": household_id}, populate_existing=True
+    )
+    return household, checked_actor(member, owner_required=owner_required)
+
+
+def checked_actor(member: Membership | None, *, owner_required: bool = False) -> Membership:
+    if member is None:
+        raise NotFoundException()
+    if owner_required and member.role != "owner":
+        raise PermissionDeniedException("Only an owner can do this")
+    return member
+
+
+@dataclass(frozen=True)
+class _Roster:
+    actor: Membership
+    target: Membership
+    last_owner: bool
+    last_member: bool
+
+
+async def _locked_roster(
+    db: AsyncSession, household_id: UUID, actor_id: UUID, user_id: UUID, *, owner_required: bool
+) -> _Roster:
+    await lock_household(db, household_id)
+    rows = await db.scalars(
+        select(Membership)
+        .where(Membership.household_id == household_id)
+        .execution_options(populate_existing=True)
+    )
+    members = {m.user_id: m for m in rows}
+    actor = checked_actor(members.get(actor_id), owner_required=owner_required)
+    target = members.get(user_id)
+    if target is None:
+        raise NotFoundException()
+    owners = {m.user_id for m in members.values() if m.role == "owner"}
+    return _Roster(actor, target, last_owner=owners == {user_id}, last_member=len(members) == 1)
+
+
+async def change_member_role(
+    db: AsyncSession, household_id: UUID, actor_id: UUID, user_id: UUID, role: Role
+) -> Role:
+    roster = await _locked_roster(db, household_id, actor_id, user_id, owner_required=True)
+    if role == "member" and roster.last_owner:
+        raise ClientException("last_owner", status_code=409)
+    roster.target.role = role
+    await db.flush()
+    return roster.actor.role
+
+
+async def remove_membership(
+    db: AsyncSession, household_id: UUID, actor_id: UUID, user_id: UUID
+) -> None:
+    roster = await _locked_roster(
+        db, household_id, actor_id, user_id, owner_required=user_id != actor_id
+    )
+    if roster.last_owner and not roster.last_member:
+        raise ClientException("last_owner", status_code=409)
+    # Serialize removals of this user from different households as well.
+    user = await db.get_one(User, user_id, with_for_update=True, populate_existing=True)
+    others = list(
+        await db.scalars(
+            select(Membership.household_id)
+            .where(Membership.user_id == user_id, Membership.household_id != household_id)
+            .order_by(Membership.joined_at)
+        )
+    )
+    if not others:
+        if user_id == actor_id:
+            raise ClientException("only_household", status_code=409)
+        personal = await create_household(
+            db,
+            name=household_name(user.display_name, user.locale),
+            locale=user.locale,
+            owner_id=user.id,
+            notify_expiry=False,
+        )
+        others.append(personal)
+    if user.main_household_id == household_id:
+        user.main_household_id = others[0]
+    await db.delete(roster.target)
+    await db.flush()
+    await purge_confirmations(db, household_id)
+    if roster.last_member:
+        await db.execute(delete(Household).where(Household.id == household_id))

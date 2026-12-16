@@ -5,7 +5,8 @@ from uuid import UUID, uuid4
 
 import msgspec
 from msgspec import structs
-from sqlalchemy import delete, func, insert, or_, select, update
+from sqlalchemy import delete, exists, func, insert, literal, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,7 +22,7 @@ from speis.db.models import (
 from speis.foods.catalog import built_in_categories, catalog_shelf_life, tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
 from speis.foods.terms import insert_terms
-from speis.households.service import lock_household
+from speis.households.service import lock_member_household
 from speis.receipts.lines import receipt_text
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.recipes.service import delete_recipe, save_recipe
@@ -113,7 +114,7 @@ async def run_commands(
     """Applies commands in order, each once. A command id seen before is a duplicate."""
     resources = {_resource(command) for command in commands}
     resource = resources.pop() if len(resources) == 1 else None
-    await lock_household(db, household_id, resource=resource)
+    await lock_member_household(db, household_id, user_id, resource=resource)
     ctx = Context(household_id, user_id)
     results: list[CommandResult] = []
     for command in commands:
@@ -622,27 +623,29 @@ async def _rename_food(db: AsyncSession, ctx: Context, command: RenameFood) -> R
 
 
 async def _ensure_unchanged(db: AsyncSession, event: EventRow, stored: StoredState) -> None:
-    """Reject the entire undo if a newer event wrote one of its keys, even at the same value."""
-    later = select(EventRow.food_id, EventRow.payload).where(
-        EventRow.household_id == event.household_id,
-        EventRow.seq > event.seq,
-        or_(EventRow.food_id == event.food_id, EventRow.kind.in_(("set_food", "undo"))),
-        EventRow.id.not_in(stored.children),
+    """A later active writer blocks the undo. Undoing that writer exposes its predecessor."""
+    keys = func.speis_undo_keys
+    current = keys(event.household_id, event.food_id, literal(event.payload, type_=JSONB))
+    later = keys(EventRow.household_id, EventRow.food_id, EventRow.payload)
+    # Each key includes the household. Select matching writers before filtering by
+    # sequence, even on a newly imported history without planner statistics.
+    writers = (
+        select(EventRow.household_id, EventRow.seq, EventRow.id, EventRow.kind)
+        .where(EventRow.undone_by.is_(None), later.bool_op("&&")(current))
+        .cte("writers")
+        .prefix_with("MATERIALIZED")
     )
-    lots = {key for key, _ in stored.lots}
-    entries = {key for key, _ in stored.shopping}
-    for food_id, payload in await db.execute(later):
-        other = msgspec.convert(payload, StoredState)
-        if (
-            stored.previous_min_quantity is not None
-            and other.previous_min_quantity is not None
-            and food_id == event.food_id
-        ):
-            raise Rejected("stock_changed")
-        if any(key in lots for key, _ in other.lots) or any(
-            key in entries for key, _ in other.shopping
-        ):
-            raise Rejected("stock_changed")
+    if await db.scalar(
+        select(
+            exists().where(
+                writers.c.household_id == event.household_id,
+                writers.c.seq > event.seq,
+                writers.c.id.not_in(stored.children),
+                writers.c.kind != "undo",
+            )
+        )
+    ):
+        raise Rejected("stock_changed")
 
 
 async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
@@ -671,8 +674,7 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
         )
         if existing != len(locations):
             raise Rejected("cannot_undo")
-    if event.kind in ("set_min_quantity", "check_stock"):
-        await _ensure_unchanged(db, event, stored)
+    await _ensure_unchanged(db, event, stored)
     if event.kind == "set_min_quantity" and stored.previous_min_quantity is None:
         raise Rejected("cannot_undo")
     if stored.previous_min_quantity is not None:
@@ -682,7 +684,11 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
     lots = await _replace_lots(db, ctx, stored.lots) if stored.lots else []
     for key, price in stored.prices:
         await set_lot_price(db, ctx.household_id, key, price)
-    shopping = await replace_entries(db, ctx, stored.shopping) if stored.shopping else []
+    shopping = (
+        await replace_entries(db, ctx, stored.shopping, event.recorded_at)
+        if stored.shopping
+        else []
+    )
     links = [await replace_link(db, ctx, key, state) for key, state in stored.links]
     if stored.children:
         await db.execute(
