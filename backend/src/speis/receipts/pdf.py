@@ -19,6 +19,7 @@ def pdf_text(content: bytes) -> str:
         raise NotAPdf
     try:
         pages = PdfReader(BytesIO(content)).pages[:MAX_PAGES]
-        return "\n".join(page.extract_text() for page in pages)
+        # The Rossmann eBon draws its spaces with the emoji variation selector.
+        return "\n".join(page.extract_text() for page in pages).replace("\ufe0f", " ")
     except Exception as error:
         raise NotAPdf from error

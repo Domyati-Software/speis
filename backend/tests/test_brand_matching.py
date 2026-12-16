@@ -579,6 +579,37 @@ def test_dm_labels_without_a_product_word_keep_their_shelf() -> None:
         assert match is not None and match.preferred is None
 
 
+@pytest.mark.parametrize(
+    ("name", "food"),
+    [
+        # Rossmann's own labels: a product word decides, a flavour does not.
+        ("enerBiO Haferflocken 500g", "oats"),
+        ("enerBiO Rote Linsen", "lentils"),
+        ("Babydream Quetschi Erdbeere Apfel Kokos", "fruit_pouch"),
+        ("Babydream Kinderteller Karotten mit Süßkartoffeln und Lachs", "baby_jar"),
+        ("Babydream Gläschen Karotte", "baby_jar"),
+        ("Babydream Bio Rapsöl", "rapeseed_oil"),
+        ("Babydream Zwieback", "rusk"),
+        ("WellMix Proteinriegel Chocolate Brownie", "protein_bar"),
+        ("WellMix Veganes Protein Schoko", "protein_powder"),
+        ("WellMix Whey Protein Vanille", "protein_powder"),
+        ("WellMix Porridge", "oats"),
+        ("WellMix Sport Chocolate Crisp", "protein_bar"),
+    ],
+)
+def test_rossmann_labels_use_the_product_word(name: str, food: str) -> None:
+    assert receipt_match(name, "rossmann") == ProductMatch(built_in_food_id(food))
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["enerBiO Curry-Bratlinge", "enerBiO Kesselchips Meersalz", "WellMix Vital Kost Vanille"],
+)
+def test_rossmann_labels_without_a_product_word_suggest_no_flavour(name: str) -> None:
+    match = receipt_match(name, "rossmann")
+    assert match is not None and match.preferred is None
+
+
 async def test_typed_search_understands_branded_product_titles(make_user: MakeUser) -> None:
     client: AsyncTestClient = await make_user("Anna")
     household_id = await main_household(client)
