@@ -199,6 +199,12 @@ AUSTRIAN_NAMES = {
     "ZQX HEUMILCH 3,5%": "milk",
     "ZQX GOUDA AUS HEUMILCH": "gouda",
     "ZQX HEUMILCH TEEBUTTER": "butter",
+    # The product, not its flavour or what comes with it
+    "ZQX FRUCHTJOGHURT ERDBEERE": "yogurt",
+    "ZQX ERDBEEREN 500G": "strawberries",
+    "ZQX SENF MIT HONIG": "mustard",
+    "ZQX HONIG 500G": "honey",
+    "ZQX CABANOSSI MIT KAESE": "salami",
 }
 
 

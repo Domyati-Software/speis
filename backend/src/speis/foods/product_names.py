@@ -235,6 +235,7 @@ _FLAVOR_KEYS = """
 _FLAVORS = frozenset(built_in_food_id(key) for key in _FLAVOR_KEYS.split())
 _MIXES = frozenset(built_in_food_id(key) for key in ("baking_mix", "sauce_mix", "seasoning_mix"))
 _MILK = built_in_food_id("milk")
+_SALT = built_in_food_id("salt")
 _FLAVOR_MARKERS = frozenset(words("geschmack flavour flavor aroma"))
 _FLAVOR_JOINS = frozenset(words("und and mit with"))
 
@@ -484,6 +485,14 @@ def _food_from_tokens(
     if len(hits) == 1:
         return acceptable(hits.pop())
 
+    # What comes with a product is not the product: "Cabanossi mit Käse", "Sandwich mit
+    # Schweinsbraten und Liptauer".
+    if "mit" in core or "with" in core:
+        end = next(i for i, word in enumerate(core) if word in ("mit", "with"))
+        before = {food for food in found[:end] if food in hits}
+        if len(before) == 1:
+            return acceptable(before.pop())
+
     # A mix names what it makes or seasons: "Backmischung Striezel", "Gewürzzubereitung
     # Apfelstrudel".
     if len(mixes := hits & _MIXES) == 1:
@@ -499,11 +508,10 @@ def _food_from_tokens(
     if _MILK in hits and len(dairy) == 1 and hits - _FLAVORS == dairy | {_MILK}:
         return acceptable(dairy.pop())
 
-    # In "Paprika-Salami" the final noun wins when all other hits are flavours.
-    if hits:
-        last = names.get((core[-1],)) or _compound_food(core[-1], allow_flavors=False)
-        if last and last not in _FLAVORS and hits - _FLAVORS <= {last}:
-            return acceptable(last)
+    # The one food that is not a flavour wins: "Paprika-Salami", "Joghurt Erdbeere". Salt after
+    # it may be the product: "Kräuter Butter Salz" seasons herb butter.
+    if len(products := hits - _FLAVORS) == 1 and found[-1] != _SALT:
+        return acceptable(products.pop())
     return None
 
 
