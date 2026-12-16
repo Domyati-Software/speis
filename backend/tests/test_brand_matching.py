@@ -535,6 +535,43 @@ def test_billa_price_markers_leave_the_brand_visible() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("name", "food"),
+    [
+        # A dm receipt.
+        ("Powerbar 40% Prot.Rgl Choco40g", "protein_bar"),
+        ("Powerbar 40% Protein Caram 40g", "protein_bar"),
+        ("PowerBar Natural Energy Cacao Crunch", "cereal_bars"),
+        ("All Stars Protein Bar Hazelnut", "protein_bar"),
+        # dm's own labels: a product word decides, a flavour does not.
+        ("dmBio Haferflocken zart 500g", "oats"),
+        ("Sportness Proteinriegel 36%, Lemon-Cheesecake-Geschmack", "protein_bar"),
+        ("Sportness Proteinpulver, Protein Shake Vegan, Vanille Geschmack", "protein_powder"),
+        ("Sportness Proteindrink, Clear Whey, Wildberry Geschmack", "protein_drink"),
+        ("Mivolis Arzneitee, Thymian Tee", "herbal_tea"),
+        ("Thymian gerebelt", "thyme"),
+        ("Mivolis Halsbonbons Salbei", "cough_drops"),
+        ("Mivolis Pastillen, Fresh Minze", "mints"),
+        ("Mivolis Molke-Riegel mit Bourbon Vanille", "protein_bar"),
+        ("Bourbon Vanilleschote", "vanilla_pod"),
+        ("Ivorell Natürliches Mineralwasser, Still", "water"),
+        ("babylove Hirse Getreidebrei", "baby_porridge"),
+    ],
+)
+def test_dm_labels_use_the_product_word(name: str, food: str) -> None:
+    assert receipt_match(name, "dm") == ProductMatch(built_in_food_id(food))
+
+
+def test_dm_labels_without_a_product_word_keep_their_shelf() -> None:
+    water = receipt_match("Ivorell Erfrischungsgetränk, Fruity Water Zitrone", "dm")
+    assert water is not None and water.preferred is None
+    assert water.suggested_category == "drinks"
+    assert water.suggested_name == "Ivorell"
+    for name in ("PowerBar Energize Gel", "Sportness Pre-Workout Booster, Tropical-Geschmack"):
+        match = receipt_match(name, "dm")
+        assert match is not None and match.preferred is None
+
+
 async def test_typed_search_understands_branded_product_titles(make_user: MakeUser) -> None:
     client: AsyncTestClient = await make_user("Anna")
     household_id = await main_household(client)
