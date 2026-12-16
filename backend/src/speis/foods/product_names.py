@@ -234,7 +234,7 @@ _FLAVOR_KEYS = """
 """
 _FLAVORS = frozenset(built_in_food_id(key) for key in _FLAVOR_KEYS.split())
 _MIXES = frozenset(built_in_food_id(key) for key in ("baking_mix", "sauce_mix", "seasoning_mix"))
-_MILK = built_in_food_id("milk")
+_DAIRY_SOURCES = tuple(built_in_food_id(key) for key in ("milk", "cream"))
 _SALT = built_in_food_id("salt")
 _FILLED_ROLL = built_in_food_id("filled_roll")
 _CHICKEN = built_in_food_id("chicken_breast")
@@ -527,10 +527,14 @@ def _food_from_tokens(
     meats = hits - _FLAVORS - made_of
     if len(made_of) == 1 and meats and all(food_cats[food] == "meat" for food in meats):
         return acceptable(made_of.pop())
-    # Milk names what cheese, yogurt or butter is made of: "Gouda aus Heumilch".
-    dairy = {food for food in hits - {_MILK} if food_cats[food] in ("cheese", "dairy", "desserts")}
-    if _MILK in hits and len(dairy) == 1 and hits - _FLAVORS == dairy | {_MILK}:
-        return acceptable(dairy.pop())
+    # Milk or cream names what cheese, yogurt or butter is made of: "Gouda aus Heumilch",
+    # "Rahm-Tilsiter".
+    for source in _DAIRY_SOURCES:
+        dairy = {
+            food for food in hits - {source} if food_cats[food] in ("cheese", "dairy", "desserts")
+        }
+        if source in hits and len(dairy) == 1 and hits - _FLAVORS == dairy | {source}:
+            return acceptable(dairy.pop())
 
     # The one food that is not a flavour wins: "Paprika-Salami", "Joghurt Erdbeere". Salt after
     # it may be the product: "Kräuter Butter Salz" seasons herb butter.

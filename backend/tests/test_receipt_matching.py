@@ -281,6 +281,27 @@ AUSTRIAN_NAMES = {
     "ZQX MUSKATELLER FRIZZANTE": "sparkling_wine",
     "ZQX NEUBURGER LEBERKAESE": "leberkaese",
     "ZQX LAURENT CHAMPAGNE BRUT": "sparkling_wine",
+    # Cheese, dairy and bakery
+    "ZQX WEISSER WECKEN 500G": "bread",
+    "ZQX KAISERSEMMEL": "rolls",
+    "ZQX LINZERAUGEN": "biscuits",
+    "ZQX LINZER KIPFERL": "biscuits",
+    "ZQX BUTTERKIPFERL 2STK": "croissants",
+    "ZQX LINZERSCHNITTE": "cake",
+    "ZQX MARMORGUGELHUPF": "cake",
+    "ZQX SPEKULATIUS": "biscuits",
+    "ZQX TOPFENCREME ERDBEERE": "quark",
+    "ZQX MAGERTOPFEN 250G": "quark",
+    "ZQX TILSITER SCHEIBEN": "semi_hard_cheese",
+    "ZQX RAHM-TILSITER": "semi_hard_cheese",
+    "ZQX RAHM EMMENTALER": "emmental",
+    "ZQX SCHLAGOBERS 250ML": "cream",
+    "ZQX EDAMER": "semi_hard_cheese",
+    "ZQX RACLETTEKAESE": "semi_hard_cheese",
+    "ZQX TOASTKAESE": "cheese_sliced",
+    "ZQX SCHMELZKAESE ECKEN": "cheese_sliced",
+    "ZQX RAHM-CAMEMBERT": "camembert",
+    "ZQX MISCHFETT": "margarine",
 }
 
 
