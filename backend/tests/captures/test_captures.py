@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 
 from scripts import captures as captures_module
-from scripts.captures import REPO, Refused, Roots
+from scripts.captures import REPO, AwsCli, Refused, Roots
+from tests.captures.build import RECEIPTS, TRAINING
 
 
 @pytest.mark.parametrize(
@@ -33,18 +34,27 @@ def test_the_roots_lie_apart_from_each_other_and_the_checkout(
 
 
 def test_a_pull_into_the_checkout_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    synced: list[tuple[str, Path]] = []
+    monkeypatch.setattr(AwsCli, "sync", lambda _, source, folder: synced.append((source, folder)))
+    monkeypatch.setenv("R2_BUCKET", RECEIPTS)
+    monkeypatch.delenv("R2_TRAINING_BUCKET", raising=False)
     monkeypatch.setenv("SPEIS_EVAL", str(tmp_path / "eval"))
     monkeypatch.setenv("SPEIS_CAPTURES", str(REPO / "captures"))
-    monkeypatch.setattr("sys.argv", ["captures", "captures"])
+    monkeypatch.setattr("sys.argv", ["captures", "pull"])
     with pytest.raises(SystemExit, match="overlaps the checkout"):
         captures_module.main()
 
     monkeypatch.setenv("SPEIS_CAPTURES", str(tmp_path / "captures"))
     captures_module.main()
+    monkeypatch.setattr("sys.argv", ["captures", "pull-eval"])
+    captures_module.main()
 
-    assert capsys.readouterr().out == f"{tmp_path / 'captures'}\n"
+    assert synced == [
+        (f"{RECEIPTS}/receipts", tmp_path / "captures"),
+        (TRAINING, tmp_path / "eval" / "approved"),
+    ]
     assert (tmp_path / "captures").stat().st_mode & 0o777 == 0o700
     assert not (REPO / "captures").exists()
 

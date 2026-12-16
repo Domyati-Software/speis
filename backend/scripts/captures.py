@@ -2,9 +2,9 @@
 what became of each capture, the two buckets, and which model read counts. It imports no
 database, so promotion and forgetting run without one.
 
-From the repository root, `uv --directory backend run python -m scripts.captures captures` (or
-`approved`) checks the roots, makes the folder private and prints its real path, for the pull
-tasks in mise.toml."""
+From the repository root, `uv --directory backend run python -m scripts.captures pull` copies new
+captures from the receipts bucket into the captures folder, and `pull-eval` the approved set from
+the training bucket into `approved/`, each made private once the roots and buckets check out."""
 
 import hashlib
 import json
@@ -256,6 +256,10 @@ class AwsCli:
     def remove(self, bucket: str, prefix: str) -> None:
         self._run("s3", "rm", "--only-show-errors", "--recursive", f"s3://{bucket}/{prefix}")
 
+    def sync(self, source: str, folder: Path) -> None:
+        """Copy what `folder` lacks of `s3://<source>`."""
+        self._run("s3", "sync", "--only-show-errors", f"s3://{source}", str(folder))
+
 
 def buckets() -> tuple[str | None, str]:
     """The receipts bucket, $R2_BUCKET or None, and the training bucket, $R2_TRAINING_BUCKET
@@ -297,16 +301,21 @@ def reference(capture: Capture) -> ModelRead | None:
 
 
 def main() -> None:
-    """Print the real path of the captures or the approved set, made private, for a pull."""
+    """Pull the captures, or the approved set, into their private folder."""
     where = sys.argv[1] if len(sys.argv) > 1 else ""
+    if where not in ("pull", "pull-eval"):
+        sys.exit("give pull or pull-eval")
     try:
         checked = roots(captures_root(), eval_root())
+        receipts, training = buckets()
+        if where == "pull-eval":
+            AwsCli().sync(training, private_dir(checked.approved))
+        elif receipts is None:
+            raise Refused("R2_BUCKET is not set: add it to .env")
+        else:
+            AwsCli().sync(f"{receipts}/receipts", private_dir(checked.captures))
     except Refused as refused:
         sys.exit(f"Not pulled: {refused}")
-    folders = {"captures": checked.captures, "approved": checked.approved}
-    if where not in folders:
-        sys.exit("give captures or approved")
-    print(private_dir(folders[where]))
 
 
 if __name__ == "__main__":

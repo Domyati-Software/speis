@@ -48,11 +48,11 @@ run = "uv run alembic upgrade head && uv run litestar speis sync-foods"
 
 [tasks."captures:pull"]
 description = "Copy new receipt captures from the R2 bucket to a private folder outside the repository"
-run = 'dest=$(uv --directory backend run --quiet python -m scripts.captures captures) && bash tools/r2.sh s3 sync --only-show-errors "s3://${R2_BUCKET:?R2_BUCKET is not set: add it to .env}/receipts" "$dest"'
+run = "uv --directory backend run --quiet python -m scripts.captures pull"
 
 [tasks."captures:pull-eval"]
 description = "Copy the approved extended test set from the training bucket"
-run = 'dest=$(uv --directory backend run --quiet python -m scripts.captures approved) && bash tools/r2.sh s3 sync --only-show-errors "s3://${R2_TRAINING_BUCKET:-speis-belege-training}" "$dest"'
+run = "uv --directory backend run --quiet python -m scripts.captures pull-eval"
 
 [tasks.dev]
 description = "Start the backend and Vite on available local ports"
