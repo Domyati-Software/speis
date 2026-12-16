@@ -24,9 +24,12 @@ _UMLAUTS = str.maketrans(
     }
 )
 
-# Noise stripped before matching: pack sizes, weights, fat percentages, and pasta/article numbers.
+# Noise stripped before matching: pack sizes, weights, fat percentages, pasta/article numbers, and
+# the till's container and count words (`0,75L.FL.`, `DS`, `10 STK`). OCR reads the 0 of `0,75L`
+# as an O.
 _NOISE = re.compile(
-    r"(?:(?:\d+\s*[x\u00d7]\s*)?\d+(?:[.,]\d+)?\s*(?:kg|mg|gr|g|ml|cl|ltr|l)\b"
+    r"(?:(?:\d+\s*[x\u00d7]\s*)?(?:\d+|(?<!\w)O(?=[.,]\d))(?:[.,]\d+)?\s*(?:kg|mg|gr|g|ml|cl|ltr|l)\b"
+    r"|\b(?:\d+\s*)?(?:fl|ds|stk|pck|pkg|btl|gl)\b\.?"
     r"|\b\d+(?:[.,]\d+)?\s*%"
     r"|\bfett\s*i\.?\s*tr\.?"
     r"|\bmultipack\b"

@@ -17,9 +17,12 @@ from speis.receipts.lines import (
     units,
 )
 
-# OCR reads `,` as `.` on some photos. SPAR prints the tax letter after the amount.
+# OCR reads `,` as `.` on some photos. SPAR prints the tax letter after the amount: A to D for
+# the rates of the day, E for 0 % deposits, K for 4.9 % basics, and letters for future rates.
 _AMOUNT = r"-?\d{1,7}[,.]\d\d"
-_PRICED = rf"(?P<amount>{_AMOUNT})\s+[A-D]"
+_PRICED = rf"(?P<amount>{_AMOUNT})\s+[A-Z]"
+# EUROSPAR and INTERSPAR print their own name over the items.
+_HEADER = re.compile(r"(?:EURO|INTER)?SPAR")
 _TOTAL = re.compile(rf"SUMME:\s*({_AMOUNT})")
 _ITEM = re.compile(rf"(?P<name>.*?\S)\s+{_PRICED}")
 _COUNT = re.compile(rf"(?P<count>\d{{1,3}})\s*[xX×]\s*{_AMOUNT}\s+{_PRICED}")  # noqa: RUF001
@@ -28,7 +31,8 @@ _WEIGHT = re.compile(rf"\d+[,.]\d+\s*kg\b.*\s{_PRICED}")
 
 def parse_spar(text: str) -> ParsedReceipt:
     """A name line carries its amount, or the count or weight line under it does. Weighed goods
-    are one unit. Without the `SPAR` header, the amounts read must add up to the total exactly."""
+    are one unit. Without a `SPAR`, `EUROSPAR` or `INTERSPAR` header, the amounts read must add
+    up to the total exactly."""
     if INVOICE.search(text):
         raise NotAReceipt
     lines = stripped(text)
@@ -38,7 +42,7 @@ def parse_spar(text: str) -> ParsedReceipt:
             break
     else:
         raise NotAReceipt
-    header = next((i for i, line in enumerate(lines) if line == "SPAR"), None)
+    header = next((i for i, line in enumerate(lines) if _HEADER.fullmatch(line)), None)
 
     items: list[ReceiptLine] = []
     pending: str | None = None
