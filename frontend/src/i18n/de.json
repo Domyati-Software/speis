@@ -207,8 +207,8 @@
     "bestBefore": "Mind. haltbar",
     "useBy": "Verbrauchen bis",
     "usualFor": "üblich für {{category}}",
-    "learnedFrom_one": "gelernt aus deinem Datum",
-    "learnedFrom_other": "gelernt aus deinen {{count}} Daten"
+    "learnedFrom_one": "gelernt aus deinem letzten Eintrag",
+    "learnedFrom_other": "gelernt aus deinen letzten {{count}} Einträgen"
   },
   "shopping": {
     "emptyTitle": "Deine Liste ist leer",

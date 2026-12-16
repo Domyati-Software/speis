@@ -208,7 +208,7 @@
     "useBy": "Use by",
     "usualFor": "usual for {{category}}",
     "learnedFrom_one": "learned from the date you entered",
-    "learnedFrom_other": "learned from your {{count}} dates"
+    "learnedFrom_other": "learned from the last {{count}} dates you entered"
   },
   "shopping": {
     "emptyTitle": "Your list is empty",

@@ -37,18 +37,18 @@ test("a typed date teaches the estimate, and Speis says what it learned", async 
   await expect(
     page.getByText("Speis hat dazugelernt: Milch hält sich ~ 1 Woche (Kühlschrank)"),
   ).toBeVisible();
-  await expect(keeps).toHaveText("Kühlschrank: hält sich ~ 1 Woche · gelernt aus deinem Datum");
+  await expect(keeps).toHaveText("Kühlschrank: hält sich ~ 1 Woche · gelernt aus deinem letzten Eintrag");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/learned-food-page.png` });
 
   await page.goto(`/h/${householdId}/add`);
   await page.getByRole("group", { name: "Häufig" }).getByRole("button", { name: "Milch" }).click();
   await expect(
-    page.getByText("Geschätzt · gelernt aus deinem Datum · mind. haltbar"),
+    page.getByText("Geschätzt · gelernt aus deinem letzten Eintrag · mind. haltbar"),
   ).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/learned-add-sheet.png` });
   await page.getByRole("button", { name: /Echtes Datum eintragen/ }).click();
   await expect(
-    setDate.getByText(/Unsere Schätzung: ~ 1 Woche .*, gelernt aus deinem Datum\./),
+    setDate.getByText(/Unsere Schätzung: ~ 1 Woche .*, gelernt aus deinem letzten Eintrag\./),
   ).toBeVisible();
   await setDate.getByRole("button", { name: "+2 Tage" }).click();
   await setDate.getByRole("button", { name: /^Speichern/ }).click();
