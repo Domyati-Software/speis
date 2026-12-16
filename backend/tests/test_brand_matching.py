@@ -296,9 +296,13 @@ def test_a_sliced_food_keeps_its_food(name: str, expected: str) -> None:
         ("Rindergulasch", "beef"),
         # Minced meat is no animal's food, so the animal leaves it alone.
         ("Hackfleisch Schwein", "minced_meat"),
-        # Animals without a food of their own get no species default.
-        ("Hirschgulasch geschnitten", None),
-        ("Lammschnitzel", None),
+        # Game and lamb have foods of their own.
+        ("Hirschgulasch geschnitten", "game"),
+        ("ZQX Reh-Steak aus der Keule", "game"),
+        ("Lammschnitzel", "lamb"),
+        ("ZQX Lamm-Kotelett", "lamb"),
+        # An animal without a food of its own gets no species default.
+        ("Gänsegulasch", None),
         # An English animal word counts too, so "Wild" here is no game.
         ("Wild Prairie Beef Jerky", "beef"),
     ],
