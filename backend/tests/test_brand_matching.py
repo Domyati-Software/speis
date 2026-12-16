@@ -541,6 +541,9 @@ def test_billa_price_markers_leave_the_brand_visible() -> None:
         # A dm receipt.
         ("Powerbar 40% Prot.Rgl Choco40g", "protein_bar"),
         ("Powerbar 40% Protein Caram 40g", "protein_bar"),
+        # OCR of the same rows on a blurry photo.
+        ("POVERTAR 40% PROT PG) CHOCO40G", "protein_bar"),
+        ("POVERBAR 40% PROTETIN CARAM 40G", "protein_bar"),
         ("PowerBar Natural Energy Cacao Crunch", "cereal_bars"),
         ("All Stars Protein Bar Hazelnut", "protein_bar"),
         # dm's own labels: a product word decides, a flavour does not.
@@ -567,7 +570,11 @@ def test_dm_labels_without_a_product_word_keep_their_shelf() -> None:
     assert water is not None and water.preferred is None
     assert water.suggested_category == "drinks"
     assert water.suggested_name == "Ivorell"
-    for name in ("PowerBar Energize Gel", "Sportness Pre-Workout Booster, Tropical-Geschmack"):
+    for name in (
+        "PowerBar Energize Gel",
+        "POVERBAR ENERGIZE GEL",
+        "Sportness Pre-Workout Booster, Tropical-Geschmack",
+    ):
         match = receipt_match(name, "dm")
         assert match is not None and match.preferred is None
 
