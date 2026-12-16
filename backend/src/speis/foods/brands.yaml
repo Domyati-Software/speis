@@ -386,6 +386,10 @@ Knorr Fix:
   products:
     sauce_mix: [Nudel Brokkoli, Nud. Bro., Nudelauflauf]
 
+Beltane biofix:
+  aliases: [Beltane bio fix, Beltane Fix]
+  default: sauce_mix
+
 Herta Finesse:
   default: deli_meat
   products:
