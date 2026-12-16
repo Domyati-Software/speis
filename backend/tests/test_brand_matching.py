@@ -578,6 +578,11 @@ def test_dm_labels_without_a_product_word_keep_their_shelf() -> None:
         # Rossmann's own labels: a product word decides, a flavour does not.
         ("enerBiO Haferflocken 500g", "oats"),
         ("enerBiO Rote Linsen", "lentils"),
+        ("Babydream Quetschi Erdbeere Apfel Kokos", "fruit_pouch"),
+        ("Babydream Kinderteller Karotten mit Süßkartoffeln und Lachs", "baby_jar"),
+        ("Babydream Gläschen Karotte", "baby_jar"),
+        ("Babydream Bio Rapsöl", "rapeseed_oil"),
+        ("Babydream Zwieback", "rusk"),
     ],
 )
 def test_rossmann_labels_use_the_product_word(name: str, food: str) -> None:

@@ -860,6 +860,15 @@ Babylove:
     fruit_pouch: [Quetschi, Quetschie]
     baby_jar: [Menü, Babymenü, Kindermenü, Gläschen, Abendbrei]
 
+# Rossmann's baby label (GS1 prefixes 4305615, 4068134). No category: its oil, muesli and rusks
+# keep their own food.
+Babydream:
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei]
+    fruit_pouch: [Quetschi, Quetschie]
+    baby_jar: [Menü, Babymenü, Kindermenü, Kinderteller, Gläschen, Abendbrei]
+
 Holle:
   category: baby_food
   products:
