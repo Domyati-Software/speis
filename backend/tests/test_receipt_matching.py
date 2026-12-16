@@ -142,6 +142,9 @@ async def test_first_suggestion_on_labelled_receipt_names(
         ("RIND MARKKNOCHEN", "beef"),
         ("SUPPENGRÜN BUND", "soup_greens"),
         ("KAUKNOCHEN RIND", "dog_treats"),
+        ("GOLDK.BRIOCHE GESCHN.", "bread"),
+        ("BRIOCHE BUNS 4ST", "burger_buns"),
+        ("FUCHS SUPPENGEW.", "seasoning_mix"),
     ],
 )
 async def test_receipt_names_suggest_the_newer_catalog_foods(
