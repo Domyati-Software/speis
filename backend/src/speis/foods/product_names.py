@@ -245,7 +245,7 @@ _WINE_STYLES = tuple(
 )
 _FLAVOR_MARKERS = frozenset(words("geschmack flavour flavor aroma"))
 _FLAVOR_JOINS = frozenset(words("und and mit with"))
-_JOINS = frozenset(words("mit with in"))
+_JOINS = frozenset(words("mit with in aus"))
 
 
 # Explicit 3-4 character German food head nouns safe for compound-ending matching.

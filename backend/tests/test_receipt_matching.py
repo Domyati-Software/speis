@@ -311,6 +311,10 @@ AUSTRIAN_NAMES = {
     "ZQX BITTERLIMONADE": "tonic_water",
     "ZQX ZITRONENLIMONADE": "lemon_soda",
     "ZQX MAISHENDL UNTERKEULEN": "chicken_legs",
+    # What a product is made from
+    "ZQX FASCHIERTES GEMISCHT AUS RIND UND SCHWEIN": "minced_meat",
+    "ZQX RINDFLEISCH GEKOCHT": "beef",
+    "ZQX SEMMELBROESEL AUS KAISERSEMMELN": "breadcrumbs",
 }
 
 
