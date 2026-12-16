@@ -464,6 +464,9 @@ def test_store_specific_abbreviations_do_not_apply_elsewhere() -> None:
         ("SPAR Natur*pur", "Bio-Kümmel", "caraway"),
         ("SPAR Premium", "Zimt gemahlen", "cinnamon"),
         ("S-Budget", "Erdbeeren", "strawberries"),
+        # "High Protein" names the product, not a SPAR label: the flavour is no food.
+        ("SPAR", "High Protein Drink Kokos", "protein_drink"),
+        ("SPAR", "High Protein Dessert Karamell", "protein_pudding"),
     ],
 )
 def test_austrian_store_labels_use_the_product_name(brand: str, product: str, food: str) -> None:

@@ -182,6 +182,8 @@ async def _match_line(db: AsyncSession, name: str) -> Resolution | NotFood:
     [
         ("S-Budget Pfeffer schwarz gemahlen", "black_pepper"),
         ("S-Budget Erdbeeren", "strawberries"),
+        ("SPAR High Protein Drink Himbeere", "protein_drink"),
+        ("SPAR High Protein Dessert Vanille", "protein_pudding"),
         ("Tann Bauchspeck geschnitten", "bacon"),
         ("Tann Leberkäse", "leberkaese"),
     ],
