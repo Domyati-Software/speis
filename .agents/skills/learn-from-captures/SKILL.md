@@ -52,7 +52,7 @@ eval_set="${SPEIS_EVAL:-$HOME/.local/share/speis/eval}"
 mise run captures:pull
 ```
 
-It checks the captures root, then runs `aws s3 sync` on `receipts/` only, which copies what is new and never deletes a local file. It prints only errors, so no capture key reaches the terminal log.
+It copies what is new and never deletes a local file. It prints only errors, so no capture key reaches the terminal log.
 
 ## 3. Triage
 
@@ -62,13 +62,9 @@ With the Compose database running (`mise run db`):
 uv run python -m scripts.triage_captures --details
 ```
 
-The script makes its own database with this checkout's migrations and catalog, replays today's parsers on the OCR text in each `record.json` and today's matching on each `review.json`, and prints a count per kind and store, largest first. With `--details` it also writes `$captures/triage.tsv`, readable only by you, with one tab-separated line per finding: kind, store, capture, row, detail. Read the lines from that file to understand a finding; never paste them into a PR or a chat. Never take capture keys from it for a command: a review's text lands in it. Take keys from `--keys` (step 4). Add `--ocr` after a change to `receipts/photo.py`, so OCR reads the images again. A finding that a change fixed is gone on the next run.
+It replays today's parsers and matching on each capture in a database of its own and prints a count per kind and store, largest first. With `--details` it also writes `$captures/triage.tsv`, readable only by you, one line per finding. Read a finding there; never paste it into a PR or a chat, and never take capture keys from it, since a review's text lands in it. Take keys from `--keys` (step 4). Add `--ocr` after a change to `receipts/photo.py`. A finding that a change fixed is gone on the next run. The script's docstring says how it decides each kind.
 
-The store is the chain that the receipt's header names, from `CHAINS` in `backend/scripts/chains.py`. The header is the lines before the first priced row, with a decimal comma or point, and a price alone on its line makes the line above a row too, so a brand among the items names no chain. Without a chain, the store is the one today's parser reads, else the one the model read, else `other`. The models cannot name a chain Speis does not read: they answer `other` for Penny. The reference model is the one the member got, else the first with lines.
-
-Matching replays, for each reviewed line, today's row of the same text, so a parser fix that renames a row counts. A reviewed line today's read has no row for is `unaligned` and matched by its reviewed name.
-
-A capture whose draft passes approval's checks, or whose receipt is approved, has checked ground truth. Triage compares it with that receipt alone, as the extended tests do: today's read with its rows, and matching of its rows with its labels. The model reads and the review count only for a capture without one.
+The store is the chain the receipt's header names (`backend/scripts/chains.py`), else the one today's parser reads, else the one the model read, else `other`. Once a capture's draft passes approval's checks, or its receipt is approved, triage compares the capture with that receipt alone, as the extended tests do, and no longer with the model reads or the review.
 
 | Kind | What it means |
 | --- | --- |
@@ -117,7 +113,7 @@ A capture with no finding teaches nothing new for now. Promote it (steps 5 to 9)
 
 Of **add-receipt**, steps 2 (ground truth), 4 (parsers) and 6 (matching, with invented names) apply. Of **add-store**, the parser, the brands, the logo and the frontend apply. Their corpus and image steps do not: the invented text test and the extended set replace them. Pause either skill before it opens or merges a PR, until step 8 here is done.
 
-A duplicate goes like this, first as a dry run, then again with `--yes`. The script first checks each capture's images here against that capture's own in the receipts bucket, by count and md5, then compares the two sets and refuses unless they are the same bytes:
+A duplicate goes like this, first as a dry run, then again with `--yes`. The script compares the two captures' images itself and refuses unless they are the same bytes:
 
 ```sh
 uv run python -m scripts.triage_captures --keys --kind duplicate | while read -r key kept; do
@@ -155,7 +151,7 @@ while read -r key; do
 done < "$captures/group.txt"
 ```
 
-The store is a photo parser's store or a chain from `CHAINS`. The script needs `R2_BUCKET`, and refuses a capture whose images here are not exactly the ones the receipts bucket has for it, by count and md5: pull again. It redacts the images as collection does unless the capture was redacted already, and refuses a photo it cannot cut below the total. It writes `$eval_set/drafts/<store>-<random>/` in the corpus's layout: the images, `expected.json` with today's read (the model's if today reads nothing) and `labels.tsv` with the member's added foods, `?` for the rest. It records the sha256 of each page it wrote in the ledger, and prints the drafts. A promotion cut short resumes under the same name when you run it again.
+The store is a photo parser's store or a chain from `CHAINS`. The script needs `R2_BUCKET`. When it refuses a capture whose images here differ from the receipts bucket's, pull again. It writes a redacted draft to `$eval_set/drafts/<store>-<random>/`: `expected.json` with today's read and `labels.tsv` with the member's added foods, `?` for the rest. Run it again after a promotion cut short. Its docstring lists what it refuses.
 
 Check each draft before approval:
 
@@ -169,7 +165,7 @@ Check each draft before approval:
 uv run python -m scripts.triage_captures --check "$captures/group.txt"
 ```
 
-Add `--ocr` when the fix changed `receipts/photo.py`. The check passes only when it prints `Passed`. It takes the first key of each line of `group.txt`, and fails when any finding of any kind remains for one of those captures, not only the group's own kind, when one is not on this machine, or when triage itself fails. This is the check that can fail, since the captures are all still there. Since step 5, triage compares each checked draft with its rows and labels, not with the model read or the review. Read the remaining findings of those captures in `triage.tsv` (run with `--details`), then go back to step 4, or correct the draft's rows and labels. A `possible_duplicate` among them is decided per step 4 first.
+Add `--ocr` when the fix changed `receipts/photo.py`. The check passes only when it prints `Passed`: no finding of any kind is left for the captures `group.txt` names first on each line, and each is on this machine. This is the check that can fail, since the captures are all still there. Read the remaining findings of those captures in `triage.tsv` (run with `--details`), then go back to step 4, or correct the draft's rows and labels. Decide a `possible_duplicate` among them per step 4 first.
 
 ## 7. Approve and upload
 
@@ -179,7 +175,7 @@ For each checked draft:
 uv run python -m scripts.approve_capture "$eval_set/drafts/rewe-0123456789ab" --masked 1
 ```
 
-Give `--masked` once per page you masked, or not at all. Approval refuses a draft with any file but the numbered images, `expected.json` and `labels.tsv`; an `expected.json` that is not the corpus's structure with at least one row; a `labels.tsv` that does not give each row name one catalog key, keys joined by `|`, or `none`; and pages that are not the ones promotion wrote, but for the masked ones. It never changes the draft. It writes a private copy to `$eval_set/staging/`, with `expected.json` and `labels.tsv` encoded again from what it checked and a new `manifest.json`, and runs the extended tests on that copy alone with OCR and matching. When they fail, its message names the command that shows why: correct the draft and run approval again. It then records the manifest's sha256 in the ledger, moves the copy to `$eval_set/approved/`, deletes the draft, uploads the files the manifest names and then the manifest to the training bucket, and verifies every object against the manifest. It refuses a bucket that holds `receipts/` or a prefix holding other content. It prints only the folder and what it did. After an approval cut short before the move, run it again on the draft; after an upload cut short, on the approved folder. `mise run captures:pull-eval` copies the approved set to `$eval_set/approved/` on a machine that lacks it.
+Give `--masked` once per page you masked, or not at all. Approval checks a private copy of the draft, runs the extended tests on it, moves it to `$eval_set/approved/` and uploads it to the training bucket. Its docstring lists every refusal. When the extended tests fail, its message names the command that shows why: correct the draft and run approval again. After an approval cut short before the move, run it again on the draft; after an upload cut short, on the approved folder. `mise run captures:pull-eval` copies the approved set to `$eval_set/approved/` on a machine that lacks it.
 
 ## 8. Evaluate the extended set
 
@@ -190,7 +186,7 @@ SPEIS_EXTENDED_CORPUS="$eval_set/approved" \
   uv run pytest -m extended tests/test_corpus.py tests/test_receipt_matching.py
 ```
 
-`-m extended` runs the extended receipts alone. Every folder must be an approved receipt whose files match its manifest, and the set must hold one, otherwise the run stops with the reason. A label may name a food this checkout's catalog lacks, as on `main` before the fix that adds it: only that receipt's matching case fails, so the before run still gives counts. Each extended receipt must read as its `expected.json` says and give each food row its own label as the first suggestion. Put the passed and failed counts before and after in the PR. CI never sets the variable. Now let the nested skill open and merge its PR.
+`-m extended` runs the extended receipts alone, and stops with the reason when a folder is not an approved receipt or the set is empty. A label may name a food this checkout's catalog lacks, as on `main` before the fix that adds it: only that receipt's matching case fails, so the before run still gives counts. Put the passed and failed counts before and after in the PR. Now let the nested skill open and merge its PR.
 
 ## 9. Forget
 
@@ -202,7 +198,7 @@ while read -r key; do
 done < "$captures/group.txt"
 ```
 
-A promoted capture goes only when its approved folder matches its manifest here and in the training bucket, and that manifest is the one approval recorded in the ledger. The first deletion also needs the capture under `receipts/` in `R2_BUCKET`, so a swapped bucket name deletes nothing. The script deletes the capture from the receipts bucket and this machine, drops its ledger entry and its lines in `triage.tsv`, and prints only keys and actions. A capture nothing can be learned from, such as a blurry photo or not a receipt, goes without promotion with `--unlearnable "<reason>"`, which needs its `record.json` on this machine and also deletes its draft; an approved receipt never goes. Whatever is left of a forgotten capture's receipt here, its draft or a promotion or approval cut short, goes with it. A capture missing from this machine counts as deleted only when the ledger marked it while forgetting and the receipts bucket has nothing under its prefix, and the mark goes only once nothing of it is left here. A dry run changes nothing, not even the ledger. Any refusal keeps the capture and fails the run.
+A promoted capture goes once the training bucket holds its approved receipt as approval recorded it. A capture nothing can be learned from, such as a blurry photo or not a receipt, goes without promotion with `--unlearnable "<reason>"`; an approved receipt never goes. Any refusal keeps the capture and fails the run, and a run cut short can run again. The script's docstring lists every condition.
 
 ## 10. Pull and triage again
 
