@@ -24,12 +24,17 @@ _UMLAUTS = str.maketrans(
     }
 )
 
-# Noise stripped before matching: pack sizes, weights, fat percentages, pasta/article numbers, and
-# the till's container and count words (`0,75L.FL.`, `DS`, `10 STK`). OCR reads the 0 of `0,75L`
-# as an O.
+# The till's container and count words: Flasche, Dose, Stück, Packung, Beutel, Glas.
+_UNIT = r"(?:fl|ds|stk|pck|pkg|btl|gl)\b\.?"
+# Noise stripped before matching: pack sizes with the unit the till prints after them
+# (`0,75L.FL.`), counts (`2 x 10 STK`), a unit that ends the name, fat percentages, and
+# pasta/article numbers. Before a name, `FL.` is Fleisch, so a unit counts only in those places.
+# OCR reads the 0 of `0,75L` as an O.
 _NOISE = re.compile(
     r"(?:(?:\d+\s*[x\u00d7]\s*)?(?:\d+|(?<!\w)O(?=[.,]\d))(?:[.,]\d+)?\s*(?:kg|mg|gr|g|ml|cl|ltr|l)\b"
-    r"|\b(?:\d+\s*)?(?:fl|ds|stk|pck|pkg|btl|gl)\b\.?"
+    rf"(?:[\s.]*{_UNIT})?"
+    rf"|\b(?:\d+\s*[x\u00d7]\s*)?\d+\s*{_UNIT}"
+    rf"|\b{_UNIT}\s*$"
     r"|\b\d+(?:[.,]\d+)?\s*%"
     r"|\bfett\s*i\.?\s*tr\.?"
     r"|\bmultipack\b"

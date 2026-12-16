@@ -1,6 +1,6 @@
 import pytest
 
-from speis.receipts.lines import AmountMissing, NotAReceipt, ReceiptLine
+from speis.receipts.lines import AmountMissing, NotAReceipt, ParsedReceipt, ReceiptLine
 from speis.receipts.spar import parse_spar
 from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
 
@@ -85,10 +85,22 @@ def test_a_spar_header_reads_a_receipt_whose_amounts_do_not_add_up(header: str) 
     assert receipt.missing == AmountMissing(120)
 
 
+def test_a_subtotal_is_never_an_item() -> None:
+    rows = "MILCH  1,00 A\nBROT  2,00 B\nZWISCHENSUMME  3,00 A\nSUMME:  3,00"
+    items = [ReceiptLine("MILCH", "MILCH", 1, 100), ReceiptLine("BROT", "BROT", 1, 200)]
+
+    assert parse_spar(rows) == ParsedReceipt(items)
+    assert parse_spar(f"SPAR\n{rows}") == ParsedReceipt(items)
+
+
 @pytest.mark.parametrize(
     "text",
     [
         "EUROSPARKASSE\nBrot  1,00 A\nSUMME:  2,00",
+        # Letters no SPAR till prints, and another store's name over the items.
+        "Brot  1,00 X\nMilch  2,00 Z\nSUMME:  3,00",
+        "NETTO\nBrot  1,00 A\nMilch  2,00 B\nSUMME:  3,00",
+        "BILLA AG\nBrot  1,00 A\nMilch  2,00 B\nSUMME:  3,00",
         "SPAR\nRechnungsnummer 123\nBrot  1,00 A\nSUMME:  1,00",
         "SPAR\nBrot  1,00 A",
         "SPAR\nSUMME:  1,00",

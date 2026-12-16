@@ -107,7 +107,7 @@ Volvic Juicy:
   category: drinks
   brand_as_food: true
 
-# Juices; a row without the flavour is most often the orange one. The Austrian 0,75 l bottles
+# Juices; a row that names no drink is most often the orange one. The Austrian 0,75 l bottles
 # are Mild Orange, Mild ACE, Mild Multi and Plus Eisen, the German ones flavoured Vitamin Water.
 Hohes C:
   category: drinks
@@ -445,8 +445,9 @@ BioWagner:
 Kiri:
   default: cream_cheese
 
-# Fresh cheese spreads: Knoblauch, Feine Kräuter, Balance.
+# Fresh cheese spreads (Knoblauch, Feine Kräuter, Balance), and a Brie.
 Bresso:
+  category: cheese
   default: cream_cheese
 
 Fruchtzwerge:
