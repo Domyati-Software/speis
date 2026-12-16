@@ -17,7 +17,7 @@ from msgspec import Struct
 from PIL import Image, ImageOps
 
 from speis.receipts.generic import parse_generic
-from speis.receipts.lines import NotAReceipt
+from speis.receipts.lines import NotAReceipt, cents
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 # A 48 MP phone photo is 8000 x 6000. More than that is no photo of a receipt.
@@ -529,7 +529,9 @@ def page_lines(
 
 _AMOUNT_WORD = re.compile(r"-?\d+,\d\d\s*\*?[A-Z]{0,2}")
 _COUNT_WORD = re.compile(r"\d{1,2}")
-_COUNTED = re.compile(r"(\d+),(\d\d)\s*€?\s*[xX×]\s+(\d+)\s+(\d+),(\d\d)\b")  # noqa: RUF001
+_COUNTED = re.compile(
+    r"(?P<price>\d+,\d\d)\s*€?\s*[xX×]\s+(?P<count>\d+)\s+(?P<amount>\d+,\d\d)\b"  # noqa: RUF001
+)
 
 
 def reseated(rows: list[list[Word]]) -> list[list[Word]]:
@@ -538,46 +540,43 @@ def reseated(rows: list[list[Word]]) -> list[list[Word]]:
     none: every price column of the block, with its counts, goes one line down. Arithmetic
     must prove it: a count line in the block reads `price x count` and the count times the
     price only after the move."""
-    for top, row in enumerate(rows):
-        if _name(row) or not _amount(row):
+    split = [_split(row) for row in rows]
+    for top, (name, column) in enumerate(split):
+        if name or not _has_amount(column):
             continue
-        bottom = next((i for i in range(top + 1, len(rows)) if not _amount(rows[i])), None)
-        if bottom is None or any(not _name(rows[i]) for i in range(top + 1, bottom + 1)):
+        bottom = next((i for i in range(top + 1, len(rows)) if not _has_amount(split[i][1])), None)
+        if bottom is None or not all(split[i][0] for i in range(top + 1, bottom + 1)):
             continue
-        moved = [list(row) for row in rows]
-        for i in range(bottom, top, -1):
-            own = _column(rows[i]) if i == bottom else []
-            moved[i] = _name(rows[i]) + own + _column(rows[i - 1])
-        moved = moved[:top] + moved[top + 1 :]
-        block = range(top, bottom)
-        if any(_adds_up(moved[i]) for i in block) and not any(
+        moved = [
+            *rows[:top],
+            *(split[i][0] + split[i - 1][1] for i in range(top + 1, bottom)),
+            split[bottom][0] + split[bottom][1] + split[bottom - 1][1],
+            *rows[bottom + 1 :],
+        ]
+        if any(_adds_up(moved[i]) for i in range(top, bottom)) and not any(
             _adds_up(rows[i]) for i in range(top, bottom + 1)
         ):
             return reseated(moved)
     return rows
 
 
-def _column(row: list[Word]) -> list[Word]:
-    """The row's trailing amounts and counts: the price column."""
+def _split(row: list[Word]) -> tuple[list[Word], list[Word]]:
+    """The row's name and its price column: the trailing amounts and counts."""
     n = len(row)
     while n and (_AMOUNT_WORD.fullmatch(row[n - 1].text) or _COUNT_WORD.fullmatch(row[n - 1].text)):
         n -= 1
-    return row[n:]
+    return row[:n], row[n:]
 
 
-def _name(row: list[Word]) -> list[Word]:
-    return row[: len(row) - len(_column(row))]
-
-
-def _amount(row: list[Word]) -> bool:
-    return any(_AMOUNT_WORD.fullmatch(word.text) for word in _column(row))
+def _has_amount(column: list[Word]) -> bool:
+    return any(_AMOUNT_WORD.fullmatch(word.text) for word in column)
 
 
 def _adds_up(row: list[Word]) -> bool:
     """Whether a count line's amount is its count times its price."""
     found = _COUNTED.search(text(row))
-    return found is not None and int(found[3]) * int(found[1] + found[2]) == int(
-        found[4] + found[5]
+    return found is not None and int(found["count"]) * cents(found["price"]) == cents(
+        found["amount"]
     )
 
 
