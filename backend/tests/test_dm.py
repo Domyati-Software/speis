@@ -82,11 +82,55 @@ def test_a_dm_photo_reads_without_its_header() -> None:
     [
         # Without its header a photo must add up exactly.
         PHOTO.format(total="7,90"),
-        # Another store's rows: a tax letter, no count before the name.
-        "Milch  1,19 A\nButter  2,29 A\nSUMME EUR  3,48",
+        # Rows that add up, but with no count before a name, which only dm prints.
+        "Milch  1,19\nButter  2,29\nSUMME EUR  3,48",
+        "ROSSMANN\nISANA Duschgel  0,95  1\nenerBiO Haferflocken  0,79  2\nSUMME EUR  1,74",
     ],
-    ids=["short", "tax-letters"],
+    ids=["short", "no-dm-layout", "tax-digits"],
 )
 def test_a_photo_without_the_dm_layout_or_its_total_is_not_dm(text: str) -> None:
     with pytest.raises(NotAReceipt):
         parse_dm_photo(text)
+
+
+@pytest.mark.parametrize(
+    ("rows", "total", "kept"),
+    [
+        # A coupon of an item's price is a discount, not the item taken back.
+        (
+            ["dmBio Haferflocken  0,95  2", "Balea Duschgel  1,25  1", "Payback Coupon  -0,95  2"],
+            "1,25",
+            ["DMBIO HAFERFLOCKEN", "BALEA DUSCHGEL"],
+        ),
+        # OCR read the taken-back name apart: of two rows at its price, the one named like it goes.
+        (
+            [
+                "Balea Shampoo Repair  1,85  1",
+                "Axe Deospray Dark  1,85  1",
+                "Powerbar Choco  1,75  2",
+                "ZEILENSTORNO",
+                "Ba1ea Shampo Repalr  -1,85  1",
+            ],
+            "3,60",
+            ["AXE DEOSPRAY DARK", "POWERBAR CHOCO"],
+        ),
+        # A row of several is taken back by its whole amount.
+        (
+            [
+                "2x 1,95 AXE Deo Spr. FF Marshm  3,90  1",
+                "Powerbar Choco  1,75  2",
+                "ZEILENSTORNO",
+                "2x 1,95 AXE De0 Spr. FF Marsbm  -3,90  1",
+            ],
+            "1,75",
+            ["POWERBAR CHOCO"],
+        ),
+    ],
+    ids=["coupon", "same-price", "several"],
+)
+def test_dm_takes_back_only_the_row_under_zeilenstorno(
+    rows: list[str], total: str, kept: list[str]
+) -> None:
+    text = "\n".join([TILL.splitlines()[0], *rows, f"SUMME EUR  {total}"])
+
+    assert [line.name for line in parse_dm(text).lines] == kept
