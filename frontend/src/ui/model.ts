@@ -113,7 +113,6 @@ export type FoodChoice = {
 /** An expected shelf life, and how many of the household's typed dates set it: 0 for a built-in one. */
 export type Prediction = { days: number; learnedFrom: number };
 
-/** Predictions by location id. */
 export type Predictions = Readonly<Record<string, Prediction>>;
 
 /** One lot: all units of one food in one location with one expiry date. */
