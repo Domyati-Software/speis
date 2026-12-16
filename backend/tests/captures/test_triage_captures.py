@@ -356,9 +356,11 @@ async def test_a_checked_receipt_replaces_the_model_and_the_review(
     found: list[tuple[str, str | None, str]],
     tmp_path: Path,
     settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The model invented a row and the member added the wrong food. Once a person checked the
     receipt, only what it says counts."""
+    monkeypatch.setattr(triage_captures, "photo_text", lambda pages: text("rewe-ebon"))
     captures = tmp_path / "captures"
     phantom = [*EBON, ReceiptLine("PHANTOM", "PHANTOM", 1)]
     review = [reviewed("HAEHNCHENSALAMI", food="ham")]
@@ -368,6 +370,25 @@ async def test_a_checked_receipt_replaces_the_model_and_the_review(
     result = await triage(captures, settings.database_url, eval_set=eval_set)
 
     assert [(f.kind, f.row, f.detail) for f in result.findings] == found
+
+
+async def test_a_checked_receipt_is_read_from_its_own_pages(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Redaction can change what OCR makes of a page. The receipt's pages, which its rows came
+    from, are what today's code must read, whatever it made of the capture's photos."""
+    pages: list[list[bytes]] = []
+    monkeypatch.setattr(
+        triage_captures, "photo_text", lambda images: pages.append(images) or text("rewe-ebon")
+    )
+    captures = tmp_path / "captures"
+    key = capture(captures, "unreadable", [model(EBON, "rewe")])
+    eval_set = checked_draft_of(captures, key, lambda draft: None)
+
+    result = await triage(captures, settings.database_url, eval_set=eval_set)
+
+    assert result.findings == []
+    assert pages == [[b"jpeg"]]
 
 
 async def test_matching_replays_todays_row(tmp_path: Path, settings: Settings) -> None:

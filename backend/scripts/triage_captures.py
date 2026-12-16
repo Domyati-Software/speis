@@ -24,8 +24,9 @@ promoted to the extended set, or could teach nothing, is gone from the folder af
 suggestion is the label that the capture's draft or approved receipt gives its row.
 
 A capture whose approved receipt, or draft that passes approval's checks, a person checked is
-compared with that receipt alone, as the extended tests compare it: today's read with its rows,
-and today's matching of its rows with its labels. The model reads and the review only count for
+compared with that receipt alone, as the extended tests compare it: OCR reads its redacted pages
+again, with or without `--ocr`, and today's read must give its rows, and today's matching of its
+rows its labels. The model reads and the review only count for
 a capture without one, since a model can invent a row and a member can add the wrong food.
 
 Captures of one household with byte-identical complete images are one receipt: the others are
@@ -218,11 +219,15 @@ def read_finding(capture: Pulled, store: str) -> Problem | None:
 
 
 class Truth(Struct, frozen=True):
-    """A capture's checked draft or approved receipt: what a person found it says."""
+    """A capture's checked draft or approved receipt: what a person found it says, and today's
+    read of its own pages. Promotion read the rows from those redacted pages, and painting out
+    personal data can change what OCR makes of the rest, so the capture's photos are no
+    measure."""
 
     store: str
     rows: Expected
     labels: dict[str, str]
+    today: OcrRead
 
 
 def promoted(ledger: Ledger, roots: Roots) -> tuple[dict[str, Truth], dict[str, dict[str, str]]]:
@@ -257,12 +262,14 @@ def checked_truth(approved: Path, draft: Path) -> Truth:
         raise Refused(f"{draft.name} is neither approved nor drafted")
     rows = expected_rows(folder)
     labels = checked_labels(folder, rows, catalog=False)
-    return Truth(folder.name.split("-", 1)[0], rows, labels)
+    today = ocr_read(photo_text([page.read_bytes() for page in images_of(folder)]))
+    return Truth(folder.name.split("-", 1)[0], rows, labels, today)
 
 
-def truth_finding(today: OcrRead, truth: Truth) -> Problem | None:
-    """What today's parsers get wrong against the capture's checked receipt, as the extended
-    tests compare them: every row's text, name and units, in order, and `missing`."""
+def truth_finding(truth: Truth) -> Problem | None:
+    """What today's parsers get wrong on the pages of the capture's checked receipt, as the
+    extended tests compare them: every row's text, name and units, in order, and `missing`."""
+    today = truth.today
     rows = [(row.text, row.name, row.units) for row in truth.rows.rows]
     kind = miss_kind(truth.store)
     if truth.store not in PHOTO_PARSERS:
@@ -392,7 +399,7 @@ async def problems(db: AsyncSession, capture: Pulled, store: str, run: TriageRun
     if of := run.possible.get(capture.name):
         found.append(Problem("possible_duplicate", f"reads the rows of {of}", of=of))
     if truth := run.truths.get(capture.name):
-        if read := truth_finding(capture.today, truth):
+        if read := truth_finding(truth):
             found.append(read)
         return found + await label_findings(db, truth, run.foods)
     if read := read_finding(capture, store):

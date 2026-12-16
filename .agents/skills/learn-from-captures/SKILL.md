@@ -64,7 +64,7 @@ uv run python -m scripts.triage_captures --details
 
 It replays today's parsers and matching on each capture in a database of its own and prints a count per kind and store, largest first. With `--details` it also writes `$captures/triage.tsv`, readable only by you, one line per finding. Read a finding there; never paste it into a PR or a chat, and never take capture keys from it, since a review's text lands in it. Take keys from `--keys` (step 4). Add `--ocr` after a change to `receipts/photo.py`. A finding that a change fixed is gone on the next run. The script's docstring says how it decides each kind.
 
-The store is the chain the receipt's header names (`backend/scripts/chains.py`), else the one a model named, else the one today's parser reads, else `other`. A named store comes first because REWE's parser reads a Penny receipt too. Once a capture's draft passes approval's checks, or its receipt is approved, triage compares the capture with that receipt alone, as the extended tests do, and no longer with the model reads or the review.
+The store is the chain the receipt's header names (`backend/scripts/chains.py`), else the one a model named, else the one today's parser reads, else `other`. A named store comes first because REWE's parser reads a Penny receipt too. Once a capture's draft passes approval's checks, or its receipt is approved, triage compares the capture with that receipt alone, as the extended tests do: it reads the receipt's redacted pages again, not the capture's photos, and no longer looks at the model reads or the review.
 
 | Kind | What it means |
 | --- | --- |
