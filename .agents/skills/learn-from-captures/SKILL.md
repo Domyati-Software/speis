@@ -98,6 +98,8 @@ uv run python -m scripts.triage_captures --keys --kind rows_missed --store rewe 
 
 Batch several captures of one store into one branch and PR. Look at each capture's images where they are, in `$captures`, to build ground truth per add-receipt step 2. The review and the model reads are hints, never ground truth: a member can add the wrong food, and a model can invent a row.
 
+**Search the web for every row before you label it or add a food for it.** A till prints abbreviations such as `3Glo.D.m.i.Muschel` or `TCM Keks-Presse`, and the photo alone does not say what the product is: a pasta shape, a kitchen tool, a pet snack or a cut of meat. Search the printed name with the store's chain, such as `EDEKA "Bürg. Markklößchen"`, and decode the brand and the product from the results. Search one row at a time, with only its printed name and the chain: never the shop's address, a date, a price, the household or several rows of one receipt together. Where the results leave it open, give the row every key it may be, joined by `|`.
+
 | Kind | Route |
 | --- | --- |
 | `new_chain` | The **add-store** skill. Look at the photo first to confirm the chain: OCR can mangle the header. |
@@ -106,7 +108,7 @@ Batch several captures of one store into one branch and PR. Look at each capture
 | `rows_missed`, `units`, `unaligned` | Fix that store's parser in `backend/src/speis/receipts/<store>.py` per add-receipt step 4. |
 | `unreadable` | Fix OCR in `backend/src/speis/receipts/photo.py` with a synthetic receipt drawn in a test, else forget the capture as unlearnable. |
 | `wrong_first`, `missed_food`, `false_food` | Once the photo shows that the member was right, fix matching per add-receipt step 6, with invented row names. |
-| `custom_food` | Once the photo shows that the row is a food the catalog lacks, a catalog gap: add the food to `backend/src/speis/foods/foods.yaml`, or a synonym to an existing one, with a regression case in `backend/tests/test_receipt_matching.py`. Prefer a new food or tag over a new category. |
+| `custom_food` | Once the photo and a web search show that the row is a food the catalog lacks, a catalog gap: add the food to `backend/src/speis/foods/foods.yaml`, or a synonym to an existing one, with a regression case in `backend/tests/test_receipt_matching.py`. Prefer a new food or tag over a new category. |
 | `duplicate` | Forget it with `--duplicate-of`, as below. Nothing is promoted. |
 | `possible_duplicate` | Never forget it on the finding alone. Open both captures' images side by side. Only when they show the same paper receipt, forget the later one as unlearnable, as below. Otherwise it is another purchase: record that with `--distinct`, as below, and work its other findings. |
 | `incomplete`, `expired` | Nothing to learn. Remove the local copy with `--local-only` once the bucket no longer has it, as below. |
@@ -159,7 +161,7 @@ Check each draft before approval:
 
 1. **Privacy.** Look at every image at full resolution, header and margins included, even when `record.json` says `"redacted": true`. Automatic redaction can leave a delivery address, a name or a loyalty number above the items. Mask anything personal per add-receipt step 3, write the masked file over the page, check the saved file there, and note the page number for `--masked`. Never delete a page: approval refuses a draft with fewer pages than promotion wrote.
 2. **Rows.** Check every row and `missing` in `expected.json` against the photo per add-receipt step 2, and correct the file.
-3. **Labels.** Give every row name in `labels.tsv` exactly one line with its catalog key, keys joined by `|`, or `none`. Leave no `?`, and add a line for a row you added to `expected.json`. Check the labels promotion filled in from the review against the photo as well, and correct a wrong one. An approved receipt is the truth that triage and the extended tests hold today's code to from then on, so a label copied from a careless review would teach the code the member's mistake.
+3. **Labels.** Give every row name in `labels.tsv`, after its web search (step 4), exactly one line with its catalog key, keys joined by `|`, or `none`. Leave no `?`, and add a line for a row you added to `expected.json`. Check the labels promotion filled in from the review against the photo as well, and correct a wrong one. An approved receipt is the truth that triage and the extended tests hold today's code to from then on, so a label copied from a careless review would teach the code the member's mistake.
 
 ## 6. Check the selected captures on the fix branch
 
