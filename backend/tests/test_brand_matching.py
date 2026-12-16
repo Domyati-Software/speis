@@ -583,6 +583,11 @@ def test_dm_labels_without_a_product_word_keep_their_shelf() -> None:
         ("Babydream Gläschen Karotte", "baby_jar"),
         ("Babydream Bio Rapsöl", "rapeseed_oil"),
         ("Babydream Zwieback", "rusk"),
+        ("WellMix Proteinriegel Chocolate Brownie", "protein_bar"),
+        ("WellMix Veganes Protein Schoko", "protein_powder"),
+        ("WellMix Whey Protein Vanille", "protein_powder"),
+        ("WellMix Porridge", "oats"),
+        ("WellMix Sport Chocolate Crisp", "protein_bar"),
     ],
 )
 def test_rossmann_labels_use_the_product_word(name: str, food: str) -> None:
@@ -591,7 +596,7 @@ def test_rossmann_labels_use_the_product_word(name: str, food: str) -> None:
 
 @pytest.mark.parametrize(
     "name",
-    ["enerBiO Curry-Bratlinge", "enerBiO Kesselchips Meersalz"],
+    ["enerBiO Curry-Bratlinge", "enerBiO Kesselchips Meersalz", "WellMix Vital Kost Vanille"],
 )
 def test_rossmann_labels_without_a_product_word_suggest_no_flavour(name: str) -> None:
     match = receipt_match(name, "rossmann")

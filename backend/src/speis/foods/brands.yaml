@@ -778,6 +778,20 @@ Ivorell:
   products:
     water: [Mineralwasser]
 
+# Rossmann's sports label (GS1 prefixes 4305615, 4068134). A flavour such as `Vanille` in
+# `WellMix Vital Kost Vanille` names no product of theirs.
+WellMix:
+  allow_fallback: false
+  products:
+    protein_bar: [Proteinriegel, Protein Riegel, Protein Bar]
+    protein_powder: [Proteinpulver, Whey Protein, Veganes Protein]
+    protein_drink: [Proteindrink, Protein Drink, Proteinshake]
+    oats: [Porridge]
+
+# Its bars. The `WellMix` entry above would otherwise shadow their `WellMix SPORT` retail row.
+WellMix Sport:
+  default: protein_bar
+
 Voelkel:
   category: drinks
   products:
