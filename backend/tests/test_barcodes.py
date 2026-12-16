@@ -417,7 +417,7 @@ async def test_barcode_product_name_fallback(
 @pytest.mark.parametrize(
     ("name", "tags"),
     [
-        ("Minze geschnitten", []),
+        ("Minze gerebelt", []),
         ("Pizzagewürz", ["en:gewürze"]),
     ],
 )
