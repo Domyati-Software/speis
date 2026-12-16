@@ -262,6 +262,13 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("nimm2 Bonbons", "hard_candy"),
         ("Bautz'ner Gewürzgurken", "pickles"),
         ("Bautz'ner Senf mittelscharf", "mustard"),
+        ("Orangen Limonade", "orange_soda"),
+        ("Limonade Orange", "orange_soda"),
+        ("Zitronen Limonade", "lemon_soda"),
+        ("Kirsch Limonade", "fruit_soda"),
+        ("Limonade Maracuja", "fruit_soda"),
+        ("Kiwi Limonade", "fruit_soda"),
+        ("Limonade", "fruit_soda"),
     ],
 )
 def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
@@ -531,6 +538,9 @@ def test_kaufland_till_prefixes() -> None:
         ("netto", "KATJES WUNDERLAND 200G", "gummy_bears"),
         ("netto", "BAUTZ.SPREET.GURKEN 360G", "pickles"),
         ("netto", "SALATGURKE", "cucumber"),
+        ("edeka", "G&G ORANGENLIMONA. PET1,5", "orange_soda"),
+        ("edeka", "G&G ZITRONENLIMONA. PET1,5", "lemon_soda"),
+        ("edeka", "G&G KIRSCHLIMONA. PET1,5", "fruit_soda"),
     ],
 )
 def test_till_terms_preserve_the_product(store: str, name: str, food: str) -> None:
