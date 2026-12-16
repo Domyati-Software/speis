@@ -82,6 +82,7 @@ test("the add screen names the stores whose receipts it reads", async ({ page })
     "Nahkauf",
     "EDEKA",
     "dm",
+    "Rossmann",
     "BILLA",
     "Wolt Market",
     "Flink",
@@ -127,7 +128,7 @@ test("a receipt from another store names the stores it reads", async ({ page }) 
 
   await expect(
     page.getByText(
-      "Speis findet in diesem PDF keine Artikel, die die Summe ergeben. Jeden eBon liest es von Kaufland, REWE, Nahkauf, EDEKA, dm, BILLA, Wolt Market und Flink.",
+      "Speis findet in diesem PDF keine Artikel, die die Summe ergeben. Jeden eBon liest es von Kaufland, REWE, Nahkauf, EDEKA, dm, Rossmann, BILLA, Wolt Market und Flink.",
     ),
   ).toBeVisible();
 });
@@ -488,7 +489,7 @@ test("a photo of no receipt names the stores it reads from a photo", async ({ pa
 
   await expect(
     page.getByText(
-      "Speis findet auf diesem Foto keine Artikel, die die Summe ergeben. Es liest Fotos und Screenshots von Kassenbons von Aldi, Lidl, Netto, REWE, Nahkauf, EDEKA, dm, BILLA und SPAR, von anderen Läden, wenn jeder Preis scharf ist.",
+      "Speis findet auf diesem Foto keine Artikel, die die Summe ergeben. Es liest Fotos und Screenshots von Kassenbons von Aldi, Lidl, Netto, REWE, Nahkauf, EDEKA, dm, Rossmann, BILLA und SPAR, von anderen Läden, wenn jeder Preis scharf ist.",
     ),
   ).toBeVisible({
     timeout: 30_000,
