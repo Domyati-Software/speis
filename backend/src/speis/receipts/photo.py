@@ -353,7 +353,7 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
             local = _weighted_median(
                 (
                     words[i].slope - turn * (words[i].x - middle),
-                    1.0 / max(abs(baseline[i] - at), word.height, 1.0),
+                    words[i].width / max(abs(baseline[i] - at), word.height, 1.0),
                 )
                 for i in nearby
             )

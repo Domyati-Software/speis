@@ -64,7 +64,7 @@ uv run python -m scripts.triage_captures --details
 
 It replays today's parsers and matching on each capture in a database of its own and prints a count per kind and store, largest first. With `--details` it also writes `$captures/triage.tsv`, readable only by you, one line per finding. Read a finding there; never paste it into a PR or a chat, and never take capture keys from it, since a review's text lands in it. Take keys from `--keys` (step 4). Add `--ocr` after a change to `receipts/photo.py`. A finding that a change fixed is gone on the next run. The script's docstring says how it decides each kind.
 
-The store is the chain the receipt's header names (`backend/scripts/chains.py`), else the one a model named, else the one today's parser reads, else `other`. A named store comes first because REWE's parser reads a Penny receipt too. Once a capture's draft passes approval's checks, or its receipt is approved, triage compares the capture with that receipt alone, as the extended tests do, and no longer with the model reads or the review.
+The store is the chain the receipt's header names (`backend/scripts/chains.py`), else the one a model named, else the one today's parser reads, else `other`. A named store comes first because REWE's parser reads a Penny receipt too. Once a capture's draft passes approval's checks, or its receipt is approved, triage compares the capture with that receipt alone, as the extended tests do: it reads the receipt's redacted pages again, not the capture's photos, and no longer looks at the model reads or the review.
 
 | Kind | What it means |
 | --- | --- |
@@ -83,6 +83,8 @@ The store is the chain the receipt's header names (`backend/scripts/chains.py`),
 | `custom_food` | The member added a food the catalog lacks. Once the capture is promoted, triage compares today's first suggestion with the row's label in the draft or approved `labels.tsv`, and the finding clears when they match. |
 | `units` | The member kept other units than today's read of the same row gives. |
 | `unaligned` | Today's read has no row of the reviewed line's text. |
+
+**The review is guidance, never the truth.** A member may tap the first suggestion without reading it, pick a food that is close enough, skip rows, or keep wrong units. The kinds from `wrong_first` to `unaligned` say only that the member and today's code disagree. Either may be wrong. Before you change matching or the catalog for one of them, decide from the photo what the row is. When the member was wrong, today's code is right: change nothing, and label the row per the photo.
 
 ## 4. Fix the largest group on a branch
 
@@ -103,8 +105,8 @@ Batch several captures of one store into one branch and PR. Look at each capture
 | `generic_miss` | Improve `backend/src/speis/receipts/generic.py` per add-receipt step 4: store-agnostic, and false accepts on `backend/tests/receipts/generic/not/` stay 0. Look at the photo first: a chain shop whose header OCR lost, or that prints only the merchant's name, takes its chain's route. |
 | `rows_missed`, `units`, `unaligned` | Fix that store's parser in `backend/src/speis/receipts/<store>.py` per add-receipt step 4. |
 | `unreadable` | Fix OCR in `backend/src/speis/receipts/photo.py` with a synthetic receipt drawn in a test, else forget the capture as unlearnable. |
-| `wrong_first`, `missed_food`, `false_food` | Fix matching per add-receipt step 6, with invented row names. |
-| `custom_food` | A catalog gap: add the food to `backend/src/speis/foods/foods.yaml`, or a synonym to an existing one, with a regression case in `backend/tests/test_receipt_matching.py`. Prefer a new food or tag over a new category. |
+| `wrong_first`, `missed_food`, `false_food` | Once the photo shows that the member was right, fix matching per add-receipt step 6, with invented row names. |
+| `custom_food` | Once the photo shows that the row is a food the catalog lacks, a catalog gap: add the food to `backend/src/speis/foods/foods.yaml`, or a synonym to an existing one, with a regression case in `backend/tests/test_receipt_matching.py`. Prefer a new food or tag over a new category. |
 | `duplicate` | Forget it with `--duplicate-of`, as below. Nothing is promoted. |
 | `possible_duplicate` | Never forget it on the finding alone. Open both captures' images side by side. Only when they show the same paper receipt, forget the later one as unlearnable, as below. Otherwise it is another purchase: record that with `--distinct`, as below, and work its other findings. |
 | `incomplete`, `expired` | Nothing to learn. Remove the local copy with `--local-only` once the bucket no longer has it, as below. |
@@ -151,13 +153,13 @@ while read -r key; do
 done < "$captures/group.txt"
 ```
 
-The store is a photo parser's store or a chain from `CHAINS`. The script needs `R2_BUCKET`. When it refuses a capture whose images here differ from the receipts bucket's, pull again. It writes a redacted draft to `$eval_set/drafts/<store>-<random>/`: `expected.json` with today's read and `labels.tsv` with the member's added foods, `?` for the rest. Run it again after a promotion cut short. Its docstring lists what it refuses.
+The store is a photo parser's store or a chain from `CHAINS`. The script needs `R2_BUCKET`. When it refuses a capture whose images here differ from the receipts bucket's, pull again. It writes a redacted draft to `$eval_set/drafts/<store>-<random>/`: `expected.json` with today's read and `labels.tsv` with the member's added foods, `?` for the rest. Those labels are the member's guesses, not checked labels. Run it again after a promotion cut short. Its docstring lists what it refuses.
 
 Check each draft before approval:
 
 1. **Privacy.** Look at every image at full resolution, header and margins included, even when `record.json` says `"redacted": true`. Automatic redaction can leave a delivery address, a name or a loyalty number above the items. Mask anything personal per add-receipt step 3, write the masked file over the page, check the saved file there, and note the page number for `--masked`. Never delete a page: approval refuses a draft with fewer pages than promotion wrote.
 2. **Rows.** Check every row and `missing` in `expected.json` against the photo per add-receipt step 2, and correct the file.
-3. **Labels.** Give every row name in `labels.tsv` exactly one line with its catalog key, keys joined by `|`, or `none`. Leave no `?`, and add a line for a row you added to `expected.json`.
+3. **Labels.** Give every row name in `labels.tsv` exactly one line with its catalog key, keys joined by `|`, or `none`. Leave no `?`, and add a line for a row you added to `expected.json`. Check the labels promotion filled in from the review against the photo as well, and correct a wrong one. An approved receipt is the truth that triage and the extended tests hold today's code to from then on, so a label copied from a careless review would teach the code the member's mistake.
 
 ## 6. Check the selected captures on the fix branch
 
