@@ -138,6 +138,10 @@ async def test_first_suggestion_on_labelled_receipt_names(
         ("CASA ANTIPASTI", "mixed_antipasti"),
         ("TEIGW.VOLLK.MUSCHEL", "pasta"),
         ("MIESMUSCHELN", "mussels"),
+        ("HÄHNCHENFILET TEILST.", "chicken_breast"),
+        ("RIND MARKKNOCHEN", "beef"),
+        ("SUPPENGRÜN BUND", "soup_greens"),
+        ("KAUKNOCHEN RIND", "dog_treats"),
     ],
 )
 async def test_receipt_names_suggest_the_newer_catalog_foods(
@@ -146,6 +150,11 @@ async def test_receipt_names_suggest_the_newer_catalog_foods(
     match = await _match_line(db, name)
     assert isinstance(match, Suggested)
     assert match.food_ids[0] == built_in_food_id(key)
+
+
+@pytest.mark.parametrize("name", ["HAUSH.PLÄTZCHEN-PRESSE", "KNOBLAUCHPRESSE"])
+async def test_a_kitchen_press_suggests_no_food(db: AsyncSession, name: str) -> None:
+    assert not isinstance(await _match_line(db, name), Suggested)
 
 
 async def test_baby_brand_food_without_a_known_product_word_suggests_baby_food(

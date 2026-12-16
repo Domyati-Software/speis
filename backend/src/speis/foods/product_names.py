@@ -203,7 +203,8 @@ _NONFOOD_TITLE = re.compile(
     r"haarspray|haargel|haarkur|conditioner|peeling|mizellen|desinfektions|putztuch|wischmopp|"
     r"entkalker|rohrreiniger|fleckentferner|wc-stein|wc-reiniger|wc-gel|wc-frisch|haaracce|"
     r"winter-access|alu\s+grillschal|babysanft|waschgel|waschschaum|pflegecreme|pflegeoel|"
-    r"pflege-balsam|pflegestift|lotion|pants|feuchtetuecher|waschlappen)(?:$|[\s,./()\-_])"
+    r"pflege-balsam|pflegestift|lotion|pants|feuchtetuecher|waschlappen|presse|knoblauchpresse|"
+    r"zitronenpresse|kartoffelpresse)(?:$|[\s,./()\-_])"
 )
 
 # Grocery qualifiers that surround a product noun without changing the food identity.
