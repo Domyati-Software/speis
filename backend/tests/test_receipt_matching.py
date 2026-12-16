@@ -178,6 +178,27 @@ AUSTRIAN_NAMES = {
     "ZQX SCHWEINSKARREE": "pork",
     "ZQX KARREE-SPECK": "bacon",
     "ZQX BREZE KNUSPER-STELZE": "pretzels",
+    # Bakery and dairy
+    "ZQX KORNSPITZ 4STK": "rolls",
+    "ZQX MOHNWECKERL": "rolls",
+    "ZQX SEMMERL": "rolls",
+    "ZQX KORNSTANGERL": "rolls",
+    "ZQX SALZSTANGERL": "pretzel_sticks",
+    "ZQX LAUGENSTANGERL": "pretzels",
+    "ZQX SEMMEL-BROESEL": "breadcrumbs",
+    "ZQX BUTTERKIPFERL": "croissants",
+    "ZQX VANILLEKIPFERL": "biscuits",
+    "ZQX MARILLENKRAPFEN": "krapfen",
+    "ZQX TOPFENSTRUDEL": "cake",
+    "ZQX BACKMISCHUNG STRIEZEL": "baking_mix",
+    "ZQX FRISCHGERM": "fresh_yeast",
+    "ZQX TROCKENGERM 3X7G": "dry_yeast",
+    "ZQX EIERFLECKERL": "pasta",
+    "ZQX SCHLAGOBERS 36%": "cream",
+    "ZQX ERDBEEROBERS-TOERTCHEN": "cake",
+    "ZQX HEUMILCH 3,5%": "milk",
+    "ZQX GOUDA AUS HEUMILCH": "gouda",
+    "ZQX HEUMILCH TEEBUTTER": "butter",
 }
 
 

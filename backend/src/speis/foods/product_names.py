@@ -234,6 +234,7 @@ _FLAVOR_KEYS = """
 """
 _FLAVORS = frozenset(built_in_food_id(key) for key in _FLAVOR_KEYS.split())
 _MIXES = frozenset(built_in_food_id(key) for key in ("baking_mix", "sauce_mix", "seasoning_mix"))
+_MILK = built_in_food_id("milk")
 _FLAVOR_MARKERS = frozenset(words("geschmack flavour flavor aroma"))
 _FLAVOR_JOINS = frozenset(words("und and mit with"))
 
@@ -493,6 +494,10 @@ def _food_from_tokens(
     meats = hits - _FLAVORS - made_of
     if len(made_of) == 1 and meats and all(food_cats[food] == "meat" for food in meats):
         return acceptable(made_of.pop())
+    # Milk names what cheese, yogurt or butter is made of: "Gouda aus Heumilch".
+    dairy = {food for food in hits - {_MILK} if food_cats[food] in ("cheese", "dairy", "desserts")}
+    if _MILK in hits and len(dairy) == 1 and hits - _FLAVORS == dairy | {_MILK}:
+        return acceptable(dairy.pop())
 
     # In "Paprika-Salami" the final noun wins when all other hits are flavours.
     if hits:
