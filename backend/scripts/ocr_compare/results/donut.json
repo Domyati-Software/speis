@@ -198,7 +198,7 @@
    "name_similarity": 0.84375
   },
   {
-   "receipt": "other-rossmann",
+   "receipt": "rossmann-paper",
    "images": 1,
    "seconds": 5.943995223999082,
    "cpu_seconds": 11.770000000000039,

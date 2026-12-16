@@ -21,6 +21,8 @@ And `expected.json`, with one row per line:
 
 `missing` is null, `items_missing` with a `count`, or `amount_missing` with `cents`.
 
+A photo so blurry that OCR spells its names differently from one read to the next ends its name in `-blurry`, such as `dm-blurry`. With its header painted out, its names need only read alike.
+
 ## Adding a receipt
 
 The repository is public. A receipt prints card numbers, terminal IDs and a TSE signature under the items, so:

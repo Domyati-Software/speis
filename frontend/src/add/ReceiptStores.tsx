@@ -10,6 +10,8 @@ export const STORES = [
   { key: "rewe", name: "REWE", pdf: true, photo: true, byEmail: true },
   { key: "nahkauf", name: "Nahkauf", pdf: true, photo: true, byEmail: true },
   { key: "edeka", name: "EDEKA", pdf: true, photo: true, byEmail: true },
+  { key: "dm", name: "dm", pdf: true, photo: true, byEmail: false },
+  { key: "rossmann", name: "Rossmann", pdf: true, photo: true, byEmail: false },
   { key: "billa", name: "BILLA", pdf: true, photo: true, byEmail: false },
   { key: "spar", name: "SPAR", pdf: false, photo: true, byEmail: false },
   { key: "wolt", name: "Wolt Market", pdf: true, photo: false, byEmail: true },
@@ -28,8 +30,6 @@ const MODEL_STORES = [
   { key: "globus", name: "Globus" },
   { key: "tegut", name: "tegut" },
   { key: "alnatura", name: "Alnatura" },
-  { key: "dm", name: "dm" },
-  { key: "rossmann", name: "Rossmann" },
   { key: "mueller", name: "Müller" },
 ] as const;
 

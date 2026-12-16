@@ -206,7 +206,6 @@ STORE_BRANDS = (
     # Organic, regional & drugstore food labels
     "Alnatura",
     "dmBio",
-    "enerBiO",
     "Dennree",
     "Demeter",
     "Bioland",
