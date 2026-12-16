@@ -459,12 +459,32 @@ def test_store_specific_abbreviations_do_not_apply_elsewhere() -> None:
         ("BILLA Genusswelt", "Schokolade", "chocolate"),
         ("clever", "Vollmilch", "milk"),
         ("Da komm ich her!", "Karotten", "carrots"),
+        ("SPAR", "Vollmilch", "milk"),
+        ("S-Budget", "Pfeffer schwarz gemahlen", "black_pepper"),
+        ("SPAR Natur*pur", "Bio-Kümmel", "caraway"),
+        ("SPAR Premium", "Zimt gemahlen", "cinnamon"),
+        ("S-Budget", "Erdbeeren", "strawberries"),
     ],
 )
-def test_billa_store_labels_use_the_product_name(brand: str, product: str, food: str) -> None:
+def test_austrian_store_labels_use_the_product_name(brand: str, product: str, food: str) -> None:
     title = f"{brand} {product}"
     assert barcode_brand_kind(title, product, brand) == "store_brand"
     assert barcode_match(title, product, brand) == ProductMatch(built_in_food_id(food))
+    assert receipt_match(title) == ProductMatch(built_in_food_id(food))
+
+
+@pytest.mark.parametrize(
+    ("brand", "product", "food"),
+    [
+        ("Tann", "Bauchspeck geschnitten", "bacon"),
+        ("Tann", "Leberkäse", "leberkaese"),
+        ("Hofstädter", "Schinkenspeck geschnitten", "bacon"),
+        ("maxi.Fleisch", "Schweineschnitzel geschnitten", "pork"),
+    ],
+)
+def test_austrian_meat_labels_name_the_cut(brand: str, product: str, food: str) -> None:
+    title = f"{brand} {product}"
+    assert barcode_brand_kind(title, product, brand) == "multi_food"
     assert receipt_match(title) == ProductMatch(built_in_food_id(food))
 
 
@@ -509,6 +529,7 @@ async def test_typed_search_understands_branded_product_titles(make_user: MakeUs
         ("Gelato Crunchy Donut", "donuts"),
         ("Kessel Chips Sweet-Chili-Geschmack", "chili"),
         ("Getränkesirup Orangen-Geschmack", "oranges"),
+        ("Hofstädter Krakauer Pfeffer", "black_pepper"),
     ],
 )
 def test_a_flavour_is_not_the_product(name: str, flavour: str) -> None:
