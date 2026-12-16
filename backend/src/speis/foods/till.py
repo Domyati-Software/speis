@@ -39,13 +39,16 @@ _STORE_PRODUCTS = {
     "kaufland": {("protein", "scheiben"): "Protein Käsescheiben"},
     "edeka": {("g", "g", "thunfischfilet"): "Thunfischdose"},
     "rewe": {("naturelle",): "Mineralwasser", ("thunfischfi",): "Thunfischdose"},
+    # HOFER's `Asia Curry 400g` is a curry with rice, `Mon Dessert` Milsani's pudding with cream.
+    "aldi": {("asia", "curry"): "Fertiggericht", ("mon", "dessert"): "Pudding"},
 }
 
 # In Austria a Wecken is a loaf of bread; in Germany it is a roll.
 _AUSTRIAN_BREAD = {r"wecken\b": "brot"}
 
 _STORE_EXPANSIONS = {
-    "aldi": {r"^topa\b": "Toilettenpapier"},
+    # HOFER's till runs `RedBullWinter250ml` together.
+    "aldi": {r"^topa\b": "Toilettenpapier", r"^red\s*bul[l1](?=\w)": "Red Bull "},
     "billa": _AUSTRIAN_BREAD,
     "hofer": _AUSTRIAN_BREAD,
     "spar": _AUSTRIAN_BREAD,
@@ -60,6 +63,8 @@ _STORE_EXPANSIONS = {
 # Expand till terms for matching only. The printed name and household key stay intact.
 _TILL_WORDS = {
     "alpenvoll": "Alpenvollmilchschokolade",
+    # OCR reads the O of HOFER's `BIO-` as a zero.
+    "bi0": "Bio",
     "bratw": "Bratwurst",
     "broet": "Brötchen",
     "bruzz1kracher": "Bruzzlkracher",
@@ -79,6 +84,7 @@ _TILL_WORDS = {
     "kaisersemm": "Kaisersemmel",
     "kaiserg": "Kaisergemüse",
     "leberw": "Leberwurst",
+    "leichtm": "Leichtmilch",
     "markenbut": "Butter",
     "miniromato": "Miniromatomaten",
     "mortad": "Mortadella",

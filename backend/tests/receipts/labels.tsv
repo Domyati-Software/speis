@@ -18,6 +18,7 @@ APFEL BRAEBURN	apples
 APFEL PINK LADY	apples
 AQUASALE MEERSALZ	salt
 ARIEL PULVER COL 1	none
+ASIA CURRY 400G	ready_meal
 AUFBEWAHRUNGSBOX	none
 AURORA WEIZENMEHL	flour
 Arla Finello Gratinkäse, 150 g	grated_cheese
@@ -43,6 +44,10 @@ BELEG FRISCHFLEISCH + GEFLÜGEL	fresh_meat
 BELEG WURST/SCHINKEN	deli_meat
 BERT.GRILL OLIVEN.	olive_oil
 BILLY BOY SKYN HAU	none
+BI0-BERGKÄSE 300G	emmental
+BI0-ESL LEICHTM.	milk
+BI0-KEFIR 500ML	kefir
+BI0-NATURJOG. 400G	yogurt
 BIO AEPFEL	apples
 BIO APFELMUS 360G	applesauce
 BIO CHAMPIG. 250G	mushrooms
@@ -110,6 +115,7 @@ F&G RIND ENTRECOTE	entrecote
 FALA OMA'S HEFE	fresh_yeast
 FANTA LEMON	fanta
 FANTA LEMON O.Z.	fanta
+FEINKOSTSALATE	deli_salad
 FIN.CHICKEN	chicken_breast|chicken_slices
 FINISH SALZ 1,2 KG	none
 FLAMMKUCHENB.	flammkuchen_dough
@@ -182,6 +188,7 @@ HERZ.SER.SCHINK.	cured_ham
 HERZ.TRAUB.KL.MIX	grapes
 HERZ.TRAUBEN	grapes
 HERZHAFTE EDELSAL	salami
+HIMBEEREN 125G	raspberries
 HOFGL.F.STREIFEN	bacon
 HOFGLUEC BRATW Z G	bratwurst
 HOHES C MULTI	multivitamin_juice
@@ -246,6 +253,7 @@ LAKFR H-MILCH 1.5%	uht_milk
 LANDL.MISCHSTREI.	butter
 LAUGENBRÖTCHEN	rolls|pretzels
 LAUGENSTANGE	pretzels
+LAUGENSTANGERL	pretzels
 LEBERKAESE	leberkaese
 LEBERW KALBFL GOLD	liver_sausage
 LEGO 11508	none
@@ -253,6 +261,7 @@ LEGO77244	none
 LEGO77251	none
 LENOR WSP BASIS 71	none
 LINGUINE NO.7	pasta
+LIPTAUER 150G	veggie_spread
 MA.ASIA CUP BEEF	ready_meal
 MA.ASIA CUP CHICK.	ready_meal
 MA.FIX SPAG.TO.MO.	sauce_mix
@@ -294,6 +303,7 @@ MINIROMATO. 500G	tomatoes
 MINUSL H-MILCH 1,5	uht_milk
 MINUSL H-SAHNE	cream
 MINUSL SAHNE Z.K.	cream
+MON DESSERT 190G	pudding
 MORTADELLA BOLOGNA	mortadella
 MUTTI FEI.GEH.TOM.	canned_tomatoes
 MUTTI PASS.TOMATEN	passata
@@ -346,6 +356,7 @@ R.-HACKFL.FETTRED.	minced_meat
 RAID MUECKENABWEHR	none
 RAPPS SCHORLE 1L	apple_spritzer
 RD-HACKFLEISCH	minced_meat
+REDBUL1WINTER250ML	red_bull
 REWE Beste Wahl stückige Tomaten 400g	canned_tomatoes
 REWE Bio Hähnchenbrustfilet ca. 320g	chicken_breast
 REWE Feine Welt Hüftsteak	beef
