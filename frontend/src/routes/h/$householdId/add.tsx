@@ -16,6 +16,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { CameraView, SheetHandle, statusLine } from "../../../add/BarcodeCamera";
+import { learnedByAdding } from "../../../add/commit";
 import { DraftForm } from "../../../add/DraftForm";
 import {
   FoodGrid,
@@ -41,6 +42,7 @@ import {
 import { ListChips, SessionList, UnpackList } from "../../../add/UnpackLists";
 import {
   addedCount,
+  type Draft,
   initialUnpack,
   isRepeat,
   type SessionEntry,
@@ -51,6 +53,7 @@ import {
 import { useCamera } from "../../../add/useCamera";
 import { useReceiptImport } from "../../../add/useReceiptImport";
 import { WaitingReceipts } from "../../../add/WaitingReceipts";
+import { normalizeVariant } from "../../../data/apply";
 import { creationCommands, newId, nowIso } from "../../../data/commands";
 import { codeTail } from "../../../data/map";
 import {
@@ -64,8 +67,17 @@ import {
   useTrips,
   useWaitingReceipts,
 } from "../../../data/queries";
+import type { Command } from "../../../data/speis";
 import { Icon } from "../../../ui/Icon";
-import type { Category, DateKind, FoodChoice, IsoDate, ShoppingItem } from "../../../ui/model";
+import {
+  type Category,
+  type DateKind,
+  durationLabel,
+  type FoodChoice,
+  type IsoDate,
+  predictionAt,
+  type ShoppingItem,
+} from "../../../ui/model";
 import { PrimaryButton, useLotName, useName, useToday } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { useToast } from "../../../ui/toast";
@@ -293,6 +305,26 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     return step({ type: "commit" });
   };
 
+  /** "Speis learned: …" when the sent add's typed date teaches the draft food's prediction. */
+  const learnedMessage = (draft: Draft, sent: readonly Command[]) => {
+    const days = learnedByAdding(sent);
+    return days === null
+      ? null
+      : t("flows.setDate.learned", {
+          name: lotName(draft.food, normalizeVariant(draft.variant)),
+          duration: durationLabel(days, t),
+          place: draft.location.name,
+        });
+  };
+
+  const addDraft = () => {
+    const open = stateRef.current.sheet;
+    const committed = commitDraft();
+    const learned =
+      open.kind === "draft" && committed ? learnedMessage(open.draft, committed.send) : null;
+    if (learned) toast({ message: learned });
+  };
+
   const close = () => {
     const open = stateRef.current.sheet;
     if (open.kind === "draft") {
@@ -301,7 +333,9 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
       const sentIds = committed?.send.map((c) => c.id) ?? [];
       if (added && !added.staged && sentIds.length > 0) {
         toast({
-          message: t("add.addedOnClose", { name: lotName(open.draft.food, added.variant) }),
+          message:
+            learnedMessage(open.draft, committed?.send ?? []) ??
+            t("add.addedOnClose", { name: lotName(open.draft.food, added.variant) }),
           undo: () => {
             for (const id of [...sentIds].reverse()) undoCommand(id);
             step({
@@ -694,11 +728,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
                         <Icon name="bin" size={22} />
                       </button>
                     )}
-                    <PrimaryButton
-                      size="lg"
-                      icon={editing ? "check" : "plus"}
-                      onClick={commitDraft}
-                    >
+                    <PrimaryButton size="lg" icon={editing ? "check" : "plus"} onClick={addDraft}>
                       {editing ? t("common.save") : t("add.addNext")}
                     </PrimaryButton>
                   </div>
@@ -878,6 +908,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           name={lotName(dated.food, dated.variant)}
           current={{ expiresOn: dated.expiresOn, dateKind: dated.dateKind }}
           estimated={dated.estimated}
+          learnedFrom={predictionAt(dated.food, dated.location)?.learnedFrom ?? 0}
           onSave={(choice) => saveDate(choice.expiresOn, choice.dateKind)}
           onClose={() => setOverlay(null)}
         />

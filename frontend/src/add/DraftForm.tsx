@@ -10,8 +10,18 @@ import {
   formatDate,
   type IsoDate,
   type Location,
+  predictionAt,
 } from "../ui/model";
-import { Choice, SectionLabel, Segmented, Tile, useLanguage, useName, useToday } from "../ui/parts";
+import {
+  Choice,
+  SectionLabel,
+  Segmented,
+  Tile,
+  useEstimateReason,
+  useLanguage,
+  useName,
+  useToday,
+} from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
 import { type Draft, type DraftEdit, variantMissing } from "./unpack";
 import { useVariantChips } from "./variants";
@@ -47,6 +57,7 @@ function EstimateCard({
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
+  const reason = useEstimateReason();
   const kind = t(draft.dateKind === "use_by" ? "expiry.useBy" : "expiry.bestBefore");
   const estimated = !draft.expiryTouched;
   const days = draft.expiresOn ? Math.max(0, daysBetween(today, draft.expiresOn)) : null;
@@ -65,7 +76,10 @@ function EstimateCard({
               ? t("flows.add.noEstimateLine")
               : estimated
                 ? t("flows.add.estimateLine", {
-                    category,
+                    reason: reason(
+                      predictionAt(draft.food, draft.location)?.learnedFrom ?? 0,
+                      category,
+                    ),
                     kind: kind.toLowerCase(),
                   })
                 : t("flows.add.exactLine", { kind: kind.toLowerCase() })}

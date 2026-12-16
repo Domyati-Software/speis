@@ -14,6 +14,8 @@ import {
   isOnShoppingList,
   isStartingStock,
   type Language,
+  learnedShelfLife,
+  lotLearnedFrom,
   lotName,
   monthGrid,
   parseInviteCode,
@@ -71,6 +73,35 @@ function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_b
     source: null,
   };
 }
+
+describe("learnedShelfLife", () => {
+  const typed = { expiresOn: "2026-12-16", estimated: false, openedOn: null, addedOn: today };
+
+  it("learns the days from adding to a typed date for a sealed lot", () => {
+    expect(learnedShelfLife(typed)).toBe(12);
+    expect(learnedShelfLife({ ...typed, expiresOn: today })).toBe(0);
+  });
+
+  it("learns nothing from an estimate, an opened lot, no date or a date before the add", () => {
+    expect(learnedShelfLife({ ...typed, estimated: true })).toBeNull();
+    expect(learnedShelfLife({ ...typed, openedOn: today })).toBeNull();
+    expect(learnedShelfLife({ ...typed, expiresOn: null })).toBeNull();
+    expect(learnedShelfLife({ ...typed, expiresOn: "2026-12-03" })).toBeNull();
+  });
+});
+
+describe("lotLearnedFrom", () => {
+  const learned = { predictions: { fridge: { days: 12, learnedFrom: 3 } }, estimated: true };
+
+  it("credits the household's dates for an estimate that is still the food's prediction", () => {
+    expect(lotLearnedFrom({ ...item("2026-12-16"), ...learned })).toBe(3);
+  });
+
+  it("credits nothing for a typed date or an estimate made from an older prediction", () => {
+    expect(lotLearnedFrom({ ...item("2026-12-16"), ...learned, estimated: false })).toBe(0);
+    expect(lotLearnedFrom({ ...item("2026-12-11"), ...learned })).toBe(0);
+  });
+});
 
 describe("lotName", () => {
   it("names a lot by its food and variety, and a spice by its variety alone", () => {

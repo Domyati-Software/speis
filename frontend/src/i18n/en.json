@@ -187,7 +187,8 @@
     "countedOff": "Has a fill level instead.",
     "packSize": "Pieces per pack",
     "packFewer": "One fewer per pack",
-    "packMore": "One more per pack"
+    "packMore": "One more per pack",
+    "keeps": "Keeps ~ {{duration}} in {{place}} · {{reason}}"
   },
   "history": {
     "added": "Added",
@@ -204,7 +205,10 @@
   "expiry": {
     "kindLabel": "Date type",
     "bestBefore": "Best before",
-    "useBy": "Use by"
+    "useBy": "Use by",
+    "usualFor": "usual for {{category}}",
+    "learnedFrom_one": "learned from the date you entered",
+    "learnedFrom_other": "learned from your {{count}} dates"
   },
   "shopping": {
     "emptyTitle": "Your list is empty",
@@ -686,7 +690,9 @@
       "optional": "optional",
       "howMany": "How many?",
       "fewer": "One fewer",
-      "more": "One more"
+      "more": "One more",
+      "estimateLearned": "{{name}}. Our estimate: {{when}} ({{date}}), {{reason}}.",
+      "learned": "Speis learned: {{name}} keeps ~ {{duration}} in {{place}}"
     },
     "add": {
       "fromList_one": "{{count}} of {{total}} from your list",
@@ -701,7 +707,7 @@
       "keepScanning": "Keep scanning. Each item is added right away.",
       "quickAdd": "Quick add",
       "doneUnpacking": "Done unpacking",
-      "estimateLine": "Estimated · usual for {{category}} · {{kind}}",
+      "estimateLine": "Estimated · {{reason}} · {{kind}}",
       "exactLine": "Your date · {{kind}}",
       "noEstimate": "No estimate",
       "noEstimateLine": "Set a date if the package has one.",

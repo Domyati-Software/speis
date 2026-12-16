@@ -1,7 +1,7 @@
 import { MAX_UNITS, normalizeVariant } from "../data/apply";
 import { type AddCommand, targetOf } from "../data/commands";
 import type { Command } from "../data/speis";
-import type { ShoppingItem } from "../ui/model";
+import { learnedShelfLife, type ShoppingItem } from "../ui/model";
 import type { Draft, SessionEntry, UnpackContext } from "./unpack";
 
 export function stamp(context: UnpackContext) {
@@ -22,6 +22,19 @@ type Purchase = Pick<
   | "receiptText"
   | "unitPriceCents"
 >;
+
+/** The shelf life the first add among these commands teaches its food's prediction, or null. */
+export function learnedByAdding(commands: readonly Command[]): number | null {
+  const add = commands.find((c): c is AddCommand => c.type === "add");
+  return add
+    ? learnedShelfLife({
+        expiresOn: add.expires_on ?? null,
+        estimated: add.estimated ?? false,
+        openedOn: null,
+        addedOn: add.occurred_at.slice(0, 10),
+      })
+    : null;
+}
 
 export function addPack(context: UnpackContext, lot: Purchase, packs = 1): AddCommand {
   return {

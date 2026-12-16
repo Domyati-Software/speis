@@ -29,6 +29,7 @@ export function SetDateSheet({
   name,
   current,
   estimated,
+  learnedFrom = 0,
   units: total = 1,
   onSave,
   onClose,
@@ -36,6 +37,8 @@ export function SetDateSheet({
   name: string;
   current: { expiresOn: IsoDate | null; dateKind: DateKind };
   estimated: boolean;
+  /** The household's typed dates behind the estimate, 0 for a built-in one. */
+  learnedFrom?: number;
   units?: number;
   onSave: (choice: DateChoice) => void;
   onClose: () => void;
@@ -78,10 +81,11 @@ export function SetDateSheet({
   ];
   const estimate =
     estimated && current.expiresOn
-      ? t("flows.setDate.estimate", {
+      ? t(learnedFrom > 0 ? "flows.setDate.estimateLearned" : "flows.setDate.estimate", {
           name,
           when: `~ ${durationLabel(Math.max(0, daysBetween(today, current.expiresOn)), t)}`,
           date: formatDate(current.expiresOn, language, "short"),
+          reason: t("expiry.learnedFrom", { count: learnedFrom }),
         })
       : current.expiresOn
         ? t("flows.setDate.now", { name, date: formatDate(current.expiresOn, language, "short") })

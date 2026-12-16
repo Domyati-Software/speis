@@ -166,6 +166,15 @@ export function useBadge(): (item: DatedItem) => ExpiryBadge {
   return (item) => expiryBadge(item, today, t, language);
 }
 
+/** Why an estimate is what it is: the household's own dates, or the category's usual shelf life. */
+export function useEstimateReason(): (learnedFrom: number, category: string) => string {
+  const { t } = useTranslation();
+  return (learnedFrom, category) =>
+    learnedFrom > 0
+      ? t("expiry.learnedFrom", { count: learnedFrom })
+      : t("expiry.usualFor", { category });
+}
+
 export function useToday(): IsoDate {
   return todayIso();
 }

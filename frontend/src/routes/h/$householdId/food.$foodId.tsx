@@ -23,6 +23,7 @@ import {
   useDeleteFood,
   useFoods,
   useHistory,
+  useHousehold,
   useRememberedLinks,
   useShopping,
   useStock,
@@ -34,11 +35,15 @@ import { Icon, type IconName } from "../../../ui/Icon";
 import { MoveSheet, useCanMove } from "../../../ui/MoveSheet";
 import {
   byExpiry,
+  durationLabel,
   type FoodChoice,
   formatDayMonth,
   type HistoryKind,
   type Level,
+  learnedShelfLife,
+  lotLearnedFrom,
   type Names,
+  predictionAt,
   relativeDay,
   type StockItem,
   shortNames,
@@ -54,6 +59,7 @@ import {
   SkeletonList,
   SwitchRow,
   Tile,
+  useEstimateReason,
   useLanguage,
   useLotName,
   useName,
@@ -158,6 +164,7 @@ function FoodDetail() {
               </div>
             </div>
           )}
+          {food && <KeepsFor householdId={householdId} food={food} lots={lots} />}
           {food && <MinQuantity householdId={householdId} food={food} />}
           {food?.custom && !food.homemade && (
             <CountedSwitch householdId={householdId} food={food} />
@@ -337,6 +344,43 @@ function FoodHeader({
         </button>
       )}
     </header>
+  );
+}
+
+/** How long the food keeps in each place it is stocked or usually kept, and why Speis thinks so. */
+function KeepsFor({
+  householdId,
+  food,
+  lots,
+}: {
+  householdId: string;
+  food: FoodChoice;
+  lots: readonly StockItem[];
+}) {
+  const { t } = useTranslation();
+  const categoryName = useCategoryName(householdId);
+  const reason = useEstimateReason();
+  const locations = useHousehold(householdId).data?.locations ?? [];
+  const lines = locations.flatMap((place) => {
+    const kept =
+      place.id === food.defaultLocationId || lots.some((lot) => lot.location.id === place.id);
+    const prediction = kept ? predictionAt(food, place) : null;
+    return prediction ? [{ place, prediction }] : [];
+  });
+  if (lines.length === 0) return null;
+  return (
+    <ul className="-mt-2 flex list-none flex-col gap-1 p-0 text-[13px] font-semibold text-ink-3">
+      {lines.map(({ place, prediction }) => (
+        <li key={place.id} className="flex items-center gap-2">
+          <Icon name="calendar" size={15} className="shrink-0" />
+          {t("detail.keeps", {
+            duration: durationLabel(prediction.days, t),
+            place: place.name,
+            reason: reason(prediction.learnedFrom, categoryName(food.category)),
+          })}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -709,15 +753,23 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
           name={`${lotName(lot, lot.variant)} · ${lot.location.name}`}
           current={lot}
           estimated={lot.estimated}
+          learnedFrom={lotLearnedFrom(lot)}
           units={lot.units}
           onClose={() => setEditing(false)}
           onSave={(choice) => {
             setEditing(false);
+            const learned = learnedShelfLife({ ...lot, ...choice, estimated: false });
             undoable(
               setExpiryCommand(lot, choice.expiresOn, choice.dateKind, { units: choice.units }),
-              t("flows.setDate.saved", {
-                name: partName(lotName(lot, lot.variant), lot, choice.units),
-              }),
+              learned === null
+                ? t("flows.setDate.saved", {
+                    name: partName(lotName(lot, lot.variant), lot, choice.units),
+                  })
+                : t("flows.setDate.learned", {
+                    name: lotName(lot, lot.variant),
+                    duration: durationLabel(learned, t),
+                    place: lot.location.name,
+                  }),
             );
           }}
         />

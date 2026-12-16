@@ -187,7 +187,8 @@
     "countedOff": "Hat stattdessen einen Füllstand.",
     "packSize": "Stück pro Packung",
     "packFewer": "Eins weniger pro Packung",
-    "packMore": "Eins mehr pro Packung"
+    "packMore": "Eins mehr pro Packung",
+    "keeps": "{{place}}: hält sich ~ {{duration}} · {{reason}}"
   },
   "history": {
     "added": "Hinzugefügt",
@@ -204,7 +205,10 @@
   "expiry": {
     "kindLabel": "Art des Datums",
     "bestBefore": "Mind. haltbar",
-    "useBy": "Verbrauchen bis"
+    "useBy": "Verbrauchen bis",
+    "usualFor": "üblich für {{category}}",
+    "learnedFrom_one": "gelernt aus deinem Datum",
+    "learnedFrom_other": "gelernt aus deinen {{count}} Daten"
   },
   "shopping": {
     "emptyTitle": "Deine Liste ist leer",
@@ -686,7 +690,9 @@
       "optional": "optional",
       "howMany": "Wie viele?",
       "fewer": "Eins weniger",
-      "more": "Eins mehr"
+      "more": "Eins mehr",
+      "estimateLearned": "{{name}}. Unsere Schätzung: {{when}} ({{date}}), {{reason}}.",
+      "learned": "Speis hat dazugelernt: {{name}} hält sich ~ {{duration}} ({{place}})"
     },
     "add": {
       "fromList_one": "{{count}} von {{total}} aus deiner Liste",
@@ -701,7 +707,7 @@
       "keepScanning": "Scann einfach weiter. Jedes Teil kommt sofort dazu.",
       "quickAdd": "Schnell hinzufügen",
       "doneUnpacking": "Fertig ausgepackt",
-      "estimateLine": "Geschätzt · üblich für {{category}} · {{kind}}",
+      "estimateLine": "Geschätzt · {{reason}} · {{kind}}",
       "exactLine": "Dein Datum · {{kind}}",
       "noEstimate": "Keine Schätzung",
       "noEstimateLine": "Trag ein Datum ein, wenn die Packung eins hat.",

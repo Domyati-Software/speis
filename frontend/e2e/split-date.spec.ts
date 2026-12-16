@@ -34,9 +34,11 @@ test("two jars in one batch get their own dates, two weeks apart by tapping +1 w
   await page.screenshot({ path: "test-results/stacked-sheet.png" });
   await sheet.getByRole("button", { name: /^Speichern · / }).click();
 
-  await expect(page.getByText("Milch ×1: Datum gespeichert")).toBeVisible();
+  await expect(
+    page.getByText("Speis hat dazugelernt: Milch hält sich ~ 2 Wochen (Kühlschrank)"),
+  ).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(2);
   await expect(page.getByText("2 im Haus")).toBeVisible();
-  await expect(page.getByText("2 Wochen")).toBeVisible();
+  await expect(page.getByText("2 Wochen", { exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/split-date.png", fullPage: true });
 });

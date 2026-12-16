@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Command } from "../data/speis";
 import type { FoodChoice, Location, ShoppingItem } from "../ui/model";
+import { learnedByAdding } from "./commit";
 import {
   addedCount,
   initialUnpack,
@@ -97,6 +98,23 @@ function run(
 
 const cream = food("cream", "Sahne", "use_by", { fridge: 7, freezer: 90 });
 const milk = food("milk", "Milch", "best_before", { fridge: 7, freezer: 90 });
+
+describe("learnedByAdding", () => {
+  const pick: UnpackEvent = { type: "pick", food: milk };
+
+  it("learns from a draft added with a typed date", () => {
+    const { send } = run([
+      pick,
+      { type: "set_expiry", expiresOn: "2026-12-16", dateKind: "best_before" },
+      { type: "commit" },
+    ]);
+    expect(learnedByAdding(send)).toBe(12);
+  });
+
+  it("learns nothing from a draft added with the estimate", () => {
+    expect(learnedByAdding(run([pick, { type: "commit" }]).send)).toBeNull();
+  });
+});
 
 describe("unpack session", () => {
   it("fills the sheet from a scan with the usual location, predicted date and date kind", () => {

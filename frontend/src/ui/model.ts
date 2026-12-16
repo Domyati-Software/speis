@@ -530,6 +530,34 @@ export function predictedShelfLife(food: FoodChoice, location: Location): number
   return predictionAt(food, location)?.days ?? null;
 }
 
+/**
+ * The household dates behind a lot's estimate: 0 for a typed date, a built-in estimate, or an
+ * estimate made before the food's prediction for the lot's place last changed.
+ */
+export function lotLearnedFrom(
+  lot: Pick<StockItem, "estimated" | "expiresOn" | "addedOn" | "location" | "predictions">,
+): number {
+  const prediction = lot.predictions[lot.location.id];
+  if (!lot.estimated || !lot.expiresOn || !prediction) return 0;
+  return daysBetween(lot.addedOn, lot.expiresOn) === prediction.days ? prediction.learnedFrom : 0;
+}
+
+/**
+ * The shelf life a saved date teaches the food's prediction for its place, or null when the
+ * server learns nothing from it. Mirrors the server's `_remember_add` and `_remember_correction`:
+ * only a typed date for a sealed lot, on or after the day it was added.
+ */
+export function learnedShelfLife(date: {
+  expiresOn: IsoDate | null;
+  estimated: boolean;
+  openedOn: IsoDate | null;
+  addedOn: IsoDate;
+}): number | null {
+  if (date.estimated || date.expiresOn === null || date.openedOn !== null) return null;
+  const days = daysBetween(date.addedOn, date.expiresOn);
+  return days >= 0 ? days : null;
+}
+
 export function defaultLocation(food: FoodChoice, locations: readonly Location[]): Location {
   const location =
     locations.find((l) => l.id === food.defaultLocationId) ??
