@@ -2,7 +2,8 @@
 name: add-store
 description: >-
   Add a new store to Speis: a receipt parser registered for its input types, the
-  store's own-label brands in the brand table, and the store in the add screen,
+  store's own-label brands, learned from a scrape of its online products, in the
+  brand table, and the store in the add screen,
   onboarding and home page. Use when a user brings a receipt from a store Speis
   does not read yet, or asks to support a store or import its brands.
 ---
@@ -26,11 +27,13 @@ Run the **add-receipt** skill (`.agents/skills/add-receipt/SKILL.md`) for the fi
 
 Brands live in one table for every store (`backend/src/speis/foods/retail_brands.tsv`, no store column). Store-specific till readings go in `backend/src/speis/foods/till.py` under the store key, never in the brand table.
 
-1. **Find the store's labels with evidence.** Sources, best first:
-   - The store's product search or category API. Find the JSON endpoint the shop grid calls; walk the food categories (split one that hits a result cap into its subcategories) or sweep grocery nouns, keep food only, and write `{"<brand>": ["<title>", ...]}` to `/tmp`. Start at one request per 1.5 s, honour `Retry-After` on 429 and make the scraper resume by merging into its output. Keep the scraper beside it. Product titles never go in the repo.
-   - The store's GS1 company prefix in `backend/migrations/data/retail_barcodes_v1.csv.gz` (Lidl: `4056489`). A brand whose barcodes carry it is the store's label.
-   - The store's own-brand pages, cited in a comment as for BILLA.
-   Expect thin data from stores that sell little food online (Lidl.de search is almost all non-food; Wolt items have no brand field).
+1. **Scrape the store's site for its products. Always, for every new store.** Web searches, the barcode table and brand pages do not replace it: they name labels but cannot show which suggestions a label's titles change. A task that asks for a small brand diff limits what you commit, not what you collect.
+   - Find the JSON the shop grid loads. Open a category page in the browser and watch its network requests, or read the JSON embedded in the page (`__NEXT_DATA__`, `application/ld+json`) or the sitemap's product URLs. Use only public, logged-out pages.
+   - Walk every food category (split one that hits a result cap into its subcategories) or sweep grocery nouns, keep food only, and write `{"<brand>": ["<title>", ...]}` to `/tmp/<store>.json`. Take the brand from the product's brand field. Where the site has none, take a known label at the start of the title and put the rest under `""`.
+   - Start at one request per 1.5 s, honour `Retry-After` on 429, and make the scraper resume by merging into its output. Keep the scraper in `/tmp` beside its output. Product titles never go in the repo.
+   - Record the run: endpoint, categories walked, requests, food titles, and titles per brand for the store's labels. It goes in the PR under Verification.
+   - Expect thin data from stores that sell little food online (Lidl.de search is almost all non-food; Wolt items have no brand field). Scrape anyway and report the counts. If the site offers no product data at all, name the URLs and requests you tried in the PR and report the brand step as blocked, not done.
+   Then add the store's GS1 company prefix in `backend/migrations/data/retail_barcodes_v1.csv.gz` (Lidl: `4056489`; a brand whose barcodes carry it is the store's label) and the store's own-brand pages, cited in a comment as for BILLA.
 2. **Rebuild with the titles.** `uv run python scripts/build_retail_brands.py --titles /tmp/<store>.json --output /tmp/brands.tsv`, then diff against the shipped table. Expect regressions as well as wins: one store's few titles can strip another brand's default (CORNY lost `cereal_bars`). The rebuild uses titles only to detect non-food, so it adds no food brand row: SPAR's and BILLA's 2,800 brands added none. The scrape is still required: step 4 replays each label's kind on its titles, and they show which food words the store prints that the catalog lacks.
 3. **Keep only rows that improve a suggestion.** Never apply the rebuild wholesale: a brand seen in `--titles` skips its archived row and drops out when its titles do not classify (the six-store sweep would have removed 1005 brands). Compare by `words()` key, take only added and reclassified brands, and reject those that lose a default or mix aisles. Replace each kept brand's row in `backend/scripts/store_brands.tsv` in place, keeping the shipped spelling, which `brand_as_food` shows users as the suggested name. `test_default_brand_rebuild_matches_the_shipped_table` requires the plain rebuild to equal the shipped table, so regenerate with no `--titles` and commit both files.
 4. **Choose each label's kind by replay, not by name.** `uv run python scripts/compare_brand_kinds.py --store <store> <brand>...` replays the brand's barcode titles under another kind and prints every changed suggestion. Add a label to `STORE_BRANDS` only when the changes are right. Most themed labels stay `multi_food`: as `store_brand`, Lord Nelson tea flavours became fruit and Kania curry sauce became curry powder; only Bio Organic gained.
@@ -45,4 +48,4 @@ Brands live in one table for every store (`backend/src/speis/foods/retail_brands
 
 ## 4. Verify
 
-From `backend/`: `uv run pytest -q`, `uv run ruff check && uv run ruff format --check && uv run pyright`, `uv run python -m scripts.evaluate_generic` (false accepts stay `0`). From `frontend/`: `pnpm biome check && pnpm tsc --noEmit && pnpm check-i18n` and the touched Playwright specs. Then add-receipt steps 7 and 8 for review and the PR.
+From `backend/`: `uv run pytest -q`, `uv run ruff check && uv run ruff format --check && uv run pyright`, `uv run python -m scripts.evaluate_generic` (false accepts stay `0`). From `frontend/`: `pnpm biome check && pnpm tsc --noEmit && pnpm check-i18n` and the touched Playwright specs. Then add-receipt steps 7 and 8 for review and the PR. The store is not done without the scrape record from step 2.1 in the PR.
