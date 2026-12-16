@@ -237,8 +237,11 @@ _MIXES = frozenset(built_in_food_id(key) for key in ("baking_mix", "sauce_mix", 
 _MILK = built_in_food_id("milk")
 _SALT = built_in_food_id("salt")
 _FILLED_ROLL = built_in_food_id("filled_roll")
+_CHICKEN = built_in_food_id("chicken_breast")
+_CHICKEN_LEGS = built_in_food_id("chicken_legs")
 _FLAVOR_MARKERS = frozenset(words("geschmack flavour flavor aroma"))
 _FLAVOR_JOINS = frozenset(words("und and mit with"))
+_JOINS = frozenset(words("mit with in"))
 
 
 # Explicit 3-4 character German food head nouns safe for compound-ending matching.
@@ -488,8 +491,8 @@ def _food_from_tokens(
 
     # What comes with a product is not the product: "Cabanossi mit Käse", "Sandwich mit
     # Schweinsbraten und Liptauer".
-    if "mit" in core or "with" in core:
-        end = next(i for i, word in enumerate(core) if word in ("mit", "with"))
+    if _JOINS.intersection(core):
+        end = next(i for i, word in enumerate(core) if word in _JOINS)
         before = {food for food in found[:end] if food in hits}
         if len(before) == 1:
             product = before.pop()
@@ -499,6 +502,9 @@ def _food_from_tokens(
                 return acceptable(_FILLED_ROLL)
             return acceptable(product)
 
+    # Hendl names the bird and Keulen its cut: "Maishendl-Oberkeulen".
+    if hits == {_CHICKEN, _CHICKEN_LEGS}:
+        return acceptable(_CHICKEN_LEGS)
     # A mix names what it makes or seasons: "Backmischung Striezel", "Gewürzzubereitung
     # Apfelstrudel". A soup names the dish the others fill: "Debreziner Würstelsuppe".
     if len(mixes := hits & _MIXES) == 1:
