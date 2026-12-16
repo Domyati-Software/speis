@@ -665,6 +665,11 @@ def _match_curated_brand(
             ),
             "brand_as_food",
         )
+    # A food of the brand's category that the name spells out wins over the brand's default.
+    if brand.category is not None and (
+        food := _food_from_tokens(rest_tokens, allow_flavors=True, category=brand.category)
+    ):
+        return ProductMatch(food), "curated"
     if brand.default:
         return ProductMatch(brand.default), "curated"
     if not brand.allow_fallback:

@@ -15,6 +15,7 @@ from speis.foods.product_names import (
     is_non_food_product,
     receipt_match,
 )
+from speis.foods.product_text import clean_name
 from tests.conftest import MakeUser, main_household
 
 
@@ -227,6 +228,17 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Golden Toast Burger Brötchen", "burger_buns"),
         ("Hohes C Plus Eisen 1l", "multivitamin_juice"),
         ("Hohes C Multivitamin", "multivitamin_juice"),
+        # A Hohes C bottle that names no flavour is its orange juice; a named one stays its own.
+        ("HOHES C SONNENGOLD 0,75L.FL.", "orange_juice"),
+        ("Hohes C Apfel 0,75L.FL.", "apple_juice"),
+        ("Hohes C Mild Apfelsaft", "apple_juice"),
+        ("Hohes C Bio Traubensaft", "grape_juice"),
+        ("Hohes C Vitamin Wasser", "water"),
+        # Bresso sells fresh cheese spreads; another soft cheese stays its own food.
+        ("BRESSO FEINKRAEUT.", "cream_cheese"),
+        ("Brie", "camembert"),
+        ("Bresso Brie", "camembert"),
+        ("BRESSO KNOBLAUCH", "cream_cheese"),
         ("Rewe Beste Wahl Urväter Schnitten 500g", "bread"),
         # Doughnuts, tartlets and seasoning mixes have foods of their own.
         ("Mini Donuts", "donuts"),
@@ -315,6 +327,24 @@ def test_the_named_animal_beats_the_cut_default(name: str, expected: str | None)
 
 
 @pytest.mark.parametrize(
+    ("name", "cleaned"),
+    [
+        ("SAFT 0,75L.FL.", "SAFT"),
+        ("SAFT O,75L FL", "SAFT"),
+        ("SAFT FL.", "SAFT"),
+        ("EIER 10 STK", "EIER"),
+        ("RIEGEL 2 x 10 STK", "RIEGEL"),
+        ("RIEGEL 2x10 STK", "RIEGEL"),
+        # FL before a name abbreviates Fleisch, not Flasche.
+        ("FL.SALAT", "FL.SALAT"),
+        ("FL. LAIBCHEN 2 STK", "FL. LAIBCHEN"),
+    ],
+)
+def test_a_pack_size_and_its_unit_leave_the_name(name: str, cleaned: str) -> None:
+    assert clean_name(name) == cleaned
+
+
+@pytest.mark.parametrize(
     ("name", "expected_category", "expected_name", "expected_variant"),
     [
         ("Crazy Wolf", "drinks", "Crazy Wolf", None),
@@ -332,6 +362,15 @@ def test_the_named_animal_beats_the_cut_default(name: str, expected: str | None)
         ("Larsini Hugo", "alcohol", "Hugo", None),
         ("Pizzagewürz", "spices", "Pizzagewürz", None),
         ("Minze gerebelt", "spices", "Minze gerebelt", None),
+        # A pack size or the till's container word is never the name or the variant, also when
+        # OCR reads the 0 of the size as an O.
+        ("CAPRI-SUN 0,5L.FL.", "drinks", "Capri-Sun", None),
+        ("CAPRI-SUN O,2L DS", "drinks", "Capri-Sun", None),
+        ("RICOLA 0,1KG.BTL.", "sweets", "Ricola", None),
+        ("Ricola Kräuter 2 STK", "sweets", "Ricola", "Kräuter"),
+        ("CAPRI-SUN 2 x 10 STK", "drinks", "Capri-Sun", None),
+        ("Ricola 2x10 STK", "sweets", "Ricola", None),
+        ("CAPRI-SUN FL.", "drinks", "Capri-Sun", None),
     ],
 )
 def test_brand_identity_and_single_category_fallbacks(
