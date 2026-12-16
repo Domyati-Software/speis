@@ -6,16 +6,15 @@ from uuid import UUID
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
+from scripts.extended_receipt import expected_rows
+from scripts.extended_receipt import labels as extended_labels
 from speis.barcodes.routes import Resolution, Suggested, Unknown
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
 from speis.receipts.routes import NotFood, match_receipt
-
-RECEIPTS = Path(__file__).parent / "receipts"
-CORPUS = RECEIPTS / "corpus"
-LABELS = RECEIPTS / "labels.tsv"
+from tests.corpus import CORPUS, LABELS, corpus_labels, receipt_id, with_extended
 
 
 @pytest.fixture
@@ -30,29 +29,35 @@ async def db(settings: Settings) -> AsyncIterator[AsyncSession]:
 
 @pytest.fixture
 def labels() -> dict[str, str]:
-    lines = LABELS.read_text().splitlines()
-    result = dict(line.split("\t") for line in lines)
-    assert len(result) == len(lines), "Duplicate receipt label"
+    result = corpus_labels()
+    assert len(result) == len(LABELS.read_text().splitlines()), "Duplicate receipt label"
     keys = {food.key for food in load_catalog().foods}
     for name, label in result.items():
         assert label == "none" or set(label.split("|")) <= keys, (name, label)
     return result
 
 
-@pytest.mark.parametrize("slug", sorted(p.name for p in CORPUS.iterdir() if p.is_dir()))
+@pytest.mark.parametrize(
+    "folder", with_extended(sorted(p for p in CORPUS.iterdir() if p.is_dir())), ids=receipt_id
+)
 async def test_every_receipt_item_matches(
-    slug: str, db: AsyncSession, labels: dict[str, str]
+    folder: Path, db: AsyncSession, labels: dict[str, str]
 ) -> None:
-    """Replay the rows checked by test_corpus with the real store and no household links."""
-    data = json.loads((CORPUS / slug / "expected.json").read_text())
+    """Replay the rows checked by test_corpus with the real store and no household links. An
+    extended receipt brings its own labels.tsv and uses only those."""
+    data = json.loads((folder / "expected.json").read_text())
     lines = [ReceiptLine(**row) for row in data["rows"]]
-    store = slug.split("-", 1)[0]
+    store = folder.name.split("-", 1)[0]
+    if folder.parent != CORPUS:
+        wanted = extended_labels(folder, expected_rows(folder), catalog=False)
+    else:
+        wanted = labels
     receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), store)
     keys = {food.id: food.key for food in load_catalog().foods}
     errors = []
     assert lines and len(receipt.items) == len(lines)
     for row in receipt.items:
-        expected = labels.get(row.name)
+        expected = wanted.get(row.name)
         if expected == "none" and row.match == Unknown(product=None):
             continue
         if isinstance(row.match, Suggested):
