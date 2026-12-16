@@ -43,7 +43,8 @@ function sections(rows: readonly ReceiptRow[]) {
 
 /**
  * A receipt as a list in place of the camera: lines that need a food at the top, the foods to
- * add, and the lines that are not food collapsed at the bottom.
+ * add, and the lines that are not food collapsed at the bottom. Adding while a line still needs a
+ * food asks first, since that line is left out.
  */
 export function ReceiptList({
   rows,
@@ -79,6 +80,7 @@ export function ReceiptList({
   ];
   const [editing, setEditing] = useState<number | null>(null);
   const [dating, setDating] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [picking, setPicking] = useState<number | null>(null);
   const [creating, setCreating] = useState<{
     index: number;
@@ -166,6 +168,11 @@ export function ReceiptList({
           </p>
         )}
         {needsFood.length > 0 && (
+          <p className="m-0 text-sm font-semibold text-ink-2">
+            {t("add.receipt.open", { count: needsFood.length })}
+          </p>
+        )}
+        {needsFood.length > 0 && (
           <Group title={t("add.receipt.needsFood")}>
             {needsFood.map(({ row, index }) => {
               const hint = row.line.kind === "needs_food" ? row.line : null;
@@ -206,7 +213,7 @@ export function ReceiptList({
                     <button
                       type="button"
                       onClick={() => onChange({ type: "not_food", index })}
-                      className="pressable min-h-11 shrink-0 rounded-xl px-2.5 text-sm font-extrabold text-ink-2"
+                      className="pressable min-h-11 shrink-0 rounded-xl border-[1.5px] border-line px-2.5 text-sm font-extrabold text-ink-2"
                     >
                       {t("add.receipt.notFood")}
                     </button>
@@ -269,11 +276,52 @@ export function ReceiptList({
       </div>
 
       <div className="shrink-0 px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]">
-        <PrimaryButton size="lg" icon="plus" onClick={onAdd} disabled={count === 0}>
+        <PrimaryButton
+          size="lg"
+          icon="plus"
+          onClick={() => (needsFood.length > 0 ? setConfirming(true) : onAdd())}
+          disabled={count === 0}
+        >
           {count === 0 ? t("add.receipt.nothingChecked") : t("add.receipt.add", { count })}
         </PrimaryButton>
       </div>
 
+      {confirming && (
+        <Sheet
+          label={t("add.receipt.skipTitle", { count: needsFood.length })}
+          onClose={() => setConfirming(false)}
+          surface="card"
+        >
+          <h2 className="m-0 text-lg font-extrabold">
+            {t("add.receipt.skipTitle", { count: needsFood.length })}
+          </h2>
+          <p className="m-0 text-sm font-semibold text-ink-2">
+            {t("add.receipt.skipBody", { count: needsFood.length })}
+          </p>
+          <ul className="m-0 flex list-disc flex-col gap-1 overflow-y-auto pl-5 text-sm font-bold">
+            {needsFood.map(({ row, index }) => (
+              <li key={index} className="break-words">
+                {row.name}
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-col gap-2 pt-1">
+            <PrimaryButton size="lg" onClick={() => setConfirming(false)}>
+              {t("add.receipt.back")}
+            </PrimaryButton>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirming(false);
+                onAdd();
+              }}
+              className="pressable flex min-h-[58px] items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-ink-2"
+            >
+              {t("add.receipt.addAnyway", { count })}
+            </button>
+          </div>
+        </Sheet>
+      )}
       {edited && picking === null && creating === null && (
         <Sheet label={edited.row.name} onClose={() => setEditing(null)}>
           <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
