@@ -266,6 +266,21 @@ AUSTRIAN_NAMES = {
     "ZQX PANGASIUSFILETS": "fish_fillet",
     "ZQX THUNFISCHFILETS IN OLIVENOEL": "tuna_can",
     "ZQX OLIVENOEL EXTRA VERGINE": "olive_oil",
+    # Wine grapes and what they make
+    "ZQX GRUENER VELTLINER 0,75L": "white_wine",
+    "ZQX GRUENER VELTLINER SEKT": "sparkling_wine",
+    "ZQX WELSCHRIESLING": "white_wine",
+    "ZQX GELBER MUSKATELLER": "white_wine",
+    "ZQX WIENER GEMISCHTER SATZ": "white_wine",
+    "ZQX MERLOT": "red_wine",
+    "ZQX BLAUFRAENKISCH": "red_wine",
+    "ZQX BLAUFRAENKISCH ROSE": "rose_wine",
+    "ZQX TRAUBENSAFT ST. LAURENT": "grape_juice",
+    "ZQX TRAUBENSAFT ROT": "grape_juice",
+    "ZQX SCHILCHER": "rose_wine",
+    "ZQX MUSKATELLER FRIZZANTE": "sparkling_wine",
+    "ZQX NEUBURGER LEBERKAESE": "leberkaese",
+    "ZQX LAURENT CHAMPAGNE BRUT": "sparkling_wine",
 }
 
 

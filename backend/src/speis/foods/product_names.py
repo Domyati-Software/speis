@@ -239,6 +239,10 @@ _SALT = built_in_food_id("salt")
 _FILLED_ROLL = built_in_food_id("filled_roll")
 _CHICKEN = built_in_food_id("chicken_breast")
 _CHICKEN_LEGS = built_in_food_id("chicken_legs")
+_WINES = frozenset(built_in_food_id(key) for key in ("red_wine", "white_wine"))
+_WINE_STYLES = tuple(
+    built_in_food_id(key) for key in ("grape_juice", "sparkling_wine", "rose_wine")
+)
 _FLAVOR_MARKERS = frozenset(words("geschmack flavour flavor aroma"))
 _FLAVOR_JOINS = frozenset(words("und and mit with"))
 _JOINS = frozenset(words("mit with in"))
@@ -502,6 +506,12 @@ def _food_from_tokens(
                 return acceptable(_FILLED_ROLL)
             return acceptable(product)
 
+    # A grape names what a rosé, sparkling wine or juice is made of: "Zweigelt Rosé",
+    # "Veltliner Sekt", "Traubensaft St. Laurent".
+    # A sparkling rosé is a sparkling wine: "Rosé Spumante".
+    styles = [style for style in _WINE_STYLES if style in hits]
+    if styles and hits - set(styles) <= _WINES:
+        return acceptable(styles[0])
     # Hendl names the bird and Keulen its cut: "Maishendl-Oberkeulen".
     if hits == {_CHICKEN, _CHICKEN_LEGS}:
         return acceptable(_CHICKEN_LEGS)
