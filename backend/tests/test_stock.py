@@ -372,9 +372,10 @@ async def test_adds_teach_the_add_grid_and_the_prediction(anna: Home) -> None:
     milk = next(f for f in body["foods"] if f["id"] == MILK)
     assert body["frequent"][:2] == [CREAM, MILK]
     assert cream["add_count"] == 3
-    assert cream["predicted_days"][anna.fridge] == 5
+    assert cream["predictions"][anna.fridge] == {"days": 5, "learned_from": 3}
     assert milk["default_location_id"] == anna.pantry
-    assert milk["predicted_days"][anna.pantry] == 26
+    assert milk["predictions"][anna.pantry] == {"days": 26, "learned_from": 1}
+    assert milk["predictions"][anna.fridge]["learned_from"] == 0
 
 
 async def test_estimates_do_not_teach_the_prediction_but_a_typed_date_does(anna: Home) -> None:
@@ -394,7 +395,7 @@ async def test_estimates_do_not_teach_the_prediction_but_a_typed_date_does(anna:
     cream = next(f for f in body["foods"] if f["id"] == CREAM)
     [lot] = await anna.lots()
     assert lot["estimated"] is False
-    assert cream["predicted_days"][anna.fridge] == 9
+    assert cream["predictions"][anna.fridge] == {"days": 9, "learned_from": 1}
 
 
 async def test_an_estimated_correction_teaches_nothing(anna: Home) -> None:
@@ -411,7 +412,7 @@ async def test_an_estimated_correction_teaches_nothing(anna: Home) -> None:
 
     body = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()
     cream = next(f for f in body["foods"] if f["id"] == CREAM)
-    assert cream["predicted_days"][anna.fridge] == 7
+    assert cream["predictions"][anna.fridge] == {"days": 7, "learned_from": 0}
     assert (await anna.lots())[0]["estimated"] is True
 
 
@@ -424,7 +425,11 @@ async def test_a_custom_food_gets_its_categorys_estimate_and_no_icon(anna: Home)
     body = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()
     salad = next(f for f in body["foods"] if f["id"] == created["id"])
     vegetables = next(c for c in body["categories"] if c["key"] == "vegetables")
-    assert salad["predicted_days"] == {anna.fridge: 4, anna.freezer: 180, anna.pantry: 3}
+    assert salad["predictions"] == {
+        anna.fridge: {"days": 4, "learned_from": 0},
+        anna.freezer: {"days": 180, "learned_from": 0},
+        anna.pantry: {"days": 3, "learned_from": 0},
+    }
     assert vegetables["shelf_life_days"] == {"fridge": 4, "freezer": 180, "pantry": 3}
     assert vegetables["date_kind"] == "best_before"
     assert (salad["icon"], vegetables["icon"]) == (None, "salad")

@@ -21,7 +21,7 @@ function food(
   id: string,
   de: string,
   dateKind: FoodChoice["dateKind"],
-  predictedDays: Record<string, number>,
+  days: Record<string, number>,
 ): FoodChoice {
   return {
     id,
@@ -32,7 +32,9 @@ function food(
     tile: "blue",
     locationKind: "fridge",
     defaultLocationId: null,
-    predictedDays,
+    predictions: Object.fromEntries(
+      Object.entries(days).map(([id, d]) => [id, { days: d, learnedFrom: 0 }]),
+    ),
     kindDays: {},
     openedDays: null,
     dateKind,

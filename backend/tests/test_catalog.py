@@ -15,7 +15,13 @@ from speis.foods.catalog import (
     match_category_tags,
     tile_label,
 )
-from speis.foods.predict import predict_expiry, predicted_shelf_life, remember_shelf_life
+from speis.foods.predict import (
+    Prediction,
+    predict_expiry,
+    predicted_shelf_life,
+    prediction,
+    remember_shelf_life,
+)
 
 
 def test_the_catalog_file_is_valid() -> None:
@@ -80,6 +86,12 @@ def test_prediction_prefers_the_household_median() -> None:
     assert predicted_shelf_life([], None) is None
     assert predict_expiry(date(2026, 12, 4), [], 7) == date(2026, 12, 11)
     assert predict_expiry(date(2026, 12, 4), [], None) is None
+
+
+def test_a_prediction_says_how_many_household_dates_set_it() -> None:
+    assert prediction([5, 9, 7], 14) == Prediction(days=7, learned_from=3)
+    assert prediction([], 14) == Prediction(days=14, learned_from=0)
+    assert prediction([], None) is None
 
 
 def test_only_the_last_five_shelf_lives_are_remembered() -> None:

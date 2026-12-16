@@ -1,3 +1,4 @@
+import type { Predictions } from "../ui/model";
 import { apply, type Lot, type LotCommand, lotId, normalizeVariant } from "./apply";
 import { type Minimum, minimumChange, type StockCheck } from "./commands";
 import { shoppingId } from "./map";
@@ -13,7 +14,7 @@ export type Snapshot = {
 export type FoodFacts = {
   minQuantity: number;
   packSize: number | null;
-  predictedDays: Record<string, number>;
+  predictions: Predictions;
 };
 
 /**
@@ -109,7 +110,7 @@ function projection(context: OptimisticContext) {
     const minimum = minimumChange(command, current.snapshots);
     const id = command.type === "set_pack_size" ? command.food_id : minimum?.foodId;
     if (id) {
-      const facts = foods.get(id) ?? { minQuantity: 1, packSize: null, predictedDays: {} };
+      const facts = foods.get(id) ?? { minQuantity: 1, packSize: null, predictions: {} };
       if (minimum) foods.set(id, { ...facts, minQuantity: minimum.quantity });
       if (command.type === "set_pack_size")
         foods.set(id, { ...facts, packSize: command.pack_size ?? null });
@@ -426,7 +427,7 @@ export function applyCommand(
   const needsReview =
     command.type === "add" &&
     command.expires_on === null &&
-    context.foods.get(command.food_id)?.predictedDays[command.location_id] === undefined;
+    context.foods.get(command.food_id)?.predictions[command.location_id] === undefined;
   const { stock: lots, units } = apply(stock.lots, command, context.actor, needsReview);
   if (units === 0) return stock;
   const entries = shopping(stock, command, context.actor);

@@ -4639,9 +4639,9 @@
                             }
                         ]
                     },
-                    "predicted_days": {
+                    "predictions": {
                         "additionalProperties": {
-                            "type": "integer"
+                            "$ref": "#/components/schemas/Prediction"
                         },
                         "type": "object"
                     },
@@ -4693,7 +4693,7 @@
                     "needs_variant",
                     "opened_days",
                     "pack_size",
-                    "predicted_days",
+                    "predictions",
                     "shelf_life_days",
                     "short",
                     "variants"
@@ -6226,6 +6226,22 @@
                     "file"
                 ],
                 "title": "PhotoUpload"
+            },
+            "Prediction": {
+                "properties": {
+                    "days": {
+                        "type": "integer"
+                    },
+                    "learned_from": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "days",
+                    "learned_from"
+                ],
+                "title": "Prediction"
             },
             "Product": {
                 "properties": {

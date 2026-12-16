@@ -31,7 +31,12 @@ const lot: Lot = {
 };
 
 function context(snapshots = new Map(), facts: Partial<FoodFacts> = {}): OptimisticContext {
-  const milk = { minQuantity: 1, packSize: null, predictedDays: { [FRIDGE]: 7 }, ...facts };
+  const milk = {
+    minQuantity: 1,
+    packSize: null,
+    predictions: { [FRIDGE]: { days: 7, learnedFrom: 0 } },
+    ...facts,
+  };
   return { actor: ANNA, foods: new Map([["milk", milk]]), snapshots };
 }
 

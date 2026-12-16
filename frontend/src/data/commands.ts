@@ -99,7 +99,7 @@ export function freezeCommand(
   today: IsoDate,
   units?: number,
 ): Command {
-  const days = item.predictedDays[freezer.id];
+  const days = item.predictions[freezer.id]?.days;
   return {
     type: "freeze",
     ...stamp(),

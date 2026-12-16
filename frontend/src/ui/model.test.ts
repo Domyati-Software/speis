@@ -63,7 +63,7 @@ function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_b
     estimated: false,
     homemade: false,
     counted: false,
-    predictedDays: {},
+    predictions: {},
     openedDays: null,
     addedOn: today,
     addedBy: null,

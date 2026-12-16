@@ -31,6 +31,7 @@ import {
   toHistory,
   toHousehold,
   toMe,
+  toPredictions,
   toReceipt,
   toRememberedLinks,
   toScanResult,
@@ -217,7 +218,7 @@ function foodFacts(catalog: ApiCatalog | undefined) {
       {
         minQuantity: f.min_quantity,
         packSize: f.pack_size ?? null,
-        predictedDays: f.predicted_days,
+        predictions: toPredictions(f.predictions),
       },
     ]),
   );

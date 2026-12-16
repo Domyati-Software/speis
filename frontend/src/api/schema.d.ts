@@ -911,8 +911,8 @@ export interface components {
             add_count: number;
             min_quantity: number;
             default_location_id: string | null;
-            predicted_days: {
-                [key: string]: number;
+            predictions: {
+                [key: string]: components["schemas"]["Prediction"];
             };
             variants: string[];
             needs_variant: boolean;
@@ -1313,6 +1313,11 @@ export interface components {
         /** PhotoUpload */
         PhotoUpload: {
             file: string[];
+        };
+        /** Prediction */
+        Prediction: {
+            days: number;
+            learned_from: number;
         };
         /** Product */
         Product: {

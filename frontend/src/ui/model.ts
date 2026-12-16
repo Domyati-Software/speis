@@ -82,8 +82,8 @@ export type FoodChoice = {
   tile: TileHue;
   locationKind: LocationKind;
   defaultLocationId: string | null;
-  /** Expected shelf life in days, by location id. */
-  predictedDays: Record<string, number>;
+  /** Expected shelf life by location id. */
+  predictions: Predictions;
   /** The category's rough estimate by kind of location, for a food the server has not seen yet. */
   kindDays: Partial<Record<LocationKind, number | null>>;
   openedDays: number | null;
@@ -109,6 +109,12 @@ export type FoodChoice = {
    */
   packSize: number | null;
 };
+
+/** An expected shelf life, and how many of the household's typed dates set it: 0 for a built-in one. */
+export type Prediction = { days: number; learnedFrom: number };
+
+/** Predictions by location id. */
+export type Predictions = Readonly<Record<string, Prediction>>;
 
 /** One lot: all units of one food in one location with one expiry date. */
 export type StockItem = {
@@ -137,7 +143,7 @@ export type StockItem = {
   /** Its units are pieces or portions that go one at a time, not packs with a fill level. */
   counted: boolean;
   /** From the food: expected shelf life by location id, and after opening. */
-  predictedDays: Record<string, number>;
+  predictions: Predictions;
   openedDays: number | null;
   addedOn: IsoDate;
   addedBy: MemberRef | null;
@@ -512,8 +518,16 @@ export function kindDays(
   return days?.[kind] ?? null;
 }
 
+/** The server's prediction for this place, else the category's rough one for a food it has not seen. */
+export function predictionAt(food: FoodChoice, location: Location): Prediction | null {
+  const prediction = food.predictions[location.id];
+  if (prediction) return prediction;
+  const days = food.kindDays[location.kind];
+  return days === undefined || days === null ? null : { days, learnedFrom: 0 };
+}
+
 export function predictedShelfLife(food: FoodChoice, location: Location): number | null {
-  return food.predictedDays[location.id] ?? food.kindDays[location.kind] ?? null;
+  return predictionAt(food, location)?.days ?? null;
 }
 
 export function defaultLocation(food: FoodChoice, locations: readonly Location[]): Location {

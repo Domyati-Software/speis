@@ -42,7 +42,10 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
     add_count: 0,
     min_quantity: 1,
     default_location_id: null,
-    predicted_days: { [FRIDGE]: 7, [FREEZER]: 90 },
+    predictions: {
+      [FRIDGE]: { days: 7, learned_from: 2 },
+      [FREEZER]: { days: 90, learned_from: 0 },
+    },
     variants: [],
     needs_variant: false,
     pack_size: null,
@@ -181,7 +184,7 @@ describe("toFoods", () => {
       [{ type: "set_min_quantity", id: "s", occurred_at, food_id: "milk", min_quantity: 1 }],
       {
         actor: ANNA,
-        foods: new Map([["milk", { minQuantity: 0, packSize: null, predictedDays: {} }]]),
+        foods: new Map([["milk", { minQuantity: 0, packSize: null, predictions: {} }]]),
         snapshots: new Map(),
       },
     );
@@ -209,7 +212,10 @@ describe("toFoods", () => {
 
   it("keys predictions by location id and picks a tile colour per category", () => {
     expect(foods.get("butter")).toMatchObject({
-      predictedDays: { [FRIDGE]: 7, [FREEZER]: 90 },
+      predictions: {
+        [FRIDGE]: { days: 7, learnedFrom: 2 },
+        [FREEZER]: { days: 90, learnedFrom: 0 },
+      },
       openedDays: 3,
       tile: "red",
     });

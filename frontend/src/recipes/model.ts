@@ -254,5 +254,5 @@ export function cookCommands(
 
 /** Days until the leftovers expire, for the sheet's caption. */
 export function leftoverDays(leftovers: Pick<Leftovers, "food" | "fridge">): number {
-  return leftovers.food?.predictedDays[leftovers.fridge.id] ?? LEFTOVER_DAYS;
+  return leftovers.food?.predictions[leftovers.fridge.id]?.days ?? LEFTOVER_DAYS;
 }

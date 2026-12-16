@@ -12,6 +12,7 @@ import {
   type Member,
   type MemberHue,
   type MemberRef,
+  type Predictions,
   type Receipt,
   type ReceiptItem,
   type RememberedLink,
@@ -133,6 +134,15 @@ function foodIcon(name: string | null): FoodIconName | null {
   return name !== null && Object.hasOwn(FOOD_ICONS, name) ? (name as FoodIconName) : null;
 }
 
+export function toPredictions(predictions: ApiFood["predictions"]): Predictions {
+  return Object.fromEntries(
+    Object.entries(predictions).map(([id, p]) => [
+      id,
+      { days: p.days, learnedFrom: p.learned_from },
+    ]),
+  );
+}
+
 export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): FoodChoice {
   return {
     id: food.id,
@@ -144,7 +154,7 @@ export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): F
     tile: tiles?.get(food.category) ?? "grey",
     locationKind: food.location_kind,
     defaultLocationId: food.default_location_id,
-    predictedDays: food.predicted_days,
+    predictions: toPredictions(food.predictions),
     kindDays: {},
     openedDays: food.opened_days,
     dateKind: food.date_kind,
@@ -215,7 +225,7 @@ export function toPendingFood(
     tile: category?.tile ?? "grey",
     locationKind: command.location_kind,
     defaultLocationId: null,
-    predictedDays: {},
+    predictions: {},
     kindDays: category?.shelf_life_days ?? {},
     openedDays: null,
     dateKind: command.date_kind ?? "best_before",
@@ -316,7 +326,7 @@ export function toStockItems(
         estimated: lot.estimated,
         homemade: food.homemade,
         counted: isCounted(food),
-        predictedDays: food.predictedDays,
+        predictions: food.predictions,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),
         addedBy: memberRef(household, lot.added_by),
