@@ -10,7 +10,7 @@ import msgspec
 import pytest
 
 from speis.receipts.generic import parse_generic
-from speis.receipts.lines import NotAReceipt
+from speis.receipts.lines import AmountMissing, NotAReceipt
 from speis.receipts.stores import PARSERS, UPLOAD_PARSERS, parse_receipt
 from tests.conftest import MakeUser
 from tests.receipt_image import photo
@@ -95,6 +95,17 @@ def test_a_count_line_belongs_to_the_item_whose_amount_it_gives() -> None:
     ]
 
 
+def test_a_net_weight_line_gives_its_amount_to_the_name_above() -> None:
+    text = "EUR\nLeberkaese\n0,158 kg(N) × 19,90 EUR/kg  3,14 A\nBrot  1,00 A\nSUMME:  4,14"  # noqa: RUF001
+
+    assert [(line.name, line.units) for line in parse_generic(text).lines] == [
+        ("LEBERKAESE", 1),
+        ("BROT", 1),
+    ]
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("kg(N)", "kg(X)"))
+
+
 def test_a_separate_tax_column_can_precede_the_amount() -> None:
     text = (
         "Vitamin C  B  1.65\nNachlass  -1.65\nPfand  D  0.25\n"
@@ -163,15 +174,15 @@ async def test_an_uploaded_receipt_of_any_store_is_read(anna: Home) -> None:
 
 @pytest.mark.ocr
 async def test_a_sharp_photo_of_a_receipt_of_any_store_is_read(anna: Home) -> None:
-    lidl = GENERIC / "receipts" / "lidl"
+    penny = GENERIC / "receipts" / "penny"
 
-    response = await anna.read_receipt_photo(photo((lidl / "receipt.txt").read_text()))
+    response = await anna.read_receipt_photo(photo((penny / "receipt.txt").read_text()))
 
     assert response.status_code == 200, response.text
     receipt = response.json()
     assert receipt["store"] == "other"
     rows = [{key: item[key] for key in ("text", "name", "units")} for item in receipt["items"]]
-    assert rows == expected(lidl)["rows"]
+    assert rows == expected(penny)["rows"]
 
 
 @pytest.mark.parametrize("suffix", [".", ",", ":", " |", " ctrl"])
@@ -209,6 +220,30 @@ def test_mixed_decimal_marks_and_starred_digit_tax_codes_reconcile() -> None:
         parse_generic(text.replace("5,55", "5,54"))
     with pytest.raises(NotAReceipt):
         parse_generic(text.replace("1,50*8", "1,508"))
+
+
+def test_a_digit_tax_code_against_the_euro_sign_and_a_counted_deposit_reconcile() -> None:
+    text = (
+        "Haferkekse 175G  2,29 € 7\n"
+        "Apfelschorle 0,5  1,59€7\n"
+        "Pfand MW 1x0,15 E (Pfand)  0,15 € 7\n"
+        "Summe  4,03 €"
+    )
+    assert [line.name for line in parse_generic(text).lines] == [
+        "HAFERKEKSE 175G",
+        "APFELSCHORLE 0,5",
+    ]
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("4,03", "4,02"))
+
+
+def test_an_amount_whose_name_ocr_lost_is_missing() -> None:
+    parsed = parse_generic(
+        "Haferkekse 175G  2,29 € 7\n1,79 € 7\nApfelschorle 0,5  1,59 € 7\nSumme  5,67 €"
+    )
+    assert [line.name for line in parsed.lines] == ["HAFERKEKSE 175G", "APFELSCHORLE 0,5"]
+    assert parsed.missing == AmountMissing(179)
+    assert parse_generic("Milch  1,15 A\nBrot  2,00 A\nSumme  3,15 €").missing is None
 
 
 def test_a_percentage_in_a_product_name_is_not_an_inline_discount() -> None:

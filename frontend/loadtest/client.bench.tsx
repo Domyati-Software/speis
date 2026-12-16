@@ -183,10 +183,11 @@ test("client", async () => {
     text: `ITEM ${i}`,
     name: `ITEM ${i}`,
     units: 1,
+    offered: { kind: "known" as const, foodId: food.id, variant: "Fresh", units: 1 },
     match: { kind: "known" as const, food, variant: "Fresh" },
     unitPriceCents: 119,
   }));
-  const review = receiptReview({ items, store: "rewe", missing: null }, ctx);
+  const review = receiptReview({ items, store: "rewe", missing: null, captureId: null }, ctx);
   const added = commitReceipt(review, ctx);
   if (added.entries.length !== 20) throw Error("wrong receipt size");
   const entry = added.entries[0];
@@ -251,7 +252,11 @@ test("client", async () => {
   await bench("basket 20", () => unpack(staged, { type: "commit_staged" }, ctx), 100, 10);
   await bench(
     "receipt 20",
-    () => commitReceipt(receiptReview({ items, store: "rewe", missing: null }, ctx), ctx),
+    () =>
+      commitReceipt(
+        receiptReview({ items, store: "rewe", missing: null, captureId: null }, ctx),
+        ctx,
+      ),
     100,
     10,
   );

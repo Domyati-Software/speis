@@ -1,0 +1,57 @@
+{
+ "engine": "gotocr",
+ "mode": "page",
+ "load_seconds": 3.4752253889964777,
+ "rss_after_load_mb": 2687.6640625,
+ "peak_rss_mb": 5237.65234375,
+ "cases": [
+  {
+   "receipt": "aldi-angled",
+   "images": 1,
+   "seconds": 86.16956349300017,
+   "cpu_seconds": 169.28,
+   "error": null,
+   "exact": false,
+   "rows_expected": 6,
+   "rows_read": 6,
+   "rows_matched": 4,
+   "name_similarity": 0.9576719576719577
+  },
+  {
+   "receipt": "edeka-b",
+   "images": 3,
+   "seconds": 145.86900637399958,
+   "cpu_seconds": 286.22,
+   "error": "ClientException: 422: unsupported_receipt",
+   "exact": false,
+   "rows_expected": 8,
+   "rows_read": 0,
+   "rows_matched": 0,
+   "name_similarity": 0.0
+  },
+  {
+   "receipt": "nahkauf-flat",
+   "images": 1,
+   "seconds": 92.82493872600025,
+   "cpu_seconds": 182.14,
+   "error": null,
+   "exact": false,
+   "rows_expected": 4,
+   "rows_read": 4,
+   "rows_matched": 1,
+   "name_similarity": 0.9177083333333333
+  },
+  {
+   "receipt": "rewe-torn-flattened",
+   "images": 1,
+   "seconds": 46.25152827200509,
+   "cpu_seconds": 90.84000000000003,
+   "error": "ClientException: 422: unsupported_receipt",
+   "exact": false,
+   "rows_expected": 1,
+   "rows_read": 0,
+   "rows_matched": 0,
+   "name_similarity": 0.0
+  }
+ ]
+}

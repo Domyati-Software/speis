@@ -8,12 +8,12 @@ from uuid import UUID
 import anyio
 import anyio.to_process
 import msgspec
-from litestar import Controller, delete, get, post
+from litestar import Controller, delete, get, post, put
 from litestar.datastructures import UploadFile
 from litestar.di import NamedDependency
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import ClientException, NotFoundException
-from litestar.params import Body, FromPath
+from litestar.params import Body, FromPath, JSONBody, SkipValidation
 from msgspec import Struct
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
@@ -22,12 +22,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import Membership, ReceiptAlias, WaitingReceipt
+from speis.foods.catalog import built_in_food_id
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
+from speis.foods.till import COUNTER_FOODS
 from speis.households.service import lock_member_household
-from speis.receipts.lines import AmountMissing, ItemsMissing, NotAReceipt, ParsedReceipt
+from speis.receipts import collect
+from speis.receipts.collect import Collector, OcrRead, ReviewIn, ocr_read
+from speis.receipts.lines import (
+    AmountMissing,
+    ItemsMissing,
+    NotAReceipt,
+    ParsedReceipt,
+)
 from speis.receipts.pdf import NotAPdf, pdf_text
-from speis.receipts.photo import NotAnImage, TooLarge, photo_text
+from speis.receipts.photo import OCR_LIMITER, NotAnImage, Photo, TooLarge, photo_text
 from speis.receipts.stores import (
     PHOTO_PARSERS,
     UPLOAD_PARSERS,
@@ -46,11 +55,6 @@ MAX_IMAGES = 8
 # OCR of an upright image takes about 2 s on one core, and one taken sideways or upside down
 # is read up to three times.
 OCR_SECONDS = 90
-# OCR holds hundreds of MB (see photo.py), so one photo is read at a time and the others wait
-# their turn.
-OCR_LIMITER = anyio.CapacityLimiter(1)
-# Each distinct line is one search. A big shop fills well under a hundred.
-MAX_LINES = 200
 
 
 @dataclass
@@ -71,7 +75,7 @@ class NotFood(Struct, tag="not_food"):
 
 class ReceiptItem(Struct):
     """`text` is the key to link, `name` what the receipt printed. A line without a key, such as
-    a category of counter goods, is never linked and always needs a food picked."""
+    a category of counter goods, can have a suggestion but never a saved link."""
 
     text: str | None
     name: str
@@ -87,6 +91,8 @@ class Receipt(Struct):
     items: list[ReceiptItem]
     missing: ItemsMissing | AmountMissing | None
     store: str
+    # The photo's capture when receipt collection kept it: send the review there once added.
+    capture_id: UUID | None = None
 
 
 class ReceiptLink(Struct):
@@ -120,18 +126,23 @@ def _pdf_job(content: bytes, parsers: Parsers) -> StoreReceipt:
     text = pdf_text(content)
     if not text.strip():
         raise ScannedReceipt
-    return parse_text(text, parsers, MAX_LINES)
+    return parse_text(text, parsers)
 
 
 def _photo_job(images: list[bytes]) -> StoreReceipt:
-    return parse_text(photo_text(images), PHOTO_PARSERS, MAX_LINES)
+    return parse_text(photo_text(images), PHOTO_PARSERS)
 
 
-async def in_worker(
-    job: Callable[[], StoreReceipt],
+def _capture_job(images: list[bytes]) -> OcrRead:
+    """Collection needs both bounded OCR text and the store parser's result."""
+    return ocr_read(photo_text(images))
+
+
+async def in_worker[T](
+    job: Callable[[], T],
     seconds: float,
     limiter: anyio.CapacityLimiter | None = None,
-) -> StoreReceipt:
+) -> T:
     """Bound the whole job, including capacity wait, extraction and parsing."""
     try:
         with anyio.fail_after(seconds):
@@ -152,10 +163,24 @@ async def read_receipt(content: bytes, parsers: Parsers) -> StoreReceipt:
     return await in_worker(partial(_pdf_job, content, parsers), READ_SECONDS)
 
 
-async def read_photo(images: list[bytes]) -> StoreReceipt:
+def check_photo(images: list[bytes]) -> list[Photo]:
+    """Refuses too many images, or one that is no image or has more pixels than a phone photo,
+    from their headers alone."""
     if len(images) > MAX_IMAGES:
         raise ClientException("receipt_too_large", status_code=413)
-    return await in_worker(partial(_photo_job, images), OCR_SECONDS, OCR_LIMITER)
+    try:
+        return [Photo.checked(content) for content in images]
+    except NotAnImage as error:
+        raise ClientException("not_an_image", status_code=422) from error
+    except TooLarge as error:
+        raise ClientException("receipt_too_large", status_code=413) from error
+
+
+async def read_ours(images: list[bytes]) -> OcrRead:
+    try:
+        return await in_worker(partial(_capture_job, images), OCR_SECONDS, OCR_LIMITER)
+    except ClientException as error:
+        return OcrRead("", None, error.detail)
 
 
 class ReceiptsController(Controller):
@@ -180,13 +205,43 @@ class ReceiptsController(Controller):
         household_id: FromPath[UUID],
         data: Annotated[PhotoUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
         db_session: NamedDependency[AsyncSession],
+        collector: NamedDependency[SkipValidation[Collector | None]],
     ) -> Receipt:
-        """The items of a photo of a paper receipt, or of the screenshots of one receipt, like a
-        PDF's. Stores nothing and keeps no image. A body over 16 MB answers 413 before it is
-        read, and so do more than 8 images, an image with more pixels than a phone photo, or
-        images that take too long to read."""
-        receipt = await read_photo([await file.read() for file in data.file])
-        return await match_receipt(db_session, household_id, receipt, receipt.store)
+        """Read up to eight photos or screenshots of one receipt (16 MB total).
+        Excess size or pixel count returns 413. Without collection, OCR errors pass through.
+        With collection, wait for all readers and return the first usable read in configured
+        order, or 422 unreadable_photo. Only a queued capture has a capture_id."""
+        deadline = anyio.current_time() + collect.READ_SECONDS
+        images = [await file.read() for file in data.file]
+        checked = check_photo(images)
+        capture_id = None
+        if collector:
+            result = await collector.collect(
+                household_id, checked, lambda: read_ours(images), deadline=deadline
+            )
+            if result.receipt is None:
+                raise ClientException("unreadable_photo", status_code=422)
+            receipt = result.receipt
+            capture_id = result.capture_id
+        else:
+            receipt = await in_worker(partial(_photo_job, images), OCR_SECONDS, OCR_LIMITER)
+        matched = await match_receipt(db_session, household_id, receipt, receipt.store)
+        matched.capture_id = capture_id
+        return matched
+
+    @put("/captures/{capture_id:uuid}/review", status_code=204)
+    async def review(
+        self,
+        household_id: FromPath[UUID],
+        capture_id: FromPath[UUID],
+        data: JSONBody[ReviewIn],
+        collector: NamedDependency[SkipValidation[Collector | None]],
+    ) -> None:
+        """How the member left each line of a collected photo when they added it, kept next to
+        the capture for training. 404 while receipt collection is off."""
+        if not collector:
+            raise NotFoundException()
+        await collector.review(capture_id, household_id, data.lines)
 
     @get("/links")
     async def links(
@@ -264,6 +319,12 @@ class ReceiptsController(Controller):
         )
 
 
+def _counter_match(store: str, name: str) -> Suggested | Unknown:
+    if key := COUNTER_FOODS.get((store, name)):
+        return Suggested([built_in_food_id(key)], product=None)
+    return Unknown(product=None)
+
+
 async def match_receipt(
     db: AsyncSession, household_id: UUID, parsed: ParsedReceipt, store: str
 ) -> Receipt:
@@ -318,7 +379,7 @@ async def match_receipt(
                 text=line.text,
                 name=line.name,
                 units=line.units,
-                match=Unknown(product=None) if line.text is None else matches[line.text],
+                match=_counter_match(store, line.name) if line.text is None else matches[line.text],
                 unit_price_cents=line.unit_price_cents,
             )
             for line in parsed.lines

@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 import msgspec
@@ -11,6 +11,9 @@ from speis.logs import LogFormat
 
 class ConfigError(Exception):
     pass
+
+
+ReceiptReader = Literal["gemini", "haiku", "ocr"]
 
 
 class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
@@ -34,6 +37,23 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     # the private key is the base64 of the key in raw or DER form.
     vapid_public_key: Annotated[str, msgspec.Meta(pattern=r"^[A-Za-z0-9_-]{87}$")] | None = None
     vapid_private_key: Annotated[str, msgspec.Meta(min_length=1)] | None = None
+    # Receipt collection is on when all four are set: every receipt photo and what each reader
+    # made of it go to this R2 bucket. See `receipts/collect.py`.
+    r2_endpoint: Annotated[str, msgspec.Meta(pattern=r"^https://[^/]+$")] | None = None
+    r2_bucket: Annotated[str, msgspec.Meta(min_length=1)] | None = None
+    r2_access_key_id: Annotated[str, msgspec.Meta(min_length=1)] | None = None
+    r2_secret_access_key: Annotated[str, msgspec.Meta(min_length=1)] | None = None
+    # The readers of each collected photo, in the order their reads answer the member, such as
+    # `haiku,gemini,ocr`. Our OCR (`ocr`) always reads, last unless named. A model whose key is
+    # not set is left out.
+    receipt_readers: tuple[ReceiptReader, ...] = msgspec.field(
+        name="RECEIPT_MODELS", default=("ocr",)
+    )
+    # Blank the paper below the total of each collected image, and cut OCR's text there, before
+    # any model reads it or it is stored. A photo without a total found is then not collected.
+    redact_receipts: bool = False
+    gemini_api_key: Annotated[str, msgspec.Meta(min_length=1)] | None = None
+    anthropic_api_key: Annotated[str, msgspec.Meta(min_length=1)] | None = None
 
     def __post_init__(self) -> None:
         if self.dev_login and urlsplit(self.public_url).hostname not in LOCAL_HOSTS:
@@ -42,6 +62,18 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
             raise ValueError("Set EMAIL_INGEST_SECRET and EMAIL_INGEST_MAIL_DOMAIN together")
         if (self.vapid_public_key is None) != (self.vapid_private_key is None):
             raise ValueError("Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY together")
+        bucket = (
+            self.r2_endpoint,
+            self.r2_bucket,
+            self.r2_access_key_id,
+            self.r2_secret_access_key,
+        )
+        if len({value is None for value in bucket}) > 1:
+            raise ValueError(
+                "Set R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY together"
+            )
+        if self.redact_receipts and not self.collect_on:
+            raise ValueError("REDACT_RECEIPTS needs the R2 bucket that collected photos go to")
         key = self.vapid_private_key
         if key is not None and public_key_of(key) != self.vapid_public_key:
             raise ValueError("VAPID_PUBLIC_KEY does not belong to VAPID_PRIVATE_KEY")
@@ -49,6 +81,10 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     @property
     def push_on(self) -> bool:
         return self.vapid_private_key is not None
+
+    @property
+    def collect_on(self) -> bool:
+        return self.r2_endpoint is not None
 
 
 def public_key_of(private_key: str) -> str | None:
@@ -66,6 +102,14 @@ LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1"})
 
 def load_settings(env: Mapping[str, str]) -> Settings:
     try:
-        return msgspec.convert(dict(env), Settings, strict=False)
+        names = env.get("RECEIPT_MODELS", "")
+        readers = dict.fromkeys(names.split(",") if names else [])
+        readers["ocr"] = None
+        settings = msgspec.convert(
+            {**env, "RECEIPT_MODELS": tuple(readers)}, Settings, strict=False
+        )
+        if names and not settings.collect_on:
+            raise ConfigError("RECEIPT_MODELS needs the R2 bucket that their answers go to")
+        return settings
     except msgspec.ValidationError as error:
         raise ConfigError(f"Invalid environment: {error}") from error

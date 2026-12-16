@@ -67,15 +67,14 @@ test("the add screen names the stores whose receipts it reads", async ({ page })
   await openAdd(page);
 
   const stores = page.getByRole("list", { name: "Kassenbons von" });
-  for (const store of ["Kaufland", "REWE", "Nahkauf", "EDEKA", "Wolt Market"]) {
+  for (const store of ["Kaufland", "REWE", "Nahkauf", "EDEKA", "BILLA", "Wolt Market", "Flink"]) {
     await expect(stores.getByRole("img", { name: store })).toBeVisible();
   }
-  await expect(stores.getByText("BILLA")).toBeVisible();
   await expect(page.getByLabel("eBon einlesen (PDF)")).toHaveAccessibleDescription(
-    "Den digitalen eBon als PDF, einen Bon von Aldi, REWE oder BILLA als Foto, den Bon in der EDEKA-App als Screenshots. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
+    "Den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, BILLA oder SPAR als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
   );
   await expect(page.getByRole("button", { name: "Bon-Foto" })).toHaveAccessibleDescription(
-    "Den digitalen eBon als PDF, einen Bon von Aldi, REWE oder BILLA als Foto, den Bon in der EDEKA-App als Screenshots. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
+    "Den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, BILLA oder SPAR als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
   );
 });
 
@@ -110,7 +109,7 @@ test("a receipt from another store names the stores it reads", async ({ page }) 
 
   await expect(
     page.getByText(
-      "Speis findet in diesem PDF keine Artikel, die die Summe ergeben. Jeden eBon liest es von Kaufland, REWE, Nahkauf, EDEKA, Wolt Market und BILLA.",
+      "Speis findet in diesem PDF keine Artikel, die die Summe ergeben. Jeden eBon liest es von Kaufland, REWE, Nahkauf, EDEKA, BILLA, Wolt Market und Flink.",
     ),
   ).toBeVisible();
 });
@@ -122,7 +121,7 @@ test("a PDF without text is named a scan, not another store", async ({ page }) =
 
   await expect(
     page.getByText(
-      "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF, einen Bon von Aldi, REWE oder BILLA als Foto und den Bon in der EDEKA-App als Screenshots.",
+      "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, BILLA oder SPAR als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild.",
     ),
   ).toBeVisible();
 });
@@ -401,7 +400,36 @@ test("a photo of an Aldi receipt opens as a list of its items", async ({ page })
     list.getByRole("button", { name: /^×2 Garnelen · GARNELEN ASC NATUR / }),
   ).toBeVisible();
   await expect(list.getByRole("checkbox", { name: "Lachs · BIO LACHS 200G" })).toBeChecked();
-  await expect(list.getByRole("button", { name: /^HERZHAFTE EDELSAL/ })).toBeVisible();
+  await expect(list.getByRole("checkbox", { name: "Salami · HERZHAFTE EDELSAL" })).toBeChecked();
+});
+
+test("adding a collected photo sends how each line was left to its capture", async ({ page }) => {
+  const captureId = "6f9c2d4e-0b1a-4c3d-9e8f-7a6b5c4d3e2f";
+  await page.route("**/receipts/photo", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), capture_id: captureId } });
+  });
+  await page.route(`**/receipts/captures/${captureId}/review`, (route) =>
+    route.fulfill({ status: 204 }),
+  );
+  await openAdd(page);
+  await uploadPhoto(page, ALDI_PHOTO);
+  const list = page.getByRole("region", { name: "Kassenbon" });
+  await expect(list.getByText("33 Zeilen")).toBeVisible({ timeout: 30_000 });
+
+  await list.getByRole("checkbox", { name: "Garnelen · GARNELEN ASC NATUR" }).uncheck();
+  const review = page.waitForRequest(`**/receipts/captures/${captureId}/review`);
+  await list.getByRole("button", { name: /hinzufügen$/ }).click();
+
+  const { lines } = (await review).postDataJSON() as {
+    lines: { name: string; outcome: string; read_units: number; units: number }[];
+  };
+  expect(lines).toHaveLength(33);
+  expect(lines.find((line) => line.name === "GARNELEN ASC NATUR")).toMatchObject({
+    outcome: "unchecked",
+    read_units: 2,
+  });
+  expect(lines.find((line) => line.name === "BIO LACHS 200G")).toMatchObject({ outcome: "added" });
 });
 
 test("a photo with items it could not read says how many", async ({ page }) => {
@@ -438,7 +466,7 @@ test("a photo of no receipt names the stores it reads from a photo", async ({ pa
 
   await expect(
     page.getByText(
-      "Speis findet auf diesem Foto keine Artikel, die die Summe ergeben. Es liest Fotos und Screenshots von Kassenbons von Aldi, REWE, EDEKA und BILLA, von anderen Läden, wenn jeder Preis scharf ist.",
+      "Speis findet auf diesem Foto keine Artikel, die die Summe ergeben. Es liest Fotos und Screenshots von Kassenbons von Aldi, Lidl, Netto, REWE, Nahkauf, EDEKA, BILLA und SPAR, von anderen Läden, wenn jeder Preis scharf ist.",
     ),
   ).toBeVisible({
     timeout: 30_000,
@@ -485,15 +513,15 @@ test("two brand flavours on one receipt share a single new food", async ({ page 
   await upload(
     page,
     "ebon.pdf",
-    receiptPdf("BIZZL ORANGE        1,29 B", "BIZZL ZITRONE       1,29 B"),
+    receiptPdf("CRAZY WOLF ORANGE   1,29 B", "CRAZY WOLF ZITRONE  1,29 B"),
   );
 
   const list = page.getByRole("region", { name: "Kassenbon" });
-  await list.getByRole("button", { name: /Bizzl · ORANGE.*anlegen/ }).click();
-  await list.getByRole("button", { name: /Bizzl · ZITRONE.*verwenden/ }).click();
+  await list.getByRole("button", { name: /Crazy Wolf · ORANGE.*anlegen/ }).click();
+  await list.getByRole("button", { name: /Crazy Wolf · ZITRONE.*verwenden/ }).click();
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
 
   const scanned = page.getByRole("region", { name: SCANNED });
-  await expect(scanned.getByRole("button", { name: /^Bizzl · ORANGE ~ / })).toBeVisible();
-  await expect(scanned.getByRole("button", { name: /^Bizzl · ZITRONE ~ / })).toBeVisible();
+  await expect(scanned.getByRole("button", { name: /^Crazy Wolf · ORANGE ~ / })).toBeVisible();
+  await expect(scanned.getByRole("button", { name: /^Crazy Wolf · ZITRONE ~ / })).toBeVisible();
 });

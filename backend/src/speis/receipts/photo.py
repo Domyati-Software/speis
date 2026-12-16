@@ -12,11 +12,12 @@ from math import ceil, floor
 from statistics import median
 from typing import Any, NamedTuple
 
+import anyio
 from msgspec import Struct
 from PIL import Image, ImageOps
 
 from speis.receipts.generic import parse_generic
-from speis.receipts.lines import NotAReceipt
+from speis.receipts.lines import NotAReceipt, cents
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 # A 48 MP phone photo is 8000 x 6000. More than that is no photo of a receipt.
@@ -34,6 +35,9 @@ SURE = 0.9
 # A box this close to where one screenshot meets the next was cut by it.
 EDGE = 4
 OCR_THREADS = min(4, os.process_cpu_count() or 1)
+# OCR holds hundreds of MB (see below), so one image is read at a time, by a photo upload or by
+# receipt collection, and the others wait their turn.
+OCR_LIMITER = anyio.CapacityLimiter(1)
 # glibc keeps memory that OCR freed until the worker exits. Other C libraries have no call for it.
 _malloc_trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
 
@@ -46,6 +50,37 @@ class NotAnImage(Exception):
 
 class TooLarge(Exception):
     """The image has more pixels than a phone photo."""
+
+
+class Photo(Struct, frozen=True):
+    content: bytes
+    media_type: str
+    suffix: str
+
+    @classmethod
+    def checked(cls, content: bytes) -> "Photo":
+        with opened(content) as image:
+            # A JPEG with a second picture, such as a phone's HDR gain map, opens as MPO.
+            # To the models and the bucket it is a JPEG.
+            fmt = "JPEG" if image.format == "MPO" else image.format or "bin"
+            mime = Image.MIME.get(fmt, "application/octet-stream")
+            return cls(content, mime, "jpg" if fmt == "JPEG" else fmt.lower())
+
+
+def for_models(photo: Photo) -> Photo:
+    """The photo as the models get it: upright, at most LONG_EDGE on its long side, a JPEG
+    without EXIF. A phone sends it so already, and then it goes as it is. A file the phone could
+    not shrink, such as a 48 MP original, would cost more image tokens than the text needs and
+    can be larger than Anthropic takes (5 MB)."""
+    with opened(photo.content) as image:
+        if photo.media_type == "image/jpeg" and max(image.size) <= LONG_EDGE:
+            return photo
+        image.draft("RGB", (LONG_EDGE, LONG_EDGE))
+        shrunk = ImageOps.exif_transpose(image).convert("RGB")
+    shrunk.thumbnail((LONG_EDGE, LONG_EDGE))
+    out = BytesIO()
+    shrunk.save(out, "JPEG", quality=90)
+    return Photo(out.getvalue(), "image/jpeg", "jpg")
 
 
 class Word(Struct, frozen=True):
@@ -116,14 +151,26 @@ def upright(content: bytes) -> tuple[list[Word], Image.Image]:
     return [box_word(text, box) for text, box in read.boxes], image
 
 
+def opened(content: bytes) -> Image.Image:
+    """The image with only its header read, which is quick, so a file that is no image or has
+    more pixels than a phone photo is refused without waiting for OCR."""
+    try:
+        image = Image.open(BytesIO(content))
+    except Image.DecompressionBombError as error:
+        raise TooLarge from error
+    except (OSError, ValueError) as error:
+        raise NotAnImage from error
+    if image.width * image.height > MAX_PIXELS:
+        raise TooLarge
+    return image
+
+
 def upright_image(content: bytes) -> tuple[Image.Image, Read]:
     """The image turned upright, and what OCR finds on it. An upright image is read once, a
     turned one up to three times. OCR's own classifier stays off: it turns a box that it
     doubts upside down, and `0,99€` reads `366'0`."""
+    image = opened(content)
     try:
-        image = Image.open(BytesIO(content))
-        if image.width * image.height > MAX_PIXELS:
-            raise TooLarge
         image.draft("RGB", (LONG_EDGE, LONG_EDGE))
         image = ImageOps.exif_transpose(image).convert("RGB")
     except Image.DecompressionBombError as error:
@@ -161,7 +208,13 @@ def close_read(image: Image.Image, read: Read) -> Read:
     # Few boxes on a narrow strip: the header is torn or painted off, and so may be rows.
     sparse = len(read.boxes) < 10
     span = max(xs) - min(xs)
-    if stacked:
+    narrow = span <= image.width / 3
+    # A short, narrow receipt is enlarged both ways first: even a read that parses can miss
+    # whole items where the price column ran together.
+    compact = narrow and max(ys) - min(ys) + 2 * height <= DETECT_EDGE / 2
+    if compact:
+        scale_x, scale_y = 2, 2
+    elif stacked:
         try:
             parsed = parse_receipt("\n".join(map(text, lines(words))), PHOTO_PARSERS)
         except NotAReceipt:
@@ -170,13 +223,16 @@ def close_read(image: Image.Image, read: Read) -> Read:
             if parsed.missing is None:
                 return read
         scale_x, scale_y = 1, 2
-    elif span <= image.width / 3 and (sparse or height < SMALL_PRINT):
+    elif narrow and (sparse or height < SMALL_PRINT):
         scale_x, scale_y = 2, 2
     elif sparse and span <= image.width / 2:
         scale_x, scale_y = 1, 1
     else:
         return read
-    margin = max(1, min(ceil(height / 2), 50))
+    # A compact receipt needs a whole line of margin: with half a line, the nahkauf-street photo
+    # loses its rows once its header is painted out. Every other reread keeps half a line, as a
+    # whole one misreads the small print of BILLA and Rossmann receipts.
+    margin = max(1, min(ceil(height if compact else height / 2), 50))
     side_pad = margin if scale_y > 1 else ceil(3 * height)
     left = max(0, floor(min(xs)) - side_pad)
     right = min(image.width, ceil(max(xs)) + side_pad)
@@ -290,13 +346,19 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
             w.y - (left_slope if w.x < middle else right_slope) * (w.x - middle) for w in words
         ]
     elif len(wide) >= 5:
+        turn = _turn([words[i] for i in wide], middle)
         levels = []
         for word, at in zip(words, baseline, strict=True):
             nearby = nsmallest(5, wide, key=lambda i: abs(baseline[i] - at))
             local = _weighted_median(
-                (words[i].slope, 1.0 / max(abs(baseline[i] - at), word.height, 1.0)) for i in nearby
+                (
+                    words[i].slope - turn * (words[i].x - middle),
+                    words[i].width / max(abs(baseline[i] - at), word.height, 1.0),
+                )
+                for i in nearby
             )
-            levels.append(word.y - local * (word.x - middle))
+            dx = word.x - middle
+            levels.append(word.y - local * dx - turn * dx * dx / 2)
 
     found: list[list[Word]] = []
     first_level = 0.0
@@ -308,6 +370,28 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
             found.append([word])
             first_level = level
     return [sorted(line, key=lambda word: word.x) for line in found]
+
+
+def _turn(words: list[Word], middle: float) -> float:
+    """How much the slant grows per pixel to the right, as on a sheet flattened from a
+    perspective its corners did not fully capture. A least-squares fit over wide boxes,
+    weighted by width, that needs three on each side of the middle and counts only when it cuts
+    the spread of their slopes to a third."""
+    if sum(w.x < middle for w in words) < 3 or sum(w.x >= middle for w in words) < 3:
+        return 0.0
+    total = sum(w.width for w in words)
+    mean_x = sum(w.width * (w.x - middle) for w in words) / total
+    mean_slope = sum(w.width * w.slope for w in words) / total
+    spread = sum(w.width * (w.x - middle - mean_x) ** 2 for w in words)
+    turn = sum(w.width * (w.x - middle - mean_x) * (w.slope - mean_slope) for w in words) / spread
+    left = _deviation([w.slope - turn * (w.x - middle) for w in words])
+    return turn if 3 * left <= _deviation([w.slope for w in words]) else 0.0
+
+
+def _deviation(values: list[float]) -> float:
+    """The median distance from the median."""
+    center = median(values)
+    return median(abs(value - center) for value in values)
 
 
 def _weighted_median(values: Iterable[tuple[float, float]]) -> float:
@@ -436,11 +520,64 @@ def page_lines(
             cut_bottom and word.y + word.height / 2 >= height - EDGE
         )
 
-    rows = [line for line in lines(words) if not any(map(cut, line))]
+    rows = reseated([line for line in lines(words) if not any(map(cut, line))])
     transcript = [text(row) for row in rows]
     if image is not None:
         recover_total(image, rows, transcript)
     return transcript
+
+
+_AMOUNT_WORD = re.compile(r"-?\d+,\d\d\s*\*?[A-Z]{0,2}")
+_COUNT_WORD = re.compile(r"\d{1,2}")
+_COUNTED = re.compile(
+    r"(?P<price>\d+,\d\d)\s*€?\s*[xX×]\s+(?P<count>\d+)\s+(?P<amount>\d+,\d\d)\b"  # noqa: RUF001
+)
+
+
+def reseated(rows: list[list[Word]]) -> list[list[Word]]:
+    """The rows with the price column put back where a crease lifted it a whole row. A slipped
+    block starts at a line of only an amount and ends at the first line whose price column has
+    none: every price column of the block, with its counts, goes one line down. Arithmetic
+    must prove it: a count line in the block reads `price x count` and the count times the
+    price only after the move."""
+    split = [_split(row) for row in rows]
+    for top, (name, column) in enumerate(split):
+        if name or not _has_amount(column):
+            continue
+        bottom = next((i for i in range(top + 1, len(rows)) if not _has_amount(split[i][1])), None)
+        if bottom is None or not all(split[i][0] for i in range(top + 1, bottom + 1)):
+            continue
+        moved = [
+            *rows[:top],
+            *(split[i][0] + split[i - 1][1] for i in range(top + 1, bottom)),
+            split[bottom][0] + split[bottom][1] + split[bottom - 1][1],
+            *rows[bottom + 1 :],
+        ]
+        if any(_adds_up(moved[i]) for i in range(top, bottom)) and not any(
+            _adds_up(rows[i]) for i in range(top, bottom + 1)
+        ):
+            return reseated(moved)
+    return rows
+
+
+def _split(row: list[Word]) -> tuple[list[Word], list[Word]]:
+    """The row's name and its price column: the trailing amounts and counts."""
+    n = len(row)
+    while n and (_AMOUNT_WORD.fullmatch(row[n - 1].text) or _COUNT_WORD.fullmatch(row[n - 1].text)):
+        n -= 1
+    return row[:n], row[n:]
+
+
+def _has_amount(column: list[Word]) -> bool:
+    return any(_AMOUNT_WORD.fullmatch(word.text) for word in column)
+
+
+def _adds_up(row: list[Word]) -> bool:
+    """Whether a count line's amount is its count times its price."""
+    found = _COUNTED.search(text(row))
+    return found is not None and int(found["count"]) * cents(found["price"]) == cents(
+        found["amount"]
+    )
 
 
 def stitch(pages: list[list[str]]) -> list[str]:

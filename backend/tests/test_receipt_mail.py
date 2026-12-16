@@ -898,8 +898,8 @@ def test_the_stores_have_the_names_the_frontend_shows() -> None:
     shown = dict(re.findall(r'\{ key: "(\w+)", name: "([^"]+)"', stores))
 
     assert shown
-    assert {key: STORE_NAMES[key] for key in shown} == shown
-    assert set(STORE_NAMES) | {OTHER} == set(PARSERS) | set(PHOTO_PARSERS)
+    assert shown == STORE_NAMES
+    assert set(PARSERS) | set(PHOTO_PARSERS) <= set(STORE_NAMES) | {OTHER}
 
 
 @pytest.mark.parametrize("event", ["leave", "rotate", "remove"])

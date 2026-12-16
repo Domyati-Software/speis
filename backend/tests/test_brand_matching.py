@@ -10,6 +10,7 @@ from litestar.testing import AsyncTestClient
 from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.foods.product_names import (
     ProductMatch,
+    barcode_brand_kind,
     barcode_match,
     is_non_food_product,
     receipt_match,
@@ -82,6 +83,10 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Red Bull Wassermelone", "red_bull"),
         ("Monster Mango", "monster_energy"),
         ("Fanta Exotic", "fanta"),
+        ("Bizzl Orange", "bizzl"),
+        ("Bizzl Zitrone", "bizzl"),
+        ("Bizzl Mineralwasser", "water"),
+        ("Deit Tropische Früchte", "deit"),
         ("Coca-Cola Zero", "coca_cola"),
         ("Pepsi Max", "pepsi"),
         ("Sprite", "sprite"),
@@ -134,7 +139,60 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Cucina Mozzarella Classic", "mozzarella"),
         ("Chef select Feldsalat Mix", "lambs_lettuce"),
         ("Berchtesgadener Land Butter 250g", "butter"),
+        ("Berchtesgadener Land Frucht & Knusper Himbeere", "yogurt"),
+        ("Herta Finesse Putenbrust", "turkey_slices"),
+        ("Herta Finesse Schinken", "ham"),
+        ("Hofglück Bratwurst", "bratwurst"),
+        ("Hofglück Speckstreifen", "bacon"),
+        ("Speckstreifen 125 g", "bacon"),
+        ("Hofglück Lyoner in Streifen", "lyoner"),
+        ("The Wonder Grillspieße", "veggie_skewers"),
+        ("The Wonder Burger", "veggie_burger"),
+        ("Mutti Passierte Tomaten", "passata"),
+        ("Mutti Tomatenmark", "tomato_paste"),
+        ("Maggi Ravioli in Tomatensauce", "canned_ravioli"),
+        ("Knorr Fix Nudel Brokkoli Auflauf", "sauce_mix"),
+        ("Beltane biofix Chicken Kashmir", "sauce_mix"),
+        ("Beltane Fix Chicken Kashmir", "sauce_mix"),
+        ("Seitenbacher Protein Pulver", "protein_powder"),
+        ("G&G Paprika Mix 500 g", "bell_pepper"),
+        ("G&G Thunfischfilets im eigenen Saft", "tuna_can"),
+        ("K-Classic Thunfischfilets in Sonnenblumenöl", "tuna_can"),
+        ("G&G Thunfischfilet frisch", "fish_fillet"),
+        ("K-Classic Thunfischfilet TK", "fish_fillet"),
+        ("Thunfischfilet", "fish_fillet"),
+        ("Galbani Parmesan Ger.", "parmesan"),
+        ("Galbani Grana Padano Ger.", "parmesan"),
+        ("Galbani Grana Padano gerieben", "parmesan"),
+        ("Meggle Kräuterbutter Kräutertube", "butter"),
+        ("Meggle vegane Kräutertube", "veggie_spread"),
+        ("Whiskas Crunch mit Huhn", "cat_treats"),
+        ("Whiskas Trockenfutter Lachs", "cat_dry_food"),
         ("K-CLASSIC Zucker 1kg", "sugar"),
+        ("Clever Urquelle Still 1,5L", "water"),
+        ("Clever Eiscafé Cappuccino", "iced_coffee"),
+        ("Iced coffee 250 ml", "iced_coffee"),
+        ("Starbucks Iced Coffee", "iced_coffee"),
+        ("Starbucks Iced Latte Vanilla", "iced_coffee"),
+        ("Starbucks Pike Place Roast", "coffee"),
+        ("Starbucks Kaffeebohnen", "coffee"),
+        ("Innocent Smoothie Mango", "smoothie"),
+        ("Jausensackerl Klassik", "packed_lunch"),
+        ("Sonnenblumenweckerl mit Beinschinken", "filled_roll"),
+        ("Sonnenbw./Gouda", "filled_roll"),
+        ("Sonnenblumenweckerl", "rolls"),
+        ("BILLA Free Naturjoghurt", "yogurt"),
+        ("Tonis Freilandeier M", "eggs"),
+        ("Full Speed Regular", "energy_drink"),
+        ("Hofstädter Rind-Hüftsteak", "beef"),
+        ("Hofstädter Frankfurter", "sausages"),
+        ("Hofstädter Schinken", "ham"),
+        ("Ja! Natürlich Topfen", "quark"),
+        ("Wunderlinge Erdäpfel", "potatoes"),
+        ("Vegavita Räuchertofu", "tofu"),
+        ("Simply Good Babyspinat", "spinach"),
+        ("Omis Schmankerl Linsensuppe", "soup"),
+        ("Wegenstein Rotwein", "red_wine"),
         # Short German compound head nouns
         ("APFELSAFT", "apple_juice"),
         ("ROGGENMEHL", "flour"),
@@ -143,6 +201,55 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("PFEFFERMINZTEE", "peppermint_tea"),
         ("JA! MARKENBUTTER", "butter"),
         ("JA DOPPELKEKS", "biscuits"),
+        ("Bio Organic Speisezwiebeln", "onions"),
+        ("Bio Organic Knoblauch", "garlic"),
+        # Netto's fruit and vegetables. Mushrooms read as mushrooms under either kind.
+        ("Markttag Mandarinen", "mandarins"),
+        ("Markt Tag Rote Zwiebeln", "onions"),
+        ("Markttag Kulturchampignons", "mushrooms"),
+        ("MAX'S WORLD Kauknochen Rinderhaut", "dog_treats"),
+        ("MAX'S WORLD Kroketten", "dog_dry_food"),
+        ("MILA'S WORLD Häppchen in Sauce", "cat_wet_food"),
+        ("MILA'S WORLD Katzensticks", "cat_treats"),
+        # From the stores' own product listings.
+        ("Wasa Vollkorn", "crispbread"),
+        ("Funny-frisch Chipsfrisch Ungarisch", "crisps"),
+        ("Havana Club Especial", "rum"),
+        ("Tanqueray Dry Gin", "gin"),
+        ("Vita Cola 1,5l", "cola"),
+        # A store's few titles of a brand do not undo its default.
+        ("CORNY Schoko", "cereal_bars"),
+        ("De Beukelaer Prinzenrolle", "biscuits"),
+        ("Delverde Fusilli", "pasta"),
+        ("McCain Pommes Frites", "fries"),
+        # Flink prints full product titles.
+        ("Golden Toast American Sandwich 375g", "toast"),
+        ("Golden Toast Burger Brötchen", "burger_buns"),
+        ("Hohes C Plus Eisen 1l", "multivitamin_juice"),
+        ("Hohes C Multivitamin", "multivitamin_juice"),
+        ("Rewe Beste Wahl Urväter Schnitten 500g", "bread"),
+        # Doughnuts, tartlets and seasoning mixes have foods of their own.
+        ("Mini Donuts", "donuts"),
+        ("Schoko Donuts", "donuts"),
+        # A doughnut's name or shape on another product leaves that product.
+        ("Mini Pizzadonut Flammkuchen", "flammkuchen"),
+        ("Donut chocolat cake", "cake"),
+        ("Donut Ringe", "peanut_puffs"),
+        ("Donuts Erdnuss Original", "peanut_puffs"),
+        # A food named before `Geschmack` that is no flavour food stays the product.
+        ("Gouda Geschmack", "gouda"),
+        ("Heinz Tomato Ketchup Gewürzgurken Geschmack", "ketchup"),
+        ("Croissant", "croissants"),
+        ("Apfel-Streuseltörtchen", "cake"),
+        ("Universal Würzmischung", "seasoning_mix"),
+        ("Asia Würzer", "seasoning_mix"),
+        ("Kräutersalz", "herb_salt"),
+        ("Choclait Chips Original", "chocolate"),
+        ("Nimm2 Lachgummi Joghurt", "gummy_bears"),
+        ("nimm2 Lach Gummi Happies", "gummy_bears"),
+        ("nimm2 Bonbons", "hard_candy"),
+        ("Bautz'ner Gewürzgurken", "pickles"),
+        ("Bautz'ner Senf mittelscharf", "mustard"),
     ],
 )
 def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
@@ -154,9 +261,6 @@ def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
 @pytest.mark.parametrize(
     ("name", "expected_category", "expected_name", "expected_variant"),
     [
-        ("Bizzl Orange", "drinks", "Bizzl", "Orange"),
-        ("Bizzl Zitrone", "drinks", "Bizzl", "Zitrone"),
-        ("Deit Tropische Früchte", "drinks", "Deit", "Tropische Früchte"),
         ("Crazy Wolf", "drinks", "Crazy Wolf", None),
         ("Ricola Kräuter", "sweets", "Ricola", "Kräuter"),
         ("Tic Tac", "sweets", "Tic Tac", None),
@@ -167,6 +271,9 @@ def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
         ("Teekanne Heiße Liebe", "coffee_tea", "Heiße Liebe", None),
         ("Ostmann Sumach", "spices", "Sumach", None),
         ("Capri-Sun Fairy Drink", "drinks", "Fairy Drink", None),
+        ("Innocent Mango", "drinks", "Mango", None),
+        ("FranzLeopold Marille", "alcohol", "Marille", None),
+        ("Larsini Hugo", "alcohol", "Hugo", None),
         ("Pizzagewürz", "spices", "Pizzagewürz", None),
         ("Minze geschnitten", "spices", "Minze geschnitten", None),
     ],
@@ -223,6 +330,11 @@ def test_brand_identity_and_single_category_fallbacks(
         "WC-STEIN",
         "Bekleidung Spaghetti Top Gr. M",
         "Vivess Spaghetti Top",
+        "ZooRoyal Lachs",
+        "Tafelkerzen Orange",
+        "Taschenlampe LED",
+        "TIEFKÜHLTASCHE",
+        "Perm. Tragetasche",
     ],
 )
 def test_non_food_brands_and_housewares_are_never_matched_as_food(name: str) -> None:
@@ -245,6 +357,9 @@ def test_non_food_brands_and_housewares_are_never_matched_as_food(name: str) -> 
         "Coppenrath & Wiese Multipack",
         "Berchtesgadener Land Multipack",
         "K-CLASSIC Multipack",
+        "Jausensackerl Papier",
+        # Lidl's tea label: a flavour is no fruit.
+        "Lord Nelson Pfirsich",
         "1. FC Köln",
     ],
 )
@@ -265,13 +380,107 @@ def test_kaufland_till_prefixes() -> None:
     assert receipt_match("KLC ALU GRILLSCHAL", "other") is None
 
 
+@pytest.mark.parametrize(
+    ("store", "name", "food"),
+    [
+        ("edeka", "HERZ. TRAUBEN 500G", "grapes"),
+        ("edeka", "HOFGL. F. STREIFEN 125G", "bacon"),
+        ("edeka", "HERZ.SER.SCHINK. 80G", "cured_ham"),
+        ("kaufland", "Ma. GATGemüse", "soup"),
+        ("kaufland", "MA.RAVIOLI RIND", "canned_ravioli"),
+        ("kaufland", "KLC THUN. FIL. IN ÖL", "tuna_can"),
+        ("kaufland", "KLC THUN.FIL. TK", "fish_fillet"),
+        ("kaufland", "Protein Scheiben Brot", "bread"),
+        ("nahkauf", "JAI BASMATI REIS", "rice"),
+        ("nahkauf", "THUNFISCHFI.DEL", "tuna_can"),
+        ("rewe", "THUNFISCHFI. ÖL", "tuna_can"),
+        ("rewe", "THUNFISCHFI. SB-OEL", "tuna_can"),
+        ("nahkauf", "THUNFISCHFI.", "tuna_can"),
+        ("rewe", "THUNFISCHFI. TK", "fish_fillet"),
+        ("nahkauf", "THUNFISCHFI. FRISCH", "fish_fillet"),
+        ("other", "THUNFISCHFI.", "fish_fillet"),
+        ("rewe", "W. SÜSS SCHOKO 400G", "muesli"),
+        ("rewe", "W. SUESS BONBONS", "hard_candy"),
+        ("rewe", "Milchreis Naturelle", "rice_pudding"),
+        ("rewe", "Kartoffel Gnocc. 500g", "gnocchi"),
+        ("aldi", "Bio Schweinebratw. 300 g", "bratwurst"),
+        ("lidl", "ALPENVOLL.SALZCASHEW", "chocolate"),
+        ("lidl", "CASHEWKERNE", "cashews"),
+        ("lidl", "WEISSE SCHOKOL COOKIE", "chocolate"),
+        ("lidl", "ITAL.WURSTSP. CACCIA", "salami"),
+        ("lidl", "RITTER HONIG-SALZ-MA", "chocolate"),
+        ("edeka", "RITTER VOLL-NUSS", "chocolate"),
+        ("rewe", "RITTER SP.HALBBITTER", "chocolate"),
+        ("rewe", "RITTER PILS", "beer"),
+        ("lidl", "SÜSSSTOFF LAKTOSEFREI", "sweetener"),
+        ("other", "SUPPENMAULTASCHEN", "maultaschen"),
+        ("spar", "SPAR BIO-KAISERSEMM.", "rolls"),
+        ("spar", "SEMMELBROESEL", "breadcrumbs"),
+        ("spar", "LEBERKAESE", "leberkaese"),
+        ("spar", "LEBERWURST", "liver_sausage"),
+        ("spar", "ENJOY SANDWICH", "sandwich"),
+        ("spar", "SANDWICHBROT", "toast"),
+        ("flink", "Hochland Sandw. Scheiben Gouda 150g", "gouda"),
+        ("other", "K1. SANDW. DINKEL", "toast"),
+        # A Netto receipt, and the neighbours each fix must leave alone.
+        ("netto", "BO-PINKY DONUT 62G", "donuts"),
+        ("netto", "BO-DONUT VM 55G", "donuts"),
+        ("netto", "KINDERBUENO 6+2 172GDY", "chocolate"),
+        ("netto", "YES TOERT. CARAMEL 3X32G", "cake"),
+        ("netto", "MILKA TENDER MILCH 37G", "cake"),
+        ("netto", "CHOCLAITCHIPS SORT. 115G", "chocolate"),
+        ("netto", "OST.TOMATEN-WUERZ.DS 60G", "seasoning_mix"),
+        ("netto", "GOUDA WUERZ.", "gouda"),
+        ("netto", "MAIS DS 300G", "corn_can"),
+        ("netto", "NIMM2 LG SORT. AB 225G D", "gummy_bears"),
+        ("netto", "KATJES WUNDERLAND 200G", "gummy_bears"),
+        ("netto", "BAUTZ.SPREET.GURKEN 360G", "pickles"),
+        ("netto", "SALATGURKE", "cucumber"),
+    ],
+)
+def test_till_terms_preserve_the_product(store: str, name: str, food: str) -> None:
+    assert receipt_match(name, store) == ProductMatch(built_in_food_id(food))
+
+
+def test_store_specific_abbreviations_do_not_apply_elsewhere() -> None:
+    assert receipt_match("F. STREIFEN", "edeka") != ProductMatch(built_in_food_id("bacon"))
+    assert receipt_match("TOPA 4LG", "aldi") is None
+    assert receipt_match("TOPA 4LG", "other") is not None
+    assert receipt_match("TALA DAY LIGHT F30", "kaufland") is None
+    assert receipt_match("TALA DAY LIGHT F30", "other") is not None
+    assert receipt_match("W.SÜSS SCHOKO", "other") != ProductMatch(built_in_food_id("muesli"))
+
+
+@pytest.mark.parametrize(
+    ("brand", "product", "food"),
+    [
+        ("BILLA Bio", "Äpfel", "apples"),
+        ("BILLA immer gut", "Zucker", "sugar"),
+        ("BILLA Genusswelt", "Schokolade", "chocolate"),
+        ("clever", "Vollmilch", "milk"),
+        ("Da komm ich her!", "Karotten", "carrots"),
+    ],
+)
+def test_billa_store_labels_use_the_product_name(brand: str, product: str, food: str) -> None:
+    title = f"{brand} {product}"
+    assert barcode_brand_kind(title, product, brand) == "store_brand"
+    assert barcode_match(title, product, brand) == ProductMatch(built_in_food_id(food))
+    assert receipt_match(title) == ProductMatch(built_in_food_id(food))
+
+
 def test_billa_price_markers_leave_the_brand_visible() -> None:
     assert receipt_match("IC CV URQUELLE STILL 1,5L", "billa") == ProductMatch(
         built_in_food_id("water")
     )
-    smoothie = receipt_match("IC INNOCENT SMOOTHIE", "billa")
-    assert smoothie is not None
-    assert (smoothie.suggested_category, smoothie.suggested_name) == ("drinks", "SMOOTHIE")
+    assert receipt_match("IC INNOCENT SMOOTHIE", "billa") == ProductMatch(
+        built_in_food_id("smoothie")
+    )
+    assert receipt_match("IC CV EISCAFÉ CAPPUC.", "billa") == ProductMatch(
+        built_in_food_id("iced_coffee")
+    )
+    assert receipt_match("IC CV URQUELLE STILL 1,5L", "other") != ProductMatch(
+        built_in_food_id("water")
+    )
 
 
 async def test_typed_search_understands_branded_product_titles(make_user: MakeUser) -> None:
@@ -283,9 +492,30 @@ async def test_typed_search_understands_branded_product_titles(make_user: MakeUs
         ("Barilla Pasta Nudeln Girandole No 34", "pasta"),
         ("Pringles Paprika", "crisps"),
         ("Coca-Cola Zero", "coca_cola"),
+        ("Clever Urquelle Still 1,5L", "water"),
+        ("Hofstädter Rind-Hüftsteak", "beef"),
     ]:
         response = await client.get(
             f"/api/households/{household_id}/foods/search", params={"q": query}
         )
         assert response.status_code == 200
         assert response.json()[0]["key"] == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "flavour"),
+    [
+        ("Tasty Donut Flavour Kaugummi", "donuts"),
+        ("Gelato Crunchy Donut", "donuts"),
+        ("Kessel Chips Sweet-Chili-Geschmack", "chili"),
+        ("Getränkesirup Orangen-Geschmack", "oranges"),
+    ],
+)
+def test_a_flavour_is_not_the_product(name: str, flavour: str) -> None:
+    match = receipt_match(name)
+    assert match is None or match.preferred != built_in_food_id(flavour)
+
+
+def test_an_ice_cream_with_doughnut_pieces_scans_as_ice_cream() -> None:
+    match = barcode_match("Gelato Crunchy Donut", "Gelato Crunchy Donut", "Bruno Gelato")
+    assert match == ProductMatch(built_in_food_id("ice_cream"))

@@ -316,9 +316,6 @@ async def _read_attachments(pdfs: list[bytes]) -> tuple[list[StoreReceipt], list
         except ClientException as error:
             refused.append(str(error.detail))
             continue
-        if not receipt.lines:
-            refused.append(f"no_items ({receipt.store})")
-            continue
         receipts.append(receipt)
     return receipts, refused
 

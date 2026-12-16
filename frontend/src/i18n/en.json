@@ -402,7 +402,8 @@
         "rewe": "Turn on the eBon in the REWE app. REWE then mails each receipt to you, and you forward that mail here.",
         "nahkauf": "Nahkauf mails its eBon through the REWE app. Turn on the eBon there, and forward the mail here.",
         "edeka": "Turn on the digital receipt by mail in the EDEKA app, and forward the mail with the eBon here.",
-        "wolt": "Wolt mails a receipt PDF after each Wolt Market order. Forward that mail here. Restaurant orders are skipped."
+        "wolt": "Wolt mails a receipt PDF after each Wolt Market order. Forward that mail here. Restaurant orders are skipped.",
+        "flink": "Flink mails an invoice PDF after each order. Forward that mail here."
       },
       "mailboxes": {
         "title": "Your other mailboxes",
@@ -471,7 +472,7 @@
       "mailTitle": "Get eBons by mail",
       "mailSetUp": "Set up",
       "stores": "Receipts from",
-      "hint": "The digital eBon as a PDF, an Aldi, REWE, or BILLA receipt as a photo, the receipt in the EDEKA app as screenshots. Other stores' receipts work when Speis can read every price.",
+      "hint": "The digital eBon as a PDF, an Aldi, Lidl, Netto, REWE, Nahkauf, BILLA, or SPAR receipt as a photo, the receipt in the EDEKA app as screenshots, and the receipt from the Lidl Plus app as an image. Other stores' receipts work when Speis can read every price.",
       "reading": "Reading the receipt…",
       "readingPhotos_one": "Reading the photo… This takes a few seconds.",
       "readingPhotos_other": "Reading {{count}} images… This takes a few seconds each.",
@@ -498,7 +499,8 @@
       "errors": {
         "unsupported_receipt": "Speis found no items in this PDF that add up to its total. It reads every eBon from {{stores}}.",
         "unsupported_photo": "Speis found no items in this photo that add up to its total. It reads photos and screenshots of receipts from {{stores}}, and of other stores when every price is sharp.",
-        "scanned_receipt": "That looks like a scan. Speis reads the digital eBon as a PDF, an Aldi, REWE, or BILLA receipt as a photo, and the receipt in the EDEKA app as screenshots.",
+        "unreadable_photo": "Speis could not read this photo. Please take a clearer one: the whole receipt, flat and in good light.",
+        "scanned_receipt": "That looks like a scan. Speis reads the digital eBon as a PDF, an Aldi, Lidl, Netto, REWE, Nahkauf, BILLA, or SPAR receipt as a photo, the receipt in the EDEKA app as screenshots, and the receipt from the Lidl Plus app as an image.",
         "not_a_pdf": "That is not a PDF.",
         "not_an_image": "That is not a photo.",
         "receipt_too_large": "That file is too big for a receipt.",
@@ -875,7 +877,7 @@
         "worksWith": "Works with",
         "photo": {
           "title": "One photo.\nWhole shop inside.",
-          "body": "Other pantry apps make you type or scan 20 items one by one, so everyone quits after a week.\nSnap your paper receipt and Speis stocks your whole haul with expiry dates already guessed.",
+          "body": "Snap a photo of your Aldi, Lidl, Netto, REWE, or Nahkauf receipt. In Austria, you can also use a BILLA or SPAR receipt.\nSpeis identifies your groceries and estimates how long each item will keep.",
           "previewLabel": "Example of a paper receipt turning into stocked items with estimated dates",
           "receiptHeader": "Supermarket receipt",
           "receiptTotal": "TOTAL EUR",
@@ -897,7 +899,7 @@
           "b1Title": "Drop in an eBon PDF",
           "b1Body": "Save the eBon from your REWE, Kaufland, or EDEKA app and import the whole shop at once.",
           "b2Title": "Auto-forward by email",
-          "b2Body": "Set it up once under Household. Every future eBon from REWE, EDEKA, or Wolt lands in Speis automatically.",
+          "b2Body": "Set it up once under Household. Every future eBon from REWE, EDEKA, Wolt, or Flink lands in Speis automatically.",
           "tip": "Speis only accepts mail from your own addresses. Nobody else can touch your list."
         },
         "scan": {
@@ -1235,7 +1237,7 @@
     },
     "ereceipts": {
       "ocrTitle": "Photograph a receipt",
-      "ocrBody": "Take a photo or upload a screenshot. You can also scan individual barcodes as you unpack.",
+      "ocrBody": "Photograph your receipt from Aldi, Lidl, Netto, REWE, or Nahkauf, or in Austria from BILLA or SPAR. You can also upload screenshots from the EDEKA app or the receipt from the Lidl Plus app, or scan barcodes as you unpack.",
       "pdfTitle": "Upload a PDF receipt",
       "pdfBody": "Save the digital receipt from your supermarket app and open the PDF in Speis.",
       "mailTitle": "Forward by email",

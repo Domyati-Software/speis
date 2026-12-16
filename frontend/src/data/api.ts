@@ -158,6 +158,14 @@ export function createApiData(
         }),
       );
     },
+    reviewCapture: async (id, captureId, lines) => {
+      await ok(
+        api.PUT("/api/households/{household_id}/receipts/captures/{capture_id}/review", {
+          params: { path: { household_id: id, capture_id: captureId } },
+          body: { lines },
+        }),
+      );
+    },
     send: (id, commands: Command[]) =>
       ok(api.POST("/api/households/{household_id}/commands", { ...household(id), body: commands })),
     startTrip: async (id) => {

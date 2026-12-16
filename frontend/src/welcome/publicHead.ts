@@ -10,6 +10,7 @@ export function publicHead(path: PublicPath, lang: Language) {
   const url = __SITE_URL__ + localizedPath(path, lang);
   return {
     meta: [
+      { name: "viewport", content: "width=device-width, initial-scale=1.0, viewport-fit=cover" },
       { title },
       { name: "description", content: description },
       { property: "og:type", content: "website" },

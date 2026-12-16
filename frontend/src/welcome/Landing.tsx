@@ -1,5 +1,11 @@
 import { useTranslation } from "react-i18next";
-import { EMAIL_STORES, PHOTO_STORES, RECEIPT_STORES, ReceiptStores } from "../add/ReceiptStores";
+import {
+  EMAIL_STORES,
+  PHOTO_STORES,
+  RECEIPT_STORES,
+  ReceiptStores,
+  STORES,
+} from "../add/ReceiptStores";
 import { Icon } from "../ui/Icon";
 import { shortNames } from "../ui/model";
 import { Tile } from "../ui/parts";
@@ -216,9 +222,7 @@ export function Landing() {
             <Icon name="receipt" size={22} />
             {t("landing.hero.stores")}
           </span>
-          <ReceiptStores
-            stores={[...RECEIPT_STORES, ...PHOTO_STORES.filter((store) => store.key === "aldi")]}
-          />
+          <ReceiptStores stores={STORES} label={t("landing.hero.stores")} />
         </div>
         <section id="problem" className="site-width how-it-works">
           <h2>{t("landing.problem.title")}</h2>

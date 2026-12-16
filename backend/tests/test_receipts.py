@@ -9,7 +9,13 @@ import pytest
 from speis.foods.catalog import built_in_food_id
 from speis.receipts import pdf, routes
 from speis.receipts.kaufland import parse_kaufland
-from speis.receipts.lines import NotAReceipt, ParsedReceipt, ReceiptLine, receipt_text
+from speis.receipts.lines import (
+    MAX_SEARCH_KEYS,
+    NotAReceipt,
+    ParsedReceipt,
+    ReceiptLine,
+    receipt_text,
+)
 from speis.receipts.rewe import parse_rewe, parse_rewe_photo
 from speis.receipts.routes import MAX_BYTES
 from speis.receipts.stores import PARSERS, UPLOAD_PARSERS, parse_receipt
@@ -482,15 +488,15 @@ async def test_a_receipt_with_more_lines_than_a_shop_prints_is_too_large(
 ) -> None:
     search = AsyncMock(return_value=[])
     monkeypatch.setattr(routes, "search_foods", search)
-    items = [f"A{n:04d}  1,00 B" for n in range(routes.MAX_LINES + 1)]
+    items = [f"A{n:04d}  1,00 B" for n in range(MAX_SEARCH_KEYS + 1)]
 
     response = await anna.read_receipt(receipt_pdf(*items))
-    fits = await anna.read_receipt(receipt_pdf(*items[: routes.MAX_LINES]))
+    fits = await anna.read_receipt(receipt_pdf(*items[:MAX_SEARCH_KEYS]))
 
     assert response.status_code == 413
     assert response.json()["detail"] == "receipt_too_large"
     assert fits.status_code == 200
-    assert search.await_count == routes.MAX_LINES
+    assert search.await_count == MAX_SEARCH_KEYS
 
 
 async def test_an_upload_over_the_limit_is_refused_as_too_large(anna: Home) -> None:
@@ -544,7 +550,7 @@ def test_extraction_limits_apply_before_receipt_parsers(text: str) -> None:
     from speis.receipts.stores import ReceiptTooLarge, parse_text
 
     with pytest.raises(ReceiptTooLarge):
-        parse_text(text, PARSERS, routes.MAX_LINES)
+        parse_text(text, PARSERS)
 
 
 def test_blank_photo_is_unsupported_even_with_one_parser(monkeypatch: pytest.MonkeyPatch) -> None:

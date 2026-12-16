@@ -1,0 +1,132 @@
+"""Expand till labels without changing the printed keys used for household links."""
+
+import re
+
+from speis.foods.product_text import clean_words, fold
+
+_BILLA_BRANDS = {"CV": "CLEVER", "DKIH": "DA KOMM ICH HER!"}
+
+
+def billa_product_name(name: str) -> str:
+    """Drop the Immer Clever Preis flag and expand the brand printed after it."""
+    name = re.sub(r"^IC\s+", "", name, flags=re.IGNORECASE)
+    code, _, product = name.partition(" ")
+    if product and (brand := _BILLA_BRANDS.get(code.upper())):
+        return f"{brand} {product}"
+    return name
+
+
+# Only suggest broad food types for unlinked department totals.
+COUNTER_FOODS = {
+    ("edeka", "BELEG FRISCHFLEISCH + GEFLÜGEL"): "fresh_meat",
+    ("edeka", "BELEG WURST/SCHINKEN"): "deli_meat",
+}
+
+# A store whose till prints another store's labels: Nahkauf is a REWE franchise and sells REWE's
+# goods under REWE's till names.
+_TILLS = {"nahkauf": "rewe"}
+
+
+def till_of(store: str) -> str:
+    """The store whose till labels `store` prints: `rewe` for Nahkauf, else the store itself."""
+    return _TILLS.get(store, store)
+
+
+# These names identify a product only at the given store, with no other qualifiers.
+_STORE_PRODUCTS = {
+    "kaufland": {("protein", "scheiben"): "Protein Käsescheiben"},
+    "edeka": {("g", "g", "thunfischfilet"): "Thunfischdose"},
+    "rewe": {("naturelle",): "Mineralwasser", ("thunfischfi",): "Thunfischdose"},
+}
+
+_STORE_EXPANSIONS = {
+    "aldi": {r"^topa\b": "Toilettenpapier"},
+    "kaufland": {
+        r"^ma[. ]*gat(?=\w)": "MA.GAT ",
+        r"^ma[. ]+(?=penne|ravioli|fix|helle)": "Maggi ",
+        r"^tala day light\b": "Taschenlampe",
+    },
+    "rewe": {r"^w[. ]+s(?:ue|ü)(?:ss|ß)(?=[. ]+schoko)": "Vitalis"},
+}
+
+# Expand till terms for matching only. The printed name and household key stay intact.
+_TILL_WORDS = {
+    "alpenvoll": "Alpenvollmilchschokolade",
+    "bratw": "Bratwurst",
+    "broet": "Brötchen",
+    "bruzz1kracher": "Bruzzlkracher",
+    "caccia": "Cacciatore",
+    "edelsal": "Edelsalami",
+    "flammkuchenb": "Flammkuchenboden",
+    "gnocc": "Gnocchi",
+    "granapad": "Grana Padano",
+    "gutsleberw": "Gutsleberwurst",
+    "hackfl": "Hackfleisch",
+    "jogh": "Joghurt",
+    "kinderbueno": "Kinder Bueno",
+    "kaisersemm": "Kaisersemmel",
+    "kaiserg": "Kaisergemüse",
+    "leberw": "Leberwurst",
+    "markenbut": "Butter",
+    "miniromato": "Miniromatomaten",
+    "mortad": "Mortadella",
+    "porr": "Porridge",
+    "raeucher1": "Räucherlachs",
+    "raeucherl": "Räucherlachs",
+    "sandw": "Sandwichbrot",
+    "schokol": "Schokolade",
+    "schweinebratw": "Schweinebratwurst",
+    "stufu": "Studentenfutter",
+    "toert": "Törtchen",
+    "traub": "Trauben",
+    "wurstsp": "Wurstspezialität",
+}
+
+_TUNA_FILLET = r"(?:thun[. ]+fil|thunfischfi)"
+_TILL_PHRASES = {
+    r"fol[. ]+ep1": "Fol Epi",
+    r"galbani[. ]+ger": "Galbani Reibekäse",
+    r"maxi[. ]+mix[. ]+kalender": "Kinder Maxi Mix",
+    r"prot[. ]+pulver": "Proteinpulver",
+    # Tills shorten Ritter Sport to `RITTER`. Ritter Pils is a beer.
+    r"^ritter(?:[ .]+sp\b)?(?![ .-]*(?:sport|pils|bier))": "Ritter Sport",
+    r"schmelzk[. ]+scheib": "Schmelzkäsescheiben",
+    # `Sandw. Scheiben Gouda` is cheese sliced for sandwiches, not sandwich bread.
+    r"sandw[. ]+scheiben": "Scheiben",
+    r"ser[. ]+schink": "Serrano Schinken",
+    r"spian[. ]+picc": "Spianata Piccante",
+    # The head of a compound such as `TOMATEN-WUERZ.`, Ostmann's Tomaten-Würzer: a seasoning.
+    r"(?<=-)wuerz": "Würzer",
+    # Oil or brine indicates a can. OCR can read the O of OEL as D.
+    rf"{_TUNA_FILLET}(?=[. ]+(?:saft|(?:sb-|in )?(?:öl|[od]el))\b)": "Thunfisch",
+    _TUNA_FILLET: "Thunfischfilet",
+}
+
+
+def expand_till_name(name: str, store: str) -> str:
+    """Apply store-specific readings before the common grocery abbreviations."""
+    if store == "billa":
+        name = billa_product_name(name)
+    products = _STORE_PRODUCTS.get(store)
+    if products and (product := products.get(clean_words(name))):
+        return product
+    for pattern, expansion in _STORE_EXPANSIONS.get(store, {}).items():
+        name = re.sub(pattern, expansion, name, flags=re.IGNORECASE)
+    for pattern, expansion in _TILL_PHRASES.items():
+        name = re.sub(rf"\b{pattern}\b", expansion, name, flags=re.IGNORECASE)
+    return re.sub(r"\w+", lambda m: _TILL_WORDS.get(fold(m[0]), m[0]), name)
+
+
+_GENERIC_PREFIX = re.compile(r"^(?:JA!?|WS|F&G)[ .-]+", re.IGNORECASE)
+_STORE_PREFIXES = {
+    "kaufland": re.compile(r"^(?:KLC|KBIO|KFAV|KGOLD|KPUR)[ .-]+", re.IGNORECASE),
+    "edeka": re.compile(r"^HERZ[. ]+", re.IGNORECASE),
+}
+
+
+def without_till_prefix(name: str, store: str) -> str | None:
+    """Try the product alone before allowing the prefix to influence the match."""
+    specific = _STORE_PREFIXES.get(store)
+    if prefix := (specific and specific.match(name)) or _GENERIC_PREFIX.match(name):
+        return name[prefix.end() :]
+    return None

@@ -260,6 +260,41 @@ describe("findReceipt", () => {
     expectCornersNear(quadOf(found), ANGLED, 12);
   });
 
+  it("keeps the corners of a sheet seen steeply from its near end", () => {
+    // Its outline covers about 72% of its enclosing rectangle, just above a shadow's wedge.
+    const steep: Quad = [
+      { x: 85, y: 40 },
+      { x: 160, y: 40 },
+      { x: 205, y: 320 },
+      { x: 35, y: 320 },
+    ];
+    const found = findReceipt(photo({ sheet: steep, paper: WHITE, table: DARK_TABLE }));
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), steep, 12);
+  });
+
+  it("keeps the first letters of rows under a diagonal shadow", () => {
+    const sheet: Quad = [
+      { x: 80, y: 40 },
+      { x: 160, y: 40 },
+      { x: 160, y: 310 },
+      { x: 80, y: 310 },
+    ];
+    const image = photo({ sheet, paper: WHITE, table: DARK_TABLE });
+    for (let y = 40; y < 310; y++) {
+      for (let x = 80; x < 160; x++) {
+        if (y < 110 + 2 * (x - 80)) continue;
+        const i = (y * image.width + x) * 4;
+        for (let c = 0; c < 3; c++) image.data[i + c] = (image.data[i + c] as number) * 0.35;
+      }
+    }
+
+    const found = quadOf(findReceipt(image));
+    expect(inQuad(found, { x: 90, y: 180 })).toBe(true);
+    expect(inQuad(found, { x: 150, y: 180 })).toBe(true);
+  });
+
   it("finds the whole sheet when its lower part lies in shade", () => {
     const image = photo({ sheet: ANGLED, paper: WHITE, table: DARK_TABLE });
     // The shade deepens towards the bottom of the frame, to 0.6 of the light.

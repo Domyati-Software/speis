@@ -1,5 +1,5 @@
 # Curated brand overrides, product-line families, and receipt till abbreviations.
-# Bulk German retail brand classifications (non_food, single_food, store_brand, multi_food,
+# Bulk retail brand classifications (non_food, single_food, store_brand, multi_food,
 # single_category, brand_as_food) live in retail_brands.tsv, derived from retail_barcodes + store
 # snapshots via `uv run python scripts/build_retail_brands.py`.
 #
@@ -32,6 +32,7 @@ Kinder:
       - Country
       - Pingui
       - Maxi King
+      - Maxi Mix
       - Milch-Schnitte
       - Milchschnitte
       - Happy Hippo
@@ -50,6 +51,18 @@ Haribo:
 
 Katjes:
   default: gummy_bears
+
+# Nimm2 sells hard candy and, as Lachgummi (`LG` on a till), fruit gum.
+Nimm2:
+  aliases: [nimm 2]
+  default: hard_candy
+  products:
+    gummy_bears: [Lachgummi, Lach Gummi, LG]
+
+# Nestlé's crisp cereal chips coated in chocolate, which tills print as one word.
+Choclait Chips:
+  aliases: [Choclait, Choclaitchips]
+  default: chocolate
 
 Ritter Sport:
   default: chocolate
@@ -73,7 +86,8 @@ Gerolsteiner:
 Selters:
   default: water
 
-Urquelle Still:
+Urquelle:
+  aliases: [Clever Urquelle]
   default: water
 
 Volvic:
@@ -98,7 +112,7 @@ Hohes C:
   products:
     orange_juice: [Orange, O-Saft]
     apple_juice: [Apfel]
-    multivitamin_juice: [Multi, Multivitamin]
+    multivitamin_juice: [Multi, Multivitamin, Plus Eisen]
     apple_spritzer: [Schorle, Apfelschorle]
     grape_juice: [Traube]
     cherry_juice: [Kirsche]
@@ -185,12 +199,12 @@ Club-Mate:
   default: club_mate
 
 Bizzl:
-  category: drinks
-  brand_as_food: true
+  default: bizzl
+  products:
+    water: [Mineralwasser, Wasser]
 
 Deit:
-  category: drinks
-  brand_as_food: true
+  default: deit
 
 Crazy Wolf:
   category: drinks
@@ -320,13 +334,34 @@ Delverde:
 Mutti:
   default: canned_tomatoes
   products:
-    passata: [Passata]
+    passata: [Passata, Pass. Tomaten, Passierte Tomaten]
     tomato_paste: [Tomatenmark, Doppio, Triplo]
     pasta_sauce: [Sugo, Sauce, Pesto]
 
 YouCook:
   aliases: [Youc.]
   default: ready_meal
+
+Prepmymeal:
+  aliases: [Prep.]
+  products:
+    butter_chicken: [Butter Chicken, Butter Chick.]
+    ready_meal: [Protein Pasta, Prot. Pasta]
+
+Teichners:
+  products:
+    frozen_pizza: [Pepper, Pepperoni]
+
+Jausensackerl:
+  allow_fallback: false
+  products:
+    packed_lunch: [Xtra, Klassik, Vital, Feinschmecker]
+
+Sonnenblumenweckerl:
+  aliases: [Sonnenbw.]
+  default: rolls
+  products:
+    filled_roll: [Beinschi, Beinschinken, Schinken, Salami, Gouda]
 
 Maggi Guten Appetit:
   aliases: [MA.GAT]
@@ -340,13 +375,38 @@ Maggi Asia Cup:
   aliases: [MA.ASIA CUP]
   default: ready_meal
 
-Herta Finesse:
-  category: cold_cuts
+Maggi:
   products:
-    chicken_slices: [Hähnchen, Geflügel]
-    turkey_slices: [Pute]
+    ready_meal: [Penne Tomate Mozzarella, PenneTomMozza]
+    canned_ravioli: [Ravioli]
+    sauce_mix: [Helle Soße, Fix Spag., Fix Spaghetti]
+
+Knorr Fix:
+  aliases: [Kn. Fix]
+  products:
+    sauce_mix: [Nudel Brokkoli, Nud. Bro., Nudelauflauf]
+
+Beltane biofix:
+  aliases: [Beltane bio fix, Beltane Fix]
+  default: sauce_mix
+
+Herta Finesse:
+  default: deli_meat
+  products:
+    chicken_slices: [Hähnchen, Hähnchenbrust, Geflügel]
+    turkey_slices: [Pute, Putenbrust]
     ham: [Schinken]
     salami: [Salami]
+
+Hofglück:
+  aliases: [Hofgl., Hofgluec]
+  products:
+    bratwurst: [Bratwurst, Grillbratwurst]
+    bacon: [F. Streifen, Speckstreifen, Speck in Streifen]
+
+Aoste Stickado:
+  aliases: [Stickado]
+  default: salami
 
 Wagner Piccolinis:
   aliases: [Original Wagner Piccolinis]
@@ -355,6 +415,19 @@ Wagner Piccolinis:
 Ostmann:
   aliases: [Ostm.]
   category: spices
+
+# A spice house: its `SUPPENG` is the seasoning, never the fresh soup greens.
+Fuchs:
+  category: spices
+  products:
+    seasoning_mix: [Suppeng, Suppengew, Suppengewürz]
+
+# Mustard, and the gherkins tills print as `BAUTZ. ... GURKEN`.
+Bautz'ner:
+  aliases: [Bautz., Bautzner]
+  default: mustard
+  products:
+    pickles: [Gurken, Gewürzgurken, Gurkensticks]
 
 Ankerkraut:
   category: spices
@@ -410,7 +483,7 @@ Dr. Oetker Ristorante:
   default: frozen_pizza
 
 Dr. Oetker Vitalis:
-  aliases: [Oetk. Vit., Oetk. V. W.]
+  aliases: [Oetk. Vit., Oetk. V. W., Vitalis]
   default: muesli
 
 Coppenrath & Wiese:
@@ -432,6 +505,10 @@ Harry:
     toast: ["Sammy's Super-Sandwich", Sandwich, Toast]
     bread: [Brot, Vital, Kruste, Vollkorn]
 
+Golden Toast:
+  products:
+    toast: [American Sandwich, Sandwich, Toast]
+
 Langnese:
   products:
     honey: [Flotte Biene, Flotte Biene Honig, Honig, Blütenhonig, Waldhonig]
@@ -450,10 +527,16 @@ Jacobs:
   default: coffee
 
 Dallmayr:
+  aliases: [Dallm.]
   default: coffee
 
 Tchibo:
   default: coffee
+
+Starbucks:
+  default: coffee
+  products:
+    iced_coffee: [Iced Coffee, Iced Latte, Eiskaffee, Eiscafé]
 
 Teekanne:
   category: coffee_tea
@@ -532,6 +615,12 @@ The Vegetarian Butcher:
     veggie_mince: [Hack, Mince]
     veggie_slices: [Aufschnitt]
 
+The Wonder:
+  aliases: [Wonder, My Vay The Wonder]
+  products:
+    veggie_skewers: [Grillspieße, Flammspieße, Spieße, SpieBe]
+    veggie_burger: [Burger]
+
 Ovomaltine:
   allow_fallback: false
   products:
@@ -560,12 +649,44 @@ Weihenstephan:
     butter: [Streichzart, Butter]
     cream: [Kochcreme, Sahne, Schlagrahm]
 
+Frucht & Knusper:
+  aliases: [Frucht u. Knusper, B.L. Frucht & Knusper, Berchtesgadener Land Frucht & Knusper]
+  default: yogurt
+
+Landliebe:
+  aliases: [Landl.]
+  products:
+    butter: [Die Streichzarte, Mischstreichfett, Mischstrei.]
+
+Gallus Grand Cru:
+  default: semi_hard_cheese
+
+Thunfischfilets:
+  aliases:
+    - Thunfischfilet
+    - Gut & Günstig Thunfischfilets
+    - Gut & Günstig Thunfischfilet
+    - G&G Thunfischfilet
+    - G&G Thunfischfilets
+    - K-Classic Thunfischfilet
+    - K-Classic Thunfischfilets
+  default: fish_fillet
+  products:
+    tuna_can: [Dose, Aufguss, Saft, in Öl, in Sonnenblumenöl, in Olivenöl]
+
+Galbani:
+  products:
+    mozzarella: [Mozzarella, Fior di Latte]
+    parmesan: [Parmesan, Grana Padano, Parmigiano]
+
 Meggle:
   aliases: [Meg.]
   products:
     butter: [Streichzart, Kräuterbutter, Alpenbutter, Butter]
     baguette: [Baguette, Laugenbaguette]
     bread: [Ciabatta]
+    cheese_sliced: [Landkäse]
+    veggie_spread: [Vegane Kräutertube, Vegan Kräutertube, Veg KräuTub]
 
 Kerrygold:
   aliases: [Kerryg.]
@@ -607,3 +728,113 @@ Thomy:
     mayonnaise: [Mayonnaise, Mayo]
     remoulade: [Remoulade]
     mustard: [Senf]
+
+Max's World:
+  category: petfood
+  products:
+    dog_treats: [Snack, Snacks, Hundesnack, Kauknochen, Kauwürstchen, Dentalstöckchen, Filets, Filet, Streifen]
+    dog_wet_food: [Pastete, Festtagspastete]
+    dog_dry_food: [Kroketten]
+
+Mila's World:
+  category: petfood
+  products:
+    cat_treats: [Snack, Katzensticks, Sticks]
+    cat_wet_food: [Pastete, Festtagspastete, Mousse, Häppchen]
+    cat_dry_food: [Kroketten, Knusperkroketten]
+
+Whiskas:
+  category: petfood
+  products:
+    cat_treats: [Crunch, Knuspertaschen, Katzensnacks]
+    cat_wet_food: [Nassfutter, in Sauce, in Gelee]
+    cat_dry_food: [Trockenfutter]
+
+Voelkel:
+  category: drinks
+  products:
+    lemon_juice: [Zitronensaft, Zitronendirektsaft, Limettensaft, Zitrone pur, Limette pur]
+    apple_cider_vinegar: [Apfelessig]
+
+Hitchcock:
+  category: drinks
+  products:
+    lemon_juice: [Zitronensaft, Zitronendirektsaft, Limettensaft, Zitrone pur, Limette pur]
+
+# Pinned because new category tags on a few of their products would otherwise reclassify them.
+Forest Gum:
+  category: sweets
+  brand_as_food: true
+
+Berger:
+  category: cold_cuts
+
+# Herring in sauce: the sauce word ("Senf", "Teriyaki") must not become the food.
+Appel:
+  aliases: [Appel Feinkost, Appels]
+  products:
+    canned_herring: [Hering, Heringe, Heringsfilet, Heringsfilets, Herings Filet, Herings Filets, Brathering, Bratheringe]
+
+Lysell:
+  products:
+    herring: [Gabelröllchen, Matjes, Rollmops, Bismarckhering]
+
+# Baby food brands fall back to the category. Their care products (Waschgel, Feuchtetücher) are
+# caught earlier by the non-food title words in product_names.py.
+Bebivita:
+  aliases: [Bebevita]
+  category: baby_food
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch, Milchnahrung]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
+    fruit_pouch: [Quetschi, Quetschie, Quetschobst]
+    baby_jar: [Menü, Babymenü, Kindermenü, Gläschen, Abendbrei]
+
+Alete:
+  category: baby_food
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei]
+    fruit_pouch: [Quetschi, Quetschie]
+    baby_jar: [Menü, Babymenü, Gläschen, Abendbrei]
+
+Milupa:
+  aliases: [Milumil]
+  category: baby_food
+  products:
+    infant_formula: [Milumil, Pre, Anfangsmilch, Folgemilch, Kindermilch, Aptamil]
+    bottled_formula: [trinkfertig, Liter]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
+
+Aptamil:
+  default: infant_formula
+
+Humana:
+  category: baby_food
+  products:
+    infant_formula: [Pre, Premilch, Anfangsmilch, Folgemilch, Kindermilch, Kindergetränk, Spezialnahrung, ProBalance, Expert]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei]
+
+Hipp:
+  category: baby_food
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch, Combiotik]
+    baby_porridge: [Milchbrei, Getreidebrei, Porridge]
+    fruit_pouch: [Quetschi, Quetschie, Quetschies]
+    baby_jar: [Menü, Babymenü, Mittagsbrei, Babybrei, Gemüsebrei, Gläschen, Abendbrei]
+
+Babylove:
+  aliases: [DM Babylove]
+  category: baby_food
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
+    fruit_pouch: [Quetschi, Quetschie]
+    baby_jar: [Menü, Babymenü, Kindermenü, Gläschen, Abendbrei]
+
+Holle:
+  category: baby_food
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch, Ziegenmilch]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
+    fruit_pouch: [Quetschi, Quetschie]
