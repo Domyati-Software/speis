@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping
 
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.billa import parse_billa, parse_billa_photo
+from speis.receipts.dm import parse_dm, parse_dm_photo
 from speis.receipts.edeka import parse_edeka_photo, parse_edeka_print
 from speis.receipts.flink import parse_flink
 from speis.receipts.generic import parse_generic
@@ -29,6 +30,7 @@ PARSERS: Parsers = {
     "wolt": parse_wolt,
     "flink": parse_flink,
     "billa": parse_billa,
+    "dm": parse_dm,
 }
 # A receipt the user uploads may be from any store: after every store's own rules, the rules
 # for a store without any read it as `other`. They take an exact sum of the amounts, so a photo
@@ -45,10 +47,11 @@ PHOTO_PARSERS: Parsers = {
     "lidl": parse_lidl,
     "spar": parse_spar,
     "netto": parse_netto,
+    "dm": parse_dm_photo,
     OTHER: parse_generic,
 }
 # The names people know the stores by, as `storeName` in the frontend shows them. The stores after
-# Netto have no rules yet, so only a model reads their receipts, and names them by these keys.
+# dm have no rules yet, so only a model reads their receipts, and names them by these keys.
 STORE_NAMES: Mapping[str, str] = {
     "kaufland": "Kaufland",
     "rewe": "REWE",
@@ -61,12 +64,12 @@ STORE_NAMES: Mapping[str, str] = {
     "lidl": "Lidl",
     "spar": "SPAR",
     "netto": "Netto",
+    "dm": "dm",
     "penny": "PENNY",
     "norma": "NORMA",
     "globus": "Globus",
     "tegut": "tegut",
     "alnatura": "Alnatura",
-    "dm": "dm",
     "rossmann": "Rossmann",
     "mueller": "Müller",
 }

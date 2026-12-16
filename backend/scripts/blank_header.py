@@ -29,7 +29,7 @@ CORPUS = Path(__file__).parents[1] / "tests" / "receipts" / "corpus"
 # `SPAR BIO-KAISERSEMM.`. Netto's `Marken-Discount`, not `Netto`, which heads a tax column.
 STORE = re.compile(
     r"ALDI|S[UÜ]D\b|REWE|N *A *H *K *A *U *F|EDEKA|E.?CENTER|PATSCHULL"
-    r"|KAUFLAND|K-?U-?N-?D-?E-?N|L[i1l]DL|\bSPAR$|MARKEN\W?DISC",
+    r"|KAUFLAND|K-?U-?N-?D-?E-?N|L[i1l]DL|\bSPAR$|MARKEN\W?DISC|\bdm\b|DROGERIE",
     re.I,
 )
 

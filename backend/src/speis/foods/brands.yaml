@@ -643,6 +643,13 @@ Ehrmann High Protein Joghurt:
   aliases: [Ehr. Protein Jogh.]
   default: protein_yogurt
 
+# dm prints `Powerbar 40% Prot.Rgl Choco40g`.
+PowerBar:
+  aliases: [Power Bar]
+  products:
+    protein_bar: [Protein, Prot, Proteinplus]
+    cereal_bars: [Natural Energy, Cereal Bar]
+
 Weihenstephan:
   aliases: [Weihen., Weih.]
   products:
@@ -749,6 +756,27 @@ Whiskas:
     cat_treats: [Crunch, Knuspertaschen, Katzensnacks]
     cat_wet_food: [Nassfutter, in Sauce, in Gelee]
     cat_dry_food: [Trockenfutter]
+
+# dm's own labels (GS1 prefixes 4010355, 4058172, 4066447, 4067796, 4070765). A flavour such as
+# `Thymian` in `Mivolis Thymian Tee` names no product of theirs.
+Sportness:
+  products:
+    protein_bar: [Proteinriegel, Protein Riegel, Prot Rgl, Protein Bar]
+    protein_powder: [Proteinpulver]
+    protein_drink: [Proteindrink, Protein Drink, Proteinshake]
+
+Mivolis:
+  products:
+    cough_drops: [Halsbonbons, Hustenbonbons]
+    protein_bar: [Molke Riegel]
+    herbal_tea: [Tee, Kräutertee, Arzneitee]
+    mints: [Pastillen, Mints]
+
+Ivorell:
+  category: drinks
+  brand_as_food: true
+  products:
+    water: [Mineralwasser]
 
 Voelkel:
   category: drinks
