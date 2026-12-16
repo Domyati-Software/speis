@@ -537,6 +537,7 @@ Hitzkopf	multi_food
 Hofbräu	multi_food		
 Hofbräu München	multi_food		
 Hofpfisterei	multi_food		
+Hofstädter	multi_food		
 Hohes C	brand_as_food		drinks
 Holla die Waldfee	multi_food		
 Holtseer Tilsiter	multi_food		
@@ -747,6 +748,7 @@ Masi	multi_food
 Matilde	multi_food		
 Matroschka	multi_food		
 Maxi Nutrition	multi_food		
+maxi.Fleisch	multi_food		
 Maximal G	multi_food		
 Mayka	multi_food		
 Mc Intyre	multi_food		
@@ -1092,6 +1094,7 @@ Südtirol St. Magdalener	multi_food
 Tabasco	multi_food		
 Takovo Eurocrem	multi_food		
 Talisker	multi_food		
+Tann	multi_food		
 Tannenhof	multi_food		
 Tanqueray	single_food	gin	
 Tanqueray Gin	multi_food		

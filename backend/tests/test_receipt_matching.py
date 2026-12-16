@@ -417,6 +417,34 @@ async def _match_line(db: AsyncSession, name: str) -> Resolution | NotFood:
     return (await match_receipt(db, UUID(int=0), receipt, "other")).items[0].match
 
 
+@pytest.mark.parametrize(
+    ("name", "key"),
+    [
+        ("S-Budget Pfeffer schwarz gemahlen", "black_pepper"),
+        ("S-Budget Erdbeeren", "strawberries"),
+        ("SPAR High Protein Drink Himbeere", "protein_drink"),
+        ("SPAR High Protein Dessert Vanille", "protein_pudding"),
+        ("Tann Bauchspeck geschnitten", "bacon"),
+        ("Tann Leberkäse", "leberkaese"),
+    ],
+)
+async def test_spar_labels_suggest_the_product(db: AsyncSession, name: str, key: str) -> None:
+    match = await _match_line(db, name)
+    assert isinstance(match, Suggested), match
+    assert match.food_ids[0] == built_in_food_id(key)
+
+
+@pytest.mark.parametrize(
+    ("name", "flavour"),
+    [("S-Budget Eiscreme Erdbeere", "strawberries"), ("Tann Bratwurst Chili", "chili")],
+)
+async def test_a_spar_label_flavour_is_not_the_product(
+    db: AsyncSession, name: str, flavour: str
+) -> None:
+    match = await _match_line(db, name)
+    assert not isinstance(match, Suggested) or built_in_food_id(flavour) not in match.food_ids[:1]
+
+
 async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
     db: AsyncSession,
 ) -> None:
