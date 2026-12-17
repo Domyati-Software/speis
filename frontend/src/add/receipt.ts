@@ -203,7 +203,6 @@ export function receipt(
     case "confirm_scan": {
       if (target.text === null || target.line.kind !== "needs_food") return review;
       const scanned = scannedDraft(event.result, context);
-      // The choice applies to identical lines. Only this package was scanned.
       return withRows(
         sameText((row) => ({
           kind: "food",
