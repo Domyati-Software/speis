@@ -52,6 +52,19 @@ Haribo:
 Katjes:
   default: gummy_bears
 
+VIVIL:
+  category: sweets
+  brand_as_food: true
+  products:
+    cough_drops: [Kräuter Mint, Kräuter Minz, Kräuter Minze]
+    hard_candy: [Limette Minz, Limette Minze]
+
+Knoppers:
+  category: sweets
+  brand_as_food: true
+  products:
+    chocolate_bar: [Nussriegel, Nussrieg.]
+
 # Nimm2 sells hard candy and, as Lachgummi (`LG` on a till), fruit gum.
 Nimm2:
   aliases: [nimm 2]
@@ -70,6 +83,14 @@ Ritter Sport:
 Müllermilch:
   aliases: [Müllermi.]
   default: milk_drink
+
+Müller:
+  products:
+    pudding: [Doppel Decker, Doppeldecker]
+
+Milram:
+  products:
+    cheese_sliced: [Buttjer]
 
 Patros:
   default: feta
@@ -724,7 +745,7 @@ Langnese:
 Kölln:
   aliases: [Koel.]
   products:
-    oats: [Echte Kernige, Blütenzarte, Flocken, Haferflocken, Porridge]
+    oats: [Echte Kernige, Blütenzarte, Blütenzart, Flocken, Haferflocken, Porridge]
     muesli: [Müsli, Muesli, Mues., Knusper, Schoko, Hafer-Müsli]
 
 Mount Hagen:

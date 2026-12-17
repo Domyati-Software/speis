@@ -55,6 +55,8 @@ _STORE_EXPANSIONS = {
     "kaufland": {
         r"^ma[. ]*gat(?=\w)": "MA.GAT ",
         r"^ma[. ]+(?=penne|ravioli|fix|helle)": "Maggi ",
+        r"^m(?:ü|ue)[. ]+(?=doppeldecker\b)": "Müller ",
+        r"^oetk[. ]+v[. ]+(?=kn\b|knus|mü|mue)": "Vitalis ",
         r"^tala day light\b": "Taschenlampe",
     },
     "rewe": {r"^w[. ]+s(?:ue|ü)(?:ss|ß)(?=[. ]+schoko)": "Vitalis"},
@@ -86,6 +88,7 @@ _TILL_WORDS = {
     "leberw": "Leberwurst",
     "leichtm": "Leichtmilch",
     "markenbut": "Butter",
+    "mayonn": "Mayonnaise",
     "miniromato": "Miniromatomaten",
     "mortad": "Mortadella",
     "porr": "Porridge",

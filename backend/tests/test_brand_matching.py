@@ -128,6 +128,20 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Exquisa Käsekuchen-Snack", "cake"),
         ("Langnese Flotte Biene", "honey"),
         ("Kölln Echte Kernige", "oats"),
+        ("Kölln Blütenzart 500 g", "oats"),
+        ("Kölln Schoko Müsli", "muesli"),
+        ("Müller Doppeldecker Schoko", "pudding"),
+        ("Müller Doppel Decker", "pudding"),
+        ("Müller Milchreis", "rice_pudding"),
+        ("Milram Buttjer 150 g", "cheese_sliced"),
+        ("Milram Quark", "quark"),
+        ("JT Global Food Bio Tofu Natur", "tofu"),
+        ("JT Global Food Chicken Wings", "chicken_legs"),
+        ("JT Global Food Chicken Nuggets", "chicken_nuggets"),
+        ("Vivil Kräuter-Minz", "cough_drops"),
+        ("Vivil Kräuter Mint", "cough_drops"),
+        ("Vivil Limette Minz", "hard_candy"),
+        ("Knoppers Nussriegel", "chocolate_bar"),
         # German supermarket & discounter private labels (REWE, Kaufland, ALDI, Lidl, EDEKA)
         ("REWE Bio Vollmilch 3,5%", "milk"),
         ("ja! Vollmilch 3,5%", "milk"),
@@ -356,6 +370,8 @@ def test_a_pack_size_and_its_unit_leave_the_name(name: str, cleaned: str) -> Non
     [
         ("Crazy Wolf", "drinks", "Crazy Wolf", None),
         ("Ricola Kräuter", "sweets", "Ricola", "Kräuter"),
+        ("Vivil Classic", "sweets", "VIVIL", "Classic"),
+        ("Knoppers Minis", "sweets", "Knoppers", "Minis"),
         ("Tic Tac", "sweets", "Tic Tac", None),
         ("Fisherman's Friend", "sweets", "Fisherman's Friend", None),
         ("Snickers", "sweets", "Snickers", None),
@@ -492,6 +508,10 @@ def test_kaufland_till_prefixes() -> None:
         ("kaufland", "KLC THUN. FIL. IN ÖL", "tuna_can"),
         ("kaufland", "KLC THUN.FIL. TK", "fish_fillet"),
         ("kaufland", "Protein Scheiben Brot", "bread"),
+        ("kaufland", "MUE. DOPPELDECKER VANILLE", "pudding"),
+        ("kaufland", "KLC MAYONN. 500ML", "mayonnaise"),
+        ("kaufland", "OETK. V. KNUSP. SCHOKO", "muesli"),
+        ("kaufland", "OETK.V.PUDDING", "pudding"),
         ("nahkauf", "JAI BASMATI REIS", "rice"),
         ("nahkauf", "THUNFISCHFI.DEL", "tuna_can"),
         ("rewe", "THUNFISCHFI. ÖL", "tuna_can"),
@@ -570,6 +590,8 @@ def test_store_specific_abbreviations_do_not_apply_elsewhere() -> None:
     assert receipt_match("TALA DAY LIGHT F30", "kaufland") is None
     assert receipt_match("TALA DAY LIGHT F30", "other") is not None
     assert receipt_match("W.SÜSS SCHOKO", "other") != ProductMatch(built_in_food_id("muesli"))
+    assert receipt_match("MÜ.DOPPELDECKER", "other") != ProductMatch(built_in_food_id("pudding"))
+    assert receipt_match("OETK.V.KNUSP.BANA", "other") != ProductMatch(built_in_food_id("muesli"))
 
 
 @pytest.mark.parametrize(
@@ -741,6 +763,9 @@ def test_dm_own_labels_suggest_their_food(name: str, food: str) -> None:
         ("Vegavita Schnitzel", "veggie_schnitzel"),
         ("Vegavita Cordon Bleu", "veggie_schnitzel"),
         ("Vegavita Dino Nuggets", "veggie_schnitzel"),
+        ("Vegavita Chicken Nuggets", "veggie_schnitzel"),
+        ("Veganer Hauchgenuss", "veggie_slices"),
+        ("Veganer Hauchgenuss Typ Schinken", "veggie_slices"),
         ("Vegavita Filet-Stückchen", "veggie_pieces"),
         ("Vegavita Frankfurter", "veggie_sausage"),
         ("Vegavita Mayo", "mayonnaise"),
