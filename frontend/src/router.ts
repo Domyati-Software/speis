@@ -5,11 +5,10 @@ import { createRouter } from "@tanstack/react-router";
 import { del, get, set } from "idb-keyval";
 import { createApiData } from "./data/api";
 import type { Speis } from "./data/queries";
-import { createSync, keys } from "./data/sync";
+import { createSync, restoreCachedMe } from "./data/sync";
 import { listenForInstall } from "./pwa/install";
 import { keepUpdated } from "./pwa/update";
 import { routeTree } from "./routeTree.gen";
-import type { Me } from "./ui/model";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -49,18 +48,7 @@ export async function getRouter() {
       },
     });
     await Promise.all([restored.catch(() => undefined), speis.sync.load()]);
-    const cachedMe = queryClient.getQueryData<
-      Me | (Omit<Me, "digestTimes"> & { digestTime: string })
-    >(keys.me);
-    if (cachedMe && "digestTime" in cachedMe) {
-      const { digestTime, ...me } = cachedMe;
-      queryClient.setQueryData(keys.me, {
-        ...me,
-        digestTimes: [digestTime],
-        households: me.households.map((h) => ({ ...h, notifyExpiry: h.isMain })),
-      });
-    }
-    await queryClient.invalidateQueries({ queryKey: keys.me });
+    restoreCachedMe(queryClient);
     speis.sync.start();
   }
   return createRouter({

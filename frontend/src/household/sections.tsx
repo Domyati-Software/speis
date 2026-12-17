@@ -228,7 +228,9 @@ function ReminderRow({ household }: Props) {
       householdId={household.id}
       icon="bell"
       summary={
-        me && member && (member.notifyExpiry
+        me &&
+        member &&
+        (member.notifyExpiry
           ? t(key, { time: me.digestTimes.join(", ") })
           : t("household.hub.expiryOff"))
       }

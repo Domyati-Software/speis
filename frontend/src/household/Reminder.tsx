@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
-import { useData, useMe, useSetHouseholdNotification, useUpdateMe } from "../data/queries";
+import { useData, useMe, useUpdateMe, useUpdateMembership } from "../data/queries";
 import { type PushState, usePush } from "../pwa/push";
 import { Icon } from "../ui/Icon";
 import { Checkbox, PrimaryButton, SwitchRow } from "../ui/parts";
@@ -102,19 +102,21 @@ export function Reminder({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const me = useMe().data;
   const updateMe = useUpdateMe();
-  const setNotification = useSetHouseholdNotification(householdId);
+  const updateMembership = useUpdateMembership(householdId);
   const change = useServerChange();
   const push = usePush(useData());
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const household = me?.households.find((h) => h.id === householdId);
   if (!me || !household) return null;
-  const act = (action: () => Promise<unknown>) => {
+  async function act(action: () => Promise<unknown>) {
     setBusy(true);
-    void action()
-      .catch(() => undefined)
-      .finally(() => setBusy(false));
-  };
+    try {
+      return await change(action);
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <section className="flex flex-col gap-1.5">
       <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
@@ -126,7 +128,7 @@ export function Reminder({ householdId }: { householdId: string }) {
           checked={household.notifyExpiry}
           onChange={(on) => {
             if (!on && household.isMain) setConfirming(true);
-            else act(() => change(() => setNotification("notifyExpiry", on)));
+            else act(() => updateMembership({ notify_expiry: on }));
           }}
         />
         {household.notifyExpiry && (
@@ -145,7 +147,7 @@ export function Reminder({ householdId }: { householdId: string }) {
             <ReminderTimes
               times={me.digestTimes}
               disabled={busy}
-              onChange={(times) => act(() => change(() => updateMe({ digest_times: times })))}
+              onChange={(times) => act(() => updateMe({ digest_times: times }))}
             />
           </div>
         )}
@@ -153,7 +155,7 @@ export function Reminder({ householdId }: { householdId: string }) {
           title={t("flows.reminder.trips")}
           line={t("flows.reminder.tripsHint", { household: household.name })}
           checked={household.notifyTrips}
-          onChange={(on) => act(() => change(() => setNotification("notifyTrips", on)))}
+          onChange={(on) => act(() => updateMembership({ notify_trips: on }))}
         />
       </fieldset>
       {push.state && (
@@ -172,7 +174,7 @@ export function Reminder({ householdId }: { householdId: string }) {
           onClose={() => setConfirming(false)}
           onMute={() => {
             setConfirming(false);
-            act(() => change(() => setNotification("notifyExpiry", false)));
+            act(() => updateMembership({ notify_expiry: false }));
           }}
         />
       )}

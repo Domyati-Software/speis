@@ -113,6 +113,7 @@ export function Reminder({
           onChange={(next) => {
             setPreview(next.find((time) => !times.includes(time)) ?? next[0]);
             setTimes(next);
+            return true;
           }}
         />
       </div>

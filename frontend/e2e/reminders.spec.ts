@@ -54,3 +54,20 @@ test("a second household is quiet until the member opts in", async ({ page }) =>
   await page.goto(`/h/${home}/settings/reminder`);
   await expect(page.getByRole("switch", { name: /Ablauferinnerungen.*Zuhause/ })).toBeChecked();
 });
+
+test("failed reminder edits keep the chosen time for retry", async ({ page }) => {
+  const home = await signIn(page);
+  await page.goto(`/h/${home}/settings/reminder`);
+  await page.getByRole("button", { name: "08:00 ändern" }).click();
+  const input = page.getByLabel("Uhrzeit wählen");
+  await input.fill("12:45");
+  const save = page.getByRole("button", { name: "Speichern", exact: true });
+  await page.route("**/api/me", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  const failure = page.waitForResponse((response) => response.status() === 503);
+  await save.click();
+  await failure;
+  await expect(save).toBeEnabled();
+  await expect(input).toHaveValue("12:45");
+  await save.click();
+  await expect(page.getByRole("button", { name: "12:45 ändern" })).toBeVisible();
+});

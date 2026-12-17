@@ -375,28 +375,25 @@ class HouseholdController(Controller):
         self,
         household_id: FromPath[UUID],
         data: JSONBody[MembershipUpdate],
-        membership: NamedDependency[Membership],
         request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
     ) -> Me:
         user = request.user
         if data.notify_trips is UNSET and data.notify_expiry is UNSET:
             return await build_me(db_session, user)
-        locked = await db_session.get(
-            Membership,
-            (membership.user_id, household_id),
-            populate_existing=True,
-            with_for_update={"key_share": True},
+        statement = update(Membership).where(
+            Membership.user_id == user.id,
+            Membership.household_id == household_id,
         )
-        if locked is None:
-            raise NotFoundException()
         if data.notify_trips is not UNSET:
-            locked.notify_trips = data.notify_trips
+            statement = statement.values(notify_trips=data.notify_trips)
         if data.notify_expiry is not UNSET:
-            await db_session.refresh(user)
-            default = household_id == user.main_household_id
-            locked.notify_expiry = None if data.notify_expiry == default else data.notify_expiry
-        await db_session.flush()
+            # Choosing the default clears the override, so it follows future moves.
+            statement = statement.where(User.id == Membership.user_id).values(
+                notify_expiry=func.nullif(data.notify_expiry, Membership.is_main())
+            )
+        if await db_session.scalar(statement.returning(Membership.household_id)) is None:
+            raise NotFoundException()
         return await build_me(db_session, user)
 
     @post("/invites", guards=[require_owner])

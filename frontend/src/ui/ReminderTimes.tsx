@@ -96,7 +96,7 @@ export function ReminderTimes({
 }: {
   times: string[];
   disabled: boolean;
-  onChange: (times: string[]) => void;
+  onChange: (times: string[]) => boolean | Promise<boolean>;
 }) {
   const { t } = useTranslation();
   const [editor, setEditor] = useState<{ original?: string; value: string } | null>(null);
@@ -186,11 +186,9 @@ export function ReminderTimes({
             )}
             <PrimaryButton
               disabled={!editor.value || !!duplicate || editor.value === editor.original}
-              onClick={() => {
-                onChange(
-                  [...times.filter((time) => time !== editor.original), editor.value].sort(),
-                );
-                setEditor(null);
+              onClick={async () => {
+                const next = times.filter((time) => time !== editor.original);
+                if (await onChange([...next, editor.value].sort())) setEditor(null);
               }}
             >
               {t("common.save")}

@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { del, get, set } from "idb-keyval";
+import type { HouseholdRef, Me } from "../ui/model";
 import { ApiError } from "./api";
 import { type DeleteFoodCommand, undoCommand } from "./commands";
 import type { Snapshot } from "./optimistic";
@@ -28,6 +29,26 @@ export const keys = {
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,
   receiptMailboxes: (h: string) => ["receiptMailboxes", h] as const,
 };
+
+type SingleTimeProfile = Omit<Me, "digestTimes" | "households"> & {
+  digestTime: string;
+  households: Omit<HouseholdRef, "notifyExpiry">[];
+};
+
+/** Keep the offline profile usable across the schedule upgrade. Revalidate on mount
+ * because a reload can beat the last throttled write to IndexedDB. */
+export function restoreCachedMe(client: QueryClient) {
+  const cached = client.getQueryData<Me | SingleTimeProfile | null>(keys.me);
+  if (cached && "digestTime" in cached) {
+    const { digestTime, ...me } = cached;
+    client.setQueryData<Me>(keys.me, {
+      ...me,
+      digestTimes: [digestTime],
+      households: me.households.map((h) => ({ ...h, notifyExpiry: h.isMain })),
+    });
+  }
+  void client.invalidateQueries({ queryKey: keys.me });
+}
 
 /** A batch the server will never take: drop it instead of retrying forever. */
 function isPermanent(error: unknown): boolean {

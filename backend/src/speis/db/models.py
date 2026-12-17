@@ -128,8 +128,12 @@ class Membership(Base):
     unsure_nudged_on: Mapped[date | None]
 
     @classmethod
+    def is_main(cls) -> ColumnElement[bool]:
+        return cls.household_id == User.main_household_id
+
+    @classmethod
     def expiry_reminders_enabled(cls) -> ColumnElement[bool]:
-        return func.coalesce(cls.notify_expiry, cls.household_id == User.main_household_id)
+        return func.coalesce(cls.notify_expiry, cls.is_main())
 
 
 class ShoppingTrip(Base):

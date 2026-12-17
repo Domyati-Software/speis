@@ -307,27 +307,13 @@ export function useTrips(householdId: string, { live = false }: { live?: boolean
   return { trips, mine: trips.find((trip) => trip.member.isYou), ...actions };
 }
 
-export function useSetHouseholdNotification(householdId: string) {
+export function useUpdateMembership(householdId: string) {
   const data = useData();
   const queryClient = useQueryClient();
   return useCallback(
-    async (field: "notifyExpiry" | "notifyTrips", on: boolean) => {
-      const before = queryClient.getQueryData<Me | null>(keys.me);
-      if (before) {
-        queryClient.setQueryData(keys.me, {
-          ...before,
-          households: before.households.map((h) =>
-            h.id === householdId ? { ...h, [field]: on } : h,
-          ),
-        });
-      }
-      try {
-        const changes = field === "notifyExpiry" ? { notify_expiry: on } : { notify_trips: on };
-        queryClient.setQueryData(keys.me, toMe(await data.updateMembership(householdId, changes)));
-      } catch (error) {
-        queryClient.setQueryData(keys.me, before);
-        throw error;
-      }
+    async (changes: Parameters<SpeisData["updateMembership"]>[1]) => {
+      const me = await data.updateMembership(householdId, changes);
+      queryClient.setQueryData(keys.me, toMe(me));
     },
     [data, queryClient, householdId],
   );
