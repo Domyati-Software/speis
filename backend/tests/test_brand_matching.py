@@ -673,7 +673,7 @@ def test_dm_labels_use_the_product_word(name: str, food: str) -> None:
         ("dmBio Kürbispüree", "pumpkin"),
         ("dmBio Sesammus, Tahin", "nut_butter"),
         ("dmBio Mandel Tonka Creme", "nut_butter"),
-        ("dmBio Reisessig, mild-säuerlich", "vinegar"),
+        ("dmBio Reisessig, mild-säuerlich", "rice_vinegar"),
         ("dmBio Chiasamen", "chia_seeds"),
         ("dmBio Blaumohn, gemahlen & gedämpft", "seeds"),
         ("dmBio Zitronenschale gerieben 2 x 5 g", "citrus_zest"),
@@ -689,9 +689,8 @@ def test_dm_labels_use_the_product_word(name: str, food: str) -> None:
         ("dmBio Getreide, Weizen", "grains"),
         ("dmBio Buchweizen-Bulgur", "bulgur"),
         ("dmBio Nudeln, Tortellini Gemüse", "tortellini"),
-        ("dmBio Trockenfrüchte, Aprikosen entsteint", "dried_fruit"),
+        ("dmBio Trockenfrüchte, Aprikosen entsteint", "dried_apricots"),
         # A juice names what it is pressed from, and flüssig is no vinegar.
-        ("dmBio Direktsaft, Karotte", "juice"),
         ("dmBio Direktsaft, Zitrone", "lemon_juice"),
         ("dmBio Saft Apfel-Birne mit stillem Wasser, ab dem 6. Monat", "apple_spritzer"),
         # A plant word makes a sausage its plant version.
@@ -729,6 +728,29 @@ def test_dm_own_labels_suggest_their_food(name: str, food: str) -> None:
 def test_dm_titles_without_their_food_suggest_none(name: str) -> None:
     match = receipt_match(name, "dm")
     assert match is not None and match.preferred is None
+
+
+@pytest.mark.parametrize(
+    ("name", "shelf", "suggested_name"),
+    [
+        # The catalog splits juice, dried fruit and vinegar into kinds; without a kind that
+        # fits, the broad word names the shelf.
+        ("dmBio Direktsaft, Karotte", "drinks", "Direktsaft, Karotte"),
+        ("dmBio Muttersaft, Granatapfel naturtrüb", "drinks", "Muttersaft, Granatapfel naturtrüb"),
+        ("dmBio Trockenfrüchte, Feigen", "nuts_dried_fruit", "Trockenfrüchte, Feigen"),
+        (
+            "dmBio Geschenkset, Fruchtessig Set 3tlg",
+            "oils_vinegar",
+            "Geschenkset, Fruchtessig Set 3tlg",
+        ),
+    ],
+)
+def test_dm_titles_with_a_broad_word_suggest_its_shelf(
+    name: str, shelf: str, suggested_name: str
+) -> None:
+    match = receipt_match(name, "dm")
+    assert match is not None and match.preferred is None
+    assert (match.suggested_category, match.suggested_name) == (shelf, suggested_name)
 
 
 def test_dm_labels_without_a_product_word_keep_their_shelf() -> None:
@@ -899,8 +921,7 @@ def test_austrian_drink_words(name: str, expected: str) -> None:
         ("ZQX Thunfisch im eigenen Saft", "tuna_can"),
         ("ZQX Mineralwasser mit Ananassaft", "water"),
         ("ZQX Nudeln im Gulaschsaft", "pasta"),
-        # A juice of a fruit or vegetable without a juice of its own is a juice.
-        ("ZQX Karottensaft", "juice"),
+        ("ZQX Karottensaft", None),
         # Beer beside a spirit names neither: the beer word may be a cask or a brewery's name.
         ("ZQX Stout Edition Whisky", None),
         # A food split by a hyphen is one word: Kamillentee.

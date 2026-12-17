@@ -272,8 +272,14 @@ _SHORT_COMPOUND_HEADS = frozenset(
         oel tee brot mehl reis saft bier wein salz senf feta tofu mais eier keks limo cola sekt
     """)
 )
-# Words that end like a food but are none: flüssig is no Essig.
-_NOT_COMPOUNDS = frozenset(words("fluessig fluessige fluessiger fluessiges fluessigen"))
+# Words that end like a food but are none: flüssig is no Essig, fruit chips are no crisps and a
+# Granatapfel is no apple.
+_NOT_COMPOUNDS = frozenset(
+    words("""
+        fluessig fluessige fluessiger fluessiges fluessigen fruchtchips apfelchips bananenchips
+        granatapfel
+    """)
+)
 
 # A cut such as "Schnitzel" or "Gulasch" stands for one animal's meat food. The animal a title
 # names ("Kalbs-Schnitzel", "Hirschgulasch") decides instead, and an animal without a food of its
@@ -401,8 +407,7 @@ def _wine_by_label(tokens: tuple[str, ...], hits: set[UUID]) -> UUID | None:
     return _RED_WINE if red and not both and not grapes else None
 
 
-_JUICE = built_in_food_id("juice")
-_JUICES = _ids("juice orange_juice apple_juice multivitamin_juice grape_juice cherry_juice")
+_JUICES = _ids("orange_juice apple_juice multivitamin_juice grape_juice cherry_juice lemon_juice")
 # A juice word beside one of these fruits names the fruit's juice: "ZQX FRUCHTSAFT APFEL".
 _JUICE_OF = {
     built_in_food_id(fruit): built_in_food_id(juice)
@@ -417,8 +422,7 @@ _JUICE_OF = {
 }
 _JUICE_WORDS = frozenset(words("saft fruchtsaft direktsaft nektar fruchtnektar"))
 _JUICE_ENDINGS = ("saft", "nektar")
-_PRESSED = frozenset({"fruit", "vegetables", "nuts_dried_fruit"})
-_ALL_JUICES = _JUICES | _ids("lemon_juice")
+_PRESSED = frozenset({"fruit", "vegetables", "nuts_dried_fruit", "antipasti"})
 _WATER = built_in_food_id("water")
 _SPRITZER = built_in_food_id("apple_spritzer")
 
@@ -481,28 +485,30 @@ def _packing_juice(core: tuple[str, ...], found: list[UUID | None]) -> set[UUID]
     return {food for food in found[start:] if food is not None and food in _PACKINGS}
 
 
-def _juice_of(core: tuple[str, ...], hits: set[UUID]) -> UUID | None:
-    """A juice word beside fruits or vegetables names the juice of the one fruit that has one,
-    "ZQX FRUCHTSAFT APFEL NATURTRUEB", "ZQX APFEL-HOLUNDERSAFT", or else a juice: "ZQX
-    DIREKTSAFT KAROTTE". Juice with water is a spritzer: "ZQX SAFT & WASSER APFEL"."""
-    named = hits & _ALL_JUICES
+def _is_juice(core: tuple[str, ...], hits: set[UUID]) -> bool:
+    """A juice word beside nothing but fruits, vegetables, a juice or water titles a juice. A
+    juice after `in`, `im` or `mit` is what the food is packed in or made with."""
+    core = core[: next((i for i, w in enumerate(core) if w in _PACKED_IN), len(core))]
+    named = hits & _JUICES
     pressed = {
-        food
-        for food in hits - named - {_WATER}
-        if food in _FLAVORS or _food_categories()[food] in _PRESSED
+        food for food in hits - named if food in _FLAVORS or _food_categories()[food] in _PRESSED
     }
-    if (
-        hits - named - pressed - {_WATER}
-        or len(named) > 1
-        or not any(word in _JUICE_WORDS or word.endswith(_JUICE_ENDINGS) for word in core)
-    ):
-        return None
+    return (
+        bool(hits)
+        and not hits - named - pressed - {_WATER}
+        and len(named) <= 1
+        and any(word in _JUICE_WORDS or word.endswith(_JUICE_ENDINGS) for word in core)
+    )
+
+
+def _juice_of(hits: set[UUID]) -> UUID | None:
+    """A juice title names the juice of the one fruit that has one: "ZQX FRUCHTSAFT APFEL
+    NATURTRUEB", "ZQX APFEL-HOLUNDERSAFT". Juice with water is a spritzer: "ZQX SAFT & WASSER
+    APFEL". Any other juice has no food of its own: "ZQX DIREKTSAFT KAROTTE"."""
     if _WATER in hits:
-        return _SPRITZER if named or pressed else None
-    juices = {_JUICE_OF[fruit] for fruit in pressed if fruit in _JUICE_OF} | (named - {_JUICE})
-    if len(juices) == 1:
-        return juices.pop()
-    return _JUICE if named else None
+        return _SPRITZER
+    juices = {_JUICE_OF[food] for food in hits if food in _JUICE_OF} | (hits & _JUICES)
+    return juices.pop() if len(juices) == 1 else None
 
 
 def _drink_named(hits: set[UUID]) -> UUID | None:
@@ -701,7 +707,7 @@ _INGREDIENT_WORDS = frozenset(
     words("hafer reis mais weizen buchweizen dinkel roggen soja kokos sesam kakao getreide")
 )
 # A broad food beside one of its kinds names that kind: "ZQX NUDELN SPAGHETTI",
-# "ZQX TROCKENFRUECHTE ROSINEN", "ZQX GETREIDE HIRSE".
+# "ZQX GETREIDE HIRSE".
 _KINDS_OF = {
     built_in_food_id(broad): _ids(kinds)
     for broad, kinds in (
@@ -709,13 +715,9 @@ _KINDS_OF = {
         ("pasta", "spaghetti tortellini ravioli gnocchi spaetzle maultaschen schupfnudeln"),
         ("grains", "millet quinoa bulgur couscous rice oats popcorn polenta semolina"),
         ("bread", "pita toast rolls baguette flatbread wraps burger_buns crispbread pretzels"),
-        ("dried_fruit", "raisins dates dried_cranberries dried_apricots"),
         ("nut_butter", "peanut_butter almond_butter"),
-        ("vinegar", "balsamic_vinegar apple_cider_vinegar white_wine_vinegar"),
         ("seeds", "sesame sunflower_seeds linseed chia_seeds pumpkin_seeds"),
-        ("juice", "orange_juice apple_juice multivitamin_juice grape_juice cherry_juice"),
         ("frying_oil", "olive_oil sunflower_oil rapeseed_oil coconut_oil"),
-        ("nuts", "walnuts hazelnuts almonds cashews peanuts pistachios pine_nuts"),
         (
             "sauce",
             """
@@ -797,6 +799,20 @@ _PROTEIN_VERSIONS = {
         ("protein_bar", "cereal_bars chocolate_bar"),
     )
     for food in foods.split()
+}
+_DRIED_FRUIT_WORDS = frozenset(words("trockenfruechte trockenfrucht trockenobst"))
+_DRIED_WORDS = _DRIED_FRUIT_WORDS | frozenset(
+    words("""
+        getrocknet getrocknete gefriergetrocknet gefriergetrocknete sonnengetrocknet
+        sonnengetrocknete
+    """)
+)
+_DRIED_OF = {
+    built_in_food_id(fruit): built_in_food_id(dried)
+    for fruit, dried in (
+        ("apricots", "dried_apricots"),
+        ("grapes", "raisins"),
+    )
 }
 _COATED = frozenset(words("schokoliert schokolierte schokolierter schokolierten"))
 _CHOCOLATE = built_in_food_id("chocolate")
@@ -973,6 +989,18 @@ def _food_from_tokens(
         hits = hits - meats - _PLANT_MATERIALS | versions
     if _PROTEIN_WORDS.intersection(tokens):
         hits = {_PROTEIN_VERSIONS.get(food, food) for food in hits}
+    # Dried fruit is the fruit's dried food, or none: "ZQX TROCKENFRUECHTE APRIKOSEN" are dried
+    # apricots, "ZQX TROCKENFRUECHTE FEIGEN" and "ZQX TROCKENFRUECHTE INGWER" only find their
+    # shelf.
+    if _DRIED_WORDS.intersection(core):
+        fruit = {food for food in hits if food_cats[food] == "fruit"}
+        dried = {_DRIED_OF.get(food, food) for food in fruit}
+        hits = hits - fruit | dried
+        if any(food_cats[food] == "fruit" for food in dried) or (
+            _DRIED_FRUIT_WORDS.intersection(core)
+            and any(food_cats[food] != "nuts_dried_fruit" for food in hits)
+        ):
+            return None
     # In a drinks range, the mango in "Smoothie Mango" is a flavour.
     if category is not None:
         hits = {food for food in hits if food_cats[food] == category}
@@ -981,8 +1009,8 @@ def _food_from_tokens(
     hits -= _packing_juice(core, found)
     if (drink := _drink_named(hits)) is not None:
         return acceptable(drink)
-    if (juice := _juice_of(core, hits)) is not None:
-        return acceptable(juice)
+    if _is_juice(core, hits):
+        return acceptable(_juice_of(hits))
     if len(hits) == 1:
         return acceptable(hits.pop())
 
@@ -1185,6 +1213,26 @@ def _token_match(
     return ProductMatch(None)
 
 
+# A broad word whose food the catalog splits into kinds names a shelf when no kind fits:
+# "ZQX DIREKTSAFT KAROTTE", "ZQX TROCKENFRUECHTE FEIGEN", "ZQX FRUCHTESSIG".
+_BROAD_SHELVES: tuple[tuple[frozenset[str], tuple[str, ...], Category], ...] = (
+    (_JUICE_WORDS, _JUICE_ENDINGS, "drinks"),
+    (
+        frozenset(words("trockenfruechte trockenobst fruchtchips nuesse nusskerne")),
+        (),
+        "nuts_dried_fruit",
+    ),
+    (frozenset(), ("essig",), "oils_vinegar"),
+)
+
+
+def _broad_shelf(tokens: tuple[str, ...]) -> Category | None:
+    for broad, endings, shelf in _BROAD_SHELVES:
+        if any(word in broad or word.endswith(endings) for word in tokens):
+            return shelf
+    return None
+
+
 def _brand_match_with_kind(name: str) -> tuple[ProductMatch, str] | None:
     """An unknown brand allows ordinary search. A known but ambiguous one excludes flavours."""
     if curated := _brand_prefix_raw(name, _curated_brands()):
@@ -1326,6 +1374,12 @@ def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
         head = _receipt_hints(name.split(",", 1)[0], store)
         if head is not None and (head.preferred or head.suggested_category):
             match = head
+    if (
+        match.preferred is None
+        and match.suggested_category is None
+        and (shelf := _broad_shelf(clean_words(name))) is not None
+    ):
+        match = _shelf(name, match, shelf)
     return _specific(_for_babies(name, match), name)
 
 
@@ -1391,11 +1445,16 @@ def _for_babies(name: str, match: ProductMatch, *, for_babies: bool = False) -> 
 
 
 def _baby_shelf(name: str, match: ProductMatch) -> ProductMatch:
+    return _shelf(name, match, "baby_food")
+
+
+def _shelf(name: str, match: ProductMatch, category: Category) -> ProductMatch:
+    """Suggest the shelf for the title without its brand."""
     brand = _brand_prefix_raw(name, _curated_brands()) or _brand_prefix_raw(name, _retail_brands())
     return ProductMatch(
         None,
         match.excluded,
-        suggested_category="baby_food",
+        suggested_category=category,
         suggested_name=brand[2] if brand else clean_name(name),
     )
 
