@@ -1,19 +1,20 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { WELCOME_STEPS, type WelcomeStep } from "../data/device";
-import { meQuery, useFoods, useHousehold, useMe } from "../data/queries";
+import { meQuery, useHousehold, useMe } from "../data/queries";
 import type { Language } from "../i18n";
 import { currentDevice, homeScreenMode, useInstall } from "../pwa/install";
 import type { Me } from "../ui/model";
-import { useLanguage } from "../ui/parts";
+import { PrimaryButton } from "../ui/parts";
 import { CreateOrJoin } from "../welcome/CreateOrJoin";
-import { Demo } from "../welcome/Demo";
-import { demoReceipt } from "../welcome/demoReceipt";
 import { HomeScreen } from "../welcome/HomeScreen";
 import { Intro } from "../welcome/Intro";
 import { InviteStep } from "../welcome/InviteStep";
+import { Practice, usePractice } from "../welcome/Practice";
 import { Reminder } from "../welcome/Reminder";
 import { type OfferedSteps, welcomePath } from "../welcome/steps";
+import { Page } from "../welcome/WelcomePage";
 
 const STEPS: readonly WelcomeStep[] = WELCOME_STEPS;
 
@@ -38,17 +39,19 @@ function Welcome() {
 function WelcomeSteps({ me }: { me: Me }) {
   const navigate = useNavigate();
   const search = Route.useSearch();
-  const language = useLanguage();
+  const { t, i18n } = useTranslation();
+  useEffect(() => {
+    if (!import.meta.env.DEV || !search.lang) void i18n.changeLanguage(me.language);
+  }, [i18n, me.language, search.lang]);
   const mode = homeScreenMode(currentDevice(), useInstall().canPrompt);
-  const household = useHousehold(me.mainHouseholdId).data;
-  const foods = useFoods(me.mainHouseholdId).data;
-  // Undefined while the foods load, null when the catalog lacks a food the demo needs.
-  const sample = foods && demoReceipt(foods, language);
+  const householdQuery = useHousehold(me.mainHouseholdId);
+  const { data: household, isFetching, refetch } = householdQuery;
+  const practice = usePractice(me.mainHouseholdId, householdQuery);
   // Keep the last step active while saving the household switches the account to onboarded.
   const needsHousehold = !me.onboarded || search.step === "household";
   const offered: OfferedSteps = {
     intro: true,
-    demo: sample !== null,
+    demo: practice.kind !== "omitted",
     household: needsHousehold,
     home: mode !== "skip",
     notify: true,
@@ -66,17 +69,19 @@ function WelcomeSteps({ me }: { me: Me }) {
   const advance = () => (next ? go(next) : finish());
 
   if (step === "intro") return <Intro me={me} progress={progress} onDone={advance} />;
-  if (!household) return null;
-  if (step === "demo") {
+  if (step === "demo" && practice.kind !== "omitted") {
+    return <Practice state={practice} progress={progress} onBack={onBack} onDone={advance} />;
+  }
+  if (!household) {
     return (
-      <Demo
-        householdId={me.mainHouseholdId}
-        sample={sample ?? undefined}
-        locations={household.locations}
-        progress={progress}
-        onDone={advance}
-        onBack={onBack}
-      />
+      <Page progress={progress} onBack={onBack}>
+        <p role="status" className="my-auto text-center font-bold">
+          {t(isFetching ? "flows.welcome.loading" : "flows.welcome.loadFailed")}
+        </p>
+        {!isFetching && (
+          <PrimaryButton onClick={() => void refetch()}>{t("flows.welcome.retry")}</PrimaryButton>
+        )}
+      </Page>
     );
   }
   if (step === "household") {

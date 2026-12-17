@@ -312,11 +312,15 @@ export function setPackSizeCommand(foodId: string, packSize: number | null): Com
 
 export type ShoppingTarget = { food_id: string; variant?: string | null } | { text: string };
 
-/** A typed name that matches a food exactly goes on the list as that food. */
-export function shoppingTarget(name: string, foods: readonly FoodChoice[]): ShoppingTarget {
+/** Exact names take priority over aliases. Either must identify a single food. */
+export function shoppingTarget(
+  name: string,
+  foods: readonly Pick<FoodChoice, "id" | "names" | "aliases">[],
+): ShoppingTarget {
   const text = name.trim();
-  const food = foods.find((f) => namedExactly(f.names, text));
-  return food ? { food_id: food.id } : { text };
+  const names = foods.filter((food) => namedExactly(food.names, text));
+  const matches = names.length ? names : foods.filter((food) => namedExactly(food.aliases, text));
+  return matches.length === 1 && matches[0] ? { food_id: matches[0].id } : { text };
 }
 
 export function targetOf(item: ShoppingItem): ShoppingTarget {

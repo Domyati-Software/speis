@@ -87,7 +87,10 @@ export function ShelfLifeSheet({
   const undoable = useUndoable(householdId);
   const { food, location, prediction } = shelfLife;
   const fixed = prediction.source === "fixed";
-  const [days, setDays] = useState(prediction.days);
+  const [input, setInput] = useState(String(prediction.days));
+  const days = /^\d+$/.test(input) ? Number(input) : 0;
+  const valid = days >= 1 && days <= MAX_FIXED_DAYS;
+  const canSave = valid && (!fixed || days !== prediction.days);
   const category = categoryName(food.category);
   // Vergessen takes away the top layer, so the hint says what is left under it.
   const forget = !fixed ? "learned" : prediction.learnedFrom > 0 ? "fixedOverLearned" : "fixed";
@@ -123,35 +126,64 @@ export function ShelfLifeSheet({
         <p className="mx-1 my-0 text-sm font-semibold text-ink-2">
           {t(`shelfLife.story.${prediction.source}`, { count: prediction.learnedFrom, category })}
         </p>
-        <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
-          <span className="text-base font-extrabold">{t("shelfLife.fixTo")}</span>
-          <span className="flex items-center gap-2">
-            <Stepper
-              value={days}
-              onChange={setDays}
-              max={MAX_FIXED_DAYS}
-              fewer={t("shelfLife.fewer")}
-              more={t("shelfLife.more")}
-            />
-            <span className="text-base font-extrabold">
-              {t("shelfLife.daysUnit", { count: days })}
-            </span>
-          </span>
-        </div>
-        <PrimaryButton
-          disabled={fixed && days === prediction.days}
-          onClick={() =>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!canSave) return;
             change(
               setShelfLifeCommand(shelfLife, days),
               t("shelfLife.fixed", {
                 name: label(shelfLife),
                 duration: t("badge.days", { count: days }),
               }),
-            )
-          }
+            );
+          }}
         >
-          {t("shelfLife.set")}
-        </PrimaryButton>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-card px-3.5 py-2.5">
+            <label htmlFor="shelf-life-days" className="text-base font-extrabold">
+              {t("shelfLife.fixTo")}
+            </label>
+            <span className="flex items-center gap-2">
+              <Stepper
+                value={days}
+                onChange={(value) => setInput(String(Math.min(value, MAX_FIXED_DAYS)))}
+                max={MAX_FIXED_DAYS}
+                fewer={t("shelfLife.fewer")}
+                more={t("shelfLife.more")}
+              >
+                <input
+                  id="shelf-life-days"
+                  type="text"
+                  inputMode="numeric"
+                  enterKeyHint="done"
+                  autoComplete="off"
+                  value={input}
+                  aria-invalid={!valid}
+                  aria-describedby={!valid ? "shelf-life-range" : undefined}
+                  onFocus={(event) => event.currentTarget.select()}
+                  onChange={(event) => setInput(event.target.value)}
+                  className="h-11 w-18 rounded-xl border border-line bg-canvas text-center text-xl font-extrabold tabular-nums outline-none focus:border-brand focus:ring-1 focus:ring-brand aria-invalid:border-danger"
+                />
+              </Stepper>
+              <span className="text-base font-extrabold">
+                {t("shelfLife.daysUnit", { count: days })}
+              </span>
+            </span>
+            {!valid && (
+              <span
+                id="shelf-life-range"
+                role="alert"
+                className="w-full text-sm font-bold text-danger-ink"
+              >
+                {t("shelfLife.range", { max: MAX_FIXED_DAYS })}
+              </span>
+            )}
+          </div>
+          <PrimaryButton type="submit" disabled={!canSave}>
+            {t("shelfLife.set")}
+          </PrimaryButton>
+        </form>
         <div className="flex flex-col gap-1.5">
           {toFood && (
             <Link

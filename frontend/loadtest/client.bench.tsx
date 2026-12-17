@@ -273,7 +273,7 @@ test("client", async () => {
       <Learned
         key="learned"
         taught={foods.slice(0, 2).map((food, index) => ({
-          key: index === 0 ? "feta" : "ham",
+          key: index === 0 ? "orangeJuice" : "cake",
           original: index === 0 ? "unknown" : "suggested",
           printed: food.names.de,
           food,

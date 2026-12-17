@@ -42,7 +42,7 @@ test("skipping a purchase preserves a manual request made while the sheet was op
   const { id, food_id, read, dialog, submit } = await setup(page, [1]);
   await dialog.getByRole("button", { name: "Eins mehr im Haus" }).click();
   await sendCommands(page, id, [{ type: "shopping_add", food_id, quantity: 5 }]);
-  await submit(/Doch nicht/);
+  await submit(/1 reicht/);
   expect((await read("stock")).shopping).toMatchObject([{ quantity: 5, auto: false }]);
 });
 
@@ -75,7 +75,7 @@ test("one undo preserves the newer minimum and list and reports a conflict", asy
   const min = async () =>
     (await read("foods")).foods.find((f: { id: string }) => f.id === food_id).min_quantity;
   await dialog.getByRole("button", { name: "Eins mehr im Haus" }).click();
-  await submit(/mehr kaufen/);
+  await submit(/Mehr kaufen/);
   expect(await min()).toEqual(2);
   await sendCommands(page, id, [{ type: "set_min_quantity", food_id, min_quantity: 5 }]);
   expect(await min()).toEqual(5);
@@ -169,7 +169,7 @@ test("the toast shows credit even outside the five biggest savings", async ({ pa
       { type: "avoid_duplicate", food_id, variant, units: 2 },
     ]),
   );
-  const result = await submit(/Doch nicht/);
+  const result = await submit(/1 reicht/);
   expect(await result.json()).toMatchObject([{ saving: { value_cents: 159 } }]);
   await expect(page.getByText(/Geld gespart! Sahne übersprungen · .*1,59/)).toBeVisible();
   const report = await read("impact");
@@ -183,7 +183,7 @@ test("the toast shows credit even outside the five biggest savings", async ({ pa
 test("a repeat skip acknowledges the action without claiming a second saving", async ({ page }) => {
   const { id, food_id, submit, read } = await setup(page, [1]);
   await sendCommands(page, id, [{ type: "avoid_duplicate", food_id }]);
-  const result = await submit(/Doch nicht/);
+  const result = await submit(/1 reicht/);
   expect((await result.json())[0]).not.toHaveProperty("saving");
   await expect(page.getByText("Sahne übersprungen", { exact: true })).toBeVisible();
   expect(await read("impact")).toMatchObject({ rescued_cents: 159, rescued_items: 1 });

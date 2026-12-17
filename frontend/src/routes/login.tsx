@@ -3,7 +3,9 @@ import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { meQuery, useData } from "../data/queries";
+import { FoodIcon } from "../ui/parts";
 import { localizedPath } from "../welcome/publicPaths";
+import "./-login.css";
 
 type LoginSearch = { error?: "sign_in_failed"; redirect?: string };
 
@@ -42,42 +44,158 @@ function Login() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language.startsWith("de") ? "de" : "en";
   const { error, redirect: next = "/" } = Route.useSearch();
+  const invited = next.startsWith("/invite/");
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 bg-canvas p-6 text-center">
-      <img src="/logo.svg" alt="" className="mx-auto size-24" />
-      <div>
-        <h1 className="text-3xl font-bold">Speis</h1>
-        <p className="text-ink-2">{t("login.tagline")}</p>
+    <main className="flex min-h-dvh items-center justify-center bg-linear-to-b from-brand-soft via-canvas to-canvas px-4 py-4 text-center">
+      <div className="w-full max-w-[410px]">
+        <div
+          className="relative mx-auto -mb-5 w-[clamp(84px,calc(40dvh_-_176px),190px)] max-w-[70%]"
+          aria-hidden="true"
+        >
+          <div className="absolute inset-2 rounded-full bg-amber-fill/40" />
+          <svg
+            aria-hidden="true"
+            className="absolute -left-[20%] top-0 w-[140%] text-brand-ink"
+            viewBox="0 0 350 220"
+            fill="none"
+          >
+            <path
+              d="M37 67Q36 89 19 90Q36 92 37 113Q39 92 55 90Q39 89 37 67M288 145Q287 162 275 163Q287 164 288 181Q290 164 302 163Q290 162 288 145"
+              fill="currentColor"
+            />
+            <path
+              d="M294 65l15-19m-4 35 23-5M33 147l-15-6m17 23-16 5"
+              stroke="currentColor"
+              strokeWidth="4"
+              strokeLinecap="round"
+            />
+          </svg>
+          <img
+            className="relative w-full"
+            src="/landing/market-bag-640.webp"
+            width="640"
+            height="640"
+            alt=""
+            fetchPriority="high"
+          />
+        </div>
+        <div className="flex flex-col gap-4 rounded-[32px] border border-line bg-card px-4 pt-8 pb-5 shadow-[0_12px_42px_rgba(30,65,41,.08)] sm:px-8">
+          <div>
+            <h1 className="app-display m-0 text-[46px] leading-none text-brand-ink">Speis</h1>
+            <p className="mx-auto mt-2 mb-0 max-w-[30ch] text-balance font-semibold text-ink-2">
+              {t("login.tagline")}
+            </p>
+          </div>
+          {invited && (
+            <p className="m-0 rounded-xl bg-brand-soft p-3 font-bold text-brand-ink">
+              {t("login.invited")}
+            </p>
+          )}
+          {error && (
+            <p
+              role="alert"
+              className="m-0 rounded-xl bg-danger/10 p-3 font-semibold text-danger-ink"
+            >
+              {t("login.signInFailed")}
+            </p>
+          )}
+          <a
+            href={`/api/auth/google/start?next=${encodeURIComponent(next)}`}
+            className="pressable rounded-2xl bg-brand px-4 py-3.5 text-lg font-extrabold text-white"
+          >
+            {t("login.signIn")}
+          </a>
+          {!invited && (
+            <p className="m-0 text-balance text-sm font-semibold text-ink-2">
+              {t("login.benefit")}
+            </p>
+          )}
+          <IntelligencePreview />
+          {import.meta.env.DEV && <DevLogin next={next} />}
+        </div>
+        <nav
+          aria-label="Legal"
+          className="flex justify-center gap-5 pt-6 text-xs font-bold text-ink-2"
+        >
+          <a href={localizedPath("/impressum", lang)} className="hover:text-ink hover:underline">
+            {t("landing.footer.impressum")}
+          </a>
+          <a href={localizedPath("/datenschutz", lang)} className="hover:text-ink hover:underline">
+            {t("landing.footer.privacy")}
+          </a>
+        </nav>
       </div>
-      {next.startsWith("/invite/") && (
-        <p className="m-0 rounded-xl bg-brand-soft p-3 font-bold text-brand-ink">
-          {t("login.invited")}
-        </p>
-      )}
-      {error && (
-        <p className="rounded-xl bg-card p-3 font-semibold text-danger-ink">
-          {t("login.signInFailed")}
-        </p>
-      )}
-      <a
-        href={`/api/auth/google/start?next=${encodeURIComponent(next)}`}
-        className="pressable rounded-2xl bg-brand px-4 py-3.5 text-lg font-extrabold text-white"
-      >
-        {t("login.signIn")}
-      </a>
-      {import.meta.env.DEV && <DevLogin next={next} />}
-      <nav
-        aria-label="Legal"
-        className="flex justify-center gap-5 pt-2 text-xs font-bold text-ink-2"
-      >
-        <a href={localizedPath("/impressum", lang)} className="hover:text-ink hover:underline">
-          {t("landing.footer.impressum")}
-        </a>
-        <a href={localizedPath("/datenschutz", lang)} className="hover:text-ink hover:underline">
-          {t("landing.footer.privacy")}
-        </a>
-      </nav>
     </main>
+  );
+}
+
+function IntelligencePreview() {
+  const { t } = useTranslation();
+  const [scan, setScan] = useState(0);
+  const [corrected, setCorrected] = useState(false);
+  const line = "BI0-ESL LEICHTM.";
+  return (
+    <section className="rounded-2xl bg-brand-soft p-3 text-sm text-brand-ink">
+      <div className="-mt-2 mb-1 flex items-center justify-between gap-1">
+        <h2 className="m-0 text-left text-xs font-extrabold min-[360px]:text-sm">
+          <span aria-hidden="true">✦ </span>
+          {t("login.intelligence")}
+        </h2>
+        <button
+          type="button"
+          className="pressable min-h-10 rounded-lg whitespace-nowrap text-right text-xs font-bold underline underline-offset-2"
+          onClick={() => {
+            setScan((current) => current + 1);
+            setCorrected(false);
+          }}
+        >
+          {t("login.replayScan")} <span aria-hidden="true">↻</span>
+        </button>
+      </div>
+      <div className="rounded-xl bg-card text-left" aria-live="polite" aria-atomic="true">
+        <div key={scan} className="overflow-hidden rounded-xl">
+          <div className="border-b border-dashed border-line px-2 py-1.5 text-xs text-ink-2">
+            <div className="font-bold">{t("login.scan")}</div>
+            <div className="relative w-fit font-mono tracking-tight">
+              <div className="login-scan-line relative overflow-hidden">{line}</div>
+              <span aria-hidden="true" className="login-scan-copy absolute inset-0 text-brand-ink">
+                {line}
+              </span>
+            </div>
+          </div>
+          <div className="login-scan-product flex items-center gap-2 p-2">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-amber-fill/40">
+              <FoodIcon name="milk" />
+            </span>
+            <div>
+              <div className="font-extrabold">{t("login.milk")}</div>
+              <div
+                className={
+                  !corrected
+                    ? "text-xs font-bold text-ink-2"
+                    : "rounded-md bg-amber-fill/50 px-1 text-xs font-extrabold text-ink"
+                }
+              >
+                {!corrected ? t("login.typical") : t("login.nextScan")}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p
+        className="my-2 grid min-h-10 place-items-center text-balance font-bold"
+        aria-live="polite"
+      >
+        {!corrected ? t("login.question") : t("login.learned")}
+      </p>
+      <button
+        type="button"
+        className="pressable min-h-10 w-full rounded-xl border border-brand/20 bg-card px-2 font-extrabold text-brand-ink hover:border-brand"
+        onClick={() => setCorrected(!corrected)}
+      >
+        {corrected ? t("login.undo") : t("login.correctDate")}
+      </button>
+    </section>
   );
 }
 

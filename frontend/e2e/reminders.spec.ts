@@ -7,7 +7,9 @@ test("turning off expiry reminders for the main household takes confirmation", a
   await page.getByRole("link", { name: /^Mitteilungen/ }).click();
   const expiry = page.getByRole("switch", { name: /Ablauferinnerungen/ });
   await expect(expiry).toBeChecked();
-  const sheet = page.getByRole("dialog", { name: /Erinnerungen für „Zuhause“ ausschalten/ });
+  const sheet = page.getByRole("dialog", {
+    name: "Erinnerungen für „E2E's Zuhause“ ausschalten?",
+  });
   const mute = sheet.getByRole("button", { name: "Erinnerungen ausschalten" });
 
   await page.getByText("Ablauferinnerungen", { exact: true }).click();

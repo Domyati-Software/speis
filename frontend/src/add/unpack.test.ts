@@ -308,7 +308,7 @@ describe("unpack session", () => {
     expect(addedCount(state.session)).toBe(1);
   });
 
-  it("adds and clears on Add & scan next, and undo takes the item out of the count", () => {
+  it("adds and clears the draft, and undo takes the item out of the count", () => {
     const { state, sent } = run([
       { type: "pick", food: milk },
       { type: "set_units", units: 2 },

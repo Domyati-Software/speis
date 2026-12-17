@@ -12,41 +12,195 @@ function writes(page: Page): string[] {
 }
 
 async function createHousehold(page: Page) {
-  const field = page.getByLabel("Haushalt anlegen");
-  await expect(field).toHaveValue("Zuhause");
-  await field.fill("WG Küche");
-  await expect(page.getByText("WG Küche", { exact: true })).toBeVisible();
+  await expect(page.getByText("E2E's Zuhause", { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveCount(1);
+  await expect(page.getByLabel("Mit Einladungscode beitreten")).toBeVisible();
   await page.getByRole("button", { name: "Haushalt erstellen" }).click();
 }
 
-test("the store logos scroll, pause and stay browsable with reduced motion", async ({ page }) => {
+test("the language chosen on the welcome screen is saved for the account", async ({ page }) => {
   await signUp(page);
-  const stores = page.getByRole("list", { name: "Kassenbons von" });
-  await expect(stores.getByRole("img", { name: "Flink" })).toHaveCount(1);
-  const track = stores.locator("..");
-  await expect(track).toHaveCSS("animation-name", "store-scroll");
-  const animations = page.locator(".intro-total, .intro-beam");
-  await expect(animations).toHaveCount(2);
-  for (const animation of await animations.all()) {
-    await expect(animation).toHaveCSS("animation-iteration-count", "1");
-  }
-  const pause = page.getByRole("button", { name: "Ladenlogos anhalten" });
-  await expect(pause).toBeHidden();
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(track).toHaveCSS("animation-name", "none");
-  for (const animation of await animations.all()) {
-    await expect(animation).toHaveCSS("animation-name", "none");
-  }
-  await stores.getByRole("img", { name: "Flink" }).scrollIntoViewIfNeeded();
-  await expect(stores.getByRole("img", { name: "Flink" })).toBeInViewport();
-  await page.getByRole("button", { name: "Ladenlogos weiterlaufen lassen" }).click();
-  await expect(track).toHaveCSS("animation-duration", "32s");
-  await expect(track).toHaveCSS("animation-play-state", "running");
-  await pause.click();
-  await expect(track).toHaveCSS("animation-play-state", "paused");
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await expect(page.getByRole("button", { name: /Ladenlogos/ })).toBeHidden();
-  await expect(track).toHaveCSS("animation-play-state", "running");
+  const english = page.getByRole("button", { name: "English", exact: true });
+  await expect(page.getByRole("button", { name: "Deutsch" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await english.click();
+  await expect(page.getByRole("heading", { name: "42 items. One receipt scan." })).toBeVisible();
+  await expect(page.getByText("42 items", { exact: true })).toHaveCount(2);
+  await expect(page.locator(".intro-beam")).toHaveCSS("animation-duration", "6s");
+  await expect(english).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Show me how" }).click();
+  await expect(page.getByRole("heading", { name: "Try it with our sample receipt" })).toBeVisible();
+  await expect(
+    page.getByText("See how Speis reads a receipt and learns from your corrections."),
+  ).toBeVisible();
+  const useSample = page.getByRole("button", { name: "Show me the items" });
+  await expect(useSample).toBeVisible();
+  await expect
+    .poll(async () => (await (await page.request.get("/api/me")).json()).locale)
+    .toBe("en");
+  await page.reload();
+  await expect(useSample).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await page.getByRole("button", { name: "Not now" }).click();
+  await page.getByRole("button", { name: "Create household" }).click();
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
+  expect((await (await page.request.get("/api/me")).json()).households[0].name).toBe("E2E's Home");
+});
+
+test("a long first name wraps above the intro heading on a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signUp(page, `AlexandriaCatherine ${crypto.randomUUID().slice(0, 8)}`);
+  const greeting = page.getByText("Willkommen, AlexandriaCatherine", { exact: true });
+  await expect(greeting).toBeInViewport({ ratio: 1 });
+  const text = await greeting.evaluate(async (el) => {
+    await document.fonts.ready;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return {
+      lines: range.getClientRects().length,
+      fits: el.scrollWidth <= el.clientWidth,
+      bottom: range.getBoundingClientRect().bottom,
+    };
+  });
+  expect(text.lines).toBeGreaterThan(1);
+  expect(text.fits).toBe(true);
+  const heading = page.getByRole("heading", { level: 1 });
+  expect(text.bottom).toBeLessThan(await heading.evaluate((el) => el.getBoundingClientRect().top));
+});
+
+test("the intro remembers the chosen theme across reloads", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await signUp(page);
+  await page.getByRole("button", { name: "Hellen Modus aktivieren" }).click();
+  await expect(page.getByRole("main")).toHaveCSS("background-color", "rgb(245, 242, 234)");
+  await page.reload();
+  await page.getByRole("button", { name: "Dunklen Modus aktivieren" }).click();
+  await expect(page.getByRole("main")).toHaveCSS("background-color", "rgb(21, 26, 23)");
+});
+
+test("a pending update leaves the welcome navigation usable", async ({ page }) => {
+  await page.route("/version.json", (route) => route.fulfill({ json: { id: "newer" } }));
+  await signUp(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByRole("button", { name: "Zeig mir, wie’s geht" }).click();
+  await expect(page.getByRole("button", { name: "Neu laden" })).toBeHidden();
+  await page.getByRole("button", { name: "Zurück", exact: true }).tap();
+  await skipDemo(page);
+  await expect(page.getByRole("button", { name: "Nicht jetzt" })).toBeVisible();
+});
+
+test("receipt practice offers a retry when only the food catalog failed", async ({ page }) => {
+  const catalog = /\/foods$/;
+  await page.route(catalog, (route) => route.abort());
+  await signUp(page);
+  await page.getByRole("button", { name: "Zeig mir, wie’s geht" }).click();
+  const retry = page.getByRole("button", { name: "Erneut versuchen" });
+  await expect(retry).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("button", { name: "Zurück", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Überspringen" })).toBeVisible();
+  await page.unroute(catalog);
+  await retry.click();
+  await expect(page.getByRole("button", { name: "Zeig mir die Artikel" })).toBeEnabled();
+});
+
+async function renameStarter(page: Page) {
+  const id = (await (await page.request.get("/api/me")).json()).main_household_id;
+  const rename = await page.request.patch(`/api/households/${id}`, {
+    headers: { origin: new URL(page.url()).origin },
+    data: { name: "Garden flat" },
+  });
+  await expect(rename).toBeOK();
+  return id;
+}
+
+test("retrying household setup preserves the owner's saved name", async ({ page }) => {
+  await signUp(page);
+  const account = async () => (await page.request.get("/api/me")).json();
+  await renameStarter(page);
+  await page.reload();
+  await toHousehold(page);
+  await expect(page.getByText("Garden flat", { exact: true })).toBeVisible();
+  await page.route("/api/me", (route) =>
+    route.request().method() === "PUT" ? route.fulfill({ status: 503 }) : route.continue(),
+  );
+  const create = page.getByRole("button", { name: "Haushalt erstellen" });
+  await create.click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  expect(await account()).toMatchObject({
+    onboarded: false,
+    households: [{ name: "Garden flat" }],
+  });
+  await page.unroute("/api/me");
+  await create.click();
+  await expect(page.getByRole("heading", { name: "Wer wohnt noch bei dir?" })).toBeVisible();
+  expect(await account()).toMatchObject({ onboarded: true, households: [{ name: "Garden flat" }] });
+});
+
+test("household setup can retry after losing the connection", async ({ page }) => {
+  const household = /\/api\/households\/[^/]+$/;
+  await page.route(household, (route) => route.abort());
+  await signUp(page);
+  await page.getByRole("button", { name: "Zeig mir, wie’s geht" }).click();
+  const retry = page.getByRole("button", { name: "Erneut versuchen" });
+  await expect(retry).toBeVisible({ timeout: 15000 });
+  await page.unroute(household);
+  await retry.click();
+  await expect(page.getByRole("button", { name: "Zeig mir die Artikel" })).toBeEnabled();
+});
+
+test.describe("desktop welcome", () => {
+  test.use({ hasTouch: false });
+
+  test("store logos still move with reduced motion and can be paused by keyboard", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await signUp(page);
+    await expect(page.getByRole("button", { name: "Zeig mir, wie’s geht" })).toBeInViewport({
+      ratio: 1,
+    });
+    const stores = page.getByRole("list", { name: "Kassenbons von" });
+    await expect(stores.getByRole("img", { name: "Flink" })).toHaveCount(1);
+    const track = stores.locator("..");
+    await expect(track).toHaveCSS("animation-name", "store-scroll");
+    await expect(track).toHaveCSS("animation-duration", "32s");
+    await expect(track).toHaveCSS("animation-iteration-count", "infinite");
+    await expect(page.locator(".intro-beam")).toHaveCSS("animation-name", "none");
+    await expect(page.locator(".intro-total")).toHaveCSS("opacity", "1");
+    await expect(track).toHaveCSS("animation-play-state", "running");
+    const pause = page.getByRole("button", { name: "Ladenlogos anhalten" });
+    await expect(pause).toHaveCSS("opacity", "0");
+    await track.locator("..").hover();
+    await expect(pause).toHaveCSS("opacity", "1");
+    await page.mouse.move(0, 0);
+    await pause.focus();
+    await expect(pause).toHaveCSS("opacity", "1");
+    await pause.press("Enter");
+    await expect(track).toHaveCSS("animation-play-state", "paused");
+    await page.getByRole("button", { name: "Ladenlogos weiterlaufen lassen" }).press("Enter");
+    await expect(track).toHaveCSS("animation-play-state", "running");
+  });
+});
+
+test.describe("phone welcome", () => {
+  const { userAgent, viewport, isMobile } = devices["Pixel 5"];
+  test.use({ userAgent, viewport, isMobile });
+
+  test("store logos can be paused and resumed with reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await signUp(page);
+    const track = page.getByRole("list", { name: "Kassenbons von" }).locator("..");
+    await expect(track).toHaveCSS("animation-play-state", "running");
+    await page.getByRole("button", { name: "Ladenlogos anhalten" }).click();
+    await expect(track).toHaveCSS("animation-play-state", "paused");
+    await page.getByRole("button", { name: "Ladenlogos weiterlaufen lassen" }).click();
+    await expect(track).toHaveCSS("animation-play-state", "running");
+  });
 });
 
 test("someone new fixes a sample receipt, and nothing of it reaches the stock", async ({
@@ -54,95 +208,136 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   context,
 }) => {
   await context.grantPermissions(["notifications"]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await signUp(page);
-  await expect(
-    page.getByRole("heading", { name: "Vorräte im Blick. So einfach wie nie." }),
-  ).toBeVisible();
-  await expect(page.getByRole("definition")).toHaveText([
-    /30Einzeleingaben/,
-    /1Bon-Scan.*30 Artikel/s,
-  ]);
-  for (const grid of await page.locator(".intro-grid").all()) {
-    await expect(grid.locator("span")).toHaveCount(30);
+  await expect(page.getByRole("heading", { name: "42 Artikel. Ein Bon-Scan." })).toBeVisible();
+  const preview = page.getByRole("img", { name: /Speis erkennt 42 Artikel auf einem Bon/ });
+  await expect(preview).toBeVisible();
+  await expect(preview.getByText("42 Artikel", { exact: true })).toHaveCount(2);
+  await expect(preview.locator(".intro-food")).toHaveCount(3);
+  for (const food of ["Milch", "Tomaten", "Joghurt"]) {
+    await expect(preview.getByText(food, { exact: true })).toHaveCount(1);
   }
   await expect(page.getByText(/Deutschland und Österreich/)).toBeVisible();
-  await expect(page.getByLabel("Haushalt anlegen")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Haushalt erstellen" })).toHaveCount(0);
   await page.getByRole("button", { name: "Zeig mir, wie’s geht" }).click();
-  await expect(page.getByRole("heading", { name: "Probier den Bon-Scan aus" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Probier’s mit unserem Beispielbon" }),
+  ).toBeVisible();
   const me = await (await page.request.get("/api/me")).json();
   const householdId = me.main_household_id;
 
   const sent = writes(page);
 
   await expect(page.getByRole("img", { name: "Schritt 2 von 4" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Beispiel-Kassenbon" })).toContainText(
-    "MEERSALZSCHINKEN",
-  );
-  await page.getByRole("button", { name: "Beispielbon scannen" }).click();
+  await expect(
+    page.getByText("Schau, wie Speis den Bon liest und aus deinen Korrekturen lernt."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zurück", exact: true })).toHaveText("Zurück");
+  const sample = page.getByRole("img", { name: "Beispiel-Kassenbon" });
+  await expect(sample).toContainText("KÄSEKUCHEN");
+  await expect(sample).toContainText("KORNMARKT");
+  await expect(sample.locator("li")).toHaveCount(7);
+  await expect(sample).toContainText(/SUMME EUR\s*12,93/);
+  const initialSize = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(sample).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Zeig mir die Artikel" })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(page.getByRole("button", { name: "Überspringen" })).toBeInViewport({ ratio: 1 });
+  if (initialSize) await page.setViewportSize(initialSize);
+  await page.getByRole("button", { name: "Zeig mir die Artikel" }).click();
 
   const list = page.getByRole("region", { name: "Kassenbon" });
-  const fetaHint = list.getByText(/Patros ist eine Käsemarke/);
-  const saltHint = list.getByText(/MEERSALZSCHINKEN ist Schinken, kein Salz/);
+  const orangeJuiceHint = list.getByText(/ORANG\.SFT steht für Orangensaft/);
+  const cakeHint = list.getByText("Käsekuchen oder Käse?");
   await expect(list.getByText("Speis hat alle 7 Artikel gelesen")).toBeVisible();
-  await expect(fetaHint).toBeHidden();
-  await expect(saltHint).toBeHidden();
+  await expect(orangeJuiceHint).toBeHidden();
+  await expect(cakeHint).toBeHidden();
   await list.getByRole("button", { name: "4 Artikel prüfen" }).click();
-  await expect(fetaHint).toBeVisible();
-  await expect(saltHint).toBeHidden();
+  await expect(orangeJuiceHint).toBeVisible();
+  await expect(cakeHint).toBeHidden();
 
-  // The unknown line: its words find nothing, so the search starts empty, and feta is typed.
-  await list.getByRole("button", { name: /^PATROS NATUR 150G/ }).click();
+  await list.getByRole("button", { name: /^ORANG\.SFT 1L/ }).click();
   const picker = page.getByRole("dialog", { name: "Welches Lebensmittel ist das?" });
-  await expect(picker.getByText("Auf dem Bon: PATROS NATUR 150G")).toBeVisible();
+  await expect(picker.getByText("Auf dem Bon: ORANG.SFT 1L")).toBeVisible();
   await expect(picker.getByRole("searchbox")).toHaveValue("");
+  await expect(picker.getByRole("searchbox")).toHaveAccessibleDescription(
+    "Gib „Orangensaft“ ins Suchfeld ein.",
+  );
+  await expect(picker.getByRole("status")).toBeInViewport();
+  await expect(picker.getByRole("heading", { name: "Häufig" })).toBeHidden();
   await expect(picker.getByRole("button", { name: /als neues Lebensmittel/ })).toHaveCount(0);
   await picker.getByRole("searchbox").fill("Milch");
   await picker
     .getByRole("button", { name: /^Milch / })
     .first()
     .click();
-  await expect(picker.getByRole("alert")).toContainText("Such nach Feta");
+  await expect(picker.getByRole("alert")).toContainText("Gib „Orangensaft“ ins Suchfeld ein");
   await expect(picker.getByRole("alert")).toBeInViewport();
-  await picker.getByRole("searchbox").fill("Feta");
+  await picker.getByRole("searchbox").fill("Orangensaft");
   await expect(picker.getByRole("alert")).toBeHidden();
-  const pickerTarget = picker.getByRole("button", { name: "Feta Käse", exact: true });
-  await expect(pickerTarget).toHaveAccessibleDescription("Tipp hier, um Feta auszuwählen");
+  const pickerTarget = picker.getByRole("button", {
+    name: "Orangensaft Alkoholfreie Getränke",
+    exact: true,
+  });
+  await expect(pickerTarget).toHaveAccessibleDescription("Tipp in der Liste auf „Orangensaft“.");
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 480 });
   await pickerTarget.click();
-  await expect(fetaHint).toBeHidden();
+  await expect(orangeJuiceHint).toBeHidden();
 
-  await expect(saltHint).toBeVisible();
+  await expect(cakeHint).toBeVisible();
   const pickOther = list.getByRole("button", {
     name: /^Geraten, anderes Lebensmittel wählen: /,
   });
-  await expect(pickOther).toHaveCount(1);
+  await expect(pickOther).toBeInViewport();
+  if (viewport) await page.setViewportSize(viewport);
 
-  // The wrong guess: salt for a ham line, fixed from the row's chip, which opens neither the
+  // The wrong guess: cheese for cheesecake, fixed from the row's chip, which opens neither the
   // row's sheet nor its checkbox. The search starts with the line.
   await expect(pickOther).toHaveAccessibleName(
-    "Geraten, anderes Lebensmittel wählen: Salz · MEERSALZSCHINKEN",
+    "Geraten, anderes Lebensmittel wählen: Käse · KÄSEKUCHEN",
   );
   await pickOther.click();
-  await expect(page.getByRole("dialog", { name: "MEERSALZSCHINKEN" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "KÄSEKUCHEN" })).toHaveCount(0);
   const other = page.getByRole("dialog", { name: "Anderes Lebensmittel wählen" });
-  await expect(other.getByText("Auf dem Bon: MEERSALZSCHINKEN")).toBeVisible();
-  await expect(other.getByRole("searchbox")).toHaveValue("MEERSALZSCHINKEN");
+  await expect(other.getByText("Auf dem Bon: KÄSEKUCHEN")).toBeVisible();
+  await expect(other.getByRole("searchbox")).toHaveValue("KÄSEKUCHEN");
   const otherTarget = other.getByRole("button", {
-    name: "Schinken Wurst & Aufschnitt",
+    name: "Kuchen Kuchen & süßes Gebäck",
     exact: true,
   });
-  await expect(otherTarget).toHaveAccessibleDescription("Tipp hier, um Schinken auszuwählen");
+  await expect(otherTarget).toHaveAccessibleDescription("Tipp in der Liste auf „Kuchen“.");
   await otherTarget.click();
   await expect(other).toBeHidden();
-  await expect(page.getByRole("dialog", { name: "MEERSALZSCHINKEN" })).toHaveCount(0);
-  await list.getByRole("button", { name: /^WEINTRAUBEN GRÜN/ }).click();
+  await expect(page.getByRole("dialog", { name: "KÄSEKUCHEN" })).toHaveCount(0);
+  const grapeRow = list.getByRole("button", { name: /^WEINTRAUBEN GRÜN/ });
+  await grapeRow.click();
   const create = picker.getByRole("button", { name: "„Weintrauben“ als neues Lebensmittel" });
-  await expect(create).toHaveAccessibleDescription("Tipp hier, um Weintrauben anzulegen");
+  await expect(create).toHaveAccessibleDescription(
+    "Tipp auf „Weintrauben“ als neues Lebensmittel.",
+  );
   await expect(picker.getByRole("button", { name: /^Weintrauben / })).toHaveCount(0);
+  await picker.getByRole("button", { name: "Abbrechen" }).click();
+  await grapeRow.click();
+  await create.click();
+  await page.getByRole("button", { name: "Zurück zum Kassenbon", exact: true }).click();
+  await grapeRow.click();
   await create.click();
   const useFood = page.getByRole("button", { name: "Für Bon verwenden" });
   await expect(useFood).toBeDisabled();
-  await page.getByRole("button", { name: "Grün", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Sorte" })).toHaveValue("Grün");
+  const green = page.getByRole("button", { name: "Grün", exact: true });
+  await expect(green).toHaveAccessibleDescription(/Tipp auf die grüne Schaltfläche „Grün“/);
+  await expect(green).toBeInViewport();
+  await green.click();
+  await expect(green).toHaveAttribute("aria-pressed", "true");
+  await expect(useFood).toBeEnabled();
+  await green.click();
+  await expect(useFood).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Kategorie hinzufügen" })).toHaveCount(0);
+  await expect(page.locator("#new-product-category")).toHaveCount(0);
   await useFood.click();
   const grapes = list.getByRole("button", { name: /^Weintrauben · Grün/ });
   await expect(grapes.locator('[data-part="berry"]').first()).toHaveAttribute("fill", "#bcdb68");
@@ -153,52 +348,67 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   await expect(list.getByRole("checkbox")).toHaveCount(6);
   await expect(list.getByText("Braucht ein Lebensmittel")).toBeHidden();
   await expect(list.getByRole("checkbox", { name: /^Weintrauben · Grün/ })).toBeChecked();
-  await expect(list.getByRole("checkbox", { name: /^Schinken · MEERSALZSCHINKEN/ })).toBeChecked();
+  await expect(list.getByRole("checkbox", { name: /^Kuchen · KÄSEKUCHEN/ })).toBeChecked();
   await expect(pickOther).toHaveCount(0);
 
-  await expect(saltHint).toBeHidden();
-  await expect(list.getByRole("checkbox", { name: /^Feta · PATROS NATUR 150G/ })).toBeChecked();
+  await expect(cakeHint).toBeHidden();
+  await expect(list.getByRole("checkbox", { name: /^Orangensaft · ORANG\.SFT 1L/ })).toBeChecked();
   await expect(list.getByRole("checkbox", { name: /^Milch · BIO VOLLMILCH 1L/ })).toBeChecked();
   await list.getByRole("button", { name: "Fertig" }).click();
 
-  await expect(page.getByRole("heading", { name: "Speis Intelligence" })).toBeVisible();
+  await expect(page.getByText("Speis Intelligence", { exact: true })).toBeVisible();
+  const takeaway = page.getByRole("heading", { name: "Einmal korrigieren. Speis merkt es sich." });
+  await expect(takeaway).toBeVisible();
+  await expect(
+    page.getByText("Heute einmal korrigieren, bei jedem weiteren Scan weniger Arbeit."),
+  ).toBeVisible();
   const recap = page.getByRole("img", { name: /Beim nächsten Scan dieses Bons.*4 Artikeln/ });
   await expect(recap).toBeVisible();
-  await expect(recap.locator('[data-part="berry"]').first()).toHaveAttribute("fill", "#bcdb68");
-  await expect(page.getByRole("heading", { name: "Deine Checkliste für den Bon" })).toBeVisible();
-  await expect(recap.getByText("0", { exact: true })).toBeVisible();
-  const scanDuration = await recap.evaluate(async (element) => {
-    const sweep = element
-      .getAnimations({ subtree: true })
-      .find((animation) => animation.playState === "running");
-    if (!sweep) throw new Error("Expected the radar to be scanning");
-    const duration = sweep.effect?.getComputedTiming().activeDuration;
-    if (duration !== 5000) return duration;
-    await sweep.finished;
-    return duration;
-  });
-  expect(scanDuration).toBe(5000);
-  await expect(recap.getByText("0", { exact: true })).toBeVisible();
+  const card = recap.locator(".recap-front");
+  await expect(card).toContainText("ORANG.SFT 1L");
+  await expect(recap.locator(".recap-static")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Korrekturen pausieren" })).toBeHidden();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.getByRole("button", { name: "Korrekturen pausieren" }).click();
+  const checklist = page.getByText("Deine Checkliste für den Bon");
+  await expect(checklist).toBeVisible();
+  await expect(page.getByRole("listitem")).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 520 });
+  await expect(takeaway).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Weiter" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("img", { name: "Schritt 2 von 4" })).toBeInViewport({ ratio: 1 });
+  if (viewport) await page.setViewportSize(viewport);
+  await page.getByRole("button", { name: "Korrekturen fortsetzen" }).click();
+  const swipe = () =>
+    card.evaluate((element) => {
+      for (const animation of element.getAnimations()) animation.finish();
+    });
+  await expect(recap.locator(".recap-count")).toHaveText("Nächstes Mal 3 Artikel zu prüfen");
+  await swipe();
+  await expect(card).toContainText("KÄSEKUCHEN");
+  await expect(card.locator(".recap-morph span")).toHaveText(["Käse", "Kuchen"]);
+  await swipe();
+  await expect(card).toContainText("WEINTRAUBEN GRÜN 500G");
+  await expect(card.locator('[data-part="berry"]').first()).toHaveAttribute("fill", "#bcdb68");
+  await swipe();
+  await expect(card).toContainText("SPÜLSCHWAMM");
+  await expect(card.locator(".recap-stamp")).toHaveText("Kein Lebensmittel");
+  await expect(recap.locator(".recap-count")).toHaveText("Nächstes Mal 0 Artikel zu prüfen");
+  await swipe();
+  await expect(card).toContainText("ORANG.SFT 1L");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await checklist.click();
   await expect(page.getByRole("listitem")).toHaveText([
-    /Lebensmittel zuordnen.*PATROS NATUR 150G.*Feta/,
-    /Vorschläge prüfen.*MEERSALZSCHINKEN.*Schinken/,
+    /Lebensmittel zuordnen.*ORANG\.SFT 1L.*Orangensaft/,
+    /Vorschläge prüfen.*KÄSEKUCHEN.*Kuchen/,
     /Lebensmittel anlegen.*WEINTRAUBEN GRÜN 500G.*Weintrauben · Grün/,
     /Haushaltsartikel überspringen.*SPÜLSCHWAMM.*Kein Lebensmittel/,
     /Zum Vorrat hinzufügen.*Hinzufügen/,
   ]);
+  await checklist.click();
   expect(sent).toEqual([]);
   const stock = await (await page.request.get(`/api/households/${householdId}/stock`)).json();
   expect(stock.lots).toEqual([]);
-  await page.getByRole("button", { name: "Weiter" }).click();
-
-  await expect(page.getByRole("heading", { name: "So kommt dein Bon in Speis" })).toBeVisible();
-  for (const name of [
-    "Kassenbon fotografieren",
-    "eBon als PDF hochladen",
-    "Per E-Mail weiterleiten",
-  ]) {
-    await expect(page.getByRole("heading", { name })).toBeVisible();
-  }
   await page.getByRole("button", { name: "Weiter" }).click();
 
   await expect(page.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
@@ -214,7 +424,12 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   await expect(page).toHaveURL(`/h/${householdId}`);
   expect(sent.filter((write) => write.endsWith("/invites"))).toEqual([]);
   await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("WG Küche");
+  const householdName = page.getByRole("heading", { level: 1 });
+  await expect(householdName).toHaveText("E2E's Zuhause");
+  await page.getByRole("button", { name: "Haushalt umbenennen" }).click();
+  await page.getByLabel("Name des Haushalts").fill("WG Küche");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(householdName).toHaveText("WG Küche");
   const reminder = page.getByRole("link", { name: /^Mitteilungen/ });
   await expect(reminder).toContainText("Täglich um 08:00, 17:00");
   await reminder.click();
@@ -245,12 +460,28 @@ test("skipping the guide restores normal food search without saving practice edi
   page,
 }) => {
   await signUp(page);
-  await page.getByRole("button", { name: "Zeig mir, wie’s geht" }).click();
+  const start = page.getByRole("button", { name: "Zeig mir, wie’s geht" });
+  const startBox = await start.boundingBox();
+  if (!startBox) throw new Error("Missing welcome button");
+  await start.tap();
   const sent = writes(page);
-  await page.getByRole("button", { name: "Beispielbon scannen" }).click();
+  const skip = page.getByRole("button", { name: "Überspringen" });
+  const showItems = page.getByRole("button", { name: "Zeig mir die Artikel" });
+  await expect(showItems).toBeEnabled();
+  await expect(skip).toBeInViewport({ ratio: 1 });
+  expect(await skip.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThan(startBox.y);
+  // A second tap in the same spot should open the sample, never skip it.
+  await page.touchscreen.tap(startBox.x + startBox.width / 2, startBox.y + startBox.height / 2);
   const list = page.getByRole("region", { name: "Kassenbon" });
-  await list.getByRole("button", { name: "4 Artikel prüfen" }).click();
-  await list.getByRole("button", { name: "Anleitung überspringen" }).click();
+  const review = list.getByRole("button", { name: "4 Artikel prüfen" });
+  const reviewTop = await review.evaluate((el) => el.getBoundingClientRect().top);
+  await review.tap();
+  const skipGuide = list.getByRole("button", { name: "Anleitung überspringen" });
+  await expect(skipGuide).toBeInViewport({ ratio: 1 });
+  expect(await skipGuide.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThan(
+    reviewTop,
+  );
+  await skipGuide.tap();
   await list.getByRole("button", { name: /^WEINTRAUBEN GRÜN/ }).click();
   const picker = page.getByRole("dialog", { name: "Welches Lebensmittel ist das?" });
   await picker.getByRole("searchbox").fill("Weintrauben");
@@ -270,7 +501,7 @@ test("home replays just the receipt and lets a solo owner finish inviting", asyn
   await expect(invite).toBeVisible();
   const sent = writes(page);
   await replay.click();
-  await page.getByRole("button", { name: "Beispielbon scannen" }).click();
+  await page.getByRole("button", { name: "Zeig mir die Artikel" }).click();
   await expect(page.getByText("Speis hat alle 7 Artikel gelesen")).toBeVisible();
   await page.getByRole("button", { name: "Kassenbon schließen", exact: true }).click();
   await page.getByRole("button", { name: "Überspringen" }).click();
@@ -335,15 +566,47 @@ test("an invite that cannot be made offline says so, and the steps go on", async
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
 });
 
-test("on an iPhone, someone joins with a code and is shown the Home Screen steps", async ({
-  page,
-  browser,
-}) => {
+async function inviteFromNewHousehold(page: Page) {
   const householdId = await signIn(page);
   const code = await page.evaluate(async (id) => {
     const response = await fetch(`/api/households/${id}/invites`, { method: "POST" });
     return (await response.json()).code as string;
   }, householdId);
+  return { householdId, code };
+}
+
+test("resuming an accepted invite finishes setup and keeps the guest's renamed household", async ({
+  page,
+  browser,
+}) => {
+  const { householdId, code } = await inviteFromNewHousehold(page);
+  const guest = await browser.newPage({ locale: "de-DE" });
+  await signUp(guest);
+  const personal = await renameStarter(guest);
+  await guest.goto(`/invite/${code}`);
+  await guest.route("/api/me", (route) =>
+    route.request().method() === "PUT" ? route.fulfill({ status: 503 }) : route.continue(),
+  );
+  await guest.getByRole("button", { name: "Beitreten" }).click();
+  await expect(guest.getByText(/Beitreten ging nicht/)).toBeVisible();
+  await guest.unroute("/api/me");
+  await guest.reload();
+  await guest.getByRole("button", { name: "Haushalt öffnen" }).click();
+  await expect(guest).toHaveURL(/\/welcome/);
+  const account = await (await guest.request.get("/api/me")).json();
+  expect(account.onboarded).toBe(true);
+  expect(account.main_household_id).toBe(householdId);
+  expect(account.households).toContainEqual(
+    expect.objectContaining({ id: personal, name: "Garden flat" }),
+  );
+  await guest.close();
+});
+
+test("on an iPhone, someone joins with a code and is shown the Home Screen steps", async ({
+  page,
+  browser,
+}) => {
+  const { householdId, code } = await inviteFromNewHousehold(page);
 
   const phone = await browser.newContext({ ...devices["iPhone 13"], locale: "de-DE" });
   const guest = await phone.newPage();
@@ -365,6 +628,7 @@ test("on an iPhone, someone joins with a code and is shown the Home Screen steps
   await expect(guest.getByText("Einladung in den Haushalt")).toBeVisible();
   await guest.getByRole("button", { name: "Beitreten" }).click();
   await expect(guest).toHaveURL(`/h/${householdId}`);
+  await expect(guest.getByText(/neuen Namen für euren Haushalt/)).toBeVisible();
   const households = await guest.evaluate(
     async () => (await (await fetch("/api/me")).json()).households.length,
   );

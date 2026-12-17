@@ -28,7 +28,7 @@ type Toast = {
 
 /** The dark card a toast sits on, its icon and its action button: also the update banner's. */
 export const TOAST_CARD =
-  "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-[#1e2621] py-1.5 pr-1.5 pl-4 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] motion-safe:animate-[toast-in_160ms_ease-out] dark:bg-[#edeae2] dark:text-[#1e2621]";
+  "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-[#1e2621] py-1.5 pr-1.5 pl-4 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_ease-out] dark:bg-[#edeae2] dark:text-[#1e2621]";
 export const TOAST_ICON = "shrink-0 text-[#9fd3b4] dark:text-[#2e6a4c]";
 export const TOAST_ACTION =
   "pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 font-extrabold text-[#9fd3b4] dark:text-[#1f4d36]";
@@ -113,7 +113,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             role="status"
             className={
               success
-                ? "pointer-events-auto relative flex w-full items-center gap-2 overflow-hidden rounded-2xl bg-brand px-3.5 py-1 text-xs font-bold text-white shadow-lg motion-safe:animate-[toast-in_160ms_ease-out]"
+                ? "pointer-events-auto relative flex w-full items-center gap-2 overflow-hidden rounded-2xl bg-brand px-3.5 py-1 text-xs font-bold text-white shadow-lg animate-[toast-in_160ms_ease-out]"
                 : TOAST_CARD
             }
           >

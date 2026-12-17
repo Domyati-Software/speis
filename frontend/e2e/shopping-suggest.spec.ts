@@ -1,14 +1,15 @@
 import { expect, type Page, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import { day, foodId, fridge, receiptPdf, sendCommands, signIn } from "./support";
 
 function quantity(page: Page, name: string) {
   return page.getByRole("group", { name: `Wie viele ${name}`, exact: true }).getByRole("status");
 }
 
 async function openShopping(page: Page) {
-  await signIn(page);
+  const id = await signIn(page);
   await page.getByRole("link", { name: "Einkaufen" }).click();
   return {
+    id,
     field: page.getByRole("combobox", { name: "Etwas hinzufügen" }),
     suggestions: page.getByRole("listbox", { name: "Vorschläge" }),
     entry: (name: string) => page.getByRole("checkbox", { name, exact: true }),
@@ -74,6 +75,32 @@ test("the shopping list suggests foods while typing", async ({ page }) => {
   await field.press("Enter");
   await expect(entry("Milch vom Bauern")).toBeVisible();
   await expect(entry("Milch")).toBeHidden();
+});
+
+test("former and current milk names submit the same foods", async ({ page }) => {
+  const { id, field, suggestions } = await openShopping(page);
+  const fresh = await foodId(page, id, "Milch");
+  const long = await foodId(page, id, "H-Milch");
+  const plus = page.getByRole("button", { name: "Zur Liste hinzufügen" });
+  for (const [name, food, submit] of [
+    ["Milk", fresh, "Enter"],
+    ["UHT milk", long, "+"],
+    ["Fresh milk", fresh, "+"],
+    ["Long milk", long, "Enter"],
+  ] as const) {
+    await field.fill(name);
+    await expect(suggestions).toBeVisible();
+    await expect(suggestions.getByRole("option", { name: /so notieren/ })).toHaveCount(0);
+    const sent = page.waitForRequest((request) => request.url().endsWith("/commands"));
+    if (submit === "Enter") await field.press("Enter");
+    else await plus.click();
+    expect((await sent).postDataJSON()).toMatchObject([{ type: "shopping_add", food_id: food }]);
+  }
+
+  await field.fill("UHT");
+  const sent = page.waitForRequest((request) => request.url().endsWith("/commands"));
+  await suggestions.getByRole("option", { name: "„UHT“ so notieren" }).click();
+  expect((await sent).postDataJSON()).toMatchObject([{ type: "shopping_add", text: "UHT" }]);
 });
 
 test("a number in front or behind says how many to buy", async ({ page }) => {
@@ -152,6 +179,94 @@ test("a food in the basket goes back on the list with a tap", async ({ page }) =
   await expect(entry("Zwiebeln×2")).not.toBeChecked();
 });
 
+async function openBasket(page: Page) {
+  const { id, field, suggestions, entry } = await openShopping(page);
+  await field.fill("zwieb");
+  await suggestions.getByRole("option", { name: /^Zwiebeln/ }).click();
+  const checked = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/commands") && (r.request().postData() ?? "").includes('"shopping_check"'),
+  );
+  await entry("Zwiebeln").check();
+  await checked;
+  const unpack = page.getByRole("link", { name: "Jetzt auspacken" });
+  await unpack.click();
+  const finish = page.getByRole("button", { name: "1 Teil in den Vorrat" });
+  await expect(finish).toBeVisible();
+  return { id, field, entry, unpack, finish };
+}
+
+for (const exit of ["Close", "Back"]) {
+  test(`discarding a basket via ${exit} leaves the open draft unsaved`, async ({ page }) => {
+    const { id, entry } = await openBasket(page);
+    await page.getByRole("group", { name: "Häufig" }).getByRole("button", { name: "Brot" }).click();
+    await expect(page.getByRole("button", { name: "Nicht das?" })).toBeVisible();
+    const writes: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith("/commands")) writes.push(request.postData() ?? "");
+    });
+    if (exit === "Close") await page.getByRole("button", { name: "Auspacken beenden" }).click();
+    else await page.goBack();
+    await page.getByRole("button", { name: "Verlassen und Änderungen verwerfen" }).click();
+    await expect(entry("Zwiebeln")).toBeChecked();
+    const stock = await page.request.get(`/api/households/${id}/stock`);
+    expect(await stock.json()).toMatchObject({
+      lots: [],
+      shopping: [{ checked_at: expect.any(String) }],
+    });
+    expect(writes).toEqual([]);
+  });
+}
+
+test("discard ignores edits to previously added food and keeps it in stock", async ({ page }) => {
+  const { id, entry } = await openBasket(page);
+  const bread = await foodId(page, id, "Brot");
+  await page.getByRole("group", { name: "Häufig" }).getByRole("button", { name: "Brot" }).click();
+  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  await page.getByRole("listitem").getByText("Brot", { exact: true }).click();
+  await page.getByRole("button", { name: "Eins mehr" }).click();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  await page.getByRole("button", { name: "Verlassen und Änderungen verwerfen" }).click();
+  await expect(entry("Zwiebeln")).toBeChecked();
+  const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
+  await expect.poll(stock).toMatchObject({ lots: [{ food_id: bread, units: 1 }] });
+});
+
+test("leaving staged items warns before discarding changes, finishing saves without a warning", async ({
+  page,
+}) => {
+  const { id, field, entry, unpack, finish } = await openBasket(page);
+
+  const warning = page.getByRole("dialog", { name: "Auspacken abbrechen?" });
+  await page.getByRole("listitem").getByText("Zwiebeln", { exact: true }).click();
+  await page.getByRole("button", { name: "Eins mehr" }).click();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  await expect(warning).toContainText("Die Artikel bleiben im Korb");
+  const keep = warning.getByRole("button", { name: "Weiter auspacken" });
+  await expect(keep).toBeFocused();
+  await keep.click();
+  await expect(warning).toBeHidden();
+  await expect(page.getByRole("group", { name: "Anzahl" })).toContainText("2");
+  await page.goBack();
+  await warning.getByRole("button", { name: "Verlassen und Änderungen verwerfen" }).click();
+  await expect(entry("Zwiebeln")).toBeChecked();
+  await unpack.click();
+  await page.getByLabel("eBon einlesen (PDF)").setInputFiles({
+    name: "ebon.pdf",
+    mimeType: "application/pdf",
+    buffer: receiptPdf("SCHLAGSAHNE         0,99 B"),
+  });
+  await page.getByRole("button", { name: "Kassenbon schließen" }).click();
+  await page.getByRole("button", { name: "Verlassen und Änderungen verwerfen" }).click();
+  await finish.click();
+  await expect(field).toBeVisible();
+  await expect(entry("Zwiebeln")).toBeHidden();
+  await expect(warning).toBeHidden();
+  const onions = await foodId(page, id, "Zwiebeln");
+  const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
+  await expect.poll(stock).toMatchObject({ lots: [{ food_id: onions, units: 1 }], shopping: [] });
+});
+
 test.describe("on a phone", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
@@ -194,6 +309,59 @@ async function withCream(page: Page, lots: number[]) {
   return { id, field, suggestion, dialog: page.getByRole("dialog") };
 }
 
+test("editing a shopping variety leaves matching stock unchanged", async ({ page }) => {
+  await page.setViewportSize({ width: 338, height: 648 });
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Joghurt");
+  const location_id = await fridge(page, id);
+  const add = { type: "add", food_id, location_id, date_kind: "best_before", expires_on: day(5) };
+  await sendCommands(page, id, [
+    { ...add, units: 1, variant: "Mango" },
+    { ...add, units: 3, variant: "Kirsch" },
+    { type: "shopping_add", food_id, quantity: 2, variant: "Kirsch" },
+  ]);
+  await page.goto(`/h/${id}/shopping`);
+  const item = page.getByText("Joghurt · Kirsch", { exact: true });
+  await item.click();
+  const dialog = page.getByRole("dialog");
+  const variety = dialog.getByLabel("Sorte", { exact: true });
+  await expect(variety).toHaveValue("Kirsch");
+  await variety.fill("Vanille");
+  await dialog.getByRole("button", { name: "Sorte speichern" }).click();
+  await expect(page.getByText("Joghurt · Vanille", { exact: true })).toBeVisible();
+  const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
+  await expect.poll(stock).toMatchObject({
+    lots: expect.arrayContaining([
+      expect.objectContaining({ variant: "Mango", units: 1 }),
+      expect.objectContaining({ variant: "Kirsch", units: 3 }),
+    ]),
+    shopping: [{ quantity: 2, variant: "Vanille" }],
+  });
+});
+
+test("replacing a spoiled last unit records waste once and can be undone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 520 });
+  const { field, suggestion, dialog } = await withCream(page, [1]);
+  await suggestion.click();
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  const spoiled = dialog.getByRole("button", { name: "Verdorben Nachkaufen" });
+  const ranOut = dialog.getByRole("button", { name: "Ja, ist alle" });
+  expect(await spoiled.evaluate((button: HTMLButtonElement) => button.offsetTop)).toBe(
+    await ranOut.evaluate((button: HTMLButtonElement) => button.offsetTop),
+  );
+  await expect(dialog.getByRole("button", { name: "1 reicht" })).toBeInViewport({ ratio: 1 });
+  const response = page.waitForResponse((r) => r.url().endsWith("/commands"));
+  await spoiled.click();
+  await expect(quantity(page, "Sahne")).toHaveText("1");
+  expect((await response).request().postDataJSON()).toMatchObject([
+    { type: "check_stock", edits: [{ discarded: 1 }], purchase: { action: "buy" } },
+  ]);
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(page.getByRole("checkbox", { name: "Sahne" })).toHaveCount(0);
+  await field.fill("Sahne");
+  await expect(suggestion).toBeVisible();
+});
+
 test("cancelling leaves the last unit alone, running out restocks once, undo restores it", async ({
   page,
 }) => {
@@ -223,13 +391,13 @@ test("setting a minimum tops up once and undo turns it off again", async ({ page
   const { field, suggestion, dialog } = await withCream(page, [1]);
   await suggestion.click();
   await dialog.getByRole("button", { name: "Eins weniger im Haus" }).click();
-  await dialog.getByRole("button", { name: "Doch nicht, 1 reicht" }).click();
+  await dialog.getByRole("button", { name: "1 reicht" }).click();
   await expect(page.getByText(/Geld gespart! Sahne/)).toBeVisible();
   await field.fill("Sahne");
   await suggestion.click();
   const enable = dialog.getByRole("button", { name: /Minimum setzen/ });
   await enable.click();
-  await dialog.getByRole("button", { name: /mehr kaufen/ }).click();
+  await dialog.getByRole("button", { name: /Mehr kaufen/ }).click();
   await expect(quantity(page, "Sahne")).toHaveText("1");
   await field.fill("Sahne");
   await expect(page.getByRole("option", { name: /Sahne.*Steht drauf/ })).toBeVisible();
@@ -287,7 +455,7 @@ test("skipping a second carton shows savings in Settings even before using any f
   const { id, suggestion, dialog } = await withCream(page, [1]);
   await suggestion.click();
   const saved = page.waitForResponse((r) => r.url().endsWith("/commands"));
-  await dialog.getByRole("button", { name: "Doch nicht, 1 reicht" }).click();
+  await dialog.getByRole("button", { name: "1 reicht" }).click();
   await saved;
   await page.goto(`/h/${id}/settings`);
   const thisMonth = page.getByRole("link", { name: /^Diesen Monat/ });

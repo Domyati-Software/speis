@@ -10,28 +10,38 @@ export const CATALOG = {
   milk: "53000757-acaf-5692-a177-623378f44e63",
   tomatoes: "2bc2a12c-e1a0-5556-b648-d28a1afc2b43",
   yogurt: "bbf4d538-e788-5e3e-b27c-3666ff9a0eec",
-  ham: "6ed4b7b9-d5e6-5e83-b220-8dcc2b4a1ace",
-  salt: "7afe9508-e5d2-5df4-9303-969ffa36e508",
-  feta: "7c0986e1-ebf3-57f8-a7ff-70b8160a2274",
+  cake: "16ad31bf-7974-5da1-8f23-5144341df384",
+  slicedCheese: "a276838e-a3d0-539f-a4db-1c9091bbd454",
+  orangeJuice: "ab5fa0df-33b8-522c-bf8c-b68e126e3f72",
 } as const;
 
 const NON_FOOD = { de: "SPÜLSCHWAMM", en: "KITCHEN SPONGE" } as const;
 
-export const NEW_FOOD = {
+const NEW_FOOD = {
   en: {
     printed: "GREEN GRAPES 500G",
     name: "Grapes",
     variety: "Green",
     category: "fruit",
+    icon: "grape",
   },
-  de: { printed: "WEINTRAUBEN GRÜN 500G", name: "Weintrauben", variety: "Grün", category: "fruit" },
+  de: {
+    printed: "WEINTRAUBEN GRÜN 500G",
+    name: "Weintrauben",
+    variety: "Grün",
+    category: "fruit",
+    icon: "grape",
+  },
 } as const;
 
 type CatalogKey = keyof typeof CATALOG;
 type SampleKey = CatalogKey | "grapes" | "sponge";
-export type Sample = Omit<Receipt, "items"> & { items: (ReceiptItem & { key: SampleKey })[] };
+export type Sample = Omit<Receipt, "items"> & {
+  items: (ReceiptItem & { key: SampleKey })[];
+  newFood: (typeof NEW_FOOD)[Language];
+};
 
-const lessonOrder = ["feta", "ham", "grapes", "sponge"] as const;
+const lessonOrder = ["orangeJuice", "cake", "grapes", "sponge"] as const;
 
 export function nextLesson(sample: Sample, review: ReceiptReview) {
   for (const key of lessonOrder) {
@@ -71,26 +81,31 @@ const LINES: readonly DemoLine[] = [
     read: "known",
   },
   {
-    printed: { de: "MEERSALZSCHINKEN", en: "SEA SALT HAM" },
+    printed: { de: "KÄSEKUCHEN", en: "CHEESECAKE" },
     cents: 249,
-    is: "ham",
-    read: { guess: "salt" },
+    is: "cake",
+    read: { guess: "slicedCheese" },
   },
   {
-    printed: { de: "PATROS NATUR 150G", en: "PATROS NATUR 150G" },
+    printed: { de: "ORANG.SFT 1L", en: "ORNG JUICE 1L" },
     cents: 199,
-    is: "feta",
+    is: "orangeJuice",
     read: "unknown",
   },
 ];
 
 /**
  * The sample receipt of the welcome demo, read from the household's own catalog foods: three
- * lines Speis knows, one it guesses wrong (ham read as salt) and three unmatched (feta, grapes and a sponge).
+ * lines Speis knows, one it guesses wrong (cheesecake read as cheese) and three unmatched (orange juice, grapes and a sponge).
  * Null when a food it needs is missing, and the welcome steps then leave the demo out.
  */
 export function demoReceipt(foods: readonly FoodChoice[], language: Language): Sample | null {
   const byId = new Map(foods.map((food) => [food.id, food]));
+  // The catalog has specific cheeses. Use the generic name and icon only in the practice receipt.
+  const cheese = byId.get(CATALOG.slicedCheese);
+  if (cheese) {
+    byId.set(cheese.id, { ...cheese, names: { de: "Käse", en: "Cheese" }, icon: "cheese" });
+  }
   const find = (key: CatalogKey) => byId.get(CATALOG[key]);
   const items: Sample["items"] = [];
   for (const { printed, cents, is, read } of LINES) {
@@ -115,8 +130,9 @@ export function demoReceipt(foods: readonly FoodChoice[], language: Language): S
       match: { kind, food, variant: null },
     });
   }
+  const newFood = NEW_FOOD[language];
   for (const [key, name, unitPriceCents] of [
-    ["grapes", NEW_FOOD[language].printed, 249],
+    ["grapes", newFood.printed, 249],
     ["sponge", NON_FOOD[language], 99],
   ] as const) {
     items.push({
@@ -129,7 +145,7 @@ export function demoReceipt(foods: readonly FoodChoice[], language: Language): S
       match: { kind: "unknown" },
     });
   }
-  return { items, missing: null, store: "demo", captureId: null };
+  return { items, newFood, missing: null, store: "demo", captureId: null };
 }
 
 /** A line the person changed in the demo: what it printed, and the food they chose or null for not food. */

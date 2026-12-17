@@ -196,7 +196,7 @@ function TripBar({ trip, online }: { trip: ReturnType<typeof useTrips>; online: 
   return (
     <section
       aria-label={line}
-      className="flex flex-col gap-2.5 rounded-2xl bg-basket p-3 motion-safe:animate-[fade-in_150ms_ease-out]"
+      className="flex flex-col gap-2.5 rounded-2xl bg-basket p-3 animate-[fade-in_150ms_ease-out]"
     >
       <div className="flex items-center gap-2.5">
         <AvatarStack members={trips.map((shopper) => shopper.member)} />

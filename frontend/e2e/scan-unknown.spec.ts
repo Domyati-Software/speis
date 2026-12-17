@@ -21,7 +21,7 @@ test("a package nobody scanned yet asks for the food once, then knows it", async
     .getByRole("button", { name: "Joghurt", exact: true })
     .click();
   const sheet = page.getByRole("region", { name: "Gescannt" });
-  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await sheet.getByRole("button", { name: "Hinzufügen & weiter", exact: true }).click();
   await expect(page.getByRole("button", { name: /hinzugefügt$/ })).toBeVisible();
 
   await finishAndOpenInventory(page);
@@ -46,7 +46,7 @@ test("a new product gets a name and a category, and its estimate comes from the 
   await product.getByLabel("Name").fill("Bio Feldsalat", { timeout: 20_000 });
   await product.getByLabel("Kategorie", { exact: true }).selectOption("vegetables");
   await expect(product.getByText("~ 4 Tage, prüfen")).toBeVisible();
-  await product.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await product.getByRole("button", { name: "Hinzufügen & weiter", exact: true }).click();
 
   const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
   await expect(
