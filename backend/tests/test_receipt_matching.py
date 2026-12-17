@@ -435,6 +435,48 @@ async def test_a_wecken_is_a_loaf_in_austria_even_on_aldis_till(
     assert await first_suggestions(db, names, store) == names
 
 
+async def test_a_curry_after_what_fills_it_is_a_ready_meal(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "ZQX MANGO CHICKEN CURRY": "ready_meal",
+        "ZQX KICHERERBSEN CURRY": "ready_meal",
+        "ZQX GRUENES CURRY MIT REIS": "ready_meal",
+        # Curry seasons rice, tuna, a soup or a spread, and alone it is the spice.
+        "ZQX EXPRESS REIS SPICY CURRY": "rice",
+        "ZQX THUNFISCH RED CURRY": "tuna_can",
+        "ZQX SUPPE YELLOW CURRY": "soup",
+        "ZQX BROTAUFSTRICH LINSEN CURRY": "veggie_spread",
+        "ZQX CURRY KETCHUP": "ketchup",
+        "ZQX CURRY": "curry_powder",
+    }
+    assert await first_suggestions(db, names, "spar") == names
+
+
+async def test_a_plant_word_makes_a_lone_sausage_its_plant_version(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "ZQX VEGANE BRATWURST": "veggie_sausage",
+        "ZQX VEGANE CURRYWURST": "veggie_sausage",
+        "ZQX BRATWURST": "bratwurst",
+        "ZQX VEGANE BUTTER": "butter",
+    }
+    assert await first_suggestions(db, names, "spar") == names
+
+
+async def test_edamame_and_soybeans_are_edamame_unless_another_word_names_the_product(
+    db: AsyncSession,
+) -> None:
+    names: dict[str, str | None] = {
+        "ZQX EDAMAME": "edamame",
+        "ZQX EDAMAME SOJABOHNEN": "edamame",
+        "ZQX SOJABOHNE 1KG": "edamame",
+        "ZQX GRUENE BOHNEN": "green_beans",
+        # Tempeh made of soybeans or chickpeas is tempeh, and a seed mix with them is seeds.
+        "ZQX TEMPEH SOJABOHNE TERIYAKI": "tempeh",
+        "ZQX TEMPEH KICHERERBSEN": "tempeh",
+        "ZQX KERNEMIX MIT SOJABOHNEN": "seeds",
+    }
+    assert await first_suggestions(db, names, "spar") == names
+
+
 async def test_a_branded_flavour_finds_no_dish_named_after_it(db: AsyncSession) -> None:
     # Strudel, Knödel and Krapfen name their filling. A branded flavour is not that dish.
     flavours: dict[str, str | None] = {"SMIRNOFF APFEL": None, "SMIRNOFF MARILLEN": None}

@@ -734,7 +734,7 @@ _BARS = _ids("chocolate_bar cereal_bars protein_bar")
 # A spread, sauce, tea, sweet, bread or plant drink names the product, and foods of these kinds
 # beside it are what it is made of or filled with: "ZQX BROTAUFSTRICH FETA FEIGE", "ZQX
 # TOMATENSAUCE RICOTTA", "ZQX KRAEUTERTEE SALBEI", "ZQX SCHOKORIEGEL VOLLMILCH", "ZQX PISTAZIEN
-# CASHEWMUS", "ZQX JOGHURTALTERNATIVE MANDEL".
+# CASHEWMUS", "ZQX JOGHURTALTERNATIVE MANDEL", "ZQX TEMPEH SOJABOHNE TERIYAKI".
 _FILLINGS = frozenset({"dairy", "nuts_dried_fruit", "coffee_tea", "fruit", "vegetables", "spices"})
 _CARRIERS: dict[str, frozenset[str]] = {
     "spreads": _FILLINGS
@@ -749,7 +749,8 @@ _CARRIERS: dict[str, frozenset[str]] = {
     "bread": _FILLINGS | {"vegetables", "cheese"},
     "ready_meals": frozenset({"grains_pasta", "vegetables", "meat", "fish", "cheese", "spices"})
     | {"plant_protein"},
-    "plant_protein": frozenset({"vegetables", "fresh_herbs", "spices", "nuts_dried_fruit"}),
+    "plant_protein": frozenset({"vegetables", "fresh_herbs", "spices", "nuts_dried_fruit"})
+    | {"canned", "sauces"},
     "plant_milk": frozenset({"nuts_dried_fruit", "fruit", "spices", "coffee_tea"}),
 }
 
@@ -821,6 +822,26 @@ _CREAMS = frozenset(words("creme"))
 _MIXED_ANTIPASTI = built_in_food_id("mixed_antipasti")
 _DESICCATED_COCONUT = built_in_food_id("desiccated_coconut")
 _NUT_BUTTER = built_in_food_id("nut_butter")
+# A curry after the foods that fill it, or served with rice or noodles, is the dish: "ZQX MANGO
+# CHICKEN CURRY", "ZQX VEGANES NO-CHICKEN CURRY", "ZQX GRUENES CURRY MIT REIS". Before them it
+# seasons them, "ZQX CURRY KETCHUP", and alone it is the spice. Rice, noodles, tuna, a soup or a
+# spread flavoured with curry stay what they are: "ZQX EXPRESS REIS SPICY CURRY", "ZQX THUNFISCH
+# RED CURRY", "ZQX SUPPE GREEN CURRY", "ZQX BROTAUFSTRICH LINSEN CURRY".
+_CURRY_WORDS = frozenset(words("curry"))
+_CURRY_FILLINGS = frozenset({"meat", "vegetables", "plant_protein", "cheese"})
+_LEGUMES = _ids("lentils chickpeas kidney_beans white_beans edamame")
+_SIDES = frozenset().union(*(_KINDS_OF[food] | {food} for food in _ids("grains pasta")))
+_READY_MEAL = built_in_food_id("ready_meal")
+
+
+def _curry_dish(core: tuple[str, ...], hits: set[UUID]) -> bool:
+    end = next((i for i, word in enumerate(core) if word in _JOINS), len(core))
+    if end < 2 or core[end - 1] not in _CURRY_WORDS:
+        return False
+    kinds = _food_categories()
+    others = {food for food in hits - _FLAVORS if kinds[food] != "spices"}
+    fillings = {food for food in others if kinds[food] in _CURRY_FILLINGS or food in _LEGUMES}
+    return others <= fillings | _SIDES and bool(fillings or (others and end < len(core)))
 
 
 def _food_from_tokens(
@@ -888,7 +909,8 @@ def _food_from_tokens(
         return _drink_named(phrase_matches | words_named) or phrase_matches.pop()
 
     # Strip leading/trailing grocery qualifiers ("Bio", "Classic", "Medium", "Frischer", ...).
-    stripped = tuple(word for word in tokens if word not in _QUALIFIERS)
+    # A plant word stays for the plant rule below: "ZQX VEGANE BRATWURST" is no bratwurst.
+    stripped = tuple(word for word in tokens if word not in _QUALIFIERS - _PLANT_WORDS)
     if stripped and stripped != tokens:
         if (food := acceptable(names.get(stripped))) is not None:
             return food
@@ -980,6 +1002,8 @@ def _food_from_tokens(
     if (named := hits - ingredients) - _FLAVORS:
         hits = named
     hits -= {food for food in hits if hits & _KINDS_OF.get(food, frozenset())}
+    if _curry_dish(core, hits):
+        return acceptable(_READY_MEAL)
     if _PLANT_WORDS.intersection(tokens) and (
         meats := {f for f in hits if food_cats[f] in ("meat", "cold_cuts") or f in _PLANT_VERSIONS}
     ):

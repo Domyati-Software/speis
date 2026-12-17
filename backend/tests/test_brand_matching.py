@@ -693,8 +693,15 @@ def test_dm_labels_use_the_product_word(name: str, food: str) -> None:
         # A juice names what it is pressed from, and flüssig is no vinegar.
         ("dmBio Direktsaft, Zitrone", "lemon_juice"),
         ("dmBio Saft Apfel-Birne mit stillem Wasser, ab dem 6. Monat", "apple_spritzer"),
-        # A plant word makes a sausage its plant version.
+        # A plant word makes a sausage its plant version, even as the only other word.
         ("dmBio Vegane Snackwurst Landjäger Art", "veggie_sausage"),
+        ("dmBio Vegane Snackwurst", "veggie_sausage"),
+        ("dmBio Vegane Currywurst", "veggie_sausage"),
+        ("dmBio Veganes Gulasch", "canned_stew"),
+        # A curry after what fills it is the dish; alone it is the spice.
+        ("dmBio Veganes No-Chicken Curry", "ready_meal"),
+        ("dmBio Curry", "curry_powder"),
+        ("dmBio Edamame", "edamame"),
         # An online title names the product before its first comma.
         ("dmBio Waffeln, Spekulatius", "waffles"),
         ("dmBio Müsli Crunchy, Apfelstrudel", "muesli"),
@@ -721,7 +728,6 @@ def test_dm_own_labels_suggest_their_food(name: str, food: str) -> None:
 @pytest.mark.parametrize(
     "name",
     [
-        "dmBio Veganes No-Chicken Curry",
         "FRUCHTBAR Kindersnack Knusper-Enten Karotte, Kürbis, Mais & Reis ab 12 Monaten",
     ],
 )
