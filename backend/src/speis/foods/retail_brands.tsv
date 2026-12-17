@@ -295,7 +295,6 @@ Albhof	multi_food
 Albona	multi_food		
 Albrecht	multi_food		
 Aldente	multi_food		
-Alesto	multi_food		
 Alete	multi_food		
 Alfredo	multi_food		
 All Seasons	multi_food		
@@ -730,6 +729,7 @@ Cointreau	multi_food
 Cold & Fresh	multi_food		
 Combo	multi_food		
 Comet	multi_food		
+Completeorganics	multi_food		
 Concha y Toro	multi_food		
 Condeli	multi_food		
 Conditorei Coppenrath & Wiese	multi_food		
@@ -1899,6 +1899,7 @@ my smile	multi_food
 Mylos	multi_food		
 Mählmann Gemüsebau	multi_food		
 Männl Urbackstube	multi_food		
+Märsch	multi_food		
 Mövenpick	multi_food		
 Mühlen	multi_food		
 Mühlengold	multi_food		
@@ -2160,7 +2161,6 @@ Pülleken	multi_food
 QUALITÉ SUISSE	multi_food		
 Quarki	multi_food		
 Que Viva Espana	multi_food		
-Querbeet	multi_food		
 Quixx Energy	multi_food		
 Quäse	multi_food		
 R&S	multi_food		
@@ -2603,6 +2603,7 @@ Vantastic	multi_food
 Vantastic Foods	multi_food		
 Vecchio Amaro del Capo	multi_food		
 Vefo	multi_food		
+Vegafit	multi_food		
 vegan leben	multi_food		
 Veganz	multi_food		
 Vegetarisch lecker	multi_food		
@@ -3121,6 +3122,7 @@ Zirkulin	non_food
 ZooRoyal	non_food		
 Adler Schwarzwald	single_category		cold_cuts
 Alberts	single_category		plant_protein
+Alesto	single_category		nuts_dried_fruit
 Aoste	single_category		cold_cuts
 Ardilla	single_category		nuts_dried_fruit
 ATCO	single_category		nuts_dried_fruit
@@ -3220,7 +3222,6 @@ Meatless Farm	single_category		plant_protein
 Meienburg	single_category		nuts_dried_fruit
 Mouton Cadet	single_category		alcohol
 Mumm & Co.	single_category		alcohol
-Märsch	single_category		nuts_dried_fruit
 Naughty Nuts	single_category		spreads
 NOA	single_category		spreads
 nulacta	single_category		spreads
@@ -3236,7 +3237,7 @@ peaceful delicious	single_category		plant_protein
 Pick	single_category		cold_cuts
 Plant Republic	single_category		plant_protein
 Ponnath Die Meistermetzger	single_category		cold_cuts
-Pure One	single_category		nuts_dried_fruit
+Querbeet	single_category		plant_protein
 Quorn	single_category		plant_protein
 Raimund Hofmann	single_category		spices
 Ravini	single_category		alcohol
@@ -3271,7 +3272,6 @@ Tropica	single_category		alcohol
 Truffle Chef	single_category		sauces
 Tukan	single_category		plant_protein
 Unser Frischepack	single_category		cold_cuts
-Vegafit	single_category		plant_protein
 Veggyness	single_category		plant_protein
 Villa am Weinberg	single_category		alcohol
 Villani	single_category		cold_cuts
@@ -3383,6 +3383,7 @@ Choco Nussa	single_food	chocolate_spread
 Chocqlate	single_food	chocolate	
 Citrovin	single_food	lemon_juice	
 Columbus Frischei	single_food	eggs	
+Complete Organics	single_food	kimchi	
 Compliment	single_food	biscuits	
 Conditess	single_food	cake	
 coolback	single_food	rolls	
@@ -3693,6 +3694,7 @@ primadonna	single_food	olive_oil
 Pringles	single_food	crisps	
 Pro Delight	single_food	ice_cream	
 PROfutura	single_food	infant_formula	
+Pure One	single_food	dried_fruit	
 Quellbrunn	single_food	water	
 Rachelli	single_food	ice_cream	
 Ragusa	single_food	chocolate	

@@ -234,6 +234,15 @@ _FLAVOR_KEYS = """
     pumpkin_seeds raspberries red_currants salt strawberries tomatoes watermelon
 """
 _FLAVORS = frozenset(built_in_food_id(key) for key in _FLAVOR_KEYS.split())
+# Foods a title names beside its product, first an ingredient ("Cookies, Hafer", "Schokolade,
+# Vollmilch", "Buchweizen Rigatoni"), then the plain word for a more specific food ("Nudeln,
+# Tortellini"). Alone they are the product.
+_INGREDIENT_KEYS = """
+    oats cocoa coffee espresso milk yogurt vanilla_pod raisins buckwheat semolina millet quinoa
+    couscous bulgur polenta sesame_seeds linseed chia_seeds sunflower_seeds hemp_seeds
+"""
+_INGREDIENTS = frozenset(built_in_food_id(key) for key in _INGREDIENT_KEYS.split())
+_GENERIC = frozenset({built_in_food_id("pasta")})
 _MIXES = frozenset(
     built_in_food_id(key)
     for key in ("baking_mix", "salad_dressing_mix", "sauce_mix", "seasoning_mix")
@@ -327,15 +336,30 @@ _JUICE_ENDINGS = ("saft", "nektar")
 
 @cache
 def _drinks_made_from() -> tuple[tuple[UUID, frozenset[UUID]], ...]:
-    """Each drink that names a title alongside the drinks it is made from or tastes of."""
-    drinks = frozenset(food for food, kind in _food_categories().items() if kind == "drinks")
+    """Each drink, spread or sauce that names a title alongside what it is made from or tastes
+    of."""
+    kinds = _food_categories()
+    drinks = frozenset(food for food, kind in kinds.items() if kind == "drinks")
+    # A tea names the herbs and spices it is made of: "Kräutertee Rosmarin & Thymian".
+    herbs = frozenset(food for food, kind in kinds.items() if kind in ("spices", "fresh_herbs"))
+    # A spread, tofu or sauce names what it tastes of: "Brotaufstrich, Streichcreme Aubergine",
+    # "Tofu Bärlauch", "Tomatensoße, Ricotta Pecorino".
+    vegetables = frozenset(food for food, kind in kinds.items() if kind == "vegetables")
+    cheeses = frozenset(food for food, kind in kinds.items() if kind == "cheese")
+    savoury = herbs | vegetables | cheeses
     return (
         (built_in_food_id("syrup"), drinks | _ids("sugar")),
         (built_in_food_id("punch"), _SPIRITS | _JUICES | _ids("cake")),
         (built_in_food_id("liqueur"), _SPIRITS | _ids("coffee cream")),
         (built_in_food_id("cider"), _ids("rose_wine")),
         (built_in_food_id("kombucha"), _ids("turmeric")),
-        (built_in_food_id("herbal_tea"), _ids("turmeric")),
+        (built_in_food_id("herbal_tea"), herbs),
+        (built_in_food_id("chamomile_tea"), herbs),
+        (built_in_food_id("chai_tea"), herbs | _ids("pumpkin")),
+        (built_in_food_id("iced_tea"), _ids("mate")),
+        (built_in_food_id("veggie_spread"), savoury | _ids("mustard liver_sausage lentils")),
+        (built_in_food_id("tofu"), savoury),
+        (built_in_food_id("pasta_sauce"), savoury - vegetables),
         (
             built_in_food_id("schnapps"),
             _ids("juniper_berries honey carrots hazelnuts red_wine white_wine sparkling_wine"),
@@ -538,6 +562,9 @@ def _spice_from_tokens(tokens: tuple[str, ...]) -> tuple[UUID | None, bool]:
                 return (None, False) if kind in _SEASONED else (_SEASONING_MIX, True)
             if kind not in _UNGROUND:
                 return None, False
+        # A seasoning that names no spice is a mix: "Gewürzmischung, Italienische Kräuter".
+        if spice is None and _SEASONINGS & set(tokens):
+            return _SEASONING_MIX, True
         return spice, True
     if len(tokens) == 1 and tokens[0].endswith(_SPICE_COMPOUND_SUFFIXES):
         return None, True
@@ -667,6 +694,7 @@ def _food_from_tokens(
     if _JOINS.intersection(core):
         end = next(i for i, word in enumerate(core) if word in _JOINS)
         before = {food for food in found[:end] if food is not None and food in hits}
+        before = before - _INGREDIENTS - _GENERIC or before
         if len(before) == 1:
             product = before.pop()
             # A roll with ham or cheese is a filled roll: "ZQX SEMMERL MIT SCHINKEN".
@@ -715,8 +743,11 @@ def _food_from_tokens(
 
     # The one food that is not a flavour wins: "ZQX FRUCHTJOGHURT ERDBEERE". Salt after
     # it may be the product: "Kräuter Butter Salz" seasons herb butter.
-    if len(products := hits - _FLAVORS) == 1 and found[-1] != _SALT:
-        return acceptable(products.pop())
+    if found[-1] == _SALT:
+        return None
+    for beside in (frozenset(), _INGREDIENTS, _INGREDIENTS | _GENERIC):
+        if len(products := hits - _FLAVORS - beside) == 1:
+            return acceptable(products.pop())
     return None
 
 
@@ -836,9 +867,41 @@ def _match_curated_brand(
     return (ProductMatch(food) if food else ProductMatch(None, _FLAVORS)), "curated"
 
 
+_MONTHS = frozenset(words("monat monaten monate"))
+
+
+def _for_babies(tokens: tuple[str, ...]) -> bool:
+    """Baby food states the age it suits: "ab dem 6. Monat", "ab 8 Monaten", "ab 1 Jahr"."""
+    return any(
+        word in _MONTHS or (word == "jahr" and tokens[i - 1 : i] == ("1",))
+        for i, word in enumerate(tokens)
+    )
+
+
+# What a baby food's title says it is when it names no baby food: "Menü Karotten mit Reis" and
+# "Früchte Apfel pur" come in a jar, "Porridge Birne-Banane" is a porridge.
+_BABY_WORDS = {
+    **dict.fromkeys(words("menue fruechte frucht gemuese zubereitung pur"), "baby_jar"),
+    **dict.fromkeys(words("porridge brei"), "baby_porridge"),
+}
+
+
+def _baby_match(tokens: tuple[str, ...], raw_name: str | None) -> ProductMatch:
+    """A baby food, else what the title names (a baby's rice cakes), else the baby shelf."""
+    if food := _food_from_tokens(tokens, allow_flavors=True, category="baby_food"):
+        return ProductMatch(food)
+    if kinds := {_BABY_WORDS[word] for word in tokens if word in _BABY_WORDS}:
+        return ProductMatch(built_in_food_id(min(kinds)))
+    if food := _food_from_tokens(tokens, allow_flavors=False):
+        return ProductMatch(food)
+    return ProductMatch(None, _FLAVORS, suggested_category="baby_food", suggested_name=raw_name)
+
+
 def _token_match(
     tokens: tuple[str, ...], raw_name: str | None, *, allow_flavors: bool
 ) -> ProductMatch:
+    if _for_babies(tokens):
+        return _baby_match(tokens, raw_name)
     food = _food_from_tokens(tokens, allow_flavors=allow_flavors)
     if food is not None:
         return ProductMatch(food)

@@ -675,6 +675,61 @@ def test_dm_labels_without_a_product_word_keep_their_shelf() -> None:
 @pytest.mark.parametrize(
     ("name", "food"),
     [
+        # An ingredient or the plain word beside the product leaves the product.
+        ("dmBio Schokolade, Vollmilch", "chocolate"),
+        ("Vollmilch", "milk"),
+        ("dmBio Cookies, Hafer", "biscuits"),
+        ("dmBio Müsli, Schoko ohne Rosinen", "muesli"),
+        ("dmBio Reiswaffeln, Sesam", "rice_cakes"),
+        ("dmBio Sesam, ungeschält", "sesame_seeds"),
+        ("dmBio Nudeln, Tortellini Gemüse", "tortellini"),
+        ("dmBio Buchweizen Rigatoni", "pasta"),
+        ("Nudeln", "pasta"),
+        # Grains are no beer.
+        ("dmBio Getreide, Weizen", "grain_kernels"),
+        ("dmBio Nudeln, Spaghetti aus Hartweizen", "spaghetti"),
+        ("dmBio Couscous", "couscous"),
+        ("ZQX Hefeweizen", "beer"),
+        # A tea names its herbs, a spread, tofu or sauce what it tastes of.
+        ("dmBio Kräutertee Rosmarin & Thymian (20 Beutel)", "herbal_tea"),
+        ("dmBio Brotaufstrich, Streichcreme Aubergine", "veggie_spread"),
+        ("dmBio Tofu Bärlauch", "tofu"),
+        ("dmBio Tomatensoße, Ricotta Pecorino", "pasta_sauce"),
+        ("Aubergine", "aubergine"),
+        # Baby food states an age.
+        ("dmBio Menü Karotten mit Reis und Lachs ab dem 5. Monat", "baby_jar"),
+        ("dmBio Früchte Apfel mit Banane ab dem 5. Monat", "baby_jar"),
+        ("dmBio Porridge Birne-Banane ab 10. Monat", "baby_porridge"),
+        ("dmBio Babysnack Reiswaffeln Apfel, ab dem 8.Monat", "rice_cakes"),
+        ("dmBio Haferdrink Banane ab 1 Jahr", "oat_milk"),
+        ("dmBio Kinderkekse Kakao Butterkekse Dinkel ab 3 Jahren", "biscuits"),
+        # Foods dm sells that the catalog lacked.
+        ("dmBio Trockenfrüchte, Feigen", "dried_fruit"),
+        ("dmBio Sesammus, Tahin", "tahini"),
+        ("dmBio Cashewmus", "nut_butter"),
+        ("dmBio Muttersaft, Cranberry naturtrüb", "berry_juice"),
+        ("ZQX Apfel-Holundersaft", "apple_juice"),
+        ("dmBio Hafer Creme Cuisine", "plant_cream"),
+        ("dmBio Dinkelflocken, Feinblatt", "grain_flakes"),
+        ("dmBio Haferflocken, Feinblatt", "oats"),
+        ("dmBio Gewürzmischung, Italienische Kräuter", "seasoning_mix"),
+        ("dmBio Direktsaft, Frühstückssaft mit Mehrfruchtmark", "multivitamin_juice"),
+        ("dmBio Dinkel Spritzgebäck schokoliert", "biscuits"),
+    ],
+)
+def test_dm_titles_name_their_food(name: str, food: str) -> None:
+    assert receipt_match(name, "dm") == ProductMatch(built_in_food_id(food))
+
+
+def test_baby_food_without_a_baby_food_word_suggests_the_baby_shelf() -> None:
+    match = receipt_match("dmBio Babysnack Knusper Flips Tomate-Karotte ab 8 Monaten", "dm")
+    assert match is not None and match.preferred is None
+    assert match.suggested_category == "baby_food"
+
+
+@pytest.mark.parametrize(
+    ("name", "food"),
+    [
         # Rossmann's own labels: a product word decides, a flavour does not.
         ("enerBiO Haferflocken 500g", "oats"),
         ("enerBiO Rote Linsen", "lentils"),
@@ -688,6 +743,8 @@ def test_dm_labels_without_a_product_word_keep_their_shelf() -> None:
         ("WellMix Whey Protein Vanille", "protein_powder"),
         ("WellMix Porridge", "oats"),
         ("WellMix Sport Chocolate Crisp", "protein_bar"),
+        # The curry seasons the patties.
+        ("enerBiO Curry-Bratlinge", "veggie_burger"),
     ],
 )
 def test_rossmann_labels_use_the_product_word(name: str, food: str) -> None:
@@ -696,7 +753,7 @@ def test_rossmann_labels_use_the_product_word(name: str, food: str) -> None:
 
 @pytest.mark.parametrize(
     "name",
-    ["enerBiO Curry-Bratlinge", "enerBiO Kesselchips Meersalz", "WellMix Vital Kost Vanille"],
+    ["enerBiO Kesselchips Meersalz", "WellMix Vital Kost Vanille"],
 )
 def test_rossmann_labels_without_a_product_word_suggest_no_flavour(name: str) -> None:
     match = receipt_match(name, "rossmann")
@@ -825,7 +882,7 @@ def test_austrian_drink_words(name: str, expected: str) -> None:
         ("ZQX Thunfisch im eigenen Saft", "tuna_can"),
         ("ZQX Mineralwasser mit Ananassaft", "water"),
         ("ZQX Nudeln im Gulaschsaft", "pasta"),
-        ("ZQX Karottensaft", None),
+        ("ZQX Karottensaft", "vegetable_juice"),
         # Beer beside a spirit names neither: the beer word may be a cask or a brewery's name.
         ("ZQX Stout Edition Whisky", None),
         # A food split by a hyphen is one word: Kamillentee.
