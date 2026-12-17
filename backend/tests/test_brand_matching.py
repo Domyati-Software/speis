@@ -726,6 +726,36 @@ def test_dm_own_labels_suggest_their_food(name: str, food: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("name", "food"),
+    [
+        # In a plant title a cut or shape names the plant food, and a meat only its style.
+        ("Garden Gourmet Vegetarisches Schnitzel 2 Stück", "veggie_schnitzel"),
+        ("Iglo Green Cuisine Vegetarische Nuggets", "veggie_schnitzel"),
+        ("Beyond Meat Tenders Chicken-Style", "veggie_schnitzel"),
+        ("Green Mountain Plant-based Filet Hähnchen-Art", "veggie_schnitzel"),
+        ("planted Chicken Kräuter & Zitrone", "veggie_pieces"),
+        ("Like Gyros", "veggie_pieces"),
+        ("Greenforce Vegane Cevapcici", "veggie_burger"),
+        ("Davert Veggie Chunks, Erbsen & Ackerbohnen", "veggie_pieces"),
+        # A plant-based brand's titles read as vegan.
+        ("Vegavita Schnitzel", "veggie_schnitzel"),
+        ("Vegavita Cordon Bleu", "veggie_schnitzel"),
+        ("Vegavita Dino Nuggets", "veggie_schnitzel"),
+        ("Vegavita Filet-Stückchen", "veggie_pieces"),
+        ("Vegavita Frankfurter", "veggie_sausage"),
+        ("Vegavita Mayo", "mayonnaise"),
+        # A named plant food keeps the shape as its style.
+        ("Vegavita Bio Tempeh Gyros", "tempeh"),
+        # A butcher's plant-based line leaves the brand's category for its plant food.
+        ("Berger Pflanzlicher Schinken", "veggie_slices"),
+        ("Berger Schinken", "ham"),
+    ],
+)
+def test_plant_titles_and_brands_suggest_the_plant_food(name: str, food: str) -> None:
+    assert receipt_match(name, "billa") == ProductMatch(built_in_food_id(food))
+
+
+@pytest.mark.parametrize(
     "name",
     [
         "FRUCHTBAR Kindersnack Knusper-Enten Karotte, Kürbis, Mais & Reis ab 12 Monaten",

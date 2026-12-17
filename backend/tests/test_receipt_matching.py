@@ -461,6 +461,24 @@ async def test_a_plant_word_makes_a_lone_sausage_its_plant_version(db: AsyncSess
     assert await first_suggestions(db, names, "spar") == names
 
 
+async def test_a_meat_free_schnitzel_or_nugget_is_its_plant_food(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "ZQX VEGETARISCHES SCHNITZEL": "veggie_schnitzel",
+        "ZQX VEGANE NUGGETS": "veggie_schnitzel",
+        "ZQX TOFU NUGGETS": "veggie_schnitzel",
+        "ZQX VEGANES CORDON BLEU": "veggie_schnitzel",
+        "ZQX VEGANE FILET STUECKCHEN": "veggie_pieces",
+        "ZQX PLANTED KEBAB": "veggie_pieces",
+        "ZQX VEGANE FRIKADELLEN": "veggie_burger",
+        "ZQX VEGANER CHICKEN BURGER": "veggie_burger",
+        # Meat stays meat, and finds no plant food by its shape.
+        "ZQX SCHNITZEL": "pork",
+        "ZQX SCHWEINE CORDON BLEU": None,
+        "ZQX HUEHNER GESCHNETZELTES": None,
+    }
+    assert await first_suggestions(db, names, "spar") == names
+
+
 async def test_edamame_and_soybeans_are_edamame_unless_another_word_names_the_product(
     db: AsyncSession,
 ) -> None:

@@ -51,6 +51,8 @@ class Brand(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     category: Category | None = None
     brand_as_food: bool = False
     allow_fallback: bool = True
+    # The brand makes only plant-based food, so its titles read as vegan: "ZQX SCHNITZEL".
+    plant_based: bool = False
 
 
 class BrandRule(msgspec.Struct, frozen=True):
@@ -60,6 +62,7 @@ class BrandRule(msgspec.Struct, frozen=True):
     category: Category | None
     brand_as_food: bool
     allow_fallback: bool
+    plant_based: bool
 
 
 class RetailBrand(msgspec.Struct, frozen=True):
@@ -86,8 +89,10 @@ def _curated_brands() -> dict[tuple[str, ...], BrandRule]:
             raise ValueError(f"Unknown food for {name}: {targets - keys}")
         if brand.category is not None and brand.category not in category_keys:
             raise ValueError(f"Unknown category for {name}: {brand.category}")
-        if not targets and brand.category is None:
-            raise ValueError(f"Brand {name} must specify products, default, or category")
+        if not targets and brand.category is None and not brand.plant_based:
+            raise ValueError(
+                f"Brand {name} must specify products, default, category, or plant_based"
+            )
         if brand.brand_as_food and brand.category is None:
             raise ValueError(f"brand_as_food brand {name} must specify category")
         rule = BrandRule(
@@ -100,6 +105,7 @@ def _curated_brands() -> dict[tuple[str, ...], BrandRule]:
             category=brand.category,
             brand_as_food=brand.brand_as_food,
             allow_fallback=brand.allow_fallback,
+            plant_based=brand.plant_based,
         )
         for alias in (name, *brand.aliases):
             tokens = words(alias)
@@ -774,20 +780,48 @@ def _carrier(foods: set[UUID]) -> UUID | None:
 _PLANT_WORDS = frozenset(
     words("""
         vegan vegane veganer veganes veggie vegetarisch vegetarische vegetarischer vegetarisches
-        tofu seitan soja weizeneiweiss
+        tofu seitan soja weizeneiweiss plant planted pflanzlich pflanzliche pflanzlicher
+        pflanzliches
     """)
 )
+# In a plant title a cut or shape names the plant food, and the meat beside it only its style:
+# "ZQX VEGETARISCHES SCHNITZEL", "ZQX FILET HUHN-ART VEGAN", "ZQX VEGANE NUGGETS",
+# "ZQX PLANTED KEBAB", "ZQX VEGANE FRIKADELLEN".
+_PLANT_SHAPES = {
+    word: built_in_food_id(plant)
+    for plant, shapes in (
+        (
+            "veggie_schnitzel",
+            """
+            schnitzel cordon nuggets nugget tenders wings steak steaks filetsteaks filet filets
+            medaillons stangerl
+            """,
+        ),
+        (
+            "veggie_pieces",
+            """
+            stueckchen filetstueckchen filetwuerfel chunks geschnetzeltes geschnetzelts kebab
+            gyros doener
+            """,
+        ),
+        ("veggie_burger", "burger patties frikadellen frikadelle frika laibchen cevapcici bifteki"),
+    )
+    for word in words(shapes)
+}
 _PLANT_VERSIONS = {
     built_in_food_id(meat): built_in_food_id(plant)
     for plant, meats in (
         ("veggie_sausage", "sausages bratwurst salami fleischwurst"),
         ("veggie_slices", "lyoner ham cured_ham deli_meat chicken_slices turkey_slices mortadella"),
         ("veggie_mince", "minced_meat"),
+        ("veggie_pieces", "chicken_breast"),
         ("veggie_spread", "lard liver_sausage"),
     )
     for meat in meats.split()
 }
 _PLANT_MATERIALS = _ids("tofu seitan")
+_STYLE_WORDS = frozenset((word,) for word in words("style art typ"))
+_WRAPPED = frozenset(words("wrap"))
 # A protein word makes a dairy dessert, yogurt or bar its protein version:
 # "ZQX HIGH PROTEIN GRIESS PUDDING", "ZQX PROTEIN QUARK", "ZQX PROTEIN RIEGEL".
 _PROTEIN_WORDS = frozenset(words("protein proteine eiweiss"))
@@ -855,10 +889,19 @@ def _food_from_tokens(
     tokens = _joined(tokens)
     names = _names()
     food_cats = _food_categories()
+    plant = category == "plant_protein" or bool(_PLANT_WORDS.intersection(tokens))
     # Vegetables in oil are antipasti: "ZQX ROTE PAPRIKA IN KRAEUTEROEL".
     in_oil = "in" in tokens and any(
         word.endswith("oel") for word in tokens[tokens.index("in") + 1 :]
     )
+
+    def in_range(food: UUID) -> bool:
+        # A butcher's plant-based line: "ZQX PFLANZLICHER SCHINKEN" from a cold cuts brand.
+        return (
+            category is None
+            or food_cats.get(food) == category
+            or (plant and category in ("meat", "cold_cuts") and food_cats[food] == "plant_protein")
+        )
 
     def acceptable(food: UUID | None) -> UUID | None:
         if food is None:
@@ -869,7 +912,7 @@ def _food_from_tokens(
             return None
         if not allow_flavors and food in _FLAVORS:
             return None
-        if category is not None and food_cats.get(food) != category:
+        if not in_range(food):
             return None
         return food
 
@@ -922,8 +965,21 @@ def _food_from_tokens(
                 return acceptable(spice_food)
 
     core = stripped or tokens
+    # The last shape names it: "ZQX VEGANE FILET STUECKCHEN" are pieces. A shape before a style
+    # word is the style, and one in a wrap fills it: "ZQX KEBAB-STYLE WRAP MIT PLANTED".
+    shape = next(
+        (
+            food
+            for i, word in reversed(list(enumerate(core)))
+            if (food := _PLANT_SHAPES.get(word)) and core[i + 1 : i + 2] not in _STYLE_WORDS
+        ),
+        None,
+    )
+    shapes: set[UUID] = {shape} if plant and shape and not _WRAPPED.intersection(core) else set()
     if len(core) == 1:
-        return acceptable(_compound_food(core[0], allow_flavors=allow_flavors))
+        return acceptable(
+            next(iter(shapes), None) or _compound_food(core[0], allow_flavors=allow_flavors)
+        )
 
     # Multi-word product title: check unambiguous 2-word catalog phrases first.
     bigram_matches = {
@@ -937,7 +993,13 @@ def _food_from_tokens(
     # or another word names the product: "Tasty Donut Flavour Kaugummi", `Truthahn-, Salbei- &
     # Zwiebel-Geschmack`, "ZQX RIEGEL HIMBEERE JOGHURT GESCHMACK". Neither "Gouda Geschmack"
     # nor "den natürlichen Geschmack" names one.
-    found = [names.get((word,)) or _compound_food(word, allow_flavors=True) for word in core]
+    # In a plant title a shape word names only the shape, which the plant rule below adds.
+    found = [
+        None
+        if shapes and word in _PLANT_SHAPES
+        else names.get((word,)) or _compound_food(word, allow_flavors=True)
+        for word in core
+    ]
     for i in range(len(core) - 1):
         food = _modified(core[i], core[i + 1])
         head = found[i]
@@ -1004,13 +1066,27 @@ def _food_from_tokens(
     hits -= {food for food in hits if hits & _KINDS_OF.get(food, frozenset())}
     if _curry_dish(core, hits):
         return acceptable(_READY_MEAL)
-    if _PLANT_WORDS.intersection(tokens) and (
-        meats := {f for f in hits if food_cats[f] in ("meat", "cold_cuts") or f in _PLANT_VERSIONS}
+    if plant and (
+        meats := {
+            f for f in hits if food_cats[f] in ("meat", "cold_cuts", "fish") or f in _PLANT_VERSIONS
+        }
     ):
-        versions = {_PLANT_VERSIONS[food] for food in meats if food in _PLANT_VERSIONS}
-        if not versions:
+        # A plant food the title names wins, and the meat beside it is its style:
+        # "ZQX VEGANER CHICKEN BURGER".
+        named = {f for f in hits if food_cats[f] == "plant_protein"} - _PLANT_MATERIALS
+        versions = (
+            set()
+            if named
+            else shapes or {_PLANT_VERSIONS[f] for f in meats if f in _PLANT_VERSIONS}
+        )
+        if not versions and not named:
             return None
         hits = hits - meats - _PLANT_MATERIALS | versions
+    elif shapes and all(
+        food_cats[f] in _CARRIERS["plant_protein"] for f in hits - _PLANT_MATERIALS - _FLAVORS
+    ):
+        # What fills a plant shape is no product of its own: "ZQX VEGANE SPINAT STANGERL".
+        hits = shapes
     if _PROTEIN_WORDS.intersection(tokens):
         hits = {_PROTEIN_VERSIONS.get(food, food) for food in hits}
     # Dried fruit is the fruit's dried food, or none: "ZQX TROCKENFRUECHTE APRIKOSEN" are dried
@@ -1027,7 +1103,7 @@ def _food_from_tokens(
             return None
     # In a drinks range, the mango in "Smoothie Mango" is a flavour.
     if category is not None:
-        hits = {food for food in hits if food_cats[food] == category}
+        hits = {food for food in hits if in_range(food)}
     # The juice a food is packed in or made with is no drink: "ZQX ANANAS IN ANANASSAFT",
     # "ZQX THUNFISCH IM EIGENEN SAFT", "ZQX THUN.FIL.SAFT", "ZQX SAUCE MIT YUZUSAFT".
     hits -= _packing_juice(core, found)
@@ -1261,12 +1337,16 @@ def _brand_match_with_kind(name: str) -> tuple[ProductMatch, str] | None:
     """An unknown brand allows ordinary search. A known but ambiguous one excludes flavours."""
     if curated := _brand_prefix_raw(name, _curated_brands()):
         brand, rest_tokens, rest_name = curated
+        if brand.plant_based:
+            rest_tokens = ("vegan", *rest_tokens)
         return _match_curated_brand(brand, rest_tokens, rest_name)
     if retail := _brand_prefix_raw(name, _retail_brands()):
         brand, rest_tokens, rest_name = retail
         # A brand named for what it makes keeps that word: "HIGH PROTEIN GRIESS PUDDING" is a
-        # protein pudding.
-        named_for = tuple(word for word in words(brand.display_name) if word in _PROTEIN_WORDS)
+        # protein pudding, "ZQX VEGGIE SCHNITZEL" a veggie schnitzel.
+        named_for = tuple(
+            word for word in words(brand.display_name) if word in _PROTEIN_WORDS | _PLANT_WORDS
+        )
         rest_tokens = (*named_for, *rest_tokens)
         if brand.kind == "single_food":
             assert brand.food_id is not None
