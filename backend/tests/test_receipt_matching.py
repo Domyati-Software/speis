@@ -465,6 +465,9 @@ async def test_a_meat_free_schnitzel_or_nugget_is_its_plant_food(db: AsyncSessio
     names: dict[str, str | None] = {
         "ZQX VEGETARISCHES SCHNITZEL": "veggie_schnitzel",
         "ZQX VEGANE NUGGETS": "veggie_schnitzel",
+        "ZQX VEGANE CHICKEN NUGGETS": "veggie_schnitzel",
+        "ZQX NUGGETS CHICKEN-STYLE VEGAN": "veggie_schnitzel",
+        "ZQX HÄHNCHENNUGGETS VEGAN": "veggie_schnitzel",
         "ZQX TOFU NUGGETS": "veggie_schnitzel",
         "ZQX VEGANES CORDON BLEU": "veggie_schnitzel",
         "ZQX VEGANE FILET STUECKCHEN": "veggie_pieces",
@@ -473,6 +476,14 @@ async def test_a_meat_free_schnitzel_or_nugget_is_its_plant_food(db: AsyncSessio
         "ZQX VEGANER CHICKEN BURGER": "veggie_burger",
         # Meat stays meat, and finds no plant food by its shape.
         "ZQX SCHNITZEL": "pork",
+        "ZQX CHICKEN NUGGETS": "chicken_nuggets",
+        "ZQX CHICKEN-NUGGETS MIT DIP": "chicken_nuggets",
+        "ZQX CHICKEN NUGGETS PAPRIKA": "chicken_nuggets",
+        "ZQX HÄHNCHENNUGGETS": "chicken_nuggets",
+        "ZQX CHICKEN BREAST": "chicken_breast",
+        "ZQX CHICKEN WINGS": "chicken_legs",
+        "ZQX NUGGETS": None,
+        "ZQX FISCH NUGGETS": None,
         "ZQX SCHWEINE CORDON BLEU": None,
         "ZQX HUEHNER GESCHNETZELTES": None,
     }
