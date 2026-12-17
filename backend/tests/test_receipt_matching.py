@@ -563,7 +563,7 @@ async def test_a_meat_free_schnitzel_or_nugget_is_its_plant_food(db: AsyncSessio
         "ZQX NUGGETS": None,
         "ZQX FISCH NUGGETS": None,
         "ZQX SCHWEINE CORDON BLEU": None,
-        "ZQX HUEHNER GESCHNETZELTES": None,
+        "ZQX HUEHNER GESCHNETZELTES": "chicken_breast",
     }
     assert await first_suggestions(db, names, "spar") == names
 

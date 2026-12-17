@@ -591,6 +591,8 @@ async def test_brand_identity_barcode_suggests_brand_and_category(
         ("4056489216162", "protein_pudding"),  # Lidl High Protein Pudding, was pudding by brand
         ("4000540020175", "frying_oil"),  # Biskin Reines Pflanzenöl
         ("7640161878952", "olive_oil"),  # Holle olive oil despite the baby brand
+        # "Gläschen" alone does not make a dessert a baby jar.
+        ("4061458142762", "pudding"),  # Dessert im Gläschen - Praliné
     ],
 )
 async def test_indexed_barcode_suggests_food_until_household_overrides_it(
@@ -617,8 +619,6 @@ async def test_indexed_barcode_suggests_food_until_household_overrides_it(
         ("4003246075265", "baby_food", "Fleischzubereitung Rind"),
         # A HiPP product without a known product word stays baby food.
         ("4062300255326", "baby_food", "Bio Sternchennudeln mit italenischem Gemüse"),
-        # "Gläschen" alone does not make a dessert a baby jar.
-        ("4061458142762", "desserts", "Dessert im Gläschen - Praliné"),
     ],
 )
 async def test_indexed_category_brand_barcode_suggests_category_until_household_overrides_it(

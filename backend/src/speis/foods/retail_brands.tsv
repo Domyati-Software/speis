@@ -15,6 +15,7 @@ Amalu	brand_as_food		sweets
 Amanie	brand_as_food		sweets
 Amecke	brand_as_food		drinks
 Angeliter	brand_as_food		drinks
+Anthon Berg	brand_as_food		sweets
 Asbach Pralinen	brand_as_food		sweets
 Bad Brambacher	brand_as_food		drinks
 Balis	brand_as_food		drinks
@@ -45,6 +46,7 @@ COVO	brand_as_food		sweets
 Crazy Wolf	brand_as_food		drinks
 Dallmann's	brand_as_food		sweets
 Darguner Brauerei	brand_as_food		drinks
+Das exquisite	brand_as_food		sweets
 Divino Thüngersheim	brand_as_food		drinks
 Dontodent	brand_as_food		sweets
 Duplo	brand_as_food		sweets
@@ -140,6 +142,7 @@ Mon Chéri	brand_as_food		sweets
 Mondelez International	brand_as_food		sweets
 Monin	brand_as_food		drinks
 Montebelo Brasil	brand_as_food		drinks
+Moser Roth	brand_as_food		sweets
 Nature Valley	brand_as_food		sweets
 Niederegger	brand_as_food		sweets
 Niederrhein-GOLD Tersteegen	brand_as_food		drinks
@@ -194,6 +197,7 @@ Sportness DM	brand_as_food		sweets
 SQZD	brand_as_food		drinks
 Stardrink	brand_as_food		drinks
 Steinmeier	brand_as_food		drinks
+Stollwerck	brand_as_food		sweets
 Storck	brand_as_food		sweets
 Storck Nimm2	brand_as_food		sweets
 Stormy	brand_as_food		sweets
@@ -362,7 +366,6 @@ Apostels	multi_food
 Apothic	multi_food		
 Appel	multi_food		
 Appel Feinkost	multi_food		
-Appenzeller	multi_food		
 Aptamil	multi_food		
 Aquintéll	multi_food		
 Arbi	multi_food		
@@ -395,7 +398,6 @@ Averna	multi_food
 Avita	multi_food		
 B. Just Bread	multi_food		
 Baackes & Heimes	multi_food		
-Babybel	multi_food		
 Babydream	multi_food		
 babylove	multi_food		
 Babylove DM	multi_food		
@@ -566,7 +568,6 @@ Boscabana	multi_food
 Botato	multi_food		
 Botter	multi_food		
 Bounty	multi_food		
-Boursin	multi_food		
 Bouvet-Ladubay	multi_food		
 Bowmore	multi_food		
 Brancott Estate	multi_food		
@@ -631,7 +632,6 @@ Ca'vive	multi_food
 Cabernet Sauvignon	multi_food		
 Café intencion	multi_food		
 Calvet Reserve	multi_food		
-Cambozola	multi_food		
 Camel Filters	multi_food		
 Campari	multi_food		
 Campo Verde	multi_food		
@@ -680,7 +680,6 @@ Champ	multi_food
 Champagne Charles Bach	multi_food		
 Chandon	multi_food		
 ChariTea	multi_food		
-Chavroux	multi_food		
 Cheestrings	multi_food		
 Chef de Pomme	multi_food		
 chef select & you	multi_food		
@@ -1049,6 +1048,7 @@ Followfish	multi_food
 Followfood	multi_food		
 Folonari	multi_food		
 Fontaine	multi_food		
+Fontaine Nahrungsmittel	multi_food		
 Foodmaker	multi_food		
 foodspring	multi_food		
 Forest Gum	multi_food		
@@ -1139,7 +1139,6 @@ Genusswelt	multi_food
 Georg Goess	multi_food		
 Gepa	multi_food		
 Gerstacker	multi_food		
-Gervais	multi_food		
 Gesund	multi_food		
 Geti Wilba	multi_food		
 Gewürzkontor	multi_food		
@@ -1712,7 +1711,6 @@ Lysell	multi_food
 Lyttos	multi_food		
 Lörch	multi_food		
 Lübzer	multi_food		
-Maasdamer	multi_food		
 Made with Luve	multi_food		
 MadeGood	multi_food		
 Maggi	multi_food		
@@ -3312,7 +3310,6 @@ Amaroy	single_food	coffee
 Amica Chips	single_food	crisps	
 AMPER	single_food	energy_drink	
 Anheuser-Busch InBev	single_food	beer	
-Anthon Berg	single_food	chocolate	
 AQUA Wellness	single_food	water	
 Aquasale	single_food	salt	
 Arizona	single_food	iced_tea	
@@ -3398,7 +3395,6 @@ Damhus	single_food	sausages
 Dan Cake	single_food	cake	
 Dany	single_food	pudding	
 Darbo	single_food	jam	
-Das exquisite	single_food	chocolate	
 De Beukelaer	single_food	biscuits	
 DeBeukelaer	single_food	biscuits	
 Delacre	single_food	biscuits	
@@ -3464,7 +3460,6 @@ Flying Goose Brand	single_food	hot_sauce
 Flying Power	single_food	energy_drink	
 Flying Power X-TREME	single_food	energy_drink	
 Fol Epi	single_food	cheese_sliced	
-Fontaine Nahrungsmittel	single_food	salmon	
 Franken Brunnen	single_food	water	
 Frankonia	single_food	chocolate	
 Fresh Care	single_food	mixed_salad	
@@ -3627,7 +3622,6 @@ Mohr & Müller	single_food	honey
 Monster Beverage Corporation	single_food	monster_energy	
 Moos-Butzen	single_food	eggs	
 Moreno	single_food	coffee	
-Moser Roth	single_food	chocolate	
 Mount Hagen	single_food	coffee	
 Moët & Chandon	single_food	sparkling_wine	
 Mr. Brownie	single_food	cake	
@@ -3750,7 +3744,6 @@ Stangl	single_food	pickles
 StarCake	single_food	cake	
 STAUD'S	single_food	jam	
 Steam Brew	single_food	beer	
-Stollwerck	single_food	chocolate	
 Storz	single_food	chocolate	
 Striegistaler Zwerge	single_food	camembert	
 Störtebeker	single_food	beer	
