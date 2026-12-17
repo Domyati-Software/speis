@@ -417,6 +417,7 @@ async def test_linking_needs_a_food_of_this_household(anna: Home) -> None:
         ("Zwiebel Granuliert", [], "onion_powder"),
         ("Safran gemahlen", [], "saffron"),
         ("Garam Masala Gewürzmischung", [], "garam_masala"),
+        ("Pizzagewürz", ["en:gewürze"], "seasoning_mix"),
         ("Frischer Flammkuchenteig", ["de:Flammkuchenteig"], "flammkuchen_dough"),
         ("Kräuter Butter Salz", [], None),
         ("Cinnamon cereal", [], "muesli"),
@@ -450,7 +451,6 @@ async def test_barcode_product_name_fallback(
     ("name", "tags"),
     [
         ("Minze gerebelt", []),
-        ("Pizzagewürz", ["en:gewürze"]),
     ],
 )
 async def test_barcode_spice_hint_without_specific_food(

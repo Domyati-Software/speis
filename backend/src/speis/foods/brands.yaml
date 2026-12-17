@@ -1072,9 +1072,10 @@ Hipp:
     fruit_pouch: [Quetschi, Quetschie, Quetschies]
     baby_jar: [Menü, Babymenü, Mittagsbrei, Babybrei, Gemüsebrei, Gläschen, Abendbrei]
 
+# dm's baby label. No category: its oil, water, juice, tea and biscuits keep their own food, and
+# an age in months on a fruit or vegetable title makes it a jar.
 Babylove:
   aliases: [DM Babylove]
-  category: baby_food
   products:
     infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch]
     baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
