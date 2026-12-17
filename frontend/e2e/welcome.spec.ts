@@ -146,9 +146,16 @@ test("someone alone in a new household invites the others, and a code is made on
     (response) => response.url().endsWith("/invites") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Jemanden einladen" }).click();
-  const { code } = await (await created).json();
+  const { code, last_day } = await (await created).json();
   await expect(page.getByText(code)).toBeVisible();
-  await expect(page.getByText(/einmal nutzbar/)).toBeVisible();
+  // The server names the household's next day, which a browser west of the household can see
+  // as two days away.
+  const today = await page.evaluate(() => new Date().toLocaleDateString("sv"));
+  const days = (Date.parse(last_day) - Date.parse(today)) / 86_400_000;
+  const day = days === 1 ? "morgen" : `in ${days} Tagen`;
+  await expect(
+    page.getByText(`Alle mit dem Link können bis ${day}, 24 Uhr beitreten.`),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Link teilen" })).toBeVisible();
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
@@ -185,9 +192,7 @@ test("on an iPhone, someone joins with a code and is shown the Home Screen steps
   await guest.getByLabel("Mit Einladungscode beitreten").fill("AAAA-AAAA");
   await guest.getByRole("button", { name: "Beitreten" }).click();
   await expect(
-    guest.getByText(
-      "Diese Einladung ist abgelaufen oder wurde schon benutzt. Frag nach einem neuen Code.",
-    ),
+    guest.getByText("Diese Einladung ist abgelaufen. Frag nach einem neuen Code."),
   ).toBeVisible();
   await guest.getByRole("link", { name: "Zur App" }).click();
   await guest.getByLabel("Mit Einladungscode beitreten").fill(code.toLowerCase());

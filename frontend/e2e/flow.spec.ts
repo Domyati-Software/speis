@@ -65,7 +65,7 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
 });
 
-test("a signed-out person follows an invite link, signs in and joins", async ({
+test("signed-out people follow one invite link, sign in and all join", async ({
   page,
   browser,
 }) => {
@@ -100,8 +100,22 @@ test("a signed-out person follows an invite link, signs in and joins", async ({
   await expect(guest.getByText("Verwaltet den Haushalt", { exact: true })).toBeVisible();
 
   await guest.goto(`/invite/${code}`);
-  await expect(guest.getByText(/abgelaufen oder wurde schon benutzt/)).toBeVisible();
+  await expect(guest.getByText("Du bist schon dabei.")).toBeVisible();
+
+  const second = await browser.newPage({ locale: "de-DE" });
+  await second.goto(`/invite/${code}`);
+  await second.getByLabel("Dein Name").fill(`Gast ${crypto.randomUUID().slice(0, 8)}`);
+  await second.getByRole("button", { name: "Dev-Anmeldung" }).click();
+  await second.getByRole("button", { name: "Beitreten" }).click();
+  await second.getByRole("button", { name: "Überspringen" }).click();
+  await second.getByRole("button", { name: "Nicht jetzt" }).click();
+  await expect(second).toHaveURL(/\/h\/[0-9a-f-]+$/);
+  await second.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
+  await expect(second.getByRole("heading", { level: 1 })).toHaveText(householdName);
+  await second.getByRole("link", { name: /^Mitglieder/ }).click();
+  await expect(second.getByText("Mitglied", { exact: true })).toHaveCount(2);
   await guest.close();
+  await second.close();
 });
 
 test("a full page load after signing in elsewhere opens the welcome steps", async ({ page }) => {

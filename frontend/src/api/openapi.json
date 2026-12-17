@@ -5332,12 +5332,17 @@
                     "expires_at": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "last_day": {
+                        "type": "string",
+                        "format": "date"
                     }
                 },
                 "type": "object",
                 "required": [
                     "code",
                     "expires_at",
+                    "last_day",
                     "url"
                 ],
                 "title": "InviteOut"

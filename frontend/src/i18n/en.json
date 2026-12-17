@@ -339,7 +339,7 @@
     "signOut": "Sign out",
     "invite": "Invite someone",
     "inviteFailed": "Couldn't create a code. Are you online?",
-    "inviteValid": "valid until {{date}}, single use",
+    "inviteValid": "Anyone with the link can join until the end of {{day}}.",
     "yours": "Your households",
     "hub": {
       "household": "Your household",
@@ -659,7 +659,7 @@
     "joining": "Joining …",
     "open": "Open household",
     "failed": "Couldn't join. Are you online?",
-    "gone": "This invite has expired or was already used. Ask for a new code.",
+    "gone": "This invite has expired. Ask for a new code.",
     "offline": "The invite can't be loaded right now. Are you online?",
     "home": "Go to the app",
     "enterCode": "Join with an invite code",

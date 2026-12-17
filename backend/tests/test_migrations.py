@@ -900,3 +900,61 @@ async def test_expiry_reminder_migration_uses_main_household_instead_of_seeded_f
         anna.id: True,
         ben.id: False,
     }
+
+
+async def test_invites_from_before_reusable_links_close_or_last_a_day_at_most(
+    settings: Settings,
+) -> None:
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.downgrade, config, "6ce8a042bf57")
+    engine = create_async_engine(settings.database_url)
+    household, owner, guest = (
+        "00000000-0000-0000-0000-0000000000a6",
+        "00000000-0000-0000-0000-0000000000b6",
+        "00000000-0000-0000-0000-0000000000b7",
+    )
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("insert into households (id, name) values (:h, 'Shared')"), {"h": household}
+        )
+        for user, sub in ((owner, "dev:inviter"), (guest, "dev:guest")):
+            await connection.execute(
+                text(
+                    "insert into users (id, google_sub, email, display_name, locale,"
+                    " main_household_id) values (:u, :sub, :sub, 'Someone', 'en', :h)"
+                ),
+                {"u": user, "sub": sub, "h": household},
+            )
+        await connection.execute(
+            text(
+                "insert into memberships (user_id, household_id, role, notify_expiry) values"
+                " (:owner, :h, 'owner', true), (:guest, :h, 'member', true)"
+            ),
+            {"owner": owner, "guest": guest, "h": household},
+        )
+        await connection.execute(
+            text(
+                "insert into invites (code_hash, household_id, created_by, expires_at, used_at,"
+                " used_by) values"
+                " ('used', :h, :owner, now() + interval '5 days', now(), :guest),"
+                " ('week', :h, :owner, now() + interval '6 days', null, null),"
+                " ('hour', :h, :owner, now() + interval '1 hour', null, null)"
+            ),
+            {"h": household, "owner": owner, "guest": guest},
+        )
+    await asyncio.to_thread(command.upgrade, config, "head")
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text(
+                "select convert_from(code_hash, 'UTF8'), expires_at <= now(),"
+                " expires_at - now() between interval '23 hours' and interval '24 hours'"
+                " from invites where household_id = :h order by 1"
+            ),
+            {"h": household},
+        )
+        assert [tuple(row) for row in rows] == [
+            ("hour", False, False),
+            ("used", True, False),
+            ("week", False, True),
+        ]
+    await engine.dispose()

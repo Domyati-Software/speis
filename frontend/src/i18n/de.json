@@ -339,7 +339,7 @@
     "signOut": "Abmelden",
     "invite": "Jemanden einladen",
     "inviteFailed": "Code ließ sich nicht erstellen. Bist du online?",
-    "inviteValid": "gilt bis {{date}}, einmal nutzbar",
+    "inviteValid": "Alle mit dem Link können bis {{day}}, 24 Uhr beitreten.",
     "yours": "Deine Haushalte",
     "hub": {
       "household": "Euer Haushalt",
@@ -659,7 +659,7 @@
     "joining": "Trete bei …",
     "open": "Haushalt öffnen",
     "failed": "Beitreten ging nicht. Bist du online?",
-    "gone": "Diese Einladung ist abgelaufen oder wurde schon benutzt. Frag nach einem neuen Code.",
+    "gone": "Diese Einladung ist abgelaufen. Frag nach einem neuen Code.",
     "offline": "Die Einladung lässt sich gerade nicht laden. Bist du online?",
     "home": "Zur App",
     "enterCode": "Mit Einladungscode beitreten",

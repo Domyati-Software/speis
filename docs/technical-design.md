@@ -290,9 +290,7 @@ invites (
   household_id uuid references households on delete cascade,
   created_by uuid references users on delete cascade,
   created_at timestamptz not null,
-  expires_at timestamptz not null,       -- seven days after creation
-  used_at timestamptz,
-  used_by uuid references users on delete set null
+  expires_at timestamptz not null        -- the household's midnight after the next day; anyone can join until then
 )
 
 sessions (
@@ -617,7 +615,7 @@ Locations, household names, and members change rarely and need a signal. They us
 
 The server creates a user together with a household named after them ("Haushalt von Anna", "Anna's household"), three default locations named in the user's locale (Kühlschrank, Gefrierfach, Vorratskammer, or Fridge, Freezer, Pantry), and an owner membership, in one transaction. Google sign-in and the dev sign-in share this path. The migration that added households gave every existing user a household the same way.
 
-An invite is a single-use code such as `4KQ7-M2XD-9HBF-T3WC`: sixteen Crockford base32 characters, 80 random bits, valid for seven days. That is far past guessing by request, and still short enough to type; codes of eight characters minted before still work until they expire. The household screen shows it to copy and as a link, `/invite/<code>`. People type codes, so the server ignores case and dashes and reads `O` as `0` and `I` and `L` as `1`. `GET /api/invites/{code}` shows the household name and the inviter before joining. An unknown, used, or expired code answers `404`. Accepting an invite for a household you are already in changes nothing and does not use up the code. An invite works only while its maker is an owner of the household, so an owner who is removed, leaves, or is made a member cannot rejoin with a code they kept.
+An invite is a code such as `4KQ7-M2XD-9HBF-T3WC`: sixteen Crockford base32 characters, 80 random bits, valid through the next day in the household's timezone, so one to two days. The server sends that last day with the code, so the app names it without working out the household's date itself. That is far past guessing by request, and still short enough to type; codes of eight characters minted before still work until they expire. Anyone signed in who opens it in that time can join, so an owner can post one link in a group chat. The household screen shows it to copy and as a link, `/invite/<code>`. People type codes, so the server ignores case and dashes and reads `O` as `0` and `I` and `L` as `1`. `GET /api/invites/{code}` shows the household name and the inviter before joining. An unknown or expired code answers `404`. Accepting an invite for a household you are already in changes nothing. An invite works only while its maker is an owner of the household, so an owner who is removed, leaves, or is made a member cannot rejoin with a code they kept.
 
 Leaving or removing a member follows three rules:
 
