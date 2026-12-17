@@ -142,7 +142,12 @@ async def _resolve_product(
         name=full_name and without_brand(full_name, source.brands),
         quantity=source.quantity or None,
     )
-    match = barcode_match(full_name or "", product.name or "", source.brands)
+    match = barcode_match(
+        full_name or "",
+        product.name or "",
+        source.brands,
+        for_babies="en:baby-foods" in (source.categories_tags or ()),
+    )
     if match is None:
         return Unknown(product)
     brand_kind = barcode_brand_kind(full_name or "", product.name or "", source.brands)

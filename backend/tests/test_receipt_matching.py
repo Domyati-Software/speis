@@ -521,6 +521,7 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         ("Bizzl Orange", "bizzl"),
         ("Flying Goose Sriracha", "hot_sauce"),
         ("Alpro Mandeldrink", "almond_milk"),
+        ("Pizzagewürz", "seasoning_mix"),
     ]:
         match = by_name[item_name]
         assert isinstance(match, Suggested), (item_name, match)
@@ -534,7 +535,6 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         ("Twix", "sweets", "Twix", None),
         ("Duplo", "sweets", "Duplo", None),
         ("Ostmann Sumach", "spices", "Sumach", None),
-        ("Pizzagewürz", "spices", "Pizzagewürz", None),
     ]:
         assert by_name[item_name] == Unknown(
             product=None,
