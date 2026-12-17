@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { components } from "../api/schema";
 import { Icon } from "../ui/Icon";
-import { relativeDay, todayIso, toIsoDate } from "../ui/model";
+import { relativeDay, todayIso } from "../ui/model";
 import { useLanguage } from "../ui/parts";
 import { SMALL_BUTTON, useCopy } from "./parts";
 
@@ -13,9 +13,7 @@ export function InviteCode({ invite }: { invite: Invite }) {
   const language = useLanguage();
   const copyText = useCopy();
   const copy = (text: string) => copyText(text, t("household.copied"));
-  // The link closes at midnight, so the day it still works through is the one before.
-  const lastDay = toIsoDate(new Date(Date.parse(invite.expires_at) - 60_000));
-  const day = relativeDay(lastDay, todayIso(), t, language);
+  const day = relativeDay(invite.last_day, todayIso(), t, language);
   const share = async () => {
     const payload = { title: "Speis", text: t("household.shareText"), url: invite.url };
     if (navigator.share && navigator.canShare?.(payload) !== false) {

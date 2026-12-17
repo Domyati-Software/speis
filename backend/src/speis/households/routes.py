@@ -1,4 +1,4 @@
-from datetime import datetime, time
+from datetime import date, datetime, time
 from typing import Annotated, Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -17,7 +17,7 @@ from speis.config import Settings
 from speis.db.models import Household, Invite, Location, LotRow, Membership, User
 from speis.domain import Locale, LocationKind, Role
 from speis.households.guards import require_owner
-from speis.households.invites import hash_code, invite_expiry, new_code, normalize_code
+from speis.households.invites import hash_code, invite_window, new_code, normalize_code
 from speis.households.service import create_household, find_membership, lock_household
 
 HouseholdName = Annotated[str, Meta(min_length=1, max_length=60)]
@@ -139,6 +139,7 @@ class InviteOut(Struct):
     code: str
     url: str
     expires_at: datetime
+    last_day: date
 
 
 class InvitePreview(Struct):
@@ -251,7 +252,7 @@ async def new_household(
     return await household_detail(db_session, household_id, "owner")
 
 
-async def _open_invite(db: AsyncSession, code: str, now: datetime, *, lock: bool) -> Invite:
+async def _open_invite(db: AsyncSession, code: str, now: datetime) -> Invite:
     normalized = normalize_code(code)
     if normalized is None:
         raise NotFoundException()
@@ -266,7 +267,7 @@ async def _open_invite(db: AsyncSession, code: str, now: datetime, *, lock: bool
         )
         .where(Invite.code_hash == hash_code(normalized), Membership.role == "owner")
     )
-    invite = await db.scalar(statement.with_for_update(of=Invite) if lock else statement)
+    invite = await db.scalar(statement)
     if invite is None or invite.expires_at <= now:
         raise NotFoundException()
     return invite
@@ -278,7 +279,7 @@ async def invite_preview(
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
 ) -> InvitePreview:
-    invite = await _open_invite(db_session, code, datetime.now().astimezone(), lock=False)
+    invite = await _open_invite(db_session, code, datetime.now().astimezone())
     household = await db_session.get_one(Household, invite.household_id)
     inviter = await db_session.get_one(User, invite.created_by)
     membership = await find_membership(db_session, request.user.id, invite.household_id)
@@ -297,8 +298,11 @@ async def accept_invite(
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
 ) -> HouseholdSummary:
-    invite = await _open_invite(db_session, code, datetime.now().astimezone(), lock=True)
+    invite = await _open_invite(db_session, code, datetime.now().astimezone())
     user = request.user
+    # Many people join through one link at once, so lock only this user's membership: a double
+    # tap cannot add it twice, and removing members or deleting the household waits.
+    await lock_household(db_session, invite.household_id, resource=f"member:{user.id}")
     if await find_membership(db_session, user.id, invite.household_id) is None:
         db_session.add(
             Membership(
@@ -402,17 +406,20 @@ class HouseholdController(Controller):
     ) -> InviteOut:
         code = new_code()
         household = await db_session.get_one(Household, household_id)
-        expires_at = invite_expiry(datetime.now().astimezone(), ZoneInfo(household.timezone))
+        window = invite_window(datetime.now().astimezone(), ZoneInfo(household.timezone))
         db_session.add(
             Invite(
                 code_hash=hash_code(normalize_code(code) or ""),
                 household_id=household_id,
                 created_by=request.user.id,
-                expires_at=expires_at,
+                expires_at=window.expires_at,
             )
         )
         return InviteOut(
-            code=code, url=f"{settings.public_url}/invite/{code}", expires_at=expires_at
+            code=code,
+            url=f"{settings.public_url}/invite/{code}",
+            expires_at=window.expires_at,
+            last_day=window.last_day,
         )
 
     @post("/locations")

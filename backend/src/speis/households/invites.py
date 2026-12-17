@@ -1,6 +1,7 @@
 import hashlib
 import secrets
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -32,8 +33,17 @@ def hash_code(normalized: str) -> bytes:
     return hashlib.sha256(normalized.encode()).digest()
 
 
-def invite_expiry(now: datetime, zone: ZoneInfo) -> datetime:
-    """The household's last midnight within 48 hours: anyone with the link can join until then,
-    so a link posted in a group chat stays open for one to two days."""
-    last_day = (now.astimezone(zone) + timedelta(hours=48)).date()
-    return datetime.combine(last_day, time(0), tzinfo=zone)
+class InviteWindow(NamedTuple):
+    last_day: date
+    """The last day in the household's timezone on which the link works."""
+    expires_at: datetime
+    """The household's midnight at the end of `last_day`."""
+
+
+def invite_window(now: datetime, zone: ZoneInfo) -> InviteWindow:
+    """Anyone with the link can join through the next day in the household's timezone, so a link
+    posted in a group chat stays open for one to two days."""
+    last_day = now.astimezone(zone).date() + timedelta(days=1)
+    return InviteWindow(
+        last_day, datetime.combine(last_day + timedelta(days=1), time(0), tzinfo=zone)
+    )

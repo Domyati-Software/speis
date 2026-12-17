@@ -146,10 +146,15 @@ test("someone alone in a new household invites the others, and a code is made on
     (response) => response.url().endsWith("/invites") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Jemanden einladen" }).click();
-  const { code } = await (await created).json();
+  const { code, last_day } = await (await created).json();
   await expect(page.getByText(code)).toBeVisible();
+  // The server names the household's next day, which a browser west of the household can see
+  // as two days away.
+  const today = await page.evaluate(() => new Date().toLocaleDateString("sv"));
+  const days = (Date.parse(last_day) - Date.parse(today)) / 86_400_000;
+  const day = days === 1 ? "morgen" : `in ${days} Tagen`;
   await expect(
-    page.getByText("Alle mit dem Link können bis morgen, 24 Uhr beitreten."),
+    page.getByText(`Alle mit dem Link können bis ${day}, 24 Uhr beitreten.`),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Link teilen" })).toBeVisible();
   await page.getByRole("button", { name: "Weiter" }).click();

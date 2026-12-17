@@ -1,6 +1,7 @@
+import asyncio
 import re
 import uuid
-from datetime import UTC, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -9,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.config import Settings
-from speis.households.invites import hash_code, invite_expiry
+from speis.households.invites import InviteWindow, hash_code, invite_window
 from tests.conftest import FakeGoogle, MakeUser, main_household, sign_in
 from tests.stock_helpers import Home, command
 
@@ -184,33 +185,59 @@ async def test_joining_again_through_the_same_code_says_already_in(make_user: Ma
     assert [m["display_name"] for m in household["members"]] == ["Anna", "Ben"]
 
 
+async def test_a_double_tap_on_join_joins_once(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    ben = await make_user("Ben")
+    household_id = await main_household(anna)
+    code = await invite(anna)
+
+    taps = await asyncio.gather(
+        *(asyncio.to_thread(asyncio.run, ben.post(f"/api/invites/{code}/accept")) for _ in range(4))
+    )
+
+    assert {response.status_code for response in taps} == {201}
+    household = (await anna.get(f"/api/households/{household_id}")).json()
+    assert [m["display_name"] for m in household["members"]] == ["Anna", "Ben"]
+
+
 @pytest.mark.parametrize(
-    ("created", "expires"),
+    ("created", "last_day", "expires"),
     [
-        ("2026-12-17T14:30", "2026-12-19T00:00"),
-        ("2026-12-17T00:00", "2026-12-19T00:00"),
-        ("2026-12-17T23:59", "2026-12-19T00:00"),
+        ("2026-12-17T14:30+01:00", "2026-12-18", "2026-12-19T00:00+01:00"),
+        ("2026-12-17T00:00+01:00", "2026-12-18", "2026-12-19T00:00+01:00"),
+        ("2026-12-17T23:59+01:00", "2026-12-18", "2026-12-19T00:00+01:00"),
+        # Already the next day in the household.
+        ("2026-12-17T23:30+00:00", "2026-12-19", "2026-12-20T00:00+01:00"),
+        # The night the clocks go forward: 23.5 hours to the second midnight.
+        ("2027-03-27T23:30+01:00", "2027-03-28", "2027-03-29T00:00+02:00"),
+        ("2027-03-28T03:30+02:00", "2027-03-29", "2027-03-30T00:00+02:00"),
+        # The night the clocks go back: 48.5 hours to the second midnight.
+        ("2027-10-30T00:30+02:00", "2027-10-31", "2027-11-01T00:00+01:00"),
+        ("2027-10-31T02:30+01:00", "2027-11-01", "2027-11-02T00:00+01:00"),
     ],
 )
-def test_an_invite_lasts_until_the_last_midnight_within_48_hours(
-    created: str, expires: str
+def test_an_invite_works_through_the_next_day_in_the_household(
+    created: str, last_day: str, expires: str
 ) -> None:
-    berlin = ZoneInfo("Europe/Berlin")
+    window = invite_window(datetime.fromisoformat(created), ZoneInfo("Europe/Berlin"))
 
-    expiry = invite_expiry(datetime.fromisoformat(created).replace(tzinfo=berlin), berlin)
-
-    assert expiry == datetime.fromisoformat(expires).replace(tzinfo=berlin)
+    assert window == InviteWindow(date.fromisoformat(last_day), datetime.fromisoformat(expires))
 
 
 async def test_an_invite_closes_at_midnight_in_the_household(
     make_user: MakeUser, settings: Settings
 ) -> None:
+    berlin = ZoneInfo("Europe/Berlin")
     anna = await make_user("Anna")
     ben = await make_user("Ben")
     carol = await make_user("Carol")
-    response = await anna.post(f"/api/households/{await main_household(anna)}/invites")
+    household_id = await main_household(anna)
+    before = datetime.now(berlin).date()
+    response = await anna.post(f"/api/households/{household_id}/invites")
+    after = datetime.now(berlin).date()
     code = response.json()["code"]
-    expires_at = datetime.fromisoformat(response.json()["expires_at"])
+    expires_at = datetime.fromisoformat(response.json()["expires_at"]).astimezone(berlin)
+    last_day = date.fromisoformat(response.json()["last_day"])
     engine = create_async_engine(settings.database_url)
 
     async def close_in(left: timedelta) -> None:
@@ -224,8 +251,8 @@ async def test_an_invite_closes_at_midnight_in_the_household(
     await close_in(timedelta(0))
     await engine.dispose()
 
-    assert expires_at.astimezone(ZoneInfo("Europe/Berlin")).time() == time(0)
-    assert timedelta(hours=24) < expires_at - datetime.now(UTC) <= timedelta(hours=48)
+    assert last_day - timedelta(days=1) in {before, after}
+    assert (expires_at.date(), expires_at.time()) == (last_day + timedelta(days=1), time(0))
     assert (await carol.get(f"/api/invites/{code}")).status_code == 404
     assert (await carol.post(f"/api/invites/{code}/accept")).status_code == 404
 

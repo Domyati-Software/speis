@@ -39,7 +39,7 @@ A household is the unit that owns everything: locations, custom foods, stock, an
 - At start, the app opens the household that was current last time on this device. On a new device, or if the user left that household, the app opens the main household. A weekend at the parents' home stays on their household until the user switches back.
 - Expiry notifications default to on for the main household and off for secondary households. Each member can change this under **Household**. Turning reminders off for the main household requires checking a box and confirming. Other households use a single switch.
 - On first sign-in, the server creates a household named after the user and makes it the main household. A user therefore always has a main household, and the app never shows an empty "join a household" screen.
-- A member joins a household through an invite link. Anyone who opens the link before the last midnight within 48 hours can join, so one link posted in a group chat brings in everyone there. The link lasts one to two days.
+- A member joins a household through an invite link. Anyone who opens the link by the end of the next day in the household's timezone can join, so one link posted in a group chat brings in everyone there. The link lasts one to two days.
 - A member can make any of their households the main household.
 
 Roles stay minimal. An `owner` can invite members, remove members, and rename or delete the household. A `member` can change the stock and the shopping list.

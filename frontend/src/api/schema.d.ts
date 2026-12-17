@@ -1093,6 +1093,8 @@ export interface components {
             url: string;
             /** Format: date-time */
             expires_at: string;
+            /** Format: date */
+            last_day: string;
         };
         /** InvitePreview */
         InvitePreview: {
