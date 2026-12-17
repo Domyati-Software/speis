@@ -1158,22 +1158,23 @@
   },
   "remembers": {
     "title": "Was Speis sich merkt",
-    "lead": "Diese Barcodes und Bonzeilen erkennt Speis wieder. Stimmt eins nicht, tipp drauf.",
-    "search": "Bonzeile, Barcode, Lebensmittel",
+    "lead": "Diese Barcodes, Bonzeilen und Haltbarkeiten hat sich Speis gemerkt. Stimmt etwas nicht, tipp drauf.",
+    "search": "Bonzeile, Barcode, Lebensmittel, Ort",
     "filter": "Zeigen",
     "all": "Alle",
     "lines": "Bonzeilen",
     "codes": "Barcodes",
     "guessed": "Geraten, bitte prüfen",
     "chosen": "Von euch gewählt",
-    "empty": "Noch nichts. Speis merkt sich Barcodes und Bonzeilen, sobald ihr etwas scannt oder einen Bon einlest.",
+    "empty": "Noch nichts. Speis merkt sich Barcodes und Bonzeilen, sobald ihr etwas scannt oder einen Bon einlest, und Haltbarkeiten, sobald ihr ein Datum eintragt.",
     "noMatch": "Nichts gefunden.",
     "summary": "{{count}} gemerkt",
     "summaryGuessed": "{{count}} geraten",
     "formerMember": "frühere Person",
     "kind": {
       "barcode": "Barcode",
-      "receipt_line": "Bonzeile"
+      "receipt_line": "Bonzeile",
+      "shelf_life": "Haltbarkeit"
     },
     "becomes": "Wird zu",
     "notFood": "Kein Lebensmittel",
@@ -1194,7 +1195,13 @@
     "byFood": "Erkennt Speis an",
     "showAll": "Alle zeigen",
     "forFood": "Nur {{food}}",
-    "everything": "Alles zeigen"
+    "everything": "Alles zeigen",
+    "shelfLives": "Haltbarkeiten",
+    "keeps": "Hält sich",
+    "learnedStory_one": "Speis hat das aus deinem letzten Eintrag gelernt.",
+    "learnedStory_other": "Speis hat das aus deinen letzten {{count}} Einträgen gelernt.",
+    "toFood": "Zum Lebensmittel",
+    "forgetShelfLifeHint": "Speis schätzt wieder wie am Anfang."
   },
   "landing": {
     "metaTitle": "Speis – Vorräte verwalten und gemeinsam einkaufen",

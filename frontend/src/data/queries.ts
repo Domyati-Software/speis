@@ -9,18 +9,20 @@ import { createContext, useCallback, useContext, useMemo, useSyncExternalStore }
 import { useTranslation } from "react-i18next";
 import { signOff } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
-import type {
-  Category,
-  FoodChoice,
-  Household,
-  Language,
-  LocationKind,
-  Me,
-  Receipt,
-  RememberedLink,
-  ScanResult,
-  ShoppingTrip,
-  WaitingReceipt,
+import {
+  type Category,
+  type FoodChoice,
+  type Household,
+  type Language,
+  type LearnedShelfLife,
+  type LocationKind,
+  learnedShelfLives,
+  type Me,
+  type Receipt,
+  type RememberedLink,
+  type ScanResult,
+  type ShoppingTrip,
+  type WaitingReceipt,
 } from "../ui/model";
 import { useLanguage, useName } from "../ui/parts";
 import type { DeleteFoodCommand } from "./commands";
@@ -434,6 +436,16 @@ export function useRememberedLinks(householdId: string): RememberedLink[] | unde
     const links = withPendingLinks(barcodes, lines, pending, me);
     return toRememberedLinks(links.barcodes, links.lines, foods, household);
   }, [barcodes, lines, pending, me, foods, household]);
+}
+
+/** The shelf lives Speis learned from the household's dates, with the outbox applied. */
+export function useLearnedShelfLives(householdId: string): LearnedShelfLife[] | undefined {
+  const foods = useFoods(householdId).data;
+  const household = useHousehold(householdId).data;
+  return useMemo(
+    () => foods && household && learnedShelfLives(foods, household.locations),
+    [foods, household],
+  );
 }
 
 /** The household's linked barcodes, with the ones still in the outbox applied. */

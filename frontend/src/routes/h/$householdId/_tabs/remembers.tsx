@@ -1,13 +1,20 @@
 import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFoodMap, useRememberedLinks } from "../../../../data/queries";
-import { LinkRow, LinkSheet } from "../../../../household/Remembered";
+import { useFoodMap, useLearnedShelfLives, useRememberedLinks } from "../../../../data/queries";
+import { LinkRow, LinkSheet, ShelfLifeRow, ShelfLifeSheet } from "../../../../household/Remembered";
 import { Icon } from "../../../../ui/Icon";
-import { matchesQuery, type RememberedLink } from "../../../../ui/model";
-import { SectionTitle, Segmented, SkeletonList, useName } from "../../../../ui/parts";
+import { type LearnedShelfLife, matchesQuery, type RememberedLink } from "../../../../ui/model";
+import { Choice, SectionTitle, SkeletonList, useName } from "../../../../ui/parts";
 
-type Kind = "all" | RememberedLink["source"];
+type Kind = "all" | RememberedLink["source"] | "shelf_life";
+
+const KIND_LABEL = {
+  all: "remembers.all",
+  receipt_line: "remembers.lines",
+  barcode: "remembers.codes",
+  shelf_life: "remembers.shelfLives",
+} as const;
 
 export const Route = createFileRoute("/h/$householdId/_tabs/remembers")({
   validateSearch: (search: Record<string, unknown>): { food?: string } =>
@@ -22,9 +29,20 @@ function finds(link: RememberedLink, query: string): boolean {
   return texts.some((text) => matchesQuery(text, query));
 }
 
+/** A learned shelf life matches by the food's names or the place's name. */
+function findsShelfLife(shelfLife: LearnedShelfLife, query: string): boolean {
+  if (query.trim() === "") return true;
+  const texts = [...Object.values(shelfLife.food.names), shelfLife.location.name];
+  return texts.some((text) => matchesQuery(text, query));
+}
+
+const sameShelfLife = (a: LearnedShelfLife, b: LearnedShelfLife) =>
+  a.food.id === b.food.id && a.location.id === b.location.id;
+
 /**
- * "What Speis remembers": every code and line the household linked. Guesses nobody checked come
- * first, since those are the ones most likely wrong.
+ * "What Speis remembers": every code and line the household linked, and every shelf life it
+ * learned from their dates. Guesses nobody checked come first, since those are the ones most
+ * likely wrong.
  */
 function Remembers() {
   const { t } = useTranslation();
@@ -34,21 +52,31 @@ function Remembers() {
   const canGoBack = useCanGoBack();
   const name = useName();
   const links = useRememberedLinks(householdId);
+  const shelfLives = useLearnedShelfLives(householdId);
   const food = useFoodMap(householdId)?.get(foodId ?? "");
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<Kind>("all");
   const [open, setOpen] = useState<RememberedLink | null>(null);
+  const [openShelfLife, setOpenShelfLife] = useState<LearnedShelfLife | null>(null);
 
   const forFood = (links ?? []).filter((link) => !foodId || link.food?.id === foodId);
-  const count = (k: Kind) => forFood.filter((link) => k === "all" || link.source === k).length;
+  const learnedForFood = (shelfLives ?? []).filter((s) => !foodId || s.food.id === foodId);
+  const count = (k: Kind) =>
+    (k === "shelf_life" ? 0 : forFood.filter((link) => k === "all" || link.source === k).length) +
+    (k === "all" || k === "shelf_life" ? learnedForFood.length : 0);
   const shown = forFood.filter(
     (link) => (kind === "all" || link.source === kind) && finds(link, query),
+  );
+  const learned = learnedForFood.filter(
+    (s) => (kind === "all" || kind === "shelf_life") && findsShelfLife(s, query),
   );
   const guessed = shown.filter((link) => !link.picked);
   const chosen = shown.filter((link) => link.picked);
   // The sheet shows the link as it is now, so a fix made elsewhere does not show stale.
   const current =
     open && links?.find((link) => link.source === open.source && link.key === open.key);
+  const currentShelfLife =
+    openShelfLife && shelfLives?.find((s) => sameShelfLife(s, openShelfLife));
 
   return (
     <div className="tab-page mx-auto max-w-2xl">
@@ -82,26 +110,17 @@ function Remembers() {
         />
       </label>
 
-      <Segmented<Kind>
-        label={t("remembers.filter")}
-        value={kind}
-        onChange={setKind}
-        options={(["all", "receipt_line", "barcode"] as const).map((k) => ({
-          value: k,
-          label: (
-            <>
-              {t(
-                k === "all"
-                  ? "remembers.all"
-                  : k === "barcode"
-                    ? "remembers.codes"
-                    : "remembers.lines",
-              )}
-              <span className="text-xs font-extrabold text-ink-2">{count(k)}</span>
-            </>
-          ),
-        }))}
-      />
+      <fieldset
+        aria-label={t("remembers.filter")}
+        className="m-0 flex flex-wrap gap-1.5 border-0 p-0"
+      >
+        {(["all", "receipt_line", "barcode", "shelf_life"] as const).map((k) => (
+          <Choice key={k} on={kind === k} onClick={() => setKind(k)}>
+            {t(KIND_LABEL[k])}
+            <span className="text-xs font-extrabold opacity-70">{count(k)}</span>
+          </Choice>
+        ))}
+      </fieldset>
 
       {foodId && food && (
         <Link
@@ -117,11 +136,11 @@ function Remembers() {
         </Link>
       )}
 
-      {!links ? (
+      {!links || !shelfLives ? (
         <SkeletonList count={4} />
-      ) : links.length === 0 ? (
+      ) : links.length === 0 && shelfLives.length === 0 ? (
         <p className="mx-1 my-2 text-[15px] font-semibold text-ink-2">{t("remembers.empty")}</p>
-      ) : shown.length === 0 ? (
+      ) : shown.length === 0 && learned.length === 0 ? (
         <p className="mx-1 my-2 text-[15px] font-semibold text-ink-2">{t("remembers.noMatch")}</p>
       ) : (
         [
@@ -146,8 +165,31 @@ function Remembers() {
         )
       )}
 
+      {learned.length > 0 && (
+        <section aria-label={t("remembers.shelfLives")} className="flex flex-col gap-2">
+          <SectionTitle aside={learned.length}>{t("remembers.shelfLives")}</SectionTitle>
+          <ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0">
+            {learned.map((shelfLife) => (
+              <ShelfLifeRow
+                key={`${shelfLife.food.id}:${shelfLife.location.id}`}
+                householdId={householdId}
+                shelfLife={shelfLife}
+                onOpen={() => setOpenShelfLife(shelfLife)}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+
       {current && (
         <LinkSheet householdId={householdId} link={current} onClose={() => setOpen(null)} />
+      )}
+      {currentShelfLife && (
+        <ShelfLifeSheet
+          householdId={householdId}
+          shelfLife={currentShelfLife}
+          onClose={() => setOpenShelfLife(null)}
+        />
       )}
     </div>
   );

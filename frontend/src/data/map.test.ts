@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FoodChoice } from "../ui/model";
+import { type FoodChoice, learnedShelfLives, predictionAt } from "../ui/model";
 import type { Lot } from "./apply";
 import {
   piecesIn,
@@ -151,6 +151,28 @@ describe("toFoods", () => {
       },
     ]);
     expect(pending[0]).toMatchObject({ id: "new", names: { de: "Hummus", en: "Hummus" } });
+  });
+
+  it("estimates as at first in a place whose learned shelf life the outbox forgets", () => {
+    const forget = {
+      type: "forget_shelf_life" as const,
+      id: "f",
+      occurred_at: "2026-12-04T18:00:00+01:00",
+      food_id: "butter",
+      location_id: FRIDGE,
+    };
+    const before = toFoods(catalog);
+    const after = toFoods(catalog, [forget]);
+    const fridge = household.locations[0];
+    const butter = (list: FoodChoice[]) => list.find((f) => f.id === "butter") as FoodChoice;
+
+    expect(learnedShelfLives(before, household.locations).map((s) => s.food.id)).toContain(
+      "butter",
+    );
+    expect(learnedShelfLives(after, household.locations).map((s) => s.food.id)).not.toContain(
+      "butter",
+    );
+    expect(fridge && predictionAt(butter(after), fridge)).toEqual({ days: 7, learnedFrom: 0 });
   });
 
   it("shows a rename and a new minimum the outbox still holds", () => {

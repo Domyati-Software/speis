@@ -239,13 +239,17 @@ export function toPendingFood(
   };
 }
 
-/** A food as the outbox will leave it: renamed, counted differently, or with a new minimum. */
+/**
+ * A food as the outbox will leave it: renamed, counted differently, with a new minimum, or with
+ * a forgotten shelf life, where `builtIn`, the catalog's days by kind of place, estimates again.
+ */
 function withPending(
   food: FoodChoice,
   pending: readonly Command[],
   snapshots?: ReadonlyMap<string, Snapshot>,
+  builtIn: FoodChoice["kindDays"] = {},
 ): FoodChoice {
-  let { names, minQuantity, packSize } = food;
+  let { names, minQuantity, packSize, predictions } = food;
   for (const command of pending) {
     const change = minimumChange(command, snapshots);
     if (change?.foodId === food.id) minQuantity = change.quantity;
@@ -255,14 +259,25 @@ function withPending(
       names = { de: name, en: name };
     }
     if (command.type === "set_pack_size") packSize = command.pack_size ?? null;
+    if (command.type === "forget_shelf_life" && predictions[command.location_id]) {
+      const { [command.location_id]: _, ...rest } = predictions;
+      predictions = rest;
+    }
   }
-  if (names === food.names && minQuantity === food.minQuantity && packSize === food.packSize)
+  if (
+    names === food.names &&
+    minQuantity === food.minQuantity &&
+    packSize === food.packSize &&
+    predictions === food.predictions
+  )
     return food;
   return {
     ...food,
     names,
     minQuantity,
     packSize,
+    predictions,
+    kindDays: predictions === food.predictions ? food.kindDays : { ...builtIn, ...food.kindDays },
     catalogMatchId: names === food.names ? food.catalogMatchId : null,
     short: names === food.names ? food.short : shortNames(names.de),
   };
@@ -282,7 +297,7 @@ export function toFoods(
   );
   const known = new Set(catalog.foods.map((f) => f.id));
   return [
-    ...created.filter((f) => !known.has(f.id)),
+    ...created.filter((f) => !known.has(f.id)).map((f) => withPending(f, pending, snapshots)),
     ...[...catalog.foods]
       .sort(
         (a, b) =>
@@ -291,8 +306,13 @@ export function toFoods(
           b.add_count - a.add_count ||
           a.name.de.localeCompare(b.name.de),
       )
-      .map((food) => toFood(food, tiles)),
-  ].map((food) => withPending(food, pending, snapshots));
+      .map((food) => {
+        const days = Object.values(food.shelf_life_days).some((d) => d != null)
+          ? food.shelf_life_days
+          : categories.find((c) => c.key === food.category)?.shelf_life_days;
+        return withPending(toFood(food, tiles), pending, snapshots, days);
+      }),
+  ];
 }
 
 export function toStockItems(

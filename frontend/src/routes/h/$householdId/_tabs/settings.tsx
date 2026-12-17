@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   useHousehold,
   useHouseholdAdmin,
+  useLearnedShelfLives,
   useRememberedLinks,
   useSetLanguage,
   useSignOut,
@@ -204,10 +205,15 @@ function Title({ household }: { household: Household }) {
   );
 }
 
-/** The way to "What Speis remembers", with how many links are Speis's unchecked guesses. */
+/**
+ * The way to "What Speis remembers": how many links and learned shelf lives, and how many links
+ * are Speis's unchecked guesses.
+ */
 function RemembersRow({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const links = useRememberedLinks(householdId);
+  const shelfLives = useLearnedShelfLives(householdId);
+  const remembered = (links?.length ?? 0) + (shelfLives?.length ?? 0);
   const guessed = links?.filter((link) => !link.picked).length ?? 0;
   return (
     <Link
@@ -220,9 +226,9 @@ function RemembersRow({ householdId }: { householdId: string }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block">{t("remembers.title")}</span>
-        {links && links.length > 0 && (
+        {remembered > 0 && (
           <span className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold text-ink-2">
-            {t("remembers.summary", { count: links.length })}
+            {t("remembers.summary", { count: remembered })}
             {guessed > 0 && (
               <>
                 {" · "}

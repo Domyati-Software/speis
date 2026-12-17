@@ -1158,22 +1158,23 @@
   },
   "remembers": {
     "title": "What Speis remembers",
-    "lead": "Speis recognizes these barcodes and receipt lines. If one is wrong, tap it.",
-    "search": "Receipt line, barcode, food",
+    "lead": "Speis remembers these barcodes, receipt lines and shelf lives. If one is wrong, tap it.",
+    "search": "Receipt line, barcode, food, place",
     "filter": "Show",
     "all": "All",
     "lines": "Receipt lines",
     "codes": "Barcodes",
     "guessed": "Guessed, please check",
     "chosen": "Chosen by you",
-    "empty": "Nothing yet. Speis remembers barcodes and receipt lines as soon as you scan something or read a receipt.",
+    "empty": "Nothing yet. Speis remembers barcodes and receipt lines as soon as you scan something or read a receipt, and shelf lives as soon as you enter a date.",
     "noMatch": "Nothing found.",
     "summary": "{{count}} remembered",
     "summaryGuessed": "{{count}} guessed",
     "formerMember": "former member",
     "kind": {
       "barcode": "Barcode",
-      "receipt_line": "Receipt line"
+      "receipt_line": "Receipt line",
+      "shelf_life": "Shelf life"
     },
     "becomes": "Becomes",
     "notFood": "Not food",
@@ -1194,7 +1195,13 @@
     "byFood": "Speis recognizes it by",
     "showAll": "Show all",
     "forFood": "Only {{food}}",
-    "everything": "Show everything"
+    "everything": "Show everything",
+    "shelfLives": "Shelf lives",
+    "keeps": "Keeps",
+    "learnedStory_one": "Speis learned this from the date you entered.",
+    "learnedStory_other": "Speis learned this from the last {{count}} dates you entered.",
+    "toFood": "Go to the food",
+    "forgetShelfLifeHint": "Speis goes back to its usual estimate."
   },
   "landing": {
     "metaTitle": "Speis — Know what is in your fridge, pantry, and freezer",

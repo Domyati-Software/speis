@@ -1,16 +1,28 @@
+import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { storeName } from "../add/ReceiptStores";
-import { creationCommands, forgetLinkCommand, relinkCommand } from "../data/commands";
+import {
+  creationCommands,
+  forgetLinkCommand,
+  forgetShelfLifeCommand,
+  relinkCommand,
+} from "../data/commands";
 import { codeTail, localDate } from "../data/map";
-import { useHousehold } from "../data/queries";
+import { useCategoryName, useHousehold } from "../data/queries";
 import type { Command } from "../data/speis";
 import { FixSearchSheet, GuessMark, useLinkWords } from "../ui/FixSheet";
 import { Icon } from "../ui/Icon";
-import { type FoodChoice, type RememberedLink, relativeDay } from "../ui/model";
-import { Tile, useLanguage, useName, useToday } from "../ui/parts";
+import {
+  durationLabel,
+  type FoodChoice,
+  type LearnedShelfLife,
+  type RememberedLink,
+  relativeDay,
+} from "../ui/model";
+import { Tile, useEstimateReason, useLanguage, useName, useToday } from "../ui/parts";
 import { useUndoable } from "../ui/toast";
 
 /** "REWE" for a line, "…1621" for a code. */
@@ -71,6 +83,49 @@ export function LinkRow({ link, onOpen }: { link: RememberedLink; onOpen: () => 
           </span>
         </span>
         {!link.picked && <GuessMark />}
+        <Icon name="chevronRight" className="shrink-0 text-ink-2" />
+      </button>
+    </li>
+  );
+}
+
+/** "Milch · Kühlschrank". */
+function useShelfLifeName(): (shelfLife: LearnedShelfLife) => string {
+  const name = useName();
+  return (shelfLife) => `${name(shelfLife.food.names)} · ${shelfLife.location.name}`;
+}
+
+/** "Milch · Kühlschrank", then "~ 9 Tage · gelernt aus deinen letzten 3 Einträgen". */
+export function ShelfLifeRow({
+  householdId,
+  shelfLife,
+  onOpen,
+}: {
+  householdId: string;
+  shelfLife: LearnedShelfLife;
+  onOpen: () => void;
+}) {
+  const { t } = useTranslation();
+  const label = useShelfLifeName();
+  const reason = useEstimateReason();
+  const categoryName = useCategoryName(householdId);
+  const { food } = shelfLife;
+  return (
+    <li className="border-divider border-t first:border-t-0">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="pressable flex min-h-16 w-full items-center gap-3 px-3.5 py-2 text-left"
+      >
+        <Tile short={food.short} icon={food.icon} tile={food.tile} homemade={food.homemade} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-base font-extrabold">{label(shelfLife)}</span>
+          <span className="block text-[13px] font-semibold text-ink-2">
+            <b className="font-extrabold text-ink-3">~ {durationLabel(shelfLife.days, t)}</b>
+            {" · "}
+            {reason(shelfLife.learnedFrom, categoryName(food.category))}
+          </span>
+        </span>
         <Icon name="chevronRight" className="shrink-0 text-ink-2" />
       </button>
     </li>
@@ -237,6 +292,82 @@ export function LinkSheet({
             tone="text-danger-ink"
             hint={t("remembers.forgetHint")}
             onClick={() => act(forgetLinkCommand(link), t("remembers.forgotten", { name: what }))}
+          >
+            {t("remembers.forget")}
+          </SheetButton>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="-mt-1 -mb-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
+        >
+          {t("common.cancel")}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** A tap on a learned shelf life: what Speis learned, the food's page, and a way to forget it. */
+export function ShelfLifeSheet({
+  householdId,
+  shelfLife,
+  onClose,
+}: {
+  householdId: string;
+  shelfLife: LearnedShelfLife;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const name = useName();
+  const label = useShelfLifeName();
+  const undoable = useUndoable(householdId);
+  const { food, location } = shelfLife;
+  return (
+    <Sheet label={label(shelfLife)} onClose={onClose}>
+      <div className="flex flex-col gap-3 overflow-y-auto">
+        <div className="mx-1">
+          <span className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+            {t("remembers.kind.shelf_life")} · {location.name}
+          </span>
+          <h2 className="m-0 mt-0.5 text-[21px] font-extrabold leading-tight break-words">
+            {name(food.names)}
+          </h2>
+        </div>
+        <div className="flex items-center gap-3 rounded-2xl bg-card p-3.5">
+          <Tile short={food.short} icon={food.icon} tile={food.tile} homemade={food.homemade} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+              {t("remembers.keeps")}
+            </span>
+            <span className="block text-xl font-extrabold">
+              ~ {durationLabel(shelfLife.days, t)}
+            </span>
+          </span>
+        </div>
+        <p className="mx-1 my-0 text-sm font-semibold text-ink-2">
+          {t("remembers.learnedStory", { count: shelfLife.learnedFrom })}
+        </p>
+        <div className="flex flex-col gap-1.5">
+          <Link
+            to="/h/$householdId/food/$foodId"
+            params={{ householdId, foodId: food.id }}
+            className="pressable flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 py-2 text-base font-extrabold text-brand-ink no-underline"
+          >
+            <Icon name="chevronRight" />
+            <span className="min-w-0 flex-1">{t("remembers.toFood")}</span>
+          </Link>
+          <SheetButton
+            icon="bin"
+            tone="text-danger-ink"
+            hint={t("remembers.forgetShelfLifeHint")}
+            onClick={() => {
+              onClose();
+              undoable(
+                forgetShelfLifeCommand(shelfLife),
+                t("remembers.forgotten", { name: label(shelfLife) }),
+              );
+            }}
           >
             {t("remembers.forget")}
           </SheetButton>

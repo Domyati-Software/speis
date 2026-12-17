@@ -15,6 +15,7 @@ import {
   isStartingStock,
   type Language,
   learnedShelfLife,
+  learnedShelfLives,
   lotLearnedFrom,
   lotName,
   monthGrid,
@@ -87,6 +88,20 @@ describe("learnedShelfLife", () => {
     expect(learnedShelfLife({ ...typed, openedOn: today })).toBeNull();
     expect(learnedShelfLife({ ...typed, expiresOn: null })).toBeNull();
     expect(learnedShelfLife({ ...typed, expiresOn: "2026-12-03" })).toBeNull();
+  });
+});
+
+describe("learnedShelfLives", () => {
+  it("lists each food and place whose estimate the household's dates set", () => {
+    const fridge = { id: "fridge", name: "Kühlschrank", kind: "fridge" as const };
+    const pantry = { id: "pantry", name: "Vorrat", kind: "pantry" as const };
+    const food = {
+      predictions: { fridge: { days: 9, learnedFrom: 3 }, pantry: { days: 30, learnedFrom: 0 } },
+    };
+
+    expect(learnedShelfLives([food], [fridge, pantry])).toEqual([
+      { food, location: fridge, days: 9, learnedFrom: 3 },
+    ]);
   });
 });
 

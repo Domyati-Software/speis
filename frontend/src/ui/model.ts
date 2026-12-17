@@ -173,6 +173,29 @@ export type RememberedLink = LinkKey & {
   picked: boolean;
 };
 
+/** A shelf life Speis learned from the household's typed dates, for one food in one place. */
+export type LearnedShelfLife<F = FoodChoice> = {
+  food: F;
+  location: Location;
+  days: number;
+  learnedFrom: number;
+};
+
+/** Every food and place whose estimate the household's own dates set, in the order given. */
+export function learnedShelfLives<F extends Pick<FoodChoice, "predictions">>(
+  foods: readonly F[],
+  locations: readonly Location[],
+): LearnedShelfLife<F>[] {
+  return foods.flatMap((food) =>
+    locations.flatMap((location) => {
+      const prediction = food.predictions[location.id];
+      return prediction && prediction.learnedFrom > 0
+        ? [{ food, location, days: prediction.days, learnedFrom: prediction.learnedFrom }]
+        : [];
+    }),
+  );
+}
+
 export type ShoppingItem = {
   id: string;
   name: string;

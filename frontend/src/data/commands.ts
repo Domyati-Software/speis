@@ -3,6 +3,7 @@ import {
   type DateKind,
   type FoodChoice,
   type IsoDate,
+  type LearnedShelfLife,
   type Level,
   type LinkKey,
   type Location,
@@ -161,6 +162,16 @@ export function setFoodCommand(item: StockItem, foodId: string | null): Command 
 /** Speis forgets a code or line, and asks again the next time it sees it. */
 export function forgetLinkCommand(link: LinkKey): Command {
   return { type: "forget_link", ...stamp(), source: link.source, key: link.key };
+}
+
+/** Speis forgets the dates it learned for a food in one place, and estimates as it did at first. */
+export function forgetShelfLifeCommand(shelfLife: LearnedShelfLife): Command {
+  return {
+    type: "forget_shelf_life",
+    ...stamp(),
+    food_id: shelfLife.food.id,
+    location_id: shelfLife.location.id,
+  };
 }
 
 /**
