@@ -335,6 +335,7 @@ food_habits (
   food_id uuid references foods on delete cascade,
   default_location_id uuid references locations on delete set null,
   recent_shelf_lives jsonb not null default '{}',   -- {location_id: [days, ...]}, last 5 per location
+  fixed_shelf_lives jsonb not null default '{}',    -- {location_id: days}, set by the household
   add_count int not null default 0,
   last_added_at timestamptz,
   min_quantity int not null default 1 check (min_quantity >= 0),  -- units always wanted at home (pieces for a food counted by the piece), 0: never listed by itself
@@ -482,7 +483,8 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `set_pack_size` | `food_id`, `pack_size` or null | Counts a custom food of this household by the piece, with `pack_size` pieces in a pack, or by its fill level again with null. Also replaces the pack the household remembers. A built-in food id is `food_not_found`: the catalog's `pack_size` decides for built-in foods. |
 | `set_min_quantity` | `food_id`, `min_quantity` (0 or more) | How many units of the food the household always wants at home: pieces for a food counted by the piece, else containers. Below it, the food goes on the shopping list for the packs that make up the difference (see below), and raising it tops the list up at once. A nearly empty opened unit does not count toward it. A food without a habit keeps 1, so it goes on the list when it runs out. 0 keeps it off the list. |
 | `check_stock` | `food_id`, `edits`, optional `minimum` and `purchase` | Applies one count across lots, a minimum change and a shopping decision together. See [Stock checks](#stock-checks). |
-| `forget_shelf_life` | `food_id`, `location_id` | Forgets the shelf lives learned from typed dates for the food in that place, so its prediction there is the catalog's again. Forgetting none is a no-op. Undo restores the forgotten values. |
+| `forget_shelf_life` | `food_id`, `location_id` | Forgets the shelf lives learned from typed dates for the food in that place, so its prediction there is the catalog's again, unless a fixed value stays. Forgetting none is a no-op. Undo puts the forgotten values back before any dates typed since, keeping the newest 5. |
+| `set_shelf_life` | `food_id`, `location_id`, `days` | Fixes the food's shelf life in that place to `days`, 1 to 3650, over the learned and the built-in estimate; `null` removes it. Typed dates keep being learned meanwhile. Setting the same value again is a no-op. Undo restores the previous fixed value and leaves learned dates alone. |
 | `avoid_duplicate` | `food_id`, `variant = null`, `units = 1` | Records a skipped purchase in packs. Credit requires matching stock and is limited to once per food and variety per household day. |
 | `shopping_add` | `food_id` or `text`, `quantity = 1` | Adds an entry, or adds to the quantity of the entry that exists and unchecks it. Text entries match without regard to case. |
 | `shopping_check` | `food_id` or `text`, `checked = true` | In the basket, or back out. Checking does not add stock, and clears the entry's claim. |
@@ -665,7 +667,7 @@ The command `litestar speis sync-foods` upserts every entry into `foods` and reb
 `GET /foods` returns everything the add screen needs offline, in one response:
 
 - `categories`: key, names, tile colours, icon.
-- `foods`: every built-in food and the household's custom foods, each with its `icon` (`null` for a custom food), the household's `add_count`, `min_quantity` (1 without a habit), `default_location_id` (the habit, else the first location of the food's kind), and `predictions`, a map from location id to the predicted shelf life: `days`, and `learned_from`, the number of the household's typed dates behind `days` (0 when it is the built-in default). The frontend reads the prediction from this map and needs no prediction rule of its own. It shows `learned_from` as the source of an estimate.
+- `foods`: every built-in food and the household's custom foods, each with its `icon` (`null` for a custom food), the household's `add_count`, `min_quantity` (1 without a habit), `default_location_id` (the habit, else the first location of the food's kind), and `predictions`, a map from location id to the predicted shelf life: `days`, `source`, and `learned_from`. `source` is `fixed` for days the household set, `learned` for the median of its typed dates, and `built_in` for the catalog default. `learned_from` counts the typed dates Speis keeps for that place, also under a fixed value. The frontend reads the prediction from this map and needs no prediction rule of its own. It labels an estimate by its `source`.
 - `frequent`: the ids for the add grid, the 24 foods with the highest `add_count`, topped up with the starter set.
 
 Each food also has `variants`, the varieties the catalog suggests. A food in `foods.yaml` may list them, as flour lists its types `405`, `550`, `630`, `1050`, and `Tipo 00`; every other food has none. The add sheet's Sorte chips show the varieties the household uses for the food first, from its lots and its barcode links, then these suggestions, each once (`variantChips()` in `add/variants.ts`). A suggestion is never set on its own.
@@ -676,11 +678,12 @@ Search normalizes the query with `lower(unaccent(q))`. It matches `food_terms` r
 
 Adding has no date step. The phone puts the predicted date on every add and sends `estimated: true`; the screens show such a date with "~". Only a date someone typed is exact.
 
-`predicted_shelf_life(recent, catalog_days) -> int | None` is a pure function:
+`predicted_shelf_life(recent, catalog_days, fixed) -> int | None` is a pure function:
 
-1. If `habit.recent_shelf_lives[location]` has values, take the lower median.
-2. Otherwise take `food.shelf_life_days[location.kind]`. A custom food has no shelf lives of its own, so it takes its category's `shelf_life_days[location.kind]` from `foods.yaml`. Category estimates lean short.
-3. Otherwise return `None`.
+1. If `habit.fixed_shelf_lives[location]` is set, take it.
+2. Otherwise, if `habit.recent_shelf_lives[location]` has values, take the lower median.
+3. Otherwise take `food.shelf_life_days[location.kind]`. A custom food has no shelf lives of its own, so it takes its category's `shelf_life_days[location.kind]` from `foods.yaml`. Category estimates lean short.
+4. Otherwise return `None`.
 
 Every `add` with a typed expiry date appends `expires_on - today` to `recent_shelf_lives` and keeps the last five values. A typed `set_expiry` for a sealed lot appends `expires_on - added_on`, with `added_on` the day of the add in the time zone of the correction: a correction is remembered for that food in that place. A negative count teaches nothing. The phone's `learnedShelfLife` mirrors these rules to say when Speis learned. Estimates teach nothing, so they cannot reinforce themselves.
 
