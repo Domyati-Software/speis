@@ -120,7 +120,7 @@ The tab bar has **Eat soon**, **Inventory**, the round **+** in the middle, **Re
 3. Otherwise, for a food the household made itself, the rough estimate of its category.
 4. Otherwise, no expiry date. The app marks the lot for review.
 
-The app shows which source an estimate came from. The add sheet, the date sheet and the food page say "learned from the last 3 dates you entered" for the household's own dates, and "usual for dairy" for a built-in estimate. The food page lists how long the food keeps in each place it is stocked or usually kept. Saving a date that Speis learns from says so in its toast: "Speis learned: Milch keeps ~ 12 days in Kühlschrank". Speis learns from a typed date for a sealed lot that is not earlier than the day the lot was added. It learns nothing from an estimate or from the date of an opened lot.
+The app shows which source an estimate came from. The add sheet, the date sheet and the food page say "learned from the last 3 dates you entered" for the household's own dates, and "usual for dairy" for a built-in estimate. The food page lists how long the food keeps in each place it is stocked or usually kept. Saving a date that Speis learns from says so in its toast: "Speis learned: Milch keeps ~ 12 days in Kühlschrank". Speis learns from a typed date for a sealed lot that is not earlier than the day the lot was added. It learns nothing from an estimate or from the date of an opened lot. **What Speis remembers** lists every learned shelf life, and **Forget** there brings back the built-in estimate.
 
 ## Recipes and "Do I have?"
 
