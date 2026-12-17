@@ -493,7 +493,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `shopping_remove` | `food_id` or `text` | Removes the entry. |
 | `save_recipe` | `recipe_id`, `name`, `servings`, `steps = ""`, `ingredients` (`food_id`, `amount = ""`, `staple = false`) | Creates the recipe or replaces it entirely, ingredients included. The last save wins. A food listed twice is `invalid_entry`. Recipe ids are unique per household, so an id another household uses makes a new recipe here. |
 | `delete_recipe` | `recipe_id` | Deletes the recipe. A recipe that is already gone is a no-op. |
-| `undo` | `event_id` | Restores the lots, prices, shopping entries and minimum changed by an eligible event. A stock check has one undo for the entire action. |
+| `undo` | `event_id` | Restores the lots, prices, shopping entries and habit fields changed by an eligible event. A stock check has one undo for the entire action. |
 
 `link_barcode` (`barcode`, `food_id`, `variant = null`, `pack_size = null`) is described in [Barcode resolution](#barcode-resolution), and `link_receipt_text` (`text`, `food_id` or null, `variant = null`) in [Receipt import](#receipt-import).
 
@@ -525,7 +525,7 @@ A `purchase` carries an action, a pack count and an optional variety. The server
 
 The parent command owns the before state and the IDs of its history events. Removals from a merged lot can exceed 999 units. Each outcome is recorded in chunks of at most 999 under the same savepoint. Undoing the parent reverses the history and its impact together. Child events cannot be undone separately.
 
-Before undoing `check_stock` or `set_min_quantity`, the server checks later household events for writes to any affected lot, shopping key or minimum. An overlapping write rejects the whole undo with `stock_changed`, even if the value is equal. A legacy minimum event lacking a saved value returns `cannot_undo`.
+Before undoing `check_stock`, `set_min_quantity`, `set_shelf_life` or `forget_shelf_life`, the server checks later household events for writes to any affected lot, shopping key or habit field. An event stores the habit fields it changed in one snapshot, `habit`: the minimum, and the learned or fixed shelf lives by location. A later event whose snapshot changed the same field of the same food, in the same place for a shelf life, rejects the whole undo with `stock_changed`, even if the value is equal. Events stored before `habit` keep the minimum in `previous_min_quantity`, which the server still reads. A legacy minimum event lacking a saved value returns `cannot_undo`.
 
 ### Command results
 
@@ -667,7 +667,7 @@ The command `litestar speis sync-foods` upserts every entry into `foods` and reb
 `GET /foods` returns everything the add screen needs offline, in one response:
 
 - `categories`: key, names, tile colours, icon.
-- `foods`: every built-in food and the household's custom foods, each with its `icon` (`null` for a custom food), the household's `add_count`, `min_quantity` (1 without a habit), `default_location_id` (the habit, else the first location of the food's kind), and `predictions`, a map from location id to the predicted shelf life: `days`, `source`, and `learned_from`. `source` is `fixed` for days the household set, `learned` for the median of its typed dates, and `built_in` for the catalog default. `learned_from` counts the typed dates Speis keeps for that place, also under a fixed value. The frontend reads the prediction from this map and needs no prediction rule of its own. It labels an estimate by its `source`.
+- `foods`: every built-in food and the household's custom foods, each with its `icon` (`null` for a custom food), the household's `add_count`, `min_quantity` (1 without a habit), `default_location_id` (the habit, else the first location of the food's kind), and `predictions`, a map from location id to what sets the shelf life there, one layer per source: `fixed`, the days the household set; `learned`, the lower median of its typed dates as `days` with their `count`; and `built_in`, the catalog default. Each is `null` when that source has nothing, and a place where all three are `null` is left out. The server computes the median. The frontend's `resolve` picks the layer that wins, the same rule as the server's, and labels an estimate by that source. With the layers, a fixed value the outbox still holds shows over the learned days, and a forget shows the built-in days, without the server.
 - `frequent`: the ids for the add grid, the 24 foods with the highest `add_count`, topped up with the starter set.
 
 Each food also has `variants`, the varieties the catalog suggests. A food in `foods.yaml` may list them, as flour lists its types `405`, `550`, `630`, `1050`, and `Tipo 00`; every other food has none. The add sheet's Sorte chips show the varieties the household uses for the food first, from its lots and its barcode links, then these suggestions, each once (`variantChips()` in `add/variants.ts`). A suggestion is never set on its own.
@@ -678,14 +678,14 @@ Search normalizes the query with `lower(unaccent(q))`. It matches `food_terms` r
 
 Adding has no date step. The phone puts the predicted date on every add and sends `estimated: true`; the screens show such a date with "~". Only a date someone typed is exact.
 
-`predicted_shelf_life(recent, catalog_days, fixed) -> int | None` is a pure function:
+`shelf_life_layers(food, habit, location)` gathers the layers, and the pure `resolve(layers) -> Prediction | None` picks one:
 
 1. If `habit.fixed_shelf_lives[location]` is set, take it.
 2. Otherwise, if `habit.recent_shelf_lives[location]` has values, take the lower median.
 3. Otherwise take `food.shelf_life_days[location.kind]`. A custom food has no shelf lives of its own, so it takes its category's `shelf_life_days[location.kind]` from `foods.yaml`. Category estimates lean short.
 4. Otherwise return `None`.
 
-Every `add` with a typed expiry date appends `expires_on - today` to `recent_shelf_lives` and keeps the last five values. A typed `set_expiry` for a sealed lot appends `expires_on - added_on`, with `added_on` the day of the add in the time zone of the correction: a correction is remembered for that food in that place. A negative count teaches nothing. The phone's `learnedShelfLife` mirrors these rules to say when Speis learned. Estimates teach nothing, so they cannot reinforce themselves.
+Every `add` with a typed expiry date appends `expires_on - today` to `recent_shelf_lives` and keeps the last five values. A typed `set_expiry` for a sealed lot appends `expires_on - added_on`, with `added_on` the day of the add in the time zone of the correction: a correction is remembered for that food in that place. A negative count teaches nothing. `learned_shelf_life` in `stock/apply.py` holds these rules, and the phone's `learnedShelfLife` mirrors them to say when Speis learned; `shared/stock-cases.json` keeps the two equal. Estimates teach nothing, so they cannot reinforce themselves.
 
 `GET /foods` also returns each category's `shelf_life_days` and `date_kind`. A custom food created offline estimates from them until the server has seen it.
 
