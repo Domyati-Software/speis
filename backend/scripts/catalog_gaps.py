@@ -5,23 +5,20 @@ exercise direct receipt rules only. A title without a rule might still match by 
 All reports are review queues. No catalog changes are made.
 """
 
-import argparse
-import asyncio
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
 from scripts.product_sources import (
-    DEFAULT_BARCODES,
-    distinct_titles,
-    iter_barcodes,
-    title_source,
+    Listing,
+    food_keys,
+    listings,
+    review_parser,
+    staged_reports,
     write_tsv,
 )
-from speis.barcodes.routes import Product, Suggested, resolve_product
-from speis.barcodes.rules import OffFood
-from speis.foods.catalog import load_catalog
+from speis.barcodes.resolution import Product, Suggested, predict_product
 from speis.foods.product_names import catalog_off_foods, receipt_match
 from speis.foods.product_text import clean_words, words
 
@@ -49,16 +46,24 @@ class Prediction(NamedTuple):
         return bool(self.first and self.title_hint and self.first != self.title_hint)
 
 
-async def _predictions(barcodes: Path, titles: Sequence[tuple[str, Path]]) -> list[Prediction]:
-    keys = {food.id: food.key for food in load_catalog().foods}
-
-    async def foods() -> tuple[OffFood, ...]:
-        return catalog_off_foods()
-
-    rows = []
-    for code, product in iter_barcodes(barcodes):
-        match, result = await resolve_product(product, "de", foods)
-        first = ""
+def predict(listing: Listing) -> Prediction:
+    store, code, product = listing
+    keys = food_keys()
+    name = product.name("de") or ""
+    first = hint = ""
+    if store:
+        match = receipt_match(name, store)
+        if match is None:
+            state = "screened"
+        elif match.preferred:
+            state, first = "rule", keys[match.preferred]
+        else:
+            state = "hint" if match.suggested_category else "unknown"
+    else:
+        prediction = predict_product(product, "de")
+        match = prediction.match
+        result = prediction.resolve(catalog_off_foods())
+        hint = keys[match.preferred] if match and match.preferred else ""
         if isinstance(result, Suggested):
             first = keys[result.food_ids[0]]
             state = "food"
@@ -68,30 +73,9 @@ async def _predictions(barcodes: Path, titles: Sequence[tuple[str, Path]]) -> li
             state = "live_lookup"
         else:
             state = "hint" if result.suggested_category else "unknown"
-        rows.append(
-            Prediction(
-                "",
-                code,
-                product.brands or "",
-                product.name("de") or "",
-                state,
-                first,
-                keys[match.preferred] if match and match.preferred else "",
-                tuple(product.categories_tags),
-            )
-        )
-
-    for store, brand, name in distinct_titles(titles):
-        match = receipt_match(name, store)
-        first = ""
-        if match is None:
-            state = "screened"
-        elif match.preferred:
-            state, first = "rule", keys[match.preferred]
-        else:
-            state = "hint" if match.suggested_category else "unknown"
-        rows.append(Prediction(store, "", brand, name, state, first, "", ()))
-    return sorted(rows)
+    return Prediction(
+        store, code, product.brands or "", name, state, first, hint, tuple(product.categories_tags)
+    )
 
 
 def _examples(rows: list[Prediction]) -> str:
@@ -135,8 +119,8 @@ def _tags(
         )
 
 
-def audit(barcodes: Path, titles: Sequence[tuple[str, Path]], output: Path) -> list[Prediction]:
-    rows = asyncio.run(_predictions(barcodes, titles))
+def write_gaps(predictions: Iterable[Prediction], output: Path) -> list[Prediction]:
+    rows = sorted(predictions)
     mapped = {tag for food in catalog_off_foods() for tag in food.categories}
     names: dict[str, list[Prediction]] = defaultdict(list)
     tags: dict[str, list[Prediction]] = defaultdict(list)
@@ -153,7 +137,6 @@ def audit(barcodes: Path, titles: Sequence[tuple[str, Path]], output: Path) -> l
         if row.conflict():
             conflicts[row.title_hint, row.first].append(row)
 
-    output.mkdir(parents=True, exist_ok=True)
     states = ("food", "rule", "hint", "unknown", "live_lookup", "screened")
     write_tsv(
         output / "summary.tsv",
@@ -192,12 +175,7 @@ def audit(barcodes: Path, titles: Sequence[tuple[str, Path]], output: Path) -> l
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--barcodes", type=Path, default=DEFAULT_BARCODES)
-    parser.add_argument(
-        "--titles", type=title_source, action="append", default=[], metavar="STORE=PATH"
-    )
-    parser.add_argument("--output", type=Path, required=True)
-    args = parser.parse_args()
-    products = audit(args.barcodes, args.titles, args.output)
+    args = review_parser(__doc__).parse_args()
+    with staged_reports(args.output) as staging:
+        products = write_gaps(map(predict, listings(args.barcodes, args.titles)), staging)
     print(f"Reviewed {len(products)} products. Catalog reports in {args.output}")

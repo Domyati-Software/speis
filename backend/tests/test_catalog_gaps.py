@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from scripts.catalog_gaps import audit
-from scripts.product_sources import distinct_titles, iter_barcodes, title_source
+from scripts.catalog_gaps import predict, write_gaps
+from scripts.product_sources import distinct_titles, iter_barcodes, listings, title_source
 
 
 def report(path: Path) -> list[dict[str, str]]:
@@ -27,8 +27,9 @@ def test_local_conflicts_unmapped_tags_and_direct_receipt_misses(tmp_path: Path)
     listing.write_text('{"brand":null,"title":"ZYXWÜRFEL"}\n')
     sources = [("kaufland", offers), ("spar", listing), ("kaufland", offers)]
     output = tmp_path / "review"
+    output.mkdir()
 
-    audit(snapshot, sources, output)
+    write_gaps([predict(item) for item in listings(snapshot, sources)], output)
 
     assert report(output / "conflicts.tsv") == [
         dict(
@@ -71,7 +72,7 @@ def test_local_conflicts_unmapped_tags_and_direct_receipt_misses(tmp_path: Path)
     assert products[0]["code"] == "0012345000065"
 
     before = {p.name: p.read_bytes() for p in output.iterdir()}
-    audit(snapshot, sources[::-1], output)
+    write_gaps([predict(item) for item in listings(snapshot, sources[::-1])], output)
     assert {p.name: p.read_bytes() for p in output.iterdir()} == before
 
 

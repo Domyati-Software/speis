@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from scripts.learn_abbreviations import learn
+from scripts.learn_products import review
+from scripts.product_sources import listings
 
 
 def snapshot(folder: Path, *products: tuple[str, str, str]) -> Path:
@@ -35,7 +36,7 @@ def test_only_verified_candidates_teach_expansions(tmp_path: Path) -> None:
         "rewe\tMÜ.DOPPELDECKER\t\n"
         "rewe\tMÜ\t\n"
     )
-    learn(data, [], tmp_path, lines)
+    review(listings(data, []), tmp_path, lines)
     results = rows(tmp_path / "receipt_candidates.tsv")
     assert [(r["store"], r["proposed"], r["result"]) for r in results] == [
         ("aldi", "pudding", "wrong"),
@@ -62,7 +63,7 @@ def test_store_offer_can_veto_only_its_own_till(tmp_path: Path) -> None:
     lines.write_text("store\tprinted\naldi\tTESTM. SCHOKO\nrewe\tTESTM. SCHOKO\n")
     titles = tmp_path / "titles.json"
     titles.write_text('{"Testmarke": ["Joghurt Schoko"]}')
-    learn(data, [("aldi", titles)], tmp_path, lines)
+    review(listings(data, [("aldi", titles)]), tmp_path, lines)
     assert [(r["store"], r["reason"]) for r in rows(tmp_path / "receipt_candidates.tsv")] == [
         ("aldi", "conflict"),
         ("rewe", "review"),
@@ -88,7 +89,7 @@ def test_ambiguous_or_missing_votes_abstain(
     )
     lines = tmp_path / "lines.tsv"
     lines.write_text("store\tprinted\texpected\naldi\tTESTM. SCHOKO\tpudding\n")
-    learn(data, [], tmp_path, lines)
+    review(listings(data, []), tmp_path, lines)
     [result] = rows(tmp_path / "receipt_candidates.tsv")
     assert result["reason"] == reason
     assert result["proposed"] == ""
@@ -97,7 +98,7 @@ def test_ambiguous_or_missing_votes_abstain(
 
 def test_no_labels_means_replay_public_corpus(tmp_path: Path) -> None:
     data = snapshot(tmp_path, ("Müller", "Doppel-Decker Pudding", "en:puddings"))
-    learn(data, [], tmp_path)
+    review(listings(data, []), tmp_path)
     [candidate] = [
         r
         for r in rows(tmp_path / "receipt_candidates.tsv")
@@ -111,7 +112,7 @@ def test_a_tag_alone_cannot_suggest_a_food(tmp_path: Path) -> None:
     data = snapshot(tmp_path, ("Testmarke", "Abendzauber", "en:puddings"))
     lines = tmp_path / "lines.tsv"
     lines.write_text("store\tprinted\naldi\tTESTM. ABEND\n")
-    learn(data, [], tmp_path, lines)
+    review(listings(data, []), tmp_path, lines)
     [result] = rows(tmp_path / "receipt_candidates.tsv")
     assert result["reason"] == "no_name_support"
     assert result["proposed"] == ""
@@ -126,5 +127,5 @@ def test_conflicting_confirmations_fail_before_writing(tmp_path: Path) -> None:
         "kaufland\tMÜ.DOPPELDECKER\tchocolate\n"
     )
     with pytest.raises(ValueError, match="Conflicting labels"):
-        learn(data, [], tmp_path, lines)
+        review(listings(data, []), tmp_path, lines)
     assert not (tmp_path / "abbreviation_pairs.tsv").exists()

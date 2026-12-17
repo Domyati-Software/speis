@@ -1,4 +1,3 @@
-from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -12,14 +11,21 @@ from msgspec import Struct, structs
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.barcodes.off import OffProduct, fetch_product, without_brand
+from speis.barcodes.off import OffProduct, fetch_product
+from speis.barcodes.resolution import (
+    Known,
+    Product,
+    Resolution,
+    Suggested,
+    Unknown,
+    predict_product,
+)
 from speis.barcodes.retail import retail_product
-from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
+from speis.barcodes.rules import OffFood, is_valid_barcode
 from speis.config import Settings
 from speis.db.models import BarcodeAlias, Food, User
-from speis.domain import Category, Locale
-from speis.foods.catalog import active_catalog_keys, built_in_food_id, match_category_tags
-from speis.foods.product_names import ProductMatch, barcode_brand_kind, barcode_match
+from speis.domain import Locale
+from speis.foods.catalog import active_catalog_keys
 
 
 class Alias(Struct):
@@ -33,35 +39,6 @@ class Alias(Struct):
     linked_by: UUID | None
     linked_at: datetime
     picked: bool
-
-
-class Product(Struct):
-    """Package name and quantity shown as hints when resolving a barcode."""
-
-    name: str | None
-    quantity: str | None
-
-
-class Known(Struct, tag="known", omit_defaults=True):
-    food_id: UUID
-    variant: str | None
-    pack_size: int | None = None
-    """The pieces in this package, remembered for a food counted by the piece."""
-
-
-class Suggested(Struct, tag="suggested", omit_defaults=True):
-    food_ids: list[UUID]
-    product: Product | None
-
-
-class Unknown(Struct, tag="unknown", omit_defaults=True):
-    product: Product | None
-    suggested_category: Category | None = None
-    suggested_name: str | None = None
-    suggested_variant: str | None = None
-
-
-Resolution = Known | Suggested | Unknown
 
 
 class BarcodesController(Controller):
@@ -139,71 +116,15 @@ async def _resolve_product(
 ) -> Suggested | Unknown | Product:
     """Return a bare product hint only when missing categories warrant a live lookup."""
 
-    async def load_foods() -> list[OffFood]:
-        rows = await db.execute(
-            select(Food.id, Food.off_categories, Food.off_name_words)
-            .where(
-                Food.visible_to(household_id),
-                or_(Food.key.is_(None), Food.key.in_(active_catalog_keys())),
-            )
-            .order_by(Food.key)
+    prediction = predict_product(source, locale)
+    if not prediction.tags:
+        return prediction.resolve(())
+    rows = await db.execute(
+        select(Food.id, Food.off_categories, Food.off_name_words)
+        .where(
+            Food.visible_to(household_id),
+            or_(Food.key.is_(None), Food.key.in_(active_catalog_keys())),
         )
-        return [OffFood(*row) for row in rows]
-
-    _, result = await resolve_product(source, locale, load_foods)
-    return result
-
-
-async def resolve_product(
-    source: OffProduct, locale: Locale, load_foods: Callable[[], Awaitable[Sequence[OffFood]]]
-) -> tuple[ProductMatch | None, Suggested | Unknown | Product]:
-    """The name prediction and the local result. Load tag mappings only when needed."""
-    full_name = source.name(locale)
-    product = Product(
-        name=full_name and without_brand(full_name, source.brands),
-        quantity=source.quantity or None,
+        .order_by(Food.key)
     )
-    match = barcode_match(
-        full_name or "",
-        product.name or "",
-        source.brands,
-        for_babies="en:baby-foods" in (source.categories_tags or ()),
-    )
-    if match is None:
-        return match, Unknown(product)
-    brand_kind = barcode_brand_kind(full_name or "", product.name or "", source.brands)
-    if brand_kind == "brand_as_food" and match.suggested_category is not None:
-        return match, Unknown(
-            product,
-            suggested_category=match.suggested_category,
-            suggested_name=match.suggested_name or product.name,
-            suggested_variant=match.suggested_variant,
-        )
-    if match.preferred and brand_kind in ("curated", "single_food"):
-        return match, Suggested([match.preferred], product)
-    if source.categories_tags:
-        foods = await load_foods()
-        if matches := match_categories(source.categories_tags, full_name or "", foods):
-            # A broad chicken tag can be the only mapped tag on a box of nuggets.
-            if (
-                match.preferred is not None
-                and match.preferred == built_in_food_id("chicken_nuggets")
-                and matches == [built_in_food_id("chicken_breast")]
-                and "en:chickens" in source.categories_tags
-            ):
-                return match, Suggested([match.preferred], product)
-            return match, Suggested(matches, product)
-    if match.preferred:
-        return match, Suggested([match.preferred], product)
-    if match.suggested_category is not None:
-        return match, Unknown(
-            product,
-            suggested_category=match.suggested_category,
-            suggested_name=match.suggested_name or product.name,
-            suggested_variant=match.suggested_variant,
-        )
-    if source.categories_tags:
-        if (cat := match_category_tags(source.categories_tags)) is not None:
-            return match, Unknown(product, suggested_category=cat, suggested_name=product.name)
-        return match, Unknown(product)
-    return match, product
+    return prediction.resolve([OffFood(*row) for row in rows])

@@ -4,7 +4,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts.learn_products import shortened
+from scripts.learn_products import review, shortened
+from scripts.product_sources import Listing
+from speis.barcodes.off import OffProduct
 
 
 def test_shortening_keeps_the_till_width_and_word_boundaries() -> None:
@@ -88,3 +90,13 @@ def test_brand_rebuild_with_fresh_titles_reports_gaps(tmp_path: Path) -> None:
         rows = {r["source"]: r for r in csv.DictReader(stream, delimiter="\t")}
     assert rows["kaufland"]["rule"] == "2"
     assert rows["barcodes"]["food"] == "1"
+
+
+def test_one_pass_feeds_all_reports(tmp_path: Path) -> None:
+    lines = tmp_path / "lines.tsv"
+    lines.write_text("store\tprinted\texpected\nkaufland\tKLC CHICK. NUGG.\tchicken_nuggets\n")
+    item = Listing("kaufland", "", OffProduct(product_name="K-Classic Chicken Nuggets"))
+    review(iter([item]), tmp_path, lines)
+    assert "K-Classic Chicken Nuggets" in (tmp_path / "products.tsv").read_text()
+    assert "K-Classic Chicken Nuggets" in (tmp_path / "shortened.tsv").read_text()
+    assert "K-Classic Chicken Nuggets" in (tmp_path / "receipt_candidates.tsv").read_text()

@@ -1,16 +1,21 @@
 """Find catalog gaps, test shortened names and propose store-specific expansions for review."""
 
-import argparse
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
-from scripts.catalog_gaps import Prediction, audit
-from scripts.learn_abbreviations import learn
-from scripts.product_sources import DEFAULT_BARCODES, full_title, title_source, write_tsv
-from speis.foods.catalog import load_catalog
+from scripts.catalog_gaps import Prediction, predict, write_gaps
+from scripts.learn_abbreviations import ReceiptIndex, write_candidates
+from scripts.product_sources import (
+    Listing,
+    food_keys,
+    full_title,
+    listings,
+    review_parser,
+    staged_reports,
+    write_tsv,
+)
 from speis.foods.product_names import receipt_match
 
 
@@ -21,7 +26,7 @@ def shortened(title: str) -> str:
 
 def shortened_labels(products: list[Prediction]) -> Iterator[tuple[str, ...]]:
     """Compare direct receipt rules on the same product before and after shortening."""
-    keys = {food.id: food.key for food in load_catalog().foods}
+    keys = food_keys()
 
     def direct(name: str, store: str) -> str:
         match = receipt_match(name, store or "other")
@@ -58,35 +63,31 @@ def shortened_labels(products: list[Prediction]) -> Iterator[tuple[str, ...]]:
     print(f"Distinct simulated labels by store or barcode source: {dict(sorted(counts.items()))}")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--barcodes", type=Path, default=DEFAULT_BARCODES)
-    parser.add_argument(
-        "--titles", type=title_source, action="append", default=[], metavar="STORE=PATH"
-    )
-    parser.add_argument(
-        "--output", type=Path, required=True, help="directory for local TSV reports"
-    )
+def review(sources: Iterable[Listing], output: Path, lines: Path | None = None) -> None:
+    index = ReceiptIndex(lines)
+
+    def predictions() -> Iterator[Prediction]:
+        for item in sources:
+            index.record(item)
+            yield predict(item)
+
+    with staged_reports(output) as staging:
+        products = write_gaps(predictions(), staging)
+        write_candidates(index, staging)
+        write_tsv(
+            staging / "shortened.tsv",
+            "store printed full_matches short_match result examples",
+            shortened_labels(products),
+        )
+    print(f"Reviewed {len(products)} products. Reports in {output}")
+
+
+if __name__ == "__main__":
+    parser = review_parser(__doc__)
     parser.add_argument(
         "--lines",
         type=Path,
         help="TSV with store, printed and optional expected columns instead of the public corpus",
     )
     args = parser.parse_args()
-    args.output.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=args.output) as directory:
-        staging = Path(directory)
-        learn(args.barcodes, args.titles, staging, args.lines)
-        products = audit(args.barcodes, args.titles, staging)
-        write_tsv(
-            staging / "shortened.tsv",
-            "store printed full_matches short_match result examples",
-            shortened_labels(products),
-        )
-        for path in staging.iterdir():
-            path.replace(args.output / path.name)
-    print(f"Reviewed {len(products)} products. Reports in {args.output}")
-
-
-if __name__ == "__main__":
-    main()
+    review(listings(args.barcodes, args.titles), args.output, args.lines)

@@ -820,3 +820,21 @@ async def test_unknown_product_gets_category_fallback_hint_when_category_matches
 async def test_named_nuggets_beat_generic_poultry_and_cold_cuts(anna: Home, code: str) -> None:
     result = (await resolve(anna, code)).json()
     assert result["food_ids"][0] == str(built_in_food_id("chicken_nuggets"))
+
+
+@pytest.mark.parametrize(
+    ("tags", "first"),
+    [
+        (["en:chickens"], "chicken_nuggets"),
+        (["en:chicken-breasts"], "chicken_breast"),
+        (["en:chickens", "en:sausages"], "sausages"),
+    ],
+)
+async def test_nugget_name_overrides_only_a_lone_generic_chicken_match(
+    anna: Home, respx_mock: respx.Router, tags: list[str], first: str
+) -> None:
+    open_food_facts(respx_mock).respond(
+        json={"status": 1, "product": {"product_name": "Chicken Nuggets", "categories_tags": tags}}
+    )
+    result = (await resolve(anna)).json()
+    assert result["food_ids"][0] == str(built_in_food_id(first))

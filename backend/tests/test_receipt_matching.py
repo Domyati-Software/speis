@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from scripts.extended_receipt import expected_rows
 from scripts.extended_receipt import labels as extended_labels
-from speis.barcodes.routes import Resolution, Suggested, Unknown
+from speis.barcodes.resolution import Resolution, Suggested, Unknown
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.foods.product_names import receipt_match

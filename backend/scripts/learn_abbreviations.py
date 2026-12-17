@@ -3,16 +3,15 @@
 import csv
 import json
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Sequence
 from itertools import pairwise
 from pathlib import Path
 from typing import NamedTuple
 
-from scripts.product_sources import distinct_titles, full_title, iter_barcodes, write_tsv
-from speis.barcodes.off import OffProduct, without_brand
+from scripts.product_sources import Listing, food_keys, full_title, write_tsv
+from speis.barcodes.off import without_brand
 from speis.barcodes.rules import match_categories
-from speis.foods.catalog import active_catalog_keys, load_catalog
-from speis.foods.product_names import barcode_match, catalog_off_foods, is_non_food_product
+from speis.foods.catalog import active_catalog_keys
+from speis.foods.product_names import barcode_prediction, catalog_off_foods, is_non_food_product
 from speis.foods.product_text import clean_words
 
 RECEIPTS = Path(__file__).parents[1] / "tests" / "receipts"
@@ -67,30 +66,24 @@ def fragments(line: Line) -> set[str]:
     return set(parts)
 
 
-def products(
-    barcodes: Path, titles: Sequence[tuple[str, Path]]
-) -> Iterator[tuple[str, str, OffProduct]]:
-    for code, product in iter_barcodes(barcodes):
-        yield "", code, product
-    for store, brand, title in distinct_titles(titles):
-        yield store, store, OffProduct(product_name=title, brands=brand)
+class ReceiptIndex:
+    """Find matching receipt labels as the catalog audit streams each product."""
 
+    def __init__(self, lines: Path | None) -> None:
+        self.expected = labels(lines)
+        self.anchors: dict[str, list[tuple[Line, set[str]]]] = defaultdict(list)
+        for line in self.expected:
+            parts = fragments(line)
+            if len(parts) < 2:
+                continue
+            anchor = max(parts, key=lambda x: (len(x), x))
+            if len(anchor) >= 4:
+                self.anchors[anchor[:12]].append((line, parts))
+        self.sizes = {len(a) for a in self.anchors}
+        self.hits: dict[Line, list[Evidence]] = defaultdict(list)
 
-def retrieve(
-    lines: Sequence[Line], barcodes: Path, titles: Sequence[tuple[str, Path]]
-) -> dict[Line, list[Evidence]]:
-    anchors: dict[str, list[tuple[Line, set[str]]]] = defaultdict(list)
-    for line in lines:
-        parts = fragments(line)
-        if len(parts) < 2:
-            continue
-        anchor = max(parts, key=lambda x: (len(x), x))
-        if len(anchor) >= 4:
-            anchors[anchor[:12]].append((line, parts))
-    sizes = {len(a) for a in anchors}
-    keys = {f.id: f.key for f in load_catalog().foods}
-    hits: dict[Line, list[Evidence]] = defaultdict(list)
-    for store, source, product in products(barcodes, titles):
+    def record(self, listing: Listing) -> None:
+        store, code, product = listing
         words: set[str] = set()
         compounds: set[str] = set()
         for text in (
@@ -103,33 +96,32 @@ def retrieve(
             words.update(tokens)
             compounds.update(a + b for a, b in pairwise(tokens))
         terms = words | compounds
-        prefixes = {t[:n] for t in terms for n in sizes if len(t) >= n}
+        prefixes = {t[:n] for t in terms for n in self.sizes if len(t) >= n}
         matches = [
             line
             for prefix in prefixes
-            for line, parts in anchors.get(prefix, ())
+            for line, parts in self.anchors.get(prefix, ())
             if (not store or line.store == store)
             and all(any(t.startswith(p) for t in terms) for p in parts)
         ]
         if not matches:
-            continue
+            return
         name = product.name("de") or product.product_name_en or ""
         brand = product.brands
         categories = product.categories_tags
         votes = match_categories(categories, name, catalog_off_foods()) if categories else []
-        hint = barcode_match(
+        hint = barcode_prediction(
             name, without_brand(name, brand), brand, for_babies="en:baby-foods" in categories
-        )
+        ).match
         evidence = Evidence(
-            f"{source} {full_title(brand or '', name)}",
+            f"{code or store} {full_title(brand or '', name)}",
             words,
-            keys[votes[0]] if votes else "",
-            keys[hint.preferred] if hint and hint.preferred else "",
+            food_keys()[votes[0]] if votes else "",
+            food_keys()[hint.preferred] if hint and hint.preferred else "",
             hint is None,
         )
         for line in matches:
-            hits[line].append(evidence)
-    return hits
+            self.hits[line].append(evidence)
 
 
 def propose(line: Line, hits: list[Evidence], votes: Counter[str]) -> tuple[str, str]:
@@ -147,16 +139,12 @@ def propose(line: Line, hits: list[Evidence], votes: Counter[str]) -> tuple[str,
     return next(iter(votes)), "review"
 
 
-def learn(
-    barcodes: Path, titles: Sequence[tuple[str, Path]], output: Path, lines: Path | None = None
-) -> None:
-    expected = labels(lines)
-    matches = retrieve(sorted(expected), barcodes, titles)
+def write_candidates(index: ReceiptIndex, output: Path) -> None:
     pairs: dict[tuple[str, str, str, str], list[str]] = defaultdict(list)
     candidates = []
     counts = Counter()
-    for line, label in sorted(expected.items()):
-        hits = matches.get(line, [])
+    for line, label in sorted(index.expected.items()):
+        hits = index.hits.get(line, [])
         votes = Counter(h.tag_key for h in hits if h.tag_key)
         food, reason = propose(line, hits, votes)
         if not food:
@@ -186,7 +174,6 @@ def learn(
             if len(expansions) == 1 and fragment not in expansions:
                 pairs[line.store, fragment, expansions.pop(), food].append(line.printed)
 
-    output.mkdir(parents=True, exist_ok=True)
     write_tsv(
         output / "receipt_candidates.tsv",
         "store printed expected proposed result reason products tag_votes examples",
@@ -197,6 +184,6 @@ def learn(
         "store fragment expansion food distinct_lines examples",
         ((*pair, len(printed), " | ".join(printed[:3])) for pair, printed in sorted(pairs.items())),
     )
-    print(f"{len(expected)} receipt lines, {len(pairs)} expansion pairs for review")
+    print(f"{len(index.expected)} receipt lines, {len(pairs)} expansion pairs for review")
     for result in ("correct", "wrong", "abstain", "unverified"):
         print(f"{result}: {counts[result]}")

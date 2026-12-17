@@ -7,7 +7,7 @@ import re
 from functools import cache
 from itertools import pairwise
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 from uuid import UUID
 
 import msgspec
@@ -1454,23 +1454,24 @@ def _resolve_barcode_probes(
     return ProductMatch(None), None
 
 
-def barcode_match(
+class BarcodePrediction(NamedTuple):
+    match: ProductMatch | None
+    kind: str | None
+
+
+def barcode_prediction(
     full_name: str, name: str, brands: str | None, *, for_babies: bool = False
-) -> ProductMatch | None:
+) -> BarcodePrediction:
     """Check the printed title for non-food evidence before matching the brand-free variety.
 
     A product tagged as baby food counts as one whose title names an age in months.
     """
     resolved = _resolve_barcode_probes(full_name, name, brands)
     if resolved is None:
-        return None
-    return _specific(_for_babies(full_name, resolved[0], for_babies=for_babies), full_name)
-
-
-def barcode_brand_kind(full_name: str, name: str, brands: str | None) -> str | None:
-    """Kind of brand match for a barcode, used to prioritize brand identity over generic tags."""
-    resolved = _resolve_barcode_probes(full_name, name, brands)
-    return resolved[1] if resolved is not None else None
+        return BarcodePrediction(None, None)
+    match, kind = resolved
+    match = _for_babies(full_name, match, for_babies=for_babies)
+    return BarcodePrediction(_specific(match, full_name), kind)
 
 
 def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
