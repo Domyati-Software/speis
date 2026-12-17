@@ -77,6 +77,29 @@ async def test_counter_suggestions_are_store_specific(db: AsyncSession) -> None:
     assert result.items[0].match == Unknown(product=None)
 
 
+@pytest.mark.parametrize(
+    ("name", "unwanted"),
+    [
+        # Every alcohol-free beer reads like an alcohol-free wine or spirit, a coconut biscuit
+        # like coconut water, and a salad like the juice made from it.
+        ("ZQX Clausthal alkoholfrei", {"alcohol_free_wine", "alcohol_free_spirit"}),
+        ("ZQX Kokosbusserl", {"coconut_water"}),
+        ("ZQX Karottensalat", {"carrot_juice"}),
+        ("ZQX Schwedenbomben", {"liqueur"}),
+        ("ZQX Beerenauslese 40 Teebeutel", {"dessert_wine"}),
+    ],
+)
+async def test_a_search_offers_no_food_only_a_titles_words_name(
+    db: AsyncSession, name: str, unwanted: set[str]
+) -> None:
+    receipt = await match_receipt(
+        db, UUID(int=0), ParsedReceipt([ReceiptLine(name, name, 1)]), "spar"
+    )
+    match = receipt.items[0].match
+    keys = {food.id: food.key for food in load_catalog().foods}
+    assert not isinstance(match, Suggested) or keys[match.food_ids[0]] not in unwanted
+
+
 async def test_first_suggestion_on_labelled_receipt_names(
     db: AsyncSession, labels: dict[str, str]
 ) -> None:
