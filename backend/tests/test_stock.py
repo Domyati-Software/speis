@@ -447,6 +447,22 @@ async def test_forgetting_a_shelf_life_brings_back_the_built_in_estimate_until_u
     assert await cream_in_fridge() == {"days": 4, "learned_from": 2}
 
 
+async def test_undoing_a_forget_keeps_the_dates_typed_since(anna: Home) -> None:
+    def typed(day: int) -> dict[str, Any]:
+        return anna.add(food_id=CREAM, expires_on=f"2026-12-{day:02d}", date_kind="use_by")
+
+    # Typed 1, 2, 3 and 4 days out, forgotten, then 20 and 21 days out.
+    await anna.send(typed(5), typed(6), typed(7), typed(8))
+    forget = command("forget_shelf_life", food_id=CREAM, location_id=anna.fridge)
+    await anna.send(forget, typed(24), typed(25))
+    await anna.send(command("undo", event_id=forget["id"]))
+
+    body = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()
+    cream = next(f for f in body["foods"] if f["id"] == CREAM)
+    # The last five, oldest first: 2, 3, 4, 20, 21. Their lower median is 4.
+    assert cream["predictions"][anna.fridge] == {"days": 4, "learned_from": 5}
+
+
 async def test_an_estimated_correction_teaches_nothing(anna: Home) -> None:
     await anna.send(anna.add(food_id=CREAM, expires_on="2026-12-11", estimated=True))
     await anna.send(

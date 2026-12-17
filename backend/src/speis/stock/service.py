@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from math import ceil
 from typing import Any
 from uuid import UUID, uuid4
@@ -19,7 +19,7 @@ from speis.db.models import (
     Location,
 )
 from speis.foods.catalog import built_in_categories, catalog_shelf_life, tile_label
-from speis.foods.predict import predicted_shelf_life, remember_shelf_life
+from speis.foods.predict import predicted_shelf_life, remember_shelf_life, remember_shelf_lives
 from speis.foods.terms import insert_terms
 from speis.households.service import lock_household
 from speis.receipts.lines import receipt_text
@@ -492,23 +492,28 @@ def _learned(habit: FoodHabit | None, location_id: UUID, days: int | None) -> di
     return recent
 
 
-async def _set_shelf_lives(
-    db: AsyncSession, ctx: Context, food_id: UUID, location_id: UUID, days: list[int]
+async def _change_shelf_lives(
+    db: AsyncSession,
+    ctx: Context,
+    food_id: UUID,
+    location_id: UUID,
+    change: Callable[[list[int]], list[int]],
 ) -> list[int]:
-    """Replaces the learned shelf lives for a food in one place, and returns the ones before."""
+    """Changes the learned shelf lives for a food in one place, and returns the ones before."""
     habit = await locked_habit(db, ctx, food_id)
     recent = dict(habit.recent_shelf_lives) if habit else {}
     before = recent.pop(str(location_id), [])
-    if days:
-        recent[str(location_id)] = days
-    if before != days:
+    after = change(before)
+    if after:
+        recent[str(location_id)] = after
+    if before != after:
         await _upsert_habit(db, ctx, food_id, recent_shelf_lives=recent)
     return before
 
 
 async def _forget_shelf_life(db: AsyncSession, ctx: Context, command: ForgetShelfLife) -> Record:
     food = await require_food(db, ctx, command.food_id)
-    before = await _set_shelf_lives(db, ctx, food.id, command.location_id, [])
+    before = await _change_shelf_lives(db, ctx, food.id, command.location_id, lambda _: [])
     return Record(food_id=food.id, shelf_lives=[(command.location_id, before)] if before else [])
 
 
@@ -712,7 +717,14 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
     for location_id, days in stored.shelf_lives:
         if event.food_id is None:
             raise Rejected("cannot_undo")
-        await _set_shelf_lives(db, ctx, event.food_id, location_id, days)
+        # Dates typed since the forget stay, as the newest.
+        await _change_shelf_lives(
+            db,
+            ctx,
+            event.food_id,
+            location_id,
+            lambda current, days=days: remember_shelf_lives(days, current),
+        )
     if stored.children:
         await db.execute(
             update(EventRow)

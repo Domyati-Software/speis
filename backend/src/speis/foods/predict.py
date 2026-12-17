@@ -30,5 +30,9 @@ def predict_expiry(today: date, recent: Sequence[int], catalog_days: int | None)
     return None if days is None else today + timedelta(days=days)
 
 
+def remember_shelf_lives(recent: Sequence[int], days: Sequence[int]) -> list[int]:
+    return [*recent, *days][-REMEMBERED_SHELF_LIVES:]
+
+
 def remember_shelf_life(recent: Sequence[int], days: int) -> list[int]:
-    return [*recent, days][-REMEMBERED_SHELF_LIVES:]
+    return remember_shelf_lives(recent, [days])
