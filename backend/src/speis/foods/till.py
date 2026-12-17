@@ -55,7 +55,8 @@ _STORE_EXPANSIONS = {
     "kaufland": {
         r"^ma[. ]*gat(?=\w)": "MA.GAT ",
         r"^ma[. ]+(?=penne|ravioli|fix|helle)": "Maggi ",
-        r"^m(?:ü|ue)[. ]+(?=doppeldecker\b)": "Müller ",
+        r"^m(?:ü|ue)[. ]+doppel[. -]*deck(?:er?)?\b": "Müller Doppeldecker",
+        r"\bchick(?:en)?[. -]+nugg(?:et)?s?\b": "Chicken Nuggets",
         r"^oetk[. ]+v[. ]+(?=kn\b|knus|mü|mue)": "Vitalis ",
         r"^tala day light\b": "Taschenlampe",
     },

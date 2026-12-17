@@ -811,3 +811,12 @@ async def test_unknown_product_gets_category_fallback_hint_when_category_matches
         "type": "unknown",
         "product": {"name": "Zitrone", "quantity": None},
     }
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["4008298445110", "4043362518321", "4311501070925", "4337256533393", "4337256816823"],
+)
+async def test_named_nuggets_beat_generic_poultry_and_cold_cuts(anna: Home, code: str) -> None:
+    result = (await resolve(anna, code)).json()
+    assert result["food_ids"][0] == str(built_in_food_id("chicken_nuggets"))

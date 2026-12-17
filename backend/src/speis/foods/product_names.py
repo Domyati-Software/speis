@@ -1258,7 +1258,8 @@ def _match_curated_brand(
             and _food_categories()[named] == _food_categories()[default] in _DRINK_KINDS
             and _names().get(words(brand.display_name)) != default
         )
-        if own_kind or _drink_named(lines | {named}) == named:
+        plant_version = any(_PLANT_VERSIONS.get(food) == named for food in lines)
+        if own_kind or plant_version or _drink_named(lines | {named}) == named:
             return ProductMatch(named), "curated"
     if len(matches) == 1:
         return ProductMatch(matches.pop()), "curated"

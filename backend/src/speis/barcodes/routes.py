@@ -18,7 +18,7 @@ from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
 from speis.config import Settings
 from speis.db.models import BarcodeAlias, Food, User
 from speis.domain import Category, Locale
-from speis.foods.catalog import active_catalog_keys, match_category_tags
+from speis.foods.catalog import active_catalog_keys, built_in_food_id, match_category_tags
 from speis.foods.product_names import ProductMatch, barcode_brand_kind, barcode_match
 
 
@@ -184,6 +184,14 @@ async def resolve_product(
     if source.categories_tags:
         foods = await load_foods()
         if matches := match_categories(source.categories_tags, full_name or "", foods):
+            # A broad chicken tag can be the only mapped tag on a box of nuggets.
+            if (
+                match.preferred is not None
+                and match.preferred == built_in_food_id("chicken_nuggets")
+                and matches == [built_in_food_id("chicken_breast")]
+                and "en:chickens" in source.categories_tags
+            ):
+                return match, Suggested([match.preferred], product)
             return match, Suggested(matches, product)
     if match.preferred:
         return match, Suggested([match.preferred], product)

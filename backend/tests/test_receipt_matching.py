@@ -631,3 +631,17 @@ async def test_brand_and_pack_on_an_aldi_receipt(db: AsyncSession) -> None:
         keys[row.match.food_ids[0]] if isinstance(row.match, Suggested) else None
         for row in result.items
     ] == [None, None, "chocolate", "chocolate", "chocolate"]
+
+
+async def test_kaufland_abbreviations_keep_the_product_context(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "MÜ.DOPPEL-DECKER": "pudding",
+        "MUE.DOPPELDECK.VAN": "pudding",
+        "KLC.CHICK.NUGG": "chicken_nuggets",
+        "KLC CHICKEN NUGG": "chicken_nuggets",
+        "KLC VEGAN CHICK.NUGG": "veggie_schnitzel",
+        "KLC CHICKEN BRUST": "chicken_breast",
+    }
+    assert await first_suggestions(db, names, "kaufland") == names
+    cheese = "KLC CHILI CHEESE NUGG"
+    assert (await first_suggestions(db, {cheese: None}, "kaufland"))[cheese] != "chicken_nuggets"
