@@ -195,6 +195,38 @@ async def test_a_new_barcode_suggests_foods_and_shows_the_product(
     assert "categories_tags" in request.url.params["fields"]
 
 
+async def test_an_orange_soda_is_not_a_lemonade(anna: Home, respx_mock: respx.Router) -> None:
+    open_food_facts(respx_mock, "4311596436101").respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name": "Orangen Limonade",
+                "product_name_de": "Orangen Limonade",
+                "brands": "GUT&GÜNSTIG",
+                "categories_tags": [
+                    "en:beverages-and-beverages-preparations",
+                    "en:plant-based-foods-and-beverages",
+                    "en:beverages",
+                    "en:fruit-based-foods-and-beverages",
+                    "en:non-alcoholic-beverages",
+                    "en:plant-based-beverages",
+                    "en:soft-drinks",
+                    "en:carbonated-drinks",
+                    "en:flavoured-soft-drinks",
+                    "en:fruit-based-beverages",
+                    "en:sodas",
+                    "en:beverages-with-orange",
+                    "en:sweetened-beverages",
+                ],
+            },
+        }
+    )
+
+    response = await resolve(anna, "4311596436101")
+
+    assert response.json()["food_ids"][0] == str(built_in_food_id("orange_soda"))
+
+
 async def test_cat_food_is_found_in_open_pet_food_facts(
     anna: Home, respx_mock: respx.Router
 ) -> None:

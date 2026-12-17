@@ -67,6 +67,10 @@ Choclait Chips:
 Ritter Sport:
   default: chocolate
 
+Müllermilch:
+  aliases: [Müllermi.]
+  default: milk_drink
+
 Patros:
   default: feta
 

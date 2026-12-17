@@ -233,7 +233,10 @@ _FLAVOR_KEYS = """
     pumpkin_seeds raspberries red_currants salt strawberries tomatoes watermelon
 """
 _FLAVORS = frozenset(built_in_food_id(key) for key in _FLAVOR_KEYS.split())
-_MIXES = frozenset(built_in_food_id(key) for key in ("baking_mix", "sauce_mix", "seasoning_mix"))
+_MIXES = frozenset(
+    built_in_food_id(key)
+    for key in ("baking_mix", "salad_dressing_mix", "sauce_mix", "seasoning_mix")
+)
 _DAIRY_SOURCES = tuple(built_in_food_id(key) for key in ("milk", "cream"))
 _SALT = built_in_food_id("salt")
 _FILLED_ROLL = built_in_food_id("filled_roll")

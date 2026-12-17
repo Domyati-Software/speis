@@ -119,6 +119,8 @@ _TILL_PHRASES = {
     r"sandw[. ]+scheiben": "Scheiben",
     r"ser[. ]+schink": "Serrano Schinken",
     r"spian[. ]+picc": "Spianata Piccante",
+    # Tills cut the head of `ORANGENLIMONADE` to `ORANGENLIMONA.`.
+    r"(\w+)limona(?=\.)": r"\1limonade",
     # The head of a compound such as `TOMATEN-WUERZ.`, Ostmann's Tomaten-Würzer: a seasoning.
     r"(?<=-)wuerz": "Würzer",
     # Oil, water or brine, also after one more word, indicates a can.
