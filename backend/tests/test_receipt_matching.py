@@ -83,7 +83,7 @@ async def test_counter_suggestions_are_store_specific(db: AsyncSession) -> None:
         # like coconut water, and a fruit or salad like the wine or juice made from it.
         ("ZQX Clausthal alkoholfrei", {"alcohol_free_wine", "alcohol_free_spirit"}),
         ("ZQX Kokosbusserl", {"coconut_water"}),
-        ("ZQX Heidelbeer Muffin", {"wine"}),
+        ("ZQX Heidelbeer Muffin", {"other_wine"}),
         ("ZQX Karottensalat", {"vegetable_juice"}),
         ("ZQX Schwedenbomben", {"liqueur"}),
         ("ZQX Beerenauslese 40 Teebeutel", {"dessert_wine"}),

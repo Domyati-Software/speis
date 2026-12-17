@@ -7,6 +7,7 @@ Adelholzner	brand_as_food		drinks
 Airwaves	brand_as_food		sweets
 Alasia	brand_as_food		drinks
 Albi	brand_as_food		drinks
+Aleo	brand_as_food		drinks
 All In Fruits	brand_as_food		drinks
 Alpenbauer	brand_as_food		sweets
 Altmühltaler Getränke	brand_as_food		drinks
@@ -31,7 +32,6 @@ BubbleGo	brand_as_food		drinks
 Böhme	brand_as_food		sweets
 Cadbury	brand_as_food		sweets
 Capri-Sonne	brand_as_food		drinks
-Capri-Sun	brand_as_food		drinks
 Carstens	brand_as_food		sweets
 Casali	brand_as_food		sweets
 Cavendish & Harvey	brand_as_food		sweets
@@ -61,7 +61,6 @@ Fisherman's Friend	brand_as_food		sweets
 Flirt	brand_as_food		drinks
 Fonti di Crodo	brand_as_food		drinks
 Foodpartners	brand_as_food		drinks
-Franken Brunnen	brand_as_food		drinks
 Frankenbrunnen	brand_as_food		drinks
 Freeway	brand_as_food		drinks
 Fresh & Free	brand_as_food		sweets
@@ -183,7 +182,6 @@ San Pellegrino	brand_as_food		drinks
 Sanpellegrino	brand_as_food		drinks
 Sappe	brand_as_food		drinks
 Sarotti	brand_as_food		sweets
-Saskia	brand_as_food		drinks
 Schluckwerder	brand_as_food		sweets
 Schokoliebe	brand_as_food		sweets
 SensiDent	brand_as_food		sweets
@@ -649,6 +647,7 @@ Cantine di Dolianova	multi_food
 Cantine Scrimaglio	multi_food		
 Cantine Settesoli	multi_food		
 Caotina	multi_food		
+Capri-Sun	multi_food		
 Captains Tea	multi_food		
 Carapelli	multi_food		
 Carat	multi_food		
@@ -3305,7 +3304,6 @@ Agrarfrost	single_food	fries
 Ajinomoto	single_food	instant_noodles	
 Alb-Gold	single_food	pasta	
 Aldoni	single_food	frozen_pizza	
-Aleo	single_food	fruit_drink	
 Algida	single_food	ice_cream	
 All Good	single_food	muesli	
 Alpia	single_food	chocolate	
@@ -3413,7 +3411,7 @@ Desperados	single_food	beer
 Diadem	single_food	sugar	
 die Beerenbauern	single_food	jam	
 Die Biohennen	single_food	eggs	
-Die Sonnenwinzer	single_food	wine	
+Die Sonnenwinzer	single_food	other_wine	
 Dione	single_food	ice_cream	
 DirTea	single_food	iced_tea	
 DMK Eis	single_food	ice_cream	
@@ -3467,6 +3465,7 @@ Flying Power	single_food	energy_drink
 Flying Power X-TREME	single_food	energy_drink	
 Fol Epi	single_food	cheese_sliced	
 Fontaine Nahrungsmittel	single_food	salmon	
+Franken Brunnen	single_food	water	
 Frankonia	single_food	chocolate	
 Fresh Care	single_food	mixed_salad	
 Fresh-Care Convenience	single_food	mixed_salad	
@@ -3723,6 +3722,7 @@ Samt	single_food	jam
 Samyang	single_food	instant_noodles	
 San Miguel	single_food	beer	
 Sapori	single_food	biscuits	
+Saskia	single_food	water	
 Scheller Mühle	single_food	flour	
 Schogetten	single_food	chocolate	
 Schorfheider Konserven	single_food	pickles	
@@ -3764,7 +3764,7 @@ TanteLy	single_food	honey
 Tassimo	single_food	coffee	
 Taste of	single_food	rice	
 Tchibo	single_food	coffee	
-Tenuta Frescobaldi	single_food	wine	
+Tenuta Frescobaldi	single_food	other_wine	
 Thai Chef	single_food	instant_noodles	
 THE HOUSE OF RICE	single_food	rice	
 Thurländer	single_food	mixed_salad	

@@ -990,7 +990,7 @@ def test_austrian_drink_words(name: str, expected: str) -> None:
         ("ZQX Blutorangensaft Direkt Gepresst", "orange_juice"),
         ("ZQX Traubensaft Zweigelt direkt gepresst", "grape_juice"),
         ("ZQX Sauerkrautsaft", "vegetable_juice"),
-        ("ZQX Brombeerwein", "wine"),
+        ("ZQX Brombeerwein", "other_wine"),
         ("ZQX Schwedenbitter", "liqueur"),
         ("ZQX Margarita", "mixed_drink"),
         ("ZQX Kokoswasser", "coconut_water"),
@@ -998,7 +998,7 @@ def test_austrian_drink_words(name: str, expected: str) -> None:
         ("ZQX Smoothie & Water", "smoothie"),
         # A fruit's spritzer is a fruit spritzer, a bare one a wine spritzer.
         ("ZQX Marillenspritzer", "apple_spritzer"),
-        ("ZQX Spritzer", "wine"),
+        ("ZQX Spritzer", "other_wine"),
         # A premix names its spirit and mixer; a spirit names the wine or grain it is made of.
         ("ZQX Gin Tonic Premix", "mixed_drink"),
         ("ZQX Whiskey Cola Longdrink", "mixed_drink"),
@@ -1198,14 +1198,14 @@ def test_wine_and_spirit_labels(name: str, expected: str) -> None:
     [
         # A label that says wine but not its colour, an appellation that makes both colours, or
         # two colour words: a wine.
-        ("ZQX Cuvée DAC", "wine"),
-        ("ZQX Domaine ZQX AOP", "wine"),
-        ("ZQX Cuvée halbtrocken", "wine"),
-        ("Château ZQX Pessac-Léognan", "wine"),
-        ("ZQX Rosso Bianco DOC", "wine"),
-        ("ZQX Landwein", "wine"),
+        ("ZQX Cuvée DAC", "other_wine"),
+        ("ZQX Domaine ZQX AOP", "other_wine"),
+        ("ZQX Cuvée halbtrocken", "other_wine"),
+        ("Château ZQX Pessac-Léognan", "other_wine"),
+        ("ZQX Rosso Bianco DOC", "other_wine"),
+        ("ZQX Landwein", "other_wine"),
         ("ZQX Qualitätswein rot", "red_wine"),
-        ("ZQX Bio-Wein", "wine"),
+        ("ZQX Bio-Wein", "other_wine"),
         # A grape or colour word names which wine it is.
         ("ZQX Zweigelt Bio-Wein", "red_wine"),
         ("ZQX Rouge AOP", "red_wine"),

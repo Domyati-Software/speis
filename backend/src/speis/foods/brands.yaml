@@ -1382,259 +1382,259 @@ Château La Mission Haut-Brion:
 # Wine estates, read from the colour of their wines on the shelf: one colour when nine in ten
 # of their still wines have it, else a wine. A grape, colour word or wine style on the label
 # still decides.
-"A&H Nittnaus": {default: wine}
-Achs Paul: {default: wine}
-Allacher: {default: wine}
+"A&H Nittnaus": {default: other_wine}
+Achs Paul: {default: other_wine}
+Allacher: {default: other_wine}
 Alphart: {default: white_wine}
 Ao Yun: {default: red_wine}
-Apothic: {default: wine}
+Apothic: {default: other_wine}
 Arnoux-Lachaux: {default: red_wine}
-Arthur Barolet: {default: wine}
-Artner: {default: wine}
-Aumann: {default: wine}
-Banfi: {default: wine}
-Baron Philippe de Rothschild: {default: wine}
-Barone Montalto: {default: wine}
-Biegler: {default: wine}
+Arthur Barolet: {default: other_wine}
+Artner: {default: other_wine}
+Aumann: {default: other_wine}
+Banfi: {default: other_wine}
+Baron Philippe de Rothschild: {default: other_wine}
+Barone Montalto: {default: other_wine}
+Biegler: {default: other_wine}
 Bodega Numanthia: {default: red_wine}
 Bond Bill Harlan: {default: red_wine}
 Braida Bricco dell Uccellone: {default: red_wine}
-Braunstein Birgit: {default: wine}
-Brigl: {default: wine}
-Bründlmayer: {default: wine}
-Caleo: {default: wine}
+Braunstein Birgit: {default: other_wine}
+Brigl: {default: other_wine}
+Bründlmayer: {default: other_wine}
+Caleo: {default: other_wine}
 Castello del Terriccio: {default: red_wine}
-Castillo de Anna: {default: wine}
-Cazes: {default: wine}
+Castillo de Anna: {default: other_wine}
+Cazes: {default: other_wine}
 Chadwick Eduardo: {default: red_wine}
 Chapelle de la Mission: {default: red_wine}
-Chateau Capion: {default: wine}
+Chateau Capion: {default: other_wine}
 Chateau Peyros: {default: red_wine}
 Cheval des Andes: {default: red_wine}
 Cheval Noir: {default: red_wine}
-Christ: {default: wine}
-Château Carbonnieux: {default: wine}
-Château de Fieuzal: {default: wine}
-Château de Rully: {default: wine}
+Christ: {default: other_wine}
+Château Carbonnieux: {default: other_wine}
+Château de Fieuzal: {default: other_wine}
+Château de Rully: {default: other_wine}
 "Château d’Esclans": {default: rose_wine}
 Château Gassier: {default: rose_wine}
 Château Grillet: {default: white_wine}
 Château Haut-Bailly: {default: red_wine}
-Château la Garde: {default: wine}
-Château Latour Martillac: {default: wine}
+Château la Garde: {default: other_wine}
+Château Latour Martillac: {default: other_wine}
 Château les Carmes-Haut-Brion: {default: red_wine}
-Château Musar: {default: wine}
-Château Picque Caillou: {default: wine}
+Château Musar: {default: other_wine}
+Château Picque Caillou: {default: other_wine}
 Château Smith Haut Lafitte: {default: red_wine}
 Clos de los Siete: {default: red_wine}
-Cobenzl: {default: wine}
+Cobenzl: {default: other_wine}
 Comte Armand: {default: red_wine}
-Concha y Toro: {default: wine}
-Corte dei Mori: {default: wine}
-CORVEZZO: {default: wine}
+Concha y Toro: {default: other_wine}
+Corte dei Mori: {default: other_wine}
+CORVEZZO: {default: other_wine}
 Curatolo Arini Don Carlo: {default: red_wine}
-CVNE: {default: wine}
-Cà dei Frati: {default: wine, products: {rose_wine: [Rosa]}}
+CVNE: {default: other_wine}
+Cà dei Frati: {default: other_wine, products: {rose_wine: [Rosa]}}
 Dalla Valle: {default: red_wine}
-Dalmatian Dog: {default: wine}
-Dockner: {default: wine}
+Dalmatian Dog: {default: other_wine}
+Dockner: {default: other_wine}
 Domaine Berthoumieu: {default: red_wine}
-Domaine Charles Lachaux: {default: wine}
-Domaine de Chevalier: {default: wine}
+Domaine Charles Lachaux: {default: other_wine}
+Domaine de Chevalier: {default: other_wine}
 Domaine de la Romanée Conti: {default: red_wine}
-Domaine des Comtes Lafon: {default: wine}
-Domaine des Heritiers Louis Ja: {default: wine}
-Domaine des Sénéchaux: {default: wine}
-Domaine du Castel: {default: wine}
+Domaine des Comtes Lafon: {default: other_wine}
+Domaine des Heritiers Louis Ja: {default: other_wine}
+Domaine des Sénéchaux: {default: other_wine}
+Domaine du Castel: {default: other_wine}
 Domaine Georges Roumier: {default: red_wine}
 Domaine Jean Grivot: {default: red_wine}
-Domaine Leroy: {default: wine}
+Domaine Leroy: {default: other_wine}
 "Domaine Méo – Camuzet": {default: red_wine}
 Domaine Tollot-Beaut: {default: red_wine}
 Dominio Pingus: {default: red_wine}
 Dominus: {default: red_wine}
-Domäne Wachau Selection: {default: wine}
-Donnafugata: {default: wine}
-Dorigati: {default: wine}
+Domäne Wachau Selection: {default: other_wine}
+Donnafugata: {default: other_wine}
+Dorigati: {default: other_wine}
 Dreisiebner Muster: {default: white_wine}
-Dveri-Pax: {default: wine}
-Edlmoser: {default: wine}
+Dveri-Pax: {default: other_wine}
+Edlmoser: {default: other_wine}
 Egon Müller: {default: white_wine}
-Emiliana: {default: wine}
-Epicuro: {default: wine}
-Erste Versuchung: {default: wine}
-Eschlböck: {default: wine}
-Etienne Guigal: {default: wine}
-Faiveley: {default: wine}
+Emiliana: {default: other_wine}
+Epicuro: {default: other_wine}
+Erste Versuchung: {default: other_wine}
+Eschlböck: {default: other_wine}
+Etienne Guigal: {default: other_wine}
+Faiveley: {default: other_wine}
 Fattoria Le Pupille: {default: red_wine}
-Feiler-Artinger: {default: wine}
-Flagstone: {default: wine}
-Flam Winery: {default: wine}
+Feiler-Artinger: {default: other_wine}
+Flagstone: {default: other_wine}
+Flam Winery: {default: other_wine}
 Fontodi: {default: red_wine}
-Frascati: {default: wine}
-Frescobaldi: {default: wine}
-Frühwirth: {default: wine}
-Fuchs-Steinklammer: {default: wine}
-Félix Solis: {default: wine}
+Frascati: {default: other_wine}
+Frescobaldi: {default: other_wine}
+Frühwirth: {default: other_wine}
+Fuchs-Steinklammer: {default: other_wine}
+Félix Solis: {default: other_wine}
 Félix Solis Viña Albali: {default: red_wine}
-"G + R Triebaumer": {default: wine}
-G. Metz: {default: wine}
-Gaja: {default: wine}
-Gallo: {default: wine}
+"G + R Triebaumer": {default: other_wine}
+G. Metz: {default: other_wine}
+Gaja: {default: other_wine}
+Gallo: {default: other_wine}
 Gassier: {default: rose_wine}
-"Georges & Christophe Roumier": {default: wine}
-Gerard Bertrand: {default: wine}
+"Georges & Christophe Roumier": {default: other_wine}
+Gerard Bertrand: {default: other_wine}
 Gesellmann: {default: red_wine}
 Giuseppe Quintarelli: {default: red_wine}
 Glatzer: {default: red_wine}
-Grand Sud: {default: wine}
-Grand Tokaj: {default: wine}
-Grassl Philipp: {default: wine}
-Gsellmann Andreas: {default: wine}
-Hagn: {default: wine}
+Grand Sud: {default: other_wine}
+Grand Tokaj: {default: other_wine}
+Grassl Philipp: {default: other_wine}
+Gsellmann Andreas: {default: other_wine}
+Hagn: {default: other_wine}
 Harlan Estate: {default: red_wine}
 Haus Pöttelsdorf: {default: red_wine}
 "Heidsieck & CO": {default: sparkling_wine}
 "Heinrich Gernot & Heike": {default: red_wine}
 Heinrich Silvia: {default: red_wine}
 Henschke: {default: red_wine}
-Hillinger Der Steppensee: {default: wine}
-Hillinger Small Hill: {default: wine}
-Holzer: {default: wine}
+Hillinger Der Steppensee: {default: other_wine}
+Hillinger Small Hill: {default: other_wine}
+Holzer: {default: other_wine}
 Huber Markus: {default: white_wine}
 IBY Rotweingut: {default: red_wine}
 Inglenook: {default: red_wine}
-Inycon: {default: wine}
+Inycon: {default: other_wine}
 Iro Markus: {default: red_wine}
-Jadot: {default: wine}
+Jadot: {default: other_wine}
 Jalits: {default: red_wine}
-Joseph Phelps: {default: wine}
+Joseph Phelps: {default: other_wine}
 "Jo´s Kreation Norbert Szigeti": {default: sparkling_wine}
-Juris: {default: wine}
-Kaltern: {default: wine}
-Kellerei Bozen: {default: wine}
-Kellerei Bozen Cantina Gries: {default: wine}
-Kellerei Meran: {default: wine}
-Kellerei Terlan: {default: wine}
-Kellerei Tramin: {default: wine}
-Keringer: {default: wine}
+Juris: {default: other_wine}
+Kaltern: {default: other_wine}
+Kellerei Bozen: {default: other_wine}
+Kellerei Bozen Cantina Gries: {default: other_wine}
+Kellerei Meran: {default: other_wine}
+Kellerei Terlan: {default: other_wine}
+Kellerei Tramin: {default: other_wine}
+Keringer: {default: other_wine}
 Kerschbaum: {default: red_wine}
-Khareba: {default: wine}
+Khareba: {default: other_wine}
 Klein Jacqueline: {default: red_wine}
-Kollwentz: {default: wine}
-Kourtaki: {default: wine}
-Kourtakis: {default: wine}
+Kollwentz: {default: other_wine}
+Kourtaki: {default: other_wine}
+Kourtakis: {default: other_wine}
 Krutzler: {default: red_wine}
-Kurtatsch: {default: wine}
-Kutjevo: {default: wine}
-Kutjevo Kutjevo d.d.: {default: wine}
+Kurtatsch: {default: other_wine}
+Kutjevo: {default: other_wine}
+Kutjevo Kutjevo d.d.: {default: other_wine}
 Lagler: {default: white_wine}
-Landauer - Gisperg: {default: wine}
+Landauer - Gisperg: {default: other_wine}
 Lang Rotweingut: {default: red_wine}
 Lapostolle: {default: red_wine}
-Larsini: {default: wine, products: {sparkling_wine: [Frizzante, Hugo, Sprizz]}}
+Larsini: {default: other_wine, products: {sparkling_wine: [Frizzante, Hugo, Sprizz]}}
 Laurent Perrier: {default: sparkling_wine}
 Le Clarence de Haut-Brion: {default: red_wine}
-Lenz Moser: {default: wine}
-Lenz Moser Alter Knabe: {default: wine}
-Lenz Moser Servus: {default: wine}
-Lenz Moser Storch: {default: wine}
-Les Dauphins: {default: wine}
+Lenz Moser: {default: other_wine}
+Lenz Moser Alter Knabe: {default: other_wine}
+Lenz Moser Servus: {default: other_wine}
+Lenz Moser Storch: {default: other_wine}
+Les Dauphins: {default: other_wine}
 Linteo: {default: red_wine}
-Lobner: {default: wine}
-Louis Latour: {default: wine}
-MAD Haus Marienberg: {default: wine}
-Manincor: {default: wine}
-Markowitsch: {default: wine}
-Markowitsch Gerhard: {default: wine}
-Masser: {default: wine}
+Lobner: {default: other_wine}
+Louis Latour: {default: other_wine}
+MAD Haus Marienberg: {default: other_wine}
+Manincor: {default: other_wine}
+Markowitsch: {default: other_wine}
+Markowitsch Gerhard: {default: other_wine}
+Masser: {default: other_wine}
 Mayer am Pfarrplatz: {default: white_wine}
-Meine Rebe: {default: wine, products: {rose_wine: [Rosa]}}
-Meinklang: {default: wine}
-"Michael & Carina Auer": {default: wine}
-Migsich: {default: wine}
-Moderne Allegorie: {default: wine}
-Muratie: {default: wine}
-Muri-Gries: {default: wine}
+Meine Rebe: {default: other_wine, products: {rose_wine: [Rosa]}}
+Meinklang: {default: other_wine}
+"Michael & Carina Auer": {default: other_wine}
+Migsich: {default: other_wine}
+Moderne Allegorie: {default: other_wine}
+Muratie: {default: other_wine}
+Muri-Gries: {default: other_wine}
 Muster Reinhard: {default: white_wine}
-Neckenmarkt Terra Cognita: {default: wine}
-Netzl: {default: wine}
-"Netzl F&C": {default: wine}
+Neckenmarkt Terra Cognita: {default: other_wine}
+Netzl: {default: other_wine}
+"Netzl F&C": {default: other_wine}
 "Nittnaus Hans & Anita": {default: red_wine}
 Norbert Szigeti: {default: sparkling_wine}
 Notte Rossa: {default: red_wine}
-Nössing: {default: wine}
+Nössing: {default: other_wine}
 Opus One: {default: red_wine}
-Paul Jaboulet Ainé: {default: wine}
+Paul Jaboulet Ainé: {default: other_wine}
 Penfolds: {default: red_wine}
 Peter Skoff: {default: white_wine}
-Petit Smith Haut Lafitte: {default: wine}
-Pfaffl: {default: wine}
-Pfaffl Schloss Bockfliess: {default: wine}
+Petit Smith Haut Lafitte: {default: other_wine}
+Pfaffl: {default: other_wine}
+Pfaffl Schloss Bockfliess: {default: other_wine}
 Piccini: {default: red_wine}
-Pittnauer: {default: wine}
+Pittnauer: {default: other_wine}
 Pittnauer Gerhard: {default: red_wine}
-Planeta: {default: wine}
+Planeta: {default: other_wine}
 Polz: {default: white_wine}
 Preisinger Claus: {default: red_wine}
-Preisinger Georg: {default: wine}
+Preisinger Georg: {default: other_wine}
 Realm Cellars: {default: red_wine}
-Reeh Hannes: {default: wine}
+Reeh Hannes: {default: other_wine}
 Regele: {default: white_wine}
-Regele Weinlust: {default: wine}
-Renner: {default: wine}
-Rottensteiner: {default: wine}
+Regele Weinlust: {default: other_wine}
+Renner: {default: other_wine}
+Rottensteiner: {default: other_wine}
 Rotweingut Prickler: {default: red_wine}
 Sabathi Erwin: {default: white_wine}
 Sabathi Hannes: {default: white_wine}
-San Marzano: {default: wine}
-Santa Cristina: {default: wine}
-Sarotto: {default: wine}
-Scheiblhofer: {default: wine}
+San Marzano: {default: other_wine}
+Santa Cristina: {default: other_wine}
+Sarotto: {default: other_wine}
+Scheiblhofer: {default: other_wine}
 Scheiblhofer Erich: {default: red_wine}
 Schiefer Uwe: {default: red_wine}
-Schloss Fels: {default: wine}
-Schloss Gobelsburg: {default: wine}
-Schloss Raggendorf: {default: wine}
+Schloss Fels: {default: other_wine}
+Schloss Gobelsburg: {default: other_wine}
+Schloss Raggendorf: {default: other_wine}
 Schneeberger: {default: white_wine}
 Schrader Cellars: {default: red_wine}
-Schwarzböck: {default: wine}
+Schwarzböck: {default: other_wine}
 Silvia Heinrich: {default: red_wine}
 Silvio Jermann: {default: white_wine}
-Skoff Walter: {default: wine}
+Skoff Walter: {default: other_wine}
 Societa Agericola Montevertine: {default: red_wine}
-Sonnleiten: {default: wine}
-Spritzweinmonarchie: {default: wine}
-St.Michael - Eppan: {default: wine}
+Sonnleiten: {default: other_wine}
+Spritzweinmonarchie: {default: other_wine}
+St.Michael - Eppan: {default: other_wine}
 Stefan Potzinger: {default: white_wine}
 Steininger: {default: white_wine}
-Stemmari: {default: wine}
-Taferner: {default: wine}
-Taggenbrunn: {default: wine}
+Stemmari: {default: other_wine}
+Taferner: {default: other_wine}
+Taggenbrunn: {default: other_wine}
 Tement: {default: white_wine}
-Terra Patriae: {default: wine}
+Terra Patriae: {default: other_wine}
 Tesch: {default: red_wine}
 The Mascot: {default: red_wine}
-Torres Miguel: {default: wine, products: {alcohol_free_wine: [Natureo]}}
+Torres Miguel: {default: other_wine, products: {alcohol_free_wine: [Natureo]}}
 Triebaumer Ernst: {default: red_wine}
 Umathum: {default: red_wine, products: {rose_wine: [Rosa]}}
-Vignobles Jean Jean: {default: wine}
-Villa Ilona: {default: wine}
+Vignobles Jean Jean: {default: other_wine}
+Villa Ilona: {default: other_wine}
 Vinedo Chadwick: {default: red_wine}
 Viña Almaviva: {default: red_wine}
-Wageck: {default: wine}
-Wegenstein: {default: wine}
+Wageck: {default: other_wine}
+Wegenstein: {default: other_wine}
 Weingut Jäger: {default: white_wine}
 Weingut Schloss Fels: {default: sparkling_wine}
-Weingut Waberer: {default: wine}
-Weingut Walter Wien: {default: wine}
+Weingut Waberer: {default: other_wine}
+Weingut Walter Wien: {default: other_wine}
 Wellanschitz: {default: red_wine}
-Weninger: {default: wine}
+Weninger: {default: other_wine}
 Wieder Juliana: {default: red_wine}
 Winzer Krems: {default: white_wine}
-Wohlmuth: {default: wine}
-Wöber: {default: wine}
-Zahel: {default: wine}
+Wohlmuth: {default: other_wine}
+Wöber: {default: other_wine}
+Zahel: {default: other_wine}
 Zind Humbrecht: {default: white_wine, products: {white_wine: [Brand]}}
 
 # Sparkling wine houses, cider makers, port and sherry houses, sweet-wine estates, spirits
@@ -1660,15 +1660,15 @@ Schumacher: {default: sparkling_wine}
 Goldeck: {default: sparkling_wine}
 Gracioso: {default: sparkling_wine, products: {sparkling_wine: [Spritz]}}
 Erzherzog Johann: {products: {white_wine: [Hey Jo], rose_wine: [Hey An]}}
-Krispel: {products: {white_wine: [Krispelino], wine: [Basaltwein, Regionsweine], alcohol_free_wine: [Zero]}}
+Krispel: {products: {white_wine: [Krispelino], other_wine: [Basaltwein, Regionsweine], alcohol_free_wine: [Zero]}}
 Krispelino: {default: white_wine}
 Montes: {products: {red_wine: [Alpha, Muse, Purple Angel], water: [Mineralwasser]}}
-Mosketto: {default: wine, products: {rose_wine: [Pink]}}
+Mosketto: {default: other_wine, products: {rose_wine: [Pink]}}
 Temento: {default: white_wine}
-Madini: {default: wine}
+Madini: {default: other_wine}
 Schilerol: {default: rose_wine, products: {sparkling_wine: [Spritzeritif]}}
 Vintonic: {default: mixed_drink, products: {mixed_drink: [Tonic, Aperitivo]}}
-Zweiger: {products: {wine: [Spritzer]}}
+Zweiger: {products: {other_wine: [Spritzer]}}
 La Gioiosa: {default: sparkling_wine}
 Mionetto: {default: sparkling_wine, products: {liqueur: [Aperitivo, Orange Spritz]}}
 Freixenet: {default: sparkling_wine}
@@ -1718,7 +1718,7 @@ Château Roumieu: {default: dessert_wine}
 Joh. Jos. Prüm: {default: dessert_wine}
 Kracher: {default: dessert_wine}
 Tschida: {products: {dessert_wine: [Auslese, Spätlese, Cuvée, Stay sweet]}}
-Gebrüder Nittnaus: {aliases: [Gebr. Nittnaus], default: wine}
+Gebrüder Nittnaus: {aliases: [Gebr. Nittnaus], default: other_wine}
 Absolut: {products: {vodka: [Vodka, Elyx, Lemonade]}}
 Smirnoff: {products: {vodka: [Vodka, Ice, Red Label, Black Label, Blue Label, No. 21]}}
 Eristoff: {default: vodka}
@@ -1783,9 +1783,9 @@ Siegfried: {default: gin, products: {alcohol_free_spirit: [Wonderleaf, Wonderoak
 The Illusionist: {default: gin}
 Sierra: {category: alcohol, products: {tequila: [Tequila, Silver, Reposado, Antiguo], mixed_drink: [Margarita]}}
 Jim Beam: {default: whisky}
-Dassai: {default: wine}
-Kizakura: {default: wine}
-Choya: {default: wine}
+Dassai: {default: other_wine}
+Kizakura: {default: other_wine}
+Choya: {default: other_wine}
 Le Coq: {default: mixed_drink}
 Coppa: {default: mixed_drink}
 MH Cocktail: {default: mixed_drink}
@@ -1946,7 +1946,7 @@ Granta: {default: liqueur}
 Herak: {products: {liqueur: [Aperitif]}}
 Jojo: {products: {liqueur: [Aperitivo]}}
 Wiener Dirndl: {products: {liqueur: [Aperitivo, Bio-Aperitivo]}}
-Casal Garcia: {default: white_wine, products: {wine: [Fruitzy]}}
+Casal Garcia: {default: white_wine, products: {other_wine: [Fruitzy]}}
 958 Santero: {default: sparkling_wine, products: {liqueur: [Spritz]}}
 Machater: {default: rose_wine}
 Schilrosso: {default: rose_wine}

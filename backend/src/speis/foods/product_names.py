@@ -32,7 +32,7 @@ BrandKind = Literal[
 # "ZQX HEIDELBEEREN" into a wine, "ZQX SCHWEDENBOMBEN" into a liqueur and a pizza Margherita
 # into a cocktail.
 _TITLE_ONLY_NAMES = {
-    "wine": [
+    "other_wine": [
         "Brombeerwein",
         "Heidelbeerwein",
         "Holunderwein",
@@ -275,7 +275,7 @@ _CHICKEN = built_in_food_id("chicken_breast")
 _CHICKEN_LEGS = built_in_food_id("chicken_legs")
 _ROLLS = built_in_food_id("rolls")
 _MINCED_MEAT = built_in_food_id("minced_meat")
-_WINES = frozenset(built_in_food_id(key) for key in ("red_wine", "white_wine", "wine"))
+_WINES = frozenset(built_in_food_id(key) for key in ("red_wine", "white_wine", "other_wine"))
 _WINE_STYLES = tuple(
     built_in_food_id(key)
     for key in ("grape_juice", "alcohol_free_wine", "sparkling_wine", "dessert_wine", "rose_wine")
@@ -353,7 +353,7 @@ _SPIRITS = _ids("gin vodka rum whisky schnapps brandy tequila")
 _STILL_WINES = _ids("red_wine white_wine rose_wine")
 _SCHNAPPS = built_in_food_id("schnapps")
 _SPIRIT_GRAINS = _ids("rice potatoes")
-_WINE = built_in_food_id("wine")
+_WINE = built_in_food_id("other_wine")
 # Foods a colour word on the label turns into a red, white or rosé wine.
 _COLOURABLE_WINES = _STILL_WINES | {_WINE}
 _ALL_WINES = _COLOURABLE_WINES | _ids("sparkling_wine dessert_wine")
