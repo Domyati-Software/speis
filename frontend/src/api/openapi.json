@@ -1696,6 +1696,12 @@
                                             "$ref": "#/components/schemas/ForgetLink"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/ForgetShelfLife"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/SetShelfLife"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/ShoppingAdd"
                                         },
                                         {
@@ -4328,6 +4334,8 @@
                             "link_barcode",
                             "link_receipt_text",
                             "forget_link",
+                            "forget_shelf_life",
+                            "set_shelf_life",
                             "shopping_add",
                             "shopping_check",
                             "shopping_claim",
@@ -4445,6 +4453,12 @@
                             },
                             {
                                 "$ref": "#/components/schemas/ForgetLink"
+                            },
+                            {
+                                "$ref": "#/components/schemas/ForgetShelfLife"
+                            },
+                            {
+                                "$ref": "#/components/schemas/SetShelfLife"
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingAdd"
@@ -4639,9 +4653,9 @@
                             }
                         ]
                     },
-                    "predicted_days": {
+                    "predictions": {
                         "additionalProperties": {
-                            "type": "integer"
+                            "$ref": "#/components/schemas/ShelfLifeLayers"
                         },
                         "type": "object"
                     },
@@ -4693,7 +4707,7 @@
                     "needs_variant",
                     "opened_days",
                     "pack_size",
-                    "predicted_days",
+                    "predictions",
                     "shelf_life_days",
                     "short",
                     "variants"
@@ -4736,6 +4750,39 @@
                     "type"
                 ],
                 "title": "ForgetLink"
+            },
+            "ForgetShelfLife": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "location_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "forget_shelf_life"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "location_id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "ForgetShelfLife"
             },
             "ForwardingRequest": {
                 "properties": {
@@ -5380,6 +5427,22 @@
                     "variant"
                 ],
                 "title": "Known"
+            },
+            "Learned": {
+                "properties": {
+                    "days": {
+                        "type": "integer"
+                    },
+                    "count": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "count",
+                    "days"
+                ],
+                "title": "Learned"
             },
             "LinkBarcode": {
                 "properties": {
@@ -6991,6 +7054,52 @@
                 ],
                 "title": "SetPackSize"
             },
+            "SetShelfLife": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "location_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "days": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 3650,
+                        "minimum": 1
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "set_shelf_life"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "days",
+                    "food_id",
+                    "id",
+                    "location_id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "SetShelfLife"
+            },
             "SetVariant": {
                 "properties": {
                     "id": {
@@ -7066,6 +7175,47 @@
                 "type": "object",
                 "required": [],
                 "title": "ShelfLife"
+            },
+            "ShelfLifeLayers": {
+                "properties": {
+                    "fixed": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "learned": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Learned"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "built_in": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "built_in",
+                    "fixed",
+                    "learned"
+                ],
+                "title": "ShelfLifeLayers"
             },
             "ShoppingAdd": {
                 "properties": {

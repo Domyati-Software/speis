@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import cases from "../../../shared/stock-cases.json";
-import { apply, type Lot, type LotCommand, lotId } from "./apply";
+import { apply, type Lot, type LotCommand, learnedShelfLife, lotId } from "./apply";
 import { foodShortfall } from "./optimistic";
 
 type Case = {
@@ -45,4 +45,29 @@ describe("foodShortfall matches shared/stock-cases.json", () => {
       expect(foodShortfall(c.stock.map(full), milk, c.min_quantity, c.pack_size)).toBe(c.packs);
     },
   );
+});
+
+type LearnedCase = {
+  name: string;
+  command: Extract<LotCommand, { type: "add" | "set_expiry" }>;
+  lot?: Partial<Lot>;
+  learned: number | null;
+};
+
+/** The calendar day of `timestamp` in the offset `occurredAt` was written with. */
+function dayIn(timestamp: string, occurredAt: string): string {
+  const [, sign, hours, minutes] = /([+-])(\d\d):(\d\d)$/.exec(occurredAt) ?? [];
+  const offset = (sign === "-" ? -1 : 1) * (Number(hours) * 60 + Number(minutes)) * 60_000;
+  return new Date(Date.parse(timestamp) + offset).toISOString().slice(0, 10);
+}
+
+describe("learnedShelfLife matches shared/stock-cases.json", () => {
+  it.each((cases.learned_cases as LearnedCase[]).map((c) => [c.name, c] as const))("%s", (_, c) => {
+    const lot = c.lot && full(c.lot);
+    const before = lot && {
+      addedOn: dayIn(lot.added_at, c.command.occurred_at),
+      openedOn: lot.opened_on ?? null,
+    };
+    expect(learnedShelfLife(c.command, before)).toBe(c.learned);
+  });
 });

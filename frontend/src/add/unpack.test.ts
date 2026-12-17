@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { learnedShelfLife } from "../data/apply";
+import type { AddCommand } from "../data/commands";
 import type { Command } from "../data/speis";
 import type { FoodChoice, Location, ShoppingItem } from "../ui/model";
 import {
@@ -21,7 +23,7 @@ function food(
   id: string,
   de: string,
   dateKind: FoodChoice["dateKind"],
-  predictedDays: Record<string, number>,
+  days: Record<string, number>,
 ): FoodChoice {
   return {
     id,
@@ -32,7 +34,9 @@ function food(
     tile: "blue",
     locationKind: "fridge",
     defaultLocationId: null,
-    predictedDays,
+    predictions: Object.fromEntries(
+      Object.entries(days).map(([id, d]) => [id, { fixed: null, learned: null, built_in: d }]),
+    ),
     kindDays: {},
     openedDays: null,
     dateKind,
@@ -95,6 +99,25 @@ function run(
 
 const cream = food("cream", "Sahne", "use_by", { fridge: 7, freezer: 90 });
 const milk = food("milk", "Milch", "best_before", { fridge: 7, freezer: 90 });
+
+describe("the add a draft sends", () => {
+  const pick: UnpackEvent = { type: "pick", food: milk };
+  const learnedByAdding = (send: readonly Command[]) =>
+    learnedShelfLife(send.find((c): c is AddCommand => c.type === "add") as AddCommand);
+
+  it("learns from a draft added with a typed date", () => {
+    const { send } = run([
+      pick,
+      { type: "set_expiry", expiresOn: "2026-12-16", dateKind: "best_before" },
+      { type: "commit" },
+    ]);
+    expect(learnedByAdding(send)).toBe(12);
+  });
+
+  it("learns nothing from a draft added with the estimate", () => {
+    expect(learnedByAdding(run([pick, { type: "commit" }]).send)).toBeNull();
+  });
+});
 
 describe("unpack session", () => {
   it("fills the sheet from a scan with the usual location, predicted date and date kind", () => {

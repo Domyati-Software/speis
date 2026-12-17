@@ -2,7 +2,6 @@
 
 from uuid import UUID
 
-import msgspec
 from msgspec import structs
 from sqlalchemy import cast, func, or_, select, update
 from sqlalchemy.dialects.postgresql import JSONPATH
@@ -32,7 +31,7 @@ from speis.stock.state import (
     Context,
     ShoppingEntry,
     ShoppingKey,
-    StoredState,
+    stored_state,
 )
 from speis.stock.storage import (
     locked_habit,
@@ -109,6 +108,7 @@ async def _merge_habits(
                 or_(
                     EventRow.kind == "set_min_quantity",
                     EventRow.payload["previous_min_quantity"].as_integer().is_not(None),
+                    EventRow.payload[("habit", "min_quantity")].as_integer().is_not(None),
                 ),
             )
             .distinct()
@@ -126,6 +126,7 @@ async def _merge_habits(
     for location, samples in old.recent_shelf_lives.items():
         recent[location] = (samples + recent.get(location, []))[-REMEMBERED_SHELF_LIVES:]
     current.recent_shelf_lives = recent
+    current.fixed_shelf_lives = {**old.fixed_shelf_lives, **current.fixed_shelf_lives}
     current.pack_size = current.pack_size or old.pack_size
     return current
 
@@ -209,9 +210,9 @@ async def _protect_snapshots(
         .with_for_update()
     )
     for event in events:
-        snapshot = msgspec.convert(event.payload, StoredState)
+        snapshot = stored_state(event.payload)
         if (
-            (event.food_id == source and snapshot.previous_min_quantity is not None)
+            (event.food_id == source and snapshot.habit is not None)
             or any(key.food_id == source or key in lots for key, _ in snapshot.lots)
             or any(key.food_id == source or key in lots for key, _ in snapshot.prices)
             or any(key.food_id == source or key in shopping for key, _ in snapshot.shopping)

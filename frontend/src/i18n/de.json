@@ -187,7 +187,8 @@
     "countedOff": "Hat stattdessen einen Füllstand.",
     "packSize": "Stück pro Packung",
     "packFewer": "Eins weniger pro Packung",
-    "packMore": "Eins mehr pro Packung"
+    "packMore": "Eins mehr pro Packung",
+    "keeps": "{{place}}: hält sich {{duration}} · {{reason}}"
   },
   "history": {
     "added": "Hinzugefügt",
@@ -204,7 +205,33 @@
   "expiry": {
     "kindLabel": "Art des Datums",
     "bestBefore": "Mind. haltbar",
-    "useBy": "Verbrauchen bis"
+    "useBy": "Verbrauchen bis",
+    "reason": {
+      "fixed": "von dir festgelegt",
+      "learned_one": "gelernt aus deinem letzten Eintrag",
+      "learned_other": "gelernt aus deinen letzten {{count}} Einträgen",
+      "built_in": "üblich für {{category}}"
+    }
+  },
+  "shelfLife": {
+    "fixTo": "Festlegen auf",
+    "daysUnit_one": "Tag",
+    "daysUnit_other": "Tage",
+    "fewer": "Ein Tag weniger",
+    "more": "Ein Tag mehr",
+    "set": "Festlegen",
+    "story": {
+      "fixed": "Du hast das festgelegt. Speis nimmt es für alles, was du hier neu einträgst.",
+      "learned_one": "Speis hat das aus deinem letzten Eintrag gelernt.",
+      "learned_other": "Speis hat das aus deinen letzten {{count}} Einträgen gelernt.",
+      "built_in": "Speis schätzt das wie üblich für {{category}}. Hält es bei dir anders, leg es fest."
+    },
+    "forget": {
+      "fixed": "Speis schätzt wieder wie üblich.",
+      "fixedOverLearned": "Speis schätzt wieder aus deinen Einträgen.",
+      "learned": "Speis schätzt wieder wie am Anfang."
+    },
+    "fixed": "{{name}}: {{duration}} festgelegt"
   },
   "shopping": {
     "emptyTitle": "Deine Liste ist leer",
@@ -683,7 +710,13 @@
     "estimated": "geschätzt",
     "setDate": {
       "title": "Was steht auf der Packung?",
-      "estimate": "{{name}}. Unsere Schätzung: {{when}} ({{date}}).",
+      "estimate": {
+        "fixed": "{{name}}. Von dir festgelegt: {{when}} ({{date}}).",
+        "learned_one": "{{name}}. Unsere Schätzung: {{when}} ({{date}}), gelernt aus deinem letzten Eintrag.",
+        "learned_other": "{{name}}. Unsere Schätzung: {{when}} ({{date}}), gelernt aus deinen letzten {{count}} Einträgen.",
+        "built_in": "{{name}}. Unsere Schätzung: {{when}} ({{date}}).",
+        "unexplained": "{{name}}. Unsere Schätzung: {{when}} ({{date}})."
+      },
       "now": "{{name}}. Jetzt: {{date}}.",
       "today": "Heute",
       "plus2": "+2 Tage",
@@ -699,7 +732,8 @@
       "optional": "optional",
       "howMany": "Wie viele?",
       "fewer": "Eins weniger",
-      "more": "Eins mehr"
+      "more": "Eins mehr",
+      "learned": "Speis hat dazugelernt: {{name}} hält sich ~ {{duration}} ({{place}})"
     },
     "add": {
       "fromList_one": "{{count}} von {{total}} aus deiner Liste",
@@ -714,7 +748,11 @@
       "keepScanning": "Scann einfach weiter. Jedes Teil kommt sofort dazu.",
       "quickAdd": "Schnell hinzufügen",
       "doneUnpacking": "Fertig ausgepackt",
-      "estimateLine": "Geschätzt · üblich für {{category}} · {{kind}}",
+      "estimateLine": {
+        "fixed": "Von dir festgelegt · {{kind}}",
+        "learned": "Geschätzt · {{reason}} · {{kind}}",
+        "built_in": "Geschätzt · {{reason}} · {{kind}}"
+      },
       "exactLine": "Dein Datum · {{kind}}",
       "noEstimate": "Keine Schätzung",
       "noEstimateLine": "Trag ein Datum ein, wenn die Packung eins hat.",
@@ -1165,22 +1203,23 @@
   },
   "remembers": {
     "title": "Was Speis sich merkt",
-    "lead": "Diese Barcodes und Bonzeilen erkennt Speis wieder. Stimmt eins nicht, tipp drauf.",
-    "search": "Bonzeile, Barcode, Lebensmittel",
+    "lead": "Diese Barcodes, Bonzeilen und Haltbarkeiten hat sich Speis gemerkt. Stimmt etwas nicht, tipp drauf.",
+    "search": "Bonzeile, Barcode, Lebensmittel, Ort",
     "filter": "Zeigen",
     "all": "Alle",
     "lines": "Bonzeilen",
     "codes": "Barcodes",
     "guessed": "Geraten, bitte prüfen",
     "chosen": "Von euch gewählt",
-    "empty": "Noch nichts. Speis merkt sich Barcodes und Bonzeilen, sobald ihr etwas scannt oder einen Bon einlest.",
+    "empty": "Noch nichts. Speis merkt sich Barcodes und Bonzeilen, sobald ihr etwas scannt oder einen Bon einlest, und Haltbarkeiten, sobald ihr ein Datum eintragt.",
     "noMatch": "Nichts gefunden.",
     "summary": "{{count}} gemerkt",
     "summaryGuessed": "{{count}} geraten",
     "formerMember": "frühere Person",
     "kind": {
       "barcode": "Barcode",
-      "receipt_line": "Bonzeile"
+      "receipt_line": "Bonzeile",
+      "shelf_life": "Haltbarkeit"
     },
     "becomes": "Wird zu",
     "notFood": "Kein Lebensmittel",
@@ -1201,7 +1240,10 @@
     "byFood": "Erkennt Speis an",
     "showAll": "Alle zeigen",
     "forFood": "Nur {{food}}",
-    "everything": "Alles zeigen"
+    "everything": "Alles zeigen",
+    "shelfLives": "Haltbarkeiten",
+    "keeps": "Hält sich",
+    "toFood": "Zum Lebensmittel"
   },
   "landing": {
     "metaTitle": "Speis – Vorräte verwalten und gemeinsam einkaufen",

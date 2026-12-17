@@ -6,7 +6,7 @@ import {
   useData,
   useForwardingRequests,
   useMe,
-  useRememberedLinks,
+  useRemembered,
   useSetLanguage,
 } from "../data/queries";
 import { usePush } from "../pwa/push";
@@ -176,11 +176,14 @@ function ReceiptMailRow({ household }: Props) {
   );
 }
 
-/** How many links Speis remembers, and how many of them are its unchecked guesses. */
+/** How many links and learned shelf lives Speis remembers, and how many links are its unchecked
+ * guesses. */
 function RemembersRow({ household }: Props) {
   const { t } = useTranslation();
-  const links = useRememberedLinks(household.id);
-  const guessed = links?.filter((link) => !link.picked).length ?? 0;
+  const items = useRemembered(household.id);
+  const remembered = items?.length ?? 0;
+  const guessed =
+    items?.filter((item) => item.kind !== "shelf_life" && !item.link.picked).length ?? 0;
   return (
     <HubLink
       to="/h/$householdId/remembers"
@@ -188,10 +191,9 @@ function RemembersRow({ household }: Props) {
       householdId={household.id}
       icon="barcode"
       summary={
-        links &&
-        links.length > 0 && (
+        remembered > 0 && (
           <span className="inline-flex items-center gap-1.5 align-bottom">
-            {t("remembers.summary", { count: links.length })}
+            {t("remembers.summary", { count: remembered })}
             {guessed > 0 && (
               <>
                 {" · "}

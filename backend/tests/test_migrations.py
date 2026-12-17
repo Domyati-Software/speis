@@ -422,6 +422,29 @@ def test_degeneralize_migration_frozen_targets_match_catalog() -> None:
             )
 
 
+async def _downgrade_before_degeneralization(config: Config, settings: Settings) -> None:
+    """Go back to the schema before the food degeneralization, so today's API can seed it.
+
+    Today's models also read columns that later migrations add, so those stand in until
+    _upgrade_after_degeneralization drops them and runs the real migrations.
+    """
+    await asyncio.to_thread(command.downgrade, config, "7c1d8e4a2b31")
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("alter table food_habits add column fixed_shelf_lives jsonb not null default '{}'")
+        )
+    await engine.dispose()
+
+
+async def _upgrade_after_degeneralization(config: Config, settings: Settings) -> None:
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as conn:
+        await conn.execute(text("alter table food_habits drop column fixed_shelf_lives"))
+    await engine.dispose()
+    await asyncio.to_thread(command.upgrade, config, "head")
+
+
 async def _seed_legacy_umbrellas(conn: AsyncConnection, keys: tuple[str, ...]) -> None:
     # A pre-upgrade database still holds the retired umbrella built-in rows.
     for key in keys:
@@ -442,7 +465,7 @@ async def test_degeneralize_foods_migrates_spices_drinks_custom_foods_and_aliase
 ) -> None:
     config = alembic_config(settings)
     await asyncio.to_thread(command.upgrade, config, "head")
-    await asyncio.to_thread(command.downgrade, config, "7c1d8e4a2b31")
+    await _downgrade_before_degeneralization(config, settings)
 
     engine = create_async_engine(settings.database_url)
     split_targets = [
@@ -505,7 +528,7 @@ async def test_degeneralize_foods_migrates_spices_drinks_custom_foods_and_aliase
     )
     assert all(r["status"] == "applied" for r in results), results
 
-    await asyncio.to_thread(command.upgrade, config, "9f2a4c7e1b80")
+    await _upgrade_after_degeneralization(config, settings)
     await run_sync_foods(settings.database_url)
 
     black_pepper = built_in_food_id("black_pepper")
@@ -652,7 +675,7 @@ async def test_degeneralize_foods_merges_conflicts_and_roundtrips_downgrade(
 ) -> None:
     config = alembic_config(settings)
     await asyncio.to_thread(command.upgrade, config, "head")
-    await asyncio.to_thread(command.downgrade, config, "7c1d8e4a2b31")
+    await _downgrade_before_degeneralization(config, settings)
 
     seed_engine = create_async_engine(settings.database_url)
     async with seed_engine.begin() as conn:
@@ -746,7 +769,7 @@ async def test_degeneralize_foods_merges_conflicts_and_roundtrips_downgrade(
     )
     assert all(r["status"] == "applied" for r in results)
 
-    await asyncio.to_thread(command.upgrade, config, "head")
+    await _upgrade_after_degeneralization(config, settings)
     await asyncio.to_thread(command.downgrade, config, "7c1d8e4a2b31")
     await asyncio.to_thread(command.upgrade, config, "head")
     await run_sync_foods(settings.database_url)
