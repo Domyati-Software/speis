@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import type { ParseKeys } from "i18next";
 import type { ComponentType, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -5,7 +6,6 @@ import {
   useData,
   useForwardingRequests,
   useMe,
-  useReceiptAddress,
   useRememberedLinks,
   useSetLanguage,
 } from "../data/queries";
@@ -20,7 +20,7 @@ import { JoinWithCode } from "./JoinWithCode";
 import { Locations } from "./Locations";
 import { Members } from "./Members";
 import { useServerChange } from "./parts";
-import { ReceiptMail } from "./ReceiptMail";
+import { ReceiptMail, useOfferedReceiptMail } from "./ReceiptMail";
 import { Reminder } from "./Reminder";
 
 export const GROUPS = ["household", "device", "account"] as const;
@@ -28,168 +28,217 @@ export type Group = (typeof GROUPS)[number];
 
 type Props = { household: Household };
 
-/** What a hub row says under its title, or null when the section is not offered here. */
-type UseRow = (household: Household) => { summary: ReactNode } | null;
-
-type Placed = { id: string; group: Group };
-type Row = Placed & { icon: IconName; title: ParseKeys; useRow: UseRow };
-
-/** A row on the hub that opens the section's own page under settings. */
-type PageEntry = Row & { kind: "page"; Page: ComponentType<Props> };
-/** A row on the hub that opens a page of its own elsewhere in the app. */
-type LinkEntry = Row & { kind: "link"; to: "/h/$householdId/remembers" };
-/** A control so small it sits on the hub itself, drawing its own row. */
-type InlineEntry = Placed & { kind: "inline"; Row: ComponentType };
-type Entry = PageEntry | LinkEntry | InlineEntry;
-
-const names = (items: readonly { name: string }[]) => items.map((item) => item.name).join(", ");
+/** A settings section: its row on the hub and, for most, a page of its own under settings. */
+type Section = { id: string; group: Group; Row: ComponentType<Props> } & (
+  | { title: ParseKeys; Page: ComponentType<Props> }
+  | { title?: never; Page?: never }
+);
 
 /** Every settings section in hub order. The hub and the section route read only this table. */
 export const SECTIONS = [
   {
     id: "members",
     group: "household",
-    icon: "people",
     title: "household.members",
-    kind: "page",
-    useRow: (household) => ({ summary: names(household.members) }),
+    Row: MembersRow,
     Page: Members,
   },
   {
     id: "locations",
     group: "household",
-    icon: "box",
     title: "household.locations.title",
-    kind: "page",
-    useRow: (household) => ({ summary: names(household.locations) }),
+    Row: LocationsRow,
     Page: Locations,
   },
   {
     id: "receipt-mail",
     group: "household",
-    icon: "mail",
     title: "household.receiptMail.title",
-    kind: "page",
-    useRow: useReceiptMailRow,
+    Row: ReceiptMailRow,
     Page: ({ household }) => <ReceiptMail householdId={household.id} />,
   },
-  {
-    id: "remembers",
-    group: "household",
-    icon: "barcode",
-    title: "remembers.title",
-    kind: "link",
-    to: "/h/$householdId/remembers",
-    useRow: useRemembersRow,
-  },
+  { id: "remembers", group: "household", Row: RemembersRow },
   {
     id: "reminder",
     group: "device",
-    icon: "bell",
     title: "flows.reminder.title",
-    kind: "page",
-    useRow: useReminderRow,
+    Row: ReminderRow,
     Page: ({ household }) => <Reminder householdId={household.id} />,
   },
-  {
-    id: "language",
-    group: "device",
-    kind: "inline",
-    Row: LanguageRow,
-  },
-  {
-    id: "install",
-    group: "device",
-    kind: "inline",
-    Row: InstallRow,
-  },
+  { id: "language", group: "device", Row: LanguageRow },
+  { id: "install", group: "device", Row: InstallRow },
   {
     id: "households",
     group: "account",
-    icon: "home",
     title: "household.yours",
-    kind: "page",
-    useRow: useHouseholdsRow,
+    Row: HouseholdsRow,
     Page: HouseholdsPage,
   },
-] as const satisfies readonly Entry[];
+] as const satisfies readonly Section[];
 
-export type Section = (typeof SECTIONS)[number];
-export type PageSectionId = Extract<Section, { kind: "page" }>["id"];
+type PageSection = Extract<(typeof SECTIONS)[number], { Page: unknown }>;
+export type PageSectionId = PageSection["id"];
+
+/** The sections with a page of their own, by id. */
+export const PAGES = Object.fromEntries(
+  SECTIONS.flatMap((entry) => ("Page" in entry ? [[entry.id, entry]] : [])),
+) as Record<PageSectionId, PageSection>;
 
 export function isPageSection(id: string): id is PageSectionId {
-  return SECTIONS.some((entry) => entry.kind === "page" && entry.id === id);
+  return Object.hasOwn(PAGES, id);
 }
 
-export function pageSection(id: PageSectionId): PageEntry {
-  const entry = SECTIONS.find((candidate) => candidate.id === id);
-  if (entry?.kind !== "page") throw new Error(`No settings page ${id}`);
-  return entry;
-}
+const ROW = "pressable flex min-h-[64px] items-center gap-3 px-3.5 py-2 text-ink no-underline";
 
-function useReceiptMailRow(household: Household) {
+/** A section's icon, title and current state on the hub, opening its page under settings or
+ * the page of its own elsewhere in the app. */
+function HubLink({
+  householdId,
+  icon,
+  summary,
+  ...target
+}: { householdId: string; icon: IconName; summary: ReactNode } & (
+  | { section: PageSectionId }
+  | { to: "/h/$householdId/remembers"; title: ParseKeys }
+)) {
   const { t } = useTranslation();
-  const email = useMe().data?.email;
-  const { address } = useReceiptAddress(household.id);
+  const body = (title: ParseKeys) => (
+    <>
+      <SectionIcon name={icon} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-extrabold">{t(title)}</span>
+        {summary && (
+          <span className="block truncate text-[13px] font-semibold text-ink-2">{summary}</span>
+        )}
+      </span>
+      <Icon name="chevronRight" className="text-ink-2" />
+    </>
+  );
+  return "section" in target ? (
+    <Link
+      to="/h/$householdId/settings/$section"
+      params={{ householdId, section: target.section }}
+      className={ROW}
+    >
+      {body(PAGES[target.section].title)}
+    </Link>
+  ) : (
+    <Link to={target.to} params={{ householdId }} className={ROW}>
+      {body(target.title)}
+    </Link>
+  );
+}
+
+const names = (items: readonly { name: string }[]) => items.map((item) => item.name).join(", ");
+
+function MembersRow({ household }: Props) {
+  return (
+    <HubLink
+      section="members"
+      householdId={household.id}
+      icon="people"
+      summary={names(household.members)}
+    />
+  );
+}
+
+function LocationsRow({ household }: Props) {
+  return (
+    <HubLink
+      section="locations"
+      householdId={household.id}
+      icon="box"
+      summary={names(household.locations)}
+    />
+  );
+}
+
+function ReceiptMailRow({ household }: Props) {
+  const { t } = useTranslation();
+  const mail = useOfferedReceiptMail(household.id);
   const { requests } = useForwardingRequests(household.id);
-  // The same rule that hides the section: receipts by email is off on this server.
-  if (!address || !email) return null;
-  if (requests.length > 0) {
-    return {
-      summary: (
-        <span className="font-extrabold text-amber-ink">
-          {t("household.hub.mailWaiting", { count: requests.length })}
-        </span>
-      ),
-    };
-  }
-  return {
-    summary: t(household.getsReceiptMail ? "household.hub.mailOn" : "household.hub.mailOff"),
-  };
+  if (!mail) return null;
+  return (
+    <HubLink
+      section="receipt-mail"
+      householdId={household.id}
+      icon="mail"
+      summary={
+        requests.length > 0 ? (
+          <span className="font-extrabold text-amber-ink">
+            {t("household.hub.mailWaiting", { count: requests.length })}
+          </span>
+        ) : (
+          t(household.getsReceiptMail ? "household.hub.mailOn" : "household.hub.mailOff")
+        )
+      }
+    />
+  );
 }
 
 /** How many links Speis remembers, and how many of them are its unchecked guesses. */
-function useRemembersRow(household: Household) {
+function RemembersRow({ household }: Props) {
   const { t } = useTranslation();
   const links = useRememberedLinks(household.id);
-  if (!links || links.length === 0) return { summary: null };
-  const guessed = links.filter((link) => !link.picked).length;
-  return {
-    summary: (
-      <span className="inline-flex items-center gap-1.5 align-bottom">
-        {t("remembers.summary", { count: links.length })}
-        {guessed > 0 && (
-          <>
-            {" · "}
-            <GuessMark />
-            <span className="font-extrabold text-amber-ink">
-              {t("remembers.summaryGuessed", { count: guessed })}
-            </span>
-          </>
-        )}
-      </span>
-    ),
-  };
+  const guessed = links?.filter((link) => !link.picked).length ?? 0;
+  return (
+    <HubLink
+      to="/h/$householdId/remembers"
+      title="remembers.title"
+      householdId={household.id}
+      icon="barcode"
+      summary={
+        links &&
+        links.length > 0 && (
+          <span className="inline-flex items-center gap-1.5 align-bottom">
+            {t("remembers.summary", { count: links.length })}
+            {guessed > 0 && (
+              <>
+                {" · "}
+                <GuessMark />
+                <span className="font-extrabold text-amber-ink">
+                  {t("remembers.summaryGuessed", { count: guessed })}
+                </span>
+              </>
+            )}
+          </span>
+        )
+      }
+    />
+  );
 }
 
 /** The daily time, and whether this device gets it. Reads the push state without asking. */
-function useReminderRow(_household: Household) {
+function ReminderRow({ household }: Props) {
   const { t } = useTranslation();
   const time = useMe().data?.digestTime;
   const { state } = usePush(useData());
-  if (!time) return { summary: null };
   const key =
     state === undefined
       ? "household.hub.reminderAt"
       : state === "on"
         ? "household.hub.reminderOn"
         : "household.hub.reminderOff";
-  return { summary: t(key, { time }) };
+  return (
+    <HubLink
+      section="reminder"
+      householdId={household.id}
+      icon="bell"
+      summary={time && t(key, { time })}
+    />
+  );
 }
 
-function useHouseholdsRow(_household: Household) {
+function HouseholdsRow({ household }: Props) {
   const households = useMe().data?.households;
-  return { summary: households ? names(households) : null };
+  return (
+    <HubLink
+      section="households"
+      householdId={household.id}
+      icon="home"
+      summary={households && names(households)}
+    />
+  );
 }
 
 function HouseholdsPage({ household }: Props) {
@@ -234,7 +283,7 @@ function LanguageRow() {
   );
 }
 
-export function SectionIcon({ name }: { name: IconName }) {
+function SectionIcon({ name }: { name: IconName }) {
   return (
     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
       <Icon name={name} />

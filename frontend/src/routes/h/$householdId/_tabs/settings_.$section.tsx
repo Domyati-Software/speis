@@ -1,7 +1,7 @@
 import { createFileRoute, redirect, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useHousehold } from "../../../../data/queries";
-import { isPageSection, pageSection } from "../../../../household/sections";
+import { isPageSection, PAGES } from "../../../../household/sections";
 import { Icon } from "../../../../ui/Icon";
 import { SkeletonList } from "../../../../ui/parts";
 
@@ -30,7 +30,7 @@ function SettingsSection() {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const household = useHousehold(householdId).data;
-  const { title, Page } = pageSection(section);
+  const { title, Page } = PAGES[section];
 
   return (
     <div className="tab-page mx-auto max-w-2xl">

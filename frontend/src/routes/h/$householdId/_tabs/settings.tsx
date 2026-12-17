@@ -1,15 +1,9 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHousehold, useHouseholdAdmin, useSignOut } from "../../../../data/queries";
 import { useServerChange } from "../../../../household/parts";
-import {
-  GROUPS,
-  type Group,
-  SECTIONS,
-  type Section,
-  SectionIcon,
-} from "../../../../household/sections";
+import { GROUPS, type Group, SECTIONS } from "../../../../household/sections";
 import { ThisMonth } from "../../../../household/ThisMonth";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
@@ -78,54 +72,10 @@ function HubGroup({ group, household }: { group: Group; household: Household }) 
       </SectionTitle>
       <div className="divide-y divide-divider overflow-hidden rounded-2xl bg-card">
         {SECTIONS.filter((entry) => entry.group === group).map((entry) => (
-          <HubEntry key={entry.id} entry={entry} household={household} />
+          <entry.Row key={entry.id} household={household} />
         ))}
       </div>
     </section>
-  );
-}
-
-function HubEntry({ entry, household }: { entry: Section; household: Household }) {
-  return entry.kind === "inline" ? <entry.Row /> : <HubRow entry={entry} household={household} />;
-}
-
-/** A section's icon, title and current state, opening its page. */
-function HubRow({
-  entry,
-  household,
-}: {
-  entry: Exclude<Section, { kind: "inline" }>;
-  household: Household;
-}) {
-  const { t } = useTranslation();
-  const row = entry.useRow(household);
-  if (!row) return null;
-  const body = (
-    <>
-      <SectionIcon name={entry.icon} />
-      <span className="min-w-0 flex-1">
-        <span className="block text-base font-extrabold">{t(entry.title)}</span>
-        {row.summary && (
-          <span className="block truncate text-[13px] font-semibold text-ink-2">{row.summary}</span>
-        )}
-      </span>
-      <Icon name="chevronRight" className="text-ink-2" />
-    </>
-  );
-  const className =
-    "pressable flex min-h-[64px] items-center gap-3 px-3.5 py-2 text-ink no-underline";
-  return entry.kind === "page" ? (
-    <Link
-      to="/h/$householdId/settings/$section"
-      params={{ householdId: household.id, section: entry.id }}
-      className={className}
-    >
-      {body}
-    </Link>
-  ) : (
-    <Link to={entry.to} params={{ householdId: household.id }} className={className}>
-      {body}
-    </Link>
   );
 }
 

@@ -112,3 +112,17 @@ test("the household screen sums up each section and opens it on its own page", a
     style: SHOT,
   });
 });
+
+test("without receipts by email on this server, its row is gone and its page leads to the hub", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  await page.route("**/receipt-address", (route) =>
+    route.fulfill({ status: 404, json: { detail: "Not Found" } }),
+  );
+  const hub = `/h/${householdId}/settings`;
+  await page.goto(`${hub}/receipt-mail`);
+  await expect(page).toHaveURL(hub);
+  await expect(page.getByRole("link", { name: /^Mitglieder/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Kassenbons per E-Mail/ })).toBeHidden();
+});
