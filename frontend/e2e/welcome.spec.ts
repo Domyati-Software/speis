@@ -45,6 +45,9 @@ test("someone new names their household and picks when the reminder comes", asyn
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
   await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("WG Küche");
+  const reminder = page.getByRole("link", { name: /^Tägliche Erinnerung/ });
+  await expect(reminder).toContainText("Täglich um 17:00");
+  await reminder.click();
   await expect(page.getByLabel("Kommt um")).toHaveValue("17:00");
   await page.goto("/");
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);

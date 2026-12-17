@@ -1,0 +1,114 @@
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import { signIn, signUp } from "./support";
+
+/** Lets someone new join the household with a fresh invite code. */
+async function join(page: Page, browser: Browser, householdId: string, name: string) {
+  const code = await page.evaluate(async (id) => {
+    const response = await fetch(`/api/households/${id}/invites`, { method: "POST" });
+    return (await response.json()).code as string;
+  }, householdId);
+  const context = await browser.newContext({ locale: "de-DE" });
+  const guest = await context.newPage();
+  await signUp(guest, name);
+  const status = await guest.evaluate(
+    async (code) => (await fetch(`/api/invites/${code}/accept`, { method: "POST" })).status,
+    code,
+  );
+  expect(status).toBe(201);
+  await context.close();
+}
+
+async function addLocation(page: Page, householdId: string, name: string) {
+  const status = await page.evaluate(
+    async ({ id, name }) =>
+      (
+        await fetch(`/api/households/${id}/locations`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name, kind: "other" }),
+        })
+      ).status,
+    { id: householdId, name },
+  );
+  expect(status).toBeLessThan(300);
+}
+
+// Full-page shots, without the tab bar that stays fixed over the middle of them.
+const SHOT = "nav { display: none }";
+
+const PAGES = [
+  { row: "Mitglieder", path: "members", shows: "Jemanden einladen" },
+  { row: "Orte", path: "locations", shows: "Ort hinzufügen" },
+  { row: "Kassenbons per E-Mail", path: "receipt-mail", shows: "Neue Adresse" },
+  { row: "Tägliche Erinnerung", path: "reminder", shows: "Kommt um" },
+  { row: "Deine Haushalte", path: "households", shows: "Mit Einladungscode beitreten" },
+] as const;
+
+test("the household screen sums up each section and opens it on its own page", async ({
+  page,
+  browser,
+}) => {
+  const suffix = crypto.randomUUID().slice(0, 4);
+  const householdId = await signIn(page, `Anna ${suffix}`);
+  await join(page, browser, householdId, `Ben ${suffix}`);
+  await join(page, browser, householdId, `Cleo ${suffix}`);
+  await addLocation(page, householdId, "Keller");
+
+  const hub = `/h/${householdId}/settings`;
+  await page.goto(hub);
+  const row = (name: string) => page.getByRole("link", { name: new RegExp(`^${name}`) });
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(row("Mitglieder")).toContainText(`Anna ${suffix}, Ben ${suffix}, Cleo ${suffix}`);
+  await expect(row("Orte")).toContainText("Keller");
+  await expect(row("Kassenbons per E-Mail")).toContainText("Noch nicht eingerichtet");
+  await expect(row("Was Speis sich merkt")).toBeVisible();
+  await expect(row("Tägliche Erinnerung")).toContainText(
+    /^Tägliche ErinnerungTäglich um \d\d:\d\d/,
+  );
+  const householdName = (await title.textContent()) ?? "";
+  await expect(row("Deine Haushalte")).toContainText(householdName);
+  // Language switches in place, and there is nothing to install in this browser.
+  await expect(
+    page.getByRole("group", { name: "Sprache" }).getByRole("button", { name: "Deutsch" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /^Speis installieren/ })).toBeHidden();
+  // Before any food was eaten or thrown away, a plain row leads to the numbers.
+  await expect(page.getByRole("link", { name: "Eure Bilanz & Weggeworfen" })).toBeVisible();
+  await page.screenshot({ path: "test-results/settings-hub.png", fullPage: true, style: SHOT });
+
+  for (const { row: name, path, shows } of PAGES) {
+    await row(name).click();
+    await expect(page).toHaveURL(`${hub}/${path}`);
+    await expect(title).toHaveText(name);
+    await expect(page.getByText(shows, { exact: true }).first()).toBeVisible();
+    await page.screenshot({
+      path: `test-results/settings-${path}.png`,
+      fullPage: true,
+      style: SHOT,
+    });
+    await page.getByRole("button", { name: "Zurück zum Haushalt" }).click();
+    await expect(page).toHaveURL(hub);
+    await expect(title).toHaveText(householdName);
+  }
+
+  await row("Was Speis sich merkt").click();
+  await expect(page).toHaveURL(`/h/${householdId}/remembers`);
+  await page.getByRole("button", { name: "Zurück zum Haushalt" }).click();
+  await expect(page).toHaveURL(hub);
+
+  // A section opened from a link, with nothing to go back to, still leads to the hub.
+  await page.goto(`${hub}/locations`);
+  await page.getByRole("button", { name: "Zurück zum Haushalt" }).click();
+  await expect(page).toHaveURL(hub);
+
+  await page.goto(`${hub}/no-such-section`);
+  await expect(page).toHaveURL(hub);
+  await expect(title).toHaveText(householdName);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({
+    path: "test-results/settings-hub-desktop.png",
+    fullPage: true,
+    style: SHOT,
+  });
+});

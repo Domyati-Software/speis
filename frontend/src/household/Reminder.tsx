@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useData, useMe, useSetNotifyTrips, useUpdateMe } from "../data/queries";
 import { type PushState, usePush } from "../pwa/push";
 import { Icon } from "../ui/Icon";
-import { SectionTitle, SwitchRow } from "../ui/parts";
+import { SwitchRow } from "../ui/parts";
 import { useServerChange } from "./parts";
 
 const ROW = "m-0 border-divider border-t px-3.5 py-2.5 text-[13px] font-semibold text-ink-2";
@@ -82,7 +82,6 @@ export function Reminder({ householdId }: { householdId: string }) {
   };
   return (
     <section className="flex flex-col gap-1.5">
-      <SectionTitle>{t("flows.reminder.title")}</SectionTitle>
       <div className="overflow-hidden rounded-2xl bg-card">
         <label className="flex min-h-14 items-center gap-3 px-3.5">
           <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">

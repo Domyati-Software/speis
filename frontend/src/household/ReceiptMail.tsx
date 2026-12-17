@@ -9,7 +9,6 @@ import {
 } from "../data/queries";
 import type { ApiForwardingRequest } from "../data/speis";
 import { Icon } from "../ui/Icon";
-import { SectionTitle } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import { IconButton, SMALL_BUTTON, useCopy, useServerChange } from "./parts";
 
@@ -252,7 +251,6 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
 
   return (
     <section className="flex flex-col gap-1.5">
-      <SectionTitle>{t("household.receiptMail.title")}</SectionTitle>
       <div className="overflow-hidden rounded-2xl bg-card">
         <div className="flex flex-col gap-2.5 px-3.5 py-3">
           <span>

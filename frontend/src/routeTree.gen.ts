@@ -35,6 +35,7 @@ import { Route as HHouseholdIdFoodFoodIdRouteImport } from './routes/h/$househol
 import { Route as HHouseholdIdRecipeRecipeIdRouteImport } from './routes/h/$householdId/recipe.$recipeId'
 import { Route as HHouseholdIdRecipeNewRouteImport } from './routes/h/$householdId/recipe.new'
 import { Route as HHouseholdIdTabsInventoryHaveRouteImport } from './routes/h/$householdId/_tabs/inventory_.have'
+import { Route as HHouseholdIdTabsSettingsSectionRouteImport } from './routes/h/$householdId/_tabs/settings_.$section'
 import { Route as HHouseholdIdRecipeRecipeIdEditRouteImport } from './routes/h/$householdId/recipe.$recipeId_.edit'
 import { Route as HHouseholdIdTabsInventoryHaveCategoryRouteImport } from './routes/h/$householdId/_tabs/inventory_.have_.$category'
 
@@ -173,6 +174,12 @@ const HHouseholdIdTabsInventoryHaveRoute =
     path: '/inventory/have',
     getParentRoute: () => HHouseholdIdTabsRouteRoute,
   } as any)
+const HHouseholdIdTabsSettingsSectionRoute =
+  HHouseholdIdTabsSettingsSectionRouteImport.update({
+    id: '/settings_/$section',
+    path: '/settings/$section',
+    getParentRoute: () => HHouseholdIdTabsRouteRoute,
+  } as any)
 const HHouseholdIdRecipeRecipeIdEditRoute =
   HHouseholdIdRecipeRecipeIdEditRouteImport.update({
     id: '/recipe/$recipeId_/edit',
@@ -212,6 +219,7 @@ export interface FileRoutesByFullPath {
   '/h/$householdId/recipe/new': typeof HHouseholdIdRecipeNewRoute
   '/h/$householdId/': typeof HHouseholdIdTabsIndexRoute
   '/h/$householdId/inventory/have': typeof HHouseholdIdTabsInventoryHaveRoute
+  '/h/$householdId/settings/$section': typeof HHouseholdIdTabsSettingsSectionRoute
   '/h/$householdId/recipe/$recipeId/edit': typeof HHouseholdIdRecipeRecipeIdEditRoute
   '/h/$householdId/inventory/have/$category': typeof HHouseholdIdTabsInventoryHaveCategoryRoute
 }
@@ -240,6 +248,7 @@ export interface FileRoutesByTo {
   '/h/$householdId/recipe/$recipeId': typeof HHouseholdIdRecipeRecipeIdRoute
   '/h/$householdId/recipe/new': typeof HHouseholdIdRecipeNewRoute
   '/h/$householdId/inventory/have': typeof HHouseholdIdTabsInventoryHaveRoute
+  '/h/$householdId/settings/$section': typeof HHouseholdIdTabsSettingsSectionRoute
   '/h/$householdId/recipe/$recipeId/edit': typeof HHouseholdIdRecipeRecipeIdEditRoute
   '/h/$householdId/inventory/have/$category': typeof HHouseholdIdTabsInventoryHaveCategoryRoute
 }
@@ -271,6 +280,7 @@ export interface FileRoutesById {
   '/h/$householdId/recipe/new': typeof HHouseholdIdRecipeNewRoute
   '/h/$householdId/_tabs/': typeof HHouseholdIdTabsIndexRoute
   '/h/$householdId/_tabs/inventory_/have': typeof HHouseholdIdTabsInventoryHaveRoute
+  '/h/$householdId/_tabs/settings_/$section': typeof HHouseholdIdTabsSettingsSectionRoute
   '/h/$householdId/recipe/$recipeId_/edit': typeof HHouseholdIdRecipeRecipeIdEditRoute
   '/h/$householdId/_tabs/inventory_/have_/$category': typeof HHouseholdIdTabsInventoryHaveCategoryRoute
 }
@@ -302,6 +312,7 @@ export interface FileRouteTypes {
     | '/h/$householdId/recipe/new'
     | '/h/$householdId/'
     | '/h/$householdId/inventory/have'
+    | '/h/$householdId/settings/$section'
     | '/h/$householdId/recipe/$recipeId/edit'
     | '/h/$householdId/inventory/have/$category'
   fileRoutesByTo: FileRoutesByTo
@@ -330,6 +341,7 @@ export interface FileRouteTypes {
     | '/h/$householdId/recipe/$recipeId'
     | '/h/$householdId/recipe/new'
     | '/h/$householdId/inventory/have'
+    | '/h/$householdId/settings/$section'
     | '/h/$householdId/recipe/$recipeId/edit'
     | '/h/$householdId/inventory/have/$category'
   id:
@@ -360,6 +372,7 @@ export interface FileRouteTypes {
     | '/h/$householdId/recipe/new'
     | '/h/$householdId/_tabs/'
     | '/h/$householdId/_tabs/inventory_/have'
+    | '/h/$householdId/_tabs/settings_/$section'
     | '/h/$householdId/recipe/$recipeId_/edit'
     | '/h/$householdId/_tabs/inventory_/have_/$category'
   fileRoutesById: FileRoutesById
@@ -563,6 +576,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HHouseholdIdTabsInventoryHaveRouteImport
       parentRoute: typeof HHouseholdIdTabsRouteRoute
     }
+    '/h/$householdId/_tabs/settings_/$section': {
+      id: '/h/$householdId/_tabs/settings_/$section'
+      path: '/settings/$section'
+      fullPath: '/h/$householdId/settings/$section'
+      preLoaderRoute: typeof HHouseholdIdTabsSettingsSectionRouteImport
+      parentRoute: typeof HHouseholdIdTabsRouteRoute
+    }
     '/h/$householdId/recipe/$recipeId_/edit': {
       id: '/h/$householdId/recipe/$recipeId_/edit'
       path: '/recipe/$recipeId/edit'
@@ -589,6 +609,7 @@ interface HHouseholdIdTabsRouteRouteChildren {
   HHouseholdIdTabsWasteRoute: typeof HHouseholdIdTabsWasteRoute
   HHouseholdIdTabsIndexRoute: typeof HHouseholdIdTabsIndexRoute
   HHouseholdIdTabsInventoryHaveRoute: typeof HHouseholdIdTabsInventoryHaveRoute
+  HHouseholdIdTabsSettingsSectionRoute: typeof HHouseholdIdTabsSettingsSectionRoute
   HHouseholdIdTabsInventoryHaveCategoryRoute: typeof HHouseholdIdTabsInventoryHaveCategoryRoute
 }
 
@@ -601,6 +622,7 @@ const HHouseholdIdTabsRouteRouteChildren: HHouseholdIdTabsRouteRouteChildren = {
   HHouseholdIdTabsWasteRoute: HHouseholdIdTabsWasteRoute,
   HHouseholdIdTabsIndexRoute: HHouseholdIdTabsIndexRoute,
   HHouseholdIdTabsInventoryHaveRoute: HHouseholdIdTabsInventoryHaveRoute,
+  HHouseholdIdTabsSettingsSectionRoute: HHouseholdIdTabsSettingsSectionRoute,
   HHouseholdIdTabsInventoryHaveCategoryRoute:
     HHouseholdIdTabsInventoryHaveCategoryRoute,
 }
