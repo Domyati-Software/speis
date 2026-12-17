@@ -245,8 +245,6 @@ const PHOTOS: Photo[] = [
       ["GEROLST. MEDIUM", 2],
       ["NATURELLE", 2],
     ],
-    wrong:
-      "All 18 rows read right, but the `2 Stk x` line under NATURELLE also reads as an item, 2 STK_X.",
   },
 ];
 

@@ -32,6 +32,24 @@ def test_a_rewe_photo_ignores_prices_that_ocr_garbled() -> None:
     ]
 
 
+def test_a_rewe_photo_reads_a_count_line_whose_gap_ocr_took_for_an_underscore() -> None:
+    text = """
+    REWE Markt GmbH
+    EUR
+    KIRSCHSAFT  3,00 A *
+    2 Stk_x  1,50
+    APFELMUS
+    PFAND 0,25 EURO
+    2 Stk_x  0,25  -0,50 B *
+    SUMME  EUR  3,50
+    """
+
+    assert parse_rewe_photo(text).lines == [
+        ReceiptLine("KIRSCHSAFT", "KIRSCHSAFT", 2),
+        ReceiptLine("APFELMUS", "APFELMUS", 1),
+    ]
+
+
 def test_a_rewe_photo_reads_an_eur_header_that_ocr_joined_to_the_store_line_above() -> None:
     text = """
     REWE
