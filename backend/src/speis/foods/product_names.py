@@ -805,6 +805,7 @@ _PLANT_SHAPES = {
             """,
         ),
         ("veggie_burger", "burger patties frikadellen frikadelle frika laibchen cevapcici bifteki"),
+        ("veggie_slices", "hauchgenuss"),
     )
     for word in words(shapes)
 }
@@ -815,6 +816,7 @@ _PLANT_VERSIONS = {
         ("veggie_slices", "lyoner ham cured_ham deli_meat chicken_slices turkey_slices mortadella"),
         ("veggie_mince", "minced_meat"),
         ("veggie_pieces", "chicken_breast"),
+        ("veggie_schnitzel", "chicken_nuggets"),
         ("veggie_spread", "lard liver_sausage"),
     )
     for meat in meats.split()
@@ -1478,12 +1480,12 @@ def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
         head = _receipt_hints(name.split(",", 1)[0], store)
         if head is not None and (head.preferred or head.suggested_category):
             match = head
-    if (
-        match.preferred is None
-        and match.suggested_category is None
-        and (shelf := _broad_shelf(clean_words(name))) is not None
-    ):
-        match = _shelf(name, match, shelf)
+    if match.preferred is None and match.suggested_category is None:
+        tokens = clean_words(name)
+        if shelf := _broad_shelf(tokens):
+            match = _shelf(name, match, shelf)
+        elif "nuggets" in tokens or "nugget" in tokens:
+            match = ProductMatch(None, match.excluded | _ids("chicken_nuggets"))
     return _specific(_for_babies(name, match), name)
 
 
