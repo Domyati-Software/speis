@@ -3,12 +3,12 @@ import {
   type DateKind,
   type FoodChoice,
   type IsoDate,
-  type LearnedShelfLife,
   type Level,
   type LinkKey,
   type Location,
   namedExactly,
   type RememberedLink,
+  type ShelfLife,
   type ShoppingItem,
   type StockItem,
   toIsoDate,
@@ -164,13 +164,22 @@ export function forgetLinkCommand(link: LinkKey): Command {
   return { type: "forget_link", ...stamp(), source: link.source, key: link.key };
 }
 
-/** Speis forgets the dates it learned for a food in one place, and estimates as it did at first. */
-export function forgetShelfLifeCommand(shelfLife: LearnedShelfLife): Command {
+/**
+ * Speis forgets the dates it learned for a food in one place, and estimates as it did at first. A
+ * fixed shelf life stays.
+ */
+export function forgetShelfLifeCommand({ food, location }: ShelfLife): Command {
+  return { type: "forget_shelf_life", ...stamp(), food_id: food.id, location_id: location.id };
+}
+
+/** The food keeps `days` in this place, over any estimate; `null` lets Speis estimate again. */
+export function setShelfLifeCommand({ food, location }: ShelfLife, days: number | null): Command {
   return {
-    type: "forget_shelf_life",
+    type: "set_shelf_life",
     ...stamp(),
-    food_id: shelfLife.food.id,
-    location_id: shelfLife.location.id,
+    food_id: food.id,
+    location_id: location.id,
+    days,
   };
 }
 

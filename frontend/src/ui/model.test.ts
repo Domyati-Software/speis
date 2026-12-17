@@ -8,22 +8,24 @@ import {
   addMonths,
   agoLabel,
   daysBetween,
+  estimateReason,
   expiredItems,
   expiryBadge,
   groupByUrgency,
+  householdShelfLives,
   isOnShoppingList,
   isStartingStock,
   type Language,
   learnedShelfLife,
-  learnedShelfLives,
-  lotLearnedFrom,
   lotName,
+  lotPrediction,
   monthGrid,
   parseInviteCode,
   relativeDay,
   type ShoppingItem,
   type StockItem,
   searchFoods,
+  shelfLifeLabel,
   shortLabel,
   splitQuantity,
   suggestFoods,
@@ -91,30 +93,63 @@ describe("learnedShelfLife", () => {
   });
 });
 
-describe("learnedShelfLives", () => {
-  it("lists each food and place whose estimate the household's dates set", () => {
+describe("householdShelfLives", () => {
+  it("lists each food and place whose shelf life the household fixed or its dates set", () => {
     const fridge = { id: "fridge", name: "Kühlschrank", kind: "fridge" as const };
     const pantry = { id: "pantry", name: "Vorrat", kind: "pantry" as const };
+    const freezer = { id: "freezer", name: "Gefrierschrank", kind: "freezer" as const };
+    const learned = { days: 9, source: "learned", learnedFrom: 3 } as const;
+    const fixed = { days: 10, source: "fixed", learnedFrom: 0 } as const;
     const food = {
-      predictions: { fridge: { days: 9, learnedFrom: 3 }, pantry: { days: 30, learnedFrom: 0 } },
+      predictions: {
+        fridge: learned,
+        pantry: { days: 30, source: "built_in", learnedFrom: 0 } as const,
+        freezer: fixed,
+      },
     };
 
-    expect(learnedShelfLives([food], [fridge, pantry])).toEqual([
-      { food, location: fridge, days: 9, learnedFrom: 3 },
+    expect(householdShelfLives([food], [fridge, pantry, freezer])).toEqual([
+      { food, location: fridge, prediction: learned },
+      { food, location: freezer, prediction: fixed },
     ]);
   });
 });
 
-describe("lotLearnedFrom", () => {
-  const learned = { predictions: { fridge: { days: 12, learnedFrom: 3 } }, estimated: true };
+describe("shelf life labels", () => {
+  const fixed = { source: "fixed", learnedFrom: 4 } as const;
+  const learned = { source: "learned", learnedFrom: 3 } as const;
+  const builtIn = { source: "built_in", learnedFrom: 0 } as const;
 
-  it("credits the household's dates for an estimate that is still the food's prediction", () => {
-    expect(lotLearnedFrom({ ...item("2026-12-16"), ...learned })).toBe(3);
+  it("shows days the household fixed exactly and as its own, never as an estimate", () => {
+    expect(`${shelfLifeLabel(10, "fixed", tDe)} · ${estimateReason(fixed, "Milch", tDe)}`).toBe(
+      "10 Tage · von dir festgelegt",
+    );
+    expect(`${shelfLifeLabel(30, "fixed", tEn)} · ${estimateReason(fixed, "Dairy", tEn)}`).toBe(
+      "30 days · set by you",
+    );
   });
 
-  it("credits nothing for a typed date or an estimate made from an older prediction", () => {
-    expect(lotLearnedFrom({ ...item("2026-12-16"), ...learned, estimated: false })).toBe(0);
-    expect(lotLearnedFrom({ ...item("2026-12-11"), ...learned })).toBe(0);
+  it("marks a learned or built-in shelf life as an estimate and says where it comes from", () => {
+    expect(`${shelfLifeLabel(9, "learned", tDe)} · ${estimateReason(learned, "Milch", tDe)}`).toBe(
+      "~ 9 Tage · gelernt aus deinen letzten 3 Einträgen",
+    );
+    expect(
+      `${shelfLifeLabel(30, "built_in", tEn)} · ${estimateReason(builtIn, "dairy", tEn)}`,
+    ).toBe("~ 4 weeks · usual for dairy");
+  });
+});
+
+describe("lotPrediction", () => {
+  const prediction = { days: 12, source: "learned", learnedFrom: 3 } as const;
+  const learned = { predictions: { fridge: prediction }, estimated: true };
+
+  it("finds the prediction behind an estimate that is still the food's prediction", () => {
+    expect(lotPrediction({ ...item("2026-12-16"), ...learned })).toBe(prediction);
+  });
+
+  it("finds none for a typed date or an estimate made from an older prediction", () => {
+    expect(lotPrediction({ ...item("2026-12-16"), ...learned, estimated: false })).toBeNull();
+    expect(lotPrediction({ ...item("2026-12-11"), ...learned })).toBeNull();
   });
 });
 

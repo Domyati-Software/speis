@@ -9,6 +9,7 @@ import {
   forgetLinkCommand,
   forgetShelfLifeCommand,
   relinkCommand,
+  setShelfLifeCommand,
 } from "../data/commands";
 import { codeTail, localDate } from "../data/map";
 import { useCategoryName, useHousehold } from "../data/queries";
@@ -16,13 +17,22 @@ import type { Command } from "../data/speis";
 import { FixSearchSheet, GuessMark, useLinkWords } from "../ui/FixSheet";
 import { Icon } from "../ui/Icon";
 import {
-  durationLabel,
   type FoodChoice,
-  type LearnedShelfLife,
+  MAX_FIXED_DAYS,
   type RememberedLink,
   relativeDay,
+  type ShelfLife,
+  shelfLifeLabel,
 } from "../ui/model";
-import { Tile, useEstimateReason, useLanguage, useName, useToday } from "../ui/parts";
+import {
+  PrimaryButton,
+  Tile,
+  useEstimateReason,
+  useLanguage,
+  useName,
+  useToday,
+} from "../ui/parts";
+import { Stepper } from "../ui/Stepper";
 import { useUndoable } from "../ui/toast";
 
 /** "REWE" for a line, "…1621" for a code. */
@@ -90,7 +100,7 @@ export function LinkRow({ link, onOpen }: { link: RememberedLink; onOpen: () => 
 }
 
 /** "Milch · Kühlschrank". */
-function useShelfLifeName(): (shelfLife: LearnedShelfLife) => string {
+function useShelfLifeName(): (shelfLife: ShelfLife) => string {
   const name = useName();
   return (shelfLife) => `${name(shelfLife.food.names)} · ${shelfLife.location.name}`;
 }
@@ -102,14 +112,14 @@ export function ShelfLifeRow({
   onOpen,
 }: {
   householdId: string;
-  shelfLife: LearnedShelfLife;
+  shelfLife: ShelfLife;
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
   const label = useShelfLifeName();
   const reason = useEstimateReason();
   const categoryName = useCategoryName(householdId);
-  const { food } = shelfLife;
+  const { food, prediction } = shelfLife;
   return (
     <li className="border-divider border-t first:border-t-0">
       <button
@@ -121,9 +131,11 @@ export function ShelfLifeRow({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-base font-extrabold">{label(shelfLife)}</span>
           <span className="block text-[13px] font-semibold text-ink-2">
-            <b className="font-extrabold text-ink-3">~ {durationLabel(shelfLife.days, t)}</b>
+            <b className="font-extrabold text-ink-3">
+              {shelfLifeLabel(prediction.days, prediction.source, t)}
+            </b>
             {" · "}
-            {reason(shelfLife.learnedFrom, categoryName(food.category))}
+            {reason(prediction, categoryName(food.category))}
           </span>
         </span>
         <Icon name="chevronRight" className="shrink-0 text-ink-2" />
@@ -308,21 +320,41 @@ export function LinkSheet({
   );
 }
 
-/** A tap on a learned shelf life: what Speis learned, the food's page, and a way to forget it. */
+/**
+ * A tap on how long a food keeps in one place: the days and why, a number of days to fix over any
+ * estimate, and the ways back to Speis's estimate. Each change offers undo.
+ */
 export function ShelfLifeSheet({
   householdId,
   shelfLife,
   onClose,
+  toFood = true,
 }: {
   householdId: string;
-  shelfLife: LearnedShelfLife;
+  shelfLife: ShelfLife;
   onClose: () => void;
+  /** Offers the food's page, for a sheet opened from somewhere else. */
+  toFood?: boolean;
 }) {
   const { t } = useTranslation();
   const name = useName();
   const label = useShelfLifeName();
+  const reason = useEstimateReason();
+  const categoryName = useCategoryName(householdId);
   const undoable = useUndoable(householdId);
-  const { food, location } = shelfLife;
+  const { food, location, prediction } = shelfLife;
+  const fixed = prediction.source === "fixed";
+  const [days, setDays] = useState(prediction.days);
+  const change = (command: Command, message: string) => {
+    onClose();
+    undoable(command, message);
+  };
+  const story =
+    prediction.source === "fixed"
+      ? t("shelfLife.fixedStory")
+      : prediction.source === "learned"
+        ? t("remembers.learnedStory", { count: prediction.learnedFrom })
+        : t("shelfLife.builtInStory", { category: categoryName(food.category) });
   return (
     <Sheet label={label(shelfLife)} onClose={onClose}>
       <div className="flex flex-col gap-3 overflow-y-auto">
@@ -341,36 +373,94 @@ export function ShelfLifeSheet({
               {t("remembers.keeps")}
             </span>
             <span className="block text-xl font-extrabold">
-              ~ {durationLabel(shelfLife.days, t)}
+              {shelfLifeLabel(prediction.days, prediction.source, t)}
+            </span>
+            <span className="block text-[13px] font-semibold text-ink-2">
+              {reason(prediction, categoryName(food.category))}
             </span>
           </span>
         </div>
         <p className="mx-1 my-0 text-sm font-semibold text-ink-2">
-          {t("remembers.learnedStory", { count: shelfLife.learnedFrom })}
+          {story}
+          {fixed &&
+            prediction.learnedFrom > 0 &&
+            ` ${t("shelfLife.learnedUnder", { count: prediction.learnedFrom })}`}
         </p>
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
+          <span className="text-base font-extrabold">{t("shelfLife.fixTo")}</span>
+          <span className="flex items-center gap-2">
+            <Stepper
+              value={days}
+              onChange={setDays}
+              max={MAX_FIXED_DAYS}
+              fewer={t("shelfLife.fewer")}
+              more={t("shelfLife.more")}
+            />
+            <span className="text-base font-extrabold">
+              {t("shelfLife.daysUnit", { count: days })}
+            </span>
+          </span>
+        </div>
+        <PrimaryButton
+          disabled={fixed && days === prediction.days}
+          onClick={() =>
+            change(
+              setShelfLifeCommand(shelfLife, days),
+              t("shelfLife.fixed", {
+                name: label(shelfLife),
+                duration: t("badge.days", { count: days }),
+              }),
+            )
+          }
+        >
+          {t("shelfLife.set")}
+        </PrimaryButton>
         <div className="flex flex-col gap-1.5">
-          <Link
-            to="/h/$householdId/food/$foodId"
-            params={{ householdId, foodId: food.id }}
-            className="pressable flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 py-2 text-base font-extrabold text-brand-ink no-underline"
-          >
-            <Icon name="chevronRight" />
-            <span className="min-w-0 flex-1">{t("remembers.toFood")}</span>
-          </Link>
-          <SheetButton
-            icon="bin"
-            tone="text-danger-ink"
-            hint={t("remembers.forgetShelfLifeHint")}
-            onClick={() => {
-              onClose();
-              undoable(
-                forgetShelfLifeCommand(shelfLife),
-                t("remembers.forgotten", { name: label(shelfLife) }),
-              );
-            }}
-          >
-            {t("remembers.forget")}
-          </SheetButton>
+          {fixed && (
+            <SheetButton
+              icon="undo"
+              hint={t("shelfLife.estimateAgainHint")}
+              onClick={() =>
+                change(
+                  setShelfLifeCommand(shelfLife, null),
+                  t("shelfLife.unfixed", { name: label(shelfLife) }),
+                )
+              }
+            >
+              {t("shelfLife.estimateAgain")}
+            </SheetButton>
+          )}
+          {toFood && (
+            <Link
+              to="/h/$householdId/food/$foodId"
+              params={{ householdId, foodId: food.id }}
+              className="pressable flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 py-2 text-base font-extrabold text-brand-ink no-underline"
+            >
+              <Icon name="chevronRight" />
+              <span className="min-w-0 flex-1">{t("remembers.toFood")}</span>
+            </Link>
+          )}
+          {prediction.learnedFrom > 0 && (
+            <SheetButton
+              icon="bin"
+              tone="text-danger-ink"
+              hint={
+                fixed
+                  ? t("shelfLife.forgetKeepsFixed", {
+                      duration: t("badge.days", { count: prediction.days }),
+                    })
+                  : t("remembers.forgetShelfLifeHint")
+              }
+              onClick={() =>
+                change(
+                  forgetShelfLifeCommand(shelfLife),
+                  t("remembers.forgotten", { name: label(shelfLife) }),
+                )
+              }
+            >
+              {t("remembers.forget")}
+            </SheetButton>
+          )}
         </div>
         <button
           type="button"

@@ -110,8 +110,16 @@ export type FoodChoice = {
   packSize: number | null;
 };
 
-/** An expected shelf life, and how many of the household's typed dates set it: 0 for a built-in one. */
-export type Prediction = { days: number; learnedFrom: number };
+/**
+ * An expected shelf life and where it comes from: a value the household fixed, the median of its
+ * typed dates, or the catalog. `learnedFrom` counts the typed dates Speis keeps, also under a fixed
+ * value.
+ */
+export type Prediction = {
+  days: number;
+  source: "fixed" | "learned" | "built_in";
+  learnedFrom: number;
+};
 
 export type Predictions = Readonly<Record<string, Prediction>>;
 
@@ -173,25 +181,21 @@ export type RememberedLink = LinkKey & {
   picked: boolean;
 };
 
-/** A shelf life Speis learned from the household's typed dates, for one food in one place. */
-export type LearnedShelfLife<F = FoodChoice> = {
-  food: F;
-  location: Location;
-  days: number;
-  learnedFrom: number;
-};
+/** How long one food keeps in one place, and why. */
+export type ShelfLife<F = FoodChoice> = { food: F; location: Location; prediction: Prediction };
 
-/** Every food and place whose estimate the household's own dates set, in the order given. */
-export function learnedShelfLives<F extends Pick<FoodChoice, "predictions">>(
+/**
+ * Every food and place whose shelf life the household set, by fixing it or by its typed dates, in
+ * the order given.
+ */
+export function householdShelfLives<F extends Pick<FoodChoice, "predictions">>(
   foods: readonly F[],
   locations: readonly Location[],
-): LearnedShelfLife<F>[] {
+): ShelfLife<F>[] {
   return foods.flatMap((food) =>
     locations.flatMap((location) => {
       const prediction = food.predictions[location.id];
-      return prediction && prediction.learnedFrom > 0
-        ? [{ food, location, days: prediction.days, learnedFrom: prediction.learnedFrom }]
-        : [];
+      return prediction && prediction.source !== "built_in" ? [{ food, location, prediction }] : [];
     }),
   );
 }
@@ -440,6 +444,28 @@ export function durationLabel(days: number, t: TFunction): string {
   return t("badge.months", { count: Math.round(days / 30) });
 }
 
+/** The most days a household can fix a shelf life to, as the server allows. */
+export const MAX_FIXED_DAYS = 3650;
+
+/**
+ * "10 Tage" for days the household fixed, exact because it chose them; "~ 1 Woche" for an
+ * estimate.
+ */
+export function shelfLifeLabel(days: number, source: Prediction["source"], t: TFunction): string {
+  return source === "fixed" ? t("badge.days", { count: days }) : `~ ${durationLabel(days, t)}`;
+}
+
+/** Why a shelf life is what it is: the household fixed it, its own dates, or the category's usual one. */
+export function estimateReason(
+  { source, learnedFrom }: Pick<Prediction, "source" | "learnedFrom">,
+  category: string,
+  t: TFunction,
+): string {
+  if (source === "fixed") return t("expiry.fixed");
+  if (source === "learned") return t("expiry.learnedFrom", { count: learnedFrom });
+  return t("expiry.usualFor", { category });
+}
+
 export type DatedItem = Pick<StockItem, "expiresOn" | "dateKind"> & { estimated?: boolean };
 
 export function expiryBadge(
@@ -545,7 +571,7 @@ export function predictionAt(food: FoodChoice, location: Location): Prediction |
   const prediction = food.predictions[location.id];
   if (prediction) return prediction;
   const days = food.kindDays[location.kind];
-  return days === undefined || days === null ? null : { days, learnedFrom: 0 };
+  return days === undefined || days === null ? null : { days, source: "built_in", learnedFrom: 0 };
 }
 
 export function predictedShelfLife(food: FoodChoice, location: Location): number | null {
@@ -553,15 +579,15 @@ export function predictedShelfLife(food: FoodChoice, location: Location): number
 }
 
 /**
- * The household dates behind a lot's estimate: 0 for a typed date, a built-in estimate, or an
+ * The prediction behind a lot's estimate, or null for a typed date, a lot without a date, or an
  * estimate made before the food's prediction for the lot's place last changed.
  */
-export function lotLearnedFrom(
+export function lotPrediction(
   lot: Pick<StockItem, "estimated" | "expiresOn" | "addedOn" | "location" | "predictions">,
-): number {
+): Prediction | null {
   const prediction = lot.predictions[lot.location.id];
-  if (!lot.estimated || !lot.expiresOn || !prediction) return 0;
-  return daysBetween(lot.addedOn, lot.expiresOn) === prediction.days ? prediction.learnedFrom : 0;
+  if (!lot.estimated || !lot.expiresOn || !prediction) return null;
+  return daysBetween(lot.addedOn, lot.expiresOn) === prediction.days ? prediction : null;
 }
 
 /**

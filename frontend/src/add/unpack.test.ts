@@ -34,7 +34,10 @@ function food(
     locationKind: "fridge",
     defaultLocationId: null,
     predictions: Object.fromEntries(
-      Object.entries(days).map(([id, d]) => [id, { days: d, learnedFrom: 0 }]),
+      Object.entries(days).map(([id, d]) => [
+        id,
+        { days: d, source: "built_in" as const, learnedFrom: 0 },
+      ]),
     ),
     kindDays: {},
     openedDays: null,

@@ -365,9 +365,7 @@ export function ReceiptList({
           name={lotName(edited.line.draft.food, normalizeVariant(edited.line.draft.variant))}
           current={edited.line.draft}
           estimated={!edited.line.draft.expiryTouched}
-          learnedFrom={
-            predictionAt(edited.line.draft.food, edited.line.draft.location)?.learnedFrom ?? 0
-          }
+          prediction={predictionAt(edited.line.draft.food, edited.line.draft.location)}
           onSave={(choice) => {
             onChange({ type: "set_expiry", index: edited.index, ...choice });
             setDating(false);

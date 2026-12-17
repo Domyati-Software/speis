@@ -7,16 +7,23 @@ import {
   addMonths,
   type DateKind,
   daysBetween,
-  durationLabel,
   formatDate,
   type IsoDate,
   monthGrid,
+  type Prediction,
+  shelfLifeLabel,
 } from "./model";
 import { Choice, PrimaryButton, Segmented, useLanguage, useToday } from "./parts";
 import { Stepper } from "./Stepper";
 
 type Step = "plus2" | "week" | "month";
 const NO_TAPS: Record<Step, number> = { plus2: 0, week: 0, month: 0 };
+
+const ESTIMATE_LINE = {
+  fixed: "flows.setDate.estimateFixed",
+  learned: "flows.setDate.estimateLearned",
+  built_in: "flows.setDate.estimate",
+} as const;
 
 export type DateChoice = { expiresOn: IsoDate; dateKind: DateKind; units?: number };
 
@@ -29,7 +36,7 @@ export function SetDateSheet({
   name,
   current,
   estimated,
-  learnedFrom = 0,
+  prediction = null,
   units: total = 1,
   onSave,
   onClose,
@@ -37,8 +44,8 @@ export function SetDateSheet({
   name: string;
   current: { expiresOn: IsoDate | null; dateKind: DateKind };
   estimated: boolean;
-  /** The household's typed dates behind the estimate, 0 for a built-in one. */
-  learnedFrom?: number;
+  /** The shelf life behind the estimate, when known. */
+  prediction?: Prediction | null;
   units?: number;
   onSave: (choice: DateChoice) => void;
   onClose: () => void;
@@ -79,13 +86,14 @@ export function SetDateSheet({
     { key: "week", label: t("flows.setDate.week") },
     { key: "month", label: t("flows.setDate.month") },
   ];
+  const source = prediction?.source ?? "built_in";
   const estimate =
     estimated && current.expiresOn
-      ? t(learnedFrom > 0 ? "flows.setDate.estimateLearned" : "flows.setDate.estimate", {
+      ? t(ESTIMATE_LINE[source], {
           name,
-          when: `~ ${durationLabel(Math.max(0, daysBetween(today, current.expiresOn)), t)}`,
+          when: shelfLifeLabel(Math.max(0, daysBetween(today, current.expiresOn)), source, t),
           date: formatDate(current.expiresOn, language, "short"),
-          reason: t("expiry.learnedFrom", { count: learnedFrom }),
+          reason: t("expiry.learnedFrom", { count: prediction?.learnedFrom ?? 0 }),
         })
       : current.expiresOn
         ? t("flows.setDate.now", { name, date: formatDate(current.expiresOn, language, "short") })

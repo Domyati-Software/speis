@@ -34,7 +34,7 @@ function context(snapshots = new Map(), facts: Partial<FoodFacts> = {}): Optimis
   const milk = {
     minQuantity: 1,
     packSize: null,
-    predictions: { [FRIDGE]: { days: 7, learnedFrom: 0 } },
+    predictions: { [FRIDGE]: { days: 7, source: "built_in" as const, learnedFrom: 0 } },
     ...facts,
   };
   return { actor: ANNA, foods: new Map([["milk", milk]]), snapshots };

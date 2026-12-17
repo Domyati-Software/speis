@@ -5,6 +5,7 @@ import { Icon, type IconName, StrokeSvg } from "./Icon";
 import {
   type DatedItem,
   type ExpiryBadge,
+  estimateReason,
   expiryBadge,
   type IsoDate,
   type Language,
@@ -14,6 +15,7 @@ import {
   type Named,
   type Names,
   namedByVariant,
+  type Prediction,
   type TileHue,
   todayIso,
 } from "./model";
@@ -166,13 +168,13 @@ export function useBadge(): (item: DatedItem) => ExpiryBadge {
   return (item) => expiryBadge(item, today, t, language);
 }
 
-/** Why an estimate is what it is: the household's own dates, or the category's usual shelf life. */
-export function useEstimateReason(): (learnedFrom: number, category: string) => string {
+/** `estimateReason` in the app's language. */
+export function useEstimateReason(): (
+  prediction: Pick<Prediction, "source" | "learnedFrom">,
+  category: string,
+) => string {
   const { t } = useTranslation();
-  return (learnedFrom, category) =>
-    learnedFrom > 0
-      ? t("expiry.learnedFrom", { count: learnedFrom })
-      : t("expiry.usualFor", { category });
+  return (prediction, category) => estimateReason(prediction, category, t);
 }
 
 export function useToday(): IsoDate {

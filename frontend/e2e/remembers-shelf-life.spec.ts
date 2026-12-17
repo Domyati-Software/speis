@@ -70,3 +70,62 @@ test("a learned shelf life is listed with what Speis remembers, and forgetting i
     page.getByText("Geschätzt · üblich für Milchprodukte & Eier · mind. haltbar"),
   ).toBeVisible();
 });
+
+test("a fixed shelf life is listed as set by you, and forgetting what Speis learned keeps it", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  const [milk, location] = await Promise.all([
+    foodId(page, householdId, "Milch"),
+    fridge(page, householdId),
+  ]);
+  await sendCommands(page, householdId, [
+    {
+      type: "add",
+      food_id: milk,
+      location_id: location,
+      expires_on: day(8),
+      date_kind: "best_before",
+      units: 1,
+      estimated: false,
+    },
+  ]);
+
+  await page.goto(`/h/${householdId}/food/${milk}`);
+  await page.getByText(/^Kühlschrank: hält sich/).click();
+  const fix = page.getByRole("dialog", { name: "Milch · Kühlschrank" });
+  await fix.getByRole("button", { name: "Ein Tag mehr" }).click();
+  await fix.getByRole("button", { name: "Ein Tag mehr" }).click();
+  await fix.getByRole("button", { name: "Festlegen" }).click();
+  await expect(page.getByText("Milch · Kühlschrank: 10 Tage festgelegt")).toBeVisible();
+
+  // In the app, not by reloading: a reload can restore the catalog cached before the save.
+  await page.getByRole("button", { name: "Zurück" }).click();
+  await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
+  await page.getByRole("link", { name: /^Was Speis sich merkt/ }).click();
+  await page.getByRole("button", { name: /^Haltbarkeiten/ }).click();
+  const row = page
+    .getByRole("region", { name: "Haltbarkeiten" })
+    .getByRole("button", { name: /^Milch · Kühlschrank/ });
+  await expect(row).toContainText("10 Tage · von dir festgelegt");
+
+  await row.click();
+  const sheet = page.getByRole("dialog", { name: "Milch · Kühlschrank" });
+  await expect(sheet).toContainText("Aus deinem letzten Eintrag lernt Speis trotzdem weiter.");
+  const forget = sheet.getByRole("button", { name: /^Vergessen/ });
+  await expect(forget).toContainText("Nur das Gelernte. Deine 10 Tage bleiben festgelegt.");
+  if (SHOTS) {
+    await expect(page.getByText("Milch · Kühlschrank: 10 Tage festgelegt")).toBeHidden({
+      timeout: 10_000,
+    });
+    await page.screenshot({ path: `${SHOTS}/remembers-fixed-sheet.png` });
+  }
+  await forget.click();
+  await expect(page.getByText("Milch · Kühlschrank vergessen")).toBeVisible();
+  await expect(row).toContainText("10 Tage · von dir festgelegt");
+
+  await row.click();
+  await expect(sheet.getByRole("button", { name: /^Vergessen/ })).toHaveCount(0);
+  await sheet.getByRole("button", { name: /^Wieder schätzen lassen/ }).click();
+  await expect(row).toBeHidden();
+});

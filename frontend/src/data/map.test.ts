@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type FoodChoice, learnedShelfLives, predictionAt } from "../ui/model";
+import { type FoodChoice, householdShelfLives, type Location, predictionAt } from "../ui/model";
 import type { Lot } from "./apply";
 import {
   piecesIn,
@@ -18,7 +18,15 @@ import {
   withPendingLinks,
 } from "./map";
 import { prepareBatch } from "./optimistic";
-import type { Alias, ApiCatalog, ApiEvent, ApiFood, ApiHousehold, ReceiptLink } from "./speis";
+import type {
+  Alias,
+  ApiCatalog,
+  ApiEvent,
+  ApiFood,
+  ApiHousehold,
+  Command,
+  ReceiptLink,
+} from "./speis";
 
 const ANNA = "00000000-0000-4000-8000-00000000000a";
 const BEN = "00000000-0000-4000-8000-00000000000b";
@@ -43,8 +51,8 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
     min_quantity: 1,
     default_location_id: null,
     predictions: {
-      [FRIDGE]: { days: 7, learned_from: 2 },
-      [FREEZER]: { days: 90, learned_from: 0 },
+      [FRIDGE]: { days: 7, source: "learned", learned_from: 2 },
+      [FREEZER]: { days: 90, source: "built_in", learned_from: 0 },
     },
     variants: [],
     needs_variant: false,
@@ -166,13 +174,62 @@ describe("toFoods", () => {
     const fridge = household.locations[0];
     const butter = (list: FoodChoice[]) => list.find((f) => f.id === "butter") as FoodChoice;
 
-    expect(learnedShelfLives(before, household.locations).map((s) => s.food.id)).toContain(
+    expect(householdShelfLives(before, household.locations).map((s) => s.food.id)).toContain(
       "butter",
     );
-    expect(learnedShelfLives(after, household.locations).map((s) => s.food.id)).not.toContain(
+    expect(householdShelfLives(after, household.locations).map((s) => s.food.id)).not.toContain(
       "butter",
     );
-    expect(fridge && predictionAt(butter(after), fridge)).toEqual({ days: 7, learnedFrom: 0 });
+    expect(fridge && predictionAt(butter(after), fridge)).toEqual({
+      days: 7,
+      source: "built_in",
+      learnedFrom: 0,
+    });
+  });
+
+  it("uses a shelf life the outbox fixes, and the estimate under it once unfixed", () => {
+    const at = "2026-12-04T18:00:00+01:00";
+    const fridge = household.locations[0] as Location;
+    const change = (id: string, command: "set" | "forget", days: number | null = null) =>
+      command === "set"
+        ? {
+            type: "set_shelf_life" as const,
+            id,
+            occurred_at: at,
+            food_id: "butter",
+            location_id: FRIDGE,
+            days,
+          }
+        : {
+            type: "forget_shelf_life" as const,
+            id,
+            occurred_at: at,
+            food_id: "butter",
+            location_id: FRIDGE,
+          };
+    const fridgeAfter = (...pending: Command[]) =>
+      predictionAt(toFoods(catalog, pending).find((f) => f.id === "butter") as FoodChoice, fridge);
+
+    expect(fridgeAfter(change("a", "set", 10))).toEqual({
+      days: 10,
+      source: "fixed",
+      learnedFrom: 2,
+    });
+    expect(fridgeAfter(change("a", "set", 10), change("b", "set"))).toEqual({
+      days: 7,
+      source: "learned",
+      learnedFrom: 2,
+    });
+    expect(fridgeAfter(change("a", "set", 10), change("b", "forget"))).toEqual({
+      days: 10,
+      source: "fixed",
+      learnedFrom: 0,
+    });
+    expect(fridgeAfter(change("a", "set", 10), change("b", "forget"), change("c", "set"))).toEqual({
+      days: 7,
+      source: "built_in",
+      learnedFrom: 0,
+    });
   });
 
   it("shows a rename and a new minimum the outbox still holds", () => {
@@ -235,8 +292,8 @@ describe("toFoods", () => {
   it("keys predictions by location id and picks a tile colour per category", () => {
     expect(foods.get("butter")).toMatchObject({
       predictions: {
-        [FRIDGE]: { days: 7, learnedFrom: 2 },
-        [FREEZER]: { days: 90, learnedFrom: 0 },
+        [FRIDGE]: { days: 7, source: "learned", learnedFrom: 2 },
+        [FREEZER]: { days: 90, source: "built_in", learnedFrom: 0 },
       },
       openedDays: 3,
       tile: "red",

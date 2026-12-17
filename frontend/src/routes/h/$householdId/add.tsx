@@ -908,7 +908,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           name={lotName(dated.food, dated.variant)}
           current={{ expiresOn: dated.expiresOn, dateKind: dated.dateKind }}
           estimated={dated.estimated}
-          learnedFrom={predictionAt(dated.food, dated.location)?.learnedFrom ?? 0}
+          prediction={predictionAt(dated.food, dated.location)}
           onSave={(choice) => saveDate(choice.expiresOn, choice.dateKind)}
           onClose={() => setOverlay(null)}
         />

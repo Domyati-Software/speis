@@ -28,7 +28,7 @@ import {
   useShopping,
   useStock,
 } from "../../../data/queries";
-import { LinkRow, LinkSheet } from "../../../household/Remembered";
+import { LinkRow, LinkSheet, ShelfLifeSheet } from "../../../household/Remembered";
 import { FixLotSheet, useSourceLine } from "../../../ui/FixSheet";
 import type { FoodIconName } from "../../../ui/foodIcons.gen";
 import { Icon, type IconName } from "../../../ui/Icon";
@@ -41,11 +41,12 @@ import {
   type HistoryKind,
   type Level,
   learnedShelfLife,
-  lotLearnedFrom,
+  lotPrediction,
   type Names,
   predictionAt,
   relativeDay,
   type StockItem,
+  shelfLifeLabel,
   shortNames,
   type TileHue,
 } from "../../../ui/model";
@@ -347,7 +348,10 @@ function FoodHeader({
   );
 }
 
-/** How long the food keeps in each place it is stocked or usually kept, and why Speis thinks so. */
+/**
+ * How long the food keeps in each place it is stocked or usually kept, and why Speis thinks so. A
+ * tap opens the place's shelf life, to fix it.
+ */
 function KeepsFor({
   householdId,
   food,
@@ -361,26 +365,47 @@ function KeepsFor({
   const categoryName = useCategoryName(householdId);
   const reason = useEstimateReason();
   const locations = useHousehold(householdId).data?.locations ?? [];
-  const lines = locations.flatMap((place) => {
+  const [openPlace, setOpenPlace] = useState<string | null>(null);
+  const lines = locations.flatMap((location) => {
     const kept =
-      place.id === food.defaultLocationId || lots.some((lot) => lot.location.id === place.id);
-    const prediction = kept ? predictionAt(food, place) : null;
-    return prediction ? [{ place, prediction }] : [];
+      location.id === food.defaultLocationId || lots.some((lot) => lot.location.id === location.id);
+    const prediction = kept ? predictionAt(food, location) : null;
+    return prediction ? [{ food, location, prediction }] : [];
   });
+  const open = lines.find((line) => line.location.id === openPlace);
   if (lines.length === 0) return null;
   return (
-    <ul className="-mt-2 flex list-none flex-col gap-1 p-0 text-[13px] font-semibold text-ink-3">
-      {lines.map(({ place, prediction }) => (
-        <li key={place.id} className="flex items-center gap-2">
-          <Icon name="calendar" size={15} className="shrink-0" />
-          {t("detail.keeps", {
-            duration: durationLabel(prediction.days, t),
-            place: place.name,
-            reason: reason(prediction.learnedFrom, categoryName(food.category)),
-          })}
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="-mt-3 -mb-1 flex list-none flex-col p-0 text-[13px] font-semibold text-ink-3">
+        {lines.map((line) => (
+          <li key={line.location.id}>
+            <button
+              type="button"
+              onClick={() => setOpenPlace(line.location.id)}
+              className="pressable flex min-h-8 w-full items-center gap-2 rounded-lg text-left"
+            >
+              <Icon name="calendar" size={15} className="shrink-0" />
+              <span className="min-w-0 flex-1">
+                {t("detail.keeps", {
+                  duration: shelfLifeLabel(line.prediction.days, line.prediction.source, t),
+                  place: line.location.name,
+                  reason: reason(line.prediction, categoryName(food.category)),
+                })}
+              </span>
+              <Icon name="chevronRight" size={15} className="shrink-0" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {open && (
+        <ShelfLifeSheet
+          householdId={householdId}
+          shelfLife={open}
+          toFood={false}
+          onClose={() => setOpenPlace(null)}
+        />
+      )}
+    </>
   );
 }
 
@@ -753,7 +778,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
           name={`${lotName(lot, lot.variant)} · ${lot.location.name}`}
           current={lot}
           estimated={lot.estimated}
-          learnedFrom={lotLearnedFrom(lot)}
+          prediction={lotPrediction(lot)}
           units={lot.units}
           onClose={() => setEditing(false)}
           onSave={(choice) => {

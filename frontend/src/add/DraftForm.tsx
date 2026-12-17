@@ -11,6 +11,7 @@ import {
   type IsoDate,
   type Location,
   predictionAt,
+  shelfLifeLabel,
 } from "../ui/model";
 import {
   Choice,
@@ -60,6 +61,8 @@ function EstimateCard({
   const reason = useEstimateReason();
   const kind = t(draft.dateKind === "use_by" ? "expiry.useBy" : "expiry.bestBefore");
   const estimated = !draft.expiryTouched;
+  const prediction = predictionAt(draft.food, draft.location);
+  const fixed = estimated && prediction?.source === "fixed";
   const days = draft.expiresOn ? Math.max(0, daysBetween(today, draft.expiresOn)) : null;
 
   return (
@@ -69,27 +72,31 @@ function EstimateCard({
           <span className="block text-[22px] font-extrabold leading-tight">
             {days === null
               ? t("flows.add.noEstimate")
-              : `${estimated ? "~ " : ""}${durationLabel(days, t)}`}
+              : estimated
+                ? shelfLifeLabel(days, prediction?.source ?? "built_in", t)
+                : durationLabel(days, t)}
           </span>
           <span className="mt-0.5 block text-[13px] font-semibold text-ink-2">
             {days === null
               ? t("flows.add.noEstimateLine")
-              : estimated
-                ? t("flows.add.estimateLine", {
-                    reason: reason(
-                      predictionAt(draft.food, draft.location)?.learnedFrom ?? 0,
-                      category,
-                    ),
-                    kind: kind.toLowerCase(),
-                  })
-                : t("flows.add.exactLine", { kind: kind.toLowerCase() })}
+              : fixed
+                ? t("flows.add.fixedLine", { kind: kind.toLowerCase() })
+                : estimated
+                  ? t("flows.add.estimateLine", {
+                      reason: reason(
+                        prediction ?? { source: "built_in", learnedFrom: 0 },
+                        category,
+                      ),
+                      kind: kind.toLowerCase(),
+                    })
+                  : t("flows.add.exactLine", { kind: kind.toLowerCase() })}
           </span>
         </span>
         {draft.expiresOn && (
           <span
             className={`shrink-0 whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${draft.dateKind === "use_by" ? "border-danger-ink text-danger-ink" : "border-brand text-brand"}`}
           >
-            {estimated ? "~ " : ""}
+            {estimated && !fixed ? "~ " : ""}
             {formatDate(draft.expiresOn, language, "short")}
           </span>
         )}

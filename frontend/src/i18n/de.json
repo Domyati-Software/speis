@@ -188,7 +188,7 @@
     "packSize": "Stück pro Packung",
     "packFewer": "Eins weniger pro Packung",
     "packMore": "Eins mehr pro Packung",
-    "keeps": "{{place}}: hält sich ~ {{duration}} · {{reason}}"
+    "keeps": "{{place}}: hält sich {{duration}} · {{reason}}"
   },
   "history": {
     "added": "Hinzugefügt",
@@ -208,7 +208,26 @@
     "useBy": "Verbrauchen bis",
     "usualFor": "üblich für {{category}}",
     "learnedFrom_one": "gelernt aus deinem letzten Eintrag",
-    "learnedFrom_other": "gelernt aus deinen letzten {{count}} Einträgen"
+    "learnedFrom_other": "gelernt aus deinen letzten {{count}} Einträgen",
+    "fixed": "von dir festgelegt"
+  },
+  "shelfLife": {
+    "title": "Wie lange hält sich {{name}}?",
+    "fixTo": "Festlegen auf",
+    "daysUnit_one": "Tag",
+    "daysUnit_other": "Tage",
+    "fewer": "Ein Tag weniger",
+    "more": "Ein Tag mehr",
+    "set": "Festlegen",
+    "estimateAgain": "Wieder schätzen lassen",
+    "estimateAgainHint": "Speis schätzt wieder aus deinen Einträgen oder wie üblich.",
+    "fixedStory": "Du hast das festgelegt. Speis nimmt es für alles, was du hier neu einträgst.",
+    "learnedUnder_one": "Aus deinem letzten Eintrag lernt Speis trotzdem weiter.",
+    "learnedUnder_other": "Aus deinen letzten {{count}} Einträgen lernt Speis trotzdem weiter.",
+    "builtInStory": "Speis schätzt das wie üblich für {{category}}. Hält es bei dir anders, leg es fest.",
+    "forgetKeepsFixed": "Nur das Gelernte. Deine {{duration}} bleiben festgelegt.",
+    "fixed": "{{name}}: {{duration}} festgelegt",
+    "unfixed": "{{name}}: Speis schätzt wieder"
   },
   "shopping": {
     "emptyTitle": "Deine Liste ist leer",
@@ -692,6 +711,7 @@
       "fewer": "Eins weniger",
       "more": "Eins mehr",
       "estimateLearned": "{{name}}. Unsere Schätzung: {{when}} ({{date}}), {{reason}}.",
+      "estimateFixed": "{{name}}. Von dir festgelegt: {{when}} ({{date}}).",
       "learned": "Speis hat dazugelernt: {{name}} hält sich ~ {{duration}} ({{place}})"
     },
     "add": {
@@ -709,6 +729,7 @@
       "doneUnpacking": "Fertig ausgepackt",
       "estimateLine": "Geschätzt · {{reason}} · {{kind}}",
       "exactLine": "Dein Datum · {{kind}}",
+      "fixedLine": "Von dir festgelegt · {{kind}}",
       "noEstimate": "Keine Schätzung",
       "noEstimateLine": "Trag ein Datum ein, wenn die Packung eins hat.",
       "onYourList": "auf deiner Liste",

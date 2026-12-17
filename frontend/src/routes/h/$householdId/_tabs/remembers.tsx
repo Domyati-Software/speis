@@ -1,10 +1,10 @@
 import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFoodMap, useLearnedShelfLives, useRememberedLinks } from "../../../../data/queries";
+import { useFoodMap, useHouseholdShelfLives, useRememberedLinks } from "../../../../data/queries";
 import { LinkRow, LinkSheet, ShelfLifeRow, ShelfLifeSheet } from "../../../../household/Remembered";
 import { Icon } from "../../../../ui/Icon";
-import { type LearnedShelfLife, matchesQuery, type RememberedLink } from "../../../../ui/model";
+import { matchesQuery, type RememberedLink, type ShelfLife } from "../../../../ui/model";
 import { Choice, SectionTitle, SkeletonList, useName } from "../../../../ui/parts";
 
 type Kind = "all" | RememberedLink["source"] | "shelf_life";
@@ -29,19 +29,19 @@ function finds(link: RememberedLink, query: string): boolean {
   return texts.some((text) => matchesQuery(text, query));
 }
 
-/** A learned shelf life matches by the food's names or the place's name. */
-function findsShelfLife(shelfLife: LearnedShelfLife, query: string): boolean {
+/** A shelf life matches by the food's names or the place's name. */
+function findsShelfLife(shelfLife: ShelfLife, query: string): boolean {
   if (query.trim() === "") return true;
   const texts = [...Object.values(shelfLife.food.names), shelfLife.location.name];
   return texts.some((text) => matchesQuery(text, query));
 }
 
-const sameShelfLife = (a: LearnedShelfLife, b: LearnedShelfLife) =>
+const sameShelfLife = (a: ShelfLife, b: ShelfLife) =>
   a.food.id === b.food.id && a.location.id === b.location.id;
 
 /**
  * "What Speis remembers": every code and line the household linked, and every shelf life it
- * learned from their dates. Guesses nobody checked come first, since those are the ones most
+ * fixed or Speis learned from their dates. Guesses nobody checked come first, since those are the ones most
  * likely wrong.
  */
 function Remembers() {
@@ -52,12 +52,12 @@ function Remembers() {
   const canGoBack = useCanGoBack();
   const name = useName();
   const links = useRememberedLinks(householdId);
-  const shelfLives = useLearnedShelfLives(householdId);
+  const shelfLives = useHouseholdShelfLives(householdId);
   const food = useFoodMap(householdId)?.get(foodId ?? "");
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<Kind>("all");
   const [open, setOpen] = useState<RememberedLink | null>(null);
-  const [openShelfLife, setOpenShelfLife] = useState<LearnedShelfLife | null>(null);
+  const [openShelfLife, setOpenShelfLife] = useState<ShelfLife | null>(null);
 
   const forFood = (links ?? []).filter((link) => !foodId || link.food?.id === foodId);
   const learnedForFood = (shelfLives ?? []).filter((s) => !foodId || s.food.id === foodId);

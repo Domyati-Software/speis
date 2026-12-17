@@ -13,14 +13,14 @@ import {
   type Category,
   type FoodChoice,
   type Household,
+  householdShelfLives,
   type Language,
-  type LearnedShelfLife,
   type LocationKind,
-  learnedShelfLives,
   type Me,
   type Receipt,
   type RememberedLink,
   type ScanResult,
+  type ShelfLife,
   type ShoppingTrip,
   type WaitingReceipt,
 } from "../ui/model";
@@ -438,12 +438,12 @@ export function useRememberedLinks(householdId: string): RememberedLink[] | unde
   }, [barcodes, lines, pending, me, foods, household]);
 }
 
-/** The shelf lives Speis learned from the household's dates, with the outbox applied. */
-export function useLearnedShelfLives(householdId: string): LearnedShelfLife[] | undefined {
+/** The shelf lives the household fixed or Speis learned from its dates, with the outbox applied. */
+export function useHouseholdShelfLives(householdId: string): ShelfLife[] | undefined {
   const foods = useFoods(householdId).data;
   const household = useHousehold(householdId).data;
   return useMemo(
-    () => foods && household && learnedShelfLives(foods, household.locations),
+    () => foods && household && householdShelfLives(foods, household.locations),
     [foods, household],
   );
 }

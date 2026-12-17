@@ -12,6 +12,7 @@ import {
   type Member,
   type MemberHue,
   type MemberRef,
+  type Prediction,
   type Predictions,
   type Receipt,
   type ReceiptItem,
@@ -138,7 +139,7 @@ export function toPredictions(predictions: ApiFood["predictions"]): Predictions 
   return Object.fromEntries(
     Object.entries(predictions).map(([id, p]) => [
       id,
-      { days: p.days, learnedFrom: p.learned_from },
+      { days: p.days, source: p.source, learnedFrom: p.learned_from },
     ]),
   );
 }
@@ -239,9 +240,40 @@ export function toPendingFood(
   };
 }
 
+type ShelfLifeCommand = Extract<Command, { type: "forget_shelf_life" | "set_shelf_life" }>;
+
 /**
- * A food as the outbox will leave it: renamed, counted differently, with a new minimum, or with
- * a forgotten shelf life, where `builtIn`, the catalog's days by kind of place, estimates again.
+ * Predictions after a place's fixed shelf life is set or unset, or its learned dates forgotten.
+ * Unsetting brings back the estimate `estimates` holds for the place, else none; forgetting keeps a
+ * fixed value.
+ */
+function withShelfLifeChange(
+  predictions: Predictions,
+  command: ShelfLifeCommand,
+  estimates: Map<string, Prediction>,
+): Predictions {
+  const place = command.location_id;
+  const { [place]: current, ...rest } = predictions;
+  if (command.type === "forget_shelf_life") {
+    estimates.delete(place);
+    if (!current) return predictions;
+    return current.source === "fixed" ? { ...rest, [place]: { ...current, learnedFrom: 0 } } : rest;
+  }
+  if (command.days === null) {
+    if (current?.source !== "fixed") return predictions;
+    const estimate = estimates.get(place);
+    return estimate ? { ...rest, [place]: estimate } : rest;
+  }
+  return {
+    ...rest,
+    [place]: { days: command.days, source: "fixed", learnedFrom: current?.learnedFrom ?? 0 },
+  };
+}
+
+/**
+ * A food as the outbox will leave it: renamed, counted differently, with a new minimum, or with a
+ * shelf life fixed, unfixed or forgotten. Where no prediction is left, `builtIn`, the catalog's
+ * days by kind of place, estimates again.
  */
 function withPending(
   food: FoodChoice,
@@ -250,6 +282,10 @@ function withPending(
   builtIn: FoodChoice["kindDays"] = {},
 ): FoodChoice {
   let { names, minQuantity, packSize, predictions } = food;
+  // Each place's estimate from before the outbox fixed its days, for an unset to bring back.
+  const estimates = new Map(
+    Object.entries(predictions).filter(([, prediction]) => prediction.source !== "fixed"),
+  );
   for (const command of pending) {
     const change = minimumChange(command, snapshots);
     if (change?.foodId === food.id) minQuantity = change.quantity;
@@ -259,9 +295,8 @@ function withPending(
       names = { de: name, en: name };
     }
     if (command.type === "set_pack_size") packSize = command.pack_size ?? null;
-    if (command.type === "forget_shelf_life" && predictions[command.location_id]) {
-      const { [command.location_id]: _, ...rest } = predictions;
-      predictions = rest;
+    if (command.type === "forget_shelf_life" || command.type === "set_shelf_life") {
+      predictions = withShelfLifeChange(predictions, command, estimates);
     }
   }
   if (
