@@ -79,7 +79,6 @@ def products(
 def retrieve(
     lines: Sequence[Line], barcodes: Path, titles: Sequence[tuple[str, Path]]
 ) -> dict[Line, list[Evidence]]:
-    # Index the longest fragment of each query, so product snapshots can stream through once.
     anchors: dict[str, list[tuple[Line, set[str]]]] = defaultdict(list)
     for line in lines:
         parts = fragments(line)

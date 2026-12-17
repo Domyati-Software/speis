@@ -95,7 +95,6 @@ def full_title(brand: str, title: str) -> str:
 
 
 def distinct_titles(titles: Sequence[tuple[str, Path]]) -> Iterator[tuple[str, str, str]]:
-    # Weekly offers and overlapping snapshots can repeat a product within one store.
     seen = set()
     for store, path in sorted(titles):
         for brand, title in iter_titles(store, path):

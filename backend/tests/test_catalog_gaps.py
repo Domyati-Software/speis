@@ -17,7 +17,6 @@ def test_local_conflicts_unmapped_tags_and_direct_receipt_misses(tmp_path: Path)
     snapshot = tmp_path / "products.csv.gz"
     with gzip.open(snapshot, "wt", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
-        # An incorrectly tagged spice must reach review even though it got a food.
         writer.writerow(("4006381333931", "Zimt", "", "", "", "", '["en:milks","de:sample"]'))
         writer.writerow(("96385074", "Zimt", "", "", "", "", "[]"))
         writer.writerow(("0012345000065", "Zimt", "Bio Zyxwürfel 200g", "", "", "", "[]"))

@@ -199,4 +199,5 @@ if __name__ == "__main__":
     )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    audit(args.barcodes, args.titles, args.output)
+    products = audit(args.barcodes, args.titles, args.output)
+    print(f"Reviewed {len(products)} products. Catalog reports in {args.output}")

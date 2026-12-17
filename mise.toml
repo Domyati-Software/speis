@@ -181,3 +181,8 @@ description = "Measure raw and gzipped production assets"
 dir = "frontend"
 depends = ["build"]
 run = "node loadtest/assets.ts"
+
+[tasks."learn-products"]
+description = "Review product coverage and receipt abbreviation candidates offline"
+dir = "backend"
+run = "uv run --locked python -m scripts.learn_products"
