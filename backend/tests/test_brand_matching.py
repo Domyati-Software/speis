@@ -740,3 +740,165 @@ def test_a_flavour_is_not_the_product(name: str, flavour: str) -> None:
 def test_an_ice_cream_with_doughnut_pieces_scans_as_ice_cream() -> None:
     match = barcode_match("Gelato Crunchy Donut", "Gelato Crunchy Donut", "Bruno Gelato")
     assert match == ProductMatch(built_in_food_id("ice_cream"))
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # Austrian beer styles, and a brewery's `-bräu` name.
+        ("ZQX Märzen", "beer"),
+        ("ZQX Zwickl naturtrüb", "beer"),
+        ("ZQXBräu Spezial", "beer"),
+        ("ZQX Wiener Lager", "beer"),
+        ("ZQX Wiener Würstchen", "sausages"),
+        # Spirits that had no food.
+        ("ZQX Obstler", "schnapps"),
+        ("ZQX Marillenbrand", "schnapps"),
+        ("ZQX Zirbengeist", "schnapps"),
+        ("ZQX Cognac VSOP", "brandy"),
+        ("ZQX Reposado Tequila", "tequila"),
+        ("ZQX Vermouth Rosso", "vermouth"),
+        ("ZQX Jagatee", "punch"),
+        ("ZQX Apfelmost", "cider"),
+        ("ZQX Inländerrum", "rum"),
+        # Soft drinks that had no food.
+        ("ZQX Holunderblütensirup", "syrup"),
+        ("Ahornsirup", "maple_syrup"),
+        ("ZQX Mehrfruchtsaft", "multivitamin_juice"),
+        ("Zitronensaft", "lemon_juice"),
+        ("ZQX Himbeer Kracherl", "fruit_soda"),
+        ("ZQX Kombucha", "kombucha"),
+        ("ZQX Caffè Crema ganze Bohne", "coffee"),
+        ("ZQX Früchteteemischung", "fruit_tea"),
+        # Grapes and appellations that #172's list left out.
+        ("ZQX Blauer Zweigelt Reserve", "red_wine"),
+        ("ZQX Zweigelt Rosé", "rose_wine"),
+        ("ZQX Chianti Classico DOCG", "red_wine"),
+        ("ZQX Chardonnay Klassik", "white_wine"),
+        ("ZQX Muskat Ottonel lieblich", "white_wine"),
+        ("ZQX Muskatnuss gemahlen", "nutmeg"),
+        ("ZQX Grappa di Barolo", "schnapps"),
+        ("ZQX Salami al Barolo", "salami"),
+        # Words beside them that name no drink.
+        ("ZQX Bratensaft 6 Würfel", "sauce_mix"),
+        ("ZQX Punschkrapferl", "cake"),
+        ("ZQX Bio-Reis-Sirup", "maple_syrup"),
+        ("ZQX Wiener Krönung gemahlen", "coffee"),
+        ("ZQX Hagebuttenmus", "jam"),
+        ("ZQX Birnenmus", "applesauce"),
+    ],
+)
+def test_austrian_drink_words(name: str, expected: str) -> None:
+    assert receipt_match(name, "spar") == ProductMatch(built_in_food_id(expected))
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # A syrup names what it tastes of, and "0% Zucker" is no sugar.
+        ("ZQX Sirup Himbeer-Zitrone 0% Zucker", "syrup"),
+        ("ZQX Eistee Sirup", "syrup"),
+        # A liqueur or punch names its spirit, a spritzer its juice, a shandy its beer.
+        ("ZQX Cognac Likör", "liqueur"),
+        ("ZQX Kirschlikör mit Inländer Rum", "liqueur"),
+        ("ZQX Rum Punsch", "punch"),
+        ("ZQX Apfelsaft gespritzt", "apple_spritzer"),
+        ("ZQXBräu Radler", "radler"),
+        ("ZQXBräu Limonade", "fruit_soda"),
+        ("ZQX Direktsaft Orangensaft", "orange_juice"),
+        ("ZQX Espresso 10 Kapseln", "espresso"),
+        ("ZQX Trinkkakao 16 Kapseln", "cocoa"),
+        ("ZQX Energy Drink Mate", "energy_drink"),
+        ("ZQX Cream Likör", "liqueur"),
+        # A cider, kombucha or schnapps names its flavour, a juice word its fruit's juice.
+        ("ZQX Cider Birne", "cider"),
+        ("ZQX Edelbrand Alter Apfel", "schnapps"),
+        ("ZQX Wacholder Edelbrand", "schnapps"),
+        ("ZQX Kräutertee Ingwer Kurkuma", "herbal_tea"),
+        ("ZQX Apfelstrudel Punsch", "punch"),
+        ("ZQX Cider Rosé", "cider"),
+        ("ZQX Kombucha Pfirsich", "kombucha"),
+        ("ZQX Fruchtsaft Apfel naturtrüb", "apple_juice"),
+        ("ZQX Apfel-Holundersaft", "apple_juice"),
+        # The juice, syrup or gravy a food is packed in or made with is no drink.
+        ("ZQX Ananas in Ananassaft", "pineapple"),
+        ("ZQX Thunfisch im eigenen Saft", "tuna_can"),
+        ("ZQX Mineralwasser mit Ananassaft", "water"),
+        ("ZQX Nudeln im Gulaschsaft", "pasta"),
+        ("ZQX Karottensaft", None),
+        # Beer beside a spirit names neither: the beer word may be a cask or a brewery's name.
+        ("ZQX Stout Edition Whisky", None),
+        # A food split by a hyphen is one word: Kamillentee.
+        ("ZQX Bio-Kamillen-Tee", "chamomile_tea"),
+        ("ZQX Grüner Bio-Tee", "green_tea"),
+        # Ground coffee is no spice, a ground spice still is.
+        ("ZQX Kaffee gemahlen", "coffee"),
+        ("Pfeffer gemahlen", "black_pepper"),
+        # A seasoning for a dish is a seasoning mix, and nothing dried is a drink.
+        ("ZQX Pizza Gewürz", "seasoning_mix"),
+        ("ZQX Gewürzzubereitung Pasta und Nudelpfanne", "seasoning_mix"),
+        ("Kotányi Gewürzzubereitung Spare Ribs", "seasoning_mix"),
+        ("ZQX Curry Gewürz Ketchup", "ketchup"),
+        ("ZQX Gewürz-Spekulatius", "biscuits"),
+        ("ZQX Weizen-Sauerteig getrocknet", None),
+    ],
+)
+def test_a_drink_names_what_goes_into_it(name: str, expected: str | None) -> None:
+    match = receipt_match(name, "spar")
+    assert match is not None
+    assert match.preferred == (built_in_food_id(expected) if expected else None)
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Gösser ZQX Spezial", "beer"),
+        ("Gösser Naturradler", "radler"),
+        ("Gösser ZQX Limonade", "fruit_soda"),
+        ("Gösser Limonade Zitrone", "lemon_soda"),
+        ("Murauer Cola Mix", "spezi"),
+        ("Hirter Freigeist", "beer"),
+        ("Zwettler Original", "beer"),
+        ("Vöslauer ZQX Pfirsich", "water"),
+        ("Vöslauer Limonade ZQX", "fruit_soda"),
+        ("Gasteiner Mineralwasser still", "water"),
+        ("Gasteiner Karreespeck", "bacon"),
+        ("Almdudler", "almdudler"),
+        ("Almdudler Sirup", "syrup"),
+        ("Rauch Happy Day Orangensaft", "orange_juice"),
+        ("Rauch Happy Day Multivitamin mild", "multivitamin_juice"),
+        ("Rauch Eistee ZQX", "iced_tea"),
+        ("Stroh Inländer Rum", "rum"),
+        ("Stroh Punsch ZQX", "punch"),
+        ("Stroh Obstler", "schnapps"),
+        ("Hornig ZQX gemahlen", "coffee"),
+        ("Hornig Grüntee", "green_tea"),
+        ("Coca-Cola Limonade", "coca_cola"),
+        ("Darbo Sirup ZQX", "syrup"),
+        ("Darbo ZQX", "jam"),
+        ("Jack Daniel's ZQX", "whisky"),
+        ("Jack Daniel's Barbecue Sauce", "bbq_sauce"),
+        ("Jack Daniel's Barbecue Sauce Whiskey Honey", "bbq_sauce"),
+        ("Jack Daniel's Tennessee Honey", "liqueur"),
+        ("Ottakringer Germ", "fresh_yeast"),
+        ("Storchenbräu Kracherl ZQX", "fruit_soda"),
+        ("Evian", "water"),
+        ("Kracher Spätlese Rosé", "rose_wine"),
+        ("Martini Vermouth Bianco", "vermouth"),
+        ("Martini Asti ZQX", "sparkling_wine"),
+    ],
+)
+def test_austrian_drink_brands(name: str, expected: str) -> None:
+    assert receipt_match(name, "spar") == ProductMatch(built_in_food_id(expected))
+
+
+@pytest.mark.parametrize("name", ["Zwettler ZQX Mitzi", "Storchenbräu ZQXino"])
+def test_a_brewerys_soft_drinks_are_no_beer(name: str) -> None:
+    match = receipt_match(name, "spar")
+    assert match is None or match.preferred != built_in_food_id("beer")
+
+
+def test_a_sweet_wine_estate_is_no_kracherl() -> None:
+    match = receipt_match("Kracher Eiswein", "spar")
+    assert match is not None and match.preferred is None
+    assert match.suggested_category == "alcohol"

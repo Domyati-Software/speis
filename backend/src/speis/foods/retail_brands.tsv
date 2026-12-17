@@ -106,7 +106,6 @@ Kit Kat	brand_as_food		sweets
 Kloster Kitchen	brand_as_food		drinks
 Klosterkitchen	brand_as_food		drinks
 Knoppers	brand_as_food		sweets
-Kombuchery	brand_as_food		drinks
 Konditorei Wild	brand_as_food		snacks
 KRÜGER YOU	brand_as_food		drinks
 Kumpf	brand_as_food		drinks
@@ -309,7 +308,6 @@ Allgäuer Hof-Milch	multi_food
 Allos	multi_food		
 Almare	multi_food		
 Almare Seafood	multi_food		
-Almdudler	multi_food		
 Almette	multi_food		
 Almo Nature	multi_food		
 Almondy	multi_food		
@@ -423,7 +421,6 @@ Balisto	multi_food
 Ballantine's Finest	multi_food		
 Balzer	multi_food		
 Bamboo Garden	multi_food		
-Barbaresco	multi_food		
 Barbeque	multi_food		
 Barbie	multi_food		
 Bard	multi_food		
@@ -681,7 +678,6 @@ CF&R	multi_food
 Champ	multi_food		
 Champagne Charles Bach	multi_food		
 Chandon	multi_food		
-Chardonnay	multi_food		
 ChariTea	multi_food		
 Chavroux	multi_food		
 Cheestrings	multi_food		
@@ -691,7 +687,6 @@ Chef Select to Go	multi_food
 Chesterfield	multi_food		
 Chestfords	multi_food		
 Chi Wán	multi_food		
-Chianti	multi_food		
 Chicza	multi_food		
 Chiemseer	multi_food		
 Chio	multi_food		
@@ -2778,7 +2773,6 @@ Zuegg	multi_food
 Zuivelhoeve	multi_food		
 Zum Dorfkrug	multi_food		
 Zur Alten Mühle	multi_food		
-Zweigelt	multi_food		
 Züger	multi_food		
 Züger Frischkäse	multi_food		
 Ökoland	multi_food		
@@ -3570,6 +3564,7 @@ Kettle	single_food	crisps
 Klaas Puul	single_food	shrimp	
 Kleiner Klopfer	single_food	liqueur	
 Klostergarten	single_food	pickles	
+Kombuchery	single_food	kombucha	
 Kong Strong	single_food	energy_drink	
 Kong Strong Wild Power	single_food	energy_drink	
 Kuchenmeister	single_food	cake	

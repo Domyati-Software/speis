@@ -303,6 +303,200 @@ Schöfferhofer:
 Stephans Bräu:
   default: beer
 
+# Breweries that sell beer, shandies and the odd lemonade. A shandy or lemonade names itself
+# (`_drink_named`); anything else under the brewery's name is beer.
+Gösser:
+  default: beer
+  products: &brewery
+    radler: [Radler]
+    fruit_soda: [Limonade, Limo, Kracherl]
+
+Stiegl:
+  default: beer
+  products: *brewery
+
+Zipfer:
+  default: beer
+  products: *brewery
+
+Puntigamer:
+  default: beer
+  products: *brewery
+
+Schwechater:
+  default: beer
+  products: *brewery
+
+# Ottakringer's yeast factory shares the brewery's name.
+Ottakringer:
+  default: beer
+  products: {<<: *brewery, fresh_yeast: [Germ]}
+# A brewery that sells only lemonades under its own name.
+Storchenbräu:
+  category: drinks
+  products: {fruit_soda: [Lemonade, Limonade, Kracherl]}
+
+Wieselburger:
+  default: beer
+  products: *brewery
+
+# Hirter Freigeist is an alcohol-free beer.
+Hirter:
+  default: beer
+  products:
+    <<: *brewery
+    beer: [Freigeist]
+
+Murauer:
+  default: beer
+  products: *brewery
+
+Freistädter:
+  default: beer
+  products: *brewery
+
+Trumer:
+  default: beer
+  products: *brewery
+
+Obertrumer:
+  default: beer
+  products: *brewery
+
+Fohrenburger:
+  default: beer
+  products: *brewery
+
+Frastanzer:
+  default: beer
+  products: *brewery
+
+Villacher:
+  default: beer
+  products: *brewery
+
+Schladminger:
+  default: beer
+  products: *brewery
+
+Schnaitl:
+  default: beer
+  products: *brewery
+
+Schlägl:
+  default: beer
+  products: *brewery
+
+Uttendorf:
+  default: beer
+  products: *brewery
+
+Gratzer:
+  default: beer
+  products: *brewery
+
+Bierschmiede:
+  default: beer
+  products: *brewery
+
+Wimitz:
+  default: beer
+  products: *brewery
+
+Starkenberger:
+  default: beer
+  products: *brewery
+
+Pittinger:
+  default: beer
+  products: *brewery
+
+Raschhofer:
+  default: beer
+  products: *brewery
+
+Hofstettner:
+  default: beer
+  products: *brewery
+
+Wurmhöringer:
+  default: beer
+  products: *brewery
+
+Kapsreiter:
+  default: beer
+  products: *brewery
+
+Grieskirchner:
+  default: beer
+  products: *brewery
+
+Loncium:
+  default: beer
+  products: *brewery
+
+Neufeldner:
+  default: beer
+  products: *brewery
+
+Trauner:
+  default: beer
+  products: *brewery
+
+Kozel:
+  default: beer
+  products: *brewery
+
+Augustiner:
+  default: beer
+  products: *brewery
+
+Tegernseer:
+  default: beer
+  products: *brewery
+
+Flötzinger:
+  default: beer
+  products: *brewery
+
+Schönramer:
+  default: beer
+  products: *brewery
+
+Weihenstephaner:
+  default: beer
+  products: *brewery
+
+Schloss Eggenberg:
+  default: beer
+  products: *brewery
+
+Brauhaus Gusswerk:
+  default: beer
+  products: *brewery
+
+Zillertal Bier:
+  default: beer
+  products: *brewery
+
+Budweiser Budvar:
+  default: beer
+  products: *brewery
+
+Stella Artois:
+  default: beer
+  products: *brewery
+
+# Zwettl also sells soft drinks under given names (Korl, Mitzi, Schurli, Johann), so only its
+# beers name beer.
+Zwettler:
+  products:
+    beer: [Original, Saphir, Dunkel, Dunkles, Festbock, Luftikus, Frei, Porter, Kraftwerk]
+
+Rieder:
+  products:
+    beer: [Weisse, Helle Weisse, Dunkle Weisse, Alkoholfrei, Stelzhammer]
+
 Barilla:
   allow_fallback: false
   products:
@@ -558,8 +752,8 @@ Teekanne:
     green_tea: [Grüntee, Grüner Tee, Sencha, Matcha]
     peppermint_tea: [Pfefferminze, Pfefferminz, Minze, Pfefferminztee, Minztee]
     chamomile_tea: [Kamille, Kamillentee]
-    herbal_tea: [Kräutertee, Kräuter]
-    fruit_tea: [Früchtetee]
+    herbal_tea: [Kräutertee, Kräuter, Kräuterteemischung]
+    fruit_tea: [Früchtetee, Früchteteemischung, Früchte]
     rooibos_tea: [Rooibos, Rotbusch]
     chai_tea: [Chai]
 
@@ -902,3 +1096,202 @@ Holle:
     infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch, Ziegenmilch]
     baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
     fruit_pouch: [Quetschi, Quetschie]
+
+# Austrian soft drinks, waters and spirits.
+Almdudler:
+  default: almdudler
+  products:
+    syrup: [Sirup]
+    energy_drink: [Energy Drink]
+    mate: [Mate]
+
+Vöslauer:
+  default: water
+  products:
+    fruit_soda: [Limonade, Bio-Limonade, Fizzz]
+
+Römerquelle:
+  default: water
+
+Waldquelle:
+  default: water
+
+Evian:
+  default: water
+
+# Burgenland's sweet wine estate, no Kracherl.
+Kracher:
+  category: alcohol
+
+# Gasteiner is also a sausage maker's name.
+Gasteiner:
+  products:
+    water: [Mineralwasser, Water, Still, Laut, Leise, Zitrone, Lemon, Orange, Apfel]
+
+Rauch:
+  category: drinks
+  products:
+    iced_tea: [Eistee, Ice Tea, IceTea]
+    fruit_soda: [Eislimo]
+    multivitamin_juice: [Multivitamin]
+
+Pfanner:
+  category: drinks
+  products: {multivitamin_juice: [Multivitamin]}
+
+Fever-Tree:
+  category: drinks
+
+Thomas Henry:
+  category: drinks
+
+Martini:
+  products:
+    vermouth: [Vermouth, Bianco, Rosso, Extra Dry, Fiero]
+    sparkling_wine: [Asti, Prosecco, Spumante, Frizzante]
+
+Stroh:
+  default: rum
+  products:
+    punch: [Punsch, Jagertee, Jagatee]
+
+Jägermeister:
+  default: liqueur
+
+Baileys:
+  default: liqueur
+
+Gurktaler:
+  default: liqueur
+
+Underberg:
+  default: liqueur
+
+Campari:
+  default: liqueur
+
+Metaxa:
+  default: brandy
+
+Hennessy:
+  default: brandy
+
+Remy Martin:
+  default: brandy
+
+Courvoisier:
+  default: brandy
+
+Asbach:
+  default: brandy
+
+Bacardi:
+  default: rum
+
+Glenmorangie:
+  default: whisky
+
+Ardbeg:
+  default: whisky
+
+Laphroaig:
+  default: whisky
+
+Johnnie Walker:
+  default: whisky
+
+Jameson:
+  default: whisky
+
+Wild Turkey:
+  default: whisky
+
+The Balvenie:
+  aliases: [Balvenie]
+  default: whisky
+
+Captain Morgan:
+  default: rum
+
+Don Papa:
+  default: rum
+
+Diplomatico:
+  default: rum
+
+Old St. Croix:
+  default: rum
+
+Bumbu:
+  default: rum
+
+Plantation:
+  default: rum
+
+Appleton Estate:
+  default: rum
+
+Pyrat:
+  default: rum
+
+Highland Park:
+  default: whisky
+
+Glen Moray:
+  default: whisky
+
+Four Roses:
+  default: whisky
+
+Glenfarclas:
+  default: whisky
+
+Connemara:
+  default: whisky
+
+The Yamazaki:
+  aliases: [Yamazaki]
+  default: whisky
+
+Writers Tears:
+  default: whisky
+
+Lagavulin:
+  default: whisky
+
+Hornig:
+  aliases: [J. Hornig]
+  default: coffee
+
+Cafe Hag:
+  default: coffee
+
+Bialetti:
+  default: coffee
+
+Alvorada:
+  default: coffee
+
+Hausbrandt:
+  default: coffee
+
+Segafredo:
+  default: coffee
+
+# Jam makers that also sell syrup.
+Darbo:
+  default: jam
+  products:
+    syrup: [Sirup, Fruchtsirup, Sommersirup]
+
+Staud's:
+  default: jam
+  products:
+    syrup: [Sirup, Fruchtsirup, Sommersirup]
+
+Jack Daniel's:
+  aliases: [Jack Daniels]
+  default: whisky
+  products:
+    liqueur: [Tennessee Honey, Tennessee Fire, Tennessee Apple, Tennessee Blackberry]
+    bbq_sauce: [Barbecue, BBQ]
