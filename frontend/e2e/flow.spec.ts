@@ -71,8 +71,11 @@ test("a signed-out person follows an invite link, signs in and joins", async ({
 }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
-  await page.getByRole("button", { name: "Jemanden einladen" }).click();
+  const members = page.getByRole("link", { name: /^Mitglieder/ });
+  await expect(members).toBeVisible();
   const householdName = (await page.getByRole("heading", { level: 1 }).textContent()) ?? "";
+  await members.click();
+  await page.getByRole("button", { name: "Jemanden einladen" }).click();
   const code = (await page.getByText(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/).textContent()) ?? "";
   await page.goto(`/invite/${code}`);
   await expect(page.getByText("Du bist schon dabei.")).toBeVisible();
@@ -91,6 +94,7 @@ test("a signed-out person follows an invite link, signs in and joins", async ({
   await expect(guest).toHaveURL(/\/h\/[0-9a-f-]+$/);
   await guest.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
   await expect(guest.getByRole("heading", { level: 1 })).toHaveText(householdName);
+  await guest.getByRole("link", { name: /^Mitglieder/ }).click();
   await expect(guest.getByText("(du)")).toBeVisible();
   await expect(guest.getByText("Mitglied", { exact: true })).toBeVisible();
   await expect(guest.getByText("Verwaltet den Haushalt", { exact: true })).toBeVisible();

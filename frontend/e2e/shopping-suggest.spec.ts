@@ -290,8 +290,10 @@ test("skipping a second carton shows savings in Settings even before using any f
   await dialog.getByRole("button", { name: "Doch nicht, 1 reicht" }).click();
   await saved;
   await page.goto(`/h/${id}/settings`);
-  await expect(page.getByText(/Warenwert .*1,59/)).toBeVisible();
-  await page.getByRole("link", { name: "Eure Bilanz & Weggeworfen" }).click();
+  const thisMonth = page.getByRole("link", { name: /^Diesen Monat/ });
+  await expect(thisMonth).toContainText(/Warenwert .*1,59/);
+  await expect(page.getByRole("link", { name: "Eure Bilanz & Weggeworfen" })).toBeHidden();
+  await thisMonth.click();
   await expect(
     page.getByRole("img", { name: "0 gegessen, 0 eingefroren, 0 weggeworfen" }),
   ).toBeVisible();

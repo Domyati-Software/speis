@@ -4,7 +4,7 @@ import { Sheet } from "../add/FoodSearch";
 import { useData, useMe, useSetHouseholdNotification, useUpdateMe } from "../data/queries";
 import { type PushState, usePush } from "../pwa/push";
 import { Icon } from "../ui/Icon";
-import { Checkbox, PrimaryButton, SectionTitle, SwitchRow } from "../ui/parts";
+import { Checkbox, PrimaryButton, SwitchRow } from "../ui/parts";
 import { ReminderTimes } from "../ui/ReminderTimes";
 import { useServerChange } from "./parts";
 
@@ -117,7 +117,6 @@ export function Reminder({ householdId }: { householdId: string }) {
   };
   return (
     <section className="flex flex-col gap-1.5">
-      <SectionTitle>{t("flows.reminder.title")}</SectionTitle>
       <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
         <SwitchRow
           title={t("flows.reminder.expiry")}

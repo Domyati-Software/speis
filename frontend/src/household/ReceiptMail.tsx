@@ -1,3 +1,4 @@
+import { Navigate } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EMAIL_STORES, StoreLogo } from "../add/ReceiptStores";
@@ -9,7 +10,6 @@ import {
 } from "../data/queries";
 import type { ApiForwardingRequest } from "../data/speis";
 import { Icon } from "../ui/Icon";
-import { SectionTitle } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import { IconButton, SMALL_BUTTON, useCopy, useServerChange } from "./parts";
 
@@ -226,17 +226,30 @@ function Forwarding({
   );
 }
 
-/** The household's receipt address, and how to forward an eBon there. Hidden while the server
- * has receipts by email turned off. */
+/** The household's receipt address and the member's own, while this server takes receipts by
+ * email. Null when it does not, undefined until that is known. */
+export function useOfferedReceiptMail(householdId: string) {
+  const me = useMe().data;
+  const { address } = useReceiptAddress(householdId);
+  if (address === undefined || me === undefined) return undefined;
+  return address && me?.email ? { address, email: me.email } : null;
+}
+
+/** The household's receipt address, and how to forward an eBon there. Leads back to the
+ * household screen while the server has receipts by email turned off. */
 export function ReceiptMail({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const change = useServerChange();
   const copy = useCopy();
-  const email = useMe().data?.email;
-  const { address, replace } = useReceiptAddress(householdId);
+  const mail = useOfferedReceiptMail(householdId);
+  const { replace } = useReceiptAddress(householdId);
   const [replacing, setReplacing] = useState(false);
-  if (!address || !email) return null;
+  if (mail === null) {
+    return <Navigate to="/h/$householdId/settings" params={{ householdId }} replace />;
+  }
+  if (!mail) return null;
+  const { address, email } = mail;
   const guide = guideFor(email);
 
   const renew = () => {
@@ -252,7 +265,6 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
 
   return (
     <section className="flex flex-col gap-1.5">
-      <SectionTitle>{t("household.receiptMail.title")}</SectionTitle>
       <div className="overflow-hidden rounded-2xl bg-card">
         <div className="flex flex-col gap-2.5 px-3.5 py-3">
           <span>
