@@ -1,0 +1,33 @@
+{
+ "engine": "qwen2vl",
+ "mode": "page",
+ "load_seconds": 5.389850070998364,
+ "rss_after_load_mb": 14833.76953125,
+ "peak_rss_mb": 21892.21875,
+ "cases": [
+  {
+   "receipt": "aldi-angled",
+   "images": 1,
+   "seconds": 120.19487050099997,
+   "cpu_seconds": 240.07999999999998,
+   "error": null,
+   "exact": false,
+   "rows_expected": 6,
+   "rows_read": 6,
+   "rows_matched": 0,
+   "name_similarity": 0.8062244380093739
+  },
+  {
+   "receipt": "nahkauf-flat",
+   "images": 1,
+   "seconds": 121.00321794800402,
+   "cpu_seconds": 241.83,
+   "error": null,
+   "exact": false,
+   "rows_expected": 4,
+   "rows_read": 4,
+   "rows_matched": 0,
+   "name_similarity": 0.818087318087318
+  }
+ ]
+}

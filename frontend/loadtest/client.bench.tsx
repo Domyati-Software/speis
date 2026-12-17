@@ -12,7 +12,7 @@ import { createI18n } from "../src/i18n";
 import { findReceipt } from "../src/scanner/findReceipt";
 import type { FoodChoice, Location } from "../src/ui/model";
 import { NameForm } from "../src/ui/NameForm";
-import { Tour } from "../src/welcome/Tour";
+import { Learned } from "../src/welcome/Demo";
 
 vi.mock("idb-keyval", () => ({
   set: async () => {},
@@ -122,7 +122,7 @@ test("client", async () => {
     minQuantity: 1,
     locationKind: "fridge",
     dateKind: "best_before",
-    predictedDays: { fridge: 5 },
+    predictions: { fridge: { fixed: null, learned: null, built_in: 5 } },
     packSize: null,
   }));
   const context = {
@@ -179,10 +179,11 @@ test("client", async () => {
     text: `ITEM ${i}`,
     name: `ITEM ${i}`,
     units: 1,
+    offered: { kind: "known" as const, foodId: food.id, variant: "Fresh", units: 1 },
     match: { kind: "known" as const, food, variant: "Fresh" },
     unitPriceCents: 119,
   }));
-  const review = receiptReview({ items, store: "rewe", missing: null }, ctx);
+  const review = receiptReview({ items, store: "rewe", missing: null, captureId: null }, ctx);
   const added = commitReceipt(review, ctx);
   if (added.entries.length !== 20) throw Error("wrong receipt size");
   const entry = added.entries[0];
@@ -247,7 +248,11 @@ test("client", async () => {
   await bench("basket 20", () => unpack(staged, { type: "commit_staged" }, ctx), 100, 10);
   await bench(
     "receipt 20",
-    () => commitReceipt(receiptReview({ items, store: "rewe", missing: null }, ctx), ctx),
+    () =>
+      commitReceipt(
+        receiptReview({ items, store: "rewe", missing: null, captureId: null }, ctx),
+        ctx,
+      ),
     100,
     10,
   );
@@ -265,12 +270,11 @@ test("client", async () => {
   for (const [name, component] of [
     [
       "welcome",
-      <Tour
-        key="tour"
-        step="photo"
-        onSkip={() => {}}
+      <Learned
+        key="learned"
+        taught={foods.slice(0, 2).map((food) => ({ printed: food.names.de, food }))}
         onDone={() => {}}
-        progress={{ step: 2, of: 6 }}
+        progress={{ step: 2, of: 5 }}
       />,
     ],
     [

@@ -1,13 +1,14 @@
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time
 from typing import Annotated, Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from litestar import Controller, Request, Response, delete, get, patch, post, put
 from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotFoundException, PermissionDeniedException
 from litestar.params import FromPath, JSONBody
-from msgspec import Meta, Struct
+from msgspec import UNSET, Meta, Struct, UnsetType
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,10 +17,8 @@ from speis.config import Settings
 from speis.db.models import Household, Invite, Location, LotRow, Membership, User
 from speis.domain import Locale, LocationKind, Role
 from speis.households.guards import require_owner
-from speis.households.invites import hash_code, new_code, normalize_code
+from speis.households.invites import hash_code, invite_window, new_code, normalize_code
 from speis.households.service import create_household, find_membership, lock_household
-
-INVITE_LIFETIME = timedelta(days=7)
 
 HouseholdName = Annotated[str, Meta(min_length=1, max_length=60)]
 
@@ -40,7 +39,17 @@ class HouseholdSummary(Struct):
     member_count: int
 
 
-ClockTime = Annotated[str, Meta(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", examples=["08:00"])]
+ClockTime = Annotated[
+    str, Meta(min_length=5, max_length=5, pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
+]
+DigestTimes = Annotated[
+    list[ClockTime],
+    Meta(
+        min_length=1,
+        description="Daily reminder times in local household time (HH:MM).",
+        examples=[["08:00", "17:00"]],
+    ),
+]
 
 
 class Me(Struct):
@@ -52,7 +61,7 @@ class Me(Struct):
     main_household_id: UUID
     households: list[HouseholdSummary]
     onboarded: bool
-    digest_time: ClockTime
+    digest_times: DigestTimes
 
 
 class MeUpdate(Struct):
@@ -60,7 +69,7 @@ class MeUpdate(Struct):
 
     locale: Locale | None = None
     main_household_id: UUID | None = None
-    digest_time: ClockTime | None = None
+    digest_times: DigestTimes | None = None
     onboarded: bool | None = None
 
 
@@ -118,7 +127,8 @@ class LocationOrder(Struct):
 class MembershipUpdate(Struct):
     """The caller's own settings for this household."""
 
-    notify_trips: bool
+    notify_trips: bool | UnsetType = UNSET
+    notify_expiry: bool | UnsetType = UNSET
 
 
 class MemberUpdate(Struct):
@@ -129,6 +139,7 @@ class InviteOut(Struct):
     code: str
     url: str
     expires_at: datetime
+    last_day: date
 
 
 class InvitePreview(Struct):
@@ -151,11 +162,12 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             Household.id,
             Household.name,
             Membership.role,
-            Membership.notify_expiry,
+            Membership.expiry_reminders_enabled(),
             Membership.notify_trips,
             member_count,
         )
         .join(Membership, Membership.household_id == Household.id)
+        .join(User, User.id == Membership.user_id)
         .where(Membership.user_id == user_id)
         .order_by(Membership.joined_at, Household.name)
     )
@@ -172,7 +184,7 @@ async def build_me(db: AsyncSession, user: User) -> Me:
         main_household_id=user.main_household_id,
         households=await household_summaries(db, user.id),
         onboarded=user.onboarded_at is not None,
-        digest_time=user.digest_time.strftime("%H:%M"),
+        digest_times=[value.strftime("%H:%M") for value in user.digest_times],
     )
 
 
@@ -217,8 +229,8 @@ async def update_me(
         user.main_household_id = data.main_household_id
     if data.locale is not None:
         user.locale = data.locale
-    if data.digest_time is not None:
-        user.digest_time = time.fromisoformat(data.digest_time)
+    if data.digest_times is not None:
+        user.digest_times = sorted({time.fromisoformat(value) for value in data.digest_times})
     if data.onboarded and user.onboarded_at is None:
         user.onboarded_at = datetime.now().astimezone()
     await db_session.flush()
@@ -236,12 +248,11 @@ async def new_household(
         name=_name(data.name),
         locale=request.user.locale,
         owner_id=request.user.id,
-        notify_expiry=False,
     )
     return await household_detail(db_session, household_id, "owner")
 
 
-async def _open_invite(db: AsyncSession, code: str, now: datetime, *, lock: bool) -> Invite:
+async def _open_invite(db: AsyncSession, code: str, now: datetime) -> Invite:
     normalized = normalize_code(code)
     if normalized is None:
         raise NotFoundException()
@@ -256,8 +267,8 @@ async def _open_invite(db: AsyncSession, code: str, now: datetime, *, lock: bool
         )
         .where(Invite.code_hash == hash_code(normalized), Membership.role == "owner")
     )
-    invite = await db.scalar(statement.with_for_update(of=Invite) if lock else statement)
-    if invite is None or invite.used_at is not None or invite.expires_at <= now:
+    invite = await db.scalar(statement)
+    if invite is None or invite.expires_at <= now:
         raise NotFoundException()
     return invite
 
@@ -268,7 +279,7 @@ async def invite_preview(
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
 ) -> InvitePreview:
-    invite = await _open_invite(db_session, code, datetime.now().astimezone(), lock=False)
+    invite = await _open_invite(db_session, code, datetime.now().astimezone())
     household = await db_session.get_one(Household, invite.household_id)
     inviter = await db_session.get_one(User, invite.created_by)
     membership = await find_membership(db_session, request.user.id, invite.household_id)
@@ -287,20 +298,19 @@ async def accept_invite(
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
 ) -> HouseholdSummary:
-    now = datetime.now().astimezone()
-    invite = await _open_invite(db_session, code, now, lock=True)
+    invite = await _open_invite(db_session, code, datetime.now().astimezone())
     user = request.user
+    # Many people join through one link at once, so lock only this user's membership: a double
+    # tap cannot add it twice, and removing members or deleting the household waits.
+    await lock_household(db_session, invite.household_id, resource=f"member:{user.id}")
     if await find_membership(db_session, user.id, invite.household_id) is None:
         db_session.add(
             Membership(
                 user_id=user.id,
                 household_id=invite.household_id,
                 role="member",
-                notify_expiry=True,
             )
         )
-        invite.used_at = now
-        invite.used_by = user.id
         await db_session.flush()
     summaries = await household_summaries(db_session, user.id)
     return next(s for s in summaries if s.id == invite.household_id)
@@ -368,12 +378,23 @@ class HouseholdController(Controller):
         request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
     ) -> Me:
-        await db_session.execute(
-            update(Membership)
-            .where(Membership.household_id == household_id, Membership.user_id == request.user.id)
-            .values(notify_trips=data.notify_trips)
+        user = request.user
+        if data.notify_trips is UNSET and data.notify_expiry is UNSET:
+            return await build_me(db_session, user)
+        statement = update(Membership).where(
+            Membership.user_id == user.id,
+            Membership.household_id == household_id,
         )
-        return await build_me(db_session, request.user)
+        if data.notify_trips is not UNSET:
+            statement = statement.values(notify_trips=data.notify_trips)
+        if data.notify_expiry is not UNSET:
+            # Choosing the default clears the override, so it follows future moves.
+            statement = statement.where(User.id == Membership.user_id).values(
+                notify_expiry=func.nullif(data.notify_expiry, Membership.is_main())
+            )
+        if await db_session.scalar(statement.returning(Membership.household_id)) is None:
+            raise NotFoundException()
+        return await build_me(db_session, user)
 
     @post("/invites", guards=[require_owner])
     async def invite(
@@ -384,17 +405,21 @@ class HouseholdController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> InviteOut:
         code = new_code()
-        expires_at = datetime.now().astimezone() + INVITE_LIFETIME
+        household = await db_session.get_one(Household, household_id)
+        window = invite_window(datetime.now().astimezone(), ZoneInfo(household.timezone))
         db_session.add(
             Invite(
                 code_hash=hash_code(normalize_code(code) or ""),
                 household_id=household_id,
                 created_by=request.user.id,
-                expires_at=expires_at,
+                expires_at=window.expires_at,
             )
         )
         return InviteOut(
-            code=code, url=f"{settings.public_url}/invite/{code}", expires_at=expires_at
+            code=code,
+            url=f"{settings.public_url}/invite/{code}",
+            expires_at=window.expires_at,
+            last_day=window.last_day,
         )
 
     @post("/locations")

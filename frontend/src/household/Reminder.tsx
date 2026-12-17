@@ -1,25 +1,25 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useData, useMe, useSetNotifyTrips, useUpdateMe } from "../data/queries";
+import { Sheet } from "../add/FoodSearch";
+import { useData, useMe, useUpdateMe, useUpdateMembership } from "../data/queries";
 import { type PushState, usePush } from "../pwa/push";
 import { Icon } from "../ui/Icon";
-import { SectionTitle, SwitchRow } from "../ui/parts";
+import { Checkbox, PrimaryButton, SwitchRow } from "../ui/parts";
+import { ReminderTimes } from "../ui/ReminderTimes";
 import { useServerChange } from "./parts";
 
-const ROW = "m-0 border-divider border-t px-3.5 py-2.5 text-[13px] font-semibold text-ink-2";
+const ROW = "m-0 px-3.5 py-2.5 text-[13px] font-semibold text-ink-2";
 const ACTION =
-  "pressable flex min-h-12 w-full items-center justify-center border-divider border-t text-sm font-extrabold text-brand-ink disabled:opacity-50";
+  "pressable flex min-h-12 w-full items-center justify-center text-sm font-extrabold text-brand-ink disabled:opacity-50";
 
 /** What this phone's push state looks like under the time picker. */
 function PushRow({
   state,
-  time,
   busy,
   onAllow,
   onSignUp,
 }: {
   state: PushState;
-  time: string;
   busy: boolean;
   onAllow: () => void;
   onSignUp: () => void;
@@ -30,7 +30,7 @@ function PushRow({
       return (
         <p className={`${ROW} flex items-center gap-2 text-brand-ink`}>
           <Icon name="check" size={16} />
-          {t("flows.reminder.on", { time })}
+          {t("flows.reminder.on")}
         </p>
       );
     case "not-signed-up":
@@ -62,65 +62,120 @@ function PushRow({
   }
 }
 
-/** When the daily reminder arrives, whether this phone gets it, and whether you hear when
- * someone of this household goes shopping. */
+function ConfirmMute({
+  name,
+  onClose,
+  onMute,
+}: {
+  name: string;
+  onClose: () => void;
+  onMute: () => void;
+}) {
+  const { t } = useTranslation();
+  const [confirmed, setConfirmed] = useState(false);
+  const title = t("flows.reminder.muteTitle", { name });
+  return (
+    <Sheet label={title} onClose={onClose} surface="card">
+      <h2 className="m-0 break-words text-xl font-extrabold">{title}</h2>
+      <p className="m-0 text-sm font-semibold text-ink-2">{t("flows.reminder.muteBody")}</p>
+      <Checkbox
+        checked={confirmed}
+        onChange={() => setConfirmed(!confirmed)}
+        className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl text-sm font-bold has-[:focus-visible]:outline-2"
+      >
+        {t("flows.reminder.confirmMute")}
+      </Checkbox>
+      <PrimaryButton onClick={onClose}>{t("flows.reminder.keep")}</PrimaryButton>
+      <button
+        type="button"
+        className="pressable min-h-12 font-extrabold text-danger-ink disabled:opacity-40"
+        disabled={!confirmed}
+        onClick={onMute}
+      >
+        {t("flows.reminder.mute")}
+      </button>
+    </Sheet>
+  );
+}
+
 export function Reminder({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const me = useMe().data;
   const updateMe = useUpdateMe();
-  const setNotifyTrips = useSetNotifyTrips(householdId);
+  const updateMembership = useUpdateMembership(householdId);
   const change = useServerChange();
   const push = usePush(useData());
   const [busy, setBusy] = useState(false);
-  if (!me) return null;
-  const household = me.households.find((h) => h.id === householdId);
-  const act = (action: () => Promise<void>) => {
+  const [confirming, setConfirming] = useState(false);
+  const household = me?.households.find((h) => h.id === householdId);
+  if (!me || !household) return null;
+  async function act(action: () => Promise<unknown>) {
     setBusy(true);
-    void action()
-      .catch(() => undefined)
-      .finally(() => setBusy(false));
-  };
+    try {
+      return await change(action);
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <section className="flex flex-col gap-1.5">
-      <SectionTitle>{t("flows.reminder.title")}</SectionTitle>
-      <div className="overflow-hidden rounded-2xl bg-card">
-        <label className="flex min-h-14 items-center gap-3 px-3.5">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
-            <Icon name="bell" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-extrabold">{t("flows.reminder.at")}</span>
-            <span className="block text-xs font-semibold text-ink-2">
-              {t("flows.reminder.hint")}
-            </span>
-          </span>
-          <input
-            type="time"
-            value={me.digestTime}
-            onChange={(event) => {
-              if (event.target.value) {
-                void change(() => updateMe({ digest_time: event.target.value }));
-              }
-            }}
-            className="h-11 rounded-xl border-[1.5px] border-line bg-card px-2 text-base font-bold text-ink outline-none focus:border-brand"
-          />
-        </label>
-        {push.state && (
-          <PushRow
-            state={push.state}
-            time={me.digestTime}
-            busy={busy}
-            onAllow={() => act(push.allow)}
-            onSignUp={() => act(push.signUp)}
-          />
+      <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
+        <SwitchRow
+          title={t("flows.reminder.expiry")}
+          line={t(household.isMain ? "flows.reminder.main" : "flows.reminder.secondary", {
+            name: household.name,
+          })}
+          checked={household.notifyExpiry}
+          onChange={(on) => {
+            if (!on && household.isMain) setConfirming(true);
+            else act(() => updateMembership({ notify_expiry: on }));
+          }}
+        />
+        {household.notifyExpiry && (
+          <div className="overflow-hidden rounded-2xl bg-card">
+            <div className="flex min-h-14 items-center gap-3 px-3.5">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
+                <Icon name="bell" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-extrabold">{t("flows.reminder.at")}</span>
+                <span className="block text-xs font-semibold text-ink-2">
+                  {t("flows.reminder.hint")}
+                </span>
+              </span>
+            </div>
+            <ReminderTimes
+              times={me.digestTimes}
+              disabled={busy}
+              onChange={(times) => act(() => updateMe({ digest_times: times }))}
+            />
+          </div>
         )}
-      </div>
-      {household && (
         <SwitchRow
           title={t("flows.reminder.trips")}
           line={t("flows.reminder.tripsHint", { household: household.name })}
           checked={household.notifyTrips}
-          onChange={(on) => void change(() => setNotifyTrips(on))}
+          onChange={(on) => act(() => updateMembership({ notify_trips: on }))}
+        />
+      </fieldset>
+      {push.state && (
+        <div className="overflow-hidden rounded-2xl bg-card">
+          <PushRow
+            state={push.state}
+            busy={busy}
+            onAllow={() => act(push.allow)}
+            onSignUp={() => act(push.signUp)}
+          />
+        </div>
+      )}
+      {confirming && (
+        <ConfirmMute
+          name={household.name}
+          onClose={() => setConfirming(false)}
+          onMute={() => {
+            setConfirming(false);
+            act(() => updateMembership({ notify_expiry: false }));
+          }}
         />
       )}
     </section>

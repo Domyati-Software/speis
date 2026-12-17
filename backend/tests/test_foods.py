@@ -43,7 +43,14 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "name": {"de": "Milch", "en": "Milk"},
         "short": {"de": "Mi", "en": "Mi"},
         "icon": "milk",
-        "aliases": ["Frischmilch", "Vollmilch", "fettarme Milch", "Kuhmilch", "whole milk"],
+        "aliases": [
+            "Frischmilch",
+            "Vollmilch",
+            "fettarme Milch",
+            "Leichtmilch",
+            "Kuhmilch",
+            "whole milk",
+        ],
         "category": "dairy",
         "location_kind": "fridge",
         "shelf_life_days": {"fridge": 8, "freezer": 90},
@@ -52,7 +59,10 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "add_count": 0,
         "min_quantity": 1,
         "default_location_id": locations["fridge"],
-        "predicted_days": {locations["fridge"]: 8, locations["freezer"]: 90},
+        "predictions": {
+            locations["fridge"]: {"fixed": None, "learned": None, "built_in": 8},
+            locations["freezer"]: {"fixed": None, "learned": None, "built_in": 90},
+        },
         "variants": [],
         "needs_variant": False,
         "pack_size": None,
@@ -67,6 +77,25 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "date_kind": "best_before",
         "location_kind": "fridge",
     }
+
+
+@pytest.mark.parametrize(
+    ("key", "opened_days"),
+    [
+        ("baby_jar", 1),
+        ("fruit_pouch", 1),
+        ("bottled_formula", 1),
+        ("baby_porridge", 2),
+        ("infant_formula", 21),
+    ],
+)
+async def test_opened_baby_food_keeps_only_as_long_as_its_pack_allows(
+    make_user: MakeUser, key: str, opened_days: int
+) -> None:
+    anna = await make_user("Anna")
+    food = next(food for food in (await catalog(anna))["foods"] if food["key"] == key)
+    assert food["category"] == "baby_food"
+    assert food["opened_days"] == opened_days
 
 
 async def test_custom_categories_are_reusable_and_scoped_to_the_household(
@@ -134,9 +163,9 @@ async def test_new_built_in_categories_provide_shelf_life_estimates_for_custom_f
 
     body = await catalog(anna.client)
     by_id = {food["id"]: food for food in body["foods"]}
-    assert by_id[cake["id"]]["predicted_days"][anna.pantry] == 3
-    assert by_id[cake["id"]]["predicted_days"][anna.fridge] == 4
-    assert by_id[salami["id"]]["predicted_days"][anna.fridge] == 7
+    assert by_id[cake["id"]]["predictions"][anna.pantry]["built_in"] == 3
+    assert by_id[cake["id"]]["predictions"][anna.fridge]["built_in"] == 4
+    assert by_id[salami["id"]]["predictions"][anna.fridge]["built_in"] == 7
 
 
 async def test_the_catalog_suggests_the_types_of_flour(make_user: MakeUser) -> None:

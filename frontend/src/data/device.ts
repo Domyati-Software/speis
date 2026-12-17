@@ -58,15 +58,11 @@ export function rememberCelebratedMilestone(householdId: string, milestone: numb
   }
 }
 
-export const TOUR_STEPS = ["photo", "pdf", "scan", "shopping"] as const;
-export type TourStep = (typeof TOUR_STEPS)[number];
-
-export const WELCOME_STEPS = ["household", ...TOUR_STEPS, "home", "notify"] as const;
+export const WELCOME_STEPS = ["household", "demo", "invite", "home", "notify"] as const;
 export type WelcomeStep = (typeof WELCOME_STEPS)[number];
-
-export function isTour(step: WelcomeStep): step is TourStep {
-  return (TOUR_STEPS as readonly WelcomeStep[]).includes(step);
-}
+/** Where someone who joined a household through an invite starts: the step after naming one. */
+export const AFTER_HOUSEHOLD: WelcomeStep =
+  WELCOME_STEPS[WELCOME_STEPS.indexOf("household") + 1] ?? "notify";
 
 /**
  * Where a signed in person has to start the welcome steps, or null when there is nothing to show.

@@ -195,6 +195,38 @@ async def test_a_new_barcode_suggests_foods_and_shows_the_product(
     assert "categories_tags" in request.url.params["fields"]
 
 
+async def test_an_orange_soda_is_not_a_lemonade(anna: Home, respx_mock: respx.Router) -> None:
+    open_food_facts(respx_mock, "4311596436101").respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name": "Orangen Limonade",
+                "product_name_de": "Orangen Limonade",
+                "brands": "GUT&GÜNSTIG",
+                "categories_tags": [
+                    "en:beverages-and-beverages-preparations",
+                    "en:plant-based-foods-and-beverages",
+                    "en:beverages",
+                    "en:fruit-based-foods-and-beverages",
+                    "en:non-alcoholic-beverages",
+                    "en:plant-based-beverages",
+                    "en:soft-drinks",
+                    "en:carbonated-drinks",
+                    "en:flavoured-soft-drinks",
+                    "en:fruit-based-beverages",
+                    "en:sodas",
+                    "en:beverages-with-orange",
+                    "en:sweetened-beverages",
+                ],
+            },
+        }
+    )
+
+    response = await resolve(anna, "4311596436101")
+
+    assert response.json()["food_ids"][0] == str(built_in_food_id("orange_soda"))
+
+
 async def test_cat_food_is_found_in_open_pet_food_facts(
     anna: Home, respx_mock: respx.Router
 ) -> None:
@@ -417,7 +449,7 @@ async def test_barcode_product_name_fallback(
 @pytest.mark.parametrize(
     ("name", "tags"),
     [
-        ("Minze geschnitten", []),
+        ("Minze gerebelt", []),
         ("Pizzagewürz", ["en:gewürze"]),
     ],
 )
@@ -466,6 +498,9 @@ async def test_barcode_spice_hint_without_specific_food(
         ("Coca-Cola", "Coca-Cola Zero", "coca_cola"),
         ("Pepsi", "Pepsi Max", "pepsi"),
         ("Fanta", "Fanta Exotic", "fanta"),
+        ("Bizzl", "Bizzl Orange", "bizzl"),
+        ("Deit", "Tropische Früchte", "deit"),
+        ("HOFGLÜCK", "Speckstreifen", "bacon"),
         ("Sprite", "Sprite", "sprite"),
         ("Red Bull", "Red Bull Wassermelone", "red_bull"),
         ("Monster", "Monster Mango", "monster_energy"),
@@ -492,7 +527,7 @@ async def test_brand_can_identify_a_product_family(
 @pytest.mark.parametrize(
     ("brand", "name", "tags", "suggested_category", "suggested_name", "suggested_variant"),
     [
-        ("Bizzl", "Bizzl Orange", ["en:orange-soft-drinks"], "drinks", "Bizzl", "Orange"),
+        ("Crazy Wolf", "Crazy Wolf Mango", ["en:energy-drinks"], "drinks", "Crazy Wolf", "Mango"),
         ("Ricola", "Ricola Kräuter", ["en:candies", "en:gummies"], "sweets", "Ricola", "Kräuter"),
         ("Tic Tac", "Tic Tac Fresh Mint", ["en:gummies"], "sweets", "Tic Tac", "Fresh Mint"),
         (
@@ -536,6 +571,26 @@ async def test_brand_identity_barcode_suggests_brand_and_category(
     [
         ("4070765022759", "oat_milk"),
         ("4001513000613", "water"),
+        ("4337256765237", "lemon_juice"),
+        ("4066447889772", "baby_jar"),  # Bio Tomatengemüse mit Nudeln, was pasta
+        ("4018852029526", "baby_porridge"),  # Bebivita Milchbrei
+        ("4066447950465", "fruit_pouch"),  # babylove Quetschie, was desserts
+        ("4056631001950", "infant_formula"),  # Aptamil Anfangsmilch PRE, was milk
+        ("4008638951202", "instant_noodles"),  # was pasta
+        ("4021900131546", "potato_salad"),  # was mixed_salad
+        ("01416220", "meat_salad"),  # was mixed_salad
+        ("26026527", "meat_salad"),  # was the spreads category
+        ("4013109011873", "baking_mix"),  # Kathi, was cake through the brand
+        ("4020500920154", "canned_herring"),  # Appel, was fish_fillet through the brand
+        ("20012472", "salami"),  # en:pork-salami, was pork
+        ("4251099601791", "baby_jar"),  # Alete Abendbrei 190g jar, was baby_porridge
+        ("4056631002414", "bottled_formula"),  # Aptamil Pre 4x200ml trinkfertig
+        ("4056631003411", "bottled_formula"),  # Aptamil ha pre 2x90ml, through the tags' name words
+        ("8445290478153", "bottled_formula"),  # BEBA Pre Anfangsmilch 200ml, untagged, by name
+        ("4002971244502", "protein_pudding"),  # Ehrmann High Protein Grieß Pudding, untagged
+        ("4056489216162", "protein_pudding"),  # Lidl High Protein Pudding, was pudding by brand
+        ("4000540020175", "frying_oil"),  # Biskin Reines Pflanzenöl
+        ("7640161878952", "olive_oil"),  # Holle olive oil despite the baby brand
     ],
 )
 async def test_indexed_barcode_suggests_food_until_household_overrides_it(
@@ -558,6 +613,14 @@ async def test_indexed_barcode_suggests_food_until_household_overrides_it(
         # Stripping Volvic and Capri-Sun leaves varieties starting with non-food brand names.
         ("3057640503368", "drinks", "Volvic Essence"),
         ("4000177170700", "drinks", "Fairy Drink"),
+        ("4001929011975", "meat", "Gourmet-Geflügel-Frikadellen"),
+        ("4003246075265", "baby_food", "Fleischzubereitung Rind"),
+        # A HiPP product without a known product word stays baby food.
+        ("4062300255326", "baby_food", "Bio Sternchennudeln mit italenischem Gemüse"),
+        # The brand is pinned to drinks, so the carrot juice is not carrots.
+        ("4015533053849", "drinks", "Bio Demeter Feldfrische Möhre"),
+        # "Gläschen" alone does not make a dessert a baby jar.
+        ("4061458142762", "desserts", "Dessert im Gläschen - Praliné"),
     ],
 )
 async def test_indexed_category_brand_barcode_suggests_category_until_household_overrides_it(
@@ -578,6 +641,23 @@ async def test_indexed_category_brand_barcode_suggests_category_until_household_
     await anna.send(command("link_barcode", barcode=code, food_id=MILK))
     assert (await resolve(anna, code)).json() == {"type": "known", "food_id": MILK, "variant": None}
     assert not upstream.called
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "4062300419391",  # HiPP Haut und Haar Waschgel
+        "4058172458682",  # babylove Feuchtetücher
+        "4058172434044",  # babylove Pflegecreme, was cream
+    ],
+)
+async def test_baby_brand_care_products_are_not_baby_food(
+    anna: Home, respx_mock: respx.Router, code: str
+) -> None:
+    open_food_facts(respx_mock, code).respond(json={"status": 0})
+    result = (await resolve(anna, code)).json()
+    assert result["type"] == "unknown"
+    assert result.get("suggested_category") is None
 
 
 async def test_indexed_barcode_preserves_leading_zeroes(

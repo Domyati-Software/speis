@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createFoodCommand } from "../data/commands";
-import { toPendingFood } from "../data/map";
+import { toPendingFood, toReceipt } from "../data/map";
 import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
@@ -9,6 +9,7 @@ import {
   type ReceiptReview,
   receipt,
   receiptReview,
+  reviewedLines,
 } from "./receipt";
 
 const locations: Location[] = [
@@ -26,7 +27,7 @@ function food(id: string, locationKind: FoodChoice["locationKind"] = "fridge"): 
     tile: "blue",
     locationKind,
     defaultLocationId: null,
-    predictedDays: { fridge: 7 },
+    predictions: { fridge: { fixed: null, learned: null, built_in: 7 } },
     kindDays: {},
     openedDays: null,
     dateKind: "best_before",
@@ -57,7 +58,7 @@ function context() {
 
 function review(items: ReceiptItem[], events: ReceiptEvent[] = []): ReceiptReview {
   const ctx = context();
-  const start = receiptReview({ items, missing: null, store: "rewe" }, ctx);
+  const start = receiptReview({ items, missing: null, store: "rewe", captureId: null }, ctx);
   return events.reduce((state, event) => receipt(state, event, ctx), start);
 }
 
@@ -76,24 +77,28 @@ const milkLine: ReceiptItem = {
   text: "H-MILCH",
   name: "H-MILCH",
   units: 2,
+  offered: { kind: "known", foodId: milk.id, variant: "H-MILCH", units: 2 },
   match: { kind: "known", food: milk, variant: "H-MILCH" },
 };
 const creamLine: ReceiptItem = {
   text: "SAHNE",
   name: "SAHNE",
   units: 1,
+  offered: { kind: "suggested", foodId: cream.id, variant: null, units: 1 },
   match: { kind: "suggested", food: cream, variant: null },
 };
 const waterLine: ReceiptItem = {
   text: "NATURELLE",
   name: "NATURELLE",
   units: 2,
+  offered: { kind: "unknown", foodId: null, variant: null, units: 2 },
   match: { kind: "unknown" },
 };
 const bagLine: ReceiptItem = {
   text: "TRAGETASCHE",
   name: "TRAGETASCHE",
   units: 1,
+  offered: { kind: "not_food", foodId: null, variant: null, units: 1 },
   match: { kind: "not_food" },
 };
 
@@ -144,10 +149,16 @@ describe("receipt review list", () => {
       text: "ALDI 665935",
       name: "SCHMAND LF 24%",
       units: 1,
+      offered: { kind: "suggested", foodId: cream.id, variant: null, units: 1 },
       match: { kind: "suggested", food: cream, variant: null },
     };
     const state = receiptReview(
-      { items: [aldi], missing: { type: "items_missing", count: 2 }, store: "aldi" },
+      {
+        items: [aldi],
+        missing: { type: "items_missing", count: 2 },
+        store: "aldi",
+        captureId: null,
+      },
       context(),
     );
 
@@ -192,6 +203,7 @@ describe("receipt review list", () => {
       text: null,
       name: "BELEG FRISCHFLEISCH + GEFLÜGEL",
       units: 1,
+      offered: { kind: "unknown", foodId: null, variant: null, units: 1 },
       match: { kind: "unknown" },
     };
     const sausage: ReceiptItem = { ...meat, name: "BELEG WURST/SCHINKEN" };
@@ -244,6 +256,7 @@ describe("receipt review list", () => {
       text: "TRAGETASCHE",
       name: "TRAGETASCHE",
       units: 1,
+      offered: { kind: "not_food", foodId: null, variant: null, units: 1 },
       line: { kind: "needs_food" },
     });
     expect(added(state)).toEqual([]);
@@ -278,6 +291,7 @@ describe("receipt review list", () => {
       text: "ALDI 4711",
       name: "TOMATENMARK  3-FACH",
       units: 1,
+      offered: { kind: "known", foodId: milk.id, variant: null, units: 1 },
       match: { kind: "known", food: milk, variant: null },
     };
 
@@ -305,6 +319,7 @@ describe("receipt review list", () => {
       text: "PROTEINPUDD. SCH",
       name: "PROTEINPUDD. SCH",
       units: 1,
+      offered: { kind: "known", foodId: milk.id, variant: "Schoko", units: 1 },
       match: { kind: "known", food: milk, variant: "Schoko" },
     };
 
@@ -398,6 +413,7 @@ describe("receipt review list", () => {
       text: "COCA-COLA ZERO 1L",
       name: "COCA-COLA ZERO 1L",
       units: 2,
+      offered: { kind: "unknown", foodId: null, variant: null, units: 2 },
       match: {
         kind: "unknown",
         suggestedCategory: "beverages",
@@ -468,5 +484,136 @@ describe("receipt review list", () => {
   it("lets an explicit null variant on pick clear the printed product description", () => {
     const state = review([waterLine], [{ type: "pick", index: 0, food: water, variant: null }]);
     expect(added(state)).toEqual(["add water×2 pantry", "link NATURELLE=water"]);
+  });
+
+  it("keeps the original server offer through a missing food, pending link and draft defaults", () => {
+    const read = toReceipt(
+      {
+        store: "rewe",
+        missing: null,
+        capture_id: "capture",
+        items: [
+          {
+            text: "A",
+            name: "A",
+            units: 1,
+            match: { type: "known", food_id: "gone", variant: "Bio" },
+          },
+          {
+            text: "B",
+            name: "B",
+            units: 2,
+            match: { type: "suggested", food_ids: ["cream"], product: null },
+          },
+          {
+            text: "SAHNE",
+            name: "SAHNE",
+            units: 1,
+            unit_price_cents: 129,
+            match: { type: "suggested", food_ids: ["cream"], product: null },
+          },
+        ],
+      },
+      new Map([
+        [milk.id, milk],
+        [cream.id, cream],
+      ]),
+      [
+        {
+          type: "link_receipt_text",
+          text: "B",
+          food_id: "milk",
+          id: "1",
+          occurred_at: "2026-12-01T10:00:00Z",
+        },
+      ],
+    );
+    const state = receiptReview(read, context());
+    expect(reviewedLines(state)).toMatchObject([
+      { offered: "known", offered_food_id: "gone", offered_variant: "Bio", outcome: "no_food" },
+      { offered: "suggested", offered_food_id: "cream", food_id: "milk", outcome: "added" },
+      { offered: "suggested", offered_variant: null, variant: "SAHNE" },
+    ]);
+    const line = state.rows[2]?.line;
+    if (line?.kind !== "food") throw Error("missing cream draft");
+    expect(line.draft.unitPriceCents).toBe(129);
+    expect(line.draft).not.toHaveProperty("offered");
+  });
+
+  it("reviews each line as Speis offered it and as the member left it", () => {
+    const state = review(
+      [milkLine, creamLine, creamLine, waterLine, bagLine],
+      [
+        { type: "set_units", index: 0, units: 3 },
+        { type: "pick", index: 1, food: water, variant: null },
+        { type: "toggle", index: 2 },
+      ],
+    );
+    const line = (text: string, units: number) => ({ text, name: text, read_units: units });
+
+    expect(reviewedLines(state)).toEqual([
+      {
+        ...line("H-MILCH", 2),
+        units: 3,
+        offered: "known",
+        offered_food_id: "milk",
+        offered_variant: "H-MILCH",
+        outcome: "added",
+        food_id: "milk",
+        food_name: "milk",
+        variant: "H-MILCH",
+      },
+      {
+        ...line("SAHNE", 1),
+        units: 1,
+        offered: "suggested",
+        offered_food_id: "cream",
+        offered_variant: null,
+        outcome: "added",
+        food_id: "water",
+        food_name: "water",
+        variant: null,
+      },
+      {
+        ...line("SAHNE", 1),
+        units: 1,
+        offered: "suggested",
+        offered_food_id: "cream",
+        offered_variant: null,
+        outcome: "unchecked",
+        food_id: "water",
+        food_name: "water",
+        variant: null,
+      },
+      {
+        ...line("NATURELLE", 2),
+        units: 2,
+        offered: "unknown",
+        offered_food_id: null,
+        offered_variant: null,
+        outcome: "no_food",
+        food_id: null,
+        food_name: null,
+        variant: null,
+      },
+      {
+        ...line("TRAGETASCHE", 1),
+        units: 1,
+        offered: "not_food",
+        offered_food_id: null,
+        offered_variant: null,
+        outcome: "not_food",
+        food_id: null,
+        food_name: null,
+        variant: null,
+      },
+    ]);
+  });
+
+  it("keeps the capture of a collected photo for its review", () => {
+    const ctx = context();
+    const read = { items: [milkLine], missing: null, store: "rewe", captureId: "capture-1" };
+
+    expect(receiptReview(read, ctx).captureId).toBe("capture-1");
   });
 });

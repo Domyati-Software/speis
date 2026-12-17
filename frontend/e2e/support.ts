@@ -12,7 +12,8 @@ export async function signUp(page: Page, name = `E2E ${crypto.randomUUID().slice
 export async function signIn(page: Page, name?: string): Promise<string> {
   await signUp(page, name);
   await page.getByRole("button", { name: "Haushalt erstellen" }).click();
-  await page.getByRole("button", { name: "Tour überspringen" }).click();
+  await page.getByRole("button", { name: "Überspringen" }).click();
+  await page.getByRole("button", { name: "Ich wohne allein" }).click();
   await page.getByRole("button", { name: "Nicht jetzt" }).click();
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
   return new URL(page.url()).pathname.split("/")[2] as string;

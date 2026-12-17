@@ -37,15 +37,11 @@ async def _insert_household(
     )
 
 
-async def create_household(
-    db: AsyncSession, *, name: str, locale: Locale, owner_id: UUID, notify_expiry: bool
-) -> UUID:
+async def create_household(db: AsyncSession, *, name: str, locale: Locale, owner_id: UUID) -> UUID:
     household_id = uuid4()
     await _insert_household(db, household_id, name, locale)
     await db.execute(
-        insert(Membership).values(
-            user_id=owner_id, household_id=household_id, role="owner", notify_expiry=notify_expiry
-        )
+        insert(Membership).values(user_id=owner_id, household_id=household_id, role="owner")
     )
     return household_id
 
@@ -75,9 +71,7 @@ async def create_user(
         )
     )
     await db.execute(
-        insert(Membership).values(
-            user_id=user_id, household_id=household_id, role="owner", notify_expiry=True
-        )
+        insert(Membership).values(user_id=user_id, household_id=household_id, role="owner")
     )
     return user_id
 

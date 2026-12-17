@@ -31,13 +31,15 @@ Correcting takes two taps and a search, and every way in reuses **Not this?**, *
 
 **After the fact, from the food.** The food page lists "Speis recognizes it by" (**Erkennt Speis an**): up to three codes and lines that add this food, each opening the same sheet as in the list, and **Show all** opens **What Speis remembers** filtered to that food. This is where someone who wonders why the salt jar has ham in it finds the line. The prototype showed that a list of three is as small as a count sentence and saves a tap, so it replaced the count.
 
-**What Speis remembers** (**Was Speis sich merkt**) opens from the Household screen, whose row says how many links there are and how many are guesses ("6 remembered · ? 2 guessed"). It lists every link of the household with a search field and the filters **All**, **Receipt lines** and **Barcodes**, in two sections: **Guessed, please check** first, then **Chosen by you**, each newest first. Guesses come first because they are the links most likely wrong. A row shows:
+**What Speis remembers** (**Was Speis sich merkt**) opens from the Household screen, whose row says how many links there are and how many are guesses ("6 remembered · ? 2 guessed"). It lists every link of the household with a search field and the filters **All**, **Receipt lines**, **Barcodes** and **Shelf lives**, in two sections: **Guessed, please check** first, then **Chosen by you**, each newest first. Guesses come first because they are the links most likely wrong. A row shows:
 
 - the description: the variety the code was linked with, else "Code …1621"; for a line, the printed name and the store's logo ("MEERSALZSCHINKEN · Aldi"). An Aldi line's key is its article number, and nobody knows what `ALDI 317329` is, so the backend never names a line by it: a link made before links kept the printed name is named by its variety, which started as that name, and one with neither, or whose name OCR lost, has no name (`null` in `GET /receipts/links`). The app calls it "Aldi-Artikel" ("Was ist dieser Aldi-Artikel?" in the search);
 - the food tile, or **Not food**;
 - who linked it and when ("Anna · 3 Dec"), and a **?** on a kept link, since that was Speis's guess.
 
 A tap opens a sheet that shows what the code or line becomes now and who linked it ("Speis guessed, Anna kept it today"), then offers **That's right** for a guess (it becomes the member's pick), **Another food** (or **This is food** for a not-food line), **Not food** for a line, and **Forget**. **Forget** deletes the link with undo, so the next scan or receipt asks again. Changing a link never changes stock already added; the lot's long press does that.
+
+The list also shows every **shelf life** Speis learned from the household's typed dates, one row per food and place: "Milch · Kühlschrank", then "~ 9 days · learned from the last 3 dates you entered". Under **All** they follow the links in their own section, the search finds them by food or place, and the food filter applies. A tap opens a sheet with what Speis learned, **Go to the food**, and **Forget**, which sends `forget_shelf_life` with undo, so the estimate in that place goes back to the built-in one. The Household row counts shelf lives with the links.
 
 ## What a correction records
 

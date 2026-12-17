@@ -1,5 +1,5 @@
 # Curated brand overrides, product-line families, and receipt till abbreviations.
-# Bulk German retail brand classifications (non_food, single_food, store_brand, multi_food,
+# Bulk retail brand classifications (non_food, single_food, store_brand, multi_food,
 # single_category, brand_as_food) live in retail_brands.tsv, derived from retail_barcodes + store
 # snapshots via `uv run python scripts/build_retail_brands.py`.
 #
@@ -32,6 +32,7 @@ Kinder:
       - Country
       - Pingui
       - Maxi King
+      - Maxi Mix
       - Milch-Schnitte
       - Milchschnitte
       - Happy Hippo
@@ -51,8 +52,24 @@ Haribo:
 Katjes:
   default: gummy_bears
 
+# Nimm2 sells hard candy and, as Lachgummi (`LG` on a till), fruit gum.
+Nimm2:
+  aliases: [nimm 2]
+  default: hard_candy
+  products:
+    gummy_bears: [Lachgummi, Lach Gummi, LG]
+
+# Nestlé's crisp cereal chips coated in chocolate, which tills print as one word.
+Choclait Chips:
+  aliases: [Choclait, Choclaitchips]
+  default: chocolate
+
 Ritter Sport:
   default: chocolate
+
+Müllermilch:
+  aliases: [Müllermi.]
+  default: milk_drink
 
 Patros:
   default: feta
@@ -73,6 +90,10 @@ Gerolsteiner:
 Selters:
   default: water
 
+Urquelle:
+  aliases: [Clever Urquelle]
+  default: water
+
 Volvic:
   default: water
   products:
@@ -90,12 +111,16 @@ Volvic Juicy:
   category: drinks
   brand_as_food: true
 
+# Juices; a row that names no drink is most often the orange one. The Austrian 0,75 l bottles
+# are Mild Orange, Mild ACE, Mild Multi and Plus Eisen, the German ones flavoured Vitamin Water.
 Hohes C:
   category: drinks
+  default: orange_juice
   products:
     orange_juice: [Orange, O-Saft]
     apple_juice: [Apfel]
-    multivitamin_juice: [Multi, Multivitamin]
+    multivitamin_juice: [Multi, Multivitamin, Plus Eisen, ACE]
+    water: [Water]
     apple_spritzer: [Schorle, Apfelschorle]
     grape_juice: [Traube]
     cherry_juice: [Kirsche]
@@ -182,12 +207,12 @@ Club-Mate:
   default: club_mate
 
 Bizzl:
-  category: drinks
-  brand_as_food: true
+  default: bizzl
+  products:
+    water: [Mineralwasser, Wasser]
 
 Deit:
-  category: drinks
-  brand_as_food: true
+  default: deit
 
 Crazy Wolf:
   category: drinks
@@ -278,6 +303,200 @@ Schöfferhofer:
 Stephans Bräu:
   default: beer
 
+# Breweries that sell beer, shandies and the odd lemonade. A shandy or lemonade names itself
+# (`_drink_named`); anything else under the brewery's name is beer.
+Gösser:
+  default: beer
+  products: &brewery
+    radler: [Radler]
+    fruit_soda: [Limonade, Limo, Kracherl]
+
+Stiegl:
+  default: beer
+  products: *brewery
+
+Zipfer:
+  default: beer
+  products: *brewery
+
+Puntigamer:
+  default: beer
+  products: *brewery
+
+Schwechater:
+  default: beer
+  products: *brewery
+
+# Ottakringer's yeast factory shares the brewery's name.
+Ottakringer:
+  default: beer
+  products: {<<: *brewery, fresh_yeast: [Germ]}
+# A brewery that sells only lemonades under its own name.
+Storchenbräu:
+  category: drinks
+  products: {fruit_soda: [Lemonade, Limonade, Kracherl]}
+
+Wieselburger:
+  default: beer
+  products: *brewery
+
+# Hirter Freigeist is an alcohol-free beer.
+Hirter:
+  default: beer
+  products:
+    <<: *brewery
+    beer: [Freigeist]
+
+Murauer:
+  default: beer
+  products: *brewery
+
+Freistädter:
+  default: beer
+  products: *brewery
+
+Trumer:
+  default: beer
+  products: *brewery
+
+Obertrumer:
+  default: beer
+  products: *brewery
+
+Fohrenburger:
+  default: beer
+  products: *brewery
+
+Frastanzer:
+  default: beer
+  products: *brewery
+
+Villacher:
+  default: beer
+  products: *brewery
+
+Schladminger:
+  default: beer
+  products: *brewery
+
+Schnaitl:
+  default: beer
+  products: *brewery
+
+Schlägl:
+  default: beer
+  products: *brewery
+
+Uttendorf:
+  default: beer
+  products: *brewery
+
+Gratzer:
+  default: beer
+  products: *brewery
+
+Bierschmiede:
+  default: beer
+  products: *brewery
+
+Wimitz:
+  default: beer
+  products: *brewery
+
+Starkenberger:
+  default: beer
+  products: *brewery
+
+Pittinger:
+  default: beer
+  products: *brewery
+
+Raschhofer:
+  default: beer
+  products: *brewery
+
+Hofstettner:
+  default: beer
+  products: *brewery
+
+Wurmhöringer:
+  default: beer
+  products: *brewery
+
+Kapsreiter:
+  default: beer
+  products: *brewery
+
+Grieskirchner:
+  default: beer
+  products: *brewery
+
+Loncium:
+  default: beer
+  products: *brewery
+
+Neufeldner:
+  default: beer
+  products: *brewery
+
+Trauner:
+  default: beer
+  products: *brewery
+
+Kozel:
+  default: beer
+  products: *brewery
+
+Augustiner:
+  default: beer
+  products: *brewery
+
+Tegernseer:
+  default: beer
+  products: *brewery
+
+Flötzinger:
+  default: beer
+  products: *brewery
+
+Schönramer:
+  default: beer
+  products: *brewery
+
+Weihenstephaner:
+  default: beer
+  products: *brewery
+
+Schloss Eggenberg:
+  default: beer
+  products: *brewery
+
+Brauhaus Gusswerk:
+  default: beer
+  products: *brewery
+
+Zillertal Bier:
+  default: beer
+  products: *brewery
+
+Budweiser Budvar:
+  default: beer
+  products: *brewery
+
+Stella Artois:
+  default: beer
+  products: *brewery
+
+# Zwettl also sells soft drinks under given names (Korl, Mitzi, Schurli, Johann), so only its
+# beers name beer.
+Zwettler:
+  products:
+    beer: [Original, Saphir, Dunkel, Dunkles, Festbock, Luftikus, Frei, Porter, Kraftwerk]
+
+Rieder:
+  products:
+    beer: [Weisse, Helle Weisse, Dunkle Weisse, Alkoholfrei, Stelzhammer]
+
 Barilla:
   allow_fallback: false
   products:
@@ -317,13 +536,34 @@ Delverde:
 Mutti:
   default: canned_tomatoes
   products:
-    passata: [Passata]
+    passata: [Passata, Pass. Tomaten, Passierte Tomaten]
     tomato_paste: [Tomatenmark, Doppio, Triplo]
     pasta_sauce: [Sugo, Sauce, Pesto]
 
 YouCook:
   aliases: [Youc.]
   default: ready_meal
+
+Prepmymeal:
+  aliases: [Prep.]
+  products:
+    butter_chicken: [Butter Chicken, Butter Chick.]
+    ready_meal: [Protein Pasta, Prot. Pasta]
+
+Teichners:
+  products:
+    frozen_pizza: [Pepper, Pepperoni]
+
+Jausensackerl:
+  allow_fallback: false
+  products:
+    packed_lunch: [Xtra, Klassik, Vital, Feinschmecker]
+
+Sonnenblumenweckerl:
+  aliases: [Sonnenbw.]
+  default: rolls
+  products:
+    filled_roll: [Beinschi, Beinschinken, Schinken, Salami, Gouda]
 
 Maggi Guten Appetit:
   aliases: [MA.GAT]
@@ -337,13 +577,38 @@ Maggi Asia Cup:
   aliases: [MA.ASIA CUP]
   default: ready_meal
 
-Herta Finesse:
-  category: cold_cuts
+Maggi:
   products:
-    chicken_slices: [Hähnchen, Geflügel]
-    turkey_slices: [Pute]
+    ready_meal: [Penne Tomate Mozzarella, PenneTomMozza]
+    canned_ravioli: [Ravioli]
+    sauce_mix: [Helle Soße, Fix Spag., Fix Spaghetti]
+
+Knorr Fix:
+  aliases: [Kn. Fix]
+  products:
+    sauce_mix: [Nudel Brokkoli, Nud. Bro., Nudelauflauf]
+
+Beltane biofix:
+  aliases: [Beltane bio fix, Beltane Fix]
+  default: sauce_mix
+
+Herta Finesse:
+  default: deli_meat
+  products:
+    chicken_slices: [Hähnchen, Hähnchenbrust, Geflügel]
+    turkey_slices: [Pute, Putenbrust]
     ham: [Schinken]
     salami: [Salami]
+
+Hofglück:
+  aliases: [Hofgl., Hofgluec]
+  products:
+    bratwurst: [Bratwurst, Grillbratwurst]
+    bacon: [F. Streifen, Speckstreifen, Speck in Streifen]
+
+Aoste Stickado:
+  aliases: [Stickado]
+  default: salami
 
 Wagner Piccolinis:
   aliases: [Original Wagner Piccolinis]
@@ -352,6 +617,19 @@ Wagner Piccolinis:
 Ostmann:
   aliases: [Ostm.]
   category: spices
+
+# A spice house: its `SUPPENG` is the seasoning, never the fresh soup greens.
+Fuchs:
+  category: spices
+  products:
+    seasoning_mix: [Suppeng, Suppengew, Suppengewürz]
+
+# Mustard, and the gherkins tills print as `BAUTZ. ... GURKEN`.
+Bautz'ner:
+  aliases: [Bautz., Bautzner]
+  default: mustard
+  products:
+    pickles: [Gurken, Gewürzgurken, Gurkensticks]
 
 Ankerkraut:
   category: spices
@@ -363,6 +641,11 @@ BioWagner:
   category: spices
 
 Kiri:
+  default: cream_cheese
+
+# Fresh cheese spreads (Knoblauch, Feine Kräuter, Balance), and a Brie.
+Bresso:
+  category: cheese
   default: cream_cheese
 
 Fruchtzwerge:
@@ -407,7 +690,7 @@ Dr. Oetker Ristorante:
   default: frozen_pizza
 
 Dr. Oetker Vitalis:
-  aliases: [Oetk. Vit., Oetk. V. W.]
+  aliases: [Oetk. Vit., Oetk. V. W., Vitalis]
   default: muesli
 
 Coppenrath & Wiese:
@@ -429,6 +712,10 @@ Harry:
     toast: ["Sammy's Super-Sandwich", Sandwich, Toast]
     bread: [Brot, Vital, Kruste, Vollkorn]
 
+Golden Toast:
+  products:
+    toast: [American Sandwich, Sandwich, Toast]
+
 Langnese:
   products:
     honey: [Flotte Biene, Flotte Biene Honig, Honig, Blütenhonig, Waldhonig]
@@ -447,10 +734,16 @@ Jacobs:
   default: coffee
 
 Dallmayr:
+  aliases: [Dallm.]
   default: coffee
 
 Tchibo:
   default: coffee
+
+Starbucks:
+  default: coffee
+  products:
+    iced_coffee: [Iced Coffee, Iced Latte, Eiskaffee, Eiscafé]
 
 Teekanne:
   category: coffee_tea
@@ -459,8 +752,8 @@ Teekanne:
     green_tea: [Grüntee, Grüner Tee, Sencha, Matcha]
     peppermint_tea: [Pfefferminze, Pfefferminz, Minze, Pfefferminztee, Minztee]
     chamomile_tea: [Kamille, Kamillentee]
-    herbal_tea: [Kräutertee, Kräuter]
-    fruit_tea: [Früchtetee]
+    herbal_tea: [Kräutertee, Kräuter, Kräuterteemischung]
+    fruit_tea: [Früchtetee, Früchteteemischung, Früchte]
     rooibos_tea: [Rooibos, Rotbusch]
     chai_tea: [Chai]
 
@@ -529,6 +822,12 @@ The Vegetarian Butcher:
     veggie_mince: [Hack, Mince]
     veggie_slices: [Aufschnitt]
 
+The Wonder:
+  aliases: [Wonder, My Vay The Wonder]
+  products:
+    veggie_skewers: [Grillspieße, Flammspieße, Spieße, SpieBe]
+    veggie_burger: [Burger]
+
 Ovomaltine:
   allow_fallback: false
   products:
@@ -551,11 +850,48 @@ Ehrmann High Protein Joghurt:
   aliases: [Ehr. Protein Jogh.]
   default: protein_yogurt
 
+# dm prints `Powerbar 40% Prot.Rgl Choco40g`.
+PowerBar:
+  aliases: [Power Bar]
+  products:
+    protein_bar: [Protein, Prot, Proteinplus]
+    cereal_bars: [Natural Energy, Cereal Bar]
+
 Weihenstephan:
   aliases: [Weihen., Weih.]
   products:
     butter: [Streichzart, Butter]
     cream: [Kochcreme, Sahne, Schlagrahm]
+
+Frucht & Knusper:
+  aliases: [Frucht u. Knusper, B.L. Frucht & Knusper, Berchtesgadener Land Frucht & Knusper]
+  default: yogurt
+
+Landliebe:
+  aliases: [Landl.]
+  products:
+    butter: [Die Streichzarte, Mischstreichfett, Mischstrei.]
+
+Gallus Grand Cru:
+  default: semi_hard_cheese
+
+Thunfischfilets:
+  aliases:
+    - Thunfischfilet
+    - Gut & Günstig Thunfischfilets
+    - Gut & Günstig Thunfischfilet
+    - G&G Thunfischfilet
+    - G&G Thunfischfilets
+    - K-Classic Thunfischfilet
+    - K-Classic Thunfischfilets
+  default: fish_fillet
+  products:
+    tuna_can: [Dose, Aufguss, Saft, in Öl, in Sonnenblumenöl, in Olivenöl]
+
+Galbani:
+  products:
+    mozzarella: [Mozzarella, Fior di Latte]
+    parmesan: [Parmesan, Grana Padano, Parmigiano]
 
 Meggle:
   aliases: [Meg.]
@@ -563,6 +899,8 @@ Meggle:
     butter: [Streichzart, Kräuterbutter, Alpenbutter, Butter]
     baguette: [Baguette, Laugenbaguette]
     bread: [Ciabatta]
+    cheese_sliced: [Landkäse]
+    veggie_spread: [Vegane Kräutertube, Vegan Kräutertube, Veg KräuTub]
 
 Kerrygold:
   aliases: [Kerryg.]
@@ -604,3 +942,405 @@ Thomy:
     mayonnaise: [Mayonnaise, Mayo]
     remoulade: [Remoulade]
     mustard: [Senf]
+
+Max's World:
+  category: petfood
+  products:
+    dog_treats: [Snack, Snacks, Hundesnack, Kauknochen, Kauwürstchen, Dentalstöckchen, Filets, Filet, Streifen]
+    dog_wet_food: [Pastete, Festtagspastete]
+    dog_dry_food: [Kroketten]
+
+Mila's World:
+  category: petfood
+  products:
+    cat_treats: [Snack, Katzensticks, Sticks]
+    cat_wet_food: [Pastete, Festtagspastete, Mousse, Häppchen]
+    cat_dry_food: [Kroketten, Knusperkroketten]
+
+Whiskas:
+  category: petfood
+  products:
+    cat_treats: [Crunch, Knuspertaschen, Katzensnacks]
+    cat_wet_food: [Nassfutter, in Sauce, in Gelee]
+    cat_dry_food: [Trockenfutter]
+
+# dm's own labels (GS1 prefixes 4010355, 4058172, 4066447, 4067796, 4070765). A flavour such as
+# `Thymian` in `Mivolis Thymian Tee` names no product of theirs.
+Sportness:
+  products:
+    protein_bar: [Proteinriegel, Protein Riegel, Prot Rgl, Protein Bar]
+    protein_powder: [Proteinpulver]
+    protein_drink: [Proteindrink, Protein Drink, Proteinshake]
+
+Mivolis:
+  products:
+    cough_drops: [Halsbonbons, Hustenbonbons]
+    protein_bar: [Molke Riegel]
+    herbal_tea: [Tee, Kräutertee, Arzneitee]
+    mints: [Pastillen, Mints]
+
+Ivorell:
+  category: drinks
+  brand_as_food: true
+  products:
+    water: [Mineralwasser]
+
+# Rossmann's sports label (GS1 prefixes 4305615, 4068134). A flavour such as `Vanille` in
+# `WellMix Vital Kost Vanille` names no product of theirs.
+WellMix:
+  allow_fallback: false
+  products:
+    protein_bar: [Proteinriegel, Protein Riegel, Protein Bar]
+    protein_powder: [Proteinpulver, Whey Protein, Veganes Protein]
+    protein_drink: [Proteindrink, Protein Drink, Proteinshake]
+    oats: [Porridge]
+
+# Its bars. The `WellMix` entry above would otherwise shadow their `WellMix SPORT` retail row.
+WellMix Sport:
+  default: protein_bar
+
+Voelkel:
+  category: drinks
+  products:
+    lemon_juice: [Zitronensaft, Zitronendirektsaft, Limettensaft, Zitrone pur, Limette pur]
+    apple_cider_vinegar: [Apfelessig]
+
+Hitchcock:
+  category: drinks
+  products:
+    lemon_juice: [Zitronensaft, Zitronendirektsaft, Limettensaft, Zitrone pur, Limette pur]
+
+# Pinned because new category tags on a few of their products would otherwise reclassify them.
+Forest Gum:
+  category: sweets
+  brand_as_food: true
+
+Berger:
+  category: cold_cuts
+
+# Herring in sauce: the sauce word ("Senf", "Teriyaki") must not become the food.
+Appel:
+  aliases: [Appel Feinkost, Appels]
+  products:
+    canned_herring: [Hering, Heringe, Heringsfilet, Heringsfilets, Herings Filet, Herings Filets, Brathering, Bratheringe]
+
+Lysell:
+  products:
+    herring: [Gabelröllchen, Matjes, Rollmops, Bismarckhering]
+
+# Baby food brands fall back to the category. Their care products (Waschgel, Feuchtetücher) are
+# caught earlier by the non-food title words in product_names.py.
+Bebivita:
+  aliases: [Bebevita]
+  category: baby_food
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch, Milchnahrung]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
+    fruit_pouch: [Quetschi, Quetschie, Quetschobst]
+    baby_jar: [Menü, Babymenü, Kindermenü, Gläschen, Abendbrei]
+
+Alete:
+  category: baby_food
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei]
+    fruit_pouch: [Quetschi, Quetschie]
+    baby_jar: [Menü, Babymenü, Gläschen, Abendbrei]
+
+Milupa:
+  aliases: [Milumil]
+  category: baby_food
+  products:
+    infant_formula: [Milumil, Pre, Anfangsmilch, Folgemilch, Kindermilch, Aptamil]
+    bottled_formula: [trinkfertig, Liter]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
+
+Aptamil:
+  default: infant_formula
+
+Humana:
+  category: baby_food
+  products:
+    infant_formula: [Pre, Premilch, Anfangsmilch, Folgemilch, Kindermilch, Kindergetränk, Spezialnahrung, ProBalance, Expert]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei]
+
+Hipp:
+  category: baby_food
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch, Combiotik]
+    baby_porridge: [Milchbrei, Getreidebrei, Porridge]
+    fruit_pouch: [Quetschi, Quetschie, Quetschies]
+    baby_jar: [Menü, Babymenü, Mittagsbrei, Babybrei, Gemüsebrei, Gläschen, Abendbrei]
+
+Babylove:
+  aliases: [DM Babylove]
+  category: baby_food
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
+    fruit_pouch: [Quetschi, Quetschie]
+    baby_jar: [Menü, Babymenü, Kindermenü, Gläschen, Abendbrei]
+
+# Rossmann's baby label (GS1 prefixes 4305615, 4068134). No category: its oil, muesli and rusks
+# keep their own food.
+Babydream:
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei]
+    fruit_pouch: [Quetschi, Quetschie]
+    baby_jar: [Menü, Babymenü, Kindermenü, Kinderteller, Gläschen, Abendbrei]
+
+Holle:
+  category: baby_food
+  products:
+    infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch, Ziegenmilch]
+    baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
+    fruit_pouch: [Quetschi, Quetschie]
+
+# Austrian soft drinks, waters and spirits.
+Almdudler:
+  default: almdudler
+  products:
+    syrup: [Sirup]
+    energy_drink: [Energy Drink]
+    mate: [Mate]
+
+Vöslauer:
+  default: water
+  products:
+    fruit_soda: [Limonade, Bio-Limonade, Fizzz]
+
+Römerquelle:
+  default: water
+
+Waldquelle:
+  default: water
+
+Evian:
+  default: water
+
+# Burgenland's sweet wine estate, no Kracherl.
+Kracher:
+  category: alcohol
+
+# Gasteiner is also a sausage maker's name.
+Gasteiner:
+  products:
+    water: [Mineralwasser, Water, Still, Laut, Leise, Zitrone, Lemon, Orange, Apfel]
+
+Rauch:
+  category: drinks
+  products:
+    iced_tea: [Eistee, Ice Tea, IceTea]
+    fruit_soda: [Eislimo]
+    multivitamin_juice: [Multivitamin]
+
+Pfanner:
+  category: drinks
+  products: {multivitamin_juice: [Multivitamin]}
+
+Fever-Tree:
+  category: drinks
+
+Thomas Henry:
+  category: drinks
+
+Martini:
+  products:
+    vermouth: [Vermouth, Bianco, Rosso, Extra Dry, Fiero]
+    sparkling_wine: [Asti, Prosecco, Spumante, Frizzante]
+
+Stroh:
+  default: rum
+  products:
+    punch: [Punsch, Jagertee, Jagatee]
+
+Jägermeister:
+  default: liqueur
+
+Baileys:
+  default: liqueur
+
+Gurktaler:
+  default: liqueur
+
+Underberg:
+  default: liqueur
+
+Campari:
+  default: liqueur
+
+Metaxa:
+  default: brandy
+
+Hennessy:
+  default: brandy
+
+Remy Martin:
+  default: brandy
+
+Courvoisier:
+  default: brandy
+
+Asbach:
+  default: brandy
+
+Bacardi:
+  default: rum
+
+Glenmorangie:
+  default: whisky
+
+Ardbeg:
+  default: whisky
+
+Laphroaig:
+  default: whisky
+
+Johnnie Walker:
+  default: whisky
+
+Jameson:
+  default: whisky
+
+Wild Turkey:
+  default: whisky
+
+The Balvenie:
+  aliases: [Balvenie]
+  default: whisky
+
+Captain Morgan:
+  default: rum
+
+Don Papa:
+  default: rum
+
+Diplomatico:
+  default: rum
+
+Old St. Croix:
+  default: rum
+
+Bumbu:
+  default: rum
+
+Plantation:
+  default: rum
+
+Appleton Estate:
+  default: rum
+
+Pyrat:
+  default: rum
+
+Highland Park:
+  default: whisky
+
+Glen Moray:
+  default: whisky
+
+Four Roses:
+  default: whisky
+
+Glenfarclas:
+  default: whisky
+
+Connemara:
+  default: whisky
+
+The Yamazaki:
+  aliases: [Yamazaki]
+  default: whisky
+
+Writers Tears:
+  default: whisky
+
+Lagavulin:
+  default: whisky
+
+Sourz:
+  default: liqueur
+
+Passoa:
+  default: liqueur
+
+Pimm's:
+  aliases: [Pimms]
+  default: liqueur
+
+Zwack:
+  default: liqueur
+
+Licor 43:
+  default: liqueur
+
+Cava de Oro:
+  default: tequila
+
+Canella:
+  default: sparkling_wine
+
+Henkell:
+  default: sparkling_wine
+
+# Wine estates whose wines are nearly all red. A grape or colour on the label still decides.
+Pöckl:
+  default: red_wine
+
+Hans Igler:
+  aliases: [Igler]
+  default: red_wine
+
+Kirnbauer:
+  aliases: [K+K Kirnbauer]
+  default: red_wine
+
+Vérité:
+  default: red_wine
+
+Promontory:
+  default: red_wine
+
+Château Haut-Brion:
+  default: red_wine
+
+Château La Mission Haut-Brion:
+  default: red_wine
+
+Hornig:
+  aliases: [J. Hornig]
+  default: coffee
+
+Cafe Hag:
+  default: coffee
+
+Bialetti:
+  default: coffee
+
+Alvorada:
+  default: coffee
+
+Hausbrandt:
+  default: coffee
+
+Segafredo:
+  default: coffee
+
+# Jam makers that also sell syrup.
+Darbo:
+  default: jam
+  products:
+    syrup: [Sirup, Fruchtsirup, Sommersirup]
+
+Staud's:
+  default: jam
+  products:
+    syrup: [Sirup, Fruchtsirup, Sommersirup]
+
+Jack Daniel's:
+  aliases: [Jack Daniels]
+  default: whisky
+  products:
+    liqueur: [Tennessee Honey, Tennessee Fire, Tennessee Apple, Tennessee Blackberry]
+    bbq_sauce: [Barbecue, BBQ]

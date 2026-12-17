@@ -22,7 +22,7 @@ test("a receipt line added as the wrong food is fixed from the lot, and Speis re
   // Speis guesses ham, and the member mistakenly makes it salt.
   let list = await readReceipt(page, householdId);
   await list.getByRole("button", { name: /^Schinken · MEERSALZSCHINKEN/ }).click();
-  await page.getByRole("button", { name: "Nicht das?" }).click();
+  await page.getByRole("button", { name: "Nicht das?", exact: true }).click();
   const other = page.getByRole("dialog", { name: "Anderes Lebensmittel wählen" });
   await other.getByRole("searchbox").fill("Salz");
   await other

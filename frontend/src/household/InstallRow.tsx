@@ -18,7 +18,7 @@ export function InstallRow() {
         await install();
         setBusy(false);
       }}
-      className="pressable flex min-h-[64px] items-center gap-3 rounded-2xl bg-card px-4 text-left text-ink disabled:opacity-60"
+      className="pressable flex min-h-[64px] w-full items-center gap-3 px-3.5 py-2 text-left text-ink disabled:opacity-60"
     >
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white">
         <Icon name="down" />

@@ -1,0 +1,18 @@
+{
+  "rows": [
+    {"text": "ORANGE 1,5 KG (SPANIEN)", "name": "Orange 1,5 kg (Spanien)", "units": 1},
+    {"text": "BIO ZITRONEN 500G NETZ (SPANIEN)", "name": "Bio Zitronen 500g Netz (Spanien)", "units": 1},
+    {"text": "GURKE 1 STK. (SPANIEN)", "name": "Gurke 1 Stk. (Spanien)", "units": 1},
+    {"text": "KARTOFFELN VORW. FESTKOCHEND 2KG (DEUTSCHLAND)", "name": "Kartoffeln vorw. Festkochend 2kg (Deutschland)", "units": 1},
+    {"text": "REWE BESTE WAHL EIER FREILANDHALTUNG 6ER", "name": "Rewe Beste Wahl Eier Freilandhaltung 6er", "units": 1},
+    {"text": "GOLDEN TOAST AMERICAN SANDWICH 375G", "name": "Golden Toast American Sandwich 375g", "units": 1},
+    {"text": "HOCHLAND SANDW. SCHEIBEN GOUDA 150G", "name": "Hochland Sandw. Scheiben Gouda 150g", "units": 1},
+    {"text": "HERTA GENUSS MOMENTE SAFTSCHINKEN SCHONEND GEGART 100G", "name": "Herta Genuss Momente Saftschinken schonend gegart 100g", "units": 1},
+    {"text": "REWE BESTE WAHL URVÄTER SCHNITTEN 500G", "name": "Rewe Beste Wahl Urväter Schnitten 500g", "units": 1},
+    {"text": "JA! GEFLÜGEL MORTADELLA 200G", "name": "Ja! Geflügel Mortadella 200g", "units": 1},
+    {"text": "ARLA KAERGARDEN UNGESALZEN BUTTER 200G", "name": "Arla Kaergarden Ungesalzen Butter 200g", "units": 1},
+    {"text": "HOHES C PLUS EISEN 1L", "name": "Hohes C Plus Eisen 1l", "units": 1},
+    {"text": "COCA COLA ZERO DOSE 0,33L", "name": "Coca Cola Zero Dose 0,33l", "units": 1}
+  ],
+  "missing": null
+}

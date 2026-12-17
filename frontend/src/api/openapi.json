@@ -1696,6 +1696,12 @@
                                             "$ref": "#/components/schemas/ForgetLink"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/ForgetShelfLife"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/SetShelfLife"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/ShoppingAdd"
                                         },
                                         {
@@ -2878,6 +2884,89 @@
                                 }
                             }
                         }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/receipts/captures/{capture_id}/review": {
+            "put": {
+                "summary": "Review",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptsCapturesCaptureIdReviewReview",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "capture_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReviewIn"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {}
                     },
                     "400": {
                         "description": "Bad request syntax or unsupported method",
@@ -4245,6 +4334,8 @@
                             "link_barcode",
                             "link_receipt_text",
                             "forget_link",
+                            "forget_shelf_life",
+                            "set_shelf_life",
                             "shopping_add",
                             "shopping_check",
                             "shopping_claim",
@@ -4362,6 +4453,12 @@
                             },
                             {
                                 "$ref": "#/components/schemas/ForgetLink"
+                            },
+                            {
+                                "$ref": "#/components/schemas/ForgetShelfLife"
+                            },
+                            {
+                                "$ref": "#/components/schemas/SetShelfLife"
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingAdd"
@@ -4556,9 +4653,9 @@
                             }
                         ]
                     },
-                    "predicted_days": {
+                    "predictions": {
                         "additionalProperties": {
-                            "type": "integer"
+                            "$ref": "#/components/schemas/ShelfLifeLayers"
                         },
                         "type": "object"
                     },
@@ -4610,7 +4707,7 @@
                     "needs_variant",
                     "opened_days",
                     "pack_size",
-                    "predicted_days",
+                    "predictions",
                     "shelf_life_days",
                     "short",
                     "variants"
@@ -4653,6 +4750,39 @@
                     "type"
                 ],
                 "title": "ForgetLink"
+            },
+            "ForgetShelfLife": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "location_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "forget_shelf_life"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "location_id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "ForgetShelfLife"
             },
             "ForwardingRequest": {
                 "properties": {
@@ -5202,12 +5332,17 @@
                     "expires_at": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "last_day": {
+                        "type": "string",
+                        "format": "date"
                     }
                 },
                 "type": "object",
                 "required": [
                     "code",
                     "expires_at",
+                    "last_day",
                     "url"
                 ],
                 "title": "InviteOut"
@@ -5297,6 +5432,22 @@
                     "variant"
                 ],
                 "title": "Known"
+            },
+            "Learned": {
+                "properties": {
+                    "days": {
+                        "type": "integer"
+                    },
+                    "count": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "count",
+                    "days"
+                ],
+                "title": "Learned"
             },
             "LinkBarcode": {
                 "properties": {
@@ -5768,18 +5919,25 @@
                     "onboarded": {
                         "type": "boolean"
                     },
-                    "digest_time": {
-                        "type": "string",
-                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                    "digest_times": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "minItems": 1,
+                        "description": "Daily reminder times in local household time (HH:MM).",
                         "examples": [
-                            "08:00"
+                            [
+                                "08:00",
+                                "17:00"
+                            ]
                         ]
                     }
                 },
                 "type": "object",
                 "required": [
                     "avatar_url",
-                    "digest_time",
+                    "digest_times",
                     "display_name",
                     "email",
                     "households",
@@ -5814,18 +5972,25 @@
                             }
                         ]
                     },
-                    "digest_time": {
+                    "digest_times": {
                         "oneOf": [
                             {
-                                "type": "string"
+                                "items": {
+                                    "type": "string"
+                                },
+                                "type": "array"
                             },
                             {
                                 "type": "null"
                             }
                         ],
-                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                        "minItems": 1,
+                        "description": "Daily reminder times in local household time (HH:MM).",
                         "examples": [
-                            "08:00"
+                            [
+                                "08:00",
+                                "17:00"
+                            ]
                         ]
                     },
                     "onboarded": {
@@ -5903,13 +6068,22 @@
             "MembershipUpdate": {
                 "properties": {
                     "notify_trips": {
-                        "type": "boolean"
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "notify_expiry": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
-                "required": [
-                    "notify_trips"
-                ],
+                "required": [],
                 "title": "MembershipUpdate"
             },
             "MinimumChange": {
@@ -6243,6 +6417,17 @@
                     },
                     "store": {
                         "type": "string"
+                    },
+                    "capture_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -6481,6 +6666,135 @@
                     "type"
                 ],
                 "title": "RenameFood"
+            },
+            "ReviewIn": {
+                "properties": {
+                    "lines": {
+                        "items": {
+                            "$ref": "#/components/schemas/ReviewedLine"
+                        },
+                        "type": "array",
+                        "maxItems": 200
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "lines"
+                ],
+                "title": "ReviewIn"
+            },
+            "ReviewedLine": {
+                "properties": {
+                    "text": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 500
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "read_units": {
+                        "type": "integer"
+                    },
+                    "units": {
+                        "type": "integer"
+                    },
+                    "offered": {
+                        "type": "string",
+                        "enum": [
+                            "known",
+                            "suggested",
+                            "unknown",
+                            "not_food"
+                        ]
+                    },
+                    "offered_food_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "offered_variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 500
+                    },
+                    "outcome": {
+                        "type": "string",
+                        "enum": [
+                            "added",
+                            "unchecked",
+                            "not_food",
+                            "no_food"
+                        ]
+                    },
+                    "food_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "food_name": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 500
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 500
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "food_name",
+                    "name",
+                    "offered",
+                    "offered_food_id",
+                    "offered_variant",
+                    "outcome",
+                    "read_units",
+                    "text",
+                    "units",
+                    "variant"
+                ],
+                "title": "ReviewedLine"
             },
             "SaveRecipe": {
                 "properties": {
@@ -6768,6 +7082,52 @@
                 ],
                 "title": "SetPackSize"
             },
+            "SetShelfLife": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "location_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "days": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 3650,
+                        "minimum": 1
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "set_shelf_life"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "days",
+                    "food_id",
+                    "id",
+                    "location_id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "SetShelfLife"
+            },
             "SetVariant": {
                 "properties": {
                     "id": {
@@ -6843,6 +7203,47 @@
                 "type": "object",
                 "required": [],
                 "title": "ShelfLife"
+            },
+            "ShelfLifeLayers": {
+                "properties": {
+                    "fixed": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "learned": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Learned"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "built_in": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "built_in",
+                    "fixed",
+                    "learned"
+                ],
+                "title": "ShelfLifeLayers"
             },
             "ShoppingAdd": {
                 "properties": {

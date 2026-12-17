@@ -9,23 +9,24 @@ import { createContext, useCallback, useContext, useMemo, useSyncExternalStore }
 import { useTranslation } from "react-i18next";
 import { signOff } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
-import type {
-  Category,
-  FoodChoice,
-  Household,
-  Language,
-  LocationKind,
-  Me,
-  Receipt,
-  ReceiptItem,
-  RememberedLink,
-  ScanResult,
-  ShoppingTrip,
-  WaitingReceipt,
+import {
+  type Category,
+  type FoodChoice,
+  type Household,
+  householdShelfLives,
+  type Language,
+  type LocationKind,
+  type Me,
+  type Receipt,
+  type Remembered,
+  type RememberedLink,
+  type ScanResult,
+  type ShoppingTrip,
+  type WaitingReceipt,
 } from "../ui/model";
 import { useLanguage, useName } from "../ui/parts";
 import type { DeleteFoodCommand } from "./commands";
-import type { CategoryInfo } from "./map";
+import type { CategoryInfo, FoodFacts } from "./map";
 import {
   toCategories,
   toFoods,
@@ -41,8 +42,17 @@ import {
   toWaitingReceipt,
   withPendingLinks,
 } from "./map";
-import { applyAll, type FoodFacts, prepareBatch } from "./optimistic";
-import type { Alias, ApiCatalog, ApiHousehold, ApiStock, Command, Role, SpeisData } from "./speis";
+import { applyAll, prepareBatch } from "./optimistic";
+import type {
+  Alias,
+  ApiCatalog,
+  ApiHousehold,
+  ApiReviewedLine,
+  ApiStock,
+  Command,
+  Role,
+  SpeisData,
+} from "./speis";
 import { keys, type Sync } from "./sync";
 
 export { keys };
@@ -209,7 +219,7 @@ function foodFacts(catalog: ApiCatalog | undefined) {
       {
         minQuantity: f.min_quantity,
         packSize: f.pack_size ?? null,
-        predictedDays: f.predicted_days,
+        predictions: f.predictions,
       },
     ]),
   );
@@ -297,27 +307,13 @@ export function useTrips(householdId: string, { live = false }: { live?: boolean
   return { trips, mine: trips.find((trip) => trip.member.isYou), ...actions };
 }
 
-/** Turns hearing about the household's shopping trips on or off. The switch moves at once. */
-export function useSetNotifyTrips(householdId: string) {
+export function useUpdateMembership(householdId: string) {
   const data = useData();
   const queryClient = useQueryClient();
   return useCallback(
-    async (on: boolean) => {
-      const before = queryClient.getQueryData<Me | null>(keys.me);
-      if (before) {
-        queryClient.setQueryData(keys.me, {
-          ...before,
-          households: before.households.map((h) =>
-            h.id === householdId ? { ...h, notifyTrips: on } : h,
-          ),
-        });
-      }
-      try {
-        queryClient.setQueryData(keys.me, toMe(await data.setNotifyTrips(householdId, on)));
-      } catch (error) {
-        queryClient.setQueryData(keys.me, before);
-        throw error;
-      }
+    async (changes: Parameters<SpeisData["updateMembership"]>[1]) => {
+      const me = await data.updateMembership(householdId, changes);
+      queryClient.setQueryData(keys.me, toMe(me));
     },
     [data, queryClient, householdId],
   );
@@ -427,6 +423,36 @@ export function useRememberedLinks(householdId: string): RememberedLink[] | unde
   }, [barcodes, lines, pending, me, foods, household]);
 }
 
+/**
+ * What Speis remembers, with the outbox applied: every linked code and receipt line, then every
+ * shelf life the household fixed or Speis learned from its dates.
+ */
+export function useRemembered(householdId: string): Remembered[] | undefined {
+  const links = useRememberedLinks(householdId);
+  const foods = useFoods(householdId).data;
+  const household = useHousehold(householdId).data;
+  return useMemo(
+    () =>
+      links &&
+      foods &&
+      household && [
+        ...links.map((link) => ({
+          kind: link.source,
+          key: `${link.source}:${link.key}`,
+          food: link.food,
+          link,
+        })),
+        ...householdShelfLives(foods, household.locations).map((shelfLife) => ({
+          kind: "shelf_life" as const,
+          key: `shelf_life:${shelfLife.food.id}:${shelfLife.location.id}`,
+          food: shelfLife.food,
+          shelfLife,
+        })),
+      ],
+    [links, foods, household],
+  );
+}
+
 /** The household's linked barcodes, with the ones still in the outbox applied. */
 export function useBarcodeLinks(householdId: string): Alias[] {
   const speis = useSpeis();
@@ -501,16 +527,7 @@ export function useReadReceipt(householdId: string) {
         .map((e) => e.command);
       const map = new Map(toFoods(catalog, pending).map((f) => [f.id, f]));
       const links = pending.flatMap((c) => (c.type === "link_receipt_text" ? [c] : []));
-      const { items, missing, store } = toReceipt(answer, map);
-      const withPending = items.map((item): ReceiptItem => {
-        const linked = links.findLast((link) => link.text === item.text);
-        if (!linked) return item;
-        if (linked.food_id === null) return { ...item, match: { kind: "not_food" } };
-        const food = map.get(linked.food_id);
-        const variant = linked.variant ?? null;
-        return food ? { ...item, match: { kind: "known", food, variant } } : item;
-      });
-      return { items: withPending, missing, store };
+      return toReceipt(answer, map, links);
     },
     [speis, queryClient, householdId],
   );
@@ -544,6 +561,20 @@ export function useThrowAwayReceipt(householdId: string) {
       }
     },
     [data, queryClient, householdId],
+  );
+}
+
+/**
+ * Sends how the member left each line of a collected receipt photo, for training. It goes once,
+ * without waiting: a review that fails to arrive is lost, and nothing the member sees changes.
+ */
+export function useReviewCapture(householdId: string) {
+  const data = useData();
+  return useCallback(
+    (captureId: string, lines: ApiReviewedLine[]) => {
+      void data.reviewCapture(householdId, captureId, lines).catch(() => undefined);
+    },
+    [data, householdId],
   );
 }
 

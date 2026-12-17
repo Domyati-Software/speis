@@ -94,6 +94,8 @@ type SearchProps = {
   onCreate: (text: string) => void;
   /** What a new food is called before anything is typed, such as the scanned product's name. */
   newName?: string;
+  /** Offers a new food after the matches in place of before them. */
+  createLast?: boolean;
   onClose: () => void;
 };
 
@@ -114,6 +116,7 @@ export function FoodSearchPanel({
   onPick,
   onCreate,
   newName,
+  createLast = false,
   onClose,
 }: SearchProps) {
   const { t } = useTranslation();
@@ -168,6 +171,7 @@ export function FoodSearchPanel({
             query={query}
             onPick={onPick}
             onCreate={onCreate}
+            createLast={createLast}
           />
         )}
       </div>
@@ -333,12 +337,15 @@ function FoodMatches({
   query,
   onPick,
   onCreate,
+  createLast = false,
 }: {
   householdId: string;
   foods: readonly FoodChoice[];
   query: string;
   onPick: (food: FoodChoice) => void;
   onCreate: (text: string) => void;
+  /** Offers the new food after the matches in place of before them. */
+  createLast?: boolean;
 }) {
   const { t } = useTranslation();
   const name = useName();
@@ -349,11 +356,12 @@ function FoodMatches({
   const exact = matches.some((food) =>
     Object.values(food.names).some((n) => n.toLowerCase() === text.toLowerCase()),
   );
+  const create = !exact && (
+    <CreateRow label={t("add.createFood", { name: text })} onClick={() => onCreate(text)} />
+  );
   return (
     <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl bg-card p-0">
-      {!exact && (
-        <CreateRow label={t("add.createFood", { name: text })} onClick={() => onCreate(text)} />
-      )}
+      {!createLast && create}
       {matches.slice(0, 20).map((food) => (
         <li key={food.id} className="border-divider border-t first:border-t-0">
           <button
@@ -377,6 +385,7 @@ function FoodMatches({
           </button>
         </li>
       ))}
+      {createLast && create}
     </ul>
   );
 }

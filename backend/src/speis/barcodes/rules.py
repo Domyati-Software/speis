@@ -75,3 +75,14 @@ def match_categories(
         key=lambda match: (not match[0], -match[1], match[2]),
     )
     return [food_id for _, _, _, food_id in ranked[:SUGGESTIONS]]
+
+
+def specific_by_name_word(food_id: UUID, product_name: str, foods: Sequence[OffFood]) -> UUID:
+    """The food a product name picked, or a food that shares one of its categories and whose name
+    word the name holds: "Pre Anfangsmilch 200ml" is ready-to-drink formula, not powder. A tie goes
+    to the earlier food, as in `match_categories`."""
+    food = next((food for food in foods if food.id == food_id), None)
+    if food is None:
+        return food_id
+    worded = [other for other in foods if other.name_words]
+    return next(iter(match_categories(food.categories, product_name, worded)), food_id)

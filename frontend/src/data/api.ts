@@ -140,6 +140,14 @@ export function createApiData(baseUrl = ""): SpeisData {
         }),
       );
     },
+    reviewCapture: async (id, captureId, lines) => {
+      await ok(
+        api.PUT("/api/households/{household_id}/receipts/captures/{capture_id}/review", {
+          params: { path: { household_id: id, capture_id: captureId } },
+          body: { lines },
+        }),
+      );
+    },
     send: (id, commands: Command[]) =>
       ok(api.POST("/api/households/{household_id}/commands", { ...household(id), body: commands })),
     startTrip: async (id) => {
@@ -148,11 +156,11 @@ export function createApiData(baseUrl = ""): SpeisData {
     endTrip: async (id) => {
       await ok(api.DELETE("/api/households/{household_id}/shopping/trip", household(id)));
     },
-    setNotifyTrips: (id, on) =>
+    updateMembership: (id, changes) =>
       ok(
         api.PATCH("/api/households/{household_id}/membership", {
           ...household(id),
-          body: { notify_trips: on },
+          body: changes,
         }),
       ),
     createInvite: (id) => ok(api.POST("/api/households/{household_id}/invites", household(id))),

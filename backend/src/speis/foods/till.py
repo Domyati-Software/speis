@@ -1,0 +1,173 @@
+"""Expand till labels without changing the printed keys used for household links."""
+
+import re
+
+from speis.foods.product_text import clean_words, fold
+
+_BILLA_BRANDS = {"CV": "CLEVER", "DKIH": "DA KOMM ICH HER!"}
+
+
+def billa_product_name(name: str) -> str:
+    """Drop the Immer Clever Preis flag and expand the brand printed after it."""
+    name = re.sub(r"^IC\s+", "", name, flags=re.IGNORECASE)
+    code, _, product = name.partition(" ")
+    if product and (brand := _BILLA_BRANDS.get(code.upper())):
+        return f"{brand} {product}"
+    return name
+
+
+# Only suggest broad food types for unlinked department totals.
+COUNTER_FOODS = {
+    ("edeka", "BELEG FRISCHFLEISCH + GEFLÜGEL"): "fresh_meat",
+    ("edeka", "BELEG WURST/SCHINKEN"): "deli_meat",
+}
+
+# A store whose till prints another store's labels: Nahkauf is a REWE franchise and sells REWE's
+# goods under REWE's till names, and HOFER is Aldi Süd in Austria, whose till keys its lines by
+# Aldi's article numbers.
+_TILLS = {"nahkauf": "rewe", "hofer": "aldi"}
+
+
+def till_of(store: str) -> str:
+    """The store whose till labels `store` prints: `rewe` for Nahkauf, `aldi` for HOFER, else
+    the store itself."""
+    return _TILLS.get(store, store)
+
+
+# These names identify a product only at the given store, with no other qualifiers.
+_STORE_PRODUCTS = {
+    "kaufland": {("protein", "scheiben"): "Protein Käsescheiben"},
+    "edeka": {("g", "g", "thunfischfilet"): "Thunfischdose"},
+    "rewe": {("naturelle",): "Mineralwasser", ("thunfischfi",): "Thunfischdose"},
+    # HOFER's `Asia Curry 400g` is a curry with rice, `Mon Dessert` Milsani's pudding with cream.
+    "aldi": {("asia", "curry"): "Fertiggericht", ("mon", "dessert"): "Pudding"},
+}
+
+# In Austria a Wecken is a loaf of bread; in Germany it is a roll.
+_AUSTRIAN_BREAD = {r"wecken\b": "brot"}
+
+_STORE_EXPANSIONS = {
+    # HOFER's till runs `RedBullWinter250ml` together.
+    "aldi": {r"^topa\b": "Toilettenpapier", r"^red\s*bul[l1](?=\w)": "Red Bull "},
+    "billa": _AUSTRIAN_BREAD,
+    "hofer": _AUSTRIAN_BREAD,
+    "spar": _AUSTRIAN_BREAD,
+    "kaufland": {
+        r"^ma[. ]*gat(?=\w)": "MA.GAT ",
+        r"^ma[. ]+(?=penne|ravioli|fix|helle)": "Maggi ",
+        r"^tala day light\b": "Taschenlampe",
+    },
+    "rewe": {r"^w[. ]+s(?:ue|ü)(?:ss|ß)(?=[. ]+schoko)": "Vitalis"},
+}
+
+# Expand till terms for matching only. The printed name and household key stay intact.
+_TILL_WORDS = {
+    "alpenvoll": "Alpenvollmilchschokolade",
+    # OCR reads the O of HOFER's `BIO-` as a zero.
+    "bi0": "Bio",
+    "bratw": "Bratwurst",
+    "broet": "Brötchen",
+    "bruzz1kracher": "Bruzzlkracher",
+    "caccia": "Cacciatore",
+    "edelsal": "Edelsalami",
+    "frankfurt": "Frankfurter",
+    # Whole words only: a Nussknacker is no sausage and Traubenkernöl no pumpkin seed oil.
+    "knacker": "Knackwurst",
+    "kernoel": "Kürbiskernöl",
+    "flammkuchenb": "Flammkuchenboden",
+    "gnocc": "Gnocchi",
+    "granapad": "Grana Padano",
+    "gutsleberw": "Gutsleberwurst",
+    "hackfl": "Hackfleisch",
+    "jogh": "Joghurt",
+    "kinderbueno": "Kinder Bueno",
+    "kaisersemm": "Kaisersemmel",
+    "kaiserg": "Kaisergemüse",
+    "leberw": "Leberwurst",
+    "leichtm": "Leichtmilch",
+    "markenbut": "Butter",
+    "miniromato": "Miniromatomaten",
+    "mortad": "Mortadella",
+    "porr": "Porridge",
+    # OCR of a blurry photo.
+    "protetin": "Protein",
+    "raeucher1": "Räucherlachs",
+    "raeucherl": "Räucherlachs",
+    "sandw": "Sandwichbrot",
+    "schokol": "Schokolade",
+    "schweinebratw": "Schweinebratwurst",
+    "stufu": "Studentenfutter",
+    "toert": "Törtchen",
+    "traub": "Trauben",
+    "wurstsp": "Wurstspezialität",
+}
+
+_TUNA_FILLET = r"(?:thun[. ]+fil|thunfischfi(?:lets?)?)"
+# OCR can read the O of OEL as D.
+_CANNED_IN = r"(?:[. ]+\w+)?[. ]+(?:saft|aufguss|(?:sb-|in )?(?:\w*(?:öl|oel)|[od]el|wasser))\b"
+_TILL_PHRASES = {
+    r"fol[. ]+ep1": "Fol Epi",
+    r"galbani[. ]+ger": "Galbani Reibekäse",
+    r"maxi[. ]+mix[. ]+kalender": "Kinder Maxi Mix",
+    # OCR reads `Powerbar` on a blurry photo as `Poverbar`, `Povertar` or `Povertrar`.
+    r"pover(?:b|tr?)ar": "PowerBar",
+    r"prot[. ]+pulver": "Proteinpulver",
+    # Tills shorten Ritter Sport to `RITTER`. Ritter Pils is a beer.
+    r"^ritter(?:[ .]+sp\b)?(?![ .-]*(?:sport|pils|bier))": "Ritter Sport",
+    r"schmelzk[. ]+scheib": "Schmelzkäsescheiben",
+    # `Sandw. Scheiben Gouda` is cheese sliced for sandwiches, not sandwich bread.
+    r"sandw[. ]+scheiben": "Scheiben",
+    r"ser[. ]+schink": "Serrano Schinken",
+    r"spian[. ]+picc": "Spianata Piccante",
+    # Tills cut the head of `ORANGENLIMONADE` to `ORANGENLIMONA.`.
+    r"(\w+)limona(?=\.)": r"\1limonade",
+    # The head of a compound such as `TOMATEN-WUERZ.`, Ostmann's Tomaten-Würzer: a seasoning.
+    r"(?<=-)wuerz": "Würzer",
+    # Oil, water or brine, also after one more word, indicates a can.
+    rf"{_TUNA_FILLET}(?={_CANNED_IN})": "Thunfisch",
+    _TUNA_FILLET: "Thunfischfilet",
+    # A strudel or Knödel split at its filling, `ZQX NUSS-STRUDEL`, is the one-word dish. Spelled
+    # apart as a catalog alias, its filling word would let fuzzy search find the dish for a
+    # branded flavour, `SMIRNOFF APFEL`. Only these fillings make a strudel a cake.
+    r"(apfel|topfen|mohn|nuss|milchrahm)[- ]+strudel": r"\1strudel",
+    # `LAMB.1KGGEBAECKMISCH.` is Lambertz' biscuit assortment, not lamb.
+    r"lamb(?=\.)": "Lambertz",
+    # An Osterlamm is a cake baked in the shape of a lamb.
+    r"oster[- ]+lamm": "Osterlamm",
+    r"(semmel|kartoffel|topfen|speck|grammel|germ|marillen)[- ]+(kn(?:ö|oe)del)": r"\1\2",
+    # Any word before a closing Knödel names its filling, `ZQX SPINAT KNOEDEL 6 STK`. In
+    # `ZQX KNOEDEL BROT` the Knödel names what the bread is for.
+    r"([a-zäöüß]+)[- ]+(kn(?:ö|oe)del)(?=[ .]*(?:\d|$))": r"\1\2",
+}
+
+
+def expand_till_name(name: str, store: str) -> str:
+    """Apply store-specific readings before the common grocery abbreviations: those of the till
+    `store` prints, then the store's own, as HOFER prints Aldi's names but sells Austria's bread."""
+    till = till_of(store)
+    if till == "billa":
+        name = billa_product_name(name)
+    products = _STORE_PRODUCTS.get(till)
+    if products and (product := products.get(clean_words(name))):
+        return product
+    for key in dict.fromkeys((till, store)):
+        for pattern, expansion in _STORE_EXPANSIONS.get(key, {}).items():
+            name = re.sub(pattern, expansion, name, flags=re.IGNORECASE)
+    for pattern, expansion in _TILL_PHRASES.items():
+        name = re.sub(rf"\b{pattern}\b", expansion, name, flags=re.IGNORECASE)
+    return re.sub(r"\w+", lambda m: _TILL_WORDS.get(fold(m[0]), m[0]), name)
+
+
+_GENERIC_PREFIX = re.compile(r"^(?:JA!?|WS|F&G)[ .-]+", re.IGNORECASE)
+_STORE_PREFIXES = {
+    "kaufland": re.compile(r"^(?:KLC|KBIO|KFAV|KGOLD|KPUR)[ .-]+", re.IGNORECASE),
+    "edeka": re.compile(r"^HERZ[. ]+", re.IGNORECASE),
+}
+
+
+def without_till_prefix(name: str, store: str) -> str | None:
+    """Try the product alone before allowing the prefix to influence the match."""
+    specific = _STORE_PREFIXES.get(store)
+    if prefix := (specific and specific.match(name)) or _GENERIC_PREFIX.match(name):
+        return name[prefix.end() :]
+    return None

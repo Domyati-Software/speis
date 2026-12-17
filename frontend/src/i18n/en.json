@@ -187,7 +187,8 @@
     "countedOff": "Has a fill level instead.",
     "packSize": "Pieces per pack",
     "packFewer": "One fewer per pack",
-    "packMore": "One more per pack"
+    "packMore": "One more per pack",
+    "keeps": "Keeps {{duration}} in {{place}} · {{reason}}"
   },
   "history": {
     "added": "Added",
@@ -204,7 +205,33 @@
   "expiry": {
     "kindLabel": "Date type",
     "bestBefore": "Best before",
-    "useBy": "Use by"
+    "useBy": "Use by",
+    "reason": {
+      "fixed": "set by you",
+      "learned_one": "learned from the date you entered",
+      "learned_other": "learned from the last {{count}} dates you entered",
+      "built_in": "usual for {{category}}"
+    }
+  },
+  "shelfLife": {
+    "fixTo": "Set to",
+    "daysUnit_one": "day",
+    "daysUnit_other": "days",
+    "fewer": "One day less",
+    "more": "One day more",
+    "set": "Set",
+    "story": {
+      "fixed": "You set this. Speis uses it for everything you add here.",
+      "learned_one": "Speis learned this from the date you entered.",
+      "learned_other": "Speis learned this from the last {{count}} dates you entered.",
+      "built_in": "Speis estimates this as usual for {{category}}. If it keeps differently for you, set it."
+    },
+    "forget": {
+      "fixed": "Speis estimates as usual again.",
+      "fixedOverLearned": "Speis estimates from your dates again.",
+      "learned": "Speis goes back to its usual estimate."
+    },
+    "fixed": "{{name}}: set to {{duration}}"
   },
   "shopping": {
     "emptyTitle": "Your list is empty",
@@ -312,8 +339,22 @@
     "signOut": "Sign out",
     "invite": "Invite someone",
     "inviteFailed": "Couldn't create a code. Are you online?",
-    "inviteValid": "valid until {{date}}, single use",
+    "inviteValid": "Anyone with the link can join until the end of {{day}}.",
     "yours": "Your households",
+    "hub": {
+      "household": "Your household",
+      "device": "This device",
+      "account": "Your account",
+      "back": "Back to the household",
+      "expiryOff": "Expiry reminders off",
+      "reminderAt": "Daily at {{time}}",
+      "reminderOn": "Daily at {{time}} · on for this device",
+      "reminderOff": "Daily at {{time}} · off for this device",
+      "mailOn": "Set up",
+      "mailOff": "Not set up yet",
+      "mailWaiting_one": "{{count}} confirmation waiting",
+      "mailWaiting_other": "{{count}} confirmations waiting"
+    },
     "people_one": "{{count}} person",
     "people_other": "{{count}} people",
     "makeMain": "Make “{{name}}” your main household",
@@ -401,7 +442,8 @@
         "rewe": "Turn on the eBon in the REWE app. REWE then mails each receipt to you, and you forward that mail here.",
         "nahkauf": "Nahkauf mails its eBon through the REWE app. Turn on the eBon there, and forward the mail here.",
         "edeka": "Turn on the digital receipt by mail in the EDEKA app, and forward the mail with the eBon here.",
-        "wolt": "Wolt mails a receipt PDF after each Wolt Market order. Forward that mail here. Restaurant orders are skipped."
+        "wolt": "Wolt mails a receipt PDF after each Wolt Market order. Forward that mail here. Restaurant orders are skipped.",
+        "flink": "Flink mails an invoice PDF after each order. Forward that mail here."
       },
       "mailboxes": {
         "title": "Your other mailboxes",
@@ -438,6 +480,7 @@
     "undone": "Undone",
     "addedFromList": "{{name}} added",
     "createFood": "Add “{{name}}” as new food",
+    "printedLine": "On the receipt: {{line}}",
     "searchTitle": {
       "type": "Search foods",
       "notThis": "Pick another food",
@@ -470,7 +513,7 @@
       "mailTitle": "Get eBons by mail",
       "mailSetUp": "Set up",
       "stores": "Receipts from",
-      "hint": "The digital eBon as a PDF, an Aldi or REWE receipt as a photo, the receipt in the EDEKA app as screenshots. Other stores' receipts work when Speis can read every price.",
+      "hint": "The digital eBon as a PDF, an Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR, or HOFER receipt as a photo, the receipt in the EDEKA app as screenshots, and the receipt from the Lidl Plus app as an image. Other stores' receipts work when Speis can read every price.",
       "reading": "Reading the receipt…",
       "readingPhotos_one": "Reading the photo… This takes a few seconds.",
       "readingPhotos_other": "Reading {{count}} images… This takes a few seconds each.",
@@ -488,16 +531,27 @@
       "quickUse": "Use “{{name}}” ({{category}})",
       "quickCreate": "Create “{{name}}” ({{category}})",
       "guessed": "Guessed, check it",
+      "guess": "Guessed",
+      "guessLabel": "Guessed, pick another food: {{name}}",
       "add_one": "Add {{count}} item",
       "add_other": "Add {{count}} items",
       "nothingChecked": "Nothing checked",
+      "open_one": "Speis doesn’t know {{count}} line yet. Tap it to pick a food, or mark it “Not food”.",
+      "open_other": "Speis doesn’t know {{count}} lines yet. Tap one to pick a food, or mark it “Not food”.",
+      "skipTitle_one": "{{count}} line without a food",
+      "skipTitle_other": "{{count}} lines without a food",
+      "skipBody_one": "This line won’t be added:",
+      "skipBody_other": "These lines won’t be added:",
+      "addAnyway_one": "Add {{count}} item anyway",
+      "addAnyway_other": "Add {{count}} items anyway",
       "unread_one": "{{count}} item on the receipt was not read. Please check it.",
       "unread_other": "{{count}} items on the receipt were not read. Please check them.",
       "amountMissing": "Items worth {{amount}} are missing from the screenshots. Please check them.",
       "errors": {
         "unsupported_receipt": "Speis found no items in this PDF that add up to its total. It reads every eBon from {{stores}}.",
         "unsupported_photo": "Speis found no items in this photo that add up to its total. It reads photos and screenshots of receipts from {{stores}}, and of other stores when every price is sharp.",
-        "scanned_receipt": "That looks like a scan. Speis reads the digital eBon as a PDF, an Aldi or REWE receipt as a photo, and the receipt in the EDEKA app as screenshots.",
+        "unreadable_photo": "Speis could not read this photo. Please take a clearer one: the whole receipt, flat and in good light.",
+        "scanned_receipt": "That looks like a scan. Speis reads the digital eBon as a PDF, an Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR, or HOFER receipt as a photo, the receipt in the EDEKA app as screenshots, and the receipt from the Lidl Plus app as an image.",
         "not_a_pdf": "That is not a PDF.",
         "not_an_image": "That is not a photo.",
         "receipt_too_large": "That file is too big for a receipt.",
@@ -605,7 +659,7 @@
     "joining": "Joining …",
     "open": "Open household",
     "failed": "Couldn't join. Are you online?",
-    "gone": "This invite has expired or was already used. Ask for a new code.",
+    "gone": "This invite has expired. Ask for a new code.",
     "offline": "The invite can't be loaded right now. Are you online?",
     "home": "Go to the app",
     "enterCode": "Join with an invite code",
@@ -660,7 +714,13 @@
     "estimated": "estimated",
     "setDate": {
       "title": "What does the package say?",
-      "estimate": "{{name}}. Our estimate: {{when}} ({{date}}).",
+      "estimate": {
+        "fixed": "{{name}}. Set by you: {{when}} ({{date}}).",
+        "learned_one": "{{name}}. Our estimate: {{when}} ({{date}}), learned from the date you entered.",
+        "learned_other": "{{name}}. Our estimate: {{when}} ({{date}}), learned from the last {{count}} dates you entered.",
+        "built_in": "{{name}}. Our estimate: {{when}} ({{date}}).",
+        "unexplained": "{{name}}. Our estimate: {{when}} ({{date}})."
+      },
       "now": "{{name}}. Now: {{date}}.",
       "today": "Today",
       "plus2": "+2 days",
@@ -676,7 +736,8 @@
       "optional": "optional",
       "howMany": "How many?",
       "fewer": "One fewer",
-      "more": "One more"
+      "more": "One more",
+      "learned": "Speis learned: {{name}} keeps ~ {{duration}} in {{place}}"
     },
     "add": {
       "fromList_one": "{{count}} of {{total}} from your list",
@@ -691,7 +752,11 @@
       "keepScanning": "Keep scanning. Each item is added right away.",
       "quickAdd": "Quick add",
       "doneUnpacking": "Done unpacking",
-      "estimateLine": "Estimated · usual for {{category}} · {{kind}}",
+      "estimateLine": {
+        "fixed": "Set by you · {{kind}}",
+        "learned": "Estimated · {{reason}} · {{kind}}",
+        "built_in": "Estimated · {{reason}} · {{kind}}"
+      },
       "exactLine": "Your date · {{kind}}",
       "noEstimate": "No estimate",
       "noEstimateLine": "Set a date if the package has one.",
@@ -867,57 +932,28 @@
       "joinHint": "Your partner finds the code under Household.",
       "badCode": "This code does not work. Check it or ask for a new one.",
       "failed": "That did not work. Try again.",
-      "tour": {
-        "next": "Next",
-        "skip": "Skip the tour",
-        "worksWith": "Works with",
-        "photo": {
-          "title": "One photo.\nWhole shop inside.",
-          "body": "Other pantry apps make you type or scan 20 items one by one, so everyone quits after a week.\nSnap your paper receipt and Speis stocks your whole haul with expiry dates already guessed.",
-          "previewLabel": "Example of a paper receipt turning into stocked items with estimated dates",
-          "receiptHeader": "Supermarket receipt",
-          "receiptTotal": "TOTAL EUR",
-          "sample1Raw": "ORG WHOLE MILK 1L",
-          "sample2Raw": "VINE TOMATOES 500G",
-          "sample3Raw": "PLAIN YOGURT 500G",
-          "magicBadge": "Read in seconds",
-          "sample1Name": "Milk",
-          "sample1Meta": "~ 7 days · Fridge",
-          "sample2Name": "Tomatoes",
-          "sample2Meta": "~ 5 days · Fridge",
-          "sample3Name": "Yogurt",
-          "sample3Meta": "~ 10 days · Fridge",
-          "tip": "EDEKA app receipt? Pick screenshots from your gallery and Speis joins them into one list."
-        },
-        "pdf": {
-          "title": "Or skip the camera completely.",
-          "body": "Already get digital eBons in your store app or inbox?\nImport the PDF in one tap, or let Speis catch your eBons by email so your pantry fills itself.",
-          "b1Title": "Drop in an eBon PDF",
-          "b1Body": "Save the eBon from your REWE, Kaufland, or EDEKA app and import the whole shop at once.",
-          "b2Title": "Auto-forward by email",
-          "b2Body": "Set it up once under Household. Every future eBon from REWE, EDEKA, or Wolt lands in Speis automatically.",
-          "tip": "Speis only accepts mail from your own addresses. Nobody else can touch your list."
-        },
-        "scan": {
-          "title": "No receipt?\nStill takes five seconds.",
-          "body": "Bought a single item at the bakery or market?\nSpeis never makes you fill out forms or type expiry dates.",
-          "b1Title": "No dates to type",
-          "b1Body": "Speis estimates every shelf life up front and learns from how fast things go in your home.",
-          "b2Title": "Quick barcode scan",
-          "b2Body": "Hold up a bottle or jar for a single add. No shutter button to press.",
-          "b3Title": "One tap for loose food",
-          "b3Body": "Bread, fruit, and leftovers sit ready in your favorites grid."
-        },
-        "shopping": {
-          "title": "Shop with your pantry in mind",
-          "body": "Your shared list shows what you already have as you type.",
-          "b1Title": "Ran out? Updated in one tap.",
-          "b1Body": "Finished the last carton? Take it out of stock and add it to the list in one go.",
-          "b2Title": "Catch double-buys before you shop.",
-          "b2Body": "Still have a spare in the pantry? Speis gives you a heads-up before you buy it twice, saving you money on every trip.",
-          "b3Title": "Auto-restock your staples.",
-          "b3Body": "Set a minimum for milk or eggs. Speis adds them to the list when you run low."
-        }
+      "demo": {
+        "title": "Speis learns from you",
+        "body": "Here is a sample shop. Speis already read the receipt, but didn’t get everything right.\nIt’s just for practice: nothing lands in your stock.",
+        "receiptLabel": "Sample receipt",
+        "receiptHeader": "Receipt",
+        "receiptTotal": "TOTAL EUR",
+        "read": "Check the receipt",
+        "skip": "Skip",
+        "notice": "Speis guessed one line wrong and doesn’t know another. Fix both to teach Speis.",
+        "finish": "Done",
+        "learnedTitle": "That’s how Speis learns",
+        "learnedBody": "On real receipts, Speis remembers every fix for your whole household. Next time, it knows the line by itself.",
+        "taught": "Your fixes",
+        "practice": "This was just a sample. Nothing was saved or added to your stock.",
+        "next": "Next"
+      },
+      "invite": {
+        "title": "Who else lives with you?",
+        "body": "Invite them and you all share one stock and one shopping list. What one of you teaches Speis works for everyone.\nYou can also do this later under Household.",
+        "alone": "I live alone",
+        "later": "Invite later",
+        "next": "Next"
       },
       "home": {
         "title": "Put Speis on your Home Screen",
@@ -928,7 +964,6 @@
         "addHint": "Scroll down the list a little",
         "open": "Tap “Add”, then open Speis",
         "openHint": "From the new icon, not from Safari",
-        "tip": "Opened this in Chrome or another app? Open it in Safari first.",
         "done": "I have added it",
         "later": "Later, continue in the browser",
         "installTitle": "Install Speis",
@@ -943,24 +978,40 @@
         "choose": "Choose “Install app” or “Add to Home screen”",
         "chooseHint": "The name depends on the browser",
         "openApp": "Open Speis from the new icon",
-        "openAppHint": "Not from the browser tab"
+        "openAppHint": "Not from the browser tab",
+        "openIn": {
+          "copyLink": "Copy link",
+          "safari": {
+            "title": "Open Speis in Safari",
+            "body": "Only from there can Speis go on your Home Screen and the reminder reach you.",
+            "menu": "Tap ⋯ in the app",
+            "menuHint": "Usually top or bottom right",
+            "choose": "Choose “Open in browser”",
+            "chooseHint": "Or copy the link and paste it into Safari",
+            "copied": "Link copied. Paste it into Safari."
+          },
+          "chrome": {
+            "title": "Open Speis in Chrome",
+            "body": "Only from there can Speis go on your home screen and the reminder reach you.",
+            "menu": "Tap ⋮ in the app",
+            "menuHint": "Usually top right",
+            "choose": "Choose “Open in browser”",
+            "chooseHint": "Or copy the link and paste it into Chrome",
+            "copied": "Link copied. Paste it into Chrome."
+          }
+        }
       },
       "notify": {
-        "title": "One nudge a day, never more",
-        "body": "Only on days when something needs using up. Quiet days stay quiet.",
+        "title": "Reminders on your schedule",
+        "body": "Speis only reminds you when there’s something to use up or check.",
         "example": "Example notification",
         "exampleTitle": "3 things to use up today",
         "exampleBody": "Spinach, cream, chicken breast.",
-        "when": "When should it arrive?",
+        "when": "Choose one or more times",
         "time": "Reminder time",
         "morning": "Morning",
-        "morningHint": "With breakfast",
         "midday": "Midday",
-        "middayHint": "Before lunch",
         "evening": "Evening",
-        "eveningHint": "Deciding dinner",
-        "other": "Custom",
-        "otherHint": "Pick your own time",
         "customLabel": "Choose time",
         "allow": "Allow notifications",
         "notNow": "Not now",
@@ -968,17 +1019,29 @@
       }
     },
     "reminder": {
-      "title": "Daily reminder",
-      "at": "Arrives at",
-      "hint": "Only on days when something needs using up.",
+      "title": "Notifications",
+      "expiry": "Expiry reminders",
+      "main": "On by default for {{name}}, your main household.",
+      "secondary": "Off by default for {{name}}.",
+      "muteTitle": "Turn off expiry reminders for {{name}}?",
+      "muteBody": "This is your main household. You’ll no longer get expiry reminders or fridge checks for it at any of your scheduled times.",
+      "confirmMute": "Turn them off on all my devices",
+      "keep": "Keep reminders on",
+      "mute": "Turn off reminders",
+      "at": "Reminder times",
+      "add": "Add time",
+      "edit": "Edit {{time}}",
+      "remove": "Remove {{time}}",
+      "duplicate": "This time is already selected.",
+      "hint": "These times apply to every household you enable, in its local time.",
       "allow": "Allow notifications",
-      "on": "Reminders on this phone at {{time}}",
+      "on": "Notifications enabled on this phone",
       "notSignedUp": "Allowed, but this phone is not signed up yet",
       "tryAgain": "Try again",
       "blocked": "Blocked in the phone's settings",
       "blockedHow": "To allow them, turn notifications on for Speis: in the browser's site settings, or on iPhone under Settings › Notifications › Speis.",
-      "homeScreenOnly": "On iPhone, reminders only work from the Home Screen app.",
-      "unsupported": "This browser cannot show reminders.",
+      "homeScreenOnly": "On iPhone, notifications only work from the Home Screen app.",
+      "unsupported": "This browser cannot show notifications.",
       "trips": "When someone is shopping",
       "tripsHint": "A notification when someone from {{household}} goes shopping."
     },
@@ -1142,22 +1205,23 @@
   },
   "remembers": {
     "title": "What Speis remembers",
-    "lead": "Speis recognizes these barcodes and receipt lines. If one is wrong, tap it.",
-    "search": "Receipt line, barcode, food",
+    "lead": "Speis remembers these barcodes, receipt lines and shelf lives. If one is wrong, tap it.",
+    "search": "Receipt line, barcode, food, place",
     "filter": "Show",
     "all": "All",
     "lines": "Receipt lines",
     "codes": "Barcodes",
     "guessed": "Guessed, please check",
     "chosen": "Chosen by you",
-    "empty": "Nothing yet. Speis remembers barcodes and receipt lines as soon as you scan something or read a receipt.",
+    "empty": "Nothing yet. Speis remembers barcodes and receipt lines as soon as you scan something or read a receipt, and shelf lives as soon as you enter a date.",
     "noMatch": "Nothing found.",
     "summary": "{{count}} remembered",
     "summaryGuessed": "{{count}} guessed",
     "formerMember": "former member",
     "kind": {
       "barcode": "Barcode",
-      "receipt_line": "Receipt line"
+      "receipt_line": "Receipt line",
+      "shelf_life": "Shelf life"
     },
     "becomes": "Becomes",
     "notFood": "Not food",
@@ -1178,7 +1242,10 @@
     "byFood": "Speis recognizes it by",
     "showAll": "Show all",
     "forFood": "Only {{food}}",
-    "everything": "Show everything"
+    "everything": "Show everything",
+    "shelfLives": "Shelf lives",
+    "keeps": "Keeps",
+    "toFood": "Go to the food"
   },
   "landing": {
     "metaTitle": "Speis — Know what is in your fridge, pantry, and freezer",
@@ -1230,7 +1297,7 @@
     },
     "ereceipts": {
       "ocrTitle": "Photograph a receipt",
-      "ocrBody": "Take a photo or upload a screenshot. You can also scan individual barcodes as you unpack.",
+      "ocrBody": "Photograph your receipt from Aldi, Lidl, Netto, REWE, Nahkauf, dm, or Rossmann, or in Austria from BILLA, SPAR, or HOFER. You can also upload screenshots from the EDEKA app or the receipt from the Lidl Plus app, or scan barcodes as you unpack.",
       "pdfTitle": "Upload a PDF receipt",
       "pdfBody": "Save the digital receipt from your supermarket app and open the PDF in Speis.",
       "mailTitle": "Forward by email",

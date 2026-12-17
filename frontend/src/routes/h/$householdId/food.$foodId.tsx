@@ -28,6 +28,7 @@ import {
   useStock,
 } from "../../../data/queries";
 import { LinkRow, LinkSheet } from "../../../household/Remembered";
+import { KeepsFor } from "../../../household/ShelfLife";
 import { FixLotSheet, useSourceLine } from "../../../ui/FixSheet";
 import type { FoodIconName } from "../../../ui/foodIcons.gen";
 import { Icon, type IconName } from "../../../ui/Icon";
@@ -43,6 +44,7 @@ import {
   type StockItem,
   shortNames,
   type TileHue,
+  UNEXPLAINED,
 } from "../../../ui/model";
 import { NameForm } from "../../../ui/NameForm";
 import {
@@ -64,7 +66,7 @@ import { SplitQuantities } from "../../../ui/SplitQuantities";
 import { Stepper } from "../../../ui/Stepper";
 import { canOpen, countLabel, partName, type StockAction } from "../../../ui/StockCard";
 import { useTakeOut } from "../../../ui/TakeOutSheet";
-import { useUndoable } from "../../../ui/toast";
+import { useLearnedMessage, useUndoable } from "../../../ui/toast";
 import { VariantSheet } from "../../../ui/VariantSheet";
 
 export const Route = createFileRoute("/h/$householdId/food/$foodId")({
@@ -158,6 +160,7 @@ function FoodDetail() {
               </div>
             </div>
           )}
+          {food && <KeepsFor householdId={householdId} food={food} lots={lots} />}
           {food && <MinQuantity householdId={householdId} food={food} />}
           {food?.custom && !food.homemade && (
             <CountedSwitch householdId={householdId} food={food} />
@@ -605,6 +608,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
   const lotName = useLotName();
   const { send } = useCommands(householdId);
   const undoable = useUndoable(householdId);
+  const learned = useLearnedMessage(householdId);
   const [editing, setEditing] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -708,16 +712,20 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
         <SetDateSheet
           name={`${lotName(lot, lot.variant)} · ${lot.location.name}`}
           current={lot}
-          estimated={lot.estimated}
+          estimate={lot.estimated ? UNEXPLAINED : null}
           units={lot.units}
           onClose={() => setEditing(false)}
           onSave={(choice) => {
             setEditing(false);
+            const command = setExpiryCommand(lot, choice.expiresOn, choice.dateKind, {
+              units: choice.units,
+            });
             undoable(
-              setExpiryCommand(lot, choice.expiresOn, choice.dateKind, { units: choice.units }),
-              t("flows.setDate.saved", {
-                name: partName(lotName(lot, lot.variant), lot, choice.units),
-              }),
+              command,
+              learned(command, lot) ??
+                t("flows.setDate.saved", {
+                  name: partName(lotName(lot, lot.variant), lot, choice.units),
+                }),
             );
           }}
         />

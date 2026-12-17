@@ -1,30 +1,87 @@
+import json
+from collections.abc import AsyncIterator
 from pathlib import Path
 from uuid import UUID
 
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from speis.barcodes.routes import Suggested, Unknown
+from scripts.extended_receipt import expected_rows
+from scripts.extended_receipt import labels as extended_labels
+from speis.barcodes.routes import Resolution, Suggested, Unknown
 from speis.config import Settings
-from speis.foods.catalog import load_catalog
+from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
-from speis.receipts.routes import match_receipt
+from speis.receipts.routes import NotFood, match_receipt
+from tests.corpus import CORPUS, LABELS, corpus_labels, receipt_id, with_extended
 
-LABELS = Path(__file__).parent / "receipts" / "labels.tsv"
 
-
-async def test_first_suggestion_on_labelled_receipt_names(settings: Settings) -> None:
-    labels = dict(line.split("\t") for line in LABELS.read_text().splitlines())
-    lines = [ReceiptLine(text=name, name=name, units=1) for name in labels]
+@pytest.fixture
+async def db(settings: Settings) -> AsyncIterator[AsyncSession]:
     engine = create_async_engine(settings.database_url)
     try:
-        async with AsyncSession(engine) as db:
-            receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), "other")
+        async with AsyncSession(engine) as session:
+            yield session
     finally:
         await engine.dispose()
 
+
+@pytest.fixture
+def labels() -> dict[str, str]:
+    result = corpus_labels()
+    assert len(result) == len(LABELS.read_text().splitlines()), "Duplicate receipt label"
+    keys = {food.key for food in load_catalog().foods}
+    for name, label in result.items():
+        assert label == "none" or set(label.split("|")) <= keys, (name, label)
+    return result
+
+
+@pytest.mark.parametrize(
+    "folder", with_extended(sorted(p for p in CORPUS.iterdir() if p.is_dir())), ids=receipt_id
+)
+async def test_every_receipt_item_matches(
+    folder: Path, db: AsyncSession, labels: dict[str, str]
+) -> None:
+    """Replay the rows checked by test_corpus with the real store and no household links. An
+    extended receipt brings its own labels.tsv and uses only those."""
+    data = json.loads((folder / "expected.json").read_text())
+    lines = [ReceiptLine(**row) for row in data["rows"]]
+    store = folder.name.split("-", 1)[0]
+    if folder.parent != CORPUS:
+        wanted = extended_labels(folder, expected_rows(folder), catalog=False)
+    else:
+        wanted = labels
+    receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), store)
     keys = {food.id: food.key for food in load_catalog().foods}
-    by_name = {row.name: row.match for row in receipt.items}
+    errors = []
+    assert lines and len(receipt.items) == len(lines)
+    for row in receipt.items:
+        expected = wanted.get(row.name)
+        if expected == "none" and row.match == Unknown(product=None):
+            continue
+        if isinstance(row.match, Suggested):
+            actual = keys[row.match.food_ids[0]]
+            if expected and actual in expected.split("|"):
+                continue
+        else:
+            actual = row.match
+        errors.append(f"{row.name}: expected {expected or 'a label'}, got {actual}")
+    assert not errors, "\n".join(errors)
+
+
+async def test_counter_suggestions_are_store_specific(db: AsyncSession) -> None:
+    receipt = ParsedReceipt([ReceiptLine(None, "BELEG WURST/SCHINKEN", 1)])
+    result = await match_receipt(db, UUID(int=0), receipt, "other")
+    assert result.items[0].match == Unknown(product=None)
+
+
+async def test_first_suggestion_on_labelled_receipt_names(
+    db: AsyncSession, labels: dict[str, str]
+) -> None:
+    lines = [ReceiptLine(text=name, name=name, units=1) for name in labels]
+    receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), "other")
+    keys = {food.id: food.key for food in load_catalog().foods}
     suggestions = {
         row.name: keys[row.match.food_ids[0]] if isinstance(row.match, Suggested) else None
         for row in receipt.items
@@ -41,19 +98,10 @@ async def test_first_suggestion_on_labelled_receipt_names(settings: Settings) ->
     assert suggestions["OSTM.KARDAMOM"] == "cardamom"
     assert suggestions["OSTM.NELKEN GANZ"] == "cloves"
     assert suggestions["FALA OMA'S HEFE"] == "fresh_yeast"
-    assert by_name["BIZZL ORANGE"] == Unknown(
-        product=None,
-        suggested_category="drinks",
-        suggested_name="Bizzl",
-        suggested_variant="ORANGE",
-    )
-    assert by_name["DEIT TROP.FRÜCHTE"] == Unknown(
-        product=None,
-        suggested_category="drinks",
-        suggested_name="Deit",
-        suggested_variant="TROP.FRÜCHTE",
-    )
-    foods = {name: label.split("|") for name, label in labels.items() if label not in {"?", "none"}}
+    assert suggestions["BIZZL ORANGE"] == "bizzl"
+    assert suggestions["DEIT TROP.FRÜCHTE"] == "deit"
+    assert suggestions["ZITRONENSAFT"] == "lemon_juice"
+    foods = {name: label.split("|") for name, label in labels.items() if label != "none"}
     correct = sum(suggestions[name] in acceptable for name, acceptable in foods.items())
     nonfood_errors = sum(
         suggestions[name] is not None for name, label in labels.items() if label == "none"
@@ -65,12 +113,386 @@ async def test_first_suggestion_on_labelled_receipt_names(settings: Settings) ->
     assert suggestions["Weihenstephan Butter mild gesäuert 82%, 250 g"] == "butter"
     assert suggestions[">DIG. KÜCHENWAAGE"] is None
     assert suggestions["WC-STEIN"] is None
-    assert correct >= 250
+    assert correct >= 375
     assert nonfood_errors == 0
 
 
+@pytest.mark.parametrize(
+    ("name", "key"),
+    [
+        ("KARTOFFELSALAT", "potato_salad"),
+        ("FLEISCHSALAT", "meat_salad"),
+        ("INSTANTNUDELN", "instant_noodles"),
+        ("KATHI BACKMISCHUNG", "baking_mix"),
+        ("APPEL HERINGSFILET", "canned_herring"),
+        ("HIPP ABENDBREI", "baby_jar"),
+        ("HIPP MILCHBREI", "baby_porridge"),
+        ("HIPP QUETSCHIE", "fruit_pouch"),
+        ("APTAMIL PRE", "infant_formula"),
+        ("APTAMIL TRINKFERTIG", "bottled_formula"),
+        ("APTAMIL PRE 4X200ML", "bottled_formula"),
+        ("BEBIVITA FOLGEMILCH", "infant_formula"),
+        ("POWERADE MOUNTAIN BLAST 0,5", "sports_drink"),
+        ("GATORADE ORANGE 0,5L", "sports_drink"),
+        ("HOFM.MARKKLÖSSC.", "marrow_dumplings"),
+        ("CASA ANTIPASTI", "mixed_antipasti"),
+        ("TEIGW.VOLLK.MUSCHEL", "pasta"),
+        ("MIESMUSCHELN", "mussels"),
+        ("HÄHNCHENFILET TEILST.", "chicken_breast"),
+        ("RIND MARKKNOCHEN", "beef"),
+        ("SUPPENGRÜN BUND", "soup_greens"),
+        ("KAUKNOCHEN RIND", "dog_treats"),
+        ("GOLDK.BRIOCHE GESCHN.", "bread"),
+        ("BRIOCHE BUNS 4ST", "burger_buns"),
+        ("FUCHS SUPPENGEW.", "seasoning_mix"),
+        ("G&G MILCHDRINK SCHOKO,ERDBBANANE 500ML", "milk_drink"),
+        ("G&G MILCHDRINK SCHOKO", "milk_drink"),
+        ("MUELLERMILCH SCHOKO 400ML", "milk_drink"),
+        ("G&G SCHOKO-DRINK 0,5L", "milk_drink"),
+        ("SCHOKOMILCH", "milk_drink"),
+        ("ERDBEERMILCH", "milk_drink"),
+        ("KNORR SALATKRÖNUNG 5ER ZWIEBEL-KRÄUT.40G", "salad_dressing_mix"),
+        ("KNORR SALATKRÖNUNG 5ER PAPRIKA-KRÄU", "salad_dressing_mix"),
+        ("MAGGI SALATFIX", "salad_dressing_mix"),
+        ("G&G ORANGENLIMONA. PET1,5", "orange_soda"),
+        ("G&G ZITRONENLIMONA. PET1,5", "lemon_soda"),
+        ("G&G KIRSCHLIMONADE 1,5L", "fruit_soda"),
+        ("G&G KIRSCHLIMONA. PET1,5", "fruit_soda"),
+        ("MAGGI SALATFIX DILL", "salad_dressing_mix"),
+    ],
+)
+async def test_receipt_names_suggest_the_newer_catalog_foods(
+    db: AsyncSession, name: str, key: str
+) -> None:
+    match = await _match_line(db, name)
+    assert isinstance(match, Suggested)
+    assert match.food_ids[0] == built_in_food_id(key)
+
+
+# Invented till names in Austrian German, each next to a neighbour that must keep its food.
+AUSTRIAN_NAMES: dict[str, str | None] = {
+    # Meat and sausages
+    "ZQX RINDERFASCHIERTES": "minced_meat",
+    "ZQX PUTEN-FASCHIERTES": "minced_meat",
+    "ZQX HENDL KNACKER": "sausages",
+    "ZQX HENDL FILET": "chicken_breast",
+    "ZQX HENDLKEULEN": "chicken_legs",
+    "ZQX HENDL FRANKFURTER": "sausages",
+    "ZQX BRATHENDL GEWUERZSALZ": "seasoning_mix",
+    "ZQX KAESEKRAINER 3STK": "sausages",
+    "ZQX DEBREZINER": "sausages",
+    "ZQX KALBSBRATWUERSTEL": "bratwurst",
+    "ZQX EXTRAWURST": "lyoner",
+    "ZQX CABANOSSI": "salami",
+    "ZQX TIROLER LANDJAEGER": "salami",
+    "ZQX POLNISCHE": "fleischwurst",
+    "ZQX GEWUERZGURKEN POLNISCHE ART": "pickles",
+    "ZQX BEIRIED": "beef",
+    "ZQX TAFELSPITZ": "beef",
+    "ZQX SCHWEINSKARREE": "pork",
+    "ZQX KARREE-SPECK": "bacon",
+    "ZQX BREZE KNUSPER-STELZE": "pretzels",
+    # Bakery and dairy
+    "ZQX KORNSPITZ 4STK": "rolls",
+    "ZQX MOHNWECKERL": "rolls",
+    "ZQX SEMMERL": "rolls",
+    "ZQX KORNSTANGERL": "rolls",
+    "ZQX SALZSTANGERL": "rolls",
+    "ZQX LAUGENSTANGERL": "pretzels",
+    "ZQX SEMMEL-BROESEL": "breadcrumbs",
+    "ZQX BUTTERKIPFERL": "croissants",
+    "ZQX VANILLEKIPFERL": "biscuits",
+    "ZQX MARILLENKRAPFEN": "krapfen",
+    "ZQX TOPFENSTRUDEL": "cake",
+    "ZQX BACKMISCHUNG STRIEZEL": "baking_mix",
+    "ZQX FRISCHGERM": "fresh_yeast",
+    "ZQX TROCKENGERM 3X7G": "dry_yeast",
+    "ZQX EIERFLECKERL": "pasta",
+    "ZQX SCHLAGOBERS 36%": "cream",
+    "ZQX ERDBEEROBERS-TOERTCHEN": "cake",
+    "ZQX HEUMILCH 3,5%": "milk",
+    "ZQX GOUDA AUS HEUMILCH": "gouda",
+    "ZQX HEUMILCH TEEBUTTER": "butter",
+    # The product, not its flavour or what comes with it
+    "ZQX FRUCHTJOGHURT ERDBEERE": "yogurt",
+    "ZQX ERDBEEREN 500G": "strawberries",
+    "ZQX SENF MIT HONIG": "mustard",
+    "ZQX HONIG 500G": "honey",
+    "ZQX CABANOSSI MIT KAESE": "salami",
+    "ZQX SEMMERL MIT SCHINKEN": "filled_roll",
+    "ZQX EIWEISSBROT MIT MANDELN": "bread",
+    # Produce, condiments and the foods Austria adds
+    "ZQX KREN": "horseradish",
+    "ZQX APFELKREN 150G": "horseradish",
+    "ZQX SENF MITTELSCHARF": "mustard",
+    "ZQX KREN-FRISCHKAESE": "cream_cheese",
+    "ZQX KOHLSPROSSEN 500G": "brussels_sprouts",
+    "ZQX VOGERLSALAT 125G": "lambs_lettuce",
+    "ZQX EISBERGSALAT": "iceberg_lettuce",
+    "ZQX HAEUPTELSALAT": "butterhead_lettuce",
+    "ZQX FISOLEN TK": "green_beans",
+    "ZQX MARILLEN 500G": "apricots",
+    "ZQX MARILLENMARMELADE": "jam",
+    "ZQX ZWETSCHKEN": "plums",
+    "ZQX RIBISEL ROT": "red_currants",
+    "ZQX WEICHSELN IM GLAS": "cherries",
+    "ZQX PARADEISER RISPEN": "tomatoes",
+    "ZQX PARADEISMARK": "tomato_paste",
+    "ZQX ROTE RUEBEN": "beetroot",
+    "ZQX EIERSCHWAMMERL": "mushrooms",
+    "ZQX GURKERL": "pickles",
+    "ZQX PFEFFERONI": "chili",
+    "ZQX JUNGZWIEBEL": "spring_onions",
+    "ZQX AJVAR MILD": "ajvar",
+    "ZQX TOMATENKETCHUP": "ketchup",
+    "ZQX KUERBISKERNOEL": "pumpkin_seed_oil",
+    "ZQX KUERBISKERNE": "pumpkin_seeds",
+    "ZQX GRAMMELSCHMALZ": "lard",
+    "ZQX BUTTERSCHMALZ": "butter",
+    "ZQX SEMMELKNOEDEL": "dumplings",
+    "ZQX KNOEDELBROT": "bread",
+    "ZQX GNOCCHI": "gnocchi",
+    "ZQX CEVAPCICI": "cevapcici",
+    "ZQX LEBERKNOEDELSUPPE": "soup",
+    "ZQX DEBREZINER WUERSTELSUPPE": "soup",
+    # Cuts of meat, cold cuts and fish
+    "ZQX MAISHENDL OBERKEULEN": "chicken_legs",
+    "ZQX MAISHENDL BRUSTFILET": "chicken_breast",
+    "ZQX HENDL KEULENSCHNITZERL": "chicken_legs",
+    "ZQX HUEHNERFILET NATUR": "chicken_breast",
+    "ZQX PUTENBRUSTFILET": "turkey_breast",
+    "ZQX RINDSSCHNITZEL": "beef",
+    "ZQX SCHWEINSSCHNITZEL": "pork",
+    "ZQX SCHOPFSTEAK VOM SCHWEIN": "pork",
+    "ZQX SIEDEFLEISCH": "beef",
+    "ZQX SELCHFLEISCH": "pork",
+    "ZQX SCHINKENSPECKSTIFTERL": "bacon",
+    "ZQX KANTWURST": "salami",
+    "ZQX KAESEWURST": "sausages",
+    "ZQX HUEHNER-EXTRAWURST": "lyoner",
+    "ZQX BRATENAUFSCHNITT": "deli_meat",
+    "ZQX PROSCIUTTO COTTO": "ham",
+    "ZQX PROSCIUTTO CRUDO": "cured_ham",
+    "ZQX REGENBOGENFORELLEN": "trout",
+    "ZQX LACHSFORELLENFILET": "trout",
+    "ZQX LACHSFILETS": "salmon",
+    "ZQX ALASKA SEELACHSFILET": "pollock",
+    "ZQX PANGASIUSFILETS": "fish_fillet",
+    "ZQX THUNFISCHFILETS IN OLIVENOEL": "tuna_can",
+    "ZQX OLIVENOEL EXTRA VERGINE": "olive_oil",
+    # Wine grapes and what they make
+    "ZQX GRUENER VELTLINER 0,75L": "white_wine",
+    "ZQX GRUENER VELTLINER SEKT": "sparkling_wine",
+    "ZQX WELSCHRIESLING": "white_wine",
+    "ZQX GELBER MUSKATELLER": "white_wine",
+    "ZQX WIENER GEMISCHTER SATZ": "white_wine",
+    "ZQX MERLOT": "red_wine",
+    "ZQX BLAUFRAENKISCH": "red_wine",
+    "ZQX BLAUFRAENKISCH ROSE": "rose_wine",
+    "ZQX TRAUBENSAFT ST. LAURENT": "grape_juice",
+    "ZQX TRAUBENSAFT ROT": "grape_juice",
+    "ZQX SCHILCHER": "rose_wine",
+    "ZQX MUSKATELLER FRIZZANTE": "sparkling_wine",
+    "ZQX NEUBURGER LEBERKAESE": "leberkaese",
+    "ZQX LAURENT CHAMPAGNE BRUT": "sparkling_wine",
+    # Wine labels that name no grape: an appellation, a colour word, a classed growth
+    "CHATEAU ZQX PAUILLAC 0,75L": "red_wine",
+    "ZQX SAINT-EMILION GRAND CRU 0,75L": "red_wine",
+    "ZQX ROSSO TOSCANA IGT 0,75L": "red_wine",
+    "ZQX BIANCO TOSCANA IGT 0,75L": "white_wine",
+    "ZQX BORDEAUX AOC 0,75L": "red_wine",
+    "ZQX BORDEAUX BLANC 0,75L": "white_wine",
+    "ZQX CUVEE ROT DAC 0,75L": "red_wine",
+    "ZQX CUVEE WEISS DAC 0,75L": "white_wine",
+    "ZQX BLANC DE ZQX PAUILLAC 0,75L": "white_wine",
+    "ZQX TEMPRANILLO BLANCO RESERVA 0,75L": "white_wine",
+    "ZQX ROSADO RIOJA 0,75L": "rose_wine",
+    "ZQX PAPRIKA ROT": "bell_pepper",
+    # Cheese, dairy and bakery
+    "ZQX WEISSER WECKEN 500G": "bread",
+    "ZQX KAISERSEMMEL": "rolls",
+    "ZQX LINZERAUGEN": "biscuits",
+    "ZQX LINZER KIPFERL": "biscuits",
+    "ZQX BUTTERKIPFERL 2STK": "croissants",
+    "ZQX LINZERSCHNITTE": "cake",
+    "ZQX MARMORGUGELHUPF": "cake",
+    "ZQX SPEKULATIUS": "biscuits",
+    "ZQX TOPFENCREME ERDBEERE": "quark",
+    "ZQX MAGERTOPFEN 250G": "quark",
+    "ZQX TILSITER SCHEIBEN": "semi_hard_cheese",
+    "ZQX RAHM-TILSITER": "semi_hard_cheese",
+    "ZQX RAHM EMMENTALER": "emmental",
+    "ZQX SCHLAGOBERS 250ML": "cream",
+    "ZQX EDAMER": "semi_hard_cheese",
+    "ZQX RACLETTEKAESE": "semi_hard_cheese",
+    "ZQX TOASTKAESE": "cheese_sliced",
+    "ZQX SCHMELZKAESE ECKEN": "cheese_sliced",
+    "ZQX RAHM-CAMEMBERT": "camembert",
+    "ZQX MISCHFETT": "margarine",
+    # Gaps on the HOFER range
+    "ZQX VERHACKERTES": "lard",
+    "ZQX SPECKWUERFEL": "bacon",
+    "ZQX ZUCKERREINKERL": "croissants",
+    "ZQX HAMBURGER BROETCHEN 4STK": "burger_buns",
+    "ZQX HALSPASTILLEN": "cough_drops",
+    "ZQX BITTERLIMONADE": "tonic_water",
+    "ZQX ZITRONENLIMONADE": "lemon_soda",
+    "ZQX MAISHENDL UNTERKEULEN": "chicken_legs",
+    # What a product is made from
+    "ZQX FASCHIERTES GEMISCHT AUS RIND UND SCHWEIN": "minced_meat",
+    "ZQX RINDFLEISCH GEKOCHT": "beef",
+    "ZQX SEMMELBROESEL AUS KAISERSEMMELN": "breadcrumbs",
+    # Found in review: the food a name describes, not its origin, cut or side
+    "ZQX POLNISCHE GURKEN": "cucumber",
+    "ZQX POLNISCHE AEPFEL": "apples",
+    "ZQX STEAK AUS SCHWEINEFILET": "pork",
+    "ZQX KNAECKEBROT MIT EMMENTALER": "crispbread",
+    "ZQX BAGUETTE MIT GOUDA UEBERBACKEN": "baguette",
+    "ZQX SAHNE MEERRETTICH": "horseradish",
+    "ZQX PUTEN OBERKEULEN": "turkey_breast",
+    "ZQX LACHS KARREE": "salmon",
+    "ZQX BUTTER MILCH": "buttermilk",
+    "ZQX SALZSTANGERL MIT SCHINKEN": "filled_roll",
+    "ZQX NUSS-STRUDEL": "cake",
+    "ZQX KAESEKNACKER": "sausages",
+    "ZQX BUTTER 250G": "butter",
+    "ZQX APFEL STRUDEL": "cake",
+    "ZQX MOHN-STRUDEL": "cake",
+    "ZQX GEZOGENER STRUDEL": None,
+    "ZQX KARTOFFEL-KNOEDEL": "dumplings",
+    "ZQX SPECK KNOEDEL": "dumplings",
+    "ZQX MARILLEN KNOEDEL": "dumplings",
+    "ZQX 8 TOPFEN  KNOEDEL 440G": "dumplings",
+    "ZQX SPINAT KNOEDEL": "dumplings",
+    "ZQX KNOEDEL BROT": "bread",
+    "ZQX MOHN-STOLLEN": "cake",
+    "ZQX REH-GULASCH": "game",
+    "ZQX REHRAGOUT GESCHNITTEN": "game",
+    "ZQX WILDSCHWEINSCHNITZEL": "game",
+    "ZQX LAMMKEULE": "lamb",
+    "ZQX OSTER-  LAMM 320G": "cake",
+    "ZQX HIRSCHWURST": "sausages",
+    "ZQX WILDLACHS": "salmon",
+    "ZQX HIRSCH GOLD BIER": "beer",
+    "ZQX REHRUECKEN": None,
+    "LAMB.1KGZQXMISCH.": None,
+    "ZQX CHILL & GAME KARTON": None,
+}
+
+
+# Invented till names at a German store, where the Austrian readings must not apply. The
+# tuna names start with the word that brands.yaml reads as a product line.
+# Names with no catalog food fall through to search, as on main.
+GERMAN_NAMES: dict[str, str | None] = {
+    "ZQX WECKEN": "rolls",
+    "ZQX DINKELWECKEN": "rolls",
+    "ZQX LAUGENWECKEN": "rolls",
+    "THUNFISCHFILETS 250G": "fish_fillet",
+    "THUNFISCHFILETS IN OLIVENOEL": "tuna_can",
+    "ZQX EDELSTAHL NUSSKNACKER": None,
+    "ZQX SPINATSTRUDEL": "spinach",
+    "ZQX TRAUBENKERNOEL": "grapes",
+    "ZQX MOHNSTRUDEL": "cake",
+}
+
+
+async def first_suggestions(
+    db: AsyncSession, names: dict[str, str | None], store: str
+) -> dict[str, str | None]:
+    lines = [ReceiptLine(text=name, name=name, units=1) for name in names]
+    receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), store)
+    keys = {food.id: food.key for food in load_catalog().foods}
+    return {
+        row.name: keys[row.match.food_ids[0]] if isinstance(row.match, Suggested) else None
+        for row in receipt.items
+    }
+
+
+async def test_austrian_till_names_suggest_their_food(db: AsyncSession) -> None:
+    assert await first_suggestions(db, AUSTRIAN_NAMES, "spar") == AUSTRIAN_NAMES
+
+
+async def test_german_till_names_keep_their_food(db: AsyncSession) -> None:
+    assert await first_suggestions(db, GERMAN_NAMES, "rewe") == GERMAN_NAMES
+
+
+async def test_a_saint_cheese_finds_no_bordeaux_village(db: AsyncSession) -> None:
+    # Saint-Julien and Saint-Émilion name red wines, but only beside a wine label: search on a
+    # cheese that starts with Saint must not reach them.
+    names: dict[str, str | None] = {"SAINT ZQXUR": None, "SAINT ZQXBRAY": None}
+    assert await first_suggestions(db, names, "spar") == names
+
+
+@pytest.mark.parametrize(
+    ("store", "food"),
+    [("billa", "bread"), ("spar", "bread"), ("hofer", "bread"), ("aldi", "rolls")],
+)
+async def test_a_wecken_is_a_loaf_in_austria_even_on_aldis_till(
+    db: AsyncSession, store: str, food: str
+) -> None:
+    # HOFER prints Aldi's till names, but its Wecken is Austrian.
+    names: dict[str, str | None] = {"ZQX WECKEN": food}
+    assert await first_suggestions(db, names, store) == names
+
+
+async def test_a_branded_flavour_finds_no_dish_named_after_it(db: AsyncSession) -> None:
+    # Strudel, Knödel and Krapfen name their filling. A branded flavour is not that dish.
+    flavours: dict[str, str | None] = {"SMIRNOFF APFEL": None, "SMIRNOFF MARILLEN": None}
+    assert await first_suggestions(db, flavours, "spar") == flavours
+
+
+@pytest.mark.parametrize("name", ["HAUSH.PLÄTZCHEN-PRESSE", "KNOBLAUCHPRESSE"])
+async def test_a_kitchen_press_suggests_no_food(db: AsyncSession, name: str) -> None:
+    assert not isinstance(await _match_line(db, name), Suggested)
+
+
+async def test_baby_brand_food_without_a_known_product_word_suggests_baby_food(
+    db: AsyncSession,
+) -> None:
+    match = await _match_line(db, "HIPP STERNCHENNUDELN")
+    assert isinstance(match, Unknown)
+    assert match.suggested_category == "baby_food"
+
+
+async def test_a_shot_glass_is_not_a_baby_jar(db: AsyncSession) -> None:
+    assert await _match_line(db, "SCHNAPSGLÄSCHEN 6ER") == Unknown(product=None)
+
+
+async def _match_line(db: AsyncSession, name: str) -> Resolution | NotFood:
+    receipt = ParsedReceipt([ReceiptLine(text=name, name=name, units=1)])
+    return (await match_receipt(db, UUID(int=0), receipt, "other")).items[0].match
+
+
+@pytest.mark.parametrize(
+    ("name", "key"),
+    [
+        ("S-Budget Pfeffer schwarz gemahlen", "black_pepper"),
+        ("S-Budget Erdbeeren", "strawberries"),
+        ("SPAR High Protein Drink Himbeere", "protein_drink"),
+        ("SPAR High Protein Dessert Vanille", "protein_pudding"),
+        ("Tann Bauchspeck geschnitten", "bacon"),
+        ("Tann Leberkäse", "leberkaese"),
+    ],
+)
+async def test_spar_labels_suggest_the_product(db: AsyncSession, name: str, key: str) -> None:
+    match = await _match_line(db, name)
+    assert isinstance(match, Suggested), match
+    assert match.food_ids[0] == built_in_food_id(key)
+
+
+@pytest.mark.parametrize(
+    ("name", "flavour"),
+    [("S-Budget Eiscreme Erdbeere", "strawberries"), ("Tann Bratwurst Chili", "chili")],
+)
+async def test_a_spar_label_flavour_is_not_the_product(
+    db: AsyncSession, name: str, flavour: str
+) -> None:
+    match = await _match_line(db, name)
+    assert not isinstance(match, Suggested) or built_in_food_id(flavour) not in match.food_ids[:1]
+
+
 async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
-    settings: Settings,
+    db: AsyncSession,
 ) -> None:
     names = [
         "Coca-Cola Zero",
@@ -88,12 +510,7 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         "Alpro Mandeldrink",
     ]
     lines = [ReceiptLine(text=name, name=name, units=1) for name in names]
-    engine = create_async_engine(settings.database_url)
-    try:
-        async with AsyncSession(engine) as db:
-            receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), "other")
-    finally:
-        await engine.dispose()
+    receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), "other")
 
     keys = {food.id: food.key for food in load_catalog().foods}
     by_name = {row.name: row.match for row in receipt.items}
@@ -101,6 +518,7 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
     for item_name, expected_key in [
         ("Coca-Cola Zero", "coca_cola"),
         ("Pepsi Max", "pepsi"),
+        ("Bizzl Orange", "bizzl"),
         ("Flying Goose Sriracha", "hot_sauce"),
         ("Alpro Mandeldrink", "almond_milk"),
     ]:
@@ -109,7 +527,6 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         assert keys[match.food_ids[0]] == expected_key
 
     for item_name, cat, sug_name, sug_var in [
-        ("Bizzl Orange", "drinks", "Bizzl", "Orange"),
         ("Ricola Kräuter", "sweets", "Ricola", "Kräuter"),
         ("Tic Tac", "sweets", "Tic Tac", None),
         ("Fisherman's Friend", "sweets", "Fisherman's Friend", None),
@@ -127,7 +544,7 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         )
 
 
-async def test_brand_and_pack_on_an_aldi_receipt(settings: Settings) -> None:
+async def test_brand_and_pack_on_an_aldi_receipt(db: AsyncSession) -> None:
     receipt = parse_aldi(
         "ALDI SÜD\n"
         "755937 Winter-Access.,3er  9,99 B\n"
@@ -137,12 +554,7 @@ async def test_brand_and_pack_on_an_aldi_receipt(settings: Settings) -> None:
         "286613 Kinder Bueno 6+2  3,29 A\n"
         "Summe  25,25"
     )
-    engine = create_async_engine(settings.database_url)
-    try:
-        async with AsyncSession(engine) as db:
-            result = await match_receipt(db, UUID(int=0), receipt, "aldi")
-    finally:
-        await engine.dispose()
+    result = await match_receipt(db, UUID(int=0), receipt, "aldi")
     keys = {food.id: food.key for food in load_catalog().foods}
     assert [
         keys[row.match.food_ids[0]] if isinstance(row.match, Suggested) else None
