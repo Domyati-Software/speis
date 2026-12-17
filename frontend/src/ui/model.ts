@@ -56,6 +56,7 @@ export type Household = {
   name: string;
   role: "owner" | "member";
   members: Member[];
+  needsInvite: boolean;
   locations: Location[];
   thisMonth: MonthStats;
   lastMonthDiscarded: number;

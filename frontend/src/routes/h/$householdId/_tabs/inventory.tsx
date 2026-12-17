@@ -55,6 +55,7 @@ function Inventory() {
   const onMove = (lot: StockItem) => opensSheet(canMove, lot) && setMoving(lot);
 
   const items = stock.data ?? [];
+  const starting = isStartingStock(items.length, household?.totalAdded);
   // Each row of chips counts what the other row lets through.
   const inLocation = items.filter((i) => !locationId || i.location.id === locationId);
   const inCategory = items.filter((i) => !category || i.category === category);
@@ -89,7 +90,12 @@ function Inventory() {
         <FridgeCheckLink householdId={householdId} />
       </header>
       {stock.data?.length === 0 ? (
-        <FirstRun householdId={householdId} title={t("firstRun.title")} as="h2" />
+        <FirstRun
+          householdId={householdId}
+          title={t("firstRun.title")}
+          as="h2"
+          showDemo={starting}
+        />
       ) : (
         <>
           <Link
@@ -100,7 +106,7 @@ function Inventory() {
             <Icon name="search" />
             {t("recipes.have.placeholder")}
           </Link>
-          {items.length > 0 && isStartingStock(items.length, household?.totalAdded) && (
+          {items.length > 0 && starting && (
             <StarterGoal householdId={householdId} count={items.length} />
           )}
           <fieldset

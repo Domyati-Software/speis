@@ -114,6 +114,7 @@ export function toHousehold(
       savedCents: stats?.rescued_cents_last_month ?? 0,
       currency: stats?.currency ?? "EUR",
     },
+    needsInvite: detail.needs_invite,
     getsReceiptMail: detail.receipt_mail_at != null,
   };
 }

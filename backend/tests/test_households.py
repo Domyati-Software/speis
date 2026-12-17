@@ -98,6 +98,26 @@ async def invite(owner: AsyncTestClient) -> str:
     return response.json()["code"]
 
 
+async def test_solo_owner_can_resume_inviting_after_a_code_expires(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    anna = await make_user("Anna")
+    household_id = await main_household(anna)
+    url = f"/api/households/{household_id}"
+    assert (await anna.get(url)).json()["needs_invite"] is True
+    await invite(anna)
+    assert (await anna.get(url)).json()["needs_invite"] is False
+
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("update invites set expires_at = now() where household_id = :id"),
+            {"id": household_id},
+        )
+    await engine.dispose()
+    assert (await anna.get(url)).json()["needs_invite"] is True
+
+
 async def test_an_invite_lets_a_second_person_join(make_user: MakeUser) -> None:
     anna = await make_user("Anna")
     ben = await make_user("Ben")
@@ -118,6 +138,7 @@ async def test_an_invite_lets_a_second_person_join(make_user: MakeUser) -> None:
     assert accepted.json()["role"] == "member"
     assert accepted.json()["notify_expiry"] is False
     household = (await ben.get(f"/api/households/{household_id}")).json()
+    assert household["needs_invite"] is False
     assert [m["display_name"] for m in household["members"]] == ["Anna", "Ben"]
     ben_me = (await ben.get("/api/me")).json()
     assert ben_me["main_household_id"] != household_id

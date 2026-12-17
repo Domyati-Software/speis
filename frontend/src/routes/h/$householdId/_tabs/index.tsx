@@ -120,7 +120,6 @@ function EatSoon() {
   const groups = groupByUrgency(stock.data ?? [], today);
   const urgent = groups.today.length + groups.next3.length > 0;
   const navigate = useNavigate();
-
   return (
     <div className="tab-page">
       <header className="flex items-center justify-between gap-3">
@@ -185,11 +184,27 @@ function EatSoon() {
           {urgent ? (
             <CookTonight householdId={householdId} />
           ) : (
-            <FirstRun householdId={householdId} title={t("firstRun.title")} count={count} />
+            <FirstRun
+              householdId={householdId}
+              title={t("firstRun.title")}
+              count={count}
+              showDemo={starting}
+            />
           )}
           {count > 0 && <Groups householdId={householdId} groups={groups} />}
           {urgent && starting && <StarterGoal householdId={householdId} count={count} />}
         </>
+      )}
+      {household?.needsInvite && (
+        <Link
+          to="/h/$householdId/guide"
+          params={{ householdId }}
+          search={{ topic: "invite" }}
+          className="pressable flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand-soft px-3 py-2 text-sm font-extrabold text-brand-ink"
+        >
+          <Icon name="people" size={20} />
+          {t("household.invite")}
+        </Link>
       )}
       {stock.data && <ExpiredPrompt householdId={householdId} items={stock.data} />}
     </div>

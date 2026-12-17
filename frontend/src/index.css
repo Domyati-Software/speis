@@ -294,5 +294,11 @@ input[type="search"]::-webkit-search-cancel-button {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+
+  /* Only after the user explicitly starts the store strip. */
+  .store-playback {
+    animation-duration: 32s !important;
+    animation-iteration-count: infinite !important;
+  }
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: reduced motion has to win over every component transition */
