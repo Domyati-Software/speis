@@ -820,7 +820,7 @@ def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
 
 def _receipt_hints(name: str, store: str) -> ProductMatch | None:
     till = till_of(store)
-    name = expand_till_name(name, till)
+    name = expand_till_name(name, store)
     if is_non_food_product(name):
         return None
 

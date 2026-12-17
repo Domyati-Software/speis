@@ -1,0 +1,16 @@
+{
+  "rows": [
+    {"text": "ALDI 200021", "name": "BI0-KEFIR 500ML", "units": 2},
+    {"text": "ALDI 112910", "name": "BI0-ESL LEICHTM.", "units": 1},
+    {"text": "ALDI 179475", "name": "ASIA CURRY 400G", "units": 1},
+    {"text": "ALDI 652217", "name": "MON DESSERT 190G", "units": 1},
+    {"text": "ALDI 771899", "name": "REDBUL1WINTER250ML", "units": 2},
+    {"text": "ALDI 166572", "name": "HIMBEEREN 125G", "units": 1},
+    {"text": "ALDI 100781", "name": "LAUGENSTANGERL", "units": 2},
+    {"text": "ALDI 178080", "name": "FEINKOSTSALATE", "units": 1},
+    {"text": "ALDI 451910", "name": "LIPTAUER 150G", "units": 1},
+    {"text": "ALDI 110875", "name": "BI0-NATURJOG. 400G", "units": 1},
+    {"text": "ALDI 700533", "name": "BI0-BERGKÄSE 300G", "units": 1}
+  ],
+  "missing": null
+}

@@ -506,6 +506,19 @@ def test_kaufland_till_prefixes() -> None:
         ("rewe", "Milchreis Naturelle", "rice_pudding"),
         ("rewe", "Kartoffel Gnocc. 500g", "gnocchi"),
         ("aldi", "Bio Schweinebratw. 300 g", "bratwurst"),
+        # A HOFER receipt as OCR reads it, which HOFER's till shares with Aldi, and neighbours.
+        ("hofer", "BI0-KEFIR 500ML", "kefir"),
+        ("other", "BUTTERMILCH", "buttermilk"),
+        ("hofer", "BI0-ESL LEICHTM.", "milk"),
+        ("hofer", "ASIA CURRY 400G", "ready_meal"),
+        ("hofer", "CURRY GEMAHLEN", "curry_powder"),
+        ("hofer", "MON DESSERT 190G", "pudding"),
+        ("hofer", "PROTEIN DESSERT", "protein_pudding"),
+        ("hofer", "REDBUL1WINTER250ML", "red_bull"),
+        ("aldi", "RED BULL 250ML", "red_bull"),
+        ("hofer", "FEINKOSTSALATE", "deli_salad"),
+        ("other", "FLEISCHSALAT", "meat_salad"),
+        ("hofer", "LIPTAUER 150G", "veggie_spread"),
         ("lidl", "ALPENVOLL.SALZCASHEW", "chocolate"),
         ("lidl", "CASHEWKERNE", "cashews"),
         ("lidl", "WEISSE SCHOKOL COOKIE", "chocolate"),
@@ -550,6 +563,10 @@ def test_till_terms_preserve_the_product(store: str, name: str, food: str) -> No
 def test_store_specific_abbreviations_do_not_apply_elsewhere() -> None:
     assert receipt_match("F. STREIFEN", "edeka") != ProductMatch(built_in_food_id("bacon"))
     assert receipt_match("TOPA 4LG", "aldi") is None
+    assert receipt_match("TOPA 4LG", "hofer") is None
+    assert receipt_match("ASIA CURRY 400G", "other") == ProductMatch(
+        built_in_food_id("curry_powder")
+    )
     assert receipt_match("TOPA 4LG", "other") is not None
     assert receipt_match("TALA DAY LIGHT F30", "kaufland") is None
     assert receipt_match("TALA DAY LIGHT F30", "other") is not None

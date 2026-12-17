@@ -73,7 +73,7 @@ starter: [milk, eggs, butter, bread, yogurt, cheese_sliced, tomatoes, cucumber, 
 
 foods:
   # Dairy & eggs
-  - {key: milk, name: {de: Milch, en: Milk}, aliases: [Frischmilch, Vollmilch, fettarme Milch, Kuhmilch, whole milk], category: dairy, icon: milk, location: fridge, shelf_life_days: {fridge: 8, freezer: 90}, opened_days: 3, off_categories: ["en:milks"], avg_price_cents: 115}
+  - {key: milk, name: {de: Milch, en: Milk}, aliases: [Frischmilch, Vollmilch, fettarme Milch, Leichtmilch, Kuhmilch, whole milk], category: dairy, icon: milk, location: fridge, shelf_life_days: {fridge: 8, freezer: 90}, opened_days: 3, off_categories: ["en:milks"], avg_price_cents: 115}
   - {key: uht_milk, name: {de: H-Milch, en: UHT milk}, aliases: [haltbare Milch, H Milch, long-life milk], category: dairy, icon: milk, location: pantry, shelf_life_days: {pantry: 90, fridge: 90}, opened_days: 4, off_categories: ["en:uht-milks"], avg_price_cents: 105}
   - {key: oat_milk, name: {de: Haferdrink, en: Oat milk}, aliases: [Hafermilch, oat drink], category: plant_milk, icon: milk, location: pantry, shelf_life_days: {pantry: 180, fridge: 180}, opened_days: 5, off_categories: ["en:oat-based-drinks"]}
   - {key: soy_milk, name: {de: Sojadrink, en: Soy milk}, aliases: [Sojamilch, soya milk, soy drink], category: plant_milk, icon: milk, location: pantry, shelf_life_days: {pantry: 180, fridge: 180}, opened_days: 5, off_categories: ["en:soy-milks", "en:soy-based-drinks"]}
@@ -81,6 +81,7 @@ foods:
   - {key: coconut_drink, name: {de: Kokosdrink, en: Coconut drink}, aliases: [Kokosnussdrink], category: plant_milk, icon: milk, location: pantry, shelf_life_days: {pantry: 180, fridge: 180}, opened_days: 5, off_categories: ["en:coconut-based-drinks"]}
   - {key: rice_milk, name: {de: Reisdrink, en: Rice milk}, aliases: [Reismilch], category: plant_milk, icon: milk, location: pantry, shelf_life_days: {pantry: 180, fridge: 180}, opened_days: 5, off_categories: ["en:rice-based-drinks"]}
   - {key: buttermilk, name: {de: Buttermilch, en: Buttermilk}, aliases: [], category: dairy, icon: milk, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 3, off_categories: ["en:buttermilks"]}
+  - {key: kefir, name: {de: Kefir, en: Kefir}, aliases: [Milchkefir], category: dairy, icon: milk, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 3, off_categories: ["en:kefir"]}
   - {key: cream, name: {de: Sahne, en: Cream}, aliases: [Schlagsahne, Kochsahne, Schlagrahm, Rahm, Schlagobers, Kaffeeobers, Kochobers, whipping cream, heavy cream], category: dairy, icon: jug, location: fridge, shelf_life_days: {fridge: 7, freezer: 90}, opened_days: 3, date_kind: use_by, off_categories: ["en:creams", "en:whipping-creams"], avg_price_cents: 119}
   - {key: sour_cream, name: {de: Saure Sahne, en: Sour cream}, aliases: [Sauerrahm], category: dairy, icon: cylinder, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 4, off_categories: ["en:sour-creams"]}
   - {key: schmand, name: {de: Schmand, en: Schmand}, aliases: [], category: dairy, icon: cylinder, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 4, off_categories: []}
@@ -418,9 +419,10 @@ foods:
   - {key: hummus, name: {de: Hummus, en: Hummus}, aliases: [Humus], category: spreads, icon: bean, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 4, off_categories: ["en:hummus"]}
   - {key: tzatziki, name: {de: Tzatziki, en: Tzatziki}, aliases: [Zaziki], category: spreads, icon: jar, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 4, off_categories: ["en:tzatzikis"]}
   - {key: guacamole, name: {de: Guacamole, en: Guacamole}, aliases: [], category: spreads, icon: avocado, location: fridge, shelf_life_days: {fridge: 7}, opened_days: 2, off_categories: ["en:guacamoles"]}
-  - {key: veggie_spread, name: {de: Brotaufstrich, en: Savoury spread}, aliases: [vegetarischer Aufstrich, Streichcreme, Paprikaaufstrich], category: spreads, icon: jar, location: fridge, shelf_life_days: {fridge: 60}, opened_days: 7, off_categories: []}
+  - {key: veggie_spread, name: {de: Brotaufstrich, en: Savoury spread}, aliases: [vegetarischer Aufstrich, Streichcreme, Paprikaaufstrich, Liptauer], category: spreads, icon: jar, location: fridge, shelf_life_days: {fridge: 60}, opened_days: 7, off_categories: []}
   - {key: lard, name: {de: Schmalz, en: Lard}, aliases: [Schweineschmalz, Griebenschmalz, Grammelschmalz, Verhackert, Verhackerts, Verhackertes], category: spreads, icon: jar, location: fridge, shelf_life_days: {fridge: 90}, opened_days: 30, off_categories: ["en:lards"]}
   - {key: meat_salad, name: {de: Fleischsalat, en: Meat salad}, aliases: [], category: spreads, icon: jar, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 3, date_kind: use_by, off_categories: ["de:fleischsalat", "en:Fleischsalat"]}
+  - {key: deli_salad, name: {de: Feinkostsalat, en: Deli salad}, aliases: [Feinkostsalate], category: spreads, icon: jar, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 3, date_kind: use_by, off_categories: []}
   # Jars, sauces & antipasti
   - {key: ketchup, name: {de: Ketchup, en: Ketchup}, aliases: [Tomatenketchup, Curry Ketchup, Ketschup], category: sauces, icon: bottle-plastic, location: pantry, shelf_life_days: {pantry: 365}, opened_days: 90, off_categories: ["en:ketchup"]}
   - {key: ajvar, name: {de: Ajvar, en: Ajvar}, aliases: [], category: sauces, icon: jar, location: pantry, shelf_life_days: {pantry: 365}, opened_days: 14, off_categories: ["en:ajvar"]}

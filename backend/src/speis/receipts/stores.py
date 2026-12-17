@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping
 
-from speis.receipts.aldi import parse_aldi
+from speis.receipts.aldi import parse_aldi, parse_hofer
 from speis.receipts.billa import parse_billa, parse_billa_photo
 from speis.receipts.dm import parse_dm, parse_dm_photo
 from speis.receipts.edeka import parse_edeka_photo, parse_edeka_print
@@ -22,7 +22,7 @@ type Parsers = Mapping[str, Parser]
 
 # Keyed by the store, as `RECEIPT_STORES` in the frontend names it. A PDF's text is exact. A
 # photo's prices are not, so a photo reads with rules that ignore them. Nahkauf comes before REWE,
-# whose till prints Nahkauf's eBon too.
+# whose till prints Nahkauf's eBon too, and HOFER before Aldi, whose rules read HOFER's layout.
 PARSERS: Parsers = {
     "kaufland": parse_kaufland,
     "nahkauf": parse_nahkauf,
@@ -41,6 +41,7 @@ PARSERS: Parsers = {
 OTHER = "other"
 UPLOAD_PARSERS: Parsers = {**PARSERS, OTHER: parse_generic}
 PHOTO_PARSERS: Parsers = {
+    "hofer": parse_hofer,
     "aldi": parse_aldi,
     "nahkauf": parse_nahkauf_photo,
     "rewe": parse_rewe_photo,
@@ -64,6 +65,7 @@ STORE_NAMES: Mapping[str, str] = {
     "wolt": "Wolt Market",
     "flink": "Flink",
     "aldi": "Aldi",
+    "hofer": "HOFER",
     "billa": "BILLA",
     "lidl": "Lidl",
     "spar": "SPAR",

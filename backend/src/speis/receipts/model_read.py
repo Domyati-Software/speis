@@ -5,7 +5,7 @@ from typing import Any
 
 from msgspec import Struct
 
-from speis.foods.till import billa_product_name
+from speis.foods.till import billa_product_name, till_of
 from speis.receipts.aldi import article_line
 from speis.receipts.edeka import counter_category
 from speis.receipts.lines import NotAReceipt, ReceiptLine, merged, receipt_text, units
@@ -86,7 +86,7 @@ def answered_receipt(answer: Answer) -> StoreReceipt:
         key: str | None = receipt_text(name)
         if not key:
             continue
-        if store == "aldi":
+        if till_of(store) == "aldi":
             key, name = article_line(name)
         elif store == "edeka" and (category := counter_category(key)):
             key, name = None, category
