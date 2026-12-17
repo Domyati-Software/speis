@@ -16,7 +16,6 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { CameraView, SheetHandle, statusLine } from "../../../add/BarcodeCamera";
-import { learnedByAdding } from "../../../add/commit";
 import { DraftForm } from "../../../add/DraftForm";
 import {
   FoodGrid,
@@ -42,7 +41,6 @@ import {
 import { ListChips, SessionList, UnpackList } from "../../../add/UnpackLists";
 import {
   addedCount,
-  type Draft,
   initialUnpack,
   isRepeat,
   type SessionEntry,
@@ -53,7 +51,6 @@ import {
 import { useCamera } from "../../../add/useCamera";
 import { useReceiptImport } from "../../../add/useReceiptImport";
 import { WaitingReceipts } from "../../../add/WaitingReceipts";
-import { normalizeVariant } from "../../../data/apply";
 import { creationCommands, newId, nowIso } from "../../../data/commands";
 import { codeTail } from "../../../data/map";
 import {
@@ -72,15 +69,15 @@ import { Icon } from "../../../ui/Icon";
 import {
   type Category,
   type DateKind,
-  durationLabel,
   type FoodChoice,
   type IsoDate,
   predictionAt,
   type ShoppingItem,
+  UNEXPLAINED,
 } from "../../../ui/model";
 import { PrimaryButton, useLotName, useName, useToday } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
-import { useToast } from "../../../ui/toast";
+import { useLearnedMessage, useToast } from "../../../ui/toast";
 
 // Keep camera shortcuts in navigation state so opening a shared URL never requests the camera.
 type AddMode = "photo" | "barcode" | "search";
@@ -163,6 +160,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const toast = useToast();
+  const learned = useLearnedMessage(householdId);
   const name = useName();
   const lotName = useLotName();
   const today = useToday();
@@ -305,24 +303,12 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     return step({ type: "commit" });
   };
 
-  /** "Speis learned: …" when the sent add's typed date teaches the draft food's prediction. */
-  const learnedMessage = (draft: Draft, sent: readonly Command[]) => {
-    const days = learnedByAdding(sent);
-    return days === null
-      ? null
-      : t("flows.setDate.learned", {
-          name: lotName(draft.food, normalizeVariant(draft.variant)),
-          duration: durationLabel(days, t),
-          place: draft.location.name,
-        });
-  };
+  const learnedByAdding = (sent: readonly Command[] = []) =>
+    learned(sent.find((command) => command.type === "add"));
 
   const addDraft = () => {
-    const open = stateRef.current.sheet;
-    const committed = commitDraft();
-    const learned =
-      open.kind === "draft" && committed ? learnedMessage(open.draft, committed.send) : null;
-    if (learned) toast({ message: learned });
+    const message = learnedByAdding(commitDraft()?.send);
+    if (message) toast({ message });
   };
 
   const close = () => {
@@ -334,7 +320,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
       if (added && !added.staged && sentIds.length > 0) {
         toast({
           message:
-            learnedMessage(open.draft, committed?.send ?? []) ??
+            learnedByAdding(committed?.send) ??
             t("add.addedOnClose", { name: lotName(open.draft.food, added.variant) }),
           undo: () => {
             for (const id of [...sentIds].reverse()) undoCommand(id);
@@ -907,8 +893,9 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
         <SetDateSheet
           name={lotName(dated.food, dated.variant)}
           current={{ expiresOn: dated.expiresOn, dateKind: dated.dateKind }}
-          estimated={dated.estimated}
-          prediction={predictionAt(dated.food, dated.location)}
+          estimate={
+            dated.estimated ? (predictionAt(dated.food, dated.location) ?? UNEXPLAINED) : null
+          }
           onSave={(choice) => saveDate(choice.expiresOn, choice.dateKind)}
           onClose={() => setOverlay(null)}
         />

@@ -8,6 +8,7 @@ import {
   type Location,
   namedExactly,
   type RememberedLink,
+  resolve,
   type ShelfLife,
   type ShoppingItem,
   type StockItem,
@@ -100,7 +101,7 @@ export function freezeCommand(
   today: IsoDate,
   units?: number,
 ): Command {
-  const days = item.predictions[freezer.id]?.days;
+  const days = resolve(item.predictions[freezer.id])?.days;
   return {
     type: "freeze",
     ...stamp(),
@@ -171,6 +172,9 @@ export function forgetLinkCommand(link: LinkKey): Command {
 export function forgetShelfLifeCommand({ food, location }: ShelfLife): Command {
   return { type: "forget_shelf_life", ...stamp(), food_id: food.id, location_id: location.id };
 }
+
+/** The most days a household can fix a shelf life to: `SetShelfLife.days` on the server. */
+export const MAX_FIXED_DAYS = 3650;
 
 /** The food keeps `days` in this place, over any estimate; `null` lets Speis estimate again. */
 export function setShelfLifeCommand({ food, location }: ShelfLife, days: number | null): Command {

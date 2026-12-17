@@ -35,7 +35,7 @@ function lot(location: Location, units: number): StockItem {
     estimated: false,
     homemade: false,
     counted: false,
-    predictions: { freezer: { days: 180, source: "built_in", learnedFrom: 0 } },
+    predictions: { freezer: { fixed: null, learned: null, built_in: 180 } },
     openedDays: null,
     addedOn: today,
     addedBy: null,

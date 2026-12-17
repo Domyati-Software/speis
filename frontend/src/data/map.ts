@@ -12,12 +12,13 @@ import {
   type Member,
   type MemberHue,
   type MemberRef,
-  type Prediction,
   type Predictions,
   type Receipt,
   type ReceiptItem,
   type RememberedLink,
+  resolve,
   type ScanResult,
+  type ShelfLifeLayers,
   type ShoppingItem,
   type ShoppingTrip,
   type StockItem,
@@ -135,15 +136,6 @@ function foodIcon(name: string | null): FoodIconName | null {
   return name !== null && Object.hasOwn(FOOD_ICONS, name) ? (name as FoodIconName) : null;
 }
 
-export function toPredictions(predictions: ApiFood["predictions"]): Predictions {
-  return Object.fromEntries(
-    Object.entries(predictions).map(([id, p]) => [
-      id,
-      { days: p.days, source: p.source, learnedFrom: p.learned_from },
-    ]),
-  );
-}
-
 export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): FoodChoice {
   return {
     id: food.id,
@@ -155,7 +147,7 @@ export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): F
     tile: tiles?.get(food.category) ?? "grey",
     locationKind: food.location_kind,
     defaultLocationId: food.default_location_id,
-    predictions: toPredictions(food.predictions),
+    predictions: food.predictions,
     kindDays: {},
     openedDays: food.opened_days,
     dateKind: food.date_kind,
@@ -240,82 +232,60 @@ export function toPendingFood(
   };
 }
 
-type ShelfLifeCommand = Extract<Command, { type: "forget_shelf_life" | "set_shelf_life" }>;
+/** What the outbox can change about a food before the server answers. */
+export type FoodFacts = Pick<FoodChoice, "minQuantity" | "packSize" | "predictions">;
 
-/**
- * Predictions after a place's fixed shelf life is set or unset, or its learned dates forgotten.
- * Unsetting brings back the estimate `estimates` holds for the place, else none; forgetting keeps a
- * fixed value.
- */
-function withShelfLifeChange(
-  predictions: Predictions,
-  command: ShelfLifeCommand,
-  estimates: Map<string, Prediction>,
+/** The layers with this place's changed. A place where nothing sets a shelf life is left out. */
+function withLayers(
+  { predictions }: FoodFacts,
+  place: string,
+  change: Partial<ShelfLifeLayers>,
 ): Predictions {
-  const place = command.location_id;
   const { [place]: current, ...rest } = predictions;
-  if (command.type === "forget_shelf_life") {
-    estimates.delete(place);
-    if (!current) return predictions;
-    return current.source === "fixed" ? { ...rest, [place]: { ...current, learnedFrom: 0 } } : rest;
-  }
-  if (command.days === null) {
-    if (current?.source !== "fixed") return predictions;
-    const estimate = estimates.get(place);
-    return estimate ? { ...rest, [place]: estimate } : rest;
-  }
-  return {
-    ...rest,
-    [place]: { days: command.days, source: "fixed", learnedFrom: current?.learnedFrom ?? 0 },
-  };
+  const layers = { fixed: null, learned: null, built_in: null, ...current, ...change };
+  return resolve(layers) ? { ...rest, [place]: layers } : rest;
 }
 
-/**
- * A food as the outbox will leave it: renamed, counted differently, with a new minimum, or with a
- * shelf life fixed, unfixed or forgotten. Where no prediction is left, `builtIn`, the catalog's
- * days by kind of place, estimates again.
- */
+/** A food's facts after one command: a new minimum, pack size, or shelf life in one place. */
+export function applyFoodCommand<F extends FoodFacts>(
+  foodId: string,
+  facts: F,
+  command: Command,
+  snapshots?: ReadonlyMap<string, Snapshot>,
+): F {
+  const minimum = minimumChange(command, snapshots);
+  if (minimum?.foodId === foodId) return { ...facts, minQuantity: minimum.quantity };
+  if (!("food_id" in command) || command.food_id !== foodId) return facts;
+  switch (command.type) {
+    case "set_pack_size":
+      return { ...facts, packSize: command.pack_size ?? null };
+    case "set_shelf_life":
+      return {
+        ...facts,
+        predictions: withLayers(facts, command.location_id, { fixed: command.days }),
+      };
+    case "forget_shelf_life":
+      return { ...facts, predictions: withLayers(facts, command.location_id, { learned: null }) };
+    default:
+      return facts;
+  }
+}
+
+/** A food as the outbox will leave it: renamed, or with its facts changed. */
 function withPending(
   food: FoodChoice,
   pending: readonly Command[],
   snapshots?: ReadonlyMap<string, Snapshot>,
-  builtIn: FoodChoice["kindDays"] = {},
 ): FoodChoice {
-  let { names, minQuantity, packSize, predictions } = food;
-  // Each place's estimate from before the outbox fixed its days, for an unset to bring back.
-  const estimates = new Map(
-    Object.entries(predictions).filter(([, prediction]) => prediction.source !== "fixed"),
-  );
+  let next = food;
   for (const command of pending) {
-    const change = minimumChange(command, snapshots);
-    if (change?.foodId === food.id) minQuantity = change.quantity;
-    if (!("food_id" in command) || command.food_id !== food.id) continue;
-    if (command.type === "rename_food") {
+    next = applyFoodCommand(food.id, next, command, snapshots);
+    if (command.type === "rename_food" && command.food_id === food.id) {
       const name = command.name.trim();
-      names = { de: name, en: name };
-    }
-    if (command.type === "set_pack_size") packSize = command.pack_size ?? null;
-    if (command.type === "forget_shelf_life" || command.type === "set_shelf_life") {
-      predictions = withShelfLifeChange(predictions, command, estimates);
+      next = { ...next, names: { de: name, en: name }, catalogMatchId: null };
     }
   }
-  if (
-    names === food.names &&
-    minQuantity === food.minQuantity &&
-    packSize === food.packSize &&
-    predictions === food.predictions
-  )
-    return food;
-  return {
-    ...food,
-    names,
-    minQuantity,
-    packSize,
-    predictions,
-    kindDays: predictions === food.predictions ? food.kindDays : { ...builtIn, ...food.kindDays },
-    catalogMatchId: names === food.names ? food.catalogMatchId : null,
-    short: names === food.names ? food.short : shortNames(names.de),
-  };
+  return next.names === food.names ? next : { ...next, short: shortNames(next.names.de) };
 }
 
 /** The household's frequent foods first, then the rest by how often they were added. */
@@ -332,7 +302,7 @@ export function toFoods(
   );
   const known = new Set(catalog.foods.map((f) => f.id));
   return [
-    ...created.filter((f) => !known.has(f.id)).map((f) => withPending(f, pending, snapshots)),
+    ...created.filter((f) => !known.has(f.id)),
     ...[...catalog.foods]
       .sort(
         (a, b) =>
@@ -341,13 +311,8 @@ export function toFoods(
           b.add_count - a.add_count ||
           a.name.de.localeCompare(b.name.de),
       )
-      .map((food) => {
-        const days = Object.values(food.shelf_life_days).some((d) => d != null)
-          ? food.shelf_life_days
-          : categories.find((c) => c.key === food.category)?.shelf_life_days;
-        return withPending(toFood(food, tiles), pending, snapshots, days);
-      }),
-  ];
+      .map((food) => toFood(food, tiles)),
+  ].map((food) => withPending(food, pending, snapshots));
 }
 
 export function toStockItems(

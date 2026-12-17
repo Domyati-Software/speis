@@ -18,22 +18,21 @@ import {
   type LocationKind,
   type Me,
   type Receipt,
+  type Remembered,
   type RememberedLink,
   type ScanResult,
-  type ShelfLife,
   type ShoppingTrip,
   type WaitingReceipt,
 } from "../ui/model";
 import { useLanguage, useName } from "../ui/parts";
 import type { DeleteFoodCommand } from "./commands";
-import type { CategoryInfo } from "./map";
+import type { CategoryInfo, FoodFacts } from "./map";
 import {
   toCategories,
   toFoods,
   toHistory,
   toHousehold,
   toMe,
-  toPredictions,
   toReceipt,
   toRememberedLinks,
   toScanResult,
@@ -43,7 +42,7 @@ import {
   toWaitingReceipt,
   withPendingLinks,
 } from "./map";
-import { applyAll, type FoodFacts, prepareBatch } from "./optimistic";
+import { applyAll, prepareBatch } from "./optimistic";
 import type {
   Alias,
   ApiCatalog,
@@ -220,7 +219,7 @@ function foodFacts(catalog: ApiCatalog | undefined) {
       {
         minQuantity: f.min_quantity,
         packSize: f.pack_size ?? null,
-        predictions: toPredictions(f.predictions),
+        predictions: f.predictions,
       },
     ]),
   );
@@ -438,13 +437,33 @@ export function useRememberedLinks(householdId: string): RememberedLink[] | unde
   }, [barcodes, lines, pending, me, foods, household]);
 }
 
-/** The shelf lives the household fixed or Speis learned from its dates, with the outbox applied. */
-export function useHouseholdShelfLives(householdId: string): ShelfLife[] | undefined {
+/**
+ * What Speis remembers, with the outbox applied: every linked code and receipt line, then every
+ * shelf life the household fixed or Speis learned from its dates.
+ */
+export function useRemembered(householdId: string): Remembered[] | undefined {
+  const links = useRememberedLinks(householdId);
   const foods = useFoods(householdId).data;
   const household = useHousehold(householdId).data;
   return useMemo(
-    () => foods && household && householdShelfLives(foods, household.locations),
-    [foods, household],
+    () =>
+      links &&
+      foods &&
+      household && [
+        ...links.map((link) => ({
+          kind: link.source,
+          key: `${link.source}:${link.key}`,
+          food: link.food,
+          link,
+        })),
+        ...householdShelfLives(foods, household.locations).map((shelfLife) => ({
+          kind: "shelf_life" as const,
+          key: `shelf_life:${shelfLife.food.id}:${shelfLife.location.id}`,
+          food: shelfLife.food,
+          shelfLife,
+        })),
+      ],
+    [links, foods, household],
   );
 }
 

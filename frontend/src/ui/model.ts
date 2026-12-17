@@ -82,7 +82,7 @@ export type FoodChoice = {
   tile: TileHue;
   locationKind: LocationKind;
   defaultLocationId: string | null;
-  /** Expected shelf life by location id. */
+  /** What sets its shelf life, by location id. */
   predictions: Predictions;
   /** The category's rough estimate by kind of location, for a food the server has not seen yet. */
   kindDays: Partial<Record<LocationKind, number | null>>;
@@ -111,9 +111,17 @@ export type FoodChoice = {
 };
 
 /**
- * An expected shelf life and where it comes from: a value the household fixed, the median of its
- * typed dates, or the catalog. `learnedFrom` counts the typed dates Speis keeps, also under a fixed
- * value.
+ * What sets how long a food keeps in one place, from each source: days the household fixed, the
+ * median of its typed dates and how many, and the catalog's days.
+ */
+export type ShelfLifeLayers = components["schemas"]["ShelfLifeLayers"];
+
+/** Shelf life layers by location id. A place where nothing sets a shelf life is left out. */
+export type Predictions = Readonly<Record<string, ShelfLifeLayers>>;
+
+/**
+ * An expected shelf life and where it comes from. `learnedFrom` counts the typed dates Speis
+ * keeps, also under a fixed value.
  */
 export type Prediction = {
   days: number;
@@ -121,7 +129,15 @@ export type Prediction = {
   learnedFrom: number;
 };
 
-export type Predictions = Readonly<Record<string, Prediction>>;
+/** The household's fixed days, else its learned days, else the catalog's: `resolve` in predict.py. */
+export function resolve(layers: ShelfLifeLayers | undefined): Prediction | null {
+  if (!layers) return null;
+  const learnedFrom = layers.learned?.count ?? 0;
+  if (layers.fixed !== null) return { days: layers.fixed, source: "fixed", learnedFrom };
+  if (layers.learned) return { days: layers.learned.days, source: "learned", learnedFrom };
+  if (layers.built_in === null) return null;
+  return { days: layers.built_in, source: "built_in", learnedFrom: 0 };
+}
 
 /** One lot: all units of one food in one location with one expiry date. */
 export type StockItem = {
@@ -149,7 +165,7 @@ export type StockItem = {
   homemade: boolean;
   /** Its units are pieces or portions that go one at a time, not packs with a fill level. */
   counted: boolean;
-  /** From the food: expected shelf life by location id, and after opening. */
+  /** From the food: what sets its shelf life by location id, and after opening. */
   predictions: Predictions;
   openedDays: number | null;
   addedOn: IsoDate;
@@ -182,23 +198,34 @@ export type RememberedLink = LinkKey & {
 };
 
 /** How long one food keeps in one place, and why. */
-export type ShelfLife<F = FoodChoice> = { food: F; location: Location; prediction: Prediction };
+export type ShelfLife = { food: FoodChoice; location: Location; prediction: Prediction };
+
+/** How long the food keeps in each of these places where Speis can say. */
+export function shelfLivesOf(food: FoodChoice, locations: readonly Location[]): ShelfLife[] {
+  return locations.flatMap((location) => {
+    const prediction = predictionAt(food, location);
+    return prediction ? [{ food, location, prediction }] : [];
+  });
+}
 
 /**
  * Every food and place whose shelf life the household set, by fixing it or by its typed dates, in
  * the order given.
  */
-export function householdShelfLives<F extends Pick<FoodChoice, "predictions">>(
-  foods: readonly F[],
+export function householdShelfLives(
+  foods: readonly FoodChoice[],
   locations: readonly Location[],
-): ShelfLife<F>[] {
-  return foods.flatMap((food) =>
-    locations.flatMap((location) => {
-      const prediction = food.predictions[location.id];
-      return prediction && prediction.source !== "built_in" ? [{ food, location, prediction }] : [];
-    }),
-  );
+): ShelfLife[] {
+  return foods
+    .flatMap((food) => shelfLivesOf(food, locations))
+    .filter((shelfLife) => shelfLife.prediction.source !== "built_in");
 }
+
+/** One row of "What Speis remembers": a linked code or receipt line, or a shelf life. */
+export type Remembered = { key: string; food: FoodChoice | null } & (
+  | { kind: RememberedLink["source"]; link: RememberedLink }
+  | { kind: "shelf_life"; shelfLife: ShelfLife }
+);
 
 export type ShoppingItem = {
   id: string;
@@ -444,26 +471,30 @@ export function durationLabel(days: number, t: TFunction): string {
   return t("badge.months", { count: Math.round(days / 30) });
 }
 
-/** The most days a household can fix a shelf life to, as the server allows. */
-export const MAX_FIXED_DAYS = 3650;
-
 /**
- * "10 Tage" for days the household fixed, exact because it chose them; "~ 1 Woche" for an
- * estimate.
+ * Why a date is an estimate: the prediction behind it, or `unexplained` for an estimate whose
+ * reason Speis no longer knows, such as a lot's.
  */
-export function shelfLifeLabel(days: number, source: Prediction["source"], t: TFunction): string {
-  return source === "fixed" ? t("badge.days", { count: days }) : `~ ${durationLabel(days, t)}`;
+export type Estimate = Pick<Prediction, "learnedFrom"> & {
+  source: Prediction["source"] | "unexplained";
+};
+
+export const UNEXPLAINED: Estimate = { source: "unexplained", learnedFrom: 0 };
+
+/** An estimate is approximate, "~", unless the household fixed its days. */
+export function isApproximate(estimate: Estimate | null): boolean {
+  return estimate !== null && estimate.source !== "fixed";
+}
+
+/** "10 Tage" for days the household fixed, "~ 1 Woche" for an estimate, "1 Woche" for a typed date. */
+export function shelfLifeLabel(days: number, estimate: Estimate | null, t: TFunction): string {
+  if (estimate?.source === "fixed") return t("badge.days", { count: days });
+  return `${isApproximate(estimate) ? "~ " : ""}${durationLabel(days, t)}`;
 }
 
 /** Why a shelf life is what it is: the household fixed it, its own dates, or the category's usual one. */
-export function estimateReason(
-  { source, learnedFrom }: Pick<Prediction, "source" | "learnedFrom">,
-  category: string,
-  t: TFunction,
-): string {
-  if (source === "fixed") return t("expiry.fixed");
-  if (source === "learned") return t("expiry.learnedFrom", { count: learnedFrom });
-  return t("expiry.usualFor", { category });
+export function estimateReason(prediction: Prediction, category: string, t: TFunction): string {
+  return t(`expiry.reason.${prediction.source}`, { count: prediction.learnedFrom, category });
 }
 
 export type DatedItem = Pick<StockItem, "expiresOn" | "dateKind"> & { estimated?: boolean };
@@ -566,44 +597,18 @@ export function kindDays(
   return days?.[kind] ?? null;
 }
 
-/** The server's prediction for this place, else the category's rough one for a food it has not seen. */
+/** The food's shelf life in this place, built in from its category for a food the server has not seen. */
 export function predictionAt(food: FoodChoice, location: Location): Prediction | null {
-  const prediction = food.predictions[location.id];
-  if (prediction) return prediction;
-  const days = food.kindDays[location.kind];
-  return days === undefined || days === null ? null : { days, source: "built_in", learnedFrom: 0 };
+  const layers = food.predictions[location.id];
+  return resolve({
+    fixed: layers?.fixed ?? null,
+    learned: layers?.learned ?? null,
+    built_in: layers?.built_in ?? food.kindDays[location.kind] ?? null,
+  });
 }
 
 export function predictedShelfLife(food: FoodChoice, location: Location): number | null {
   return predictionAt(food, location)?.days ?? null;
-}
-
-/**
- * The prediction behind a lot's estimate, or null for a typed date, a lot without a date, or an
- * estimate made before the food's prediction for the lot's place last changed.
- */
-export function lotPrediction(
-  lot: Pick<StockItem, "estimated" | "expiresOn" | "addedOn" | "location" | "predictions">,
-): Prediction | null {
-  const prediction = lot.predictions[lot.location.id];
-  if (!lot.estimated || !lot.expiresOn || !prediction) return null;
-  return daysBetween(lot.addedOn, lot.expiresOn) === prediction.days ? prediction : null;
-}
-
-/**
- * The shelf life a saved date teaches the food's prediction for its place, or null when the
- * server learns nothing from it. Mirrors the server's `_remember_add` and `_remember_correction`:
- * only a typed date for a sealed lot, on or after the day it was added.
- */
-export function learnedShelfLife(date: {
-  expiresOn: IsoDate | null;
-  estimated: boolean;
-  openedOn: IsoDate | null;
-  addedOn: IsoDate;
-}): number | null {
-  if (date.estimated || date.expiresOn === null || date.openedOn !== null) return null;
-  const days = daysBetween(date.addedOn, date.expiresOn);
-  return days >= 0 ? days : null;
 }
 
 export function defaultLocation(food: FoodChoice, locations: readonly Location[]): Location {

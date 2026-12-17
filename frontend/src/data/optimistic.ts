@@ -1,7 +1,6 @@
-import type { Predictions } from "../ui/model";
 import { apply, type Lot, type LotCommand, lotId, normalizeVariant } from "./apply";
 import { type Minimum, minimumChange, type StockCheck } from "./commands";
-import { shoppingId } from "./map";
+import { applyFoodCommand, type FoodFacts, shoppingId } from "./map";
 import type { ApiShoppingEntry, ApiStock, Command } from "./speis";
 
 /** The lots and shopping entries a command changed, as they were before it. Undo restores them. */
@@ -11,11 +10,7 @@ export type Snapshot = {
   shopping: [string, ApiShoppingEntry | null][];
 };
 
-export type FoodFacts = {
-  minQuantity: number;
-  packSize: number | null;
-  predictions: Predictions;
-};
+const NEW_FOOD: FoodFacts = { minQuantity: 1, packSize: null, predictions: {} };
 
 /**
  * The packs to buy to get back to `minQuantity` units with `left` units at home. A unit is a
@@ -107,13 +102,13 @@ function projection(context: OptimisticContext) {
   const current = { ...context, foods };
   function advance(stock: ApiStock, command: Command) {
     const next = applyCommand(stock, command, current);
-    const minimum = minimumChange(command, current.snapshots);
-    const id = command.type === "set_pack_size" ? command.food_id : minimum?.foodId;
+    const id =
+      minimumChange(command, current.snapshots)?.foodId ??
+      ("food_id" in command ? command.food_id : null);
     if (id) {
-      const facts = foods.get(id) ?? { minQuantity: 1, packSize: null, predictions: {} };
-      if (minimum) foods.set(id, { ...facts, minQuantity: minimum.quantity });
-      if (command.type === "set_pack_size")
-        foods.set(id, { ...facts, packSize: command.pack_size ?? null });
+      const facts = foods.get(id) ?? NEW_FOOD;
+      const changed = applyFoodCommand(id, facts, command, current.snapshots);
+      if (changed !== facts) foods.set(id, changed);
     }
     return next;
   }

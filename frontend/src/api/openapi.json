@@ -4655,7 +4655,7 @@
                     },
                     "predictions": {
                         "additionalProperties": {
-                            "$ref": "#/components/schemas/Prediction"
+                            "$ref": "#/components/schemas/ShelfLifeLayers"
                         },
                         "type": "object"
                     },
@@ -5427,6 +5427,22 @@
                     "variant"
                 ],
                 "title": "Known"
+            },
+            "Learned": {
+                "properties": {
+                    "days": {
+                        "type": "integer"
+                    },
+                    "count": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "count",
+                    "days"
+                ],
+                "title": "Learned"
             },
             "LinkBarcode": {
                 "properties": {
@@ -6274,31 +6290,6 @@
                 ],
                 "title": "PhotoUpload"
             },
-            "Prediction": {
-                "properties": {
-                    "days": {
-                        "type": "integer"
-                    },
-                    "source": {
-                        "type": "string",
-                        "enum": [
-                            "fixed",
-                            "learned",
-                            "built_in"
-                        ]
-                    },
-                    "learned_from": {
-                        "type": "integer"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "days",
-                    "learned_from",
-                    "source"
-                ],
-                "title": "Prediction"
-            },
             "Product": {
                 "properties": {
                     "name": {
@@ -7089,7 +7080,9 @@
                             {
                                 "type": "null"
                             }
-                        ]
+                        ],
+                        "maximum": 3650,
+                        "minimum": 1
                     },
                     "type": {
                         "type": "string",
@@ -7182,6 +7175,47 @@
                 "type": "object",
                 "required": [],
                 "title": "ShelfLife"
+            },
+            "ShelfLifeLayers": {
+                "properties": {
+                    "fixed": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "learned": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Learned"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "built_in": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "built_in",
+                    "fixed",
+                    "learned"
+                ],
+                "title": "ShelfLifeLayers"
             },
             "ShoppingAdd": {
                 "properties": {

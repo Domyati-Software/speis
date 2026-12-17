@@ -20,6 +20,7 @@ import {
   type Location,
   namedExactly,
   searchFoods,
+  UNEXPLAINED,
 } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
 import {
@@ -297,7 +298,7 @@ export function NewProduct({
             expiresOn: expiry?.expiresOn ?? (days === null ? null : addDays(today, days)),
             dateKind,
           }}
-          estimated={expiry === null}
+          estimate={expiry === null ? UNEXPLAINED : null}
           onSave={(choice) => {
             setExpiry(choice);
             setDating(false);

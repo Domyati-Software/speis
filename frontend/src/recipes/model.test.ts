@@ -264,7 +264,7 @@ describe("cooking", () => {
     const made = food(created.id, "Bolognese", {
       custom: true,
       category: "leftovers",
-      predictions: { fridge: { days: 4, source: "built_in", learnedFrom: 0 } },
+      predictions: { fridge: { fixed: null, learned: null, built_in: 4 } },
     });
     const again = cookCommands([], {
       name: "Bolognese",

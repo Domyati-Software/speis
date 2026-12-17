@@ -1,8 +1,9 @@
-from datetime import date
+from uuid import uuid4
 
 import msgspec
 import pytest
 
+from speis.db.models import Food, FoodHabit, Location
 from speis.foods.catalog import (
     Catalog,
     CatalogCategory,
@@ -16,11 +17,12 @@ from speis.foods.catalog import (
     tile_label,
 )
 from speis.foods.predict import (
+    Learned,
     Prediction,
-    predict_expiry,
-    predicted_shelf_life,
-    prediction,
-    remember_shelf_life,
+    ShelfLifeLayers,
+    remember_shelf_lives,
+    resolve,
+    shelf_life_layers,
 )
 
 
@@ -79,23 +81,34 @@ def test_tile_label(name: str, label: str) -> None:
     assert tile_label(name) == label
 
 
-def test_prediction_prefers_the_household_median() -> None:
-    assert predicted_shelf_life([5, 9, 7], 14) == 7
-    assert predicted_shelf_life([4, 6], 14) == 4
-    assert predicted_shelf_life([], 14) == 14
-    assert predicted_shelf_life([], None) is None
-    assert predict_expiry(date(2026, 12, 4), [], 7) == date(2026, 12, 11)
-    assert predict_expiry(date(2026, 12, 4), [], None) is None
+def test_learned_days_are_the_lower_median_of_the_household_dates() -> None:
+    fridge = Location(id=uuid4(), kind="fridge")
+    milk = Food(shelf_life_days={"fridge": 14}, category="dairy")
+
+    def layers(recent: list[int]) -> ShelfLifeLayers:
+        habit = FoodHabit(recent_shelf_lives={str(fridge.id): recent}, fixed_shelf_lives={})
+        return shelf_life_layers(milk, habit, fridge)
+
+    assert layers([5, 9, 7]).learned == Learned(days=7, count=3)
+    assert layers([4, 6]).learned == Learned(days=4, count=2)
+    assert layers([]) == ShelfLifeLayers(fixed=None, learned=None, built_in=14)
 
 
-def test_a_prediction_says_how_many_household_dates_set_it() -> None:
-    assert prediction([5, 9, 7], 14) == Prediction(days=7, source="learned", learned_from=3)
-    assert prediction([], 14) == Prediction(days=14, source="built_in", learned_from=0)
-    assert prediction([], None) is None
+def test_fixed_days_win_then_learned_then_built_in() -> None:
+    learned = Learned(days=7, count=3)
+    fixed = ShelfLifeLayers(fixed=10, learned=learned, built_in=14)
+    assert resolve(fixed) == Prediction(days=10, source="fixed")
+    assert resolve(ShelfLifeLayers(fixed=None, learned=learned, built_in=14)) == Prediction(
+        days=7, source="learned"
+    )
+    assert resolve(ShelfLifeLayers(fixed=None, learned=None, built_in=14)) == Prediction(
+        days=14, source="built_in"
+    )
+    assert resolve(ShelfLifeLayers(fixed=None, learned=None, built_in=None)) is None
 
 
 def test_only_the_last_five_shelf_lives_are_remembered() -> None:
-    assert remember_shelf_life([1, 2, 3, 4, 5], 6) == [2, 3, 4, 5, 6]
+    assert remember_shelf_lives([1, 2, 3, 4, 5], [6]) == [2, 3, 4, 5, 6]
 
 
 def test_category_off_categories_parse_and_match_by_specificity() -> None:

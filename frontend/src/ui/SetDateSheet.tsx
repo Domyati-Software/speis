@@ -7,10 +7,10 @@ import {
   addMonths,
   type DateKind,
   daysBetween,
+  type Estimate,
   formatDate,
   type IsoDate,
   monthGrid,
-  type Prediction,
   shelfLifeLabel,
 } from "./model";
 import { Choice, PrimaryButton, Segmented, useLanguage, useToday } from "./parts";
@@ -18,12 +18,6 @@ import { Stepper } from "./Stepper";
 
 type Step = "plus2" | "week" | "month";
 const NO_TAPS: Record<Step, number> = { plus2: 0, week: 0, month: 0 };
-
-const ESTIMATE_LINE = {
-  fixed: "flows.setDate.estimateFixed",
-  learned: "flows.setDate.estimateLearned",
-  built_in: "flows.setDate.estimate",
-} as const;
 
 export type DateChoice = { expiresOn: IsoDate; dateKind: DateKind; units?: number };
 
@@ -35,17 +29,15 @@ export type DateChoice = { expiresOn: IsoDate; dateKind: DateKind; units?: numbe
 export function SetDateSheet({
   name,
   current,
-  estimated,
-  prediction = null,
+  estimate,
   units: total = 1,
   onSave,
   onClose,
 }: {
   name: string;
   current: { expiresOn: IsoDate | null; dateKind: DateKind };
-  estimated: boolean;
-  /** The shelf life behind the estimate, when known. */
-  prediction?: Prediction | null;
+  /** Why the current date is an estimate, or null for a typed date. */
+  estimate: Estimate | null;
   units?: number;
   onSave: (choice: DateChoice) => void;
   onClose: () => void;
@@ -86,14 +78,13 @@ export function SetDateSheet({
     { key: "week", label: t("flows.setDate.week") },
     { key: "month", label: t("flows.setDate.month") },
   ];
-  const source = prediction?.source ?? "built_in";
-  const estimate =
-    estimated && current.expiresOn
-      ? t(ESTIMATE_LINE[source], {
+  const line =
+    estimate && current.expiresOn
+      ? t(`flows.setDate.estimate.${estimate.source}`, {
           name,
-          when: shelfLifeLabel(Math.max(0, daysBetween(today, current.expiresOn)), source, t),
+          when: shelfLifeLabel(Math.max(0, daysBetween(today, current.expiresOn)), estimate, t),
           date: formatDate(current.expiresOn, language, "short"),
-          reason: t("expiry.learnedFrom", { count: prediction?.learnedFrom ?? 0 }),
+          count: estimate.learnedFrom,
         })
       : current.expiresOn
         ? t("flows.setDate.now", { name, date: formatDate(current.expiresOn, language, "short") })
@@ -106,7 +97,7 @@ export function SetDateSheet({
           <h2 className="m-0 text-[21px] font-extrabold leading-tight">
             {t("flows.setDate.title")}
           </h2>
-          <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">{estimate}</p>
+          <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">{line}</p>
         </div>
         {total > 1 && (
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
@@ -220,7 +211,7 @@ export function SetDateSheet({
           onClick={onClose}
           className="-mt-2 -mb-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
         >
-          {estimated ? t("flows.setDate.keep") : t("common.cancel")}
+          {estimate ? t("flows.setDate.keep") : t("common.cancel")}
         </button>
       </div>
     </Sheet>

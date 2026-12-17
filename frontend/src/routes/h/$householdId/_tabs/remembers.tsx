@@ -1,13 +1,14 @@
 import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFoodMap, useHouseholdShelfLives, useRememberedLinks } from "../../../../data/queries";
-import { LinkRow, LinkSheet, ShelfLifeRow, ShelfLifeSheet } from "../../../../household/Remembered";
+import { useFoodMap, useRemembered } from "../../../../data/queries";
+import { LinkRow, LinkSheet } from "../../../../household/Remembered";
+import { ShelfLifeRow, ShelfLifeSheet } from "../../../../household/ShelfLife";
 import { Icon } from "../../../../ui/Icon";
-import { matchesQuery, type RememberedLink, type ShelfLife } from "../../../../ui/model";
+import { matchesQuery, type Remembered } from "../../../../ui/model";
 import { Choice, SectionTitle, SkeletonList, useName } from "../../../../ui/parts";
 
-type Kind = "all" | RememberedLink["source"] | "shelf_life";
+type Kind = "all" | Remembered["kind"];
 
 const KIND_LABEL = {
   all: "remembers.all",
@@ -22,27 +23,27 @@ export const Route = createFileRoute("/h/$householdId/_tabs/remembers")({
   component: Remembers,
 });
 
-/** A row matches what is typed by its printed name, its code, or the food's names. */
-function finds(link: RememberedLink, query: string): boolean {
+/**
+ * A row matches what is typed by the food's names, a link also by its line or code, and a shelf
+ * life by its place.
+ */
+function finds(item: Remembered, query: string): boolean {
   if (query.trim() === "") return true;
-  const texts = [link.name ?? "", link.key, ...(link.food ? Object.values(link.food.names) : [])];
+  const own =
+    item.kind === "shelf_life"
+      ? [item.shelfLife.location.name]
+      : [item.link.name ?? "", item.link.key];
+  const texts = [...own, ...(item.food ? Object.values(item.food.names) : [])];
   return texts.some((text) => matchesQuery(text, query));
 }
 
-/** A shelf life matches by the food's names or the place's name. */
-function findsShelfLife(shelfLife: ShelfLife, query: string): boolean {
-  if (query.trim() === "") return true;
-  const texts = [...Object.values(shelfLife.food.names), shelfLife.location.name];
-  return texts.some((text) => matchesQuery(text, query));
-}
-
-const sameShelfLife = (a: ShelfLife, b: ShelfLife) =>
-  a.food.id === b.food.id && a.location.id === b.location.id;
+/** A link Speis guessed and nobody checked. */
+const guessed = (item: Remembered) => item.kind !== "shelf_life" && !item.link.picked;
 
 /**
  * "What Speis remembers": every code and line the household linked, and every shelf life it
- * fixed or Speis learned from their dates. Guesses nobody checked come first, since those are the ones most
- * likely wrong.
+ * fixed or Speis learned from their dates. Guesses nobody checked come first, since those are the
+ * ones most likely wrong.
  */
 function Remembers() {
   const { t } = useTranslation();
@@ -51,32 +52,19 @@ function Remembers() {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const name = useName();
-  const links = useRememberedLinks(householdId);
-  const shelfLives = useHouseholdShelfLives(householdId);
+  const items = useRemembered(householdId);
   const food = useFoodMap(householdId)?.get(foodId ?? "");
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<Kind>("all");
-  const [open, setOpen] = useState<RememberedLink | null>(null);
-  const [openShelfLife, setOpenShelfLife] = useState<ShelfLife | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
 
-  const forFood = (links ?? []).filter((link) => !foodId || link.food?.id === foodId);
-  const learnedForFood = (shelfLives ?? []).filter((s) => !foodId || s.food.id === foodId);
-  const count = (k: Kind) =>
-    (k === "shelf_life" ? 0 : forFood.filter((link) => k === "all" || link.source === k).length) +
-    (k === "all" || k === "shelf_life" ? learnedForFood.length : 0);
+  const forFood = (items ?? []).filter((item) => !foodId || item.food?.id === foodId);
+  const count = (k: Kind) => forFood.filter((item) => k === "all" || item.kind === k).length;
   const shown = forFood.filter(
-    (link) => (kind === "all" || link.source === kind) && finds(link, query),
+    (item) => (kind === "all" || item.kind === kind) && finds(item, query),
   );
-  const learned = learnedForFood.filter(
-    (s) => (kind === "all" || kind === "shelf_life") && findsShelfLife(s, query),
-  );
-  const guessed = shown.filter((link) => !link.picked);
-  const chosen = shown.filter((link) => link.picked);
-  // The sheet shows the link as it is now, so a fix made elsewhere does not show stale.
-  const current =
-    open && links?.find((link) => link.source === open.source && link.key === open.key);
-  const currentShelfLife =
-    openShelfLife && shelfLives?.find((s) => sameShelfLife(s, openShelfLife));
+  // The sheet shows the row as it is now, so a fix made elsewhere does not show stale.
+  const current = items?.find((item) => item.key === open);
 
   return (
     <div className="tab-page mx-auto max-w-2xl">
@@ -136,60 +124,59 @@ function Remembers() {
         </Link>
       )}
 
-      {!links || !shelfLives ? (
+      {!items ? (
         <SkeletonList count={4} />
-      ) : links.length === 0 && shelfLives.length === 0 ? (
+      ) : items.length === 0 ? (
         <p className="mx-1 my-2 text-[15px] font-semibold text-ink-2">{t("remembers.empty")}</p>
-      ) : shown.length === 0 && learned.length === 0 ? (
+      ) : shown.length === 0 ? (
         <p className="mx-1 my-2 text-[15px] font-semibold text-ink-2">{t("remembers.noMatch")}</p>
       ) : (
         [
-          { key: "guessed", title: t("remembers.guessed"), rows: guessed },
-          { key: "chosen", title: t("remembers.chosen"), rows: chosen },
+          { key: "guessed", title: t("remembers.guessed"), rows: shown.filter(guessed) },
+          {
+            key: "chosen",
+            title: t("remembers.chosen"),
+            rows: shown.filter((item) => item.kind !== "shelf_life" && !guessed(item)),
+          },
+          {
+            key: "shelf_life",
+            title: t("remembers.shelfLives"),
+            rows: shown.filter((item) => item.kind === "shelf_life"),
+          },
         ].map(
           (section) =>
             section.rows.length > 0 && (
               <section key={section.key} aria-label={section.title} className="flex flex-col gap-2">
                 <SectionTitle aside={section.rows.length}>{section.title}</SectionTitle>
                 <ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0">
-                  {section.rows.map((link) => (
-                    <LinkRow
-                      key={`${link.source}:${link.key}`}
-                      link={link}
-                      onOpen={() => setOpen(link)}
-                    />
-                  ))}
+                  {section.rows.map((item) =>
+                    item.kind === "shelf_life" ? (
+                      <ShelfLifeRow
+                        key={item.key}
+                        householdId={householdId}
+                        shelfLife={item.shelfLife}
+                        onOpen={() => setOpen(item.key)}
+                      />
+                    ) : (
+                      <LinkRow key={item.key} link={item.link} onOpen={() => setOpen(item.key)} />
+                    ),
+                  )}
                 </ul>
               </section>
             ),
         )
       )}
 
-      {learned.length > 0 && (
-        <section aria-label={t("remembers.shelfLives")} className="flex flex-col gap-2">
-          <SectionTitle aside={learned.length}>{t("remembers.shelfLives")}</SectionTitle>
-          <ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0">
-            {learned.map((shelfLife) => (
-              <ShelfLifeRow
-                key={`${shelfLife.food.id}:${shelfLife.location.id}`}
-                householdId={householdId}
-                shelfLife={shelfLife}
-                onOpen={() => setOpenShelfLife(shelfLife)}
-              />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {current && (
-        <LinkSheet householdId={householdId} link={current} onClose={() => setOpen(null)} />
-      )}
-      {currentShelfLife && (
+      {current?.kind === "shelf_life" ? (
         <ShelfLifeSheet
           householdId={householdId}
-          shelfLife={currentShelfLife}
-          onClose={() => setOpenShelfLife(null)}
+          shelfLife={current.shelfLife}
+          onClose={() => setOpen(null)}
         />
+      ) : (
+        current && (
+          <LinkSheet householdId={householdId} link={current.link} onClose={() => setOpen(null)} />
+        )
       )}
     </div>
   );

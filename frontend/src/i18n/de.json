@@ -206,10 +206,12 @@
     "kindLabel": "Art des Datums",
     "bestBefore": "Mind. haltbar",
     "useBy": "Verbrauchen bis",
-    "usualFor": "üblich für {{category}}",
-    "learnedFrom_one": "gelernt aus deinem letzten Eintrag",
-    "learnedFrom_other": "gelernt aus deinen letzten {{count}} Einträgen",
-    "fixed": "von dir festgelegt"
+    "reason": {
+      "fixed": "von dir festgelegt",
+      "learned_one": "gelernt aus deinem letzten Eintrag",
+      "learned_other": "gelernt aus deinen letzten {{count}} Einträgen",
+      "built_in": "üblich für {{category}}"
+    }
   },
   "shelfLife": {
     "fixTo": "Festlegen auf",
@@ -218,10 +220,17 @@
     "fewer": "Ein Tag weniger",
     "more": "Ein Tag mehr",
     "set": "Festlegen",
-    "fixedStory": "Du hast das festgelegt. Speis nimmt es für alles, was du hier neu einträgst.",
-    "builtInStory": "Speis schätzt das wie üblich für {{category}}. Hält es bei dir anders, leg es fest.",
-    "forgetFixed": "Speis schätzt wieder wie üblich.",
-    "forgetFixedToLearned": "Speis schätzt wieder aus deinen Einträgen.",
+    "story": {
+      "fixed": "Du hast das festgelegt. Speis nimmt es für alles, was du hier neu einträgst.",
+      "learned_one": "Speis hat das aus deinem letzten Eintrag gelernt.",
+      "learned_other": "Speis hat das aus deinen letzten {{count}} Einträgen gelernt.",
+      "built_in": "Speis schätzt das wie üblich für {{category}}. Hält es bei dir anders, leg es fest."
+    },
+    "forget": {
+      "fixed": "Speis schätzt wieder wie üblich.",
+      "fixedOverLearned": "Speis schätzt wieder aus deinen Einträgen.",
+      "learned": "Speis schätzt wieder wie am Anfang."
+    },
     "fixed": "{{name}}: {{duration}} festgelegt"
   },
   "shopping": {
@@ -688,7 +697,13 @@
     "estimated": "geschätzt",
     "setDate": {
       "title": "Was steht auf der Packung?",
-      "estimate": "{{name}}. Unsere Schätzung: {{when}} ({{date}}).",
+      "estimate": {
+        "fixed": "{{name}}. Von dir festgelegt: {{when}} ({{date}}).",
+        "learned_one": "{{name}}. Unsere Schätzung: {{when}} ({{date}}), gelernt aus deinem letzten Eintrag.",
+        "learned_other": "{{name}}. Unsere Schätzung: {{when}} ({{date}}), gelernt aus deinen letzten {{count}} Einträgen.",
+        "built_in": "{{name}}. Unsere Schätzung: {{when}} ({{date}}).",
+        "unexplained": "{{name}}. Unsere Schätzung: {{when}} ({{date}})."
+      },
       "now": "{{name}}. Jetzt: {{date}}.",
       "today": "Heute",
       "plus2": "+2 Tage",
@@ -705,8 +720,6 @@
       "howMany": "Wie viele?",
       "fewer": "Eins weniger",
       "more": "Eins mehr",
-      "estimateLearned": "{{name}}. Unsere Schätzung: {{when}} ({{date}}), {{reason}}.",
-      "estimateFixed": "{{name}}. Von dir festgelegt: {{when}} ({{date}}).",
       "learned": "Speis hat dazugelernt: {{name}} hält sich ~ {{duration}} ({{place}})"
     },
     "add": {
@@ -722,9 +735,12 @@
       "keepScanning": "Scann einfach weiter. Jedes Teil kommt sofort dazu.",
       "quickAdd": "Schnell hinzufügen",
       "doneUnpacking": "Fertig ausgepackt",
-      "estimateLine": "Geschätzt · {{reason}} · {{kind}}",
+      "estimateLine": {
+        "fixed": "Von dir festgelegt · {{kind}}",
+        "learned": "Geschätzt · {{reason}} · {{kind}}",
+        "built_in": "Geschätzt · {{reason}} · {{kind}}"
+      },
       "exactLine": "Dein Datum · {{kind}}",
-      "fixedLine": "Von dir festgelegt · {{kind}}",
       "noEstimate": "Keine Schätzung",
       "noEstimateLine": "Trag ein Datum ein, wenn die Packung eins hat.",
       "onYourList": "auf deiner Liste",
@@ -1214,10 +1230,7 @@
     "everything": "Alles zeigen",
     "shelfLives": "Haltbarkeiten",
     "keeps": "Hält sich",
-    "learnedStory_one": "Speis hat das aus deinem letzten Eintrag gelernt.",
-    "learnedStory_other": "Speis hat das aus deinen letzten {{count}} Einträgen gelernt.",
-    "toFood": "Zum Lebensmittel",
-    "forgetShelfLifeHint": "Speis schätzt wieder wie am Anfang."
+    "toFood": "Zum Lebensmittel"
   },
   "landing": {
     "metaTitle": "Speis – Vorräte verwalten und gemeinsam einkaufen",

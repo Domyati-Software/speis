@@ -11,6 +11,7 @@ import {
   type Location,
   type Missing,
   predictionAt,
+  UNEXPLAINED,
 } from "../ui/model";
 import { useOverlay } from "../ui/overlay";
 import {
@@ -364,8 +365,11 @@ export function ReceiptList({
         <SetDateSheet
           name={lotName(edited.line.draft.food, normalizeVariant(edited.line.draft.variant))}
           current={edited.line.draft}
-          estimated={!edited.line.draft.expiryTouched}
-          prediction={predictionAt(edited.line.draft.food, edited.line.draft.location)}
+          estimate={
+            edited.line.draft.expiryTouched
+              ? null
+              : (predictionAt(edited.line.draft.food, edited.line.draft.location) ?? UNEXPLAINED)
+          }
           onSave={(choice) => {
             onChange({ type: "set_expiry", index: edited.index, ...choice });
             setDating(false);

@@ -206,10 +206,12 @@
     "kindLabel": "Date type",
     "bestBefore": "Best before",
     "useBy": "Use by",
-    "usualFor": "usual for {{category}}",
-    "learnedFrom_one": "learned from the date you entered",
-    "learnedFrom_other": "learned from the last {{count}} dates you entered",
-    "fixed": "set by you"
+    "reason": {
+      "fixed": "set by you",
+      "learned_one": "learned from the date you entered",
+      "learned_other": "learned from the last {{count}} dates you entered",
+      "built_in": "usual for {{category}}"
+    }
   },
   "shelfLife": {
     "fixTo": "Set to",
@@ -218,10 +220,17 @@
     "fewer": "One day less",
     "more": "One day more",
     "set": "Set",
-    "fixedStory": "You set this. Speis uses it for everything you add here.",
-    "builtInStory": "Speis estimates this as usual for {{category}}. If it keeps differently for you, set it.",
-    "forgetFixed": "Speis estimates as usual again.",
-    "forgetFixedToLearned": "Speis estimates from your dates again.",
+    "story": {
+      "fixed": "You set this. Speis uses it for everything you add here.",
+      "learned_one": "Speis learned this from the date you entered.",
+      "learned_other": "Speis learned this from the last {{count}} dates you entered.",
+      "built_in": "Speis estimates this as usual for {{category}}. If it keeps differently for you, set it."
+    },
+    "forget": {
+      "fixed": "Speis estimates as usual again.",
+      "fixedOverLearned": "Speis estimates from your dates again.",
+      "learned": "Speis goes back to its usual estimate."
+    },
     "fixed": "{{name}}: set to {{duration}}"
   },
   "shopping": {
@@ -688,7 +697,13 @@
     "estimated": "estimated",
     "setDate": {
       "title": "What does the package say?",
-      "estimate": "{{name}}. Our estimate: {{when}} ({{date}}).",
+      "estimate": {
+        "fixed": "{{name}}. Set by you: {{when}} ({{date}}).",
+        "learned_one": "{{name}}. Our estimate: {{when}} ({{date}}), learned from the date you entered.",
+        "learned_other": "{{name}}. Our estimate: {{when}} ({{date}}), learned from the last {{count}} dates you entered.",
+        "built_in": "{{name}}. Our estimate: {{when}} ({{date}}).",
+        "unexplained": "{{name}}. Our estimate: {{when}} ({{date}})."
+      },
       "now": "{{name}}. Now: {{date}}.",
       "today": "Today",
       "plus2": "+2 days",
@@ -705,8 +720,6 @@
       "howMany": "How many?",
       "fewer": "One fewer",
       "more": "One more",
-      "estimateLearned": "{{name}}. Our estimate: {{when}} ({{date}}), {{reason}}.",
-      "estimateFixed": "{{name}}. Set by you: {{when}} ({{date}}).",
       "learned": "Speis learned: {{name}} keeps ~ {{duration}} in {{place}}"
     },
     "add": {
@@ -722,9 +735,12 @@
       "keepScanning": "Keep scanning. Each item is added right away.",
       "quickAdd": "Quick add",
       "doneUnpacking": "Done unpacking",
-      "estimateLine": "Estimated · {{reason}} · {{kind}}",
+      "estimateLine": {
+        "fixed": "Set by you · {{kind}}",
+        "learned": "Estimated · {{reason}} · {{kind}}",
+        "built_in": "Estimated · {{reason}} · {{kind}}"
+      },
       "exactLine": "Your date · {{kind}}",
-      "fixedLine": "Set by you · {{kind}}",
       "noEstimate": "No estimate",
       "noEstimateLine": "Set a date if the package has one.",
       "onYourList": "on your list",
@@ -1214,10 +1230,7 @@
     "everything": "Show everything",
     "shelfLives": "Shelf lives",
     "keeps": "Keeps",
-    "learnedStory_one": "Speis learned this from the date you entered.",
-    "learnedStory_other": "Speis learned this from the last {{count}} dates you entered.",
-    "toFood": "Go to the food",
-    "forgetShelfLifeHint": "Speis goes back to its usual estimate."
+    "toFood": "Go to the food"
   },
   "landing": {
     "metaTitle": "Speis — Know what is in your fridge, pantry, and freezer",

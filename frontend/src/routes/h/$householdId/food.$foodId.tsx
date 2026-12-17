@@ -23,32 +23,28 @@ import {
   useDeleteFood,
   useFoods,
   useHistory,
-  useHousehold,
   useRememberedLinks,
   useShopping,
   useStock,
 } from "../../../data/queries";
-import { LinkRow, LinkSheet, ShelfLifeSheet } from "../../../household/Remembered";
+import { LinkRow, LinkSheet } from "../../../household/Remembered";
+import { KeepsFor } from "../../../household/ShelfLife";
 import { FixLotSheet, useSourceLine } from "../../../ui/FixSheet";
 import type { FoodIconName } from "../../../ui/foodIcons.gen";
 import { Icon, type IconName } from "../../../ui/Icon";
 import { MoveSheet, useCanMove } from "../../../ui/MoveSheet";
 import {
   byExpiry,
-  durationLabel,
   type FoodChoice,
   formatDayMonth,
   type HistoryKind,
   type Level,
-  learnedShelfLife,
-  lotPrediction,
   type Names,
-  predictionAt,
   relativeDay,
   type StockItem,
-  shelfLifeLabel,
   shortNames,
   type TileHue,
+  UNEXPLAINED,
 } from "../../../ui/model";
 import { NameForm } from "../../../ui/NameForm";
 import {
@@ -60,7 +56,6 @@ import {
   SkeletonList,
   SwitchRow,
   Tile,
-  useEstimateReason,
   useLanguage,
   useLotName,
   useName,
@@ -71,7 +66,7 @@ import { SplitQuantities } from "../../../ui/SplitQuantities";
 import { Stepper } from "../../../ui/Stepper";
 import { canOpen, countLabel, partName, type StockAction } from "../../../ui/StockCard";
 import { useTakeOut } from "../../../ui/TakeOutSheet";
-import { useUndoable } from "../../../ui/toast";
+import { useLearnedMessage, useUndoable } from "../../../ui/toast";
 import { VariantSheet } from "../../../ui/VariantSheet";
 
 export const Route = createFileRoute("/h/$householdId/food/$foodId")({
@@ -348,67 +343,6 @@ function FoodHeader({
   );
 }
 
-/**
- * How long the food keeps in each place it is stocked or usually kept, and why Speis thinks so. A
- * tap opens the place's shelf life, to fix it.
- */
-function KeepsFor({
-  householdId,
-  food,
-  lots,
-}: {
-  householdId: string;
-  food: FoodChoice;
-  lots: readonly StockItem[];
-}) {
-  const { t } = useTranslation();
-  const categoryName = useCategoryName(householdId);
-  const reason = useEstimateReason();
-  const locations = useHousehold(householdId).data?.locations ?? [];
-  const [openPlace, setOpenPlace] = useState<string | null>(null);
-  const lines = locations.flatMap((location) => {
-    const kept =
-      location.id === food.defaultLocationId || lots.some((lot) => lot.location.id === location.id);
-    const prediction = kept ? predictionAt(food, location) : null;
-    return prediction ? [{ food, location, prediction }] : [];
-  });
-  const open = lines.find((line) => line.location.id === openPlace);
-  if (lines.length === 0) return null;
-  return (
-    <>
-      <ul className="-mt-3 -mb-1 flex list-none flex-col p-0 text-[13px] font-semibold text-ink-3">
-        {lines.map((line) => (
-          <li key={line.location.id}>
-            <button
-              type="button"
-              onClick={() => setOpenPlace(line.location.id)}
-              className="pressable flex min-h-8 w-full items-center gap-2 rounded-lg text-left"
-            >
-              <Icon name="calendar" size={15} className="shrink-0" />
-              <span className="min-w-0 flex-1">
-                {t("detail.keeps", {
-                  duration: shelfLifeLabel(line.prediction.days, line.prediction.source, t),
-                  place: line.location.name,
-                  reason: reason(line.prediction, categoryName(food.category)),
-                })}
-              </span>
-              <Icon name="chevronRight" size={15} className="shrink-0" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      {open && (
-        <ShelfLifeSheet
-          householdId={householdId}
-          shelfLife={open}
-          toFood={false}
-          onClose={() => setOpenPlace(null)}
-        />
-      )}
-    </>
-  );
-}
-
 /** How many the household always wants at home, in pieces for a food counted by the piece. */
 function MinQuantity({ householdId, food }: { householdId: string; food: FoodChoice }) {
   const { t } = useTranslation();
@@ -674,6 +608,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
   const lotName = useLotName();
   const { send } = useCommands(householdId);
   const undoable = useUndoable(householdId);
+  const learned = useLearnedMessage(householdId);
   const [editing, setEditing] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -777,24 +712,20 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
         <SetDateSheet
           name={`${lotName(lot, lot.variant)} · ${lot.location.name}`}
           current={lot}
-          estimated={lot.estimated}
-          prediction={lotPrediction(lot)}
+          estimate={lot.estimated ? UNEXPLAINED : null}
           units={lot.units}
           onClose={() => setEditing(false)}
           onSave={(choice) => {
             setEditing(false);
-            const learned = learnedShelfLife({ ...lot, ...choice, estimated: false });
+            const command = setExpiryCommand(lot, choice.expiresOn, choice.dateKind, {
+              units: choice.units,
+            });
             undoable(
-              setExpiryCommand(lot, choice.expiresOn, choice.dateKind, { units: choice.units }),
-              learned === null
-                ? t("flows.setDate.saved", {
-                    name: partName(lotName(lot, lot.variant), lot, choice.units),
-                  })
-                : t("flows.setDate.learned", {
-                    name: lotName(lot, lot.variant),
-                    duration: durationLabel(learned, t),
-                    place: lot.location.name,
-                  }),
+              command,
+              learned(command, lot) ??
+                t("flows.setDate.saved", {
+                  name: partName(lotName(lot, lot.variant), lot, choice.units),
+                }),
             );
           }}
         />

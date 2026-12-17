@@ -272,7 +272,7 @@ class SetShelfLife(Struct, tag="set_shelf_life", kw_only=True):
     occurred_at: datetime
     food_id: UUID
     location_id: UUID
-    days: int | None
+    days: Annotated[int, Meta(ge=1, le=3650)] | None
 
 
 class Undo(Struct, tag="undo", kw_only=True):

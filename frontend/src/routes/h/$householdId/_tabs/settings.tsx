@@ -4,8 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   useHousehold,
   useHouseholdAdmin,
-  useHouseholdShelfLives,
-  useRememberedLinks,
+  useRemembered,
   useSetLanguage,
   useSignOut,
 } from "../../../../data/queries";
@@ -211,10 +210,10 @@ function Title({ household }: { household: Household }) {
  */
 function RemembersRow({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
-  const links = useRememberedLinks(householdId);
-  const shelfLives = useHouseholdShelfLives(householdId);
-  const remembered = (links?.length ?? 0) + (shelfLives?.length ?? 0);
-  const guessed = links?.filter((link) => !link.picked).length ?? 0;
+  const items = useRemembered(householdId);
+  const remembered = items?.length ?? 0;
+  const guessed =
+    items?.filter((item) => item.kind !== "shelf_life" && !item.link.picked).length ?? 0;
   return (
     <Link
       to="/h/$householdId/remembers"

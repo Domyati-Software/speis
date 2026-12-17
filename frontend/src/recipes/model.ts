@@ -8,6 +8,7 @@ import {
   type Level,
   type Location,
   namedExactly,
+  resolve,
   type StockItem,
   searchFoods,
   urgencyGroup,
@@ -254,5 +255,5 @@ export function cookCommands(
 
 /** Days until the leftovers expire, for the sheet's caption. */
 export function leftoverDays(leftovers: Pick<Leftovers, "food" | "fridge">): number {
-  return leftovers.food?.predictions[leftovers.fridge.id]?.days ?? LEFTOVER_DAYS;
+  return resolve(leftovers.food?.predictions[leftovers.fridge.id])?.days ?? LEFTOVER_DAYS;
 }

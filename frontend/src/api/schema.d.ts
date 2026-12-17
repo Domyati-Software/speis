@@ -912,7 +912,7 @@ export interface components {
             min_quantity: number;
             default_location_id: string | null;
             predictions: {
-                [key: string]: components["schemas"]["Prediction"];
+                [key: string]: components["schemas"]["ShelfLifeLayers"];
             };
             variants: string[];
             needs_variant: boolean;
@@ -1118,6 +1118,11 @@ export interface components {
             pack_size?: number | null;
             /** @constant */
             type: "known";
+        };
+        /** Learned */
+        Learned: {
+            days: number;
+            count: number;
         };
         /** LinkBarcode */
         LinkBarcode: {
@@ -1326,13 +1331,6 @@ export interface components {
         /** PhotoUpload */
         PhotoUpload: {
             file: string[];
-        };
-        /** Prediction */
-        Prediction: {
-            days: number;
-            /** @enum {string} */
-            source: "fixed" | "learned" | "built_in";
-            learned_from: number;
         };
         /** Product */
         Product: {
@@ -1544,6 +1542,12 @@ export interface components {
             fridge?: number | null;
             freezer?: number | null;
             pantry?: number | null;
+        };
+        /** ShelfLifeLayers */
+        ShelfLifeLayers: {
+            fixed: number | null;
+            learned: components["schemas"]["Learned"] | null;
+            built_in: number | null;
         };
         /** ShoppingAdd */
         ShoppingAdd: {

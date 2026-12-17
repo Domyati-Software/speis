@@ -27,11 +27,10 @@ from speis.foods.catalog import (
     ShelfLife,
     active_catalog_keys,
     catalog_match,
-    catalog_shelf_life,
     food_icon,
     load_catalog,
 )
-from speis.foods.predict import Prediction, prediction
+from speis.foods.predict import ShelfLifeLayers, resolve, shelf_life_layers
 from speis.foods.product_names import brand_food
 from speis.foods.terms import search_foods
 
@@ -68,8 +67,8 @@ class FoodOut(Struct):
     min_quantity: int
     """The units the household always wants at home: pieces for a food counted by the piece."""
     default_location_id: UUID | None
-    predictions: dict[UUID, Prediction]
-    """Expected shelf life by location id, and whether the household's own dates set it."""
+    predictions: dict[UUID, ShelfLifeLayers]
+    """What sets the shelf life by location id. A place where nothing does is left out."""
     variants: list[str]
     """Varieties the catalog suggests, such as a flour's type."""
     needs_variant: bool
@@ -96,20 +95,8 @@ def default_location(
 
 
 def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location]) -> FoodOut:
-    recent = habit.recent_shelf_lives if habit else {}
-    fixed = habit.fixed_shelf_lives if habit else {}
-    predictions = {
-        loc.id: predicted
-        for loc in locations
-        if (
-            predicted := prediction(
-                recent.get(str(loc.id), []),
-                catalog_shelf_life(food.shelf_life_days, food.category, loc.kind),
-                fixed.get(str(loc.id)),
-            )
-        )
-        is not None
-    }
+    layers = {loc.id: shelf_life_layers(food, habit, loc) for loc in locations}
+    predictions = {loc: place for loc, place in layers.items() if resolve(place) is not None}
     return FoodOut(
         id=food.id,
         key=food.key,

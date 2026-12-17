@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Lot } from "./apply";
+import type { FoodFacts } from "./map";
 import {
   applyAll,
   applyCommand,
-  type FoodFacts,
   type OptimisticContext,
   prepareBatch,
   shortfall,
@@ -34,7 +34,7 @@ function context(snapshots = new Map(), facts: Partial<FoodFacts> = {}): Optimis
   const milk = {
     minQuantity: 1,
     packSize: null,
-    predictions: { [FRIDGE]: { days: 7, source: "built_in" as const, learnedFrom: 0 } },
+    predictions: { [FRIDGE]: { fixed: null, learned: null, built_in: 7 } },
     ...facts,
   };
   return { actor: ANNA, foods: new Map([["milk", milk]]), snapshots };
@@ -345,6 +345,21 @@ describe("applyCommand", () => {
       context(),
     );
     expect(after.lots[0]?.needs_review).toBe(true);
+  });
+
+  it("needs no review for an add without date where the outbox fixed a shelf life first", () => {
+    const fix: Command = {
+      type: "set_shelf_life",
+      id: "c-fix",
+      occurred_at: at,
+      food_id: "milk",
+      location_id: "loc-pantry",
+      days: 5,
+    };
+    const pantryAdd: Command = { ...add, location_id: "loc-pantry", expires_on: null };
+    const empty: ApiStock = { lots: [], shopping: [], trips: [] };
+
+    expect(applyAll(empty, [fix, pantryAdd], context()).lots[0]?.needs_review).toBe(false);
   });
 
   describe("shopping_claim", () => {

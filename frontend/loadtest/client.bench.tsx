@@ -122,7 +122,7 @@ test("client", async () => {
     minQuantity: 1,
     locationKind: "fridge",
     dateKind: "best_before",
-    predictions: { fridge: { days: 5, source: "built_in", learnedFrom: 0 } },
+    predictions: { fridge: { fixed: null, learned: null, built_in: 5 } },
     packSize: null,
   }));
   const context = {

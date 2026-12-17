@@ -304,4 +304,4 @@ async def test_a_forgotten_shelf_life_cannot_come_back_after_its_food_is_merged(
         command("undo", event_id=forget["id"]),
     )
     assert results[-1]["reason"] == "cannot_undo"
-    assert (await foods(anna))[MILK]["predictions"][anna.fridge]["learned_from"] == 0
+    assert (await foods(anna))[MILK]["predictions"][anna.fridge]["learned"] is None

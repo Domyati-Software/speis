@@ -12,16 +12,14 @@ import {
   expiredItems,
   expiryBadge,
   groupByUrgency,
-  householdShelfLives,
   isOnShoppingList,
   isStartingStock,
   type Language,
-  learnedShelfLife,
   lotName,
-  lotPrediction,
   monthGrid,
   parseInviteCode,
   relativeDay,
+  resolve,
   type ShoppingItem,
   type StockItem,
   searchFoods,
@@ -77,79 +75,54 @@ function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_b
   };
 }
 
-describe("learnedShelfLife", () => {
-  const typed = { expiresOn: "2026-12-16", estimated: false, openedOn: null, addedOn: today };
+describe("resolve", () => {
+  const learned = { days: 9, count: 3 };
 
-  it("learns the days from adding to a typed date for a sealed lot", () => {
-    expect(learnedShelfLife(typed)).toBe(12);
-    expect(learnedShelfLife({ ...typed, expiresOn: today })).toBe(0);
-  });
-
-  it("learns nothing from an estimate, an opened lot, no date or a date before the add", () => {
-    expect(learnedShelfLife({ ...typed, estimated: true })).toBeNull();
-    expect(learnedShelfLife({ ...typed, openedOn: today })).toBeNull();
-    expect(learnedShelfLife({ ...typed, expiresOn: null })).toBeNull();
-    expect(learnedShelfLife({ ...typed, expiresOn: "2026-12-03" })).toBeNull();
-  });
-});
-
-describe("householdShelfLives", () => {
-  it("lists each food and place whose shelf life the household fixed or its dates set", () => {
-    const fridge = { id: "fridge", name: "Kühlschrank", kind: "fridge" as const };
-    const pantry = { id: "pantry", name: "Vorrat", kind: "pantry" as const };
-    const freezer = { id: "freezer", name: "Gefrierschrank", kind: "freezer" as const };
-    const learned = { days: 9, source: "learned", learnedFrom: 3 } as const;
-    const fixed = { days: 10, source: "fixed", learnedFrom: 0 } as const;
-    const food = {
-      predictions: {
-        fridge: learned,
-        pantry: { days: 30, source: "built_in", learnedFrom: 0 } as const,
-        freezer: fixed,
-      },
-    };
-
-    expect(householdShelfLives([food], [fridge, pantry, freezer])).toEqual([
-      { food, location: fridge, prediction: learned },
-      { food, location: freezer, prediction: fixed },
-    ]);
+  it("takes the fixed days, then the learned ones, then the built-in ones", () => {
+    expect(resolve({ fixed: 10, learned, built_in: 7 })).toEqual({
+      days: 10,
+      source: "fixed",
+      learnedFrom: 3,
+    });
+    expect(resolve({ fixed: null, learned, built_in: 7 })).toEqual({
+      days: 9,
+      source: "learned",
+      learnedFrom: 3,
+    });
+    expect(resolve({ fixed: null, learned: null, built_in: 7 })).toEqual({
+      days: 7,
+      source: "built_in",
+      learnedFrom: 0,
+    });
+    expect(resolve({ fixed: null, learned: null, built_in: null })).toBeNull();
   });
 });
 
 describe("shelf life labels", () => {
-  const fixed = { source: "fixed", learnedFrom: 4 } as const;
-  const learned = { source: "learned", learnedFrom: 3 } as const;
-  const builtIn = { source: "built_in", learnedFrom: 0 } as const;
+  const fixed = { days: 10, source: "fixed", learnedFrom: 4 } as const;
+  const learned = { days: 9, source: "learned", learnedFrom: 3 } as const;
+  const builtIn = { days: 30, source: "built_in", learnedFrom: 0 } as const;
 
   it("shows days the household fixed exactly and as its own, never as an estimate", () => {
-    expect(`${shelfLifeLabel(10, "fixed", tDe)} · ${estimateReason(fixed, "Milch", tDe)}`).toBe(
+    expect(`${shelfLifeLabel(10, fixed, tDe)} · ${estimateReason(fixed, "Milch", tDe)}`).toBe(
       "10 Tage · von dir festgelegt",
     );
-    expect(`${shelfLifeLabel(30, "fixed", tEn)} · ${estimateReason(fixed, "Dairy", tEn)}`).toBe(
+    expect(`${shelfLifeLabel(30, fixed, tEn)} · ${estimateReason(fixed, "Dairy", tEn)}`).toBe(
       "30 days · set by you",
     );
   });
 
   it("marks a learned or built-in shelf life as an estimate and says where it comes from", () => {
-    expect(`${shelfLifeLabel(9, "learned", tDe)} · ${estimateReason(learned, "Milch", tDe)}`).toBe(
+    expect(`${shelfLifeLabel(9, learned, tDe)} · ${estimateReason(learned, "Milch", tDe)}`).toBe(
       "~ 9 Tage · gelernt aus deinen letzten 3 Einträgen",
     );
-    expect(
-      `${shelfLifeLabel(30, "built_in", tEn)} · ${estimateReason(builtIn, "dairy", tEn)}`,
-    ).toBe("~ 4 weeks · usual for dairy");
-  });
-});
-
-describe("lotPrediction", () => {
-  const prediction = { days: 12, source: "learned", learnedFrom: 3 } as const;
-  const learned = { predictions: { fridge: prediction }, estimated: true };
-
-  it("finds the prediction behind an estimate that is still the food's prediction", () => {
-    expect(lotPrediction({ ...item("2026-12-16"), ...learned })).toBe(prediction);
+    expect(`${shelfLifeLabel(30, builtIn, tEn)} · ${estimateReason(builtIn, "dairy", tEn)}`).toBe(
+      "~ 4 weeks · usual for dairy",
+    );
   });
 
-  it("finds none for a typed date or an estimate made from an older prediction", () => {
-    expect(lotPrediction({ ...item("2026-12-16"), ...learned, estimated: false })).toBeNull();
-    expect(lotPrediction({ ...item("2026-12-11"), ...learned })).toBeNull();
+  it("shows a typed date's days plainly", () => {
+    expect(shelfLifeLabel(9, null, tDe)).toBe("9 Tage");
   });
 });
 

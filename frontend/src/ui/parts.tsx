@@ -5,7 +5,6 @@ import { Icon, type IconName, StrokeSvg } from "./Icon";
 import {
   type DatedItem,
   type ExpiryBadge,
-  estimateReason,
   expiryBadge,
   type IsoDate,
   type Language,
@@ -15,7 +14,6 @@ import {
   type Named,
   type Names,
   namedByVariant,
-  type Prediction,
   type TileHue,
   todayIso,
 } from "./model";
@@ -166,15 +164,6 @@ export function useBadge(): (item: DatedItem) => ExpiryBadge {
   const language = useLanguage();
   const today = useToday();
   return (item) => expiryBadge(item, today, t, language);
-}
-
-/** `estimateReason` in the app's language. */
-export function useEstimateReason(): (
-  prediction: Pick<Prediction, "source" | "learnedFrom">,
-  category: string,
-) => string {
-  const { t } = useTranslation();
-  return (prediction, category) => estimateReason(prediction, category, t);
 }
 
 export function useToday(): IsoDate {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { learnedShelfLife } from "../data/apply";
+import type { AddCommand } from "../data/commands";
 import type { Command } from "../data/speis";
 import type { FoodChoice, Location, ShoppingItem } from "../ui/model";
-import { learnedByAdding } from "./commit";
 import {
   addedCount,
   initialUnpack,
@@ -34,10 +35,7 @@ function food(
     locationKind: "fridge",
     defaultLocationId: null,
     predictions: Object.fromEntries(
-      Object.entries(days).map(([id, d]) => [
-        id,
-        { days: d, source: "built_in" as const, learnedFrom: 0 },
-      ]),
+      Object.entries(days).map(([id, d]) => [id, { fixed: null, learned: null, built_in: d }]),
     ),
     kindDays: {},
     openedDays: null,
@@ -102,8 +100,10 @@ function run(
 const cream = food("cream", "Sahne", "use_by", { fridge: 7, freezer: 90 });
 const milk = food("milk", "Milch", "best_before", { fridge: 7, freezer: 90 });
 
-describe("learnedByAdding", () => {
+describe("the add a draft sends", () => {
   const pick: UnpackEvent = { type: "pick", food: milk };
+  const learnedByAdding = (send: readonly Command[]) =>
+    learnedShelfLife(send.find((c): c is AddCommand => c.type === "add") as AddCommand);
 
   it("learns from a draft added with a typed date", () => {
     const { send } = run([

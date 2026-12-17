@@ -60,8 +60,8 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "min_quantity": 1,
         "default_location_id": locations["fridge"],
         "predictions": {
-            locations["fridge"]: {"days": 8, "source": "built_in", "learned_from": 0},
-            locations["freezer"]: {"days": 90, "source": "built_in", "learned_from": 0},
+            locations["fridge"]: {"fixed": None, "learned": None, "built_in": 8},
+            locations["freezer"]: {"fixed": None, "learned": None, "built_in": 90},
         },
         "variants": [],
         "needs_variant": False,
@@ -163,9 +163,9 @@ async def test_new_built_in_categories_provide_shelf_life_estimates_for_custom_f
 
     body = await catalog(anna.client)
     by_id = {food["id"]: food for food in body["foods"]}
-    assert by_id[cake["id"]]["predictions"][anna.pantry]["days"] == 3
-    assert by_id[cake["id"]]["predictions"][anna.fridge]["days"] == 4
-    assert by_id[salami["id"]]["predictions"][anna.fridge]["days"] == 7
+    assert by_id[cake["id"]]["predictions"][anna.pantry]["built_in"] == 3
+    assert by_id[cake["id"]]["predictions"][anna.fridge]["built_in"] == 4
+    assert by_id[salami["id"]]["predictions"][anna.fridge]["built_in"] == 7
 
 
 async def test_the_catalog_suggests_the_types_of_flour(make_user: MakeUser) -> None:

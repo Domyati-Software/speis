@@ -51,8 +51,8 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
     min_quantity: 1,
     default_location_id: null,
     predictions: {
-      [FRIDGE]: { days: 7, source: "learned", learned_from: 2 },
-      [FREEZER]: { days: 90, source: "built_in", learned_from: 0 },
+      [FRIDGE]: { fixed: null, learned: { days: 9, count: 2 }, built_in: 7 },
+      [FREEZER]: { fixed: null, learned: null, built_in: 90 },
     },
     variants: [],
     needs_variant: false,
@@ -161,74 +161,42 @@ describe("toFoods", () => {
     expect(pending[0]).toMatchObject({ id: "new", names: { de: "Hummus", en: "Hummus" } });
   });
 
-  it("estimates as at first in a place whose learned shelf life the outbox forgets", () => {
-    const forget = {
-      type: "forget_shelf_life" as const,
-      id: "f",
-      occurred_at: "2026-12-04T18:00:00+01:00",
-      food_id: "butter",
-      location_id: FRIDGE,
-    };
-    const before = toFoods(catalog);
-    const after = toFoods(catalog, [forget]);
-    const fridge = household.locations[0];
-    const butter = (list: FoodChoice[]) => list.find((f) => f.id === "butter") as FoodChoice;
-
-    expect(householdShelfLives(before, household.locations).map((s) => s.food.id)).toContain(
-      "butter",
-    );
-    expect(householdShelfLives(after, household.locations).map((s) => s.food.id)).not.toContain(
-      "butter",
-    );
-    expect(fridge && predictionAt(butter(after), fridge)).toEqual({
-      days: 7,
-      source: "built_in",
-      learnedFrom: 0,
-    });
-  });
-
-  it("uses a shelf life the outbox fixes, and the estimate under it once unfixed", () => {
-    const at = "2026-12-04T18:00:00+01:00";
+  describe("shelf lives the outbox changes", () => {
+    const occurred_at = "2026-12-04T18:00:00+01:00";
     const fridge = household.locations[0] as Location;
-    const change = (id: string, command: "set" | "forget", days: number | null = null) =>
-      command === "set"
-        ? {
-            type: "set_shelf_life" as const,
-            id,
-            occurred_at: at,
-            food_id: "butter",
-            location_id: FRIDGE,
-            days,
-          }
-        : {
-            type: "forget_shelf_life" as const,
-            id,
-            occurred_at: at,
-            food_id: "butter",
-            location_id: FRIDGE,
-          };
-    const fridgeAfter = (...pending: Command[]) =>
-      predictionAt(toFoods(catalog, pending).find((f) => f.id === "butter") as FoodChoice, fridge);
+    const change = (id: string, days?: number | null): Command =>
+      days === undefined
+        ? { type: "forget_shelf_life", id, occurred_at, food_id: "butter", location_id: FRIDGE }
+        : { type: "set_shelf_life", id, occurred_at, food_id: "butter", location_id: FRIDGE, days };
+    const butterAfter = (...pending: Command[]) =>
+      toFoods(catalog, pending).find((f) => f.id === "butter") as FoodChoice;
+    const fridgeAfter = (...pending: Command[]) => predictionAt(butterAfter(...pending), fridge);
 
-    expect(fridgeAfter(change("a", "set", 10))).toEqual({
-      days: 10,
-      source: "fixed",
-      learnedFrom: 2,
+    it("estimates as at first once the learned dates are forgotten", () => {
+      const listed = (...pending: Command[]) =>
+        householdShelfLives([butterAfter(...pending)], household.locations).length;
+
+      expect([listed(), listed(change("a"))]).toEqual([1, 0]);
+      expect(fridgeAfter(change("a"))).toEqual({ days: 7, source: "built_in", learnedFrom: 0 });
     });
-    expect(fridgeAfter(change("a", "set", 10), change("b", "set"))).toEqual({
-      days: 7,
-      source: "learned",
-      learnedFrom: 2,
-    });
-    expect(fridgeAfter(change("a", "set", 10), change("b", "forget"))).toEqual({
-      days: 10,
-      source: "fixed",
-      learnedFrom: 0,
-    });
-    expect(fridgeAfter(change("a", "set", 10), change("b", "forget"), change("c", "set"))).toEqual({
-      days: 7,
-      source: "built_in",
-      learnedFrom: 0,
+
+    it("uses fixed days, and what is under them once unfixed", () => {
+      expect(fridgeAfter(change("a", 10))).toEqual({ days: 10, source: "fixed", learnedFrom: 2 });
+      expect(fridgeAfter(change("a", 10), change("b", null))).toEqual({
+        days: 9,
+        source: "learned",
+        learnedFrom: 2,
+      });
+      expect(fridgeAfter(change("a", 10), change("b"))).toEqual({
+        days: 10,
+        source: "fixed",
+        learnedFrom: 0,
+      });
+      expect(fridgeAfter(change("a", 10), change("b"), change("c", null))).toEqual({
+        days: 7,
+        source: "built_in",
+        learnedFrom: 0,
+      });
     });
   });
 
@@ -292,8 +260,8 @@ describe("toFoods", () => {
   it("keys predictions by location id and picks a tile colour per category", () => {
     expect(foods.get("butter")).toMatchObject({
       predictions: {
-        [FRIDGE]: { days: 7, source: "learned", learnedFrom: 2 },
-        [FREEZER]: { days: 90, source: "built_in", learnedFrom: 0 },
+        [FRIDGE]: { fixed: null, learned: { days: 9, count: 2 }, built_in: 7 },
+        [FREEZER]: { fixed: null, learned: null, built_in: 90 },
       },
       openedDays: 3,
       tile: "red",
