@@ -121,12 +121,15 @@ class Membership(Base):
         ForeignKey("households.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     role: Mapped[Role] = mapped_column(Text())
-    notify_expiry: Mapped[bool]
+    notify_expiry: Mapped[bool | None]
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    # Scheduled wall time in the household timezone, even when sent a little later.
     last_digest_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     unsure_nudged_on: Mapped[date | None]
+
+    @classmethod
+    def expiry_reminders_enabled(cls) -> ColumnElement[bool]:
+        return func.coalesce(cls.notify_expiry, cls.household_id == User.main_household_id)
 
 
 class ShoppingTrip(Base):

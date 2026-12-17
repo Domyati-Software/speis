@@ -61,7 +61,7 @@ def digest(lots: Sequence[DigestLot], today: date, unsure_nudged_on: date | None
 
 
 def due_slots(
-    now_local: datetime, times: Sequence[time], sent_at: datetime | None
+    now_local: datetime, times: Sequence[time], last_slot: datetime | None
 ) -> list[datetime]:
     """Scheduled wall times, oldest first. A repeated hour still has just one of each."""
     now = now_local.replace(tzinfo=None)
@@ -70,5 +70,5 @@ def due_slots(
         for day in (now.date() - timedelta(days=1), now.date())
         for clock in times
         if now - WINDOW < (slot := datetime.combine(day, clock)) <= now
-        and (sent_at is None or sent_at < slot)
+        and (last_slot is None or last_slot < slot)
     ]

@@ -6063,13 +6063,22 @@
             "MembershipUpdate": {
                 "properties": {
                     "notify_trips": {
-                        "type": "boolean"
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "notify_expiry": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
-                "required": [
-                    "notify_trips"
-                ],
+                "required": [],
                 "title": "MembershipUpdate"
             },
             "MinimumChange": {

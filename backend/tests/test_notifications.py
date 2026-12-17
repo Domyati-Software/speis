@@ -412,12 +412,92 @@ async def test_a_member_without_a_phone_signed_up_gets_nothing(
     assert await digest_history(settings) == [(None, None)]
 
 
+async def test_reminders_follow_the_main_household_after_joining_another(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna")))
+    ben = await Home.of(await make_user("Ben"))
+    joined = await join(ben, anna.client)
+    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+    await ben.send(ben.add(CREAM, expires_on="2026-12-10"))
+
+    assert await send_due_reminders(sessions, MORNING, pushes) == 1
+    assert [(endpoint, push.url) for endpoint, push in pushes.sent] == [(ENDPOINT, f"/h/{anna.id}")]
+
+    changed = await anna.client.put("/api/me", json={"main_household_id": joined.id})
+    assert changed.status_code == 200
+    assert {h["id"]: h["notify_expiry"] for h in changed.json()["households"]} == {
+        anna.id: False,
+        joined.id: True,
+    }
+
+    assert await send_due_reminders(sessions, MORNING + timedelta(days=1), pushes) == 1
+    assert [(endpoint, push.url) for endpoint, push in pushes.sent[1:]] == [
+        (ENDPOINT, f"/h/{joined.id}")
+    ]
+
+
+async def test_expiry_overrides_are_per_household_and_reopt_in_restores_the_default(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    main = await subscribed(await Home.of(await make_user("Anna")))
+    created = await main.client.post("/api/households", json={"name": "Cabin"})
+    assert created.status_code == 201
+    cabin = await Home.of(main.client, created.json()["id"])
+    await main.send(main.add(MILK, expires_on="2026-12-10"))
+    await cabin.send(cabin.add(CREAM, expires_on="2026-12-10"))
+
+    async def patch_membership(home: Home, **settings: bool) -> dict[str, tuple[bool, bool]]:
+        response = await home.client.patch(f"/api/households/{home.id}/membership", json=settings)
+        assert response.status_code == 200
+        return {
+            h["id"]: (h["notify_expiry"], h["notify_trips"]) for h in response.json()["households"]
+        }
+
+    assert await patch_membership(main, notify_expiry=False) == {
+        main.id: (False, True),
+        cabin.id: (False, True),
+    }
+    assert await patch_membership(cabin, notify_expiry=True, notify_trips=False) == {
+        main.id: (False, True),
+        cabin.id: (True, False),
+    }
+    for home in (cabin, main):
+        response = await main.client.put("/api/me", json={"main_household_id": home.id})
+        assert response.status_code == 200
+    assert await patch_membership(main) == {main.id: (False, True), cabin.id: (True, False)}
+
+    assert await send_due_reminders(sessions, MORNING, pushes) == 1
+    assert [push.url for _, push in pushes.sent] == [f"/h/{cabin.id}"]
+
+    assert await patch_membership(main, notify_expiry=True) == {
+        main.id: (True, True),
+        cabin.id: (True, False),
+    }
+    assert await patch_membership(cabin, notify_expiry=False) == {
+        main.id: (True, True),
+        cabin.id: (False, False),
+    }
+    assert await send_due_reminders(sessions, MORNING, pushes) == 1
+    assert [push.url for _, push in pushes.sent[1:]] == [f"/h/{main.id}"]
+
+    assert (
+        await main.client.put("/api/me", json={"main_household_id": cabin.id})
+    ).status_code == 200
+    assert await send_due_reminders(sessions, MORNING + timedelta(days=1), pushes) == 1
+    assert [push.url for _, push in pushes.sent[2:]] == [f"/h/{cabin.id}"]
+
+
 async def test_workers_claim_every_due_time_once(
     make_user: MakeUser, sessions: Sessions, pushes: FakePush
 ) -> None:
     anna = await subscribed(await Home.of(await make_user("Anna")))
     other = "https://fcm.googleapis.com/fcm/send/phone-2"
-    await subscribed(await join(anna, await make_user("Ben")), other)
+    ben = await subscribed(await join(anna, await make_user("Ben")), other)
+    enabled = await ben.client.patch(
+        f"/api/households/{ben.id}/membership", json={"notify_expiry": True}
+    )
+    assert enabled.status_code == 200
     await anna.client.put("/api/me", json={"digest_times": ["08:29", "08:30", "17:00"]})
     await anna.send(anna.add(MILK, expires_on="2026-12-10"))
 

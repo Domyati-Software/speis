@@ -12,7 +12,6 @@ const REMINDER_PRESETS = [
 
 const PRESET_HOURS = new Set(REMINDER_PRESETS.map((p) => Number(p.time.split(":")[0]) % 12));
 
-/** Analog clock face whose hands glide to the chosen reminder time. */
 function ReminderClock({ time }: { time: string }) {
   const [hStr = "8", mStr = "0"] = time.split(":");
   const hours = Number(hStr) || 0;

@@ -29,8 +29,9 @@ def reminder_url(message: Digest, household_id: UUID) -> str:
             return f"/h/{household_id}/check?unsure=true"
 
 
-async def _due(db: AsyncSession, now: datetime) -> list[tuple[UUID, UUID]]:
-    """Memberships with at least one reminder due."""
+async def _memberships_due_for_reminders(
+    db: AsyncSession, now: datetime
+) -> list[tuple[UUID, UUID]]:
     rows = await db.execute(
         select(
             Membership.user_id,
@@ -42,30 +43,37 @@ async def _due(db: AsyncSession, now: datetime) -> list[tuple[UUID, UUID]]:
         .join(Household, Household.id == Membership.household_id)
         .join(User, User.id == Membership.user_id)
         .where(
-            Membership.notify_expiry,
+            Membership.expiry_reminders_enabled(),
             exists().where(PushSubscription.user_id == Membership.user_id),
         )
     )
     return [
         (user_id, household_id)
-        for user_id, household_id, sent_at, timezone, times in rows
-        if due_slots(now.astimezone(ZoneInfo(timezone)), times, sent_at)
+        for user_id, household_id, last_slot, timezone, times in rows
+        if due_slots(now.astimezone(ZoneInfo(timezone)), times, last_slot)
     ]
 
 
-async def _decide(
+async def _claim_due_reminders(
     db: AsyncSession, user_id: UUID, household_id: UUID, now: datetime
 ) -> list[tuple[datetime, Digest]]:
-    """Claim the due reminders in order while holding the membership lock."""
-    membership = await db.scalar(
-        select(Membership)
-        .where(Membership.user_id == user_id, Membership.household_id == household_id)
-        .with_for_update(skip_locked=True)
-    )
-    if membership is None or not membership.notify_expiry:
+    row = (
+        await db.execute(
+            select(Membership, User, Household.timezone)
+            .join(User, User.id == Membership.user_id)
+            .join(Household, Household.id == Membership.household_id)
+            .where(
+                Membership.user_id == user_id,
+                Membership.household_id == household_id,
+                Membership.expiry_reminders_enabled(),
+            )
+            .with_for_update(of=Membership, skip_locked=True, key_share=True)
+        )
+    ).one_or_none()
+    if row is None:
         return []
-    user = await db.get_one(User, user_id)
-    zone = ZoneInfo((await db.get_one(Household, household_id)).timezone)
+    membership, user, timezone = row
+    zone = ZoneInfo(timezone)
     slots = due_slots(now.astimezone(zone), user.digest_times, membership.last_digest_slot)
     if not slots:
         return []
@@ -97,11 +105,11 @@ async def send_due_reminders(sessionmaker: Sessions, now: datetime, push: PushSe
     push goes out, so a crash in between loses a reminder and never sends one twice. A slot with
     nothing to say stays unmarked, so a later check in the window can still send."""
     async with sessionmaker() as db:
-        due = await _due(db, now)
+        due = await _memberships_due_for_reminders(db, now)
     sent = 0
     for user_id, household_id in due:
         async with sessionmaker() as db, db.begin():
-            messages = await _decide(db, user_id, household_id, now)
+            messages = await _claim_due_reminders(db, user_id, household_id, now)
         for slot, message in messages:
             url = reminder_url(message, household_id)
             tag = f"digest:{household_id}:{slot.isoformat(timespec='minutes')}"

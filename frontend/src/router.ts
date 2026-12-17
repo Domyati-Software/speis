@@ -54,7 +54,11 @@ export async function getRouter() {
     >(keys.me);
     if (cachedMe && "digestTime" in cachedMe) {
       const { digestTime, ...me } = cachedMe;
-      queryClient.setQueryData(keys.me, { ...me, digestTimes: [digestTime] });
+      queryClient.setQueryData(keys.me, {
+        ...me,
+        digestTimes: [digestTime],
+        households: me.households.map((h) => ({ ...h, notifyExpiry: h.isMain })),
+      });
     }
     await queryClient.invalidateQueries({ queryKey: keys.me });
     speis.sync.start();

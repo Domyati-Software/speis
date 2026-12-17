@@ -113,7 +113,7 @@ async def test_an_invite_lets_a_second_person_join(make_user: MakeUser) -> None:
     }
     assert accepted.status_code == 201
     assert accepted.json()["role"] == "member"
-    assert accepted.json()["notify_expiry"] is True
+    assert accepted.json()["notify_expiry"] is False
     household = (await ben.get(f"/api/households/{household_id}")).json()
     assert [m["display_name"] for m in household["members"]] == ["Anna", "Ben"]
     ben_me = (await ben.get("/api/me")).json()

@@ -307,23 +307,23 @@ export function useTrips(householdId: string, { live = false }: { live?: boolean
   return { trips, mine: trips.find((trip) => trip.member.isYou), ...actions };
 }
 
-/** Turns hearing about the household's shopping trips on or off. The switch moves at once. */
-export function useSetNotifyTrips(householdId: string) {
+export function useSetHouseholdNotification(householdId: string) {
   const data = useData();
   const queryClient = useQueryClient();
   return useCallback(
-    async (on: boolean) => {
+    async (field: "notifyExpiry" | "notifyTrips", on: boolean) => {
       const before = queryClient.getQueryData<Me | null>(keys.me);
       if (before) {
         queryClient.setQueryData(keys.me, {
           ...before,
           households: before.households.map((h) =>
-            h.id === householdId ? { ...h, notifyTrips: on } : h,
+            h.id === householdId ? { ...h, [field]: on } : h,
           ),
         });
       }
       try {
-        queryClient.setQueryData(keys.me, toMe(await data.setNotifyTrips(householdId, on)));
+        const changes = field === "notifyExpiry" ? { notify_expiry: on } : { notify_trips: on };
+        queryClient.setQueryData(keys.me, toMe(await data.updateMembership(householdId, changes)));
       } catch (error) {
         queryClient.setQueryData(keys.me, before);
         throw error;

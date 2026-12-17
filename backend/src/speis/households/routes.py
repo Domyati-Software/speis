@@ -7,7 +7,7 @@ from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotFoundException, PermissionDeniedException
 from litestar.params import FromPath, JSONBody
-from msgspec import Meta, Struct
+from msgspec import UNSET, Meta, Struct, UnsetType
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -128,7 +128,8 @@ class LocationOrder(Struct):
 class MembershipUpdate(Struct):
     """The caller's own settings for this household."""
 
-    notify_trips: bool
+    notify_trips: bool | UnsetType = UNSET
+    notify_expiry: bool | UnsetType = UNSET
 
 
 class MemberUpdate(Struct):
@@ -161,11 +162,12 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             Household.id,
             Household.name,
             Membership.role,
-            Membership.notify_expiry,
+            Membership.expiry_reminders_enabled(),
             Membership.notify_trips,
             member_count,
         )
         .join(Membership, Membership.household_id == Household.id)
+        .join(User, User.id == Membership.user_id)
         .where(Membership.user_id == user_id)
         .order_by(Membership.joined_at, Household.name)
     )
@@ -246,7 +248,6 @@ async def new_household(
         name=_name(data.name),
         locale=request.user.locale,
         owner_id=request.user.id,
-        notify_expiry=False,
     )
     return await household_detail(db_session, household_id, "owner")
 
@@ -306,7 +307,6 @@ async def accept_invite(
                 user_id=user.id,
                 household_id=invite.household_id,
                 role="member",
-                notify_expiry=True,
             )
         )
         invite.used_at = now
@@ -375,15 +375,29 @@ class HouseholdController(Controller):
         self,
         household_id: FromPath[UUID],
         data: JSONBody[MembershipUpdate],
+        membership: NamedDependency[Membership],
         request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
     ) -> Me:
-        await db_session.execute(
-            update(Membership)
-            .where(Membership.household_id == household_id, Membership.user_id == request.user.id)
-            .values(notify_trips=data.notify_trips)
+        user = request.user
+        if data.notify_trips is UNSET and data.notify_expiry is UNSET:
+            return await build_me(db_session, user)
+        locked = await db_session.get(
+            Membership,
+            (membership.user_id, household_id),
+            populate_existing=True,
+            with_for_update={"key_share": True},
         )
-        return await build_me(db_session, request.user)
+        if locked is None:
+            raise NotFoundException()
+        if data.notify_trips is not UNSET:
+            locked.notify_trips = data.notify_trips
+        if data.notify_expiry is not UNSET:
+            await db_session.refresh(user)
+            default = household_id == user.main_household_id
+            locked.notify_expiry = None if data.notify_expiry == default else data.notify_expiry
+        await db_session.flush()
+        return await build_me(db_session, user)
 
     @post("/invites", guards=[require_owner])
     async def invite(

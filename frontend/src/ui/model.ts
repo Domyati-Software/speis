@@ -31,7 +31,7 @@ export type HouseholdRef = {
   name: string;
   isMain: boolean;
   members: number;
-  /** Whether you hear about this household's shopping trips. */
+  notifyExpiry: boolean;
   notifyTrips: boolean;
 };
 

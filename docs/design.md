@@ -37,7 +37,7 @@ A household is the unit that owns everything: locations, custom foods, stock, an
 - The user picks the current household with a switcher in the header. Every screen shows the current household only: stock, search, the "use soon" list, and the shopping list. Every add goes into the current household.
 - The current household is part of the URL: `/h/{household_id}/...`. Links and browser history therefore always point at one household.
 - At start, the app opens the household that was current last time on this device. On a new device, or if the user left that household, the app opens the main household. A weekend at the parents' home stays on their household until the user switches back.
-- Expiry notifications default to on for the main household and off for secondary households. Each member can change this per household.
+- Expiry notifications default to on for the main household and off for secondary households. Each member can change this under **Household**. Turning reminders off for the main household requires checking a box and confirming. Other households use a single switch.
 - On first sign-in, the server creates a household named after the user and makes it the main household. A user therefore always has a main household, and the app never shows an empty "join a household" screen.
 - A member joins a household through an invite link. The link holds a single-use token that expires after seven days.
 - A member can make any of their households the main household.
@@ -78,7 +78,7 @@ Someone signing in for the first time goes through three short steps before anyt
 
 1. **Start a household or join one.** The household that came with the account gets a name, "Zuhause" by default. Or an invite code joins someone else's household; that household becomes the main one and the empty one from sign-up goes away. A wrong code says so and keeps what was typed.
 2. **Put Speis on the Home Screen.** Skipped when Speis already runs from the Home Screen. An iPhone gets three numbered steps for Safari's Share menu. Where Chrome offers to install Speis, on Android or a desktop, the step shows **Install**, which opens Chrome's own prompt and goes on once Speis is installed. An Android browser that offers nothing, such as Firefox, or a prompt someone already dismissed, gets three steps through the ⋮ menu. A desktop browser without a prompt skips the step. **Later, continue in the browser** always goes on. While Chrome still offers it, the Household screen shows **Install Speis** for someone who skipped this step.
-3. **Choose reminder times.** Each person can pick one or more times, starting with 08:00. **Allow notifications** asks the phone for permission. **Not now** skips this step. You can add, change, or remove times under **Household**. Each household uses its own time zone.
+3. **Choose reminder times.** Each person can pick one or more times, starting with 08:00. **Allow notifications** asks the phone for permission. **Not now** skips this step. You can add, change, or remove times under **Household**. All enabled households share your times. Each uses its own time zone.
 
 Someone who follows an invite link joins first and starts at step 2. An iPhone asks steps 2 and 3 again once per device, because Safari and the Home Screen app keep separate storage and reminders only work from the Home Screen. People who used Speis before these steps existed skip them.
 
@@ -177,7 +177,7 @@ class Membership:
 	user_id: UUID
 	household_id: UUID
 	role: Literal["owner", "member"]
-	notify_expiry: bool          # default True for the main household and a joined one, False for one you start
+	notify_expiry: bool | None   # None follows the main household
 
 class Invite:
 	token: str                   # random, single use

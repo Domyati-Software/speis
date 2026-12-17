@@ -13,7 +13,7 @@ from speis.cli import run_sync_foods
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id, load_catalog
 from tests.conftest import MakeUser
-from tests.stock_helpers import Home
+from tests.stock_helpers import Home, join
 from tests.stock_helpers import command as stock_command
 
 
@@ -136,7 +136,9 @@ async def test_the_models_match_the_migrations(settings: Settings) -> None:
     await asyncio.to_thread(command.check, config)
 
 
-async def test_joined_members_get_the_reminder(settings: Settings) -> None:
+async def test_push_subscription_migration_enabled_reminders_for_joined_members(
+    settings: Settings,
+) -> None:
     config = alembic_config(settings)
     await asyncio.to_thread(command.downgrade, config, "6d1f4b8e2a93")
     engine = create_async_engine(settings.database_url)
@@ -164,7 +166,7 @@ async def test_joined_members_get_the_reminder(settings: Settings) -> None:
             ),
             {"owner": owner, "joined": joined, "h": household},
         )
-    await asyncio.to_thread(command.upgrade, config, "head")
+    await asyncio.to_thread(command.upgrade, config, "4b9d2f6a8e17")
     async with engine.connect() as connection:
         rows = await connection.execute(
             text("select role, notify_expiry from memberships where household_id = :h"),
@@ -172,6 +174,7 @@ async def test_joined_members_get_the_reminder(settings: Settings) -> None:
         )
         assert sorted(tuple(row) for row in rows) == [("member", True), ("owner", False)]
     await engine.dispose()
+    await asyncio.to_thread(command.upgrade, config, "head")
 
 
 async def test_existing_links_keep_who_linked_them_and_count_as_chosen(settings: Settings) -> None:
@@ -872,3 +875,28 @@ async def test_reminder_schedule_preserves_the_previous_time_and_last_send(
             )
         )
     await engine.dispose()
+
+
+async def test_expiry_reminder_migration_uses_main_household_instead_of_seeded_flags(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    anna = await Home.of(await make_user("Anna"))
+    ben = await Home.of(await make_user("Ben"))
+    await join(ben, anna.client)
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.downgrade, config, "b73cde01f462")
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("update memberships set notify_expiry = true where role = 'member'")
+        )
+    await asyncio.to_thread(command.upgrade, config, "head")
+    async with engine.connect() as conn:
+        assert await conn.scalar(text("select bool_and(notify_expiry is null) from memberships"))
+    await engine.dispose()
+
+    me = (await anna.client.get("/api/me")).json()
+    assert {h["id"]: h["notify_expiry"] for h in me["households"]} == {
+        anna.id: True,
+        ben.id: False,
+    }
