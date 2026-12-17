@@ -96,11 +96,11 @@ _NAHKAUF = _PDF._replace(
     store=_spaced("NAHKAUF"), sign=re.compile(r"\bwww\.nahkauf\.de\b", re.IGNORECASE)
 )
 # The paper curls, so OCR reads prices a line off or as junk, the `x` of `2 Stk x` as a
-# multiplication sign, and `REWE` as `RENE` at times. An item is the first column of any line
-# with two letters.
+# multiplication sign, the gap before it as `_`, and `REWE` as `RENE` at times. An item is the
+# first column of any line with two letters.
 _PHOTO = _Rules(
     store=re.compile(r"\bRE[WN]E\b"),
-    quantity=re.compile(r"(?P<units>\d+)\s*Stk\b.*"),
+    quantity=re.compile(r"(?P<units>\d+)\s*Stk(?![^\W_]).*"),
     total=re.compile(r"SUMME\b.*"),
     item=_photo_item,
 )
