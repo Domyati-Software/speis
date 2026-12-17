@@ -114,6 +114,7 @@ export function toHousehold(
       savedCents: stats?.rescued_cents_last_month ?? 0,
       currency: stats?.currency ?? "EUR",
     },
+    needsInvite: detail.needs_invite,
     getsReceiptMail: detail.receipt_mail_at != null,
   };
 }
@@ -334,6 +335,7 @@ export function toStockItems(
         short: food.short,
         icon: food.icon,
         variant: lot.variant ?? null,
+        variants: food.variants,
         needsVariant: food.needsVariant,
         category: food.category,
         tile: food.tile,
@@ -485,7 +487,7 @@ export function toShopping(
     const baseName = food ? food.names[language] || food.names.de : (entry.text ?? "");
     return {
       id: shoppingId(entry),
-      name: food ? lotName(baseName, food, variant) : baseName,
+      name: food ? lotName(baseName, food, variant, language) : baseName,
       foodId: entry.food_id,
       variant,
       text: entry.text,

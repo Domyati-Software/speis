@@ -2,7 +2,7 @@ import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } 
 import { useTranslation } from "react-i18next";
 import { useCategoryName, useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import { type FoodChoice, searchFoods } from "../ui/model";
+import { type FoodChoice, namedExactly, searchFoods } from "../ui/model";
 import { useOverlay } from "../ui/overlay";
 import { SKELETON_KEYS, Tile, useLanguage, useName } from "../ui/parts";
 
@@ -46,7 +46,26 @@ export function Sheet({
   );
 }
 
+type SearchTarget = { kind: "pick"; foodId: string } | { kind: "create"; name: string };
+
+export function matchesCreation(target: SearchTarget | undefined, text: string) {
+  return target?.kind === "create" && target.name.toLowerCase() === text.trim().toLowerCase();
+}
+
+export function matchesPick(target: SearchTarget | undefined, food: FoodChoice) {
+  return target?.kind === "pick" && target.foodId === food.id;
+}
+
+export type FoodGuide = {
+  target: SearchTarget;
+  label: string;
+  retry: string | undefined;
+  clearRetry: () => void;
+};
+const guidedChoice = "rounded-2xl bg-amber-fill/15 ring-2 ring-inset ring-amber-line";
+
 export function FoodGrid({
+  guide,
   foods,
   onPick,
   limit = 8,
@@ -54,6 +73,7 @@ export function FoodGrid({
   foods: readonly FoodChoice[];
   onPick: (food: FoodChoice) => void;
   limit?: number;
+  guide?: FoodGuide;
 }) {
   const name = useName();
   return (
@@ -63,7 +83,7 @@ export function FoodGrid({
           key={food.id}
           type="button"
           onClick={() => onPick(food)}
-          className="pressable flex min-h-[84px] flex-col items-center justify-center gap-1.5 food-row px-1 text-[13px] font-bold text-ink"
+          className={`pressable flex min-h-[84px] flex-col items-center justify-center gap-1.5 food-row px-1 text-[13px] font-bold text-ink ${matchesPick(guide?.target, food) ? guidedChoice : ""}`}
         >
           <Tile short={food.short} icon={food.icon} tile={food.tile} homemade={food.homemade} />
           <span className="w-full line-clamp-2 break-words hyphens-auto text-center leading-tight">
@@ -86,6 +106,7 @@ export function FoodGridSkeleton() {
 }
 
 type SearchProps = {
+  guide?: FoodGuide;
   householdId: string;
   initialQuery: string;
   title: string;
@@ -110,6 +131,7 @@ export function FoodSearch(props: SearchProps) {
 
 /** The search field, a new food and the matches, in place of what the open sheet shows. */
 export function FoodSearchPanel({
+  guide,
   householdId,
   initialQuery,
   title,
@@ -121,7 +143,13 @@ export function FoodSearchPanel({
 }: SearchProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const foods = useFoods(householdId).data;
+  const catalog = useFoods(householdId).data;
+  // Simulate a missing food only during the guided creation exercise.
+  const createName = guide?.target.kind === "create" ? guide.target.name : undefined;
+  const foods = useMemo(
+    () => (createName ? catalog?.filter((food) => !namedExactly(food.names, createName)) : catalog),
+    [catalog, createName],
+  );
   const [query, setQuery] = useState(initialQuery);
   const input = useRef<HTMLInputElement>(null);
 
@@ -134,8 +162,11 @@ export function FoodSearchPanel({
           inputRef={input}
           label={title}
           query={query}
-          onQuery={setQuery}
-          onEnter={() => pickFirst(foods ?? [], query, language, onPick, onCreate)}
+          onQuery={(text) => {
+            if (guide?.retry) guide.clearRetry();
+            setQuery(text);
+          }}
+          onEnter={() => pickFirst(foods ?? [], query, language, onPick, onCreate, guide)}
           onEscape={onClose}
         />
         <button
@@ -146,6 +177,15 @@ export function FoodSearchPanel({
           {t("common.cancel")}
         </button>
       </div>
+      {guide?.retry && (
+        <p
+          role="alert"
+          className="m-0 flex shrink-0 items-center gap-2 rounded-2xl bg-amber-fill px-3 py-2.5 text-sm font-extrabold text-amber-fill-ink"
+        >
+          <Icon name="warn" size={20} className="shrink-0" />
+          {guide.retry}
+        </p>
+      )}
       <div className="-mx-4 flex-1 overflow-y-auto px-4 pb-2">
         {!foods ? (
           <FoodGridSkeleton />
@@ -162,7 +202,7 @@ export function FoodSearchPanel({
             <h2 className="mx-1 mt-1 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
               {t("add.frequent")}
             </h2>
-            <FoodGrid foods={foods} onPick={onPick} limit={16} />
+            <FoodGrid foods={foods} onPick={onPick} limit={16} guide={guide} />
           </>
         ) : (
           <FoodMatches
@@ -171,6 +211,7 @@ export function FoodSearchPanel({
             query={query}
             onPick={onPick}
             onCreate={onCreate}
+            guide={guide}
             createLast={createLast}
           />
         )}
@@ -324,14 +365,19 @@ function pickFirst(
   language: "de" | "en",
   onPick: (food: FoodChoice) => void,
   onCreate: (text: string) => void,
+  guide?: FoodGuide,
 ) {
-  const first = searchFoods(foods, query, language)[0];
+  if (matchesCreation(guide?.target, query)) return onCreate(query.trim());
+  const matches = searchFoods(foods, query, language);
+  const first =
+    (guide && matches.slice(0, 20).find((food) => matchesPick(guide.target, food))) ?? matches[0];
   if (first) onPick(first);
   else if (query.trim()) onCreate(query.trim());
 }
 
 /** The foods matching what was typed, and a new food when none is called exactly that. */
 function FoodMatches({
+  guide,
   householdId,
   foods,
   query,
@@ -344,6 +390,7 @@ function FoodMatches({
   query: string;
   onPick: (food: FoodChoice) => void;
   onCreate: (text: string) => void;
+  guide?: FoodGuide;
   /** Offers the new food after the matches in place of before them. */
   createLast?: boolean;
 }) {
@@ -356,18 +403,25 @@ function FoodMatches({
   const exact = matches.some((food) =>
     Object.values(food.names).some((n) => n.toLowerCase() === text.toLowerCase()),
   );
+  const createGuide = matchesCreation(guide?.target, text) ? guide : undefined;
   const create = !exact && (
-    <CreateRow label={t("add.createFood", { name: text })} onClick={() => onCreate(text)} />
+    <CreateRow
+      tip={createGuide?.label}
+      label={t("add.createFood", { name: text })}
+      onClick={() => onCreate(text)}
+    />
   );
   return (
     <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl bg-card p-0">
       {!createLast && create}
       {matches.slice(0, 20).map((food) => (
         <li key={food.id} className="border-divider border-t first:border-t-0">
+          {guide && matchesPick(guide.target, food) && <GuideTip label={guide.label} />}
           <button
             type="button"
+            aria-describedby={matchesPick(guide?.target, food) ? "food-guide-tip" : undefined}
             onClick={() => onPick(food)}
-            className="flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-base font-bold text-ink"
+            className={`flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-base font-bold text-ink ${matchesPick(guide?.target, food) ? guidedChoice : ""}`}
           >
             <Tile
               short={food.short}
@@ -390,13 +444,33 @@ function FoodMatches({
   );
 }
 
-function CreateRow({ label, onClick }: { label: string; onClick: () => void }) {
+function GuideTip({ label }: { label: string }) {
+  return (
+    <div className="bg-canvas pt-2 pb-4">
+      <div
+        id="food-guide-tip"
+        role="status"
+        className="relative w-fit max-w-full rounded-2xl bg-amber-fill px-4 py-3 text-sm font-extrabold text-amber-fill-ink shadow-lg"
+      >
+        {label}
+        <span
+          aria-hidden="true"
+          className="absolute -bottom-2 left-6 size-4 rotate-45 bg-amber-fill"
+        />
+      </div>
+    </div>
+  );
+}
+
+function CreateRow({ label, onClick, tip }: { label: string; onClick: () => void; tip?: string }) {
   return (
     <li className="border-divider border-t first:border-t-0">
+      {tip && <GuideTip label={tip} />}
       <button
         type="button"
+        aria-describedby={tip ? "food-guide-tip" : undefined}
         onClick={onClick}
-        className="flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-base font-extrabold text-brand-ink"
+        className={`flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-base font-extrabold text-brand-ink ${tip ? guidedChoice : ""}`}
       >
         <span className="flex size-[38px] items-center justify-center rounded-[11px] bg-brand-soft">
           <Icon name="plus" />

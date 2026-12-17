@@ -10,6 +10,7 @@ import { CreateOrJoin } from "../welcome/CreateOrJoin";
 import { Demo } from "../welcome/Demo";
 import { demoReceipt } from "../welcome/demoReceipt";
 import { HomeScreen } from "../welcome/HomeScreen";
+import { Intro } from "../welcome/Intro";
 import { InviteStep } from "../welcome/InviteStep";
 import { Reminder } from "../welcome/Reminder";
 import { type OfferedSteps, welcomePath } from "../welcome/steps";
@@ -29,11 +30,6 @@ export const Route = createFileRoute("/welcome")({
   component: Welcome,
 });
 
-/**
- * The first minutes: name or join a household, fix a sample receipt to see how Speis learns, invite
- * the others at home, put Speis on the Home Screen, and pick when the daily reminder arrives.
- * Someone who joined through an invite link starts at the step after the household.
- */
 function Welcome() {
   const me = useMe().data;
   return me ? <WelcomeSteps me={me} /> : null;
@@ -48,17 +44,16 @@ function WelcomeSteps({ me }: { me: Me }) {
   const foods = useFoods(me.mainHouseholdId).data;
   // Undefined while the foods load, null when the catalog lacks a food the demo needs.
   const sample = foods && demoReceipt(foods, language);
-  // The one place that decides which steps exist. Until the household and its foods load, the
-  // steps that depend on them count as offered, so the progress does not jump in the usual case.
+  // Keep the last step active while saving the household switches the account to onboarded.
+  const needsHousehold = !me.onboarded || search.step === "household";
   const offered: OfferedSteps = {
-    household: true,
+    intro: true,
     demo: sample !== null,
-    // Only someone alone in their household is asked to invite: whoever joined already shares one.
-    invite: household === undefined || household.members.length === 1,
+    household: needsHousehold,
     home: mode !== "skip",
     notify: true,
   };
-  const [start] = useState(() => search.step ?? "household");
+  const [start] = useState(() => search.step ?? "intro");
   const { step, next, prev, progress } = welcomePath(start, search.step, offered);
   const go = (target: WelcomeStep) =>
     void navigate({
@@ -67,9 +62,10 @@ function WelcomeSteps({ me }: { me: Me }) {
     });
   const onBack = prev && (() => go(prev));
 
-  if (step === "household") {
-    return <CreateOrJoin me={me} progress={progress} onDone={() => go(next)} />;
-  }
+  const finish = () => void navigate({ to: "/" });
+  const advance = () => (next ? go(next) : finish());
+
+  if (step === "intro") return <Intro me={me} progress={progress} onDone={advance} />;
   if (!household) return null;
   if (step === "demo") {
     return (
@@ -78,30 +74,28 @@ function WelcomeSteps({ me }: { me: Me }) {
         sample={sample ?? undefined}
         locations={household.locations}
         progress={progress}
-        onDone={() => go(next)}
+        onDone={advance}
         onBack={onBack}
       />
     );
   }
-  if (step === "invite") {
+  if (step === "household") {
+    if (me.onboarded) {
+      return <InviteStep householdId={me.mainHouseholdId} progress={progress} onDone={finish} />;
+    }
     return (
-      <InviteStep
-        householdId={me.mainHouseholdId}
+      <CreateOrJoin
+        me={me}
         progress={progress}
-        onDone={() => go(next)}
         onBack={onBack}
+        onDone={() => {
+          if (household.members.length !== 1) finish();
+        }}
       />
     );
   }
   if (step === "home") {
-    return <HomeScreen mode={mode} progress={progress} onDone={() => go(next)} onBack={onBack} />;
+    return <HomeScreen mode={mode} progress={progress} onDone={advance} onBack={onBack} />;
   }
-  return (
-    <Reminder
-      me={me}
-      progress={progress}
-      onDone={() => void navigate({ to: "/" })}
-      onBack={onBack}
-    />
-  );
+  return <Reminder me={me} progress={progress} onDone={advance} onBack={onBack} />;
 }

@@ -1,5 +1,5 @@
 import { type Browser, devices, expect, type Page, test } from "@playwright/test";
-import { signIn, signUp } from "./support";
+import { signIn, signUp, skipDemo } from "./support";
 
 /** What Chrome sends when Speis can be installed; `prompt()` records that it was called. */
 async function offerInstall(page: Page, outcome: "accepted" | "dismissed" = "accepted") {
@@ -26,12 +26,10 @@ test("on Android, Chrome's install prompt is the Home Screen step", async ({ bro
   const page = await androidPage(browser);
   await signUp(page);
   await offerInstall(page);
-  await page.getByRole("button", { name: "Haushalt erstellen" }).click();
-  await page.getByRole("button", { name: "Überspringen" }).click();
-  await page.getByRole("button", { name: "Ich wohne allein" }).click();
+  await skipDemo(page);
 
   await expect(page.getByRole("heading", { name: "Speis installieren" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Schritt 4 von 5" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Schritt 3 von 5" })).toBeVisible();
   await page.getByRole("button", { name: "Installieren" }).click();
 
   await expect(page.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
@@ -42,9 +40,7 @@ test("on Android, Chrome's install prompt is the Home Screen step", async ({ bro
 test("on Android without a prompt, the steps go through the browser menu", async ({ browser }) => {
   const page = await androidPage(browser);
   await signUp(page);
-  await page.getByRole("button", { name: "Haushalt erstellen" }).click();
-  await page.getByRole("button", { name: "Überspringen" }).click();
-  await page.getByRole("button", { name: "Ich wohne allein" }).click();
+  await skipDemo(page);
 
   await expect(page.getByRole("heading", { name: "Speis installieren" })).toBeVisible();
   await expect(page.getByText("Öffne das ⋮-Menü")).toBeVisible();
@@ -67,9 +63,7 @@ async function inAppPage(browser: Browser, device: string, userAgent: string) {
 
 async function toHomeStep(page: Page) {
   await signUp(page);
-  await page.getByRole("button", { name: "Haushalt erstellen" }).click();
-  await page.getByRole("button", { name: "Überspringen" }).click();
-  await page.getByRole("button", { name: "Ich wohne allein" }).click();
+  await skipDemo(page);
 }
 
 test("in WhatsApp on an iPhone, the Home Screen step sends people to Safari with the link", async ({

@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FoodSearchPanel, Sheet } from "../add/FoodSearch";
+import { type FoodGuide, FoodSearchPanel, Sheet } from "../add/FoodSearch";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { storeName } from "../add/ReceiptStores";
 import { creationCommands, setFoodCommand } from "../data/commands";
@@ -79,6 +79,7 @@ export function useSourceLine(householdId: string, item: StockItem): string | nu
  * and stay in view while something is typed.
  */
 export function FixSearchSheet({
+  guide,
   householdId,
   title,
   hint,
@@ -92,6 +93,7 @@ export function FixSearchSheet({
 }: {
   householdId: string;
   title: string;
+  guide?: FoodGuide;
   /** The line under the title: what to do, or what the receipt printed. */
   hint: string;
   initialQuery?: string;
@@ -111,6 +113,7 @@ export function FixSearchSheet({
         <p className="mt-1 mb-0 break-words text-sm font-semibold text-ink-2">{hint}</p>
       </div>
       <FoodSearchPanel
+        guide={guide}
         householdId={householdId}
         initialQuery={initialQuery}
         title={title}

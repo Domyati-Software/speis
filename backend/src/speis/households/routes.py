@@ -97,6 +97,7 @@ class HouseholdDetail(Struct):
     members: list[Member]
     # When a member's mail first reached the receipt address. Null until then.
     receipt_mail_at: datetime | None
+    needs_invite: bool
 
 
 class NewHousehold(Struct):
@@ -199,13 +200,23 @@ async def household_detail(db: AsyncSession, household_id: UUID, role: Role) -> 
         .where(Membership.household_id == household_id)
         .order_by(Membership.joined_at)
     )
+    people = [Member(*row) for row in members]
+    needs_invite = False
+    if role == "owner" and len(people) == 1:
+        pending = select(Invite.code_hash).where(
+            Invite.household_id == household_id,
+            Invite.created_by == people[0].user_id,
+            Invite.expires_at > datetime.now().astimezone(),
+        )
+        needs_invite = not await db.scalar(select(pending.exists()))
     return HouseholdDetail(
         id=household.id,
         name=household.name,
         timezone=household.timezone,
         role=role,
         locations=[LocationOut(loc.id, loc.name, loc.kind, loc.sort_order) for loc in locations],
-        members=[Member(*row) for row in members],
+        members=people,
+        needs_invite=needs_invite,
         receipt_mail_at=household.receipt_mail_at,
     )
 

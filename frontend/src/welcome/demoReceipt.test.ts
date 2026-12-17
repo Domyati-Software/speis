@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { receipt, receiptReview } from "../add/receipt";
 import type { FoodChoice, Location } from "../ui/model";
-import { CATALOG, demoReceipt, taughtLines } from "./demoReceipt";
+import { CATALOG, demoReceipt, nextLesson, taughtLines } from "./demoReceipt";
 
 function food(key: keyof typeof CATALOG): FoodChoice {
   return {
@@ -46,14 +46,18 @@ function lines(foods: readonly FoodChoice[], language: "de" | "en") {
 }
 
 describe("demoReceipt", () => {
-  it("reads three lines right, guesses the ham as salt and does not know the feta", () => {
+  it("reads three lines right, guesses the ham as salt and leaves feta, grapes and a sponge unmatched", () => {
     expect(lines(catalog, "de")).toEqual([
       "BIO VOLLMILCH 1L: known milk",
       "RISPENTOMATEN 500G: known tomatoes",
       "NATURJOGHURT 500G: known yogurt",
       "MEERSALZSCHINKEN: suggested salt",
       "PATROS NATUR 150G: unknown",
+      "WEINTRAUBEN GRÜN 500G: unknown",
+      "SPÜLSCHWAMM: unknown",
     ]);
+    expect(lines(catalog, "en")?.[6]).toBe("KITCHEN SPONGE: unknown");
+    expect(lines(catalog, "en")?.[5]).toBe("GREEN GRAPES 500G: unknown");
     expect(lines(catalog, "en")?.[3]).toBe("SEA SALT HAM: suggested salt");
   });
 
@@ -68,6 +72,36 @@ describe("demoReceipt", () => {
     }
   });
 
+  it.each(["en", "de"] as const)(
+    "guides by sample identity even when rows and labels change (%s)",
+    (language) => {
+      const read = demoReceipt(catalog, language);
+      if (!read) throw new Error("no demo receipt");
+      read.items.reverse();
+      for (const item of read.items) item.name = "Same display name";
+      let review = receiptReview(read, context);
+      expect(nextLesson(read, review)).toEqual({ key: "feta", index: 2 });
+      review = receipt(review, { type: "pick", index: 2, food: food("feta") }, context);
+      expect(nextLesson(read, review)).toEqual({ key: "ham", index: 3 });
+      review = receipt(review, { type: "pick", index: 3, food: food("ham") }, context);
+      expect(nextLesson(read, review)).toEqual({ key: "grapes", index: 1 });
+      review = receipt(
+        review,
+        { type: "pick", index: 1, food: { ...food("milk"), id: "custom", custom: true } },
+        context,
+      );
+      expect(nextLesson(read, review)).toEqual({ key: "sponge", index: 0 });
+      review = receipt(review, { type: "not_food", index: 0 }, context);
+      expect(nextLesson(read, review)).toBeUndefined();
+      expect(taughtLines(read, review).map((line) => line.key)).toEqual([
+        "sponge",
+        "grapes",
+        "feta",
+        "ham",
+      ]);
+    },
+  );
+
   it("says what the person taught: ham for the wrong guess, feta for the unknown line", () => {
     const read = demoReceipt(catalog, "de");
     if (!read) throw new Error("no demo receipt");
@@ -80,7 +114,16 @@ describe("demoReceipt", () => {
     expect(
       taughtLines(read, fixed).map(({ printed, food }) => `${printed}: ${food?.names.en}`),
     ).toEqual(["MEERSALZSCHINKEN: ham", "PATROS NATUR 150G: feta"]);
+    const unchecked = receipt(fixed, { type: "toggle", index: 4 }, context);
+    expect(taughtLines(read, unchecked).map((line) => line.food?.id)).toEqual([CATALOG.ham]);
+    const rechecked = receipt(unchecked, { type: "toggle", index: 4 }, context);
+    expect(taughtLines(read, rechecked)).toEqual(taughtLines(read, fixed));
     const notFood = receipt(fixed, { type: "not_food", index: 0 }, context);
-    expect(taughtLines(read, notFood)[0]).toEqual({ printed: "BIO VOLLMILCH 1L", food: null });
+    expect(taughtLines(read, notFood)[0]).toEqual({
+      key: "milk",
+      original: "known",
+      printed: "BIO VOLLMILCH 1L",
+      food: null,
+    });
   });
 });

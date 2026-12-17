@@ -1,0 +1,148 @@
+.household-scene {
+  height: 144px;
+  justify-content: center;
+  gap: 3px;
+}
+
+@media (max-height: 720px) {
+  .household-scene {
+    height: 110px;
+  }
+}
+
+.household-grocery:nth-of-type(1) {
+  left: 9%;
+  top: 45%;
+  rotate: -10deg;
+  --arrival: 120ms;
+}
+
+.household-grocery:nth-of-type(2) {
+  right: 12%;
+  top: 21%;
+  rotate: 10deg;
+  --arrival: 310ms;
+}
+
+.household-grocery:nth-of-type(3) {
+  left: 19%;
+  top: 4%;
+  width: 15%;
+  rotate: 8deg;
+  --arrival: 500ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .household-grocery {
+    animation: household-arrival 480ms var(--arrival) cubic-bezier(0.25, 0.9, 0.4, 1.35) both;
+  }
+}
+
+@keyframes household-arrival {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.45);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.invite-scene {
+  height: clamp(132px, 22dvh, 185px);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .invite-portrait,
+  .invite-envelope {
+    animation: household-arrival 480ms cubic-bezier(0.25, 0.9, 0.4, 1.35) both;
+  }
+  .invite-portrait-right {
+    animation-delay: 220ms;
+  }
+  .invite-head {
+    transform-origin: 0 12px;
+    --tilt: 5deg;
+    animation: invite-tilt 5.6s ease-in-out 650ms infinite;
+  }
+  .invite-portrait-right .invite-head {
+    --tilt: -5deg;
+    animation-duration: 6.4s;
+    animation-delay: 1.65s;
+  }
+  .invite-eyes {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: invite-blink 4.1s ease-in-out 1.45s infinite;
+  }
+  .invite-portrait-right .invite-eyes {
+    animation-duration: 4.7s;
+    animation-delay: 2.45s;
+  }
+}
+
+@keyframes invite-tilt {
+  0%,
+  34%,
+  100% {
+    transform: rotate(0);
+  }
+  12%,
+  19% {
+    transform: rotate(var(--tilt));
+  }
+}
+
+@keyframes invite-blink {
+  0%,
+  4%,
+  100% {
+    transform: scaleY(1);
+  }
+  2% {
+    transform: scaleY(0.16);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .invite-reveal,
+  .invite-next {
+    animation: invite-reveal 750ms 240ms cubic-bezier(0.22, 0.75, 0.25, 1) backwards;
+  }
+
+  .invite-reveal {
+    display: grid;
+    grid-template-rows: 1fr;
+  }
+
+  .invite-next {
+    animation-name: invite-next;
+  }
+}
+
+@keyframes invite-reveal {
+  from {
+    grid-template-rows: 0fr;
+    margin-top: -1rem;
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    grid-template-rows: 1fr;
+    margin-top: 0;
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes invite-next {
+  from {
+    padding-bottom: 3.25rem;
+  }
+  to {
+    padding-bottom: 0;
+  }
+}

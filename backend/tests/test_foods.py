@@ -63,7 +63,7 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
             locations["fridge"]: {"fixed": None, "learned": None, "built_in": 8},
             locations["freezer"]: {"fixed": None, "learned": None, "built_in": 90},
         },
-        "variants": [],
+        "variants": ["1,5 %", "3,5 %", "3,8 %"],
         "needs_variant": False,
         "pack_size": None,
     }

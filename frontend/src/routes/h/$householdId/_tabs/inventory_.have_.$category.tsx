@@ -71,6 +71,7 @@ function FoodGroup({ householdId, lots }: { householdId: string; lots: StockItem
         <Tile
           short={first.short}
           icon={first.icon}
+          variant={first.variant}
           tile={first.tile}
           size="md"
           homemade={first.homemade}

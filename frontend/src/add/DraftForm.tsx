@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeVariant, VARIANT_LENGTH } from "../data/apply";
 import { useCategoryName } from "../data/queries";
@@ -18,7 +18,7 @@ import {
 import { Choice, SectionLabel, Segmented, Tile, useLanguage, useName, useToday } from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
 import { type Draft, type DraftEdit, variantMissing } from "./unpack";
-import { useVariantChips } from "./variants";
+import { useVariantChips, type VariantChip } from "./variants";
 
 /** "~ 7 days · use by" for an estimate, "Fri 11 Dec" for a typed date. */
 export function useExpiryLine() {
@@ -114,17 +114,21 @@ export function VariantMissing() {
 export function VariantField({
   value,
   chips,
+  placeholder,
   missing = false,
   onChange,
 }: {
   value: string;
-  chips: readonly string[];
+  chips: readonly VariantChip[];
+  placeholder?: string;
   missing?: boolean;
   onChange: (variant: string) => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
   const chosen = normalizeVariant(value);
+  // A typed prefix can match a suggestion in another language. Never translate mid-keystroke.
+  const [typing, setTyping] = useState(false);
   return (
     <div className="flex flex-col gap-1.5">
       <span className="flex items-center justify-between gap-2">
@@ -136,13 +140,16 @@ export function VariantField({
           aria-label={t("variant.chips")}
           className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0"
         >
-          {chips.map((chip) => (
+          {chips.map(({ value: chip, label }) => (
             <Choice
               key={chip}
               on={chip === chosen}
-              onClick={() => onChange(chip === chosen ? "" : chip)}
+              onClick={() => {
+                setTyping(false);
+                onChange(chip === chosen ? "" : chip);
+              }}
             >
-              {chip}
+              {label}
             </Choice>
           ))}
         </fieldset>
@@ -150,12 +157,15 @@ export function VariantField({
       <input
         id={id}
         type="text"
-        value={value}
+        value={typing ? value : (chips.find((chip) => chip.value === value)?.label ?? value)}
         maxLength={VARIANT_LENGTH}
         autoComplete="off"
         enterKeyHint="done"
-        placeholder={t(missing ? "variant.ask" : "variant.placeholder")}
-        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder ?? t(missing ? "variant.ask" : "variant.placeholder")}
+        onChange={(event) => {
+          setTyping(true);
+          onChange(event.target.value);
+        }}
         className="h-11 w-full rounded-xl border-[1.5px] border-line bg-card px-3 text-base font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-3 focus:border-brand"
       />
     </div>
@@ -192,7 +202,7 @@ export function DraftForm({
   const language = useLanguage();
   const foodName = name(draft.food.names);
   const category = useCategoryName(householdId)(draft.food.category);
-  const chips = useVariantChips(householdId, draft.food.id, draft.food.variants);
+  const chips = useVariantChips(householdId, draft.food.id, draft.food);
   const meta = [draft.productName ?? hint ?? category];
   if (onList) meta.push(t("flows.add.onYourList"));
 
@@ -202,6 +212,7 @@ export function DraftForm({
         <Tile
           short={draft.food.short}
           icon={draft.food.icon}
+          variant={draft.variant}
           tile={draft.food.tile}
           size="xl"
           homemade={draft.food.homemade}

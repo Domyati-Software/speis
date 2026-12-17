@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ReceiptList } from "../add/ReceiptList";
 import { type ReceiptReview, receipt, receiptReview } from "../add/receipt";
@@ -6,19 +6,30 @@ import type { UnpackContext } from "../add/unpack";
 import { newId, nowIso } from "../data/commands";
 import { Icon } from "../ui/Icon";
 import type { Location, Receipt } from "../ui/model";
-import { PrimaryButton, SectionTitle, Tile, useLanguage, useName, useToday } from "../ui/parts";
-import { type Taught, taughtLines } from "./demoReceipt";
+import { PrimaryButton, Tile, useLanguage, useLotName, useToday } from "../ui/parts";
+import {
+  CATALOG,
+  NEW_FOOD,
+  nextLesson,
+  type Sample,
+  type Taught,
+  taughtLines,
+} from "./demoReceipt";
+import { ScanRecap, SpongeIcon } from "./ScanRecap";
 import { Heading, Page, type Progress, Quiet } from "./WelcomePage";
+
+const SCAN_MS = 1200;
 
 /** Where the demo is. Nothing it holds ever leaves this screen. */
 type Phase =
   | { kind: "intro" }
-  | { kind: "review"; read: Receipt; review: ReceiptReview }
-  | { kind: "learned"; taught: readonly Taught[] };
+  | { kind: "scanning"; read: Sample }
+  | { kind: "review"; read: Sample; review: ReceiptReview }
+  | { kind: "learned" | "formats"; taught: readonly Taught[] };
 
 /**
- * A sample shop the newcomer fixes in the real receipt review: Speis read one line wrong and did
- * not know another. The review runs on the same reducer as a real receipt, but nothing is ever
+ * A sample shop the newcomer fixes in the real receipt review: Speis read one line wrong and left
+ * three unmatched. The review runs on the same reducer as a real receipt, but nothing is ever
  * committed, so no command is sent and the stock stays as it was.
  */
 export function Demo({
@@ -31,7 +42,7 @@ export function Demo({
 }: {
   householdId: string;
   /** Undefined while the foods load. */
-  sample: Receipt | undefined;
+  sample: Sample | undefined;
   locations: readonly Location[];
   progress: Progress;
   onDone: () => void;
@@ -39,13 +50,64 @@ export function Demo({
 }) {
   const { t } = useTranslation();
   const today = useToday();
+  const language = useLanguage();
   const context = useMemo<UnpackContext>(
     () => ({ locations, today, newId, now: nowIso }),
     [locations, today],
   );
   const [phase, setPhase] = useState<Phase>({ kind: "intro" });
 
+  useEffect(() => {
+    if (phase.kind !== "scanning") return;
+    const { read } = phase;
+    const timer = window.setTimeout(
+      () => {
+        setPhase({
+          kind: "review",
+          read,
+          review: receiptReview(read, context),
+        });
+      },
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : SCAN_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [phase, context]);
+
   if (phase.kind === "review") {
+    const lesson = nextLesson(phase.read, phase.review);
+    const instructions = {
+      feta: {
+        kind: "pick",
+        title: t("flows.welcome.demo.unknownTitle"),
+        tapHere: t("flows.welcome.demo.unknownTap"),
+        action: t("flows.welcome.demo.unknown"),
+        foodId: CATALOG.feta,
+        retry: t("flows.welcome.demo.unknownRetry"),
+      },
+      grapes: {
+        kind: "create",
+        ...NEW_FOOD[language],
+        title: t("flows.welcome.demo.createTitle"),
+        action: t("flows.welcome.demo.createAction"),
+        tapHere: t("flows.welcome.demo.createTap"),
+        retry: t("flows.welcome.demo.createRetry"),
+        hint: t("flows.welcome.demo.varietyHint"),
+      },
+      sponge: {
+        kind: "exclude",
+        title: t("flows.welcome.demo.nonFoodTitle"),
+        action: t("flows.welcome.demo.nonFoodAction"),
+      },
+      ham: {
+        kind: "pick",
+        title: t("flows.welcome.demo.guessedTitle"),
+        tapHere: t("flows.welcome.demo.guessedTap"),
+        action: t("flows.welcome.demo.guessed"),
+        foodId: CATALOG.ham,
+        retry: t("flows.welcome.demo.guessedRetry"),
+      },
+    } as const;
+
     return (
       <ReceiptList
         rows={phase.review.rows}
@@ -53,26 +115,58 @@ export function Demo({
         missing={null}
         householdId={householdId}
         locations={locations}
-        notice={t("flows.welcome.demo.notice")}
-        showOpenCount={false}
+        guide={{
+          title: t("flows.welcome.demo.reviewTitle"),
+          body: t("flows.welcome.demo.reviewBody"),
+          start: t("flows.welcome.demo.reviewStart"),
+          skip: t("flows.welcome.demo.skipGuide"),
+          current: lesson && { index: lesson.index, ...instructions[lesson.key] },
+        }}
         finish={{
           label: t("flows.welcome.demo.finish"),
           anyway: t("flows.welcome.demo.finish"),
           icon: "check",
         }}
-        onChange={(event) =>
+        onChange={(event) => {
+          const edit =
+            event.type === "pick" &&
+            phase.read.items[event.index]?.key === "grapes" &&
+            event.create?.name === NEW_FOOD[language].name
+              ? { ...event, food: { ...event.food, icon: "grape" as const } }
+              : event;
           setPhase((now) =>
-            now.kind === "review" ? { ...now, review: receipt(now.review, event, context) } : now,
-          )
+            now.kind === "review" ? { ...now, review: receipt(now.review, edit, context) } : now,
+          );
+        }}
+        onAdd={() =>
+          setPhase({
+            kind: "learned",
+            taught: taughtLines(phase.read, phase.review),
+          })
         }
-        onAdd={() => setPhase({ kind: "learned", taught: taughtLines(phase.read, phase.review) })}
         onClose={() => setPhase({ kind: "intro" })}
       />
     );
   }
 
   if (phase.kind === "learned") {
-    return <Learned taught={phase.taught} progress={progress} onDone={onDone} />;
+    return (
+      <Learned
+        taught={phase.taught}
+        progress={progress}
+        onDone={() => setPhase({ kind: "formats", taught: phase.taught })}
+      />
+    );
+  }
+
+  if (phase.kind === "formats") {
+    return (
+      <ReceiptFormats
+        progress={progress}
+        onBack={() => setPhase({ kind: "learned", taught: phase.taught })}
+        onDone={onDone}
+      />
+    );
   }
 
   return (
@@ -83,21 +177,83 @@ export function Demo({
         <>
           <PrimaryButton
             size="lg"
-            icon="receipt"
-            disabled={!sample}
-            onClick={() =>
-              sample &&
-              setPhase({ kind: "review", read: sample, review: receiptReview(sample, context) })
-            }
+            icon="scan"
+            disabled={!sample || phase.kind === "scanning"}
+            onClick={() => sample && setPhase({ kind: "scanning", read: sample })}
           >
-            {t("flows.welcome.demo.read")}
+            {phase.kind === "scanning"
+              ? t("flows.welcome.demo.scanning")
+              : t("flows.welcome.demo.scan")}
           </PrimaryButton>
           <Quiet onClick={onDone}>{t("flows.welcome.demo.skip")}</Quiet>
         </>
       }
     >
       <Heading title={t("flows.welcome.demo.title")} body={t("flows.welcome.demo.body")} />
-      {sample && <PaperReceipt sample={sample} />}
+      <div className="relative my-auto overflow-hidden rounded-3xl bg-brand-soft p-5">
+        {sample && <PaperReceipt sample={sample} />}
+        {phase.kind === "scanning" && (
+          <div
+            aria-hidden="true"
+            className="receipt-beam pointer-events-none absolute inset-x-3 inset-y-4"
+            style={{ animationDuration: `${SCAN_MS}ms` }}
+          />
+        )}
+      </div>
+    </Page>
+  );
+}
+
+function ReceiptFormats({
+  progress,
+  onBack,
+  onDone,
+}: {
+  progress: Progress;
+  onBack: () => void;
+  onDone: () => void;
+}) {
+  const { t } = useTranslation();
+  const formats = [
+    {
+      icon: "camera",
+      title: t("landing.ereceipts.ocrTitle"),
+      body: t("flows.welcome.demo.photoBody"),
+    },
+    {
+      icon: "receipt",
+      title: t("landing.ereceipts.pdfTitle"),
+      body: t("landing.ereceipts.pdfBody"),
+    },
+    {
+      icon: "mail",
+      title: t("landing.ereceipts.mailTitle"),
+      body: t("landing.ereceipts.mailBody"),
+    },
+  ] as const;
+  return (
+    <Page
+      progress={progress}
+      onBack={onBack}
+      footer={<PrimaryButton onClick={onDone}>{t("flows.welcome.demo.next")}</PrimaryButton>}
+    >
+      <Heading
+        title={t("flows.welcome.demo.formatsTitle")}
+        body={t("flows.welcome.demo.formatsBody")}
+      />
+      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+        {formats.map(({ icon, title, body }) => (
+          <li key={icon} className="flex items-start gap-3 rounded-2xl bg-card p-3.5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
+              <Icon name={icon} size={22} />
+            </span>
+            <div>
+              <h2 className="m-0 text-base font-extrabold">{title}</h2>
+              <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">{body}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
     </Page>
   );
 }
@@ -113,46 +269,94 @@ export function Learned({
   onDone: () => void;
 }) {
   const { t } = useTranslation();
-  const name = useName();
+  const lotName = useLotName();
+  const steps = [
+    {
+      title: t("flows.welcome.demo.matchTitle"),
+      body: t("flows.welcome.demo.matchBody"),
+      fixes: taught.filter(
+        (line) => line.original === "unknown" && line.food && line.key !== "grapes",
+      ),
+    },
+    {
+      title: t("flows.welcome.demo.checkTitle"),
+      body: t("flows.welcome.demo.checkBody"),
+      fixes: taught.filter((line) => line.food && line.original === "suggested"),
+    },
+    {
+      title: t("flows.welcome.demo.newTitle"),
+      body: t("flows.welcome.demo.newBody"),
+      fixes: taught.filter((line) => line.food && line.key === "grapes"),
+    },
+    {
+      title: t("flows.welcome.demo.nonFoodTitle"),
+      body: t("flows.welcome.demo.nonFoodBody"),
+      fixes: taught.filter((line) => !line.food),
+    },
+    {
+      title: t("flows.welcome.demo.addTitle"),
+      body: t("flows.welcome.demo.addBody"),
+      fixes: taught.filter((line) => line.food && line.original === "known"),
+    },
+  ];
   return (
     <Page
       progress={progress}
       footer={<PrimaryButton onClick={onDone}>{t("flows.welcome.demo.next")}</PrimaryButton>}
     >
-      <Heading
-        title={t("flows.welcome.demo.learnedTitle")}
-        body={t("flows.welcome.demo.learnedBody")}
-      />
-      {taught.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <SectionTitle>{t("flows.welcome.demo.taught")}</SectionTitle>
-          <ul className="m-0 flex list-none flex-col rounded-2xl bg-card p-0 [&>li+li]:border-divider [&>li+li]:border-t">
-            {taught.map(({ printed, food }) => (
-              <li key={printed} className="flex flex-col gap-1.5 px-3.5 py-3">
-                <span className="break-words font-mono text-[13px] text-ink-2">{printed}</span>
-                <span className="flex items-center gap-2.5">
-                  <Icon name="down" size={16} className="shrink-0 text-ink-3" />
-                  {food ? (
-                    <>
+      <section className="rounded-3xl border border-line bg-[linear-gradient(var(--brand-soft),var(--card)_330px)] px-4 py-4 text-ink">
+        <ScanRecap taught={taught} />
+        <h2 className="mt-3 mb-4 text-lg font-extrabold text-brand-ink">
+          {t("flows.welcome.demo.checklist")}
+        </h2>
+        <ol className="m-0 list-none p-0">
+          {steps.map(({ title, body, fixes }, index) => (
+            <li
+              key={title}
+              className="relative flex items-start gap-3 pb-5 before:absolute before:inset-y-0 before:left-4 before:w-px before:bg-brand-ink/25 last:pb-0 last:before:hidden"
+            >
+              <span
+                aria-hidden="true"
+                className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-soft font-extrabold text-brand-ink"
+              >
+                {index + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="mt-1 mb-0 text-base font-extrabold">{title}</h3>
+                <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">{body}</p>
+                {fixes.map(({ key, printed, food, variant }) => (
+                  <div key={key} className="mt-2 flex items-center gap-2.5">
+                    {!food && key === "sponge" && (
+                      <span
+                        data-tile="grey"
+                        className="flex size-[38px] shrink-0 items-center justify-center rounded-[11px] bg-[var(--tb)]"
+                      >
+                        <SpongeIcon />
+                      </span>
+                    )}
+                    {food && (
                       <Tile
                         short={food.short}
                         icon={food.icon}
+                        variant={variant}
                         tile={food.tile}
                         size="md"
                         homemade={food.homemade}
                       />
-                      <span className="font-extrabold">{name(food.names)}</span>
-                    </>
-                  ) : (
-                    <span className="font-extrabold text-ink-2">{t("add.receipt.notFood")}</span>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <p className="m-0 text-[13px] font-semibold text-ink-3">{t("flows.welcome.demo.practice")}</p>
+                    )}
+                    <div className="min-w-0 break-words">
+                      <div className="font-mono text-xs text-ink-2">{printed}</div>
+                      <div className="font-extrabold">
+                        {food ? lotName(food, variant) : t("add.receipt.notFood")}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
     </Page>
   );
 }

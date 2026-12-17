@@ -1,4 +1,4 @@
-import type { ReceiptReview } from "../add/receipt";
+import { acceptsLine, type ReceiptReview } from "../add/receipt";
 import type { Language } from "../i18n";
 import type { FoodChoice, Receipt, ReceiptItem } from "../ui/model";
 
@@ -15,7 +15,33 @@ export const CATALOG = {
   feta: "7c0986e1-ebf3-57f8-a7ff-70b8160a2274",
 } as const;
 
+const NON_FOOD = { de: "SPÜLSCHWAMM", en: "KITCHEN SPONGE" } as const;
+
+export const NEW_FOOD = {
+  en: {
+    printed: "GREEN GRAPES 500G",
+    name: "Grapes",
+    variety: "Green",
+    category: "fruit",
+  },
+  de: { printed: "WEINTRAUBEN GRÜN 500G", name: "Weintrauben", variety: "Grün", category: "fruit" },
+} as const;
+
 type CatalogKey = keyof typeof CATALOG;
+type SampleKey = CatalogKey | "grapes" | "sponge";
+export type Sample = Omit<Receipt, "items"> & { items: (ReceiptItem & { key: SampleKey })[] };
+
+const lessonOrder = ["feta", "ham", "grapes", "sponge"] as const;
+
+export function nextLesson(sample: Sample, review: ReceiptReview) {
+  for (const key of lessonOrder) {
+    const index = sample.items.findIndex((item) => item.key === key);
+    const line = review.rows[index]?.line;
+    if (line?.kind === "needs_food" || (line?.kind === "food" && line.suggested)) {
+      return { key, index };
+    }
+  }
+}
 
 /** One printed line: the food it is, and what Speis makes of it before anyone helps. */
 type DemoLine = {
@@ -60,18 +86,18 @@ const LINES: readonly DemoLine[] = [
 
 /**
  * The sample receipt of the welcome demo, read from the household's own catalog foods: three
- * lines Speis knows, one it guesses wrong (ham read as salt) and one it does not know (feta).
+ * lines Speis knows, one it guesses wrong (ham read as salt) and three unmatched (feta, grapes and a sponge).
  * Null when a food it needs is missing, and the welcome steps then leave the demo out.
  */
-export function demoReceipt(foods: readonly FoodChoice[], language: Language): Receipt | null {
+export function demoReceipt(foods: readonly FoodChoice[], language: Language): Sample | null {
   const byId = new Map(foods.map((food) => [food.id, food]));
   const find = (key: CatalogKey) => byId.get(CATALOG[key]);
-  const items: ReceiptItem[] = [];
+  const items: Sample["items"] = [];
   for (const { printed, cents, is, read } of LINES) {
     const truth = find(is);
     if (!truth) return null;
     const name = printed[language];
-    const base = { text: name, name, units: 1, unitPriceCents: cents };
+    const base = { key: is, text: name, name, units: 1, unitPriceCents: cents };
     if (read === "unknown") {
       items.push({
         ...base,
@@ -89,26 +115,57 @@ export function demoReceipt(foods: readonly FoodChoice[], language: Language): R
       match: { kind, food, variant: null },
     });
   }
+  for (const [key, name, unitPriceCents] of [
+    ["grapes", NEW_FOOD[language].printed, 249],
+    ["sponge", NON_FOOD[language], 99],
+  ] as const) {
+    items.push({
+      key,
+      text: name,
+      name,
+      units: 1,
+      unitPriceCents,
+      offered: { kind: "unknown", foodId: null, variant: null, units: 1 },
+      match: { kind: "unknown" },
+    });
+  }
   return { items, missing: null, store: "demo", captureId: null };
 }
 
 /** A line the person changed in the demo: what it printed, and the food they chose or null for not food. */
-export type Taught = { printed: string; food: FoodChoice | null };
+export type Taught = {
+  key: SampleKey;
+  original: ReceiptItem["match"]["kind"];
+  printed: string;
+  food: FoodChoice | null;
+  variant?: string;
+};
 
 /** What the review changed against how Speis read the receipt, line by line. */
-export function taughtLines(read: Receipt, review: ReceiptReview): Taught[] {
+export function taughtLines(read: Sample, review: ReceiptReview): Taught[] {
   return review.rows.flatMap(({ name, line }, index): Taught[] => {
-    const before = read.items[index]?.match;
-    if (!before) return [];
+    const item = read.items[index];
+    if (!item || !acceptsLine(line)) return [];
+    const { key, match: before } = item;
     if (line.kind === "food") {
       const same =
         before.kind !== "unknown" &&
         before.kind !== "not_food" &&
         before.food.id === line.draft.food.id;
-      return same ? [] : [{ printed: name, food: line.draft.food }];
+      return same
+        ? []
+        : [
+            {
+              key,
+              original: before.kind,
+              printed: name,
+              food: line.draft.food,
+              variant: line.draft.variant === name ? undefined : line.draft.variant,
+            },
+          ];
     }
     if (line.kind === "not_food" && before.kind !== "not_food")
-      return [{ printed: name, food: null }];
+      return [{ key, original: before.kind, printed: name, food: null }];
     return [];
   });
 }

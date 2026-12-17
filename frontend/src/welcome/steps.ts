@@ -20,7 +20,7 @@ export function welcomePath(
   const index = Math.max(0, steps.indexOf(step));
   return {
     step,
-    next: steps[index + 1] ?? "notify",
+    next: steps[index + 1],
     prev: index > 0 ? steps[index - 1] : undefined,
     progress: { step: index + 1, of: steps.length },
   };
