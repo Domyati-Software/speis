@@ -45,6 +45,7 @@ _TITLE_ONLY_NAMES = {
     "liqueur": ["Schwedenbitter"],
     "mixed_drink": ["Margarita"],
     "multivitamin_juice": ["Multi-Frucht"],
+    "apple_spritzer": ["mit stillem Wasser", "Apfel still"],
 }
 
 
@@ -1568,9 +1569,14 @@ def _token_match(
 
 
 # A broad word whose food the catalog splits into kinds names a shelf when no kind fits:
-# "ZQX DIREKTSAFT KAROTTE", "ZQX TROCKENFRUECHTE FEIGEN", "ZQX FRUCHTESSIG".
+# "ZQX DIREKTSAFT KAROTTE", "ZQX TROCKENFRUECHTE FEIGEN", "ZQX FRUCHTESSIG". A wooden case
+# ("HK", "6erHK") holds several wines: "ZQX KLASSIKER 6ERHK".
+_WINE_CASES = frozenset(
+    {"hk", "holzkiste"} | {f"{count}er{case}" for count in range(2, 13) for case in ("h", "hk")}
+)
 _BROAD_SHELVES: tuple[tuple[frozenset[str], tuple[str, ...], Category], ...] = (
     (_JUICE_WORDS, _JUICE_ENDINGS, "drinks"),
+    (_WINE_CASES, (), "alcohol"),
     (
         frozenset(words("trockenfruechte trockenobst fruchtchips nuesse nusskerne")),
         (),

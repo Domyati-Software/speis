@@ -802,6 +802,27 @@ def test_dm_juices_are_fruit_or_vegetable_juices(name: str, expected: str) -> No
 
 
 @pytest.mark.parametrize(
+    ("name", "suggested_name"),
+    [
+        ("ZQX Klassiker 6erHK", "ZQX Klassiker 6erHK"),
+        ("ZQX Feiertage 3er HK 075", "ZQX Feiertage HK 075"),
+    ],
+)
+def test_a_wine_case_suggests_the_alcohol_shelf(name: str, suggested_name: str) -> None:
+    match = receipt_match(name, "spar")
+    assert match is not None and match.preferred is None
+    assert (match.suggested_category, match.suggested_name) == ("alcohol", suggested_name)
+
+
+def test_a_wine_case_that_names_its_wine_is_that_wine() -> None:
+    assert receipt_match("ZQX Rotwein Magnum Holzkiste", "spar") == ProductMatch(
+        built_in_food_id("red_wine")
+    )
+    trio = receipt_match("ZQX Hummus Trio", "spar")
+    assert trio is not None and trio.suggested_category != "alcohol"
+
+
+@pytest.mark.parametrize(
     ("name", "shelf", "suggested_name"),
     [
         # The catalog splits dried fruit and vinegar into kinds; without a kind that fits, the
@@ -1009,6 +1030,11 @@ def test_austrian_drink_words(name: str, expected: str) -> None:
         # A fruit's spritzer is a fruit spritzer, a bare one a wine spritzer.
         ("ZQX Marillenspritzer", "apple_spritzer"),
         ("ZQX Spritzer", "other_wine"),
+        # Fruit with still water and a still apple are spritzers, another still fruit is not.
+        ("ZQX Orange mit stillem Wasser", "apple_spritzer"),
+        ("ZQX Apfel still", "apple_spritzer"),
+        ("ZQX Himbeere still", None),
+        ("ZQX Apfel", "apples"),
         # A premix names its spirit and mixer; a spirit names the wine or grain it is made of.
         ("ZQX Gin Tonic Premix", "mixed_drink"),
         ("ZQX Whiskey Cola Longdrink", "mixed_drink"),
