@@ -964,7 +964,6 @@
         "addHint": "Dafür etwas nach unten scrollen",
         "open": "Tippe auf „Hinzufügen“ und öffne Speis",
         "openHint": "Über das neue Symbol, nicht über Safari",
-        "tip": "In Chrome oder einer anderen App geöffnet? Öffne Speis zuerst in Safari.",
         "done": "Hab ich hinzugefügt",
         "later": "Später, im Browser weiter",
         "installTitle": "Speis installieren",
@@ -979,7 +978,28 @@
         "choose": "Wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“",
         "chooseHint": "Der Name hängt vom Browser ab",
         "openApp": "Öffne Speis über das neue Symbol",
-        "openAppHint": "Nicht über den Browser-Tab"
+        "openAppHint": "Nicht über den Browser-Tab",
+        "openIn": {
+          "copyLink": "Link kopieren",
+          "safari": {
+            "title": "Öffne Speis in Safari",
+            "body": "Nur von dort kommt Speis auf den Home-Bildschirm und die Erinnerung an.",
+            "menu": "Tippe auf ⋯ in der App",
+            "menuHint": "Meist oben oder unten rechts",
+            "choose": "Wähle „Im Browser öffnen“",
+            "chooseHint": "Oder kopiere den Link und füge ihn in Safari ein",
+            "copied": "Link kopiert. Füge ihn in Safari ein."
+          },
+          "chrome": {
+            "title": "Öffne Speis in Chrome",
+            "body": "Nur von dort kommt Speis auf den Startbildschirm und die Erinnerung an.",
+            "menu": "Tippe auf ⋮ in der App",
+            "menuHint": "Meist oben rechts",
+            "choose": "Wähle „Im Browser öffnen“",
+            "chooseHint": "Oder kopiere den Link und füge ihn in Chrome ein",
+            "copied": "Link kopiert. Füge ihn in Chrome ein."
+          }
+        }
       },
       "notify": {
         "title": "Erinnerungen zu deinen Zeiten",

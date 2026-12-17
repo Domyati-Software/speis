@@ -964,7 +964,6 @@
         "addHint": "Scroll down the list a little",
         "open": "Tap “Add”, then open Speis",
         "openHint": "From the new icon, not from Safari",
-        "tip": "Opened this in Chrome or another app? Open it in Safari first.",
         "done": "I have added it",
         "later": "Later, continue in the browser",
         "installTitle": "Install Speis",
@@ -979,7 +978,28 @@
         "choose": "Choose “Install app” or “Add to Home screen”",
         "chooseHint": "The name depends on the browser",
         "openApp": "Open Speis from the new icon",
-        "openAppHint": "Not from the browser tab"
+        "openAppHint": "Not from the browser tab",
+        "openIn": {
+          "copyLink": "Copy link",
+          "safari": {
+            "title": "Open Speis in Safari",
+            "body": "Only from there can Speis go on your Home Screen and the reminder reach you.",
+            "menu": "Tap ⋯ in the app",
+            "menuHint": "Usually top or bottom right",
+            "choose": "Choose “Open in browser”",
+            "chooseHint": "Or copy the link and paste it into Safari",
+            "copied": "Link copied. Paste it into Safari."
+          },
+          "chrome": {
+            "title": "Open Speis in Chrome",
+            "body": "Only from there can Speis go on your home screen and the reminder reach you.",
+            "menu": "Tap ⋮ in the app",
+            "menuHint": "Usually top right",
+            "choose": "Choose “Open in browser”",
+            "chooseHint": "Or copy the link and paste it into Chrome",
+            "copied": "Link copied. Paste it into Chrome."
+          }
+        }
       },
       "notify": {
         "title": "Reminders on your schedule",

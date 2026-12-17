@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
+import { localDate } from "../data/map";
 import type { SpeisData } from "../data/speis";
 import { Icon } from "../ui/Icon";
-import { localDate } from "../data/map";
 import { formatDayMonth } from "../ui/model";
 import { useLanguage } from "../ui/parts";
 import { SMALL_BUTTON, useCopy } from "./parts";
