@@ -52,6 +52,7 @@ from speis.stock.commands import (
     CreateCategory,
     CreateFood,
     DeleteFood,
+    ForgetShelfLife,
     LotEdit,
     Rejected,
     RenameFood,
@@ -185,6 +186,8 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             food.pack_size = command.pack_size
             await _upsert_habit(db, ctx, food.id, pack_size=command.pack_size)
             return Record(food_id=food.id)
+        case ForgetShelfLife():
+            return await _forget_shelf_life(db, ctx, command)
         case SetMinQuantity():
             food = await require_food(db, ctx, command.food_id)
             habit = await locked_habit(db, ctx, food.id)
@@ -489,6 +492,26 @@ def _learned(habit: FoodHabit | None, location_id: UUID, days: int | None) -> di
     return recent
 
 
+async def _set_shelf_lives(
+    db: AsyncSession, ctx: Context, food_id: UUID, location_id: UUID, days: list[int]
+) -> list[int]:
+    """Replaces the learned shelf lives for a food in one place, and returns the ones before."""
+    habit = await locked_habit(db, ctx, food_id)
+    recent = dict(habit.recent_shelf_lives) if habit else {}
+    before = recent.pop(str(location_id), [])
+    if days:
+        recent[str(location_id)] = days
+    if before != days:
+        await _upsert_habit(db, ctx, food_id, recent_shelf_lives=recent)
+    return before
+
+
+async def _forget_shelf_life(db: AsyncSession, ctx: Context, command: ForgetShelfLife) -> Record:
+    food = await require_food(db, ctx, command.food_id)
+    before = await _set_shelf_lives(db, ctx, food.id, command.location_id, [])
+    return Record(food_id=food.id, shelf_lives=[(command.location_id, before)] if before else [])
+
+
 async def _remember_add(
     db: AsyncSession, ctx: Context, command: Add, habit: FoodHabit | None
 ) -> None:
@@ -686,6 +709,10 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
         await set_lot_price(db, ctx.household_id, key, price)
     shopping = await replace_entries(db, ctx, stored.shopping) if stored.shopping else []
     links = [await replace_link(db, ctx, key, state) for key, state in stored.links]
+    for location_id, days in stored.shelf_lives:
+        if event.food_id is None:
+            raise Rejected("cannot_undo")
+        await _set_shelf_lives(db, ctx, event.food_id, location_id, days)
     if stored.children:
         await db.execute(
             update(EventRow)

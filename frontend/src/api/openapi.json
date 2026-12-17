@@ -1696,6 +1696,9 @@
                                             "$ref": "#/components/schemas/ForgetLink"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/ForgetShelfLife"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/ShoppingAdd"
                                         },
                                         {
@@ -4328,6 +4331,7 @@
                             "link_barcode",
                             "link_receipt_text",
                             "forget_link",
+                            "forget_shelf_life",
                             "shopping_add",
                             "shopping_check",
                             "shopping_claim",
@@ -4445,6 +4449,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/ForgetLink"
+                            },
+                            {
+                                "$ref": "#/components/schemas/ForgetShelfLife"
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingAdd"
@@ -4736,6 +4743,39 @@
                     "type"
                 ],
                 "title": "ForgetLink"
+            },
+            "ForgetShelfLife": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "location_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "forget_shelf_life"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "location_id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "ForgetShelfLife"
             },
             "ForwardingRequest": {
                 "properties": {

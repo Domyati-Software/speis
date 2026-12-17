@@ -425,6 +425,28 @@ async def test_a_date_typed_after_midnight_counts_from_the_local_day_of_the_add(
     assert cream["predictions"][anna.fridge] == {"days": 7, "learned_from": 1}
 
 
+async def test_forgetting_a_shelf_life_brings_back_the_built_in_estimate_until_undone(
+    anna: Home,
+) -> None:
+    async def cream_in_fridge() -> dict[str, int]:
+        body = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()
+        return next(f for f in body["foods"] if f["id"] == CREAM)["predictions"][anna.fridge]
+
+    await anna.send(
+        anna.add(food_id=CREAM, expires_on="2026-12-08", date_kind="use_by"),
+        anna.add(food_id=CREAM, expires_on="2026-12-10", date_kind="use_by"),
+    )
+    forget = command("forget_shelf_life", food_id=CREAM, location_id=anna.fridge)
+    await anna.send(forget)
+    forgotten = await cream_in_fridge()
+    await anna.send(command("forget_shelf_life", food_id=CREAM, location_id=anna.fridge))
+    again = await cream_in_fridge()
+    await anna.send(command("undo", event_id=forget["id"]))
+
+    assert forgotten == again == {"days": 7, "learned_from": 0}
+    assert await cream_in_fridge() == {"days": 4, "learned_from": 2}
+
+
 async def test_an_estimated_correction_teaches_nothing(anna: Home) -> None:
     await anna.send(anna.add(food_id=CREAM, expires_on="2026-12-11", estimated=True))
     await anna.send(

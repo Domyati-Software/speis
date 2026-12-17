@@ -68,6 +68,8 @@ class StoredState(Struct, kw_only=True):
 
     children: list[UUID] = msgspec.field(default_factory=list)
     previous_min_quantity: int | None = None
+    shelf_lives: list[tuple[UUID, list[int]]] = msgspec.field(default_factory=list)
+    """The learned shelf lives a forget cleared, by location id."""
     prices: list[tuple[LotKey, Price | None]] = msgspec.field(default_factory=list)
     lots: list[tuple[LotKey, Lot | None]] = msgspec.field(default_factory=list)
     shopping: list[tuple[ShoppingKey, ShoppingEntry | None]] = msgspec.field(default_factory=list)

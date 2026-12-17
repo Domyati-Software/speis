@@ -254,6 +254,16 @@ class ForgetLink(Struct, tag="forget_link", kw_only=True):
     key: ReceiptText
 
 
+class ForgetShelfLife(Struct, tag="forget_shelf_life", kw_only=True):
+    """Forgets the shelf lives learned from typed dates for this food in this place, so its
+    estimate there goes back to the built-in one."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    location_id: UUID
+
+
 class Undo(Struct, tag="undo", kw_only=True):
     """Restores the lots and shopping entries an earlier event changed to their state before it."""
 
@@ -286,6 +296,7 @@ Command = (
     | LinkBarcode
     | LinkReceiptText
     | ForgetLink
+    | ForgetShelfLife
     | ShoppingAdd
     | ShoppingCheck
     | ShoppingClaim
@@ -329,6 +340,7 @@ CommandKind = Literal[
     "link_barcode",
     "link_receipt_text",
     "forget_link",
+    "forget_shelf_life",
     "shopping_add",
     "shopping_check",
     "shopping_claim",
@@ -375,6 +387,7 @@ UNDOABLE: frozenset[str] = frozenset(
         "set_variant",
         "set_food",
         "forget_link",
+        "forget_shelf_life",
         "set_min_quantity",
         "check_stock",
         "avoid_duplicate",

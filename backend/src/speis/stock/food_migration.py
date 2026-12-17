@@ -211,7 +211,10 @@ async def _protect_snapshots(
     for event in events:
         snapshot = msgspec.convert(event.payload, StoredState)
         if (
-            (event.food_id == source and snapshot.previous_min_quantity is not None)
+            (
+                event.food_id == source
+                and (snapshot.previous_min_quantity is not None or snapshot.shelf_lives)
+            )
             or any(key.food_id == source or key in lots for key, _ in snapshot.lots)
             or any(key.food_id == source or key in lots for key, _ in snapshot.prices)
             or any(key.food_id == source or key in shopping for key, _ in snapshot.shopping)
