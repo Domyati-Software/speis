@@ -526,12 +526,14 @@ _FLAVOURED = {
 }
 # A shot is a small juice: "ZQX INGWER-APFEL SHOT".
 _JUICE_WORDS = frozenset(words("saft fruchtsaft direktsaft nektar fruchtnektar"))
-_JUICE_ENDINGS = ("saft", "nektar", "shot")
+_JUICE_ENDINGS = ("saft", "nektar", "shot", "juice")
 _PRODUCE = frozenset({"fruit", "vegetables"})
 # What a juice is pressed from or spiced with: "ZQX SHOT ANANAS & KURKUMA".
 _JUICED = _PRODUCE | {"nuts_dried_fruit", "antipasti", "spices"}
 _WATER = built_in_food_id("water")
 _SPRITZER = built_in_food_id("apple_spritzer")
+_LEMON_JUICE = built_in_food_id("lemon_juice")
+_CITRUS = _ids("lemons limes")
 
 
 @cache
@@ -541,6 +543,10 @@ def _drinks_made_from() -> tuple[tuple[UUID, frozenset[UUID]], ...]:
     # What a cocktail or premix is made of besides its spirit: "ZQX WHISKEY COLA LONGDRINK".
     mixers = drinks - _ids("alcohol_free_wine alcohol_free_spirit")
     produce = frozenset(food for food, kind in _food_categories().items() if kind in _PRODUCE)
+    # "ZQX SCHOKO MARONI LIKOER", "ZQX MOHN-EIERLIKOER".
+    nuts = frozenset(
+        food for food, kind in _food_categories().items() if kind == "nuts_dried_fruit"
+    )
     return (
         # "ZQX SIRUP APERITIVO", "ZQX MOJITO SIRUP".
         (built_in_food_id("syrup"), drinks | _ids("sugar liqueur mixed_drink")),
@@ -550,7 +556,7 @@ def _drinks_made_from() -> tuple[tuple[UUID, frozenset[UUID]], ...]:
         (built_in_food_id("mixed_drink"), _SPIRITS | _ALL_WINES | mixers | _ids("liqueur")),
         (
             built_in_food_id("liqueur"),
-            _SPIRITS | _ids("biscuits coffee cocoa cream eggs hazelnuts walnuts"),
+            _SPIRITS | nuts | _ids("biscuits coffee cocoa cream eggs"),
         ),
         (built_in_food_id("cider"), _ids("rose_wine")),
         (built_in_food_id("kombucha"), _ids("turmeric")),
@@ -650,6 +656,9 @@ def _juice_of(core: tuple[str, ...], hits: set[UUID]) -> UUID | None:
     # are fruit juices.
     named = (juices - {_FRUIT_JUICE}) | _kinds_named(core, kinds)
     named |= {kinds[food] for food in produce if food in kinds}
+    # Lemon juice is a lemon's or lime's alone: "ZQX SHOT INGWER LIMETTE" is a fruit juice.
+    if named == {_LEMON_JUICE} and produce - _CITRUS:
+        return _FRUIT_JUICE
     if len(named) == 1 and all(food in kinds or food in _FLAVORS for food in produce):
         return named.pop()
     return _FRUIT_JUICE
@@ -1440,24 +1449,6 @@ def _match_single_category(
     )
 
 
-def _longest_line(
-    brand: BrandRule, rest_tokens: tuple[str, ...], matches: set[UUID]
-) -> UUID | None:
-    """The one line whose matched label holds the most words."""
-    lengths = {
-        food: max(
-            len(label) for label in brand.products[food] if _contains_subseq(rest_tokens, label)
-        )
-        for food in matches
-        if food in brand.products
-    }
-    if len(lengths) != len(matches):
-        return None
-    longest = max(lengths.values())
-    winners = [food for food, length in lengths.items() if length == longest]
-    return winners[0] if len(winners) == 1 else None
-
-
 def _match_curated_brand(
     brand: BrandRule, rest_tokens: tuple[str, ...], rest_name: str | None
 ) -> tuple[ProductMatch, str] | None:
@@ -1521,9 +1512,6 @@ def _match_curated_brand(
             specific.discard(general)
     if len(matches) > 1 and len(specific) == 1:
         return ProductMatch(specific.pop()), "curated"
-    # The line whose label says more wins: "ZQX EISTEE FRUECHTETEE KALT" is the fruit tea.
-    if len(matches) > 1 and (longest := _longest_line(brand, rest_tokens, matches)) is not None:
-        return ProductMatch(longest), "curated"
     if len(matches) > 1:
         drink = _drink_named(matches)
         return ProductMatch(drink, frozenset() if drink else _FLAVORS), "curated"

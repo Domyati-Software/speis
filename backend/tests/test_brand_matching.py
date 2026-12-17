@@ -790,12 +790,22 @@ def test_dm_titles_without_their_food_suggest_none(name: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # A juice whose fruit or vegetable has no juice of its own is a fruit or vegetable juice.
+        ("dmBio Direktsaft, Karotte", "vegetable_juice"),
+        ("dmBio Muttersaft, Granatapfel naturtrüb", "fruit_juice"),
+    ],
+)
+def test_dm_juices_are_fruit_or_vegetable_juices(name: str, expected: str) -> None:
+    assert receipt_match(name, "dm") == ProductMatch(built_in_food_id(expected))
+
+
+@pytest.mark.parametrize(
     ("name", "shelf", "suggested_name"),
     [
-        # The catalog splits juice, dried fruit and vinegar into kinds; without a kind that
-        # fits, the broad word names the shelf.
-        ("dmBio Direktsaft, Karotte", "drinks", "Direktsaft, Karotte"),
-        ("dmBio Muttersaft, Granatapfel naturtrüb", "drinks", "Muttersaft, Granatapfel naturtrüb"),
+        # The catalog splits dried fruit and vinegar into kinds; without a kind that fits, the
+        # broad word names the shelf.
         ("dmBio Trockenfrüchte, Feigen", "nuts_dried_fruit", "Trockenfrüchte, Feigen"),
         (
             "dmBio Geschenkset, Fruchtessig Set 3tlg",
@@ -1096,11 +1106,10 @@ def test_a_drink_names_what_goes_into_it(name: str, expected: str | None) -> Non
         ("Martini Vermouth Bianco", "vermouth"),
         ("Martini Asti ZQX", "sparkling_wine"),
         ("Martini Floreale", "alcohol_free_spirit"),
-        # A juice or fruit drink line names its kind, a longer line label wins, and a soft drink
-        # maker's punch holds no alcohol.
+        # A juice or fruit drink line names its kind, and a soft drink maker's punch holds no
+        # alcohol.
         ("Rauch Bravo Durstlöscher", "fruit_drink"),
         ("Rauch Happy Day ZQX Winterpunsch", "fruit_juice"),
-        ("Teekanne Eistee Früchtetee kalt", "fruit_tea"),
         ("Teekanne Eistee ZQX", "iced_tea"),
         ("Innocent ZQX Mango", "fruit_juice"),
         ("Innocent ZQX Smoothie", "smoothie"),
