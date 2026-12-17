@@ -4,6 +4,7 @@ import { useData, useMe, useSetNotifyTrips, useUpdateMe } from "../data/queries"
 import { type PushState, usePush } from "../pwa/push";
 import { Icon } from "../ui/Icon";
 import { SectionTitle, SwitchRow } from "../ui/parts";
+import { ReminderTimes } from "../ui/ReminderTimes";
 import { useServerChange } from "./parts";
 
 const ROW = "m-0 border-divider border-t px-3.5 py-2.5 text-[13px] font-semibold text-ink-2";
@@ -13,13 +14,11 @@ const ACTION =
 /** What this phone's push state looks like under the time picker. */
 function PushRow({
   state,
-  time,
   busy,
   onAllow,
   onSignUp,
 }: {
   state: PushState;
-  time: string;
   busy: boolean;
   onAllow: () => void;
   onSignUp: () => void;
@@ -30,7 +29,7 @@ function PushRow({
       return (
         <p className={`${ROW} flex items-center gap-2 text-brand-ink`}>
           <Icon name="check" size={16} />
-          {t("flows.reminder.on", { time })}
+          {t("flows.reminder.on")}
         </p>
       );
     case "not-signed-up":
@@ -84,7 +83,7 @@ export function Reminder({ householdId }: { householdId: string }) {
     <section className="flex flex-col gap-1.5">
       <SectionTitle>{t("flows.reminder.title")}</SectionTitle>
       <div className="overflow-hidden rounded-2xl bg-card">
-        <label className="flex min-h-14 items-center gap-3 px-3.5">
+        <div className="flex min-h-14 items-center gap-3 px-3.5">
           <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
             <Icon name="bell" />
           </span>
@@ -94,21 +93,19 @@ export function Reminder({ householdId }: { householdId: string }) {
               {t("flows.reminder.hint")}
             </span>
           </span>
-          <input
-            type="time"
-            value={me.digestTime}
-            onChange={(event) => {
-              if (event.target.value) {
-                void change(() => updateMe({ digest_time: event.target.value }));
-              }
-            }}
-            className="h-11 rounded-xl border-[1.5px] border-line bg-card px-2 text-base font-bold text-ink outline-none focus:border-brand"
-          />
-        </label>
+        </div>
+        <ReminderTimes
+          times={me.digestTimes}
+          disabled={busy}
+          onChange={(times) =>
+            act(async () => {
+              await change(() => updateMe({ digest_times: times }));
+            })
+          }
+        />
         {push.state && (
           <PushRow
             state={push.state}
-            time={me.digestTime}
             busy={busy}
             onAllow={() => act(push.allow)}
             onSignUp={() => act(push.signUp)}

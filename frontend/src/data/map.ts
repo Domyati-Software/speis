@@ -70,7 +70,7 @@ export function toMe(me: ApiMe): Me {
       notifyTrips: h.notify_trips,
     })),
     onboarded: me.onboarded,
-    digestTime: me.digest_time,
+    digestTimes: me.digest_times,
   };
 }
 

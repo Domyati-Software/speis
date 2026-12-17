@@ -17,6 +17,7 @@ from sqlalchemy import (
     MetaData,
     PrimaryKeyConstraint,
     Text,
+    Time,
     UniqueConstraint,
     func,
     or_,
@@ -46,6 +47,7 @@ class Base(DeclarativeBase):
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
+        CheckConstraint("cardinality(digest_times) > 0", name="digest_times"),
         CheckConstraint("locale in ('de', 'en')", name="locale"),
         ForeignKeyConstraint(
             ["id", "main_household_id"],
@@ -66,7 +68,7 @@ class User(Base):
     main_household_id: Mapped[UUID]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     onboarded_at: Mapped[datetime | None]
-    digest_time: Mapped[time] = mapped_column(server_default="08:00")
+    digest_times: Mapped[list[time]] = mapped_column(ARRAY(Time()), server_default="{08:00}")
 
 
 class UserSession(Base):
@@ -122,8 +124,8 @@ class Membership(Base):
     notify_expiry: Mapped[bool]
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    # The household-local day of the last daily reminder, and of the last one about unsure lots.
-    digest_sent_on: Mapped[date | None]
+    # Scheduled wall time in the household timezone, even when sent a little later.
+    last_digest_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     unsure_nudged_on: Mapped[date | None]
 
 

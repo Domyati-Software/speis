@@ -78,7 +78,7 @@ Someone signing in for the first time goes through three short steps before anyt
 
 1. **Start a household or join one.** The household that came with the account gets a name, "Zuhause" by default. Or an invite code joins someone else's household; that household becomes the main one and the empty one from sign-up goes away. A wrong code says so and keeps what was typed.
 2. **Put Speis on the Home Screen.** Skipped when Speis already runs from the Home Screen. An iPhone gets three numbered steps for Safari's Share menu. Where Chrome offers to install Speis, on Android or a desktop, the step shows **Install**, which opens Chrome's own prompt and goes on once Speis is installed. An Android browser that offers nothing, such as Firefox, or a prompt someone already dismissed, gets three steps through the ⋮ menu. A desktop browser without a prompt skips the step. **Later, continue in the browser** always goes on. While Chrome still offers it, the Household screen shows **Install Speis** for someone who skipped this step.
-3. **One nudge a day.** An example notification, a choice of when it arrives (07:00, 08:00, 12:00, 17:00, or another time), **Allow notifications**, which asks the phone for permission, and **Not now**. The time is kept per person and can be changed under Household.
+3. **Choose reminder times.** Each person can pick one or more times, starting with 08:00. **Allow notifications** asks the phone for permission. **Not now** skips this step. You can add, change, or remove times under **Household**. Each household uses its own time zone.
 
 Someone who follows an invite link joins first and starts at step 2. An iPhone asks steps 2 and 3 again once per device, because Safari and the Home Screen app keep separate storage and reminders only work from the Home Screen. People who used Speis before these steps existed skip them.
 
@@ -385,7 +385,7 @@ one container on Coolify
   Litestar
     /api/*      JSON API, OpenAPI schema
     /*          the built React files
-  scheduled job: daily expiry check, sends web push
+  reminder loop: checks for due reminders every 15 minutes
         │
         ├──▶ Postgres (Coolify database with scheduled backups)
         ├──▶ Google OpenID Connect (sign-in)
@@ -403,7 +403,7 @@ The TypeScript API client is generated from the Litestar OpenAPI schema. The fro
 - msgspec structs for request and response bodies. Validation happens at the API boundary. Internal code trusts the types.
 - `authlib` for the Google OpenID Connect flow.
 - `pywebpush` with VAPID keys for push notifications.
-- A Coolify scheduled task runs `litestar run-expiry-check` once per day. The app needs no in-process scheduler.
+- Each app process checks for reminders. A row lock keeps two processes from sending the same reminder.
 
 ### Frontend
 
@@ -498,7 +498,7 @@ REWE sends the eBon as an email; Kaufland keeps it in its app. Today it takes fi
 - Fridge check: one card per lot, oldest confirmation first, with **Still here**, **Less**, and **Gone**. The check keeps the stock true without anybody editing it item by item. **Gone** logs the lot as gone, which counts as unknown, not as waste. **Less** and **Gone** show an undo message; undo puts the card back. At the end, "Fridge is up to date" says how long it took and counts what was confirmed, gone and added; for each lot that was gone, **Eaten** or **Thrown away** can be picked, and skipping that leaves it unknown.
 - Unsure items: a lot nobody confirmed for three weeks shows dashed in Inventory, "last confirmed 3 weeks ago", with **Still there?**. A card on top, "3 items we are not sure about", starts a check of just those lots, wherever they are.
 - Alexa skill with the intents in [Alexa](#alexa) and the code linking flow.
-- Daily push notification: "3 items expire in the next 2 days". Sent only for households where `notify_expiry` is on.
+- At each reminder time, Speis checks which items still need using up. Only members with `notify_expiry` on for that household get the reminder. If nothing is expiring, Speis can suggest a fridge check at most once a week.
 - Live updates when another household member changes the stock.
 - A digital PDF receipt opens as a review list on the add screen. A photo of a paper Aldi, REWE or Austrian BILLA receipt, or the screenshots of an EDEKA app receipt, opens the same list. See [Adding things: the unpack flow](#adding-things-the-unpack-flow).
 

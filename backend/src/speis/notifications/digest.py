@@ -12,8 +12,6 @@ from speis.domain import DateKind
 UNSURE_AFTER = timedelta(days=21)
 MIN_UNSURE = 3
 UNSURE_EVERY = timedelta(days=7)
-# A reminder goes out from the person's time until this much later, and a day whose window
-# passed without one stays quiet.
 WINDOW = timedelta(hours=3)
 
 
@@ -62,11 +60,15 @@ def digest(lots: Sequence[DigestLot], today: date, unsure_nudged_on: date | None
     return None
 
 
-def due_slot(now_local: datetime, digest_time: time) -> date | None:
-    """The local day whose reminder is due now: today's or, just after midnight, yesterday's,
-    while `now_local` is less than WINDOW past that day's `digest_time`."""
-    for day in (now_local.date(), now_local.date() - timedelta(days=1)):
-        start = datetime.combine(day, digest_time, tzinfo=now_local.tzinfo)
-        if start <= now_local < start + WINDOW:
-            return day
-    return None
+def due_slots(
+    now_local: datetime, times: Sequence[time], sent_at: datetime | None
+) -> list[datetime]:
+    """Scheduled wall times, oldest first. A repeated hour still has just one of each."""
+    now = now_local.replace(tzinfo=None)
+    return [
+        slot
+        for day in (now.date() - timedelta(days=1), now.date())
+        for clock in times
+        if now - WINDOW < (slot := datetime.combine(day, clock)) <= now
+        and (sent_at is None or sent_at < slot)
+    ]

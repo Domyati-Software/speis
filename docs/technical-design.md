@@ -251,7 +251,7 @@ users (
   main_household_id uuid not null,
   created_at timestamptz not null,
   onboarded_at timestamptz,             -- null until the welcome steps are done
-  digest_time time not null default '08:00',  -- when the daily reminder arrives, household time
+  digest_times time[] not null default '{08:00}',  -- each household uses its own time zone
   foreign key (id, main_household_id) references memberships (user_id, household_id)
     deferrable initially deferred        -- user and first membership are created in one transaction
 )
@@ -270,6 +270,8 @@ memberships (
   role text not null check (role in ('owner', 'member')),
   notify_expiry boolean not null,
   notify_trips boolean not null default true,   -- hears when another member goes shopping
+  last_digest_slot timestamp,             -- latest scheduled reminder claimed in household time
+  unsure_nudged_on date,                -- last fridge check reminder in household time
   joined_at timestamptz not null default now(),
   primary key (user_id, household_id)
 )
@@ -568,7 +570,7 @@ The format:
 
 ```
 GET  /api/me                                         user, households with role and member count, main household
-PUT  /api/me                                         locale, main household, reminder time ("HH:MM"), onboarded
+PUT  /api/me                                         locale, main household, digest_times (one or more "HH:MM" values), onboarded
 GET  /api/households/{id}                            household, your role, locations, members
 PATCH /api/households/{id}                           rename, owner only
 GET  /api/households/{id}/stock                      all lots, shopping entries and running trips, with an ETag
@@ -1063,9 +1065,9 @@ type ReceiptReview = {
 /h/$householdId/add              camera and food grid
 /h/$householdId/food/$foodId     lots of one food, history
 /h/$householdId/shopping         shopping list
-/h/$householdId/settings         household: members and invites, places, your households, reminder time, leave
+/h/$householdId/settings         household: members and invites, places, your households, reminder times, leave
 /h/$householdId/waste            waste log: this or last month, what gets thrown away most
-/welcome?step=                   first sign-in: household, Home Screen, reminder time
+/welcome?step=                   first sign-in: household, Home Screen, reminder times
 /settings                        language, main household, sign out
 /                                redirects to the last household used on this device, or the main household
 ```
@@ -1215,7 +1217,7 @@ The app runs at `https://speis.jsorial.com`. Before the first deploy, you add a 
    1. Create the buckets `speis-belege` for captures and `speis-belege-training` for the extended test set.
    2. Delete captures 90 days after upload: `npx wrangler r2 bucket lifecycle add speis-belege expire-raw-captures receipts/ --expire-days 90`. The training bucket gets no lifecycle rule.
    3. Create two R2 API tokens. The server's token has **Object Read & Write** on `speis-belege` only and goes into the `R2_*` settings in Coolify. The learning workflow's token has **Object Read & Write** on both buckets and goes into the `.env` of the one developer machine that works the capture queue, as `R2_LEARN_ACCESS_KEY_ID` and `R2_LEARN_SECRET_ACCESS_KEY`. Enter the keys in Coolify or `.env`, not in a chat or the repository.
-7. Phase 2: add a scheduled task `litestar speis expiry-check` that runs every hour. The task sends each member their reminder when the household's local time reaches their `digest_time`, 08:00 unless they picked another. One task then serves every time zone.
+7. Set both VAPID keys to enable reminders. Each app process checks every 15 minutes for scheduled times in the past three hours. No separate scheduled task is required.
 
 ### Continuous integration
 
