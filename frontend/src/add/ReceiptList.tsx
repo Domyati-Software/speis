@@ -4,7 +4,8 @@ import { normalizeVariant, variantFrom } from "../data/apply";
 import { createFoodCommand, creationCategories, type FoodCreation } from "../data/commands";
 import { type CategoryInfo, pendingCategory, toPendingFood } from "../data/map";
 import { useCategories, useFoods } from "../data/queries";
-import { Icon } from "../ui/Icon";
+import { FixSearchSheet, NotFoodButton } from "../ui/FixSheet";
+import { Icon, type IconName } from "../ui/Icon";
 import {
   type Category,
   type FoodChoice,
@@ -26,7 +27,8 @@ import {
 } from "../ui/parts";
 import { SetDateSheet } from "../ui/SetDateSheet";
 import { DraftForm, useExpiryLine, VariantMissing } from "./DraftForm";
-import { FoodSearch, Sheet } from "./FoodSearch";
+import { Sheet } from "./FoodSearch";
+import { openingQuery } from "./lineSearch";
 import { NewProduct, type NewProductAdd } from "./NewProduct";
 import { hintedFood, type ReceiptEvent, type ReceiptRow } from "./receipt";
 import { variantMissing } from "./unpack";
@@ -34,6 +36,12 @@ import { variantMissing } from "./unpack";
 type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
 type Placed = { index: number; row: ReceiptRow };
 type FoodPlaced = Placed & { line: FoodLine };
+
+/**
+ * How the review ends: its button, and the button that goes ahead while a line still needs a food.
+ * Without one, the review adds the checked lines to the stock.
+ */
+export type ReceiptFinish = { label: string; anyway: string; icon: IconName };
 
 /** The rows by section, each with its place in the receipt. */
 function sections(rows: readonly ReceiptRow[]) {
@@ -62,6 +70,9 @@ export function ReceiptList({
   onChange,
   onAdd,
   onClose,
+  notice,
+  showOpenCount = true,
+  finish,
 }: {
   rows: readonly ReceiptRow[];
   pendingCreates?: readonly FoodCreation[];
@@ -71,10 +82,16 @@ export function ReceiptList({
   onChange: (event: ReceiptEvent) => void;
   onAdd: () => void;
   onClose: () => void;
+  /** A note above the lines, such as what to do with a sample receipt. */
+  notice?: string;
+  /** Says how many lines still need a food. Off where a notice already tells what to do with them. */
+  showOpenCount?: boolean;
+  finish?: ReceiptFinish;
 }) {
   const { t } = useTranslation();
   const name = useName();
   const lotName = useLotName();
+  const language = useLanguage();
   useOverlay(onClose);
   const catalogCategories = useCategories(householdId);
   const categories = [
@@ -100,6 +117,11 @@ export function ReceiptList({
   const count = foods.reduce((sum, { row, line }) => sum + (line.checked ? row.units : 0), 0);
   const edited = foods.find(({ index }) => index === editing);
   const picked = picking === null ? undefined : rows[picking];
+  const ending: ReceiptFinish = finish ?? {
+    label: t("add.receipt.add", { count }),
+    anyway: t("add.receipt.addAnyway", { count }),
+    icon: "plus",
+  };
 
   const pick = (food: FoodChoice) => {
     if (picking !== null) onChange({ type: "pick", index: picking, food });
@@ -166,6 +188,11 @@ export function ReceiptList({
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
+        {notice && (
+          <p className="m-0 rounded-2xl bg-brand-soft px-3.5 py-3 text-sm font-bold text-brand-ink">
+            {notice}
+          </p>
+        )}
         {missing && (
           <p
             role="status"
@@ -174,7 +201,7 @@ export function ReceiptList({
             <MissingNotice missing={missing} />
           </p>
         )}
-        {needsFood.length > 0 && (
+        {needsFood.length > 0 && showOpenCount && (
           <p className="m-0 text-sm font-semibold text-ink-2">
             {t("add.receipt.open", { count: needsFood.length })}
           </p>
@@ -257,6 +284,7 @@ export function ReceiptList({
                 line={line}
                 onToggle={() => onChange({ type: "toggle", index })}
                 onOpen={() => setEditing(index)}
+                onPickOther={() => setPicking(index)}
               />
             ))}
           </Group>
@@ -285,11 +313,11 @@ export function ReceiptList({
       <div className="shrink-0 px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]">
         <PrimaryButton
           size="lg"
-          icon="plus"
+          icon={ending.icon}
           onClick={() => (needsFood.length > 0 ? setConfirming(true) : onAdd())}
           disabled={count === 0}
         >
-          {count === 0 ? t("add.receipt.nothingChecked") : t("add.receipt.add", { count })}
+          {count === 0 ? t("add.receipt.nothingChecked") : ending.label}
         </PrimaryButton>
       </div>
 
@@ -324,7 +352,7 @@ export function ReceiptList({
               }}
               className="pressable flex min-h-[58px] items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-ink-2"
             >
-              {t("add.receipt.addAnyway", { count })}
+              {ending.anyway}
             </button>
           </div>
         </Sheet>
@@ -377,33 +405,48 @@ export function ReceiptList({
           onClose={() => setDating(false)}
         />
       )}
-      {picking !== null && (
-        <FoodSearch
+      {picking !== null && picked && (
+        <FixSearchSheet
           householdId={householdId}
-          initialQuery={picked?.line.kind === "food" ? "" : (picked?.name ?? "")}
           title={t(
-            picked?.line.kind === "food" ? "add.searchTitle.notThis" : "add.searchTitle.unknown",
+            picked.line.kind === "food" ? "add.searchTitle.notThis" : "add.searchTitle.unknown",
           )}
-          onPick={pick}
+          hint={t("add.printedLine", { line: picked.name })}
+          initialQuery={openingQuery(
+            choices,
+            picked.name,
+            language,
+            picked.line.kind === "food" ? picked.line.draft.food.id : undefined,
+          )}
+          // Only a name the server made of the line adds something before anything is typed. The
+          // whole printed line would put a food named like the receipt above the frequent foods.
           newName={
-            picked?.line.kind === "food"
-              ? picked.name
-              : picked?.line.kind === "needs_food"
-                ? (picked.line.suggestedName ?? undefined)
-                : undefined
+            picked.line.kind === "needs_food" ? (picked.line.suggestedName ?? undefined) : undefined
           }
+          createLast
+          onPick={pick}
           onCreate={(text) => {
-            const line = picked?.line;
+            const { line } = picked;
             setCreating({
               index: picking,
               name: text,
-              category: line?.kind === "needs_food" ? (line.suggestedCategory ?? null) : null,
-              variant: line?.kind === "needs_food" ? (line.suggestedVariant ?? null) : null,
+              category: line.kind === "needs_food" ? (line.suggestedCategory ?? null) : null,
+              variant: line.kind === "needs_food" ? (line.suggestedVariant ?? null) : null,
             });
             setPicking(null);
           }}
           onClose={() => setPicking(null)}
-        />
+        >
+          {picked.line.kind === "food" && (
+            <NotFoodButton
+              onClick={() => {
+                onChange({ type: "not_food", index: picking });
+                setPicking(null);
+                setEditing(null);
+              }}
+            />
+          )}
+        </FixSearchSheet>
       )}
       {creating && (
         <NewProduct
@@ -469,16 +512,22 @@ function Group({
   );
 }
 
+/**
+ * A line with a food. A food Speis guessed shows the whole printed line, so the line can tell a
+ * wrong guess, and its amber "Geraten" in place of the chevron picks another food.
+ */
 function FoodRow({
   name: printed,
   line,
   onToggle,
   onOpen,
+  onPickOther,
 }: {
   name: string;
   line: FoodLine;
   onToggle: () => void;
   onOpen: () => void;
+  onPickOther: () => void;
 }) {
   const { t } = useTranslation();
   const lotName = useLotName();
@@ -489,18 +538,21 @@ function FoodRow({
   const label = lotName(draft.food, variant);
   // A variety filled in from the line already shows what the receipt printed.
   const hint = variant === variantFrom(printed) ? null : printed;
+  const full = hint ? `${label} · ${hint}` : label;
+  const text = suggested ? "break-words" : "truncate";
+  const dimmed = checked ? "" : "opacity-55";
   return (
-    <li className="flex min-h-16 items-center pr-2">
+    <li className="relative flex min-h-16 items-center pr-0.5">
       <Checkbox
         checked={checked}
         onChange={onToggle}
-        label={hint ? `${label} · ${hint}` : label}
+        label={full}
         className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
       />
       <button
         type="button"
         onClick={onOpen}
-        className={`flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left ${checked ? "" : "opacity-55"}`}
+        className={`flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left ${dimmed}`}
       >
         <Tile
           short={draft.food.short}
@@ -512,20 +564,10 @@ function FoodRow({
         />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
-            <span className="min-w-0 truncate font-bold leading-snug">{label}</span>
-            {suggested && (
-              <span
-                role="img"
-                aria-label={t("add.receipt.guessed")}
-                title={t("add.receipt.guessed")}
-                className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-fill text-xs font-extrabold text-amber-fill-ink"
-              >
-                ?
-              </span>
-            )}
+            <span className={`min-w-0 font-bold leading-snug ${text}`}>{label}</span>
             {variantMissing(draft.food, variant) && <VariantMissing />}
           </span>
-          {hint && <span className="block truncate text-xs font-semibold text-ink-2">{hint}</span>}
+          {hint && <span className={`block text-xs font-semibold text-ink-2 ${text}`}>{hint}</span>}
           <span className="block truncate text-xs font-semibold text-ink-2">
             {[
               lotKind(draft.food, variant),
@@ -536,8 +578,28 @@ function FoodRow({
               .join(" · ")}
           </span>
         </span>
-        <Icon name="chevronRight" size={18} className="shrink-0 text-ink-3" />
+        {suggested ? (
+          // The chip sits over the top of this column, and the chevron under it still opens the row.
+          <span className="-ml-1 flex w-20 shrink-0 self-stretch items-end justify-end pb-1">
+            <Icon name="chevronRight" size={18} className="mr-1 text-ink-3" />
+          </span>
+        ) : (
+          <Icon name="chevronRight" size={18} className="mr-1 shrink-0 text-ink-3" />
+        )}
       </button>
+      {suggested && (
+        <button
+          type="button"
+          onClick={onPickOther}
+          aria-label={t("add.receipt.guessLabel", { name: full })}
+          className={`pressable absolute top-0 right-0.5 flex min-h-11 w-20 items-center justify-end pt-1.5 ${dimmed}`}
+        >
+          <span className="flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-amber-fill px-1.5 text-[11px] font-extrabold text-amber-fill-ink">
+            <Icon name="pencil" size={13} className="shrink-0" />
+            {t("add.receipt.guess")}
+          </span>
+        </button>
+      )}
     </li>
   );
 }

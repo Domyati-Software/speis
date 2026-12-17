@@ -12,7 +12,7 @@ import { createI18n } from "../src/i18n";
 import { findReceipt } from "../src/scanner/findReceipt";
 import type { FoodChoice, Location } from "../src/ui/model";
 import { NameForm } from "../src/ui/NameForm";
-import { Tour } from "../src/welcome/Tour";
+import { Learned } from "../src/welcome/Demo";
 
 vi.mock("idb-keyval", () => ({
   set: async () => {},
@@ -270,12 +270,11 @@ test("client", async () => {
   for (const [name, component] of [
     [
       "welcome",
-      <Tour
-        key="tour"
-        step="photo"
-        onSkip={() => {}}
+      <Learned
+        key="learned"
+        taught={foods.slice(0, 2).map((food) => ({ printed: food.names.de, food }))}
         onDone={() => {}}
-        progress={{ step: 2, of: 6 }}
+        progress={{ step: 2, of: 5 }}
       />,
     ],
     [

@@ -1,9 +1,10 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type HomeScreenMode, useInstall } from "../pwa/install";
+import { useCopy } from "../household/parts";
+import { type HomeBrowser, type HomeScreenMode, useInstall } from "../pwa/install";
 import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/parts";
-import { Heading, Page, type Progress, Quiet, Tip } from "./WelcomePage";
+import { Heading, Page, type Progress, Quiet } from "./WelcomePage";
 
 function HomeStep({
   n,
@@ -40,7 +41,8 @@ function HomeStep({
 
 /**
  * Step 2: put Speis on the Home Screen. An iPhone gets Safari's Share steps, Chrome its own install
- * prompt, and an Android browser without one the steps through its menu.
+ * prompt, an Android browser without one the steps through its menu, and an app's own browser the
+ * way out to Safari or Chrome, where the normal steps follow.
  */
 export function HomeScreen({
   mode,
@@ -61,6 +63,12 @@ export function HomeScreen({
   }, [installed, onDone]);
 
   const later = <Quiet onClick={onDone}>{t("flows.welcome.home.later")}</Quiet>;
+
+  if (typeof mode === "object") {
+    return (
+      <OpenInBrowser browser={mode.browser} progress={progress} onBack={onBack} later={later} />
+    );
+  }
 
   if (mode === "prompt") {
     const prompt = async () => {
@@ -130,17 +138,82 @@ export function HomeScreen({
           />
         ))}
       </ol>
-      {mode === "ios" && <Tip>{t("flows.welcome.home.tip")}</Tip>}
     </Page>
   );
 }
 
-function MenuRow({ icon }: { icon: "plus" | "down" }) {
+/**
+ * Sends someone from an app's own browser, such as WhatsApp's, to the browser that can put Speis on
+ * the Home Screen. The link to copy is the plain app address: the session stays in this browser.
+ */
+function OpenInBrowser({
+  browser,
+  progress,
+  onBack,
+  later,
+}: {
+  browser: HomeBrowser;
+  progress: Progress;
+  onBack?: () => void;
+  later: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const copy = useCopy();
+  const text = (key: OpenInText) => t(`flows.welcome.home.openIn.${browser}.${key}`);
+  return (
+    <Page
+      progress={progress}
+      onBack={onBack}
+      footer={
+        <>
+          <PrimaryButton
+            icon="copy"
+            onClick={() => void copy(new URL("/", window.location.href).href, text("copied"))}
+          >
+            {t("flows.welcome.home.openIn.copyLink")}
+          </PrimaryButton>
+          {later}
+        </>
+      }
+    >
+      <Heading title={text("title")} body={text("body")} />
+      <ol className="m-0 flex list-none flex-col gap-4 p-0">
+        <HomeStep
+          n={1}
+          title={text("menu")}
+          hint={text("menuHint")}
+          picture={<MenuButton glyph={browser === "safari" ? "⋯" : "⋮"} />}
+        />
+        <HomeStep
+          n={2}
+          title={text("choose")}
+          hint={text("chooseHint")}
+          picture={<MenuRow icon="globe" />}
+        />
+      </ol>
+    </Page>
+  );
+}
+
+function MenuButton({ glyph }: { glyph: "⋮" | "⋯" }) {
+  return (
+    <span className="flex w-full items-center justify-end gap-2 px-2">
+      <span className="h-2 flex-1 rounded bg-line" />
+      <span
+        className={`flex h-[34px] items-center justify-center rounded-[10px] bg-card text-xl font-extrabold leading-none text-[#1b6fe0] shadow-[0_0_0_2px_#1b6fe0] ${glyph === "⋮" ? "w-6" : "w-9"}`}
+      >
+        {glyph}
+      </span>
+    </span>
+  );
+}
+
+function MenuRow({ icon }: { icon: "plus" | "down" | "globe" }) {
   return (
     <span className="flex w-full flex-col gap-1 px-1.5">
       <span className="h-2 rounded bg-line" />
       <span className="flex h-6 items-center gap-1.5 rounded-[7px] bg-card px-1.5 text-ink shadow-[0_0_0_2px_#1b6fe0]">
-        {icon === "down" && <Icon name="down" size={14} />}
+        {icon !== "plus" && <Icon name={icon} size={14} />}
         <span className={`h-1.5 rounded-sm bg-ink-2 ${icon === "plus" ? "w-11" : "w-10"}`} />
         {icon === "plus" && <Icon name="plus" size={14} className="ml-auto" />}
       </span>
@@ -148,6 +221,8 @@ function MenuRow({ icon }: { icon: "plus" | "down" }) {
     </span>
   );
 }
+
+type OpenInText = "title" | "body" | "menu" | "menuHint" | "choose" | "chooseHint" | "copied";
 
 type HomeStepText = "share" | "add" | "open" | "menu" | "choose" | "openApp";
 
@@ -169,17 +244,7 @@ const IOS_STEPS: readonly { title: HomeStepText; picture: ReactNode }[] = [
 ];
 
 const MENU_STEPS: readonly { title: HomeStepText; picture: ReactNode }[] = [
-  {
-    title: "menu",
-    picture: (
-      <span className="flex w-full items-center justify-end gap-2 px-2">
-        <span className="h-2 flex-1 rounded bg-line" />
-        <span className="flex h-[34px] w-6 items-center justify-center rounded-[10px] bg-card text-xl font-extrabold leading-none text-[#1b6fe0] shadow-[0_0_0_2px_#1b6fe0]">
-          ⋮
-        </span>
-      </span>
-    ),
-  },
+  { title: "menu", picture: <MenuButton glyph="⋮" /> },
   { title: "choose", picture: <MenuRow icon="down" /> },
   { title: "openApp", picture: <AppIcon /> },
 ];

@@ -85,12 +85,3 @@ export function Quiet({ children, onClick }: { children: ReactNode; onClick: () 
     </button>
   );
 }
-
-export function Tip({ children }: { children: ReactNode }) {
-  return (
-    <p className="m-0 flex items-start gap-2.5 rounded-[14px] bg-track px-3 py-2.5 text-[13px] font-semibold text-ink-3">
-      <Icon name="question" size={18} className="shrink-0" />
-      <span>{children}</span>
-    </p>
-  );
-}

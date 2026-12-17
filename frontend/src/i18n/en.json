@@ -480,6 +480,7 @@
     "undone": "Undone",
     "addedFromList": "{{name}} added",
     "createFood": "Add “{{name}}” as new food",
+    "printedLine": "On the receipt: {{line}}",
     "searchTitle": {
       "type": "Search foods",
       "notThis": "Pick another food",
@@ -530,6 +531,8 @@
       "quickUse": "Use “{{name}}” ({{category}})",
       "quickCreate": "Create “{{name}}” ({{category}})",
       "guessed": "Guessed, check it",
+      "guess": "Guessed",
+      "guessLabel": "Guessed, pick another food: {{name}}",
       "add_one": "Add {{count}} item",
       "add_other": "Add {{count}} items",
       "nothingChecked": "Nothing checked",
@@ -929,57 +932,28 @@
       "joinHint": "Your partner finds the code under Household.",
       "badCode": "This code does not work. Check it or ask for a new one.",
       "failed": "That did not work. Try again.",
-      "tour": {
-        "next": "Next",
-        "skip": "Skip the tour",
-        "worksWith": "Works with",
-        "photo": {
-          "title": "One photo.\nWhole shop inside.",
-          "body": "Snap a photo of your Aldi, Lidl, Netto, REWE, Nahkauf, dm, or Rossmann receipt. In Austria, you can also use a BILLA, SPAR, or HOFER receipt.\nSpeis identifies your groceries and estimates how long each item will keep.",
-          "previewLabel": "Example of a paper receipt turning into stocked items with estimated dates",
-          "receiptHeader": "Supermarket receipt",
-          "receiptTotal": "TOTAL EUR",
-          "sample1Raw": "ORG WHOLE MILK 1L",
-          "sample2Raw": "VINE TOMATOES 500G",
-          "sample3Raw": "PLAIN YOGURT 500G",
-          "magicBadge": "Read in seconds",
-          "sample1Name": "Milk",
-          "sample1Meta": "~ 7 days · Fridge",
-          "sample2Name": "Tomatoes",
-          "sample2Meta": "~ 5 days · Fridge",
-          "sample3Name": "Yogurt",
-          "sample3Meta": "~ 10 days · Fridge",
-          "tip": "EDEKA app receipt? Pick screenshots from your gallery and Speis joins them into one list."
-        },
-        "pdf": {
-          "title": "Or skip the camera completely.",
-          "body": "Already get digital eBons in your store app or inbox?\nImport the PDF in one tap, or let Speis catch your eBons by email so your pantry fills itself.",
-          "b1Title": "Drop in an eBon PDF",
-          "b1Body": "Save the eBon from your REWE, Kaufland, EDEKA, dm, or Rossmann app and import the whole shop at once.",
-          "b2Title": "Auto-forward by email",
-          "b2Body": "Set it up once under Household. Every future eBon from REWE, EDEKA, Wolt, or Flink lands in Speis automatically.",
-          "tip": "Speis only accepts mail from your own addresses. Nobody else can touch your list."
-        },
-        "scan": {
-          "title": "No receipt?\nStill takes five seconds.",
-          "body": "Bought a single item at the bakery or market?\nSpeis never makes you fill out forms or type expiry dates.",
-          "b1Title": "No dates to type",
-          "b1Body": "Speis estimates every shelf life up front and learns from how fast things go in your home.",
-          "b2Title": "Quick barcode scan",
-          "b2Body": "Hold up a bottle or jar for a single add. No shutter button to press.",
-          "b3Title": "One tap for loose food",
-          "b3Body": "Bread, fruit, and leftovers sit ready in your favorites grid."
-        },
-        "shopping": {
-          "title": "Shop with your pantry in mind",
-          "body": "Your shared list shows what you already have as you type.",
-          "b1Title": "Ran out? Updated in one tap.",
-          "b1Body": "Finished the last carton? Take it out of stock and add it to the list in one go.",
-          "b2Title": "Catch double-buys before you shop.",
-          "b2Body": "Still have a spare in the pantry? Speis gives you a heads-up before you buy it twice, saving you money on every trip.",
-          "b3Title": "Auto-restock your staples.",
-          "b3Body": "Set a minimum for milk or eggs. Speis adds them to the list when you run low."
-        }
+      "demo": {
+        "title": "Speis learns from you",
+        "body": "Here is a sample shop. Speis already read the receipt, but didn’t get everything right.\nIt’s just for practice: nothing lands in your stock.",
+        "receiptLabel": "Sample receipt",
+        "receiptHeader": "Receipt",
+        "receiptTotal": "TOTAL EUR",
+        "read": "Check the receipt",
+        "skip": "Skip",
+        "notice": "Speis guessed one line wrong and doesn’t know another. Fix both to teach Speis.",
+        "finish": "Done",
+        "learnedTitle": "That’s how Speis learns",
+        "learnedBody": "On real receipts, Speis remembers every fix for your whole household. Next time, it knows the line by itself.",
+        "taught": "Your fixes",
+        "practice": "This was just a sample. Nothing was saved or added to your stock.",
+        "next": "Next"
+      },
+      "invite": {
+        "title": "Who else lives with you?",
+        "body": "Invite them and you all share one stock and one shopping list. What one of you teaches Speis works for everyone.\nYou can also do this later under Household.",
+        "alone": "I live alone",
+        "later": "Invite later",
+        "next": "Next"
       },
       "home": {
         "title": "Put Speis on your Home Screen",
@@ -990,7 +964,6 @@
         "addHint": "Scroll down the list a little",
         "open": "Tap “Add”, then open Speis",
         "openHint": "From the new icon, not from Safari",
-        "tip": "Opened this in Chrome or another app? Open it in Safari first.",
         "done": "I have added it",
         "later": "Later, continue in the browser",
         "installTitle": "Install Speis",
@@ -1005,7 +978,28 @@
         "choose": "Choose “Install app” or “Add to Home screen”",
         "chooseHint": "The name depends on the browser",
         "openApp": "Open Speis from the new icon",
-        "openAppHint": "Not from the browser tab"
+        "openAppHint": "Not from the browser tab",
+        "openIn": {
+          "copyLink": "Copy link",
+          "safari": {
+            "title": "Open Speis in Safari",
+            "body": "Only from there can Speis go on your Home Screen and the reminder reach you.",
+            "menu": "Tap ⋯ in the app",
+            "menuHint": "Usually top or bottom right",
+            "choose": "Choose “Open in browser”",
+            "chooseHint": "Or copy the link and paste it into Safari",
+            "copied": "Link copied. Paste it into Safari."
+          },
+          "chrome": {
+            "title": "Open Speis in Chrome",
+            "body": "Only from there can Speis go on your home screen and the reminder reach you.",
+            "menu": "Tap ⋮ in the app",
+            "menuHint": "Usually top right",
+            "choose": "Choose “Open in browser”",
+            "chooseHint": "Or copy the link and paste it into Chrome",
+            "copied": "Link copied. Paste it into Chrome."
+          }
+        }
       },
       "notify": {
         "title": "Reminders on your schedule",

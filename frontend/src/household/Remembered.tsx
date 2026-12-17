@@ -166,7 +166,7 @@ export function LinkSheet({
       <FixSearchSheet
         householdId={householdId}
         title={title}
-        source={link.source}
+        hint={t(link.source === "barcode" ? "fix.hintCode" : "fix.hintLine")}
         onPick={relinkTo}
         onCreate={setCreating}
         onClose={() => setSearching(false)}

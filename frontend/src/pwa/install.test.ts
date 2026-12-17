@@ -17,6 +17,30 @@ const ANDROID_FIREFOX = "Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 
 const DESKTOP_CHROME =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 
+const IPHONE_ELSEWHERE = {
+  chrome:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1",
+  firefox:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/132.0 Mobile/15E148 Safari/605.1.15",
+  edge: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 EdgiOS/131.2903.68 Mobile/15E148 Safari/605.1.15",
+  whatsapp:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 WhatsApp/2.24.23.78",
+  instagram:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 357.0.0.25.101 (iPhone14,5; iOS 18_0; de_DE; de; scale=3.00; 1170x2532; 659399325; IABMV/1)",
+  facebook:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/489.0.0.38.105;FBBV/662237013;FBDV/iPhone14,5;FBMD/iPhone;FBSN/iOS;FBSV/18.0;FBSS/3;FBID/phone;FBLC/de_DE;FBOP/5]",
+  "any other app":
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
+};
+const ANDROID_IN_APP = {
+  webview:
+    "Mozilla/5.0 (Linux; Android 15; Pixel 9 Build/AP3A.241105.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.81 Mobile Safari/537.36",
+  instagram:
+    "Mozilla/5.0 (Linux; Android 15; Pixel 9 Build/AP3A.241105.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.81 Mobile Safari/537.36 Instagram 357.0.0.25.101 Android (35/15; 420dpi; 1080x2424; Google/google; Pixel 9; tokay; tokay; de_DE; 659399325)",
+  facebook:
+    "Mozilla/5.0 (Linux; Android 15; Pixel 9 Build/AP3A.241105.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.81 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.66.81;]",
+};
+
 const device = (userAgent: string, more: Partial<Device> = {}): Device => ({
   userAgent,
   maxTouchPoints: 0,
@@ -45,6 +69,26 @@ describe("homeScreenMode", () => {
     expect(homeScreenMode(device(ANDROID_FIREFOX), false)).toBe("menu");
     expect(homeScreenMode(device(ANDROID_CHROME), false)).toBe("menu");
     expect(homeScreenMode(device(DESKTOP_CHROME), false)).toBe("skip");
+  });
+
+  it.each(Object.entries(IPHONE_ELSEWHERE))("sends %s on an iPhone to Safari", (_, userAgent) => {
+    expect(homeScreenMode(device(userAgent), false)).toEqual({
+      kind: "open_in",
+      browser: "safari",
+    });
+  });
+
+  it.each(Object.entries(ANDROID_IN_APP))("sends an Android %s to Chrome", (_, userAgent) => {
+    expect(homeScreenMode(device(userAgent), false)).toEqual({
+      kind: "open_in",
+      browser: "chrome",
+    });
+  });
+
+  it("skips the step in an app's browser once Speis runs from the Home Screen", () => {
+    expect(homeScreenMode(device(IPHONE_ELSEWHERE.whatsapp, { standalone: true }), false)).toBe(
+      "skip",
+    );
   });
 });
 

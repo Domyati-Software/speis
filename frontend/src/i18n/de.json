@@ -480,6 +480,7 @@
     "undone": "Rückgängig gemacht",
     "addedFromList": "{{name}} hinzugefügt",
     "createFood": "„{{name}}“ als neues Lebensmittel",
+    "printedLine": "Auf dem Bon: {{line}}",
     "searchTitle": {
       "type": "Lebensmittel suchen",
       "notThis": "Anderes Lebensmittel wählen",
@@ -530,6 +531,8 @@
       "quickUse": "„{{name}}“ verwenden ({{category}})",
       "quickCreate": "„{{name}}“ anlegen ({{category}})",
       "guessed": "Geraten, bitte prüfen",
+      "guess": "Geraten",
+      "guessLabel": "Geraten, anderes Lebensmittel wählen: {{name}}",
       "add_one": "{{count}} hinzufügen",
       "add_other": "{{count}} hinzufügen",
       "nothingChecked": "Nichts ausgewählt",
@@ -929,57 +932,28 @@
       "joinHint": "Den Code finden die anderen unter Haushalt.",
       "badCode": "Dieser Code passt nicht. Prüf ihn oder lass dir einen neuen geben.",
       "failed": "Das hat nicht geklappt. Versuch es nochmal.",
-      "tour": {
-        "next": "Weiter",
-        "skip": "Tour überspringen",
-        "worksWith": "Klappt mit",
-        "photo": {
-          "title": "Ein Foto.\nDer ganze Einkauf drin.",
-          "body": "Fotografiere deinen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, dm oder Rossmann. In Österreich klappt das auch mit BILLA, SPAR und HOFER.\nSpeis erkennt die Lebensmittel und schätzt, wie lange sie halten.",
-          "previewLabel": "Beispiel, wie ein Kassenbon zu Vorräten mit geschätzter Haltbarkeit wird",
-          "receiptHeader": "Kassenbon",
-          "receiptTotal": "SUMME EUR",
-          "sample1Raw": "BIO VOLLMILCH 1L",
-          "sample2Raw": "RISPENTOMATEN 500G",
-          "sample3Raw": "NATURJOGHURT 500G",
-          "magicBadge": "In Sekunden erkannt",
-          "sample1Name": "Milch",
-          "sample1Meta": "~ 7 Tage · Kühlschrank",
-          "sample2Name": "Tomaten",
-          "sample2Meta": "~ 5 Tage · Kühlschrank",
-          "sample3Name": "Joghurt",
-          "sample3Meta": "~ 10 Tage · Kühlschrank",
-          "tip": "Bon in der EDEKA-App? Wähl einfach Screenshots aus der Galerie, Speis macht eine Liste daraus."
-        },
-        "pdf": {
-          "title": "Oder ganz ohne Kamera.",
-          "body": "Bekommst du deine Bons schon als eBon in der Laden-App oder per Mail?\nImportier das PDF auf einen Tipp — oder leite eBons automatisch weiter, dann füllt sich dein Vorrat von selbst.",
-          "b1Title": "eBon-PDF einlesen",
-          "b1Body": "Aus der REWE-, Kaufland-, EDEKA-, dm- oder Rossmann-App speichern und den ganzen Einkauf auf einmal übernehmen.",
-          "b2Title": "Automatisch per E-Mail",
-          "b2Body": "Einmal unter Haushalt einrichten. Jeder neue eBon von REWE, EDEKA, Wolt oder Flink landet von selbst in Speis.",
-          "tip": "Speis nimmt nur Mails von deinen eigenen Adressen an. Sonst kann niemand deine Liste füllen."
-        },
-        "scan": {
-          "title": "Kein Bon?\nDauert trotzdem nur Sekunden.",
-          "body": "Mal eben Brötchen geholt oder auf dem Markt gewesen?\nIn Speis musst du weder Formulare ausfüllen noch Daten eintippen.",
-          "b1Title": "Kein Datum tippen",
-          "b1Body": "Speis schätzt jede Haltbarkeit vorab und lernt mit der Zeit von deiner Küche.",
-          "b2Title": "Barcode für Einzelnes",
-          "b2Body": "Packung kurz vor die Kamera halten, fertig. Ohne Auslöser.",
-          "b3Title": "Ein Tipp für Frisches",
-          "b3Body": "Obst, Brot und Reste liegen direkt in deinen Favoriten bereit."
-        },
-        "shopping": {
-          "title": "Einkaufen mit Blick in den Vorrat",
-          "body": "Schon beim Tippen zeigt dir eure gemeinsame Liste, was noch zu Hause ist.",
-          "b1Title": "Aufgebraucht? Ein Tipp genügt.",
-          "b1Body": "Die letzte Packung ist leer? Nimm sie aus dem Vorrat und setz sie gleichzeitig auf die Liste.",
-          "b2Title": "Doppelkäufe rechtzeitig erkennen",
-          "b2Body": "Noch eine Reserve im Vorrat? Speis warnt dich vor dem Doppelkauf. So sparst du bei jedem Einkauf bares Geld.",
-          "b3Title": "Grundvorrat automatisch auffüllen",
-          "b3Body": "Leg einen Mindestbestand für Milch oder Eier fest. Wird es knapp, setzt Speis Nachschub auf die Liste."
-        }
+      "demo": {
+        "title": "Speis lernt von dir",
+        "body": "Hier ist ein Beispiel-Einkauf. Speis hat den Bon schon gelesen, aber nicht alles richtig erkannt.\nNur zum Ausprobieren: Nichts davon landet in deinem Vorrat.",
+        "receiptLabel": "Beispiel-Kassenbon",
+        "receiptHeader": "Kassenbon",
+        "receiptTotal": "SUMME EUR",
+        "read": "Bon prüfen",
+        "skip": "Überspringen",
+        "notice": "Speis hat eine Zeile falsch geraten und kennt eine noch nicht. Korrigier beide, so lernt Speis dazu.",
+        "finish": "Fertig",
+        "learnedTitle": "So lernt Speis dazu",
+        "learnedBody": "Bei echten Bons merkt sich Speis jede Korrektur für euren ganzen Haushalt. Beim nächsten Einkauf erkennt es die Zeile von selbst.",
+        "taught": "Deine Korrekturen",
+        "practice": "Das war nur ein Beispiel. Nichts davon wurde gespeichert oder in den Vorrat gelegt.",
+        "next": "Weiter"
+      },
+      "invite": {
+        "title": "Wer wohnt noch bei dir?",
+        "body": "Lad sie ein, dann habt ihr denselben Vorrat und dieselbe Einkaufsliste. Was einer Speis beibringt, gilt für alle.\nDas geht auch später unter Haushalt.",
+        "alone": "Ich wohne allein",
+        "later": "Später einladen",
+        "next": "Weiter"
       },
       "home": {
         "title": "Speis auf den Home-Bildschirm",
@@ -990,7 +964,6 @@
         "addHint": "Dafür etwas nach unten scrollen",
         "open": "Tippe auf „Hinzufügen“ und öffne Speis",
         "openHint": "Über das neue Symbol, nicht über Safari",
-        "tip": "In Chrome oder einer anderen App geöffnet? Öffne Speis zuerst in Safari.",
         "done": "Hab ich hinzugefügt",
         "later": "Später, im Browser weiter",
         "installTitle": "Speis installieren",
@@ -1005,7 +978,28 @@
         "choose": "Wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“",
         "chooseHint": "Der Name hängt vom Browser ab",
         "openApp": "Öffne Speis über das neue Symbol",
-        "openAppHint": "Nicht über den Browser-Tab"
+        "openAppHint": "Nicht über den Browser-Tab",
+        "openIn": {
+          "copyLink": "Link kopieren",
+          "safari": {
+            "title": "Öffne Speis in Safari",
+            "body": "Nur von dort kommt Speis auf den Home-Bildschirm und die Erinnerung an.",
+            "menu": "Tippe auf ⋯ in der App",
+            "menuHint": "Meist oben oder unten rechts",
+            "choose": "Wähle „Im Browser öffnen“",
+            "chooseHint": "Oder kopiere den Link und füge ihn in Safari ein",
+            "copied": "Link kopiert. Füge ihn in Safari ein."
+          },
+          "chrome": {
+            "title": "Öffne Speis in Chrome",
+            "body": "Nur von dort kommt Speis auf den Startbildschirm und die Erinnerung an.",
+            "menu": "Tippe auf ⋮ in der App",
+            "menuHint": "Meist oben rechts",
+            "choose": "Wähle „Im Browser öffnen“",
+            "chooseHint": "Oder kopiere den Link und füge ihn in Chrome ein",
+            "copied": "Link kopiert. Füge ihn in Chrome ein."
+          }
+        }
       },
       "notify": {
         "title": "Erinnerungen zu deinen Zeiten",
