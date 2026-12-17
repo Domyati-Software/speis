@@ -229,6 +229,7 @@ Valensina	brand_as_food		drinks
 Veritas Vertriebsges.	brand_as_food		drinks
 Vielanker	brand_as_food		drinks
 Villosa	brand_as_food		sweets
+Vilsa	brand_as_food		drinks
 Vio	brand_as_food		drinks
 Vitafit	brand_as_food		drinks
 Vitamalz	brand_as_food		drinks
@@ -466,7 +467,6 @@ Bell Deutschland	multi_food
 Bell's	multi_food		
 Bella Aura	multi_food		
 Bellasan	multi_food		
-Bellini	multi_food		
 Belsazar	multi_food		
 Belsun	multi_food		
 Beluga	multi_food		
@@ -1893,6 +1893,8 @@ Mulino Bianco	multi_food
 Muller	multi_food		
 Multinorm	multi_food		
 Multipower	multi_food		
+Mumm	multi_food		
+Mumm & Co.	multi_food		
 Murnauer Kaffeerösterei	multi_food		
 mutters Beste	multi_food		
 MUTTI	multi_food		
@@ -1942,7 +1944,6 @@ Nawarra	multi_food
 Nawarra Süßwaren	multi_food		
 Nederburg	multi_food		
 Negro	multi_food		
-Negroni	multi_food		
 neo	multi_food		
 Nero	multi_food		
 Nero D'Avola	multi_food		
@@ -2281,7 +2282,6 @@ San Michele a Torri	multi_food
 Sanchon	multi_food		
 Sandokan	multi_food		
 Sanella	multi_food		
-Sangria	multi_food		
 Sangrita	multi_food		
 SanoRice Belgium	multi_food		
 Sans marque	multi_food		
@@ -3219,7 +3219,6 @@ Max Kiene	single_category		nuts_dried_fruit
 Meatless Farm	single_category		plant_protein
 Meienburg	single_category		nuts_dried_fruit
 Mouton Cadet	single_category		alcohol
-Mumm & Co.	single_category		alcohol
 Märsch	single_category		nuts_dried_fruit
 Naughty Nuts	single_category		spreads
 NOA	single_category		spreads
@@ -3635,7 +3634,6 @@ Mr. Brownie	single_food	cake
 Mr. Wang	single_food	instant_noodles	
 Mrs Muffin	single_food	cake	
 Mucci	single_food	ice_cream	
-Mumm	single_food	sparkling_wine	
 My Coffee Cup	single_food	coffee	
 Mymüsli	single_food	muesli	
 MÄLZER&FU	single_food	ice_cream	
@@ -3790,7 +3788,6 @@ Valdo	single_food	sparkling_wine
 Velike!	single_food	oat_milk	
 Veuve Clicquot	single_food	sparkling_wine	
 Vifon	single_food	instant_noodles	
-Vilsa	single_food	water	
 Vilsa Brunnen	single_food	water	
 VITA COLA	single_food	cola	
 Vitakrone	single_food	mixed_salad	
