@@ -897,7 +897,16 @@ def test_austrian_drink_brands(name: str, expected: str) -> None:
     [
         # Appellations and grapes of one colour.
         ("Château ZQX Saint-Estèphe", "red_wine"),
-        ("Château ZQX Blanc Saint-Émilion Grand Cru", "red_wine"),
+        # A colour word decides over a grape, region or estate, before or after it.
+        ("ZQX Blanc de ZQX Pauillac", "white_wine"),
+        ("ZQX Tempranillo Blanco Reserva", "white_wine"),
+        ("ZQX Rosado Rioja", "rose_wine"),
+        ("ZQX Lagrein Rosato DOC", "rose_wine"),
+        ("ZQX Pavillon Blanc du Margaux", "white_wine"),
+        ("Château ZQX Blanc Saint-Émilion Grand Cru", "white_wine"),
+        # Unless it is part of the estate's name.
+        ("Château Cheval Blanc ZQX Saint-Émilion", "red_wine"),
+        ("ZQX Grüner Veltliner Sekt Rosé", "sparkling_wine"),
         ("ZQX Haut-Médoc Cru Bourgeois", "red_wine"),
         ("ZQX Bolgheri DOC", "red_wine"),
         ("ZQX Barbera d'Asti DOCG", "red_wine"),

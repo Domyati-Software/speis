@@ -304,6 +304,9 @@ AUSTRIAN_NAMES: dict[str, str | None] = {
     "ZQX BORDEAUX BLANC 0,75L": "white_wine",
     "ZQX CUVEE ROT DAC 0,75L": "red_wine",
     "ZQX CUVEE WEISS DAC 0,75L": "white_wine",
+    "ZQX BLANC DE ZQX PAUILLAC 0,75L": "white_wine",
+    "ZQX TEMPRANILLO BLANCO RESERVA 0,75L": "white_wine",
+    "ZQX ROSADO RIOJA 0,75L": "rose_wine",
     "ZQX PAPRIKA ROT": "bell_pepper",
     # Cheese, dairy and bakery
     "ZQX WEISSER WECKEN 500G": "bread",

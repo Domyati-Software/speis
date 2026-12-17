@@ -325,28 +325,32 @@ _WINE_COLOURS = {
     for key, spelled in (
         ("red_wine", "rot rosso rouge tinto red"),
         ("white_wine", "weiss bianco blanc blanco branco white"),
-        ("rose_wine", "rosato rosado"),
+        ("rose_wine", "rose rosato rosado"),
     )
     for word in words(spelled)
 }
-# Labels of wines that are red unless a colour word says otherwise: Bordeaux and its classed
-# growths, Châteauneuf-du-Pape, an Italian estate or IGT, a Spanish Crianza.
+# Labels of wines that are red unless a colour word says otherwise: Bordeaux, its classed
+# growths and its red villages, Châteauneuf-du-Pape, an Italian estate or IGT, a Spanish
+# Crianza. The villages are no catalog names, which search would find for a "Saint ..." cheese.
 _RED_LABELS = tuple(
-    words(label) for label in ("Bordeaux", "Châteauneuf", "Cru Classé", "Tenuta", "Crianza", "IGT")
-)
-# Bordeaux villages that make only red wine, whatever the estate's name: "Cheval Blanc" is a
-# Saint-Émilion. They are no catalog names, which search would find for a "Saint ..." cheese.
-_RED_VILLAGES = tuple(
     words(label)
     for label in (
+        "Bordeaux",
         "Saint-Émilion",
         "St. Emilion",
         "Saint-Estèphe",
         "St. Estèphe",
         "Saint-Julien",
         "St. Julien",
+        "Châteauneuf",
+        "Cru Classé",
+        "Tenuta",
+        "Crianza",
+        "IGT",
     )
 )
+# Estates whose name holds a colour word that is not the wine's: Cheval Blanc is red.
+_COLOURED_NAMES = tuple(words(name) for name in ("Cheval Blanc",))
 # Graves and Pessac-Léognan make both colours, so only a colour word decides them. Sauternes,
 # Barsac, port and sherry are sweet or fortified wines, which have no food.
 _BOTH_COLOURS = tuple(words(label) for label in ("Graves", "Pessac-Léognan"))
@@ -355,7 +359,27 @@ _RED_WINE = built_in_food_id("red_wine")
 
 
 def _colours_named(tokens: tuple[str, ...]) -> set[UUID]:
-    return {colour for word in tokens if (colour := _WINE_COLOURS.get(word))}
+    named = {
+        i + len(name) - 1
+        for name in _COLOURED_NAMES
+        for i in range(len(tokens))
+        if tokens[i : i + len(name)] == name
+    }
+    return {
+        colour
+        for i, word in enumerate(tokens)
+        if i not in named and (colour := _WINE_COLOURS.get(word))
+    }
+
+
+def _coloured_wine(food: UUID, name: str) -> UUID:
+    """A colour word on a wine label wins over the colour its grape, region or estate would
+    give, wherever it stands: "ZQX BLANC DE ZQX PAUILLAC", "ZQX TEMPRANILLO BLANCO",
+    "ZQX LAGREIN ROSATO". Sparkling wine and grape juice keep theirs."""
+    if food not in _STILL_WINES:
+        return food
+    colours = _colours_named(words(name))
+    return colours.pop() if len(colours) == 1 else food
 
 
 def _wine_by_label(tokens: tuple[str, ...], hits: set[UUID]) -> UUID | None:
@@ -365,8 +389,6 @@ def _wine_by_label(tokens: tuple[str, ...], hits: set[UUID]) -> UUID | None:
     grapes = hits & _STILL_WINES
     if hits - _FLAVORS - grapes or _SWEET_WINES.intersection(tokens):
         return None
-    if any(_contains_subseq(tokens, village) for village in _RED_VILLAGES):
-        return _RED_WINE if grapes <= {_RED_WINE} else None
     red = any(_contains_subseq(tokens, label) for label in _RED_LABELS)
     both = any(_contains_subseq(tokens, label) for label in _BOTH_COLOURS)
     if not (red or both or grapes or _WINE_LABELS.intersection(tokens)):
@@ -889,9 +911,6 @@ def _match_curated_brand(
         food := _food_from_tokens(rest_tokens, allow_flavors=True, category=brand.category)
     ):
         return ProductMatch(food), "curated"
-    # An estate's colour word names a wine of another colour: "ZQX ESTATE WEISS".
-    if brand.default in _STILL_WINES and len(colours := _colours_named(rest_tokens)) == 1:
-        return ProductMatch(colours.pop()), "curated"
     if brand.default:
         return ProductMatch(brand.default), "curated"
     if not brand.allow_fallback:
@@ -982,7 +1001,7 @@ def _off_foods() -> tuple[OffFood, ...]:
 def _specific(match: ProductMatch, name: str) -> ProductMatch:
     if match.preferred is None:
         return match
-    preferred = specific_by_name_word(match.preferred, name, _off_foods())
+    preferred = specific_by_name_word(_coloured_wine(match.preferred, name), name, _off_foods())
     return msgspec.structs.replace(match, preferred=preferred)
 
 
