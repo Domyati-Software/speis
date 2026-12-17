@@ -45,7 +45,9 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
   await expect(milk).toBeChecked();
   await expect(list.getByRole("button", { name: /^×2 H-Milch · H-MILCH MINUS L / })).toBeVisible();
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
-  await expect(list.getByRole("img", { name: "Geraten, bitte prüfen" }).first()).toBeVisible();
+  await expect(
+    list.getByRole("button", { name: /^Geraten, anderes Lebensmittel wählen: / }).first(),
+  ).toBeVisible();
   await expect(list.getByText("XQZJ VWKY")).toBeVisible();
   await expect(page.getByRole("region", { name: SCANNED })).toBeHidden();
   await expect(list.getByText("1 Zeile kennt Speis noch nicht.", { exact: false })).toBeVisible();
@@ -152,13 +154,19 @@ test("a line nobody knows is named once on New product", async ({ page }) => {
   const product = page.getByRole("region", { name: "Neues Produkt" });
   const picker = page.getByRole("dialog", { name: "Welches Lebensmittel ist das?" });
 
+  // The line's words find no food, so the search starts empty and a new food is typed.
   await list.getByRole("button", { name: /^XQZJ VWKY/ }).click();
+  await expect(picker.getByText("Auf dem Bon: XQZJ VWKY")).toBeVisible();
+  await expect(picker.getByRole("searchbox")).toHaveValue("");
+  await expect(picker.getByRole("button", { name: /als neues Lebensmittel/ })).toHaveCount(0);
+  await picker.getByRole("searchbox").fill("XQZJ VWKY");
   await picker.getByRole("button", { name: "„XQZJ VWKY“ als neues Lebensmittel" }).click();
   await expect(product.getByLabel("Name")).toHaveValue("XQZJ VWKY");
   await product.getByRole("button", { name: "Zurück zum Kassenbon" }).click();
   await expect(list.getByText("Braucht ein Lebensmittel")).toBeVisible();
 
   await list.getByRole("button", { name: /^XQZJ VWKY/ }).click();
+  await picker.getByRole("searchbox").fill("XQZJ VWKY");
   await picker.getByRole("button", { name: "„XQZJ VWKY“ als neues Lebensmittel" }).click();
   await product.getByLabel("Name").fill("Bio Feldsalat");
   await product.getByLabel("Kategorie", { exact: true }).selectOption("vegetables");
@@ -190,6 +198,41 @@ test("a row's form changes that line, and an unchecked line stays out", async ({
   await finishAndOpenInventory(page);
   await expect(page.getByRole("link", { name: /^×2 H-Milch · H-MILCH MINUS L/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Sahne/ })).toBeHidden();
+});
+
+test("a guessed line that is not food is marked from its search, and taken back", async ({
+  page,
+}) => {
+  await openAdd(page);
+  await upload(page, "ebon.pdf", MILK_AND_CREAM);
+  const list = page.getByRole("region", { name: "Kassenbon" });
+
+  await list
+    .getByRole("button", { name: "Geraten, anderes Lebensmittel wählen: Sahne · SCHLAGSAHNE" })
+    .click();
+  const other = page.getByRole("dialog", { name: "Anderes Lebensmittel wählen" });
+  await other.getByRole("searchbox").fill("Sahne");
+  await other.getByRole("button", { name: "Kein Lebensmittel", exact: true }).click();
+
+  await expect(other).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "SCHLAGSAHNE" })).toHaveCount(0);
+  await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toHaveCount(0);
+  await list.getByRole("button", { name: "Kein Lebensmittel · 1" }).click();
+  await expect(list.getByText("SCHLAGSAHNE", { exact: true })).toBeVisible();
+  // Taken back, the line needs a food again, as from the form.
+  await list.getByRole("button", { name: "Ist ein Lebensmittel" }).click();
+  await expect(list.getByRole("button", { name: /^Kein Lebensmittel · / })).toHaveCount(0);
+  await expect(list.getByText("Braucht ein Lebensmittel")).toBeVisible();
+  await list.getByRole("button", { name: /^SCHLAGSAHNE/ }).click();
+  const picker = page.getByRole("dialog", { name: "Welches Lebensmittel ist das?" });
+  await expect(picker.getByRole("button", { name: "Kein Lebensmittel", exact: true })).toHaveCount(
+    0,
+  );
+  await picker
+    .getByRole("button", { name: /^Sahne / })
+    .first()
+    .click();
+  await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
 });
 
 test("closing the list adds nothing", async ({ page }) => {

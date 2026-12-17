@@ -27,10 +27,11 @@ test("on Android, Chrome's install prompt is the Home Screen step", async ({ bro
   await signUp(page);
   await offerInstall(page);
   await page.getByRole("button", { name: "Haushalt erstellen" }).click();
-  await page.getByRole("button", { name: "Tour überspringen" }).click();
+  await page.getByRole("button", { name: "Überspringen" }).click();
+  await page.getByRole("button", { name: "Ich wohne allein" }).click();
 
   await expect(page.getByRole("heading", { name: "Speis installieren" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Schritt 6 von 7" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Schritt 4 von 5" })).toBeVisible();
   await page.getByRole("button", { name: "Installieren" }).click();
 
   await expect(page.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
@@ -42,7 +43,8 @@ test("on Android without a prompt, the steps go through the browser menu", async
   const page = await androidPage(browser);
   await signUp(page);
   await page.getByRole("button", { name: "Haushalt erstellen" }).click();
-  await page.getByRole("button", { name: "Tour überspringen" }).click();
+  await page.getByRole("button", { name: "Überspringen" }).click();
+  await page.getByRole("button", { name: "Ich wohne allein" }).click();
 
   await expect(page.getByRole("heading", { name: "Speis installieren" })).toBeVisible();
   await expect(page.getByText("Öffne das ⋮-Menü")).toBeVisible();

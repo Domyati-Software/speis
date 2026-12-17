@@ -88,7 +88,7 @@ test("a signed-out person follows an invite link, signs in and joins", async ({
   await guest.getByRole("button", { name: "Dev-Anmeldung" }).click();
   await expect(guest.getByRole("heading", { name: householdName })).toBeVisible();
   await guest.getByRole("button", { name: "Beitreten" }).click();
-  await guest.getByRole("button", { name: "Tour überspringen" }).click();
+  await guest.getByRole("button", { name: "Überspringen" }).click();
   await expect(guest.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
   await guest.getByRole("button", { name: "Nicht jetzt" }).click();
   await expect(guest).toHaveURL(/\/h\/[0-9a-f-]+$/);

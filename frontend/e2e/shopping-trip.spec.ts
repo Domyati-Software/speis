@@ -26,7 +26,7 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
   await expect(ben).toHaveURL(`/invite/${code}`);
   await expect(ben.getByText("Einladung in den Haushalt")).toBeVisible();
   await ben.getByRole("button", { name: "Beitreten" }).click();
-  await ben.getByRole("button", { name: "Tour überspringen" }).click();
+  await ben.getByRole("button", { name: "Überspringen" }).click();
   await ben.getByRole("button", { name: "Nicht jetzt" }).click();
   await expect(ben).toHaveURL(`/h/${householdId}`);
 
