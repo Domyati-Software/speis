@@ -2,24 +2,17 @@ import { Link } from "@tanstack/react-router";
 import type { ParseKeys } from "i18next";
 import type { ComponentType, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  useData,
-  useForwardingRequests,
-  useMe,
-  useRemembered,
-  useSetLanguage,
-} from "../data/queries";
+import { useData, useForwardingRequests, useMe, useRemembered } from "../data/queries";
 import { usePush } from "../pwa/push";
 import { GuessMark } from "../ui/FixSheet";
 import { Icon, type IconName } from "../ui/Icon";
-import type { Household, Language } from "../ui/model";
-import { Segmented, useLanguage } from "../ui/parts";
+import type { Household } from "../ui/model";
 import { Households, Leave } from "./Households";
 import { InstallRow } from "./InstallRow";
 import { JoinWithCode } from "./JoinWithCode";
 import { Locations } from "./Locations";
 import { Members } from "./Members";
-import { useServerChange } from "./parts";
+import { LanguagePicker } from "./parts";
 import { ReceiptMail, useOfferedReceiptMail } from "./ReceiptMail";
 import { Reminder } from "./Reminder";
 
@@ -36,6 +29,7 @@ type Section = { id: string; group: Group; Row: ComponentType<Props> } & (
 
 /** Every settings section in hub order. The hub and the section route read only this table. */
 export const SECTIONS = [
+  { id: "remembers", group: "household", Row: RemembersRow },
   {
     id: "members",
     group: "household",
@@ -57,7 +51,6 @@ export const SECTIONS = [
     Row: ReceiptMailRow,
     Page: ({ household }) => <ReceiptMail householdId={household.id} />,
   },
-  { id: "remembers", group: "household", Row: RemembersRow },
   {
     id: "reminder",
     group: "device",
@@ -189,9 +182,9 @@ function RemembersRow({ household }: Props) {
       to="/h/$householdId/remembers"
       title="remembers.title"
       householdId={household.id}
-      icon="barcode"
+      icon="leaf"
       summary={
-        remembered > 0 && (
+        remembered > 0 ? (
           <span className="inline-flex items-center gap-1.5 align-bottom">
             {t("remembers.summary", { count: remembered })}
             {guessed > 0 && (
@@ -204,6 +197,8 @@ function RemembersRow({ household }: Props) {
               </>
             )}
           </span>
+        ) : (
+          t("remembers.topics")
         )
       }
     />
@@ -262,32 +257,12 @@ function HouseholdsPage({ household }: Props) {
 
 /** Deutsch or English, switched in place: a page for two buttons would only add a tap. */
 function LanguageRow() {
-  const { t, i18n } = useTranslation();
-  const language = useLanguage();
-  const setLanguage = useSetLanguage();
-  const change = useServerChange();
-  const choose = (next: Language) => {
-    const previous = language;
-    void i18n.changeLanguage(next);
-    void change(() => setLanguage.mutateAsync(next)).then((ok) => {
-      if (!ok) void i18n.changeLanguage(previous);
-    });
-  };
+  const { t } = useTranslation();
   return (
     <div className="flex min-h-[64px] items-center gap-3 px-3.5 py-2">
       <SectionIcon name="globe" />
       <span className="min-w-0 flex-1 text-base font-extrabold">{t("household.language")}</span>
-      <div className="w-44 shrink-0">
-        <Segmented
-          label={t("household.language")}
-          value={language}
-          onChange={choose}
-          options={[
-            { value: "de", label: "Deutsch" },
-            { value: "en", label: "English" },
-          ]}
-        />
-      </div>
+      <LanguagePicker />
     </div>
   );
 }

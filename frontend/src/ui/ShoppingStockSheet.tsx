@@ -54,11 +54,9 @@ export function ShoppingStockSheet({
   const single = total === 1;
   const manyLots = lots.length > PREVIEW_LOTS;
   const left = lots.reduce((sum, lot) => sum + (drafts.get(lot.id)?.remaining ?? lot.units), 0);
-  const subtitle = single
-    ? t("shopping.stock.oneLeft")
-    : manyLots
-      ? t(expanded ? "shopping.stock.scroll" : "shopping.stock.expand", { count: lots.length })
-      : t("shopping.stock.review");
+  const subtitle = manyLots
+    ? t(expanded ? "shopping.stock.scroll" : "shopping.stock.expand", { count: lots.length })
+    : t("shopping.stock.review");
   const title = single
     ? t("shopping.stock.last", { name })
     : t("shopping.stock.several", { count: total, name });
@@ -66,7 +64,7 @@ export function ShoppingStockSheet({
 
   function submit(action: ShoppingAction) {
     const command = shoppingStockCommand(check, drafts, minimum, action, visible);
-    const removed = action === "ranOut" ? total : total - left;
+    const removed = action === "ranOut" || action === "spoiled" ? total : total - left;
     onClose();
     if (command.purchase?.action === "skip") {
       undoable(command, {
@@ -101,18 +99,20 @@ export function ShoppingStockSheet({
               tile={food.tile}
               homemade={food.homemade}
             />
-            {!single && (
-              <output
-                aria-label={t("shopping.stock.remaining")}
-                className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-fill px-1 text-xs font-extrabold text-amber-fill-ink tabular-nums"
-              >
-                {left}
-              </output>
-            )}
+            <output
+              aria-label={t("shopping.stock.remaining")}
+              className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-fill px-1 text-xs font-extrabold text-amber-fill-ink tabular-nums"
+            >
+              {left}
+            </output>
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="m-0 break-words text-[18px] font-extrabold leading-tight">{title}</h2>
-            <p className="mt-0.5 mb-0 text-xs font-semibold text-ink-2">{subtitle}</p>
+            {single && lots[0] ? (
+              <LastUnit lot={lots[0]} showVariant={!variant} />
+            ) : (
+              <p className="mt-0.5 mb-0 text-xs font-semibold text-ink-2">{subtitle}</p>
+            )}
           </div>
           <button
             type="button"
@@ -124,79 +124,83 @@ export function ShoppingStockSheet({
           </button>
         </div>
         {!single && (
-          <div className="-mb-1.5 flex shrink-0 items-center justify-between px-1 text-xs font-extrabold">
-            <span className="uppercase tracking-wider text-ink-3">
-              {manyLots
-                ? t("shopping.stock.lots", { count: lots.length })
-                : t("shopping.stock.home")}
-            </span>
-            {lots.length >= 2 && (
-              <button
-                type="button"
-                className="pressable -my-2 py-2 text-brand-ink"
-                onClick={() =>
-                  setDrafts(
-                    new Map(
-                      lots.map((lot) => [
-                        lot.id,
-                        {
-                          remaining: 0,
-                          outcome: resizeOutcome(drafts.get(lot.id)?.outcome ?? "gone", lot.units),
-                        },
-                      ]),
-                    ),
-                  )
-                }
-              >
-                {t("shopping.stock.allGone")}
-              </button>
-            )}
-          </div>
+          <>
+            <div className="-mb-1.5 flex shrink-0 items-center justify-between px-1 text-xs font-extrabold">
+              <span className="uppercase tracking-wider text-ink-3">
+                {manyLots
+                  ? t("shopping.stock.lots", { count: lots.length })
+                  : t("shopping.stock.home")}
+              </span>
+              {lots.length >= 2 && (
+                <button
+                  type="button"
+                  className="pressable -my-2 py-2 text-brand-ink"
+                  onClick={() =>
+                    setDrafts(
+                      new Map(
+                        lots.map((lot) => [
+                          lot.id,
+                          {
+                            remaining: 0,
+                            outcome: resizeOutcome(
+                              drafts.get(lot.id)?.outcome ?? "gone",
+                              lot.units,
+                            ),
+                          },
+                        ]),
+                      ),
+                    )
+                  }
+                >
+                  {t("shopping.stock.allGone")}
+                </button>
+              )}
+            </div>
+            <div className="min-h-14 max-h-[min(260px,40dvh)] divide-y divide-divider overflow-y-auto overscroll-contain rounded-2xl border border-line bg-canvas [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {lots.slice(0, visible).map((lot) => {
+                const count = drafts.get(lot.id)?.remaining ?? lot.units;
+                const outcome = drafts.get(lot.id)?.outcome ?? "gone";
+                const setOutcome = (value: RemovalOutcome) => update(lot.id, count, value);
+                return (
+                  <div
+                    key={lot.id}
+                    onClickCapture={(event) => {
+                      const row = event.currentTarget;
+                      requestAnimationFrame(() => row.scrollIntoView({ block: "nearest" }));
+                    }}
+                  >
+                    <LotRow
+                      lot={lot}
+                      remaining={count}
+                      onChange={(value) => {
+                        update(lot.id, value, resizeOutcome(outcome, lot.units - value));
+                      }}
+                    />
+                    {count < lot.units && (
+                      <RemovalPicker
+                        removed={lot.units - count}
+                        outcome={outcome}
+                        onChange={setOutcome}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+              {manyLots && (
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  className="pressable w-full bg-canvas py-2.5 text-center text-xs font-extrabold text-brand-ink"
+                  onClick={() => setExpanded(!expanded)}
+                >
+                  {expanded
+                    ? t("shopping.stock.fewer")
+                    : t("shopping.stock.more", { count: lots.length - PREVIEW_LOTS })}
+                </button>
+              )}
+            </div>
+          </>
         )}
-        <div className="min-h-14 max-h-[min(260px,40dvh)] divide-y divide-divider overflow-y-auto overscroll-contain rounded-2xl border border-line bg-canvas [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {lots.slice(0, visible).map((lot) => {
-            const count = drafts.get(lot.id)?.remaining ?? lot.units;
-            const outcome = drafts.get(lot.id)?.outcome ?? "gone";
-            const setOutcome = (value: RemovalOutcome) => update(lot.id, count, value);
-            return (
-              <div
-                key={lot.id}
-                onClickCapture={(event) => {
-                  const row = event.currentTarget;
-                  requestAnimationFrame(() => row.scrollIntoView({ block: "nearest" }));
-                }}
-              >
-                <LotRow
-                  lot={lot}
-                  single={single}
-                  remaining={count}
-                  onChange={(value) => {
-                    update(lot.id, value, resizeOutcome(outcome, lot.units - value));
-                  }}
-                />
-                {count < lot.units && (
-                  <RemovalPicker
-                    removed={lot.units - count}
-                    outcome={outcome}
-                    onChange={setOutcome}
-                  />
-                )}
-              </div>
-            );
-          })}
-          {manyLots && (
-            <button
-              type="button"
-              aria-expanded={expanded}
-              className="pressable w-full bg-canvas py-2.5 text-center text-xs font-extrabold text-brand-ink"
-              onClick={() => setExpanded(!expanded)}
-            >
-              {expanded
-                ? t("shopping.stock.fewer")
-                : t("shopping.stock.more", { count: lots.length - PREVIEW_LOTS })}
-            </button>
-          )}
-        </div>
         <div className="flex shrink-0 items-center justify-between gap-2 rounded-2xl border border-line bg-canvas px-3 py-2 text-xs font-extrabold">
           {minimum === 0 ? (
             <>
@@ -230,13 +234,25 @@ export function ShoppingStockSheet({
           )}
         </div>
       </div>
-      <div className="flex shrink-0 flex-col gap-2">
+      <div className={`grid shrink-0 gap-2 text-balance ${single ? "grid-cols-2" : "grid-cols-1"}`}>
         <PrimaryButton size="sm" onClick={() => submit(single ? "ranOut" : "buy")}>
           {t(single ? "shopping.stock.ranOut" : "shopping.stock.add")}
         </PrimaryButton>
+        {single && (
+          <button
+            type="button"
+            className="pressable flex min-h-11 items-center justify-center rounded-2xl border-[1.5px] border-danger-ink/50 bg-danger-ink/10 px-2 text-center text-danger-ink"
+            onClick={() => submit("spoiled")}
+          >
+            <span className="text-[15px] font-extrabold leading-tight">
+              {t("shopping.stock.spoiled")}
+              <span className="block text-xs font-bold">{t("shopping.stock.replace")}</span>
+            </span>
+          </button>
+        )}
         <button
           type="button"
-          className="pressable min-h-11 rounded-2xl border-[1.5px] border-line bg-card px-4 text-sm font-extrabold text-brand-ink"
+          className="pressable min-h-11 rounded-2xl border-[1.5px] border-line bg-card px-2 text-sm font-extrabold text-brand-ink"
           onClick={() => submit(single ? "buy" : "skip")}
         >
           {t(single ? "shopping.stock.buyMore" : "shopping.stock.skip")}
@@ -244,7 +260,7 @@ export function ShoppingStockSheet({
         {single && (
           <button
             type="button"
-            className="pressable min-h-11 text-sm font-extrabold text-ink-2"
+            className="pressable min-h-11 rounded-2xl bg-canvas text-sm font-extrabold text-ink-2"
             onClick={() => submit("skip")}
           >
             {t("shopping.stock.enough")}
@@ -301,16 +317,41 @@ function RemovalPicker({
   );
 }
 
+function LotState({ lot }: { lot: StockItem }) {
+  const { t } = useTranslation();
+  const today = useToday();
+  const language = useLanguage();
+  if (lot.counted) return countLabel(t, lot);
+  return lot.openedOn
+    ? t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })
+    : t("stock.sealed");
+}
+
+function LastUnit({ lot, showVariant }: { lot: StockItem; showVariant: boolean }) {
+  const badge = useBadge()(lot);
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-ink-2">
+      {showVariant && lot.variant && <span className="break-words">{lot.variant}</span>}
+      <span className="truncate rounded-full bg-chip px-2 py-px font-extrabold text-chip-ink">
+        {lot.location.name}
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <LotState lot={lot} />
+        {!lot.counted && <LevelBars level={lot.level} />}
+      </span>
+      <Pill badge={badge} />
+    </div>
+  );
+}
+
 function LotRow({
   lot,
   remaining,
   onChange,
-  single,
 }: {
   lot: StockItem;
   remaining: number;
   onChange: (units: number) => void;
-  single: boolean;
 }) {
   const { t } = useTranslation();
   const badge = useBadge()(lot);
@@ -336,7 +377,7 @@ function LotRow({
   return (
     <div className="flex items-center gap-2 px-3 py-2 text-xs">
       <div className="min-w-0 flex-1">
-        {lot.variant && !single ? (
+        {lot.variant ? (
           <>
             <div className="flex items-center gap-1.5 font-extrabold">
               <span className="truncate">{lot.variant}</span>
@@ -359,29 +400,20 @@ function LotRow({
               <span className="truncate rounded-full bg-chip px-2 py-px font-extrabold text-chip-ink">
                 {lot.location.name}
               </span>
-              {single ? lot.variant : date}
+              {date}
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-1 font-bold">
-              {lot.counted
-                ? countLabel(t, lot)
-                : lot.openedOn
-                  ? t("stock.openedWhenCap", {
-                      when: relativeDay(lot.openedOn, today, t, language),
-                    })
-                  : t("stock.sealed")}
+              <LotState lot={lot} />
               {lot.units > 1 && (
                 <span>
                   · {remaining}/{lot.units}
                 </span>
               )}
-              {single && !lot.counted && <LevelBars level={lot.level} />}
             </div>
           </>
         )}
       </div>
-      {single ? (
-        <Pill badge={badge} />
-      ) : lot.units === 1 ? (
+      {lot.units === 1 ? (
         <fieldset
           aria-label={[lot.variant, lot.location.name, expiry].filter(Boolean).join(" · ")}
           className="m-0 flex shrink-0 rounded-xl border-0 bg-track p-0.5"

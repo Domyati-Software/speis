@@ -1,12 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
-import { FoodIcon, useLanguage } from "../ui/parts";
-import type { Taught } from "./demoReceipt";
-
-const DELAY = 260;
-const SWEEP = 1800;
-const SCAN_DURATION = 5000;
+import { FoodIcon, useLanguage, useLotName } from "../ui/parts";
+import { CATALOG, type Taught } from "./demoReceipt";
+import "./ScanRecap.css";
 
 export function SpongeIcon() {
   return (
@@ -23,115 +20,173 @@ export function SpongeIcon() {
   );
 }
 
-export function ScanRecap({ taught }: { taught: readonly Taught[] }) {
+function Correction({ line }: { line: Taught }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const count = taught.length;
-  const beam = useRef<HTMLDivElement>(null);
-  const [matched, setMatched] = useState(0);
-
-  useEffect(() => {
-    if (!beam.current || !count) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (reduced.matches) {
-      setMatched(count);
-      return;
-    }
-
-    const sweep = beam.current.animate(
-      [
-        { transform: "rotate(0turn)", opacity: 1 },
-        {
-          transform: "rotate(1turn)",
-          opacity: 1,
-          offset: SWEEP / SCAN_DURATION,
-          // Match the first turn’s speed, then coast to zero over the second.
-          easing: "cubic-bezier(0.36, 0.64, 0.66, 1)",
-        },
-        { transform: "rotate(2turn)", opacity: 0 },
-      ],
-      { duration: SCAN_DURATION, delay: DELAY, fill: "backwards" },
+  const lotName = useLotName();
+  const { key, food, variant, original } = line;
+  if (!food) {
+    return (
+      <>
+        {key === "sponge" && <SpongeIcon />}
+        <b lang={language} className="recap-stamp">
+          {t("add.receipt.notFood")}
+        </b>
+      </>
     );
-    const timers = Array.from({ length: count }, (_, i) =>
-      window.setTimeout(() => setMatched(i + 1), DELAY + SWEEP * ((i + 0.5) / count)),
+  }
+  if (key === "cake" && food.id === CATALOG.cake) {
+    return (
+      <div className="recap-swap">
+        <span className="recap-icons">
+          <FoodIcon name="cheese" />
+          <FoodIcon name={food.icon ?? "cake-slice"} />
+        </span>
+        <span className="recap-morph">
+          <span>{t("flows.welcome.demo.cheeseGuess")}</span>
+          <span>{lotName(food, variant)}</span>
+        </span>
+      </div>
     );
-    function stop() {
-      sweep.cancel();
-      for (const timer of timers) window.clearTimeout(timer);
-    }
-    function finish() {
-      stop();
-      setMatched(count);
-    }
-    reduced.addEventListener("change", finish);
-    return () => {
-      reduced.removeEventListener("change", finish);
-      stop();
-    };
-  }, [count]);
-
+  }
   return (
-    <header>
-      <h1 className="m-0 flex items-center gap-2 text-[21px] font-extrabold leading-tight text-brand-ink">
-        <Icon name="leaf" size={26} />
+    <>
+      {original === "unknown" && (
+        <span className="recap-unknown">{t("add.receipt.needsFood")}</span>
+      )}
+      <div className="recap-result">
+        {food.icon && <FoodIcon name={food.icon} variant={variant} />}
+        {key === "grapes" && variant ? (
+          <span>
+            {food.names[language]} <b>{variant}</b>
+          </span>
+        ) : (
+          lotName(food, variant)
+        )}
+      </div>
+    </>
+  );
+}
+
+function ReceiptCard({
+  line,
+  front,
+}: {
+  line: Taught;
+  front?: { onResolve: () => void; onAdvance: () => void };
+}) {
+  return (
+    <div
+      className={front ? "recap-card recap-front" : "recap-card recap-back"}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget) front?.onAdvance();
+      }}
+    >
+      <div className="font-mono text-sm font-bold tracking-wide">{line.printed}</div>
+      <div
+        className="recap-match"
+        onAnimationEnd={(event) => {
+          if (event.target === event.currentTarget) front?.onResolve();
+        }}
+      >
+        <Correction line={line} />
+      </div>
+    </div>
+  );
+}
+
+function CorrectionLoop({ taught }: { taught: readonly Taught[] }) {
+  const { t } = useTranslation();
+  const [{ turn, resolved }, setCard] = useState({ turn: 0, resolved: false });
+  const [paused, setPaused] = useState(false);
+  const count = taught.length;
+  const index = turn % count;
+  const current = taught[index];
+  const next = taught[(index + 1) % count];
+  if (!current) return null;
+  return (
+    <div className="recap-loop" data-paused={paused}>
+      <div role="img" aria-label={t("flows.welcome.demo.scanSummary", { count })}>
+        <div aria-hidden="true" className="recap-deck" key={turn} data-last={index === count - 1}>
+          {next && <ReceiptCard line={next} />}
+          <ReceiptCard
+            line={current}
+            front={{
+              onResolve: () => setCard({ turn, resolved: true }),
+              onAdvance: () => setCard({ turn: turn + 1, resolved: false }),
+            }}
+          />
+        </div>
+        <p
+          aria-hidden="true"
+          className="m-0 text-balance text-[clamp(16px,5vw,20px)] font-extrabold leading-tight text-brand-ink tabular-nums"
+        >
+          <span className="recap-count">
+            {t("flows.welcome.demo.reviewCount", { count: count - index - Number(resolved) })}
+          </span>
+          <span className="recap-static">{t("flows.welcome.demo.reviewCount", { count: 0 })}</span>
+        </p>
+      </div>
+      <button
+        type="button"
+        className="recap-toggle pressable text-brand-ink"
+        onClick={() => setPaused(!paused)}
+        aria-label={
+          paused ? t("flows.welcome.demo.resumeRecap") : t("flows.welcome.demo.pauseRecap")
+        }
+      >
+        <Icon name={paused ? "play" : "pause"} size={16} />
+      </button>
+    </div>
+  );
+}
+
+export function ScanRecap({ taught }: { taught: readonly Taught[] }) {
+  const { t } = useTranslation();
+  const filterId = useId();
+  return (
+    <header
+      className="scan-recap text-center"
+      style={{ "--recap-filter": `url(#${filterId})` } as React.CSSProperties}
+    >
+      <svg aria-hidden="true" width="0" height="0" className="absolute">
+        <filter id={filterId}>
+          <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" />
+        </filter>
+      </svg>
+      <div className="inline-flex items-center gap-1.5 text-sm font-extrabold text-brand-ink">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-current">
+          <path d="M9 3C10 10 11 12 18 13C11 14 10 16 9 23C8 16 7 14 0 13C7 12 8 10 9 3Z" />
+          <path d="M18 0Q18 5 24 6Q18 7 18 12Q17 7 12 6Q17 5 18 0Z" />
+        </svg>
         {t("flows.welcome.demo.learnedTitle")}
+      </div>
+      <h1 className="m-0 font-black tracking-tight">
+        {t("flows.welcome.demo.correctOnce")}
+        <br />
+        <span className="relative inline-block text-brand-ink">
+          {t("flows.welcome.demo.remembers")}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 280 14"
+            preserveAspectRatio="none"
+            className="absolute -bottom-[0.18em] left-0 h-[0.35em] w-full"
+          >
+            <path
+              className="recap-underline stroke-amber-fill"
+              pathLength="1"
+              d="M4 10Q115 -2 276 7"
+              strokeWidth="7"
+              strokeLinecap="round"
+              fill="none"
+            />
+          </svg>
+        </span>
       </h1>
-      <p className="mt-1.5 mb-0 text-[15px] font-semibold leading-snug">
+      <p className="mx-auto mt-4 mb-0 max-w-xs text-balance font-semibold leading-snug text-ink-2">
         {t("flows.welcome.demo.learnedBody")}
       </p>
-      {count > 0 && (
-        <div role="img" aria-label={t("flows.welcome.demo.scanSummary", { count })}>
-          <div aria-hidden="true" className="flex items-center justify-between gap-1">
-            <div className="text-[13px] font-extrabold text-brand-ink">
-              <div className="text-xs tracking-wide uppercase">
-                {t("flows.welcome.demo.nextScan")}
-              </div>
-              <div className="my-1 flex items-center gap-2 text-[clamp(36px,12vw,49px)] font-black leading-none tabular-nums">
-                <span className="text-ink-2">{count}</span>
-                <span className="text-xl">→</span>
-                <span>{count - matched}</span>
-              </div>
-              {t("flows.welcome.demo.reviewCount", { count: count - matched })}
-            </div>
-            <div className="relative my-1 aspect-square w-[48%] max-w-40 shrink-0">
-              <div className="absolute inset-[5%] rounded-full border border-[#509776]/50 bg-[#183e30] bg-[radial-gradient(circle,#0c271e_34%,#467e61_34.4%,transparent_35%,transparent_54%,#538f7544_54.5%,transparent_55%)]" />
-              <div
-                ref={beam}
-                className="absolute inset-[5%] rounded-full bg-[conic-gradient(transparent_284deg,#54fda955_358deg,#9affc4_359.5deg,transparent_360deg)] opacity-0 [mask-image:radial-gradient(circle,transparent_34%,black_35%)]"
-              />
-              {taught.map(({ food, key, variant }, i) => {
-                const angle = ((i + 0.5) / count) * 2 * Math.PI;
-                const icon = food?.icon;
-                return (
-                  <span
-                    key={key}
-                    className="absolute flex aspect-square w-[24%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#57836e] bg-[#193c31] text-[#e3f3e7] text-xs font-extrabold"
-                    style={{
-                      left: `${50 + Math.sin(angle) * 39}%`,
-                      top: `${50 - Math.cos(angle) * 39}%`,
-                    }}
-                  >
-                    {!food && key === "sponge" ? (
-                      <SpongeIcon />
-                    ) : !food ? (
-                      <Icon name="ban" size={18} />
-                    ) : icon ? (
-                      <FoodIcon name={icon} variant={variant} />
-                    ) : (
-                      food.short[language]
-                    )}
-                    {i < matched && (
-                      <span className="absolute -right-1 -bottom-0.5 flex size-4 items-center justify-center rounded-full border border-[#143529] bg-[#a5f8c3] text-[#0c291a]">
-                        <Icon name="check" size={12} strokeWidth={3} />
-                      </span>
-                    )}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+      {taught.length > 0 && <CorrectionLoop taught={taught} />}
     </header>
   );
 }

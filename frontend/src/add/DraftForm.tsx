@@ -114,13 +114,11 @@ export function VariantMissing() {
 export function VariantField({
   value,
   chips,
-  placeholder,
   missing = false,
   onChange,
 }: {
   value: string;
   chips: readonly VariantChip[];
-  placeholder?: string;
   missing?: boolean;
   onChange: (variant: string) => void;
 }) {
@@ -161,7 +159,7 @@ export function VariantField({
         maxLength={VARIANT_LENGTH}
         autoComplete="off"
         enterKeyHint="done"
-        placeholder={placeholder ?? t(missing ? "variant.ask" : "variant.placeholder")}
+        placeholder={t(missing ? "variant.ask" : "variant.placeholder")}
         onChange={(event) => {
           setTyping(true);
           onChange(event.target.value);

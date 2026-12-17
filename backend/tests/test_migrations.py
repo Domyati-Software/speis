@@ -958,3 +958,37 @@ async def test_invites_from_before_reusable_links_close_or_last_a_day_at_most(
             ("week", False, True),
         ]
     await engine.dispose()
+
+
+async def test_existing_default_location_names(settings: Settings) -> None:
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.downgrade, config, "6b2d9e4f1a58")
+    engine = create_async_engine(settings.database_url)
+    household = uuid4()
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("insert into households (id, name) values (:h, 'Shared')"), {"h": household}
+        )
+        await connection.execute(
+            text(
+                "insert into locations (id, household_id, name, kind, sort_order) values"
+                " (gen_random_uuid(), :h, 'Pantry', 'pantry', 0),"
+                " (gen_random_uuid(), :h, 'Kühlschrank', 'fridge', 1),"
+                " (gen_random_uuid(), :h, 'Cellar', 'pantry', 2),"
+                " (gen_random_uuid(), :h, 'Fridge', 'other', 3),"
+                " (gen_random_uuid(), :h, 'Freezer', 'freezer', 4),"
+                " (gen_random_uuid(), :h, 'Gefrierfach', 'freezer', 5)"
+            ),
+            {"h": household},
+        )
+    await asyncio.to_thread(command.upgrade, config, "head")
+    async with engine.connect() as connection:
+        flags = await connection.scalars(
+            text(
+                "select uses_default_name from locations"
+                " where household_id = :h order by sort_order"
+            ),
+            {"h": household},
+        )
+        assert list(flags) == [True, True, False, False, False, False]
+    await engine.dispose()

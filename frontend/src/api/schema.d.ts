@@ -1008,6 +1008,7 @@ export interface components {
             notify_expiry: boolean;
             notify_trips: boolean;
             member_count: number;
+            can_personalize: boolean;
         };
         /** HouseholdUpdate */
         HouseholdUpdate: {
@@ -1171,6 +1172,7 @@ export interface components {
             /** @enum {string} */
             kind: "fridge" | "freezer" | "pantry" | "other";
             sort_order: number;
+            default_names?: components["schemas"]["Names"] | null;
         };
         /** LocationUpdate */
         LocationUpdate: {
@@ -1260,6 +1262,8 @@ export interface components {
              */
             digest_times?: string[] | null;
             onboarded?: boolean | null;
+            starter_household_name?: string | null;
+            discard_starter_id?: string | null;
         };
         /** Member */
         Member: {

@@ -38,10 +38,11 @@ async def test_delete_is_household_scoped_and_removes_search_terms(
     assert source not in [f["id"] for f in search.json()]
 
 
-async def test_only_a_matching_catalog_food_is_allowed(anna: Home) -> None:
-    source = await custom(anna, "mILK")
-    other = await custom(anna, "Milk")
-    alias = await custom(anna, "Vollmilch")
+@pytest.mark.parametrize("alias_name", ["Milk", "Vollmilch"])
+async def test_only_a_matching_catalog_food_is_allowed(anna: Home, alias_name: str) -> None:
+    source = await custom(anna, "Fresh mILK")
+    other = await custom(anna, "Fresh milk")
+    alias = await custom(anna, alias_name)
     catalog = await foods(anna)
     assert catalog[source]["catalog_match_id"] == MILK
     assert catalog[alias]["catalog_match_id"] is None

@@ -1,5 +1,6 @@
 import {
   createFileRoute,
+  useBlocker,
   useCanGoBack,
   useLocation,
   useNavigate,
@@ -15,6 +16,7 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { LeaveSheet } from "../../../add/AddPage";
 import { CameraView, SheetHandle, statusLine } from "../../../add/BarcodeCamera";
 import { DraftForm } from "../../../add/DraftForm";
 import {
@@ -26,7 +28,6 @@ import {
 } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
-import { QuickAdd, type QuickPick } from "../../../add/QuickAdd";
 import { ReceiptDock } from "../../../add/ReceiptDock";
 import { ReceiptList } from "../../../add/ReceiptList";
 import { ReceiptScanner } from "../../../add/ReceiptScanner";
@@ -127,7 +128,8 @@ type Search = {
   title: "type" | "notThis" | "unknown";
 };
 
-type Page =
+/** What covers the scanner. One at a time: opening one closes the one before. */
+type Overlay =
   | {
       kind: "new";
       barcode: string | null;
@@ -137,12 +139,7 @@ type Page =
       variant?: string | null;
       shoppingItem?: ShoppingItem;
     }
-  | { kind: "quick" };
-
-/** What covers the scanner. One at a time: opening one closes the one before. */
-type Overlay =
-  | Page
-  | { kind: "review"; review: ReceiptReview; waitingId?: string }
+  | { kind: "review"; review: ReceiptReview; waitingId?: string; confirmingDiscard?: boolean }
   | { kind: "scan" }
   | ({ kind: "search" } & Search)
   | { kind: "session" }
@@ -196,13 +193,21 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     [shopping],
   );
   const video = useRef<HTMLVideoElement>(null);
-  const review = overlay?.kind === "review" ? overlay.review : null;
+  const reviewing = overlay?.kind === "review";
+  const hasReceiptRows = reviewing && overlay.review.rows.length > 0;
   const search = overlay?.kind === "search" ? overlay : null;
   const dating = overlay?.kind === "date";
   /** A receipt list or the receipt scanner in place of the camera: it pauses and nothing reads. */
   const scanningReceipt = overlay?.kind === "scan";
-  const covered = review !== null || scanningReceipt;
-  const modalOpen = overlay !== null || state.sheet.kind === "unknown";
+  const covered = reviewing || scanningReceipt;
+  const hasStaged = () => stateRef.current.session.some((entry) => entry.staged && !entry.undone);
+  const blocker = useBlocker({
+    disabled: !hasReceiptRows && !hasStaged(),
+    withResolver: true,
+    shouldBlockFn: ({ current, next }) => current.pathname !== next.pathname,
+  });
+  const modalOpen =
+    blocker.status === "blocked" || overlay !== null || state.sheet.kind === "unknown";
   const newProduct =
     state.sheet.kind === "unknown"
       ? {
@@ -306,12 +311,19 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const learnedByAdding = (sent: readonly Command[] = []) =>
     learned(sent.find((command) => command.type === "add"));
 
+  const addLabel = (barcode: string | null) => t(barcode ? "add.addNext" : "common.add");
+
   const addDraft = () => {
     const message = learnedByAdding(commitDraft()?.send);
     if (message) toast({ message });
   };
 
-  const close = () => {
+  const navigateAway = (options?: { ignoreBlocker: boolean }) => {
+    if (canGoBack) router.history.back(options);
+    else void router.navigate({ to: "/h/$householdId", params: { householdId }, ...options });
+  };
+
+  const saveAndLeave = () => {
     const open = stateRef.current.sheet;
     if (open.kind === "draft") {
       const committed = commitDraft();
@@ -337,19 +349,17 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     if (trip.mine && stateRef.current.session.some((e) => !e.undone && !e.staged)) {
       void trip.end().catch(() => undefined);
     }
-    if (canGoBack) router.history.back();
-    else void router.navigate({ to: "/h/$householdId", params: { householdId } });
+    navigateAway({ ignoreBlocker: true });
   };
 
   const finishUnpack = () => {
     const checkedNonFoodItems = basket
       ? (shopping ?? []).filter((item) => item.checked && item.foodId === null)
       : [];
-    const hasStaged = stateRef.current.session.some((e) => !e.undone && e.staged);
-    if (hasStaged || checkedNonFoodItems.length > 0) {
+    if (hasStaged() || checkedNonFoodItems.length > 0) {
       step({ type: "commit_staged", clearItems: checkedNonFoodItems });
     }
-    close();
+    saveAndLeave();
   };
 
   // Typing instead of scanning puts the camera away, so closing search lands on the screen Add
@@ -430,7 +440,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     if (captureId) reviewCapture(captureId, reviewedLines(overlay.review));
     step({ type: "added", entries });
     setOverlay(null);
-    toastAdded(t("flows.quick.added", { count: addedCount(entries) }), since);
+    toastAdded(t("add.receipt.added", { count: addedCount(entries) }), since);
   };
 
   const addNewProduct = (product: NewProductAdd) => {
@@ -463,28 +473,6 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
       ...(page?.shoppingItem ? { shoppingItem: page.shoppingItem } : {}),
     });
     setOverlay(null);
-  };
-
-  const addQuick = (picks: QuickPick[]) => {
-    const deltas: { entryId: string; commandIds: string[]; units: number }[] = [];
-    for (const { food, units } of picks) {
-      const result = step({ type: "add_now", food, units });
-      const entry = stateRef.current.session.at(-1);
-      const commandIds = result?.send.map((c) => c.id) ?? [];
-      if (entry && commandIds.length > 0) deltas.push({ entryId: entry.id, commandIds, units });
-    }
-    setOverlay(null);
-    if (deltas.length > 0) {
-      toast({
-        message: t("flows.quick.added", { count: picks.reduce((sum, p) => sum + p.units, 0) }),
-        undo: () => {
-          for (const delta of [...deltas].reverse()) {
-            for (const id of [...delta.commandIds].reverse()) undoCommand(id);
-            step({ type: "revert", ...delta });
-          }
-        },
-      });
-    }
   };
 
   const saveDate = (expiresOn: IsoDate, dateKind: DateKind) => {
@@ -552,23 +540,51 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     (draft?.shoppingItem !== null && draft?.food.id === food.id) ||
     (shopping ?? []).some((item) => item.foodId === food.id && !item.checked);
 
-  if (review && household) {
+  const prompt =
+    blocker.status === "blocked"
+      ? { receipt: hasReceiptRows, onKeep: blocker.reset, onDiscard: blocker.proceed }
+      : reviewing && overlay.confirmingDiscard
+        ? {
+            receipt: true,
+            onKeep: () => setOverlay({ ...overlay, confirmingDiscard: false }),
+            onDiscard: () => setOverlay(null),
+          }
+        : null;
+  const leaveSheet = prompt && <LeaveSheet {...prompt} />;
+
+  if (reviewing && household) {
+    const { review } = overlay;
     return (
-      <ReceiptList
-        rows={review.rows}
-        pendingCreates={review.pendingCreates}
-        missing={review.missing}
-        householdId={householdId}
-        locations={household.locations}
-        onChange={changeReceipt}
-        onAdd={addReceipt}
-        onClose={() => setOverlay(null)}
-      />
+      <>
+        <ReceiptList
+          rows={review.rows}
+          pendingCreates={review.pendingCreates}
+          missing={review.missing}
+          householdId={householdId}
+          locations={household.locations}
+          onChange={changeReceipt}
+          onAdd={addReceipt}
+          onClose={() => {
+            if (prompt) {
+              prompt.onKeep();
+              return false;
+            }
+            if (hasReceiptRows) {
+              setOverlay({ ...overlay, confirmingDiscard: true });
+              return false;
+            }
+            setOverlay(null);
+            return true;
+          }}
+        />
+        {leaveSheet}
+      </>
     );
   }
 
   return (
     <div className="unpack-page overflow-hidden bg-cam text-white">
+      {leaveSheet}
       {waiting.length > 0 && !draft && (
         <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3">
           <WaitingReceipts
@@ -593,7 +609,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
         <div className="absolute inset-x-4 top-[max(16px,env(safe-area-inset-top))] flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={close}
+            onClick={() => (hasStaged() ? navigateAway() : saveAndLeave())}
             aria-label={t("add.close")}
             className="pressable flex size-11 items-center justify-center rounded-full bg-black/40"
           >
@@ -612,7 +628,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
             className={`pressable inline-flex h-9 items-center gap-1.5 rounded-full bg-[#e2ece3] px-3.5 text-sm font-extrabold text-[#1f4d36] transition-opacity duration-150 ${state.session.length === 0 ? "invisible opacity-0" : "opacity-100"}`}
           >
             <Icon name="check" size={16} />
-            <span key={pill} className="motion-safe:animate-[fade-in_180ms_ease-out]">
+            <span key={pill} className="animate-[fade-in_180ms_ease-out]">
               {pill}
             </span>
           </button>
@@ -673,7 +689,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
                 <span className="mt-2 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink">
                   <span
                     aria-hidden="true"
-                    className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
+                    className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin"
                   />
                   {importing.kind === "photo"
                     ? t("add.receipt.readingPhotos", { count: importing.count })
@@ -715,7 +731,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
                       </button>
                     )}
                     <PrimaryButton size="lg" icon={editing ? "check" : "plus"} onClick={addDraft}>
-                      {editing ? t("common.save") : t("add.addNext")}
+                      {editing ? t("common.save") : addLabel(draft.barcode)}
                     </PrimaryButton>
                   </div>
                 }
@@ -768,14 +784,6 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
                       <FoodGridSkeleton />
                     )}
                   </fieldset>
-                  <button
-                    type="button"
-                    onClick={() => setOverlay({ kind: "quick" })}
-                    className="pressable flex min-h-12 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-line bg-card text-[15px] font-extrabold text-brand-ink"
-                  >
-                    <Icon name="plus" size={18} />
-                    {t("flows.add.quickAdd")}
-                  </button>
                   {(live.length > 0 || checkedNonFood.length > 0) && (
                     <div className="sticky bottom-0 mt-auto shrink-0">
                       <PrimaryButton icon="check" onClick={finishUnpack}>
@@ -793,7 +801,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
         {!draft && !search && state.sheet.kind !== "resolving" && (
           // Slides down while the search field is in use, so the matches get the room.
           <div
-            className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${searching ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}
+            className={`grid transition-[grid-template-rows] duration-200 ease-out ${searching ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}
             inert={searching}
           >
             <div className="min-h-0 overflow-hidden">
@@ -818,6 +826,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           key={newProduct.barcode ?? newProduct.name}
           householdId={householdId}
           barcode={newProduct.barcode}
+          submitLabel={addLabel(newProduct.barcode)}
           initialName={newProduct.name}
           initialCategory={newProduct.category ?? null}
           locations={household.locations}
@@ -827,15 +836,6 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           }}
           onPickExisting={pickExisting}
           onAdd={addNewProduct}
-        />
-      )}
-      {household && overlay?.kind === "quick" && (
-        <QuickAdd
-          householdId={householdId}
-          locations={household.locations}
-          onBack={() => setOverlay(null)}
-          onAdd={addQuick}
-          onCreate={(name) => setOverlay({ kind: "new", barcode: null, name, units: 1 })}
         />
       )}
       {scanningReceipt && (

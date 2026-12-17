@@ -58,7 +58,7 @@ function ReminderClock({ time }: { time: string }) {
       })}
       <g
         style={{ transform: `rotate(${hourDeg}deg)`, transformOrigin: "50px 50px" }}
-        className="motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out"
+        className="transition-transform duration-300 ease-out"
       >
         <line
           x1="50"
@@ -72,7 +72,7 @@ function ReminderClock({ time }: { time: string }) {
       </g>
       <g
         style={{ transform: `rotate(${minuteDeg}deg)`, transformOrigin: "50px 50px" }}
-        className="motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out"
+        className="transition-transform duration-300 ease-out"
       >
         <line
           x1="50"

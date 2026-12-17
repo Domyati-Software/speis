@@ -139,7 +139,7 @@ export function Tile({
       {count !== undefined && count > 1 && (
         <span
           key={bump}
-          className={`absolute -top-1.5 -right-1.5 flex items-center justify-center rounded-full bg-brand font-extrabold text-white shadow-[0_0_0_2px_var(--color-card)] tabular-nums ${largeBadge ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-[11px]"} ${bump !== undefined ? "motion-safe:animate-[toast-in_160ms_ease-out]" : ""}`}
+          className={`absolute -top-1.5 -right-1.5 flex items-center justify-center rounded-full bg-brand font-extrabold text-white shadow-[0_0_0_2px_var(--color-card)] tabular-nums ${largeBadge ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-[11px]"} ${bump !== undefined ? "animate-[toast-in_160ms_ease-out]" : ""}`}
         >
           ×{count}
         </span>

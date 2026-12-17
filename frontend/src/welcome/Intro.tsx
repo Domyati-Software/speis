@@ -1,157 +1,101 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { STORES, StoreLogo } from "../add/ReceiptStores";
-import { Icon } from "../ui/Icon";
+import { LanguagePicker } from "../household/parts";
+import { Icon, StrokeSvg } from "../ui/Icon";
 import type { Me } from "../ui/model";
-import { PrimaryButton, useLanguage } from "../ui/parts";
-import { groceries, typingFrames } from "./typing";
+import { FoodIcon, PrimaryButton, useLanguage } from "../ui/parts";
+import { ThemeContext } from "../ui/theme";
+import { givenName } from "./householdName";
+import "./Intro.css";
+import { ReceiptEdge } from "./ReceiptEdge";
 import { Heading, Page, type Progress } from "./WelcomePage";
 
-function ItemGrid({ completed }: { completed?: number }) {
-  const manual = completed !== undefined;
-  const words = groceries[useLanguage()];
+const previewItems = [
+  { icon: "milk", names: { en: "Fresh milk", de: "Milch" }, price: 1.49 },
+  { icon: "tomato", names: { en: "Tomatoes", de: "Tomaten" }, price: 2.29 },
+  { icon: "yogurt", names: { en: "Yogurt", de: "Joghurt" }, price: 1.19 },
+] as const;
+
+const ITEM_COUNT = 42;
+
+function ScanPreview() {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const price = new Intl.NumberFormat(language, { minimumFractionDigits: 2 });
   return (
     <div
-      aria-hidden="true"
-      className={`intro-grid mt-2 grid grid-cols-10 gap-1 ${manual ? "text-amber-line" : "scan-grid text-brand-ink"}`}
+      role="img"
+      aria-label={t("flows.welcome.scanPreview", { count: ITEM_COUNT })}
+      className="intro-scan grid grid-cols-[1fr_auto_1fr] items-center gap-1 overflow-hidden rounded-3xl bg-brand-soft px-3 py-4 [@media(max-height:700px)]:py-2.5"
     >
-      {words.map((item, i) => (
-        <span
-          key={item}
-          className={`h-2 rounded-[2px] bg-current ${manual && i >= completed ? "opacity-20" : ""}`}
-        />
-      ))}
-    </div>
-  );
-}
-
-function Comparison() {
-  const { t } = useTranslation();
-  const examples = groceries[useLanguage()];
-  const frames = useMemo(() => typingFrames(examples), [examples]);
-  const [tick, setTick] = useState(0);
-  const frame = frames[tick % frames.length];
-  useEffect(() => {
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let timer: number;
-    let index = 0;
-    const advance = () => {
-      setTick(index);
-      const current = frames[index % frames.length];
-      index++;
-      if (current && !motion.matches) timer = window.setTimeout(advance, current.duration);
-    };
-    const restart = () => {
-      window.clearTimeout(timer);
-      index = 0;
-      advance();
-    };
-    advance();
-    motion.addEventListener("change", restart);
-    return () => {
-      window.clearTimeout(timer);
-      motion.removeEventListener("change", restart);
-    };
-  }, [frames]);
-  if (!frame) return null;
-  const cameo = frame.text === "Speis";
-  return (
-    <dl className="intro-comparison m-0 grid grid-cols-2 gap-2">
-      <div className="flex flex-col rounded-2xl bg-card p-3">
-        <dt className="text-sm font-extrabold text-ink-2">{t("flows.welcome.manual")}</dt>
-        <dd className="m-0 flex flex-1 flex-col text-sm font-bold">
-          <span className="text-[44px] font-extrabold leading-tight text-amber-ink">
-            {examples.length}
-          </span>
-          <span className="mb-auto">{t("flows.welcome.manualAction")}</span>
-          <div
-            aria-hidden="true"
-            className={`mt-2 flex h-10 items-center gap-1.5 rounded-lg px-2 ${cameo ? "bg-brand-soft text-brand-ink ring-1 ring-brand-ink" : "bg-canvas"} ${frame.error ? "text-danger-ink ring-1 ring-inset ring-danger-ink" : ""}`}
-          >
-            {cameo ? (
-              <Icon
-                name="leaf"
-                size={18}
-                className="motion-safe:animate-[wave-leaf_500ms_ease-in-out_2]"
-              />
-            ) : (
-              <Icon name={frame.error ? "warn" : "pencil"} size={15} />
-            )}
-            <span className="min-w-0 font-mono text-xs">
-              <span className="motion-safe:border-r-2 motion-safe:border-amber-line motion-reduce:hidden">
-                {frame.text}
-              </span>
-              <span className="motion-safe:hidden">{examples[0]}</span>
-              {cameo && (
-                <span className="block font-sans text-[11px] font-bold">
-                  {t("flows.welcome.cameo")}
-                </span>
-              )}
-              {frame.error && (
-                <span className="block font-sans text-[11px] font-bold">
-                  {t("flows.welcome.typo")}
-                </span>
-              )}
-            </span>
+      <div aria-hidden="true" className="relative mx-auto w-full max-w-36">
+        <div className="-rotate-3 drop-shadow-[0_4px_5px_rgba(27,56,39,.14)]">
+          <ReceiptEdge />
+          <div className="bg-[#f8f4ea] px-2 py-2 font-mono text-[clamp(9px,2.7vw,11px)] text-[#26342a]">
+            <div className="text-center font-bold uppercase tracking-widest">
+              {t("flows.welcome.receipt")}
+            </div>
+            <div className="my-2 space-y-1 border-y border-dashed border-[#c7c0b0] py-2">
+              {previewItems.map(({ icon, names, price: amount }) => (
+                <div key={icon} className="flex justify-between uppercase">
+                  <span>{names[language]}</span>
+                  <span>{price.format(amount)}</span>
+                </div>
+              ))}
+              <div className="tracking-widest">···</div>
+            </div>
+            <div className="text-center font-bold">
+              {t("flows.welcome.receiptCount", { count: ITEM_COUNT })}
+            </div>
+            <div className="mx-auto mt-2 h-4 w-4/5 [@media(max-height:700px)]:hidden bg-[repeating-linear-gradient(90deg,#26342a_0_2px,transparent_2px_4px,#26342a_4px_5px,transparent_5px_7px,#26342a_7px_10px,transparent_10px_11px)]" />
           </div>
-          <ItemGrid completed={frame.completed} />
-        </dd>
+          <ReceiptEdge flip />
+        </div>
+        <span className="intro-beam receipt-beam absolute -inset-x-1 inset-y-1" />
       </div>
-      <div
-        key={Math.floor(tick / frames.length)}
-        className="flex flex-col rounded-2xl bg-brand-soft p-3"
-      >
-        <dt className="text-sm font-extrabold text-brand-ink">{t("flows.welcome.withSpeis")}</dt>
-        <dd className="m-0 flex flex-1 flex-col text-sm font-bold">
-          <span className="text-[44px] font-extrabold leading-tight text-brand-ink">1</span>
-          <span className="mb-auto">{t("flows.welcome.scanAction")}</span>
-          <div className="relative mt-2 flex h-10 items-center justify-center gap-1.5 overflow-hidden rounded-lg bg-[#f8f4ea] text-[#204733]">
+      <StrokeSvg size={30} className="text-brand-ink">
+        <path d="M2 12h19m-7-7 7 7-7 7" />
+      </StrokeSvg>
+      <div aria-hidden="true" className="flex flex-col items-center gap-2 text-brand-ink">
+        <div className="relative aspect-square w-full max-w-36 [@media(max-height:700px)]:max-w-28">
+          {previewItems.map(({ icon }, index) => (
             <span
-              aria-hidden="true"
-              className="intro-slip absolute inset-0 flex items-center justify-center gap-2"
+              key={icon}
+              className={`intro-food intro-${icon}`}
+              style={{ animationDelay: `${index * 430}ms` }}
             >
-              <Icon name="receipt" size={25} />
-              <span className="font-mono text-[10px] leading-none">
-                {examples[0]}
-                <br />
-                {examples[1]}
-                <br />
-                {examples[2]}
-              </span>
-              <span className="intro-beam absolute inset-x-0 h-0.5 bg-brand shadow-[0_0_6px_#63d890]" />
+              <FoodIcon name={icon} />
             </span>
-            <span className="intro-total flex items-center gap-1 text-[13px] font-extrabold">
-              <Icon name="check" size={16} />
-              {t("flows.welcome.reviewAction")}
-            </span>
-          </div>
-          <ItemGrid />
-        </dd>
+          ))}
+        </div>
+        <div className="intro-total flex items-center gap-1.5 font-extrabold">
+          <span className="grid size-5 place-items-center rounded-full bg-brand text-white">
+            <Icon name="check" size={15} strokeWidth={3} />
+          </span>
+          {t("flows.welcome.receiptCount", { count: ITEM_COUNT })}
+        </div>
       </div>
-    </dl>
+    </div>
   );
 }
 
 function StoreStrip() {
   const { t } = useTranslation();
-  const strip = useRef<HTMLDivElement>(null);
-  const [playback, setPlayback] = useState<"idle" | "running" | "paused">("idle");
-  const playing = playback === "running";
+  const [playing, setPlaying] = useState(true);
   return (
-    <div className="flex items-center gap-1">
-      <div
-        ref={strip}
-        className={`min-w-0 flex-1 overflow-clip motion-safe:[mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)] ${playback === "idle" ? "motion-reduce:overflow-x-auto" : ""}`}
-      >
+    <div className="intro-stores relative flex items-center gap-1">
+      <div className="min-w-0 flex-1 overflow-clip [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
         <div
-          className={`flex w-max will-change-transform animate-[store-scroll_32s_linear_infinite] ${playback === "idle" ? "motion-reduce:animate-none" : "store-playback"} ${playback === "paused" ? "motion-reduce:[animation-play-state:paused]" : ""}`}
+          className="flex w-max will-change-transform animate-[store-scroll_32s_linear_infinite]"
+          style={{ animationPlayState: playing ? "running" : "paused" }}
         >
           {[false, true].map((copy) => (
             <ul
               key={copy ? "copy" : "original"}
               aria-hidden={copy}
               aria-label={t("add.receipt.stores")}
-              className={`m-0 flex list-none gap-2 p-0 pr-2 ${copy && playback === "idle" ? "motion-reduce:hidden" : ""}`}
+              className="m-0 flex list-none gap-2 p-0 pr-2"
             >
               {STORES.map((store) => (
                 <li
@@ -167,12 +111,9 @@ function StoreStrip() {
       </div>
       <button
         type="button"
-        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink-2 motion-safe:hidden"
+        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink-2"
         aria-label={t(playing ? "flows.welcome.pauseStores" : "flows.welcome.resumeStores")}
-        onClick={() => {
-          if (strip.current) strip.current.scrollLeft = 0;
-          setPlayback(playing ? "paused" : "running");
-        }}
+        onClick={() => setPlaying(!playing)}
       >
         <Icon name={playing ? "pause" : "play"} size={18} />
       </button>
@@ -190,34 +131,53 @@ export function Intro({
   onDone: () => void;
 }) {
   const { t } = useTranslation();
+  const firstName = givenName(me.name);
+  const theme = useContext(ThemeContext);
   return (
     <Page
       progress={progress}
       footer={
-        <PrimaryButton size="lg" onClick={onDone}>
-          {t("flows.welcome.continue")}
-        </PrimaryButton>
+        <div className="motion-safe:animate-[receipt-heartbeat_6s_ease-in-out_3.1s_infinite]">
+          <PrimaryButton size="lg" onClick={onDone}>
+            {t("flows.welcome.continue")}
+          </PrimaryButton>
+        </div>
       }
     >
-      <div className="flex items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="flex size-11 shrink-0 items-center justify-center rounded-[18px] bg-brand text-white"
-        >
-          <Icon name="leaf" size={25} />
-        </span>
-        <span className="text-[26px] font-extrabold text-brand-ink">Speis</span>
-        <span className="ml-auto truncate rounded-full bg-brand-soft px-3 py-1 text-[13px] font-extrabold text-brand-ink">
-          {me.name
-            ? t("flows.welcome.greetingNamed", { name: me.name })
+      <div className="flex flex-col gap-3 [@media(max-height:700px)]:gap-1">
+        <div className="flex items-center gap-1.5 text-brand-ink">
+          <span className="hidden size-9 shrink-0 items-center justify-center rounded-[14px] bg-brand text-white min-[360px]:flex">
+            <Icon name="leaf" size={21} />
+          </span>
+          <span className="mr-auto text-[22px] font-extrabold">Speis</span>
+          <div className="[&>div]:w-[clamp(136px,40vw,168px)] [&_button]:px-1 [&_button]:text-[13px]">
+            <LanguagePicker />
+          </div>
+          {theme && (
+            <button
+              type="button"
+              className="pressable grid size-11 shrink-0 place-items-center rounded-full bg-track"
+              aria-label={t(theme.dark ? "landing.nav.lightMode" : "landing.nav.darkMode")}
+              onClick={theme.toggle}
+            >
+              <Icon name={theme.dark ? "sun" : "moon"} />
+            </button>
+          )}
+        </div>
+        <p className="m-0 text-lg font-extrabold leading-tight text-brand-ink [overflow-wrap:anywhere]">
+          {firstName
+            ? t("flows.welcome.greetingNamed", { name: firstName })
             : t("flows.welcome.greeting")}
-        </span>
+        </p>
       </div>
-      <div className="my-auto flex flex-col gap-3">
-        <Heading title={t("flows.welcome.tagline")} body={t("flows.welcome.sub")} />
-        <Comparison />
-        <div className="flex flex-col gap-2 rounded-2xl bg-card p-3">
-          <p className="m-0 text-[15px] font-bold leading-snug">{t("flows.welcome.coverage")}</p>
+      <div className="my-auto flex flex-col gap-3 [@media(max-height:700px)]:gap-2 max-[380px]:[&_h1]:text-[6.6vw]">
+        <Heading
+          title={t("flows.welcome.tagline", { count: ITEM_COUNT })}
+          body={t("flows.welcome.sub")}
+        />
+        <ScanPreview />
+        <div className="flex flex-col gap-2 rounded-2xl bg-card p-3 [@media(max-height:700px)]:gap-1 [@media(max-height:700px)]:p-2">
+          <p className="m-0 text-sm font-bold leading-snug">{t("flows.welcome.coverage")}</p>
           <StoreStrip />
         </div>
       </div>
