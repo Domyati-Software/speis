@@ -48,7 +48,13 @@ _AUSTRIAN_BREAD = {r"wecken\b": "brot"}
 
 _STORE_EXPANSIONS = {
     # HOFER's till runs `RedBullWinter250ml` together.
-    "aldi": {r"^topa\b": "Toilettenpapier", r"^red\s*bul[l1](?=\w)": "Red Bull "},
+    "aldi": {
+        r"^topa\b": "Toilettenpapier",
+        r"^red\s*bul[l1](?=\w)": "Red Bull ",
+        r"\bh(?:ä|ae)hn[. -]+brustfil(?:et)?\b": "Hähnchenbrustfilet",
+        r"\bgrana[. ]+p\b": "Grana Padano",
+        r"\bschi[. ]*/ *baconw\b": "Schinkenwürfel / Baconwürfel",
+    },
     "billa": _AUSTRIAN_BREAD,
     "hofer": _AUSTRIAN_BREAD,
     "spar": _AUSTRIAN_BREAD,
@@ -60,12 +66,16 @@ _STORE_EXPANSIONS = {
         r"^oetk[. ]+v[. ]+(?=kn\b|knus|mü|mue)": "Vitalis ",
         r"^tala day light\b": "Taschenlampe",
     },
-    "rewe": {r"^w[. ]+s(?:ue|ü)(?:ss|ß)(?=[. ]+schoko)": "Vitalis"},
+    "rewe": {
+        r"^w[. ]+s(?:ue|ü)(?:ss|ß)(?=[. ]+schoko)": "Vitalis",
+        r"\bha[. -]+brustfil(?:et)?\b": "Hähnchenbrustfilet",
+    },
 }
 
 # Expand till terms for matching only. The printed name and household key stay intact.
 _TILL_WORDS = {
     "alpenvoll": "Alpenvollmilchschokolade",
+    "baguett": "Baguette",
     # OCR reads the O of HOFER's `BIO-` as a zero.
     "bi0": "Bio",
     "bratw": "Bratwurst",
@@ -92,15 +102,20 @@ _TILL_WORDS = {
     "mayonn": "Mayonnaise",
     "miniromato": "Miniromatomaten",
     "mortad": "Mortadella",
+    "naturjog": "Naturjoghurt",
     "porr": "Porridge",
+    "proteinpudd": "Proteinpudding",
     # OCR of a blurry photo.
     "protetin": "Protein",
     "raeucher1": "Räucherlachs",
     "raeucherl": "Räucherlachs",
     "sandw": "Sandwichbrot",
+    "schlagsah": "Schlagsahne",
     "schokol": "Schokolade",
     "schweinebratw": "Schweinebratwurst",
+    "speisequ": "Speisequark",
     "stufu": "Studentenfutter",
+    "tafelschoko": "Tafelschokolade",
     "toert": "Törtchen",
     "traub": "Trauben",
     "wurstsp": "Wurstspezialität",

@@ -11,6 +11,7 @@ from scripts.extended_receipt import labels as extended_labels
 from speis.barcodes.routes import Resolution, Suggested, Unknown
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id, load_catalog
+from speis.foods.product_names import receipt_match
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
 from speis.receipts.routes import NotFood, match_receipt
@@ -406,6 +407,38 @@ async def first_suggestions(
         row.name: keys[row.match.food_ids[0]] if isinstance(row.match, Suggested) else None
         for row in receipt.items
     }
+
+
+@pytest.mark.parametrize(
+    ("store", "printed", "food"),
+    [
+        ("aldi", "ZQX HAEHN.-BRUSTFIL.", "chicken_breast"),
+        ("aldi", "VEGAN HÄHN. BRUSTFIL", "veggie_pieces"),
+        ("aldi", "PUTEN BRUSTFIL", "turkey_breast"),
+        ("aldi", "BRUSTFIL.", None),
+        ("aldi", "SCHI / BACONW. 200G", "bacon"),
+        ("aldi", "KNOBLAUCH BAGUETT", "baguette"),
+        ("aldi", "SCHLAGSAH. BIO", "cream"),
+        ("aldi", "SCHLAGSAHNEERSATZ", None),
+        ("aldi", "SPEISEQU. MAGER", "quark"),
+        ("hofer", "GRANA P. 200 G", "parmesan"),
+        ("hofer", "NATURJOG. 500 G", "yogurt"),
+        ("lidl", "ZARTBITTER TAFELSCHOKO", "chocolate"),
+        ("lidl", "TAFELSCHOKOCREME", "chocolate_spread"),
+        ("rewe", "PROTEINPUDD. KARAMELL", "protein_pudding"),
+        ("rewe", "PROTEINPUDDPULVER", None),
+        ("rewe", "HA. BRUSTFILET 500G", "chicken_breast"),
+        ("nahkauf", "HA-BRUSTFIL. BIO", "chicken_breast"),
+        ("lidl", "HA-BRUSTFILET", None),
+        ("lidl", "GRANA P GER", None),
+    ],
+)
+def test_till_abbreviations_match_before_fuzzy_search(
+    store: str, printed: str, food: str | None
+) -> None:
+    match = receipt_match(printed, store)
+    assert match is not None
+    assert match.preferred == (built_in_food_id(food) if food else None)
 
 
 async def test_austrian_till_names_suggest_their_food(db: AsyncSession) -> None:
