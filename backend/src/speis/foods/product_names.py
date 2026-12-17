@@ -8,7 +8,7 @@ from functools import cache
 from itertools import pairwise
 from pathlib import Path
 from typing import Literal
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 import msgspec
 
@@ -28,20 +28,64 @@ BrandKind = Literal[
 ]
 
 
+# What a title can say a drink is without naming one food of it: a wine of no one colour
+# ("ZQX CUVEE DAC", "ZQX BROMBEERWEIN") or a juice of no one fruit ("ZQX NEKTAR MANGO-MARACUJA").
+# The catalog has no food for either: the degeneralize migration retired the umbrella wine and
+# juice. The matcher reads these kinds like foods, so a colour, grape, fruit or sweet word can
+# still name the food, and a kind left over suggests its shelf instead (`_kind_shelf`). Their
+# names are read from titles only, never searched or stored.
+_KINDS: dict[str, tuple[Category, list[str]]] = {
+    "wine": (
+        "alcohol",
+        [
+            *("Wein", "Wine", "Reiswein", "Met", "Honigwein", "Obstwein", "Fruchtwein"),
+            *("Spritzer", "Weinspritzer", "Spritzwein", "Weinmischgetränk"),
+            *("Brombeerwein", "Heidelbeerwein", "Holunderwein", "Johannisbeerwein"),
+            *("Ribiselwein", "Kirschwein", "Erdbeerwein"),
+        ],
+    ),
+    "juice": (
+        "drinks",
+        [
+            *("Fruchtsaft", "Nektar", "Direktsaft", "Muttersaft", "Direkt gepresst"),
+            *("Fruchtgehalt", "fruit juice", "Gemüsesaft", "Gemüsemischsaft"),
+        ],
+    ),
+}
+_KIND_IDS = {kind: uuid5(NAMESPACE_URL, f"speis:drink-kind:{kind}") for kind in _KINDS}
+_KIND_SHELVES = {_KIND_IDS[kind]: shelf for kind, (shelf, _) in _KINDS.items()}
+
+# Names a title may use that a search must not offer: as search terms they would turn
+# "ZQX SCHWEDENBOMBEN" into a liqueur and a pizza Margherita into a cocktail.
+_TITLE_ONLY_NAMES = {
+    "dessert_wine": ["Marsala", "Strohwein", "Trockenbeerenauslese"],
+    "liqueur": ["Schwedenbitter"],
+    "mixed_drink": ["Margarita"],
+    "multivitamin_juice": ["Multi-Frucht"],
+    "apple_spritzer": ["mit stillem Wasser", "Apfel still"],
+}
+
+
 @cache
 def _names() -> dict[tuple[str, ...], UUID | None]:
     index: dict[tuple[str, ...], UUID | None] = {}
-    for food in load_catalog().foods:
-        for name in (food.name.de, food.name.en, *food.aliases):
-            key = words(name)
-            if key:
-                index[key] = food.id if index.get(key, food.id) == food.id else None
+    foods = load_catalog().foods
+    by_key = {food.key: food.id for food in foods}
+    named = [
+        (food.id, name) for food in foods for name in (food.name.de, food.name.en, *food.aliases)
+    ]
+    named += [(by_key[key], name) for key, names in _TITLE_ONLY_NAMES.items() for name in names]
+    named += [(_KIND_IDS[kind], name) for kind, (_, names) in _KINDS.items() for name in names]
+    for food, name in named:
+        key = words(name)
+        if key:
+            index[key] = food if index.get(key, food) == food else None
     return index
 
 
 @cache
 def _food_categories() -> dict[UUID, Category]:
-    return {food.id: food.category for food in load_catalog().foods}
+    return {food.id: food.category for food in load_catalog().foods} | _KIND_SHELVES
 
 
 class Brand(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
@@ -72,6 +116,11 @@ class RetailBrand(msgspec.Struct, frozen=True):
     display_name: str = ""
 
 
+def _brand_target(key: str) -> UUID:
+    """A brand row names a food, or a kind of drink it makes in no one colour or fruit."""
+    return _KIND_IDS.get(key) or built_in_food_id(key)
+
+
 @cache
 def _curated_brands() -> dict[tuple[str, ...], BrandRule]:
     data = msgspec.yaml.decode(
@@ -85,8 +134,8 @@ def _curated_brands() -> dict[tuple[str, ...], BrandRule]:
         targets = set(brand.products)
         if brand.default:
             targets.add(brand.default)
-        if targets - keys:
-            raise ValueError(f"Unknown food for {name}: {targets - keys}")
+        if targets - keys - _KIND_IDS.keys():
+            raise ValueError(f"Unknown food for {name}: {targets - keys - _KIND_IDS.keys()}")
         if brand.category is not None and brand.category not in category_keys:
             raise ValueError(f"Unknown category for {name}: {brand.category}")
         if not targets and brand.category is None and not brand.plant_based:
@@ -98,10 +147,10 @@ def _curated_brands() -> dict[tuple[str, ...], BrandRule]:
         rule = BrandRule(
             display_name=name,
             products={
-                built_in_food_id(key): [words(label) for label in labels]
+                _brand_target(key): [words(label) for label in labels]
                 for key, labels in brand.products.items()
             },
-            default=built_in_food_id(brand.default) if brand.default else None,
+            default=_brand_target(brand.default) if brand.default else None,
             category=brand.category,
             brand_as_food=brand.brand_as_food,
             allow_fallback=brand.allow_fallback,
@@ -236,9 +285,9 @@ _FLAVOR_KEYS = """
     apples apricots avocado bananas basil bell_pepper black_pepper blackberries blueberries
     cherries chili chili_powder cinnamon cucumber curry_powder donuts garlic garlic_powder
     ginger grapes honey honeydew_melon horseradish kiwi lemons limes mandarins mango mint
-    nectarines onions oranges oregano paprika_powder parsley peaches pears pineapple plums
-    pumpkin pumpkin_seeds raspberries red_currants salt strawberries tomatoes watermelon vanilla_pod
-    sesame linseed desiccated_coconut
+    nectarines onions oranges oregano paprika_powder parsley passion_fruit peaches pears pineapple
+    plums pumpkin pumpkin_seeds raspberries red_currants salt strawberries tomatoes watermelon
+    vanilla_pod sesame linseed desiccated_coconut
 """
 _FLAVORS = frozenset(built_in_food_id(key) for key in _FLAVOR_KEYS.split())
 _MIXES = frozenset(
@@ -252,12 +301,16 @@ _CHICKEN = built_in_food_id("chicken_breast")
 _CHICKEN_LEGS = built_in_food_id("chicken_legs")
 _ROLLS = built_in_food_id("rolls")
 _MINCED_MEAT = built_in_food_id("minced_meat")
-_WINES = frozenset(built_in_food_id(key) for key in ("red_wine", "white_wine"))
+_WINE = _KIND_IDS["wine"]
+_JUICE = _KIND_IDS["juice"]
+_WINES = frozenset(built_in_food_id(key) for key in ("red_wine", "white_wine")) | {_WINE}
 _WINE_STYLES = tuple(
-    built_in_food_id(key) for key in ("grape_juice", "sparkling_wine", "rose_wine")
+    built_in_food_id(key)
+    for key in ("grape_juice", "alcohol_free_wine", "sparkling_wine", "dessert_wine", "rose_wine")
 )
 _FLAVOR_MARKERS = frozenset(words("geschmack flavour flavor aroma"))
 _FLAVOR_JOINS = frozenset(words("und and mit with"))
+_CASKS = frozenset(words("cask casks finish finished barrels"))
 _JOINS = frozenset(words("mit with in aus al"))
 # Words that name a cut of meat or fish but not the animal it comes from. A compound that the
 # catalog only knows by such an ending is a cut too: "Minutensteak", but not "Schweinefilet".
@@ -275,7 +328,7 @@ _ORIGIN_ENDINGS = ("ische", "ischer", "isches", "ischen")
 # Explicit 3-4 character German food head nouns safe for compound-ending matching.
 _SHORT_COMPOUND_HEADS = frozenset(
     words("""
-        oel tee brot mehl reis saft bier wein salz senf feta tofu mais eier keks limo cola sekt
+        oel tee brot mehl reis saft bier salz senf feta tofu mais eier keks limo cola sekt
     """)
 )
 # Words that end like a food but are none: flüssig is no Essig, fruit chips are no crisps and a
@@ -326,20 +379,57 @@ def _ids(keys: str) -> frozenset[UUID]:
 _BEER = built_in_food_id("beer")
 _SPIRITS = _ids("gin vodka rum whisky schnapps brandy tequila")
 _STILL_WINES = _ids("red_wine white_wine rose_wine")
-_ALL_WINES = _STILL_WINES | _ids("sparkling_wine")
-# Words that say a label is a wine without naming its colour. Beside one, a colour word names
-# it: "ZQX ROUGE AOP", "ZQX CUVEE WEISS DAC".
-_WINE_LABELS = frozenset(
+_SCHNAPPS = built_in_food_id("schnapps")
+_SPIRIT_GRAINS = _ids("rice potatoes")
+# Foods a colour word on the label turns into a red, white or rosé wine.
+_COLOURABLE_WINES = _STILL_WINES | {_WINE}
+_ALL_WINES = _COLOURABLE_WINES | _ids("sparkling_wine dessert_wine")
+_DESSERT_WINE = built_in_food_id("dessert_wine")
+# Foods only a title's own words name, never a search on it: every alcohol-free beer reads like
+# an alcohol-free wine, a coconut biscuit like coconut water, a carrot salad like carrot juice and
+# a vodka's apricot flavour like apricot nectar.
+_UNSEARCHED = _ids(
+    "alcohol_free_wine alcohol_free_spirit coconut_water apricot_juice mango_juice peach_juice"
+    " pear_juice strawberry_juice pineapple_juice banana_juice carrot_juice tomato_juice"
+    " beetroot_juice"
+)
+_FRUIT_DRINK = built_in_food_id("fruit_drink")
+_SYRUP = built_in_food_id("syrup")
+_SUGAR = built_in_food_id("sugar")
+# A brand's lines from the most general down: "ZQX BRAVO DURSTLOESCHER" is the fruit drink of a
+# juice line.
+_GENERAL_DRINKS = (_JUICE, _FRUIT_DRINK)
+# Words of a late or dried harvest, which make a sweet wine.
+_SWEET_WINE_WORDS = frozenset(
     words("""
-        chateau domaine tenuta weingut kellerei cantina bodega bodegas castello clos cru classe
-        doc docg dac igt igp aoc aop vdp vin vino cuvee riserva reserva crianza
+        auslese beerenauslese trockenbeerenauslese spaetlese eiswein schilfwein strohwein ausbruch
     """)
 )
+# Words that say a wine or spirit holds no alcohol. "Zero" says so only on a wine: a
+# "ZQX Cola Zero" is sugar-free.
+_ALCOHOL_FREE_WORDS = frozenset(
+    words("alkoholfrei alkoholfreie alkoholfreier alkoholfreies entalkoholisiert alcoholfree")
+)
+_ALCOHOL_FREE = (
+    (_ALL_WINES | _ids("cider"), built_in_food_id("alcohol_free_wine")),
+    (_SPIRITS | _ids("liqueur vermouth mixed_drink"), built_in_food_id("alcohol_free_spirit")),
+)
+# Words that say a label is a wine without naming its colour: "ZQX CUVEE DAC" is a wine.
+# Beside one, a colour word names it: "ZQX CUVEE WEISS DAC".
+_WINE_LABELS = frozenset(
+    words("""
+        chateau domaine tenuta weingut kellerei cantina bodega bodegas clos doc docg dac igt vdp
+        vin vino cuvee crianza halbtrocken landwein tafelwein qualitätswein
+    """)
+)
+# Labels that also mark a cheese, a grappa or a rum: only beside a colour word do they name a
+# wine. "ZQX ROUGE AOP" is red wine, "ZQX TETE DE MOINE AOP" no wine.
+_SHARED_LABELS = frozenset(words("castello cru classe igp aoc aop dop riserva reserva"))
 _WINE_COLOURS = {
     word: built_in_food_id(key)
     for key, spelled in (
         ("red_wine", "rot rosso rouge tinto red"),
-        ("white_wine", "weiss bianco blanc blanco branco white"),
+        ("white_wine", "weiss weisser bianco blanc blanco branco white"),
         ("rose_wine", "rose rosato rosado"),
     )
     for word in words(spelled)
@@ -362,15 +452,15 @@ _RED_LABELS = tuple(
         "Tenuta",
         "Crianza",
         "IGT",
+        "Côtes du Rhône",
     )
 )
 # Estates whose name holds a colour word that is not the wine's: Cheval Blanc is red.
 _COLOURED_NAMES = tuple(words(name) for name in ("Cheval Blanc",))
-# Graves and Pessac-Léognan make both colours, so only a colour word decides them. Sauternes,
-# Barsac, port and sherry are sweet or fortified wines, which have no food.
+# Graves and Pessac-Léognan make both colours, so only a colour word decides them.
 _BOTH_COLOURS = tuple(words(label) for label in ("Graves", "Pessac-Léognan"))
-_SWEET_WINES = frozenset(words("Sauternes Barsac Port Portwein Sherry Madeira Marsala"))
 _RED_WINE = built_in_food_id("red_wine")
+_ROSE_WINE = built_in_food_id("rose_wine")
 
 
 def _colours_named(tokens: tuple[str, ...]) -> set[UUID]:
@@ -387,60 +477,125 @@ def _colours_named(tokens: tuple[str, ...]) -> set[UUID]:
     }
 
 
-def _coloured_wine(food: UUID, name: str) -> UUID:
+def _coloured_wine(food: UUID, tokens: tuple[str, ...]) -> UUID:
     """A colour word on a wine label wins over the colour its grape, region or estate would
     give, wherever it stands: "ZQX BLANC DE ZQX PAUILLAC", "ZQX TEMPRANILLO BLANCO",
-    "ZQX LAGREIN ROSATO". Sparkling wine and grape juice keep theirs."""
-    if food not in _STILL_WINES:
+    "ZQX LAGREIN ROSATO", and names the colour of an estate's wine. Sparkling, dessert and
+    alcohol-free wine and grape juice keep theirs: "ZQX SEKT ROSE"."""
+    if food not in _COLOURABLE_WINES:
         return food
-    colours = _colours_named(words(name))
+    colours = _colours_named(tokens)
     return colours.pop() if len(colours) == 1 else food
 
 
+def _sweet_wine(food: UUID, tokens: tuple[str, ...]) -> UUID:
+    """A wine picked late or dried is a dessert wine, whatever its grape: "ZQX WELSCHRIESLING
+    BEERENAUSLESE", "ZQX MUSKAT OTTONEL SCHILFWEIN", "ZQX AUSLESE ROSE". Auslese alone also
+    names a tea or a coffee blend."""
+    if food in _COLOURABLE_WINES and _SWEET_WINE_WORDS.intersection(tokens):
+        return _DESSERT_WINE
+    return food
+
+
+def _alcohol_free(food: UUID, tokens: tuple[str, ...]) -> UUID:
+    """A wine or spirit that says it holds no alcohol is its alcohol-free kind:
+    "ZQX SEKT ALKOHOLFREI", "ZQX GIN 0,0% ALKOHOLFREI", "ZQX ZWEIGELT ZERO"."""
+    free = _ALCOHOL_FREE_WORDS.intersection(tokens) or _contains_subseq(tokens, ("alcohol", "free"))
+    for drinks, alcohol_free in _ALCOHOL_FREE:
+        if food in drinks and (free or (food in _ALL_WINES and "zero" in tokens)):
+            return alcohol_free
+    return food
+
+
 def _wine_by_label(tokens: tuple[str, ...], hits: set[UUID]) -> UUID | None:
-    """The colour a wine label names, when no grape or region decides it: "ZQX ROSSO DOC",
-    "ZQX GRAND CRU CLASSE" (red), "ZQX BORDEAUX BLANC" (white). Two grapes of different colour
-    leave it to the colour word: "ZQX MERLOT CHARDONNAY BIANCO"."""
+    """The wine a label names when no grape or region decides it: "ZQX ROSSO DOC",
+    "ZQX GRAND CRU CLASSE" (red), "ZQX BORDEAUX BLANC" (white), "ZQX ROSATO". A label that
+    names no one colour is a wine: "ZQX CUVEE DAC", "ZQX MERLOT CHARDONNAY"."""
     grapes = hits & _STILL_WINES
-    if hits - _FLAVORS - grapes or _SWEET_WINES.intersection(tokens):
+    if hits - _FLAVORS - grapes:
         return None
     red = any(_contains_subseq(tokens, label) for label in _RED_LABELS)
     both = any(_contains_subseq(tokens, label) for label in _BOTH_COLOURS)
-    if not (red or both or grapes or _WINE_LABELS.intersection(tokens)):
+    colours = _colours_named(tokens)
+    # Rosé on its own is a wine; red and white are also a sausage's or a tea's colour.
+    labelled = red or both or grapes or _ROSE_WINE in colours or _WINE_LABELS.intersection(tokens)
+    if not (labelled or (colours and _SHARED_LABELS.intersection(tokens))):
         return None
-    if colours := _colours_named(tokens):
-        return colours.pop() if len(colours) == 1 else None
-    return _RED_WINE if red and not both and not grapes else None
+    if colours:
+        return colours.pop() if len(colours) == 1 else _WINE
+    return _RED_WINE if red and not both and not grapes else _WINE
 
 
-_JUICES = _ids("orange_juice apple_juice multivitamin_juice grape_juice cherry_juice lemon_juice")
-# A juice word beside one of these fruits names the fruit's juice: "ZQX FRUCHTSAFT APFEL".
-_JUICE_OF = {
-    built_in_food_id(fruit): built_in_food_id(juice)
-    for fruit, juice in (
-        ("apples", "apple_juice"),
-        ("oranges", "orange_juice"),
-        ("grapes", "grape_juice"),
-        ("cherries", "cherry_juice"),
-        ("lemons", "lemon_juice"),
-        ("limes", "lemon_juice"),
+_GRAPES = built_in_food_id("grapes")
+# The juice of each fruit or vegetable that has one.
+_JUICE_OF_PRODUCE = (
+    ("apple_juice", "apples"),
+    ("orange_juice", "oranges"),
+    ("grape_juice", "grapes"),
+    ("cherry_juice", "cherries"),
+    ("lemon_juice", "lemons limes"),
+    ("apricot_juice", "apricots"),
+    ("mango_juice", "mango"),
+    ("peach_juice", "peaches"),
+    ("pear_juice", "pears"),
+    ("strawberry_juice", "strawberries"),
+    ("pineapple_juice", "pineapple"),
+    ("banana_juice", "bananas"),
+    ("carrot_juice", "carrots"),
+    ("tomato_juice", "tomatoes"),
+    ("beetroot_juice", "beetroot"),
+)
+_JUICES = _ids(" ".join(juice for juice, _ in _JUICE_OF_PRODUCE) + " multivitamin_juice") | {_JUICE}
+# A juice, lemonade or fruit drink names the flavour that has a food of its own:
+# "ZQX FRUCHTSAFT APFEL" is apple juice, a soda maker's "ZQX ORANGE" orange soda.
+_FLAVOURED = {
+    drink: {
+        built_in_food_id(flavour): built_in_food_id(food)
+        for food, flavours in kinds
+        for flavour in flavours.split()
+    }
+    for drink, kinds in (
+        (_JUICE, _JUICE_OF_PRODUCE),
+        (
+            built_in_food_id("fruit_soda"),
+            (("orange_soda", "oranges"), ("lemon_soda", "lemons limes")),
+        ),
     )
 }
+# A shot is a small juice: "ZQX INGWER-APFEL SHOT".
 _JUICE_WORDS = frozenset(words("saft fruchtsaft direktsaft nektar fruchtnektar"))
-_JUICE_ENDINGS = ("saft", "nektar")
-_PRESSED = frozenset({"fruit", "vegetables", "nuts_dried_fruit", "antipasti"})
+_JUICE_ENDINGS = ("saft", "nektar", "shot", "juice")
+_PRODUCE = frozenset({"fruit", "vegetables"})
+# What a juice is pressed from or spiced with: "ZQX SHOT ANANAS & KURKUMA".
+_JUICED = _PRODUCE | {"nuts_dried_fruit", "antipasti", "spices"}
 _WATER = built_in_food_id("water")
 _SPRITZER = built_in_food_id("apple_spritzer")
+_LEMON_JUICE = built_in_food_id("lemon_juice")
+_CITRUS = _ids("lemons limes")
 
 
 @cache
 def _drinks_made_from() -> tuple[tuple[UUID, frozenset[UUID]], ...]:
     """Each drink that names a title alongside the drinks it is made from or tastes of."""
     drinks = frozenset(food for food, kind in _food_categories().items() if kind == "drinks")
+    # What a cocktail or premix is made of besides its spirit: "ZQX WHISKEY COLA LONGDRINK".
+    mixers = drinks - _ids("alcohol_free_wine alcohol_free_spirit")
+    produce = frozenset(food for food, kind in _food_categories().items() if kind in _PRODUCE)
+    # "ZQX SCHOKO MARONI LIKOER", "ZQX MOHN-EIERLIKOER".
+    nuts = frozenset(
+        food for food, kind in _food_categories().items() if kind == "nuts_dried_fruit"
+    )
     return (
-        (built_in_food_id("syrup"), drinks | _ids("sugar")),
-        (built_in_food_id("punch"), _SPIRITS | _JUICES | _ids("cake")),
-        (built_in_food_id("liqueur"), _SPIRITS | _ids("coffee cream")),
+        # "ZQX SIRUP APERITIVO", "ZQX MOJITO SIRUP".
+        (built_in_food_id("syrup"), drinks | _ids("sugar liqueur mixed_drink")),
+        # "ZQX SMOOTHIE FLOTTE KAROTTE", "ZQX SMOOTHIE & WATER".
+        (built_in_food_id("smoothie"), produce | _JUICES | _ids("water")),
+        (built_in_food_id("punch"), _SPIRITS | _JUICES | _ALL_WINES | _ids("cake")),
+        (built_in_food_id("mixed_drink"), _SPIRITS | _ALL_WINES | mixers | _ids("liqueur")),
+        (
+            built_in_food_id("liqueur"),
+            _SPIRITS | nuts | _ids("biscuits coffee cocoa cream eggs"),
+        ),
         (built_in_food_id("cider"), _ids("rose_wine")),
         (built_in_food_id("kombucha"), _ids("turmeric")),
         (built_in_food_id("herbal_tea"), _ids("turmeric")),
@@ -456,6 +611,14 @@ def _drinks_made_from() -> tuple[tuple[UUID, frozenset[UUID]], ...]:
         (built_in_food_id("cocoa"), _ids("coffee")),
         (built_in_food_id("energy_drink"), _ids("mate")),
         (built_in_food_id("iced_tea"), _ids("black_tea green_tea fruit_tea herbal_tea mate")),
+        # A juice beside the word for any juice: "ZQX DIREKTSAFT ORANGENSAFT".
+        *((juice, frozenset({_JUICE})) for juice in _JUICES - {_JUICE}),
+        # A spirit made with wine or grain, or a vodka whose brand holds "Brand":
+        # "ZQX VELTLINER GIN", "ZQX RICE VODKA", "ZQX BISON BRAND VODKA".
+        *(
+            (spirit, mixers | _ALL_WINES | _SPIRIT_GRAINS | {_SCHNAPPS})
+            for spirit in _SPIRITS - {_SCHNAPPS}
+        ),
     )
 
 
@@ -480,41 +643,82 @@ def _join_hyphenated(name: str) -> str:
 
 
 _PACKED_IN = frozenset(words("in im mit"))
-_PACKINGS = _JUICES | _ids("syrup sauce_mix")
+_PACKINGS = _JUICES | _ALL_WINES | _ids("syrup sauce_mix")
 
 
-def _packing_juice(core: tuple[str, ...], found: list[UUID | None]) -> set[UUID]:
-    """Juices, syrups and gravies after `in`, `im` or `mit`, or beside a canned food or fish,
-    which the food is packed in or made with."""
-    canned = any(food and _food_categories()[food] in ("canned", "fish") for food in found)
-    start = 0 if canned else next((i for i, w in enumerate(core) if w in _PACKED_IN), len(core))
-    return {food for food in found[start:] if food is not None and food in _PACKINGS}
+def _packed_from(core: tuple[str, ...], found: list[UUID | None]) -> int:
+    """Where the juices, syrups, gravies and wines a food is packed in or made with start:
+    after `in`, `im` or `mit`, or anywhere beside a canned food or fish."""
+    if any(food and _food_categories()[food] in ("canned", "fish") for food in found):
+        return 0
+    return next((i for i, word in enumerate(core) if word in _PACKED_IN), len(core))
 
 
-def _is_juice(core: tuple[str, ...], hits: set[UUID]) -> bool:
-    """A juice word beside nothing but fruits, vegetables, a juice or water titles a juice. A
-    juice after `in`, `im` or `mit` is what the food is packed in or made with."""
-    core = core[: next((i for i, w in enumerate(core) if w in _PACKED_IN), len(core))]
-    named = hits & _JUICES
-    pressed = {
-        food for food in hits - named if food in _FLAVORS or _food_categories()[food] in _PRESSED
+def _flavours_named(tokens: tuple[str, ...]) -> set[UUID]:
+    """The foods a drink's words name as its flavours, a fruit also in the singular: "ZQX KIRSCHE
+    BANANE". Elsewhere a singular fruit is the fruit's own flavour: "ZQX JOGHURT KIRSCHE"."""
+    names = _names()
+    return {
+        food
+        for word in tokens
+        if (food := names.get((word,)) or names.get((word + "n",))) is not None
     }
-    return (
-        bool(hits)
-        and not hits - named - pressed - {_WATER}
-        and len(named) <= 1
-        and any(word in _JUICE_WORDS or word.endswith(_JUICE_ENDINGS) for word in core)
-    )
 
 
-def _juice_of(hits: set[UUID]) -> UUID | None:
-    """A juice title names the juice of the one fruit that has one: "ZQX FRUCHTSAFT APFEL
-    NATURTRUEB", "ZQX APFEL-HOLUNDERSAFT". Juice with water is a spritzer: "ZQX SAFT & WASSER
-    APFEL". Any other juice has no food of its own: "ZQX DIREKTSAFT KAROTTE"."""
-    if _WATER in hits:
+def _kinds_named(tokens: tuple[str, ...], kinds: dict[UUID, UUID]) -> set[UUID]:
+    """The drinks of the flavours that the title's words name."""
+    return {kinds[food] for food in _flavours_named(tokens) if food in kinds}
+
+
+def _flavoured(drink: UUID, tokens: tuple[str, ...]) -> UUID:
+    """The drink of the one flavour a title names that has a drink of its own:
+    "ZQX SAFT ORANGE" (orange juice), "ZQX LIMO ZITRONE" (lemon soda)."""
+    if (kinds := _FLAVOURED.get(drink)) is None:
+        return drink
+    named = _kinds_named(tokens, kinds)
+    # A juice of two fruits is no juice of either: "ZQX MANGO-MARACUJA".
+    if drink == _JUICE:
+        categories = _food_categories()
+        if any(
+            categories[food] in _JUICED and food not in kinds for food in _flavours_named(tokens)
+        ):
+            return drink
+    return named.pop() if len(named) == 1 else drink
+
+
+def _juice_of(core: tuple[str, ...], hits: set[UUID]) -> UUID | None:
+    """A juice word beside fruits or vegetables names the juice of the one that has one, or a
+    fruit juice: "ZQX FRUCHTSAFT APFEL NATURTRUEB", "ZQX APFEL-HOLUNDERSAFT",
+    "ZQX NEKTAR MARILLE", "ZQX SAFT TOMATE". Juice with water is a spritzer:
+    "ZQX SAFT & WASSER APFEL"."""
+    juices = hits & _JUICES
+    # A grape variety names the grapes a juice is pressed from: "ZQX TRAUBENSAFT ZWEIGELT".
+    produce = {_GRAPES if food in _STILL_WINES else food for food in hits - juices}
+    if not produce or (not juices and not any(word.endswith(_JUICE_ENDINGS) for word in core)):
+        return None
+    if _WATER in produce:
         return _SPRITZER
-    juices = {_JUICE_OF[food] for food in hits if food in _JUICE_OF} | (hits & _JUICES)
-    return juices.pop() if len(juices) == 1 else None
+    kinds = _FLAVOURED[_JUICE]
+    if any(
+        food not in _FLAVORS and food not in kinds and _food_categories()[food] not in _JUICED
+        for food in produce
+    ):
+        return None
+    # The one juice its words name: "ZQX ROTE RUEBEN SAFT", "ZQX SAUERKRAUT DIREKT GEPRESST",
+    # "ZQX ORANGENSAFT MANGO", but "ZQX APFEL-ROTE RUEBEN SAFT" and "ZQX APFEL-WEICHSELSAFT"
+    # are fruit juices.
+    named = (juices - {_JUICE}) | _kinds_named(core, kinds)
+    named |= {kinds[food] for food in produce if food in kinds}
+    # Lemon juice is a lemon's or lime's alone: "ZQX SHOT INGWER LIMETTE" is a fruit juice.
+    if named == {_LEMON_JUICE} and produce - _CITRUS:
+        return _JUICE
+    # A fruit without a juice of its own makes a juice of two: "ZQX MANGO-MARACUJA SAFT".
+    if len(named) == 1 and all(
+        food in kinds or (food in _FLAVORS and _food_categories()[food] not in _PRODUCE)
+        for food in produce
+    ):
+        return named.pop()
+    return _JUICE
 
 
 def _drink_named(hits: set[UUID]) -> UUID | None:
@@ -544,7 +748,12 @@ _SPICE_MODIFIERS = frozenset(
 _SEASONINGS = frozenset(words("gewuerz gewuerzmischung gewuerzzubereitung seasoning"))
 _SEASONED = frozenset({"spices", "sauces", "antipasti", "coffee_tea", "sweets"})
 _SEASONING_MIX = built_in_food_id("seasoning_mix")
+_PUNCH = built_in_food_id("punch")
+_DRINK_SEASONINGS = _SEASONINGS | {"fix"}
 _UNGROUND = frozenset({"drinks", "alcohol"})
+_FLAVOURED_BY_DRINK = frozenset(
+    {"sweets", "sauces", "cold_cuts", "ice_cream", "cake", "bread", "desserts", "spreads", "snacks"}
+)
 _DRINK_KINDS = _UNGROUND | {"coffee_tea"}
 
 _SPICE_COMPOUND_SUFFIXES = ("gewuerz", "gewuerzmischung", "gewuerzzubereitung")
@@ -616,10 +825,29 @@ def _contains_subseq(haystack: tuple[str, ...], needle: tuple[str, ...]) -> bool
     return any(haystack[i : i + n] == needle for i in range(len(haystack) - n + 1))
 
 
+def _juice_compound(word: str) -> UUID | None:
+    """The juice of the fruit or vegetable a juice compound starts with: "ZQX KAROTTENSAFT",
+    "ZQX ORANGENNEKTAR", "ZQX BLUTORANGENSAFT"."""
+    if not word.endswith(_JUICE_ENDINGS):
+        return None
+    names = _names()
+    kinds = _FLAVOURED[_JUICE]
+    for offset in range(len(word) - len("saft") - 4, -1, -1):
+        stem = word[offset:].removesuffix("saft").removesuffix("nektar")
+        if len(stem) > 3 and (food := names.get((stem,))) is not None and food in kinds:
+            return kinds[food]
+    return None
+
+
 def _compound_food(word: str, *, allow_flavors: bool) -> UUID | None:
     names = _names()
     if word in _NOT_COMPOUNDS:
         return None
+    # A fruit's spritzer is a fruit spritzer, a bare one a wine spritzer: "ZQX MARILLENSPRITZER".
+    if word.endswith("spritzer") and len(word) > len("spritzer") + 2:
+        return _SPRITZER
+    if (juice := _juice_compound(word)) is not None:
+        return juice
     # Try the longest catalog ending first (German compound head noun).
     for offset in range(3, len(word) - 2):
         tail = word[offset:]
@@ -628,6 +856,9 @@ def _compound_food(word: str, *, allow_flavors: bool) -> UUID | None:
         food = names.get((tail,))
         if food is not None and (allow_flavors or food not in _FLAVORS):
             return food
+    # A fruit juice the catalog has no name for: "ZQX HOLUNDERSAFT".
+    if word.endswith(_JUICE_ENDINGS) and len(word) > len("nektar") + 2:
+        return _JUICE
     # Handle "<cheese>scheiben" compounds such as "GOUDASCHEIBEN".
     if word.endswith("scheiben") and len(word) > 10:
         stem = word[: -len("scheiben")]
@@ -930,12 +1161,14 @@ def _food_from_tokens(
             return acceptable(spice_food)
 
     # The longest catalog name of three or more words inside the title names it: "ZQX PEANUT
-    # BUTTER CUPS" are no peanut butter.
+    # BUTTER CUPS" are no peanut butter. A juice is left to the juice rule, which also sees the
+    # fruits beside it: "ZQX APFEL-ROTE RUEBEN SAFT".
     for size in range(len(tokens) - 1, 2, -1):
         longer = {
             food
             for i in range(len(tokens) - size + 1)
             if (food := acceptable(names.get(tokens[i : i + size]))) is not None
+            and food not in _JUICES
         }
         if len(longer) == 1:
             return longer.pop()
@@ -947,11 +1180,19 @@ def _food_from_tokens(
         if (food := acceptable(_phrases().get(_phrase(first, second)))) is not None
     }
     if phrase_matches:
+        # A juice word makes the produce a juice: "ZQX ROTE RUEBEN SAFT",
+        # "ZQX ROTE RUEBE DIREKT GEPRESST".
+        words_named = {
+            food
+            for word in tokens
+            if (food := acceptable(names.get((word,)) or _juice_compound(word))) is not None
+        }
+        named = phrase_matches | words_named
+        juice = acceptable(_juice_of(tokens, named))
         if len(phrase_matches) > 1:
-            return None
+            return juice
         # The phrase may name what another word's drink is made of: "ZQX ESPRESSO GANZE BOHNE".
-        words_named = {food for word in tokens if (food := acceptable(names.get((word,))))}
-        return _drink_named(phrase_matches | words_named) or phrase_matches.pop()
+        return _drink_named(named) or juice or phrase_matches.pop()
 
     # Strip leading/trailing grocery qualifiers ("Bio", "Classic", "Medium", "Frischer", ...).
     # A plant word stays for the plant rule below: "ZQX VEGANE BRATWURST" is no bratwurst.
@@ -983,10 +1224,17 @@ def _food_from_tokens(
             next(iter(shapes), None) or _compound_food(core[0], allow_flavors=allow_flavors)
         )
 
-    # Multi-word product title: check unambiguous 2-word catalog phrases first.
+    # Multi-word product title: check unambiguous 2-word catalog phrases first. A juice word
+    # makes a phrase's produce a juice: "ZQX ROTE RUEBEN SAFT", "ZQX ORANGE DIREKT GEPRESST".
     bigram_matches = {
         food for a, b in pairwise(core) if (food := acceptable(names.get((a, b)))) is not None
     }
+    if bigram_matches:
+        found = [names.get((word,)) or _compound_food(word, allow_flavors=True) for word in core]
+        packed_from = _packed_from(core, found)
+        named = bigram_matches | {food for food in found[:packed_from] if food is not None}
+        if (juice := _juice_of(core[:packed_from], named)) is not None:
+            return acceptable(juice)
     if len(bigram_matches) == 1:
         return bigram_matches.pop()
 
@@ -1022,6 +1270,9 @@ def _food_from_tokens(
             flavour.update(range(start, end))
     # What a title says it is without is not in it: "ZQX MUESLI OHNE ROSINEN".
     flavour |= {i for i in range(1, len(core)) if core[i - 1] == "ohne"}
+    # The wine or spirit before `Cask`, `Barrel` or `Finish` names the barrel a drink aged in:
+    # "ZQX SHERRY CASK", "ZQX RUM CASK FINISH", "ZQX MERLOT AGED IN RUM BARRELS".
+    flavour.update(i - 1 for i, word in enumerate(core) if i and word in _CASKS)
     hits = {food for i, food in enumerate(found) if food is not None and i not in flavour}
     # Fruit, nuts or pretzels coated in chocolate are chocolate: "ZQX SCHOKOLIERTE HIMBEEREN",
     # "ZQX HASELNUESSE IN VOLLMILCHSCHOKOLADE".
@@ -1108,11 +1359,23 @@ def _food_from_tokens(
         hits = {food for food in hits if in_range(food)}
     # The juice a food is packed in or made with is no drink: "ZQX ANANAS IN ANANASSAFT",
     # "ZQX THUNFISCH IM EIGENEN SAFT", "ZQX THUN.FIL.SAFT", "ZQX SAUCE MIT YUZUSAFT".
-    hits -= _packing_juice(core, found)
+    # A seasoning or mix for a drink is a seasoning mix: "ZQX GLUEHWEIN-GEWUERZ".
+    if (
+        _DRINK_SEASONINGS.intersection(core)
+        and hits
+        and all(food_cats[food] in _UNGROUND for food in hits)
+    ):
+        return acceptable(_SEASONING_MIX)
+    packed_from = _packed_from(core, found)
+    hits -= {food for food in found[packed_from:] if food is not None and food in _PACKINGS}
+    # Sugar on a soft drink says how much it holds: "ZQX COLA ZERO SUGAR".
+    if _SUGAR in hits and any(food_cats[food] == "drinks" for food in hits):
+        hits.discard(_SUGAR)
+    # A juice of two fruits is no juice of either: "ZQX APFEL-KAROTTENSAFT".
+    if (juice := _juice_of(core[:packed_from], hits)) is not None:
+        return acceptable(juice)
     if (drink := _drink_named(hits)) is not None:
         return acceptable(drink)
-    if _is_juice(core, hits):
-        return acceptable(_juice_of(hits))
     if len(hits) == 1:
         return acceptable(hits.pop())
 
@@ -1129,6 +1392,16 @@ def _food_from_tokens(
                 return acceptable(_FILLED_ROLL)
             return acceptable(product)
 
+    # A wine or spirit names the flavour of the one sweet, sauce, sausage or bread beside it:
+    # "ZQX GLUEHWEIN SCHINKEN", "ZQX SCHOKOLADE RUM", "ZQX WHISKY SENF".
+    flavoured = {food for food in hits - _FLAVORS if food_cats[food] in _FLAVOURED_BY_DRINK}
+    alcohol = hits - _FLAVORS - flavoured
+    if len(flavoured) == 1 and alcohol and alcohol <= _ALL_WINES | _SPIRITS | {_PUNCH}:
+        return acceptable(flavoured.pop())
+
+    # A grape names which wine a title calls only wine: "ZQX ZWEIGELT BIO-WEIN".
+    if _WINE in hits and len(wines := hits - {_WINE}) == 1 and wines <= _ALL_WINES:
+        return acceptable(wines.pop())
     # A grape names what a rosé, sparkling wine or juice is made of: "ZQX BLAUFRAENKISCH ROSE",
     # "ZQX GRUENER VELTLINER SEKT". A sparkling rosé is a sparkling wine.
     styles = [style for style in _WINE_STYLES if style in hits]
@@ -1238,7 +1511,7 @@ def _match_single_category(
 
 def _match_curated_brand(
     brand: BrandRule, rest_tokens: tuple[str, ...], rest_name: str | None
-) -> tuple[ProductMatch, str]:
+) -> tuple[ProductMatch, str] | None:
     exact = _names().get(rest_tokens)
     matches = {
         food
@@ -1251,17 +1524,54 @@ def _match_curated_brand(
     # named after the brand is the brand: "Coca-Cola Limonade".
     default = brand.default
     lines = matches or ({default} if default else set())
-    if lines and (named := _food_from_tokens(rest_tokens, allow_flavors=False)) is not None:
+    # A colour word names the colour of a wine house's wine, not another drink: a sparkling
+    # wine maker's "ZQX ROSE BRUT" stays sparkling (`_coloured_wine`).
+    named_from = (
+        tuple(word for word in rest_tokens if word not in _WINE_COLOURS)
+        if lines & _ALL_WINES
+        else rest_tokens
+    )
+    named = _food_from_tokens(named_from, allow_flavors=False) if lines else None
+    # A label that says only "wine" adds nothing to a wine house's own kind.
+    if named == _WINE and lines & _ALL_WINES:
+        named = None
+    # A soft drink maker's punch or ginger beer holds no alcohol: "ZQX HAPPY DAY WINTERPUNSCH".
+    if named is not None and brand.category == "drinks" and _food_categories()[named] == "alcohol":
+        named = None
+    if named is not None and lines & _ALL_WINES:
+        # A wine house's title that names a style is that style: "ZQX TRAUBENSAFT", "ZQX VERJUS",
+        # "ZQX SPAETLESE". A grape only names what a sparkling or dessert wine house made from
+        # it: "ZQX GRUENER VELTLINER BRUT" stays sparkling.
+        if named in _WINE_STYLES:
+            return ProductMatch(named), "curated"
+        if named in _COLOURABLE_WINES and not lines & _COLOURABLE_WINES:
+            named = None
+    if named is not None:
+        drink = _drink_named(lines | {named})
         own_kind = (
             not matches
             and default is not None
             and _food_categories()[named] == _food_categories()[default] in _DRINK_KINDS
             and _names().get(words(brand.display_name)) != default
+            # A fruit drink maker's juice is the flavour of its drink: "ZQX MULTIVITAMIN".
+            and not (default == _FRUIT_DRINK and named in _JUICES)
+            # A syrup maker's iced tea is the syrup's flavour: "ZQX PEACH ICED TEA".
+            and default != _SYRUP
+            # A distiller's wine names the cask: "ZQX DOUBLE CASK OLOROSO".
+            and not (default in _SPIRITS and named in _ALL_WINES)
         )
-        if own_kind or _drink_named(lines | {named}) == named:
+        if own_kind or drink == named:
             return ProductMatch(named), "curated"
     if len(matches) == 1:
-        return ProductMatch(matches.pop()), "curated"
+        return ProductMatch(_flavoured(matches.pop(), rest_tokens)), "curated"
+    # A juice or fruit drink line names its kind, the product its flavour:
+    # "ZQX HAPPY DAY MULTIVITAMIN", "ZQX YIPPY ICETEA".
+    specific = set(matches)
+    for general in _GENERAL_DRINKS:
+        if len(specific) > 1:
+            specific.discard(general)
+    if len(matches) > 1 and len(specific) == 1:
+        return ProductMatch(specific.pop()), "curated"
     if len(matches) > 1:
         drink = _drink_named(matches)
         return ProductMatch(drink, frozenset() if drink else _FLAVORS), "curated"
@@ -1283,7 +1593,7 @@ def _match_curated_brand(
     ):
         return ProductMatch(food), "curated"
     if brand.default:
-        return ProductMatch(brand.default), "curated"
+        return ProductMatch(_flavoured(brand.default, rest_tokens)), "curated"
     if not brand.allow_fallback:
         return ProductMatch(None, _FLAVORS), "curated"
     if brand.category is not None:
@@ -1291,8 +1601,10 @@ def _match_curated_brand(
             _match_single_category(brand.category, rest_tokens, rest_name, brand.display_name),
             "single_category",
         )
+    # A brand known only for some lines says nothing about its other products: the retail table
+    # or the name decides "ZQX CHILI" from a winemaker who also sells spices.
     food = _food_from_tokens(rest_tokens, allow_flavors=False)
-    return (ProductMatch(food) if food else ProductMatch(None, _FLAVORS)), "curated"
+    return (ProductMatch(food), "curated") if food else None
 
 
 def _token_match(
@@ -1316,9 +1628,14 @@ def _token_match(
 
 
 # A broad word whose food the catalog splits into kinds names a shelf when no kind fits:
-# "ZQX DIREKTSAFT KAROTTE", "ZQX TROCKENFRUECHTE FEIGEN", "ZQX FRUCHTESSIG".
+# "ZQX DIREKTSAFT KAROTTE", "ZQX TROCKENFRUECHTE FEIGEN", "ZQX FRUCHTESSIG". A wooden case
+# ("HK", "6erHK") holds several wines: "ZQX KLASSIKER 6ERHK".
+_WINE_CASES = frozenset(
+    {"hk", "holzkiste"} | {f"{count}er{case}" for count in range(2, 13) for case in ("h", "hk")}
+)
 _BROAD_SHELVES: tuple[tuple[frozenset[str], tuple[str, ...], Category], ...] = (
     (_JUICE_WORDS, _JUICE_ENDINGS, "drinks"),
+    (_WINE_CASES, (), "alcohol"),
     (
         frozenset(words("trockenfruechte trockenobst fruchtchips nuesse nusskerne")),
         (),
@@ -1341,7 +1658,8 @@ def _brand_match_with_kind(name: str) -> tuple[ProductMatch, str] | None:
         brand, rest_tokens, rest_name = curated
         if brand.plant_based:
             rest_tokens = ("vegan", *rest_tokens)
-        return _match_curated_brand(brand, rest_tokens, rest_name)
+        if matched := _match_curated_brand(brand, rest_tokens, rest_name):
+            return matched
     if retail := _brand_prefix_raw(name, _retail_brands()):
         brand, rest_tokens, rest_name = retail
         # A brand named for what it makes keeps that word: "HIGH PROTEIN GRIESS PUDDING" is a
@@ -1400,7 +1718,15 @@ def _off_foods() -> tuple[OffFood, ...]:
 def _specific(match: ProductMatch, name: str) -> ProductMatch:
     if match.preferred is None:
         return match
-    preferred = specific_by_name_word(_coloured_wine(match.preferred, name), name, _off_foods())
+    tokens = words(name)
+    drink = _alcohol_free(_coloured_wine(_sweet_wine(match.preferred, tokens), tokens), tokens)
+    # A wine or juice that no word names more closely suggests its shelf: "ZQX CUVEE DAC" a new
+    # wine, "ZQX NEKTAR MANGO-MARACUJA" a new juice.
+    if (shelf := _KIND_SHELVES.get(drink)) is not None:
+        return ProductMatch(
+            None, match.excluded, suggested_category=shelf, suggested_name=clean_name(name) or name
+        )
+    preferred = specific_by_name_word(drink, name, _off_foods())
     return msgspec.structs.replace(match, preferred=preferred)
 
 
@@ -1486,7 +1812,10 @@ def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
             match = _shelf(name, match, shelf)
         elif "nuggets" in tokens or "nugget" in tokens:
             match = ProductMatch(None, match.excluded | _ids("chicken_nuggets"))
-    return _specific(_for_babies(name, match), name)
+    match = _specific(_for_babies(name, match), name)
+    if match.preferred is None:
+        return msgspec.structs.replace(match, excluded=match.excluded | _UNSEARCHED)
+    return match
 
 
 # An age in months makes a title baby food: "ZQX KAROTTE PUR AB DEM 5. MONAT" is a jar, not
