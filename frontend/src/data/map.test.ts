@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FoodChoice } from "../ui/model";
+import { type FoodChoice, householdShelfLives, type Location, predictionAt } from "../ui/model";
 import type { Lot } from "./apply";
 import {
   piecesIn,
@@ -18,7 +18,15 @@ import {
   withPendingLinks,
 } from "./map";
 import { prepareBatch } from "./optimistic";
-import type { Alias, ApiCatalog, ApiEvent, ApiFood, ApiHousehold, ReceiptLink } from "./speis";
+import type {
+  Alias,
+  ApiCatalog,
+  ApiEvent,
+  ApiFood,
+  ApiHousehold,
+  Command,
+  ReceiptLink,
+} from "./speis";
 
 const ANNA = "00000000-0000-4000-8000-00000000000a";
 const BEN = "00000000-0000-4000-8000-00000000000b";
@@ -42,7 +50,10 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
     add_count: 0,
     min_quantity: 1,
     default_location_id: null,
-    predicted_days: { [FRIDGE]: 7, [FREEZER]: 90 },
+    predictions: {
+      [FRIDGE]: { fixed: null, learned: { days: 9, count: 2 }, built_in: 7 },
+      [FREEZER]: { fixed: null, learned: null, built_in: 90 },
+    },
     variants: [],
     needs_variant: false,
     pack_size: null,
@@ -150,6 +161,45 @@ describe("toFoods", () => {
     expect(pending[0]).toMatchObject({ id: "new", names: { de: "Hummus", en: "Hummus" } });
   });
 
+  describe("shelf lives the outbox changes", () => {
+    const occurred_at = "2026-12-04T18:00:00+01:00";
+    const fridge = household.locations[0] as Location;
+    const change = (id: string, days?: number | null): Command =>
+      days === undefined
+        ? { type: "forget_shelf_life", id, occurred_at, food_id: "butter", location_id: FRIDGE }
+        : { type: "set_shelf_life", id, occurred_at, food_id: "butter", location_id: FRIDGE, days };
+    const butterAfter = (...pending: Command[]) =>
+      toFoods(catalog, pending).find((f) => f.id === "butter") as FoodChoice;
+    const fridgeAfter = (...pending: Command[]) => predictionAt(butterAfter(...pending), fridge);
+
+    it("estimates as at first once the learned dates are forgotten", () => {
+      const listed = (...pending: Command[]) =>
+        householdShelfLives([butterAfter(...pending)], household.locations).length;
+
+      expect([listed(), listed(change("a"))]).toEqual([1, 0]);
+      expect(fridgeAfter(change("a"))).toEqual({ days: 7, source: "built_in", learnedFrom: 0 });
+    });
+
+    it("uses fixed days, and what is under them once unfixed", () => {
+      expect(fridgeAfter(change("a", 10))).toEqual({ days: 10, source: "fixed", learnedFrom: 2 });
+      expect(fridgeAfter(change("a", 10), change("b", null))).toEqual({
+        days: 9,
+        source: "learned",
+        learnedFrom: 2,
+      });
+      expect(fridgeAfter(change("a", 10), change("b"))).toEqual({
+        days: 10,
+        source: "fixed",
+        learnedFrom: 0,
+      });
+      expect(fridgeAfter(change("a", 10), change("b"), change("c", null))).toEqual({
+        days: 7,
+        source: "built_in",
+        learnedFrom: 0,
+      });
+    });
+  });
+
   it("shows a rename and a new minimum the outbox still holds", () => {
     const at = "2026-12-04T18:00:00+01:00";
     const pending = toFoods(catalog, [
@@ -181,7 +231,7 @@ describe("toFoods", () => {
       [{ type: "set_min_quantity", id: "s", occurred_at, food_id: "milk", min_quantity: 1 }],
       {
         actor: ANNA,
-        foods: new Map([["milk", { minQuantity: 0, packSize: null, predictedDays: {} }]]),
+        foods: new Map([["milk", { minQuantity: 0, packSize: null, predictions: {} }]]),
         snapshots: new Map(),
       },
     );
@@ -209,7 +259,10 @@ describe("toFoods", () => {
 
   it("keys predictions by location id and picks a tile colour per category", () => {
     expect(foods.get("butter")).toMatchObject({
-      predictedDays: { [FRIDGE]: 7, [FREEZER]: 90 },
+      predictions: {
+        [FRIDGE]: { fixed: null, learned: { days: 9, count: 2 }, built_in: 7 },
+        [FREEZER]: { fixed: null, learned: null, built_in: 90 },
+      },
       openedDays: 3,
       tile: "red",
     });

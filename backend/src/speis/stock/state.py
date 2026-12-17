@@ -1,6 +1,8 @@
 """Stock event snapshots and the household in which they are applied."""
 
+from collections.abc import Mapping
 from datetime import date, datetime
+from typing import Any
 from uuid import UUID
 
 import msgspec
@@ -63,15 +65,42 @@ class LinkState(Struct, kw_only=True):
     name: str | None = None
 
 
+class HabitBefore(Struct, kw_only=True, omit_defaults=True):
+    """A food's habit as it was before an event changed it: only the fields the event changed,
+    shelf lives by location id. A fixed shelf life of None means there was none."""
+
+    min_quantity: int | None = None
+    recent_shelf_lives: dict[UUID, list[int]] = {}
+    fixed_shelf_lives: dict[UUID, int | None] = {}
+
+    def overlaps(self, other: "HabitBefore") -> bool:
+        """Both changed the same field, or the same field in the same place."""
+        return (
+            (self.min_quantity is not None and other.min_quantity is not None)
+            or not self.recent_shelf_lives.keys().isdisjoint(other.recent_shelf_lives)
+            or not self.fixed_shelf_lives.keys().isdisjoint(other.fixed_shelf_lives)
+        )
+
+
 class StoredState(Struct, kw_only=True):
     """What an event stores besides the command: the state before it, for undo and history."""
 
     children: list[UUID] = msgspec.field(default_factory=list)
-    previous_min_quantity: int | None = None
+    habit: HabitBefore | None = None
     prices: list[tuple[LotKey, Price | None]] = msgspec.field(default_factory=list)
     lots: list[tuple[LotKey, Lot | None]] = msgspec.field(default_factory=list)
     shopping: list[tuple[ShoppingKey, ShoppingEntry | None]] = msgspec.field(default_factory=list)
     links: list[tuple[LinkKey, LinkState | None]] = msgspec.field(default_factory=list)
+
+
+def stored_state(payload: Mapping[str, Any]) -> StoredState:
+    """An event's stored state. Events stored before `habit` keep the minimum they replaced in
+    `previous_min_quantity`."""
+    state = msgspec.convert(payload, StoredState)
+    previous = payload.get("previous_min_quantity")
+    if state.habit is None and previous is not None:
+        state.habit = HabitBefore(min_quantity=previous)
+    return state
 
 
 class Record(StoredState, kw_only=True):

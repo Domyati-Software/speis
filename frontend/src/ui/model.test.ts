@@ -8,6 +8,7 @@ import {
   addMonths,
   agoLabel,
   daysBetween,
+  estimateReason,
   expiredItems,
   expiryBadge,
   groupByUrgency,
@@ -18,9 +19,11 @@ import {
   monthGrid,
   parseInviteCode,
   relativeDay,
+  resolve,
   type ShoppingItem,
   type StockItem,
   searchFoods,
+  shelfLifeLabel,
   shortLabel,
   splitQuantity,
   suggestFoods,
@@ -63,7 +66,7 @@ function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_b
     estimated: false,
     homemade: false,
     counted: false,
-    predictedDays: {},
+    predictions: {},
     openedDays: null,
     addedOn: today,
     addedBy: null,
@@ -71,6 +74,57 @@ function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_b
     source: null,
   };
 }
+
+describe("resolve", () => {
+  const learned = { days: 9, count: 3 };
+
+  it("takes the fixed days, then the learned ones, then the built-in ones", () => {
+    expect(resolve({ fixed: 10, learned, built_in: 7 })).toEqual({
+      days: 10,
+      source: "fixed",
+      learnedFrom: 3,
+    });
+    expect(resolve({ fixed: null, learned, built_in: 7 })).toEqual({
+      days: 9,
+      source: "learned",
+      learnedFrom: 3,
+    });
+    expect(resolve({ fixed: null, learned: null, built_in: 7 })).toEqual({
+      days: 7,
+      source: "built_in",
+      learnedFrom: 0,
+    });
+    expect(resolve({ fixed: null, learned: null, built_in: null })).toBeNull();
+  });
+});
+
+describe("shelf life labels", () => {
+  const fixed = { days: 10, source: "fixed", learnedFrom: 4 } as const;
+  const learned = { days: 9, source: "learned", learnedFrom: 3 } as const;
+  const builtIn = { days: 30, source: "built_in", learnedFrom: 0 } as const;
+
+  it("shows days the household fixed exactly and as its own, never as an estimate", () => {
+    expect(`${shelfLifeLabel(10, fixed, tDe)} · ${estimateReason(fixed, "Milch", tDe)}`).toBe(
+      "10 Tage · von dir festgelegt",
+    );
+    expect(`${shelfLifeLabel(30, fixed, tEn)} · ${estimateReason(fixed, "Dairy", tEn)}`).toBe(
+      "30 days · set by you",
+    );
+  });
+
+  it("marks a learned or built-in shelf life as an estimate and says where it comes from", () => {
+    expect(`${shelfLifeLabel(9, learned, tDe)} · ${estimateReason(learned, "Milch", tDe)}`).toBe(
+      "~ 9 Tage · gelernt aus deinen letzten 3 Einträgen",
+    );
+    expect(`${shelfLifeLabel(30, builtIn, tEn)} · ${estimateReason(builtIn, "dairy", tEn)}`).toBe(
+      "~ 4 weeks · usual for dairy",
+    );
+  });
+
+  it("shows a typed date's days plainly", () => {
+    expect(shelfLifeLabel(9, null, tDe)).toBe("9 Tage");
+  });
+});
 
 describe("lotName", () => {
   it("names a lot by its food and variety, and a spice by its variety alone", () => {

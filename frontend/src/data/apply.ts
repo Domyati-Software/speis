@@ -64,6 +64,25 @@ export function dayOf(occurredAt: string): string {
   return occurredAt.slice(0, 10);
 }
 
+/**
+ * The days a typed date teaches its food's estimate in its place, or null: `learned_shelf_life`
+ * in apply.py. Only a date for a sealed lot teaches, counted from the local day of the add, and
+ * never a date before it. `lot` is a set_expiry's lot before the change.
+ */
+export function learnedShelfLife(
+  command: Schemas["Add"] | Schemas["SetExpiry"],
+  lot?: { addedOn: string; openedOn: string | null },
+): number | null {
+  if (command.estimated || !command.expires_on) return null;
+  let addedOn = dayOf(command.occurred_at);
+  if (command.type === "set_expiry") {
+    if (!lot || lot.openedOn !== null) return null;
+    addedOn = lot.addedOn;
+  }
+  const days = (Date.parse(command.expires_on) - Date.parse(addedOn)) / 86_400_000;
+  return days >= 0 ? days : null;
+}
+
 function before(a: string, b: string): boolean {
   return Date.parse(a) < Date.parse(b);
 }

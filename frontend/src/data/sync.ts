@@ -54,6 +54,8 @@ const LINK_COMMANDS = new Set<Command["type"]>([
 
 /** Commands that always require a fresh food catalog. */
 const FOOD_COMMANDS = new Set<Command["type"]>([
+  "forget_shelf_life",
+  "set_shelf_life",
   "create_category",
   "create_food",
   "rename_food",

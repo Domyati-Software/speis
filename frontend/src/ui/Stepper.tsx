@@ -4,7 +4,7 @@ const styles = {
   default: {
     container: "gap-3",
     button: "size-10 rounded-full border-[1.5px] border-line bg-card text-brand-ink",
-    count: "w-7 text-xl",
+    count: "min-w-7 text-xl",
     icon: 18,
   },
   compact: {

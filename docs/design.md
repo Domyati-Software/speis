@@ -115,10 +115,15 @@ The tab bar has **Eat soon**, **Inventory**, the round **+** in the middle, **Re
 
 ### Where expiry predictions come from
 
-1. The household's own typed dates for this food and location, after at least one.
-2. Otherwise, the default shelf life from the built-in food catalog.
-3. Otherwise, for a food the household made itself, the rough estimate of its category.
-4. Otherwise, no expiry date. The app marks the lot for review.
+1. The number of days the household fixed for this food and location.
+2. Otherwise, the household's own typed dates for this food and location, after at least one.
+3. Otherwise, the default shelf life from the built-in food catalog.
+4. Otherwise, for a food the household made itself, the rough estimate of its category.
+5. Otherwise, no expiry date. The app marks the lot for review.
+
+The app shows which source an estimate came from. The add sheet, the date sheet and the food page say "learned from the last 3 dates you entered" for the household's own dates, and "usual for dairy" for a built-in estimate. The food page lists how long the food keeps in each place it is stocked or usually kept. Saving a date that Speis learns from says so in its toast: "Speis learned: Milch keeps ~ 12 days in Kühlschrank". Speis learns from a typed date for a sealed lot that is not earlier than the day the lot was added. It learns nothing from an estimate or from the date of an opened lot. **What Speis remembers** lists every learned shelf life, and **Forget** there brings back the built-in estimate.
+
+A tap on a keep line on the food page opens the shelf life for that place: the days, where they come from, and a day stepper. **Set** fixes the days, and every add there takes them until someone forgets them. A fixed value reads "10 days · set by you" without "~", exact to the day, in the add sheet, the date sheet and the keep line. What Speis remembers lists fixed shelf lives too, in the same sheet. **Forget** always forgets what the sheet shows: the fixed days if there are any, else the learned dates. Typed dates still teach Speis while days are fixed, so forgetting fixed days brings back what it learned, which a second **Forget** clears.
 
 ## Recipes and "Do I have?"
 
