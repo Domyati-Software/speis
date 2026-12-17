@@ -558,7 +558,20 @@ def test_kaufland_till_prefixes() -> None:
         ("spar", "LEBERWURST", "liver_sausage"),
         ("spar", "ENJOY SANDWICH", "sandwich"),
         ("spar", "SANDWICHBROT", "toast"),
+        ("billa", "SONNENBW BEINSCH.", "filled_roll"),
+        ("billa", "SONNENBW./BEIN.SCHI.", "filled_roll"),
+        ("billa", "SONNENBW.", "rolls"),
+        ("billa", "CV EISCAF. CAPPUC.", "iced_coffee"),
+        ("dm", "ZQX PROT.RGL. CHOCO 40G", "protein_bar"),
+        ("rossmann", "ZQX PROT. RIEG. KARAMELL", "protein_bar"),
+        ("dm", "PROT.PULVER", "protein_powder"),
+        ("wolt", "Rewe Beste Wahl High Prot. Pudd. Vanille 200g", "protein_pudding"),
         ("flink", "Hochland Sandw. Scheiben Gouda 150g", "gouda"),
+        ("flink", "Hochland Sandw.Scheib. Emmentaler", "emmental"),
+        ("flink", "Hochland Sandw. Scheiben Edamer 150g", "semi_hard_cheese"),
+        ("flink", "Hochland Sandw. Scheib. Butterkäse 150g", "cheese_sliced"),
+        ("other", "SANDW. SCHEIB. WEIZEN 500G", "toast"),
+        ("flink", "Golden Toast Sandw. Scheiben Vollkorn 750g", "toast"),
         ("other", "K1. SANDW. DINKEL", "toast"),
         # A Netto receipt, and the neighbours each fix must leave alone.
         ("netto", "BO-PINKY DONUT 62G", "donuts"),
@@ -581,6 +594,21 @@ def test_kaufland_till_prefixes() -> None:
 )
 def test_till_terms_preserve_the_product(store: str, name: str, food: str) -> None:
     assert receipt_match(name, store) == ProductMatch(built_in_food_id(food))
+
+
+@pytest.mark.parametrize(
+    ("store", "name"),
+    [
+        ("dm", "AWE DEO SIPR. FF MARSHM"),
+        ("dm", "DEO SPR. VANILLE"),
+        ("dm", "DEO SPRAY VANILLE"),
+        ("rossmann", "ALOUETTE TATÜ BOX KOKOS"),
+        ("rossmann", "ALOUETTE TOPA APFEL"),
+        ("rossmann", "DISNEY KÜTÜ 2X75 B"),
+    ],
+)
+def test_drugstore_abbreviations_screen_non_food_before_flavors(store: str, name: str) -> None:
+    assert receipt_match(name, store) is None
 
 
 def test_store_specific_abbreviations_do_not_apply_elsewhere() -> None:

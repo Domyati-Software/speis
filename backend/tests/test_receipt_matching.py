@@ -431,6 +431,28 @@ async def first_suggestions(
         ("nahkauf", "HA-BRUSTFIL. BIO", "chicken_breast"),
         ("lidl", "HA-BRUSTFILET", None),
         ("lidl", "GRANA P GER", None),
+        ("kaufland", "BIO CHAMPIG. 250G", "mushrooms"),
+        ("kaufland", "KLC CHAMPIGN. DOSE", "canned_mushrooms"),
+        ("kaufland", "CHAMPIG. CREMESUPPE", "soup"),
+        ("kaufland", "GRÜNL.SCHEIBEN", "cheese_sliced"),
+        ("kaufland", "GRUENL LEICHT SCHEIB.", "cheese_sliced"),
+        ("kaufland", "KPUR.H.BRUSTFILET", "chicken_breast"),
+        ("kaufland", "KPUR H. BRUSTFIL.", "chicken_breast"),
+        ("kaufland", "KPUR.PUTENBRUSTFILET", "turkey_breast"),
+        ("kaufland", "CLEMEN/MANDARIN", "mandarins"),
+        ("kaufland", "CLEMENT. / MAND.", "mandarins"),
+        ("kaufland", "ERAS.LINSENTOPF", "canned_stew"),
+        ("kaufland", "ERAS. ERBSENTOPF M.W.", "canned_stew"),
+        ("kaufland", "OETK.VITAL.KNUS.SCHOKO", "muesli"),
+        ("edeka", "OETK.V.KNUSP.", "muesli"),
+        ("edeka", "GUTF.ROAST CHICKEN", "chicken_slices"),
+        ("edeka", "GUTF.ROAST TURKEY", "turkey_slices"),
+        ("edeka", "GUTF.HAEHN.BRUST", "chicken_slices"),
+        ("edeka", "KERRYG.BURG.CHED.", "cheddar"),
+        ("edeka", "KERRYG.BUTTER", "butter"),
+        ("edeka", "EHRM.H.PROT.PUD.", "protein_pudding"),
+        ("edeka", "EHRM.PROT.PUDD.VAN", "protein_pudding"),
+        ("edeka", "EHRM.H.PROT.JOGH.", "protein_yogurt"),
     ],
 )
 def test_till_abbreviations_match_before_fuzzy_search(
@@ -678,38 +700,6 @@ async def test_kaufland_abbreviations_keep_the_product_context(db: AsyncSession)
     assert await first_suggestions(db, names, "kaufland") == names
     cheese = "KLC CHILI CHEESE NUGG"
     assert (await first_suggestions(db, {cheese: None}, "kaufland"))[cheese] != "chicken_nuggets"
-
-
-@pytest.mark.parametrize(
-    ("store", "printed", "food"),
-    [
-        ("kaufland", "BIO CHAMPIG. 250G", "mushrooms"),
-        ("kaufland", "KLC CHAMPIGN. DOSE", "canned_mushrooms"),
-        ("kaufland", "CHAMPIG. CREMESUPPE", "soup"),
-        ("kaufland", "GRÜNL.SCHEIBEN", "cheese_sliced"),
-        ("kaufland", "GRUENL LEICHT SCHEIB.", "cheese_sliced"),
-        ("kaufland", "KPUR.H.BRUSTFILET", "chicken_breast"),
-        ("kaufland", "KPUR H. BRUSTFIL.", "chicken_breast"),
-        ("kaufland", "KPUR.PUTENBRUSTFILET", "turkey_breast"),
-        ("kaufland", "CLEMEN/MANDARIN", "mandarins"),
-        ("kaufland", "CLEMENT. / MAND.", "mandarins"),
-        ("kaufland", "ERAS.LINSENTOPF", "canned_stew"),
-        ("kaufland", "ERAS. ERBSENTOPF M.W.", "canned_stew"),
-        ("kaufland", "OETK.VITAL.KNUS.SCHOKO", "muesli"),
-        ("edeka", "OETK.V.KNUSP.", "muesli"),
-        ("edeka", "GUTF.ROAST CHICKEN", "chicken_slices"),
-        ("edeka", "GUTF.ROAST TURKEY", "turkey_slices"),
-        ("edeka", "GUTF.HAEHN.BRUST", "chicken_slices"),
-        ("edeka", "KERRYG.BURG.CHED.", "cheddar"),
-        ("edeka", "KERRYG.BUTTER", "butter"),
-        ("edeka", "EHRM.H.PROT.PUD.", "protein_pudding"),
-        ("edeka", "EHRM.PROT.PUDD.VAN", "protein_pudding"),
-        ("edeka", "EHRM.H.PROT.JOGH.", "protein_yogurt"),
-    ],
-)
-def test_till_abbreviations_match_without_fuzzy_search(store: str, printed: str, food: str) -> None:
-    match = receipt_match(printed, store)
-    assert match and match.preferred == built_in_food_id(food)
 
 
 @pytest.mark.parametrize(
