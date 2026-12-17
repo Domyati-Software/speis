@@ -4,7 +4,7 @@ import { localDate } from "../data/map";
 import { useCreateInvite, useHouseholdAdmin } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { formatDayMonth, type Household, type Member } from "../ui/model";
-import { Avatar, SectionTitle, useLanguage } from "../ui/parts";
+import { Avatar, useLanguage } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import { ROW, SMALL_BUTTON, useCopy, useServerChange } from "./parts";
 
@@ -14,7 +14,6 @@ export function Members({ household }: { household: Household }) {
   const owner = household.role === "owner";
   return (
     <section className="flex flex-col gap-1.5">
-      <SectionTitle>{t("household.members")}</SectionTitle>
       <div className="overflow-hidden rounded-2xl bg-card">
         {household.members.map((member) => (
           <div key={member.id} className="border-divider border-t first:border-t-0">
