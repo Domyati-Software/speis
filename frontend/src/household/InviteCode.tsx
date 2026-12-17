@@ -1,19 +1,21 @@
 import { useTranslation } from "react-i18next";
 import type { components } from "../api/schema";
-import { localDate } from "../data/map";
 import { Icon } from "../ui/Icon";
-import { formatDayMonth } from "../ui/model";
+import { relativeDay, todayIso, toIsoDate } from "../ui/model";
 import { useLanguage } from "../ui/parts";
 import { SMALL_BUTTON, useCopy } from "./parts";
 
 type Invite = components["schemas"]["InviteOut"];
 
-/** A created invite: its code, until when it works, and its link to copy or share. */
+/** A created invite: its code, until when anyone can join with it, and its link to copy or share. */
 export function InviteCode({ invite }: { invite: Invite }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const copyText = useCopy();
   const copy = (text: string) => copyText(text, t("household.copied"));
+  // The link closes at midnight, so the day it still works through is the one before.
+  const lastDay = toIsoDate(new Date(Date.parse(invite.expires_at) - 60_000));
+  const day = relativeDay(lastDay, todayIso(), t, language);
   const share = async () => {
     const payload = { title: "Speis", text: t("household.shareText"), url: invite.url };
     if (navigator.share && navigator.canShare?.(payload) !== false) {
@@ -29,9 +31,7 @@ export function InviteCode({ invite }: { invite: Invite }) {
         <span className="block text-[13px] font-bold text-ink-2">{t("household.inviteCode")}</span>
         <span className="block text-xl font-extrabold tracking-[0.08em]">{invite.code}</span>
         <span className="block text-xs font-semibold text-ink-2">
-          {t("household.inviteValid", {
-            date: formatDayMonth(localDate(invite.expires_at), language),
-          })}
+          {t("household.inviteValid", { day })}
         </span>
       </span>
       <button type="button" onClick={() => void copy(invite.url)} className={SMALL_BUTTON}>

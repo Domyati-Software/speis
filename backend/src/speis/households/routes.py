@@ -1,6 +1,7 @@
-from datetime import datetime, time, timedelta
+from datetime import datetime, time
 from typing import Annotated, Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from litestar import Controller, Request, Response, delete, get, patch, post, put
 from litestar.datastructures import State
@@ -16,10 +17,8 @@ from speis.config import Settings
 from speis.db.models import Household, Invite, Location, LotRow, Membership, User
 from speis.domain import Locale, LocationKind, Role
 from speis.households.guards import require_owner
-from speis.households.invites import hash_code, new_code, normalize_code
+from speis.households.invites import hash_code, invite_expiry, new_code, normalize_code
 from speis.households.service import create_household, find_membership, lock_household
-
-INVITE_LIFETIME = timedelta(days=7)
 
 HouseholdName = Annotated[str, Meta(min_length=1, max_length=60)]
 
@@ -268,7 +267,7 @@ async def _open_invite(db: AsyncSession, code: str, now: datetime, *, lock: bool
         .where(Invite.code_hash == hash_code(normalized), Membership.role == "owner")
     )
     invite = await db.scalar(statement.with_for_update(of=Invite) if lock else statement)
-    if invite is None or invite.used_at is not None or invite.expires_at <= now:
+    if invite is None or invite.expires_at <= now:
         raise NotFoundException()
     return invite
 
@@ -298,8 +297,7 @@ async def accept_invite(
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
 ) -> HouseholdSummary:
-    now = datetime.now().astimezone()
-    invite = await _open_invite(db_session, code, now, lock=True)
+    invite = await _open_invite(db_session, code, datetime.now().astimezone(), lock=True)
     user = request.user
     if await find_membership(db_session, user.id, invite.household_id) is None:
         db_session.add(
@@ -309,8 +307,6 @@ async def accept_invite(
                 role="member",
             )
         )
-        invite.used_at = now
-        invite.used_by = user.id
         await db_session.flush()
     summaries = await household_summaries(db_session, user.id)
     return next(s for s in summaries if s.id == invite.household_id)
@@ -405,7 +401,8 @@ class HouseholdController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> InviteOut:
         code = new_code()
-        expires_at = datetime.now().astimezone() + INVITE_LIFETIME
+        household = await db_session.get_one(Household, household_id)
+        expires_at = invite_expiry(datetime.now().astimezone(), ZoneInfo(household.timezone))
         db_session.add(
             Invite(
                 code_hash=hash_code(normalize_code(code) or ""),

@@ -1,5 +1,7 @@
 import re
 import uuid
+from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from litestar.testing import AsyncTestClient
@@ -7,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.config import Settings
-from speis.households.invites import hash_code
+from speis.households.invites import hash_code, invite_expiry
 from tests.conftest import FakeGoogle, MakeUser, main_household, sign_in
 from tests.stock_helpers import Home, command
 
@@ -150,29 +152,82 @@ async def test_an_invite_code_has_80_random_bits_and_older_short_codes_still_wor
     assert accepted.status_code == 201
 
 
-async def test_an_invite_works_only_once(make_user: MakeUser) -> None:
+async def test_everyone_with_the_link_joins_through_the_same_code(make_user: MakeUser) -> None:
     anna = await make_user("Anna")
     ben = await make_user("Ben")
     carol = await make_user("Carol")
+    household_id = await main_household(anna)
     code = await invite(anna)
-    await ben.post(f"/api/invites/{code}/accept")
 
-    assert (await carol.get(f"/api/invites/{code}")).status_code == 404
-    assert (await carol.post(f"/api/invites/{code}/accept")).status_code == 404
+    joined = [await guest.post(f"/api/invites/{code}/accept") for guest in (ben, carol)]
+
+    assert [response.status_code for response in joined] == [201, 201]
+    assert [response.json()["role"] for response in joined] == ["member", "member"]
+    household = (await anna.get(f"/api/households/{household_id}")).json()
+    assert [m["display_name"] for m in household["members"]] == ["Anna", "Ben", "Carol"]
 
 
-async def test_an_expired_invite_is_not_found(make_user: MakeUser, settings: Settings) -> None:
+async def test_joining_again_through_the_same_code_says_already_in(make_user: MakeUser) -> None:
     anna = await make_user("Anna")
     ben = await make_user("Ben")
+    household_id = await main_household(anna)
     code = await invite(anna)
+    first = await ben.post(f"/api/invites/{code}/accept")
+
+    preview = (await ben.get(f"/api/invites/{code}")).json()
+    again = await ben.post(f"/api/invites/{code}/accept")
+
+    assert preview["already_member"] is True
+    assert (again.status_code, again.json()) == (201, first.json())
+    assert again.json()["member_count"] == 2
+    household = (await anna.get(f"/api/households/{household_id}")).json()
+    assert [m["display_name"] for m in household["members"]] == ["Anna", "Ben"]
+
+
+@pytest.mark.parametrize(
+    ("created", "expires"),
+    [
+        ("2026-12-17T14:30", "2026-12-19T00:00"),
+        ("2026-12-17T00:00", "2026-12-19T00:00"),
+        ("2026-12-17T23:59", "2026-12-19T00:00"),
+    ],
+)
+def test_an_invite_lasts_until_the_last_midnight_within_48_hours(
+    created: str, expires: str
+) -> None:
+    berlin = ZoneInfo("Europe/Berlin")
+
+    expiry = invite_expiry(datetime.fromisoformat(created).replace(tzinfo=berlin), berlin)
+
+    assert expiry == datetime.fromisoformat(expires).replace(tzinfo=berlin)
+
+
+async def test_an_invite_closes_at_midnight_in_the_household(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    anna = await make_user("Anna")
+    ben = await make_user("Ben")
+    carol = await make_user("Carol")
+    response = await anna.post(f"/api/households/{await main_household(anna)}/invites")
+    code = response.json()["code"]
+    expires_at = datetime.fromisoformat(response.json()["expires_at"])
     engine = create_async_engine(settings.database_url)
-    async with engine.begin() as connection:
-        await connection.execute(
-            text("update invites set expires_at = now() - interval '1 second'")
-        )
+
+    async def close_in(left: timedelta) -> None:
+        async with engine.begin() as connection:
+            await connection.execute(
+                text("update invites set expires_at = now() + :left"), {"left": left}
+            )
+
+    await close_in(timedelta(minutes=1))
+    assert (await ben.post(f"/api/invites/{code}/accept")).status_code == 201
+    await close_in(timedelta(0))
     await engine.dispose()
 
-    assert (await ben.post(f"/api/invites/{code}/accept")).status_code == 404
+    assert expires_at.astimezone(ZoneInfo("Europe/Berlin")).time() == time(0)
+    assert timedelta(hours=24) < expires_at - datetime.now(UTC) <= timedelta(hours=48)
+    assert (await carol.get(f"/api/invites/{code}")).status_code == 404
+    assert (await carol.post(f"/api/invites/{code}/accept")).status_code == 404
 
 
 async def test_only_an_owner_can_invite_and_rename(make_user: MakeUser) -> None:
@@ -256,7 +311,7 @@ async def test_a_new_household_belongs_to_its_creator(make_user: MakeUser) -> No
     assert [h["name"] for h in me["households"]] == ["Haushalt von Anna", "Ferienhaus"]
 
 
-async def test_an_owner_who_is_removed_or_demoted_loses_their_unused_invites(
+async def test_an_owner_who_is_removed_or_demoted_loses_their_invites(
     make_user: MakeUser,
 ) -> None:
     anna = await make_user("Anna")

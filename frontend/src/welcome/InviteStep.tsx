@@ -5,8 +5,8 @@ import { PrimaryButton } from "../ui/parts";
 import { Heading, Page, type Progress, Quiet } from "./WelcomePage";
 
 /**
- * Invite the others at home, or go on alone. The code is made only on the tap, since it is single
- * use and expires.
+ * Invite the others at home, or go on alone. The code is made only on the tap, since it expires
+ * at the second midnight after.
  */
 export function InviteStep({
   householdId,
