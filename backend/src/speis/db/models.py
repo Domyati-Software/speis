@@ -375,6 +375,8 @@ class FoodHabit(Base):
         ForeignKey("locations.id", ondelete="SET NULL")
     )
     recent_shelf_lives: Mapped[dict[str, list[int]]] = mapped_column(JSONB(), server_default="{}")
+    # Days the household set for this food by location id. They win over any estimate.
+    fixed_shelf_lives: Mapped[dict[str, int]] = mapped_column(JSONB(), server_default="{}")
     add_count: Mapped[int] = mapped_column(Integer(), server_default="0")
     last_added_at: Mapped[datetime | None]
     # The units always wanted at home: pieces for a food counted by the piece, else containers.

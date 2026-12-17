@@ -126,6 +126,7 @@ async def _merge_habits(
     for location, samples in old.recent_shelf_lives.items():
         recent[location] = (samples + recent.get(location, []))[-REMEMBERED_SHELF_LIVES:]
     current.recent_shelf_lives = recent
+    current.fixed_shelf_lives = {**old.fixed_shelf_lives, **current.fixed_shelf_lives}
     current.pack_size = current.pack_size or old.pack_size
     return current
 
@@ -213,7 +214,11 @@ async def _protect_snapshots(
         if (
             (
                 event.food_id == source
-                and (snapshot.previous_min_quantity is not None or snapshot.shelf_lives)
+                and (
+                    snapshot.previous_min_quantity is not None
+                    or snapshot.shelf_lives
+                    or snapshot.fixed_shelf_lives
+                )
             )
             or any(key.food_id == source or key in lots for key, _ in snapshot.lots)
             or any(key.food_id == source or key in lots for key, _ in snapshot.prices)

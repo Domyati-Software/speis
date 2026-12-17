@@ -19,7 +19,12 @@ from speis.db.models import (
     Location,
 )
 from speis.foods.catalog import built_in_categories, catalog_shelf_life, tile_label
-from speis.foods.predict import predicted_shelf_life, remember_shelf_life, remember_shelf_lives
+from speis.foods.predict import (
+    FIXED_SHELF_LIFE_DAYS,
+    predicted_shelf_life,
+    remember_shelf_life,
+    remember_shelf_lives,
+)
 from speis.foods.terms import insert_terms
 from speis.households.service import lock_household
 from speis.receipts.lines import receipt_text
@@ -58,6 +63,7 @@ from speis.stock.commands import (
     RenameFood,
     SetMinQuantity,
     SetPackSize,
+    SetShelfLife,
     ShoppingCommand,
     Undo,
 )
@@ -188,6 +194,8 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             return Record(food_id=food.id)
         case ForgetShelfLife():
             return await _forget_shelf_life(db, ctx, command)
+        case SetShelfLife():
+            return await _set_shelf_life(db, ctx, command)
         case SetMinQuantity():
             food = await require_food(db, ctx, command.food_id)
             habit = await locked_habit(db, ctx, food.id)
@@ -265,10 +273,11 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
             habit = await locked_habit(db, ctx, command.food_id)
             if command.expires_on is None:
                 recent = habit.recent_shelf_lives.get(str(location.id), []) if habit else []
+                fixed = habit.fixed_shelf_lives.get(str(location.id)) if habit else None
                 catalog_days = catalog_shelf_life(
                     food.shelf_life_days, food.category, location.kind
                 )
-                needs_review = predicted_shelf_life(recent, catalog_days) is None
+                needs_review = predicted_shelf_life(recent, catalog_days, fixed) is None
             await _remember_add(db, ctx, command, habit)
         case Move() | Freeze():
             await _require_location(db, ctx, command.to_location_id)
@@ -517,6 +526,31 @@ async def _forget_shelf_life(db: AsyncSession, ctx: Context, command: ForgetShel
     return Record(food_id=food.id, shelf_lives=[(command.location_id, before)] if before else [])
 
 
+async def _change_fixed_shelf_life(
+    db: AsyncSession, ctx: Context, food_id: UUID, location_id: UUID, days: int | None
+) -> int | None:
+    """Sets or with None removes the fixed shelf life for a food in one place, and returns the
+    one before."""
+    habit = await locked_habit(db, ctx, food_id)
+    fixed = dict(habit.fixed_shelf_lives) if habit else {}
+    before = fixed.pop(str(location_id), None)
+    if days is not None:
+        fixed[str(location_id)] = days
+    if before != days:
+        await _upsert_habit(db, ctx, food_id, fixed_shelf_lives=fixed)
+    return before
+
+
+async def _set_shelf_life(db: AsyncSession, ctx: Context, command: SetShelfLife) -> Record:
+    if command.days is not None and command.days not in FIXED_SHELF_LIFE_DAYS:
+        raise Rejected("invalid_entry")
+    food = await require_food(db, ctx, command.food_id)
+    await _require_location(db, ctx, command.location_id)
+    before = await _change_fixed_shelf_life(db, ctx, food.id, command.location_id, command.days)
+    changed = [(command.location_id, before)] if before != command.days else []
+    return Record(food_id=food.id, fixed_shelf_lives=changed)
+
+
 async def _remember_add(
     db: AsyncSession, ctx: Context, command: Add, habit: FoodHabit | None
 ) -> None:
@@ -725,6 +759,10 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
             location_id,
             lambda current, days=days: remember_shelf_lives(days, current),
         )
+    for location_id, fixed in stored.fixed_shelf_lives:
+        if event.food_id is None:
+            raise Rejected("cannot_undo")
+        await _change_fixed_shelf_life(db, ctx, event.food_id, location_id, fixed)
     if stored.children:
         await db.execute(
             update(EventRow)

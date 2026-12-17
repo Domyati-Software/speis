@@ -264,6 +264,17 @@ class ForgetShelfLife(Struct, tag="forget_shelf_life", kw_only=True):
     location_id: UUID
 
 
+class SetShelfLife(Struct, tag="set_shelf_life", kw_only=True):
+    """Fixes how many days this food keeps in this place, over any estimate, or with `days` null
+    lets Speis estimate again. Typed dates keep teaching the estimate underneath."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    location_id: UUID
+    days: int | None
+
+
 class Undo(Struct, tag="undo", kw_only=True):
     """Restores the lots and shopping entries an earlier event changed to their state before it."""
 
@@ -297,6 +308,7 @@ Command = (
     | LinkReceiptText
     | ForgetLink
     | ForgetShelfLife
+    | SetShelfLife
     | ShoppingAdd
     | ShoppingCheck
     | ShoppingClaim
@@ -341,6 +353,7 @@ CommandKind = Literal[
     "link_receipt_text",
     "forget_link",
     "forget_shelf_life",
+    "set_shelf_life",
     "shopping_add",
     "shopping_check",
     "shopping_claim",
@@ -388,6 +401,7 @@ UNDOABLE: frozenset[str] = frozenset(
         "set_food",
         "forget_link",
         "forget_shelf_life",
+        "set_shelf_life",
         "set_min_quantity",
         "check_stock",
         "avoid_duplicate",

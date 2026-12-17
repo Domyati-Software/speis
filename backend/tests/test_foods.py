@@ -60,8 +60,8 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "min_quantity": 1,
         "default_location_id": locations["fridge"],
         "predictions": {
-            locations["fridge"]: {"days": 8, "learned_from": 0},
-            locations["freezer"]: {"days": 90, "learned_from": 0},
+            locations["fridge"]: {"days": 8, "source": "built_in", "learned_from": 0},
+            locations["freezer"]: {"days": 90, "source": "built_in", "learned_from": 0},
         },
         "variants": [],
         "needs_variant": False,

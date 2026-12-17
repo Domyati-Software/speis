@@ -89,8 +89,8 @@ def test_prediction_prefers_the_household_median() -> None:
 
 
 def test_a_prediction_says_how_many_household_dates_set_it() -> None:
-    assert prediction([5, 9, 7], 14) == Prediction(days=7, learned_from=3)
-    assert prediction([], 14) == Prediction(days=14, learned_from=0)
+    assert prediction([5, 9, 7], 14) == Prediction(days=7, source="learned", learned_from=3)
+    assert prediction([], 14) == Prediction(days=14, source="built_in", learned_from=0)
     assert prediction([], None) is None
 
 

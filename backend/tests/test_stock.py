@@ -372,9 +372,9 @@ async def test_adds_teach_the_add_grid_and_the_prediction(anna: Home) -> None:
     milk = next(f for f in body["foods"] if f["id"] == MILK)
     assert body["frequent"][:2] == [CREAM, MILK]
     assert cream["add_count"] == 3
-    assert cream["predictions"][anna.fridge] == {"days": 5, "learned_from": 3}
+    assert cream["predictions"][anna.fridge] == {"days": 5, "source": "learned", "learned_from": 3}
     assert milk["default_location_id"] == anna.pantry
-    assert milk["predictions"][anna.pantry] == {"days": 26, "learned_from": 1}
+    assert milk["predictions"][anna.pantry] == {"days": 26, "source": "learned", "learned_from": 1}
     assert milk["predictions"][anna.fridge]["learned_from"] == 0
 
 
@@ -395,7 +395,7 @@ async def test_estimates_do_not_teach_the_prediction_but_a_typed_date_does(anna:
     cream = next(f for f in body["foods"] if f["id"] == CREAM)
     [lot] = await anna.lots()
     assert lot["estimated"] is False
-    assert cream["predictions"][anna.fridge] == {"days": 9, "learned_from": 1}
+    assert cream["predictions"][anna.fridge] == {"days": 9, "source": "learned", "learned_from": 1}
 
 
 async def test_a_date_typed_after_midnight_counts_from_the_local_day_of_the_add(
@@ -422,7 +422,7 @@ async def test_a_date_typed_after_midnight_counts_from_the_local_day_of_the_add(
 
     body = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()
     cream = next(f for f in body["foods"] if f["id"] == CREAM)
-    assert cream["predictions"][anna.fridge] == {"days": 7, "learned_from": 1}
+    assert cream["predictions"][anna.fridge] == {"days": 7, "source": "learned", "learned_from": 1}
 
 
 async def test_forgetting_a_shelf_life_brings_back_the_built_in_estimate_until_undone(
@@ -443,8 +443,8 @@ async def test_forgetting_a_shelf_life_brings_back_the_built_in_estimate_until_u
     again = await cream_in_fridge()
     await anna.send(command("undo", event_id=forget["id"]))
 
-    assert forgotten == again == {"days": 7, "learned_from": 0}
-    assert await cream_in_fridge() == {"days": 4, "learned_from": 2}
+    assert forgotten == again == {"days": 7, "source": "built_in", "learned_from": 0}
+    assert await cream_in_fridge() == {"days": 4, "source": "learned", "learned_from": 2}
 
 
 async def test_undoing_a_forget_keeps_the_dates_typed_since(anna: Home) -> None:
@@ -460,7 +460,59 @@ async def test_undoing_a_forget_keeps_the_dates_typed_since(anna: Home) -> None:
     body = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()
     cream = next(f for f in body["foods"] if f["id"] == CREAM)
     # The last five, oldest first: 2, 3, 4, 20, 21. Their lower median is 4.
-    assert cream["predictions"][anna.fridge] == {"days": 4, "learned_from": 5}
+    assert cream["predictions"][anna.fridge] == {"days": 4, "source": "learned", "learned_from": 5}
+
+
+async def test_a_fixed_shelf_life_wins_while_typed_dates_keep_teaching_underneath(
+    anna: Home,
+) -> None:
+    async def cream_in_fridge() -> dict[str, Any]:
+        body = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()
+        return next(f for f in body["foods"] if f["id"] == CREAM)["predictions"][anna.fridge]
+
+    def fix(days: int | None) -> dict[str, Any]:
+        return command("set_shelf_life", food_id=CREAM, location_id=anna.fridge, days=days)
+
+    first, second = fix(10), fix(12)
+    await anna.send(first)
+    fixed = await cream_in_fridge()
+    await anna.send(anna.add(food_id=CREAM, expires_on="2026-12-08", date_kind="use_by"))
+    still_fixed = await cream_in_fridge()
+    await anna.send(second, fix(12))
+    await anna.send(command("undo", event_id=second["id"]))
+    undone = await cream_in_fridge()
+    await anna.send(fix(None))
+
+    assert fixed == {"days": 10, "source": "fixed", "learned_from": 0}
+    assert still_fixed == {"days": 10, "source": "fixed", "learned_from": 1}
+    assert undone == {"days": 10, "source": "fixed", "learned_from": 1}
+    assert await cream_in_fridge() == {"days": 4, "source": "learned", "learned_from": 1}
+
+
+@pytest.mark.parametrize("days", [0, 3651])
+async def test_a_fixed_shelf_life_out_of_range_is_rejected(anna: Home, days: int) -> None:
+    [result] = await anna.send(
+        command("set_shelf_life", food_id=CREAM, location_id=anna.fridge, days=days)
+    )
+    assert result["reason"] == "invalid_entry"
+
+
+async def test_an_add_without_a_date_needs_no_review_where_a_shelf_life_is_fixed(
+    anna: Home,
+) -> None:
+    category = command("create_category", name="Vom Markt")
+    created = command(
+        "create_food", name="Feldsalat", category=category["id"], location_kind="fridge"
+    )
+    await anna.send(
+        category,
+        created,
+        command("set_shelf_life", food_id=created["id"], location_id=anna.pantry, days=5),
+        anna.add(food_id=created["id"], location_id=anna.fridge, expires_on=None),
+        anna.add(food_id=created["id"], location_id=anna.pantry, expires_on=None),
+    )
+    review = {lot["location_id"]: lot["needs_review"] for lot in await anna.lots()}
+    assert review == {anna.fridge: True, anna.pantry: False}
 
 
 async def test_an_estimated_correction_teaches_nothing(anna: Home) -> None:
@@ -477,7 +529,7 @@ async def test_an_estimated_correction_teaches_nothing(anna: Home) -> None:
 
     body = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()
     cream = next(f for f in body["foods"] if f["id"] == CREAM)
-    assert cream["predictions"][anna.fridge] == {"days": 7, "learned_from": 0}
+    assert cream["predictions"][anna.fridge] == {"days": 7, "source": "built_in", "learned_from": 0}
     assert (await anna.lots())[0]["estimated"] is True
 
 
@@ -491,9 +543,9 @@ async def test_a_custom_food_gets_its_categorys_estimate_and_no_icon(anna: Home)
     salad = next(f for f in body["foods"] if f["id"] == created["id"])
     vegetables = next(c for c in body["categories"] if c["key"] == "vegetables")
     assert salad["predictions"] == {
-        anna.fridge: {"days": 4, "learned_from": 0},
-        anna.freezer: {"days": 180, "learned_from": 0},
-        anna.pantry: {"days": 3, "learned_from": 0},
+        anna.fridge: {"days": 4, "source": "built_in", "learned_from": 0},
+        anna.freezer: {"days": 180, "source": "built_in", "learned_from": 0},
+        anna.pantry: {"days": 3, "source": "built_in", "learned_from": 0},
     }
     assert vegetables["shelf_life_days"] == {"fridge": 4, "freezer": 180, "pantry": 3}
     assert vegetables["date_kind"] == "best_before"

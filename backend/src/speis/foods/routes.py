@@ -97,6 +97,7 @@ def default_location(
 
 def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location]) -> FoodOut:
     recent = habit.recent_shelf_lives if habit else {}
+    fixed = habit.fixed_shelf_lives if habit else {}
     predictions = {
         loc.id: predicted
         for loc in locations
@@ -104,6 +105,7 @@ def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location])
             predicted := prediction(
                 recent.get(str(loc.id), []),
                 catalog_shelf_life(food.shelf_life_days, food.category, loc.kind),
+                fixed.get(str(loc.id)),
             )
         )
         is not None

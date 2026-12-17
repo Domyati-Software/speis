@@ -1699,6 +1699,9 @@
                                             "$ref": "#/components/schemas/ForgetShelfLife"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/SetShelfLife"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/ShoppingAdd"
                                         },
                                         {
@@ -4332,6 +4335,7 @@
                             "link_receipt_text",
                             "forget_link",
                             "forget_shelf_life",
+                            "set_shelf_life",
                             "shopping_add",
                             "shopping_check",
                             "shopping_claim",
@@ -4452,6 +4456,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/ForgetShelfLife"
+                            },
+                            {
+                                "$ref": "#/components/schemas/SetShelfLife"
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingAdd"
@@ -6272,6 +6279,14 @@
                     "days": {
                         "type": "integer"
                     },
+                    "source": {
+                        "type": "string",
+                        "enum": [
+                            "fixed",
+                            "learned",
+                            "built_in"
+                        ]
+                    },
                     "learned_from": {
                         "type": "integer"
                     }
@@ -6279,7 +6294,8 @@
                 "type": "object",
                 "required": [
                     "days",
-                    "learned_from"
+                    "learned_from",
+                    "source"
                 ],
                 "title": "Prediction"
             },
@@ -7046,6 +7062,50 @@
                     "type"
                 ],
                 "title": "SetPackSize"
+            },
+            "SetShelfLife": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "location_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "days": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "set_shelf_life"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "days",
+                    "food_id",
+                    "id",
+                    "location_id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "SetShelfLife"
             },
             "SetVariant": {
                 "properties": {
