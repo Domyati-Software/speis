@@ -25,7 +25,9 @@ import {
   draftFor,
   editDraft,
   keptVariant,
+  type MatchedScan,
   type SessionEntry,
+  scannedDraft,
   type UnpackContext,
 } from "./unpack";
 
@@ -84,6 +86,7 @@ export type ReceiptReview = {
 
 export type ReceiptEvent =
   | { type: "toggle"; index: number }
+  | { type: "confirm_scan"; index: number; result: MatchedScan }
   | {
       type: "pick";
       index: number;
@@ -197,6 +200,25 @@ export function receipt(
             : row,
         ),
       );
+    case "confirm_scan": {
+      if (target.text === null || target.line.kind !== "needs_food") return review;
+      const scanned = scannedDraft(event.result, context);
+      // The choice applies to identical lines. Only this package was scanned.
+      return withRows(
+        sameText((row) => ({
+          kind: "food",
+          checked: true,
+          suggested: false,
+          draft: {
+            ...scanned,
+            barcode: row === target ? scanned.barcode : null,
+            receiptText: row.text,
+            units: row.units,
+            unitPriceCents: row.unitPriceCents,
+          },
+        })),
+      );
+    }
     case "pick": {
       const existing = review.pendingCreates ?? [];
       const { create, createCategory } = event;
