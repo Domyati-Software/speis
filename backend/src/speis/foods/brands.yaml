@@ -1259,6 +1259,55 @@ Writers Tears:
 Lagavulin:
   default: whisky
 
+Sourz:
+  default: liqueur
+
+Passoa:
+  default: liqueur
+
+Pimm's:
+  aliases: [Pimms]
+  default: liqueur
+
+Zwack:
+  default: liqueur
+
+Licor 43:
+  default: liqueur
+
+Cava de Oro:
+  default: tequila
+
+Canella:
+  default: sparkling_wine
+
+Henkell:
+  default: sparkling_wine
+
+# Wine estates whose wines are nearly all red. A grape or colour on the label still decides.
+Pöckl:
+  default: red_wine
+
+Hans Igler:
+  aliases: [Igler]
+  default: red_wine
+
+Kirnbauer:
+  aliases: [K+K Kirnbauer]
+  default: red_wine
+
+Vérité:
+  default: red_wine
+
+Promontory:
+  default: red_wine
+
+Château Haut-Brion:
+  default: red_wine
+
+Château La Mission Haut-Brion:
+  default: red_wine
+
 Hornig:
   aliases: [J. Hornig]
   default: coffee

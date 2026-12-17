@@ -310,6 +310,94 @@ def _ids(keys: str) -> frozenset[UUID]:
 
 _BEER = built_in_food_id("beer")
 _SPIRITS = _ids("gin vodka rum whisky schnapps brandy tequila")
+_STILL_WINES = _ids("red_wine white_wine rose_wine")
+_ALL_WINES = _STILL_WINES | _ids("sparkling_wine")
+# Words that say a label is a wine without naming its colour. Beside one, a colour word names
+# it: "ZQX ROUGE AOP", "ZQX CUVEE WEISS DAC".
+_WINE_LABELS = frozenset(
+    words("""
+        chateau domaine tenuta weingut kellerei cantina bodega bodegas castello clos cru classe
+        doc docg dac igt igp aoc aop vdp vin vino cuvee riserva reserva crianza
+    """)
+)
+_WINE_COLOURS = {
+    word: built_in_food_id(key)
+    for key, spelled in (
+        ("red_wine", "rot rosso rouge tinto red"),
+        ("white_wine", "weiss bianco blanc blanco branco white"),
+        ("rose_wine", "rose rosato rosado"),
+    )
+    for word in words(spelled)
+}
+# Labels of wines that are red unless a colour word says otherwise: Bordeaux, its classed
+# growths and its red villages, Châteauneuf-du-Pape, an Italian estate or IGT, a Spanish
+# Crianza. The villages are no catalog names, which search would find for a "Saint ..." cheese.
+_RED_LABELS = tuple(
+    words(label)
+    for label in (
+        "Bordeaux",
+        "Saint-Émilion",
+        "St. Emilion",
+        "Saint-Estèphe",
+        "St. Estèphe",
+        "Saint-Julien",
+        "St. Julien",
+        "Châteauneuf",
+        "Cru Classé",
+        "Tenuta",
+        "Crianza",
+        "IGT",
+    )
+)
+# Estates whose name holds a colour word that is not the wine's: Cheval Blanc is red.
+_COLOURED_NAMES = tuple(words(name) for name in ("Cheval Blanc",))
+# Graves and Pessac-Léognan make both colours, so only a colour word decides them. Sauternes,
+# Barsac, port and sherry are sweet or fortified wines, which have no food.
+_BOTH_COLOURS = tuple(words(label) for label in ("Graves", "Pessac-Léognan"))
+_SWEET_WINES = frozenset(words("Sauternes Barsac Port Portwein Sherry Madeira Marsala"))
+_RED_WINE = built_in_food_id("red_wine")
+
+
+def _colours_named(tokens: tuple[str, ...]) -> set[UUID]:
+    named = {
+        i + len(name) - 1
+        for name in _COLOURED_NAMES
+        for i in range(len(tokens))
+        if tokens[i : i + len(name)] == name
+    }
+    return {
+        colour
+        for i, word in enumerate(tokens)
+        if i not in named and (colour := _WINE_COLOURS.get(word))
+    }
+
+
+def _coloured_wine(food: UUID, name: str) -> UUID:
+    """A colour word on a wine label wins over the colour its grape, region or estate would
+    give, wherever it stands: "ZQX BLANC DE ZQX PAUILLAC", "ZQX TEMPRANILLO BLANCO",
+    "ZQX LAGREIN ROSATO". Sparkling wine and grape juice keep theirs."""
+    if food not in _STILL_WINES:
+        return food
+    colours = _colours_named(words(name))
+    return colours.pop() if len(colours) == 1 else food
+
+
+def _wine_by_label(tokens: tuple[str, ...], hits: set[UUID]) -> UUID | None:
+    """The colour a wine label names, when no grape or region decides it: "ZQX ROSSO DOC",
+    "ZQX GRAND CRU CLASSE" (red), "ZQX BORDEAUX BLANC" (white). Two grapes of different colour
+    leave it to the colour word: "ZQX MERLOT CHARDONNAY BIANCO"."""
+    grapes = hits & _STILL_WINES
+    if hits - _FLAVORS - grapes or _SWEET_WINES.intersection(tokens):
+        return None
+    red = any(_contains_subseq(tokens, label) for label in _RED_LABELS)
+    both = any(_contains_subseq(tokens, label) for label in _BOTH_COLOURS)
+    if not (red or both or grapes or _WINE_LABELS.intersection(tokens)):
+        return None
+    if colours := _colours_named(tokens):
+        return colours.pop() if len(colours) == 1 else None
+    return _RED_WINE if red and not both and not grapes else None
+
+
 _JUICES = _ids("orange_juice apple_juice multivitamin_juice grape_juice cherry_juice")
 # A juice word beside one of these fruits names the fruit's juice: "ZQX FRUCHTSAFT APFEL".
 _JUICE_OF = {
@@ -717,7 +805,7 @@ def _food_from_tokens(
     # it may be the product: "Kräuter Butter Salz" seasons herb butter.
     if len(products := hits - _FLAVORS) == 1 and found[-1] != _SALT:
         return acceptable(products.pop())
-    return None
+    return acceptable(_wine_by_label(tokens, hits))
 
 
 def _leading_nonfood_brand(tokens: tuple[str, ...]) -> bool:
@@ -872,6 +960,11 @@ def _brand_match_with_kind(name: str) -> tuple[ProductMatch, str] | None:
             return ProductMatch(brand.food_id), "single_food"
         if brand.kind == "brand_as_food":
             assert brand.category is not None
+            # A brand of sweets or soft drinks makes no wine: in Germany Château is a chocolate,
+            # on a wine label an estate. "ZQX CHATEAU ZQX PAUILLAC".
+            wine = _food_from_tokens(rest_tokens, allow_flavors=False)
+            if wine in _ALL_WINES and brand.category != "alcohol":
+                return ProductMatch(wine), "multi_food"
             return (
                 ProductMatch(
                     None,
@@ -908,7 +1001,7 @@ def _off_foods() -> tuple[OffFood, ...]:
 def _specific(match: ProductMatch, name: str) -> ProductMatch:
     if match.preferred is None:
         return match
-    preferred = specific_by_name_word(match.preferred, name, _off_foods())
+    preferred = specific_by_name_word(_coloured_wine(match.preferred, name), name, _off_foods())
     return msgspec.structs.replace(match, preferred=preferred)
 
 

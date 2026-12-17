@@ -295,6 +295,19 @@ AUSTRIAN_NAMES: dict[str, str | None] = {
     "ZQX MUSKATELLER FRIZZANTE": "sparkling_wine",
     "ZQX NEUBURGER LEBERKAESE": "leberkaese",
     "ZQX LAURENT CHAMPAGNE BRUT": "sparkling_wine",
+    # Wine labels that name no grape: an appellation, a colour word, a classed growth
+    "CHATEAU ZQX PAUILLAC 0,75L": "red_wine",
+    "ZQX SAINT-EMILION GRAND CRU 0,75L": "red_wine",
+    "ZQX ROSSO TOSCANA IGT 0,75L": "red_wine",
+    "ZQX BIANCO TOSCANA IGT 0,75L": "white_wine",
+    "ZQX BORDEAUX AOC 0,75L": "red_wine",
+    "ZQX BORDEAUX BLANC 0,75L": "white_wine",
+    "ZQX CUVEE ROT DAC 0,75L": "red_wine",
+    "ZQX CUVEE WEISS DAC 0,75L": "white_wine",
+    "ZQX BLANC DE ZQX PAUILLAC 0,75L": "white_wine",
+    "ZQX TEMPRANILLO BLANCO RESERVA 0,75L": "white_wine",
+    "ZQX ROSADO RIOJA 0,75L": "rose_wine",
+    "ZQX PAPRIKA ROT": "bell_pepper",
     # Cheese, dairy and bakery
     "ZQX WEISSER WECKEN 500G": "bread",
     "ZQX KAISERSEMMEL": "rolls",
@@ -401,6 +414,13 @@ async def test_austrian_till_names_suggest_their_food(db: AsyncSession) -> None:
 
 async def test_german_till_names_keep_their_food(db: AsyncSession) -> None:
     assert await first_suggestions(db, GERMAN_NAMES, "rewe") == GERMAN_NAMES
+
+
+async def test_a_saint_cheese_finds_no_bordeaux_village(db: AsyncSession) -> None:
+    # Saint-Julien and Saint-Émilion name red wines, but only beside a wine label: search on a
+    # cheese that starts with Saint must not reach them.
+    names: dict[str, str | None] = {"SAINT ZQXUR": None, "SAINT ZQXBRAY": None}
+    assert await first_suggestions(db, names, "spar") == names
 
 
 @pytest.mark.parametrize(

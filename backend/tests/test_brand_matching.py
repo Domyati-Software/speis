@@ -892,6 +892,90 @@ def test_austrian_drink_brands(name: str, expected: str) -> None:
     assert receipt_match(name, "spar") == ProductMatch(built_in_food_id(expected))
 
 
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # Appellations and grapes of one colour.
+        ("Château ZQX Saint-Estèphe", "red_wine"),
+        # A colour word decides over a grape, region or estate, before or after it.
+        ("ZQX Blanc de ZQX Pauillac", "white_wine"),
+        ("ZQX Tempranillo Blanco Reserva", "white_wine"),
+        ("ZQX Rosado Rioja", "rose_wine"),
+        ("ZQX Lagrein Rosato DOC", "rose_wine"),
+        ("ZQX Pavillon Blanc du Margaux", "white_wine"),
+        ("Château ZQX Blanc Saint-Émilion Grand Cru", "white_wine"),
+        # Unless it is part of the estate's name.
+        ("Château Cheval Blanc ZQX Saint-Émilion", "red_wine"),
+        ("ZQX Grüner Veltliner Sekt Rosé", "sparkling_wine"),
+        ("ZQX Haut-Médoc Cru Bourgeois", "red_wine"),
+        ("ZQX Bolgheri DOC", "red_wine"),
+        ("ZQX Barbera d'Asti DOCG", "red_wine"),
+        ("ZQX Lugana DOC", "white_wine"),
+        ("ZQX Morillon Südsteiermark DAC", "white_wine"),
+        # A colour word beside a label that says wine.
+        ("ZQX Rosso Piceno DOC", "red_wine"),
+        ("ZQX Côtes du Rhône Rouge AOC", "red_wine"),
+        ("ZQX Vino Tinto Crianza", "red_wine"),
+        ("ZQX Etna Bianco DOC", "white_wine"),
+        ("ZQX Rosato Salento IGP", "rose_wine"),
+        # Labels of wines that are red unless a colour word says otherwise.
+        ("Château ZQX Grand Cru Classé", "red_wine"),
+        ("ZQX Bordeaux Supérieur", "red_wine"),
+        ("ZQX Châteauneuf-du-Pape", "red_wine"),
+        ("ZQX Châteauneuf-du-Pape Blanc", "white_wine"),
+        ("ZQX Toscana IGT", "red_wine"),
+        ("ZQX Ribolla Gialla IGT", "white_wine"),
+        ("ZQX Pessac-Léognan Blanc", "white_wine"),
+        ("Château ZQX Rouge Pessac-Léognan", "red_wine"),
+        # Spirits and estates that make one kind.
+        ("ZQX Ron Añejo", "rum"),
+        ("ZQX Cachaça", "rum"),
+        ("ZQX Ansatzkorn", "schnapps"),
+        ("ZQX Aquavit", "schnapps"),
+        ("ZQX Glühgin", "punch"),
+        ("ZQX Gin", "gin"),
+        ("Sourz ZQX", "liqueur"),
+        ("Pimm's", "liqueur"),
+        ("Cava de Oro ZQX Tequila", "tequila"),
+        ("ZQX Cava Brut", "sparkling_wine"),
+        ("Henkell Trocken", "sparkling_wine"),
+        ("Pöckl ZQX", "red_wine"),
+        ("Pöckl ZQX Weiß", "white_wine"),
+        ("Hans Igler Blaufränkisch Rosé", "rose_wine"),
+        ("Kirnbauer ZQX Cuvée", "red_wine"),
+        ("Château Haut-Brion ZQX", "red_wine"),
+        ("Château Haut-Brion ZQX Blanc", "white_wine"),
+    ],
+)
+def test_wine_and_spirit_labels(name: str, expected: str) -> None:
+    assert receipt_match(name, "spar") == ProductMatch(built_in_food_id(expected))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # A label that says wine but not its colour, a sweet or fortified wine, an appellation
+        # that makes both colours, and a colour word with no wine label.
+        "ZQX Cuvée DAC",
+        "ZQX Domaine ZQX AOP",
+        "Château ZQX Sauternes Grand Cru Classé",
+        "ZQX Fine White Port DOC",
+        "Château ZQX Pessac-Léognan",
+        "ZQX Rosso Bianco DOC",
+        "ZQX Blanc",
+    ],
+)
+def test_wine_labels_without_one_colour_suggest_none(name: str) -> None:
+    match = receipt_match(name, "spar")
+    assert match is None or match.preferred is None
+
+
+def test_chateau_chocolates_stay_the_chocolate_brand() -> None:
+    match = receipt_match("Chateau ZQX Pralinen", "aldi")
+    assert match is not None and match.preferred is None
+    assert match.suggested_category == "sweets"
+
+
 @pytest.mark.parametrize("name", ["Zwettler ZQX Mitzi", "Storchenbräu ZQXino"])
 def test_a_brewerys_soft_drinks_are_no_beer(name: str) -> None:
     match = receipt_match(name, "spar")
