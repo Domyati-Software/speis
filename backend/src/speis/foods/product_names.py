@@ -288,7 +288,8 @@ _FLAVOR_KEYS = """
     ginger grapes honey honeydew_melon horseradish kiwi lemons limes mandarins mango mint
     nectarines onions oranges oregano paprika_powder parsley passion_fruit peaches pears pineapple
     plums pumpkin pumpkin_seeds raspberries red_currants salt strawberries tomatoes watermelon
-    vanilla_pod sesame linseed desiccated_coconut semolina quinoa millet couscous
+    vanilla_pod sesame linseed desiccated_coconut prunes dried_figs dried_mango dried_pineapple
+    dried_strawberries banana_chips apple_chips goji_berries semolina quinoa millet couscous
     marzipan
 """
 _FLAVORS = frozenset(built_in_food_id(key) for key in _FLAVOR_KEYS.split())
@@ -1103,7 +1104,6 @@ def _spice_named(tokens: tuple[str, ...]) -> UUID | None:
 
 
 # Dried fruit is no fresh fruit: "ZQX MARILLEN GETROCKNET", "ZQX MANGO GEFRIERGETROCKNET".
-_DRIED_FRUIT = built_in_food_id("other_dried_fruit")
 # Smoked, grilled or sliced poultry breast is a cold cut: "ZQX PUTEN SCHWARZWAELDER",
 # "ZQX HUEHNERBRUST GEGRILLT", "ZQX SCHWARZE PUTE".
 _COOKED_WORDS = frozenset(words("schwarzwaelder schwarze farmer aufschnitt"))
@@ -1321,14 +1321,38 @@ _CHIPS = "chips"
 
 
 def _chips_made_of(stem: str) -> UUID | None:
-    """Chips of fruit are dried fruit and of chocolate chocolate: "ZQX APFELCHIPS", "ZQX ERDBEER
-    CHIPS", "ZQX CHOCO CHIPS"."""
+    """Chips of fruit are the fruit, which `_food_from_tokens` dries, and of chocolate chocolate:
+    "ZQX APFELCHIPS", "ZQX ERDBEER CHIPS", "ZQX CHOCO CHIPS"."""
     if stem.startswith(_CHOCOLATE_WORDS):
         return _CHOCOLATE
     for part in (stem, stem.removesuffix("s")):
         if (food := _stem_food(part)) is not None and _food_categories()[food] == "fruit":
-            return _DRIED_FRUIT
+            return food
     return None
+
+
+_OIL_AND_VINEGAR_ENDINGS = ("oel", "essig")
+_OIL_FLAVOURS = frozenset(
+    {
+        "fruit",
+        "vegetables",
+        "fresh_herbs",
+        "mushrooms",
+        "spices",
+        "nuts_dried_fruit",
+        "drinks",
+        "alcohol",
+    }
+)
+_FRUIT_CHIPS_STEMS = frozenset(words("frucht smoothie"))
+
+
+def _fruit_chips(core: tuple[str, ...]) -> bool:
+    return any(
+        word.endswith(_CHIPS)
+        and (word.removesuffix(_CHIPS) or (core[i - 1] if i else "")) in _FRUIT_CHIPS_STEMS
+        for i, word in enumerate(core)
+    )
 
 
 def _chips_of(core: tuple[str, ...], found: list[UUID | None]) -> UUID | None:
@@ -1558,6 +1582,12 @@ _DRIED_OF = {
     for fruit, dried in (
         ("apricots", "dried_apricots"),
         ("grapes", "raisins"),
+        ("plums", "prunes"),
+        ("mango", "dried_mango"),
+        ("pineapple", "dried_pineapple"),
+        ("strawberries", "dried_strawberries"),
+        ("bananas", "banana_chips"),
+        ("apples", "apple_chips"),
         ("tomatoes", "mixed_antipasti"),
     )
 }
@@ -1609,11 +1639,15 @@ def _food_from_tokens(
         return analogue
     if food is not None and food in _POULTRY_SLICES and _cooked_poultry(tokens):
         return _POULTRY_SLICES[food]
-    if food is None or not _DRIED_WORDS.intersection(tokens):
+    if food is None:
+        return None
+    fruit = _food_categories()[food] == "fruit"
+    chips = fruit and any(word.endswith(_CHIPS) for word in tokens)
+    if not (chips or _DRIED_WORDS.intersection(tokens)):
         return food
-    if food in _DRIED_OF:
-        return _DRIED_OF[food]
-    return _DRIED_FRUIT if _food_categories()[food] == "fruit" else food
+    # A dried fruit without a dried food of its own names only its shelf: "ZQX HIMBEEREN
+    # GEFRIERGETROCKNET".
+    return _DRIED_OF.get(food, None if fruit else food)
 
 
 _SAUCE = built_in_food_id("sauce")
@@ -2003,13 +2037,16 @@ def _food_named(
         hits = shapes
     if _PROTEIN_WORDS.intersection(tokens):
         hits = {_PROTEIN_VERSIONS.get(food, food) for food in hits}
-    # Dried fruit is the fruit's dried food: "ZQX TROCKENFRUECHTE APRIKOSEN" are dried apricots,
-    # "ZQX MANGO GETROCKNET" other dried fruit. "ZQX TROCKENFRUECHTE INGWER" only finds its shelf.
+    # Dried fruit is the fruit's dried food: "ZQX TROCKENFRUECHTE APRIKOSEN" are dried apricots.
+    # A fruit without one, "ZQX HIMBEEREN GETROCKNET", and "ZQX TROCKENFRUECHTE INGWER" only find
+    # their shelf.
     if _DRIED_WORDS.intersection(core):
         fruit = {food for food in hits if food_cats[food] == "fruit"}
-        hits = hits - fruit | {_DRIED_OF.get(food, _DRIED_FRUIT) for food in fruit}
-        if _DRIED_FRUIT_WORDS.intersection(core) and any(
-            food_cats[food] != "nuts_dried_fruit" for food in hits
+        dried = {_DRIED_OF.get(food, food) for food in fruit}
+        hits = hits - fruit | dried
+        if any(food_cats[food] == "fruit" for food in dried) or (
+            _DRIED_FRUIT_WORDS.intersection(core)
+            and any(food_cats[food] != "nuts_dried_fruit" for food in hits)
         ):
             return None
     # In a drinks range, the mango in "Smoothie Mango" is a flavour. A range of cold cuts keeps
@@ -2062,6 +2099,23 @@ def _food_named(
                 None
             }
             return acceptable(cheeses.pop()) if len(cheeses) == 1 else None
+    # A salad mix is the leaves it mixes: "ZQX SALAT-MISCHUNG CHICOREE, RADICCHIO".
+    if _MIXED_SALAD in hits and all(food_cats[food] == "vegetables" for food in hits):
+        return _MIXED_SALAD
+    # An oil or vinegar names its kind or only its shelf, never what flavours it: "ZQX
+    # TOMATEN-ESSIG", "ZQX CHILI-GEWUERZOEL". A dressing stays one: "ZQX DRESSING ESSIG-OEL".
+    end = next((i for i, word in enumerate(core) if i and word in _JOINS), len(core))
+    if (
+        end
+        and any(word.endswith(_OIL_AND_VINEGAR_ENDINGS) for word in core[:end])
+        and all(food in _FLAVORS or food_cats[food] in _OIL_FLAVOURS for food in hits)
+    ):
+        return None
+    # Fruit chips are the dried fruit they name, else only their shelf: "ZQX FRUCHTCHIPS
+    # ERDBEERE", "ZQX SMOOTHIE-CHIPS MULTIFRUCHT".
+    if _CRISPS in hits and _fruit_chips(core):
+        fruit = [food for food in hits if food_cats[food] == "fruit"]
+        return _DRIED_OF.get(fruit[0]) if len(fruit) == 1 else None
     if _CRISPS in hits and (chips := _chips_of(core, found)) is not None:
         return acceptable(chips)
     # Mushrooms and cucumbers in oil or vinegar are preserved, and the oil or vinegar is no
@@ -2481,7 +2535,7 @@ _BROAD_SHELVES: tuple[tuple[frozenset[str], tuple[str, ...], Category], ...] = (
         (),
         "nuts_dried_fruit",
     ),
-    (frozenset(words("tafeloel speiseoel pflanzenoel")), ("essig",), "oils_vinegar"),
+    (frozenset(words("tafeloel speiseoel pflanzenoel gewuerzoel")), ("essig",), "oils_vinegar"),
 )
 
 

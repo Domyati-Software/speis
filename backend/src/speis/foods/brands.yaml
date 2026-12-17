@@ -937,7 +937,10 @@ Schärdinger:
 # A dried fruit and nut maker whose fruit is dried, not a flavour: "ZQX DELIKATESS FEIGEN".
 Seeberger:
   products:
-    other_dried_fruit: [Feigen, Mango, Pflaumen, Soft Pflaumen, Bananenchips]
+    dried_figs: [Feigen]
+    dried_mango: [Mango]
+    prunes: [Pflaumen, Soft Pflaumen]
+    banana_chips: [Bananenchips]
     trail_mix: [Nuts 'n Berries]
 
 # A Mozartkugel maker: "ZQX MOZARTTALER".
