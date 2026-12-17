@@ -291,6 +291,7 @@ function FoodCard({
           <Tile
             short={first.short}
             icon={first.icon}
+            variant={first.variant}
             tile="grey"
             size="lg"
             homemade={first.homemade}
@@ -337,6 +338,7 @@ function FoodCard({
           <Tile
             short={first.short}
             icon={first.icon}
+            variant={first.variant}
             tile={first.tile}
             size="lg"
             homemade={first.homemade}
@@ -384,6 +386,7 @@ function FoodCard({
           <Tile
             short={first.short}
             icon={first.icon}
+            variant={first.variant}
             tile={first.tile}
             size="lg"
             homemade={first.homemade}

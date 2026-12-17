@@ -145,7 +145,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   await expect(page.getByRole("textbox", { name: "Sorte" })).toHaveValue("Grün");
   await useFood.click();
   const grapes = list.getByRole("button", { name: /^Weintrauben · Grün/ });
-  await expect(grapes.locator("[data-tile] svg")).toBeVisible();
+  await expect(grapes.locator('[data-part="berry"]').first()).toHaveAttribute("fill", "#bcdb68");
   const sponge = list.getByRole("button", { name: "Kein Lebensmittel", exact: true });
   await expect(sponge).toHaveAccessibleDescription(/Spülschwamm/);
   await sponge.click();
@@ -164,6 +164,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   await expect(page.getByRole("heading", { name: "Speis Intelligence" })).toBeVisible();
   const recap = page.getByRole("img", { name: /Beim nächsten Scan dieses Bons.*4 Artikeln/ });
   await expect(recap).toBeVisible();
+  await expect(recap.locator('[data-part="berry"]').first()).toHaveAttribute("fill", "#bcdb68");
   await expect(page.getByRole("heading", { name: "Deine Checkliste für den Bon" })).toBeVisible();
   await expect(recap.getByText("0", { exact: true })).toBeVisible();
   const scanDuration = await recap.evaluate(async (element) => {

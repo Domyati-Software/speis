@@ -250,7 +250,7 @@ export function NewProduct({
           <VariantField
             value={variant}
             placeholder={guide ? "" : undefined}
-            chips={guide ? [guide.variety] : []}
+            chips={guide ? [{ value: guide.variety, label: guide.variety }] : []}
             onChange={setVariant}
           />
         </div>

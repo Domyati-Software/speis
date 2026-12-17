@@ -338,6 +338,7 @@ export function Learned({
                       <Tile
                         short={food.short}
                         icon={food.icon}
+                        variant={variant}
                         tile={food.tile}
                         size="md"
                         homemade={food.homemade}

@@ -320,6 +320,7 @@ function NothingUrgent({ householdId, later }: { householdId: string; later: Sto
                 <Tile
                   short={item.short}
                   icon={item.icon}
+                  variant={item.variant}
                   tile={item.tile}
                   size="sm"
                   homemade={item.homemade}

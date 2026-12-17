@@ -3,15 +3,33 @@ import { normalizeVariant, variantFrom } from "../data/apply";
 import { variantChips } from "./variants";
 
 describe("variantChips", () => {
-  it("shows the varieties in use first, then the suggestions not among them, each once", () => {
-    expect(
-      variantChips(["550", null, "Dinkel", " 550 ", undefined], ["405", "550", "630", "Dinkel"]),
-    ).toEqual(["550", "Dinkel", "405", "630"]);
+  it("keeps used varieties first, then catalog suggestions, once each", () => {
+    const choices = variantChips(
+      ["550", null, "Dinkel", " 550 ", undefined],
+      ["405", "550", "630", "Dinkel"],
+      "de",
+    );
+    expect(choices.map((c) => c.value)).toEqual(["550", "Dinkel", "405", "630"]);
+    expect(variantChips([], [], "en")).toEqual([]);
   });
 
-  it("shows the suggestions alone for a food the household never gave a variety", () => {
-    expect(variantChips([null], ["405", "550"])).toEqual(["405", "550"]);
-    expect(variantChips([], [])).toEqual([]);
+  it("uses the same saved variety when the locale changes", () => {
+    const milk = ["1,5 %", "3,5 %"];
+    expect(variantChips([], milk, "en")).toEqual([
+      { value: "1,5 %", label: "1.5%" },
+      { value: "3,5 %", label: "3.5%" },
+    ]);
+    expect(variantChips(["1,5 %"], milk, "en")).toEqual(variantChips([], milk, "en"));
+    expect(variantChips(["1.5%"], milk, "de")[0]).toEqual({ value: "1.5%", label: "1,5 %" });
+    expect(variantChips(["Red"], ["Rot"], "de")).toEqual([{ value: "Red", label: "Rot" }]);
+    expect(variantChips([], ["Rot"], "en")).toEqual([{ value: "Rot", label: "Red" }]);
+  });
+
+  it("never merges two legacy spellings or translates unrelated free text", () => {
+    const values = ["1,5 %", "1.5%", "Schoko", "Red grapes"];
+    expect(variantChips(values, ["1,5 %"], "en")).toEqual(
+      values.map((value) => ({ value, label: value })),
+    );
   });
 });
 

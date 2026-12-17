@@ -59,6 +59,28 @@
     "more": "Move more"
   },
   "variant": {
+    "options": {
+      "Gelb": "Yellow",
+      "Weiß": "White",
+      "Gemischt": "Mixed",
+      "Still": "Still",
+      "Medium": "Medium",
+      "Sprudel": "Sparkling",
+      "Zartbitter": "Dark",
+      "Vollmilch": "Milk chocolate",
+      "Vanille": "Vanilla",
+      "Schoko": "Chocolate",
+      "Natur": "Plain",
+      "Erdbeere": "Strawberry",
+      "Heidelbeere": "Blueberry",
+      "Kirsche": "Cherry",
+      "Pfirsich": "Peach",
+      "1,5 %": "1.5%",
+      "3,5 %": "3.5%",
+      "3,8 %": "3.8%",
+      "Grün": "Green",
+      "Rot": "Red"
+    },
     "label": "Variety",
     "chips": "Varieties",
     "placeholder": "e.g. chocolate (optional)",

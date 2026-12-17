@@ -357,6 +357,7 @@ function CheckDone({
                   <Tile
                     short={lot.item.short}
                     icon={lot.item.icon}
+                    variant={lot.item.variant}
                     tile={lot.item.tile}
                     size="md"
                     homemade={lot.item.homemade}
@@ -421,6 +422,7 @@ function CheckCard({ item }: { item: StockItem }) {
       <Tile
         short={item.short}
         icon={item.icon}
+        variant={item.variant}
         tile={item.tile}
         size="card"
         homemade={item.homemade}

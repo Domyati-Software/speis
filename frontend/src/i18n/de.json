@@ -59,6 +59,28 @@
     "more": "Mehr umräumen"
   },
   "variant": {
+    "options": {
+      "Gelb": "Gelb",
+      "Weiß": "Weiß",
+      "Gemischt": "Gemischt",
+      "Still": "Still",
+      "Medium": "Medium",
+      "Sprudel": "Sprudel",
+      "Zartbitter": "Zartbitter",
+      "Vollmilch": "Vollmilch",
+      "Vanille": "Vanille",
+      "Schoko": "Schoko",
+      "Natur": "Natur",
+      "Erdbeere": "Erdbeere",
+      "Heidelbeere": "Heidelbeere",
+      "Kirsche": "Kirsche",
+      "Pfirsich": "Pfirsich",
+      "1,5 %": "1,5 %",
+      "3,5 %": "3,5 %",
+      "3,8 %": "3,8 %",
+      "Grün": "Grün",
+      "Rot": "Rot"
+    },
     "label": "Sorte",
     "chips": "Sorten",
     "placeholder": "z. B. Schoko (optional)",

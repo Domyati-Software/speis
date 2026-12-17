@@ -99,7 +99,7 @@ export function ScanRecap({ taught }: { taught: readonly Taught[] }) {
                 ref={beam}
                 className="absolute inset-[5%] rounded-full bg-[conic-gradient(transparent_284deg,#54fda955_358deg,#9affc4_359.5deg,transparent_360deg)] opacity-0 [mask-image:radial-gradient(circle,transparent_34%,black_35%)]"
               />
-              {taught.map(({ food, key }, i) => {
+              {taught.map(({ food, key, variant }, i) => {
                 const angle = ((i + 0.5) / count) * 2 * Math.PI;
                 const icon = food?.icon;
                 return (
@@ -116,7 +116,7 @@ export function ScanRecap({ taught }: { taught: readonly Taught[] }) {
                     ) : !food ? (
                       <Icon name="ban" size={18} />
                     ) : icon ? (
-                      <FoodIcon name={icon} />
+                      <FoodIcon name={icon} variant={variant} />
                     ) : (
                       food.short[language]
                     )}

@@ -685,6 +685,15 @@ describe("toReceipt", () => {
 });
 
 describe("toFood", () => {
+  it.each(["milk", "drink-carton", "new-carton", null])(
+    "retains catalog suggestions with icon %s",
+    (icon) => {
+      const variants = ["1,5 %", "3,5 %"];
+      const milk = toFood(food("milk", "Milch", { icon, variants }));
+      expect(milk.variants).toEqual(variants);
+    },
+  );
+
   it("keeps an icon this build has and shows letters for any other", () => {
     expect(toFood(food("milk", "Milch", { icon: "milk" })).icon).toBe("milk");
     expect(toFood(food("kale", "Grünkohl", { icon: "kale-from-a-newer-server" })).icon).toBeNull();
