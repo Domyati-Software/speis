@@ -77,7 +77,7 @@ export function LinkRow({ link, onOpen }: { link: RememberedLink; onOpen: () => 
   );
 }
 
-function SheetButton({
+export function SheetButton({
   icon,
   tone = "text-ink-3",
   onClick,

@@ -33,7 +33,7 @@ test("on Android, Chrome's install prompt is the Home Screen step", async ({ bro
   await expect(page.getByRole("img", { name: "Schritt 6 von 7" })).toBeVisible();
   await page.getByRole("button", { name: "Installieren" }).click();
 
-  await expect(page.getByRole("heading", { name: "Ein Hinweis am Tag, nie mehr" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
   expect(await prompted(page)).toBe(true);
   await page.context().close();
 });
@@ -48,7 +48,7 @@ test("on Android without a prompt, the steps go through the browser menu", async
   await expect(page.getByText("Öffne das ⋮-Menü")).toBeVisible();
   await expect(page.getByRole("button", { name: "Installieren" })).toBeHidden();
   await page.getByRole("button", { name: "Später, im Browser weiter" }).click();
-  await expect(page.getByRole("heading", { name: "Ein Hinweis am Tag, nie mehr" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
   await page.context().close();
 });
 

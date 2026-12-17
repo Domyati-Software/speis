@@ -9,22 +9,24 @@ import { createContext, useCallback, useContext, useMemo, useSyncExternalStore }
 import { useTranslation } from "react-i18next";
 import { signOff } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
-import type {
-  Category,
-  FoodChoice,
-  Household,
-  Language,
-  LocationKind,
-  Me,
-  Receipt,
-  RememberedLink,
-  ScanResult,
-  ShoppingTrip,
-  WaitingReceipt,
+import {
+  type Category,
+  type FoodChoice,
+  type Household,
+  householdShelfLives,
+  type Language,
+  type LocationKind,
+  type Me,
+  type Receipt,
+  type Remembered,
+  type RememberedLink,
+  type ScanResult,
+  type ShoppingTrip,
+  type WaitingReceipt,
 } from "../ui/model";
 import { useLanguage, useName } from "../ui/parts";
 import type { DeleteFoodCommand } from "./commands";
-import type { CategoryInfo } from "./map";
+import type { CategoryInfo, FoodFacts } from "./map";
 import {
   toCategories,
   toFoods,
@@ -40,7 +42,7 @@ import {
   toWaitingReceipt,
   withPendingLinks,
 } from "./map";
-import { applyAll, type FoodFacts, prepareBatch } from "./optimistic";
+import { applyAll, prepareBatch } from "./optimistic";
 import type {
   Alias,
   ApiCatalog,
@@ -217,7 +219,7 @@ function foodFacts(catalog: ApiCatalog | undefined) {
       {
         minQuantity: f.min_quantity,
         packSize: f.pack_size ?? null,
-        predictedDays: f.predicted_days,
+        predictions: f.predictions,
       },
     ]),
   );
@@ -305,27 +307,13 @@ export function useTrips(householdId: string, { live = false }: { live?: boolean
   return { trips, mine: trips.find((trip) => trip.member.isYou), ...actions };
 }
 
-/** Turns hearing about the household's shopping trips on or off. The switch moves at once. */
-export function useSetNotifyTrips(householdId: string) {
+export function useUpdateMembership(householdId: string) {
   const data = useData();
   const queryClient = useQueryClient();
   return useCallback(
-    async (on: boolean) => {
-      const before = queryClient.getQueryData<Me | null>(keys.me);
-      if (before) {
-        queryClient.setQueryData(keys.me, {
-          ...before,
-          households: before.households.map((h) =>
-            h.id === householdId ? { ...h, notifyTrips: on } : h,
-          ),
-        });
-      }
-      try {
-        queryClient.setQueryData(keys.me, toMe(await data.setNotifyTrips(householdId, on)));
-      } catch (error) {
-        queryClient.setQueryData(keys.me, before);
-        throw error;
-      }
+    async (changes: Parameters<SpeisData["updateMembership"]>[1]) => {
+      const me = await data.updateMembership(householdId, changes);
+      queryClient.setQueryData(keys.me, toMe(me));
     },
     [data, queryClient, householdId],
   );
@@ -433,6 +421,36 @@ export function useRememberedLinks(householdId: string): RememberedLink[] | unde
     const links = withPendingLinks(barcodes, lines, pending, me);
     return toRememberedLinks(links.barcodes, links.lines, foods, household);
   }, [barcodes, lines, pending, me, foods, household]);
+}
+
+/**
+ * What Speis remembers, with the outbox applied: every linked code and receipt line, then every
+ * shelf life the household fixed or Speis learned from its dates.
+ */
+export function useRemembered(householdId: string): Remembered[] | undefined {
+  const links = useRememberedLinks(householdId);
+  const foods = useFoods(householdId).data;
+  const household = useHousehold(householdId).data;
+  return useMemo(
+    () =>
+      links &&
+      foods &&
+      household && [
+        ...links.map((link) => ({
+          kind: link.source,
+          key: `${link.source}:${link.key}`,
+          food: link.food,
+          link,
+        })),
+        ...householdShelfLives(foods, household.locations).map((shelfLife) => ({
+          kind: "shelf_life" as const,
+          key: `shelf_life:${shelfLife.food.id}:${shelfLife.location.id}`,
+          food: shelfLife.food,
+          shelfLife,
+        })),
+      ],
+    [links, foods, household],
+  );
 }
 
 /** The household's linked barcodes, with the ones still in the outbox applied. */

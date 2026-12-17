@@ -64,11 +64,20 @@ import {
   useTrips,
   useWaitingReceipts,
 } from "../../../data/queries";
+import type { Command } from "../../../data/speis";
 import { Icon } from "../../../ui/Icon";
-import type { Category, DateKind, FoodChoice, IsoDate, ShoppingItem } from "../../../ui/model";
+import {
+  type Category,
+  type DateKind,
+  type FoodChoice,
+  type IsoDate,
+  predictionAt,
+  type ShoppingItem,
+  UNEXPLAINED,
+} from "../../../ui/model";
 import { PrimaryButton, useLotName, useName, useToday } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
-import { useToast } from "../../../ui/toast";
+import { useLearnedMessage, useToast } from "../../../ui/toast";
 
 // Keep camera shortcuts in navigation state so opening a shared URL never requests the camera.
 type AddMode = "photo" | "barcode" | "search";
@@ -151,6 +160,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const toast = useToast();
+  const learned = useLearnedMessage(householdId);
   const name = useName();
   const lotName = useLotName();
   const today = useToday();
@@ -293,6 +303,14 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     return step({ type: "commit" });
   };
 
+  const learnedByAdding = (sent: readonly Command[] = []) =>
+    learned(sent.find((command) => command.type === "add"));
+
+  const addDraft = () => {
+    const message = learnedByAdding(commitDraft()?.send);
+    if (message) toast({ message });
+  };
+
   const close = () => {
     const open = stateRef.current.sheet;
     if (open.kind === "draft") {
@@ -301,7 +319,9 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
       const sentIds = committed?.send.map((c) => c.id) ?? [];
       if (added && !added.staged && sentIds.length > 0) {
         toast({
-          message: t("add.addedOnClose", { name: lotName(open.draft.food, added.variant) }),
+          message:
+            learnedByAdding(committed?.send) ??
+            t("add.addedOnClose", { name: lotName(open.draft.food, added.variant) }),
           undo: () => {
             for (const id of [...sentIds].reverse()) undoCommand(id);
             step({
@@ -694,11 +714,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
                         <Icon name="bin" size={22} />
                       </button>
                     )}
-                    <PrimaryButton
-                      size="lg"
-                      icon={editing ? "check" : "plus"}
-                      onClick={commitDraft}
-                    >
+                    <PrimaryButton size="lg" icon={editing ? "check" : "plus"} onClick={addDraft}>
                       {editing ? t("common.save") : t("add.addNext")}
                     </PrimaryButton>
                   </div>
@@ -877,7 +893,9 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
         <SetDateSheet
           name={lotName(dated.food, dated.variant)}
           current={{ expiresOn: dated.expiresOn, dateKind: dated.dateKind }}
-          estimated={dated.estimated}
+          estimate={
+            dated.estimated ? (predictionAt(dated.food, dated.location) ?? UNEXPLAINED) : null
+          }
           onSave={(choice) => saveDate(choice.expiresOn, choice.dateKind)}
           onClose={() => setOverlay(null)}
         />

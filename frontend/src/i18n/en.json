@@ -187,7 +187,8 @@
     "countedOff": "Has a fill level instead.",
     "packSize": "Pieces per pack",
     "packFewer": "One fewer per pack",
-    "packMore": "One more per pack"
+    "packMore": "One more per pack",
+    "keeps": "Keeps {{duration}} in {{place}} · {{reason}}"
   },
   "history": {
     "added": "Added",
@@ -204,7 +205,33 @@
   "expiry": {
     "kindLabel": "Date type",
     "bestBefore": "Best before",
-    "useBy": "Use by"
+    "useBy": "Use by",
+    "reason": {
+      "fixed": "set by you",
+      "learned_one": "learned from the date you entered",
+      "learned_other": "learned from the last {{count}} dates you entered",
+      "built_in": "usual for {{category}}"
+    }
+  },
+  "shelfLife": {
+    "fixTo": "Set to",
+    "daysUnit_one": "day",
+    "daysUnit_other": "days",
+    "fewer": "One day less",
+    "more": "One day more",
+    "set": "Set",
+    "story": {
+      "fixed": "You set this. Speis uses it for everything you add here.",
+      "learned_one": "Speis learned this from the date you entered.",
+      "learned_other": "Speis learned this from the last {{count}} dates you entered.",
+      "built_in": "Speis estimates this as usual for {{category}}. If it keeps differently for you, set it."
+    },
+    "forget": {
+      "fixed": "Speis estimates as usual again.",
+      "fixedOverLearned": "Speis estimates from your dates again.",
+      "learned": "Speis goes back to its usual estimate."
+    },
+    "fixed": "{{name}}: set to {{duration}}"
   },
   "shopping": {
     "emptyTitle": "Your list is empty",
@@ -314,6 +341,20 @@
     "inviteFailed": "Couldn't create a code. Are you online?",
     "inviteValid": "valid until {{date}}, single use",
     "yours": "Your households",
+    "hub": {
+      "household": "Your household",
+      "device": "This device",
+      "account": "Your account",
+      "back": "Back to the household",
+      "expiryOff": "Expiry reminders off",
+      "reminderAt": "Daily at {{time}}",
+      "reminderOn": "Daily at {{time}} · on for this device",
+      "reminderOff": "Daily at {{time}} · off for this device",
+      "mailOn": "Set up",
+      "mailOff": "Not set up yet",
+      "mailWaiting_one": "{{count}} confirmation waiting",
+      "mailWaiting_other": "{{count}} confirmations waiting"
+    },
     "people_one": "{{count}} person",
     "people_other": "{{count}} people",
     "makeMain": "Make “{{name}}” your main household",
@@ -670,7 +711,13 @@
     "estimated": "estimated",
     "setDate": {
       "title": "What does the package say?",
-      "estimate": "{{name}}. Our estimate: {{when}} ({{date}}).",
+      "estimate": {
+        "fixed": "{{name}}. Set by you: {{when}} ({{date}}).",
+        "learned_one": "{{name}}. Our estimate: {{when}} ({{date}}), learned from the date you entered.",
+        "learned_other": "{{name}}. Our estimate: {{when}} ({{date}}), learned from the last {{count}} dates you entered.",
+        "built_in": "{{name}}. Our estimate: {{when}} ({{date}}).",
+        "unexplained": "{{name}}. Our estimate: {{when}} ({{date}})."
+      },
       "now": "{{name}}. Now: {{date}}.",
       "today": "Today",
       "plus2": "+2 days",
@@ -686,7 +733,8 @@
       "optional": "optional",
       "howMany": "How many?",
       "fewer": "One fewer",
-      "more": "One more"
+      "more": "One more",
+      "learned": "Speis learned: {{name}} keeps ~ {{duration}} in {{place}}"
     },
     "add": {
       "fromList_one": "{{count}} of {{total}} from your list",
@@ -701,7 +749,11 @@
       "keepScanning": "Keep scanning. Each item is added right away.",
       "quickAdd": "Quick add",
       "doneUnpacking": "Done unpacking",
-      "estimateLine": "Estimated · usual for {{category}} · {{kind}}",
+      "estimateLine": {
+        "fixed": "Set by you · {{kind}}",
+        "learned": "Estimated · {{reason}} · {{kind}}",
+        "built_in": "Estimated · {{reason}} · {{kind}}"
+      },
       "exactLine": "Your date · {{kind}}",
       "noEstimate": "No estimate",
       "noEstimateLine": "Set a date if the package has one.",
@@ -956,21 +1008,16 @@
         "openAppHint": "Not from the browser tab"
       },
       "notify": {
-        "title": "One nudge a day, never more",
-        "body": "Only on days when something needs using up. Quiet days stay quiet.",
+        "title": "Reminders on your schedule",
+        "body": "Speis only reminds you when there’s something to use up or check.",
         "example": "Example notification",
         "exampleTitle": "3 things to use up today",
         "exampleBody": "Spinach, cream, chicken breast.",
-        "when": "When should it arrive?",
+        "when": "Choose one or more times",
         "time": "Reminder time",
         "morning": "Morning",
-        "morningHint": "With breakfast",
         "midday": "Midday",
-        "middayHint": "Before lunch",
         "evening": "Evening",
-        "eveningHint": "Deciding dinner",
-        "other": "Custom",
-        "otherHint": "Pick your own time",
         "customLabel": "Choose time",
         "allow": "Allow notifications",
         "notNow": "Not now",
@@ -978,17 +1025,29 @@
       }
     },
     "reminder": {
-      "title": "Daily reminder",
-      "at": "Arrives at",
-      "hint": "Only on days when something needs using up.",
+      "title": "Notifications",
+      "expiry": "Expiry reminders",
+      "main": "On by default for {{name}}, your main household.",
+      "secondary": "Off by default for {{name}}.",
+      "muteTitle": "Turn off expiry reminders for {{name}}?",
+      "muteBody": "This is your main household. You’ll no longer get expiry reminders or fridge checks for it at any of your scheduled times.",
+      "confirmMute": "Turn them off on all my devices",
+      "keep": "Keep reminders on",
+      "mute": "Turn off reminders",
+      "at": "Reminder times",
+      "add": "Add time",
+      "edit": "Edit {{time}}",
+      "remove": "Remove {{time}}",
+      "duplicate": "This time is already selected.",
+      "hint": "These times apply to every household you enable, in its local time.",
       "allow": "Allow notifications",
-      "on": "Reminders on this phone at {{time}}",
+      "on": "Notifications enabled on this phone",
       "notSignedUp": "Allowed, but this phone is not signed up yet",
       "tryAgain": "Try again",
       "blocked": "Blocked in the phone's settings",
       "blockedHow": "To allow them, turn notifications on for Speis: in the browser's site settings, or on iPhone under Settings › Notifications › Speis.",
-      "homeScreenOnly": "On iPhone, reminders only work from the Home Screen app.",
-      "unsupported": "This browser cannot show reminders.",
+      "homeScreenOnly": "On iPhone, notifications only work from the Home Screen app.",
+      "unsupported": "This browser cannot show notifications.",
       "trips": "When someone is shopping",
       "tripsHint": "A notification when someone from {{household}} goes shopping."
     },
@@ -1152,22 +1211,23 @@
   },
   "remembers": {
     "title": "What Speis remembers",
-    "lead": "Speis recognizes these barcodes and receipt lines. If one is wrong, tap it.",
-    "search": "Receipt line, barcode, food",
+    "lead": "Speis remembers these barcodes, receipt lines and shelf lives. If one is wrong, tap it.",
+    "search": "Receipt line, barcode, food, place",
     "filter": "Show",
     "all": "All",
     "lines": "Receipt lines",
     "codes": "Barcodes",
     "guessed": "Guessed, please check",
     "chosen": "Chosen by you",
-    "empty": "Nothing yet. Speis remembers barcodes and receipt lines as soon as you scan something or read a receipt.",
+    "empty": "Nothing yet. Speis remembers barcodes and receipt lines as soon as you scan something or read a receipt, and shelf lives as soon as you enter a date.",
     "noMatch": "Nothing found.",
     "summary": "{{count}} remembered",
     "summaryGuessed": "{{count}} guessed",
     "formerMember": "former member",
     "kind": {
       "barcode": "Barcode",
-      "receipt_line": "Receipt line"
+      "receipt_line": "Receipt line",
+      "shelf_life": "Shelf life"
     },
     "becomes": "Becomes",
     "notFood": "Not food",
@@ -1188,7 +1248,10 @@
     "byFood": "Speis recognizes it by",
     "showAll": "Show all",
     "forFood": "Only {{food}}",
-    "everything": "Show everything"
+    "everything": "Show everything",
+    "shelfLives": "Shelf lives",
+    "keeps": "Keeps",
+    "toFood": "Go to the food"
   },
   "landing": {
     "metaTitle": "Speis — Know what is in your fridge, pantry, and freezer",

@@ -5,7 +5,14 @@ import { createFoodCommand, creationCategories, type FoodCreation } from "../dat
 import { type CategoryInfo, pendingCategory, toPendingFood } from "../data/map";
 import { useCategories, useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import type { Category, FoodChoice, Location, Missing } from "../ui/model";
+import {
+  type Category,
+  type FoodChoice,
+  type Location,
+  type Missing,
+  predictionAt,
+  UNEXPLAINED,
+} from "../ui/model";
 import { useOverlay } from "../ui/overlay";
 import {
   Checkbox,
@@ -358,7 +365,11 @@ export function ReceiptList({
         <SetDateSheet
           name={lotName(edited.line.draft.food, normalizeVariant(edited.line.draft.variant))}
           current={edited.line.draft}
-          estimated={!edited.line.draft.expiryTouched}
+          estimate={
+            edited.line.draft.expiryTouched
+              ? null
+              : (predictionAt(edited.line.draft.food, edited.line.draft.location) ?? UNEXPLAINED)
+          }
           onSave={(choice) => {
             onChange({ type: "set_expiry", index: edited.index, ...choice });
             setDating(false);

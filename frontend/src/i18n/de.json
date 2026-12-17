@@ -187,7 +187,8 @@
     "countedOff": "Hat stattdessen einen Füllstand.",
     "packSize": "Stück pro Packung",
     "packFewer": "Eins weniger pro Packung",
-    "packMore": "Eins mehr pro Packung"
+    "packMore": "Eins mehr pro Packung",
+    "keeps": "{{place}}: hält sich {{duration}} · {{reason}}"
   },
   "history": {
     "added": "Hinzugefügt",
@@ -204,7 +205,33 @@
   "expiry": {
     "kindLabel": "Art des Datums",
     "bestBefore": "Mind. haltbar",
-    "useBy": "Verbrauchen bis"
+    "useBy": "Verbrauchen bis",
+    "reason": {
+      "fixed": "von dir festgelegt",
+      "learned_one": "gelernt aus deinem letzten Eintrag",
+      "learned_other": "gelernt aus deinen letzten {{count}} Einträgen",
+      "built_in": "üblich für {{category}}"
+    }
+  },
+  "shelfLife": {
+    "fixTo": "Festlegen auf",
+    "daysUnit_one": "Tag",
+    "daysUnit_other": "Tage",
+    "fewer": "Ein Tag weniger",
+    "more": "Ein Tag mehr",
+    "set": "Festlegen",
+    "story": {
+      "fixed": "Du hast das festgelegt. Speis nimmt es für alles, was du hier neu einträgst.",
+      "learned_one": "Speis hat das aus deinem letzten Eintrag gelernt.",
+      "learned_other": "Speis hat das aus deinen letzten {{count}} Einträgen gelernt.",
+      "built_in": "Speis schätzt das wie üblich für {{category}}. Hält es bei dir anders, leg es fest."
+    },
+    "forget": {
+      "fixed": "Speis schätzt wieder wie üblich.",
+      "fixedOverLearned": "Speis schätzt wieder aus deinen Einträgen.",
+      "learned": "Speis schätzt wieder wie am Anfang."
+    },
+    "fixed": "{{name}}: {{duration}} festgelegt"
   },
   "shopping": {
     "emptyTitle": "Deine Liste ist leer",
@@ -314,6 +341,20 @@
     "inviteFailed": "Code ließ sich nicht erstellen. Bist du online?",
     "inviteValid": "gilt bis {{date}}, einmal nutzbar",
     "yours": "Deine Haushalte",
+    "hub": {
+      "household": "Euer Haushalt",
+      "device": "Dieses Gerät",
+      "account": "Dein Konto",
+      "back": "Zurück zum Haushalt",
+      "expiryOff": "Ablauferinnerungen aus",
+      "reminderAt": "Täglich um {{time}}",
+      "reminderOn": "Täglich um {{time}} · auf diesem Gerät an",
+      "reminderOff": "Täglich um {{time}} · auf diesem Gerät aus",
+      "mailOn": "Eingerichtet",
+      "mailOff": "Noch nicht eingerichtet",
+      "mailWaiting_one": "{{count}} Bestätigung wartet",
+      "mailWaiting_other": "{{count}} Bestätigungen warten"
+    },
     "people_one": "{{count}} Person",
     "people_other": "{{count}} Personen",
     "makeMain": "„{{name}}“ als Haupthaushalt",
@@ -670,7 +711,13 @@
     "estimated": "geschätzt",
     "setDate": {
       "title": "Was steht auf der Packung?",
-      "estimate": "{{name}}. Unsere Schätzung: {{when}} ({{date}}).",
+      "estimate": {
+        "fixed": "{{name}}. Von dir festgelegt: {{when}} ({{date}}).",
+        "learned_one": "{{name}}. Unsere Schätzung: {{when}} ({{date}}), gelernt aus deinem letzten Eintrag.",
+        "learned_other": "{{name}}. Unsere Schätzung: {{when}} ({{date}}), gelernt aus deinen letzten {{count}} Einträgen.",
+        "built_in": "{{name}}. Unsere Schätzung: {{when}} ({{date}}).",
+        "unexplained": "{{name}}. Unsere Schätzung: {{when}} ({{date}})."
+      },
       "now": "{{name}}. Jetzt: {{date}}.",
       "today": "Heute",
       "plus2": "+2 Tage",
@@ -686,7 +733,8 @@
       "optional": "optional",
       "howMany": "Wie viele?",
       "fewer": "Eins weniger",
-      "more": "Eins mehr"
+      "more": "Eins mehr",
+      "learned": "Speis hat dazugelernt: {{name}} hält sich ~ {{duration}} ({{place}})"
     },
     "add": {
       "fromList_one": "{{count}} von {{total}} aus deiner Liste",
@@ -701,7 +749,11 @@
       "keepScanning": "Scann einfach weiter. Jedes Teil kommt sofort dazu.",
       "quickAdd": "Schnell hinzufügen",
       "doneUnpacking": "Fertig ausgepackt",
-      "estimateLine": "Geschätzt · üblich für {{category}} · {{kind}}",
+      "estimateLine": {
+        "fixed": "Von dir festgelegt · {{kind}}",
+        "learned": "Geschätzt · {{reason}} · {{kind}}",
+        "built_in": "Geschätzt · {{reason}} · {{kind}}"
+      },
       "exactLine": "Dein Datum · {{kind}}",
       "noEstimate": "Keine Schätzung",
       "noEstimateLine": "Trag ein Datum ein, wenn die Packung eins hat.",
@@ -956,21 +1008,16 @@
         "openAppHint": "Nicht über den Browser-Tab"
       },
       "notify": {
-        "title": "Ein Hinweis am Tag, nie mehr",
-        "body": "Nur an Tagen, an denen etwas weg muss. Ruhige Tage bleiben ruhig.",
+        "title": "Erinnerungen zu deinen Zeiten",
+        "body": "Speis erinnert dich nur, wenn du etwas aufbrauchen oder prüfen solltest.",
         "example": "Beispiel-Mitteilung",
         "exampleTitle": "Heute 3 Sachen aufbrauchen",
         "exampleBody": "Spinat, Sahne, Hähnchenbrust.",
-        "when": "Wann soll er kommen?",
+        "when": "Wähle eine oder mehrere Uhrzeiten",
         "time": "Uhrzeit der Erinnerung",
         "morning": "Morgens",
-        "morningHint": "Zum Frühstück",
         "midday": "Mittags",
-        "middayHint": "Vor dem Mittag",
         "evening": "Abends",
-        "eveningHint": "Fürs Abendessen",
-        "other": "Eigene Zeit",
-        "otherHint": "Uhrzeit wählen",
         "customLabel": "Uhrzeit wählen",
         "allow": "Mitteilungen erlauben",
         "notNow": "Nicht jetzt",
@@ -978,17 +1025,29 @@
       }
     },
     "reminder": {
-      "title": "Tägliche Erinnerung",
-      "at": "Kommt um",
-      "hint": "Nur an Tagen, an denen etwas weg muss.",
+      "title": "Mitteilungen",
+      "expiry": "Ablauferinnerungen",
+      "main": "Für deinen Haupthaushalt „{{name}}“ standardmäßig an.",
+      "secondary": "Für „{{name}}“ standardmäßig aus.",
+      "muteTitle": "Erinnerungen für „{{name}}“ ausschalten?",
+      "muteBody": "Das ist dein Haupthaushalt. Du bekommst zu keiner deiner Uhrzeiten mehr Hinweise zu ablaufenden Lebensmitteln oder zum Kühlschrank-Check.",
+      "confirmMute": "Auf allen meinen Geräten ausschalten",
+      "keep": "Erinnerungen anlassen",
+      "mute": "Erinnerungen ausschalten",
+      "at": "Uhrzeiten",
+      "add": "Uhrzeit hinzufügen",
+      "edit": "{{time}} ändern",
+      "remove": "{{time}} entfernen",
+      "duplicate": "Diese Uhrzeit ist schon ausgewählt.",
+      "hint": "Für alle aktivierten Haushalte, jeweils in Ortszeit.",
       "allow": "Mitteilungen erlauben",
-      "on": "Erinnerungen auf diesem Handy um {{time}}",
+      "on": "Mitteilungen auf diesem Handy aktiv",
       "notSignedUp": "Erlaubt, aber dieses Handy ist noch nicht angemeldet",
       "tryAgain": "Nochmal versuchen",
       "blocked": "In den Einstellungen des Handys blockiert",
       "blockedHow": "Zum Erlauben schalte Mitteilungen für Speis ein: in den Website-Einstellungen des Browsers, oder auf dem iPhone unter Einstellungen › Mitteilungen › Speis.",
-      "homeScreenOnly": "Auf dem iPhone kommen Erinnerungen nur in der App vom Home-Bildschirm.",
-      "unsupported": "Dieser Browser kann keine Erinnerungen zeigen.",
+      "homeScreenOnly": "Auf dem iPhone kommen Mitteilungen nur in der App vom Home-Bildschirm.",
+      "unsupported": "Dieser Browser kann keine Mitteilungen zeigen.",
       "trips": "Wenn jemand einkaufen ist",
       "tripsHint": "Eine Mitteilung, wenn jemand aus {{household}} einkaufen geht."
     },
@@ -1152,22 +1211,23 @@
   },
   "remembers": {
     "title": "Was Speis sich merkt",
-    "lead": "Diese Barcodes und Bonzeilen erkennt Speis wieder. Stimmt eins nicht, tipp drauf.",
-    "search": "Bonzeile, Barcode, Lebensmittel",
+    "lead": "Diese Barcodes, Bonzeilen und Haltbarkeiten hat sich Speis gemerkt. Stimmt etwas nicht, tipp drauf.",
+    "search": "Bonzeile, Barcode, Lebensmittel, Ort",
     "filter": "Zeigen",
     "all": "Alle",
     "lines": "Bonzeilen",
     "codes": "Barcodes",
     "guessed": "Geraten, bitte prüfen",
     "chosen": "Von euch gewählt",
-    "empty": "Noch nichts. Speis merkt sich Barcodes und Bonzeilen, sobald ihr etwas scannt oder einen Bon einlest.",
+    "empty": "Noch nichts. Speis merkt sich Barcodes und Bonzeilen, sobald ihr etwas scannt oder einen Bon einlest, und Haltbarkeiten, sobald ihr ein Datum eintragt.",
     "noMatch": "Nichts gefunden.",
     "summary": "{{count}} gemerkt",
     "summaryGuessed": "{{count}} geraten",
     "formerMember": "frühere Person",
     "kind": {
       "barcode": "Barcode",
-      "receipt_line": "Bonzeile"
+      "receipt_line": "Bonzeile",
+      "shelf_life": "Haltbarkeit"
     },
     "becomes": "Wird zu",
     "notFood": "Kein Lebensmittel",
@@ -1188,7 +1248,10 @@
     "byFood": "Erkennt Speis an",
     "showAll": "Alle zeigen",
     "forFood": "Nur {{food}}",
-    "everything": "Alles zeigen"
+    "everything": "Alles zeigen",
+    "shelfLives": "Haltbarkeiten",
+    "keeps": "Hält sich",
+    "toFood": "Zum Lebensmittel"
   },
   "landing": {
     "metaTitle": "Speis – Vorräte verwalten und gemeinsam einkaufen",

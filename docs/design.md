@@ -37,7 +37,7 @@ A household is the unit that owns everything: locations, custom foods, stock, an
 - The user picks the current household with a switcher in the header. Every screen shows the current household only: stock, search, the "use soon" list, and the shopping list. Every add goes into the current household.
 - The current household is part of the URL: `/h/{household_id}/...`. Links and browser history therefore always point at one household.
 - At start, the app opens the household that was current last time on this device. On a new device, or if the user left that household, the app opens the main household. A weekend at the parents' home stays on their household until the user switches back.
-- Expiry notifications default to on for the main household and off for secondary households. Each member can change this per household.
+- Expiry notifications default to on for the main household and off for secondary households. Each member can change this under **Household**. Turning reminders off for the main household requires checking a box and confirming. Other households use a single switch.
 - On first sign-in, the server creates a household named after the user and makes it the main household. A user therefore always has a main household, and the app never shows an empty "join a household" screen.
 - A member joins a household through an invite link. The link holds a single-use token that expires after seven days.
 - A member can make any of their households the main household.
@@ -78,7 +78,7 @@ Someone signing in for the first time goes through three short steps before anyt
 
 1. **Start a household or join one.** The household that came with the account gets a name, "Zuhause" by default. Or an invite code joins someone else's household; that household becomes the main one and the empty one from sign-up goes away. A wrong code says so and keeps what was typed.
 2. **Put Speis on the Home Screen.** Skipped when Speis already runs from the Home Screen. An iPhone gets three numbered steps for Safari's Share menu. Where Chrome offers to install Speis, on Android or a desktop, the step shows **Install**, which opens Chrome's own prompt and goes on once Speis is installed. An Android browser that offers nothing, such as Firefox, or a prompt someone already dismissed, gets three steps through the ⋮ menu. A desktop browser without a prompt skips the step. **Later, continue in the browser** always goes on. While Chrome still offers it, the Household screen shows **Install Speis** for someone who skipped this step.
-3. **One nudge a day.** An example notification, a choice of when it arrives (07:00, 08:00, 12:00, 17:00, or another time), **Allow notifications**, which asks the phone for permission, and **Not now**. The time is kept per person and can be changed under Household.
+3. **Choose reminder times.** Each person can pick one or more times, starting with 08:00. **Allow notifications** asks the phone for permission. **Not now** skips this step. You can add, change, or remove times under **Household**. All enabled households share your times. Each uses its own time zone.
 
 Someone who follows an invite link joins first and starts at step 2. An iPhone asks steps 2 and 3 again once per device, because Safari and the Home Screen app keep separate storage and reminders only work from the Home Screen. People who used Speis before these steps existed skip them.
 
@@ -115,10 +115,15 @@ The tab bar has **Eat soon**, **Inventory**, the round **+** in the middle, **Re
 
 ### Where expiry predictions come from
 
-1. The household's own typed dates for this food and location, after at least one.
-2. Otherwise, the default shelf life from the built-in food catalog.
-3. Otherwise, for a food the household made itself, the rough estimate of its category.
-4. Otherwise, no expiry date. The app marks the lot for review.
+1. The number of days the household fixed for this food and location.
+2. Otherwise, the household's own typed dates for this food and location, after at least one.
+3. Otherwise, the default shelf life from the built-in food catalog.
+4. Otherwise, for a food the household made itself, the rough estimate of its category.
+5. Otherwise, no expiry date. The app marks the lot for review.
+
+The app shows which source an estimate came from. The add sheet, the date sheet and the food page say "learned from the last 3 dates you entered" for the household's own dates, and "usual for dairy" for a built-in estimate. The food page lists how long the food keeps in each place it is stocked or usually kept. Saving a date that Speis learns from says so in its toast: "Speis learned: Milch keeps ~ 12 days in Kühlschrank". Speis learns from a typed date for a sealed lot that is not earlier than the day the lot was added. It learns nothing from an estimate or from the date of an opened lot. **What Speis remembers** lists every learned shelf life, and **Forget** there brings back the built-in estimate.
+
+A tap on a keep line on the food page opens the shelf life for that place: the days, where they come from, and a day stepper. **Set** fixes the days, and every add there takes them until someone forgets them. A fixed value reads "10 days · set by you" without "~", exact to the day, in the add sheet, the date sheet and the keep line. What Speis remembers lists fixed shelf lives too, in the same sheet. **Forget** always forgets what the sheet shows: the fixed days if there are any, else the learned dates. Typed dates still teach Speis while days are fixed, so forgetting fixed days brings back what it learned, which a second **Forget** clears.
 
 ## Recipes and "Do I have?"
 
@@ -172,7 +177,7 @@ class Membership:
 	user_id: UUID
 	household_id: UUID
 	role: Literal["owner", "member"]
-	notify_expiry: bool          # default True for the main household and a joined one, False for one you start
+	notify_expiry: bool | None   # None follows the main household
 
 class Invite:
 	token: str                   # random, single use
@@ -380,7 +385,7 @@ one container on Coolify
   Litestar
     /api/*      JSON API, OpenAPI schema
     /*          the built React files
-  scheduled job: daily expiry check, sends web push
+  reminder loop: checks for due reminders every 15 minutes
         │
         ├──▶ Postgres (Coolify database with scheduled backups)
         ├──▶ Google OpenID Connect (sign-in)
@@ -398,7 +403,7 @@ The TypeScript API client is generated from the Litestar OpenAPI schema. The fro
 - msgspec structs for request and response bodies. Validation happens at the API boundary. Internal code trusts the types.
 - `authlib` for the Google OpenID Connect flow.
 - `pywebpush` with VAPID keys for push notifications.
-- A Coolify scheduled task runs `litestar run-expiry-check` once per day. The app needs no in-process scheduler.
+- Each app process checks for reminders. A row lock keeps two processes from sending the same reminder.
 
 ### Frontend
 
@@ -493,7 +498,7 @@ REWE sends the eBon as an email; Kaufland keeps it in its app. Today it takes fi
 - Fridge check: one card per lot, oldest confirmation first, with **Still here**, **Less**, and **Gone**. The check keeps the stock true without anybody editing it item by item. **Gone** logs the lot as gone, which counts as unknown, not as waste. **Less** and **Gone** show an undo message; undo puts the card back. At the end, "Fridge is up to date" says how long it took and counts what was confirmed, gone and added; for each lot that was gone, **Eaten** or **Thrown away** can be picked, and skipping that leaves it unknown.
 - Unsure items: a lot nobody confirmed for three weeks shows dashed in Inventory, "last confirmed 3 weeks ago", with **Still there?**. A card on top, "3 items we are not sure about", starts a check of just those lots, wherever they are.
 - Alexa skill with the intents in [Alexa](#alexa) and the code linking flow.
-- Daily push notification: "3 items expire in the next 2 days". Sent only for households where `notify_expiry` is on.
+- At each reminder time, Speis checks which items still need using up. Only members with `notify_expiry` on for that household get the reminder. If nothing is expiring, Speis can suggest a fridge check at most once a week.
 - Live updates when another household member changes the stock.
 - A digital PDF receipt opens as a review list on the add screen. A photo of a paper Aldi, REWE or Austrian BILLA receipt, or the screenshots of an EDEKA app receipt, opens the same list. See [Adding things: the unpack flow](#adding-things-the-unpack-flow).
 

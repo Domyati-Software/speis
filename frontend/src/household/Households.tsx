@@ -5,7 +5,6 @@ import { useMe, useMyHouseholds } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { Household } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
-import { SectionTitle } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import { ROW, SMALL_BUTTON, useServerChange } from "./parts";
 
@@ -22,7 +21,6 @@ export function Households({ current }: { current: Household }) {
 
   return (
     <section className="flex flex-col gap-1.5">
-      <SectionTitle>{t("household.yours")}</SectionTitle>
       <div className="overflow-hidden rounded-2xl bg-card">
         {me.households.map((h) => {
           const here = h.id === current.id;

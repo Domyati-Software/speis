@@ -36,7 +36,7 @@ test("someone new names their household and picks when the reminder comes", asyn
   await expect(page.getByText("Grundvorrat automatisch auffüllen")).toBeVisible();
   await page.getByRole("button", { name: "Weiter" }).click();
 
-  await expect(page.getByRole("heading", { name: "Ein Hinweis am Tag, nie mehr" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Schritt 6 von 6" })).toBeVisible();
   await page.getByRole("button", { name: "17:00" }).click();
   await expect(page.getByRole("img", { name: "Beispiel-Mitteilung" })).toContainText("17:00");
@@ -45,7 +45,28 @@ test("someone new names their household and picks when the reminder comes", asyn
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
   await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("WG Küche");
-  await expect(page.getByLabel("Kommt um")).toHaveValue("17:00");
+  const reminder = page.getByRole("link", { name: /^Mitteilungen/ });
+  await expect(reminder).toContainText("Täglich um 08:00, 17:00");
+  await reminder.click();
+  await expect(page.getByRole("button", { name: "08:00 ändern" })).toBeVisible();
+  await page.getByRole("button", { name: "17:00 ändern" }).click();
+  await page.getByLabel("Uhrzeit wählen").fill("18:15");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("button", { name: "18:15 ändern" })).toBeVisible();
+  await page.getByRole("button", { name: "08:00 entfernen" }).click();
+  await expect(page.getByRole("button", { name: "08:00 ändern" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "18:15 entfernen" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Uhrzeit hinzufügen" }).click();
+  await page.getByLabel("Uhrzeit wählen").fill("18:15");
+  await expect(page.getByRole("alert")).toHaveText("Diese Uhrzeit ist schon ausgewählt.");
+  await expect(page.getByRole("button", { name: "Speichern", exact: true })).toBeDisabled();
+  await page.getByLabel("Uhrzeit wählen").fill("07:45");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("button", { name: "07:45 ändern" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "07:45 ändern" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "18:15 ändern" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "08:00 ändern" })).toHaveCount(0);
   await page.goto("/");
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
 });

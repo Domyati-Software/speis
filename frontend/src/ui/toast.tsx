@@ -8,9 +8,12 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { useCommands, useSpeis } from "../data/queries";
+import { learnedShelfLife } from "../data/apply";
+import { useCommands, useFoodMap, useHousehold, useSpeis } from "../data/queries";
 import type { Command, CommandResult } from "../data/speis";
 import { Icon } from "./Icon";
+import { durationLabel, type StockItem } from "./model";
+import { useLotName } from "./parts";
 
 type Toast = {
   id: number;
@@ -175,4 +178,29 @@ export function useUndoable(householdId: string) {
     },
     [send, undo, toast],
   );
+}
+
+/**
+ * "Speis learned: Milch keeps ~ 9 days in the fridge" when the date a command saves teaches its
+ * food's estimate, else null. `lot` is a set_expiry's lot before it.
+ */
+export function useLearnedMessage(householdId: string) {
+  const { t } = useTranslation();
+  const foods = useFoodMap(householdId);
+  const locations = useHousehold(householdId).data?.locations;
+  const lotName = useLotName();
+  return (command: Command | undefined, lot?: Pick<StockItem, "addedOn" | "openedOn">) => {
+    if (command?.type !== "add" && command?.type !== "set_expiry") return null;
+    const days = learnedShelfLife(command, lot);
+    const key = command.type === "add" ? command : command.lot;
+    const food = foods?.get(key.food_id);
+    const place = locations?.find((location) => location.id === key.location_id);
+    if (days === null || !food || !place) return null;
+    const name = lotName(food, key.variant);
+    return t("flows.setDate.learned", {
+      name,
+      duration: durationLabel(days, t),
+      place: place.name,
+    });
+  };
 }

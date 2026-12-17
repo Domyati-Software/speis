@@ -27,7 +27,7 @@ function food(id: string, locationKind: FoodChoice["locationKind"] = "fridge"): 
     tile: "blue",
     locationKind,
     defaultLocationId: null,
-    predictedDays: { fridge: 7 },
+    predictions: { fridge: { fixed: null, learned: null, built_in: 7 } },
     kindDays: {},
     openedDays: null,
     dateKind: "best_before",
