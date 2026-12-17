@@ -259,12 +259,27 @@ test("a guessed line that is not food is marked from its search, and taken back"
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
 });
 
-test("closing the list adds nothing", async ({ page }) => {
+test("closing a receipt warns before discarding the list, even after cancelling Back", async ({
+  page,
+}) => {
   await openAdd(page);
   await upload(page, "ebon.pdf", MILK_AND_CREAM);
   const list = page.getByRole("region", { name: "Kassenbon" });
 
+  const milk = list.getByRole("checkbox", { name: /^H-Milch/ });
+  await milk.uncheck();
+  const warning = page.getByRole("dialog", { name: "Kassenbon schließen?" });
   await list.getByRole("button", { name: "Kassenbon schließen" }).click();
+  await expect(warning).toContainText("die Artikel kommen nicht in den Vorrat");
+  await warning.getByRole("button", { name: "Weiter prüfen" }).click();
+  await expect(milk).not.toBeChecked();
+  await page.goBack();
+  await expect(warning).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(warning).toBeHidden();
+  await expect(milk).not.toBeChecked();
+  await page.goBack();
+  await warning.getByRole("button", { name: "Verlassen und Änderungen verwerfen" }).click();
 
   await expect(list).toBeHidden();
   await expect(page.getByRole("button", { name: /hinzugefügt/ })).toBeHidden();

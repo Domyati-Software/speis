@@ -24,11 +24,12 @@ async def test_first_sign_in_creates_a_main_household(make_user: MakeUser) -> No
     assert me["households"] == [
         {
             "id": me["main_household_id"],
-            "name": "Haushalt von Anna",
+            "name": "Zuhause",
             "role": "owner",
             "notify_expiry": True,
             "notify_trips": True,
             "member_count": 1,
+            "can_personalize": True,
         }
     ]
     assert [(loc["name"], loc["kind"]) for loc in household["locations"]] == [
@@ -44,8 +45,62 @@ async def test_default_locations_follow_the_browser_language(make_user: MakeUser
 
     household = (await ben.get(f"/api/households/{await main_household(ben)}")).json()
 
-    assert household["name"] == "Ben's household"
+    assert household["name"] == "Home"
     assert [loc["name"] for loc in household["locations"]] == ["Fridge", "Freezer", "Pantry"]
+
+
+async def test_only_untouched_places_offer_translations(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    url = f"/api/households/{await main_household(anna)}/locations"
+    added = await anna.post(url, json={"name": "Pantry", "kind": "pantry"})
+    fridge, freezer, pantry, custom = added.json()["locations"]
+    assert fridge["default_names"] == {"de": "Kühlschrank", "en": "Fridge"}
+    assert freezer["default_names"] == {"de": "Gefrierfach", "en": "Freezer"}
+    assert pantry["default_names"] == {"de": "Vorratskammer", "en": "Pantry"}
+    assert custom["default_names"] is None
+
+    await anna.patch(f"{url}/{fridge['id']}", json={"name": "Fridge"})
+    reordered = await anna.put(
+        f"{url}/order",
+        json={"location_ids": [loc["id"] for loc in (pantry, fridge, freezer, custom)]},
+    )
+    first, renamed, *_ = reordered.json()["locations"]
+    assert first["default_names"] == pantry["default_names"]
+    assert renamed["name"] == "Fridge"
+    assert renamed["default_names"] is None
+
+
+@pytest.mark.parametrize(("locale", "fallback"), [("de", "Gefrierfach"), ("en", "Freezer")])
+async def test_kind_changes_keep_default_names_consistent(
+    make_user: MakeUser, locale: str, fallback: str
+) -> None:
+    anna = await make_user("Anna", locale=locale)
+    home = f"/api/households/{await main_household(anna)}"
+    fridge = (await anna.get(home)).json()["locations"][0]
+    url = f"{home}/locations/{fridge['id']}"
+
+    await anna.patch(url, json={"kind": "freezer"})
+    changed = (await anna.get(home)).json()["locations"][0]
+    assert changed["name"] == fallback
+    assert changed["default_names"] == {"de": "Gefrierfach", "en": "Freezer"}
+
+    other = (await anna.patch(url, json={"kind": "other"})).json()["locations"][0]
+    assert other["name"] == fallback
+    assert other["default_names"] is None
+    restored = (await anna.patch(url, json={"kind": "fridge"})).json()["locations"][0]
+    assert restored["name"] == fallback
+    assert restored["default_names"] is None
+
+
+async def test_custom_name_wins_across_kind_changes(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    home = f"/api/households/{await main_household(anna)}"
+    fridge = (await anna.get(home)).json()["locations"][0]
+    url = f"{home}/locations/{fridge['id']}"
+    await anna.patch(url, json={"kind": "freezer", "name": "Cellar"})
+    changed = (await anna.patch(url, json={"kind": "pantry"})).json()["locations"][0]
+    assert changed["name"] == "Cellar"
+    assert changed["default_names"] is None
 
 
 async def test_signing_in_again_keeps_the_same_household(
@@ -129,7 +184,7 @@ async def test_an_invite_lets_a_second_person_join(make_user: MakeUser) -> None:
 
     assert preview | {"expires_at": None} == {
         "household_id": household_id,
-        "household_name": "Haushalt von Anna",
+        "household_name": "Zuhause",
         "invited_by": "Anna",
         "expires_at": None,
         "already_member": False,
@@ -291,6 +346,65 @@ async def test_only_an_owner_can_invite_and_rename(make_user: MakeUser) -> None:
     assert renamed.json()["name"] == "Zuhause"
 
 
+async def test_setup_after_an_invite_cannot_personalize_a_shared_home(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    ben = await make_user("Ben")
+    household_id = await main_household(anna)
+    home = f"/api/households/{household_id}"
+    await ben.post(f"/api/invites/{await invite(anna)}/accept")
+    await ben.put("/api/me", json={"main_household_id": household_id})
+    anna_id = (await anna.get("/api/me")).json()["id"]
+    ben_id = (await ben.get("/api/me")).json()["id"]
+    await anna.patch(f"{home}/members/{ben_id}", json={"role": "owner"})
+    await anna.patch(f"{home}/members/{anna_id}", json={"role": "member"})
+
+    # Neither a new owner nor the demoted original owner can apply a stale preview.
+    for client in (ben, anna):
+        households = (await client.get("/api/me")).json()["households"]
+        shared = next(h for h in households if h["id"] == household_id)
+        assert not shared["can_personalize"]
+        body = {"onboarded": True, "starter_household_name": "Stale preview"}
+        assert (await client.put("/api/me", json=body)).json()["onboarded"]
+    assert (await anna.get(home)).json()["name"] == "Zuhause"
+
+
+@pytest.mark.parametrize(
+    "starter",
+    ["untouched", "renamed", "location", "shared", "stock", "shopping", "history", "onboarded"],
+)
+async def test_joining_during_setup_discards_only_an_unused_starter(
+    make_user: MakeUser, starter: str
+) -> None:
+    anna = await make_user("Anna")
+    ben = await make_user("Ben")
+    home = await Home.of(ben)
+    joined = await main_household(anna)
+    await ben.post(f"/api/invites/{await invite(anna)}/accept")
+    body = {"main_household_id": joined, "onboarded": True, "discard_starter_id": home.id}
+    if starter == "renamed":
+        await ben.patch(f"/api/households/{home.id}", json={"name": "Zuhause"})
+    elif starter == "location":
+        url = f"/api/households/{home.id}/locations/{home.fridge}"
+        assert (await ben.patch(url, json={"name": "Cellar"})).status_code == 200
+    elif starter == "shared":
+        await anna.post(f"/api/invites/{await invite(ben)}/accept")
+    elif starter == "stock":
+        await home.send(home.add())
+    elif starter == "shopping":
+        await home.send(command("shopping_add", text="Brot"))
+    elif starter == "history":
+        await home.send(home.add(), command("use_up", lot=home.key()))
+    elif starter == "onboarded":
+        await ben.put("/api/me", json={"onboarded": True})
+
+    saved = (await ben.put("/api/me", json=body)).json()
+    assert saved["onboarded"]
+    assert saved["main_household_id"] == joined
+    expected = {joined} if starter == "untouched" else {joined, home.id}
+    assert {h["id"] for h in saved["households"]} == expected
+    assert (await ben.put("/api/me", json=body)).json() == saved
+
+
 async def test_a_member_can_make_another_household_their_main(make_user: MakeUser) -> None:
     anna = await make_user("Anna")
     ben = await make_user("Ben")
@@ -356,7 +470,7 @@ async def test_a_new_household_belongs_to_its_creator(make_user: MakeUser) -> No
     assert created.json()["role"] == "owner"
     assert len(created.json()["locations"]) == 3
     me = (await anna.get("/api/me")).json()
-    assert [h["name"] for h in me["households"]] == ["Haushalt von Anna", "Ferienhaus"]
+    assert [h["name"] for h in me["households"]] == ["Zuhause", "Ferienhaus"]
 
 
 async def test_an_owner_who_is_removed_or_demoted_loses_their_invites(

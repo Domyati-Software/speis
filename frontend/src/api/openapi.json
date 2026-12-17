@@ -5009,10 +5009,14 @@
                     },
                     "member_count": {
                         "type": "integer"
+                    },
+                    "can_personalize": {
+                        "type": "boolean"
                     }
                 },
                 "type": "object",
                 "required": [
+                    "can_personalize",
                     "id",
                     "member_count",
                     "name",
@@ -5628,6 +5632,16 @@
                     },
                     "sort_order": {
                         "type": "integer"
+                    },
+                    "default_names": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Names"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -6001,6 +6015,29 @@
                         "oneOf": [
                             {
                                 "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "starter_household_name": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 60,
+                        "minLength": 1
+                    },
+                    "discard_starter_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
                             },
                             {
                                 "type": "null"

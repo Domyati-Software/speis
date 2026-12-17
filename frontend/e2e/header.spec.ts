@@ -50,6 +50,20 @@ test("the entire header clears the screen with the offline banner above it", asy
   await expect.poll(() => bottomEdge(bar)).toBeLessThanOrEqual(0);
 });
 
+test("the header and shopping sheet keep their animations with either motion preference", async ({
+  page,
+}) => {
+  const bar = page.locator(".household-bar");
+  await page.getByText("Artikel 0", { exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await expect(bar).toHaveCSS("transition-duration", "0.2s");
+    await expect(sheet).toHaveCSS("animation-name", "toast-in");
+    await expect(sheet).toHaveCSS("animation-duration", "0.18s");
+  }
+});
+
 test("a small reversal and a text resize leave the header fully hidden", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const bar = page.locator(".household-bar");

@@ -10,7 +10,6 @@ import {
   type FoodChoice,
   lotName,
   matchesQuery,
-  namedExactly,
   type ShoppingItem,
   splitQuantity,
   suggestFoods,
@@ -71,8 +70,7 @@ function variantOptions(
 /**
  * The shopping list's add field. While someone types it suggests foods, so "zwi" puts Zwiebeln
  * on the list with one tap, "2x zwi" puts two, and "Joghurt Erdbeere" suggests the variety.
- * Enter or + adds the highlighted suggestion, or else what was typed: a food with exactly that
- * name, or the text as written.
+ * Enter or + adds the highlighted suggestion, or else resolves the typed name or alias.
  */
 export function ShoppingAdd({
   householdId,
@@ -117,7 +115,7 @@ export function ShoppingAdd({
 
   const { quantity, name: query } = splitQuantity(text);
   const suggestions = suggestFoods(foods ?? [], query, language);
-  const exact = suggestions.some((food) => namedExactly(food.names, query));
+  const typed = foods && query ? shoppingTarget(query, foods) : null;
   const variantMatches = suggestions
     .flatMap((food) => variantOptions(food, query, name(food.names), chipsFor(food)))
     .slice(0, 3);
@@ -125,7 +123,8 @@ export function ShoppingAdd({
     ...variantMatches,
     ...suggestions.map((food): Option => ({ kind: "food", food, variant: null })),
   ];
-  if (suggestions.length > 0 && !exact) options.push({ kind: "text", text: query });
+  if (suggestions.length > 0 && typed && "text" in typed)
+    options.push({ kind: "text", text: typed.text });
   const active = options.findIndex((option) => keyOf(option) === activeKey);
   const open = !hidden && options.length > 0;
   const listed = useMemo(
@@ -172,8 +171,7 @@ export function ShoppingAdd({
     add(target);
   };
 
-  /** What was typed is a food with exactly that name, or else a note. Before the catalog has
-   * arrived that is not known yet, so the entry waits for it rather than become a note. */
+  /** Wait for a cold catalog before deciding whether the typed text identifies a food. */
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const chosen = options[active];
@@ -181,7 +179,7 @@ export function ShoppingAdd({
     if (!query) return;
     clear();
     const known = foods ?? (await loadFoods().catch(() => []));
-    add(shoppingTarget(query, known), known);
+    add(typed ?? shoppingTarget(query, known), known);
   };
 
   const move = (step: number) => {

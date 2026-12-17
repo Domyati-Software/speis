@@ -34,7 +34,7 @@ test("days fixed on the food page date the next add, until they are forgotten", 
   await expect(sheet.getByRole("button", { name: /^Vergessen/ })).toHaveCount(0);
   await sheet.getByRole("button", { name: "Ein Tag mehr" }).click();
   await sheet.getByRole("button", { name: "Ein Tag mehr" }).click();
-  await expect(sheet.getByText("10", { exact: true })).toBeVisible();
+  await expect(sheet.getByRole("textbox", { name: "Haltbarkeit" })).toHaveValue("10");
   if (SHOTS) {
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${SHOTS}/food-shelf-life-sheet.png` });
@@ -58,7 +58,7 @@ test("days fixed on the food page date the next add, until they are forgotten", 
   const setDate = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
   await expect(setDate.getByText(/^Milch\. Von dir festgelegt: 10 Tage \(/)).toBeVisible();
   await setDate.getByRole("button", { name: "Schätzung behalten" }).click();
-  await page.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
 
   await page.getByRole("link", { name: /Milch in 2 Teilen/ }).click();

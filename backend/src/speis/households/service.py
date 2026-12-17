@@ -6,16 +6,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Household, Location, Membership, User
 from speis.domain import Locale, LocationKind
+from speis.foods.catalog import Names
 
-DEFAULT_LOCATIONS: dict[Locale, list[tuple[LocationKind, str]]] = {
-    "de": [("fridge", "Kühlschrank"), ("freezer", "Gefrierfach"), ("pantry", "Vorratskammer")],
-    "en": [("fridge", "Fridge"), ("freezer", "Freezer"), ("pantry", "Pantry")],
+DEFAULT_LOCATIONS: dict[LocationKind, Names] = {
+    "fridge": Names(de="Kühlschrank", en="Fridge"),
+    "freezer": Names(de="Gefrierfach", en="Freezer"),
+    "pantry": Names(de="Vorratskammer", en="Pantry"),
 }
-
-
-def household_name(display_name: str, locale: Locale) -> str:
-    first_name = display_name.split()[0] if display_name.split() else display_name
-    return f"{first_name}'s household" if locale == "en" else f"Haushalt von {first_name}"
 
 
 async def _insert_household(
@@ -28,11 +25,12 @@ async def _insert_household(
             {
                 "id": uuid4(),
                 "household_id": household_id,
-                "name": label,
+                "name": names.de if locale == "de" else names.en,
+                "uses_default_name": True,
                 "kind": kind,
                 "sort_order": i,
             }
-            for i, (kind, label) in enumerate(DEFAULT_LOCATIONS[locale])
+            for i, (kind, names) in enumerate(DEFAULT_LOCATIONS.items())
         ],
     )
 
@@ -58,7 +56,8 @@ async def create_user(
     """A new user with their own main household. The main household FK is checked at commit."""
     user_id = uuid4()
     household_id = uuid4()
-    await _insert_household(db, household_id, household_name(display_name, locale), locale)
+    name = "Home" if locale == "en" else "Zuhause"
+    await _insert_household(db, household_id, name, locale)
     await db.execute(
         insert(User).values(
             id=user_id,
@@ -71,7 +70,9 @@ async def create_user(
         )
     )
     await db.execute(
-        insert(Membership).values(user_id=user_id, household_id=household_id, role="owner")
+        insert(Membership).values(
+            user_id=user_id, household_id=household_id, role="owner", has_starter_name=True
+        )
     )
     return user_id
 

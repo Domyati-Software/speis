@@ -418,7 +418,7 @@ function CheckCard({ item }: { item: StockItem }) {
       ? `${badge.caption} ${formatDayMonth(item.expiresOn, language)}`
       : badge.label;
   return (
-    <article className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 rounded-[28px] bg-card p-6 text-center shadow-[0_8px_24px_rgba(30,38,33,.10)] motion-safe:animate-[toast-in_180ms_ease-out]">
+    <article className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 rounded-[28px] bg-card p-6 text-center shadow-[0_8px_24px_rgba(30,38,33,.10)] animate-[toast-in_180ms_ease-out]">
       <Tile
         short={item.short}
         icon={item.icon}

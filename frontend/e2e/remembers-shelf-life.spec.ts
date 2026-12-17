@@ -3,6 +3,46 @@ import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
 
+test("the home shortcut opens remembered shelf lives for direct editing", async ({ page }) => {
+  const householdId = await signIn(page);
+  const id = await foodId(page, householdId, "Butter");
+  await page.goto(`/h/${householdId}/food/${id}`);
+  await page.getByText(/^Kühlschrank: hält sich/).click();
+  const sheet = page.getByRole("dialog", { name: "Butter · Kühlschrank" });
+  const days = sheet.getByRole("textbox", { name: "Haltbarkeit" });
+  await days.fill("30");
+  await days.press("Enter");
+  await expect(page.getByText("Butter · Kühlschrank: 30 Tage festgelegt")).toBeVisible();
+  await page.getByRole("button", { name: "Zurück", exact: true }).click();
+  await page.getByRole("link", { name: "Bald essen" }).click();
+
+  const shortcut = page.getByRole("link", { name: "Was Speis sich merkt" });
+  await expect(shortcut).toBeInViewport();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/home-intelligence.png` });
+  await shortcut.click();
+  const butter = page.getByRole("button", { name: /^Butter · Kühlschrank/ });
+  await butter.click();
+  const save = sheet.getByRole("button", { name: "Festlegen" });
+  await expect(days).toHaveValue("30");
+  await expect(save).toBeDisabled();
+  for (const invalid of ["", "0", "1.5", "3651"]) {
+    await days.fill(invalid);
+    await expect(save).toBeDisabled();
+    await expect(sheet.getByRole("alert")).toContainText("1 bis 3650");
+  }
+  await days.fill("3650");
+  await expect(save).toBeEnabled();
+  await expect(sheet.getByRole("button", { name: "Ein Tag mehr" })).toBeDisabled();
+  await days.fill("59");
+  await sheet.getByRole("button", { name: "Ein Tag mehr" }).click();
+  await expect(days).toHaveValue("60");
+  await save.click();
+  await expect(butter).toContainText("60 Tage · von dir festgelegt");
+  await page.getByRole("button", { name: "Zurück", exact: true }).click();
+  await expect(page).toHaveURL(`/h/${householdId}`);
+  await expect(shortcut).toBeInViewport();
+});
+
 test("a learned shelf life is listed with what Speis remembers, and forgetting it brings back the usual estimate", async ({
   page,
 }) => {
@@ -63,7 +103,7 @@ test("a learned shelf life is listed with what Speis remembers, and forgetting i
   await expect(page.getByText("Milch · Kühlschrank vergessen")).toBeVisible();
   await expect(row).toBeHidden();
 
-  await page.getByRole("button", { name: "Zurück zum Haushalt" }).click();
+  await page.getByRole("button", { name: "Zurück", exact: true }).click();
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   await page.getByRole("group", { name: "Häufig" }).getByRole("button", { name: "Milch" }).click();
   await expect(

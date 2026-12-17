@@ -66,12 +66,12 @@ export function NewProduct({
   barcode: string | null;
   initialName: string;
   initialCategory?: Category | null;
-  receiptVariant?: { initial?: string | null; guide?: { hint: string; variety: string } };
+  /** A receipt shows the variety field even when the line has no suggestion. */
+  receiptVariant?: string | null;
   locations: readonly Location[];
   /** Where Back leads, when not to the scanner. */
   backLabel?: string;
-  /** Primary button text when not adding & scanning next. */
-  submitLabel?: string;
+  submitLabel: string;
   /** Whether a lot date can be set here (false when only creating a food to link/use). */
   showDate?: boolean;
   pendingCategories?: readonly CreateCategoryCommand[];
@@ -90,11 +90,10 @@ export function NewProduct({
   const allCategories = [...(catalogCategories ?? []), ...draftCategories.map(pendingCategory)];
   const categories = allCategories.filter((c) => c.key !== "leftovers");
   const [editedVariant, setVariant] = useState<string>();
-  const variant = editedVariant ?? receiptVariant?.initial ?? "";
+  const variant = editedVariant ?? receiptVariant ?? "";
   // Only an untouched empty field lets the receipt infer a variety from the printed line.
   const selectedVariant =
     editedVariant === undefined && !variant ? undefined : normalizeVariant(variant);
-  const guide = receiptVariant?.guide;
   const [text, setText] = useState(initialName);
   const [category, setCategory] = useState<Category | null>(initialCategory ?? null);
   const [locationId, setLocationId] = useState<string | null>(null);
@@ -114,7 +113,6 @@ export function NewProduct({
   const dateKind = expiry?.dateKind ?? info?.date_kind ?? "best_before";
   const suggestions = text.trim().length >= 2 ? searchFoods(foods, text, language).slice(0, 4) : [];
   const ready =
-    (!guide || variant.trim().toLowerCase() === guide.variety.toLowerCase()) &&
     !creatingCategory &&
     !tooLong &&
     text.trim().length > 0 &&
@@ -176,12 +174,12 @@ export function NewProduct({
   return (
     <AddPage
       title={t("flows.manual.title")}
-      backLabel={backLabel ?? t("flows.manual.back")}
+      backLabel={backLabel ?? t(barcode ? "flows.manual.back" : "common.back")}
       onBack={onBack}
       footer={
         <div className="flex flex-col gap-1 px-4 pb-[max(20px,env(safe-area-inset-bottom))]">
           <PrimaryButton icon="plus" onClick={add} disabled={!ready}>
-            {submitLabel ?? t("flows.manual.addNext")}
+            {submitLabel}
           </PrimaryButton>
           {showDate && (
             <button
@@ -207,7 +205,6 @@ export function NewProduct({
         <SectionLabel htmlFor="new-product-name">{t("flows.manual.name")}</SectionLabel>
         <input
           id="new-product-name"
-          readOnly={!!guide}
           type="text"
           value={text}
           aria-invalid={tooLong}
@@ -216,7 +213,7 @@ export function NewProduct({
           className="h-[52px] w-full rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-[17px] font-bold text-ink outline-none focus:border-brand"
         />
         {tooLong && <p role="alert">{t("flows.manual.nameTooLong")}</p>}
-        {!guide && suggestions.length > 0 && (
+        {suggestions.length > 0 && (
           <fieldset
             aria-label={t("flows.manual.isItOneOf")}
             className="m-0 mt-1 flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0"
@@ -237,23 +234,8 @@ export function NewProduct({
           </fieldset>
         )}
       </div>
-      {receiptVariant && (
-        <div className="flex flex-col gap-2">
-          {guide && (
-            <p
-              role="status"
-              className="m-0 rounded-2xl bg-amber-fill px-4 py-3 text-sm font-extrabold text-amber-fill-ink"
-            >
-              {guide.hint}
-            </p>
-          )}
-          <VariantField
-            value={variant}
-            placeholder={guide ? "" : undefined}
-            chips={guide ? [{ value: guide.variety, label: guide.variety }] : []}
-            onChange={setVariant}
-          />
-        </div>
+      {receiptVariant !== undefined && (
+        <VariantField value={variant} chips={[]} onChange={setVariant} />
       )}
       <div className="flex flex-col gap-1.5">
         <SectionLabel htmlFor="new-product-category">{t("flows.manual.category")}</SectionLabel>
