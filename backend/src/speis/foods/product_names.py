@@ -1391,7 +1391,7 @@ def _brand_match_with_kind(name: str) -> tuple[ProductMatch, str] | None:
 
 
 @cache
-def _off_foods() -> tuple[OffFood, ...]:
+def catalog_off_foods() -> tuple[OffFood, ...]:
     """In key order, like the barcode tag query, so a tie picks the same food."""
     foods = sorted(load_catalog().foods, key=lambda food: food.key)
     return tuple(OffFood(food.id, food.off_categories, food.off_name_words) for food in foods)
@@ -1400,7 +1400,9 @@ def _off_foods() -> tuple[OffFood, ...]:
 def _specific(match: ProductMatch, name: str) -> ProductMatch:
     if match.preferred is None:
         return match
-    preferred = specific_by_name_word(_coloured_wine(match.preferred, name), name, _off_foods())
+    preferred = specific_by_name_word(
+        _coloured_wine(match.preferred, name), name, catalog_off_foods()
+    )
     return msgspec.structs.replace(match, preferred=preferred)
 
 

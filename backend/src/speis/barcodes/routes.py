@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -18,7 +19,7 @@ from speis.config import Settings
 from speis.db.models import BarcodeAlias, Food, User
 from speis.domain import Category, Locale
 from speis.foods.catalog import active_catalog_keys, match_category_tags
-from speis.foods.product_names import barcode_brand_kind, barcode_match
+from speis.foods.product_names import ProductMatch, barcode_brand_kind, barcode_match
 
 
 class Alias(Struct):
@@ -137,6 +138,26 @@ async def _resolve_product(
     db: AsyncSession, household_id: UUID, source: OffProduct, locale: Locale
 ) -> Suggested | Unknown | Product:
     """Return a bare product hint only when missing categories warrant a live lookup."""
+
+    async def load_foods() -> list[OffFood]:
+        rows = await db.execute(
+            select(Food.id, Food.off_categories, Food.off_name_words)
+            .where(
+                Food.visible_to(household_id),
+                or_(Food.key.is_(None), Food.key.in_(active_catalog_keys())),
+            )
+            .order_by(Food.key)
+        )
+        return [OffFood(*row) for row in rows]
+
+    _, result = await resolve_product(source, locale, load_foods)
+    return result
+
+
+async def resolve_product(
+    source: OffProduct, locale: Locale, load_foods: Callable[[], Awaitable[Sequence[OffFood]]]
+) -> tuple[ProductMatch | None, Suggested | Unknown | Product]:
+    """The name prediction and the local result. Load tag mappings only when needed."""
     full_name = source.name(locale)
     product = Product(
         name=full_name and without_brand(full_name, source.brands),
@@ -149,33 +170,25 @@ async def _resolve_product(
         for_babies="en:baby-foods" in (source.categories_tags or ()),
     )
     if match is None:
-        return Unknown(product)
+        return match, Unknown(product)
     brand_kind = barcode_brand_kind(full_name or "", product.name or "", source.brands)
     if brand_kind == "brand_as_food" and match.suggested_category is not None:
-        return Unknown(
+        return match, Unknown(
             product,
             suggested_category=match.suggested_category,
             suggested_name=match.suggested_name or product.name,
             suggested_variant=match.suggested_variant,
         )
     if match.preferred and brand_kind in ("curated", "single_food"):
-        return Suggested([match.preferred], product)
+        return match, Suggested([match.preferred], product)
     if source.categories_tags:
-        rows = await db.execute(
-            select(Food.id, Food.off_categories, Food.off_name_words)
-            .where(
-                Food.visible_to(household_id),
-                or_(Food.key.is_(None), Food.key.in_(active_catalog_keys())),
-            )
-            .order_by(Food.key)
-        )
-        foods = [OffFood(*row) for row in rows]
+        foods = await load_foods()
         if matches := match_categories(source.categories_tags, full_name or "", foods):
-            return Suggested(matches, product)
+            return match, Suggested(matches, product)
     if match.preferred:
-        return Suggested([match.preferred], product)
+        return match, Suggested([match.preferred], product)
     if match.suggested_category is not None:
-        return Unknown(
+        return match, Unknown(
             product,
             suggested_category=match.suggested_category,
             suggested_name=match.suggested_name or product.name,
@@ -183,6 +196,6 @@ async def _resolve_product(
         )
     if source.categories_tags:
         if (cat := match_category_tags(source.categories_tags)) is not None:
-            return Unknown(product, suggested_category=cat, suggested_name=product.name)
-        return Unknown(product)
-    return product
+            return match, Unknown(product, suggested_category=cat, suggested_name=product.name)
+        return match, Unknown(product)
+    return match, product
