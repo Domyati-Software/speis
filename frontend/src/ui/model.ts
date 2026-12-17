@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { components } from "../api/schema";
 import type { FoodIconName } from "./foodIcons.gen";
+import { variantLabel } from "./variety";
 
 export type Language = "de" | "en";
 
@@ -56,6 +57,7 @@ export type Household = {
   name: string;
   role: "owner" | "member";
   members: Member[];
+  needsInvite: boolean;
   locations: Location[];
   thisMonth: MonthStats;
   lastMonthDiscarded: number;
@@ -147,6 +149,7 @@ export type StockItem = {
   names: Names;
   short: Names;
   icon: FoodIconName | null;
+  variants?: readonly string[];
   /** The flavor or variety, such as "Schoko": part of the lot's key. */
   variant: string | null;
   /** The food goes by its variety, as spices do: "Zimt". */
@@ -314,7 +317,7 @@ export function byFood(items: readonly StockItem[]): FoodGroup[] {
 }
 
 /** What naming a lot needs to know about its food. */
-export type Named = { names: Names; needsVariant: boolean };
+export type Named = { names: Names; needsVariant: boolean; variants?: readonly string[] };
 
 /**
  * A food whose variety is the thing, such as spices, goes by its variety alone once it has one:
@@ -327,10 +330,20 @@ export function namedByVariant(
   return food.needsVariant && !!variant;
 }
 
-/** How every screen names a lot: "Proteinpudding · Schoko", or "Zimt" for a spice. */
-export function lotName(name: string, food: Pick<Named, "needsVariant">, variant?: string | null) {
+export function displayVariant(food: Pick<Named, "variants">, value: string, language: Language) {
+  return food.variants?.includes(value) ? variantLabel(value, language) : value;
+}
+
+export function lotName(
+  name: string,
+  food: Pick<Named, "needsVariant" | "variants">,
+  variant?: string | null,
+  language?: Language,
+) {
   if (namedByVariant(food, variant)) return variant;
-  return variant ? `${name} · ${variant}` : name;
+  return variant
+    ? `${name} · ${language ? displayVariant(food, variant, language) : variant}`
+    : name;
 }
 
 export type HistoryKind =

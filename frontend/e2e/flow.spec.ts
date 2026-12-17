@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { signIn, swipeLeft } from "./support";
+import { signIn, skipDemo, swipeLeft } from "./support";
 
 const FREQUENT = "Häufig";
 
@@ -88,7 +88,7 @@ test("signed-out people follow one invite link, sign in and all join", async ({
   await guest.getByRole("button", { name: "Dev-Anmeldung" }).click();
   await expect(guest.getByRole("heading", { name: householdName })).toBeVisible();
   await guest.getByRole("button", { name: "Beitreten" }).click();
-  await guest.getByRole("button", { name: "Überspringen" }).click();
+  await skipDemo(guest);
   await expect(guest.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
   await guest.getByRole("button", { name: "Nicht jetzt" }).click();
   await expect(guest).toHaveURL(/\/h\/[0-9a-f-]+$/);
@@ -107,7 +107,7 @@ test("signed-out people follow one invite link, sign in and all join", async ({
   await second.getByLabel("Dein Name").fill(`Gast ${crypto.randomUUID().slice(0, 8)}`);
   await second.getByRole("button", { name: "Dev-Anmeldung" }).click();
   await second.getByRole("button", { name: "Beitreten" }).click();
-  await second.getByRole("button", { name: "Überspringen" }).click();
+  await skipDemo(second);
   await second.getByRole("button", { name: "Nicht jetzt" }).click();
   await expect(second).toHaveURL(/\/h\/[0-9a-f-]+$/);
   await second.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
@@ -128,5 +128,5 @@ test("a full page load after signing in elsewhere opens the welcome steps", asyn
   });
   expect(response.ok()).toBe(true);
   await page.goto("/");
-  await expect(page).toHaveURL(/\/welcome\?step=household$/);
+  await expect(page).toHaveURL(/\/welcome\?step=intro$/);
 });

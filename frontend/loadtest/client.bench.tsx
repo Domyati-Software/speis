@@ -272,7 +272,12 @@ test("client", async () => {
       "welcome",
       <Learned
         key="learned"
-        taught={foods.slice(0, 2).map((food) => ({ printed: food.names.de, food }))}
+        taught={foods.slice(0, 2).map((food, index) => ({
+          key: index === 0 ? "feta" : "ham",
+          original: index === 0 ? "unknown" : "suggested",
+          printed: food.names.de,
+          food,
+        }))}
         onDone={() => {}}
         progress={{ step: 2, of: 5 }}
       />,

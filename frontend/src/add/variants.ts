@@ -1,32 +1,38 @@
 import { useMemo } from "react";
 import { normalizeVariant } from "../data/apply";
 import { useBarcodeLinks, useStock } from "../data/queries";
+import type { FoodChoice, Language } from "../ui/model";
+import { useLanguage } from "../ui/parts";
+import { variantLabel } from "../ui/variety";
 
-/**
- * The Sorte chips for a food: the varieties the household already uses first, then the
- * catalog's suggestions not among them, each once.
- */
+export type VariantChip = { value: string; label: string };
+
+/** Preserve each existing lot key. A translated suggestion may reuse a previous spelling. */
 export function variantChips(
   used: readonly (string | null | undefined)[],
   suggested: readonly string[],
-): string[] {
-  const chips: string[] = [];
-  for (const text of [...used, ...suggested]) {
-    const variant = normalizeVariant(text);
-    if (variant && !chips.includes(variant)) chips.push(variant);
+  language: Language,
+): VariantChip[] {
+  const chips = new Map<string, string>();
+  for (const text of used) {
+    const value = normalizeVariant(text);
+    if (value) chips.set(value, value);
   }
-  return chips;
+  for (const value of suggested) {
+    const aliases = new Set([value, variantLabel(value, "de"), variantLabel(value, "en")]);
+    const existing = [...aliases].filter((alias) => chips.has(alias));
+    if (existing.length > 1) continue;
+    chips.set(existing[0] ?? value, variantLabel(value, language));
+  }
+  return Array.from(chips, ([value, label]) => ({ value, label }));
 }
 
-/**
- * The household uses a variety when a lot in stock or a linked barcode has it. `suggested` is the
- * food's catalog list, which the caller already holds.
- */
 export function useVariantChips(
   householdId: string,
   foodId: string,
-  suggested: readonly string[],
-): string[] {
+  food: FoodChoice | undefined,
+): VariantChip[] {
+  const language = useLanguage();
   const stock = useStock(householdId).data;
   const links = useBarcodeLinks(householdId);
   return useMemo(
@@ -36,8 +42,9 @@ export function useVariantChips(
           ...(stock ?? []).filter((item) => item.foodId === foodId).map((item) => item.variant),
           ...links.filter((link) => link.food_id === foodId).map((link) => link.variant),
         ],
-        suggested,
+        food?.variants ?? [],
+        language,
       ),
-    [stock, links, foodId, suggested],
+    [stock, links, foodId, food, language],
   );
 }

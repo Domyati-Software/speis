@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { sendCommands, signIn, signUp } from "./support";
+import { sendCommands, signIn, signUp, toHousehold } from "./support";
 
 // The shopper's list refetches every 15 seconds while a trip runs.
 const REFETCH = { timeout: 20_000 };
@@ -21,13 +21,12 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
   });
   const ben = await phone.newPage();
   await signUp(ben, `Ben ${suffix}`);
+  await toHousehold(ben);
   await ben.getByLabel("Mit Einladungscode beitreten").fill(code);
   await ben.getByRole("button", { name: "Beitreten" }).click();
   await expect(ben).toHaveURL(`/invite/${code}`);
   await expect(ben.getByText("Einladung in den Haushalt")).toBeVisible();
   await ben.getByRole("button", { name: "Beitreten" }).click();
-  await ben.getByRole("button", { name: "Überspringen" }).click();
-  await ben.getByRole("button", { name: "Nicht jetzt" }).click();
   await expect(ben).toHaveURL(`/h/${householdId}`);
 
   await sendCommands(anna, householdId, [

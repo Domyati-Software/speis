@@ -97,6 +97,7 @@ export function ShoppingStockSheet({
               size="category"
               short={food.short}
               icon={single ? food.icon : null}
+              variant={lots[0]?.variant}
               tile={food.tile}
               homemade={food.homemade}
             />

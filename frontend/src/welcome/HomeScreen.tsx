@@ -40,7 +40,7 @@ function HomeStep({
 }
 
 /**
- * Step 2: put Speis on the Home Screen. An iPhone gets Safari's Share steps, Chrome its own install
+ * Put Speis on the Home Screen. An iPhone gets Safari's Share steps, Chrome its own install
  * prompt, an Android browser without one the steps through its menu, and an app's own browser the
  * way out to Safari or Chrome, where the normal steps follow.
  */

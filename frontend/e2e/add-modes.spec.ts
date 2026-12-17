@@ -204,6 +204,32 @@ test("urgent stock replaces setup shortcuts while keeping every lot and setup pr
   await expect(progress).toHaveAttribute("aria-valuenow", "2");
 });
 
+test("receipt practice stays available until the tenth addition", async ({ page }) => {
+  const householdId = await signIn(page);
+  const demo = page.getByRole("link", { name: "Bon-Scan üben" });
+  const milk = {
+    type: "add",
+    food_id: await foodId(page, householdId, "Milch"),
+    location_id: await fridge(page, householdId),
+    date_kind: "best_before",
+    expires_on: day(1),
+    units: 1,
+  };
+  await expect(demo).toBeVisible();
+  await sendCommands(page, householdId, Array(9).fill(milk));
+  await page.reload();
+  await expect(demo).toBeVisible();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
+  await expect(demo).toBeVisible();
+  await sendCommands(page, householdId, [milk]);
+  await page.reload();
+  await expect(page.getByRole("link", { name: /^×10 Milch / })).toBeVisible();
+  await expect(demo).toBeHidden();
+  await page.goto(`/h/${householdId}`);
+  await expect(page.getByRole("link", { name: "Jemanden einladen" })).toBeVisible();
+  await expect(demo).toBeHidden();
+});
+
 test("starter shortcuts open the selected tool and leave normal unpacking camera-free", async ({
   page,
 }) => {

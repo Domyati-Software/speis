@@ -64,6 +64,10 @@ export type ReceiptRow = {
     | { kind: "not_food" };
 };
 
+export function acceptsLine(line: ReceiptRow["line"]): boolean {
+  return line.kind === "not_food" || (line.kind === "food" && line.checked);
+}
+
 export type ReceiptReview = {
   rows: ReceiptRow[];
   /** What the server already remembers for a text. */
@@ -263,7 +267,7 @@ export function commitReceipt(
   const usedFoodIds = new Set<string>();
   const chosen = new Map<string, Choice & { name: string; picked: boolean }>();
   for (const { text, name, line } of rows) {
-    if (line.kind === "needs_food" || (line.kind === "food" && !line.checked)) continue;
+    if (!acceptsLine(line)) continue;
     if (line.kind === "food") {
       usedFoodIds.add(line.draft.food.id);
       const added = commit(line.draft, context);

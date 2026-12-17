@@ -32,6 +32,7 @@ function LinkTile({ link }: { link: RememberedLink }) {
       <Tile
         short={link.food.short}
         icon={link.food.icon}
+        variant={link.variant}
         tile={link.food.tile}
         homemade={link.food.homemade}
       />
