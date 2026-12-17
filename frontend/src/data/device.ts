@@ -60,6 +60,9 @@ export function rememberCelebratedMilestone(householdId: string, milestone: numb
 
 export const WELCOME_STEPS = ["household", "demo", "invite", "home", "notify"] as const;
 export type WelcomeStep = (typeof WELCOME_STEPS)[number];
+/** Where someone who joined a household through an invite starts: the step after naming one. */
+export const AFTER_HOUSEHOLD: WelcomeStep =
+  WELCOME_STEPS[WELCOME_STEPS.indexOf("household") + 1] ?? "notify";
 
 /**
  * Where a signed in person has to start the welcome steps, or null when there is nothing to show.

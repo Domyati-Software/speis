@@ -1,20 +1,19 @@
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ReceiptList } from "../add/ReceiptList";
 import { type ReceiptReview, receipt, receiptReview } from "../add/receipt";
 import type { UnpackContext } from "../add/unpack";
 import { newId, nowIso } from "../data/commands";
-import { useFoods, useHousehold } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import type { Receipt } from "../ui/model";
+import type { Location, Receipt } from "../ui/model";
 import { PrimaryButton, SectionTitle, Tile, useLanguage, useName, useToday } from "../ui/parts";
-import { demoReceipt, type Taught, taughtLines } from "./demoReceipt";
+import { type Taught, taughtLines } from "./demoReceipt";
 import { Heading, Page, type Progress, Quiet } from "./WelcomePage";
 
 /** Where the demo is. Nothing it holds ever leaves this screen. */
 type Phase =
   | { kind: "intro" }
-  | { kind: "review"; review: ReceiptReview }
+  | { kind: "review"; read: Receipt; review: ReceiptReview }
   | { kind: "learned"; taught: readonly Taught[] };
 
 /**
@@ -24,50 +23,49 @@ type Phase =
  */
 export function Demo({
   householdId,
+  sample,
+  locations,
   progress,
   onDone,
   onBack,
 }: {
   householdId: string;
+  /** Undefined while the foods load. */
+  sample: Receipt | undefined;
+  locations: readonly Location[];
   progress: Progress;
   onDone: () => void;
   onBack?: () => void;
 }) {
   const { t } = useTranslation();
-  const language = useLanguage();
-  const foods = useFoods(householdId).data;
-  const household = useHousehold(householdId).data;
   const today = useToday();
-  const sample = useMemo(
-    () => (foods ? demoReceipt(foods, language) : undefined),
-    [foods, language],
-  );
-  const context = useMemo<UnpackContext | undefined>(
-    () => household && { locations: household.locations, today, newId, now: nowIso },
-    [household, today],
+  const context = useMemo<UnpackContext>(
+    () => ({ locations, today, newId, now: nowIso }),
+    [locations, today],
   );
   const [phase, setPhase] = useState<Phase>({ kind: "intro" });
-  const skip = useEffectEvent(onDone);
-  useEffect(() => {
-    if (sample === null) skip();
-  }, [sample]);
 
-  if (phase.kind === "review" && sample && context && household) {
+  if (phase.kind === "review") {
     return (
       <ReceiptList
         rows={phase.review.rows}
         pendingCreates={phase.review.pendingCreates}
         missing={null}
         householdId={householdId}
-        locations={household.locations}
+        locations={locations}
         notice={t("flows.welcome.demo.notice")}
-        finishLabel={t("flows.welcome.demo.finish")}
+        showOpenCount={false}
+        finish={{
+          label: t("flows.welcome.demo.finish"),
+          anyway: t("flows.welcome.demo.finish"),
+          icon: "check",
+        }}
         onChange={(event) =>
           setPhase((now) =>
             now.kind === "review" ? { ...now, review: receipt(now.review, event, context) } : now,
           )
         }
-        onAdd={() => setPhase({ kind: "learned", taught: taughtLines(sample, phase.review) })}
+        onAdd={() => setPhase({ kind: "learned", taught: taughtLines(phase.read, phase.review) })}
         onClose={() => setPhase({ kind: "intro" })}
       />
     );
@@ -86,11 +84,10 @@ export function Demo({
           <PrimaryButton
             size="lg"
             icon="receipt"
-            disabled={!sample || !context}
+            disabled={!sample}
             onClick={() =>
               sample &&
-              context &&
-              setPhase({ kind: "review", review: receiptReview(sample, context) })
+              setPhase({ kind: "review", read: sample, review: receiptReview(sample, context) })
             }
           >
             {t("flows.welcome.demo.read")}

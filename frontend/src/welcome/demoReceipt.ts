@@ -6,7 +6,7 @@ import type { FoodChoice, Receipt, ReceiptItem } from "../ui/model";
  * Catalog foods by key. A catalog food's id is the uuid5 of its key in foods.yaml
  * (`built_in_food_id` in backend/src/speis/foods/catalog.py), the same in every household.
  */
-const CATALOG = {
+export const CATALOG = {
   milk: "53000757-acaf-5692-a177-623378f44e63",
   tomatoes: "2bc2a12c-e1a0-5556-b648-d28a1afc2b43",
   yogurt: "bbf4d538-e788-5e3e-b27c-3666ff9a0eec",
@@ -61,7 +61,7 @@ const LINES: readonly DemoLine[] = [
 /**
  * The sample receipt of the welcome demo, read from the household's own catalog foods: three
  * lines Speis knows, one it guesses wrong (ham read as salt) and one it does not know (feta).
- * Null when a food it needs is missing, and the welcome steps then skip the demo.
+ * Null when a food it needs is missing, and the welcome steps then leave the demo out.
  */
 export function demoReceipt(foods: readonly FoodChoice[], language: Language): Receipt | null {
   const byId = new Map(foods.map((food) => [food.id, food]));

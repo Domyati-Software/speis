@@ -1,20 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { receipt, receiptReview } from "../add/receipt";
 import type { FoodChoice, Location } from "../ui/model";
-import { demoReceipt, taughtLines } from "./demoReceipt";
+import { CATALOG, demoReceipt, taughtLines } from "./demoReceipt";
 
-const ID = {
-  milk: "53000757-acaf-5692-a177-623378f44e63",
-  tomatoes: "2bc2a12c-e1a0-5556-b648-d28a1afc2b43",
-  yogurt: "bbf4d538-e788-5e3e-b27c-3666ff9a0eec",
-  ham: "6ed4b7b9-d5e6-5e83-b220-8dcc2b4a1ace",
-  salt: "7afe9508-e5d2-5df4-9303-969ffa36e508",
-  feta: "7c0986e1-ebf3-57f8-a7ff-70b8160a2274",
-};
-
-function food(key: keyof typeof ID): FoodChoice {
+function food(key: keyof typeof CATALOG): FoodChoice {
   return {
-    id: ID[key],
+    id: CATALOG[key],
     names: { de: key, en: key },
     short: { de: "Xx", en: "Xx" },
     icon: null,
@@ -37,7 +28,7 @@ function food(key: keyof typeof ID): FoodChoice {
   };
 }
 
-const catalog = (Object.keys(ID) as (keyof typeof ID)[]).map(food);
+const catalog = (Object.keys(CATALOG) as (keyof typeof CATALOG)[]).map(food);
 const locations: Location[] = [{ id: "fridge", name: "Kühlschrank", kind: "fridge" }];
 const context = {
   locations,
@@ -70,7 +61,7 @@ describe("demoReceipt", () => {
     for (const missing of ["feta", "ham", "salt", "milk"]) {
       expect(
         demoReceipt(
-          catalog.filter((f) => f.id !== ID[missing as keyof typeof ID]),
+          catalog.filter((f) => f.id !== CATALOG[missing as keyof typeof CATALOG]),
           "de",
         ),
       ).toBeNull();

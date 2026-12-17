@@ -4,7 +4,8 @@ import { normalizeVariant, variantFrom } from "../data/apply";
 import { createFoodCommand, creationCategories, type FoodCreation } from "../data/commands";
 import { type CategoryInfo, pendingCategory, toPendingFood } from "../data/map";
 import { useCategories, useFoods } from "../data/queries";
-import { Icon } from "../ui/Icon";
+import { FixSearchSheet, NotFoodButton } from "../ui/FixSheet";
+import { Icon, type IconName } from "../ui/Icon";
 import {
   type Category,
   type FoodChoice,
@@ -26,7 +27,7 @@ import {
 } from "../ui/parts";
 import { SetDateSheet } from "../ui/SetDateSheet";
 import { DraftForm, useExpiryLine, VariantMissing } from "./DraftForm";
-import { FoodSearch, Sheet } from "./FoodSearch";
+import { Sheet } from "./FoodSearch";
 import { openingQuery } from "./lineSearch";
 import { NewProduct, type NewProductAdd } from "./NewProduct";
 import { hintedFood, type ReceiptEvent, type ReceiptRow } from "./receipt";
@@ -35,6 +36,12 @@ import { variantMissing } from "./unpack";
 type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
 type Placed = { index: number; row: ReceiptRow };
 type FoodPlaced = Placed & { line: FoodLine };
+
+/**
+ * How the review ends: its button, and the button that goes ahead while a line still needs a food.
+ * Without one, the review adds the checked lines to the stock.
+ */
+export type ReceiptFinish = { label: string; anyway: string; icon: IconName };
 
 /** The rows by section, each with its place in the receipt. */
 function sections(rows: readonly ReceiptRow[]) {
@@ -64,7 +71,8 @@ export function ReceiptList({
   onAdd,
   onClose,
   notice,
-  finishLabel,
+  showOpenCount = true,
+  finish,
 }: {
   rows: readonly ReceiptRow[];
   pendingCreates?: readonly FoodCreation[];
@@ -76,8 +84,9 @@ export function ReceiptList({
   onClose: () => void;
   /** A note above the lines, such as what to do with a sample receipt. */
   notice?: string;
-  /** Names the button that ends the review in place of adding to the stock. */
-  finishLabel?: string;
+  /** Says how many lines still need a food. Off where a notice already tells what to do with them. */
+  showOpenCount?: boolean;
+  finish?: ReceiptFinish;
 }) {
   const { t } = useTranslation();
   const name = useName();
@@ -108,6 +117,11 @@ export function ReceiptList({
   const count = foods.reduce((sum, { row, line }) => sum + (line.checked ? row.units : 0), 0);
   const edited = foods.find(({ index }) => index === editing);
   const picked = picking === null ? undefined : rows[picking];
+  const ending: ReceiptFinish = finish ?? {
+    label: t("add.receipt.add", { count }),
+    anyway: t("add.receipt.addAnyway", { count }),
+    icon: "plus",
+  };
 
   const pick = (food: FoodChoice) => {
     if (picking !== null) onChange({ type: "pick", index: picking, food });
@@ -187,7 +201,7 @@ export function ReceiptList({
             <MissingNotice missing={missing} />
           </p>
         )}
-        {needsFood.length > 0 && !notice && (
+        {needsFood.length > 0 && showOpenCount && (
           <p className="m-0 text-sm font-semibold text-ink-2">
             {t("add.receipt.open", { count: needsFood.length })}
           </p>
@@ -299,13 +313,11 @@ export function ReceiptList({
       <div className="shrink-0 px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]">
         <PrimaryButton
           size="lg"
-          icon={finishLabel ? "check" : "plus"}
+          icon={ending.icon}
           onClick={() => (needsFood.length > 0 ? setConfirming(true) : onAdd())}
           disabled={count === 0}
         >
-          {count === 0
-            ? t("add.receipt.nothingChecked")
-            : (finishLabel ?? t("add.receipt.add", { count }))}
+          {count === 0 ? t("add.receipt.nothingChecked") : ending.label}
         </PrimaryButton>
       </div>
 
@@ -340,7 +352,7 @@ export function ReceiptList({
               }}
               className="pressable flex min-h-[58px] items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-ink-2"
             >
-              {finishLabel ?? t("add.receipt.addAnyway", { count })}
+              {ending.anyway}
             </button>
           </div>
         </Sheet>
@@ -393,52 +405,48 @@ export function ReceiptList({
           onClose={() => setDating(false)}
         />
       )}
-      {picking !== null && (
-        <FoodSearch
+      {picking !== null && picked && (
+        <FixSearchSheet
           householdId={householdId}
-          initialQuery={
-            picked
-              ? openingQuery(
-                  choices,
-                  picked.name,
-                  language,
-                  picked.line.kind === "food" ? picked.line.draft.food.id : undefined,
-                )
-              : ""
-          }
-          printed={picked?.name}
-          onNotFood={
-            picked?.line.kind === "food"
-              ? () => {
-                  onChange({ type: "not_food", index: picking });
-                  setPicking(null);
-                  setEditing(null);
-                }
-              : undefined
-          }
           title={t(
-            picked?.line.kind === "food" ? "add.searchTitle.notThis" : "add.searchTitle.unknown",
+            picked.line.kind === "food" ? "add.searchTitle.notThis" : "add.searchTitle.unknown",
           )}
-          onPick={pick}
+          hint={t("add.printedLine", { line: picked.name })}
+          initialQuery={openingQuery(
+            choices,
+            picked.name,
+            language,
+            picked.line.kind === "food" ? picked.line.draft.food.id : undefined,
+          )}
+          // Only a name the server made of the line adds something before anything is typed. The
+          // whole printed line would put a food named like the receipt above the frequent foods.
           newName={
-            picked?.line.kind === "food"
-              ? picked.name
-              : picked?.line.kind === "needs_food"
-                ? (picked.line.suggestedName ?? undefined)
-                : undefined
+            picked.line.kind === "needs_food" ? (picked.line.suggestedName ?? undefined) : undefined
           }
+          createLast
+          onPick={pick}
           onCreate={(text) => {
-            const line = picked?.line;
+            const { line } = picked;
             setCreating({
               index: picking,
               name: text,
-              category: line?.kind === "needs_food" ? (line.suggestedCategory ?? null) : null,
-              variant: line?.kind === "needs_food" ? (line.suggestedVariant ?? null) : null,
+              category: line.kind === "needs_food" ? (line.suggestedCategory ?? null) : null,
+              variant: line.kind === "needs_food" ? (line.suggestedVariant ?? null) : null,
             });
             setPicking(null);
           }}
           onClose={() => setPicking(null)}
-        />
+        >
+          {picked.line.kind === "food" && (
+            <NotFoodButton
+              onClick={() => {
+                onChange({ type: "not_food", index: picking });
+                setPicking(null);
+                setEditing(null);
+              }}
+            />
+          )}
+        </FixSearchSheet>
       )}
       {creating && (
         <NewProduct

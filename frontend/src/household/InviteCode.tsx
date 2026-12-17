@@ -1,12 +1,12 @@
 import { useTranslation } from "react-i18next";
+import type { components } from "../api/schema";
 import { localDate } from "../data/map";
-import type { SpeisData } from "../data/speis";
 import { Icon } from "../ui/Icon";
 import { formatDayMonth } from "../ui/model";
 import { useLanguage } from "../ui/parts";
 import { SMALL_BUTTON, useCopy } from "./parts";
 
-type Invite = Awaited<ReturnType<SpeisData["createInvite"]>>;
+type Invite = components["schemas"]["InviteOut"];
 
 /** A created invite: its code, until when it works, and its link to copy or share. */
 export function InviteCode({ invite }: { invite: Invite }) {

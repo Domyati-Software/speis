@@ -94,13 +94,8 @@ type SearchProps = {
   onCreate: (text: string) => void;
   /** What a new food is called before anything is typed, such as the scanned product's name. */
   newName?: string;
-  /**
-   * The receipt line the food is for. The sheet shows it under its title, and a new food comes after
-   * the matches, since a match is what the line most likely is.
-   */
-  printed?: string;
-  /** Marks the receipt line as not food, for a line that has a food Speis may have guessed wrong. */
-  onNotFood?: () => void;
+  /** Offers a new food after the matches in place of before them. */
+  createLast?: boolean;
   onClose: () => void;
 };
 
@@ -121,8 +116,7 @@ export function FoodSearchPanel({
   onPick,
   onCreate,
   newName,
-  printed,
-  onNotFood,
+  createLast = false,
   onClose,
 }: SearchProps) {
   const { t } = useTranslation();
@@ -135,25 +129,6 @@ export function FoodSearchPanel({
 
   return (
     <>
-      {printed !== undefined && (
-        <div className="flex items-center gap-2 pl-1">
-          <div className="min-w-0 flex-1">
-            <h2 className="m-0 text-lg font-extrabold leading-tight">{title}</h2>
-            <p className="m-0 break-words text-sm font-semibold text-ink-2">
-              {t("add.printedLine", { line: printed })}
-            </p>
-          </div>
-          {onNotFood && (
-            <button
-              type="button"
-              onClick={onNotFood}
-              className="pressable min-h-11 shrink-0 rounded-xl border-[1.5px] border-line bg-card px-3 text-sm font-extrabold text-ink shadow-[0_1px_3px_rgba(30,38,33,.08)]"
-            >
-              {t("add.receipt.notFood")}
-            </button>
-          )}
-        </div>
-      )}
       <div className="grid grid-cols-[1fr_auto] items-center gap-2">
         <SearchField
           inputRef={input}
@@ -196,7 +171,7 @@ export function FoodSearchPanel({
             query={query}
             onPick={onPick}
             onCreate={onCreate}
-            createLast={printed !== undefined}
+            createLast={createLast}
           />
         )}
       </div>
