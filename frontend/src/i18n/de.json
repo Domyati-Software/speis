@@ -212,22 +212,17 @@
     "fixed": "von dir festgelegt"
   },
   "shelfLife": {
-    "title": "Wie lange hält sich {{name}}?",
     "fixTo": "Festlegen auf",
     "daysUnit_one": "Tag",
     "daysUnit_other": "Tage",
     "fewer": "Ein Tag weniger",
     "more": "Ein Tag mehr",
     "set": "Festlegen",
-    "estimateAgain": "Wieder schätzen lassen",
-    "estimateAgainHint": "Speis schätzt wieder aus deinen Einträgen oder wie üblich.",
     "fixedStory": "Du hast das festgelegt. Speis nimmt es für alles, was du hier neu einträgst.",
-    "learnedUnder_one": "Aus deinem letzten Eintrag lernt Speis trotzdem weiter.",
-    "learnedUnder_other": "Aus deinen letzten {{count}} Einträgen lernt Speis trotzdem weiter.",
     "builtInStory": "Speis schätzt das wie üblich für {{category}}. Hält es bei dir anders, leg es fest.",
-    "forgetKeepsFixed": "Nur das Gelernte. Deine {{duration}} bleiben festgelegt.",
-    "fixed": "{{name}}: {{duration}} festgelegt",
-    "unfixed": "{{name}}: Speis schätzt wieder"
+    "forgetFixed": "Speis schätzt wieder wie üblich.",
+    "forgetFixedToLearned": "Speis schätzt wieder aus deinen Einträgen.",
+    "fixed": "{{name}}: {{duration}} festgelegt"
   },
   "shopping": {
     "emptyTitle": "Deine Liste ist leer",

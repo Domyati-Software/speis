@@ -3,7 +3,7 @@ import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
 
-test("days fixed on the food page date the next add, until Speis may estimate again", async ({
+test("days fixed on the food page date the next add, until they are forgotten", async ({
   page,
 }) => {
   const householdId = await signIn(page);
@@ -31,7 +31,7 @@ test("days fixed on the food page date the next add, until Speis may estimate ag
   await keeps.click();
   const sheet = page.getByRole("dialog", { name: "Milch · Kühlschrank" });
   await expect(sheet.getByText("~ 8 Tage", { exact: true })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: /^Wieder schätzen lassen/ })).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: /^Vergessen/ })).toHaveCount(0);
   await sheet.getByRole("button", { name: "Ein Tag mehr" }).click();
   await sheet.getByRole("button", { name: "Ein Tag mehr" }).click();
   await expect(sheet.getByText("10", { exact: true })).toBeVisible();
@@ -66,8 +66,11 @@ test("days fixed on the food page date the next add, until Speis may estimate ag
   await expect(page.getByRole("article").filter({ hasText: "~10 Tage" })).toHaveCount(1);
   await expect(keeps).toHaveText(fixed);
   await keeps.click();
-  await sheet.getByRole("button", { name: /^Wieder schätzen lassen/ }).click();
-  await expect(page.getByText("Milch · Kühlschrank: Speis schätzt wieder")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /^Vergessen/ })).toContainText(
+    "Speis schätzt wieder wie üblich.",
+  );
+  await sheet.getByRole("button", { name: /^Vergessen/ }).click();
+  await expect(page.getByText("Milch · Kühlschrank vergessen")).toBeVisible();
   await expect(keeps).toHaveText(estimate);
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect(keeps).toHaveText(fixed);

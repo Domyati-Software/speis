@@ -71,7 +71,7 @@ test("a learned shelf life is listed with what Speis remembers, and forgetting i
   ).toBeVisible();
 });
 
-test("a fixed shelf life is listed as set by you, and forgetting what Speis learned keeps it", async ({
+test("a fixed shelf life is listed as set by you, and forgetting it leaves what Speis learned", async ({
   page,
 }) => {
   const householdId = await signIn(page);
@@ -111,9 +111,9 @@ test("a fixed shelf life is listed as set by you, and forgetting what Speis lear
 
   await row.click();
   const sheet = page.getByRole("dialog", { name: "Milch · Kühlschrank" });
-  await expect(sheet).toContainText("Aus deinem letzten Eintrag lernt Speis trotzdem weiter.");
   const forget = sheet.getByRole("button", { name: /^Vergessen/ });
-  await expect(forget).toContainText("Nur das Gelernte. Deine 10 Tage bleiben festgelegt.");
+  await expect(forget).toContainText("Speis schätzt wieder aus deinen Einträgen.");
+  await expect(sheet.getByRole("button", { name: /^Wieder schätzen lassen/ })).toHaveCount(0);
   if (SHOTS) {
     await expect(page.getByText("Milch · Kühlschrank: 10 Tage festgelegt")).toBeHidden({
       timeout: 10_000,
@@ -122,10 +122,10 @@ test("a fixed shelf life is listed as set by you, and forgetting what Speis lear
   }
   await forget.click();
   await expect(page.getByText("Milch · Kühlschrank vergessen")).toBeVisible();
-  await expect(row).toContainText("10 Tage · von dir festgelegt");
+  await expect(row).toContainText("~ 8 Tage · gelernt aus deinem letzten Eintrag");
 
   await row.click();
-  await expect(sheet.getByRole("button", { name: /^Vergessen/ })).toHaveCount(0);
-  await sheet.getByRole("button", { name: /^Wieder schätzen lassen/ }).click();
+  await expect(forget).toContainText("Speis schätzt wieder wie am Anfang.");
+  await forget.click();
   await expect(row).toBeHidden();
 });

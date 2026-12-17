@@ -212,22 +212,17 @@
     "fixed": "set by you"
   },
   "shelfLife": {
-    "title": "How long does {{name}} keep?",
     "fixTo": "Set to",
     "daysUnit_one": "day",
     "daysUnit_other": "days",
     "fewer": "One day less",
     "more": "One day more",
     "set": "Set",
-    "estimateAgain": "Let Speis estimate again",
-    "estimateAgainHint": "Speis estimates from your dates again, or as usual.",
     "fixedStory": "You set this. Speis uses it for everything you add here.",
-    "learnedUnder_one": "Speis still learns from the date you entered.",
-    "learnedUnder_other": "Speis still learns from the last {{count}} dates you entered.",
     "builtInStory": "Speis estimates this as usual for {{category}}. If it keeps differently for you, set it.",
-    "forgetKeepsFixed": "Only what Speis learned. Your {{duration}} stay set.",
-    "fixed": "{{name}}: set to {{duration}}",
-    "unfixed": "{{name}}: Speis estimates again"
+    "forgetFixed": "Speis estimates as usual again.",
+    "forgetFixedToLearned": "Speis estimates from your dates again.",
+    "fixed": "{{name}}: set to {{duration}}"
   },
   "shopping": {
     "emptyTitle": "Your list is empty",

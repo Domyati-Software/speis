@@ -322,7 +322,8 @@ export function LinkSheet({
 
 /**
  * A tap on how long a food keeps in one place: the days and why, a number of days to fix over any
- * estimate, and the ways back to Speis's estimate. Each change offers undo.
+ * estimate, and Vergessen for what the sheet shows: fixed days, else learned dates. Each change
+ * offers undo.
  */
 export function ShelfLifeSheet({
   householdId,
@@ -380,12 +381,7 @@ export function ShelfLifeSheet({
             </span>
           </span>
         </div>
-        <p className="mx-1 my-0 text-sm font-semibold text-ink-2">
-          {story}
-          {fixed &&
-            prediction.learnedFrom > 0 &&
-            ` ${t("shelfLife.learnedUnder", { count: prediction.learnedFrom })}`}
-        </p>
+        <p className="mx-1 my-0 text-sm font-semibold text-ink-2">{story}</p>
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
           <span className="text-base font-extrabold">{t("shelfLife.fixTo")}</span>
           <span className="flex items-center gap-2">
@@ -416,20 +412,6 @@ export function ShelfLifeSheet({
           {t("shelfLife.set")}
         </PrimaryButton>
         <div className="flex flex-col gap-1.5">
-          {fixed && (
-            <SheetButton
-              icon="undo"
-              hint={t("shelfLife.estimateAgainHint")}
-              onClick={() =>
-                change(
-                  setShelfLifeCommand(shelfLife, null),
-                  t("shelfLife.unfixed", { name: label(shelfLife) }),
-                )
-              }
-            >
-              {t("shelfLife.estimateAgain")}
-            </SheetButton>
-          )}
           {toFood && (
             <Link
               to="/h/$householdId/food/$foodId"
@@ -440,20 +422,20 @@ export function ShelfLifeSheet({
               <span className="min-w-0 flex-1">{t("remembers.toFood")}</span>
             </Link>
           )}
-          {prediction.learnedFrom > 0 && (
+          {prediction.source !== "built_in" && (
             <SheetButton
               icon="bin"
               tone="text-danger-ink"
               hint={
-                fixed
-                  ? t("shelfLife.forgetKeepsFixed", {
-                      duration: t("badge.days", { count: prediction.days }),
-                    })
-                  : t("remembers.forgetShelfLifeHint")
+                !fixed
+                  ? t("remembers.forgetShelfLifeHint")
+                  : prediction.learnedFrom > 0
+                    ? t("shelfLife.forgetFixedToLearned")
+                    : t("shelfLife.forgetFixed")
               }
               onClick={() =>
                 change(
-                  forgetShelfLifeCommand(shelfLife),
+                  fixed ? setShelfLifeCommand(shelfLife, null) : forgetShelfLifeCommand(shelfLife),
                   t("remembers.forgotten", { name: label(shelfLife) }),
                 )
               }
