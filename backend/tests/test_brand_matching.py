@@ -128,6 +128,20 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Exquisa Käsekuchen-Snack", "cake"),
         ("Langnese Flotte Biene", "honey"),
         ("Kölln Echte Kernige", "oats"),
+        ("Kölln Blütenzart 500 g", "oats"),
+        ("Kölln Schoko Müsli", "muesli"),
+        ("Müller Doppeldecker Schoko", "pudding"),
+        ("Müller Doppel Decker", "pudding"),
+        ("Müller Milchreis", "rice_pudding"),
+        ("Milram Buttjer 150 g", "cheese_sliced"),
+        ("Milram Quark", "quark"),
+        ("JT Global Food Bio Tofu Natur", "tofu"),
+        ("JT Global Food Chicken Wings", "chicken_legs"),
+        ("JT Global Food Chicken Nuggets", "chicken_nuggets"),
+        ("Vivil Kräuter-Minz", "cough_drops"),
+        ("Vivil Kräuter Mint", "cough_drops"),
+        ("Vivil Limette Minz", "hard_candy"),
+        ("Knoppers Nussriegel", "chocolate_bar"),
         # German supermarket & discounter private labels (REWE, Kaufland, ALDI, Lidl, EDEKA)
         ("REWE Bio Vollmilch 3,5%", "milk"),
         ("ja! Vollmilch 3,5%", "milk"),
@@ -356,6 +370,8 @@ def test_a_pack_size_and_its_unit_leave_the_name(name: str, cleaned: str) -> Non
     [
         ("Crazy Wolf", "drinks", "Crazy Wolf", None),
         ("Ricola Kräuter", "sweets", "Ricola", "Kräuter"),
+        ("Vivil Classic", "sweets", "VIVIL", "Classic"),
+        ("Knoppers Minis", "sweets", "Knoppers", "Minis"),
         ("Tic Tac", "sweets", "Tic Tac", None),
         ("Fisherman's Friend", "sweets", "Fisherman's Friend", None),
         ("Snickers", "sweets", "Snickers", None),
@@ -367,7 +383,6 @@ def test_a_pack_size_and_its_unit_leave_the_name(name: str, cleaned: str) -> Non
         ("Innocent Mango", "drinks", "Mango", None),
         ("FranzLeopold Marille", "alcohol", "Marille", None),
         ("Larsini Hugo", "alcohol", "Hugo", None),
-        ("Pizzagewürz", "spices", "Pizzagewürz", None),
         ("Minze gerebelt", "spices", "Minze gerebelt", None),
         # A pack size or the till's container word is never the name or the variant, also when
         # OCR reads the 0 of the size as an O.
@@ -493,6 +508,10 @@ def test_kaufland_till_prefixes() -> None:
         ("kaufland", "KLC THUN. FIL. IN ÖL", "tuna_can"),
         ("kaufland", "KLC THUN.FIL. TK", "fish_fillet"),
         ("kaufland", "Protein Scheiben Brot", "bread"),
+        ("kaufland", "MUE. DOPPELDECKER VANILLE", "pudding"),
+        ("kaufland", "KLC MAYONN. 500ML", "mayonnaise"),
+        ("kaufland", "OETK. V. KNUSP. SCHOKO", "muesli"),
+        ("kaufland", "OETK.V.PUDDING", "pudding"),
         ("nahkauf", "JAI BASMATI REIS", "rice"),
         ("nahkauf", "THUNFISCHFI.DEL", "tuna_can"),
         ("rewe", "THUNFISCHFI. ÖL", "tuna_can"),
@@ -571,6 +590,8 @@ def test_store_specific_abbreviations_do_not_apply_elsewhere() -> None:
     assert receipt_match("TALA DAY LIGHT F30", "kaufland") is None
     assert receipt_match("TALA DAY LIGHT F30", "other") is not None
     assert receipt_match("W.SÜSS SCHOKO", "other") != ProductMatch(built_in_food_id("muesli"))
+    assert receipt_match("MÜ.DOPPELDECKER", "other") != ProductMatch(built_in_food_id("pudding"))
+    assert receipt_match("OETK.V.KNUSP.BANA", "other") != ProductMatch(built_in_food_id("muesli"))
 
 
 @pytest.mark.parametrize(
@@ -658,6 +679,141 @@ def test_dm_labels_use_the_product_word(name: str, food: str) -> None:
     assert receipt_match(name, "dm") == ProductMatch(built_in_food_id(food))
 
 
+@pytest.mark.parametrize(
+    ("name", "food"),
+    [
+        # A flavour beside the product word is no product.
+        ("dmBio Haferdrink, Vanille", "oat_milk"),
+        ("dmBio Bourbon-Vanille gemahlen", "vanilla_pod"),
+        ("dmBio Kaffee Klassik, gemahlen", "coffee"),
+        ("dmBio Mini Schokoreiswaffel Vollmilch", "rice_cakes"),
+        ("dmBio Joghurtalternative Mandel Natur", "plant_yogurt"),
+        ("dmBio Schokoriegel, Vollmilch Keks", "chocolate_bar"),
+        # Foods and names the catalog lacked.
+        ("dmBio Kokoswasser, natur", "coconut_water"),
+        ("dmBio Walnusskerne", "walnuts"),
+        ("dmBio Kürbispüree", "pumpkin"),
+        ("dmBio Sesammus, Tahin", "nut_butter"),
+        ("dmBio Mandel Tonka Creme", "nut_butter"),
+        ("dmBio Reisessig, mild-säuerlich", "rice_vinegar"),
+        ("dmBio Chiasamen", "chia_seeds"),
+        ("dmBio Blaumohn, gemahlen & gedämpft", "seeds"),
+        ("dmBio Zitronenschale gerieben 2 x 5 g", "citrus_zest"),
+        ("dmBio Roggen Sauerteig Extrakt", "sourdough"),
+        ("dmBio Pflanzendrink, Cashew natur", "plant_drink"),
+        ("dmBio Pflanzendrink, Reis natur", "rice_milk"),
+        ("dmBio Dinkel Spritzgebäck schokoliert", "biscuits"),
+        ("dmBio Rote Paprika in Kräuteröl", "mixed_antipasti"),
+        ("dmBio Haselnüsse in Vollmilchschokolade", "chocolate"),
+        ("dmBio Chili con Tofu", "canned_stew"),
+        ("Sportness Protein Cream Crunchy, Haselnuss-Geschmack", "chocolate_spread"),
+        # A broad word beside its kind names the kind, and grains are no beer.
+        ("dmBio Getreide, Weizen", "grains"),
+        ("dmBio Buchweizen-Bulgur", "bulgur"),
+        ("dmBio Nudeln, Tortellini Gemüse", "tortellini"),
+        ("dmBio Trockenfrüchte, Aprikosen entsteint", "dried_apricots"),
+        # A juice names what it is pressed from, and flüssig is no vinegar.
+        ("dmBio Direktsaft, Zitrone", "lemon_juice"),
+        ("dmBio Saft Apfel-Birne mit stillem Wasser, ab dem 6. Monat", "apple_spritzer"),
+        # A plant word makes a sausage its plant version, even as the only other word.
+        ("dmBio Vegane Snackwurst Landjäger Art", "veggie_sausage"),
+        ("dmBio Vegane Snackwurst", "veggie_sausage"),
+        ("dmBio Vegane Currywurst", "veggie_sausage"),
+        ("dmBio Veganes Gulasch", "canned_stew"),
+        # A curry after what fills it is the dish; alone it is the spice.
+        ("dmBio Veganes No-Chicken Curry", "ready_meal"),
+        ("dmBio Curry", "curry_powder"),
+        ("dmBio Edamame", "edamame"),
+        # An online title names the product before its first comma.
+        ("dmBio Waffeln, Spekulatius", "waffles"),
+        ("dmBio Müsli Crunchy, Apfelstrudel", "muesli"),
+        # An age in months makes a fruit or vegetable title a jar or porridge.
+        ("dmBio Früchte Apfel pur ab dem 5. Monat", "baby_jar"),
+        ("dmBio Menü Dinkelspaghetti mit Linsenbolognese, ab dem 12.Monat", "baby_jar"),
+        ("dmBio Porridge Birne-Banane ab 10. Monat", "baby_porridge"),
+        ("babylove Menü Tomatengemüse mit Nudeln ab dem 5. Monat", "baby_jar"),
+        ("babylove Frucht-Getreide-Riegel Apfel-Banane ab 1 Jahr (4x25 g)", "cereal_bars"),
+        ("babylove Bio Rapsöl", "rapeseed_oil"),
+        ("dmBio Kindersnack Dinkel Pizza-Kräcker ab 3 Jahren", "crackers"),
+        ("FRUCHTBAR Kindermüsli Knusper-Bällchen ab dem 12. Monat", "muesli"),
+        (
+            "FRUCHTBAR Quetschie Erdbeere, Himbeere, Dinkel & Rote Bete ab dem 6. Monat",
+            "fruit_pouch",
+        ),
+        ("BEBA Spezialnahrung Comfort + von Geburt an", "infant_formula"),
+    ],
+)
+def test_dm_own_labels_suggest_their_food(name: str, food: str) -> None:
+    assert receipt_match(name, "dm") == ProductMatch(built_in_food_id(food))
+
+
+@pytest.mark.parametrize(
+    ("name", "food"),
+    [
+        # In a plant title a cut or shape names the plant food, and a meat only its style.
+        ("Garden Gourmet Vegetarisches Schnitzel 2 Stück", "veggie_schnitzel"),
+        ("Iglo Green Cuisine Vegetarische Nuggets", "veggie_schnitzel"),
+        ("Beyond Meat Tenders Chicken-Style", "veggie_schnitzel"),
+        ("Green Mountain Plant-based Filet Hähnchen-Art", "veggie_schnitzel"),
+        ("planted Chicken Kräuter & Zitrone", "veggie_pieces"),
+        ("Like Gyros", "veggie_pieces"),
+        ("Greenforce Vegane Cevapcici", "veggie_burger"),
+        ("Davert Veggie Chunks, Erbsen & Ackerbohnen", "veggie_pieces"),
+        # A plant-based brand's titles read as vegan.
+        ("Vegavita Schnitzel", "veggie_schnitzel"),
+        ("Vegavita Cordon Bleu", "veggie_schnitzel"),
+        ("Vegavita Dino Nuggets", "veggie_schnitzel"),
+        ("Vegavita Chicken Nuggets", "veggie_schnitzel"),
+        ("Veganer Hauchgenuss", "veggie_slices"),
+        ("Veganer Hauchgenuss Typ Schinken", "veggie_slices"),
+        ("Vegavita Filet-Stückchen", "veggie_pieces"),
+        ("Vegavita Frankfurter", "veggie_sausage"),
+        ("Vegavita Mayo", "mayonnaise"),
+        # A named plant food keeps the shape as its style.
+        ("Vegavita Bio Tempeh Gyros", "tempeh"),
+        # A butcher's plant-based line leaves the brand's category for its plant food.
+        ("Berger Pflanzlicher Schinken", "veggie_slices"),
+        ("Berger Schinken", "ham"),
+    ],
+)
+def test_plant_titles_and_brands_suggest_the_plant_food(name: str, food: str) -> None:
+    assert receipt_match(name, "billa") == ProductMatch(built_in_food_id(food))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "FRUCHTBAR Kindersnack Knusper-Enten Karotte, Kürbis, Mais & Reis ab 12 Monaten",
+    ],
+)
+def test_dm_titles_without_their_food_suggest_none(name: str) -> None:
+    match = receipt_match(name, "dm")
+    assert match is not None and match.preferred is None
+
+
+@pytest.mark.parametrize(
+    ("name", "shelf", "suggested_name"),
+    [
+        # The catalog splits juice, dried fruit and vinegar into kinds; without a kind that
+        # fits, the broad word names the shelf.
+        ("dmBio Direktsaft, Karotte", "drinks", "Direktsaft, Karotte"),
+        ("dmBio Muttersaft, Granatapfel naturtrüb", "drinks", "Muttersaft, Granatapfel naturtrüb"),
+        ("dmBio Trockenfrüchte, Feigen", "nuts_dried_fruit", "Trockenfrüchte, Feigen"),
+        (
+            "dmBio Geschenkset, Fruchtessig Set 3tlg",
+            "oils_vinegar",
+            "Geschenkset, Fruchtessig Set 3tlg",
+        ),
+    ],
+)
+def test_dm_titles_with_a_broad_word_suggest_its_shelf(
+    name: str, shelf: str, suggested_name: str
+) -> None:
+    match = receipt_match(name, "dm")
+    assert match is not None and match.preferred is None
+    assert (match.suggested_category, match.suggested_name) == (shelf, suggested_name)
+
+
 def test_dm_labels_without_a_product_word_keep_their_shelf() -> None:
     water = receipt_match("Ivorell Erfrischungsgetränk, Fruity Water Zitrone", "dm")
     assert water is not None and water.preferred is None
@@ -688,6 +844,7 @@ def test_dm_labels_without_a_product_word_keep_their_shelf() -> None:
         ("WellMix Whey Protein Vanille", "protein_powder"),
         ("WellMix Porridge", "oats"),
         ("WellMix Sport Chocolate Crisp", "protein_bar"),
+        ("enerBiO Curry-Bratlinge", "veggie_burger"),
     ],
 )
 def test_rossmann_labels_use_the_product_word(name: str, food: str) -> None:
@@ -696,7 +853,7 @@ def test_rossmann_labels_use_the_product_word(name: str, food: str) -> None:
 
 @pytest.mark.parametrize(
     "name",
-    ["enerBiO Curry-Bratlinge", "enerBiO Kesselchips Meersalz", "WellMix Vital Kost Vanille"],
+    ["enerBiO Curry-Taler", "enerBiO Kesselchips Meersalz", "WellMix Vital Kost Vanille"],
 )
 def test_rossmann_labels_without_a_product_word_suggest_no_flavour(name: str) -> None:
     match = receipt_match(name, "rossmann")
@@ -836,11 +993,12 @@ def test_austrian_drink_words(name: str, expected: str) -> None:
         ("Pfeffer gemahlen", "black_pepper"),
         # A seasoning for a dish is a seasoning mix, and nothing dried is a drink.
         ("ZQX Pizza Gewürz", "seasoning_mix"),
+        ("Pizzagewürz", "seasoning_mix"),
         ("ZQX Gewürzzubereitung Pasta und Nudelpfanne", "seasoning_mix"),
         ("Kotányi Gewürzzubereitung Spare Ribs", "seasoning_mix"),
         ("ZQX Curry Gewürz Ketchup", "ketchup"),
         ("ZQX Gewürz-Spekulatius", "biscuits"),
-        ("ZQX Weizen-Sauerteig getrocknet", None),
+        ("ZQX Weizen-Sauerteig getrocknet", "sourdough"),
     ],
 )
 def test_a_drink_names_what_goes_into_it(name: str, expected: str | None) -> None:

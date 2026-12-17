@@ -435,6 +435,77 @@ async def test_a_wecken_is_a_loaf_in_austria_even_on_aldis_till(
     assert await first_suggestions(db, names, store) == names
 
 
+async def test_a_curry_after_what_fills_it_is_a_ready_meal(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "ZQX MANGO CHICKEN CURRY": "ready_meal",
+        "ZQX KICHERERBSEN CURRY": "ready_meal",
+        "ZQX GRUENES CURRY MIT REIS": "ready_meal",
+        # Curry seasons rice, tuna, a soup or a spread, and alone it is the spice.
+        "ZQX EXPRESS REIS SPICY CURRY": "rice",
+        "ZQX THUNFISCH RED CURRY": "tuna_can",
+        "ZQX SUPPE YELLOW CURRY": "soup",
+        "ZQX BROTAUFSTRICH LINSEN CURRY": "veggie_spread",
+        "ZQX CURRY KETCHUP": "ketchup",
+        "ZQX CURRY": "curry_powder",
+    }
+    assert await first_suggestions(db, names, "spar") == names
+
+
+async def test_a_plant_word_makes_a_lone_sausage_its_plant_version(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "ZQX VEGANE BRATWURST": "veggie_sausage",
+        "ZQX VEGANE CURRYWURST": "veggie_sausage",
+        "ZQX BRATWURST": "bratwurst",
+        "ZQX VEGANE BUTTER": "butter",
+    }
+    assert await first_suggestions(db, names, "spar") == names
+
+
+async def test_a_meat_free_schnitzel_or_nugget_is_its_plant_food(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "ZQX VEGETARISCHES SCHNITZEL": "veggie_schnitzel",
+        "ZQX VEGANE NUGGETS": "veggie_schnitzel",
+        "ZQX VEGANE CHICKEN NUGGETS": "veggie_schnitzel",
+        "ZQX NUGGETS CHICKEN-STYLE VEGAN": "veggie_schnitzel",
+        "ZQX HÄHNCHENNUGGETS VEGAN": "veggie_schnitzel",
+        "ZQX TOFU NUGGETS": "veggie_schnitzel",
+        "ZQX VEGANES CORDON BLEU": "veggie_schnitzel",
+        "ZQX VEGANE FILET STUECKCHEN": "veggie_pieces",
+        "ZQX PLANTED KEBAB": "veggie_pieces",
+        "ZQX VEGANE FRIKADELLEN": "veggie_burger",
+        "ZQX VEGANER CHICKEN BURGER": "veggie_burger",
+        # Meat stays meat, and finds no plant food by its shape.
+        "ZQX SCHNITZEL": "pork",
+        "ZQX CHICKEN NUGGETS": "chicken_nuggets",
+        "ZQX CHICKEN-NUGGETS MIT DIP": "chicken_nuggets",
+        "ZQX CHICKEN NUGGETS PAPRIKA": "chicken_nuggets",
+        "ZQX HÄHNCHENNUGGETS": "chicken_nuggets",
+        "ZQX CHICKEN BREAST": "chicken_breast",
+        "ZQX CHICKEN WINGS": "chicken_legs",
+        "ZQX NUGGETS": None,
+        "ZQX FISCH NUGGETS": None,
+        "ZQX SCHWEINE CORDON BLEU": None,
+        "ZQX HUEHNER GESCHNETZELTES": None,
+    }
+    assert await first_suggestions(db, names, "spar") == names
+
+
+async def test_edamame_and_soybeans_are_edamame_unless_another_word_names_the_product(
+    db: AsyncSession,
+) -> None:
+    names: dict[str, str | None] = {
+        "ZQX EDAMAME": "edamame",
+        "ZQX EDAMAME SOJABOHNEN": "edamame",
+        "ZQX SOJABOHNE 1KG": "edamame",
+        "ZQX GRUENE BOHNEN": "green_beans",
+        # Tempeh made of soybeans or chickpeas is tempeh, and a seed mix with them is seeds.
+        "ZQX TEMPEH SOJABOHNE TERIYAKI": "tempeh",
+        "ZQX TEMPEH KICHERERBSEN": "tempeh",
+        "ZQX KERNEMIX MIT SOJABOHNEN": "seeds",
+    }
+    assert await first_suggestions(db, names, "spar") == names
+
+
 async def test_a_branded_flavour_finds_no_dish_named_after_it(db: AsyncSession) -> None:
     # Strudel, Knödel and Krapfen name their filling. A branded flavour is not that dish.
     flavours: dict[str, str | None] = {"SMIRNOFF APFEL": None, "SMIRNOFF MARILLEN": None}
@@ -521,6 +592,7 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         ("Bizzl Orange", "bizzl"),
         ("Flying Goose Sriracha", "hot_sauce"),
         ("Alpro Mandeldrink", "almond_milk"),
+        ("Pizzagewürz", "seasoning_mix"),
     ]:
         match = by_name[item_name]
         assert isinstance(match, Suggested), (item_name, match)
@@ -534,7 +606,6 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         ("Twix", "sweets", "Twix", None),
         ("Duplo", "sweets", "Duplo", None),
         ("Ostmann Sumach", "spices", "Sumach", None),
-        ("Pizzagewürz", "spices", "Pizzagewürz", None),
     ]:
         assert by_name[item_name] == Unknown(
             product=None,

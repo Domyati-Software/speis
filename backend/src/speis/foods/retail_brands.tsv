@@ -541,6 +541,7 @@ BLM	multi_food
 Block House	multi_food		
 Blockhouse	multi_food		
 Blumenbrot	multi_food		
+Blumenhof Feinkost	multi_food		
 Bluna	multi_food		
 Blû Prosecco	multi_food		
 Bodeta	multi_food		
@@ -730,6 +731,7 @@ Cointreau	multi_food
 Cold & Fresh	multi_food		
 Combo	multi_food		
 Comet	multi_food		
+Completeorganics	multi_food		
 Concha y Toro	multi_food		
 Condeli	multi_food		
 Conditorei Coppenrath & Wiese	multi_food		
@@ -1861,6 +1863,7 @@ Mogli	multi_food
 Molinari	multi_food		
 Molkerei Gropper	multi_food		
 Moloko	multi_food		
+Mona Naturprodukte	multi_food		
 Monarc	multi_food		
 Mondamin	multi_food		
 Mondarella	multi_food		
@@ -2159,7 +2162,6 @@ Pülleken	multi_food
 QUALITÉ SUISSE	multi_food		
 Quarki	multi_food		
 Que Viva Espana	multi_food		
-Querbeet	multi_food		
 Quixx Energy	multi_food		
 Quäse	multi_food		
 R&S	multi_food		
@@ -2275,7 +2277,6 @@ Saltletts	multi_food
 Salzbrenner	multi_food		
 SalzburgMilch	multi_food		
 Samlip	multi_food		
-San Marzano	multi_food		
 San Michele a Torri	multi_food		
 Sanchon	multi_food		
 Sandokan	multi_food		
@@ -2371,6 +2372,7 @@ Snack It	multi_food
 Snack Time	multi_food		
 Snackline	multi_food		
 Snatt's	multi_food		
+Snaxters	multi_food		
 Snickers	multi_food		
 Snowdonia Cheese Company	multi_food		
 Snäcky Knabbergebäck	multi_food		
@@ -3230,11 +3232,11 @@ OVO	single_category		cold_cuts
 P&W	single_category		sauces
 Pabst & Richarz	single_category		alcohol
 Papa Joe‘s	single_category		sauces
-peaceful delicious	single_category		plant_protein
 Pick	single_category		cold_cuts
 Plant Republic	single_category		plant_protein
 Ponnath Die Meistermetzger	single_category		cold_cuts
 Pure One	single_category		nuts_dried_fruit
+Querbeet	single_category		plant_protein
 Quorn	single_category		plant_protein
 Raimund Hofmann	single_category		spices
 Ravini	single_category		alcohol
@@ -3259,7 +3261,6 @@ Taifun	single_category		plant_protein
 Tails	single_category		alcohol
 Tarczynski	single_category		cold_cuts
 Teekanne Organics	single_category		coffee_tea
-tempehmanufaktur	single_category		plant_protein
 Tenuta Frescobaldi	single_category		alcohol
 Terrasana	single_category		spreads
 The family butchers	single_category		cold_cuts
@@ -3381,6 +3382,7 @@ Choco Nussa	single_food	chocolate_spread
 Chocqlate	single_food	chocolate	
 Citrovin	single_food	lemon_juice	
 Columbus Frischei	single_food	eggs	
+Complete Organics	single_food	kimchi	
 Compliment	single_food	biscuits	
 Conditess	single_food	cake	
 coolback	single_food	rolls	
@@ -3673,6 +3675,7 @@ Palatina	single_food	lentils
 Panificio Italiano Veritas	single_food	bread	
 Papa Toni's	single_food	frozen_pizza	
 Pasta Rey	single_food	pasta	
+peaceful delicious	single_food	tempeh	
 Perlenbacher	single_food	beer	
 Peroni	single_food	beer	
 Pfeifer & Langen	single_food	sugar	
@@ -3739,7 +3742,6 @@ Seitz	single_food	pasta
 Senseo	single_food	coffee	
 Silverstone	single_food	rum	
 Snack Day	single_food	crisps	
-Snaxters	single_food	crisps	
 Soignon	single_food	goat_cheese	
 Sonnendorfer	single_food	eggs	
 Spaten	single_food	beer	
@@ -3765,6 +3767,7 @@ TanteLy	single_food	honey
 Tassimo	single_food	coffee	
 Taste of	single_food	rice	
 Tchibo	single_food	coffee	
+tempehmanufaktur	single_food	tempeh	
 Thai Chef	single_food	instant_noodles	
 THE HOUSE OF RICE	single_food	rice	
 Thurländer	single_food	mixed_salad	

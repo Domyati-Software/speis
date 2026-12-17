@@ -52,6 +52,19 @@ Haribo:
 Katjes:
   default: gummy_bears
 
+VIVIL:
+  category: sweets
+  brand_as_food: true
+  products:
+    cough_drops: [Kräuter Mint, Kräuter Minz, Kräuter Minze]
+    hard_candy: [Limette Minz, Limette Minze]
+
+Knoppers:
+  category: sweets
+  brand_as_food: true
+  products:
+    chocolate_bar: [Nussriegel, Nussrieg.]
+
 # Nimm2 sells hard candy and, as Lachgummi (`LG` on a till), fruit gum.
 Nimm2:
   aliases: [nimm 2]
@@ -70,6 +83,14 @@ Ritter Sport:
 Müllermilch:
   aliases: [Müllermi.]
   default: milk_drink
+
+Müller:
+  products:
+    pudding: [Doppel Decker, Doppeldecker]
+
+Milram:
+  products:
+    cheese_sliced: [Buttjer]
 
 Patros:
   default: feta
@@ -724,7 +745,7 @@ Langnese:
 Kölln:
   aliases: [Koel.]
   products:
-    oats: [Echte Kernige, Blütenzarte, Flocken, Haferflocken, Porridge]
+    oats: [Echte Kernige, Blütenzarte, Blütenzart, Flocken, Haferflocken, Porridge]
     muesli: [Müsli, Muesli, Mues., Knusper, Schoko, Hafer-Müsli]
 
 Mount Hagen:
@@ -821,6 +842,27 @@ The Vegetarian Butcher:
     veggie_sausage: [Wurst, Bratwurst, Wiener]
     veggie_mince: [Hack, Mince]
     veggie_slices: [Aufschnitt]
+
+# Brands that make only plant-based food: their titles read as vegan, so "Vegavita Schnitzel" is a
+# veggie schnitzel and "Vegavita Frankfurter" a veggie sausage.
+Vegavita:
+  plant_based: true
+
+planted:
+  plant_based: true
+
+The Green Mountain:
+  aliases: [Green Mountain]
+  plant_based: true
+
+Garden Gourmet:
+  plant_based: true
+
+Veganz:
+  plant_based: true
+
+Iglo Green Cuisine:
+  plant_based: true
 
 The Wonder:
   aliases: [Wonder, My Vay The Wonder]
@@ -1072,9 +1114,10 @@ Hipp:
     fruit_pouch: [Quetschi, Quetschie, Quetschies]
     baby_jar: [Menü, Babymenü, Mittagsbrei, Babybrei, Gemüsebrei, Gläschen, Abendbrei]
 
+# dm's baby label. No category: its oil, water, juice, tea and biscuits keep their own food, and
+# an age in months on a fruit or vegetable title makes it a jar.
 Babylove:
   aliases: [DM Babylove]
-  category: baby_food
   products:
     infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch]
     baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
