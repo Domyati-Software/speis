@@ -1,0 +1,78 @@
+#studio {
+  max-width: 930px;
+  margin: auto;
+  padding: 0 16px;
+  header,
+  section {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--canvas);
+    gap: 12px;
+  }
+  h1 {
+    font-size: 22px;
+    font-weight: 900;
+    margin-right: auto;
+  }
+  select,
+  input[type="search"],
+  input[type="text"] {
+    width: 185px;
+    padding: 6px 12px;
+    border-radius: 12px;
+    background: var(--card);
+    border: 1px solid var(--line);
+  }
+  button {
+    color: var(--brand-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .drawing button {
+    margin-right: 8px;
+  }
+  .drawing button[aria-pressed="true"] {
+    font-weight: 800;
+    text-decoration: none;
+  }
+  .drawing {
+    width: 185px;
+    overflow-wrap: anywhere;
+  }
+  h2 {
+    font-weight: 800;
+  }
+  figure {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+  }
+  figcaption,
+  output {
+    color: var(--ink-2);
+    font-size: 13px;
+  }
+  @media (max-width: 840px) {
+    .drawing button {
+      margin-right: 8px;
+    }
+    .drawing button[aria-pressed="true"] {
+      font-weight: 800;
+      text-decoration: none;
+    }
+    .drawing {
+      width: 100%;
+    }
+  }
+}

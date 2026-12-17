@@ -126,6 +126,7 @@ function ExpiredSheet({
         <Tile
           short={item.short}
           icon={item.icon}
+          variant={item.variant}
           tile={item.tile}
           size="xl"
           homemade={item.homemade}

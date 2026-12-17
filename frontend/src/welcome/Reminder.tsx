@@ -10,7 +10,7 @@ import { SectionLabel } from "../ui/parts";
 import { ReminderTimes } from "../ui/ReminderTimes";
 import { Heading, Page, type Progress, Quiet } from "./WelcomePage";
 
-/** Step 3: when the daily reminder arrives, then the phone's own permission prompt. */
+/** When the daily reminder arrives, then the phone's own permission prompt. */
 export function Reminder({
   me,
   progress,

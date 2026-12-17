@@ -1,11 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
-import { AFTER_HOUSEHOLD } from "../data/device";
 import { keys, meQuery, useData } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { useSettleNewcomer } from "../welcome/join";
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    fromHouseholdSetup?: boolean;
+  }
+}
 
 export const Route = createFileRoute("/invite/$code")({
   ssr: false,
@@ -19,6 +24,7 @@ export const Route = createFileRoute("/invite/$code")({
 function Invite() {
   const { t } = useTranslation();
   const { code } = Route.useParams();
+  const fromSetup = useLocation({ select: (location) => location.state.fromHouseholdSetup });
   const data = useData();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -32,8 +38,8 @@ function Invite() {
     mutationFn: () => data.acceptInvite(code),
     onSuccess: async (household) => {
       await queryClient.fetchQuery({ ...meQuery(data), staleTime: 0 });
-      if (await settleNewcomer(household.id)) {
-        await navigate({ to: "/welcome", search: { step: AFTER_HOUSEHOLD } });
+      if ((await settleNewcomer(household.id)) && !fromSetup) {
+        await navigate({ to: "/welcome", search: { step: "intro" } });
         return;
       }
       await navigate({ to: "/h/$householdId", params: { householdId: household.id } });
@@ -95,7 +101,11 @@ function Invite() {
           <span className="h-8 w-48 animate-skeleton rounded-lg bg-chip" />
         </div>
       )}
-      <Link to="/" className="min-h-11 py-2 font-extrabold text-brand-ink">
+      <Link
+        to={fromSetup ? "/welcome" : "/"}
+        search={fromSetup ? { step: "household" } : {}}
+        className="min-h-11 py-2 font-extrabold text-brand-ink"
+      >
         {t("invite.home")}
       </Link>
     </main>

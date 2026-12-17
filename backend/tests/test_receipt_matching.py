@@ -76,6 +76,29 @@ async def test_counter_suggestions_are_store_specific(db: AsyncSession) -> None:
     assert result.items[0].match == Unknown(product=None)
 
 
+@pytest.mark.parametrize(
+    ("name", "unwanted"),
+    [
+        # Every alcohol-free beer reads like an alcohol-free wine or spirit, a coconut biscuit
+        # like coconut water, and a salad like the juice made from it.
+        ("ZQX Clausthal alkoholfrei", {"alcohol_free_wine", "alcohol_free_spirit"}),
+        ("ZQX Kokosbusserl", {"coconut_water"}),
+        ("ZQX Karottensalat", {"carrot_juice"}),
+        ("ZQX Schwedenbomben", {"liqueur"}),
+        ("ZQX Beerenauslese 40 Teebeutel", {"dessert_wine"}),
+    ],
+)
+async def test_a_search_offers_no_food_only_a_titles_words_name(
+    db: AsyncSession, name: str, unwanted: set[str]
+) -> None:
+    receipt = await match_receipt(
+        db, UUID(int=0), ParsedReceipt([ReceiptLine(name, name, 1)]), "spar"
+    )
+    match = receipt.items[0].match
+    keys = {food.id: food.key for food in load_catalog().foods}
+    assert not isinstance(match, Suggested) or keys[match.food_ids[0]] not in unwanted
+
+
 async def test_first_suggestion_on_labelled_receipt_names(
     db: AsyncSession, labels: dict[str, str]
 ) -> None:
@@ -295,6 +318,19 @@ AUSTRIAN_NAMES: dict[str, str | None] = {
     "ZQX MUSKATELLER FRIZZANTE": "sparkling_wine",
     "ZQX NEUBURGER LEBERKAESE": "leberkaese",
     "ZQX LAURENT CHAMPAGNE BRUT": "sparkling_wine",
+    # Wine labels that name no grape: an appellation, a colour word, a classed growth
+    "CHATEAU ZQX PAUILLAC 0,75L": "red_wine",
+    "ZQX SAINT-EMILION GRAND CRU 0,75L": "red_wine",
+    "ZQX ROSSO TOSCANA IGT 0,75L": "red_wine",
+    "ZQX BIANCO TOSCANA IGT 0,75L": "white_wine",
+    "ZQX BORDEAUX AOC 0,75L": "red_wine",
+    "ZQX BORDEAUX BLANC 0,75L": "white_wine",
+    "ZQX CUVEE ROT DAC 0,75L": "red_wine",
+    "ZQX CUVEE WEISS DAC 0,75L": "white_wine",
+    "ZQX BLANC DE ZQX PAUILLAC 0,75L": "white_wine",
+    "ZQX TEMPRANILLO BLANCO RESERVA 0,75L": "white_wine",
+    "ZQX ROSADO RIOJA 0,75L": "rose_wine",
+    "ZQX PAPRIKA ROT": "bell_pepper",
     # Cheese, dairy and bakery
     "ZQX WEISSER WECKEN 500G": "bread",
     "ZQX KAISERSEMMEL": "rolls",
@@ -403,6 +439,13 @@ async def test_german_till_names_keep_their_food(db: AsyncSession) -> None:
     assert await first_suggestions(db, GERMAN_NAMES, "rewe") == GERMAN_NAMES
 
 
+async def test_a_saint_cheese_finds_no_bordeaux_village(db: AsyncSession) -> None:
+    # Saint-Julien and Saint-Émilion name red wines, but only beside a wine label: search on a
+    # cheese that starts with Saint must not reach them.
+    names: dict[str, str | None] = {"SAINT ZQXUR": None, "SAINT ZQXBRAY": None}
+    assert await first_suggestions(db, names, "spar") == names
+
+
 @pytest.mark.parametrize(
     ("store", "food"),
     [("billa", "bread"), ("spar", "bread"), ("hofer", "bread"), ("aldi", "rolls")],
@@ -413,6 +456,77 @@ async def test_a_wecken_is_a_loaf_in_austria_even_on_aldis_till(
     # HOFER prints Aldi's till names, but its Wecken is Austrian.
     names: dict[str, str | None] = {"ZQX WECKEN": food}
     assert await first_suggestions(db, names, store) == names
+
+
+async def test_a_curry_after_what_fills_it_is_a_ready_meal(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "ZQX MANGO CHICKEN CURRY": "ready_meal",
+        "ZQX KICHERERBSEN CURRY": "ready_meal",
+        "ZQX GRUENES CURRY MIT REIS": "ready_meal",
+        # Curry seasons rice, tuna, a soup or a spread, and alone it is the spice.
+        "ZQX EXPRESS REIS SPICY CURRY": "rice",
+        "ZQX THUNFISCH RED CURRY": "tuna_can",
+        "ZQX SUPPE YELLOW CURRY": "soup",
+        "ZQX BROTAUFSTRICH LINSEN CURRY": "veggie_spread",
+        "ZQX CURRY KETCHUP": "ketchup",
+        "ZQX CURRY": "curry_powder",
+    }
+    assert await first_suggestions(db, names, "spar") == names
+
+
+async def test_a_plant_word_makes_a_lone_sausage_its_plant_version(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "ZQX VEGANE BRATWURST": "veggie_sausage",
+        "ZQX VEGANE CURRYWURST": "veggie_sausage",
+        "ZQX BRATWURST": "bratwurst",
+        "ZQX VEGANE BUTTER": "butter",
+    }
+    assert await first_suggestions(db, names, "spar") == names
+
+
+async def test_a_meat_free_schnitzel_or_nugget_is_its_plant_food(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "ZQX VEGETARISCHES SCHNITZEL": "veggie_schnitzel",
+        "ZQX VEGANE NUGGETS": "veggie_schnitzel",
+        "ZQX VEGANE CHICKEN NUGGETS": "veggie_schnitzel",
+        "ZQX NUGGETS CHICKEN-STYLE VEGAN": "veggie_schnitzel",
+        "ZQX HÄHNCHENNUGGETS VEGAN": "veggie_schnitzel",
+        "ZQX TOFU NUGGETS": "veggie_schnitzel",
+        "ZQX VEGANES CORDON BLEU": "veggie_schnitzel",
+        "ZQX VEGANE FILET STUECKCHEN": "veggie_pieces",
+        "ZQX PLANTED KEBAB": "veggie_pieces",
+        "ZQX VEGANE FRIKADELLEN": "veggie_burger",
+        "ZQX VEGANER CHICKEN BURGER": "veggie_burger",
+        # Meat stays meat, and finds no plant food by its shape.
+        "ZQX SCHNITZEL": "pork",
+        "ZQX CHICKEN NUGGETS": "chicken_nuggets",
+        "ZQX CHICKEN-NUGGETS MIT DIP": "chicken_nuggets",
+        "ZQX CHICKEN NUGGETS PAPRIKA": "chicken_nuggets",
+        "ZQX HÄHNCHENNUGGETS": "chicken_nuggets",
+        "ZQX CHICKEN BREAST": "chicken_breast",
+        "ZQX CHICKEN WINGS": "chicken_legs",
+        "ZQX NUGGETS": None,
+        "ZQX FISCH NUGGETS": None,
+        "ZQX SCHWEINE CORDON BLEU": None,
+        "ZQX HUEHNER GESCHNETZELTES": None,
+    }
+    assert await first_suggestions(db, names, "spar") == names
+
+
+async def test_edamame_and_soybeans_are_edamame_unless_another_word_names_the_product(
+    db: AsyncSession,
+) -> None:
+    names: dict[str, str | None] = {
+        "ZQX EDAMAME": "edamame",
+        "ZQX EDAMAME SOJABOHNEN": "edamame",
+        "ZQX SOJABOHNE 1KG": "edamame",
+        "ZQX GRUENE BOHNEN": "green_beans",
+        # Tempeh made of soybeans or chickpeas is tempeh, and a seed mix with them is seeds.
+        "ZQX TEMPEH SOJABOHNE TERIYAKI": "tempeh",
+        "ZQX TEMPEH KICHERERBSEN": "tempeh",
+        "ZQX KERNEMIX MIT SOJABOHNEN": "seeds",
+    }
+    assert await first_suggestions(db, names, "spar") == names
 
 
 async def test_a_branded_flavour_finds_no_dish_named_after_it(db: AsyncSession) -> None:
@@ -501,6 +615,7 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         ("Bizzl Orange", "bizzl"),
         ("Flying Goose Sriracha", "hot_sauce"),
         ("Alpro Mandeldrink", "almond_milk"),
+        ("Pizzagewürz", "seasoning_mix"),
     ]:
         match = by_name[item_name]
         assert isinstance(match, Suggested), (item_name, match)
@@ -514,7 +629,6 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         ("Twix", "sweets", "Twix", None),
         ("Duplo", "sweets", "Duplo", None),
         ("Ostmann Sumach", "spices", "Sumach", None),
-        ("Pizzagewürz", "spices", "Pizzagewürz", None),
     ]:
         assert by_name[item_name] == Unknown(
             product=None,

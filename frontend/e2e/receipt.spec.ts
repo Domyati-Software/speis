@@ -182,6 +182,30 @@ test("a line nobody knows is named once on New product", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("clearing a new food's variety keeps the printed line out of the variety", async ({
+  page,
+}) => {
+  await openAdd(page);
+  await upload(page, "ebon.pdf", receiptPdf("XQZJ VWKY           1,00 B"));
+  const list = page.getByRole("region", { name: "Kassenbon" });
+  await list.getByRole("button", { name: /^XQZJ VWKY/ }).click();
+  const picker = page.getByRole("dialog", { name: "Welches Lebensmittel ist das?" });
+  await picker.getByRole("searchbox").fill("Bio Feldsalat");
+  await picker.getByRole("button", { name: "„Bio Feldsalat“ als neues Lebensmittel" }).click();
+  const product = page.getByRole("region", { name: "Neues Produkt" });
+  const variety = product.getByLabel("Sorte", { exact: true });
+  await variety.fill("Grün");
+  await variety.clear();
+  await product.getByLabel("Kategorie", { exact: true }).selectOption("vegetables");
+  await product.getByRole("button", { name: "Für Bon verwenden" }).click();
+  await list.getByRole("button", { name: "1 hinzufügen" }).click();
+  await expect(
+    page
+      .getByRole("region", { name: SCANNED })
+      .getByRole("button", { name: /^Bio Feldsalat ~ 4 Tage/ }),
+  ).toBeVisible();
+});
+
 test("a row's form changes that line, and an unchecked line stays out", async ({ page }) => {
   await openAdd(page);
   await upload(page, "ebon.pdf", MILK_AND_CREAM);

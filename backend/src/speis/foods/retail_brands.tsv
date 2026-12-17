@@ -229,6 +229,7 @@ Valensina	brand_as_food		drinks
 Veritas Vertriebsges.	brand_as_food		drinks
 Vielanker	brand_as_food		drinks
 Villosa	brand_as_food		sweets
+Vilsa	brand_as_food		drinks
 Vio	brand_as_food		drinks
 Vitafit	brand_as_food		drinks
 Vitamalz	brand_as_food		drinks
@@ -295,6 +296,7 @@ Albhof	multi_food
 Albona	multi_food		
 Albrecht	multi_food		
 Aldente	multi_food		
+Alesto	multi_food		
 Alete	multi_food		
 Alfredo	multi_food		
 All Seasons	multi_food		
@@ -465,7 +467,6 @@ Bell Deutschland	multi_food
 Bell's	multi_food		
 Bella Aura	multi_food		
 Bellasan	multi_food		
-Bellini	multi_food		
 Belsazar	multi_food		
 Belsun	multi_food		
 Beluga	multi_food		
@@ -540,6 +541,7 @@ BLM	multi_food
 Block House	multi_food		
 Blockhouse	multi_food		
 Blumenbrot	multi_food		
+Blumenhof Feinkost	multi_food		
 Bluna	multi_food		
 Blû Prosecco	multi_food		
 Bodeta	multi_food		
@@ -1123,7 +1125,6 @@ Garten Krone	multi_food
 Gartenfrisch Jung	multi_food		
 Gartenkrone	multi_food		
 Gauloises	multi_food		
-Gavi	multi_food		
 Gazi	multi_food		
 Geeta's	multi_food		
 GEFRO	multi_food		
@@ -1862,6 +1863,7 @@ Mogli	multi_food
 Molinari	multi_food		
 Molkerei Gropper	multi_food		
 Moloko	multi_food		
+Mona Naturprodukte	multi_food		
 Monarc	multi_food		
 Mondamin	multi_food		
 Mondarella	multi_food		
@@ -1891,6 +1893,8 @@ Mulino Bianco	multi_food
 Muller	multi_food		
 Multinorm	multi_food		
 Multipower	multi_food		
+Mumm	multi_food		
+Mumm & Co.	multi_food		
 Murnauer Kaffeerösterei	multi_food		
 mutters Beste	multi_food		
 MUTTI	multi_food		
@@ -1899,7 +1903,6 @@ my smile	multi_food
 Mylos	multi_food		
 Mählmann Gemüsebau	multi_food		
 Männl Urbackstube	multi_food		
-Märsch	multi_food		
 Mövenpick	multi_food		
 Mühlen	multi_food		
 Mühlengold	multi_food		
@@ -1941,7 +1944,6 @@ Nawarra	multi_food
 Nawarra Süßwaren	multi_food		
 Nederburg	multi_food		
 Negro	multi_food		
-Negroni	multi_food		
 neo	multi_food		
 Nero	multi_food		
 Nero D'Avola	multi_food		
@@ -2276,12 +2278,10 @@ Saltletts	multi_food
 Salzbrenner	multi_food		
 SalzburgMilch	multi_food		
 Samlip	multi_food		
-San Marzano	multi_food		
 San Michele a Torri	multi_food		
 Sanchon	multi_food		
 Sandokan	multi_food		
 Sanella	multi_food		
-Sangria	multi_food		
 Sangrita	multi_food		
 SanoRice Belgium	multi_food		
 Sans marque	multi_food		
@@ -2353,7 +2353,6 @@ Siegfried	multi_food
 Sierra Tequila	multi_food		
 Signature Foods	multi_food		
 SilberQuelle	multi_food		
-Silvaner	multi_food		
 Simon	multi_food		
 Simply Sunny	multi_food		
 Simply V	multi_food		
@@ -2373,6 +2372,7 @@ Snack It	multi_food
 Snack Time	multi_food		
 Snackline	multi_food		
 Snatt's	multi_food		
+Snaxters	multi_food		
 Snickers	multi_food		
 Snowdonia Cheese Company	multi_food		
 Snäcky Knabbergebäck	multi_food		
@@ -2603,7 +2603,6 @@ Vantastic	multi_food
 Vantastic Foods	multi_food		
 Vecchio Amaro del Capo	multi_food		
 Vefo	multi_food		
-Vegafit	multi_food		
 vegan leben	multi_food		
 Veganz	multi_food		
 Vegetarisch lecker	multi_food		
@@ -3122,7 +3121,6 @@ Zirkulin	non_food
 ZooRoyal	non_food		
 Adler Schwarzwald	single_category		cold_cuts
 Alberts	single_category		plant_protein
-Alesto	single_category		nuts_dried_fruit
 Aoste	single_category		cold_cuts
 Ardilla	single_category		nuts_dried_fruit
 ATCO	single_category		nuts_dried_fruit
@@ -3221,7 +3219,7 @@ Max Kiene	single_category		nuts_dried_fruit
 Meatless Farm	single_category		plant_protein
 Meienburg	single_category		nuts_dried_fruit
 Mouton Cadet	single_category		alcohol
-Mumm & Co.	single_category		alcohol
+Märsch	single_category		nuts_dried_fruit
 Naughty Nuts	single_category		spreads
 NOA	single_category		spreads
 nulacta	single_category		spreads
@@ -3233,10 +3231,10 @@ OVO	single_category		cold_cuts
 P&W	single_category		sauces
 Pabst & Richarz	single_category		alcohol
 Papa Joe‘s	single_category		sauces
-peaceful delicious	single_category		plant_protein
 Pick	single_category		cold_cuts
 Plant Republic	single_category		plant_protein
 Ponnath Die Meistermetzger	single_category		cold_cuts
+Pure One	single_category		nuts_dried_fruit
 Querbeet	single_category		plant_protein
 Quorn	single_category		plant_protein
 Raimund Hofmann	single_category		spices
@@ -3262,7 +3260,6 @@ Taifun	single_category		plant_protein
 Tails	single_category		alcohol
 Tarczynski	single_category		cold_cuts
 Teekanne Organics	single_category		coffee_tea
-tempehmanufaktur	single_category		plant_protein
 Tenuta Frescobaldi	single_category		alcohol
 Terrasana	single_category		spreads
 The family butchers	single_category		cold_cuts
@@ -3272,6 +3269,7 @@ Tropica	single_category		alcohol
 Truffle Chef	single_category		sauces
 Tukan	single_category		plant_protein
 Unser Frischepack	single_category		cold_cuts
+Vegafit	single_category		plant_protein
 Veggyness	single_category		plant_protein
 Villa am Weinberg	single_category		alcohol
 Villani	single_category		cold_cuts
@@ -3636,7 +3634,6 @@ Mr. Brownie	single_food	cake
 Mr. Wang	single_food	instant_noodles	
 Mrs Muffin	single_food	cake	
 Mucci	single_food	ice_cream	
-Mumm	single_food	sparkling_wine	
 My Coffee Cup	single_food	coffee	
 Mymüsli	single_food	muesli	
 MÄLZER&FU	single_food	ice_cream	
@@ -3676,6 +3673,7 @@ Palatina	single_food	lentils
 Panificio Italiano Veritas	single_food	bread	
 Papa Toni's	single_food	frozen_pizza	
 Pasta Rey	single_food	pasta	
+peaceful delicious	single_food	tempeh	
 Perlenbacher	single_food	beer	
 Peroni	single_food	beer	
 Pfeifer & Langen	single_food	sugar	
@@ -3694,7 +3692,6 @@ primadonna	single_food	olive_oil
 Pringles	single_food	crisps	
 Pro Delight	single_food	ice_cream	
 PROfutura	single_food	infant_formula	
-Pure One	single_food	dried_fruit	
 Quellbrunn	single_food	water	
 Rachelli	single_food	ice_cream	
 Ragusa	single_food	chocolate	
@@ -3743,7 +3740,6 @@ Seitz	single_food	pasta
 Senseo	single_food	coffee	
 Silverstone	single_food	rum	
 Snack Day	single_food	crisps	
-Snaxters	single_food	crisps	
 Soignon	single_food	goat_cheese	
 Sonnendorfer	single_food	eggs	
 Spaten	single_food	beer	
@@ -3769,6 +3765,7 @@ TanteLy	single_food	honey
 Tassimo	single_food	coffee	
 Taste of	single_food	rice	
 Tchibo	single_food	coffee	
+tempehmanufaktur	single_food	tempeh	
 Thai Chef	single_food	instant_noodles	
 THE HOUSE OF RICE	single_food	rice	
 Thurländer	single_food	mixed_salad	
@@ -3791,7 +3788,6 @@ Valdo	single_food	sparkling_wine
 Velike!	single_food	oat_milk	
 Veuve Clicquot	single_food	sparkling_wine	
 Vifon	single_food	instant_noodles	
-Vilsa	single_food	water	
 Vilsa Brunnen	single_food	water	
 VITA COLA	single_food	cola	
 Vitakrone	single_food	mixed_salad	

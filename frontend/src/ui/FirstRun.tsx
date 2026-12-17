@@ -39,17 +39,34 @@ function StarterBar({ count, onExpand }: { count: number; onExpand: () => void }
   );
 }
 
+function ReceiptDemoLink({ householdId }: { householdId: string }) {
+  const { t } = useTranslation();
+  return (
+    <Link
+      to="/h/$householdId/guide"
+      params={{ householdId }}
+      search={{ topic: "receipt" }}
+      className="pressable inline-flex min-h-8 w-fit items-center gap-1.5 self-center text-xs font-bold text-brand-ink hover:underline"
+    >
+      <Icon name="play" size={13} />
+      {t("home.replayReceipt")}
+    </Link>
+  );
+}
+
 /** What a household sees while logging its first 10 items: same calm layout as progress fills. */
 export function FirstRun({
   householdId,
   title,
   count = 0,
   as = "h1",
+  showDemo,
 }: {
   householdId: string;
   title: string;
   count?: number;
   as?: "h1" | "h2";
+  showDemo: boolean;
 }) {
   const { t } = useTranslation();
   const Heading = as;
@@ -130,27 +147,33 @@ export function FirstRun({
         </h2>
         <div className="grid gap-2 md:grid-cols-3 md:gap-4">
           {ways.map((way) => (
-            <Link
-              key={way.mode}
-              to="/h/$householdId/add"
-              params={{ householdId }}
-              state={{ addMode: way.mode }}
-              className="pressable food-row grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-3 p-3 text-ink md:grid-cols-[1fr_auto] md:p-5 lg:p-6"
-            >
-              <span
-                data-tile={way.tile}
-                className="flex size-11 items-center justify-center rounded-xl bg-[var(--tb)] text-[var(--tf)] md:size-12"
+            <div key={way.mode} className="food-row flex flex-col overflow-hidden">
+              <Link
+                to="/h/$householdId/add"
+                params={{ householdId }}
+                state={{ addMode: way.mode }}
+                className={`pressable grid flex-1 grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-3 p-3 text-ink md:grid-cols-[1fr_auto] md:p-5 lg:p-6 ${way.mode === "photo" && showDemo ? "pb-0 md:pb-0 lg:pb-0" : ""}`}
               >
-                <Icon name={way.icon} size={24} />
-              </span>
-              <span className="md:col-span-2 md:row-start-2">
-                <span className="block font-extrabold md:text-lg">{way.title}</span>
-                <span className="mt-0.5 block text-sm font-semibold text-ink-2 md:text-[15px]">
-                  {way.body}
+                <span
+                  data-tile={way.tile}
+                  className="flex size-11 items-center justify-center rounded-xl bg-[var(--tb)] text-[var(--tf)] md:size-12"
+                >
+                  <Icon name={way.icon} size={24} />
                 </span>
-              </span>
-              <Icon name="chevronRight" className="text-ink-2 md:col-start-2 md:row-start-1" />
-            </Link>
+                <span className="md:col-span-2 md:row-start-2">
+                  <span className="block font-extrabold md:text-lg">{way.title}</span>
+                  <span className="mt-0.5 block text-sm font-semibold text-ink-2 md:text-[15px]">
+                    {way.body}
+                  </span>
+                </span>
+                <Icon name="chevronRight" className="text-ink-2 md:col-start-2 md:row-start-1" />
+              </Link>
+              {way.mode === "photo" && showDemo && (
+                <div className="flex pl-17 pb-1 md:pl-5 md:pb-2 lg:pl-6">
+                  <ReceiptDemoLink householdId={householdId} />
+                </div>
+              )}
+            </div>
           ))}
         </div>
       </section>
@@ -222,6 +245,7 @@ export function StarterGoal({ householdId, count }: { householdId: string; count
         <Icon name="plus" size={18} />
         {t("firstRun.goal.cta")}
       </Link>
+      <ReceiptDemoLink householdId={householdId} />
     </section>
   );
 }

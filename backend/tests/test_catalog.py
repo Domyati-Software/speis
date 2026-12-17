@@ -1,10 +1,13 @@
+from pathlib import Path
 from uuid import uuid4
 
 import msgspec
 import pytest
 
+from scripts.food_icons import icon_examples
 from speis.db.models import Food, FoodHabit, Location
 from speis.foods.catalog import (
+    CATALOG_PATH,
     Catalog,
     CatalogCategory,
     Names,
@@ -49,6 +52,21 @@ def test_only_a_built_in_food_has_an_icon() -> None:
     assert food_icon("cream") == "jug"
     assert food_icon(None) is None
     assert food_icon("dropped_from_the_catalog") is None
+
+
+def test_packaging_and_varieties_have_food_specific_artwork() -> None:
+    icons = {food.key: food.icon for food in load_catalog().foods}
+    assert {"can", "cylinder", "jar"}.isdisjoint(icons.values())
+    assert icons["tuna_can"] == "tuna-can"
+    assert icons["cream_cheese"] == "cream-cheese"
+    assert icons["pudding"] == icons["protein_pudding"] == "pudding"
+    assert icons["yogurt"] == icons["protein_yogurt"] == "yogurt"
+    assert icons["milk"] == icons["uht_milk"] != icons["oat_milk"]
+    assert icons["onions"] != icons["spring_onions"]
+    assert icons["chocolate"] != icons["protein_bar"]
+    assert icons["grapes"] != icons["raisins"]
+    assert icons["flour"] != icons["muesli"]
+    assert len({icons[key] for key in ("gouda", "cheese_sliced", "feta")}) == 3
 
 
 def test_a_catalog_with_duplicate_keys_is_rejected() -> None:
@@ -185,3 +203,16 @@ def test_split_catalog_foods_and_category_fallback_tags() -> None:
     assert match_category_tags(["en:alcoholic-beverages", "en:spirits"]) == "alcohol"
     assert "en:sodas" in categories["drinks"].off_categories
     assert "en:spices" in categories["spices"].off_categories
+
+
+def test_icon_manifest_uses_decoded_catalog_keys(tmp_path: Path) -> None:
+    path = tmp_path / "foods.yaml"
+    source = CATALOG_PATH.read_text()
+    path.write_text(source.replace("icon: tuna-can", 'icon: "tuna-can"') + "\n# icon: ghost\n")
+    catalog = load_catalog()
+    expected = {entry.icon for entry in [*catalog.categories, *catalog.foods]}
+    assert set(icon_examples(path)) == expected
+    assert icon_examples(path)["flour"] == ["405", "550", "630", "1050", "Tipo 00"]
+    path = tmp_path / "unknown.yaml"
+    path.write_text(source.replace("icon: tuna-can", 'icon: "unassigned-artwork"'))
+    assert "unassigned-artwork" in icon_examples(path)

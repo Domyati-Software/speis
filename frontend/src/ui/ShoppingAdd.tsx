@@ -1,6 +1,6 @@
 import { type FormEvent, type KeyboardEvent, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { variantChips } from "../add/variants";
+import { type VariantChip, variantChips } from "../add/variants";
 import { normalizeVariant, variantFrom } from "../data/apply";
 import { type ShoppingTarget, shoppingAddCommand, shoppingTarget } from "../data/commands";
 import { shoppingId } from "../data/map";
@@ -35,7 +35,7 @@ function variantOptions(
   food: FoodChoice,
   query: string,
   shownName: string,
-  chips: readonly string[],
+  chips: readonly VariantChip[],
 ): Option[] {
   const trimmed = query.trim();
   const names = [shownName, ...Object.values(food.names)];
@@ -55,14 +55,12 @@ function variantOptions(
   if (!extra) return [];
   const results: Option[] = [];
   const seen = new Set<string>();
-  for (const v of chips) {
-    if (matchesQuery(v, extra)) {
-      const normalized = normalizeVariant(v);
-      if (normalized && !seen.has(normalized.toLocaleLowerCase())) {
-        seen.add(normalized.toLocaleLowerCase());
-        results.push({ kind: "food", food, variant: normalized });
-      }
-    }
+  for (const { value, label } of chips) {
+    if (!matchesQuery(label, extra) && !matchesQuery(value, extra)) continue;
+    if (seen.has(value.toLocaleLowerCase())) continue;
+    seen.add(value.toLocaleLowerCase());
+    seen.add(label.toLocaleLowerCase());
+    results.push({ kind: "food", food, variant: value });
   }
   if (!seen.has(extra.toLocaleLowerCase())) {
     results.unshift({ kind: "food", food, variant: extra });
@@ -104,7 +102,7 @@ export function ShoppingAdd({
     return map;
   }, [stock, links]);
   const chipsFor = (food: FoodChoice) =>
-    variantChips(usedVariants.get(food.id) ?? [], food.variants);
+    variantChips(usedVariants.get(food.id) ?? [], food.variants, language);
   const [check, setCheck] = useState<ShoppingStockCheck | null>(null);
   const [text, setText] = useState("");
   // The highlighted option by its key, so a list that reorders under it never moves the choice.
@@ -289,12 +287,13 @@ export function ShoppingAdd({
                       <Tile
                         short={option.food.short}
                         icon={option.food.icon}
+                        variant={option.variant}
                         tile={option.food.tile}
                         size="sm"
                         homemade={option.food.homemade}
                       />
                       <span className="min-w-0 flex-1 break-words">
-                        {lotName(name(option.food.names), option.food, option.variant)}
+                        {lotName(name(option.food.names), option.food, option.variant, language)}
                         {quantity > 1 && (
                           <span className="ml-1 text-xs font-semibold text-ink-2">×{quantity}</span>
                         )}
@@ -330,7 +329,7 @@ export function ShoppingAdd({
                 </div>
                 {option.kind === "food" && chips.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 px-3.5 pb-2 pl-[60px]">
-                    {chips.map((variant) => (
+                    {chips.map(({ value: variant, label }) => (
                       <button
                         key={variant}
                         type="button"
@@ -339,7 +338,7 @@ export function ShoppingAdd({
                         onClick={() => pick({ kind: "food", food: option.food, variant })}
                         className="pressable inline-flex min-h-7 items-center rounded-full border border-line bg-canvas px-2.5 text-xs font-bold text-ink-2 hover:border-brand hover:text-brand-ink"
                       >
-                        {variant}
+                        {label}
                       </button>
                     ))}
                   </div>

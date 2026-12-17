@@ -417,6 +417,7 @@ async def test_linking_needs_a_food_of_this_household(anna: Home) -> None:
         ("Zwiebel Granuliert", [], "onion_powder"),
         ("Safran gemahlen", [], "saffron"),
         ("Garam Masala Gewürzmischung", [], "garam_masala"),
+        ("Pizzagewürz", ["en:gewürze"], "seasoning_mix"),
         ("Frischer Flammkuchenteig", ["de:Flammkuchenteig"], "flammkuchen_dough"),
         ("Kräuter Butter Salz", [], None),
         ("Cinnamon cereal", [], "muesli"),
@@ -450,7 +451,6 @@ async def test_barcode_product_name_fallback(
     ("name", "tags"),
     [
         ("Minze gerebelt", []),
-        ("Pizzagewürz", ["en:gewürze"]),
     ],
 )
 async def test_barcode_spice_hint_without_specific_food(
@@ -617,8 +617,6 @@ async def test_indexed_barcode_suggests_food_until_household_overrides_it(
         ("4003246075265", "baby_food", "Fleischzubereitung Rind"),
         # A HiPP product without a known product word stays baby food.
         ("4062300255326", "baby_food", "Bio Sternchennudeln mit italenischem Gemüse"),
-        # The brand is pinned to drinks, so the carrot juice is not carrots.
-        ("4015533053849", "drinks", "Bio Demeter Feldfrische Möhre"),
         # "Gläschen" alone does not make a dessert a baby jar.
         ("4061458142762", "desserts", "Dessert im Gläschen - Praliné"),
     ],
@@ -640,6 +638,16 @@ async def test_indexed_category_brand_barcode_suggests_category_until_household_
 
     await anna.send(command("link_barcode", barcode=code, food_id=MILK))
     assert (await resolve(anna, code)).json() == {"type": "known", "food_id": MILK, "variant": None}
+    assert not upstream.called
+
+
+async def test_a_juice_makers_carrot_is_a_carrot_juice(
+    anna: Home, respx_mock: respx.Router
+) -> None:
+    upstream = open_food_facts(respx_mock, "4015533053849")
+    result = (await resolve(anna, "4015533053849")).json()
+    assert result["type"] == "suggested"
+    assert result["food_ids"][0] == str(built_in_food_id("carrot_juice"))
     assert not upstream.called
 
 

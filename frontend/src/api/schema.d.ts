@@ -996,6 +996,7 @@ export interface components {
             locations: components["schemas"]["LocationOut"][];
             members: components["schemas"]["Member"][];
             receipt_mail_at: string | null;
+            needs_invite: boolean;
         };
         /** HouseholdSummary */
         HouseholdSummary: {

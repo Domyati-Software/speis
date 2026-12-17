@@ -633,7 +633,16 @@ export function useReceiptMailboxes(householdId: string) {
 
 export function useCreateInvite(householdId: string) {
   const data = useData();
-  return useMutation({ mutationFn: () => data.createInvite(householdId) });
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => data.createInvite(householdId),
+    onSuccess: () => {
+      queryClient.setQueryData<Household>(
+        keys.household(householdId),
+        (old) => old && { ...old, needsInvite: false },
+      );
+    },
+  });
 }
 
 /**

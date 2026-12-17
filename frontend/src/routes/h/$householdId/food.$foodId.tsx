@@ -124,6 +124,7 @@ function FoodDetail() {
             names={names}
             short={food?.short ?? first?.short ?? shortNames(names.de)}
             icon={food?.icon ?? first?.icon ?? null}
+            variant={lots.every((lot) => lot.variant === first?.variant) ? first?.variant : null}
             tile={food?.tile ?? first?.tile ?? "grey"}
             homemade={food?.homemade ?? first?.homemade ?? false}
             subtitle={`${categoryName(food?.category ?? first?.category ?? "pantry")} · ${
@@ -288,6 +289,7 @@ function FoodHeader({
   names,
   short,
   icon,
+  variant,
   tile,
   homemade,
   subtitle,
@@ -297,6 +299,7 @@ function FoodHeader({
   names: Names;
   short: Names;
   icon: FoodIconName | null;
+  variant?: string | null;
   tile: TileHue;
   homemade: boolean;
   subtitle: string;
@@ -322,7 +325,14 @@ function FoodHeader({
   }
   return (
     <header className="flex items-center gap-3.5">
-      <Tile short={short} icon={icon} tile={tile} size="hero" homemade={homemade} />
+      <Tile
+        short={short}
+        icon={icon}
+        variant={variant}
+        tile={tile}
+        size="hero"
+        homemade={homemade}
+      />
       <div className="min-w-0 flex-1">
         <h1 className="app-display hyphens-auto text-[26px] text-brand-ink sm:text-[32px]">
           {name(names)}

@@ -266,14 +266,14 @@ The split between `Food` and `FoodHabit` matters for households. What milk is st
 
 ### The built-in food catalog
 
-The repo ships a file `backend/speis/foods.yaml` with about 250 common foods. Each entry has a German name, an English name, aliases, a category, an icon, a default location, and default shelf lives. Each category has an icon too. A migration loads the file, and a later migration updates it. The catalog gives a new household useful predictions from the first add.
+The [built-in catalog](../backend/src/speis/foods/foods.yaml) lists common foods. Each entry has a German name, an English name, aliases, a category, an icon, a default location, and default shelf lives. Each category has an icon too. A migration loads the file, and a later migration updates it. The catalog gives a new household useful predictions from the first add.
 
 ```yaml
 - key: milk
   name: {de: Milch, en: Milk}
   aliases: [Frischmilch, H-Milch, Vollmilch]
   category: dairy
-  icon: milk                   # a Lucide icon name, or one Speis draws
+  icon: milk                   # a Speis illustration name
   location: fridge
   shelf_life_days: {fridge: 7, freezer: 90}
   off_categories: [en:milks]   # Open Food Facts categories that map to this food
@@ -281,7 +281,7 @@ The repo ships a file `backend/speis/foods.yaml` with about 250 common foods. Ea
 
 A household that wants a finer split adds custom foods, for example "Hafermilch" next to "Milch". The app never splits foods on its own.
 
-Every tile shows its food's icon, drawn as a line in the category's colour, so a long list scans by picture: Eat soon, Inventory, Do I have…?, the add grid, search, the receipt list and the food page. Every built-in food has an icon of its own. Several may share one where they look the same, such as the kinds of milk, but no built-in food borrows its category's icon. A custom food, a cooked dish and a recipe have no icon and show their two letters, so a tile with letters always means something the household named. The cards of Do I have…? stand for a whole category and show the category's icon. The icons come from Lucide and Lucide Lab, and Speis draws the ones those sets lack, such as potato, leek and kohlrabi, in the same style.
+The same food illustration appears on its category-coloured tile in Eat soon, Inventory, Do I have…?, the add grid, search, the receipt list and the food page. Several built-in foods can share an illustration, such as the kinds of milk. Each names its icon explicitly. Category cards in Do I have…? use the category icon. Custom foods, cooked dishes and recipes show their two letters. The [food icon design system](food-icons.md) covers drawing, sizing, colour and variety modifiers.
 
 ## Authorization
 
