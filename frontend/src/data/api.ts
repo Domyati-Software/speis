@@ -156,11 +156,11 @@ export function createApiData(baseUrl = ""): SpeisData {
     endTrip: async (id) => {
       await ok(api.DELETE("/api/households/{household_id}/shopping/trip", household(id)));
     },
-    setNotifyTrips: (id, on) =>
+    updateMembership: (id, changes) =>
       ok(
         api.PATCH("/api/households/{household_id}/membership", {
           ...household(id),
-          body: { notify_trips: on },
+          body: changes,
         }),
       ),
     createInvite: (id) => ok(api.POST("/api/households/{household_id}/invites", household(id))),

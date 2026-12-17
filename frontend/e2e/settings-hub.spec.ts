@@ -40,7 +40,7 @@ const PAGES = [
   { row: "Mitglieder", path: "members", shows: "Jemanden einladen" },
   { row: "Orte", path: "locations", shows: "Ort hinzufügen" },
   { row: "Kassenbons per E-Mail", path: "receipt-mail", shows: "Neue Adresse" },
-  { row: "Tägliche Erinnerung", path: "reminder", shows: "Kommt um" },
+  { row: "Mitteilungen", path: "reminder", shows: "Ablauferinnerungen" },
   { row: "Deine Haushalte", path: "households", shows: "Mit Einladungscode beitreten" },
 ] as const;
 
@@ -62,9 +62,7 @@ test("the household screen sums up each section and opens it on its own page", a
   await expect(row("Orte")).toContainText("Keller");
   await expect(row("Kassenbons per E-Mail")).toContainText("Noch nicht eingerichtet");
   await expect(row("Was Speis sich merkt")).toBeVisible();
-  await expect(row("Tägliche Erinnerung")).toContainText(
-    /^Tägliche ErinnerungTäglich um \d\d:\d\d/,
-  );
+  await expect(row("Mitteilungen")).toContainText("Täglich um 08:00");
   const householdName = (await title.textContent()) ?? "";
   await expect(row("Deine Haushalte")).toContainText(householdName);
   // Language switches in place, and there is nothing to install in this browser.

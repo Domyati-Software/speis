@@ -67,10 +67,11 @@ export function toMe(me: ApiMe): Me {
       name: h.name,
       isMain: h.id === me.main_household_id,
       members: h.member_count,
+      notifyExpiry: h.notify_expiry,
       notifyTrips: h.notify_trips,
     })),
     onboarded: me.onboarded,
-    digestTime: me.digest_time,
+    digestTimes: me.digest_times,
   };
 }
 

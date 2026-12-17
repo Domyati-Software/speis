@@ -210,10 +210,11 @@ function RemembersRow({ household }: Props) {
   );
 }
 
-/** The daily time, and whether this device gets it. Reads the push state without asking. */
+/** The household's schedule, and whether this device gets it. Reads the push state without asking. */
 function ReminderRow({ household }: Props) {
   const { t } = useTranslation();
-  const time = useMe().data?.digestTime;
+  const me = useMe().data;
+  const member = me?.households.find((h) => h.id === household.id);
   const { state } = usePush(useData());
   const key =
     state === undefined
@@ -226,7 +227,13 @@ function ReminderRow({ household }: Props) {
       section="reminder"
       householdId={household.id}
       icon="bell"
-      summary={time && t(key, { time })}
+      summary={
+        me &&
+        member &&
+        (member.notifyExpiry
+          ? t(key, { time: me.digestTimes.join(", ") })
+          : t("household.hub.expiryOff"))
+      }
     />
   );
 }

@@ -31,7 +31,7 @@ export type HouseholdRef = {
   name: string;
   isMain: boolean;
   members: number;
-  /** Whether you hear about this household's shopping trips. */
+  notifyExpiry: boolean;
   notifyTrips: boolean;
 };
 
@@ -44,8 +44,8 @@ export type Me = {
   mainHouseholdId: string;
   households: HouseholdRef[];
   onboarded: boolean;
-  /** "08:00": when the daily reminder arrives. */
-  digestTime: string;
+  /** Sorted HH:MM times in each household’s timezone. */
+  digestTimes: string[];
 };
 
 export type MonthStats = { eaten: number; frozen: number; discarded: number };

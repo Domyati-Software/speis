@@ -1234,16 +1234,28 @@ export interface components {
             main_household_id: string;
             households: components["schemas"]["HouseholdSummary"][];
             onboarded: boolean;
-            /** @example 08:00 */
-            digest_time: string;
+            /**
+             * @description Daily reminder times in local household time (HH:MM).
+             * @example [
+             *       "08:00",
+             *       "17:00"
+             *     ]
+             */
+            digest_times: string[];
         };
         /** MeUpdate */
         MeUpdate: {
             /** @enum {null|string} */
             locale?: "de" | "en" | null;
             main_household_id?: string | null;
-            /** @example 08:00 */
-            digest_time?: string | null;
+            /**
+             * @description Daily reminder times in local household time (HH:MM).
+             * @example [
+             *       "08:00",
+             *       "17:00"
+             *     ]
+             */
+            digest_times?: string[] | null;
             onboarded?: boolean | null;
         };
         /** Member */
@@ -1264,7 +1276,8 @@ export interface components {
         };
         /** MembershipUpdate */
         MembershipUpdate: {
-            notify_trips: boolean;
+            notify_trips?: boolean;
+            notify_expiry?: boolean;
         };
         /** MinimumChange */
         MinimumChange: {

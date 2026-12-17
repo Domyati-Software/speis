@@ -61,8 +61,7 @@ export interface SpeisData {
   /** Starts the caller's shopping trip, or extends it. Needs the network. */
   startTrip(householdId: string): Promise<void>;
   endTrip(householdId: string): Promise<void>;
-  /** Whether the caller hears about the household's shopping trips. */
-  setNotifyTrips(householdId: string, on: boolean): Promise<ApiMe>;
+  updateMembership(householdId: string, changes: Schemas["MembershipUpdate"]): Promise<ApiMe>;
   createInvite(householdId: string): Promise<Schemas["InviteOut"]>;
   previewInvite(code: string): Promise<Schemas["InvitePreview"]>;
   acceptInvite(code: string): Promise<Schemas["HouseholdSummary"]>;
