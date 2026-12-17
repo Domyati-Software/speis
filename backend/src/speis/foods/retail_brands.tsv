@@ -2675,6 +2675,7 @@ Wechsler's	multi_food
 Wedel	multi_food		
 Weideglück	multi_food		
 Weight Watchers	multi_food		
+Wein	multi_food		
 Weinfreunde	multi_food		
 Weingut Diehl	multi_food		
 Weingut Dr. Bürklin-Wolf	multi_food		
@@ -3153,6 +3154,7 @@ curtice brothers	single_category		sauces
 Damiano	single_category		spreads
 Delikato	single_category		sauces
 Develey	single_category		sauces
+Die Sonnenwinzer	single_category		alcohol
 Die Thüringer	single_category		cold_cuts
 DöllingHareico	single_category		cold_cuts
 Eggelbusch	single_category		cold_cuts
@@ -3258,6 +3260,7 @@ Taifun	single_category		plant_protein
 Tails	single_category		alcohol
 Tarczynski	single_category		cold_cuts
 Teekanne Organics	single_category		coffee_tea
+Tenuta Frescobaldi	single_category		alcohol
 Terrasana	single_category		spreads
 The family butchers	single_category		cold_cuts
 The Vegetarian Butcher	single_category		plant_protein
@@ -3409,7 +3412,6 @@ Desperados	single_food	beer
 Diadem	single_food	sugar	
 die Beerenbauern	single_food	jam	
 Die Biohennen	single_food	eggs	
-Die Sonnenwinzer	single_food	other_wine	
 Dione	single_food	ice_cream	
 DirTea	single_food	iced_tea	
 DMK Eis	single_food	ice_cream	
@@ -3764,7 +3766,6 @@ Tassimo	single_food	coffee
 Taste of	single_food	rice	
 Tchibo	single_food	coffee	
 tempehmanufaktur	single_food	tempeh	
-Tenuta Frescobaldi	single_food	other_wine	
 Thai Chef	single_food	instant_noodles	
 THE HOUSE OF RICE	single_food	rice	
 Thurländer	single_food	mixed_salad	

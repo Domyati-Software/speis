@@ -18,6 +18,18 @@ from speis.foods.product_names import (
 from speis.foods.product_text import clean_name
 from tests.conftest import MakeUser, main_household
 
+# A wine of no one colour or a juice of no one fruit has no food: it suggests its shelf.
+_SHELVES = {"alcohol shelf": "alcohol", "drinks shelf": "drinks"}
+
+
+def _assert_suggests(name: str, store: str, expected: str | None) -> None:
+    match = receipt_match(name, store)
+    assert match is not None
+    if expected in _SHELVES:
+        assert (match.preferred, match.suggested_category) == (None, _SHELVES[expected])
+    else:
+        assert match.preferred == (built_in_food_id(expected) if expected else None)
+
 
 def test_default_brand_rebuild_matches_the_shipped_table(tmp_path: Path) -> None:
     script = Path(__file__).parents[1] / "scripts/build_retail_brands.py"
@@ -789,16 +801,23 @@ def test_dm_titles_without_their_food_suggest_none(name: str) -> None:
     assert match is not None and match.preferred is None
 
 
+def test_a_shelf_suggestion_keeps_the_whole_title() -> None:
+    match = receipt_match("Weingut ZQX Cuvée DAC 0,75l", "spar")
+    assert match == ProductMatch(
+        None, match.excluded if match else frozenset(), "alcohol", "Weingut ZQX Cuvée DAC"
+    )
+
+
 @pytest.mark.parametrize(
     ("name", "expected"),
     [
-        # A juice whose fruit or vegetable has no juice of its own is a fruit or vegetable juice.
-        ("dmBio Direktsaft, Karotte", "vegetable_juice"),
-        ("dmBio Muttersaft, Granatapfel naturtrüb", "fruit_juice"),
+        # A juice is its fruit's or vegetable's juice; a fruit without one leaves the shelf.
+        ("dmBio Direktsaft, Karotte", "carrot_juice"),
+        ("dmBio Muttersaft, Granatapfel naturtrüb", "drinks shelf"),
     ],
 )
-def test_dm_juices_are_fruit_or_vegetable_juices(name: str, expected: str) -> None:
-    assert receipt_match(name, "dm") == ProductMatch(built_in_food_id(expected))
+def test_dm_juices_name_their_fruits_juice(name: str, expected: str) -> None:
+    _assert_suggests(name, "dm", expected)
 
 
 @pytest.mark.parametrize(
@@ -1008,20 +1027,27 @@ def test_austrian_drink_words(name: str, expected: str) -> None:
         ("ZQX Apfel-Holundersaft", "apple_juice"),
         # A juice word beside the produce it is pressed from: the one juice it has, else a fruit
         # juice. A juice beside the word for any juice is that juice.
-        ("ZQX Rote Rüben Saft", "vegetable_juice"),
-        ("ZQX Rote Rübe direkt gepresst", "vegetable_juice"),
-        ("ZQX Saft Tomate", "vegetable_juice"),
-        ("ZQX Apfel-Rote Rüben Saft", "fruit_juice"),
-        ("ZQX Holundersaft", "fruit_juice"),
-        ("ZQX Nektar Marille", "fruit_juice"),
-        ("ZQX Shot Ananas & Kurkuma", "fruit_juice"),
+        ("ZQX Rote Rüben Saft", "beetroot_juice"),
+        ("ZQX Rote Rübe direkt gepresst", "beetroot_juice"),
+        ("ZQX Saft Tomate", "tomato_juice"),
+        ("ZQX Apfel-Rote Rüben Saft", "drinks shelf"),
+        ("ZQX Holundersaft", "drinks shelf"),
+        ("ZQX Nektar Marille", "apricot_juice"),
+        ("ZQX Shot Ananas & Kurkuma", "drinks shelf"),
         ("ZQX Nektar Apfelsaft", "apple_juice"),
-        ("ZQX Karotten-Apfelsaft", "fruit_juice"),
+        ("ZQX Karotten-Apfelsaft", "drinks shelf"),
+        ("ZQX Apfel-Karottensaft", "drinks shelf"),
+        ("ZQX Nektar Mango-Maracuja", "drinks shelf"),
+        ("ZQX Mangonektar", "mango_juice"),
+        ("ZQX Maracuja", "passion_fruit"),
+        ("ZQX Joghurt Maracuja", "yogurt"),
+        # Spirituose names any spirit, so no one food.
+        ("ZQX Spirituose", None),
         ("ZQX Orangennektar", "orange_juice"),
         ("ZQX Blutorangensaft Direkt Gepresst", "orange_juice"),
         ("ZQX Traubensaft Zweigelt direkt gepresst", "grape_juice"),
-        ("ZQX Sauerkrautsaft", "vegetable_juice"),
-        ("ZQX Brombeerwein", "other_wine"),
+        ("ZQX Sauerkrautsaft", "drinks shelf"),
+        ("ZQX Brombeerwein", "alcohol shelf"),
         ("ZQX Schwedenbitter", "liqueur"),
         ("ZQX Margarita", "mixed_drink"),
         ("ZQX Kokoswasser", "coconut_water"),
@@ -1029,7 +1055,7 @@ def test_austrian_drink_words(name: str, expected: str) -> None:
         ("ZQX Smoothie & Water", "smoothie"),
         # A fruit's spritzer is a fruit spritzer, a bare one a wine spritzer.
         ("ZQX Marillenspritzer", "apple_spritzer"),
-        ("ZQX Spritzer", "other_wine"),
+        ("ZQX Spritzer", "alcohol shelf"),
         # Fruit with still water and a still apple are spritzers, another still fruit is not.
         ("ZQX Orange mit stillem Wasser", "apple_spritzer"),
         ("ZQX Apfel still", "apple_spritzer"),
@@ -1069,7 +1095,7 @@ def test_austrian_drink_words(name: str, expected: str) -> None:
         ("ZQX Thunfisch im eigenen Saft", "tuna_can"),
         ("ZQX Mineralwasser mit Ananassaft", "water"),
         ("ZQX Nudeln im Gulaschsaft", "pasta"),
-        ("ZQX Karottensaft", "vegetable_juice"),
+        ("ZQX Karottensaft", "carrot_juice"),
         # Beer beside a spirit names neither: the beer word may be a cask or a brewery's name.
         ("ZQX Stout Edition Whisky", None),
         # A food split by a hyphen is one word: Kamillentee.
@@ -1089,9 +1115,7 @@ def test_austrian_drink_words(name: str, expected: str) -> None:
     ],
 )
 def test_a_drink_names_what_goes_into_it(name: str, expected: str | None) -> None:
-    match = receipt_match(name, "spar")
-    assert match is not None
-    assert match.preferred == (built_in_food_id(expected) if expected else None)
+    _assert_suggests(name, "spar", expected)
 
 
 @pytest.mark.parametrize(
@@ -1135,9 +1159,16 @@ def test_a_drink_names_what_goes_into_it(name: str, expected: str | None) -> Non
         # A juice or fruit drink line names its kind, and a soft drink maker's punch holds no
         # alcohol.
         ("Rauch Bravo Durstlöscher", "fruit_drink"),
-        ("Rauch Happy Day ZQX Winterpunsch", "fruit_juice"),
+        ("Rauch Happy Day ZQX Winterpunsch", "drinks shelf"),
         ("Teekanne Eistee ZQX", "iced_tea"),
-        ("Innocent ZQX Mango", "fruit_juice"),
+        ("Innocent ZQX Mango", "mango_juice"),
+        ("Pago ZQX Marille", "apricot_juice"),
+        ("Pago ZQX Mango-Maracuja", "drinks shelf"),
+        ("Pago ZQX Kirsche Banane", "drinks shelf"),
+        # A juice maker's singular fruit is that fruit's juice; elsewhere "Kirsche" names no
+        # cherries.
+        ("Pago ZQX Kirsche", "cherry_juice"),
+        ("ZQX Kirsche", None),
         ("Innocent ZQX Smoothie", "smoothie"),
         ("Cappy Multivitamin", "fruit_drink"),
         ("Monin Peach Iced Tea", "syrup"),
@@ -1166,7 +1197,7 @@ def test_a_drink_names_what_goes_into_it(name: str, expected: str | None) -> Non
     ],
 )
 def test_austrian_drink_brands(name: str, expected: str) -> None:
-    assert receipt_match(name, "spar") == ProductMatch(built_in_food_id(expected))
+    _assert_suggests(name, "spar", expected)
 
 
 @pytest.mark.parametrize(
@@ -1232,20 +1263,23 @@ def test_wine_and_spirit_labels(name: str, expected: str) -> None:
     ("name", "expected"),
     [
         # A label that says wine but not its colour, an appellation that makes both colours, or
-        # two colour words: a wine.
-        ("ZQX Cuvée DAC", "other_wine"),
-        ("ZQX Domaine ZQX AOP", "other_wine"),
-        ("ZQX Cuvée halbtrocken", "other_wine"),
-        ("Château ZQX Pessac-Léognan", "other_wine"),
-        ("ZQX Rosso Bianco DOC", "other_wine"),
-        ("ZQX Landwein", "other_wine"),
+        # two colour words: a new wine on the alcohol shelf.
+        ("ZQX Cuvée DAC", "alcohol shelf"),
+        ("ZQX Domaine ZQX AOP", "alcohol shelf"),
+        ("ZQX Cuvée halbtrocken", "alcohol shelf"),
+        ("Château ZQX Pessac-Léognan", "alcohol shelf"),
+        ("ZQX Rosso Bianco DOC", "alcohol shelf"),
+        ("ZQX Landwein", "alcohol shelf"),
         ("ZQX Qualitätswein rot", "red_wine"),
-        ("ZQX Bio-Wein", "other_wine"),
+        ("ZQX Bio-Wein", "alcohol shelf"),
         # A grape or colour word names which wine it is.
         ("ZQX Zweigelt Bio-Wein", "red_wine"),
         ("ZQX Rouge AOP", "red_wine"),
         ("ZQX Côtes du Rhône", "red_wine"),
         ("ZQX Weisser Riesling", "white_wine"),
+        ("ZQX Pinot Gris", "white_wine"),
+        ("ZQX Wiener Gem. Satz DAC", "white_wine"),
+        ("ZQX Pinot Gris Rosé", "rose_wine"),
         ("ZQX Rosato", "rose_wine"),
         # A sweet or fortified wine is a dessert wine, also when it names a grape or colour.
         ("Château ZQX Sauternes Grand Cru Classé", "dessert_wine"),
@@ -1269,7 +1303,7 @@ def test_wine_and_spirit_labels(name: str, expected: str) -> None:
     ],
 )
 def test_a_wine_label_names_the_wine(name: str, expected: str) -> None:
-    assert receipt_match(name, "spar") == ProductMatch(built_in_food_id(expected))
+    _assert_suggests(name, "spar", expected)
 
 
 @pytest.mark.parametrize("name", ["ZQX Blanc", "ZQX Tête de Moine AOP", "ZQX Tee Auslese"])

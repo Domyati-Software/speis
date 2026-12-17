@@ -641,13 +641,13 @@ async def test_indexed_category_brand_barcode_suggests_category_until_household_
     assert not upstream.called
 
 
-async def test_a_juice_makers_carrot_is_a_vegetable_juice(
+async def test_a_juice_makers_carrot_is_a_carrot_juice(
     anna: Home, respx_mock: respx.Router
 ) -> None:
     upstream = open_food_facts(respx_mock, "4015533053849")
     result = (await resolve(anna, "4015533053849")).json()
     assert result["type"] == "suggested"
-    assert result["food_ids"][0] == str(built_in_food_id("vegetable_juice"))
+    assert result["food_ids"][0] == str(built_in_food_id("carrot_juice"))
     assert not upstream.called
 
 
