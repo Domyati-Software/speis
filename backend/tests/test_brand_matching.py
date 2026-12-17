@@ -380,9 +380,7 @@ def test_a_pack_size_and_its_unit_leave_the_name(name: str, cleaned: str) -> Non
         ("Teekanne Heiße Liebe", "coffee_tea", "Heiße Liebe", None),
         ("Ostmann Sumach", "spices", "Sumach", None),
         ("Capri-Sun Fairy Drink", "drinks", "Fairy Drink", None),
-        ("Innocent Mango", "drinks", "Mango", None),
         ("FranzLeopold Marille", "alcohol", "Marille", None),
-        ("Larsini Hugo", "alcohol", "Hugo", None),
         ("Minze gerebelt", "spices", "Minze gerebelt", None),
         # A pack size or the till's container word is never the name or the variant, also when
         # OCR reads the 0 of the size as an O.
@@ -977,12 +975,65 @@ def test_austrian_drink_words(name: str, expected: str) -> None:
         ("ZQX Kombucha Pfirsich", "kombucha"),
         ("ZQX Fruchtsaft Apfel naturtrüb", "apple_juice"),
         ("ZQX Apfel-Holundersaft", "apple_juice"),
+        # A juice word beside the produce it is pressed from: the one juice it has, else a fruit
+        # juice. A juice beside the word for any juice is that juice.
+        ("ZQX Rote Rüben Saft", "vegetable_juice"),
+        ("ZQX Rote Rübe direkt gepresst", "vegetable_juice"),
+        ("ZQX Saft Tomate", "vegetable_juice"),
+        ("ZQX Apfel-Rote Rüben Saft", "fruit_juice"),
+        ("ZQX Holundersaft", "fruit_juice"),
+        ("ZQX Nektar Marille", "fruit_juice"),
+        ("ZQX Shot Ananas & Kurkuma", "fruit_juice"),
+        ("ZQX Nektar Apfelsaft", "apple_juice"),
+        ("ZQX Karotten-Apfelsaft", "fruit_juice"),
+        ("ZQX Orangennektar", "orange_juice"),
+        ("ZQX Blutorangensaft Direkt Gepresst", "orange_juice"),
+        ("ZQX Traubensaft Zweigelt direkt gepresst", "grape_juice"),
+        ("ZQX Sauerkrautsaft", "vegetable_juice"),
+        ("ZQX Brombeerwein", "wine"),
+        ("ZQX Schwedenbitter", "liqueur"),
+        ("ZQX Margarita", "mixed_drink"),
+        ("ZQX Kokoswasser", "coconut_water"),
+        ("ZQX Smoothie Karotte Mango", "smoothie"),
+        ("ZQX Smoothie & Water", "smoothie"),
+        # A fruit's spritzer is a fruit spritzer, a bare one a wine spritzer.
+        ("ZQX Marillenspritzer", "apple_spritzer"),
+        ("ZQX Spritzer", "wine"),
+        # A premix names its spirit and mixer; a spirit names the wine or grain it is made of.
+        ("ZQX Gin Tonic Premix", "mixed_drink"),
+        ("ZQX Whiskey Cola Longdrink", "mixed_drink"),
+        ("ZQX Sangria", "mixed_drink"),
+        ("ZQX Espresso Martini", "mixed_drink"),
+        ("ZQX Hugo", "sparkling_wine"),
+        ("ZQX Veltliner Gin", "gin"),
+        ("ZQX Rice Vodka", "vodka"),
+        ("ZQX Haselnuss Likör", "liqueur"),
+        ("ZQX Pelinkovac", "liqueur"),
+        ("ZQX Sljivovica", "schnapps"),
+        ("ZQX Mojito Sirup", "syrup"),
+        ("ZQX Sirup Aperitivo", "syrup"),
+        # The cask a spirit or wine aged in is no drink of its own.
+        ("ZQX Whisky Sherry Cask", "whisky"),
+        ("ZQX Rum Port Cask Finish", "rum"),
+        ("ZQX Merlot aged in Rum Barrels", "red_wine"),
+        ("ZQX Sherry", "dessert_wine"),
+        # Sugar on a soft drink says how much it holds.
+        ("ZQX Cola Zero Sugar", "cola"),
+        ("ZQX Zucker", "sugar"),
+        # A wine or spirit names the flavour of a sweet, sausage or sauce, and a seasoning for a
+        # drink is a seasoning mix.
+        ("ZQX Glühwein Schinken", "ham"),
+        ("ZQX Schokolade Rum", "chocolate"),
+        ("ZQX Whisky Senf", "mustard"),
+        ("ZQX Glühwein-Gewürz", "seasoning_mix"),
+        ("ZQX Glühwein", "punch"),
+        ("ZQX Rum", "rum"),
         # The juice, syrup or gravy a food is packed in or made with is no drink.
         ("ZQX Ananas in Ananassaft", "pineapple"),
         ("ZQX Thunfisch im eigenen Saft", "tuna_can"),
         ("ZQX Mineralwasser mit Ananassaft", "water"),
         ("ZQX Nudeln im Gulaschsaft", "pasta"),
-        ("ZQX Karottensaft", None),
+        ("ZQX Karottensaft", "vegetable_juice"),
         # Beer beside a spirit names neither: the beer word may be a cask or a brewery's name.
         ("ZQX Stout Edition Whisky", None),
         # A food split by a hyphen is one word: Kamillentee.
@@ -1041,9 +1092,42 @@ def test_a_drink_names_what_goes_into_it(name: str, expected: str | None) -> Non
         ("Ottakringer Germ", "fresh_yeast"),
         ("Storchenbräu Kracherl ZQX", "fruit_soda"),
         ("Evian", "water"),
-        ("Kracher Spätlese Rosé", "rose_wine"),
+        ("Kracher Spätlese Rosé", "dessert_wine"),
         ("Martini Vermouth Bianco", "vermouth"),
         ("Martini Asti ZQX", "sparkling_wine"),
+        ("Martini Floreale", "alcohol_free_spirit"),
+        # A juice or fruit drink line names its kind, a longer line label wins, and a soft drink
+        # maker's punch holds no alcohol.
+        ("Rauch Bravo Durstlöscher", "fruit_drink"),
+        ("Rauch Happy Day ZQX Winterpunsch", "fruit_juice"),
+        ("Teekanne Eistee Früchtetee kalt", "fruit_tea"),
+        ("Teekanne Eistee ZQX", "iced_tea"),
+        ("Innocent ZQX Mango", "fruit_juice"),
+        ("Innocent ZQX Smoothie", "smoothie"),
+        ("Cappy Multivitamin", "fruit_drink"),
+        ("Monin Peach Iced Tea", "syrup"),
+        ("Coca-Cola Fanta ZQX", "fanta"),
+        ("Pfanner ZQX Orange", "orange_juice"),
+        ("Pfanner ZQX Eistee Pfirsich", "iced_tea"),
+        ("Vilsa ZQX", "water"),
+        ("Vilsa ZQX Apfelschorle", "apple_spritzer"),
+        ("Modin ZQX Spritz", "mixed_drink"),
+        # A wine house's title that names a style is that style, and an estate known only for
+        # some lines leaves its other products to the name.
+        ("Larsini ZQX Hugo", "sparkling_wine"),
+        ("Krispel ZQX Zero", "alcohol_free_wine"),
+        ("Krispel ZQX Chili", "chili"),
+        ("Krispelino ZQX", "white_wine"),
+        ("Erzherzog Johann Hey Jo", "white_wine"),
+        ("Kattus ZQX", "sparkling_wine"),
+        ("Kattus ZQX alkoholfrei", "alcohol_free_wine"),
+        ("Mumm ZQX", "sparkling_wine"),
+        ("Absolut ZQX Vodka", "vodka"),
+        ("Austrian Empire ZQX Cask Oloroso", "rum"),
+        ("Smirnoff ZQX Vodka", "vodka"),
+        # An estate whose name starts like Bonduelle's till label leaves Bonduelle its corn.
+        ("Bond Bill Harlan ZQX", "red_wine"),
+        ("BOND. GOLDMAIS", "corn_can"),
     ],
 )
 def test_austrian_drink_brands(name: str, expected: str) -> None:
@@ -1110,20 +1194,51 @@ def test_wine_and_spirit_labels(name: str, expected: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "name",
+    ("name", "expected"),
     [
-        # A label that says wine but not its colour, a sweet or fortified wine, an appellation
-        # that makes both colours, and a colour word with no wine label.
-        "ZQX Cuvée DAC",
-        "ZQX Domaine ZQX AOP",
-        "Château ZQX Sauternes Grand Cru Classé",
-        "ZQX Fine White Port DOC",
-        "Château ZQX Pessac-Léognan",
-        "ZQX Rosso Bianco DOC",
-        "ZQX Blanc",
+        # A label that says wine but not its colour, an appellation that makes both colours, or
+        # two colour words: a wine.
+        ("ZQX Cuvée DAC", "wine"),
+        ("ZQX Domaine ZQX AOP", "wine"),
+        ("ZQX Cuvée halbtrocken", "wine"),
+        ("Château ZQX Pessac-Léognan", "wine"),
+        ("ZQX Rosso Bianco DOC", "wine"),
+        ("ZQX Landwein", "wine"),
+        ("ZQX Qualitätswein rot", "red_wine"),
+        ("ZQX Bio-Wein", "wine"),
+        # A grape or colour word names which wine it is.
+        ("ZQX Zweigelt Bio-Wein", "red_wine"),
+        ("ZQX Rouge AOP", "red_wine"),
+        ("ZQX Côtes du Rhône", "red_wine"),
+        ("ZQX Weisser Riesling", "white_wine"),
+        ("ZQX Rosato", "rose_wine"),
+        # A sweet or fortified wine is a dessert wine, also when it names a grape or colour.
+        ("Château ZQX Sauternes Grand Cru Classé", "dessert_wine"),
+        ("ZQX Fine White Port DOC", "dessert_wine"),
+        ("ZQX Welschriesling Beerenauslese", "dessert_wine"),
+        ("ZQX Muskat Ottonel Schilfwein", "dessert_wine"),
+        ("ZQX Auslese Rosé", "dessert_wine"),
+        # Rosé names the colour of a still wine only: a sparkling wine, cider or aperitif keeps
+        # its kind.
+        ("ZQX Rosé", "rose_wine"),
+        ("ZQX Sekt Rosé", "sparkling_wine"),
+        ("ZQX Frizzante Rosé", "sparkling_wine"),
+        ("ZQX Aperitivo Rosé", "liqueur"),
+        # A wine or spirit with no alcohol is its alcohol-free kind; "Zero" says so on a wine.
+        ("ZQX Rosé alkoholfrei", "alcohol_free_wine"),
+        ("ZQX Sekt alkoholfrei", "alcohol_free_wine"),
+        ("ZQX Zweigelt Zero", "alcohol_free_wine"),
+        ("ZQX Gin 0,0% alkoholfrei", "alcohol_free_spirit"),
+        ("ZQX Cola Zero", "cola"),
+        ("ZQX Bier alkoholfrei", "beer"),
     ],
 )
-def test_wine_labels_without_one_colour_suggest_none(name: str) -> None:
+def test_a_wine_label_names_the_wine(name: str, expected: str) -> None:
+    assert receipt_match(name, "spar") == ProductMatch(built_in_food_id(expected))
+
+
+@pytest.mark.parametrize("name", ["ZQX Blanc", "ZQX Tête de Moine AOP", "ZQX Tee Auslese"])
+def test_a_colour_or_sweet_word_alone_is_no_wine(name: str) -> None:
     match = receipt_match(name, "spar")
     assert match is None or match.preferred is None
 
@@ -1141,6 +1256,5 @@ def test_a_brewerys_soft_drinks_are_no_beer(name: str) -> None:
 
 
 def test_a_sweet_wine_estate_is_no_kracherl() -> None:
-    match = receipt_match("Kracher Eiswein", "spar")
-    assert match is not None and match.preferred is None
-    assert match.suggested_category == "alcohol"
+    expected = ProductMatch(built_in_food_id("dessert_wine"))
+    assert receipt_match("Kracher Eiswein", "spar") == expected

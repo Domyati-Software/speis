@@ -111,6 +111,16 @@ Gerolsteiner:
 Selters:
   default: water
 
+# Water brands whose few soft drinks keep their retail evidence below one food.
+Saskia:
+  default: water
+
+Vilsa:
+  default: water
+
+Franken Brunnen:
+  default: water
+
 Urquelle:
   aliases: [Clever Urquelle]
   default: water
@@ -155,6 +165,7 @@ Capri-Sun:
     apple_spritzer: [Schorle, Apfelschorle]
     grape_juice: [Traube]
     cherry_juice: [Kirsche]
+    fruit_drink: [Monster Alarm, Mystic Dragon, Jungle Drink, Safari Fruits]
 
 Granini:
   category: drinks
@@ -179,6 +190,7 @@ Rapps:
 Coca-Cola:
   aliases: [Coke, CocaCola]
   default: coca_cola
+  products: {fanta: [Fanta], sprite: [Sprite]}
 
 Pepsi:
   default: pepsi
@@ -205,6 +217,7 @@ Dr Pepper:
 
 Red Bull:
   default: red_bull
+  products: {fruit_soda: [Organics]}
 
 Monster:
   aliases: [Monster Energy]
@@ -248,8 +261,8 @@ Rockstar:
   brand_as_food: true
 
 Orangina:
-  category: drinks
-  brand_as_food: true
+  aliases: [Orangia Orangina]
+  default: orange_soda
 
 Uludag:
   category: drinks
@@ -355,7 +368,7 @@ Ottakringer:
 # A brewery that sells only lemonades under its own name.
 Storchenbräu:
   category: drinks
-  products: {fruit_soda: [Lemonade, Limonade, Kracherl]}
+  products: {fruit_soda: [Lemonade, Limonade, Kracherl, Almino], orange_soda: [Orangino]}
 
 Wieselburger:
   default: beer
@@ -513,6 +526,8 @@ Stella Artois:
 Zwettler:
   products:
     beer: [Original, Saphir, Dunkel, Dunkles, Festbock, Luftikus, Frei, Porter, Kraftwerk]
+    fruit_soda: [Korl, Mitzi]
+    apple_spritzer: [Schurli, Johann]
 
 Rieder:
   products:
@@ -774,9 +789,10 @@ Teekanne:
     peppermint_tea: [Pfefferminze, Pfefferminz, Minze, Pfefferminztee, Minztee]
     chamomile_tea: [Kamille, Kamillentee]
     herbal_tea: [Kräutertee, Kräuter, Kräuterteemischung]
-    fruit_tea: [Früchtetee, Früchteteemischung, Früchte]
+    fruit_tea: [Früchtetee, Früchteteemischung, Früchte, Früchtetee kalt]
     rooibos_tea: [Rooibos, Rotbusch]
     chai_tea: [Chai]
+    iced_tea: [Eistee, Fresh Eistee, Fresh Pfirsich, Iced Tea]
 
 Meßmer:
   category: coffee_tea
@@ -1043,6 +1059,7 @@ WellMix Sport:
 
 Voelkel:
   category: drinks
+  default: fruit_juice
   products:
     lemon_juice: [Zitronensaft, Zitronendirektsaft, Limettensaft, Zitrone pur, Limette pur]
     apple_cider_vinegar: [Apfelessig]
@@ -1162,10 +1179,6 @@ Waldquelle:
 Evian:
   default: water
 
-# Burgenland's sweet wine estate, no Kracherl.
-Kracher:
-  category: alcohol
-
 # Gasteiner is also a sausage maker's name.
 Gasteiner:
   products:
@@ -1174,24 +1187,35 @@ Gasteiner:
 Rauch:
   category: drinks
   products:
-    iced_tea: [Eistee, Ice Tea, IceTea]
+    iced_tea: [Eistee, Ice Tea, IceTea, Nativa]
     fruit_soda: [Eislimo]
-    multivitamin_juice: [Multivitamin]
+    multivitamin_juice: [Multivitamin, Multivit, Multi]
+    fruit_juice: [Happy Day, Bravo, Juice Bar, Saft]
+    lemon_juice: [Limettensaft, Zitronensaft]
+    fruit_drink: [Yippy, Durstlöscher]
+    sports_drink: [Sport]
 
 Pfanner:
   category: drinks
-  products: {multivitamin_juice: [Multivitamin]}
+  default: fruit_juice
+  products:
+    multivitamin_juice: [Multivitamin, BCE, ACE, CDA]
+    fruit_drink: [Getränk, Refresh, Fresh & Vita, Fruity]
+    iced_tea: [Eistee, Eisteer, Ice Tea, IceTea, Pure Tea, Grüner Tee, Der Grüne, Der Gelbe, Der Weiße, Der Schwarze, Teegetränk]
 
 Fever-Tree:
   category: drinks
+  default: tonic_water
 
 Thomas Henry:
   category: drinks
+  default: tonic_water
 
 Martini:
   products:
     vermouth: [Vermouth, Bianco, Rosso, Extra Dry, Fiero]
-    sparkling_wine: [Asti, Prosecco, Spumante, Frizzante]
+    sparkling_wine: [Asti, Prosecco, Spumante, Frizzante, Bellini, Mimosa]
+    alcohol_free_spirit: [Floreale, Vibrante]
 
 Stroh:
   default: rum
@@ -1327,6 +1351,10 @@ Canella:
 Henkell:
   default: sparkling_wine
 
+Mumm:
+  aliases: [Mumm & Co.]
+  default: sparkling_wine
+
 # Wine estates whose wines are nearly all red. A grape or colour on the label still decides.
 Pöckl:
   default: red_wine
@@ -1351,6 +1379,588 @@ Château Haut-Brion:
 Château La Mission Haut-Brion:
   default: red_wine
 
+# Wine estates, read from the colour of their wines on the shelf: one colour when nine in ten
+# of their still wines have it, else a wine. A grape, colour word or wine style on the label
+# still decides.
+"A&H Nittnaus": {default: wine}
+Achs Paul: {default: wine}
+Allacher: {default: wine}
+Alphart: {default: white_wine}
+Ao Yun: {default: red_wine}
+Apothic: {default: wine}
+Arnoux-Lachaux: {default: red_wine}
+Arthur Barolet: {default: wine}
+Artner: {default: wine}
+Aumann: {default: wine}
+Banfi: {default: wine}
+Baron Philippe de Rothschild: {default: wine}
+Barone Montalto: {default: wine}
+Biegler: {default: wine}
+Bodega Numanthia: {default: red_wine}
+Bond Bill Harlan: {default: red_wine}
+Braida Bricco dell Uccellone: {default: red_wine}
+Braunstein Birgit: {default: wine}
+Brigl: {default: wine}
+Bründlmayer: {default: wine}
+Caleo: {default: wine}
+Castello del Terriccio: {default: red_wine}
+Castillo de Anna: {default: wine}
+Cazes: {default: wine}
+Chadwick Eduardo: {default: red_wine}
+Chapelle de la Mission: {default: red_wine}
+Chateau Capion: {default: wine}
+Chateau Peyros: {default: red_wine}
+Cheval des Andes: {default: red_wine}
+Cheval Noir: {default: red_wine}
+Christ: {default: wine}
+Château Carbonnieux: {default: wine}
+Château de Fieuzal: {default: wine}
+Château de Rully: {default: wine}
+"Château d’Esclans": {default: rose_wine}
+Château Gassier: {default: rose_wine}
+Château Grillet: {default: white_wine}
+Château Haut-Bailly: {default: red_wine}
+Château la Garde: {default: wine}
+Château Latour Martillac: {default: wine}
+Château les Carmes-Haut-Brion: {default: red_wine}
+Château Musar: {default: wine}
+Château Picque Caillou: {default: wine}
+Château Smith Haut Lafitte: {default: red_wine}
+Clos de los Siete: {default: red_wine}
+Cobenzl: {default: wine}
+Comte Armand: {default: red_wine}
+Concha y Toro: {default: wine}
+Corte dei Mori: {default: wine}
+CORVEZZO: {default: wine}
+Curatolo Arini Don Carlo: {default: red_wine}
+CVNE: {default: wine}
+Cà dei Frati: {default: wine, products: {rose_wine: [Rosa]}}
+Dalla Valle: {default: red_wine}
+Dalmatian Dog: {default: wine}
+Dockner: {default: wine}
+Domaine Berthoumieu: {default: red_wine}
+Domaine Charles Lachaux: {default: wine}
+Domaine de Chevalier: {default: wine}
+Domaine de la Romanée Conti: {default: red_wine}
+Domaine des Comtes Lafon: {default: wine}
+Domaine des Heritiers Louis Ja: {default: wine}
+Domaine des Sénéchaux: {default: wine}
+Domaine du Castel: {default: wine}
+Domaine Georges Roumier: {default: red_wine}
+Domaine Jean Grivot: {default: red_wine}
+Domaine Leroy: {default: wine}
+"Domaine Méo – Camuzet": {default: red_wine}
+Domaine Tollot-Beaut: {default: red_wine}
+Dominio Pingus: {default: red_wine}
+Dominus: {default: red_wine}
+Domäne Wachau Selection: {default: wine}
+Donnafugata: {default: wine}
+Dorigati: {default: wine}
+Dreisiebner Muster: {default: white_wine}
+Dveri-Pax: {default: wine}
+Edlmoser: {default: wine}
+Egon Müller: {default: white_wine}
+Emiliana: {default: wine}
+Epicuro: {default: wine}
+Erste Versuchung: {default: wine}
+Eschlböck: {default: wine}
+Etienne Guigal: {default: wine}
+Faiveley: {default: wine}
+Fattoria Le Pupille: {default: red_wine}
+Feiler-Artinger: {default: wine}
+Flagstone: {default: wine}
+Flam Winery: {default: wine}
+Fontodi: {default: red_wine}
+Frascati: {default: wine}
+Frescobaldi: {default: wine}
+Frühwirth: {default: wine}
+Fuchs-Steinklammer: {default: wine}
+Félix Solis: {default: wine}
+Félix Solis Viña Albali: {default: red_wine}
+"G + R Triebaumer": {default: wine}
+G. Metz: {default: wine}
+Gaja: {default: wine}
+Gallo: {default: wine}
+Gassier: {default: rose_wine}
+"Georges & Christophe Roumier": {default: wine}
+Gerard Bertrand: {default: wine}
+Gesellmann: {default: red_wine}
+Giuseppe Quintarelli: {default: red_wine}
+Glatzer: {default: red_wine}
+Grand Sud: {default: wine}
+Grand Tokaj: {default: wine}
+Grassl Philipp: {default: wine}
+Gsellmann Andreas: {default: wine}
+Hagn: {default: wine}
+Harlan Estate: {default: red_wine}
+Haus Pöttelsdorf: {default: red_wine}
+"Heidsieck & CO": {default: sparkling_wine}
+"Heinrich Gernot & Heike": {default: red_wine}
+Heinrich Silvia: {default: red_wine}
+Henschke: {default: red_wine}
+Hillinger Der Steppensee: {default: wine}
+Hillinger Small Hill: {default: wine}
+Holzer: {default: wine}
+Huber Markus: {default: white_wine}
+IBY Rotweingut: {default: red_wine}
+Inglenook: {default: red_wine}
+Inycon: {default: wine}
+Iro Markus: {default: red_wine}
+Jadot: {default: wine}
+Jalits: {default: red_wine}
+Joseph Phelps: {default: wine}
+"Jo´s Kreation Norbert Szigeti": {default: sparkling_wine}
+Juris: {default: wine}
+Kaltern: {default: wine}
+Kellerei Bozen: {default: wine}
+Kellerei Bozen Cantina Gries: {default: wine}
+Kellerei Meran: {default: wine}
+Kellerei Terlan: {default: wine}
+Kellerei Tramin: {default: wine}
+Keringer: {default: wine}
+Kerschbaum: {default: red_wine}
+Khareba: {default: wine}
+Klein Jacqueline: {default: red_wine}
+Kollwentz: {default: wine}
+Kourtaki: {default: wine}
+Kourtakis: {default: wine}
+Krutzler: {default: red_wine}
+Kurtatsch: {default: wine}
+Kutjevo: {default: wine}
+Kutjevo Kutjevo d.d.: {default: wine}
+Lagler: {default: white_wine}
+Landauer - Gisperg: {default: wine}
+Lang Rotweingut: {default: red_wine}
+Lapostolle: {default: red_wine}
+Larsini: {default: wine, products: {sparkling_wine: [Frizzante, Hugo, Sprizz]}}
+Laurent Perrier: {default: sparkling_wine}
+Le Clarence de Haut-Brion: {default: red_wine}
+Lenz Moser: {default: wine}
+Lenz Moser Alter Knabe: {default: wine}
+Lenz Moser Servus: {default: wine}
+Lenz Moser Storch: {default: wine}
+Les Dauphins: {default: wine}
+Linteo: {default: red_wine}
+Lobner: {default: wine}
+Louis Latour: {default: wine}
+MAD Haus Marienberg: {default: wine}
+Manincor: {default: wine}
+Markowitsch: {default: wine}
+Markowitsch Gerhard: {default: wine}
+Masser: {default: wine}
+Mayer am Pfarrplatz: {default: white_wine}
+Meine Rebe: {default: wine, products: {rose_wine: [Rosa]}}
+Meinklang: {default: wine}
+"Michael & Carina Auer": {default: wine}
+Migsich: {default: wine}
+Moderne Allegorie: {default: wine}
+Muratie: {default: wine}
+Muri-Gries: {default: wine}
+Muster Reinhard: {default: white_wine}
+Neckenmarkt Terra Cognita: {default: wine}
+Netzl: {default: wine}
+"Netzl F&C": {default: wine}
+"Nittnaus Hans & Anita": {default: red_wine}
+Norbert Szigeti: {default: sparkling_wine}
+Notte Rossa: {default: red_wine}
+Nössing: {default: wine}
+Opus One: {default: red_wine}
+Paul Jaboulet Ainé: {default: wine}
+Penfolds: {default: red_wine}
+Peter Skoff: {default: white_wine}
+Petit Smith Haut Lafitte: {default: wine}
+Pfaffl: {default: wine}
+Pfaffl Schloss Bockfliess: {default: wine}
+Piccini: {default: red_wine}
+Pittnauer: {default: wine}
+Pittnauer Gerhard: {default: red_wine}
+Planeta: {default: wine}
+Polz: {default: white_wine}
+Preisinger Claus: {default: red_wine}
+Preisinger Georg: {default: wine}
+Realm Cellars: {default: red_wine}
+Reeh Hannes: {default: wine}
+Regele: {default: white_wine}
+Regele Weinlust: {default: wine}
+Renner: {default: wine}
+Rottensteiner: {default: wine}
+Rotweingut Prickler: {default: red_wine}
+Sabathi Erwin: {default: white_wine}
+Sabathi Hannes: {default: white_wine}
+San Marzano: {default: wine}
+Santa Cristina: {default: wine}
+Sarotto: {default: wine}
+Scheiblhofer: {default: wine}
+Scheiblhofer Erich: {default: red_wine}
+Schiefer Uwe: {default: red_wine}
+Schloss Fels: {default: wine}
+Schloss Gobelsburg: {default: wine}
+Schloss Raggendorf: {default: wine}
+Schneeberger: {default: white_wine}
+Schrader Cellars: {default: red_wine}
+Schwarzböck: {default: wine}
+Silvia Heinrich: {default: red_wine}
+Silvio Jermann: {default: white_wine}
+Skoff Walter: {default: wine}
+Societa Agericola Montevertine: {default: red_wine}
+Sonnleiten: {default: wine}
+Spritzweinmonarchie: {default: wine}
+St.Michael - Eppan: {default: wine}
+Stefan Potzinger: {default: white_wine}
+Steininger: {default: white_wine}
+Stemmari: {default: wine}
+Taferner: {default: wine}
+Taggenbrunn: {default: wine}
+Tement: {default: white_wine}
+Terra Patriae: {default: wine}
+Tesch: {default: red_wine}
+The Mascot: {default: red_wine}
+Torres Miguel: {default: wine, products: {alcohol_free_wine: [Natureo]}}
+Triebaumer Ernst: {default: red_wine}
+Umathum: {default: red_wine, products: {rose_wine: [Rosa]}}
+Vignobles Jean Jean: {default: wine}
+Villa Ilona: {default: wine}
+Vinedo Chadwick: {default: red_wine}
+Viña Almaviva: {default: red_wine}
+Wageck: {default: wine}
+Wegenstein: {default: wine}
+Weingut Jäger: {default: white_wine}
+Weingut Schloss Fels: {default: sparkling_wine}
+Weingut Waberer: {default: wine}
+Weingut Walter Wien: {default: wine}
+Wellanschitz: {default: red_wine}
+Weninger: {default: wine}
+Wieder Juliana: {default: red_wine}
+Winzer Krems: {default: white_wine}
+Wohlmuth: {default: wine}
+Wöber: {default: wine}
+Zahel: {default: wine}
+Zind Humbrecht: {default: white_wine, products: {white_wine: [Brand]}}
+
+# Sparkling wine houses, cider makers, port and sherry houses, sweet-wine estates, spirits
+# houses, premixes and alcohol-free spirits, and the juice, fruit drink, lemonade, iced tea,
+# sports drink and syrup brands on Austrian shelves. A brand that also sells food names only
+# its drink lines.
+Schlumberger: {default: sparkling_wine}
+Kupferberg: {default: sparkling_wine}
+Hochriegl: {default: sparkling_wine}
+Kattus: {default: sparkling_wine}
+Szigeti: {default: sparkling_wine}
+Inführ: {default: sparkling_wine}
+Wiener Hofburg: {default: sparkling_wine}
+Schloss Perle: {default: sparkling_wine}
+Piper-Heidsieck: {default: sparkling_wine}
+Taittinger: {default: sparkling_wine}
+Pommery: {default: sparkling_wine}
+Deutz: {default: sparkling_wine}
+Chandon: {default: sparkling_wine}
+Born: {category: sauces, products: {sparkling_wine: [Brut, Rambla]}}
+Segura Viudas: {default: sparkling_wine}
+Schumacher: {default: sparkling_wine}
+Goldeck: {default: sparkling_wine}
+Gracioso: {default: sparkling_wine, products: {sparkling_wine: [Spritz]}}
+Erzherzog Johann: {products: {white_wine: [Hey Jo], rose_wine: [Hey An]}}
+Krispel: {products: {white_wine: [Krispelino], wine: [Basaltwein, Regionsweine], alcohol_free_wine: [Zero]}}
+Krispelino: {default: white_wine}
+Montes: {products: {red_wine: [Alpha, Muse, Purple Angel], water: [Mineralwasser]}}
+Mosketto: {default: wine, products: {rose_wine: [Pink]}}
+Temento: {default: white_wine}
+Madini: {default: wine}
+Schilerol: {default: rose_wine, products: {sparkling_wine: [Spritzeritif]}}
+Vintonic: {default: mixed_drink, products: {mixed_drink: [Tonic, Aperitivo]}}
+Zweiger: {products: {wine: [Spritzer]}}
+La Gioiosa: {default: sparkling_wine}
+Mionetto: {default: sparkling_wine, products: {liqueur: [Aperitivo, Orange Spritz]}}
+Freixenet: {default: sparkling_wine}
+Silva: {default: sparkling_wine}
+Lohningers: {default: sparkling_wine}
+Nussböckgut: {default: sparkling_wine}
+Katlenburger: {aliases: [Kaltenburger Katlenburger, Kaltenburger], default: sparkling_wine, products: {mixed_drink: [Alcoholic Ice Tea]}}
+Kaiserin Elisabeth: {default: sparkling_wine}
+Valdo: {default: sparkling_wine}
+Santero: {default: sparkling_wine}
+Martellozzo: {default: sparkling_wine}
+Astoria: {default: sparkling_wine, products: {water: [Mineralwasser]}}
+Brut Dargent: {default: sparkling_wine}
+Litschi Kiss: {default: sparkling_wine}
+"Fritz & Fredo": {default: sparkling_wine}
+Maison Sainte Marguerite: {default: sparkling_wine}
+Berlucchi: {default: sparkling_wine}
+Bellavista: {default: sparkling_wine}
+Cipriani: {products: {sparkling_wine: [Bellini, Cocktail Bellini]}}
+Darbo Secco: {default: sparkling_wine}
+Rich Secco: {default: sparkling_wine}
+Trummer: {products: {sparkling_wine: [Sparkling, Sekt], rose_wine: [Gespritzt]}}
+Somersby: {default: cider}
+Strongbow: {default: cider}
+Kopparberg: {default: cider}
+Bulmers: {default: cider}
+Thatchers: {default: cider}
+Blakstoc: {default: cider}
+"Henney's": {default: cider}
+Goldkehlchen: {default: cider}
+Stibitzer: {default: cider, products: {white_wine: [Weisser Spritzer]}}
+Liesl: {default: cider}
+Fonseca: {default: dessert_wine}
+Taylors: {aliases: ["Taylor's"], default: dessert_wine}
+Sandeman: {default: dessert_wine}
+Quinta do Portal: {default: dessert_wine}
+Royal Oporto: {default: dessert_wine}
+Lustau: {default: dessert_wine}
+"Henriques & Henriques": {default: dessert_wine}
+Gonzalez Byass: {default: dessert_wine}
+"Justino's": {default: dessert_wine}
+Château Coutet: {default: dessert_wine}
+Château Suduiraut: {default: dessert_wine}
+Château Doisy-Daene: {default: dessert_wine}
+Château Lafaurie-Peyraguey: {default: dessert_wine}
+Château Roumieu: {default: dessert_wine}
+Joh. Jos. Prüm: {default: dessert_wine}
+Kracher: {default: dessert_wine}
+Tschida: {products: {dessert_wine: [Auslese, Spätlese, Cuvée, Stay sweet]}}
+Gebrüder Nittnaus: {aliases: [Gebr. Nittnaus], default: wine}
+Absolut: {products: {vodka: [Vodka, Elyx, Lemonade]}}
+Smirnoff: {products: {vodka: [Vodka, Ice, Red Label, Black Label, Blue Label, No. 21]}}
+Eristoff: {default: vodka}
+Stolichnaya: {aliases: [Stoli], default: vodka}
+Taiga: {default: vodka}
+Gschpusi: {default: vodka}
+Breezer: {aliases: [Bacardi Breezer], default: rum}
+Malibu: {default: liqueur}
+Peachtree: {default: liqueur}
+De Kuyper: {default: liqueur}
+Cointreau: {default: liqueur}
+Luxardo: {default: liqueur}
+Caffo: {default: liqueur}
+Lucano: {default: liqueur}
+Pallini: {default: liqueur}
+Carissima: {default: liqueur}
+Batida: {aliases: [Batida de Coco], default: liqueur}
+Mozart: {products: {liqueur: [Likör, Sahnelikör, Cream, Chocolate Cream, Dark Chocolate, White Chocolate, Chocolate Coconut, Coffee Chocolate, Trio]}}
+Casali: {category: sweets, brand_as_food: true, products: {liqueur: [Likör, Cremelikör]}}
+Manner: {category: sweets, brand_as_food: true, products: {liqueur: [Likör, Cremelikör]}}
+Wilde Engel: {default: liqueur}
+Lehar: {default: liqueur}
+Gänserndorfer: {default: liqueur}
+Brennerei Baumann: {default: liqueur}
+Bailoni: {default: liqueur}
+Erber: {default: liqueur}
+Schroffen: {default: liqueur, products: {liqueur: [Hexengeist]}}
+Nannerl: {default: liqueur}
+Tiroler Kräuterdestillerie: {default: liqueur, products: {liqueur: [Wurzelgeist]}}
+Guter Stern: {aliases: [Boonekamp, Boonekamp Guter Stern], default: liqueur}
+Wiener Mocca: {default: liqueur}
+Berliner Luft: {default: liqueur}
+Xuxu: {default: liqueur, products: {liqueur: [Erdbeerdrink]}}
+Fireball: {default: liqueur, products: {liqueur: [Cinnamon]}}
+Italicus: {default: liqueur}
+Sarti: {default: liqueur}
+Fernet Branca: {aliases: ["Fernet"], default: liqueur}
+Badel: {products: {liqueur: [Pelinkovac, Kruškovac, Kruskovac], schnapps: [Slivovitz, Slivovica, Brand]}}
+Felser: {default: schnapps, products: {liqueur: [Sour]}}
+Dolomiti Alpenfeinkost: {default: schnapps, products: {liqueur: [Bombardino]}}
+Kössler: {default: schnapps}
+Freihof: {default: schnapps, products: {liqueur: [Mirtillo]}}
+Herzinger: {default: schnapps}
+Zu Plun: {default: schnapps}
+Pircher: {default: schnapps}
+Emil 1868: {default: schnapps}
+Unholde: {default: schnapps}
+Brennerei Höck: {default: schnapps}
+HochBROTzentig: {default: schnapps}
+Pernod: {default: schnapps}
+Ricard: {default: schnapps}
+Ouzo 12: {default: schnapps}
+Yeni Raki: {default: schnapps}
+Scharlachberg: {default: brandy, products: {brandy: [Meisterspirituose, Meisterbrand]}}
+Hellerschmid: {products: {schnapps: ["B'soffene", Zwetschgerl, Wachauer Marille]}}
+Lillet: {default: vermouth}
+Motif: {default: vermouth}
+Amouro: {default: vermouth}
+Beefeater: {default: gin}
+"Gordon's": {aliases: [Gordons], default: gin}
+Siegfried: {default: gin, products: {alcohol_free_spirit: [Wonderleaf, Wonderoak, Wonderazul, Wonderspritz]}}
+The Illusionist: {default: gin}
+Sierra: {category: alcohol, products: {tequila: [Tequila, Silver, Reposado, Antiguo], mixed_drink: [Margarita]}}
+Jim Beam: {default: whisky}
+Dassai: {default: wine}
+Kizakura: {default: wine}
+Choya: {default: wine}
+Le Coq: {default: mixed_drink}
+Coppa: {default: mixed_drink}
+MH Cocktail: {default: mixed_drink}
+Speakeasy: {default: mixed_drink}
+Tails: {aliases: [Tails Cocktails], default: mixed_drink, products: {mixed_drink: [Cocktail]}}
+Aperito: {default: mixed_drink, products: {mixed_drink: [Spritz, Cocktail]}}
+Boscabana: {default: mixed_drink}
+Modin: {default: mixed_drink}
+Mario Hofferer: {default: mixed_drink}
+White Claw: {default: mixed_drink}
+Laori: {default: alcohol_free_spirit}
+"Lyre's": {aliases: ["Lyres"], default: alcohol_free_spirit}
+Undone: {default: alcohol_free_spirit}
+"Rebels 0.0%": {aliases: [Rebels], default: alcohol_free_spirit}
+Sir. James 101: {default: alcohol_free_spirit}
+Stin: {default: gin}
+Crodino: {default: alcohol_free_spirit}
+Barettino: {products: {alcohol_free_spirit: [Alkoholfrei, Rubino, Ambraviva, Zaffiro]}}
+Pago: {default: fruit_juice, products: {lemon_soda: [Limonada]}}
+Höllinger: {default: fruit_juice, products: {apple_spritzer: [Sprizz, Spritzer], fruit_soda: [Limonade, Bio-Limonade], syrup: [Sirup, Barsirup, Bar-Sirup]}}
+Maaza: {default: fruit_juice}
+Rabenhorst: {default: fruit_juice}
+"Granny's": {products: {apple_spritzer: [Gespritzt, Sport], fruit_juice: [Apfel, Birne, Streuobst, Still]}}
+Land-Drink: {default: fruit_juice, products: {fruit_soda: [Gsprudla], cider: [Most]}}
+Loaster: {default: fruit_juice, products: {cider: [Obstmost, Most]}}
+Mohr-Sederl: {default: fruit_juice}
+Willi Dungl: {products: {fruit_juice: [Saft, Fruchtsaft, Kraft für den Tag, Munter]}}
+Rotbäckchen: {default: fruit_juice}
+Kloster Kitchen: {aliases: [Klosterkitchen], default: fruit_juice}
+Curing Shot: {default: fruit_juice}
+I am Superjuice: {default: fruit_juice}
+Ocean Spray: {default: fruit_juice}
+Retter: {default: fruit_juice}
+Weinviertler: {default: fruit_juice}
+Lotte: {products: {fruit_drink: [Aloe Vera, Aloe-Vera]}}
+OKF: {default: fruit_drink}
+"Dreh & Trink": {aliases: ["Dreh und Trink"], default: fruit_drink}
+"Pure & Fun": {products: {fruit_drink: [Drink, Heldentrank, Bio-Heldentrank, Trinkzauber, Teegetränk]}}
+Surprise Drink: {default: fruit_drink}
+Cappy: {default: fruit_drink, products: {apple_spritzer: ["g'spritzt", gespritzt]}}
+Durstlöscher: {aliases: [Durslöscher Durstlöscher], default: fruit_drink}
+Cedevita: {default: fruit_drink, products: {syrup: [Pulver, Brausepulver]}}
+TeeFee: {default: fruit_drink}
+LiveFresh: {default: smoothie}
+Innocent: {category: drinks, default: fruit_juice, products: {smoothie: [Smoothie]}}
+Nussyy: {products: {smoothie: [Smoothie], fruit_juice: [Shot], iced_tea: [Eistee]}}
+Schartner Bombe: {default: fruit_soda}
+Gröbi: {default: fruit_soda}
+Frucade: {default: fruit_soda}
+Mirinda: {aliases: [Mirinda Miranda], default: fruit_soda}
+Paulberger: {default: fruit_soda}
+XOXO: {default: fruit_soda}
+XIXO: {default: fruit_soda}
+More Fizi: {default: fruit_soda}
+San Pellegrino: {default: water, products: {fruit_soda: [Limonata, Sanbitter, Chinotto, Melograno, Pompelmo]}}
+Fonti di Crodo: {default: fruit_soda}
+Lemonaid: {default: fruit_soda}
+Thalheim: {default: fruit_soda, products: {water: [Heilwasser, Mineralwasser], beer: [Pils, Märzen, Bier]}}
+Vita Pop: {default: fruit_soda}
+Super Pop: {default: fruit_soda}
+Balis: {default: fruit_soda}
+Cucumis: {default: fruit_soda}
+Enzo: {default: fruit_soda}
+Pipi: {default: fruit_soda}
+Pona: {default: fruit_soda}
+Calypso: {default: fruit_soda}
+Lobsters: {default: tonic_water}
+Kaahée: {default: fruit_soda}
+Green Sheep: {default: fruit_soda}
+Vo Üs: {default: fruit_soda}
+Stieglitz: {default: fruit_soda}
+Radlberger: {default: fruit_soda}
+Bärnstein: {default: fruit_soda}
+Silberquelle: {default: fruit_soda, products: {apple_spritzer: ["g'spritzt", gespritzt]}}
+Cockta: {default: cola}
+Hoobert: {default: cola}
+Fentimans: {default: tonic_water}
+Kinley: {default: tonic_water}
+Wann: {default: tonic_water}
+Hakuma: {products: {iced_tea: [Focus, Passion, Eistee, Iced Tea, Ice Tea]}}
+Charitea: {default: iced_tea}
+Bratee: {default: iced_tea}
+OMG Bubble Tea: {default: iced_tea}
+Marry: {default: iced_tea}
+all i need: {default: iced_tea}
+Holy Iced Tea: {default: iced_tea}
+San Benedetto Eistee: {default: iced_tea}
+Nocco: {default: sports_drink}
+Peeroton: {products: {sports_drink: [Hypotonic, Isotonic, Drink]}}
+Powerade: {default: sports_drink}
+Gatorade: {default: sports_drink}
+Electrolit: {default: sports_drink}
+Holy Hydration: {default: sports_drink}
+Iso Power: {default: sports_drink}
+Monin: {default: syrup}
+Sodapop: {default: syrup}
+fyl: {default: syrup}
+Riemerschmid: {default: syrup}
+More Zerup: {default: syrup}
+Waterdrop: {category: drinks, brand_as_food: true, products: {syrup: [Microdrink], sports_drink: [Hydration]}}
+Ricola Drink Cubes: {default: syrup}
+The Organics by Red Bull: {default: fruit_soda, products: {tonic_water: [Tonic Water, Ginger Ale], cola: [Cola]}}
+Nativa: {default: iced_tea}
+Carpe Diem: {products: {kombucha: [Kombucha], iced_tea: [Matcha]}}
+Vitamin Well: {default: water, products: {sports_drink: [Electrolytes, Hydrate]}}
+Alpro: {products: {protein_drink: [Meal to go]}}
+Salvamaro Pater Johannes Pausch: {aliases: [Salvamaro], default: tonic_water}
+Caol Ila: {default: whisky}
+Cragganmore: {default: whisky}
+Glenkinchie: {default: whisky}
+The Dalmore: {aliases: [Dalmore], default: whisky}
+Chivas Regal: {aliases: [Chivas], default: whisky}
+Midleton: {default: whisky}
+Port Charlotte: {default: whisky}
+Torabhaig: {default: whisky}
+The Matsui: {aliases: [Matsui], default: whisky}
+Tokinoka: {default: whisky}
+Tipperary: {default: whisky}
+Glendalough: {default: whisky}
+WhistlePig: {default: whisky}
+Tamnavulin: {default: whisky}
+Caisteal Chamuis: {default: whisky}
+Kilbeggan: {default: whisky}
+Jura: {products: {whisky: [Cask, YO, Journey, Single Malt]}}
+Kuenz: {products: {whisky: [Rauchkofel, Whiskybox]}}
+Wieser: {products: {whisky: [WIESky]}}
+Baron Otard: {aliases: [Otard], default: brandy}
+Stock: {products: {brandy: [Bewährte Tradition]}}
+A.H. Riise: {default: rum}
+Barbossa: {default: rum}
+Barcelo: {default: rum}
+Cihuatán: {default: rum}
+Don Q: {default: rum}
+HSE: {default: rum}
+Hawienero: {default: rum}
+Malteco: {default: rum}
+Papas Pilar: {default: rum}
+Ron Centenario: {default: rum}
+The Real McCoy: {default: rum}
+Austrian Empire: {default: rum}
+Angostura: {products: {rum: [Rum, Tamboo], liqueur: [Bitters]}}
+Bulldog Gin: {aliases: [Bulldog London], default: gin}
+Generous Gin: {default: gin}
+Gin Sul: {default: gin}
+Sonnfeld: {default: gin}
+Wacholderbär: {default: gin}
+Roku: {default: gin}
+Elephant: {products: {gin: [Gin]}}
+Skyy: {default: vodka}
+Three Sixty: {default: vodka}
+Grasovka: {default: vodka}
+UKIYO: {products: {vodka: [Vodka], gin: [Gin]}}
+Gölles: {products: {liqueur: [Vogelbeerbitter, Bitter]}}
+Obergut: {products: {liqueur: [Apfelport]}}
+Belsazar: {default: vermouth}
+Distillery Krauss: {products: {liqueur: [Ginerol]}}
+Granta: {default: liqueur}
+Herak: {products: {liqueur: [Aperitif]}}
+Jojo: {products: {liqueur: [Aperitivo]}}
+Wiener Dirndl: {products: {liqueur: [Aperitivo, Bio-Aperitivo]}}
+Casal Garcia: {default: white_wine, products: {wine: [Fruitzy]}}
+958 Santero: {default: sparkling_wine, products: {liqueur: [Spritz]}}
+Machater: {default: rose_wine}
+Schilrosso: {default: rose_wine}
+Min Gin: {default: mixed_drink}
+Bravo: {category: drinks, default: fruit_juice}
+# S. Spitz bakes biscuits and distils.
+Spitz: {default: biscuits, products: {schnapps: [Obstschnaps, Korn, Schnaps], brandy: [Weinbrand]}}
+Yo: {products: {syrup: [Sirup, Ingwer, Mojito, Rosenblüte, Aperitivo, Bitter Orange]}}
+Sodastream: {products: {syrup: [Sirup, Drink Mix, Mix]}}
+yfood: {default: protein_drink}
+Huel: {products: {protein_drink: [Trinkmahlzeit, Ready-to-drink]}}
+Barebells: {products: {protein_drink: [Trinkmahlzeit, Milchshake, Shake]}}
+Treml: {default: punch, products: {syrup: [Alkoholfreier, Kinderpunsch]}}
+
 Hornig:
   aliases: [J. Hornig]
   default: coffee
@@ -1374,7 +1984,7 @@ Segafredo:
 Darbo:
   default: jam
   products:
-    syrup: [Sirup, Fruchtsirup, Sommersirup]
+    syrup: [Sirup, Fruchtsirup, Sommersirup, Blütensirup, Sommerauslese]
 
 Staud's:
   default: jam
