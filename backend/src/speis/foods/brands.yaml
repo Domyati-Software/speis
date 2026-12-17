@@ -822,6 +822,27 @@ The Vegetarian Butcher:
     veggie_mince: [Hack, Mince]
     veggie_slices: [Aufschnitt]
 
+# Brands that make only plant-based food: their titles read as vegan, so "Vegavita Schnitzel" is a
+# veggie schnitzel and "Vegavita Frankfurter" a veggie sausage.
+Vegavita:
+  plant_based: true
+
+planted:
+  plant_based: true
+
+The Green Mountain:
+  aliases: [Green Mountain]
+  plant_based: true
+
+Garden Gourmet:
+  plant_based: true
+
+Veganz:
+  plant_based: true
+
+Iglo Green Cuisine:
+  plant_based: true
+
 The Wonder:
   aliases: [Wonder, My Vay The Wonder]
   products:
