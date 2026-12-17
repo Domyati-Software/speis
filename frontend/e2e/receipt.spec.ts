@@ -48,9 +48,15 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
   await expect(
     list.getByRole("button", { name: /^Geraten, anderes Lebensmittel wählen: / }).first(),
   ).toBeVisible();
-  await expect(list.getByText("XQZJ VWKY")).toBeVisible();
+  // A line Speis does not know says on its face what a tap does, in the words of the hint above.
+  const unknown = list.getByRole("button", { name: "XQZJ VWKY Lebensmittel wählen" });
+  await expect(unknown.getByText("Lebensmittel wählen", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: SCANNED })).toBeHidden();
-  await expect(list.getByText("1 Zeile kennt Speis noch nicht.", { exact: false })).toBeVisible();
+  await expect(
+    list.getByText(
+      "1 Zeile kennt Speis noch nicht. Tipp bei ihr auf „Lebensmittel wählen“, oder markier sie als „Kein Lebensmittel“.",
+    ),
+  ).toBeVisible();
 
   // A line still without a food is left out, so adding asks first.
   await list.getByRole("button", { name: "3 hinzufügen" }).click();

@@ -226,22 +226,15 @@ export function ReceiptList({
                     <button
                       type="button"
                       onClick={() => setPicking(index)}
-                      className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
+                      className="flex min-h-14 min-w-0 flex-1 flex-col items-start justify-center gap-1.5 py-1.5 text-left"
                     >
-                      <span
-                        aria-hidden="true"
-                        className="flex size-10 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-dashed border-line text-ink-3"
-                      >
-                        <Icon name="search" size={18} />
+                      <span className="max-w-full break-words font-bold leading-snug">
+                        {row.name}
+                        {row.units > 1 && ` ×${row.units}`}
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block break-words font-bold leading-snug">
-                          {row.name}
-                          {row.units > 1 && ` ×${row.units}`}
-                        </span>
-                        <span className="block text-xs font-semibold text-brand-ink">
-                          {t("add.receipt.pickFood")}
-                        </span>
+                      <span className="flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-brand-soft px-2.5 text-xs font-extrabold text-brand-ink">
+                        <Icon name="search" size={13} className="shrink-0" />
+                        {t("add.receipt.pickFood")}
                       </span>
                     </button>
                     <button
@@ -253,7 +246,7 @@ export function ReceiptList({
                     </button>
                   </div>
                   {suggestedCategoryInfo && quickName && (
-                    <div className="pb-2 pl-[52px]">
+                    <div className="pb-2">
                       <button
                         type="button"
                         onClick={() => quickPick(index, row, suggestedCategoryInfo, existing)}
