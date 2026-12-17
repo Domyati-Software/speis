@@ -46,6 +46,8 @@ _STORE_PRODUCTS = {
 # In Austria a Wecken is a loaf of bread; in Germany it is a roll.
 _AUSTRIAN_BREAD = {r"wecken\b": "brot"}
 
+_VITALIS = {r"^oetk[. ]+v(?:ital(?:is)?)?[. ]+(?=kn\b|knus|mü|mue)": "Vitalis "}
+
 _STORE_EXPANSIONS = {
     # HOFER's till runs `RedBullWinter250ml` together.
     "aldi": {
@@ -58,12 +60,24 @@ _STORE_EXPANSIONS = {
     "billa": _AUSTRIAN_BREAD,
     "hofer": _AUSTRIAN_BREAD,
     "spar": _AUSTRIAN_BREAD,
+    "edeka": {
+        **_VITALIS,
+        r"^gutf[. ]+(?=roast[. ]+(?:chicken|turkey)\b|h(?:ä|ae)hn[. ]+brust\b)": "Gutfried ",
+        r"^kerryg[. ]+burg(?:er)?[. ]+ched\b": "Kerrygold Burger Cheddar",
+        r"^ehrm[. ]+(?:h[. ]+)?prot[. ]+pudd?\b": "Ehrmann High Protein Pudding",
+        r"^ehrm[. ]+(?:h[. ]+)?prot[. ]+jogh\b": "Ehrmann High Protein Joghurt",
+    },
     "kaufland": {
+        **_VITALIS,
+        r"\bchampign?\b": "Champignons",
+        r"^gr(?:ü|ue)nl[. ]+(?:leicht[. ]+)?scheib(?:en)?\b": "Grünländer Käsescheiben",
+        r"^kpur[. ]+h[. ]+brustfil(?:et)?\b": "Kpur Hähnchenbrustfilet",
+        r"\bclement?[. ]*/[. ]*mand(?:ar(?:in)?)?\b": "Mandarinen",
+        r"^eras[. ]+(linsen|erbsen)topf\b": r"Erasco \1eintopf",
         r"^ma[. ]*gat(?=\w)": "MA.GAT ",
         r"^ma[. ]+(?=penne|ravioli|fix|helle)": "Maggi ",
         r"^m(?:ü|ue)[. ]+doppel[. -]*deck(?:er?)?\b": "Müller Doppeldecker",
         r"\bchick(?:en)?[. -]+nugg(?:et)?s?\b": "Chicken Nuggets",
-        r"^oetk[. ]+v[. ]+(?=kn\b|knus|mü|mue)": "Vitalis ",
         r"^tala day light\b": "Taschenlampe",
     },
     "rewe": {
