@@ -32,7 +32,7 @@ import { matchesCreation, matchesPick, Sheet } from "./FoodSearch";
 import { openingQuery } from "./lineSearch";
 import { NewProduct, type NewProductAdd } from "./NewProduct";
 import { ReceiptBarcode } from "./ReceiptBarcode";
-import { hintedFood, type ReceiptEvent, type ReceiptRow } from "./receipt";
+import { canScanPackage, hintedFood, type ReceiptEvent, type ReceiptRow } from "./receipt";
 import { variantMissing } from "./unpack";
 
 type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
@@ -542,7 +542,7 @@ export function ReceiptList({
             setPicker(null);
           }}
         >
-          {resolveBarcode && picked.text !== null && picked.line.kind === "needs_food" && (
+          {resolveBarcode && canScanPackage(picked) && (
             <button
               type="button"
               onClick={() => setPicker({ index: picker.index, kind: "scan" })}

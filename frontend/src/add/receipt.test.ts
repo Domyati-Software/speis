@@ -666,15 +666,26 @@ describe("confirming a package for an unresolved receipt line", () => {
 
   it("applies the food to repeated lines but links the scanned package once", () => {
     const { entries, send } = commitReceipt(
-      review([waterLine, { ...waterLine, units: 1 }], [{ ...scan, index: 1 }]),
+      review(
+        [
+          { ...waterLine, unitPriceCents: 65 },
+          { ...waterLine, units: 1, unitPriceCents: 55 },
+        ],
+        [{ ...scan, index: 1 }],
+      ),
       context(),
     );
-    expect(entries.map((entry) => [entry.barcode, entry.units])).toEqual([
-      [null, 2],
-      [scan.result.barcode, 1],
+    expect(entries.map((entry) => [entry.barcode, entry.units, entry.unitPriceCents])).toEqual([
+      [null, 2, 65],
+      [scan.result.barcode, 1, 55],
     ]);
     expect(send.filter((c) => c.type === "link_barcode")).toHaveLength(1);
     expect(send.filter((c) => c.type === "link_receipt_text")).toHaveLength(1);
+  });
+
+  it("ignores a late confirmation after another choice resolved the row", () => {
+    const picked = review([waterLine], [{ type: "pick", index: 0, food: cream }]);
+    expect(receipt(picked, scan, context())).toBe(picked);
   });
 
   it("keeps a known package's variety without rewriting its link", () => {

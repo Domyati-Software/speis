@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ScanResult } from "../ui/model";
+import type { MatchedScan, ScanResult } from "../ui/model";
 import { PrimaryButton, useLotName } from "../ui/parts";
 import { CameraView, statusLine } from "./BarcodeCamera";
 import { Sheet } from "./FoodSearch";
-import { describedVariant, type MatchedScan } from "./unpack";
+import { scanVariant } from "./unpack";
 import { useCamera } from "./useCamera";
 
 export function ReceiptBarcode({
@@ -55,10 +55,7 @@ export function ReceiptBarcode({
               <p className="m-0 break-words font-extrabold">
                 {scan.kind === "unknown"
                   ? t("add.receipt.noScanMatch")
-                  : lotName(
-                      scan.food,
-                      scan.variant ?? describedVariant(scan.food, scan.productName),
-                    )}
+                  : lotName(scan.food, scanVariant(scan))}
               </p>
               <p className="m-0 text-sm font-semibold text-ink-2">{scan.barcode}</p>
             </div>

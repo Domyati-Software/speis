@@ -7,6 +7,7 @@ import {
   type FoodChoice,
   type IsoDate,
   type Location,
+  type MatchedScan,
   namedExactly,
   predictedShelfLife,
   type ScanResult,
@@ -167,14 +168,16 @@ export function keptVariant(
   return draft?.food.id === food.id ? draft.variant : describedVariant(food, description);
 }
 
-export type MatchedScan = Exclude<ScanResult, { kind: "unknown" }>;
+export function scanVariant(result: MatchedScan): string {
+  return result.variant ?? describedVariant(result.food, result.productName);
+}
 
 export function scannedDraft(result: MatchedScan, context: UnpackContext): Draft {
   return draftFor(result.food, context, {
     barcode: result.barcode,
     linkedFoodId: result.kind === "known" ? result.food.id : null,
     linkedVariant: result.variant,
-    variant: result.variant ?? describedVariant(result.food, result.productName),
+    variant: scanVariant(result),
     productName: result.productName,
     scannedPackSize: result.packSize,
   });
