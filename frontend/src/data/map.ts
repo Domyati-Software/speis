@@ -571,11 +571,16 @@ function matchedFood(
   };
 }
 
-/** "10 Stück" or "6 pcs" on a package: how many pieces it holds. Weights and volumes say nothing. */
-export function piecesIn(quantity: string | null | undefined): number | null {
-  const pieces = /^\s*(\d{1,3})\s*(?:stück|stk|st\b|pcs|pc\b|pieces|x\b|eier|eggs)/i.exec(
-    quantity ?? "",
-  )?.[1];
+/**
+ * "10 Stück", "10stk", "6er-Pack" or "6 pcs" in a quantity or printed line: how many pieces a pack
+ * holds. Weights and volumes say nothing.
+ */
+export function piecesIn(text: string | null | undefined): number | null {
+  if (!text) return null;
+  const pieces =
+    /(?<![\d\p{L}.,])(\d{1,2})\s*(?:stück|stk\.?|st\.(?!\p{L})|st(?![\p{L}\d])|er(?:\s*-?\s*pack)?(?![\p{L}\d])|pcs|pc(?![\p{L}\d])|pieces|eier|eggs|x(?![\p{L}\d]))/iu.exec(
+      text,
+    )?.[1];
   return pieces && Number(pieces) > 0 ? Number(pieces) : null;
 }
 
@@ -601,7 +606,7 @@ export function toScanResult(
   const packSize =
     resolution.type === "known"
       ? (resolution.pack_size ?? null)
-      : piecesIn(resolution.product?.quantity);
+      : (piecesIn(resolution.product?.quantity) ?? piecesIn(resolution.product?.name));
   return { ...match, barcode, productName, packSize };
 }
 
