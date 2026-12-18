@@ -68,6 +68,20 @@ def test_long_name_boxes_set_the_slant_of_a_row_over_short_price_boxes() -> None
     ]
 
 
+def test_stacked_boxes_that_overlap_horizontally_stay_on_separate_lines() -> None:
+    """Two tightly spaced rows on a slanted crease can fall within half a box height of each
+    other, but their horizontal spans overlap, so they belong on separate lines."""
+    words = [
+        Word("PASTA CHICK SAL", x=628.0, y=384.2, height=56.5, width=181.0, slope=0.199),
+        Word("CAESARSALAT", x=606.5, y=403.2, height=48.5, width=129.0, slope=0.171),
+        Word("2,99", x=926.5, y=425.0, height=28.0, width=55.0, slope=0.0),
+    ]
+    assert [text(row) for row in lines(words)] == [
+        "PASTA CHICK SAL  2,99",
+        "CAESARSALAT",
+    ]
+
+
 def _rows(*rows: tuple[str, ...]) -> list[list[Word]]:
     return [
         [Word(part, x=100 + 300 * i, y=0, height=30) for i, part in enumerate(row)] for row in rows
