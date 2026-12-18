@@ -1283,6 +1283,10 @@ Vegavita:
 
 planted:
   plant_based: true
+  category: plant_protein
+  products:
+    veggie_pieces: [pulled]
+    veggie_skewers: [Grillspieß]
 
 The Green Mountain:
   aliases: [Green Mountain]
@@ -2316,7 +2320,13 @@ The Organics by Red Bull: {default: fruit_soda, products: {tonic_water: [Tonic W
 Nativa: {default: iced_tea}
 Carpe Diem: {products: {kombucha: [Kombucha], iced_tea: [Matcha]}}
 Vitamin Well: {default: water, products: {sports_drink: [Electrolytes, Hydrate]}}
-Alpro: {products: {protein_drink: [Meal to go], plant_yogurt: [Greek Style, Kids, Soja Erdbeere, Soja Zitrone-Limette, Soja Natur mit Kokos]}}
+Alpro:
+  products:
+    protein_drink: [Meal to go]
+    plant_yogurt: [Greek Style, Kids, Soja Erdbeere, Soja Zitrone-Limette, Soja Natur mit Kokos, Soja Mango]
+    soy_milk: [Soja Drink, Soja Vanille Drink, Soja Natural Drink, Soja Natural]
+    oat_milk: [This is Tasty, Not Mlk]
+    plant_drink: [Barista Drink]
 Salvamaro Pater Johannes Pausch: {aliases: [Salvamaro], default: tonic_water}
 Caol Ila: {default: whisky}
 Cragganmore: {default: whisky}
@@ -2937,3 +2947,9 @@ Wojnar's:
   products:
     veggie_spread: [Tramezzini]
     sandwich: [x Wiesbauer]
+Mandl's Ziegenhof:
+  default: goat_cheese
+  products:
+    jam: [Zwiebelmarmelade, Marmelade]
+    halloumi: [Grillkäse, Ziegengrillkäse]
+Le Montagnard: {category: cheese}

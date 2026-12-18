@@ -2205,6 +2205,9 @@ def test_spar_counter_abbreviations(name: str, expected: str | None) -> None:
         ("ZQX Proteinriegel Dark Chocolate", "protein_bar"),
         ("ZQX Müsliriegel Dark Chocolate", "cereal_bars"),
         ("ZQX Dark Chocolate", "chocolate"),
+        ("ZQX Poke Cup Veggie", "ready_meal"),
+        ("ZQX Veggie Fruchtbären", "gummy_bears"),
+        ("ZQX Feine Ziege", "goat_cheese"),
         ("ZQX Mangohälften getrocknet", "dried_mango"),
         ("ZQX Kalbs-Brust mit Knochen", "beef"),
         ("ZQX Gelier Fix", "gelatin"),
@@ -2258,9 +2261,13 @@ def test_foods_of_one_shelf_suggest_it_and_still_search() -> None:
     dried = receipt_match("ZQX Beeren getrocknet", "spar")
     assert dried is not None
     assert (dried.preferred, dried.suggested_category) == (None, "nuts_dried_fruit")
-    # A cup of several fruits suggests the fruit shelf, a mackerel the fish shelf; a yoghurt
-    # with mixed berries stays a yoghurt.
-    for name, shelf in (("ZQX Obstbecher Beerenmix", "fruit"), ("ZQX Makrelenfilets", "fish")):
+    # A cup of several fruits suggests the fruit shelf, a mackerel or a lobster the fish shelf;
+    # a yoghurt with mixed berries stays a yoghurt.
+    for name, shelf in (
+        ("ZQX Obstbecher Beerenmix", "fruit"),
+        ("ZQX Makrelenfilets", "fish"),
+        ("ZQX Hummer ganz, gekocht", "fish"),
+    ):
         cup = receipt_match(name, "spar")
         assert cup is not None
         assert (cup.preferred, cup.suggested_category) == (None, shelf)
@@ -2336,6 +2343,14 @@ def test_foods_of_one_shelf_suggest_it_and_still_search() -> None:
         ("Wojnar x Wiesbauer ZQX Feines Ei", "sandwich"),
         ("Manja Niemetz ZQX Manja", "chocolate_bar"),
         ("Niemetz ZQX Gugelhupf", "cake"),
+        ("Alpro ZQX Soja Vanille Drink", "soy_milk"),
+        ("Alpro ZQX This is Tasty", "oat_milk"),
+        ("Alpro ZQX Barista Drink Karamell", "plant_drink"),
+        ("Alpro ZQX Soja Mango", "plant_yogurt"),
+        ("planted ZQX pulled BBQ", "veggie_pieces"),
+        ("planted ZQX Grillspieß", "veggie_skewers"),
+        ("Mandl's Ziegenhof ZQX Chili", "goat_cheese"),
+        ("Mandl's Ziegenhof ZQX Zwiebelmarmelade", "jam"),
     ],
 )
 def test_austrian_makers_from_the_blanks(name: str, expected: str) -> None:
@@ -2353,6 +2368,7 @@ def test_austrian_makers_from_the_blanks(name: str, expected: str) -> None:
         ("Ellersdorfer ZQX mager", "cheese"),
         ("Freche Freunde ZQX Bällchen", "baby_food"),
         ("Prima Donna ZQX maturo", "cheese"),
+        ("Le Montagnard ZQX", "cheese"),
     ],
 )
 def test_a_makers_title_without_a_food_suggests_its_shelf(name: str, category: str) -> None:

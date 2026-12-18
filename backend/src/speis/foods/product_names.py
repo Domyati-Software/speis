@@ -2827,7 +2827,10 @@ _BROAD_SHELVES: tuple[tuple[frozenset[str], tuple[str, ...], Category], ...] = (
         "fruit",
     ),
     (
-        frozenset(words("makrele makrelen meeresfruechte seafood dorade goldbrasse wolfsbarsch")),
+        frozenset(
+            words("makrele makrelen hummer languste meeresfruechte seafood dorade goldbrasse")
+            + words("wolfsbarsch")
+        ),
         ("makrelenfilet", "makrelenfilets"),
         "fish",
     ),
