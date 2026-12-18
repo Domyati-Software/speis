@@ -837,7 +837,7 @@ The photo handler starts one 95-second deadline for all reading, including waiti
 
 For an eligible capture the collector queues the write and returns at once, so writing to the bucket adds no wait. Each process holds up to 16 captures waiting to be written (`WAITING`) and writes up to 4 at once (`AT_ONCE`). If more arrive, the collector logs a warning and the capture is not kept. `record.json` records `answered_by`: the model ID, `ocr`, or null when the member was asked for a clearer photo. Photos that no reader could read are kept too, since they are the most useful for training.
 
-- `gemini` calls `gemini-4-hydrogen` with thinking level `low` and media resolution `high`. For a 429 or 5xx response, it waits 10 s and then 30 s before retrying within the model budget.
+- `gemini` calls `gemini-4-helium` with thinking level `medium` and media resolution `high`. For a 429 or 5xx response, it waits 10 s and then 30 s before retrying within the model budget.
 - `haiku` calls `claude-haiku-5-5` through the `anthropic` SDK. It streams the answer because one crumpled photo took 22,000 output tokens. The SDK retries on its own.
 
 A model that fails, times out or refuses does not stop the capture or the answer. Its entry records the error, and the next reader in the order answers.
