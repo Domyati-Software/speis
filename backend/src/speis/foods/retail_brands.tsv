@@ -427,7 +427,6 @@ Bamboo Garden	multi_food
 Barbeque	multi_food		
 Barbie	multi_food		
 Bard	multi_food		
-Barebells	multi_food		
 Barefoot	multi_food		
 Baresa	multi_food		
 Barilla	multi_food		
@@ -721,7 +720,6 @@ Clarkys	multi_food
 CLASEN	multi_food		
 Clasen Bio	multi_food		
 Clausthaler	multi_food		
-CLIF Bar	multi_food		
 CMC	multi_food		
 Coburger	multi_food		
 Cock	multi_food		
@@ -749,14 +747,12 @@ Coop	multi_food
 COPACK Tiefkühlkost	multi_food		
 Coppenrath & Wiese	multi_food		
 Coquette	multi_food		
-Coraya	multi_food		
 Coroos Conserven	multi_food		
 Corovita	multi_food		
 Corsaire	multi_food		
 Costa	multi_food		
 Costa Brava	multi_food		
 Courvoisier	multi_food		
-Creapan	multi_food		
 Cremisée	multi_food		
 Cremovo	multi_food		
 Crown Yard	multi_food		
@@ -1002,6 +998,7 @@ Feinkost Dittmann	multi_food
 Feinkost Popp	multi_food		
 Feinos	multi_food		
 Feldmann	multi_food		
+Felix	multi_food		
 Fellbacher Weingärtner	multi_food		
 Felsengartenkellerei Besigheim	multi_food		
 Femeg	multi_food		
@@ -1830,7 +1827,6 @@ Milford	multi_food
 Milka	multi_food		
 Milkana	multi_food		
 Milkfood	multi_food		
-Milky Way	multi_food		
 milona	multi_food		
 Milprima	multi_food		
 Milram	multi_food		
@@ -2425,6 +2421,7 @@ St. Dalfour	multi_food
 St. Hubertus-Tropfen	multi_food		
 St. Magdalena Gries	multi_food		
 St. Mang	multi_food		
+St. Michel	multi_food		
 Staatl. Fachingen	multi_food		
 Starbucks	multi_food		
 Staropramen	multi_food		
@@ -3384,10 +3381,12 @@ Compliment	single_food	biscuits
 Conditess	single_food	cake	
 coolback	single_food	rolls	
 Coppenrath	single_food	biscuits	
+Coraya	single_food	surimi	
 Cornetto	single_food	ice_cream	
 CORNY	single_food	cereal_bars	
 Corona	single_food	beer	
 Coverna	single_food	biscuits	
+Creapan	single_food	pancakes	
 Cremissimo	single_food	ice_cream	
 Cristallo	single_food	ice_cream	
 Crunchips	single_food	crisps	
@@ -3566,7 +3565,6 @@ Kuchenmeister	single_food	cake
 Kwetters Eierhof	single_food	eggs	
 Kägi	single_food	biscuits	
 Kägi fret	single_food	biscuits	
-Kærgården	single_food	butter	
 Kölln Drink	single_food	oat_milk	
 Kölln Müsli	single_food	muesli	
 La Explanada	single_food	olives	
@@ -3686,6 +3684,7 @@ primadonna	single_food	olive_oil
 Pringles	single_food	crisps	
 Pro Delight	single_food	ice_cream	
 PROfutura	single_food	infant_formula	
+Quarkwerk	single_food	pancakes	
 Quellbrunn	single_food	water	
 Rachelli	single_food	ice_cream	
 Ragusa	single_food	chocolate	

@@ -415,7 +415,7 @@ GERMAN_NAMES: dict[str, str | None] = {
     "THUNFISCHFILETS IN OLIVENOEL": "tuna_can",
     "ZQX EDELSTAHL NUSSKNACKER": None,
     "ZQX SPINATSTRUDEL": "spinach",
-    "ZQX TRAUBENKERNOEL": "grapes",
+    "ZQX TRAUBENKERNOEL": "frying_oil",
     "ZQX MOHNSTRUDEL": "cake",
 }
 

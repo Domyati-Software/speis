@@ -786,7 +786,7 @@ def test_austrian_meat_labels_name_the_cut(brand: str, product: str, food: str, 
         ("ZQX Basis Granola", "muesli"),
         ("ZQX Sahne-Basis", "cream"),
         ("ZQX Polenta Fix", "polenta"),
-        ("ZQX Gelier Fix mit Agar", None),
+        ("ZQX Gelier Fix mit Agar", "gelatin"),
         ("ZQX Basis für Topfenteig", "baking_mix"),
         # Grains.
         ("ZQX Weizengrieß", "semolina"),
@@ -886,7 +886,7 @@ def test_austrian_meat_labels_name_the_cut(brand: str, product: str, food: str, 
         ("ZQX Schokolade Marzipan", "chocolate"),
         ("ZQX Tafel Zartbitter", "chocolate"),
         ("ZQX Tafelspitz", "beef"),
-        ("ZQX Nuss-Nougat Palatschinken", None),
+        ("ZQX Nuss-Nougat Palatschinken", "pancakes"),
         ("ZQX Palatschinkenmehl", "flour"),
         ("ZQX Tortelloni Ricotta & Spinat", "tortellini"),
         ("ZQX Tortelloni Prosciutto", "tortellini"),
@@ -1130,11 +1130,12 @@ def test_austrian_food_words(name: str, expected: str | None) -> None:
         ("Iglo Goldschatz ZQX", "fish_bake"),
         ("Rio Mare ZQX Insalatissime", "tuna_can"),
         ("Saint Agur ZQX", "blue_cheese"),
-        # A spice house also packs what shares the spice rack, but no potatoes.
+        # A spice house also packs what shares the spice rack, and its spice for potatoes is a
+        # blend.
         ("Kotányi ZQX Vanillezucker", "vanilla_sugar"),
         ("Kotányi ZQX Steinpilze getrocknet", "mushrooms"),
         ("Kotányi ZQX Paprika edelsüß", "paprika_powder"),
-        ("Kotányi ZQX für Kartoffeln", None),
+        ("Kotányi ZQX für Kartoffeln", "seasoning_mix"),
         # HOFER's house brands, and a maker's single-food line.
         ("Sonnhof Puten-Toast ZQX", "ham"),
         ("Backbox ZQX Stangerl", "rolls"),
@@ -2083,3 +2084,238 @@ def test_a_butchers_bare_name_suggests_its_counter() -> None:
         assert match is not None
         assert match.preferred is None
         assert match.suggested_category == "cold_cuts"
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # SPAR's counter shortens cheeses, yoghurts, pasta and flours, and glues weights on.
+        ("ZQX Bergk. g.u. 300g", "emmental"),
+        ("ZQX Manch. 150g", "semi_hard_cheese"),
+        ("ZQX Emmentscheiben 150g", "emmental"),
+        ("ZQX Granapadanodop", "parmesan"),
+        ("ZQX WeichkRotkult. ca.180g", "camembert"),
+        ("ZQX Sahnej. Erdbeer", "yogurt"),
+        ("ZQX Jogh. Natur", "yogurt"),
+        ("ZQXTopfentraumKirsch180g", "pudding"),
+        ("ZQX GuidoTiramisuClass.100g", "cake"),
+        ("ZQX Spiral. 500g", "pasta"),
+        ("ZQX Nude. breit", "pasta"),
+        ("ZQX Tortelltomate", "tortellini"),
+        ("ZQX Mehlglatt 1kg", "flour"),
+        ("ZQX Krapf. Marille", "krapfen"),
+        ("ZQX Streichw. fein", "sausages"),
+        ("ZQX Senfkräuter", "mustard"),
+        ("ZQX Brotgew 30g", "seasoning_mix"),
+        ("ZQX Kornspitz400g", "rolls"),
+        ("ZQX EdelziegeKraeut.c.200g", "goat_cheese"),
+        # A type number stays on its flour, and a butter pretzel is no bread.
+        ("ZQX WeizmehlT700", "flour"),
+        ("ZQX Butterbr. 80g", None),
+    ],
+)
+def test_spar_counter_abbreviations(name: str, expected: str | None) -> None:
+    match = receipt_match(name, "spar")
+    assert match is not None
+    assert match.preferred == (built_in_food_id(expected) if expected else None)
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # Vegetables, herbs, fruit and seafood the catalog lacked.
+        ("ZQX Fenchel", "fennel"),
+        ("ZQX Fencheltee", "herbal_tea"),
+        ("ZQX Pastinaken", "parsnips"),
+        ("ZQX Topinambur", "jerusalem_artichoke"),
+        ("ZQX Mangold", "chard"),
+        ("ZQX Pak Choi", "pak_choi"),
+        ("ZQX Gartenkresse", "cress"),
+        ("ZQX Lemongrass", "lemongrass"),
+        ("ZQX Sprossen", "sprouts"),
+        ("ZQX Speisetrüffel", "truffles"),
+        ("ZQX Bambussprossen", "bamboo_shoots"),
+        ("ZQX Pomelo", "grapefruit"),
+        ("ZQX Radler Grapefruit", "radler"),
+        ("ZQX Calamari paniert", "squid"),
+        ("ZQX Surimi Sticks", "surimi"),
+        ("ZQX Kartoffelpüree", "mashed_potatoes"),
+        # Austrian and shop words for foods the catalog has.
+        ("ZQX Kohl", "white_cabbage"),
+        ("ZQX Kohlrabi", "kohlrabi"),
+        ("ZQX Gelbe Rüben", "carrots"),
+        ("ZQX Garnelenspieße Knoblauch", "shrimp"),
+        ("ZQX Vanilleeis", "ice_cream"),
+        ("ZQX Mango Sorbet", "ice_cream"),
+        ("ZQX Gulaschfleisch vom Jungstier", "beef"),
+        ("ZQX Rindsbackerl", "beef"),
+        ("ZQX Lamm-Schlögel", "lamb"),
+        ("ZQX Salame Milano", "salami"),
+        ("ZQX Salsiccia", "bratwurst"),
+        ("ZQX Coppa di Parma", "cured_ham"),
+        ("ZQX Pariserkranzl", "lyoner"),
+        ("ZQX Edeltruthahnbrust gegrillt", "turkey_slices"),
+        ("ZQX Gänseleberparfait", "liver_sausage"),
+        ("ZQX Teufelroller", "herring"),
+        ("ZQX Birnenhälften", "compote"),
+        ("ZQX Fruchtcocktail", "compote"),
+        ("ZQX Gemüse Allerlei", "frozen_vegetables"),
+        ("ZQX Staubzucker", "powdered_sugar"),
+        ("ZQX Zuckersticks", "sugar"),
+        ("ZQX Kokosette", "desiccated_coconut"),
+        ("ZQX Wildpreiselbeeren", "jam"),
+        ("ZQX Spirelli", "pasta"),
+        ("ZQX Kritharaki", "pasta"),
+        ("ZQX Hühnerwürfel", "stock_cubes"),
+        ("ZQX Gazpacho", "soup"),
+        ("ZQX Coleslaw", "deli_salad"),
+        ("ZQX Sahnewunder", "cream"),
+        ("ZQX Streichgold", "butter"),
+        ("ZQX Ghee", "butter"),
+        ("ZQX Pecannusskerne", "pecans"),
+        ("ZQX Erdnuss pikant", "peanuts"),
+        ("ZQX Nusskern Mix", "trail_mix"),
+        ("ZQX Mischnuesse 300g", "trail_mix"),
+        ("ZQX Peterkraus im Topf", "parsley"),
+        ("ZQX Oma's Schmalztopf", "lard"),
+        ("ZQX Mangohälften getrocknet", "dried_mango"),
+        ("ZQX Kalbs-Brust mit Knochen", "beef"),
+        ("ZQX Gelier Fix", "gelatin"),
+        # A mousse beside kefir is kefir, and a soup's vegetables are soup greens.
+        ("ZQX Kefir Mousse Heidelbeere", "kefir"),
+        ("ZQX Minestrone", "soup"),
+        ("ZQX Minestrone Suppengemüse", "soup_greens"),
+    ],
+)
+def test_food_words_from_the_austrian_blanks(name: str, expected: str) -> None:
+    match = receipt_match(name, "spar")
+    assert match is not None
+    assert match.preferred == built_in_food_id(expected)
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # A dish holds what fills it: egg in a sandwich, cheese in pasta, a sausage in a sauce.
+        ("ZQX Ei-Schnittlauch Sandwich", "sandwich"),
+        ("ZQX Cannelloni Ricotta Spinat", "pasta"),
+        ("ZQX Sugo Salsiccia", "pasta_sauce"),
+        ("ZQX Eis Panna Cotta", "ice_cream"),
+        # A cake holds its brittle, a dough its fruit, a yoghurt its tinned fruit.
+        ("ZQX Lebkuchen Mandelkrokant", "cake"),
+        ("ZQX Cookie Teig Banane", "cookie_dough"),
+        ("ZQX Joghurt Fruchtcocktail", "yogurt"),
+        # A croissant beside its ham and cheese is filled; a chocolate waffle stays a waffle.
+        ("ZQX Laugencroissant Schinken Käse", "filled_roll"),
+        ("ZQX Waffeln Schokolade", "waffles"),
+        # Seeds are roasted with their spice.
+        ("ZQX Kürbisknabberkerne Zimt", "pumpkin_seeds"),
+        # A blend is named for what it seasons, but a fish with its seasoning is no blend.
+        ("ZQX Fischgewürz", "seasoning_mix"),
+        ("ZQX Dorade mit Grillgewürz", None),
+        ("ZQX Gouda", "gouda"),
+    ],
+)
+def test_a_carrier_holds_its_filling(name: str, expected: str | None) -> None:
+    match = receipt_match(name, "spar")
+    assert match is not None
+    assert match.preferred == (built_in_food_id(expected) if expected else None)
+
+
+def test_foods_of_one_shelf_suggest_it_and_still_search() -> None:
+    # Two cheeses no word chooses between suggest the cheese shelf, but leave the search to
+    # find either of them first; a dried fruit word suggests the dried fruit shelf.
+    both = receipt_match("ZQX Mascarpone & Gorgonzola", "spar")
+    assert both is not None
+    assert (both.preferred, both.suggested_category, both.suggested_name) == (None, "cheese", None)
+    dried = receipt_match("ZQX Beeren getrocknet", "spar")
+    assert dried is not None
+    assert (dried.preferred, dried.suggested_category) == (None, "nuts_dried_fruit")
+    # A cup of several fruits suggests the fruit shelf, a mackerel the fish shelf; a yoghurt
+    # with mixed berries stays a yoghurt.
+    for name, shelf in (("ZQX Obstbecher Beerenmix", "fruit"), ("ZQX Makrelenfilets", "fish")):
+        cup = receipt_match(name, "spar")
+        assert cup is not None
+        assert (cup.preferred, cup.suggested_category) == (None, shelf)
+    yogurt = receipt_match("ZQX Joghurt Beerenmix", "spar")
+    assert yogurt == ProductMatch(built_in_food_id("yogurt"))
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # Makers whose lines name their food, and a neighbour of each that must not change.
+        ("Wiener Zucker ZQX Staubzucker", "powdered_sugar"),
+        ("Wiener Zucker ZQX Würfel", "sugar"),
+        ("Driscoll's ZQX Brombeeren", "blackberries"),
+        ("Ehrmann ZQX VanilleTraum Kirsche", "pudding"),
+        ("Ehrmann High Protein ZQX Mousse", "protein_pudding"),
+        ("Danone Obstgarten ZQX Kirsche", "quark"),
+        ("Argeta ZQX Huhn", "veggie_spread"),
+        ("Dr. Oetker Die Ofenfrische ZQX Salami", "frozen_pizza"),
+        ("Dr. Oetker Tradizionale ZQX Mozzarella", "frozen_pizza"),
+        ("Schärdinger ZQX Streichgenuss Rapsöl", "butter"),
+        ("Schärdinger ZQX Baronesse", "semi_hard_cheese"),
+        ("Knusperli ZQX Schoko", "muesli"),
+        ("Knusperli ZQX Porridge Apfel", "oats"),
+        ("Lambertz ZQX Lebkuchenmischung", "cake"),
+        ("Lambertz ZQX Spekulatius", "biscuits"),
+        ("Efko ZQX Party Mix", "pickles"),
+        ("Efko ZQX Diavolos", "chili"),
+        ("Efko ZQX Knoblauch", "garlic"),
+        ("Fireland ZQX Rub Chicken", "seasoning_mix"),
+        ("Levoni ZQX Salsiccia", "salami"),
+        ("Parmalat ZQX Chef Panna", "cream"),
+        ("Maresi ZQX Original", "cream"),
+        ("Maresi ZQX Kaffeemilch", "milk"),
+        ("QimiQ ZQX Classic", "cream"),
+        ("QimiQ ZQX Whip Sahne-Dessert", "pudding"),
+        ("Imperial ZQX das Original", "cake"),
+        ("Olasagasti ZQX Thunfischfilet", "tuna_can"),
+        ("Nestlé ZQX Pirulo Mango", "ice_cream"),
+        ("Ledo ZQX Quattro", "ice_cream"),
+        ("Vegavita ZQX Scheiben", "plant_cheese"),
+        ("die Ohne ZQX Scheiben", "plant_cheese"),
+        ("Schär ZQX Meisterbäckers Mehrkorn", "bread"),
+        ("Frivissa ZQX Reines Pflanzenfett", "coconut_oil"),
+        ("Frivissa ZQX Frittieröl", "frying_oil"),
+        ("Walserstolz ZQX Joghurt", "yogurt"),
+        ("Wiberg ZQX Steak", "seasoning_mix"),
+        ("Wiberg ZQX Pfeffer schwarz", "black_pepper"),
+        ("Uitz Mühle ZQX Weizenmehl", "flour"),
+        ("Holzmann ZQX Spaghetti", "spaghetti"),
+        ("Betz ZQX Linzer Kipferl", "biscuits"),
+        ("Betz ZQX Krapfen", "krapfen"),
+        ("Lattella ZQX Mango", "milk_drink"),
+        ("Kletzerl ZQX Feurig", "salami"),
+        ("Simon Tötschinger ZQX Akazie", "honey"),
+        ("Reyhani ZQX Basmati", "rice"),
+        ("Pep Up Life ZQX Sprossenbeutel", "sprouts"),
+        ("Meica ZQX Mini Wini", "sausages"),
+        ("Kameel ZQX Gemüsesalat", "deli_salad"),
+        ("Heinz ZQX Baked Beanz", "baked_beans"),
+        ("Heinz ZQX Tomato Ketchup", "ketchup"),
+        ("Unsere Heimat ZQX Blütenhonig", "honey"),
+        ("Unsere Heimat ZQX Erdäpfel", "potatoes"),
+    ],
+)
+def test_austrian_makers_from_the_blanks(name: str, expected: str) -> None:
+    match = receipt_match(name, "spar")
+    assert match is not None
+    assert match.preferred == built_in_food_id(expected)
+
+
+@pytest.mark.parametrize(
+    ("name", "category"),
+    [
+        # A cheese dairy's, a cheese seller's and a baby maker's title without a food word
+        # suggests its shelf.
+        ("Walserstolz ZQX", "cheese"),
+        ("Ellersdorfer ZQX mager", "cheese"),
+        ("Freche Freunde ZQX Bällchen", "baby_food"),
+    ],
+)
+def test_a_makers_title_without_a_food_suggests_its_shelf(name: str, category: str) -> None:
+    match = receipt_match(name, "spar")
+    assert match is not None
+    assert (match.preferred, match.suggested_category) == (None, category)

@@ -216,3 +216,27 @@ def test_icon_manifest_uses_decoded_catalog_keys(tmp_path: Path) -> None:
     path = tmp_path / "unknown.yaml"
     path.write_text(source.replace("icon: tuna-can", 'icon: "unassigned-artwork"'))
     assert "unassigned-artwork" in icon_examples(path)
+
+
+@pytest.mark.parametrize(
+    ("key", "category"),
+    [
+        ("fennel", "vegetables"),
+        ("parsnips", "vegetables"),
+        ("jerusalem_artichoke", "vegetables"),
+        ("chard", "vegetables"),
+        ("pak_choi", "vegetables"),
+        ("sprouts", "vegetables"),
+        ("cress", "fresh_herbs"),
+        ("lemongrass", "fresh_herbs"),
+        ("grapefruit", "fruit"),
+        ("squid", "fish"),
+        ("surimi", "fish"),
+        ("truffles", "mushrooms"),
+        ("bamboo_shoots", "canned"),
+        ("mashed_potatoes", "mixes"),
+    ],
+)
+def test_foods_added_for_austrian_titles_sit_on_their_shelf(key: str, category: str) -> None:
+    foods = {food.key: food for food in load_catalog().foods}
+    assert foods[key].category == category
