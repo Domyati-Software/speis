@@ -1906,6 +1906,7 @@ Männl Urbackstube	multi_food
 Mövenpick	multi_food		
 Mühlen	multi_food		
 Mühlengold	multi_food		
+Mühlhäuser	multi_food		
 Müller	multi_food		
 Müller Fleisch	multi_food		
 Müller's Hausmacher Wurst	multi_food		
@@ -3639,7 +3640,6 @@ Mymüsli	single_food	muesli
 MÄLZER&FU	single_food	ice_cream	
 Mönchshof	single_food	beer	
 Mølk	single_food	oat_milk	
-Mühlhäuser	single_food	jam	
 N'Eis	single_food	ice_cream	
 N+G	single_food	yogurt	
 Naturalis	single_food	water	

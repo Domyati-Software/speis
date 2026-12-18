@@ -258,7 +258,7 @@ _NONFOOD_TITLE = re.compile(
     r"haarspray|haargel|haarkur|conditioner|peeling|mizellen|desinfektions|putztuch|wischmopp|"
     r"entkalker|rohrreiniger|fleckentferner|wc-stein|wc-reiniger|wc-gel|wc-frisch|haaracce|"
     r"winter-access|alu\s+grillschal|babysanft|waschgel|waschschaum|pflegecreme|pflegeoel|"
-    r"schnapsglas|schnapsglaeser|schnapsglaeschen|"
+    r"schnapsglas|schnapsglaeser|schnapsglaeschen|schuessel(?:set|n)?|"
     r"pflege-balsam|pflegestift|lotion|pants|feuchtetuecher|waschlappen|presse|knoblauchpresse|"
     r"zitronenpresse|kartoffelpresse)(?:$|[\s,./()\-_])"
 )
