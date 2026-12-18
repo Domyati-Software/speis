@@ -736,6 +736,7 @@ def test_dm_labels_use_the_product_word(name: str, food: str) -> None:
         ("dmBio Walnusskerne", "walnuts"),
         ("dmBio Kürbispüree", "pumpkin"),
         ("dmBio Sesammus, Tahin", "tahini"),
+        ("ALLOS Halva", "halva"),
         ("dmBio Cashewmus", "nut_butter"),
         ("dmBio Mandel Tonka Creme", "nut_butter"),
         # Flakes of another grain are no oats.
