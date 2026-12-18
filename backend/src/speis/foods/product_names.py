@@ -649,6 +649,8 @@ def _join_hyphenated(name: str) -> str:
     "ZQX BEEREN-MISCHUNG", and the flour a bread names its origin by is no part of the bread:
     "ZQX LANDBROT - MEHL AUS OESTERREICH"."""
     joined, *rest = _HYPHEN.split(name)
+    if _produce_list(joined, rest):
+        return name
     for part in rest:
         left, right = _WORD_END.search(joined), _WORD_START.match(part)
         claim = tuple(words(part)[:2]) == _FLOUR_CLAIM
@@ -657,6 +659,18 @@ def _join_hyphenated(name: str) -> str:
         else:
             joined += "-" + part
     return joined
+
+
+def _produce_list(first: str, rest: list[str]) -> bool:
+    """Kinds of produce and nothing else are a list, which a juice reads as a mix: "ZQX
+    ORANGE-KAROTTE-ZITRONE", though "ZQX KAROTTEN-SELLERIE-SALAT" is one salad."""
+    ends = [_WORD_END.search(first), *(_WORD_START.match(part) for part in rest)]
+    return bool(rest) and all(
+        end is not None
+        and (food := _stem_food(fold(end.group()))) is not None
+        and _food_categories()[food] in _PRODUCE
+        for end in ends
+    )
 
 
 def _joins_after(joined: str, left: str, right: str) -> bool:
@@ -2848,7 +2862,9 @@ def _labelled_product(name: str, store: str) -> ProductMatch | None:
     # A base or fix names its dish after the comma: "ZQX BASIS, GULASCH".
     if words(product)[-1:] and words(product)[-1] in _MIX_MARKERS:
         return _receipt_hints(f"{product} {variety}", store)
-    if (match := _receipt_hints(product, store)) is None:
+    # A drink kind before the comma waits for the whole title to name its kind: "ZQX
+    # DIREKTSAFT, ZITRONE".
+    if (match := _receipt_hints(product, store)) is None or match.preferred in _KIND_SHELVES:
         return None
     food_cats = _food_categories()
     if match.preferred is None:

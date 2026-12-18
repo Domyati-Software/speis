@@ -962,6 +962,7 @@ def test_austrian_meat_labels_name_the_cut(brand: str, product: str, food: str) 
         ("ZQX Dominosteine", "chocolate"),
         ("ZQX Schokobananen", "chocolate"),
         ("ZQX Weinkäse", "camembert"),
+        ("ZQX Tête de Moine AOP", "semi_hard_cheese"),
         ("ZQX Suppenwürfel Rind", "stock_cubes"),
         ("ZQX Bauernschnitten", "crispbread"),
         ("ZQX Chili-Gewürzöl", None),
@@ -1131,7 +1132,7 @@ def test_austrian_food_words(name: str, expected: str | None) -> None:
         ("Manner ZQX Zitrone Likör", "liqueur"),
         ("Casali ZQX Schoko-Bananen Cremelikör", "liqueur"),
         ("Manner ZQX Rum Schnitten", "waffles"),
-        ("Dreh&Trink ZQX Bubble Gum", None),
+        ("Dreh&Trink ZQX Bubble Gum", "fruit_drink"),
         ("Ölz Milch Brötle ZQX", "rolls"),
         # A preserver's jams, honey, pickles and compotes, and a pasta maker's shapes.
         ("Staud's ZQX Marille", "jam"),
@@ -1194,7 +1195,7 @@ def test_austrian_food_words(name: str, expected: str | None) -> None:
         ("Kärntnermilch ZQX Vollmilch", "milk"),
         ("Kärntnermilch ZQX Kakao", "cocoa"),
         ("Kärntnermilch ZQX Milkfit Vanille", "protein_drink"),
-        ("Gmundner Milch ZQX", None),
+        ("Gmundner Milch ZQX", "milk"),
         ("Kärntnermilch", "milk"),
         ("Käserebellen", None),
         ("Gmundner Milch ZQX Kochrahm", "cream"),
@@ -1808,6 +1809,7 @@ def test_a_drink_names_what_goes_into_it(name: str, expected: str | None) -> Non
         ("Innocent ZQX Mango", "mango_juice"),
         ("Pago ZQX Marille", "apricot_juice"),
         ("Pago ZQX Mango-Maracuja", "drinks shelf"),
+        ("Pago ZQX Orange-Karotte-Zitrone", "drinks shelf"),
         ("Pago ZQX Kirsche Banane", "drinks shelf"),
         # A juice maker's singular fruit is that fruit's juice; elsewhere "Kirsche" names no
         # cherries.
@@ -1950,7 +1952,7 @@ def test_a_wine_label_names_the_wine(name: str, expected: str) -> None:
     _assert_suggests(name, "spar", expected)
 
 
-@pytest.mark.parametrize("name", ["ZQX Blanc", "ZQX Tête de Moine AOP", "ZQX Tee Auslese"])
+@pytest.mark.parametrize("name", ["ZQX Blanc", "ZQX Tee Auslese"])
 def test_a_colour_or_sweet_word_alone_is_no_wine(name: str) -> None:
     match = receipt_match(name, "spar")
     assert match is None or match.preferred is None

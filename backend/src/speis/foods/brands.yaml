@@ -113,6 +113,7 @@ Manner:
       - Nougatwürfel
     biscuits: [Kekse, Keks, Keksi, Keksmischung, Belvedere, Biskotten, Eierbiskotten, Biskuit, Kokosmakrone, Weinbeisser, Lebkuchen]
     cocoa: [Trink Cacao, Kakao]
+    liqueur: [Likör, Cremelikör]
 
 Küfferle:
   default: chocolate
@@ -158,6 +159,8 @@ Roi de Trefle:
 
 Casali:
   default: chocolate
+  products:
+    liqueur: [Likör, Cremelikör]
 
 Cheetos:
   default: crisps
@@ -245,11 +248,6 @@ Volvic:
   default: water
   products:
     iced_tea: [Tee]
-
-# A children's fruit drink: its bubble gum is a flavour.
-Dreh und Trink:
-  aliases: [Dreh&Trink]
-  category: drinks
 
 Volvic Touch:
   category: drinks
@@ -2145,8 +2143,6 @@ Pallini: {default: liqueur}
 Carissima: {default: liqueur}
 Batida: {aliases: [Batida de Coco], default: liqueur}
 Mozart: {products: {liqueur: [Likör, Sahnelikör, Cream, Chocolate Cream, Dark Chocolate, White Chocolate, Chocolate Coconut, Coffee Chocolate, Trio]}}
-Casali: {category: sweets, brand_as_food: true, products: {liqueur: [Likör, Cremelikör]}}
-Manner: {category: sweets, brand_as_food: true, products: {liqueur: [Likör, Cremelikör]}}
 Wilde Engel: {default: liqueur}
 Lehar: {default: liqueur}
 Gänserndorfer: {default: liqueur}
