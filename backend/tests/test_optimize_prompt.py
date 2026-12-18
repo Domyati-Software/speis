@@ -204,7 +204,11 @@ def test_normalize_claude_usage_satisfies_lm15_invariants() -> None:
 
 def test_dspy_reader_matches_compact_schema_and_renders_cli_prompts(tmp_path: Path) -> None:
     dspy = pytest.importorskip("dspy")
-    from dspy._vendor.lm15.types import ImagePart, Message, TextPart
+    from dspy._vendor.lm15.types import (  # pyright: ignore[reportMissingImports]
+        ImagePart,
+        Message,
+        TextPart,
+    )
 
     reader = build_reader(dspy, PROMPT)
     assert reader.predict.signature.instructions == PROMPT
