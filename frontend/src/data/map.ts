@@ -289,9 +289,15 @@ function withPending(
   for (const command of pending) {
     next = applyFoodCommand(food.id, next, command, snapshots);
     if (
-      (command.type === "set_expiry" && command.lot.food_id === food.id && !command.estimated) ||
+      (command.type === "set_expiry" &&
+        command.lot.food_id === food.id &&
+        command.expires_on &&
+        !command.estimated) ||
       (command.type === "set_date_kind" && command.food_id === food.id) ||
-      (command.type === "add" && command.food_id === food.id && !command.estimated)
+      (command.type === "add" &&
+        command.food_id === food.id &&
+        command.expires_on &&
+        !command.estimated)
     ) {
       next = { ...next, dateKind: command.date_kind };
     }

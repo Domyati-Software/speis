@@ -863,6 +863,21 @@ async def test_explicit_set_expiry_teaches_date_kind(anna: Home) -> None:
     assert next(f for f in foods if f["id"] == MILK)["date_kind"] == "use_by"
 
 
+async def test_last_explicit_label_survives_estimates_and_undated_adds(anna: Home) -> None:
+    async def milk_kind() -> str:
+        return next(f for f in (await anna.foods())["foods"] if f["id"] == MILK)["date_kind"]
+
+    await anna.send(anna.add(date_kind="use_by"))
+    await anna.send(anna.add(expires_on=None), anna.add(expires_on="2026-12-11", estimated=True))
+    assert await milk_kind() == "use_by"
+
+    await anna.send(
+        command("set_expiry", lot=anna.key(), expires_on="2026-12-10", date_kind="best_before")
+    )
+    await anna.send(anna.add(date_kind="use_by", estimated=True, expires_on="2026-12-12"))
+    assert await milk_kind() == "best_before"
+
+
 def test_now_is_a_fixed_instant() -> None:
     assert datetime.fromisoformat(NOW).date() == date(2026, 12, 4)
 

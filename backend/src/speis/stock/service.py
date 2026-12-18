@@ -567,14 +567,16 @@ async def _remember_add(
         add_count=(habit.add_count if habit else 0) + 1,
         last_added_at=command.occurred_at,
         pack_size=command.pack_size or (habit.pack_size if habit else None),
-        **({} if command.estimated else {"date_kind": command.date_kind}),
+        **(
+            {"date_kind": command.date_kind} if command.expires_on and not command.estimated else {}
+        ),
     )
 
 
 async def _remember_correction(
     db: AsyncSession, ctx: Context, lot: Lot, command: SetExpiry
 ) -> None:
-    if command.estimated:
+    if command.estimated or command.expires_on is None:
         return
     values: dict[str, Any] = {"date_kind": command.date_kind}
     if (days := learned_shelf_life(command, lot)) is not None:

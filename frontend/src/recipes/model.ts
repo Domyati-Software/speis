@@ -247,6 +247,7 @@ export function cookCommands(
       location_id: leftovers.fridge.id,
       expires_on: addDays(leftovers.today, leftoverDays(leftovers)),
       date_kind: "use_by",
+      estimated: true,
       units: leftovers.portions,
     });
   }

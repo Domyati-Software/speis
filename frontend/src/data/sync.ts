@@ -123,6 +123,7 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
     const revision = revisions.get(householdId);
     const contained = new Set(batch);
     const changesFoods = batch.some(({ command }) => {
+      if (command.type === "add") return !!command.expires_on && !command.estimated;
       if (command.type === "check_stock") return !!command.minimum;
       if (command.type === "undo") {
         const before = snapshots.get(command.event_id);
