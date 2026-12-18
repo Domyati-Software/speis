@@ -26,7 +26,7 @@ from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
 from speis.foods.till import COUNTER_FOODS
 from speis.receipts import collect
-from speis.receipts.collect import Collector, OcrRead, ReviewIn, ocr_read, pdf_read
+from speis.receipts.collect import CaptureKind, Collector, OcrRead, ReviewIn, ocr_read, pdf_read
 from speis.receipts.lines import (
     AmountMissing,
     ItemsMissing,
@@ -150,6 +150,25 @@ async def read_receipt(content: bytes, parsers: Parsers) -> StoreReceipt:
     return parse_text(text, parsers)
 
 
+async def read_pdf_receipt(
+    content: bytes,
+    household_id: UUID,
+    collector: Collector | None,
+    *,
+    kind: CaptureKind,
+    deadline: float | None = None,
+) -> tuple[StoreReceipt, UUID | None]:
+    """Read a PDF receipt locally, or concurrently with configured models when collection is on."""
+    if collector is None:
+        return await read_receipt(content, UPLOAD_PARSERS), None
+    ours = pdf_read(await read_pdf(content))
+    result = await collector.collect_pdf(household_id, content, ours, kind=kind, deadline=deadline)
+    if result.receipt is None:
+        status = 413 if ours.error == "receipt_too_large" else 422
+        raise ClientException(ours.error or "unsupported_receipt", status_code=status)
+    return result.receipt, result.capture_id
+
+
 def check_photo(images: list[bytes]) -> list[Photo]:
     """Refuses too many images, or one that is no image or has more pixels than a phone photo,
     from their headers alone."""
@@ -193,23 +212,11 @@ class ReceiptsController(Controller):
         receipt collection is on. A body over 2 MB answers 413 before it is read, and so does
         a PDF with more pages or distinct lines than a receipt, or one that takes too long to
         read."""
-        capture_id = None
-        if collector:
-            deadline = anyio.current_time() + collect.READ_SECONDS
-            content = await data.file.read()
-            text = await read_pdf(content)
-            ours = pdf_read(text)
-            result = await collector.collect_pdf(
-                household_id, content, ours, kind="pdf", deadline=deadline
-            )
-            if result.receipt is None:
-                if ours.error == "receipt_too_large":
-                    raise ClientException("receipt_too_large", status_code=413)
-                raise ClientException(ours.error or "unsupported_receipt", status_code=422)
-            receipt = result.receipt
-            capture_id = result.capture_id
-        else:
-            receipt = await read_receipt(await data.file.read(), UPLOAD_PARSERS)
+        deadline = anyio.current_time() + collect.READ_SECONDS
+        content = await data.file.read()
+        receipt, capture_id = await read_pdf_receipt(
+            content, household_id, collector, kind="pdf", deadline=deadline
+        )
         matched = await match_receipt(db_session, household_id, receipt, receipt.store)
         matched.capture_id = capture_id
         return matched

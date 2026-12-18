@@ -37,7 +37,7 @@ from speis.db.models import (
 from speis.notifications.push import Notice, PushSender, Sessions, push_quietly
 from speis.notifications.text import ForwardingRequested, ReceiptArrived
 from speis.receipts import collect
-from speis.receipts.collect import Collected, Collector, pdf_read
+from speis.receipts.collect import Collector
 from speis.receipts.mail import (
     ADDRESS_PATTERN,
     SERVICE_LABELS,
@@ -48,8 +48,8 @@ from speis.receipts.mail import (
     recipient_local_part,
     verified_senders,
 )
-from speis.receipts.routes import MAX_BYTES, read_pdf, read_receipt
-from speis.receipts.stores import STORE_NAMES, UPLOAD_PARSERS, StoreReceipt
+from speis.receipts.routes import MAX_BYTES, read_pdf_receipt
+from speis.receipts.stores import STORE_NAMES, StoreReceipt
 
 # The mail worker rejects bigger mail before it gets here.
 MAX_MAIL_BYTES = 5 * 1024 * 1024
@@ -293,22 +293,17 @@ async def inbound_receipts(
 async def _read_mail_pdf(
     household_id: UUID,
     content: bytes,
-    collector: Collector,
+    collector: Collector | None,
     deadline: float,
-) -> Collected | str:
+) -> tuple[StoreReceipt, UUID | None] | str:
     if len(content) > MAX_BYTES:
         return f"too_large ({len(content)} bytes)"
     try:
-        text = await read_pdf(content)
+        return await read_pdf_receipt(
+            content, household_id, collector, kind="email", deadline=deadline
+        )
     except ClientException as error:
         return str(error.detail)
-    ours = pdf_read(text)
-    collected = await collector.collect_pdf(
-        household_id, content, ours, kind="email", deadline=deadline
-    )
-    if collected.receipt is None:
-        return ours.error or "unsupported_receipt"
-    return collected
 
 
 async def _take_mail(
@@ -404,48 +399,28 @@ async def _take_mail(
     # Why each PDF was not kept, in order, such as `unsupported_receipt` for a store layout no
     # parser knows.
     refused: list[str] = []
-    if collector:
-        deadline = anyio.current_time() + collect.READ_SECONDS
-        async with asyncio.TaskGroup() as tasks:
-            reads = [
-                tasks.create_task(_read_mail_pdf(household_id, content, collector, deadline))
-                for content in pdfs
-            ]
-        for task in reads:
-            result = task.result()
-            if isinstance(result, str):
-                refused.append(result)
-                continue
-            assert result.receipt is not None
-            receipts.append(result.receipt)
-            db_session.add(
-                WaitingReceipt(
-                    household_id=household_id,
-                    store=result.receipt.store,
-                    lines=msgspec.to_builtins(result.receipt.lines),
-                    missing=msgspec.to_builtins(result.receipt.missing),
-                    capture_id=result.capture_id,
-                )
+    deadline = anyio.current_time() + collect.READ_SECONDS
+    async with asyncio.TaskGroup() as tasks:
+        reads = [
+            tasks.create_task(_read_mail_pdf(household_id, content, collector, deadline))
+            for content in pdfs
+        ]
+    for task in reads:
+        result = task.result()
+        if isinstance(result, str):
+            refused.append(result)
+            continue
+        receipt, capture_id = result
+        receipts.append(receipt)
+        db_session.add(
+            WaitingReceipt(
+                household_id=household_id,
+                store=receipt.store,
+                lines=msgspec.to_builtins(receipt.lines),
+                missing=msgspec.to_builtins(receipt.missing),
+                capture_id=capture_id,
             )
-    else:
-        for content in pdfs:
-            if len(content) > MAX_BYTES:
-                refused.append(f"too_large ({len(content)} bytes)")
-                continue
-            try:
-                receipt = await read_receipt(content, UPLOAD_PARSERS)
-            except ClientException as error:
-                refused.append(str(error.detail))
-                continue
-            receipts.append(receipt)
-            db_session.add(
-                WaitingReceipt(
-                    household_id=household_id,
-                    store=receipt.store,
-                    lines=msgspec.to_builtins(receipt.lines),
-                    missing=msgspec.to_builtins(receipt.missing),
-                )
-            )
+        )
     if not receipts:
         return _dropped(
             f"no PDF is a readable receipt: {', '.join(refused)}",

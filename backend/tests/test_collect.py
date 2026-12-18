@@ -846,7 +846,7 @@ async def test_pdf_upload_uses_models_stores_capture_and_accepts_review(
         assert content == scanned
         return ModelAnswer(model_receipt, {"input_tokens": 400, "output_tokens": 50})
 
-    collector = Collector(bucket, {}, pdf_readers={"model-a": pdf_fails, "model-b": pdf_reads})
+    collector = Collector(bucket, pdf_readers={"model-a": pdf_fails, "model-b": pdf_reads})
     async with member(settings, fake_google, collector, "nina") as home:
         response = await home.read_receipt(scanned)
         assert response.status_code == 200
@@ -903,7 +903,7 @@ async def test_pdf_upload_respects_receipt_models_order(
         model_called = True
         return ModelAnswer(MODEL_READ, {"tokens": 10})
 
-    collector = Collector(bucket, {}, order=["ocr", "model-a"], pdf_readers={"model-a": pdf_model})
+    collector = Collector(bucket, order=["ocr", "model-a"], pdf_readers={"model-a": pdf_model})
     async with member(settings, fake_google, collector, "paul") as home:
         response = await home.read_receipt(rewe_pdf)
 
@@ -925,7 +925,7 @@ async def test_non_pdf_upload_fails_fast_without_calling_models_or_r2(
         called = True
         return ModelAnswer(MODEL_READ, {})
 
-    collector = Collector(bucket, {}, pdf_readers={"model-a": pdf_model})
+    collector = Collector(bucket, pdf_readers={"model-a": pdf_model})
     async with member(settings, fake_google, collector, "mara") as home:
         response = await home.read_receipt(b"not a pdf at all")
 
@@ -948,7 +948,7 @@ async def test_redact_receipts_skips_sending_or_storing_unredacted_pdf(
     async def redact(images: list[Photo]) -> list[Photo] | None:
         return images
 
-    collector = Collector(bucket, {}, redact=redact, pdf_readers={"model-a": pdf_model})
+    collector = Collector(bucket, redact=redact, pdf_readers={"model-a": pdf_model})
     async with member(settings, fake_google, collector, "finn") as home:
         ok = await home.read_receipt(receipt_pdf("H-MILCH  1,09 B"))
         scanned = await home.read_receipt(text_pdf())
@@ -959,3 +959,19 @@ async def test_redact_receipts_skips_sending_or_storing_unredacted_pdf(
     assert scanned.json()["detail"] == "scanned_receipt"
     assert not called
     assert bucket.objects == {}
+
+
+async def test_pdf_upload_returns_413_when_receipt_exceeds_search_budget_with_collector(
+    settings: Settings, fake_google: FakeGoogle, bucket: FakeBucket
+) -> None:
+    huge = receipt_pdf(*(f"ARTIKEL {i}  1,09 B" for i in range(201)))
+
+    async def pdf_none(content: bytes) -> ModelAnswer:
+        return ModelAnswer(None, {})
+
+    collector = Collector(bucket, pdf_readers={"model-a": pdf_none})
+    async with member(settings, fake_google, collector, "otto") as home:
+        response = await home.read_receipt(huge)
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "receipt_too_large"

@@ -945,7 +945,7 @@ async def test_emailed_pdf_uses_collector_stores_capture_and_returns_capture_id(
             {"input_tokens": 300},
         )
 
-    collector = Collector(bucket, {}, pdf_readers={"gemini-4-hydrogen": read_pdf_model})
+    collector = Collector(bucket, pdf_readers={"gemini-4-hydrogen": read_pdf_model})
     raw = receipt_mail(("broken.pdf", b"not-a-pdf"), ("scan.pdf", scanned))
 
     async with AsyncTestClient(
@@ -970,3 +970,38 @@ async def test_emailed_pdf_uses_collector_stores_capture_and_returns_capture_id(
     assert record["kind"] == "email"
     assert record["images"] == 0
     assert record["answered_by"] == "gemini-4-hydrogen"
+
+
+async def test_emailed_pdf_with_redact_receipts_uses_local_parser_without_models_or_r2(
+    anna: Home, settings: Settings
+) -> None:
+    address = await receipt_address(anna)
+    bucket = FakeBucket()
+    called = False
+
+    async def pdf_model(content: bytes) -> ModelAnswer:
+        nonlocal called
+        called = True
+        return ModelAnswer(
+            StoreReceipt([ReceiptLine("BANANEN", "Bananen", 1, 129)], store="penny"), {}
+        )
+
+    async def redact(images: list[Any]) -> list[Any] | None:
+        return images
+
+    collector = Collector(bucket, redact=redact, pdf_readers={"model-a": pdf_model})
+    raw = receipt_mail(("eBon.pdf", TWO_ITEMS), ("scan.pdf", text_pdf()))
+
+    async with AsyncTestClient(
+        app=create_app(settings, collector=collector), base_url=PUBLIC_URL
+    ) as mail_worker:
+        response = await deliver(mail_worker, raw, address)
+
+    assert response.status_code == 204
+    assert not called
+    assert bucket.objects == {}
+    [item] = await waiting(anna)
+    assert item["store"] == "rewe"
+    opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{item['id']}")
+    assert opened.status_code == 200
+    assert opened.json()["capture_id"] is None
