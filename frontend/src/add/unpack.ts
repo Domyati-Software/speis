@@ -1,4 +1,4 @@
-import { type LotKey, normalizeVariant, variantFrom } from "../data/apply";
+import { type LotKey, normalizeVariant } from "../data/apply";
 import type { Command } from "../data/speis";
 import {
   addDays,
@@ -8,13 +8,15 @@ import {
   type IsoDate,
   type Location,
   type MatchedScan,
-  namedExactly,
   predictedShelfLife,
   type ScanResult,
   type ShoppingItem,
   type UnknownHint,
 } from "../ui/model";
 import { addPack, commit, commitStaged, linkCommand, stamp } from "./commit";
+import { describedVariant } from "./variants";
+
+export { describedVariant };
 
 export type Draft = {
   food: FoodChoice;
@@ -146,14 +148,6 @@ function predicted(food: FoodChoice, location: Location, today: IsoDate): IsoDat
   return days === null ? null : addDays(today, days);
 }
 
-/**
- * The variety a scan or receipt line fills in: its printed `description`, unless the food is
- * already named that, as a new product named after the line is.
- */
-export function describedVariant(food: FoodChoice, description: string | null | undefined): string {
-  return description && !namedExactly(food.names, description) ? variantFrom(description) : "";
-}
-
 /** A food whose variety tells its lots apart, such as spices, was added without one. */
 export function variantMissing(food: FoodChoice, variant: string | null | undefined): boolean {
   return food.needsVariant && normalizeVariant(variant) === null;
@@ -168,6 +162,28 @@ export function keptVariant(
   return draft?.food.id === food.id ? draft.variant : describedVariant(food, description);
 }
 
+const FROZEN_PRODUCT_PATTERN =
+  /(?<!\p{L})(?:tk(?!\p{L})|tiefgefr|tief(?:ge)?k(?:ü|ue|u)hl|gefroren|frozen(?!\p{L}))/iu;
+
+/** True when a printed receipt line or product name indicates a frozen item. */
+export function isFrozenProductName(text: string | null | undefined): boolean {
+  return Boolean(text && FROZEN_PRODUCT_PATTERN.test(text.normalize("NFC")));
+}
+
+/**
+ * The default storage location for a food from a printed receipt line or product name.
+ * Uses the household's freezer when the printed text indicates a frozen item and a freezer exists.
+ */
+export function locationForPrinted(
+  food: FoodChoice,
+  printed: string | null | undefined,
+  locations: readonly Location[],
+): Location {
+  const fallback = defaultLocation(food, locations);
+  if (fallback.kind === "freezer" || !isFrozenProductName(printed)) return fallback;
+  return locations.find((l) => l.kind === "freezer") ?? fallback;
+}
+
 export function scanVariant(result: MatchedScan): string {
   return result.variant ?? describedVariant(result.food, result.productName);
 }
@@ -179,6 +195,7 @@ export function scannedDraft(result: MatchedScan, context: UnpackContext): Draft
     linkedVariant: result.variant,
     variant: scanVariant(result),
     productName: result.productName,
+    location: locationForPrinted(result.food, result.productName, context.locations),
     scannedPackSize: result.packSize,
   });
 }

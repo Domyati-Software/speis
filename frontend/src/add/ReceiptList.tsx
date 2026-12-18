@@ -33,7 +33,7 @@ import { openingQuery } from "./lineSearch";
 import { NewProduct, type NewProductAdd } from "./NewProduct";
 import { ReceiptBarcode } from "./ReceiptBarcode";
 import { canScanPackage, hintedFood, type ReceiptEvent, type ReceiptRow } from "./receipt";
-import { variantMissing } from "./unpack";
+import { isFrozenProductName, variantMissing } from "./unpack";
 
 type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
 type Placed = { index: number; row: ReceiptRow };
@@ -188,7 +188,10 @@ export function ReceiptList({
       });
       return;
     }
-    const location = locations.find((l) => l.kind === info.location_kind) ?? locations[0];
+    const location =
+      (isFrozenProductName(row.name) ? locations.find((l) => l.kind === "freezer") : undefined) ??
+      locations.find((l) => l.kind === info.location_kind) ??
+      locations[0];
     const cmd = createFoodCommand(foodName, {
       category: info.key,
       location_kind: location?.kind ?? info.location_kind,
