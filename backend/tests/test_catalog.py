@@ -55,13 +55,30 @@ def test_only_a_built_in_food_has_an_icon() -> None:
 
 
 def test_packaging_and_varieties_have_food_specific_artwork() -> None:
-    icons = {food.key: food.icon for food in load_catalog().foods}
+    catalog = load_catalog()
+    category_icons = {category.key: category.icon for category in catalog.categories}
+    icons = {food.key: food.icon for food in catalog.foods}
     assert {"can", "cylinder", "jar"}.isdisjoint(icons.values())
     assert icons["tuna_can"] == "tuna-can"
     assert icons["cream_cheese"] == "cream-cheese"
     assert icons["pudding"] == icons["protein_pudding"] == "pudding"
     assert icons["yogurt"] == icons["protein_yogurt"] == "yogurt"
     assert icons["milk"] == icons["uht_milk"] != icons["oat_milk"]
+    assert category_icons["plant_milk"] == "plant-milk"
+    assert category_icons["plant_milk"] != category_icons["dairy"]
+    assert {
+        icons[key]
+        for key in (
+            "plant_drink",
+            "oat_milk",
+            "soy_milk",
+            "plant_cream",
+            "almond_milk",
+            "coconut_drink",
+            "rice_milk",
+        )
+    } == {"plant-milk"}
+    assert icons["oat_milk"] != icons["buttermilk"]
     assert icons["onions"] != icons["spring_onions"]
     assert icons["chocolate"] != icons["protein_bar"]
     assert icons["grapes"] != icons["raisins"]
