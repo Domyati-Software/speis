@@ -1,14 +1,14 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 import anyio
 import anyio.to_process
 import msgspec
-from litestar import Controller, delete, get, post, put
-from litestar.datastructures import UploadFile
+from litestar import Controller, Request, delete, get, post, put
+from litestar.datastructures import State, UploadFile
 from litestar.di import NamedDependency
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import ClientException, NotFoundException
@@ -18,9 +18,10 @@ from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.analytics import Analytics
 from speis.barcodes.resolution import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
-from speis.db.models import ReceiptAlias, WaitingReceipt
+from speis.db.models import ReceiptAlias, User, WaitingReceipt
 from speis.foods.catalog import built_in_food_id
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
@@ -205,8 +206,10 @@ class ReceiptsController(Controller):
         self,
         household_id: FromPath[UUID],
         data: Annotated[ReceiptUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
+        request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
         collector: NamedDependency[SkipValidation[Collector | None]],
+        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> Receipt:
         """The receipt's items, each with the food it most likely is. Stores nothing unless
         receipt collection is on. A body over 2 MB answers 413 before it is read, and so does
@@ -219,6 +222,15 @@ class ReceiptsController(Controller):
         )
         matched = await match_receipt(db_session, household_id, receipt, receipt.store)
         matched.capture_id = capture_id
+        analytics.capture(
+            str(request.user.id),
+            "receipt_imported",
+            {
+                "kind": "pdf",
+                "store": receipt.store or None,
+                "item_count": len(matched.items),
+            },
+        )
         return matched
 
     @post("/photo", status_code=200, request_max_body_size=MAX_PHOTO_BYTES)
@@ -226,8 +238,10 @@ class ReceiptsController(Controller):
         self,
         household_id: FromPath[UUID],
         data: Annotated[PhotoUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
+        request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
         collector: NamedDependency[SkipValidation[Collector | None]],
+        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> Receipt:
         """Read up to eight photos or screenshots of one receipt (16 MB total).
         Excess size or pixel count returns 413. Without collection, OCR errors pass through.
@@ -249,6 +263,15 @@ class ReceiptsController(Controller):
             receipt = parse_text(await read_photo(images), PHOTO_PARSERS)
         matched = await match_receipt(db_session, household_id, receipt, receipt.store)
         matched.capture_id = capture_id
+        analytics.capture(
+            str(request.user.id),
+            "receipt_imported",
+            {
+                "kind": "photo",
+                "store": receipt.store or None,
+                "item_count": len(matched.items),
+            },
+        )
         return matched
 
     @put("/captures/{capture_id:uuid}/review", status_code=204)

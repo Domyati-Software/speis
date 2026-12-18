@@ -651,6 +651,15 @@ wheels = [
 ]
 
 [[package]]
+name = "distro"
+version = "1.9.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/fc/f8/98eea607f65de6527f8a2e8885fc8015d3e6f5775df186e443e0964a11c3/distro-1.9.0.tar.gz", hash = "sha256:2fa77c6fd8940f116ee1d6b94a2f90b13b5ea8d019b98bc8bafdcabcdd9bdbed", size = 60722, upload-time = "2023-12-24T09:54:32.31Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/12/b3/231ffd4ab1fc9d679809f356cebee130ac7daa00d6d6f3206dd4fd137e9e/distro-1.9.0-py3-none-any.whl", hash = "sha256:7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2", size = 20277, upload-time = "2023-12-24T09:54:30.421Z" },
+]
+
+[[package]]
 name = "docstring-parser"
 version = "0.18.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1834,6 +1843,21 @@ wheels = [
 ]
 
 [[package]]
+name = "posthog"
+version = "8.18.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "distro" },
+    { name = "requests" },
+    { name = "typing-extensions" },
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a0/53/889c17cab822db86aaa3921e032cb5194edfd338e5bdeba86862dcc443d2/posthog-8.18.1.tar.gz", hash = "sha256:3f16bb6c6ce236b81db432feff45a3a9b6f01ca3851f2c0154da0c634faa34c9", size = 608502, upload-time = "2026-12-18T18:37:51.909Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ba/56/3fb52afdd7514c1a6a7d53a8452b6e7ce201e6943b0b9c549b65ef55274c/posthog-8.18.1-py3-none-any.whl", hash = "sha256:8c4182c757d134e339436ec079fa81b324cbae50183c09e196ff9d0e6b2a0e85", size = 692964, upload-time = "2026-12-18T18:37:50.387Z" },
+]
+
+[[package]]
 name = "propcache"
 version = "0.5.4"
 source = { registry = "https://pypi.org/simple" }
@@ -2544,6 +2568,7 @@ dependencies = [
     { name = "msgspec" },
     { name = "onnxruntime" },
     { name = "pillow" },
+    { name = "posthog" },
     { name = "pypdf" },
     { name = "pywebpush" },
     { name = "pyyaml" },
@@ -2573,6 +2598,7 @@ requires-dist = [
     { name = "msgspec", specifier = ">=0.23.0" },
     { name = "onnxruntime", specifier = ">=1.32.0" },
     { name = "pillow", specifier = ">=13.0.0" },
+    { name = "posthog", specifier = ">=8.18.1" },
     { name = "pypdf", specifier = ">=7.2.0" },
     { name = "pywebpush", specifier = ">=2.5.0" },
     { name = "pyyaml", specifier = ">=6.0.4" },

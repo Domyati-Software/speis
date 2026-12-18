@@ -54,6 +54,10 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     redact_receipts: bool = False
     gemini_api_key: Annotated[str, msgspec.Meta(min_length=1)] | None = None
     anthropic_api_key: Annotated[str, msgspec.Meta(min_length=1)] | None = None
+    posthog_api_key: Annotated[str, msgspec.Meta(min_length=1)] | None = None
+    posthog_host: Annotated[str, msgspec.Meta(pattern=r"^https://[^/]+$")] = (
+        "https://eu.i.posthog.com"
+    )
 
     def __post_init__(self) -> None:
         if self.dev_login and urlsplit(self.public_url).hostname not in LOCAL_HOSTS:
@@ -85,6 +89,10 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     @property
     def collect_on(self) -> bool:
         return self.r2_endpoint is not None
+
+    @property
+    def analytics_on(self) -> bool:
+        return self.posthog_api_key is not None
 
 
 def public_key_of(private_key: str) -> str | None:

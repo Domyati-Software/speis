@@ -8,11 +8,12 @@ from litestar import Controller, Request, Response, get, post
 from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.exceptions import ValidationException
-from litestar.params import FromQuery, JSONBody, QueryParameter
+from litestar.params import FromQuery, JSONBody, QueryParameter, SkipValidation
 from litestar.response import Redirect
 from msgspec import Meta, Struct
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.analytics import Analytics
 from speis.auth import google
 from speis.auth.flow import FLOW_COOKIE, FLOW_TTL_SECONDS, is_local_path, new_flow, seal, unseal
 from speis.auth.sessions import (
@@ -57,6 +58,7 @@ class AuthController(Controller):
         request: Request[Any, Any, State],
         settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
+        analytics: NamedDependency[SkipValidation[Analytics]],
         code: FromQuery[str | None] = None,
         returned_state: Annotated[str | None, QueryParameter(name="state")] = None,
     ) -> Redirect:
@@ -86,6 +88,7 @@ class AuthController(Controller):
         locale = pick_locale(request.headers.get("accept-language"))
         user_id = await upsert_user(db_session, identity, locale)
         token = create_session(db_session, user_id, now)
+        analytics.capture(str(user_id), "user_signed_in", {"provider": "google"})
         return Redirect(flow.next, cookies=[session_cookie(token), cleared_flow])
 
     @post("/logout", status_code=204)
@@ -107,6 +110,7 @@ async def dev_login(
     data: JSONBody[DevLogin],
     request: Request[Any, Any, State],
     db_session: NamedDependency[AsyncSession],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> Response[None]:
     """Signs in as a local test user without Google. Only registered when DEV_LOGIN is on."""
     slug = data.name.strip().lower().replace(" ", "-")
@@ -117,4 +121,5 @@ async def dev_login(
         db_session, identity, pick_locale(request.headers.get("accept-language"))
     )
     token = create_session(db_session, user_id, datetime.now().astimezone())
+    analytics.capture(str(user_id), "user_signed_in", {"provider": "dev"})
     return Response(None, status_code=204, cookies=[session_cookie(token)])

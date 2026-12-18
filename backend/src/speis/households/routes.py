@@ -7,12 +7,13 @@ from litestar import Controller, Request, Response, delete, get, patch, post, pu
 from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotFoundException, PermissionDeniedException
-from litestar.params import FromPath, JSONBody
+from litestar.params import FromPath, JSONBody, SkipValidation
 from msgspec import UNSET, Meta, Struct, UnsetType
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.analytics import Analytics
 from speis.config import Settings
 from speis.db.models import (
     EventRow,
@@ -346,12 +347,16 @@ async def new_household(
     data: JSONBody[NewHousehold],
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> HouseholdDetail:
     household_id = await create_household(
         db_session,
         name=_name(data.name),
         locale=request.user.locale,
         owner_id=request.user.id,
+    )
+    analytics.capture(
+        str(request.user.id), "household_created", {"household_id": str(household_id)}
     )
     return await household_detail(db_session, household_id, "owner")
 
@@ -401,6 +406,7 @@ async def accept_invite(
     code: FromPath[str],
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> HouseholdSummary:
     invite = await _open_invite(db_session, code, datetime.now().astimezone())
     user = request.user
@@ -416,6 +422,9 @@ async def accept_invite(
             )
         )
         await db_session.flush()
+        analytics.capture(
+            str(user.id), "invite_accepted", {"household_id": str(invite.household_id)}
+        )
     summaries = await household_summaries(db_session, user.id)
     return next(s for s in summaries if s.id == invite.household_id)
 

@@ -654,6 +654,26 @@
                 "deprecated": false
             }
         },
+        "/api/analytics/config": {
+            "get": {
+                "summary": "AnalyticsConfig",
+                "operationId": "ApiAnalyticsConfigAnalyticsConfig",
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AnalyticsConfig"
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/locations": {
             "post": {
                 "summary": "AddLocation",
@@ -3873,6 +3893,32 @@
                     "type"
                 ],
                 "title": "AmountMissing"
+            },
+            "AnalyticsConfig": {
+                "properties": {
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "api_key": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "api_host": {
+                        "type": "string",
+                        "default": "/api/t"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "enabled"
+                ],
+                "title": "AnalyticsConfig"
             },
             "AvoidDuplicate": {
                 "properties": {

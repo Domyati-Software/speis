@@ -14,6 +14,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.access_log import log_access
+from speis.analytics import Analytics, analytics_for
+from speis.analytics.routes import analytics_config, posthog_proxy
 from speis.auth.origin import OriginCheck
 from speis.auth.routes import AuthController, dev_login
 from speis.auth.sessions import refresh_session_cookie, session_guard
@@ -84,6 +86,7 @@ def create_app(
     settings: Settings | None = None,
     push: PushSender | None = None,
     collector: Collector | None = None,
+    analytics: Analytics | None = None,
 ) -> Litestar:
     """`push` replaces the real push sender and `collector` the receipt collector that the
     settings ask for, for tests. With push off nothing is sent."""
@@ -109,6 +112,15 @@ def create_app(
 
     def provide_collector(state: State) -> Collector | None:
         return state.collector
+
+    @asynccontextmanager
+    async def tracking(app: Litestar) -> AsyncIterator[None]:
+        async with analytics_for(settings, analytics) as active:
+            app.state.analytics = active
+            yield
+
+    def provide_analytics(state: State) -> Analytics:
+        return state.analytics
 
     public_handlers = [
         health,
@@ -144,6 +156,8 @@ def create_app(
             accept_invite,
             PushSubscriptionController,
             *([push_key] if settings.push_on else []),
+            analytics_config,
+            posthog_proxy,
             household_api,
         ],
         guards=[session_guard(alchemy)],
@@ -158,13 +172,14 @@ def create_app(
             refresh_session_cookie,
             log_access,
         ],
-        lifespan=[forget_old_receipts_hourly(alchemy), *reminders, collecting],
+        lifespan=[forget_old_receipts_hourly(alchemy), *reminders, collecting, tracking],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
         dependencies={
             "settings": Provide(lambda: settings, sync_to_thread=False),
             "db_session": Provide(committing_session(alchemy)),
             "push": Provide(lambda: sender, sync_to_thread=False),
             "collector": Provide(provide_collector, sync_to_thread=False),
+            "analytics": Provide(provide_analytics, sync_to_thread=False),
             "sessions": Provide(lambda: sessions, sync_to_thread=False),
         },
         openapi_config=OpenAPIConfig(title="Speis", version="0.1.0", path="/api/schema"),
