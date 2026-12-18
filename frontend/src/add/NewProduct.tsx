@@ -21,6 +21,7 @@ import {
   type Location,
   namedExactly,
   searchFoods,
+  shortNames,
   UNEXPLAINED,
 } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
@@ -28,12 +29,14 @@ import {
   PrimaryButton,
   SectionLabel,
   Segmented,
+  Tile,
   useLanguage,
   useName,
   useToday,
 } from "../ui/parts";
 import { type DateChoice, SetDateSheet } from "../ui/SetDateSheet";
 import { AddPage, EstimateBox } from "./AddPage";
+import { CategoryPickerSheet } from "./CategoryPicker";
 import { VariantField } from "./DraftForm";
 
 export type NewProductAdd = FoodCreation & {
@@ -99,6 +102,7 @@ export function NewProduct({
   const [locationId, setLocationId] = useState<string | null>(null);
   const [expiry, setExpiry] = useState<DateChoice | null>(null);
   const [dating, setDating] = useState(false);
+  const [pickingCategory, setPickingCategory] = useState(false);
   const [creatingCategory, setCreatingCategory] = useState(false);
 
   const leftovers = allCategories.find((c) => c.key === "leftovers");
@@ -239,20 +243,31 @@ export function NewProduct({
       )}
       <div className="flex flex-col gap-1.5">
         <SectionLabel htmlFor="new-product-category">{t("flows.manual.category")}</SectionLabel>
-        <select
+        <button
           id="new-product-category"
-          value={selectedCategory ?? ""}
+          type="button"
+          data-category={selectedCategory ?? ""}
           disabled={!catalogCategories}
-          onChange={(event) => chooseCategory(event.target.value || null)}
-          className="h-[52px] w-full rounded-[14px] border-[1.5px] border-line bg-card px-3 text-base font-bold text-ink focus:border-brand"
+          onClick={() => setPickingCategory(true)}
+          className="pressable flex min-h-[52px] w-full items-center gap-3 rounded-[14px] border-[1.5px] border-line bg-card px-3 py-1.5 text-left text-base font-bold text-ink focus:border-brand disabled:opacity-50"
         >
-          <option value="">{t("flows.manual.chooseCategory")}</option>
-          {categories.map((c) => (
-            <option key={c.key} value={c.key}>
-              {name(c.name)}
-            </option>
-          ))}
-        </select>
+          {info ? (
+            <>
+              <Tile
+                short={shortNames(name(info.name))}
+                icon={info.icon}
+                tile={info.tile}
+                size="sm"
+              />
+              <span className="min-w-0 flex-1 truncate">{name(info.name)}</span>
+            </>
+          ) : (
+            <span className="min-w-0 flex-1 truncate text-ink-2">
+              {t("flows.manual.chooseCategory")}
+            </span>
+          )}
+          <Icon name="chevronRight" size={18} className="shrink-0 text-ink-2" />
+        </button>
         {creatingCategory ? (
           <NameForm
             label={t("flows.manual.categoryName")}
@@ -305,6 +320,22 @@ export function NewProduct({
           options={locations.map((l) => ({ value: l.id, label: l.name }))}
         />
       </div>
+      {pickingCategory && (
+        <CategoryPickerSheet
+          categories={categories}
+          selected={selectedCategory}
+          reserved={leftovers}
+          onPick={(key) => {
+            chooseCategory(key);
+            setPickingCategory(false);
+          }}
+          onCreate={(label) => {
+            void saveCategory(label);
+            setPickingCategory(false);
+          }}
+          onClose={() => setPickingCategory(false)}
+        />
+      )}
       {dating && (
         <SetDateSheet
           name={text.trim() || t("flows.manual.title")}

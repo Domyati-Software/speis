@@ -135,7 +135,8 @@ def test_category_off_categories_parse_and_match_by_specificity() -> None:
     data["categories"][0]["off_categories"] = ["en:dairies", "en:yogurts"]
     parsed = msgspec.convert(data, Catalog)
     assert parsed.categories[0].off_categories == ["en:dairies", "en:yogurts"]
-    assert parsed.categories[1].off_categories == ["en:plant-based-milk-alternatives"]
+    assert "en:plant-based-milk-alternatives" in parsed.categories[1].off_categories
+    assert "en:egg-substitutes" in parsed.categories[1].off_categories
     assert next(c for c in parsed.categories if c.key == "leftovers").off_categories == []
     assert "milk" in active_catalog_keys()
 

@@ -149,6 +149,14 @@ export async function finishAndOpenInventory(page: Page) {
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
 }
 
+/** Picks a category from the searchable category sheet on the New product form. */
+export async function pickCategory(page: Page, product: Locator, label: string) {
+  await product.getByLabel("Kategorie", { exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Kategorie auswählen" });
+  await sheet.getByRole("searchbox").fill(label);
+  await sheet.getByRole("button", { name: label, exact: true }).click();
+}
+
 /** Picks the JPEG photos from the gallery in the receipt scanner. */
 export async function openGallery(page: Page, ...buffers: Buffer[]) {
   await page.getByRole("button", { name: "Bon-Foto" }).click();
