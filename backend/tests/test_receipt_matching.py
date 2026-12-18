@@ -584,6 +584,27 @@ async def test_edamame_and_soybeans_are_edamame_unless_another_word_names_the_pr
     assert await first_suggestions(db, names, "spar") == names
 
 
+async def test_halva_deli_salads_and_pasta_curls_name_their_food(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        # Tahini halva is the sweet, and a salad with tahini is the salad.
+        "ZQX TAHIN HELVA PISTAZIE": "halva",
+        "ZQX HALVA": "halva",
+        "ZQX TAHIN": "tahini",
+        "ZQX LINSENSALAT MIT TAHIN": "deli_salad",
+        "ZQX KICHERERBSENSALAT": "deli_salad",
+        "ZQX NUDELSALAT": "deli_salad",
+        "ZQX KICHERERBSEN": "chickpeas",
+        # Endive is a lettuce, no deli salad.
+        "ZQX ENDIVIENSALAT": "endive",
+        "ZQX SALAT-MISCHUNG CHICOREE, ENDIVIE": "mixed_salad",
+        # Löckchen are pasta curls, Butterlöckchen curls of butter.
+        "ZQX DINKEL LOECKCHEN": "pasta",
+        "ZQX GOLDLOECKCHEN": "pasta",
+        "ZQX BUTTERLOECKCHEN": "butter",
+    }
+    assert await first_suggestions(db, names, "spar") == names
+
+
 async def test_a_branded_flavour_finds_no_dish_named_after_it(db: AsyncSession) -> None:
     # Strudel, Knödel and Krapfen name their filling. A branded flavour is not that dish.
     flavours: dict[str, str | None] = {"SMIRNOFF APFEL": None, "SMIRNOFF MARILLEN": None}
