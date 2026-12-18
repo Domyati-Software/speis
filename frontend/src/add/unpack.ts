@@ -168,6 +168,28 @@ export function keptVariant(
   return draft?.food.id === food.id ? draft.variant : describedVariant(food, description);
 }
 
+const FROZEN_PRODUCT_PATTERN =
+  /(?<!\p{L})(?:tk(?!\p{L})|tiefgefr|tief(?:ge)?k(?:ü|ue|u)hl|gefroren|frozen(?!\p{L}))/iu;
+
+/** True when a printed receipt line or product name indicates a frozen item. */
+export function isFrozenProductName(text: string | null | undefined): boolean {
+  return Boolean(text && FROZEN_PRODUCT_PATTERN.test(text.normalize("NFC")));
+}
+
+/**
+ * The default storage location for a food from a printed receipt line or product name.
+ * Uses the household's freezer when the printed text indicates a frozen item and a freezer exists.
+ */
+export function locationForPrinted(
+  food: FoodChoice,
+  printed: string | null | undefined,
+  locations: readonly Location[],
+): Location {
+  const fallback = defaultLocation(food, locations);
+  if (fallback.kind === "freezer" || !isFrozenProductName(printed)) return fallback;
+  return locations.find((l) => l.kind === "freezer") ?? fallback;
+}
+
 export function scanVariant(result: MatchedScan): string {
   return result.variant ?? describedVariant(result.food, result.productName);
 }
@@ -179,6 +201,7 @@ export function scannedDraft(result: MatchedScan, context: UnpackContext): Draft
     linkedVariant: result.variant,
     variant: scanVariant(result),
     productName: result.productName,
+    location: locationForPrinted(result.food, result.productName, context.locations),
     scannedPackSize: result.packSize,
   });
 }

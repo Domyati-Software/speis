@@ -616,6 +616,75 @@ describe("receipt review list", () => {
 
     expect(receiptReview(read, ctx).captureId).toBe("capture-1");
   });
+
+  it("defaults frozen receipt lines to the freezer with freezer shelf life", () => {
+    const withFreezer: Location[] = [
+      ...locations,
+      { id: "freezer", name: "Gefrierfach", kind: "freezer" },
+    ];
+    const broccoli: FoodChoice = {
+      ...food("broccoli", "fridge"),
+      predictions: {
+        fridge: { fixed: null, learned: null, built_in: 5 },
+        freezer: { fixed: null, learned: null, built_in: 240 },
+      },
+    };
+    const frozenBroccoli: ReceiptItem = {
+      text: "JA BROCCOLI ROESCHEN TIEFGEFROREN 1KG",
+      name: "ja! Broccoli Röschen tiefgefroren 1kg",
+      units: 1,
+      offered: { kind: "suggested", foodId: broccoli.id, variant: null, units: 1 },
+      match: { kind: "suggested", food: broccoli, variant: null },
+    };
+    const freshBroccoli: ReceiptItem = {
+      text: "BROCCOLI 500G ST.",
+      name: "BROCCOLI 500G ST.",
+      units: 1,
+      offered: { kind: "suggested", foodId: broccoli.id, variant: null, units: 1 },
+      match: { kind: "suggested", food: broccoli, variant: null },
+    };
+    const unknownTk: ReceiptItem = {
+      text: "BIO TK KAISERG.",
+      name: "BIO TK KAISERG.",
+      units: 1,
+      offered: { kind: "unknown", foodId: null, variant: null, units: 1 },
+      match: { kind: "unknown" },
+    };
+
+    const ctx = { ...context(), locations: withFreezer };
+    const start = receiptReview(
+      {
+        items: [frozenBroccoli, freshBroccoli, unknownTk],
+        missing: null,
+        store: "rewe",
+        captureId: null,
+      },
+      ctx,
+    );
+    const picked = receipt(start, { type: "pick", index: 2, food: broccoli }, ctx);
+
+    expect(picked.rows[0]?.line).toMatchObject({
+      kind: "food",
+      draft: { location: { id: "freezer" }, expiresOn: "2027-08-01" },
+    });
+    expect(picked.rows[1]?.line).toMatchObject({
+      kind: "food",
+      draft: { location: { id: "fridge" }, expiresOn: "2026-12-09" },
+    });
+    expect(picked.rows[2]?.line).toMatchObject({
+      kind: "food",
+      draft: { location: { id: "freezer" }, expiresOn: "2027-08-01" },
+    });
+
+    const withoutFreezer = receiptReview(
+      { items: [frozenBroccoli], missing: null, store: "rewe", captureId: null },
+      context(),
+    );
+    expect(withoutFreezer.rows[0]?.line).toMatchObject({
+      kind: "food",
+      draft: { location: { id: "fridge" }, expiresOn: "2026-12-09" },
+    });
+  });
 });
 
 describe("confirming a package for an unresolved receipt line", () => {
