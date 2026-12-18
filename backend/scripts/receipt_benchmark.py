@@ -12,11 +12,10 @@ from msgspec import Struct
 from loadtest.payloads import text_to_pdf
 from scripts.add_receipt import CORPUS, images_of
 from speis.receipts.lines import ReceiptLine, receipt_text
-from speis.receipts.model_read import IMAGES, PROMPT
+from speis.receipts.model_read import IMAGES, PDF, PROMPT
 from speis.receipts.photo import Photo, photo_text
 
 SIMILAR = 0.75
-PDF = "This is a supermarket receipt as a PDF, such as a store's eBon."
 OCR_TEXT = """This is the OCR text of a supermarket receipt, read from a photo or from screenshots
 of a store app in order. OCR may misread letters, split a line, or put a price on the wrong line.
 """

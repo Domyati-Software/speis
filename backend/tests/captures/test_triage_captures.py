@@ -583,3 +583,65 @@ def test_telling_two_captures_apart_takes_no_other_option(
 
     assert stopped.value.code == 2
     assert "give it alone" in capsys.readouterr().err
+
+
+async def test_pdf_captures_hash_receipt_pdf_and_use_pdf_read(
+    tmp_path: Path, findings: Findings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two different PDF captures do not collide as duplicates, identical PDFs do, `--ocr`
+    never calls `photo_text` on a PDF capture, and a PDF store in PARSERS uses `rows_missed`."""
+
+    def boom(images: list[bytes]) -> str:
+        raise AssertionError("photo_text must not run on PDF captures")
+
+    monkeypatch.setattr(triage_captures, "photo_text", boom)
+    wolt_rows = rows("wolt-market-1")
+    first = capture(
+        tmp_path,
+        text("wolt-market-1"),
+        [model(wolt_rows, "wolt")],
+        kind="pdf",
+        pdf=b"%PDF-1.4 one",
+        received_at=EARLIER,
+    )
+    second = capture(
+        tmp_path,
+        text("rewe-ebon"),
+        [model(EBON, "rewe")],
+        kind="email",
+        pdf=b"%PDF-1.4 two",
+        received_at=LATER,
+    )
+    duplicate = capture(
+        tmp_path,
+        text("rewe-ebon"),
+        [model(EBON, "rewe")],
+        kind="email",
+        pdf=b"%PDF-1.4 two",
+        received_at=LATER + timedelta(minutes=1),
+    )
+
+    result = await findings(tmp_path, ocr=True)
+
+    assert result == Counter(
+        [Finding(duplicate, "rewe", "duplicate", None, f"of {second}", second)]
+    )
+    assert first != second
+
+
+async def test_pdf_capture_with_missed_wolt_rows_is_rows_missed_not_photo_parser_missing(
+    tmp_path: Path, findings: Findings
+) -> None:
+    wolt_rows = [*rows("wolt-market-1"), ReceiptLine("EXTRA", "EXTRA", 1)]
+    name = capture(
+        tmp_path,
+        text("wolt-market-1"),
+        [model(wolt_rows, "wolt")],
+        kind="pdf",
+        pdf=b"%PDF-1.4 wolt",
+    )
+
+    result = await findings(tmp_path)
+
+    [finding] = result
+    assert (finding.capture, finding.store, finding.kind) == (name, "wolt", "rows_missed")

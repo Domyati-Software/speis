@@ -11,6 +11,7 @@ from msgspec import Struct
 
 from speis.receipts.model_read import (
     IMAGES,
+    PDF,
     PROMPT,
     SCHEMA,
     Answer,
@@ -55,6 +56,13 @@ def image_parts(images: list[Photo]) -> Parts:
     ]
 
 
+def pdf_parts(content: bytes) -> Parts:
+    return [
+        inline_data(content, "application/pdf"),
+        {"text": f"{PDF}\n{PROMPT}"},
+    ]
+
+
 def request_body(
     parts: Parts, thinking: ThinkingLevel, resolution: MediaResolution
 ) -> dict[str, object]:
@@ -91,8 +99,7 @@ def retryable(status: int) -> bool:
     return status == 429 or 500 <= status < 600
 
 
-async def read_photo(client: httpx.AsyncClient, api_key: str, images: list[Photo]) -> GeminiRead:
-    parts = image_parts(images)
+async def _read_with_retries(client: httpx.AsyncClient, api_key: str, parts: Parts) -> GeminiRead:
     for wait in WAITS:
         try:
             return await read_with_gemini(client, api_key, MODEL, parts)
@@ -101,6 +108,14 @@ async def read_photo(client: httpx.AsyncClient, api_key: str, images: list[Photo
                 raise
         await anyio.sleep(wait)
     return await read_with_gemini(client, api_key, MODEL, parts)
+
+
+async def read_photo(client: httpx.AsyncClient, api_key: str, images: list[Photo]) -> GeminiRead:
+    return await _read_with_retries(client, api_key, image_parts(images))
+
+
+async def read_pdf(client: httpx.AsyncClient, api_key: str, content: bytes) -> GeminiRead:
+    return await _read_with_retries(client, api_key, pdf_parts(content))
 
 
 def parse_response(payload: dict) -> GeminiRead:

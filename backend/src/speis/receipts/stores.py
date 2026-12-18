@@ -34,10 +34,10 @@ PARSERS: Parsers = {
     "dm": parse_dm,
     "rossmann": parse_rossmann,
 }
-# A receipt the user uploads may be from any store: after every store's own rules, the rules
-# for a store without any read it as `other`. They take an exact sum of the amounts, so a photo
-# whose prices OCR misread is refused rather than read wrong. Mail stays with the stores whose
-# rules Speis has: any PDF of a forwarded mail is tried, and an invoice there is no receipt.
+# A receipt uploaded or emailed as a PDF may be from any store: after every store's own rules,
+# the rules for a store without any read it as `other`. They take an exact sum of the amounts,
+# so a photo whose prices OCR misread or an invoice without receipt totals is refused rather
+# than read wrong.
 OTHER = "other"
 UPLOAD_PARSERS: Parsers = {**PARSERS, OTHER: parse_generic}
 PHOTO_PARSERS: Parsers = {

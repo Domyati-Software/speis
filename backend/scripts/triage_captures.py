@@ -88,11 +88,20 @@ from scripts.receipt_benchmark import score
 from speis.barcodes.resolution import Suggested, Unknown
 from speis.cli import run_sync_foods
 from speis.foods.catalog import load_catalog
-from speis.receipts.collect import Capture, ModelRead, OcrRead, Review, ReviewedLine, ocr_read
+from speis.receipts.collect import (
+    Capture,
+    CaptureKind,
+    ModelRead,
+    OcrRead,
+    Review,
+    ReviewedLine,
+    ocr_read,
+    pdf_read,
+)
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
 from speis.receipts.photo import photo_text
 from speis.receipts.routes import match_receipt
-from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, StoreReceipt
+from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, UPLOAD_PARSERS, StoreReceipt
 from tests.database import local_database
 
 # Matching as a new household sees it: no saved links.
@@ -183,19 +192,26 @@ def store_of(capture: Pulled) -> str:
     return today.receipt.store if today.receipt else OTHER
 
 
-def miss_kind(store: str) -> Kind:
+def miss_kind(store: str, *, kind: CaptureKind = "photo") -> Kind:
     """Who should have read a receipt of `store`: a parser to write, a photo parser to write,
-    the generic parser, or the store's photo parser."""
+    the generic parser, or the store's parser."""
+    if kind != "photo":
+        if store == OTHER:
+            return "generic_miss"
+        return "rows_missed" if store in PARSERS else "new_chain"
     if store not in PHOTO_PARSERS:
         return "photo_parser_missing" if store in PARSERS else "new_chain"
     return "generic_miss" if store == OTHER else "rows_missed"
 
 
 def read_finding(capture: Pulled, store: str) -> Problem | None:
-    """What today's parsers get wrong against the reference model's read. A store no photo parser
-    reads is wrong even without a model read: the OCR text named it."""
-    today, model, kind = capture.today, capture.model, miss_kind(store)
-    if store not in PHOTO_PARSERS:
+    """What today's parsers get wrong against the reference model's read. A store no parser
+    reads is wrong even without a model read: the text named it."""
+    today, model = capture.today, capture.model
+    capture_kind = capture.capture.kind
+    parsers = PHOTO_PARSERS if capture_kind == "photo" else UPLOAD_PARSERS
+    kind = miss_kind(store, kind=capture_kind)
+    if store not in parsers:
         if model and model.receipt:
             return Problem(kind, f"{model.model} read {len(model.receipt.lines)} rows")
         read = len(today.receipt.lines) if today.receipt else 0
@@ -406,7 +422,8 @@ async def problems(db: AsyncSession, capture: Pulled, store: str, run: TriageRun
         found.append(read)
     if capture.review:
         # The member's matching ran with `other` for a store no parser reads.
-        matched = store if store in PHOTO_PARSERS else OTHER
+        parsers = PHOTO_PARSERS if capture.capture.kind == "photo" else UPLOAD_PARSERS
+        matched = store if store in parsers else OTHER
         labels = run.labels.get(capture.name, {})
         found += await review_findings(
             db, capture.review, capture.today.receipt, matched, run.foods, labels
@@ -434,13 +451,19 @@ def read_captures(folders: dict[str, Path], *, ocr: bool) -> list[Pulled]:
     for name, path in folders.items():
         capture = msgspec.json.decode((path / "record.json").read_bytes(), type=Capture)
         review = read_review(path)
-        paths = images_of(path)
-        images = [p.read_bytes() for p in paths]
-        text = photo_text(images) if ocr else capture.ocr.text
-        complete = [p.name for p in paths] == page_names(capture.images)
-        digest = hashlib.sha256(b"".join(hashlib.sha256(image).digest() for image in images))
-        sha = digest.hexdigest() if complete else None
-        pulled.append(Pulled(name, capture, review, ocr_read(text), reference(capture), sha))
+        if capture.kind == "photo":
+            paths = images_of(path)
+            images = [p.read_bytes() for p in paths]
+            text = photo_text(images) if ocr else capture.ocr.text
+            complete = [p.name for p in paths] == page_names(capture.images)
+            digest = hashlib.sha256(b"".join(hashlib.sha256(image).digest() for image in images))
+            sha = digest.hexdigest() if complete else None
+            today = ocr_read(text)
+        else:
+            pdf_path = path / "receipt.pdf"
+            sha = hashlib.sha256(pdf_path.read_bytes()).hexdigest() if pdf_path.is_file() else None
+            today = pdf_read(capture.ocr.text)
+        pulled.append(Pulled(name, capture, review, today, reference(capture), sha))
     return pulled
 
 

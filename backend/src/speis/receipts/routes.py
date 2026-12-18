@@ -26,7 +26,7 @@ from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
 from speis.foods.till import COUNTER_FOODS
 from speis.receipts import collect
-from speis.receipts.collect import Collector, OcrRead, ReviewIn, ocr_read
+from speis.receipts.collect import Collector, OcrRead, ReviewIn, ocr_read, pdf_read
 from speis.receipts.lines import (
     AmountMissing,
     ItemsMissing,
@@ -187,12 +187,32 @@ class ReceiptsController(Controller):
         household_id: FromPath[UUID],
         data: Annotated[ReceiptUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
         db_session: NamedDependency[AsyncSession],
+        collector: NamedDependency[SkipValidation[Collector | None]],
     ) -> Receipt:
-        """The receipt's items, each with the food it most likely is. Stores nothing. A body over
-        2 MB answers 413 before it is read, and so does a PDF with more pages or distinct
-        lines than a receipt, or one that takes too long to read."""
-        receipt = await read_receipt(await data.file.read(), UPLOAD_PARSERS)
-        return await match_receipt(db_session, household_id, receipt, receipt.store)
+        """The receipt's items, each with the food it most likely is. Stores nothing unless
+        receipt collection is on. A body over 2 MB answers 413 before it is read, and so does
+        a PDF with more pages or distinct lines than a receipt, or one that takes too long to
+        read."""
+        capture_id = None
+        if collector:
+            deadline = anyio.current_time() + collect.READ_SECONDS
+            content = await data.file.read()
+            text = await read_pdf(content)
+            ours = pdf_read(text)
+            result = await collector.collect_pdf(
+                household_id, content, ours, kind="pdf", deadline=deadline
+            )
+            if result.receipt is None:
+                if ours.error == "receipt_too_large":
+                    raise ClientException("receipt_too_large", status_code=413)
+                raise ClientException(ours.error or "unsupported_receipt", status_code=422)
+            receipt = result.receipt
+            capture_id = result.capture_id
+        else:
+            receipt = await read_receipt(await data.file.read(), UPLOAD_PARSERS)
+        matched = await match_receipt(db_session, household_id, receipt, receipt.store)
+        matched.capture_id = capture_id
+        return matched
 
     @post("/photo", status_code=200, request_max_body_size=MAX_PHOTO_BYTES)
     async def photo(
@@ -287,7 +307,12 @@ class ReceiptsController(Controller):
         it arrived count."""
         row = (
             await db_session.execute(
-                select(WaitingReceipt.lines, WaitingReceipt.missing, WaitingReceipt.store).where(
+                select(
+                    WaitingReceipt.lines,
+                    WaitingReceipt.missing,
+                    WaitingReceipt.store,
+                    WaitingReceipt.capture_id,
+                ).where(
                     WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id
                 )
             )
@@ -295,7 +320,9 @@ class ReceiptsController(Controller):
         if row is None:
             raise NotFoundException()
         receipt = msgspec.convert({"lines": row.lines, "missing": row.missing}, ParsedReceipt)
-        return await match_receipt(db_session, household_id, receipt, row.store)
+        matched = await match_receipt(db_session, household_id, receipt, row.store)
+        matched.capture_id = row.capture_id
+        return matched
 
     @delete("/waiting/{receipt_id:uuid}", status_code=204)
     async def throw_away(
