@@ -26,6 +26,7 @@ import {
   draftFor,
   editDraft,
   keptVariant,
+  locationForPrinted,
   type SessionEntry,
   scannedDraft,
   type UnpackContext,
@@ -140,6 +141,7 @@ export function receiptReview(
       units,
       variant: match.variant ?? describedVariant(match.food, printedProduct({ text, name })),
       receiptText: text,
+      location: locationForPrinted(match.food, name, context.locations),
       ...price,
     });
     return {
@@ -247,7 +249,7 @@ export function receipt(
                     event.food,
                     printedProduct(row),
                   ),
-            ...(event.location ? { location: event.location } : {}),
+            location: event.location ?? locationForPrinted(event.food, row.name, context.locations),
           });
           if (event.expiry) {
             draft = editDraft(draft, { type: "set_expiry", ...event.expiry }, context);
