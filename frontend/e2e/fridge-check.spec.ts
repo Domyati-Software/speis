@@ -44,3 +44,55 @@ test("items nobody confirmed for weeks are unsure; a check sorts them out", asyn
   await expect(page.getByText("Paprika", { exact: true })).toBeHidden();
   await expect(page.getByText(/unsicher sind/)).toBeHidden();
 });
+
+test("smart check shows why, snoozes skipped items, and offers full fridge check", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  const location = await fridge(page, householdId);
+  const milkId = await foodId(page, householdId, "Milch");
+  const cheeseId = await foodId(page, householdId, "Frischkäse");
+  const milkExpiry = day(14);
+  await sendCommands(page, householdId, [
+    {
+      type: "add",
+      occurred_at: daysAgo(10),
+      food_id: milkId,
+      location_id: location,
+      expires_on: milkExpiry,
+      date_kind: "best_before",
+      units: 1,
+    },
+    {
+      type: "open",
+      occurred_at: daysAgo(8),
+      lot: { food_id: milkId, location_id: location, expires_on: milkExpiry },
+    },
+    {
+      type: "add",
+      occurred_at: daysAgo(0),
+      food_id: cheeseId,
+      location_id: location,
+      expires_on: day(20),
+      date_kind: "best_before",
+      units: 1,
+    },
+  ]);
+
+  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Kühlschrank-Check · 1" }).click();
+  await expect(page.getByText("Kühlschrank · 1")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Milch" })).toBeVisible();
+  await expect(page.getByText("Vor 8 Tagen geöffnet")).toBeVisible();
+
+  await page.getByRole("button", { name: "Überspringen" }).click();
+  await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
+  await expect(page.getByText("übersprungen")).toBeVisible();
+
+  // Re-entering smart check keeps the snoozed item out and offers full fridge check.
+  await page.goto(`/h/${householdId}/check`);
+  await expect(page.getByRole("heading", { name: "Gerade nichts zu prüfen" })).toBeVisible();
+  await page.getByRole("link", { name: "Ganzen Kühlschrank prüfen" }).click();
+  await expect(page).toHaveURL(`/h/${householdId}/check?scope=all`);
+  await expect(page.getByRole("heading", { name: "Milch" })).toBeVisible();
+});

@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import type { components } from "../api/schema";
+import { driftOf } from "./drift";
 import type { FoodIconName } from "./foodIcons.gen";
 import { variantLabel } from "./variety";
 
@@ -781,6 +782,8 @@ export function parseInviteCode(raw: string): string {
   return match?.[1] ? decodeURIComponent(match[1]).trim() : trimmed;
 }
 
+const EMPTY_FOODS: ReadonlyMap<string, FoodChoice> = new Map();
+
 export function isUnsure(item: StockItem, today: IsoDate): boolean {
-  return daysBetween(item.confirmedOn, today) > UNSURE_AFTER_DAYS;
+  return driftOf(item, [item], EMPTY_FOODS, today).unsure;
 }

@@ -4,6 +4,8 @@ import { Sheet } from "../add/FoodSearch";
 import { MAX_UNITS } from "../data/apply";
 import type { RemovalOutcome } from "../data/commands";
 import { isCounted } from "../data/map";
+import { useFoodMap, useStock } from "../data/queries";
+import { driftOf } from "./drift";
 import { Icon } from "./Icon";
 import { formatMoney } from "./impactFormat";
 import { daysBetween, relativeDay, type StockItem } from "./model";
@@ -44,6 +46,13 @@ export function ShoppingStockSheet({
   const undoable = useUndoable(householdId);
   const { food, variant, lots, quantity } = check;
   const language = useLanguage();
+  const today = useToday();
+  const allStock = useStock(householdId).data ?? lots;
+  const foodsById = useFoodMap(householdId) ?? new Map([[food.id, food]]);
+  const lastSeenDays = (lot: StockItem): number | null => {
+    if (!driftOf(lot, allStock, foodsById, today).unsure) return null;
+    return Math.max(1, daysBetween(lot.confirmedOn, today));
+  };
   const name = useLotName()(food, variant);
   const [drafts, setDrafts] = useState(new Map<string, LotDraft>());
   const update = (id: string, remaining: number, outcome: RemovalOutcome) =>
@@ -109,7 +118,7 @@ export function ShoppingStockSheet({
           <div className="min-w-0 flex-1">
             <h2 className="m-0 break-words text-[18px] font-extrabold leading-tight">{title}</h2>
             {single && lots[0] ? (
-              <LastUnit lot={lots[0]} showVariant={!variant} />
+              <LastUnit lot={lots[0]} showVariant={!variant} lastSeenDays={lastSeenDays(lots[0])} />
             ) : (
               <p className="mt-0.5 mb-0 text-xs font-semibold text-ink-2">{subtitle}</p>
             )}
@@ -172,6 +181,7 @@ export function ShoppingStockSheet({
                     <LotRow
                       lot={lot}
                       remaining={count}
+                      lastSeenDays={lastSeenDays(lot)}
                       onChange={(value) => {
                         update(lot.id, value, resizeOutcome(outcome, lot.units - value));
                       }}
@@ -327,7 +337,16 @@ function LotState({ lot }: { lot: StockItem }) {
     : t("stock.sealed");
 }
 
-function LastUnit({ lot, showVariant }: { lot: StockItem; showVariant: boolean }) {
+function LastUnit({
+  lot,
+  showVariant,
+  lastSeenDays,
+}: {
+  lot: StockItem;
+  showVariant: boolean;
+  lastSeenDays: number | null;
+}) {
+  const { t } = useTranslation();
   const badge = useBadge()(lot);
   return (
     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-ink-2">
@@ -340,6 +359,11 @@ function LastUnit({ lot, showVariant }: { lot: StockItem; showVariant: boolean }
         {!lot.counted && <LevelBars level={lot.level} />}
       </span>
       <Pill badge={badge} />
+      {lastSeenDays !== null && (
+        <span className="w-full text-[11px] font-semibold text-ink-2">
+          {t("shopping.stock.lastSeen", { count: lastSeenDays })}
+        </span>
+      )}
     </div>
   );
 }
@@ -347,10 +371,12 @@ function LastUnit({ lot, showVariant }: { lot: StockItem; showVariant: boolean }
 function LotRow({
   lot,
   remaining,
+  lastSeenDays,
   onChange,
 }: {
   lot: StockItem;
   remaining: number;
+  lastSeenDays: number | null;
   onChange: (units: number) => void;
 }) {
   const { t } = useTranslation();
@@ -411,6 +437,11 @@ function LotRow({
               )}
             </div>
           </>
+        )}
+        {lastSeenDays !== null && (
+          <div className="mt-0.5 text-[11px] font-semibold text-ink-2">
+            {t("shopping.stock.lastSeen", { count: lastSeenDays })}
+          </div>
         )}
       </div>
       {lot.units === 1 ? (

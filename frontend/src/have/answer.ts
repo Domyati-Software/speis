@@ -1,12 +1,11 @@
+import { driftOf } from "../ui/drift";
 import {
   byExpiry,
-  daysBetween,
   type FoodChoice,
   type IsoDate,
   namedExactly,
   type StockItem,
   searchFoods,
-  UNSURE_AFTER_DAYS,
 } from "../ui/model";
 
 export type Answer =
@@ -15,8 +14,8 @@ export type Answer =
   | { kind: "no"; food: FoodChoice };
 
 /**
- * Yes when the food is in stock and someone confirmed it in the last three weeks. Unsure when it
- * is in stock but nobody has added or confirmed any of it since. No when none is in stock.
+ * Yes when the food is in stock and at least one lot is not unsure. Unsure when it is in stock
+ * but every lot has drifted into unsure. No when none is in stock.
  */
 export function answerFor(food: FoodChoice, stock: readonly StockItem[], today: IsoDate): Answer {
   const lots = stock.filter((item) => item.foodId === food.id).sort(byExpiry);
@@ -27,7 +26,8 @@ export function answerFor(food: FoodChoice, stock: readonly StockItem[], today: 
       .map((lot) => lot.confirmedOn)
       .sort()
       .at(-1) ?? today;
-  if (daysBetween(confirmedOn, today) > UNSURE_AFTER_DAYS) {
+  const foodsById = new Map([[food.id, food]]);
+  if (lots.every((lot) => driftOf(lot, stock, foodsById, today).unsure)) {
     return { kind: "unsure", food, lots, units, confirmedOn };
   }
   return { kind: "yes", food, lots, units };

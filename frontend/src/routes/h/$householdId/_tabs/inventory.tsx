@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type MouseEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useCategories, useHousehold, useStock } from "../../../../data/queries";
+import { useCategories, useFoodMap, useHousehold, useStock } from "../../../../data/queries";
 import { groupByCategory } from "../../../../have/browse";
+import { driftOf } from "../../../../ui/drift";
 import { FirstRun, StarterGoal } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
@@ -14,7 +15,6 @@ import {
   type Category,
   type FoodGroup,
   isStartingStock,
-  isUnsure,
   relativeDay,
   type StockItem,
 } from "../../../../ui/model";
@@ -48,11 +48,17 @@ function Inventory() {
   const groupName = ({ lots: [first] }: FoodGroup) => (first ? lotName(first, first.variant) : "");
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
+  const foods = useFoodMap(householdId);
+  const today = useToday();
   const [locationId, setLocationId] = useState<string | null>(null);
   const [category, setCategory] = useState<Category | null>(null);
   const [moving, setMoving] = useState<StockItem | null>(null);
 
   const items = stock.data ?? [];
+  const foodsById = foods ?? new Map();
+  const unsureIds = new Set(
+    items.filter((item) => driftOf(item, items, foodsById, today).unsure).map((item) => item.id),
+  );
   const starting = isStartingStock(items.length, household?.totalAdded);
   // Each row of chips counts what the other row lets through.
   const inLocation = items.filter((i) => !locationId || i.location.id === locationId);
@@ -150,7 +156,7 @@ function Inventory() {
             </fieldset>
           ) : null}
 
-          <UnsureCard householdId={householdId} items={items} />
+          <UnsureCard householdId={householdId} count={unsureIds.size} />
           {stock.isPending ? (
             <SkeletonList count={6} />
           ) : shown.length === 0 ? (
@@ -180,6 +186,7 @@ function Inventory() {
                             key={group.key}
                             group={group}
                             householdId={householdId}
+                            unsureIds={unsureIds}
                             onMove={setMoving}
                           />
                         ))}
@@ -197,10 +204,8 @@ function Inventory() {
   );
 }
 
-function UnsureCard({ householdId, items }: { householdId: string; items: readonly StockItem[] }) {
+function UnsureCard({ householdId, count }: { householdId: string; count: number }) {
   const { t } = useTranslation();
-  const today = useToday();
-  const count = items.filter((item) => isUnsure(item, today)).length;
   if (count === 0) return null;
   return (
     <Link
@@ -270,10 +275,12 @@ function LotActions({ lot, onMove }: { lot: StockItem; onMove: (lot: StockItem) 
 function FoodCard({
   group,
   householdId,
+  unsureIds,
   onMove,
 }: {
   group: FoodGroup;
   householdId: string;
+  unsureIds: ReadonlySet<string>;
   onMove: (lot: StockItem) => void;
 }) {
   const { t } = useTranslation();
@@ -289,7 +296,7 @@ function FoodCard({
   if (!first) return null;
   const showActions = (event: MouseEvent) => contextMenu(event, () => onMove(first));
   const units = group.lots.reduce((sum, lot) => sum + lot.units, 0);
-  const unsure = single && isUnsure(first, today);
+  const unsure = single && unsureIds.has(first.id);
   const label = lotName(first, first.variant);
   const kind = lotKind(first, first.variant);
   const link = {
