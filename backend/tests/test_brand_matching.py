@@ -2111,6 +2111,7 @@ def test_a_butchers_bare_name_suggests_its_counter() -> None:
         ("ZQX Kornspitz400g", "rolls"),
         ("ZQX EdelziegeKraeut.c.200g", "goat_cheese"),
         ("ZQX PassataBasilico 700g", "passata"),
+        ("ZQX Hirsch-  landjae.2P.180g", "salami"),
         # A type number stays on its flour, and a butter pretzel is no bread.
         ("ZQX WeizmehlT700", "flour"),
         ("ZQX Butterbr. 80g", None),
@@ -2218,6 +2219,11 @@ def test_spar_counter_abbreviations(name: str, expected: str | None) -> None:
         ("ZQX Backofen Fisch knusprig", "fish_fillet"),
         ("ZQX Bianco Modena", "balsamic_vinegar"),
         ("ZQX Biancoro di Modena", "balsamic_vinegar"),
+        ("ZQX Apfelessig Walnuss", "apple_cider_vinegar"),
+        ("ZQX Walnuss Schnaps", "schnapps"),
+        ("ZQX Brot Walnuss", "bread"),
+        ("ZQX 4D Gummy Blocks", "gummy_bears"),
+        ("ZQX Gummy Mango", "gummy_bears"),
         ("ZQX Mangohälften getrocknet", "dried_mango"),
         ("ZQX Kalbs-Brust mit Knochen", "beef"),
         ("ZQX Gelier Fix", "gelatin"),
@@ -2361,6 +2367,7 @@ def test_foods_of_one_shelf_suggest_it_and_still_search() -> None:
         ("planted ZQX Grillspieß", "veggie_skewers"),
         ("Mandl's Ziegenhof ZQX Chili", "goat_cheese"),
         ("Mandl's Ziegenhof ZQX Zwiebelmarmelade", "jam"),
+        ("GM Pesendorfer ZQX Kerne Walnuss", "walnuts"),
     ],
 )
 def test_austrian_makers_from_the_blanks(name: str, expected: str) -> None:

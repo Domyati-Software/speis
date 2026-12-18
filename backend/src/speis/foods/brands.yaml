@@ -2709,6 +2709,7 @@ GM Pesendorfer:
   category: nuts_dried_fruit
   aliases: [Pesendorfer]
   products:
+    walnuts: [Walnuss]
     trail_mix: [Mix, Mischung, Apero Mix, Bar Mix, Fire Mix, Fernseh Mischung, Intelligenz Mischung, Edelnuss Selection, Party Mix, Cranberry Schoko Trio]
     crackers: [Thai Sushi]
 # Sweets.
