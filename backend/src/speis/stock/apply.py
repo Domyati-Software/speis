@@ -271,6 +271,13 @@ def merge(existing: Lot, incoming: Lot) -> Lot:
     )
 
 
+def sighted(lot: Lot, occurred_at: datetime, actor: UUID) -> Lot:
+    """Record a physical sighting without letting an older event overwrite a newer one."""
+    if occurred_at < lot.last_confirmed_at:
+        return lot
+    return structs.replace(lot, last_confirmed_at=occurred_at, last_confirmed_by=actor)
+
+
 def _put(stock: dict[LotKey, Lot], lot: Lot) -> None:
     existing = stock.get(lot.key)
     stock[lot.key] = lot if existing is None else merge(existing, lot)
@@ -333,29 +340,45 @@ def apply(
             if removed == lot.units:
                 del stock[lot.key]
             else:
-                stock[lot.key] = structs.replace(
-                    lot, units=lot.units - removed, level="full", opened_on=None
+                stock[lot.key] = sighted(
+                    structs.replace(lot, units=lot.units - removed, level="full", opened_on=None),
+                    command.occurred_at,
+                    actor,
                 )
             return Outcome(list(stock.values()), removed)
         case SetLevel():
             opened_on = lot.opened_on or (today if command.level != "full" else None)
-            stock[lot.key] = structs.replace(lot, level=command.level, opened_on=opened_on)
+            stock[lot.key] = sighted(
+                structs.replace(lot, level=command.level, opened_on=opened_on),
+                command.occurred_at,
+                actor,
+            )
             return Outcome(list(stock.values()), 1)
         case Open():
             new_date = command.opened_expires_on
             if new_date is None or (lot.expires_on is not None and new_date >= lot.expires_on):
-                stock[lot.key] = structs.replace(lot, opened_on=lot.opened_on or today)
+                stock[lot.key] = sighted(
+                    structs.replace(lot, opened_on=lot.opened_on or today),
+                    command.occurred_at,
+                    actor,
+                )
                 return Outcome(list(stock.values()), 1)
             opened = lot.opened_on or today
             del stock[lot.key]
             if lot.units > 1:
-                stock[lot.key] = structs.replace(
-                    lot, units=lot.units - 1, level="full", opened_on=None
+                stock[lot.key] = sighted(
+                    structs.replace(lot, units=lot.units - 1, level="full", opened_on=None),
+                    command.occurred_at,
+                    actor,
                 )
             _put(
                 stock,
-                structs.replace(
-                    lot, units=1, expires_on=new_date, opened_on=opened, estimated=True
+                sighted(
+                    structs.replace(
+                        lot, units=1, expires_on=new_date, opened_on=opened, estimated=True
+                    ),
+                    command.occurred_at,
+                    actor,
                 ),
             )
             return Outcome(list(stock.values()), 1)
@@ -364,7 +387,7 @@ def apply(
             if target == lot.key:
                 return Outcome(list(stock.values()), 0)
             units = _some(lot, command.units)
-            taken = _take(stock, lot, units)
+            taken = sighted(_take(stock, lot, units), command.occurred_at, actor)
             if isinstance(command, Freeze):
                 taken = structs.replace(
                     taken, expires_on=command.expires_on, date_kind="best_before", estimated=True
@@ -374,7 +397,7 @@ def apply(
         case SetExpiry():
             # The same date only changes the kind or makes it exact, and that is true of every unit.
             units = lot.units if command.expires_on == lot.expires_on else _some(lot, command.units)
-            taken = _take(stock, lot, units)
+            taken = sighted(_take(stock, lot, units), command.occurred_at, actor)
             _put(
                 stock,
                 structs.replace(
@@ -387,9 +410,7 @@ def apply(
             )
             return Outcome(list(stock.values()), units)
         case Confirm():
-            stock[lot.key] = structs.replace(
-                lot, last_confirmed_at=command.occurred_at, last_confirmed_by=actor
-            )
+            stock[lot.key] = sighted(lot, command.occurred_at, actor)
             return Outcome(list(stock.values()), lot.units)
         case SetVariant():
             if command.variant == lot.variant:
