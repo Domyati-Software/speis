@@ -36,8 +36,9 @@ _AMOUNT = re.compile(AMOUNT)
 _WEIGHT = re.compile(r"\d+[.,]\d+\s*kg\s*[x\u00d7]", re.IGNORECASE)
 # Signs that identify a REWE photo when the header and store name are painted out.
 _PAYMENT = re.compile(rf"\bGeg\.?\s+\S+.*?(?:\bEUR\b|{AMOUNT})")
+_CARD = re.compile(r"\b(?:Mastercard|VISA|Girocard)\b", re.IGNORECASE)
 _REWE_PRICE = re.compile(rf"{AMOUNT}\s+[AB](?:\s*\*)?$")
-_SUMME_EUR = re.compile(rf"\bSUMME\s+EUR\b(?P<amount>\s+{AMOUNT})?")
+_SUMME_EUR = re.compile(rf"\b(?:SUMME|[UI]MME)\s+EUR\b(?P<amount>\s+{AMOUNT})?")
 _POSTEN = re.compile(r"\bPosten:\s*\d+")
 _OTHER_STORE = re.compile(
     r"\b(?:EDEKA|E-?\s*CENTER|PATSCHULL|PENNY|NAHKAUF|KAUFLAND|LIDL|ALDI|DM-DROGERIE)\b",
@@ -101,7 +102,7 @@ _NAHKAUF = _PDF._replace(
 _PHOTO = _Rules(
     store=re.compile(r"\bRE[WN]E\b"),
     quantity=re.compile(r"(?P<units>\d+)\s*Stk(?![^\W_]).*"),
-    total=re.compile(r"SUMME\b.*"),
+    total=re.compile(r"(?:SUMME|[UI]MME\s+EUR)\b.*"),
     item=_photo_item,
 )
 _NAHKAUF_PHOTO = re.compile(rf"{_NAHKAUF.store.pattern}|nahkauf\.de", re.IGNORECASE)
@@ -198,9 +199,10 @@ def _parse_photo_without_name(text: str) -> ParsedReceipt:
     has_stk = any(_PHOTO.quantity.fullmatch(line) for line in body_lines) and (
         bool(_SUMME_EUR.search(lines[end])) or any(_HEADER.fullmatch(line) for line in footer[:2])
     )
+    priced = sum(bool(_REWE_PRICE.search(line)) for line in body_lines)
     has_taxed_total = (
         len(items) >= 2
-        and sum(bool(_REWE_PRICE.search(line)) for line in body_lines) >= 2
+        and (priced >= 2 or (priced >= 1 and any(_CARD.search(line) for line in footer)))
         and bool((summe := _SUMME_EUR.search(lines[end])) and summe["amount"])
     )
     if not (has_payment or has_stk or has_taxed_total):

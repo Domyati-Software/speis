@@ -377,12 +377,26 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
     first_level = 0.0
     for level, word in sorted(zip(levels, words, strict=True), key=lambda pair: pair[0]):
         first = found[-1][0] if found else None
-        if first and level - first_level < min(word.height, first.height) / 2:
+        if (
+            first
+            and level - first_level < min(word.height, first.height) / 2
+            and not any(_overlaps_x(word, other) for other in found[-1])
+        ):
             found[-1].append(word)
         else:
             found.append([word])
             first_level = level
     return [sorted(line, key=lambda word: word.x) for line in found]
+
+
+def _overlaps_x(a: Word, b: Word) -> bool:
+    """True when `a` and `b` share more than half of the narrower box's horizontal span, so one
+    sits directly above the other on a separate row rather than beside it on the same line."""
+    narrow = min(a.width, b.width)
+    if narrow <= 0:
+        return False
+    overlap = min(a.x + a.width / 2, b.x + b.width / 2) - max(a.x - a.width / 2, b.x - b.width / 2)
+    return overlap > narrow / 2
 
 
 def _turn(words: list[Word], middle: float) -> float:
