@@ -27,6 +27,7 @@ Milka:
 Kinder:
   allow_fallback: false
   products:
+    chocolate: [Überraschungsei, Überraschungseier]
     chocolate:
       - Bueno
       - Riegel
@@ -179,8 +180,7 @@ VIVIL:
     hard_candy: [Limette Minz, Limette Minze]
 
 Knoppers:
-  category: sweets
-  brand_as_food: true
+  default: waffles
   products:
     chocolate_bar: [Nussriegel, Nussrieg.]
 
@@ -397,34 +397,6 @@ Karamalz:
 
 Booster:
   category: drinks
-  brand_as_food: true
-
-Snickers:
-  category: sweets
-  brand_as_food: true
-
-Twix:
-  category: sweets
-  brand_as_food: true
-
-Duplo:
-  category: sweets
-  brand_as_food: true
-
-Ricola:
-  category: sweets
-  brand_as_food: true
-
-Tic Tac:
-  category: sweets
-  brand_as_food: true
-
-Fisherman's Friend:
-  category: sweets
-  brand_as_food: true
-
-Werther's Original:
-  category: sweets
   brand_as_food: true
 
 Paulaner:
@@ -806,6 +778,10 @@ Fuchs:
   category: spices
   products:
     seasoning_mix: [Suppeng, Suppengew, Suppengewürz]
+    # SPAR's Fuchs bakery: "ZQX MINI ROGGEN", "ZQX DINKELBR-OETLE".
+    bread: [Roggen, Vollkorn, Paerle]
+    rolls: [Brötle, Broetle, Dinkelbrötle, Dinkelbroetle, Dinkelbr Oetle]
+    cake: [Zopfkipfel, Zopf Kipfel]
 
 # Mustard, and the gherkins tills print as `BAUTZ. ... GURKEN`.
 Bautz'ner:
@@ -969,6 +945,8 @@ Wiesbauer:
 
 Zott:
   products:
+    ice_cream: [Ice Cream, Eis]
+    pudding: [Monte]
     yogurt: [Sahnejog, Sahnejoghurt]
 
 # A cheese dairy whose cheeses are named "-rebell": "ZQX NUSSREBELL".
@@ -1036,6 +1014,7 @@ Ankerkraut:
 
 Just Spices:
   category: spices
+  default: seasoning_mix
 
 BioWagner:
   category: spices
@@ -1144,6 +1123,7 @@ Coppenrath & Wiese:
 Exquisa:
   allow_fallback: false
   products:
+    yogurt: [Joghurt]
     quark: [Quark-Genuss, Quark]
     cake: [Käsekuchen-Snack, Käsekuchen]
     cream_cheese: [Der Sahnige, Frischkäse, Fitline, Kräuter, Natur]
@@ -1294,6 +1274,7 @@ The Wonder:
 Ovomaltine:
   allow_fallback: false
   products:
+    chocolate: [Schokolade]
     chocolate_spread: [Crunchy Cream]
     biscuits: [Crunchy Biscuit, Biscuit, Kekse]
     muesli: [Crunchy Müsli, Müsli]
@@ -1394,7 +1375,7 @@ Gutfried:
     sausages: [Wiener, Bockwurst, Geflügelwiener]
 
 Hellmann's:
-  aliases: [Hell.]
+  aliases: [Hell., Hellmanns]
   products:
     mayonnaise: [Real, Real Sq., Mayo, Mayonnaise]
     ketchup: [Ketchup]
@@ -1480,8 +1461,13 @@ Forest Gum:
   category: sweets
   brand_as_food: true
 
+# A ham maker and a bakery share the name: the bakery's bread and rolls are its own.
 Berger:
   category: cold_cuts
+  products:
+    deli_meat: [Schweinsbraten, Kümmelbraten, Braten]
+    bread: [Brot, Hausbrot, Krustenbrot, Dinkelvollkornbrot, Natursauerteigbrot, Halbweiße, Halbweisse, Strutzen]
+    rolls: [Semmel, Semmeln]
 
 # Herring in sauce: the sauce word ("Senf", "Teriyaki") must not become the food.
 Appel:
@@ -1562,6 +1548,7 @@ Holle:
     infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch, Ziegenmilch]
     baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
     fruit_pouch: [Quetschi, Quetschie]
+    herbal_tea: [Still-Tee, Stilltee, Baby-Tee, Babytee]
 
 # Austrian soft drinks, waters and spirits.
 Almdudler:
@@ -1593,6 +1580,8 @@ Gasteiner:
 Rauch:
   category: drinks
   products:
+    semolina: [Grieß, Hartweizengrieß]
+    honey: [Honig, Blütenhonig, Waldhonig]
     iced_tea: [Eistee, Ice Tea, IceTea, Nativa]
     fruit_soda: [Eislimo]
     multivitamin_juice: [Multivitamin, Multivit, Multi]
@@ -2434,3 +2423,138 @@ Jack Daniel's:
   products:
     liqueur: [Tennessee Honey, Tennessee Fire, Tennessee Apple, Tennessee Blackberry]
     bbq_sauce: [Barbecue, BBQ]
+
+# Sweets brands whose name is the product: the brand says what it makes.
+Snickers: {default: chocolate_bar}
+Twix: {default: chocolate_bar}
+Duplo: {default: chocolate_bar, products: {chocolate: [Weihnachtsmann, Osterhase]}}
+Mars: {default: chocolate_bar, products: {ice_cream: [Ice Cream], protein_bar: [Protein], chocolate: [Maltesers, Malteser]}}
+Ricola: {default: cough_drops}
+Wick: {default: cough_drops}
+Alpenbauer: {default: cough_drops}
+Tic Tac: {default: mints}
+"Fisherman's Friend": {default: mints}
+"Werther's Original": {default: hard_candy, products: {popcorn: [Popcorn]}}
+Mentos: {default: hard_candy, products: {chewing_gum: [Gum], mints: [Mint, Spearmint, Clean Breath]}}
+Maoam: {default: hard_candy}
+Skittles: {default: hard_candy}
+Fritt: {default: hard_candy}
+Hitschler: {default: hard_candy}
+Trolli: {default: gummy_bears}
+Reber: {default: chocolate}
+"M&M's": {default: chocolate}
+nucao: {default: chocolate}
+Sarotti: {default: chocolate}
+Jokolade: {default: chocolate}
+Trumpf: {default: chocolate}
+Lindor: {default: chocolate}
+"Tony's": {aliases: ["Tony's Chocolonely"], default: chocolate}
+Cadbury: {default: chocolate}
+Niederegger: {default: marzipan}
+Loacker: {default: waffles}
+Küchle: {products: {waffles: [Esspapier, Oblaten]}}
+Matilde Vicenzi: {default: biscuits}
+Hej: {default: protein_bar, products: {cereal_bars: [Nut Bar]}}
+Nature Valley: {default: cereal_bars}
+Bergland: {aliases: [Bergland-Honig], default: honey}
+# A maker of pickles and pesto whose titles name them: "ZQX SILBERZWIEBERL".
+Frey: {allow_fallback: true, products: {pickles: [Gurken, Silberzwieberl, Silberzwieberln, Pfefferoni, Ölpfefferoni, Maiskölbchen, Gefüllte Paprika, Kräuter Knoblauch, Oriental Knoblauch], pesto: [Pesto], mustard: [Senfrelish]}}
+
+# SPAR's butcher counter: its sausages go by name, its cuts by the animal or breed the title
+# names: "ZQX EXTRA RING", "ZQX MURBODNER GULASCHFLEISCH".
+TANN:
+  allow_fallback: true
+  products:
+    lyoner: [Extra, Extra Ring, Extra-Ring, Jubiläumsextra, Extra Pikant, Extra-Pikant, Extrapikant, Champignon Extra]
+    sausages: [Scharfe, Gartenfeine, Grillduo, Grill-Duo, St. Johanner, Easy Cheesy Griller, Fränkfurter, Krainer]
+    pork: [Jägerpfanne]
+    beef: [Burger]
+    salami: [Wörtherseer, Woertherseer, Rinder Snack, Kaminwurzerl]
+    ready_meal: [Cordon Bleu, Laibchen, Stelze m Kornspitz]
+    fresh_meat: [Fleisch]
+    deli_meat: [Wurstvariation, Sulz, Bauernsulz, Feinspitz, Feinkostplatte, Gemischte Auswahl]
+
+# More brands whose name is the product: a title that names only a line reads as the maker's food.
+Bounty:
+  default: chocolate_bar
+  products:
+    ice_cream: [Ice Cream, Eis]
+    biscuits: [Biscuits, Kekse]
+Amicelli: {default: waffles}
+Celebrations: {default: chocolate}
+Toblerone: {default: chocolate}
+Mikado: {default: biscuits}
+Balisto: {default: chocolate_bar}
+Maltesers: {default: chocolate}
+Yogurette: {default: chocolate_bar}
+Kit Kat:
+  aliases: [KitKat]
+  default: chocolate_bar
+  products:
+    ice_cream: [Eis, Ice Cream]
+    chocolate: [Tafel]
+    muesli: [Cerealien]
+Nestlé:
+  allow_fallback: true
+  products:
+    chocolate_bar: [Lion, KitKat, Kit Kat]
+    cocoa: [Nesquik]
+    muesli: [Cerealien]
+    chocolate: [Tafel, Adventkalender]
+    syrup: [Schokosirup, Sirup]
+Hitschies: {default: hard_candy}
+Lachgummi: {default: gummy_bears}
+PEZ: {default: hard_candy}
+Campino: {default: hard_candy}
+Lutti: {default: gummy_bears}
+Fizzers: {default: hard_candy}
+Suchard:
+  default: chocolate
+  products:
+    cocoa: [Trinkkakao, Backkakao, Express]
+Niemetz:
+  default: chocolate
+  products:
+    cake: [Gugelhupf, Guglhupf]
+Hauswirth: {default: chocolate}
+Gaber: {default: biscuits}
+Jomo: {default: cake}
+# A sweets maker and a brewery share the name: the beer reads by its own words.
+Egger:
+  allow_fallback: true
+  products:
+    hard_candy: [Original, Milchmalz, Malz]
+    cough_drops: [Hustenstopper, Atemperle]
+    gummy_bears: [Sportgummi]
+Kandisin: {default: sweetener}
+Natreen: {default: sweetener}
+Zuegg:
+  allow_fallback: true
+  products:
+    jam: [Marille, Konfitüre, Fruchtaufstrich, Maronencreme]
+Rapso: {default: rapeseed_oil}
+Becel: {default: margarine}
+Flora: {default: margarine}
+Vegeta: {default: seasoning_mix}
+Mestemacher:
+  default: bread
+  products:
+    rolls: [Toastbrötchen, Brötchen]
+Formil:
+  allow_fallback: true
+  products:
+    uht_milk: [Haltbarmilch]
+Südobst:
+  allow_fallback: true
+  products:
+    canned_peas: [Erbsen]
+    pickles: [Jalapenos, Jalapeños, Maiskölbchen, Gurkensticks]
+Philadelphia:
+  default: cream_cheese
+  products:
+    cottage_cheese: [Cottage Cheese, Hüttenkäse]
+Mr. Brownie: {default: brownie}
+Leksands: {default: crispbread}
+# A Montafon butcher: a bare title is its counter, not salt.
+Salzgeber:
+  category: cold_cuts

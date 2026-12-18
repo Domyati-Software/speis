@@ -450,7 +450,7 @@ async def test_barcode_product_name_fallback(
 @pytest.mark.parametrize(
     ("name", "tags"),
     [
-        ("Minze gerebelt", []),
+        ("Bockshornklee gemahlen", []),
     ],
 )
 async def test_barcode_spice_hint_without_specific_food(
@@ -528,19 +528,7 @@ async def test_brand_can_identify_a_product_family(
     ("brand", "name", "tags", "suggested_category", "suggested_name", "suggested_variant"),
     [
         ("Crazy Wolf", "Crazy Wolf Mango", ["en:energy-drinks"], "drinks", "Crazy Wolf", "Mango"),
-        ("Ricola", "Ricola Kräuter", ["en:candies", "en:gummies"], "sweets", "Ricola", "Kräuter"),
-        ("Tic Tac", "Tic Tac Fresh Mint", ["en:gummies"], "sweets", "Tic Tac", "Fresh Mint"),
-        (
-            "Fisherman's Friend",
-            "Fisherman's Friend Mint",
-            ["en:gummies"],
-            "sweets",
-            "Fisherman's Friend",
-            "Mint",
-        ),
-        ("Snickers", "Snickers", ["en:cereal-bars"], "sweets", "Snickers", None),
-        ("Twix", "Twix", ["en:cereal-bars"], "sweets", "Twix", None),
-        ("Duplo", "Duplo", ["en:cereal-bars"], "sweets", "Duplo", None),
+        ("VIVIL", "Vivil Classic", ["en:candies", "en:gummies"], "sweets", "VIVIL", "Classic"),
     ],
 )
 async def test_brand_identity_barcode_suggests_brand_and_category(
@@ -617,8 +605,6 @@ async def test_indexed_barcode_suggests_food_until_household_overrides_it(
         ("4000177170700", "drinks", "Fairy Drink"),
         ("4001929011975", "meat", "Gourmet-Geflügel-Frikadellen"),
         ("4003246075265", "baby_food", "Fleischzubereitung Rind"),
-        # A HiPP product without a known product word stays baby food.
-        ("4062300255326", "baby_food", "Bio Sternchennudeln mit italenischem Gemüse"),
     ],
 )
 async def test_indexed_category_brand_barcode_suggests_category_until_household_overrides_it(

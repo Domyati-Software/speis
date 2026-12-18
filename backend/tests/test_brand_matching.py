@@ -384,27 +384,20 @@ def test_a_pack_size_and_its_unit_leave_the_name(name: str, cleaned: str) -> Non
     ("name", "expected_category", "expected_name", "expected_variant"),
     [
         ("Crazy Wolf", "drinks", "Crazy Wolf", None),
-        ("Ricola Kräuter", "sweets", "Ricola", "Kräuter"),
         ("Vivil Classic", "sweets", "VIVIL", "Classic"),
-        ("Knoppers Minis", "sweets", "Knoppers", "Minis"),
-        ("Tic Tac", "sweets", "Tic Tac", None),
-        ("Fisherman's Friend", "sweets", "Fisherman's Friend", None),
-        ("Snickers", "sweets", "Snickers", None),
-        ("Twix", "sweets", "Twix", None),
-        ("Duplo", "sweets", "Duplo", None),
         ("Teekanne Heiße Liebe", "coffee_tea", "Heiße Liebe", None),
-        ("Ostmann Sumach", "spices", "Sumach", None),
+        ("Ostmann Bockshornklee", "spices", "Bockshornklee", None),
         ("Capri-Sun Fairy Drink", "drinks", "Fairy Drink", None),
         ("FranzLeopold Marille", "alcohol", "Marille", None),
-        ("Minze gerebelt", "spices", "Minze gerebelt", None),
+        ("Bockshornklee gemahlen", "spices", "Bockshornklee gemahlen", None),
         # A pack size or the till's container word is never the name or the variant, also when
         # OCR reads the 0 of the size as an O.
         ("CAPRI-SUN 0,5L.FL.", "drinks", "Capri-Sun", None),
         ("CAPRI-SUN O,2L DS", "drinks", "Capri-Sun", None),
-        ("RICOLA 0,1KG.BTL.", "sweets", "Ricola", None),
-        ("Ricola Kräuter 2 STK", "sweets", "Ricola", "Kräuter"),
+        ("VIVIL 0,1KG.BTL.", "sweets", "VIVIL", None),
+        ("Vivil Classic 2 STK", "sweets", "VIVIL", "Classic"),
         ("CAPRI-SUN 2 x 10 STK", "drinks", "Capri-Sun", None),
-        ("Ricola 2x10 STK", "sweets", "Ricola", None),
+        ("Vivil 2x10 STK", "sweets", "VIVIL", None),
         ("CAPRI-SUN FL.", "drinks", "Capri-Sun", None),
     ],
 )
@@ -421,6 +414,29 @@ def test_brand_identity_and_single_category_fallbacks(
         assert match.suggested_category == expected_category
         assert match.suggested_name == expected_name
         assert match.suggested_variant == expected_variant
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # A sweets brand whose name is its product says what it makes, and a spice house's
+        # dried herb or seed is that spice.
+        ("Ricola Kräuter", "cough_drops"),
+        ("RICOLA 0,1KG.BTL.", "cough_drops"),
+        ("Knoppers Minis", "waffles"),
+        ("Tic Tac", "mints"),
+        ("Fisherman's Friend", "mints"),
+        ("Snickers", "chocolate_bar"),
+        ("Twix", "chocolate_bar"),
+        ("Duplo", "chocolate_bar"),
+        ("Ostmann Sumach", "sumac"),
+        ("Minze gerebelt", "dried_mint"),
+    ],
+)
+def test_a_brand_that_is_its_product_names_the_food(name: str, expected: str) -> None:
+    for match in (receipt_match(name), barcode_prediction(name, name, None).match):
+        assert match is not None
+        assert match.preferred == built_in_food_id(expected)
 
 
 @pytest.mark.parametrize(
@@ -662,17 +678,18 @@ def test_austrian_store_labels_use_the_product_name(brand: str, product: str, fo
 
 
 @pytest.mark.parametrize(
-    ("brand", "product", "food"),
+    ("brand", "product", "food", "kind"),
     [
-        ("Tann", "Bauchspeck geschnitten", "bacon"),
-        ("Tann", "Leberkäse", "leberkaese"),
-        ("Hofstädter", "Schinkenspeck geschnitten", "bacon"),
-        ("maxi.Fleisch", "Schweineschnitzel geschnitten", "pork"),
+        # TANN's counter labels are curated; a cut its labels do not name still reads as itself.
+        ("Tann", "Bauchspeck geschnitten", "bacon", "curated"),
+        ("Tann", "Leberkäse", "leberkaese", "curated"),
+        ("Hofstädter", "Schinkenspeck geschnitten", "bacon", "multi_food"),
+        ("maxi.Fleisch", "Schweineschnitzel geschnitten", "pork", "multi_food"),
     ],
 )
-def test_austrian_meat_labels_name_the_cut(brand: str, product: str, food: str) -> None:
+def test_austrian_meat_labels_name_the_cut(brand: str, product: str, food: str, kind: str) -> None:
     title = f"{brand} {product}"
-    assert barcode_prediction(title, product, brand).kind == "multi_food"
+    assert barcode_prediction(title, product, brand).kind == kind
     assert receipt_match(title) == ProductMatch(built_in_food_id(food))
 
 
@@ -1101,7 +1118,7 @@ def test_austrian_food_words(name: str, expected: str | None) -> None:
         ("Ferrero Kinder Riegel ZQX", "chocolate"),
         ("Ferrero Kinder Bueno Ice Cream ZQX", "ice_cream"),
         ("Ferrero Nutella ZQX Croissant", "croissants"),
-        ("Ferrero Duplo ZQX", None),
+        ("Ferrero Duplo ZQX", "chocolate_bar"),
         ("Danone Fruchtzwerge ZQX", "quark"),
         ("Kinder Pingui ZQX", "milk_snack"),
         ("Storck Merci ZQX", "chocolate"),
@@ -1156,10 +1173,10 @@ def test_austrian_food_words(name: str, expected: str | None) -> None:
         # A spice house's baking words, its dried herbs on the spice shelf.
         ("Kotányi ZQX Zuckerstreusel Schokolade", "sprinkles"),
         ("Kotányi ZQX Zitronenschalen geschnitten", "citrus_zest"),
-        ("Kotányi ZQX Basilikum gerebelt", None),
+        ("Kotányi ZQX Basilikum gerebelt", "dried_basil"),
         # A line named after its brand still names a food of its kind, but no bare bar.
         ("Ferrero Duplo ZQX Weihnachtsmann", "chocolate"),
-        ("Ferrero Duplo ZQX Riegel", None),
+        ("Ferrero Duplo ZQX Riegel", "chocolate_bar"),
         # A dish line beats the foods in it.
         ("Iglo Genießer-Pfanne ZQX Gnocchi mit Blattspinat", "ready_meal"),
         ("Iglo Gemüse à la Crème ZQX Erbsen & Karotten", "buttered_vegetables"),
@@ -1973,3 +1990,96 @@ def test_a_brewerys_soft_drinks_are_no_beer(name: str) -> None:
 def test_a_sweet_wine_estate_is_no_kracherl() -> None:
     expected = ProductMatch(built_in_food_id("dessert_wine"))
     assert receipt_match("Kracher Eiswein", "spar") == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # A baby brand's snack, porridge and jar, and a drink that stays a drink.
+        ("Hipp ZQX Zebra Riegel Apfel", "baby_snack"),
+        ("Hipp ZQX Reiswaffeln Birne", "baby_snack"),
+        ("Holle ZQX Babykeks Dinkel", "baby_snack"),
+        ("Hipp ZQX Gute Nacht Griessbrei", "baby_porridge"),
+        ("Hipp ZQX Frucht & Getreide Apfel mit Babykeks", "baby_porridge"),
+        ("Holle ZQX Gläschen Karotten", "baby_jar"),
+        ("Hipp ZQX Reis mit Karotten & Pute", "baby_jar"),
+        ("Hipp ZQX Gemüserisotto", "baby_jar"),
+        ("Holle ZQX Still-Tee", "herbal_tea"),
+        ("Hipp ZQX Mineralwasser", "water"),
+        # A bakery's last word says what it baked; outside a bakery the word says nothing.
+        ("ZQX Backstube Zqxschnitte", "cake"),
+        ("ZQX Backstube Zqxkranz", "cake"),
+        ("ZQX Backstube Langer Roggen", "bread"),
+        ("ZQX Backstube Zqxpaerle", "rolls"),
+        ("ZQX Backstube Zqx Burger", "burger_buns"),
+        ("ZQX Backstube Zimtsternteig", "cookie_dough"),
+        # An animal and a cut of it are its meat; a breed names the animal.
+        ("ZQX Almrind Gusto", "beef"),
+        ("ZQX Alpenochs Schnitzel", "beef"),
+        ("ZQX Duroc Zqxsteak", "pork"),
+        ("ZQX Schweinsbauchfleischstreifen", "pork"),
+        # A sweets brand's line that names another food is that food.
+        ("Bounty ZQX Ice Cream", "ice_cream"),
+        ("Suchard Express ZQX", "cocoa"),
+        ("Suchard ZQX Schokolade 70% Kakao", "chocolate"),
+        ("Nestlé ZQX Cerealien", "muesli"),
+        ("Mikado ZQX Milchschokolade", "biscuits"),
+        ("Berger ZQX Hausbrot", "bread"),
+        ("Rauch ZQX Blütenhonig", "honey"),
+        ("Kotányi Zqxwein-Fix", "seasoning_mix"),
+        # A multi-food maker's rest that is one prepared food's whole name is that food.
+        ("Fischer Lebkuchenteig", "cookie_dough"),
+        # A dried fruit and a fruit's chips are the dried food.
+        ("ZQX Mango getrocknet", "dried_mango"),
+        ("ZQX Apfelchips", "apple_chips"),
+        ("ZQX Bananenchips", "banana_chips"),
+    ],
+)
+def test_a_line_word_names_the_food(name: str, expected: str) -> None:
+    match = receipt_match(name)
+    assert match is not None
+    assert match.preferred == built_in_food_id(expected)
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # The neighbours keep their food: no bakery, no cut, a particle is no modifier, and a
+        # new fruit or dough flavours what it is in.
+        ("ZQX Almrind Joghurt", "yogurt"),
+        ("ZQX Rosé IGP Terre du Midi", "rose_wine"),
+        ("ZQX Joghurt Himbeer-Granatapfel", "yogurt"),
+        ("ZQX Proteinriegel Cookie Dough", "protein_bar"),
+        ("ZQX Eis Cookie Dough", "ice_cream"),
+        ("ZQX Granatapfel", "pomegranate"),
+        ("ZQX Paprika edelsüß", "paprika_powder"),
+        ("ZQX Paprika rot", "bell_pepper"),
+        ("ZQX Focaccia Olivenöl & Meersalz", "rolls"),
+        ("ZQX Focaccia Prosciutto", "filled_roll"),
+        ("ZQX Knäckebrot Meersalz", "crispbread"),
+        ("ZQX Gurken Sticks", "pickles"),
+        ("ZQX Kürbiskerne", "pumpkin_seeds"),
+    ],
+)
+def test_a_line_word_leaves_its_neighbours(name: str, expected: str) -> None:
+    match = receipt_match(name)
+    assert match is not None
+    assert match.preferred == built_in_food_id(expected)
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["ZQX Zqxkranz", "ZQX Backstube", "Hipp ZQX", "ZQX Paprika", "ZQX Nougat", "ZQX Erbsen"],
+)
+def test_a_line_word_without_a_food_stays_blank(name: str) -> None:
+    match = receipt_match(name)
+    assert match is None or match.preferred is None
+
+
+def test_a_butchers_bare_name_suggests_its_counter() -> None:
+    # A Montafon butcher's bare name or line suggests cold cuts, never a fuzzy match on "Salz".
+    for name in ("Salzgeber", "Salzgeber Zqxbröckle"):
+        match = receipt_match(name)
+        assert match is not None
+        assert match.preferred is None
+        assert match.suggested_category == "cold_cuts"

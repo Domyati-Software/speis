@@ -290,7 +290,7 @@ _FLAVOR_KEYS = """
     plums pumpkin pumpkin_seeds raspberries red_currants salt strawberries tomatoes watermelon
     vanilla_pod sesame linseed desiccated_coconut prunes dried_figs dried_mango dried_pineapple
     dried_strawberries banana_chips apple_chips goji_berries semolina quinoa millet couscous
-    marzipan
+    marzipan cookie_dough pomegranate lychee persimmon papaya carambola brownie
 """
 _FLAVORS = frozenset(built_in_food_id(key) for key in _FLAVOR_KEYS.split())
 # A grain flavours what it is in, but alone it is the product: "ZQX WEIZENGRIESS".
@@ -365,7 +365,9 @@ _ANIMAL_STEMS: dict[str, str | None] = {
         ("chicken_breast", "haehnchen huehnchen huehner huhn hendl chicken"),
         ("turkey_breast", "puten pute truthahn turkey"),
         ("pork", "schweine schweins schwein pork"),
-        ("beef", "rinder rinds rind kalbs kalb beef veal"),
+        ("beef", "rinder rinds rind kalbs kalb beef veal almrind alprind alpenochs ochsen ochs"),
+        ("beef", "murbodner laendlerind"),
+        ("pork", "duroc"),
         ("lamb", "lamm hammel lamb"),
         ("game", "wildschwein wild hirsch reh gams venison"),
         (None, "ente gaense gans kaninchen duck"),
@@ -386,6 +388,61 @@ def _named_animal(tokens: tuple[str, ...], food: UUID) -> UUID | None:
     if not named or food in named:
         return food
     return named.pop() if len(named) == 1 else None
+
+
+# A butcher's word for a piece of meat, which the animal before it names: "ZQX MURBODNER
+# GULASCHFLEISCH", "ZQX SCHWEINS-SCHULTERBRATEN", "ZQX DUROC KARREEKRONE".
+_MEAT_HEADS = tuple(
+    words("""
+        fleisch filet braten stueck stuecke teil teile karree karreerose krone bauch schnitte
+        schnitten schulter stelze geschnetzeltes steakmix scherzl gusto streifen
+    """)
+)
+
+
+def _meat_of(tokens: tuple[str, ...]) -> UUID | None:
+    keys = {_ANIMAL_STEMS[match[0]] for word in tokens if (match := _ANIMAL_PREFIX.match(word))}
+    if len(keys) != 1 or not any(word.endswith(_MEAT_HEADS) for word in tokens):
+        return None
+    key = keys.pop()
+    return built_in_food_id(key) if key else None
+
+
+# A bakery's own name says what it baked by its last word: "ZQX BACKSTUBE SACHERSCHNITTE" is
+# cake, "ZQX BACKSTUBE LANGER ROGGEN" bread, "ZQX BACKSTUBE STEINOFENPAERLE" a roll.
+_BAKERIES = frozenset(words("backstube backstuben"))
+_BAKED_ENDINGS = tuple(
+    (key, tuple(words(endings)))
+    for key, endings in (
+        (
+            "cake",
+            "schnitte schnitten torte kranz krone schnecke herz herzen zopf beugel pinze "
+            "reindling roulade rehruecken bienenstich baellchen wuerfel stern kuchen maeuse "
+            "osterhase topfenblume",
+        ),
+        ("biscuits", "cookie cookies"),
+        ("burger_buns", "burger"),
+        (
+            "rolls",
+            "vinschgerl vintschgerl paerle wachauer eck zeile laibchen panino spitz wuerzile "
+            "mediterraneo baeckerblume weckerl",
+        ),
+        (
+            "bread",
+            "roggen kasten laib kruste brot rad rustico toscana bayrisches kraftlackl grande",
+        ),
+    )
+)
+
+
+def _baked_of(tokens: tuple[str, ...]) -> UUID | None:
+    if not _BAKERIES.intersection(tokens):
+        return None
+    for word in tokens:
+        for key, endings in _BAKED_ENDINGS:
+            if word.endswith(endings):
+                return built_in_food_id(key)
+    return None
 
 
 def _ids(keys: str) -> frozenset[UUID]:
@@ -874,6 +931,28 @@ _SPICE_DISAMBIGUATION_KEYS: dict[tuple[str, ...], str] = {
     ("curry",): "curry_powder",
     ("cayenne",): "cayenne_pepper",
     ("kraeutersalz",): "herb_salt",
+    ("ingwer",): "ground_ginger",
+    ("basilikum",): "dried_basil",
+    ("petersilie",): "dried_parsley",
+    ("dill",): "dried_dill",
+    ("dillspitzen",): "dried_dill",
+    ("minze",): "dried_mint",
+    ("gruene", "minze"): "dried_mint",
+    ("pfefferminze",): "dried_mint",
+    ("liebstoeckel",): "lovage",
+    ("liebstoeckl",): "lovage",
+    ("kerbel",): "chervil",
+    ("senfkoerner",): "mustard_seeds",
+    ("senfkoerner", "gelb"): "mustard_seeds",
+    ("fenchel",): "fennel_seeds",
+    ("sumachfruechte",): "sumac",
+    ("chilis",): "chili_powder",
+    ("chilischoten",): "chili_powder",
+    ("peperoncini",): "chili_powder",
+    ("jalapeno",): "chili_powder",
+    ("birdseye",): "chili_powder",
+    ("korianderblaetter",): "coriander_spice",
+    ("knoblauchscheiben",): "garlic_powder",
 }
 
 # German adjectives inflect before a noun. Receipt printers often put the bare
@@ -1108,7 +1187,8 @@ def _spice_from_tokens(tokens: tuple[str, ...]) -> tuple[UUID | None, bool]:
     # Whole or dried names a spice only beside one: "ZQX ENTE GANZ" is none.
     if _SPICE_MODIFIERS.intersection(tokens) <= _WEAK_SPICE_MODIFIERS:
         return None, False
-    return None, True
+    # A seasoning named after its dish or cuisine is a seasoning mix: "ZQX MASALA GEWUERZ".
+    return (_SEASONING_MIX if _SEASONINGS.intersection(tokens) else None), True
 
 
 def _spice_named(tokens: tuple[str, ...]) -> UUID | None:
@@ -1418,8 +1498,11 @@ def _joined(tokens: tuple[str, ...]) -> tuple[str, ...]:
 
 def _modified(head: str, modifier: str) -> UUID | None:
     """A word after its head names the compound the two spell, as shops title a range:
-    "ZQX PFLANZENDRINK SOJA" is a Sojadrink, "ZQX KRAEUTERTEE KAMILLE" a Kamillentee."""
+    "ZQX PFLANZENDRINK SOJA" is a Sojadrink, "ZQX KRAEUTERTEE KAMILLE" a Kamillentee. A particle
+    modifies nothing: "ZQX TERRE DU MIDI" holds no Duerre."""
     names = _names()
+    if len(modifier) < 3:
+        return None
     for offset in range(1, len(head) - 2):
         tail = head[offset:]
         if len(tail) < 4 and tail not in _SHORT_COMPOUND_HEADS:
@@ -1649,6 +1732,8 @@ def _food_from_tokens(
         made = _food_named(tokens[:claim], allow_flavors=allow_flavors, category=category)
         tokens = tokens[:claim] if made is not None else tokens
     food = _food_named(tokens, allow_flavors=allow_flavors, category=category)
+    if food is None and category is None:
+        food = _meat_of(tokens) or _baked_of(tokens)
     if food is not None and (analogue := _plant_version(food, tokens)) != food:
         return analogue
     if food is not None and food in _POULTRY_SLICES and _cooked_poultry(tokens):
@@ -2273,9 +2358,10 @@ def _food_named(
         return acceptable(product)
 
     # The one food that is not a flavour wins: "ZQX FRUCHTJOGHURT ERDBEERE". Salt after
-    # it may be the product: "Kräuter Butter Salz" seasons herb butter.
+    # it may be the product: "Kräuter Butter Salz" seasons herb butter. A snack or a bread
+    # only tastes of it: "ZQX FOCACCIA MEERSALZ".
     if len(products := hits - _FLAVORS) == 1 and (
-        found[-1] != _SALT or food_cats[next(iter(products))] == "snacks"
+        found[-1] != _SALT or food_cats[next(iter(products))] in ("snacks", "bread")
     ):
         return acceptable(products.pop())
     if len(products) > 1 and (carrier := _carrier(products, found)) is not None:
@@ -2361,7 +2447,81 @@ def _category_food(category: Category, rest_tokens: tuple[str, ...]) -> UUID | N
         ),
         key=lambda pair: pair[0],
     )
-    return spelled[-1][1] if spelled else None
+    if spelled:
+        return spelled[-1][1]
+    if category == "spices":
+        return _spice_house_line(rest_tokens)
+    return _baby_line(rest_tokens) if category == "baby_food" else None
+
+
+# A baby brand's line: "ZQX ZEBRA RIEGEL APFEL" is a snack, "ZQX GUTE NACHT GRIESSBREI" a
+# porridge, "ZQX KAROTTEN MIT HUHN" a jar. Its tea, juice and water stay what they are.
+_BABY_SNACK_WORDS = frozenset(words("crispy crunchy drops cookies dinos loops"))
+_BABY_SNACK_PARTS = ("riegel", "waffeln", "stangen", "kringel", "raeder", "knabber", "knusper")
+_BABY_SNACK_ENDINGS = ("sternchen", "fruchtschnitten", "keks", "kekse")
+_BABY_JAR_PARTS = (
+    "glaeschen",
+    "menue",
+    "zubereitung",
+    "risotto",
+    "pfanne",
+    "gemuese",
+    "sauce",
+    "bolognese",
+    "napoli",
+    "carbonara",
+)
+_BABY_PORRIDGE_PARTS = ("brei", "getreide", "muesli", "mueesli", "griess")
+
+
+def _baby_line(rest_tokens: tuple[str, ...]) -> UUID | None:
+    if any(
+        word in _BABY_SNACK_WORDS or any(part in word for part in _BABY_SNACK_PARTS)
+        for word in rest_tokens
+    ):
+        return built_in_food_id("baby_snack")
+    if any(part in word for word in rest_tokens for part in _BABY_PORRIDGE_PARTS):
+        return built_in_food_id("baby_porridge")
+    if any(word.endswith(_BABY_SNACK_ENDINGS) for word in rest_tokens):
+        return built_in_food_id("baby_snack")
+    if (named := _food_from_tokens(rest_tokens, allow_flavors=True)) is not None:
+        if _food_categories()[named] in _BABY_KEEPS:
+            return named
+        # A child's pasta or cereal alone is the family food's kind, not a jar: the brand
+        # suggests its shelf for "ZQX STERNCHENNUDELN".
+        jar = "mit" in rest_tokens or any(
+            part in word for word in rest_tokens for part in _BABY_JAR_PARTS
+        )
+        return _BABY_JAR if jar or _food_categories()[named] not in _FAMILY_FOODS else None
+    # Several foods are a menu: "ZQX REIS MIT KAROTTEN & PUTE".
+    foods = {
+        food
+        for word in rest_tokens
+        if (food := _food_named((word,), allow_flavors=True)) is not None
+    }
+    if any(part in word for word in rest_tokens for part in _BABY_JAR_PARTS) or any(
+        _food_categories()[food] not in _BABY_KEEPS for food in foods
+    ):
+        return _BABY_JAR
+    return None
+
+
+_BLENDS = frozenset(words("mix fix spice spices topping wuerzmittel wuerzig muehle allrounder"))
+_BLEND_PARTS = ("gewuerz", "mischung", "kraeuter", "beize", "gericht", "lebkuchen")
+
+
+def _spice_house_line(rest_tokens: tuple[str, ...]) -> UUID | None:
+    """A spice house names one spice among other words, "ZQX PEPERONCINI CHILI BIRDSEYE", and
+    its blend is a seasoning mix: "ZQX GRILLGEWUERZ FUER GEFLUEGEL", "ZQX ITALIAN ALLROUNDER",
+    "ZQX KRAEUTER RUSTIKANA MUEHLE". A bakery of the same name bakes bread: "ZQX LANDBROT"."""
+    named = _food_from_tokens(rest_tokens, allow_flavors=False)
+    if named is not None and _food_categories()[named] == "bread":
+        return named
+    if (spice := _spice_among(rest_tokens)) is not None:
+        return spice
+    if any(word in _BLENDS or any(part in word for part in _BLEND_PARTS) for word in rest_tokens):
+        return _SEASONING_MIX
+    return None
 
 
 def _match_single_category(
@@ -2619,12 +2779,20 @@ def _brand_match_with_kind(name: str) -> tuple[ProductMatch, str] | None:
             return ProductMatch(None, _FLAVORS), brand.kind
         if (line := _sub_brand(rest_name)) is not None:
             return line
-        food = _food_from_tokens(rest_tokens, allow_flavors=False) or _spice_named(rest_tokens)
+        # A title that is only the brand reads as its words: "ZQX EUROCREM". A rest that is one
+        # prepared food's whole name is that food, though it flavours others: "ZQX KEKSTEIG". A
+        # bare fruit, vegetable or spice is a flavour of the maker's line: "ZQX TOMATE".
+        tokens = rest_tokens or words(brand.display_name)
+        whole = _names().get(tokens)
+        if whole is not None and _food_categories().get(whole) in _BARE_FLAVOURS:
+            whole = None
+        food = _food_from_tokens(tokens, allow_flavors=False) or _spice_named(tokens) or whole
         return (ProductMatch(food) if food else ProductMatch(None, _FLAVORS)), brand.kind
     return None
 
 
 _PACK_SIZES = ("XXL", "XL", "Maxi", "Mini")
+_BARE_FLAVOURS = frozenset({"fruit", "vegetables", "fresh_herbs", "spices", "nuts_dried_fruit"})
 
 
 def _sub_brand(rest_name: str | None) -> tuple[ProductMatch, str] | None:
