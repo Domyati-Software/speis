@@ -918,7 +918,7 @@ NÖM:
 Schärdinger:
   products:
     yogurt: [Jogurella, Beerentraum, Mangotraum, Marillentraum, Vanilletraum, Erdbeer Traum, Beeren Traum]
-    semi_hard_cheese: [Grieskirchner, Schlossdamer, Baronesse, St. Patron, Amadeus, Dachsteinerin, Protein Kugel]
+    semi_hard_cheese: [Grieskirchner, Schlossdamer, Baronesse, St. Patron, Amadeus, Dachsteinerin, Protein Kugel, Protein Käse-Kugel]
     butter: [Streichgenuss, Primina]
     camembert: [Kaisertaler]
 
@@ -2710,6 +2710,7 @@ GM Pesendorfer:
   aliases: [Pesendorfer]
   products:
     walnuts: [Walnuss]
+    chickpeas: [Kichererbsen]
     trail_mix: [Mix, Mischung, Apero Mix, Bar Mix, Fire Mix, Fernseh Mischung, Intelligenz Mischung, Edelnuss Selection, Party Mix, Cranberry Schoko Trio]
     crackers: [Thai Sushi]
 # Sweets.
@@ -2906,6 +2907,8 @@ Olasagasti: {products: {tuna_can: [Thunfischfilet, Thunfisch]}}
 Argeta: {default: veggie_spread}
 Ehrmann: {products: {pudding: [VanilleTraum, Vanille Traum, Vanilletraum]}}
 Danone Obstgarten: {default: quark}
+# Dany is Danone's pudding, with cream on top or without.
+Danone Dany: {aliases: [Dany+Sahne], default: pudding}
 Maresi: {products: {cream: [Original, Leicht, Das Original]}}
 QimiQ: {products: {cream: [Classic]}}
 Ceres: {products: {coconut_oil: [Pflanzenfett, soft, Kokosfett]}}

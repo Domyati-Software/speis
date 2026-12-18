@@ -1098,6 +1098,7 @@ def test_austrian_meat_labels_name_the_cut(brand: str, product: str, food: str, 
         ("ZQX Bananenschnitte", "cake"),
         ("ZQX Condimento Bianco", "balsamic_vinegar"),
         ("ZQX Bianco", None),
+        ("ZQX Vanille Geschmack", None),
         # The milk a product is made from is no product.
         ("ZQX Gold aus Wiesenmilch", None),
         ("ZQX Almkäse aus Wiesenmilch", "semi_hard_cheese"),
@@ -2224,6 +2225,10 @@ def test_spar_counter_abbreviations(name: str, expected: str | None) -> None:
         ("ZQX Brot Walnuss", "bread"),
         ("ZQX 4D Gummy Blocks", "gummy_bears"),
         ("ZQX Gummy Mango", "gummy_bears"),
+        ("ZQX Pudding Vanille-Geschmack", "pudding"),
+        ("ZQX Joghurt Vanille-Geschmack", "yogurt"),
+        ("ZQX Chips Sour Cream Geschmack", "crisps"),
+        ("ZQX Instant Noodles Huhn Geschmack", "instant_noodles"),
         ("ZQX Mangohälften getrocknet", "dried_mango"),
         ("ZQX Kalbs-Brust mit Knochen", "beef"),
         ("ZQX Gelier Fix", "gelatin"),
@@ -2368,6 +2373,9 @@ def test_foods_of_one_shelf_suggest_it_and_still_search() -> None:
         ("Mandl's Ziegenhof ZQX Chili", "goat_cheese"),
         ("Mandl's Ziegenhof ZQX Zwiebelmarmelade", "jam"),
         ("GM Pesendorfer ZQX Kerne Walnuss", "walnuts"),
+        ("GM Pesendorfer ZQX Kichererbsen Salz", "chickpeas"),
+        ("Danone Dany+Sahne ZQX Schoko", "pudding"),
+        ("Schärdinger ZQX Protein Käse-Kugel", "semi_hard_cheese"),
     ],
 )
 def test_austrian_makers_from_the_blanks(name: str, expected: str) -> None:

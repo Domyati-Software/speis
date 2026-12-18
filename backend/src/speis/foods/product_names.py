@@ -2083,8 +2083,13 @@ def _food_named(
         if word not in _FLAVOR_MARKERS:
             continue
         start = end
+        # The product before its flavour ends the flavour: "ZQX PUDDING VANILLE-GESCHMACK".
         while start > 0 and (
-            ((before := found[start - 1]) is not None and food_cats[before] != "snacks")
+            (
+                (before := found[start - 1]) is not None
+                and food_cats[before] != "snacks"
+                and not (before not in _FLAVORS and found[start] in _FLAVORS)
+            )
             or core[start - 1] in _FLAVOR_JOINS
         ):
             start -= 1
