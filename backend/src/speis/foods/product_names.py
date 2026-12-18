@@ -61,7 +61,7 @@ _TITLE_ONLY_NAMES = {
     "dessert_wine": ["Marsala", "Strohwein", "Trockenbeerenauslese"],
     "liqueur": ["Schwedenbitter"],
     "mixed_drink": ["Margarita"],
-    "multivitamin_juice": ["Multi-Frucht"],
+    "multivitamin_juice": ["Multi-Frucht", "Frühstückssaft"],
     "apple_spritzer": ["mit stillem Wasser", "Apfel still"],
 }
 
