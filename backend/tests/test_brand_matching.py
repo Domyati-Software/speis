@@ -2377,6 +2377,9 @@ def test_foods_of_one_shelf_suggest_it_and_still_search() -> None:
         ("Danone Dany+Sahne ZQX Schoko", "pudding"),
         ("Felix ZQX Kleine Feine Gurken", "pickles"),
         ("Felix ZQX Tomatenketchup", "ketchup"),
+        ("Retzer ZQX Weinviertler Jausenzwiebel", "pickles"),
+        ("Retzer ZQX Sauerkraut", "sauerkraut"),
+        ("Radatz ZQX Franzfurter", "sausages"),
         ("Schärdinger ZQX Protein Käse-Kugel", "semi_hard_cheese"),
     ],
 )
