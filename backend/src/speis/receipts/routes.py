@@ -34,7 +34,7 @@ from speis.receipts.lines import (
     ParsedReceipt,
     fits_search_budget,
 )
-from speis.receipts.pdf import NotAPdf, pdf_text
+from speis.receipts.pdf import NotAPdf, PdfContent, pdf_content
 from speis.receipts.photo import OCR_LIMITER, NotAnImage, Photo, TooLarge, photo_text
 from speis.receipts.stores import (
     PHOTO_PARSERS,
@@ -43,6 +43,7 @@ from speis.receipts.stores import (
     StoreReceipt,
     parse_receipt,
 )
+from speis.receipts.zugferd import parse_zugferd_attachments
 
 MAX_BYTES = 2 * 1024 * 1024
 READ_SECONDS = 10
@@ -116,15 +117,15 @@ class WaitingReceiptSummary(Struct):
     lines: int
 
 
-async def in_worker[T](
-    read: Callable[[T], str],
+async def in_worker[T, R](
+    read: Callable[[T], R],
     content: T,
     seconds: float,
     unreadable: tuple[type[Exception], str],
     too_large: tuple[type[Exception], ...],
     limiter: anyio.CapacityLimiter | None = None,
-) -> str:
-    """The text `read` finds in an upload. A crafted file can keep a reader busy for days, so
+) -> R:
+    """The result `read` finds in an upload. A crafted file can keep a reader busy for days, so
     it runs in a worker process that is killed after `seconds`. Waiting for a free worker
     counts too."""
     error_type, code = unreadable
@@ -137,17 +138,29 @@ async def in_worker[T](
         raise ClientException("receipt_too_large", status_code=413) from error
 
 
-async def read_pdf(content: bytes) -> str:
-    """The receipt's text, read within READ_SECONDS."""
-    return await in_worker(pdf_text, content, READ_SECONDS, (NotAPdf, "not_a_pdf"), ())
+async def read_pdf_content(content: bytes) -> PdfContent:
+    """The receipt's text and embedded XML attachments, read within READ_SECONDS."""
+    return await in_worker(pdf_content, content, READ_SECONDS, (NotAPdf, "not_a_pdf"), ())
+
+
+def _checked_zugferd(extracted: PdfContent) -> StoreReceipt | None:
+    receipt = parse_zugferd_attachments(extracted.xml_attachments)
+    if receipt is None:
+        return None
+    if not fits_search_budget(receipt):
+        raise ClientException("receipt_too_large", status_code=413)
+    return receipt
 
 
 async def read_receipt(content: bytes, parsers: Parsers) -> StoreReceipt:
-    """The store and lines of a receipt PDF, as the first of `parsers` that reads it."""
-    text = await read_pdf(content)
-    if not text.strip():
+    """The store and lines of a receipt PDF, from embedded ZUGFeRD XML when present or the first
+    of `parsers` that reads its text."""
+    extracted = await read_pdf_content(content)
+    if (zugferd := _checked_zugferd(extracted)) is not None:
+        return zugferd
+    if not extracted.text.strip():
         raise ClientException("scanned_receipt", status_code=422)
-    return parse_text(text, parsers)
+    return parse_text(extracted.text, parsers)
 
 
 async def read_pdf_receipt(
@@ -158,10 +171,17 @@ async def read_pdf_receipt(
     kind: CaptureKind,
     deadline: float | None = None,
 ) -> tuple[StoreReceipt, UUID | None]:
-    """Read a PDF receipt locally, or concurrently with configured models when collection is on."""
+    """Read a PDF receipt locally, or concurrently with configured models when collection is on.
+    Embedded ZUGFeRD XML with line items is structured, so it returns directly without visual or
+    model parsing."""
+    extracted = await read_pdf_content(content)
+    if (zugferd := _checked_zugferd(extracted)) is not None:
+        return zugferd, None
     if collector is None:
-        return await read_receipt(content, UPLOAD_PARSERS), None
-    ours = pdf_read(await read_pdf(content))
+        if not extracted.text.strip():
+            raise ClientException("scanned_receipt", status_code=422)
+        return parse_text(extracted.text, UPLOAD_PARSERS), None
+    ours = pdf_read(extracted.text)
     result = await collector.collect_pdf(household_id, content, ours, kind=kind, deadline=deadline)
     if result.receipt is None:
         status = 413 if ours.error == "receipt_too_large" else 422
