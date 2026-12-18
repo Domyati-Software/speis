@@ -38,7 +38,14 @@ def till_of(store: str) -> str:
 _STORE_PRODUCTS = {
     "kaufland": {("protein", "scheiben"): "Protein Käsescheiben"},
     "edeka": {("g", "g", "thunfischfilet"): "Thunfischdose"},
-    "rewe": {("naturelle",): "Mineralwasser", ("thunfischfi",): "Thunfischdose"},
+    "rewe": {
+        ("naturelle",): "Mineralwasser",
+        ("thunfischfi",): "Thunfischdose",
+        ("sockeye", "wildlach"): "Räucherlachs",
+        ("salted", "caramel"): "Eis",
+        ("bourbon", "vanille"): "Eis",
+        ("triple", "choc"): "Eis",
+    },
     # HOFER's `Asia Curry 400g` is a curry with rice, `Mon Dessert` Milsani's pudding with cream.
     "aldi": {("asia", "curry"): "Fertiggericht", ("mon", "dessert"): "Pudding"},
 }
@@ -187,6 +194,7 @@ _TILL_WORDS = {
     "bruzz1kracher": "Bruzzlkracher",
     "caccia": "Cacciatore",
     "edelsal": "Edelsalami",
+    "erdn": "Erdnuss",
     "frankfurt": "Frankfurter",
     # Whole words only: a Nussknacker is no sausage and Traubenkernöl no pumpkin seed oil.
     "knacker": "Knackwurst",
@@ -196,6 +204,7 @@ _TILL_WORDS = {
     "granapad": "Grana Padano",
     "gutsleberw": "Gutsleberwurst",
     "hackfl": "Hackfleisch",
+    "haehnchenbr": "Hähnchenbrust",
     "jogh": "Joghurt",
     "kinderbueno": "Kinder Bueno",
     "kaisersemm": "Kaisersemmel",
@@ -213,7 +222,10 @@ _TILL_WORDS = {
     "protetin": "Protein",
     "raeucher1": "Räucherlachs",
     "raeucherl": "Räucherlachs",
+    "raeucherla": "Räucherlachs",
+    "rotebete": "Rote Bete",
     "sandw": "Sandwichbrot",
+    "schafkaesewuerfe": "Schafskäse Würfel",
     "schlagsah": "Schlagsahne",
     "schokol": "Schokolade",
     "schweinebratw": "Schweinebratwurst",
@@ -222,6 +234,7 @@ _TILL_WORDS = {
     "tafelschoko": "Tafelschokolade",
     "toert": "Törtchen",
     "traub": "Trauben",
+    "wildlach": "Wildlachs",
     "wurstsp": "Wurstspezialität",
 }
 
@@ -231,6 +244,7 @@ _CANNED_IN = r"(?:[. ]+\w+)?[. ]+(?:saft|aufguss|(?:sb-|in )?(?:\w*(?:öl|oel)|[
 _TILL_PHRASES = {
     r"fol[. ]+ep1": "Fol Epi",
     r"galbani[. ]+ger": "Galbani Reibekäse",
+    r"kart(?=[. ]+(?:vorw[. ]+)?(?:festk|mehlig))": "Kartoffeln",
     r"maxi[. ]+mix[. ]+kalender": "Kinder Maxi Mix",
     # OCR reads `Powerbar` on a blurry photo as `Poverbar`, `Povertar` or `Povertrar`.
     r"pover(?:b|tr?)ar": "PowerBar",
