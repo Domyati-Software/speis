@@ -415,7 +415,7 @@ GERMAN_NAMES: dict[str, str | None] = {
     "THUNFISCHFILETS IN OLIVENOEL": "tuna_can",
     "ZQX EDELSTAHL NUSSKNACKER": None,
     "ZQX SPINATSTRUDEL": "spinach",
-    "ZQX TRAUBENKERNOEL": "grapes",
+    "ZQX TRAUBENKERNOEL": "frying_oil",
     "ZQX MOHNSTRUDEL": "cake",
 }
 
@@ -563,7 +563,7 @@ async def test_a_meat_free_schnitzel_or_nugget_is_its_plant_food(db: AsyncSessio
         "ZQX NUGGETS": None,
         "ZQX FISCH NUGGETS": None,
         "ZQX SCHWEINE CORDON BLEU": None,
-        "ZQX HUEHNER GESCHNETZELTES": None,
+        "ZQX HUEHNER GESCHNETZELTES": "chicken_breast",
     }
     assert await first_suggestions(db, names, "spar") == names
 
@@ -668,6 +668,7 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         "Coca-Cola Zero",
         "Pepsi Max",
         "Bizzl Orange",
+        "Vivil Classic",
         "Ricola Kräuter",
         "Tic Tac",
         "Fisherman's Friend",
@@ -692,19 +693,20 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         ("Flying Goose Sriracha", "hot_sauce"),
         ("Alpro Mandeldrink", "almond_milk"),
         ("Pizzagewürz", "seasoning_mix"),
+        ("Ricola Kräuter", "cough_drops"),
+        ("Tic Tac", "mints"),
+        ("Fisherman's Friend", "mints"),
+        ("Snickers", "chocolate_bar"),
+        ("Twix", "chocolate_bar"),
+        ("Duplo", "chocolate_bar"),
+        ("Ostmann Sumach", "sumac"),
     ]:
         match = by_name[item_name]
         assert isinstance(match, Suggested), (item_name, match)
         assert keys[match.food_ids[0]] == expected_key
 
     for item_name, cat, sug_name, sug_var in [
-        ("Ricola Kräuter", "sweets", "Ricola", "Kräuter"),
-        ("Tic Tac", "sweets", "Tic Tac", None),
-        ("Fisherman's Friend", "sweets", "Fisherman's Friend", None),
-        ("Snickers", "sweets", "Snickers", None),
-        ("Twix", "sweets", "Twix", None),
-        ("Duplo", "sweets", "Duplo", None),
-        ("Ostmann Sumach", "spices", "Sumach", None),
+        ("Vivil Classic", "sweets", "VIVIL", "Classic"),
     ]:
         assert by_name[item_name] == Unknown(
             product=None,
