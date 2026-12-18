@@ -61,7 +61,7 @@ _TITLE_ONLY_NAMES = {
     "dessert_wine": ["Marsala", "Strohwein", "Trockenbeerenauslese"],
     "liqueur": ["Schwedenbitter"],
     "mixed_drink": ["Margarita"],
-    "multivitamin_juice": ["Multi-Frucht"],
+    "multivitamin_juice": ["Multi-Frucht", "Frühstückssaft"],
     "apple_spritzer": ["mit stillem Wasser", "Apfel still"],
 }
 
@@ -952,7 +952,7 @@ _KINDS_OF = {
         ("pasta", "spaghetti tortellini ravioli gnocchi spaetzle maultaschen schupfnudeln"),
         ("grains", "millet quinoa bulgur couscous rice oats popcorn polenta semolina"),
         ("bread", "pita toast rolls baguette flatbread wraps burger_buns crispbread pretzels"),
-        ("nut_butter", "peanut_butter almond_butter"),
+        ("nut_butter", "peanut_butter almond_butter tahini"),
         ("seeds", "sesame sunflower_seeds linseed chia_seeds pumpkin_seeds"),
         ("frying_oil", "olive_oil sunflower_oil rapeseed_oil coconut_oil"),
         (
@@ -1838,7 +1838,7 @@ _SNACK_KEEPS = frozenset(
 )
 _MENUS = frozenset(words("menue"))
 _BABY_JAR = built_in_food_id("baby_jar")
-_BABY_PORRIDGES = _ids("oats semolina semolina_pudding rice_pudding")
+_BABY_PORRIDGES = _ids("oats grain_flakes semolina semolina_pudding rice_pudding")
 _INFANT_FORMULA = built_in_food_id("infant_formula")
 
 

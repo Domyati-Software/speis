@@ -735,8 +735,13 @@ def test_dm_labels_use_the_product_word(name: str, food: str) -> None:
         ("dmBio Kokoswasser, natur", "coconut_water"),
         ("dmBio Walnusskerne", "walnuts"),
         ("dmBio Kürbispüree", "pumpkin"),
-        ("dmBio Sesammus, Tahin", "nut_butter"),
+        ("dmBio Sesammus, Tahin", "tahini"),
+        ("dmBio Cashewmus", "nut_butter"),
         ("dmBio Mandel Tonka Creme", "nut_butter"),
+        # Flakes of another grain are no oats.
+        ("dmBio Dinkelflocken, Feinblatt", "grain_flakes"),
+        ("dmBio 4-Korn Flocken", "grain_flakes"),
+        ("dmBio Haferflocken, Feinblatt", "oats"),
         ("dmBio Reisessig, mild-säuerlich", "rice_vinegar"),
         ("dmBio Chiasamen", "chia_seeds"),
         ("dmBio Blaumohn, gemahlen & gedämpft", "seeds"),
@@ -756,6 +761,7 @@ def test_dm_labels_use_the_product_word(name: str, food: str) -> None:
         ("dmBio Trockenfrüchte, Aprikosen entsteint", "dried_apricots"),
         # A juice names what it is pressed from, and flüssig is no vinegar.
         ("dmBio Direktsaft, Zitrone", "lemon_juice"),
+        ("dmBio Direktsaft, Frühstückssaft mit Mehrfruchtmark", "multivitamin_juice"),
         ("dmBio Saft Apfel-Birne mit stillem Wasser, ab dem 6. Monat", "apple_spritzer"),
         # A plant word makes a sausage its plant version, even as the only other word.
         ("dmBio Vegane Snackwurst Landjäger Art", "veggie_sausage"),
@@ -773,6 +779,8 @@ def test_dm_labels_use_the_product_word(name: str, food: str) -> None:
         ("dmBio Früchte Apfel pur ab dem 5. Monat", "baby_jar"),
         ("dmBio Menü Dinkelspaghetti mit Linsenbolognese, ab dem 12.Monat", "baby_jar"),
         ("dmBio Porridge Birne-Banane ab 10. Monat", "baby_porridge"),
+        ("ZQX Dinkelflocken ab dem 5. Monat", "baby_porridge"),
+        ("ZQX Nussmus Tahin", "tahini"),
         ("babylove Menü Tomatengemüse mit Nudeln ab dem 5. Monat", "baby_jar"),
         ("babylove Frucht-Getreide-Riegel Apfel-Banane ab 1 Jahr (4x25 g)", "cereal_bars"),
         ("babylove Bio Rapsöl", "rapeseed_oil"),
