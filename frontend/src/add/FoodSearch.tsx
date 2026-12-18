@@ -300,9 +300,10 @@ export function InlineFoodSearch({
   );
 }
 
-function SearchField({
+export function SearchField({
   inputRef,
   label,
+  placeholder,
   describedBy,
   query,
   onQuery,
@@ -313,6 +314,7 @@ function SearchField({
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
   label: string;
+  placeholder?: string;
   describedBy?: string;
   query: string;
   onQuery: (query: string) => void;
@@ -341,7 +343,7 @@ function SearchField({
           }
         }}
         aria-describedby={describedBy}
-        placeholder={t("add.searchPlaceholder")}
+        placeholder={placeholder ?? t("add.searchPlaceholder")}
         enterKeyHint="go"
         autoComplete="off"
         className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"

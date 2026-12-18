@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, type Request, test } from "@playwright/test";
-import { finishAndOpenInventory, openAdd, openGallery, receiptPdf, textPdf } from "./support";
+import {
+  finishAndOpenInventory,
+  openAdd,
+  openGallery,
+  pickCategory,
+  receiptPdf,
+  textPdf,
+} from "./support";
 
 /** A redacted photo of a paper Aldi receipt with 35 lines, two of them printed twice. */
 const ALDI_PHOTO = readFileSync(
@@ -169,7 +176,7 @@ test("a line nobody knows is named once on New product", async ({ page }) => {
   await picker.getByRole("searchbox").fill("XQZJ VWKY");
   await picker.getByRole("button", { name: "„XQZJ VWKY“ als neues Lebensmittel" }).click();
   await product.getByLabel("Name").fill("Bio Feldsalat");
-  await product.getByLabel("Kategorie", { exact: true }).selectOption("vegetables");
+  await pickCategory(page, product, "Gemüse");
   await product.getByRole("button", { name: "Für Bon verwenden" }).click();
 
   await expect(product).toBeHidden();
@@ -196,7 +203,7 @@ test("clearing a new food's variety keeps the printed line out of the variety", 
   const variety = product.getByLabel("Sorte", { exact: true });
   await variety.fill("Grün");
   await variety.clear();
-  await product.getByLabel("Kategorie", { exact: true }).selectOption("vegetables");
+  await pickCategory(page, product, "Gemüse");
   await product.getByRole("button", { name: "Für Bon verwenden" }).click();
   await list.getByRole("button", { name: "1 hinzufügen" }).click();
   await expect(

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import { day, foodId, fridge, pickCategory, sendCommands, signIn } from "./support";
 
 test("closing without a staged basket saves the open draft once", async ({ page }) => {
   const id = await signIn(page);
@@ -24,7 +24,7 @@ test("the wrong suggestion can become a new food of its own", async ({ page }) =
   await other.getByRole("button", { name: "„Semmelknödel“ als neues Lebensmittel" }).click();
   const product = page.getByRole("region", { name: "Neues Produkt" });
   await product.getByLabel("Name").fill("Semmelknödel");
-  await product.getByLabel("Kategorie", { exact: true }).selectOption("pantry");
+  await pickCategory(page, product, "Vorrat");
   await product.getByRole("button", { name: "Hinzufügen", exact: true }).click();
 
   const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
@@ -116,8 +116,7 @@ test("a household category can be created, reused, and browsed in the inventory"
 
   const product = page.getByRole("region", { name: "Neues Produkt" });
   const categories = product.getByLabel("Kategorie", { exact: true });
-  await expect(categories.getByRole("option", { name: "Kuchen & süßes Gebäck" })).toHaveCount(1);
-  await categories.selectOption("meat");
+  await pickCategory(page, product, "Fleisch");
   const add = product.getByRole("button", { name: "Hinzufügen", exact: true });
   const productName = product.getByLabel("Name", { exact: true });
   await productName.fill("a".repeat(61));
@@ -133,14 +132,14 @@ test("a household category can be created, reused, and browsed in the inventory"
   await expect(add).toBeDisabled();
   await product.getByLabel("Name der Kategorie").fill("Reiseproviant");
   await product.getByRole("button", { name: "Speichern" }).click();
-  const customOption = categories.getByRole("option", { name: "Reiseproviant" });
-  const key = await customOption.getAttribute("value");
+  const key = await categories.getAttribute("data-category");
   expect(key).toBeTruthy();
-  await expect(categories).toHaveValue(key ?? "");
+  await expect(categories).toContainText("Reiseproviant");
   await expect(product.getByText("Keine Schätzung")).toBeVisible();
 
-  await categories.selectOption("cake");
-  await categories.selectOption({ label: "Reiseproviant" });
+  await pickCategory(page, product, "Kuchen & süßes Gebäck");
+  await pickCategory(page, product, "Reiseproviant");
+  await expect(categories).toHaveAttribute("data-category", key ?? "");
   await product.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
 
