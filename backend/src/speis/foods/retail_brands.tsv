@@ -1289,7 +1289,6 @@ Hartmann	multi_food
 Harvest Basket	multi_food		
 Harvest Best	multi_food		
 Harvest Moon	multi_food		
-Harvin	multi_food		
 Harzbube	multi_food		
 haselherz	multi_food		
 Havanna	multi_food		
@@ -3177,6 +3176,7 @@ GREENFORCE	single_category		plant_protein
 Gritto	single_category		sauces
 Grüngold	single_category		plant_protein
 Hamker	single_category		sauces
+Harvin	single_category		canned
 Hauser Weinimport	single_category		alcohol
 Heinrich Kühlmann	single_category		spreads
 Heinz	single_category		sauces

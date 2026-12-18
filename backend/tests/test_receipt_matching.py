@@ -259,7 +259,7 @@ AUSTRIAN_NAMES: dict[str, str | None] = {
     "ZQX MARILLENMARMELADE": "jam",
     "ZQX ZWETSCHKEN": "plums",
     "ZQX RIBISEL ROT": "red_currants",
-    "ZQX WEICHSELN IM GLAS": "cherries",
+    "ZQX WEICHSELN IM GLAS": "canned_cherries",
     "ZQX PARADEISER RISPEN": "tomatoes",
     "ZQX PARADEISMARK": "tomato_paste",
     "ZQX ROTE RUEBEN": "beetroot",
@@ -782,6 +782,14 @@ async def test_rewe_abbreviations_and_confusing_neighbours(db: AsyncSession) -> 
         "Kinkartz Spekulatius": "biscuits",
         "REWE Bio pflanzlich Eiersatz 15g": "egg_replacer",
         "REWE Bio Eier": "eggs",
+        "REWE Bio Sauerkirschen 195g": "canned_cherries",
+        "ja! Schattenmorellen entsteint 350g": "canned_cherries",
+        "Schattenmorellen 680g": "canned_cherries",
+        "Kirschen im Glas": "canned_cherries",
+        "Süßkirschen im Glas": "canned_cherries",
+        "KIRSCHEN KG": "cherries",
+        "Kirschen": "cherries",
+        "Süßkirschen 500g": "cherries",
     }
     assert await first_suggestions(db, rewe_names, "rewe") == rewe_names
     assert await first_suggestions(db, {"WILDLACH": "salmon"}, "edeka") == {"WILDLACH": "salmon"}
