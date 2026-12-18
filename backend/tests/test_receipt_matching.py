@@ -8,9 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from scripts.extended_receipt import expected_rows
 from scripts.extended_receipt import labels as extended_labels
-from speis.barcodes.routes import Resolution, Suggested, Unknown
+from speis.barcodes.resolution import Resolution, Suggested, Unknown
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id, load_catalog
+from speis.foods.product_names import receipt_match
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
 from speis.receipts.routes import NotFood, match_receipt
@@ -431,6 +432,60 @@ async def first_suggestions(
     }
 
 
+@pytest.mark.parametrize(
+    ("store", "printed", "food"),
+    [
+        ("aldi", "ZQX HAEHN.-BRUSTFIL.", "chicken_breast"),
+        ("aldi", "VEGAN HÄHN. BRUSTFIL", "veggie_pieces"),
+        ("aldi", "PUTEN BRUSTFIL", "turkey_breast"),
+        ("aldi", "BRUSTFIL.", None),
+        ("aldi", "SCHI / BACONW. 200G", "bacon"),
+        ("aldi", "KNOBLAUCH BAGUETT", "baguette"),
+        ("aldi", "SCHLAGSAH. BIO", "cream"),
+        ("aldi", "SCHLAGSAHNEERSATZ", None),
+        ("aldi", "SPEISEQU. MAGER", "quark"),
+        ("hofer", "GRANA P. 200 G", "parmesan"),
+        ("hofer", "NATURJOG. 500 G", "yogurt"),
+        ("lidl", "ZARTBITTER TAFELSCHOKO", "chocolate"),
+        ("lidl", "TAFELSCHOKOCREME", "chocolate_spread"),
+        ("rewe", "PROTEINPUDD. KARAMELL", "protein_pudding"),
+        ("rewe", "PROTEINPUDDPULVER", None),
+        ("rewe", "HA. BRUSTFILET 500G", "chicken_breast"),
+        ("nahkauf", "HA-BRUSTFIL. BIO", "chicken_breast"),
+        ("lidl", "HA-BRUSTFILET", None),
+        ("lidl", "GRANA P GER", None),
+        ("kaufland", "BIO CHAMPIG. 250G", "mushrooms"),
+        ("kaufland", "KLC CHAMPIGN. DOSE", "canned_mushrooms"),
+        ("kaufland", "CHAMPIG. CREMESUPPE", "soup"),
+        ("kaufland", "GRÜNL.SCHEIBEN", "cheese_sliced"),
+        ("kaufland", "GRUENL LEICHT SCHEIB.", "cheese_sliced"),
+        ("kaufland", "KPUR.H.BRUSTFILET", "chicken_breast"),
+        ("kaufland", "KPUR H. BRUSTFIL.", "chicken_breast"),
+        ("kaufland", "KPUR.PUTENBRUSTFILET", "turkey_breast"),
+        ("kaufland", "CLEMEN/MANDARIN", "mandarins"),
+        ("kaufland", "CLEMENT. / MAND.", "mandarins"),
+        ("kaufland", "ERAS.LINSENTOPF", "canned_stew"),
+        ("kaufland", "ERAS. ERBSENTOPF M.W.", "canned_stew"),
+        ("kaufland", "OETK.VITAL.KNUS.SCHOKO", "muesli"),
+        ("edeka", "OETK.V.KNUSP.", "muesli"),
+        ("edeka", "GUTF.ROAST CHICKEN", "chicken_slices"),
+        ("edeka", "GUTF.ROAST TURKEY", "turkey_slices"),
+        ("edeka", "GUTF.HAEHN.BRUST", "chicken_slices"),
+        ("edeka", "KERRYG.BURG.CHED.", "cheddar"),
+        ("edeka", "KERRYG.BUTTER", "butter"),
+        ("edeka", "EHRM.H.PROT.PUD.", "protein_pudding"),
+        ("edeka", "EHRM.PROT.PUDD.VAN", "protein_pudding"),
+        ("edeka", "EHRM.H.PROT.JOGH.", "protein_yogurt"),
+    ],
+)
+def test_till_abbreviations_match_before_fuzzy_search(
+    store: str, printed: str, food: str | None
+) -> None:
+    match = receipt_match(printed, store)
+    assert match is not None
+    assert match.preferred == (built_in_food_id(food) if food else None)
+
+
 async def test_austrian_till_names_suggest_their_food(db: AsyncSession) -> None:
     assert await first_suggestions(db, AUSTRIAN_NAMES, "spar") == AUSTRIAN_NAMES
 
@@ -654,3 +709,33 @@ async def test_brand_and_pack_on_an_aldi_receipt(db: AsyncSession) -> None:
         keys[row.match.food_ids[0]] if isinstance(row.match, Suggested) else None
         for row in result.items
     ] == [None, None, "chocolate", "chocolate", "chocolate"]
+
+
+async def test_kaufland_abbreviations_keep_the_product_context(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "MÜ.DOPPEL-DECKER": "pudding",
+        "MUE.DOPPELDECK.VAN": "pudding",
+        "KLC.CHICK.NUGG": "chicken_nuggets",
+        "KLC CHICKEN NUGG": "chicken_nuggets",
+        "KLC VEGAN CHICK.NUGG": "veggie_schnitzel",
+        "KLC CHICKEN BRUST": "chicken_breast",
+    }
+    assert await first_suggestions(db, names, "kaufland") == names
+    cheese = "KLC CHILI CHEESE NUGG"
+    assert (await first_suggestions(db, {cheese: None}, "kaufland"))[cheese] != "chicken_nuggets"
+
+
+@pytest.mark.parametrize(
+    ("store", "printed", "wrong_food"),
+    [
+        ("edeka", "KPUR.H.BRUSTFILET", "chicken_breast"),
+        ("kaufland", "GUTF.ROAST TURKEY", "turkey_slices"),
+        ("kaufland", "KPUR.P.BRUSTFILET", "chicken_breast"),
+        ("edeka", "OETK.VAN.PUDD.", "muesli"),
+    ],
+)
+def test_short_forms_need_the_right_till_and_product(
+    store: str, printed: str, wrong_food: str
+) -> None:
+    match = receipt_match(printed, store)
+    assert not match or match.preferred != built_in_food_id(wrong_food)

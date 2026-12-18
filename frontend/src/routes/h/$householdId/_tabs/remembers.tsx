@@ -71,7 +71,7 @@ function Remembers() {
       <div className="flex items-center gap-2.5">
         <button
           type="button"
-          aria-label={t("remembers.back")}
+          aria-label={t("common.back")}
           onClick={() =>
             canGoBack
               ? router.history.back()

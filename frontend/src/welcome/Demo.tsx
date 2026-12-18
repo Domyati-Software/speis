@@ -1,20 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ReceiptList } from "../add/ReceiptList";
+import { type GuidePickerProps, ReceiptList } from "../add/ReceiptList";
 import { type ReceiptReview, receipt, receiptReview } from "../add/receipt";
 import type { UnpackContext } from "../add/unpack";
 import { newId, nowIso } from "../data/commands";
 import { Icon } from "../ui/Icon";
-import type { Location, Receipt } from "../ui/model";
-import { PrimaryButton, Tile, useLanguage, useLotName, useToday } from "../ui/parts";
-import {
-  CATALOG,
-  NEW_FOOD,
-  nextLesson,
-  type Sample,
-  type Taught,
-  taughtLines,
-} from "./demoReceipt";
+import type { Location } from "../ui/model";
+import { PrimaryButton, Tile, useLotName, useToday } from "../ui/parts";
+import { CreateLesson } from "./CreateLesson";
+import { CATALOG, nextLesson, type Sample, type Taught, taughtLines } from "./demoReceipt";
+import { PaperReceipt } from "./PaperReceipt";
 import { ScanRecap, SpongeIcon } from "./ScanRecap";
 import { Heading, Page, type Progress, Quiet } from "./WelcomePage";
 
@@ -25,7 +20,7 @@ type Phase =
   | { kind: "intro" }
   | { kind: "scanning"; read: Sample }
   | { kind: "review"; read: Sample; review: ReceiptReview }
-  | { kind: "learned" | "formats"; taught: readonly Taught[] };
+  | { kind: "learned"; taught: readonly Taught[] };
 
 /**
  * A sample shop the newcomer fixes in the real receipt review: Speis read one line wrong and left
@@ -41,8 +36,7 @@ export function Demo({
   onBack,
 }: {
   householdId: string;
-  /** Undefined while the foods load. */
-  sample: Sample | undefined;
+  sample: Sample;
   locations: readonly Location[];
   progress: Progress;
   onDone: () => void;
@@ -50,7 +44,6 @@ export function Demo({
 }) {
   const { t } = useTranslation();
   const today = useToday();
-  const language = useLanguage();
   const context = useMemo<UnpackContext>(
     () => ({ locations, today, newId, now: nowIso }),
     [locations, today],
@@ -60,50 +53,47 @@ export function Demo({
   useEffect(() => {
     if (phase.kind !== "scanning") return;
     const { read } = phase;
-    const timer = window.setTimeout(
-      () => {
-        setPhase({
-          kind: "review",
-          read,
-          review: receiptReview(read, context),
-        });
-      },
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : SCAN_MS,
-    );
+    const timer = window.setTimeout(() => {
+      setPhase({
+        kind: "review",
+        read,
+        review: receiptReview(read, context),
+      });
+    }, SCAN_MS);
     return () => window.clearTimeout(timer);
   }, [phase, context]);
 
   if (phase.kind === "review") {
     const lesson = nextLesson(phase.read, phase.review);
     const instructions = {
-      feta: {
+      orangeJuice: {
         kind: "pick",
         title: t("flows.welcome.demo.unknownTitle"),
         tapHere: t("flows.welcome.demo.unknownTap"),
         action: t("flows.welcome.demo.unknown"),
-        foodId: CATALOG.feta,
+        foodId: CATALOG.orangeJuice,
+        prompt: t("flows.welcome.demo.unknownPrompt"),
         retry: t("flows.welcome.demo.unknownRetry"),
       },
       grapes: {
         kind: "create",
-        ...NEW_FOOD[language],
         title: t("flows.welcome.demo.createTitle"),
         action: t("flows.welcome.demo.createAction"),
-        tapHere: t("flows.welcome.demo.createTap"),
-        retry: t("flows.welcome.demo.createRetry"),
-        hint: t("flows.welcome.demo.varietyHint"),
+        render: (props: GuidePickerProps) => (
+          <CreateLesson {...props} householdId={householdId} example={phase.read.newFood} />
+        ),
       },
       sponge: {
         kind: "exclude",
         title: t("flows.welcome.demo.nonFoodTitle"),
         action: t("flows.welcome.demo.nonFoodAction"),
       },
-      ham: {
+      cake: {
         kind: "pick",
         title: t("flows.welcome.demo.guessedTitle"),
         tapHere: t("flows.welcome.demo.guessedTap"),
         action: t("flows.welcome.demo.guessed"),
-        foodId: CATALOG.ham,
+        foodId: CATALOG.cake,
         retry: t("flows.welcome.demo.guessedRetry"),
       },
     } as const;
@@ -128,14 +118,8 @@ export function Demo({
           icon: "check",
         }}
         onChange={(event) => {
-          const edit =
-            event.type === "pick" &&
-            phase.read.items[event.index]?.key === "grapes" &&
-            event.create?.name === NEW_FOOD[language].name
-              ? { ...event, food: { ...event.food, icon: "grape" as const } }
-              : event;
           setPhase((now) =>
-            now.kind === "review" ? { ...now, review: receipt(now.review, edit, context) } : now,
+            now.kind === "review" ? { ...now, review: receipt(now.review, event, context) } : now,
           );
         }}
         onAdd={() =>
@@ -150,48 +134,34 @@ export function Demo({
   }
 
   if (phase.kind === "learned") {
-    return (
-      <Learned
-        taught={phase.taught}
-        progress={progress}
-        onDone={() => setPhase({ kind: "formats", taught: phase.taught })}
-      />
-    );
-  }
-
-  if (phase.kind === "formats") {
-    return (
-      <ReceiptFormats
-        progress={progress}
-        onBack={() => setPhase({ kind: "learned", taught: phase.taught })}
-        onDone={onDone}
-      />
-    );
+    return <Learned taught={phase.taught} progress={progress} onDone={onDone} />;
   }
 
   return (
     <Page
       progress={progress}
       onBack={onBack}
+      headerAction={<Quiet onClick={onDone}>{t("flows.welcome.demo.skip")}</Quiet>}
       footer={
-        <>
+        <div className="receipt-demo-action">
           <PrimaryButton
             size="lg"
-            icon="scan"
-            disabled={!sample || phase.kind === "scanning"}
-            onClick={() => sample && setPhase({ kind: "scanning", read: sample })}
+            icon="receipt"
+            disabled={phase.kind === "scanning"}
+            onClick={() => setPhase({ kind: "scanning", read: sample })}
           >
             {phase.kind === "scanning"
               ? t("flows.welcome.demo.scanning")
               : t("flows.welcome.demo.scan")}
           </PrimaryButton>
-          <Quiet onClick={onDone}>{t("flows.welcome.demo.skip")}</Quiet>
-        </>
+        </div>
       }
     >
-      <Heading title={t("flows.welcome.demo.title")} body={t("flows.welcome.demo.body")} />
-      <div className="relative my-auto overflow-hidden rounded-3xl bg-brand-soft p-5">
-        {sample && <PaperReceipt sample={sample} />}
+      <div className="[@media(max-height:700px)]:[&_h1]:text-xl">
+        <Heading title={t("flows.welcome.demo.title")} body={t("flows.welcome.demo.body")} />
+      </div>
+      <div className="relative my-auto overflow-hidden rounded-3xl bg-brand-soft px-4 py-5 [@media(max-height:740px)]:py-3">
+        <PaperReceipt sample={sample} />
         {phase.kind === "scanning" && (
           <div
             aria-hidden="true"
@@ -200,60 +170,6 @@ export function Demo({
           />
         )}
       </div>
-    </Page>
-  );
-}
-
-function ReceiptFormats({
-  progress,
-  onBack,
-  onDone,
-}: {
-  progress: Progress;
-  onBack: () => void;
-  onDone: () => void;
-}) {
-  const { t } = useTranslation();
-  const formats = [
-    {
-      icon: "camera",
-      title: t("landing.ereceipts.ocrTitle"),
-      body: t("flows.welcome.demo.photoBody"),
-    },
-    {
-      icon: "receipt",
-      title: t("landing.ereceipts.pdfTitle"),
-      body: t("landing.ereceipts.pdfBody"),
-    },
-    {
-      icon: "mail",
-      title: t("landing.ereceipts.mailTitle"),
-      body: t("landing.ereceipts.mailBody"),
-    },
-  ] as const;
-  return (
-    <Page
-      progress={progress}
-      onBack={onBack}
-      footer={<PrimaryButton onClick={onDone}>{t("flows.welcome.demo.next")}</PrimaryButton>}
-    >
-      <Heading
-        title={t("flows.welcome.demo.formatsTitle")}
-        body={t("flows.welcome.demo.formatsBody")}
-      />
-      <ul className="m-0 flex list-none flex-col gap-3 p-0">
-        {formats.map(({ icon, title, body }) => (
-          <li key={icon} className="flex items-start gap-3 rounded-2xl bg-card p-3.5">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
-              <Icon name={icon} size={22} />
-            </span>
-            <div>
-              <h2 className="m-0 text-base font-extrabold">{title}</h2>
-              <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">{body}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
     </Page>
   );
 }
@@ -304,12 +220,15 @@ export function Learned({
       progress={progress}
       footer={<PrimaryButton onClick={onDone}>{t("flows.welcome.demo.next")}</PrimaryButton>}
     >
-      <section className="rounded-3xl border border-line bg-[linear-gradient(var(--brand-soft),var(--card)_330px)] px-4 py-4 text-ink">
-        <ScanRecap taught={taught} />
-        <h2 className="mt-3 mb-4 text-lg font-extrabold text-brand-ink">
+      <ScanRecap taught={steps.flatMap((step) => step.fixes)} />
+      <details className="group">
+        <summary className="pressable flex min-h-11 cursor-pointer list-none items-center justify-center gap-1.5 text-sm font-bold text-ink-2 [&::-webkit-details-marker]:hidden">
           {t("flows.welcome.demo.checklist")}
-        </h2>
-        <ol className="m-0 list-none p-0">
+          <span className="group-open:rotate-180">
+            <Icon name="chevronDown" size={16} />
+          </span>
+        </summary>
+        <ol className="mt-4 mb-0 list-none p-0">
           {steps.map(({ title, body, fixes }, index) => (
             <li
               key={title}
@@ -322,7 +241,7 @@ export function Learned({
                 {index + 1}
               </span>
               <div className="min-w-0 flex-1">
-                <h3 className="mt-1 mb-0 text-base font-extrabold">{title}</h3>
+                <h2 className="mt-1 mb-0 text-base font-extrabold">{title}</h2>
                 <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">{body}</p>
                 {fixes.map(({ key, printed, food, variant }) => (
                   <div key={key} className="mt-2 flex items-center gap-2.5">
@@ -356,61 +275,7 @@ export function Learned({
             </li>
           ))}
         </ol>
-      </section>
+      </details>
     </Page>
-  );
-}
-
-function ReceiptEdge({ flip = false }: { flip?: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 240 8"
-      preserveAspectRatio="none"
-      className={`block h-2 w-full text-[#f8f4ea] ${flip ? "rotate-180" : ""}`}
-    >
-      <path
-        fill="currentColor"
-        d="M0 8 L6 1 L12 8 L18 1 L24 8 L30 1 L36 8 L42 1 L48 8 L54 1 L60 8 L66 1 L72 8 L78 1 L84 8 L90 1 L96 8 L102 1 L108 8 L114 1 L120 8 L126 1 L132 8 L138 1 L144 8 L150 1 L156 8 L162 1 L168 8 L174 1 L180 8 L186 1 L192 8 L198 1 L204 8 L210 1 L216 8 L222 1 L228 8 L234 1 L240 8 Z"
-      />
-    </svg>
-  );
-}
-
-/** The sample as a slip of paper, its lines as printed. */
-function PaperReceipt({ sample }: { sample: Receipt }) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const amount = new Intl.NumberFormat(language, { minimumFractionDigits: 2 });
-  const price = (cents: number) => amount.format(cents / 100);
-  const total = sample.items.reduce((sum, item) => sum + (item.unitPriceCents ?? 0), 0);
-  return (
-    <div
-      role="img"
-      aria-label={t("flows.welcome.demo.receiptLabel")}
-      className="mx-auto w-full max-w-[290px] drop-shadow-[0_6px_14px_rgba(0,0,0,.22)]"
-    >
-      <ReceiptEdge />
-      <div className="bg-[#f8f4ea] px-4 py-2.5 font-mono text-[#1f2421]">
-        <div className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-[#4c544f]">
-          {t("flows.welcome.demo.receiptHeader")}
-        </div>
-        <div className="my-1.5 border-t border-dashed border-[#c7c0b0]" />
-        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[11.5px] leading-snug">
-          {sample.items.map((item) => (
-            <li key={item.name} className="flex items-center justify-between gap-2">
-              <span className="truncate">{item.name}</span>
-              <span className="shrink-0 tabular-nums">{price(item.unitPriceCents ?? 0)}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="my-1.5 border-t border-dashed border-[#c7c0b0]" />
-        <div className="flex items-center justify-between text-[11.5px] font-bold">
-          <span>{t("flows.welcome.demo.receiptTotal")}</span>
-          <span className="tabular-nums">{price(total)}</span>
-        </div>
-      </div>
-      <ReceiptEdge flip />
-    </div>
   );
 }

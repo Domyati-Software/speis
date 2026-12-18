@@ -985,7 +985,8 @@ Gutfried:
   aliases: [Gutfr.]
   category: cold_cuts
   products:
-    chicken_slices: [Geflügelwurst, Hähnchen, Haehn., Brust, Chicken]
+    chicken_slices: [Geflügelwurst, Hähnchen, Haehn., Brust, Roast Chicken]
+    chicken_nuggets: [Chicken Nuggets]
     turkey_slices: [Pute, Turkey]
     lyoner: [Lyoner]
     fleischwurst: [Fleischwurst]

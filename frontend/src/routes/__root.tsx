@@ -5,6 +5,7 @@ import {
   Outlet,
   Scripts,
   useHydrated,
+  useMatches,
   useRouterState,
 } from "@tanstack/react-router";
 import { useMemo } from "react";
@@ -12,6 +13,7 @@ import { I18nextProvider, useTranslation } from "react-i18next";
 import { type Speis, SpeisContext } from "../data/queries";
 import { browserLanguage, createI18n } from "../i18n";
 import styles from "../index.css?url";
+import { ThemeContext, useAppTheme } from "../ui/theme";
 import { ToastProvider } from "../ui/toast";
 import { UpdateBanner } from "../ui/UpdateBanner";
 import { publicLanguage } from "../welcome/publicPaths";
@@ -71,23 +73,32 @@ function Root() {
 function Document({ isPublic }: { isPublic: boolean }) {
   const { i18n } = useTranslation();
   const hydrated = useHydrated();
+  const theme = useAppTheme();
+  const inGuide = useMatches({
+    select: (matches) =>
+      matches.some(({ routeId }) => routeId === "/welcome" || routeId === "/h/$householdId/guide"),
+  });
   return (
-    <html lang={isPublic || hydrated ? i18n.language : "de"}>
+    <html
+      data-app-theme={isPublic ? undefined : theme.dark ? "dark" : "light"}
+      lang={isPublic || hydrated ? i18n.language : "de"}
+    >
       <head>
         <HeadContent />
         {!isPublic && (
           <>
-            <meta name="theme-color" content="#f5f2ea" media="(prefers-color-scheme: light)" />
-            <meta name="theme-color" content="#151a17" media="(prefers-color-scheme: dark)" />
+            <meta name="theme-color" content={theme.dark ? "#151a17" : "#f5f2ea"} />
             <meta name="robots" content="noindex" />
           </>
         )}
       </head>
       <body>
-        <ToastProvider>
-          <UpdateBanner />
-          <Outlet />
-        </ToastProvider>
+        <ThemeContext value={theme}>
+          <ToastProvider>
+            {!inGuide && <UpdateBanner />}
+            <Outlet />
+          </ToastProvider>
+        </ThemeContext>
         <Scripts />
       </body>
     </html>

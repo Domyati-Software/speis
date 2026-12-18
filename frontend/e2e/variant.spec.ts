@@ -36,22 +36,22 @@ test("each variety is its own row, and a linked barcode adds its variety", async
     .getByRole("group", { name: "Sorten" })
     .getByRole("button", { name: "Schoko" })
     .click();
-  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await sheet.getByRole("button", { name: "Hinzufügen", exact: true }).click();
 
   sheet = await pick(page, "Proteinpudding");
   await sheet.getByLabel("Sorte", { exact: true }).fill("  Vanille ");
   await expect(sheet.locator('[data-tile] svg [fill="#ffd264"]').first()).toBeVisible();
-  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await sheet.getByRole("button", { name: "Hinzufügen", exact: true }).click();
 
   sheet = await pick(page, "Milch");
   await sheet.getByRole("group", { name: "Sorten" }).getByRole("button", { name: "3,5 %" }).click();
   await expect(sheet.locator("[data-tile] svg text")).toHaveText("3,5%");
-  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await sheet.getByRole("button", { name: "Hinzufügen", exact: true }).click();
 
   sheet = await pick(page, "Mehl");
   await sheet.getByRole("group", { name: "Sorten" }).getByRole("button", { name: "405" }).click();
   await expect(sheet.locator("[data-tile] svg text")).toHaveText("405");
-  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await sheet.getByRole("button", { name: "Hinzufügen", exact: true }).click();
 
   sheet = await pick(page, "Weintrauben");
   const colors = sheet.getByRole("group", { name: "Sorten" });
@@ -60,7 +60,7 @@ test("each variety is its own row, and a linked barcode adds its variety", async
   await expect(berry).toHaveAttribute("fill", "#bcdb68");
   await colors.getByRole("button", { name: "Rot" }).click();
   await expect(berry).toHaveAttribute("fill", "#e56b79");
-  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await sheet.getByRole("button", { name: "Hinzufügen", exact: true }).click();
 
   await expect(list.getByRole("button", { name: /^Proteinpudding · Vanille ~ / })).toBeVisible();
   await expect(list.getByRole("button", { name: /^Mehl · 405 ~ / })).toBeVisible();
@@ -78,7 +78,7 @@ test("the English grape chip adds to the German lot", async ({ page }) => {
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   const german = await pick(page, "Weintrauben");
   await german.getByRole("button", { name: "Rot", exact: true }).click();
-  await german.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await german.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await finishAndOpenInventory(page);
   await expect(page.getByRole("link", { name: /^Weintrauben · Rot/ })).toBeVisible();
 
@@ -99,7 +99,7 @@ test("the English grape chip adds to the German lot", async ({ page }) => {
   await colors.getByRole("button", { name: "Red", exact: true }).click();
   await expect(field).toHaveValue("Red");
   await expect(english.locator('[data-part="berry"]').first()).toHaveAttribute("fill", "#e56b79");
-  await english.getByRole("button", { name: "Add & scan next" }).click();
+  await english.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: "Done unpacking" }).click();
   await page.getByRole("link", { name: "Inventory", exact: true }).click();
   await expect(page.getByRole("link", { name: /^×2 Grapes · Red/ })).toBeVisible();

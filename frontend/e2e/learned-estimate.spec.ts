@@ -56,7 +56,7 @@ test("a typed date teaches the estimate, and Speis says what it learned", async 
   ).toBeVisible();
   await setDate.getByRole("button", { name: "+2 Tage" }).click();
   await setDate.getByRole("button", { name: /^Speichern/ }).click();
-  await page.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await expect(
     page.getByText("Speis hat dazugelernt: Milch hält sich ~ 2 Tage (Kühlschrank)"),
   ).toBeVisible();

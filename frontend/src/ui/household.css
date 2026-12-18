@@ -15,7 +15,7 @@
   --progress-track: #c6d9c2;
 }
 
-@media (prefers-color-scheme: dark) {
+:root[data-app-theme="dark"] {
   .speis-app {
     --canvas: #151a17;
     --ink: #f2f4ee;
@@ -61,7 +61,7 @@
   /* Only the household row moves. The fixed tabs stay outside its transform. */
   .household-bar {
     @apply pointer-events-auto box-content flex min-h-16 items-center justify-between gap-3 border-b border-line bg-card px-5 pt-[env(safe-area-inset-top)] sm:px-8 lg:contents;
-    @apply motion-safe:transition-transform duration-200 ease-out;
+    @apply transition-transform duration-200 ease-out;
   }
 
   header[data-collapsed]:not(:has(:focus-visible)) .household-bar {
@@ -104,18 +104,37 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .receipt-beam {
-    animation: receipt-scan linear both;
+  .receipt-demo-action > button:enabled {
+    animation: receipt-heartbeat 4s ease-in-out 450ms infinite;
   }
-  .receipt-beam::before {
-    content: "";
-    position: absolute;
-    inset: auto 0 100%;
-    height: 32px;
-    background: linear-gradient(transparent, rgb(42 203 123 / 24%));
-    border-bottom: 3px solid #18ac68;
-    box-shadow: 0 6px 8px -6px #16bd72;
+}
+
+@keyframes receipt-heartbeat {
+  0%,
+  9%,
+  20%,
+  100% {
+    scale: 1;
   }
+  5% {
+    scale: 1.038;
+  }
+  14% {
+    scale: 1.023;
+  }
+}
+
+.receipt-beam {
+  animation: receipt-scan 1.2s linear both;
+}
+.receipt-beam::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 32px;
+  background: linear-gradient(transparent, rgb(42 203 123 / 24%));
+  border-bottom: 3px solid #18ac68;
+  box-shadow: 0 6px 8px -6px #16bd72;
 }
 
 @keyframes receipt-scan {
@@ -139,43 +158,6 @@
   }
 }
 
-@layer components {
-  .intro-slip {
-    visibility: hidden;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .intro-slip {
-      animation: show-slip 1.2s both;
-    }
-    .intro-beam {
-      animation: scan-beam 1.2s ease-in-out both;
-    }
-    .intro-total,
-    .scan-grid span {
-      animation: show-total 300ms 1.2s both;
-    }
-  }
-}
-
-@keyframes show-slip {
-  0%,
-  99% {
-    visibility: visible;
-  }
-  100% {
-    visibility: hidden;
-  }
-}
-
-@keyframes scan-beam {
-  from {
-    transform: translateY(-20px);
-  }
-  to {
-    transform: translateY(20px);
-  }
-}
-
 @keyframes show-total {
   from {
     opacity: 0;
@@ -184,14 +166,5 @@
   to {
     opacity: 1;
     transform: scale(1);
-  }
-}
-
-@keyframes wave-leaf {
-  25% {
-    transform: rotate(-20deg);
-  }
-  75% {
-    transform: rotate(20deg);
   }
 }

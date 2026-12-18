@@ -14,11 +14,26 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.config import Settings
-from speis.db.models import Household, Invite, Location, LotRow, Membership, User
+from speis.db.models import (
+    EventRow,
+    Household,
+    Invite,
+    Location,
+    LotRow,
+    Membership,
+    ShoppingEntryRow,
+    User,
+)
 from speis.domain import Locale, LocationKind, Role
+from speis.foods.catalog import Names
 from speis.households.guards import require_owner
 from speis.households.invites import hash_code, invite_window, new_code, normalize_code
-from speis.households.service import create_household, find_membership, lock_household
+from speis.households.service import (
+    DEFAULT_LOCATIONS,
+    create_household,
+    find_membership,
+    lock_household,
+)
 
 HouseholdName = Annotated[str, Meta(min_length=1, max_length=60)]
 
@@ -37,6 +52,7 @@ class HouseholdSummary(Struct):
     notify_expiry: bool
     notify_trips: bool
     member_count: int
+    can_personalize: bool
 
 
 ClockTime = Annotated[
@@ -65,12 +81,19 @@ class Me(Struct):
 
 
 class MeUpdate(Struct):
-    """`onboarded` true marks the welcome steps done; false is ignored."""
+    """Setting `onboarded` to true completes setup. False is ignored.
+
+    Only the first completion can personalize the original owner's untouched household.
+    When switching main households at setup, discard_starter_id requests removal of an
+    unused starter if the caller still owns it alone.
+    """
 
     locale: Locale | None = None
     main_household_id: UUID | None = None
     digest_times: DigestTimes | None = None
     onboarded: bool | None = None
+    starter_household_name: HouseholdName | None = None
+    discard_starter_id: UUID | None = None
 
 
 class LocationOut(Struct):
@@ -78,6 +101,7 @@ class LocationOut(Struct):
     name: str
     kind: LocationKind
     sort_order: int
+    default_names: Names | None = None
 
 
 class Member(Struct):
@@ -166,6 +190,7 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             Membership.expiry_reminders_enabled(),
             Membership.notify_trips,
             member_count,
+            Membership.can_personalize(),
         )
         .join(Membership, Membership.household_id == Household.id)
         .join(User, User.id == Membership.user_id)
@@ -214,7 +239,16 @@ async def household_detail(db: AsyncSession, household_id: UUID, role: Role) -> 
         name=household.name,
         timezone=household.timezone,
         role=role,
-        locations=[LocationOut(loc.id, loc.name, loc.kind, loc.sort_order) for loc in locations],
+        locations=[
+            LocationOut(
+                loc.id,
+                loc.name,
+                loc.kind,
+                loc.sort_order,
+                DEFAULT_LOCATIONS.get(loc.kind) if loc.uses_default_name else None,
+            )
+            for loc in locations
+        ],
         members=people,
         needs_invite=needs_invite,
         receipt_mail_at=household.receipt_mail_at,
@@ -226,6 +260,29 @@ async def me(request: Request[User, Any, State], db_session: NamedDependency[Asy
     return await build_me(db_session, request.user)
 
 
+async def _discard_unused_starter(db: AsyncSession, owner: Membership) -> None:
+    starter = owner.household_id
+    locations = await db.scalars(
+        select(Location).where(Location.household_id == starter).order_by(Location.sort_order)
+    )
+    if [(loc.kind, loc.uses_default_name) for loc in locations] != [
+        (kind, True) for kind in DEFAULT_LOCATIONS
+    ]:
+        return
+    other_members = select(Membership).where(
+        Membership.household_id == starter, Membership.user_id != owner.user_id
+    )
+    await db.execute(
+        sql_delete(Household).where(
+            Household.id == starter,
+            ~other_members.exists(),
+            ~select(LotRow).where(LotRow.household_id == starter).exists(),
+            ~select(ShoppingEntryRow).where(ShoppingEntryRow.household_id == starter).exists(),
+            ~select(EventRow).where(EventRow.household_id == starter).exists(),
+        )
+    )
+
+
 @put("/me")
 async def update_me(
     data: JSONBody[MeUpdate],
@@ -233,17 +290,53 @@ async def update_me(
     db_session: NamedDependency[AsyncSession],
 ) -> Me:
     user = request.user
+    starter = None
     if data.main_household_id is not None:
-        await lock_household(db_session, data.main_household_id, resource=f"main:{user.id}")
+        if (
+            data.onboarded
+            and data.discard_starter_id == user.main_household_id
+            and data.main_household_id != user.main_household_id
+        ):
+            # Lock in the same order even when two people join each other's households.
+            homes = await db_session.scalars(
+                select(Household)
+                .where(Household.id.in_([user.main_household_id, data.main_household_id]))
+                .order_by(Household.id)
+                .with_for_update()
+            )
+            starter = next((h for h in homes if h.id == user.main_household_id), None)
+        else:
+            await lock_household(db_session, data.main_household_id, resource=f"main:{user.id}")
         if await find_membership(db_session, user.id, data.main_household_id) is None:
             raise NotFoundException()
+    elif data.onboarded and data.starter_household_name is not None:
+        starter = await lock_household(db_session, user.main_household_id)
+    if data.onboarded:
+        # Match the household-then-user lock order used when removing a member.
+        await db_session.refresh(user, with_for_update=True)
+        if starter is not None:
+            owner = await db_session.scalar(
+                select(Membership)
+                .join(User, User.id == Membership.user_id)
+                .where(
+                    Membership.user_id == user.id,
+                    Membership.household_id == starter.id,
+                    Membership.can_personalize(),
+                )
+            )
+            if owner is not None and data.main_household_id is not None:
+                await _discard_unused_starter(db_session, owner)
+            elif owner is not None and data.starter_household_name is not None:
+                starter.name = _name(data.starter_household_name)
+                owner.has_starter_name = False
+        if user.onboarded_at is None:
+            user.onboarded_at = datetime.now().astimezone()
+    if data.main_household_id is not None:
         user.main_household_id = data.main_household_id
     if data.locale is not None:
         user.locale = data.locale
     if data.digest_times is not None:
         user.digest_times = sorted({time.fromisoformat(value) for value in data.digest_times})
-    if data.onboarded and user.onboarded_at is None:
-        user.onboarded_at = datetime.now().astimezone()
     await db_session.flush()
     return await build_me(db_session, user)
 
@@ -376,6 +469,11 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
+        members = await _members_for_update(
+            db_session, household_id, membership.user_id, owner_required=True
+        )
+        for member in members:
+            member.has_starter_name = False
         await db_session.execute(
             update(Household).where(Household.id == household_id).values(name=_name(data.name))
         )
@@ -469,6 +567,14 @@ class HouseholdController(Controller):
         location = await _household_location(db_session, household_id, location_id)
         if data.name is not None:
             location.name = _name(data.name)
+            location.uses_default_name = False
+        elif data.kind is not None and location.uses_default_name:
+            old = DEFAULT_LOCATIONS.get(location.kind)
+            new = DEFAULT_LOCATIONS.get(data.kind)
+            if old is None or new is None:
+                location.uses_default_name = False
+            else:
+                location.name = new.de if location.name == old.de else new.en
         if data.kind is not None:
             location.kind = data.kind
         await db_session.flush()

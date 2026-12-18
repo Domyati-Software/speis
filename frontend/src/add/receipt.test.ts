@@ -617,3 +617,92 @@ describe("receipt review list", () => {
     expect(receiptReview(read, ctx).captureId).toBe("capture-1");
   });
 });
+
+describe("confirming a package for an unresolved receipt line", () => {
+  const scan = {
+    type: "confirm_scan",
+    index: 0,
+    result: {
+      kind: "suggested",
+      barcode: "4006381333931",
+      food: water,
+      variant: null,
+      productName: "Sprudel",
+      packSize: null,
+    },
+  } as const;
+
+  it("adds the printed quantity and price, linking the barcode and original text together", () => {
+    const row = { ...waterLine, name: "NAT.", unitPriceCents: 65 };
+    const { send } = commitReceipt(review([row], [scan]), context());
+    expect(send).toEqual([
+      expect.objectContaining({
+        type: "add",
+        food_id: water.id,
+        units: 2,
+        variant: "Sprudel",
+        unit_price_cents: 65,
+        barcode: scan.result.barcode,
+        receipt_text: row.text,
+      }),
+      expect.objectContaining({
+        type: "link_barcode",
+        food_id: water.id,
+        barcode: scan.result.barcode,
+        variant: "Sprudel",
+        picked: true,
+      }),
+      expect.objectContaining({
+        type: "link_receipt_text",
+        store: "rewe",
+        text: row.text,
+        name: row.name,
+        food_id: water.id,
+        variant: "Sprudel",
+        picked: true,
+      }),
+    ]);
+  });
+
+  it("applies the food to repeated lines but links the scanned package once", () => {
+    const { entries, send } = commitReceipt(
+      review(
+        [
+          { ...waterLine, unitPriceCents: 65 },
+          { ...waterLine, units: 1, unitPriceCents: 55 },
+        ],
+        [{ ...scan, index: 1 }],
+      ),
+      context(),
+    );
+    expect(entries.map((entry) => [entry.barcode, entry.units, entry.unitPriceCents])).toEqual([
+      [null, 2, 65],
+      [scan.result.barcode, 1, 55],
+    ]);
+    expect(send.filter((c) => c.type === "link_barcode")).toHaveLength(1);
+    expect(send.filter((c) => c.type === "link_receipt_text")).toHaveLength(1);
+  });
+
+  it("ignores a late confirmation after another choice resolved the row", () => {
+    const picked = review([waterLine], [{ type: "pick", index: 0, food: cream }]);
+    expect(receipt(picked, scan, context())).toBe(picked);
+  });
+
+  it("keeps a known package's variety without rewriting its link", () => {
+    const known = { ...scan.result, kind: "known", variant: "Still", productName: null } as const;
+    expect(added(review([waterLine], [{ ...scan, result: known }]))).toEqual([
+      "add water×2 pantry Still",
+      "link NATURELLE=water Still",
+    ]);
+  });
+
+  it("does not teach an unchecked, replaced, or unlinked line", () => {
+    expect(added(review([waterLine], [scan, { type: "toggle", index: 0 }]))).toEqual([]);
+    const changed = review([waterLine], [scan, { type: "pick", index: 0, food: cream }]);
+    expect(commitReceipt(changed, context()).send).toEqual([
+      expect.not.objectContaining({ barcode: scan.result.barcode }),
+      expect.objectContaining({ type: "link_receipt_text", food_id: cream.id }),
+    ]);
+    expect(added(review([{ ...waterLine, text: null }], [scan]))).toEqual([]);
+  });
+});

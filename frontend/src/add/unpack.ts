@@ -7,6 +7,7 @@ import {
   type FoodChoice,
   type IsoDate,
   type Location,
+  type MatchedScan,
   namedExactly,
   predictedShelfLife,
   type ScanResult,
@@ -165,6 +166,21 @@ export function keptVariant(
   description: string | null | undefined,
 ): string {
   return draft?.food.id === food.id ? draft.variant : describedVariant(food, description);
+}
+
+export function scanVariant(result: MatchedScan): string {
+  return result.variant ?? describedVariant(result.food, result.productName);
+}
+
+export function scannedDraft(result: MatchedScan, context: UnpackContext): Draft {
+  return draftFor(result.food, context, {
+    barcode: result.barcode,
+    linkedFoodId: result.kind === "known" ? result.food.id : null,
+    linkedVariant: result.variant,
+    variant: scanVariant(result),
+    productName: result.productName,
+    scannedPackSize: result.packSize,
+  });
 }
 
 export function draftFor(
@@ -391,14 +407,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
           },
         });
       }
-      const draft = draftFor(result.food, context, {
-        barcode: result.barcode,
-        linkedFoodId: result.kind === "known" ? result.food.id : null,
-        linkedVariant: result.variant,
-        variant: result.variant ?? describedVariant(result.food, result.productName),
-        productName: result.productName,
-        scannedPackSize: result.packSize,
-      });
+      const draft = scannedDraft(result, context);
       if (result.kind === "known") {
         const { entry, send } = commit(draft, context);
         const remembered = { ...entry, remembered: true };

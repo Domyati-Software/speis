@@ -1,0 +1,105 @@
+@media (hover: hover) {
+  .intro-stores button {
+    position: absolute;
+    right: 0;
+  }
+  .intro-stores:not(:hover, :focus-within) button {
+    opacity: 0;
+  }
+}
+.intro-food {
+  position: absolute;
+  display: grid;
+  place-items: center;
+}
+.intro-milk {
+  width: 91%;
+  top: -3%;
+  left: -12%;
+  rotate: -9deg;
+}
+.intro-tomato {
+  width: 74%;
+  bottom: -2%;
+  left: -5%;
+  z-index: 1;
+}
+.intro-yogurt {
+  width: 74%;
+  top: 26%;
+  right: -10%;
+  rotate: 9deg;
+}
+.intro-scan .intro-beam {
+  animation: none;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .intro-scan .intro-beam {
+    animation: intro-sweep 6s linear infinite;
+  }
+  .intro-food {
+    animation: intro-arrive 6s ease infinite both;
+  }
+  .intro-total {
+    animation: intro-confirm 6s ease infinite;
+  }
+}
+@keyframes intro-sweep {
+  0%,
+  4% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  9%,
+  42% {
+    opacity: 1;
+  }
+  51%,
+  100% {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+@keyframes intro-arrive {
+  0%,
+  19% {
+    opacity: 0;
+    transform: translate(-24px, 6px) scale(0.6);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.05);
+  }
+  29%,
+  78% {
+    opacity: 1;
+    transform: none;
+  }
+  84%,
+  100% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+}
+@keyframes intro-confirm {
+  0%,
+  45% {
+    opacity: 0;
+    transform: translateY(7px) scale(0.9);
+  }
+  51% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  54%,
+  89% {
+    opacity: 1;
+    transform: none;
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

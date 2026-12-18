@@ -10,8 +10,7 @@ from litestar.testing import AsyncTestClient
 from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.foods.product_names import (
     ProductMatch,
-    barcode_brand_kind,
-    barcode_match,
+    barcode_prediction,
     is_non_food_product,
     receipt_match,
 )
@@ -142,6 +141,10 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
         ("Kölln Echte Kernige", "oats"),
         ("Kölln Blütenzart 500 g", "oats"),
         ("Kölln Schoko Müsli", "muesli"),
+        ("Gutfried Vegetarische Fleischwurst", "veggie_sausage"),
+        ("Gutfried Chicken Nuggets", "chicken_nuggets"),
+        ("Gutfried Roast Chicken", "chicken_slices"),
+        ("Gutfried Vegan Chicken Nuggets", "veggie_schnitzel"),
         ("Müller Doppeldecker Schoko", "pudding"),
         ("Müller Doppel Decker", "pudding"),
         ("Müller Milchreis", "rice_pudding"),
@@ -300,7 +303,7 @@ def test_retail_brand_catalog_is_valid_and_covers_all_kinds() -> None:
 def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
     assert not is_non_food_product(name)
     assert receipt_match(name) == ProductMatch(built_in_food_id(expected))
-    assert barcode_match(name, name, None) == ProductMatch(built_in_food_id(expected))
+    assert barcode_prediction(name, name, None).match == ProductMatch(built_in_food_id(expected))
 
 
 @pytest.mark.parametrize(
@@ -321,7 +324,7 @@ def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
 )
 def test_a_sliced_food_keeps_its_food(name: str, expected: str) -> None:
     assert receipt_match(name) == ProductMatch(built_in_food_id(expected))
-    assert barcode_match(name, name, None) == ProductMatch(built_in_food_id(expected))
+    assert barcode_prediction(name, name, None).match == ProductMatch(built_in_food_id(expected))
 
 
 @pytest.mark.parametrize(
@@ -354,7 +357,7 @@ def test_a_sliced_food_keeps_its_food(name: str, expected: str) -> None:
 )
 def test_the_named_animal_beats_the_cut_default(name: str, expected: str | None) -> None:
     food = None if expected is None else built_in_food_id(expected)
-    for match in (receipt_match(name), barcode_match(name, name, None)):
+    for match in (receipt_match(name), barcode_prediction(name, name, None).match):
         assert match is not None
         assert match.preferred == food
 
@@ -412,7 +415,7 @@ def test_brand_identity_and_single_category_fallbacks(
     expected_variant: str | None,
 ) -> None:
     assert not is_non_food_product(name)
-    for match in (receipt_match(name), barcode_match(name, name, None)):
+    for match in (receipt_match(name), barcode_prediction(name, name, None).match):
         assert match is not None
         assert match.preferred is None
         assert match.suggested_category == expected_category
@@ -467,7 +470,7 @@ def test_brand_identity_and_single_category_fallbacks(
 def test_non_food_brands_and_housewares_are_never_matched_as_food(name: str) -> None:
     assert is_non_food_product(name)
     assert receipt_match(name) is None
-    assert barcode_match(name, name, None) is None
+    assert barcode_prediction(name, name, None).match is None
 
 
 @pytest.mark.parametrize(
@@ -493,7 +496,7 @@ def test_non_food_brands_and_housewares_are_never_matched_as_food(name: str) -> 
 def test_multi_food_brands_do_not_match_bare_flavors_or_unknown_packs(name: str) -> None:
     match = receipt_match(name)
     assert match is not None and match.preferred is None
-    assert barcode_match(name, name, None) == ProductMatch(None)
+    assert barcode_prediction(name, name, None).match == ProductMatch(None)
 
 
 def test_kaufland_till_prefixes() -> None:
@@ -564,7 +567,20 @@ def test_kaufland_till_prefixes() -> None:
         ("spar", "LEBERWURST", "liver_sausage"),
         ("spar", "ENJOY SANDWICH", "sandwich"),
         ("spar", "SANDWICHBROT", "toast"),
+        ("billa", "SONNENBW BEINSCH.", "filled_roll"),
+        ("billa", "SONNENBW./BEIN.SCHI.", "filled_roll"),
+        ("billa", "SONNENBW.", "rolls"),
+        ("billa", "CV EISCAF. CAPPUC.", "iced_coffee"),
+        ("dm", "ZQX PROT.RGL. CHOCO 40G", "protein_bar"),
+        ("rossmann", "ZQX PROT. RIEG. KARAMELL", "protein_bar"),
+        ("dm", "PROT.PULVER", "protein_powder"),
+        ("wolt", "Rewe Beste Wahl High Prot. Pudd. Vanille 200g", "protein_pudding"),
         ("flink", "Hochland Sandw. Scheiben Gouda 150g", "gouda"),
+        ("flink", "Hochland Sandw.Scheib. Emmentaler", "emmental"),
+        ("flink", "Hochland Sandw. Scheiben Edamer 150g", "semi_hard_cheese"),
+        ("flink", "Hochland Sandw. Scheib. Butterkäse 150g", "cheese_sliced"),
+        ("other", "SANDW. SCHEIB. WEIZEN 500G", "toast"),
+        ("flink", "Golden Toast Sandw. Scheiben Vollkorn 750g", "toast"),
         ("other", "K1. SANDW. DINKEL", "toast"),
         # A Netto receipt, and the neighbours each fix must leave alone.
         ("netto", "BO-PINKY DONUT 62G", "donuts"),
@@ -587,6 +603,21 @@ def test_kaufland_till_prefixes() -> None:
 )
 def test_till_terms_preserve_the_product(store: str, name: str, food: str) -> None:
     assert receipt_match(name, store) == ProductMatch(built_in_food_id(food))
+
+
+@pytest.mark.parametrize(
+    ("store", "name"),
+    [
+        ("dm", "AWE DEO SIPR. FF MARSHM"),
+        ("dm", "DEO SPR. VANILLE"),
+        ("dm", "DEO SPRAY VANILLE"),
+        ("rossmann", "ALOUETTE TATÜ BOX KOKOS"),
+        ("rossmann", "ALOUETTE TOPA APFEL"),
+        ("rossmann", "DISNEY KÜTÜ 2X75 B"),
+    ],
+)
+def test_drugstore_abbreviations_screen_non_food_before_flavors(store: str, name: str) -> None:
+    assert receipt_match(name, store) is None
 
 
 def test_store_specific_abbreviations_do_not_apply_elsewhere() -> None:
@@ -624,8 +655,9 @@ def test_store_specific_abbreviations_do_not_apply_elsewhere() -> None:
 )
 def test_austrian_store_labels_use_the_product_name(brand: str, product: str, food: str) -> None:
     title = f"{brand} {product}"
-    assert barcode_brand_kind(title, product, brand) == "store_brand"
-    assert barcode_match(title, product, brand) == ProductMatch(built_in_food_id(food))
+    prediction = barcode_prediction(title, product, brand)
+    assert prediction.kind == "store_brand"
+    assert prediction.match == ProductMatch(built_in_food_id(food))
     assert receipt_match(title) == ProductMatch(built_in_food_id(food))
 
 
@@ -640,7 +672,7 @@ def test_austrian_store_labels_use_the_product_name(brand: str, product: str, fo
 )
 def test_austrian_meat_labels_name_the_cut(brand: str, product: str, food: str) -> None:
     title = f"{brand} {product}"
-    assert barcode_brand_kind(title, product, brand) == "multi_food"
+    assert barcode_prediction(title, product, brand).kind == "multi_food"
     assert receipt_match(title) == ProductMatch(built_in_food_id(food))
 
 
@@ -951,7 +983,7 @@ def test_a_flavour_is_not_the_product(name: str, flavour: str) -> None:
 
 
 def test_an_ice_cream_with_doughnut_pieces_scans_as_ice_cream() -> None:
-    match = barcode_match("Gelato Crunchy Donut", "Gelato Crunchy Donut", "Bruno Gelato")
+    match = barcode_prediction("Gelato Crunchy Donut", "Gelato Crunchy Donut", "Bruno Gelato").match
     assert match == ProductMatch(built_in_food_id("ice_cream"))
 
 

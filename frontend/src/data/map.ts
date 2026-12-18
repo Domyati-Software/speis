@@ -66,6 +66,7 @@ export function toMe(me: ApiMe): Me {
       id: h.id,
       name: h.name,
       isMain: h.id === me.main_household_id,
+      canPersonalize: h.can_personalize,
       members: h.member_count,
       notifyExpiry: h.notify_expiry,
       notifyTrips: h.notify_trips,
@@ -97,7 +98,12 @@ export function toHousehold(
     members,
     locations: [...detail.locations]
       .sort((a, b) => a.sort_order - b.sort_order)
-      .map(({ id, name, kind }) => ({ id, name, kind })),
+      .map(({ id, name, kind, default_names }) => ({
+        id,
+        name,
+        kind,
+        defaultNames: default_names ?? undefined,
+      })),
     thisMonth: {
       eaten: stats?.this_month.eaten ?? 0,
       frozen: stats?.this_month.frozen ?? 0,

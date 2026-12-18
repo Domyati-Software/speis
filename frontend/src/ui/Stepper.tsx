@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Icon } from "./Icon";
 
 const styles = {
@@ -22,6 +23,7 @@ const styles = {
 };
 
 export function Stepper({
+  children,
   value,
   onChange,
   fewer,
@@ -30,6 +32,7 @@ export function Stepper({
   max = 99,
   size = "default",
 }: {
+  children?: ReactNode;
   value: number;
   onChange: (value: number) => void;
   fewer: string;
@@ -51,9 +54,11 @@ export function Stepper({
       >
         <Icon name="minus" size={icon} />
       </button>
-      <span aria-live="polite" className={`text-center font-extrabold ${count}`}>
-        {value}
-      </span>
+      {children ?? (
+        <span aria-live="polite" className={`text-center font-extrabold ${count}`}>
+          {value}
+        </span>
+      )}
       <button
         type="button"
         aria-label={more}

@@ -73,6 +73,15 @@ export function useSourceLine(householdId: string, item: StockItem): string | nu
   return store ? t("fix.fromReceiptAt", { store }) : t("fix.fromReceipt", { name: label });
 }
 
+export function FixHeading({ title, hint }: { title: string; hint: string }) {
+  return (
+    <div>
+      <h2 className="m-0 text-[21px] font-extrabold leading-tight break-words">{title}</h2>
+      <p className="mt-1 mb-0 break-words text-sm font-semibold text-ink-2">{hint}</p>
+    </div>
+  );
+}
+
 /**
  * "Was ist MEERSALZSCHINKEN?" with the food search: which food a receipt line or code is, for a
  * lot, a remembered link or a line of the receipt under review. `children` sit under the search
@@ -108,10 +117,7 @@ export function FixSearchSheet({
 }) {
   return (
     <Sheet label={title} onClose={onClose} tall>
-      <div>
-        <h2 className="m-0 text-[21px] font-extrabold leading-tight break-words">{title}</h2>
-        <p className="mt-1 mb-0 break-words text-sm font-semibold text-ink-2">{hint}</p>
-      </div>
+      <FixHeading title={title} hint={hint} />
       <FoodSearchPanel
         guide={guide}
         householdId={householdId}

@@ -154,7 +154,7 @@ export function ReceiptScanner({
         dismiss();
       }}
       aria-label={t("add.scan.title")}
-      className="unpack-page h-auto max-h-none w-full overflow-hidden bg-cam text-white motion-safe:animate-[fade-in_150ms_ease-out]"
+      className="unpack-page h-auto max-h-none w-full overflow-hidden bg-cam text-white animate-[fade-in_150ms_ease-out]"
     >
       {phase.kind === "check" ? (
         <Check
@@ -489,7 +489,7 @@ function Check({
           {busy ? (
             <span
               aria-hidden="true"
-              className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
+              className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin"
             />
           ) : (
             <Icon name="check" size={20} />

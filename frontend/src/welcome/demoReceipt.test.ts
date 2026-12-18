@@ -41,28 +41,29 @@ const context = {
 function lines(foods: readonly FoodChoice[], language: "de" | "en") {
   return demoReceipt(foods, language)?.items.map(
     ({ name, match }) =>
-      `${name}: ${match.kind === "unknown" || match.kind === "not_food" ? match.kind : `${match.kind} ${match.food.names.en}`}`,
+      `${name}: ${match.kind === "unknown" || match.kind === "not_food" ? match.kind : `${match.kind} ${match.food.names[language]}`}`,
   );
 }
 
 describe("demoReceipt", () => {
-  it("reads three lines right, guesses the ham as salt and leaves feta, grapes and a sponge unmatched", () => {
+  it("reads three lines right, guesses cheese for cheesecake and leaves orange juice, grapes and a sponge unmatched", () => {
     expect(lines(catalog, "de")).toEqual([
       "BIO VOLLMILCH 1L: known milk",
       "RISPENTOMATEN 500G: known tomatoes",
       "NATURJOGHURT 500G: known yogurt",
-      "MEERSALZSCHINKEN: suggested salt",
-      "PATROS NATUR 150G: unknown",
+      "KÄSEKUCHEN: suggested Käse",
+      "ORANG.SFT 1L: unknown",
       "WEINTRAUBEN GRÜN 500G: unknown",
       "SPÜLSCHWAMM: unknown",
     ]);
     expect(lines(catalog, "en")?.[6]).toBe("KITCHEN SPONGE: unknown");
+    expect(lines(catalog, "en")?.[4]).toBe("ORNG JUICE 1L: unknown");
     expect(lines(catalog, "en")?.[5]).toBe("GREEN GRAPES 500G: unknown");
-    expect(lines(catalog, "en")?.[3]).toBe("SEA SALT HAM: suggested salt");
+    expect(lines(catalog, "en")?.[3]).toBe("CHEESECAKE: suggested Cheese");
   });
 
   it("is skipped when the catalog lacks a food the lesson needs", () => {
-    for (const missing of ["feta", "ham", "salt", "milk"]) {
+    for (const missing of ["orangeJuice", "cake", "slicedCheese", "milk"]) {
       expect(
         demoReceipt(
           catalog.filter((f) => f.id !== CATALOG[missing as keyof typeof CATALOG]),
@@ -80,10 +81,10 @@ describe("demoReceipt", () => {
       read.items.reverse();
       for (const item of read.items) item.name = "Same display name";
       let review = receiptReview(read, context);
-      expect(nextLesson(read, review)).toEqual({ key: "feta", index: 2 });
-      review = receipt(review, { type: "pick", index: 2, food: food("feta") }, context);
-      expect(nextLesson(read, review)).toEqual({ key: "ham", index: 3 });
-      review = receipt(review, { type: "pick", index: 3, food: food("ham") }, context);
+      expect(nextLesson(read, review)).toEqual({ key: "orangeJuice", index: 2 });
+      review = receipt(review, { type: "pick", index: 2, food: food("orangeJuice") }, context);
+      expect(nextLesson(read, review)).toEqual({ key: "cake", index: 3 });
+      review = receipt(review, { type: "pick", index: 3, food: food("cake") }, context);
       expect(nextLesson(read, review)).toEqual({ key: "grapes", index: 1 });
       review = receipt(
         review,
@@ -96,26 +97,26 @@ describe("demoReceipt", () => {
       expect(taughtLines(read, review).map((line) => line.key)).toEqual([
         "sponge",
         "grapes",
-        "feta",
-        "ham",
+        "orangeJuice",
+        "cake",
       ]);
     },
   );
 
-  it("says what the person taught: ham for the wrong guess, feta for the unknown line", () => {
+  it("says what the person taught: cake for the wrong guess, orange juice for the unknown line", () => {
     const read = demoReceipt(catalog, "de");
     if (!read) throw new Error("no demo receipt");
     const fixed = [
-      { type: "pick" as const, index: 3, food: food("ham") },
-      { type: "pick" as const, index: 4, food: food("feta") },
+      { type: "pick" as const, index: 3, food: food("cake") },
+      { type: "pick" as const, index: 4, food: food("orangeJuice") },
     ].reduce((review, event) => receipt(review, event, context), receiptReview(read, context));
 
     expect(taughtLines(read, receiptReview(read, context))).toEqual([]);
     expect(
       taughtLines(read, fixed).map(({ printed, food }) => `${printed}: ${food?.names.en}`),
-    ).toEqual(["MEERSALZSCHINKEN: ham", "PATROS NATUR 150G: feta"]);
+    ).toEqual(["KÄSEKUCHEN: cake", "ORANG.SFT 1L: orangeJuice"]);
     const unchecked = receipt(fixed, { type: "toggle", index: 4 }, context);
-    expect(taughtLines(read, unchecked).map((line) => line.food?.id)).toEqual([CATALOG.ham]);
+    expect(taughtLines(read, unchecked).map((line) => line.food?.id)).toEqual([CATALOG.cake]);
     const rechecked = receipt(unchecked, { type: "toggle", index: 4 }, context);
     expect(taughtLines(read, rechecked)).toEqual(taughtLines(read, fixed));
     const notFood = receipt(fixed, { type: "not_food", index: 0 }, context);

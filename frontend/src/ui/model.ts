@@ -25,12 +25,18 @@ export type Member = MemberRef & {
   isYou: boolean;
 };
 
-export type Location = { id: string; name: string; kind: LocationKind };
+export type Location = {
+  id: string;
+  name: string;
+  kind: LocationKind;
+  defaultNames?: Names;
+};
 
 export type HouseholdRef = {
   id: string;
   name: string;
   isMain: boolean;
+  canPersonalize: boolean;
   members: number;
   notifyExpiry: boolean;
   notifyTrips: boolean;
@@ -264,8 +270,14 @@ export type UnknownHint = {
 };
 
 /** `packSize` is what the code's package holds, when the link or the product says so. */
+export type MatchedScan = FoodMatch & {
+  barcode: string;
+  productName: string | null;
+  packSize: number | null;
+};
+
 export type ScanResult =
-  | (FoodMatch & { barcode: string; productName: string | null; packSize: number | null })
+  | MatchedScan
   | ({ kind: "unknown"; barcode: string; productName: string | null } & UnknownHint);
 
 /** `text` is the key a line is linked by, `name` what the receipt printed. */
@@ -634,7 +646,7 @@ export function defaultLocation(food: FoodChoice, locations: readonly Location[]
 }
 
 /** A name equal to the text, ignoring case and surrounding spaces. */
-export function namedExactly(names: Names, text: string): boolean {
+export function namedExactly(names: Names | readonly string[], text: string): boolean {
   const wanted = text.trim().toLocaleLowerCase();
   return Object.values(names).some((name) => name.trim().toLocaleLowerCase() === wanted);
 }

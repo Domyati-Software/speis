@@ -121,6 +121,7 @@ class Membership(Base):
         ForeignKey("households.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     role: Mapped[Role] = mapped_column(Text())
+    has_starter_name: Mapped[bool] = mapped_column(server_default="false")
     notify_expiry: Mapped[bool | None]
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -130,6 +131,15 @@ class Membership(Base):
     @classmethod
     def is_main(cls) -> ColumnElement[bool]:
         return cls.household_id == User.main_household_id
+
+    @classmethod
+    def can_personalize(cls) -> ColumnElement[bool]:
+        return (
+            cls.has_starter_name
+            & (cls.role == "owner")
+            & cls.is_main()
+            & User.onboarded_at.is_(None)
+        )
 
     @classmethod
     def expiry_reminders_enabled(cls) -> ColumnElement[bool]:
@@ -178,6 +188,7 @@ class Location(Base):
     name: Mapped[str]
     kind: Mapped[LocationKind] = mapped_column(Text())
     sort_order: Mapped[int]
+    uses_default_name: Mapped[bool] = mapped_column(server_default="false")
 
 
 class FoodCategory(Base):

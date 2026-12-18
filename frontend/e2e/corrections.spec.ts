@@ -56,6 +56,7 @@ test("a receipt line added as the wrong food is fixed from the lot, and Speis re
   // The next receipt with the line knows it is ham.
   list = await readReceipt(page, householdId);
   await expect(list.getByRole("checkbox", { name: /^Schinken · MEERSALZSCHINKEN/ })).toBeChecked();
+  page.once("dialog", (dialog) => dialog.accept());
   await list.getByRole("button", { name: "Kassenbon schließen" }).click();
 
   // What Speis remembers lists the line, what it becomes, and who linked it.
