@@ -112,28 +112,39 @@ export function findReceipt(image: Pixels): Found | null {
       y: clamp(p.y * grid.size, 0, image.height),
     })) as Quad;
   let fallback: Quad | null = null;
-  let held: Quad | null = null;
+  let best: { quad: Quad; whole: boolean; weak: number } | null = null;
   let fills = false;
   for (const marks of byGround(grid, marked(grid))) {
     const print = printRegion(grid, marks);
     if (!print) continue;
     const sheet = sheetAround(grid, print);
-    if (sheet === "fills") fills = true;
-    else if (sheet?.whole) return { quad: toImage(sheet.quad), by: "paper" };
-    else if (sheet && !fills) held ??= sheet.quad;
+    if (sheet === "fills") {
+      fills = true;
+    } else if (sheet) {
+      if (!best) {
+        best = sheet;
+      } else {
+        const clear = sheet.whole && sheet.weak >= CLEAR;
+        const bestClear = best.whole && best.weak >= CLEAR;
+        if (clear !== bestClear ? clear : sheet.weak > best.weak) best = sheet;
+      }
+    }
     fallback ??= print.quad;
   }
-  if (held) return { quad: toImage(held), by: "paper" };
+  if (best && (best.whole || !fills)) return { quad: toImage(best.quad), by: "paper" };
   if (fills) return { quad: toImage(frame(grid.columns, grid.rows)), by: "paper" };
   return fallback && { quad: toImage(fallback), by: "print" };
 }
 
 type Print = { cells: number[]; near: number[]; quad: Quad; spread: number };
-type Sheet = { quad: Quad; edge: number; solid: number };
+type Sheet = { quad: Quad; edge: number; weak: number; solid: number };
 
 /** The sheet of paper that the print lies on, whether no hand hides part of it, "fills" when the
  * paper fills the frame, or null when no patch around the print is a sheet. */
-function sheetAround(grid: Grid, print: Print): { quad: Quad; whole: boolean } | "fills" | null {
+function sheetAround(
+  grid: Grid,
+  print: Print,
+): { quad: Quad; whole: boolean; weak: number } | "fills" | null {
   // A strict flood stops at a faint edge, and a loose one crosses into a table of nearly the
   // paper's colour, so its outline no longer runs along the paper's edge and the colour barely
   // changes across it. Of the floods shaped like a sheet with about the clearest outline, the
@@ -173,7 +184,7 @@ function sheetAround(grid: Grid, print: Print): { quad: Quad; whole: boolean } |
   const sheet = area(quad) < WEDGE * area(rect) ? rect : quad;
   const outline = aroundPrint(grid, sheet, seed);
   if (holds(grid, outline, print.cells) < HOLDS) return null;
-  return { quad: outline, whole: whole.length > 0 };
+  return { quad: outline, whole: whole.length > 0, weak: best.weak };
 }
 
 /** The quad with each side that runs through print moved out past it. A row of print runs on
@@ -761,8 +772,6 @@ function paperQuad(
   // The sheet holds the print. One that leaves print outside cuts the receipt, or is some
   // other patch, such as a white table.
   if (holds(grid, quad, near) < 0.85) return null;
-  const edge = contrast(grid, quad);
-  if (edge < CLEAR) return sheet.length > total * FILLS ? "fills" : null;
   // A hand that holds the sheet cuts a notch into the patch, and the outline then runs along the
   // hand. The sheet's sides are the lines along which most of the patch ends. They win when they
   // bring back a corner the hand hid, or when they hold all of the patch but a share `SPILL`.
@@ -771,7 +780,10 @@ function paperQuad(
     sides &&
     convex(sides) &&
     (area(sides) >= area(quad) || holds(grid, sides, filled) >= 1 - SPILL);
-  return { quad: fits ? sides : quad, edge, solid };
+  const chosen = fits ? sides : quad;
+  const { edge, weak } = contrast(grid, chosen);
+  if (edge < CLEAR) return sheet.length > total * FILLS ? "fills" : null;
+  return { quad: chosen, edge, weak, solid };
 }
 
 /** The share of the `cells` whose middle lies in the quad. */
@@ -785,22 +797,30 @@ function middleOf(cell: number, columns: number): Point {
   return { x: x + 0.5, y: (cell - x) / columns + 0.5 };
 }
 
-/** How much the colour changes across the quad's edges: the median difference between the
- * paper a cell and a half inside each edge and what lies as far outside it. Where an edge runs
- * along the frame there is nothing outside to compare. */
-function contrast(grid: Grid, quad: Quad): number {
-  const steps: number[] = [];
+/** How much the colour changes across the quad's edges overall (`edge`) and across its weakest
+ * visible side (`weak`): for each side with at least 4 samples inside the frame, the median
+ * difference between the paper a cell and a half inside it and what lies as far outside it. */
+function contrast(grid: Grid, quad: Quad): { edge: number; weak: number } {
+  const all: number[] = [];
+  const sides: number[] = [];
   quad.forEach((a, i) => {
     const b = quad[(i + 1) % 4] as Point;
     if (a.x === b.x && a.y === b.y) return;
     const along = side(a, b);
+    const steps: number[] = [];
     for (let k = 1; k < 16; k++) {
       const inner = colorAt(grid, along(k / 16, -1.5));
       const outer = colorAt(grid, along(k / 16, 1.5));
-      if (inner && outer) steps.push(dist(inner, outer));
+      if (inner && outer) {
+        const step = dist(inner, outer);
+        steps.push(step);
+        all.push(step);
+      }
     }
+    if (steps.length >= 4) sides.push(median(steps));
   });
-  return steps.length ? median(steps) : 0;
+  const edge = all.length ? median(all) : 0;
+  return { edge, weak: sides.length ? Math.min(...sides) : edge };
 }
 
 /** The point a share `t` along the side from `a` to `b`, moved `out` cells outwards. */
