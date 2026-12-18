@@ -10,7 +10,7 @@ import respx
 from scripts.gemini_cost import parts_for
 from speis.receipts.gemini import API, MODEL, image_parts, read_pdf, read_with_gemini
 from speis.receipts.lines import ReceiptLine
-from speis.receipts.model_read import PDF
+from speis.receipts.model_read import PDF, SCHEMA
 from speis.receipts.photo import Photo
 
 
@@ -42,13 +42,13 @@ async def test_gemini_reads_a_receipt_with_its_cost(respx_mock: respx.Router) ->
     route = respx_mock.post(f"{API}/gemini-x:generateContent").respond(
         json=answer(
             {
-                "is_receipt": True,
-                "store": "aldi",
-                "lines": [
-                    {"name": "Bio  Lachs 200g", "units": 1, "unit_price_cents": 499},
-                    {"name": "MILCH", "units": 2, "unit_price_cents": 109},
-                    {"name": "MILCH", "units": 1, "unit_price_cents": 109},
-                    {"name": "  ", "units": 1, "unit_price_cents": None},
+                "r": True,
+                "s": "aldi",
+                "l": [
+                    "Bio  Lachs 200g|1|499",
+                    "MILCH|2|109",
+                    "MILCH|1|109",
+                    "  |1|null",
                 ],
             }
         )
@@ -59,6 +59,9 @@ async def test_gemini_reads_a_receipt_with_its_cost(respx_mock: respx.Router) ->
         )
 
     assert route.calls.last.request.headers["x-goog-api-key"] == "key"
+    gen_config = json.loads(route.calls.last.request.content)["generationConfig"]
+    assert gen_config["responseMimeType"] == "application/json"
+    assert gen_config["responseJsonSchema"] == SCHEMA
     assert read.receipt is not None
     assert read.receipt.store == "aldi"
     assert read.receipt.lines == [
@@ -76,7 +79,7 @@ async def test_a_store_without_rules_keeps_its_key(
     respx_mock: respx.Router, store: str, expected: str
 ) -> None:
     respx_mock.post(f"{API}/gemini-x:generateContent").respond(
-        json=answer({"is_receipt": True, "store": store, "lines": []})
+        json=answer({"r": True, "s": store, "l": []})
     )
     async with httpx.AsyncClient() as client:
         read = await read_with_gemini(
@@ -87,9 +90,8 @@ async def test_a_store_without_rules_keeps_its_key(
 
 
 async def test_no_receipt_is_none_with_its_cost(respx_mock: respx.Router) -> None:
-    line = {"name": "Produkt A", "units": 15, "unit_price_cents": 1000}
     respx_mock.post(f"{API}/gemini-x:generateContent").respond(
-        json=answer({"is_receipt": False, "store": "other", "lines": [line]})
+        json=answer({"r": False, "s": "other", "l": ["Produkt A|15|1000"]})
     )
     async with httpx.AsyncClient() as client:
         read = await read_with_gemini(
@@ -101,13 +103,7 @@ async def test_no_receipt_is_none_with_its_cost(respx_mock: respx.Router) -> Non
 
 async def test_ocr_text_goes_as_text_without_images(respx_mock: respx.Router) -> None:
     route = respx_mock.post(f"{API}/gemini-x:generateContent").respond(
-        json=answer(
-            {
-                "is_receipt": True,
-                "store": "edeka",
-                "lines": [{"name": "MILCH", "units": 1, "unit_price_cents": None}],
-            }
-        )
+        json=answer({"r": True, "s": "edeka", "l": ["MILCH|1|null"]})
     )
     async with httpx.AsyncClient() as client:
         read = await read_with_gemini(client, "key", "gemini-x", parts_for("EDEKA\nMILCH 1,09 A"))
@@ -121,13 +117,7 @@ async def test_ocr_text_goes_as_text_without_images(respx_mock: respx.Router) ->
 
 async def test_gemini_read_pdf_sends_application_pdf_and_prompt(respx_mock: respx.Router) -> None:
     route = respx_mock.post(f"{API}/{MODEL}:generateContent").respond(
-        json=answer(
-            {
-                "is_receipt": True,
-                "store": "penny",
-                "lines": [{"name": "H-MILCH 3,5%", "units": 2, "unit_price_cents": 109}],
-            }
-        )
+        json=answer({"r": True, "s": "penny", "l": ["H-MILCH 3,5%|2|109"]})
     )
     pdf = b"%PDF-1.4\nfake-pdf"
     async with httpx.AsyncClient() as client:

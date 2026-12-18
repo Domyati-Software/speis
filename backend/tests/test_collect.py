@@ -385,10 +385,10 @@ async def test_a_bucket_failure_loses_one_capture_not_the_collector() -> None:
     assert b"kept" in bucket.objects.values()
 
 
-def gemini_answer(lines: list[dict[str, Any]]) -> dict[str, Any]:
+def gemini_answer(lines: list[str]) -> dict[str, Any]:
     return {
         "candidates": [
-            {"content": {"parts": [{"text": json.dumps({"store": "rewe", "lines": lines})}]}}
+            {"content": {"parts": [{"text": json.dumps({"r": True, "s": "rewe", "l": lines})}]}}
         ],
         "usageMetadata": {"promptTokenCount": 1300, "candidatesTokenCount": 90},
     }
@@ -399,11 +399,10 @@ async def test_gemini_is_asked_again_while_it_is_overloaded(
 ) -> None:
     monkeypatch.setattr(gemini, "WAITS", (0, 0))
     route = respx_mock.post(f"{API}/{gemini.MODEL}:generateContent")
-    milk = {"name": "H-MILCH", "units": 1, "unit_price_cents": 109}
     route.side_effect = [
         httpx.Response(503),
         httpx.Response(429),
-        httpx.Response(200, json=gemini_answer([milk])),
+        httpx.Response(200, json=gemini_answer(["H-MILCH|1|109"])),
     ]
     async with httpx.AsyncClient() as http:
         bucket = FakeBucket()

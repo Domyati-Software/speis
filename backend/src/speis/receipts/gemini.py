@@ -6,7 +6,6 @@ from typing import Literal
 
 import anyio
 import httpx
-import msgspec
 from msgspec import Struct
 
 from speis.receipts.model_read import (
@@ -14,9 +13,9 @@ from speis.receipts.model_read import (
     PDF,
     PROMPT,
     SCHEMA,
-    Answer,
     ModelAnswer,
     answered_or_none,
+    parse_answer,
 )
 from speis.receipts.photo import Photo
 
@@ -125,7 +124,7 @@ def parse_response(payload: dict) -> GeminiRead:
         for part in payload["candidates"][0]["content"]["parts"]
         if not part.get("thought")
     )
-    answer = msgspec.json.decode(text, type=Answer)
+    answer = parse_answer(text)
     meta = payload["usageMetadata"]
     usage = Usage(
         prompt_tokens=meta.get("promptTokenCount", 0),
