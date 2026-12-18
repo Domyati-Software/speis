@@ -41,6 +41,7 @@ from speis.stock.apply import (
     SetLevel,
     UseUp,
     apply,
+    learned_date_kind,
     learned_shelf_life,
     touched_keys,
 )
@@ -562,20 +563,22 @@ async def _remember_add(
         add_count=(habit.add_count if habit else 0) + 1,
         last_added_at=command.occurred_at,
         pack_size=command.pack_size or (habit.pack_size if habit else None),
+        date_kind=learned_date_kind(command) or (habit.date_kind if habit else None),
     )
 
 
 async def _remember_correction(
     db: AsyncSession, ctx: Context, lot: Lot, command: SetExpiry
 ) -> None:
-    days = learned_shelf_life(command, lot)
-    if days is None:
+    kind = learned_date_kind(command)
+    if kind is None:
         return
-    habit = await locked_habit(db, ctx, lot.food_id)
-    recent = habit.recent_shelf_lives if habit else {}
-    await _upsert_habit(
-        db, ctx, lot.food_id, recent_shelf_lives=_learned(recent, lot.location_id, days)
-    )
+    values: dict[str, Any] = {"date_kind": kind}
+    if (days := learned_shelf_life(command, lot)) is not None:
+        habit = await locked_habit(db, ctx, lot.food_id)
+        recent = habit.recent_shelf_lives if habit else {}
+        values["recent_shelf_lives"] = _learned(recent, lot.location_id, days)
+    await _upsert_habit(db, ctx, lot.food_id, **values)
 
 
 async def _create_category(db: AsyncSession, ctx: Context, command: CreateCategory) -> Record:

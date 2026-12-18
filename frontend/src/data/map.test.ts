@@ -215,6 +215,16 @@ describe("toFoods", () => {
       { type: "rename_food", id: "r", occurred_at: at, food_id: "new", name: " Humus " },
       { type: "set_min_quantity", id: "s", occurred_at: at, food_id: "milk", min_quantity: 4 },
       { type: "set_pack_size", id: "p", occurred_at: at, food_id: "new", pack_size: 4 },
+      {
+        type: "set_expiry",
+        id: "d",
+        occurred_at: at,
+        lot: { food_id: "milk", location_id: "fridge", expires_on: "2026-12-10" },
+        expires_on: "2026-12-10",
+        date_kind: "use_by",
+        estimated: true,
+        confirm_date_kind: true,
+      },
     ]);
     expect(pending.find((f) => f.id === "new")).toMatchObject({
       names: { de: "Humus", en: "Humus" },
@@ -222,7 +232,10 @@ describe("toFoods", () => {
       custom: true,
       packSize: 4,
     });
-    expect(pending.find((f) => f.id === "milk")?.minQuantity).toBe(4);
+    expect(pending.find((f) => f.id === "milk")).toMatchObject({
+      minQuantity: 4,
+      dateKind: "use_by",
+    });
   });
 
   it("shows the previous minimum while an undo is waiting to sync", () => {

@@ -138,6 +138,7 @@ export function setExpiryCommand(
     expires_on: expiresOn,
     date_kind: dateKind,
     estimated,
+    confirm_date_kind: estimated && item.dateKind !== dateKind,
     ...partOf(item, units),
   };
 }

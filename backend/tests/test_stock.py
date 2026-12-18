@@ -829,6 +829,60 @@ async def test_the_second_use_up_of_the_last_milk_records_that_it_removed_nothin
     assert (units[first["id"]], units[second["id"]]) == (1, 0)
 
 
+async def milk_kind(home: Home) -> str:
+    return next(f for f in (await home.foods())["foods"] if f["id"] == MILK)["date_kind"]
+
+
+async def test_confirming_an_estimated_label_teaches_only_this_household(
+    two_homes: tuple[tuple[Home, Home], tuple[Home, Home]],
+) -> None:
+    (anna, _), (other, _) = two_homes
+
+    def correction() -> dict[str, Any]:
+        return command(
+            "set_expiry",
+            lot=anna.key(),
+            expires_on="2026-12-10",
+            date_kind="use_by",
+            estimated=True,
+            confirm_date_kind=True,
+        )
+
+    await anna.send(correction())
+    assert await milk_kind(anna) == "best_before"
+    await anna.send(anna.add(estimated=True))
+    await anna.send(correction())
+    assert await milk_kind(anna) == "use_by"
+    assert await milk_kind(other) == "best_before"
+
+
+async def test_explicit_set_expiry_teaches_date_kind(anna: Home) -> None:
+    await anna.send(anna.add(estimated=True))
+    await anna.send(
+        command(
+            "set_expiry",
+            lot=anna.key(),
+            expires_on="2026-12-12",
+            date_kind="use_by",
+            estimated=False,
+        )
+    )
+
+    assert await milk_kind(anna) == "use_by"
+
+
+async def test_last_explicit_label_survives_estimates_and_undated_adds(anna: Home) -> None:
+    await anna.send(anna.add(date_kind="use_by"))
+    await anna.send(anna.add(expires_on=None), anna.add(expires_on="2026-12-11", estimated=True))
+    assert await milk_kind(anna) == "use_by"
+
+    await anna.send(
+        command("set_expiry", lot=anna.key(), expires_on="2026-12-10", date_kind="best_before")
+    )
+    await anna.send(anna.add(date_kind="use_by", estimated=True, expires_on="2026-12-12"))
+    assert await milk_kind(anna) == "best_before"
+
+
 def test_now_is_a_fixed_instant() -> None:
     assert datetime.fromisoformat(NOW).date() == date(2026, 12, 4)
 

@@ -6945,6 +6945,10 @@
                         "type": "boolean",
                         "default": false
                     },
+                    "confirm_date_kind": {
+                        "type": "boolean",
+                        "default": false
+                    },
                     "units": {
                         "oneOf": [
                             {

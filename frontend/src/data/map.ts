@@ -28,7 +28,7 @@ import {
   type UnknownHint,
   type WaitingReceipt,
 } from "../ui/model";
-import { keyOf, type Lot, lotId, variantFrom } from "./apply";
+import { keyOf, type Lot, learnedDateKind, lotId, variantFrom } from "./apply";
 import { minimumChange } from "./commands";
 import type { Snapshot } from "./optimistic";
 import type {
@@ -288,6 +288,8 @@ function withPending(
   let next = food;
   for (const command of pending) {
     next = applyFoodCommand(food.id, next, command, snapshots);
+    const label = learnedDateKind(command);
+    if (label?.foodId === food.id) next = { ...next, dateKind: label.dateKind };
     if (command.type === "rename_food" && command.food_id === food.id) {
       const name = command.name.trim();
       next = { ...next, names: { de: name, en: name }, catalogMatchId: null };

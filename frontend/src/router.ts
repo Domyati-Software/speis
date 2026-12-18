@@ -49,6 +49,8 @@ export async function getRouter() {
     });
     await Promise.all([restored.catch(() => undefined), speis.sync.load()]);
     restoreCachedMe(queryClient);
+    // A reload can beat the persisted catalog write after a household corrects a label.
+    void queryClient.invalidateQueries({ queryKey: ["foods"] });
     speis.sync.start();
   }
   return createRouter({

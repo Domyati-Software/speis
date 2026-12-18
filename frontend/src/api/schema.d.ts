@@ -1481,6 +1481,8 @@ export interface components {
             date_kind: "use_by" | "best_before";
             /** @default false */
             estimated?: boolean;
+            /** @default false */
+            confirm_date_kind?: boolean;
             units?: number | null;
             /** @constant */
             type: "set_expiry";
