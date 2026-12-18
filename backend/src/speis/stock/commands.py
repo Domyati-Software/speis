@@ -100,15 +100,6 @@ class SetMinQuantity(Struct, tag="set_min_quantity", kw_only=True):
     min_quantity: Annotated[int, Meta(ge=0, le=MAX_UNITS)]
 
 
-class SetDateKind(Struct, tag="set_date_kind", kw_only=True):
-    """Teaches the household whether a food carries a use-by date or a best-before date."""
-
-    id: UUID
-    occurred_at: datetime
-    food_id: UUID
-    date_kind: DateKind
-
-
 class LotEdit(Struct, kw_only=True):
     """Counts removed from a lot, or a correction upwards. Zero confirms the lot."""
 
@@ -311,7 +302,6 @@ Command = (
     | DeleteFood
     | SetPackSize
     | SetMinQuantity
-    | SetDateKind
     | CheckStock
     | AvoidDuplicate
     | LinkBarcode
@@ -357,7 +347,6 @@ CommandKind = Literal[
     "delete_food",
     "set_pack_size",
     "set_min_quantity",
-    "set_date_kind",
     "check_stock",
     "avoid_duplicate",
     "link_barcode",

@@ -1681,9 +1681,6 @@
                                             "$ref": "#/components/schemas/SetMinQuantity"
                                         },
                                         {
-                                            "$ref": "#/components/schemas/SetDateKind"
-                                        },
-                                        {
                                             "$ref": "#/components/schemas/CheckStock"
                                         },
                                         {
@@ -4332,7 +4329,6 @@
                             "delete_food",
                             "set_pack_size",
                             "set_min_quantity",
-                            "set_date_kind",
                             "check_stock",
                             "avoid_duplicate",
                             "link_barcode",
@@ -4442,9 +4438,6 @@
                             },
                             {
                                 "$ref": "#/components/schemas/SetMinQuantity"
-                            },
-                            {
-                                "$ref": "#/components/schemas/SetDateKind"
                             },
                             {
                                 "$ref": "#/components/schemas/CheckStock"
@@ -6917,42 +6910,6 @@
                 ],
                 "title": "Saving"
             },
-            "SetDateKind": {
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "occurred_at": {
-                        "type": "string",
-                        "format": "date-time"
-                    },
-                    "food_id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "date_kind": {
-                        "type": "string",
-                        "enum": [
-                            "use_by",
-                            "best_before"
-                        ]
-                    },
-                    "type": {
-                        "type": "string",
-                        "const": "set_date_kind"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "date_kind",
-                    "food_id",
-                    "id",
-                    "occurred_at",
-                    "type"
-                ],
-                "title": "SetDateKind"
-            },
             "SetExpiry": {
                 "properties": {
                     "id": {
@@ -6985,6 +6942,10 @@
                         ]
                     },
                     "estimated": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "confirm_date_kind": {
                         "type": "boolean",
                         "default": false
                     },

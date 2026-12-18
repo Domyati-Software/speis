@@ -873,6 +873,7 @@
       "markedUseBy": "Gemerkt: {{name}} ist „zu verbrauchen bis“",
       "useByExplainTitle": "Gesundheitsrisiko — nicht mehr essen",
       "useByExplain": "Bei „zu verbrauchen bis“ können sich unsichtbare Keime bilden, auch wenn es normal aussieht und riecht.",
+      "useByEstimatedExplainTitle": "Verbrauchsdatum prüfen",
       "useByEstimatedExplain": "Steht auf der Packung ein abgelaufenes „zu verbrauchen bis“, bitte wegwerfen — gefährliche Keime sieht und riecht man nicht.",
       "stillFine": "Noch gut",
       "stillFineHint": "in 2 Tagen nochmal prüfen",

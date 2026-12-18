@@ -47,15 +47,8 @@ export function SetDateSheet({
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
-  const correctingUseBy =
-    !estimate &&
-    current.dateKind === "use_by" &&
-    current.expiresOn !== null &&
-    current.expiresOn < today;
-  const initialDate =
-    current.expiresOn && (correctingUseBy || current.expiresOn >= today)
-      ? current.expiresOn
-      : today;
+  const initialDate = current.expiresOn ?? today;
+  const correctingUseBy = !estimate && current.dateKind === "use_by" && initialDate < today;
   const [picked, setPicked] = useState<IsoDate>(initialDate);
   const [dateKind, setDateKind] = useState<DateKind>(current.dateKind);
   const [units, setUnits] = useState(total);

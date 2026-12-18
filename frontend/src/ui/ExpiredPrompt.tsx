@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
-import { goneCommand, setDateKindCommand, setExpiryCommand } from "../data/commands";
+import { goneCommand, setExpiryCommand } from "../data/commands";
 import { useCommands } from "../data/queries";
 import { Icon } from "./Icon";
 import {
@@ -124,10 +124,7 @@ function ExpiredSheet({
   };
   const correctKind = () => {
     const kind = useBy ? "best_before" : "use_by";
-    send(
-      setDateKindCommand(item.foodId, kind),
-      setExpiryCommand(item, item.expiresOn, kind, { estimated: item.estimated }),
-    );
+    send(setExpiryCommand(item, item.expiresOn, kind, { estimated: item.estimated }));
     toast({
       message: t(useBy ? "flows.expired.markedBestBefore" : "flows.expired.markedUseBy", {
         name: foodName,
@@ -154,19 +151,15 @@ function ExpiredSheet({
               name: partName(foodName, item, choice.units),
             }),
           );
-          if (choice.expiresOn >= today) onDone();
+          if (choice.expiresOn >= today && choice.units === item.units) onDone();
         }}
       />
     );
   }
 
-  const bodyKey = useBy
-    ? estimated
-      ? "flows.expired.useByEstimated"
-      : "flows.expired.useBy"
-    : estimated
-      ? "flows.expired.bestBeforeEstimated"
-      : "flows.expired.bestBefore";
+  const kind = useBy ? "useBy" : "bestBefore";
+  const message = estimated ? (`${kind}Estimated` as const) : kind;
+  const editDate = () => setSettingDate(true);
 
   return (
     <Sheet label={t("flows.expired.label")} onClose={onLater} above={<SheetToast />}>
@@ -197,7 +190,9 @@ function ExpiredSheet({
           <h2 className="m-0 text-[21px] font-extrabold leading-tight">
             {t("flows.expired.title", { name: foodName })}
           </h2>
-          <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">{t(bodyKey, { when })}</p>
+          <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">
+            {t(`flows.expired.${message}`, { when })}
+          </p>
         </div>
       </div>
       <div
@@ -213,24 +208,10 @@ function ExpiredSheet({
             <strong
               className={useBy ? "font-extrabold text-danger-ink" : "font-extrabold text-ink"}
             >
-              {t(
-                useBy
-                  ? "flows.expired.useByExplainTitle"
-                  : estimated
-                    ? "flows.expired.bestBeforeEstimatedExplainTitle"
-                    : "flows.expired.bestBeforeExplainTitle",
-              )}
+              {t(`flows.expired.${message}ExplainTitle`)}
             </strong>
             {" — "}
-            {t(
-              useBy
-                ? estimated
-                  ? "flows.expired.useByEstimatedExplain"
-                  : "flows.expired.useByExplain"
-                : estimated
-                  ? "flows.expired.bestBeforeEstimatedExplain"
-                  : "flows.expired.bestBeforeExplain",
-            )}
+            {t(`flows.expired.${message}Explain`)}
           </p>
           {estimated && (
             <button
@@ -256,72 +237,46 @@ function ExpiredSheet({
           <Icon name="bin" size={20} />
           {t("actions.discarded")}
         </button>
-        {!useBy && estimated && (
-          <div className="grid grid-cols-2 gap-2">
+        <div className={estimated && !useBy ? "grid grid-cols-2 gap-2" : "contents"}>
+          {estimated && (
             <button
               type="button"
-              onClick={() => setSettingDate(true)}
-              className="pressable flex min-h-[52px] flex-col items-center justify-center rounded-2xl border-[1.5px] border-green-line/45 bg-card px-2 py-2 text-[15px] font-extrabold text-brand-ink"
+              onClick={editDate}
+              className="pressable flex min-h-[52px] flex-col items-center justify-center rounded-2xl border border-green-line/45 bg-card px-2 py-2 text-[15px] font-extrabold text-brand-ink"
             >
               <span className="inline-flex items-center gap-1.5">
                 <Icon name="calendar" size={18} />
-                {t("flows.expired.realDate")}
+                {t(useBy ? "flows.setDate.setRealDate" : "flows.expired.realDate")}
               </span>
               <span className="text-[12.5px] font-semibold text-ink-2">
-                {t("flows.expired.realDateHint")}
+                {t(useBy ? "flows.expired.realDateLongHint" : "flows.expired.realDateHint")}
               </span>
             </button>
+          )}
+          {!useBy && (
             <button
               type="button"
               onClick={stillFine}
-              className="pressable flex min-h-[52px] flex-col items-center justify-center rounded-2xl border-[1.5px] border-amber-line bg-card px-2 py-2 text-[15px] font-extrabold text-amber-ink"
+              className="pressable flex min-h-[52px] flex-col items-center justify-center rounded-2xl border border-amber-line bg-card px-2 py-2 text-[15px] font-extrabold text-amber-ink"
             >
               <span className="inline-flex items-center gap-1.5">
                 <Icon name="eye" size={18} />
                 {t("flows.expired.stillFine")}
               </span>
               <span className="text-[12.5px] font-semibold">
-                {t("flows.expired.stillFineShortHint")}
+                {t(estimated ? "flows.expired.stillFineShortHint" : "flows.expired.stillFineHint")}
               </span>
             </button>
-          </div>
-        )}
-        {!useBy && !estimated && (
-          <button
-            type="button"
-            onClick={stillFine}
-            className="pressable flex min-h-[52px] flex-col items-center justify-center rounded-2xl border-[1.5px] border-amber-line bg-card py-2 text-base font-extrabold text-amber-ink"
-          >
-            <span className="inline-flex items-center gap-2">
-              <Icon name="eye" size={20} />
-              {t("flows.expired.stillFine")}
-            </span>
-            <span className="text-[13px] font-semibold">{t("flows.expired.stillFineHint")}</span>
-          </button>
-        )}
+          )}
+        </div>
         {!estimated && (
           <button
             type="button"
-            onClick={() => setSettingDate(true)}
+            onClick={editDate}
             className="-my-1 inline-flex min-h-10 items-center justify-center gap-1.5 self-center rounded-xl px-2 text-sm font-bold text-ink-3"
           >
             <Icon name="calendar" size={14} />
             {t(useBy ? "flows.expired.correctDate" : "flows.expired.changeDate")}
-          </button>
-        )}
-        {useBy && estimated && (
-          <button
-            type="button"
-            onClick={() => setSettingDate(true)}
-            className="pressable flex min-h-[52px] flex-col items-center justify-center rounded-2xl border-[1.5px] border-green-line/45 bg-card py-2 text-base font-extrabold text-brand-ink"
-          >
-            <span className="inline-flex items-center gap-2">
-              <Icon name="calendar" size={20} />
-              {t("flows.setDate.setRealDate")}
-            </span>
-            <span className="text-[13px] font-semibold text-ink-2">
-              {t("flows.expired.realDateLongHint")}
-            </span>
           </button>
         )}
       </div>

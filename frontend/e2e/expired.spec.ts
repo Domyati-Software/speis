@@ -108,7 +108,7 @@ test("guessed best-before can be corrected to use-by for the household", async (
   const sheet = page.getByRole("dialog", { name: "Datum vorbei" });
   await sheet.getByRole("button", { name: /zu verbrauchen bis/ }).click();
   await expect(page.getByText(/Gemerkt: Joghurt ist/)).toBeVisible();
-  await expect(sheet.getByText("Gesundheitsrisiko — nicht mehr essen")).toBeVisible();
+  await expect(sheet.getByText("Verbrauchsdatum prüfen")).toBeVisible();
   await expect(sheet.getByRole("button", { name: /Noch gut/ })).toBeHidden();
   await sheet.getByRole("button", { name: /mindestens haltbar bis/ }).click();
   await expect(page.getByText("Gemerkt: Joghurt hat ein MHD")).toBeVisible();

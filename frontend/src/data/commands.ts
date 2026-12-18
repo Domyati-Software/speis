@@ -138,6 +138,7 @@ export function setExpiryCommand(
     expires_on: expiresOn,
     date_kind: dateKind,
     estimated,
+    confirm_date_kind: estimated && item.dateKind !== dateKind,
     ...partOf(item, units),
   };
 }
@@ -281,10 +282,6 @@ export function deleteFoodCommand(foodId: string, replacementId?: string): Delet
 
 export function setMinQuantityCommand(foodId: string, minQuantity: number): Command {
   return { type: "set_min_quantity", ...stamp(), food_id: foodId, min_quantity: minQuantity };
-}
-
-export function setDateKindCommand(foodId: string, dateKind: DateKind): Command {
-  return { type: "set_date_kind", ...stamp(), food_id: foodId, date_kind: dateKind };
 }
 
 /** Moving into a freezer from somewhere else freezes, so the lot gets a freezer date. */

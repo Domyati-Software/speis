@@ -873,6 +873,7 @@
       "markedUseBy": "Remembered: {{name}} is “use by”",
       "useByExplainTitle": "Health risk — do not eat",
       "useByExplain": "Past a “use by” date, harmful bacteria can grow even when the food looks and smells completely fine.",
+      "useByEstimatedExplainTitle": "Check the use-by date",
       "useByEstimatedExplain": "If the package shows a “use by” date that has passed, throw it out — harmful bacteria cannot be seen or smelled.",
       "stillFine": "Still fine",
       "stillFineHint": "check again in 2 days",

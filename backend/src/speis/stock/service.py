@@ -41,6 +41,7 @@ from speis.stock.apply import (
     SetLevel,
     UseUp,
     apply,
+    learned_date_kind,
     learned_shelf_life,
     touched_keys,
 )
@@ -57,7 +58,6 @@ from speis.stock.commands import (
     LotEdit,
     Rejected,
     RenameFood,
-    SetDateKind,
     SetMinQuantity,
     SetPackSize,
     SetShelfLife,
@@ -199,10 +199,6 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
                 habit=HabitBefore(min_quantity=previous),
                 shopping=await restock(db, ctx, food, command.occurred_at),
             )
-        case SetDateKind():
-            food = await require_food(db, ctx, command.food_id)
-            await _upsert_habit(db, ctx, food.id, date_kind=command.date_kind)
-            return Record(food_id=food.id)
         case CheckStock():
             return await _check_stock(db, ctx, command)
         case AvoidDuplicate():
@@ -567,18 +563,17 @@ async def _remember_add(
         add_count=(habit.add_count if habit else 0) + 1,
         last_added_at=command.occurred_at,
         pack_size=command.pack_size or (habit.pack_size if habit else None),
-        **(
-            {"date_kind": command.date_kind} if command.expires_on and not command.estimated else {}
-        ),
+        date_kind=learned_date_kind(command) or (habit.date_kind if habit else None),
     )
 
 
 async def _remember_correction(
     db: AsyncSession, ctx: Context, lot: Lot, command: SetExpiry
 ) -> None:
-    if command.estimated or command.expires_on is None:
+    kind = learned_date_kind(command)
+    if kind is None:
         return
-    values: dict[str, Any] = {"date_kind": command.date_kind}
+    values: dict[str, Any] = {"date_kind": kind}
     if (days := learned_shelf_life(command, lot)) is not None:
         habit = await locked_habit(db, ctx, lot.food_id)
         recent = habit.recent_shelf_lives if habit else {}

@@ -19,12 +19,12 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     op.add_column("food_habits", sa.Column("date_kind", sa.Text(), nullable=True))
     op.create_check_constraint(
-        "ck_food_habits_date_kind",
+        "date_kind",
         "food_habits",
         "date_kind is null or date_kind in ('use_by', 'best_before')",
     )
 
 
 def downgrade() -> None:
-    op.drop_constraint("ck_food_habits_date_kind", "food_habits", type_="check")
+    op.drop_constraint("date_kind", "food_habits", type_="check")
     op.drop_column("food_habits", "date_kind")

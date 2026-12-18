@@ -306,3 +306,13 @@ async def test_a_forgotten_shelf_life_cannot_come_back_after_its_food_is_merged(
     )
     assert results[-1]["reason"] == "cannot_undo"
     assert (await foods(anna))[MILK]["predictions"][anna.fridge]["learned"] is None
+
+
+async def test_migration_keeps_a_label_when_the_catalog_food_has_only_estimates(anna: Home) -> None:
+    source = await custom(anna)
+    await anna.send(
+        anna.add(estimated=True),
+        anna.add(source, date_kind="use_by"),
+        command("delete_food", food_id=source, replacement_id=MILK),
+    )
+    assert (await foods(anna))[MILK]["date_kind"] == "use_by"

@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { del, get, set } from "idb-keyval";
 import type { HouseholdRef, Me } from "../ui/model";
 import { ApiError } from "./api";
+import { learnedDateKind } from "./apply";
 import { type DeleteFoodCommand, undoCommand } from "./commands";
 import type { Snapshot } from "./optimistic";
 import type { ApiStock, Command, CommandResult, SpeisData } from "./speis";
@@ -83,8 +84,6 @@ const FOOD_COMMANDS = new Set<Command["type"]>([
   "delete_food",
   "set_pack_size",
   "set_min_quantity",
-  "set_date_kind",
-  "set_expiry",
 ]);
 
 /**
@@ -123,7 +122,7 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
     const revision = revisions.get(householdId);
     const contained = new Set(batch);
     const changesFoods = batch.some(({ command }) => {
-      if (command.type === "add") return !!command.expires_on && !command.estimated;
+      if (learnedDateKind(command)) return true;
       if (command.type === "check_stock") return !!command.minimum;
       if (command.type === "undo") {
         const before = snapshots.get(command.event_id);
