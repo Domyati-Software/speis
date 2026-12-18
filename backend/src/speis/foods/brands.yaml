@@ -749,6 +749,7 @@ Maggi:
     ready_meal: [Penne Tomate Mozzarella, PenneTomMozza]
     canned_ravioli: [Ravioli]
     sauce_mix: [Helle Soße, Fix Spag., Fix Spaghetti, Geniesser, Genießer]
+    seasoning_mix: [Würze]
 
 Knorr Fix:
   aliases: [Kn. Fix]
@@ -984,7 +985,7 @@ Käserebellen:
 Knorr:
   products:
     sauce_mix: [Feinschmecker, Sauce Pur, Sauce zu Braten, Basis, Fix]
-    stock_cubes: [Klare Suppe, Goldaugen]
+    stock_cubes: [Klare Suppe, Goldaugen, Rindessa]
     instant_noodles: [Snackbecher, Pasta Snack, Asia Noodles, Asia Noddles, Asia]
     mashed_potatoes: [Kartoffel Snack, Potato Pot]
 
@@ -2959,3 +2960,5 @@ Mandl's Ziegenhof:
 Le Montagnard: {category: cheese}
 # Felix pickles its cucumbers and sells none fresh.
 Felix: {products: {pickles: [Gurken, Gurkerl, Kleine Feine Gurken]}}
+# Beba is Nestlé's infant formula: "ZQX EXPERT HA PRE".
+Beba: {default: infant_formula, products: {bottled_formula: [trinkfertig, flüssig]}}

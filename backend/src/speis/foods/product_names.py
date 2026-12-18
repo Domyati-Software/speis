@@ -870,6 +870,9 @@ def _drink_named(hits: set[UUID]) -> UUID | None:
         if drink in hits and hits - {drink} - _FLAVORS <= sources:
             return drink
     others = hits - {_BEER} - _FLAVORS
+    # A juice in a beer flavours it: "ZQX ORANGENSAFT BIER".
+    if _BEER in hits and others and others <= _JUICES:
+        return _BEER
     if _BEER in hits and len(others) == 1:
         other = next(iter(others))
         # A beer's own name can hold a spirit: "ZQX FREIGEIST".
@@ -1587,7 +1590,8 @@ _CARRIERS: dict[str, frozenset[str]] = {
     # "ZQX TIRAMISU EIS". A frozen dish is topped or filled: "ZQX ROESTI BERGKAESE".
     "desserts": _FILLINGS | {"sweets", "cake"},
     "ice_cream": _FILLINGS | {"sweets", "cake", "desserts"},
-    "frozen": frozenset({"vegetables", "fresh_herbs", "spices", "mushrooms"}),
+    # A frozen fish dish names its fish: "ZQX SCHLEMMERFILET BROKKOLI MIT SEELACHS".
+    "frozen": frozenset({"vegetables", "fresh_herbs", "spices", "mushrooms", "sauces", "fish"}),
     "plant_protein": frozenset({"vegetables", "fresh_herbs", "spices", "nuts_dried_fruit"})
     | {"canned", "sauces"},
     "plant_milk": frozenset({"nuts_dried_fruit", "fruit", "spices", "coffee_tea"}),

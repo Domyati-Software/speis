@@ -113,6 +113,9 @@ _SPAR_COUNTER = {
     r"weichk(?=[a-z]|\.)\.?": "weichkäse ",
     r"passata(?=[a-z])": "passata ",
     r"landjae\.": "landjäger ",
+    r"backr\.": "backrohr ",
+    r"(?<![a-z])fri\.": "frites ",
+    r"feinewelle": "feine welle",
     # A weight glued to the word before it: "ZQX EIGHT400G".
     r"(?<=[a-zäöü]{3})(?=\d+(?:,\d+)?(?:g|kg|ml|l))": " ",
 }
