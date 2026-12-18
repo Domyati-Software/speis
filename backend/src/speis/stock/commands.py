@@ -7,6 +7,7 @@ from msgspec import Meta, Struct, structs
 from speis.domain import (
     Category,
     DateKind,
+    FoodName,
     LocationKind,
     NormalizesVariant,
     Variant,
@@ -20,6 +21,7 @@ from speis.stock.apply import (
     Discard,
     Freeze,
     Gone,
+    LotKey,
     Move,
     Open,
     SetExpiry,
@@ -30,7 +32,6 @@ from speis.stock.apply import (
     UseUp,
 )
 
-FoodName = Annotated[str, Meta(min_length=1, max_length=60)]
 ShoppingText = Annotated[str, Meta(min_length=1, max_length=80)]
 RECEIPT_TEXT_LENGTH = 80
 ReceiptText = Annotated[str, Meta(min_length=1, max_length=RECEIPT_TEXT_LENGTH)]
@@ -43,7 +44,7 @@ class CreateCategory(Struct, tag="create_category", kw_only=True):
 
     id: UUID
     occurred_at: datetime
-    name: FoodName
+    name: Category
 
     def __post_init__(self) -> None:
         structs.force_setattr(self, "name", " ".join(self.name.split()))
@@ -67,6 +68,15 @@ class RenameFood(Struct, tag="rename_food", kw_only=True):
     occurred_at: datetime
     food_id: UUID
     name: FoodName
+
+
+class DeleteFood(Struct, tag="delete_food", kw_only=True):
+    """Remove a custom food, optionally moving it to the matching catalog food first."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    replacement_id: UUID | None = None
 
 
 class SetPackSize(Struct, tag="set_pack_size", kw_only=True):
@@ -97,6 +107,52 @@ class SetDateKind(Struct, tag="set_date_kind", kw_only=True):
     occurred_at: datetime
     food_id: UUID
     date_kind: DateKind
+
+
+class LotEdit(Struct, kw_only=True):
+    """Counts removed from a lot, or a correction upwards. Zero confirms the lot."""
+
+    lot: LotKey
+    eaten: Annotated[int, Meta(ge=0)] = 0
+    discarded: Annotated[int, Meta(ge=0)] = 0
+    gone: Annotated[int, Meta(ge=0)] = 0
+    increase: Annotated[int, Meta(ge=0, le=MAX_UNITS)] = 0
+
+    @property
+    def removed(self) -> int:
+        return self.eaten + self.discarded + self.gone
+
+
+class MinimumChange(Struct):
+    previous: Annotated[int, Meta(ge=0, le=MAX_UNITS)]
+    quantity: Annotated[int, Meta(ge=0, le=MAX_UNITS)]
+
+
+class Purchase(NormalizesVariant, Struct, kw_only=True):
+    action: Literal["buy", "skip", "update"]
+    packs: Units
+    variant: Variant | None = None
+
+
+class CheckStock(Struct, tag="check_stock", kw_only=True):
+    """One undoable count. Without a shopping decision, ordinary restock rules apply."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    edits: list[LotEdit]
+    minimum: MinimumChange | None = None
+    purchase: Purchase | None = None
+
+
+class AvoidDuplicate(NormalizesVariant, Struct, tag="avoid_duplicate", kw_only=True):
+    """Packs the household decided not to buy because it still had this food."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    variant: Variant | None = None
+    units: Units = 1
 
 
 class ShoppingAdd(NormalizesVariant, Struct, tag="shopping_add", kw_only=True):
@@ -207,6 +263,27 @@ class ForgetLink(Struct, tag="forget_link", kw_only=True):
     key: ReceiptText
 
 
+class ForgetShelfLife(Struct, tag="forget_shelf_life", kw_only=True):
+    """Forgets the shelf lives learned from typed dates for this food in this place, so its
+    estimate there goes back to the built-in one."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    location_id: UUID
+
+
+class SetShelfLife(Struct, tag="set_shelf_life", kw_only=True):
+    """Fixes how many days this food keeps in this place, over any estimate, or with `days` null
+    lets Speis estimate again. Typed dates keep teaching the estimate underneath."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    location_id: UUID
+    days: Annotated[int, Meta(ge=1, le=3650)] | None
+
+
 class Undo(Struct, tag="undo", kw_only=True):
     """Restores the lots and shopping entries an earlier event changed to their state before it."""
 
@@ -231,12 +308,17 @@ Command = (
     | CreateCategory
     | CreateFood
     | RenameFood
+    | DeleteFood
     | SetPackSize
     | SetMinQuantity
     | SetDateKind
+    | CheckStock
+    | AvoidDuplicate
     | LinkBarcode
     | LinkReceiptText
     | ForgetLink
+    | ForgetShelfLife
+    | SetShelfLife
     | ShoppingAdd
     | ShoppingCheck
     | ShoppingClaim
@@ -272,12 +354,17 @@ CommandKind = Literal[
     "create_category",
     "create_food",
     "rename_food",
+    "delete_food",
     "set_pack_size",
     "set_min_quantity",
     "set_date_kind",
+    "check_stock",
+    "avoid_duplicate",
     "link_barcode",
     "link_receipt_text",
     "forget_link",
+    "forget_shelf_life",
+    "set_shelf_life",
     "shopping_add",
     "shopping_check",
     "shopping_claim",
@@ -291,10 +378,15 @@ CommandKind = Literal[
 
 RejectReason = Literal[
     "food_not_found",
+    "food_in_use",
+    "recipe_conflict",
+    "shopping_conflict",
+    "incompatible_units",
     "location_not_found",
     "invalid_entry",
     "event_not_found",
     "cannot_undo",
+    "stock_changed",
     "invalid_barcode",
 ]
 
@@ -319,6 +411,11 @@ UNDOABLE: frozenset[str] = frozenset(
         "set_variant",
         "set_food",
         "forget_link",
+        "forget_shelf_life",
+        "set_shelf_life",
+        "set_min_quantity",
+        "check_stock",
+        "avoid_duplicate",
         "shopping_add",
         "shopping_check",
         "shopping_set_quantity",
@@ -328,7 +425,14 @@ UNDOABLE: frozenset[str] = frozenset(
 )
 
 
-class CommandResult(Struct):
+class Saving(Struct):
+    value_cents: int
+    currency: str
+    exact: bool
+
+
+class CommandResult(Struct, omit_defaults=True):
     id: UUID
     status: Literal["applied", "duplicate", "rejected"]
-    reason: RejectReason | None = None
+    reason: RejectReason | None
+    saving: Saving | None = None

@@ -6,8 +6,8 @@ from uuid import UUID
 import msgspec
 import pytest
 
-from speis.stock.apply import Lot, LotCommand, apply
-from speis.stock.service import counted_units, shortfall
+from speis.stock.apply import Lot, LotCommand, apply, learned_shelf_life
+from speis.stock.shopping import counted_units, shortfall
 
 CASES_FILE = Path(__file__).parents[2] / "shared" / "stock-cases.json"
 SUITE = json.loads(CASES_FILE.read_text())
@@ -47,3 +47,13 @@ def test_shared_shortfall_case(case: dict[str, Any]) -> None:
     left = sum(counted_units(each.units, each.level) for each in lots if each.food_id == milk)
 
     assert shortfall(case["min_quantity"], case["pack_size"] or 1, left) == case["packs"]
+
+
+@pytest.mark.parametrize(
+    "case", SUITE["learned_cases"], ids=[case["name"] for case in SUITE["learned_cases"]]
+)
+def test_shared_learned_case(case: dict[str, Any]) -> None:
+    command: Any = msgspec.convert(case["command"], LotCommand)
+    before = lot(case["lot"]) if "lot" in case else None
+
+    assert learned_shelf_life(command, before) == case["learned"]

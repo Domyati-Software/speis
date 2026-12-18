@@ -118,6 +118,19 @@ def active_catalog_keys() -> frozenset[str]:
     return frozenset(food.key for food in load_catalog().foods)
 
 
+@cache
+def _catalog_names() -> dict[str, UUID]:
+    return {
+        " ".join(name.casefold().split()): food.id
+        for food in load_catalog().foods
+        for name in (food.name.de, food.name.en)
+    }
+
+
+def catalog_match(name: str) -> UUID | None:
+    return _catalog_names().get(" ".join(name.casefold().split()))
+
+
 def match_category_tags(
     tags: Sequence[str],
     categories: Sequence[CatalogCategory] | None = None,

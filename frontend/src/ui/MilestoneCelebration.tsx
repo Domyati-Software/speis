@@ -102,7 +102,7 @@ function MilestoneDialog({
   const formatted = new Intl.NumberFormat(language === "de" ? "de-DE" : "en-US").format(milestone);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-5 backdrop-blur-[2px] motion-safe:animate-[fade-in_160ms_ease-out]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-5 backdrop-blur-[2px] animate-[fade-in_160ms_ease-out]">
       <button
         type="button"
         tabIndex={-1}
@@ -114,7 +114,7 @@ function MilestoneDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-10 flex w-full max-w-[340px] flex-col items-center gap-4 overflow-hidden rounded-[28px] border border-brand/25 bg-card px-6 pt-8 pb-6 text-center shadow-[0_24px_60px_rgba(0,0,0,0.35)] motion-safe:animate-[toast-in_220ms_ease-out]"
+        className="relative z-10 flex w-full max-w-[340px] flex-col items-center gap-4 overflow-hidden rounded-[28px] border border-brand/25 bg-card px-6 pt-8 pb-6 text-center shadow-[0_24px_60px_rgba(0,0,0,0.35)] animate-[toast-in_220ms_ease-out]"
       >
         <div className="relative flex items-center justify-center">
           {CONFETTI.map((piece, index) => (
@@ -122,7 +122,7 @@ function MilestoneDialog({
               // biome-ignore lint/suspicious/noArrayIndexKey: static confetti burst particles
               key={index}
               aria-hidden="true"
-              className={`pointer-events-none absolute rounded-full motion-reduce:hidden ${piece.size}`}
+              className={`pointer-events-none absolute rounded-full ${piece.size}`}
               style={
                 {
                   backgroundColor: piece.color,

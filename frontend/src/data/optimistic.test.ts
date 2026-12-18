@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Lot } from "./apply";
+import type { FoodFacts } from "./map";
 import {
   applyAll,
   applyCommand,
-  type FoodFacts,
   type OptimisticContext,
+  prepareBatch,
   shortfall,
   snapshot,
 } from "./optimistic";
@@ -30,7 +31,12 @@ const lot: Lot = {
 };
 
 function context(snapshots = new Map(), facts: Partial<FoodFacts> = {}): OptimisticContext {
-  const milk = { minQuantity: 1, packSize: null, predictedDays: { [FRIDGE]: 7 }, ...facts };
+  const milk = {
+    minQuantity: 1,
+    packSize: null,
+    predictions: { [FRIDGE]: { fixed: null, learned: null, built_in: 7 } },
+    ...facts,
+  };
   return { actor: ANNA, foods: new Map([["milk", milk]]), snapshots };
 }
 
@@ -47,6 +53,73 @@ const add: Command = {
 const eat: Command = { type: "use_up", id: "c-eat", occurred_at: at, lot: key, units: 1 };
 
 describe("applyCommand", () => {
+  it("projects each check with the minimum in force at that point in the outbox", () => {
+    const home = { lots: [{ ...lot, units: 2 }], shopping: [], trips: [] };
+    const check: Command = {
+      type: "check_stock",
+      id: "count",
+      occurred_at: at,
+      food_id: "milk",
+      edits: [{ lot: key, gone: 1 }],
+    };
+    const raise: Command = {
+      ...check,
+      id: "raise",
+      edits: [{ lot: key }],
+      minimum: { previous: 1, quantity: 4 },
+      purchase: { action: "skip", packs: 1 },
+    };
+    expect(applyAll(home, [check, raise], context()).shopping).toEqual([]);
+    expect(applyAll(home, [raise, check], context()).shopping).toMatchObject([{ quantity: 3 }]);
+  });
+
+  it("takes minimum snapshots after earlier sends and earlier commands in the same batch", () => {
+    const home = { lots: [lot], shopping: [], trips: [] };
+    const pending: Command = {
+      type: "set_min_quantity",
+      id: "p",
+      occurred_at: at,
+      food_id: "milk",
+      min_quantity: 2,
+    };
+    const commands = [
+      { ...pending, id: "first", min_quantity: 3 },
+      { ...pending, id: "second", min_quantity: 4 },
+    ];
+    const batch = prepareBatch(home, commands, context(), [pending]);
+    expect(batch.map(({ before }) => before.minimum?.quantity)).toEqual([2, 3]);
+    expect(batch[1]?.before.shopping[0]?.[1]?.quantity).toBe(2);
+  });
+
+  it("counts a skipped purchase without changing stock or the list", () => {
+    const home = { lots: [lot], shopping: [], trips: [] };
+    const skip: Command = {
+      type: "avoid_duplicate",
+      id: "c-skip",
+      occurred_at: at,
+      food_id: "milk",
+    };
+    expect(applyCommand(home, skip, context())).toBe(home);
+  });
+
+  it("does not restock a missing lot or let its undo erase a later add", () => {
+    const empty = { lots: [], shopping: [], trips: [] };
+    const after = applyCommand(empty, eat, context());
+    expect(after).toEqual(empty);
+    expect(snapshot(empty, after)).toEqual({ lots: [], shopping: [] });
+  });
+
+  it("undoing the second add in a batch keeps the first one", () => {
+    const empty = { lots: [], shopping: [], trips: [] };
+    const commands = [add, { ...add, id: "second" }];
+    const batch = prepareBatch(empty, commands, context());
+    const saved = new Map(batch.map(({ command, before }) => [command.id, before]));
+    const undo: Command = { type: "undo", id: "u", event_id: "second", occurred_at: at };
+    expect(applyAll(empty, [...commands, undo], context(saved))).toEqual(
+      applyCommand(empty, add, context()),
+    );
+  });
+
   it("puts the last unit on the shopping list, and nothing with no minimum, like the server", () => {
     const after = applyCommand({ lots: [lot], shopping: [], trips: [] }, eat, context());
     expect(after.lots).toEqual([]);
@@ -79,6 +152,18 @@ describe("applyCommand", () => {
     expect(after.shopping).toMatchObject([{ food_id: "milk", quantity: 3, auto: true }]);
   });
 
+  it("keeps a manually edited quantity when automatic entries are recalculated", () => {
+    const restock = applyCommand({ lots: [lot], shopping: [], trips: [] }, eat, context());
+    for (const type of ["shopping_add", "shopping_set_quantity"] as const) {
+      const updated = applyCommand(
+        restock,
+        { type, id: "edit", occurred_at: at, food_id: "milk", quantity: 2 },
+        context(),
+      );
+      expect(updated.shopping).toMatchObject([{ auto: false }]);
+    }
+  });
+
   it("never lowers what the list already asks for", () => {
     const entry = {
       id: "s",
@@ -108,7 +193,7 @@ describe("applyCommand", () => {
     const after = applyCommand(home, low, context());
     expect(after.shopping).toMatchObject([{ food_id: "milk", quantity: 1, auto: true }]);
     const undo: Command = { type: "undo", id: "u", occurred_at: at, event_id: "c-low" };
-    expect(applyCommand(after, undo, context(new Map([["c-low", snapshot(home, low)]])))).toEqual(
+    expect(applyCommand(after, undo, context(new Map([["c-low", snapshot(home, after)]])))).toEqual(
       home,
     );
     const sealed = { ...lot, expires_on: "2026-12-20" };
@@ -148,7 +233,7 @@ describe("applyCommand", () => {
     const undone = applyCommand(
       server,
       { type: "undo", id: "u", occurred_at: at, event_id: "c-eat-2" },
-      context(new Map([["c-eat-2", snapshot(before, eatTwo)]]), { minQuantity: 4 }),
+      context(new Map([["c-eat-2", snapshot(before, server)]]), { minQuantity: 4 }),
     );
     expect(undone).toEqual(before);
   });
@@ -176,10 +261,13 @@ describe("applyCommand", () => {
     expect(shortfall(1, 10, 0)).toBe(1);
   });
 
-  it("sets the quantity of a list entry and leaves a missing entry off the list", () => {
-    const listed = applyCommand(
+  it("sets quantity without moving the entry or adding a missing one", () => {
+    const listed = applyAll(
       { lots: [], shopping: [], trips: [] },
-      { type: "shopping_add", id: "a", occurred_at: at, text: "Zwiebeln" },
+      [
+        { type: "shopping_add", id: "a", occurred_at: at, text: "Zwiebeln" },
+        { type: "shopping_add", id: "b", occurred_at: at, text: "Eier" },
+      ],
       context(),
     );
     const set = (text: string): Command => ({
@@ -190,7 +278,10 @@ describe("applyCommand", () => {
       quantity: 3,
     });
     const after = applyAll(listed, [set("zwiebeln"), set("Brot")], context());
-    expect(after.shopping).toMatchObject([{ text: "Zwiebeln", quantity: 3 }]);
+    expect(after.shopping).toMatchObject([
+      { text: "Zwiebeln", quantity: 3 },
+      { text: "Eier", quantity: 1 },
+    ]);
   });
 
   it("takes an added food off the shopping list, or lowers its quantity", () => {
@@ -237,8 +328,8 @@ describe("applyCommand", () => {
 
   it("undoes a command the server already has from the snapshot taken before it", () => {
     const before: ApiStock = { lots: [lot], shopping: [], trips: [] };
-    const saved = new Map([["c-eat", snapshot(before, eat)]]);
     const server = applyCommand(before, eat, context());
+    const saved = new Map([["c-eat", snapshot(before, server)]]);
     const undone = applyCommand(
       server,
       { type: "undo", id: "u", occurred_at: at, event_id: "c-eat" },
@@ -254,6 +345,21 @@ describe("applyCommand", () => {
       context(),
     );
     expect(after.lots[0]?.needs_review).toBe(true);
+  });
+
+  it("needs no review for an add without date where the outbox fixed a shelf life first", () => {
+    const fix: Command = {
+      type: "set_shelf_life",
+      id: "c-fix",
+      occurred_at: at,
+      food_id: "milk",
+      location_id: "loc-pantry",
+      days: 5,
+    };
+    const pantryAdd: Command = { ...add, location_id: "loc-pantry", expires_on: null };
+    const empty: ApiStock = { lots: [], shopping: [], trips: [] };
+
+    expect(applyAll(empty, [fix, pantryAdd], context()).lots[0]?.needs_review).toBe(false);
   });
 
   describe("shopping_claim", () => {
@@ -318,8 +424,8 @@ describe("applyCommand", () => {
     });
 
     it("is undone from its snapshot", () => {
-      const saved = new Map([["claim-true", snapshot(listed, claim(true))]]);
       const claimed = applyCommand(listed, claim(true), context());
+      const saved = new Map([["claim-true", snapshot(listed, claimed)]]);
       const undo: Command = { type: "undo", id: "u", occurred_at: at, event_id: "claim-true" };
       expect(applyCommand(claimed, undo, context(saved))).toEqual(listed);
     });
@@ -359,8 +465,8 @@ describe("applyCommand", () => {
         variant: "Vollmilch",
         new_variant: "Hafer",
       };
-      const saved = new Map([["sv", snapshot(two, merge)]]);
       const merged = applyCommand(two, merge, context());
+      const saved = new Map([["sv", snapshot(two, merged)]]);
       expect(merged.shopping).toMatchObject([{ food_id: "milk", variant: "Hafer", quantity: 3 }]);
 
       const undone = applyCommand(
@@ -397,9 +503,9 @@ describe("applyCommand", () => {
       expect(afterEggs.shopping.find((e) => e.food_id === "eggs")?.quantity).toBe(1);
 
       const addOat: Command = { ...add, id: "a2", food_id: "milk", variant: "Hafer", units: 1 };
-      const saved = snapshot(afterEggs, addOat);
-      expect(saved.shopping).toHaveLength(1);
       const afterOat = applyCommand(afterEggs, addOat, context());
+      const saved = snapshot(afterEggs, afterOat);
+      expect(saved.shopping).toHaveLength(1);
       expect(afterOat.shopping.filter((e) => e.food_id === "milk")).toMatchObject([
         { variant: null, quantity: 2 },
       ]);

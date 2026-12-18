@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "check-i18n": "node scripts/check-i18n.ts",
     "generate-icons": "pwa-assets-generator",
-    "food-icons": "node scripts/food-icons.ts"
+    "food-icons": "node scripts/food-icons.ts",
+    "food-icons:studio": "vite --config scripts/icon-studio/vite.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.1",
@@ -30,7 +31,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
-    "@lucide/lab": "0.22.0",
     "@playwright/test": "1.60.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.11",
@@ -38,7 +38,6 @@
     "@types/react-dom": "^19.3.0",
     "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "lucide-static": "1.89.0",
     "openapi-typescript": "^7.13.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",

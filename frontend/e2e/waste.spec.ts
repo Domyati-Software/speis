@@ -46,9 +46,11 @@ test("household impact shows savings, waste trends, month selection, and calcula
   const environment = page.getByText(/Fußabdruck|CO₂|Wasserverbrauch|Emissionen|Autofahrt/);
   // Settings shows the dark-green impact summary card and links to Eure Bilanz & Weggeworfen
   await page.goto(`/h/${householdId}/settings`);
-  await expect(page.getByText(/Warenwert .*1,89/)).toBeVisible();
+  const thisMonth = page.getByRole("link", { name: /^Diesen Monat/ });
+  await expect(thisMonth).toContainText(/Warenwert .*1,89/);
   await expect(environment).toHaveCount(0);
-  await page.getByRole("link", { name: "Eure Bilanz & Weggeworfen" }).click();
+  await expect(page.getByRole("link", { name: "Eure Bilanz & Weggeworfen" })).toBeHidden();
+  await thisMonth.click();
 
   // Impact page header, hero savings (exact eBon yogurt = 1,89 €), usage rate, and streak
   await expect(page.getByRole("heading", { name: "Eure Bilanz" })).toBeVisible();
@@ -78,9 +80,10 @@ test("household impact shows savings, waste trends, month selection, and calcula
   await page.getByRole("button", { name: /So wird gerechnet/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/Doppelkauf/)).toBeVisible();
   await expect(environment).toHaveCount(0);
   await expect(dialog.getByRole("checkbox")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Verstanden" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("Rund ums Ablaufdatum", { exact: true })).toBeVisible();
+  await expect(page.getByText("Eure Ersparnis", { exact: true })).toBeVisible();
 });

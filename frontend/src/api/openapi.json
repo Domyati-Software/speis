@@ -1672,6 +1672,9 @@
                                             "$ref": "#/components/schemas/RenameFood"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/DeleteFood"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/SetPackSize"
                                         },
                                         {
@@ -1681,6 +1684,12 @@
                                             "$ref": "#/components/schemas/SetDateKind"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/CheckStock"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/AvoidDuplicate"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/LinkBarcode"
                                         },
                                         {
@@ -1688,6 +1697,12 @@
                                         },
                                         {
                                             "$ref": "#/components/schemas/ForgetLink"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/ForgetShelfLife"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/SetShelfLife"
                                         },
                                         {
                                             "$ref": "#/components/schemas/ShoppingAdd"
@@ -2915,6 +2930,89 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/receipts/captures/{capture_id}/review": {
+            "put": {
+                "summary": "Review",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptsCapturesCaptureIdReviewReview",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "capture_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReviewIn"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {}
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/receipts/waiting": {
             "get": {
                 "summary": "Waiting",
@@ -3779,6 +3877,51 @@
                 ],
                 "title": "AmountMissing"
             },
+            "AvoidDuplicate": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
+                    "units": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 1.0,
+                        "default": 1
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "avoid_duplicate"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "AvoidDuplicate"
+            },
             "CategoryOut": {
                 "properties": {
                     "key": {
@@ -3845,6 +3988,61 @@
                 ],
                 "title": "CategoryOut"
             },
+            "CheckStock": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "edits": {
+                        "items": {
+                            "$ref": "#/components/schemas/LotEdit"
+                        },
+                        "type": "array"
+                    },
+                    "minimum": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/MinimumChange"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "purchase": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Purchase"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "check_stock"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "edits",
+                    "food_id",
+                    "id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "CheckStock"
+            },
             "CommandResult": {
                 "properties": {
                     "id": {
@@ -3866,18 +4064,34 @@
                         ],
                         "enum": [
                             "food_not_found",
+                            "food_in_use",
+                            "recipe_conflict",
+                            "shopping_conflict",
+                            "incompatible_units",
                             "location_not_found",
                             "invalid_entry",
                             "event_not_found",
                             "cannot_undo",
+                            "stock_changed",
                             "invalid_barcode",
                             null
+                        ]
+                    },
+                    "saving": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Saving"
+                            },
+                            {
+                                "type": "null"
+                            }
                         ]
                     }
                 },
                 "type": "object",
                 "required": [
                     "id",
+                    "reason",
                     "status"
                 ],
                 "title": "CommandResult"
@@ -3950,7 +4164,7 @@
                     },
                     "name": {
                         "type": "string",
-                        "maxLength": 60,
+                        "maxLength": 80,
                         "minLength": 1
                     },
                     "category": {
@@ -3990,6 +4204,45 @@
                     "type"
                 ],
                 "title": "CreateFood"
+            },
+            "DeleteFood": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "replacement_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "delete_food"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "DeleteFood"
             },
             "DeleteRecipe": {
                 "properties": {
@@ -4076,12 +4329,17 @@
                             "create_category",
                             "create_food",
                             "rename_food",
+                            "delete_food",
                             "set_pack_size",
                             "set_min_quantity",
                             "set_date_kind",
+                            "check_stock",
+                            "avoid_duplicate",
                             "link_barcode",
                             "link_receipt_text",
                             "forget_link",
+                            "forget_shelf_life",
+                            "set_shelf_life",
                             "shopping_add",
                             "shopping_check",
                             "shopping_claim",
@@ -4177,6 +4435,9 @@
                                 "$ref": "#/components/schemas/RenameFood"
                             },
                             {
+                                "$ref": "#/components/schemas/DeleteFood"
+                            },
+                            {
                                 "$ref": "#/components/schemas/SetPackSize"
                             },
                             {
@@ -4186,6 +4447,12 @@
                                 "$ref": "#/components/schemas/SetDateKind"
                             },
                             {
+                                "$ref": "#/components/schemas/CheckStock"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AvoidDuplicate"
+                            },
+                            {
                                 "$ref": "#/components/schemas/LinkBarcode"
                             },
                             {
@@ -4193,6 +4460,12 @@
                             },
                             {
                                 "$ref": "#/components/schemas/ForgetLink"
+                            },
+                            {
+                                "$ref": "#/components/schemas/ForgetShelfLife"
+                            },
+                            {
+                                "$ref": "#/components/schemas/SetShelfLife"
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingAdd"
@@ -4387,9 +4660,9 @@
                             }
                         ]
                     },
-                    "predicted_days": {
+                    "predictions": {
                         "additionalProperties": {
-                            "type": "integer"
+                            "$ref": "#/components/schemas/ShelfLifeLayers"
                         },
                         "type": "object"
                     },
@@ -4406,6 +4679,17 @@
                         "oneOf": [
                             {
                                 "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "catalog_match_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
                             },
                             {
                                 "type": "null"
@@ -4430,7 +4714,7 @@
                     "needs_variant",
                     "opened_days",
                     "pack_size",
-                    "predicted_days",
+                    "predictions",
                     "shelf_life_days",
                     "short",
                     "variants"
@@ -4473,6 +4757,39 @@
                     "type"
                 ],
                 "title": "ForgetLink"
+            },
+            "ForgetShelfLife": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "location_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "forget_shelf_life"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "location_id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "ForgetShelfLife"
             },
             "ForwardingRequest": {
                 "properties": {
@@ -4657,6 +4974,9 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "needs_invite": {
+                        "type": "boolean"
                     }
                 },
                 "type": "object",
@@ -4665,6 +4985,7 @@
                     "locations",
                     "members",
                     "name",
+                    "needs_invite",
                     "receipt_mail_at",
                     "role",
                     "timezone"
@@ -4695,10 +5016,14 @@
                     },
                     "member_count": {
                         "type": "integer"
+                    },
+                    "can_personalize": {
+                        "type": "boolean"
                     }
                 },
                 "type": "object",
                 "required": [
+                    "can_personalize",
                     "id",
                     "member_count",
                     "name",
@@ -4856,7 +5181,8 @@
                         "type": "string",
                         "enum": [
                             "use_up",
-                            "freeze"
+                            "freeze",
+                            "avoid_duplicate"
                         ]
                     },
                     "units": {
@@ -5021,12 +5347,17 @@
                     "expires_at": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "last_day": {
+                        "type": "string",
+                        "format": "date"
                     }
                 },
                 "type": "object",
                 "required": [
                     "code",
                     "expires_at",
+                    "last_day",
                     "url"
                 ],
                 "title": "InviteOut"
@@ -5116,6 +5447,22 @@
                     "variant"
                 ],
                 "title": "Known"
+            },
+            "Learned": {
+                "properties": {
+                    "days": {
+                        "type": "integer"
+                    },
+                    "count": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "count",
+                    "days"
+                ],
+                "title": "Learned"
             },
             "LinkBarcode": {
                 "properties": {
@@ -5292,6 +5639,16 @@
                     },
                     "sort_order": {
                         "type": "integer"
+                    },
+                    "default_names": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Names"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -5471,6 +5828,39 @@
                 ],
                 "title": "Lot"
             },
+            "LotEdit": {
+                "properties": {
+                    "lot": {
+                        "$ref": "#/components/schemas/LotKey"
+                    },
+                    "eaten": {
+                        "type": "integer",
+                        "minimum": 0.0,
+                        "default": 0
+                    },
+                    "discarded": {
+                        "type": "integer",
+                        "minimum": 0.0,
+                        "default": 0
+                    },
+                    "gone": {
+                        "type": "integer",
+                        "minimum": 0.0,
+                        "default": 0
+                    },
+                    "increase": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 0.0,
+                        "default": 0
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "lot"
+                ],
+                "title": "LotEdit"
+            },
             "LotKey": {
                 "properties": {
                     "food_id": {
@@ -5554,18 +5944,25 @@
                     "onboarded": {
                         "type": "boolean"
                     },
-                    "digest_time": {
-                        "type": "string",
-                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                    "digest_times": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "minItems": 1,
+                        "description": "Daily reminder times in local household time (HH:MM).",
                         "examples": [
-                            "08:00"
+                            [
+                                "08:00",
+                                "17:00"
+                            ]
                         ]
                     }
                 },
                 "type": "object",
                 "required": [
                     "avatar_url",
-                    "digest_time",
+                    "digest_times",
                     "display_name",
                     "email",
                     "households",
@@ -5600,7 +5997,38 @@
                             }
                         ]
                     },
-                    "digest_time": {
+                    "digest_times": {
+                        "oneOf": [
+                            {
+                                "items": {
+                                    "type": "string"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "minItems": 1,
+                        "description": "Daily reminder times in local household time (HH:MM).",
+                        "examples": [
+                            [
+                                "08:00",
+                                "17:00"
+                            ]
+                        ]
+                    },
+                    "onboarded": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "starter_household_name": {
                         "oneOf": [
                             {
                                 "type": "string"
@@ -5609,15 +6037,14 @@
                                 "type": "null"
                             }
                         ],
-                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
-                        "examples": [
-                            "08:00"
-                        ]
+                        "maxLength": 60,
+                        "minLength": 1
                     },
-                    "onboarded": {
+                    "discard_starter_id": {
                         "oneOf": [
                             {
-                                "type": "boolean"
+                                "type": "string",
+                                "format": "uuid"
                             },
                             {
                                 "type": "null"
@@ -5689,14 +6116,43 @@
             "MembershipUpdate": {
                 "properties": {
                     "notify_trips": {
-                        "type": "boolean"
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "notify_expiry": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [],
+                "title": "MembershipUpdate"
+            },
+            "MinimumChange": {
+                "properties": {
+                    "previous": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 0.0
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 0.0
                     }
                 },
                 "type": "object",
                 "required": [
-                    "notify_trips"
+                    "previous",
+                    "quantity"
                 ],
-                "title": "MembershipUpdate"
+                "title": "MinimumChange"
             },
             "Move": {
                 "properties": {
@@ -5940,6 +6396,40 @@
                 ],
                 "title": "Product"
             },
+            "Purchase": {
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": [
+                            "buy",
+                            "skip",
+                            "update"
+                        ]
+                    },
+                    "packs": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 1.0
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "action",
+                    "packs"
+                ],
+                "title": "Purchase"
+            },
             "PushKey": {
                 "properties": {
                     "key": {
@@ -5975,6 +6465,17 @@
                     },
                     "store": {
                         "type": "string"
+                    },
+                    "capture_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -6196,7 +6697,7 @@
                     },
                     "name": {
                         "type": "string",
-                        "maxLength": 60,
+                        "maxLength": 80,
                         "minLength": 1
                     },
                     "type": {
@@ -6213,6 +6714,135 @@
                     "type"
                 ],
                 "title": "RenameFood"
+            },
+            "ReviewIn": {
+                "properties": {
+                    "lines": {
+                        "items": {
+                            "$ref": "#/components/schemas/ReviewedLine"
+                        },
+                        "type": "array",
+                        "maxItems": 200
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "lines"
+                ],
+                "title": "ReviewIn"
+            },
+            "ReviewedLine": {
+                "properties": {
+                    "text": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 500
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "read_units": {
+                        "type": "integer"
+                    },
+                    "units": {
+                        "type": "integer"
+                    },
+                    "offered": {
+                        "type": "string",
+                        "enum": [
+                            "known",
+                            "suggested",
+                            "unknown",
+                            "not_food"
+                        ]
+                    },
+                    "offered_food_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "offered_variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 500
+                    },
+                    "outcome": {
+                        "type": "string",
+                        "enum": [
+                            "added",
+                            "unchecked",
+                            "not_food",
+                            "no_food"
+                        ]
+                    },
+                    "food_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "food_name": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 500
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 500
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "food_name",
+                    "name",
+                    "offered",
+                    "offered_food_id",
+                    "offered_variant",
+                    "outcome",
+                    "read_units",
+                    "text",
+                    "units",
+                    "variant"
+                ],
+                "title": "ReviewedLine"
             },
             "SaveRecipe": {
                 "properties": {
@@ -6266,6 +6896,26 @@
                     "type"
                 ],
                 "title": "SaveRecipe"
+            },
+            "Saving": {
+                "properties": {
+                    "value_cents": {
+                        "type": "integer"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "exact": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "currency",
+                    "exact",
+                    "value_cents"
+                ],
+                "title": "Saving"
             },
             "SetDateKind": {
                 "properties": {
@@ -6516,6 +7166,52 @@
                 ],
                 "title": "SetPackSize"
             },
+            "SetShelfLife": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "location_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "days": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 3650,
+                        "minimum": 1
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "set_shelf_life"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "days",
+                    "food_id",
+                    "id",
+                    "location_id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "SetShelfLife"
+            },
             "SetVariant": {
                 "properties": {
                     "id": {
@@ -6591,6 +7287,47 @@
                 "type": "object",
                 "required": [],
                 "title": "ShelfLife"
+            },
+            "ShelfLifeLayers": {
+                "properties": {
+                    "fixed": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "learned": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Learned"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "built_in": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "built_in",
+                    "fixed",
+                    "learned"
+                ],
+                "title": "ShelfLifeLayers"
             },
             "ShoppingAdd": {
                 "properties": {

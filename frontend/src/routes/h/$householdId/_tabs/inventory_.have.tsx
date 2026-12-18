@@ -25,6 +25,7 @@ export const Route = createFileRoute("/h/$householdId/_tabs/inventory_/have")({
 function DoIHave() {
   const { t } = useTranslation();
   const language = useLanguage();
+  const name = useName();
   const { householdId } = Route.useParams();
   const { q = "" } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
@@ -39,7 +40,7 @@ function DoIHave() {
   const remember = () => result?.food && rememberSearch(householdId, result.food.id);
 
   return (
-    <div className="flex flex-col gap-3.5 px-4 pt-[max(16px,env(safe-area-inset-top))]">
+    <div className="tab-page mx-auto max-w-2xl">
       <div className="flex items-center gap-2">
         <Link
           to="/h/$householdId/inventory"
@@ -79,13 +80,29 @@ function DoIHave() {
       {!foods || !stock ? (
         <SkeletonList count={3} />
       ) : query.trim() ? (
-        <HaveAnswer
-          householdId={householdId}
-          query={query}
-          food={result?.food ?? null}
-          also={result?.also ?? []}
-          onAct={remember}
-        />
+        <>
+          <HaveAnswer
+            householdId={householdId}
+            query={query}
+            food={result?.food ?? null}
+            also={result?.also ?? []}
+            onAct={remember}
+          />
+          {result?.custom.map((food) => (
+            <Link
+              key={food.id}
+              to="/h/$householdId/food/$foodId"
+              params={{ householdId, foodId: food.id }}
+              className="pressable flex min-h-12 items-center gap-3 rounded-2xl bg-card p-3 font-extrabold text-brand-ink no-underline"
+            >
+              <Tile short={food.short} icon={food.icon} tile={food.tile} homemade={food.homemade} />
+              <span className="min-w-0 flex-1 break-words">
+                {t("detail.manage", { name: name(food.names) })}
+              </span>
+              <Icon name="chevronRight" size={18} />
+            </Link>
+          ))}
+        </>
       ) : (
         <Browse householdId={householdId} stock={stock} onPick={search} />
       )}

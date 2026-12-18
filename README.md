@@ -26,7 +26,12 @@ GOOGLE_CLIENT_SECRET=...
 mise run dev
 ```
 
-This starts Postgres on port 54329, runs the migrations, and starts the backend on port 8000 and Vite on http://localhost:5173. Vite forwards `/api` to the backend.
+Open the printed `DEV WEB` URL. The task starts PostgreSQL on port 54329,
+runs migrations and starts the API and Vite. It prefers ports 8000 and 5173
+and automatically picks free alternatives for concurrent worktrees. Vite
+forwards `/api` to the selected backend. Set `DEV_API_PORT` or `DEV_WEB_PORT`
+to require a particular port. For Google sign-in, the web port must match
+the registered redirect URI.
 
 ## Check
 
@@ -34,7 +39,7 @@ This starts Postgres on port 54329, runs the migrations, and starts the backend 
 mise run check
 ```
 
-This runs the full suite, including generated-file comparisons, lint and type checks,
+This runs generated-file comparisons, lint and type checks,
 translations, pytest with real OCR, Vitest, the production build and its assertions.
 The comparisons leave your working files untouched.
 
@@ -43,11 +48,48 @@ The comparisons leave your working files untouched.
 | `mise run check:frontend` | Frontend checks and build without PostgreSQL or Python packages |
 | `mise run check:backend` | Backend lint, types and all Python tests |
 | `mise run check:generated` | Compare the OpenAPI schema, TypeScript types and food icons |
-| `mise run test:changed` | Optional local feedback while editing Python |
+| `mise run test:focus tests/test_health.py` | Run a Python file or pytest node ID and stop at the first failure |
+| `mise run test:related src/add/photo.ts` | Run Vitest tests that import the given frontend source files |
+| `mise run test:changed` | Select local pytest and Vitest tests from Git changes |
+| `mise run test:changed -- --plan` | Preview the selected commands |
+| `mise run test:changed -- --base origin/main` | Include committed branch changes since the merge base |
+| `mise run test:testmon` | Run Python coverage selection independently of Git |
 
-The first `test:changed` run trains Testmon on the whole suite. Later runs use
-`backend/.testmondata` to select tests. Testmon can miss changes to receipt images,
-JSON, YAML and other external inputs. Run `mise run check` before merging.
+### Local test loops
+
+Run `mise run test:changed` from the repository root while editing. It compares
+the working tree with `HEAD`, including staged, unstaged and untracked files.
+A clean tree or documentation-only edits skip tests. Mixed changes run both
+suites concurrently.
+
+- Vitest follows imports from changed TypeScript source and test files.
+- Testmon uses Python coverage from this worktree. The first Python run trains
+  `backend/.testmondata` on all tests. Later runs may select zero tests if the
+  same edits already passed.
+- Deleted files, data, configuration, migrations and shared test setup trigger
+  the full affected suite. Unknown or shared paths trigger both full suites.
+  If Git cannot resolve the comparison, both suites run.
+
+These commands provide local feedback. Dynamic imports and external inputs can
+escape dependency tracking. Run `mise run check` before merging. Playwright
+runs separately with `mise run e2e`.
+
+For manual selection, `test:focus` takes paths relative to `backend/` and
+`test:related` takes paths relative to `frontend/`. Run `mise run db` once before
+using `test:focus` for database tests. Pure Python tests can run without Docker.
+
+Worktrees share the Compose PostgreSQL container. Each local pytest session that
+uses the database and each `mise run e2e` invocation creates a separate
+`speis_test_<worktree>_<random id>` database and drops it on teardown, including
+after test failures. A forced kill can leave one behind. Running the development
+app still uses `speis`. Playwright also selects free ports automatically,
+starting at 8100 for the API and 5174 for the web server. Set `E2E_API_PORT`
+or `E2E_WEB_PORT` to pin either one. A busy pinned port fails immediately.
+
+Custom `TEST_DATABASE_URL` and `E2E_DATABASE_URL` values opt into caller-managed
+test databases. Use only disposable databases because pytest resets their contents.
+The previous local `speis_test` default is treated as unset.
+
 New tests using the database should request the `settings` fixture directly or
 through a client so they start with a clean database.
 
@@ -59,6 +101,12 @@ relevant checks on that merge result. All backend runs include OCR. The selector
 in `tools/ci_scope.py` runs everything for shared files, unknown paths or an
 unavailable comparison. Update its tests when adding cross-project dependencies.
 
+Every PR with changes beyond documentation also runs the full receipt gallery
+suite in Chromium. A failure blocks `check`, including when the raw photo passes
+backend OCR but the scanner crops out an item. Install the browser once with
+`mise run install:chromium`, then run the suite with
+`mise run e2e -- receipt-corpus.spec.ts`.
+
 CI runs `pytest -m ocr` and `pytest -m 'not ocr'` concurrently on the same runner.
 The CI-only override in `compose/ci.yaml` puts PostgreSQL data on a 2 GiB
 `tmpfs` mount. Local development keeps its persistent Docker volume.
@@ -69,6 +117,38 @@ The workflow relies on `main` requiring an up-to-date PR and a passing `check`.
 It skips duplicate push runs after merges. If those protections are disabled,
 restore push checks on `main`. The full suite runs daily at 03:17 UTC and can
 also be started from the Actions tab with **Run workflow**.
+
+## Review product recognition
+
+Run `mise run learn-products -- --output "$HOME/speis-reports"` to check the bundled
+barcodes and public receipt corpus offline. Add `--titles kaufland=/absolute/path/kaufland.json`
+to include a store snapshot. The [product review guide](docs/product-review.md)
+explains the reports and how to test proposed abbreviations.
+
+## Benchmarks
+
+Run these from the repository root. The household task starts a local API on a
+free port, migrates a disposable PostgreSQL database and drops it on exit.
+No running dev app is required.
+
+| Command | Workload |
+| --- | --- |
+| `mise run loadtest:household` | Fixed waves of up to 30 members in one home, including concurrent first inserts, receipts, and reconnecting with 500 offline adds |
+| `mise run loadtest:household -- --quick --household-size 4` | One wave per case for a four-person family, without warmups |
+| `mise run loadtest:household -- --mixed --household-size 30 -u 30 -r 30 -t 30s` | The four existing Locust personas sharing one household, including PDF and photo receipt uploads |
+| `mise run loadtest:client` | Node timings for optimistic updates, JSON encoding, sync, receipt processing, scanner and rendering |
+| `mise run loadtest:assets` | Production build sizes before and after gzip |
+
+Use `--household-size` from 1 to 30. Fixed waves use one Locust coordinator
+with a signed-in HTTP session per member. The mixed profile uses one Locust
+user per member and groups users on each worker. Both validate command
+results. The fixed profile also reads stock back to detect lost additions.
+See the [performance report](docs/review/07_performance.md) for lock
+comparisons, result exports and interpretation.
+
+The original `mise run loadtest` and `mise run loadtest:ui` still target the
+running development API on port 8000 and **write to its database**. They keep
+one household per user by default and accept `--household-size` after `--`.
 
 ## Regenerate the API types
 
@@ -93,3 +173,7 @@ Docker copies only `frontend/dist/client` into the runtime image. Litestar serve
 Canonical links, social previews and the sitemap default to `https://speis.jsorial.com`. For another deployment, pass `--build-arg SITE_URL=https://your-domain.example` to Docker or set `SITE_URL` when running `pnpm build`. Use the same origin as the runtime `PUBLIC_URL`.
 
 The container runs the migrations on start and serves the app on port 8000. It needs `DATABASE_URL`, `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `COOKIE_SECRET`. Receipts by email also needs `EMAIL_INGEST_SECRET` and `EMAIL_INGEST_MAIL_DOMAIN`, and the mail worker in [`mail/`](mail/README.md). The daily reminder needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. To make a pair, run `uv run vapid --gen && uv run vapid --applicationServerKey` in `backend/`: the printed Application Server Key is `VAPID_PUBLIC_KEY`, and `sed '1d;$d' private_key.pem | tr -d '\n'` is `VAPID_PRIVATE_KEY`.
+
+**Receipt collection** is off unless you set all four of `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. With it on, Speis queues photos and reader results for training under `receipts/<household id>/<capture id>/`. The numbered images keep their format, followed by `record.json` and, when submitted, `review.json`. **Redaction defaults to off**, so the original images can include payment details. Set `REDACT_RECEIPTS=true` to redact before sending to models or storing in R2.
+
+Set `RECEIPT_MODELS` in answer order, for example `haiku,ocr,gemini`. All enabled readers run concurrently and the route waits for them all within a shared 95-second reading budget. OCR always runs and comes last if omitted. Gemini needs `GEMINI_API_KEY` and Haiku needs `ANTHROPIC_API_KEY`. Missing keys skip those models. See [Receipt collection](docs/technical-design.md#receipt-collection) for privacy, timeouts and when a capture is dropped.

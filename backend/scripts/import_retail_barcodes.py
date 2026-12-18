@@ -4,6 +4,8 @@ import argparse
 import asyncio
 import gzip
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 from sqlalchemy import text
@@ -40,7 +42,22 @@ async def publish(database_url: str, snapshot: Path) -> str:
 
 
 if __name__ == "__main__":
+    backend = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path)
+    parser.add_argument("--report-dir", type=Path, default=backend / "data/product-review/barcodes")
     args = parser.parse_args()
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.catalog_gaps",
+            "--barcodes",
+            str(args.snapshot.resolve()),
+            "--output",
+            str(args.report_dir.resolve()),
+        ],
+        cwd=backend,
+        check=True,
+    )
     print(asyncio.run(publish(os.environ["DATABASE_URL"], args.snapshot)))

@@ -1,0 +1,10 @@
+{
+  "rows": [
+    {"text": "ENJOY SANDWICH", "name": "ENJOY SANDWICH", "units": 2},
+    {"text": "MAYONNAISE", "name": "MAYONNAISE", "units": 1},
+    {"text": "KETCHUP POR.", "name": "KETCHUP POR.", "units": 1},
+    {"text": "SPAR BIO-KAISERSEMM.", "name": "SPAR BIO-KAISERSEMM.", "units": 1},
+    {"text": "LEBERKAESE", "name": "LEBERKAESE", "units": 1}
+  ],
+  "missing": null
+}

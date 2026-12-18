@@ -1,19 +1,32 @@
+/// <reference lib="esnext.temporal" />
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /** Signs in a new person and leaves them on the first welcome step. */
 export async function signUp(page: Page, name = `E2E ${crypto.randomUUID().slice(0, 8)}`) {
   await page.goto("/login");
   await page.getByLabel("Dein Name").fill(name);
+  const login = page.waitForResponse("/api/auth/dev-login");
   await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
-  await expect(page).toHaveURL(/\/welcome\?step=household/);
+  expect((await login).status()).toBeLessThan(300);
+  await expect(page).toHaveURL(/\/welcome\?step=intro/);
+}
+
+export async function skipDemo(page: Page) {
+  await page.getByRole("button", { name: "Zeig mir, wie’s geht" }).click();
+  await page.getByRole("button", { name: "Überspringen" }).click();
+}
+
+export async function toHousehold(page: Page) {
+  await skipDemo(page);
+  await page.getByRole("button", { name: "Nicht jetzt" }).click();
 }
 
 /** Signs in a new person who went through the welcome steps; returns their household id. */
 export async function signIn(page: Page, name?: string): Promise<string> {
   await signUp(page, name);
+  await toHousehold(page);
   await page.getByRole("button", { name: "Haushalt erstellen" }).click();
-  await page.getByRole("button", { name: "Tour überspringen" }).click();
-  await page.getByRole("button", { name: "Nicht jetzt" }).click();
+  await page.getByRole("button", { name: "Überspringen" }).click();
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
   return new URL(page.url()).pathname.split("/")[2] as string;
 }
@@ -30,22 +43,23 @@ export async function asGmail(page: Page) {
 
 /** Sends commands as the signed-in person, the way the app's outbox does. */
 export async function sendCommands(page: Page, householdId: string, commands: object[]) {
+  const occurred_at = Temporal.Now.zonedDateTimeISO().toString({
+    timeZoneName: "never",
+    smallestUnit: "millisecond",
+  });
   const results = await page.evaluate(
     async ({ householdId, commands }) => {
       const response = await fetch(`/api/households/${householdId}/commands`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(
-          commands.map((c) => ({
-            id: crypto.randomUUID(),
-            occurred_at: new Date().toISOString(),
-            ...c,
-          })),
-        ),
+        body: JSON.stringify(commands),
       });
       return response.json();
     },
-    { householdId, commands },
+    {
+      householdId,
+      commands: commands.map((c) => ({ id: crypto.randomUUID(), occurred_at, ...c })),
+    },
   );
   expect(results).toEqual(commands.map(() => expect.objectContaining({ status: "applied" })));
 }
@@ -62,8 +76,7 @@ export async function foodId(page: Page, householdId: string, name: string): Pro
 
 /** The local date `offset` days from today, as YYYY-MM-DD. */
 export function day(offset: number): string {
-  const d = new Date(Date.now() + offset * 86_400_000);
-  return d.toLocaleDateString("sv-SE");
+  return Temporal.Now.plainDateISO().add({ days: offset }).toString();
 }
 
 export async function fridge(page: Page, householdId: string): Promise<string> {
@@ -73,16 +86,25 @@ export async function fridge(page: Page, householdId: string): Promise<string> {
   }, householdId);
 }
 
-/** Drags a card on Eat soon to the left until its actions show. */
-export async function swipeLeft(page: Page, name: string) {
-  const card = page.getByRole("link", { name: new RegExp(`^${name} `) }).first();
+/** Keep a card clear of the fixed bottom navigation for pointer gestures. */
+export async function centerCard(card: Locator) {
+  await card.evaluate((element) =>
+    element.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
   const box = await card.boundingBox();
   if (!box) throw new Error("card not visible");
+  return box;
+}
+
+/** Drags a card on Eat soon far enough to reveal its actions by default. */
+export async function swipeLeft(page: Page, name: string, distance = 280) {
+  const card = page.getByRole("link").filter({ has: page.getByText(name, { exact: true }) });
+  const box = await centerCard(card);
+  const x = box.x + box.width - 20;
   const y = box.y + box.height / 2;
-  await page.mouse.move(box.x + box.width - 20, y);
+  await page.mouse.move(x, y);
   await page.mouse.down();
-  for (let step = 1; step <= 10; step++)
-    await page.mouse.move(box.x + box.width - 20 - step * 28, y);
+  await page.mouse.move(x - distance, y, { steps: 10 });
   await page.mouse.up();
 }
 
@@ -121,11 +143,25 @@ export async function openAdd(page: Page) {
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
 }
 
+/** New households see setup progress at home. Inventory shows every unpacked item. */
+export async function finishAndOpenInventory(page: Page) {
+  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
+}
+
+/** Picks a category from the searchable category sheet on the New product form. */
+export async function pickCategory(page: Page, product: Locator, label: string) {
+  await product.getByLabel("Kategorie", { exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Kategorie auswählen" });
+  await sheet.getByRole("searchbox").fill(label);
+  await sheet.getByRole("button", { name: label, exact: true }).click();
+}
+
 /** Picks the JPEG photos from the gallery in the receipt scanner. */
 export async function openGallery(page: Page, ...buffers: Buffer[]) {
   await page.getByRole("button", { name: "Bon-Foto" }).click();
   await page
-    .getByRole("region", { name: "Kassenbon fotografieren" })
+    .getByRole("dialog", { name: "Kassenbon fotografieren" })
     .getByLabel("Aus der Galerie")
     .setInputFiles(
       buffers.map((buffer, i) => ({ name: `bon-${i + 1}.jpg`, mimeType: "image/jpeg", buffer })),
@@ -137,7 +173,7 @@ export async function openGallery(page: Page, ...buffers: Buffer[]) {
 export async function openCornerCheck(page: Page, photo: Buffer, shot: string) {
   await openAdd(page);
   await openGallery(page, photo);
-  const scanner = page.getByRole("region", { name: "Kassenbon fotografieren" });
+  const scanner = page.getByRole("dialog", { name: "Kassenbon fotografieren" });
   await expect(scanner.getByRole("heading", { name: "Ecken prüfen" })).toBeVisible();
   await page.waitForTimeout(400);
   await page.screenshot({ path: shot });

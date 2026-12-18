@@ -5,26 +5,31 @@ import {
   creationCommands,
   type FoodCreation,
 } from "../data/commands";
-import type { Command } from "../data/speis";
+import { piecesIn } from "../data/map";
+import type { ApiReviewedLine, Command } from "../data/speis";
 import type {
   DateKind,
   FoodChoice,
   IsoDate,
   Location,
+  MatchedScan,
   Missing,
   Receipt,
+  ReceiptItem,
   UnknownHint,
 } from "../ui/model";
 import { namedExactly } from "../ui/model";
+import { commit } from "./commit";
 import {
-  commit,
   type Draft,
   type DraftEdit,
   describedVariant,
   draftFor,
   editDraft,
   keptVariant,
+  locationForPrinted,
   type SessionEntry,
+  scannedDraft,
   type UnpackContext,
 } from "./unpack";
 
@@ -55,11 +60,21 @@ export type ReceiptRow = {
   /** A food line's draft has the same units. */
   units: number;
   unitPriceCents?: number | null;
+  /** Kept for the review of a collected photo, which says what the member changed. */
+  offered: ReceiptItem["offered"];
   line:
     | { kind: "food"; draft: Draft; checked: boolean; suggested: boolean }
     | ({ kind: "needs_food" } & UnknownHint)
     | { kind: "not_food" };
 };
+
+export function canScanPackage(row: ReceiptRow): boolean {
+  return row.text !== null && row.line.kind === "needs_food";
+}
+
+export function acceptsLine(line: ReceiptRow["line"]): boolean {
+  return line.kind === "not_food" || (line.kind === "food" && line.checked);
+}
 
 export type ReceiptReview = {
   rows: ReceiptRow[];
@@ -71,10 +86,13 @@ export type ReceiptReview = {
   store: string;
   /** Custom foods created during review; sent only when the receipt is actually added. */
   pendingCreates?: readonly FoodCreation[];
+  /** The photo's capture when receipt collection kept it. */
+  captureId: string | null;
 };
 
 export type ReceiptEvent =
   | { type: "toggle"; index: number }
+  | { type: "confirm_scan"; index: number; result: MatchedScan }
   | {
       type: "pick";
       index: number;
@@ -95,18 +113,16 @@ function printedProduct(row: { text: string | null; name: string }): string | nu
 }
 
 export function receiptReview(
-  { items, missing, store }: Receipt,
+  { items, missing, store, captureId }: Receipt,
   context: UnpackContext,
 ): ReceiptReview {
   const linked = new Map<string, Choice>();
-  const rows = items.map(({ text, name, units, match, unitPriceCents }): ReceiptRow => {
+  const rows = items.map(({ text, name, units, match, unitPriceCents, offered }): ReceiptRow => {
     const price = unitPriceCents == null ? {} : { unitPriceCents };
+    const row = { text, name, units, offered, ...price };
     if (match.kind === "unknown") {
       return {
-        text,
-        name,
-        units,
-        ...price,
+        ...row,
         line: {
           kind: "needs_food",
           suggestedCategory: match.suggestedCategory ?? null,
@@ -117,26 +133,67 @@ export function receiptReview(
     }
     if (match.kind === "not_food") {
       if (text !== null) linked.set(text, NOT_FOOD);
-      return { text, name, units, ...price, line: { kind: "not_food" } };
+      return { ...row, line: { kind: "not_food" } };
     }
     if (match.kind === "known" && text !== null) {
       linked.set(text, { foodId: match.food.id, variant: match.variant });
     }
+    const printed = printedProduct({ text, name });
     const draft = draftFor(match.food, context, {
       units,
-      variant: match.variant ?? describedVariant(match.food, printedProduct({ text, name })),
+      variant: match.variant ?? describedVariant(match.food, printed),
+      scannedPackSize: piecesIn(printed),
       receiptText: text,
+      location: locationForPrinted(match.food, name, context.locations),
       ...price,
     });
     return {
-      text,
-      name,
-      units,
-      ...price,
+      ...row,
       line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
     };
   });
-  return { rows, linked, missing, store, pendingCreates: [] };
+  return { rows, linked, missing, store, pendingCreates: [], captureId };
+}
+
+/** How the member left each line when they added the receipt, for its capture. */
+export function reviewedLines({ rows }: ReceiptReview): ApiReviewedLine[] {
+  return rows.map(({ text, name, units, offered, line }) => {
+    const food = line.kind === "food" ? line.draft.food : null;
+    return {
+      text,
+      name,
+      read_units: offered.units,
+      units,
+      offered: offered.kind,
+      offered_food_id: offered.foodId,
+      offered_variant: offered.variant,
+      outcome:
+        line.kind === "food"
+          ? line.checked
+            ? "added"
+            : "unchecked"
+          : line.kind === "not_food"
+            ? "not_food"
+            : "no_food",
+      food_id: food?.id ?? null,
+      food_name: food?.names.de ?? null,
+      variant: line.kind === "food" ? normalizeVariant(line.draft.variant) : null,
+    };
+  });
+}
+
+function pickedLine(row: ReceiptRow, draft: Draft): ReceiptRow["line"] {
+  return {
+    kind: "food",
+    checked: true,
+    suggested: false,
+    draft: {
+      ...draft,
+      receiptText: row.text,
+      units: row.units,
+      unitPriceCents: row.unitPriceCents ?? null,
+    },
+  };
 }
 
 export function receipt(
@@ -166,6 +223,15 @@ export function receipt(
             : row,
         ),
       );
+    case "confirm_scan": {
+      if (!canScanPackage(target)) return review;
+      const scanned = scannedDraft(event.result, context);
+      return withRows(
+        sameText((row) =>
+          pickedLine(row, row === target ? scanned : { ...scanned, barcode: null }),
+        ),
+      );
+    }
     case "pick": {
       const existing = review.pendingCreates ?? [];
       const { create, createCategory } = event;
@@ -177,29 +243,23 @@ export function receipt(
         ...review,
         pendingCreates,
         rows: sameText((row) => {
+          const printed = printedProduct(row);
           let draft = draftFor(event.food, context, {
-            units: row.units,
-            receiptText: row.text,
-            unitPriceCents: row.unitPriceCents ?? null,
             variant:
               event.variant !== undefined
                 ? (event.variant ?? "")
                 : keptVariant(
                     row.line.kind === "food" ? row.line.draft : null,
                     event.food,
-                    printedProduct(row),
+                    printed,
                   ),
-            ...(event.location ? { location: event.location } : {}),
+            scannedPackSize: piecesIn(printed),
+            location: event.location ?? locationForPrinted(event.food, row.name, context.locations),
           });
           if (event.expiry) {
             draft = editDraft(draft, { type: "set_expiry", ...event.expiry }, context);
           }
-          return {
-            kind: "food",
-            draft,
-            checked: true,
-            suggested: false,
-          };
+          return pickedLine(row, draft);
         }),
       };
     }
@@ -223,7 +283,7 @@ export function receipt(
 }
 
 /**
- * One add for every checked row, and one link for every text whose choice differs from what
+ * Adds for every checked row, and one link for every text whose choice differs from what
  * the server remembers. A text's choice is the food of a checked row or not food; an unchecked
  * suggestion is no choice, so it links nothing.
  */
@@ -236,7 +296,7 @@ export function commitReceipt(
   const usedFoodIds = new Set<string>();
   const chosen = new Map<string, Choice & { name: string; picked: boolean }>();
   for (const { text, name, line } of rows) {
-    if (line.kind === "needs_food" || (line.kind === "food" && !line.checked)) continue;
+    if (!acceptsLine(line)) continue;
     if (line.kind === "food") {
       usedFoodIds.add(line.draft.food.id);
       const added = commit(line.draft, context);

@@ -168,8 +168,6 @@ const PHOTOS: Photo[] = [
     file: "rewe-darmstadt-2026-11.jpg",
     store: "rewe",
     rows: [["MANGOLD"], ["PARMIGIANO REG."]],
-    wrong:
-      "The REWE logo is cut off, so the store goes unrecognised: both items read right, but as store `other`.",
   },
   {
     file: "aldi-sued-rossdorf-2026-12-07-2.jpg",
@@ -245,8 +243,6 @@ const PHOTOS: Photo[] = [
       ["GEROLST. MEDIUM", 2],
       ["NATURELLE", 2],
     ],
-    wrong:
-      "All 18 rows read right, but the `2 Stk x` line under NATURELLE also reads as an item, 2 STK_X.",
   },
 ];
 

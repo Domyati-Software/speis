@@ -25,7 +25,7 @@ export type Outcome = { stock: Lot[]; units: number };
 const LEVEL_ORDER = { low: 0, half: 1, full: 2 } as const;
 
 export const VARIANT_LENGTH = 40;
-/** The most units one command may name, the server's `MAX_UNITS`. */
+/** Upper bound for a single lot event. A stock check can group several removals. */
 export const MAX_UNITS = 999;
 
 /** A variant as it is stored and compared: one space between words, and null for no text. */
@@ -64,32 +64,23 @@ export function dayOf(occurredAt: string): string {
   return occurredAt.slice(0, 10);
 }
 
-/** Every lot key `apply` may read or write for this command. */
-export function touchedKeys(command: LotCommand): LotKey[] {
-  switch (command.type) {
-    case "add":
-      return [keyOf(command)];
-    case "move":
-    case "freeze": {
-      const expires = command.type === "freeze" ? command.expires_on : command.lot.expires_on;
-      return [
-        command.lot,
-        { ...keyOf(command.lot), location_id: command.to_location_id, expires_on: expires },
-      ];
-    }
-    case "set_expiry":
-      return [command.lot, { ...keyOf(command.lot), expires_on: command.expires_on }];
-    case "open":
-      if (command.opened_expires_on == null) return [command.lot];
-      return [command.lot, { ...keyOf(command.lot), expires_on: command.opened_expires_on }];
-    case "set_variant":
-      return [command.lot, { ...keyOf(command.lot), variant: command.variant }];
-    case "set_food":
-      if (command.food_id == null) return [command.lot];
-      return [command.lot, { ...keyOf(command.lot), food_id: command.food_id }];
-    default:
-      return [command.lot];
+/**
+ * The days a typed date teaches its food's estimate in its place, or null: `learned_shelf_life`
+ * in apply.py. Only a date for a sealed lot teaches, counted from the local day of the add, and
+ * never a date before it. `lot` is a set_expiry's lot before the change.
+ */
+export function learnedShelfLife(
+  command: Schemas["Add"] | Schemas["SetExpiry"],
+  lot?: { addedOn: string; openedOn: string | null },
+): number | null {
+  if (command.estimated || !command.expires_on) return null;
+  let addedOn = dayOf(command.occurred_at);
+  if (command.type === "set_expiry") {
+    if (!lot || lot.openedOn !== null) return null;
+    addedOn = lot.addedOn;
   }
+  const days = (Date.parse(command.expires_on) - Date.parse(addedOn)) / 86_400_000;
+  return days >= 0 ? days : null;
 }
 
 function before(a: string, b: string): boolean {
@@ -122,22 +113,36 @@ export function merge(existing: Lot, incoming: Lot): Lot {
 }
 
 class Stock {
-  private readonly lots = new Map<string, Lot>();
+  private readonly lots: Lot[];
 
   constructor(lots: readonly Lot[]) {
-    for (const lot of lots) this.lots.set(lotId(lot), lot);
+    this.lots = [...lots];
+  }
+
+  // A command looks up at most two lots. Avoid rebuilding an index of the entire household.
+  private index(key: LotKey): number {
+    return this.lots.findIndex(
+      (lot) =>
+        lot.food_id === key.food_id &&
+        lot.location_id === key.location_id &&
+        lot.expires_on === key.expires_on &&
+        (lot.variant ?? null) === (key.variant ?? null),
+    );
   }
 
   get(key: LotKey): Lot | undefined {
-    return this.lots.get(lotId(key));
+    return this.lots[this.index(key)];
   }
 
   set(lot: Lot) {
-    this.lots.set(lotId(lot), lot);
+    const index = this.index(lot);
+    if (index < 0) this.lots.push(lot);
+    else this.lots[index] = lot;
   }
 
   delete(key: LotKey) {
-    this.lots.delete(lotId(key));
+    const index = this.index(key);
+    if (index >= 0) this.lots.splice(index, 1);
   }
 
   put(lot: Lot) {
@@ -156,7 +161,7 @@ class Stock {
   }
 
   done(units: number): Outcome {
-    return { stock: [...this.lots.values()], units };
+    return { stock: this.lots, units };
   }
 }
 
@@ -234,8 +239,9 @@ export function apply(
     }
     case "move":
     case "freeze": {
-      const target = touchedKeys(command)[1] as LotKey;
-      if (lotId(target) === lotId(lot)) return stock.done(0);
+      const expires = command.type === "freeze" ? command.expires_on : lot.expires_on;
+      if (command.to_location_id === lot.location_id && expires === lot.expires_on)
+        return stock.done(0);
       const units = some(lot, command.units);
       let taken = stock.take(lot, units);
       if (command.type === "freeze") {

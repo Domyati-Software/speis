@@ -1,18 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { type MouseEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCategories, useHousehold, useStock } from "../../../../data/queries";
 import { groupByCategory } from "../../../../have/browse";
-import { FirstRun, STARTER_GOAL, StarterGoal } from "../../../../ui/FirstRun";
+import { FirstRun, StarterGoal } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
-import { HOLDABLE, useLongPress } from "../../../../ui/longPress";
-import { MoveSheet, opensSheet } from "../../../../ui/MoveSheet";
+import { HOLDABLE } from "../../../../ui/longPress";
+import { MoveSheet } from "../../../../ui/MoveSheet";
 import {
   agoLabel,
   byFood,
   type Category,
   type FoodGroup,
+  isStartingStock,
   isUnsure,
   relativeDay,
   type StockItem,
@@ -50,10 +51,9 @@ function Inventory() {
   const [locationId, setLocationId] = useState<string | null>(null);
   const [category, setCategory] = useState<Category | null>(null);
   const [moving, setMoving] = useState<StockItem | null>(null);
-  const canMove = (household?.locations.length ?? 0) > 1;
-  const onMove = (lot: StockItem) => opensSheet(canMove, lot) && setMoving(lot);
 
   const items = stock.data ?? [];
+  const starting = isStartingStock(items.length, household?.totalAdded);
   // Each row of chips counts what the other row lets through.
   const inLocation = items.filter((i) => !locationId || i.location.id === locationId);
   const inCategory = items.filter((i) => !category || i.category === category);
@@ -82,32 +82,38 @@ function Inventory() {
         );
 
   return (
-    <div className="flex flex-col gap-3 px-4 pt-[max(24px,env(safe-area-inset-top))]">
-      <header className="mx-1 flex items-center justify-between">
+    <div className="tab-page">
+      <header className="flex flex-wrap items-center justify-between gap-2">
         <PageTitle>{t("inventory.title")}</PageTitle>
         <FridgeCheckLink householdId={householdId} />
       </header>
       {stock.data?.length === 0 ? (
-        <FirstRun householdId={householdId} title={t("firstRun.title")} as="h2" />
+        <FirstRun
+          householdId={householdId}
+          title={t("firstRun.title")}
+          as="h2"
+          showDemo={starting}
+        />
       ) : (
         <>
           <Link
             to="/h/$householdId/inventory/have"
             params={{ householdId }}
-            className="pressable flex h-12 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-base font-semibold text-ink-2 no-underline"
+            className="pressable flex h-13 items-center gap-2.5 rounded-[14px] border border-line bg-card hover:border-green-line px-3.5 text-base font-semibold text-ink-2 no-underline"
           >
             <Icon name="search" />
             {t("recipes.have.placeholder")}
           </Link>
-          {(household?.totalAdded === null ||
-            household?.totalAdded === undefined ||
-            household.totalAdded < STARTER_GOAL) && (
+          {items.length > 0 && starting && (
             <StarterGoal householdId={householdId} count={items.length} />
           )}
           <fieldset
             aria-label={t("inventory.filterLabel")}
-            className="m-0 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4"
+            className="m-0 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:items-center md:px-0"
           >
+            <span aria-hidden="true" className="hidden w-20 text-sm font-bold text-ink-2 md:block">
+              {t("inventory.filterLabel")}
+            </span>
             <FilterChip on={!locationId} onClick={() => setLocationId(null)}>
               {t("inventory.all")} · {inCategory.length}
             </FilterChip>
@@ -124,8 +130,14 @@ function Inventory() {
           {categories.length > 1 || category ? (
             <fieldset
               aria-label={t("inventory.categoryLabel")}
-              className="m-0 -mt-1 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4"
+              className="m-0 -mt-1 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:items-center md:px-0"
             >
+              <span
+                aria-hidden="true"
+                className="hidden w-20 text-sm font-bold text-ink-2 md:block"
+              >
+                {t("inventory.categoryLabel")}
+              </span>
               {categories.map(({ key, count, label }) => (
                 <FilterChip
                   key={key}
@@ -149,23 +161,29 @@ function Inventory() {
             sections.map(
               (section) =>
                 section.items.length > 0 && (
-                  <section key={section.key} className="mt-0.5 flex flex-col gap-1.5">
+                  <section key={section.key} className="flex flex-col gap-2">
                     <SectionTitle
-                      aside={<span className="text-[13px] font-bold">{section.items.length}</span>}
+                      aside={
+                        <span className="rounded-full bg-chip px-2.5 py-0.5 text-[13px] font-extrabold tabular-nums">
+                          {section.items.length}
+                        </span>
+                      }
                     >
                       {section.title}
                     </SectionTitle>
-                    {byFood(section.items)
-                      .map((group) => ({ group, label: groupName(group) }))
-                      .sort((a, b) => a.label.localeCompare(b.label))
-                      .map(({ group }) => (
-                        <FoodCard
-                          key={group.key}
-                          group={group}
-                          householdId={householdId}
-                          onMove={onMove}
-                        />
-                      ))}
+                    <div className="food-grid">
+                      {byFood(section.items)
+                        .map((group) => ({ group, label: groupName(group) }))
+                        .sort((a, b) => a.label.localeCompare(b.label))
+                        .map(({ group }) => (
+                          <FoodCard
+                            key={group.key}
+                            group={group}
+                            householdId={householdId}
+                            onMove={setMoving}
+                          />
+                        ))}
+                    </div>
                   </section>
                 ),
             )
@@ -221,14 +239,34 @@ function FilterChip({
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`pressable shrink-0 whitespace-nowrap min-h-11 rounded-full border-[1.5px] px-4 text-sm font-bold ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
+      className={`pressable shrink-0 min-h-11 rounded-full border px-4 max-w-full break-words text-sm font-bold focus-visible:-outline-offset-4 ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink hover:border-green-line"}`}
     >
       {children}
     </button>
   );
 }
 
-/** A long press on a lot, right click, or tapping ⋯ calls `onMove` for it. */
+function contextMenu(event: MouseEvent, open: () => void) {
+  event.preventDefault();
+  if ("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch") return;
+  open();
+}
+
+function LotActions({ lot, onMove }: { lot: StockItem; onMove: (lot: StockItem) => void }) {
+  const { t } = useTranslation();
+  const lotName = useLotName();
+  return (
+    <button
+      type="button"
+      aria-label={t("actions.more", { name: lotName(lot, lot.variant) })}
+      onClick={() => onMove(lot)}
+      className="pressable mx-1 flex size-11 shrink-0 items-center justify-center rounded-xl bg-chip text-ink-2"
+    >
+      <Icon name="more" size={20} />
+    </button>
+  );
+}
+
 function FoodCard({
   group,
   householdId,
@@ -236,7 +274,7 @@ function FoodCard({
 }: {
   group: FoodGroup;
   householdId: string;
-  onMove: ((lot: StockItem) => void) | null;
+  onMove: (lot: StockItem) => void;
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -247,8 +285,9 @@ function FoodCard({
   const [expanded, setExpanded] = useState(false);
   const first = group.lots[0];
   const single = group.lots.length === 1 && first;
-  const hold = useLongPress(onMove && single ? () => onMove(single) : null);
+
   if (!first) return null;
+  const showActions = (event: MouseEvent) => contextMenu(event, () => onMove(first));
   const units = group.lots.reduce((sum, lot) => sum + lot.units, 0);
   const unsure = single && isUnsure(first, today);
   const label = lotName(first, first.variant);
@@ -261,22 +300,23 @@ function FoodCard({
   if (unsure) {
     return (
       <div
-        {...hold}
         className={`${HOLDABLE} flex min-h-[54px] items-center rounded-[14px] border-[1.5px] border-dashed border-bar-off text-ink`}
       >
         <Link
           {...link}
-          className="pressable flex min-h-[54px] min-w-0 flex-1 items-center gap-3 py-2 pr-2 pl-3 text-ink no-underline"
+          onContextMenu={showActions}
+          className="pressable flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 pr-2 pl-3 text-ink no-underline"
         >
           <Tile
             short={first.short}
             icon={first.icon}
+            variant={first.variant}
             tile="grey"
-            size="md"
+            size="lg"
             homemade={first.homemade}
           />
           <span className="min-w-0 flex-1">
-            <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug text-ink-2">
+            <span className="line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug text-ink-2">
               {label}
             </span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-ink-2">
@@ -293,40 +333,30 @@ function FoodCard({
             {t("inventory.stillThere")}
           </span>
         </Link>
-        {onMove && (
-          <button
-            type="button"
-            aria-label={t("actions.more", { name: label })}
-            onClick={() => onMove(first)}
-            className="flex size-11 shrink-0 items-center justify-center text-ink-2"
-          >
-            <Icon name="more" size={18} />
-          </button>
-        )}
+        <LotActions lot={first} onMove={onMove} />
       </div>
     );
   }
 
   if (group.lots.length === 1) {
     return (
-      <div
-        {...hold}
-        className={`${HOLDABLE} flex min-h-[54px] items-center rounded-[14px] bg-card text-ink`}
-      >
+      <div className={`${HOLDABLE} food-row flex min-h-16 items-center text-ink`}>
         <Link
           {...link}
-          className="pressable flex min-h-[54px] min-w-0 flex-1 items-center gap-3 py-2 pr-2 pl-3 text-ink no-underline"
+          onContextMenu={showActions}
+          className="pressable flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 pr-2 pl-3 text-ink no-underline"
         >
           <Tile
             short={first.short}
             icon={first.icon}
+            variant={first.variant}
             tile={first.tile}
-            size="md"
+            size="lg"
             homemade={first.homemade}
             count={showsTimes(first) ? units : undefined}
           />
           <span className="min-w-0 flex-1">
-            <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
+            <span className="line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
               {label}
             </span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-ink-2">
@@ -343,37 +373,29 @@ function FoodCard({
           </span>
           <Pill badge={badge(first)} />
         </Link>
-        {onMove && (
-          <button
-            type="button"
-            aria-label={t("actions.more", { name: label })}
-            onClick={() => onMove(first)}
-            className="flex size-11 shrink-0 items-center justify-center text-ink-2"
-          >
-            <Icon name="more" size={18} />
-          </button>
-        )}
+        <LotActions lot={first} onMove={onMove} />
       </div>
     );
   }
 
   return (
-    <div className="rounded-[14px] bg-card">
+    <div className="food-row">
       <div className="flex items-center">
         <Link
           {...link}
-          className="flex min-h-[54px] min-w-0 flex-1 items-center gap-3 rounded-[14px] py-2 pl-3 text-ink no-underline"
+          className="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-[14px] py-2 pr-2 pl-3 text-ink no-underline"
         >
           <Tile
             short={first.short}
             icon={first.icon}
+            variant={first.variant}
             tile={first.tile}
-            size="md"
+            size="lg"
             homemade={first.homemade}
             count={!first.counted ? units : undefined}
           />
           <span className="min-w-0 flex-1">
-            <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
+            <span className="line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
               {label}
             </span>
             <span className="mt-0.5 block text-xs font-semibold text-ink-2">
@@ -386,8 +408,8 @@ function FoodCard({
                 .join(" · ")}
             </span>
           </span>
+          {!expanded && <Pill badge={badge(first)} />}
         </Link>
-        {!expanded && <Pill badge={badge(first)} />}
         <button
           type="button"
           aria-expanded={expanded}
@@ -399,9 +421,9 @@ function FoodCard({
         </button>
       </div>
       {expanded && (
-        <div className="flex flex-col gap-0.5 pr-1 pb-2.5 pl-[62px] motion-safe:animate-[fade-in_150ms_ease-out]">
+        <div className="flex flex-col gap-0.5 pr-1 pb-2.5 pl-[62px] animate-[fade-in_150ms_ease-out]">
           {group.lots.map((lot) => (
-            <BatchRow key={lot.id} lot={lot} onMove={onMove} />
+            <BatchRow key={lot.id} lot={lot} householdId={householdId} onMove={onMove} />
           ))}
         </div>
       )}
@@ -409,10 +431,17 @@ function FoodCard({
   );
 }
 
-function BatchRow({ lot, onMove }: { lot: StockItem; onMove: ((lot: StockItem) => void) | null }) {
+function BatchRow({
+  lot,
+  householdId,
+  onMove,
+}: {
+  lot: StockItem;
+  householdId: string;
+  onMove: (lot: StockItem) => void;
+}) {
   const { t } = useTranslation();
   const lotName = useLotName();
-  const hold = useLongPress(onMove && (() => onMove(lot)));
   const badge = useBadge();
   const language = useLanguage();
   const today = useToday();
@@ -421,27 +450,25 @@ function BatchRow({ lot, onMove }: { lot: StockItem; onMove: ((lot: StockItem) =
     : t("stock.sealed");
   return (
     <div
-      {...hold}
       className={`${HOLDABLE} flex min-h-[38px] items-center gap-2 border-divider border-t text-[13px] font-semibold text-ink-3`}
     >
-      {!lot.counted && <LevelBars level={lot.level} />}
-      <span className="min-w-0 flex-1 py-1 leading-snug">
-        {lot.counted ? countLabel(t, lot) : lot.units > 1 ? `${lot.units} × ${state}` : state}
-        {" · "}
-        {lot.location.name}
-      </span>
-      {lot.addedBy && <Avatar member={lot.addedBy} />}
-      <Pill badge={badge(lot)} />
-      {onMove && (
-        <button
-          type="button"
-          aria-label={t("actions.more", { name: lotName(lot, lot.variant) })}
-          onClick={() => onMove(lot)}
-          className="flex size-9 shrink-0 items-center justify-center text-ink-2"
-        >
-          <Icon name="more" size={16} />
-        </button>
-      )}
+      <Link
+        onContextMenu={(event) => contextMenu(event, () => onMove(lot))}
+        to="/h/$householdId/food/$foodId"
+        params={{ householdId, foodId: lot.foodId }}
+        className="pressable flex min-h-11 min-w-0 flex-1 items-center gap-2 text-ink-3"
+      >
+        <span className="sr-only">{lotName(lot, lot.variant)}</span>
+        {!lot.counted && <LevelBars level={lot.level} />}
+        <span className="min-w-0 flex-1 py-1 leading-snug">
+          {lot.counted ? countLabel(t, lot) : lot.units > 1 ? `${lot.units} × ${state}` : state}
+          {" · "}
+          {lot.location.name}
+        </span>
+        {lot.addedBy && <Avatar member={lot.addedBy} />}
+        <Pill badge={badge(lot)} />
+      </Link>
+      <LotActions lot={lot} onMove={onMove} />
     </div>
   );
 }

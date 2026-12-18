@@ -171,3 +171,10 @@ async def test_recipe_commands_show_in_the_history_and_cannot_be_undone(anna: Ho
 
     assert results[0]["reason"] == "cannot_undo"
     assert [e["kind"] for e in events] == ["save_recipe"]
+
+
+async def test_longest_recipe_name_can_be_used_for_leftovers(anna: Home) -> None:
+    name = "L" * 80
+    food = command("create_food", name=name, category="leftovers", location_kind="fridge")
+    results = await anna.send(save(name=name), food, anna.add(food_id=food["id"]))
+    assert [r["status"] for r in results] == ["applied"] * 3

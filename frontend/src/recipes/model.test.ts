@@ -28,7 +28,7 @@ function food(id: string, de: string, more: Partial<FoodChoice> = {}): FoodChoic
     tile: "cream",
     locationKind: "fridge",
     defaultLocationId: null,
-    predictedDays: {},
+    predictions: {},
     kindDays: {},
     openedDays: null,
     dateKind: "best_before",
@@ -66,7 +66,7 @@ function lot(foodId: string, expiresOn: string | null, more: Partial<StockItem> 
     variant: null,
     needsVariant: false,
     counted: false,
-    predictedDays: {},
+    predictions: {},
     openedDays: null,
     addedOn: today,
     addedBy: null,
@@ -103,6 +103,14 @@ const bolognese: Recipe = {
 };
 
 describe("ingredientChoices", () => {
+  it("prefers a whole word over a prefix when the exact ingredient is already used", () => {
+    const choices = [food("rice", "Milchreis"), food("milk", "Milch"), food("uht", "H-Milch")];
+    expect(ingredientChoices(choices, "milch", new Set(["milk"])).map((f) => f.id)).toEqual([
+      "uht",
+      "rice",
+    ]);
+  });
+
   it("offers food that matches and leaves out pet food and the recipe's own ingredients", () => {
     const choices = [
       food("chicken", "Hähnchenbrust"),
@@ -256,7 +264,7 @@ describe("cooking", () => {
     const made = food(created.id, "Bolognese", {
       custom: true,
       category: "leftovers",
-      predictedDays: { fridge: 4 },
+      predictions: { fridge: { fixed: null, learned: null, built_in: 4 } },
     });
     const again = cookCommands([], {
       name: "Bolognese",
@@ -298,6 +306,13 @@ describe("Do I have", () => {
 
     expect(result.food?.id).toBe("eggs");
     expect(result.also.map((f) => f.id)).toEqual(["egg_noodles"]);
-    expect(searchHave(FOODS, stock, "  ")).toEqual({ food: null, also: [] });
+    expect(searchHave(FOODS, stock, "  ")).toEqual({ food: null, also: [], custom: [] });
+  });
+
+  it("keeps a custom product accessible when only its catalog match is in stock", () => {
+    const custom = { ...food("custom", "Eier"), custom: true };
+    const result = searchHave([...FOODS, custom], [lot("eggs", null)], "eier");
+    expect(result.food?.id).toBe("eggs");
+    expect(result.custom).toEqual([custom]);
   });
 });

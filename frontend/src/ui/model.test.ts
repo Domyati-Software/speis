@@ -8,18 +8,22 @@ import {
   addMonths,
   agoLabel,
   daysBetween,
+  estimateReason,
   expiredItems,
   expiryBadge,
   groupByUrgency,
   isOnShoppingList,
+  isStartingStock,
   type Language,
   lotName,
   monthGrid,
   parseInviteCode,
   relativeDay,
+  resolve,
   type ShoppingItem,
   type StockItem,
   searchFoods,
+  shelfLifeLabel,
   shortLabel,
   splitQuantity,
   suggestFoods,
@@ -62,7 +66,7 @@ function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_b
     estimated: false,
     homemade: false,
     counted: false,
-    predictedDays: {},
+    predictions: {},
     openedDays: null,
     addedOn: today,
     addedBy: null,
@@ -70,6 +74,57 @@ function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_b
     source: null,
   };
 }
+
+describe("resolve", () => {
+  const learned = { days: 9, count: 3 };
+
+  it("takes the fixed days, then the learned ones, then the built-in ones", () => {
+    expect(resolve({ fixed: 10, learned, built_in: 7 })).toEqual({
+      days: 10,
+      source: "fixed",
+      learnedFrom: 3,
+    });
+    expect(resolve({ fixed: null, learned, built_in: 7 })).toEqual({
+      days: 9,
+      source: "learned",
+      learnedFrom: 3,
+    });
+    expect(resolve({ fixed: null, learned: null, built_in: 7 })).toEqual({
+      days: 7,
+      source: "built_in",
+      learnedFrom: 0,
+    });
+    expect(resolve({ fixed: null, learned: null, built_in: null })).toBeNull();
+  });
+});
+
+describe("shelf life labels", () => {
+  const fixed = { days: 10, source: "fixed", learnedFrom: 4 } as const;
+  const learned = { days: 9, source: "learned", learnedFrom: 3 } as const;
+  const builtIn = { days: 30, source: "built_in", learnedFrom: 0 } as const;
+
+  it("shows days the household fixed exactly and as its own, never as an estimate", () => {
+    expect(`${shelfLifeLabel(10, fixed, tDe)} · ${estimateReason(fixed, "Milch", tDe)}`).toBe(
+      "10 Tage · von dir festgelegt",
+    );
+    expect(`${shelfLifeLabel(30, fixed, tEn)} · ${estimateReason(fixed, "Dairy", tEn)}`).toBe(
+      "30 days · set by you",
+    );
+  });
+
+  it("marks a learned or built-in shelf life as an estimate and says where it comes from", () => {
+    expect(`${shelfLifeLabel(9, learned, tDe)} · ${estimateReason(learned, "Milch", tDe)}`).toBe(
+      "~ 9 Tage · gelernt aus deinen letzten 3 Einträgen",
+    );
+    expect(`${shelfLifeLabel(30, builtIn, tEn)} · ${estimateReason(builtIn, "dairy", tEn)}`).toBe(
+      "~ 4 weeks · usual for dairy",
+    );
+  });
+
+  it("shows a typed date's days plainly", () => {
+    expect(shelfLifeLabel(9, null, tDe)).toBe("9 Tage");
+  });
+});
 
 describe("lotName", () => {
   it("names a lot by its food and variety, and a spice by its variety alone", () => {
@@ -204,7 +259,50 @@ describe("monthGrid", () => {
   });
 });
 
+describe("starter stock", () => {
+  it("uses the current stock until lifetime statistics arrive", () => {
+    expect(isStartingStock(0, undefined)).toBe(true);
+    expect(isStartingStock(9, null)).toBe(true);
+    expect(isStartingStock(10, null)).toBe(false);
+  });
+
+  it("ends at ten current or lifetime additions, even after the pantry is emptied", () => {
+    expect(isStartingStock(9, 9)).toBe(true);
+    expect(isStartingStock(10, 9)).toBe(false);
+    expect(isStartingStock(1, 10)).toBe(false);
+    expect(isStartingStock(0, 12)).toBe(false);
+  });
+});
+
 describe("search and labels", () => {
+  it("ranks a whole name and a whole word before longer prefixes", () => {
+    const foods = [
+      { names: { de: "Milchreis", en: "Rice pudding" } },
+      { names: { de: "Buttermilch", en: "Buttermilk" } },
+      { names: { de: "H-Milch", en: "UHT milk" } },
+      { names: { de: "Milch", en: "Milk" } },
+    ];
+    expect(searchFoods(foods, "milch", "de").map((f) => f.names.de)).toEqual([
+      "Milch",
+      "H-Milch",
+      "Milchreis",
+      "Buttermilch",
+    ]);
+  });
+
+  it("keeps shown names ahead of translations, then preserves alias-only ties", () => {
+    const first = { names: { de: "Rahm", en: "Cream" }, aliases: ["Milch"] };
+    const second = { names: { de: "Käse", en: "Cheese" }, aliases: ["Milch"] };
+    const translated = { names: { de: "Dairy", en: "Milch" } };
+    const shown = { names: { de: "Buttermilch", en: "Buttermilk" } };
+    expect(searchFoods([first, translated, second, shown], "milch", "de")).toEqual([
+      shown,
+      translated,
+      first,
+      second,
+    ]);
+  });
+
   it("finds a food by either language and common misspellings", () => {
     const foods = [{ names: { de: "Joghurt", en: "Yogurt" } }];
     expect(searchFoods(foods, "jogurt")).toEqual(foods);
@@ -232,7 +330,7 @@ describe("search and labels", () => {
     expect(searchFoods(foods, "milch").map((f) => f.names.de)).toEqual(["Milch", "H-Milch"]);
   });
 
-  it("suggests foods whose shown name starts with the text first, in the household's order", () => {
+  it("prefers matches in the shown name and keeps household order for ties", () => {
     const foods = [
       { names: { de: "Speiseeis", en: "Ice cream" } },
       { names: { de: "Buttermilch", en: "Buttermilk" } },
@@ -354,18 +452,5 @@ describe("parseInviteCode and isOnShoppingList", () => {
     expect(isOnShoppingList(items, "milk")).toBe(false);
     expect(isOnShoppingList(items, "eggs")).toBe(true);
     expect(isOnShoppingList(items, "butter")).toBe(false);
-  });
-
-  it("ranks prefix and active-language matches first in searchFoods", () => {
-    const foods = [
-      { names: { de: "Buttermilch", en: "Buttermilk" } },
-      { names: { de: "H-Milch", en: "UHT milk" } },
-      { names: { de: "Milch", en: "Milk" } },
-    ];
-    expect(searchFoods(foods, "milch", "de").map((f) => f.names.de)).toEqual([
-      "Milch",
-      "H-Milch",
-      "Buttermilch",
-    ]);
   });
 });

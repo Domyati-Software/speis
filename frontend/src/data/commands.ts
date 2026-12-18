@@ -8,11 +8,13 @@ import {
   type Location,
   namedExactly,
   type RememberedLink,
+  resolve,
+  type ShelfLife,
   type ShoppingItem,
   type StockItem,
   toIsoDate,
 } from "../ui/model";
-import { normalizeVariant } from "./apply";
+import { MAX_UNITS, normalizeVariant } from "./apply";
 import type { Command } from "./speis";
 
 export type AddCommand = Extract<Command, { type: "add" }>;
@@ -37,8 +39,59 @@ export function nowIso(date = new Date()): string {
 
 const stamp = () => ({ id: newId(), occurred_at: nowIso() });
 
-export function takeOutCommand(item: StockItem, how: "eaten" | "discarded", units = 1): Command {
-  return { type: how === "eaten" ? "use_up" : "discard", ...stamp(), lot: item.key, units };
+export type StockCheck = Extract<Command, { type: "check_stock" }>;
+export type Minimum = { foodId: string; quantity: number };
+
+export function minimumChange(
+  command: Command,
+  snapshots?: ReadonlyMap<string, { minimum?: Minimum }>,
+): Minimum | undefined {
+  if (command.type === "undo") return snapshots?.get(command.event_id)?.minimum;
+  if (command.type === "set_min_quantity")
+    return { foodId: command.food_id, quantity: command.min_quantity };
+  if (command.type === "check_stock" && command.minimum)
+    return { foodId: command.food_id, quantity: command.minimum.quantity };
+}
+
+export type LotEdit = StockCheck["edits"][number];
+export type RemovalOutcome = "eaten" | "discarded" | "gone" | { eaten: number };
+
+export function lotEdit(
+  item: StockItem,
+  remaining: number,
+  outcome: RemovalOutcome = "gone",
+): LotEdit {
+  const lot = item.key;
+  if (!Number.isInteger(remaining) || remaining < 0 || remaining > item.units + MAX_UNITS)
+    throw new RangeError("Invalid stock count");
+  const removed = item.units - remaining;
+  if (removed < 0) return { lot, increase: -removed };
+  if (!removed) return { lot };
+  if (typeof outcome === "string") return { lot, [outcome]: removed };
+  if (!Number.isInteger(outcome.eaten) || outcome.eaten < 1 || outcome.eaten >= removed)
+    throw new RangeError("Invalid split");
+  return { lot, eaten: outcome.eaten, discarded: removed - outcome.eaten };
+}
+
+export function checkStockCommand(
+  foodId: string,
+  edits: LotEdit[],
+  purchase?: StockCheck["purchase"],
+  minimum?: StockCheck["minimum"],
+): StockCheck {
+  return { type: "check_stock", ...stamp(), food_id: foodId, edits, purchase, minimum };
+}
+
+export function takeOutCommand(
+  item: StockItem,
+  how: "eaten" | "discarded" | "gone",
+  units = 1,
+): Command {
+  // A merged lot can be larger than one use_up, discard or gone event.
+  if (units > MAX_UNITS)
+    return checkStockCommand(item.foodId, [lotEdit(item, Math.max(0, item.units - units), how)]);
+  const type = { eaten: "use_up", discarded: "discard", gone: "gone" } as const;
+  return { type: type[how], ...stamp(), lot: item.key, units };
 }
 
 /** The freezer date comes from the food's expected shelf life there, so a replay gives the same lot. */
@@ -48,7 +101,7 @@ export function freezeCommand(
   today: IsoDate,
   units?: number,
 ): Command {
-  const days = item.predictedDays[freezer.id];
+  const days = resolve(item.predictions[freezer.id])?.days;
   return {
     type: "freeze",
     ...stamp(),
@@ -91,7 +144,7 @@ export function setExpiryCommand(
 
 /** The lot left the kitchen and nobody said how: logged as unknown, never as waste. */
 export function goneCommand(item: StockItem): Command {
-  return { type: "gone", ...stamp(), lot: item.key, units: item.units };
+  return takeOutCommand(item, "gone", item.units);
 }
 
 /** Re-keys the lot, so it merges with a lot of that variety in the same place and date. */
@@ -110,6 +163,28 @@ export function setFoodCommand(item: StockItem, foodId: string | null): Command 
 /** Speis forgets a code or line, and asks again the next time it sees it. */
 export function forgetLinkCommand(link: LinkKey): Command {
   return { type: "forget_link", ...stamp(), source: link.source, key: link.key };
+}
+
+/**
+ * Speis forgets the dates it learned for a food in one place, and estimates as it did at first. A
+ * fixed shelf life stays.
+ */
+export function forgetShelfLifeCommand({ food, location }: ShelfLife): Command {
+  return { type: "forget_shelf_life", ...stamp(), food_id: food.id, location_id: location.id };
+}
+
+/** The most days a household can fix a shelf life to: `SetShelfLife.days` on the server. */
+export const MAX_FIXED_DAYS = 3650;
+
+/** The food keeps `days` in this place, over any estimate; `null` lets Speis estimate again. */
+export function setShelfLifeCommand({ food, location }: ShelfLife, days: number | null): Command {
+  return {
+    type: "set_shelf_life",
+    ...stamp(),
+    food_id: food.id,
+    location_id: location.id,
+    days,
+  };
 }
 
 /**
@@ -193,6 +268,17 @@ export function renameFoodCommand(foodId: string, name: string): Command {
   return { type: "rename_food", ...stamp(), food_id: foodId, name: name.trim() };
 }
 
+export type DeleteFoodCommand = Extract<Command, { type: "delete_food" }>;
+
+export function deleteFoodCommand(foodId: string, replacementId?: string): DeleteFoodCommand {
+  return {
+    type: "delete_food",
+    ...stamp(),
+    food_id: foodId,
+    replacement_id: replacementId ?? null,
+  };
+}
+
 export function setMinQuantityCommand(foodId: string, minQuantity: number): Command {
   return { type: "set_min_quantity", ...stamp(), food_id: foodId, min_quantity: minQuantity };
 }
@@ -230,14 +316,18 @@ export function setPackSizeCommand(foodId: string, packSize: number | null): Com
 
 export type ShoppingTarget = { food_id: string; variant?: string | null } | { text: string };
 
-/** A typed name that matches a food exactly goes on the list as that food. */
-export function shoppingTarget(name: string, foods: readonly FoodChoice[]): ShoppingTarget {
+/** Exact names take priority over aliases. Either must identify a single food. */
+export function shoppingTarget(
+  name: string,
+  foods: readonly Pick<FoodChoice, "id" | "names" | "aliases">[],
+): ShoppingTarget {
   const text = name.trim();
-  const food = foods.find((f) => namedExactly(f.names, text));
-  return food ? { food_id: food.id } : { text };
+  const names = foods.filter((food) => namedExactly(food.names, text));
+  const matches = names.length ? names : foods.filter((food) => namedExactly(food.aliases, text));
+  return matches.length === 1 && matches[0] ? { food_id: matches[0].id } : { text };
 }
 
-function targetOf(item: ShoppingItem): ShoppingTarget {
+export function targetOf(item: ShoppingItem): ShoppingTarget {
   return item.foodId
     ? { food_id: item.foodId, ...(item.variant ? { variant: item.variant } : {}) }
     : { text: item.text ?? item.name };
@@ -264,7 +354,10 @@ export function shoppingQuantityCommand(item: ShoppingItem, quantity: number): C
   return { type: "shopping_set_quantity", ...stamp(), ...targetOf(item), quantity };
 }
 
-export function shoppingVariantCommand(item: ShoppingItem, newVariant: string | null): Command {
+export function shoppingVariantCommand(
+  item: Pick<ShoppingItem, "foodId" | "variant">,
+  newVariant: string | null,
+): Command {
   if (!item.foodId) throw new Error("Only food shopping items can have a variant");
   return {
     type: "shopping_set_variant",

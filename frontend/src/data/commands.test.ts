@@ -1,11 +1,35 @@
 import { describe, expect, it } from "vitest";
 import type { Location, StockItem } from "../ui/model";
-import { createCategoryCommand, moveCommand } from "./commands";
+import {
+  createCategoryCommand,
+  goneCommand,
+  lotEdit,
+  moveCommand,
+  shoppingTarget,
+  takeOutCommand,
+} from "./commands";
 
 const fridge: Location = { id: "fridge", name: "Kühlschrank", kind: "fridge" };
 const freezer: Location = { id: "freezer", name: "Gefrierschrank", kind: "freezer" };
 const pantry: Location = { id: "pantry", name: "Vorratsschrank", kind: "pantry" };
 const today = "2026-12-05";
+
+describe("shoppingTarget", () => {
+  const milk = { id: "milk", names: { de: "Milch", en: "Fresh milk" }, aliases: ["Milk"] };
+  const oat = { id: "oat", names: { de: "Haferdrink", en: "Oat milk" }, aliases: ["Milk"] };
+
+  it("uses a unique exact alias but leaves partial and ambiguous terms as notes", () => {
+    expect(shoppingTarget(" mILk ", [milk])).toEqual({ food_id: "milk" });
+    expect(shoppingTarget(" Mil ", [milk])).toEqual({ text: "Mil" });
+    expect(shoppingTarget("Milk", [milk, oat])).toEqual({ text: "Milk" });
+  });
+
+  it("prefers an exact name to aliases and leaves duplicate names unresolved", () => {
+    const custom = { id: "custom", names: { de: "Milk", en: "Milk" }, aliases: [] };
+    expect(shoppingTarget("Milk", [oat, milk, custom])).toEqual({ food_id: "custom" });
+    expect(shoppingTarget("Milk", [custom, { ...custom, id: "other" }])).toEqual({ text: "Milk" });
+  });
+});
 
 function lot(location: Location, units: number): StockItem {
   return {
@@ -29,7 +53,7 @@ function lot(location: Location, units: number): StockItem {
     estimated: false,
     homemade: false,
     counted: false,
-    predictedDays: { freezer: 180 },
+    predictions: { freezer: { fixed: null, learned: null, built_in: 180 } },
     openedDays: null,
     addedOn: today,
     addedBy: null,
@@ -73,5 +97,29 @@ describe("createCategoryCommand", () => {
       type: "create_category",
       name: "Für Gäste",
     });
+  });
+});
+
+describe("lot counts", () => {
+  it.each([998, 999, 1000])("can clear a lot of %i units in one command", (units) => {
+    const item = lot(fridge, units);
+    expect(lotEdit(item, 0, "discarded")).toEqual({ lot: item.key, discarded: units });
+    expect(goneCommand(item)).toMatchObject(
+      units > 999
+        ? { type: "check_stock", edits: [{ lot: item.key, gone: units }] }
+        : { type: "gone", units },
+    );
+    expect(takeOutCommand(item, "eaten", units)).toMatchObject(
+      units > 999
+        ? { type: "check_stock", edits: [{ lot: item.key, eaten: units }] }
+        : { type: "use_up", units },
+    );
+  });
+
+  it("rejects impossible counts and splits before dispatch", () => {
+    const item = lot(fridge, 3);
+    for (const remaining of [-1, 0.5, 1003])
+      expect(() => lotEdit(item, remaining)).toThrow(RangeError);
+    for (const eaten of [0, 0.5, 3]) expect(() => lotEdit(item, 0, { eaten })).toThrow(RangeError);
   });
 });

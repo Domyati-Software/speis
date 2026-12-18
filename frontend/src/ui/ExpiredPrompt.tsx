@@ -11,6 +11,7 @@ import {
   type IsoDate,
   relativeDay,
   type StockItem,
+  UNEXPLAINED,
 } from "./model";
 import { PrimaryButton, Tile, useLanguage, useLotName, useToday } from "./parts";
 import { SetDateSheet } from "./SetDateSheet";
@@ -135,7 +136,7 @@ function ExpiredSheet({
       <SetDateSheet
         name={foodName}
         current={item}
-        estimated={estimated}
+        estimate={estimated ? UNEXPLAINED : null}
         units={item.units}
         onClose={() => setSettingDate(false)}
         onSave={(choice) => {
@@ -170,6 +171,7 @@ function ExpiredSheet({
           <Tile
             short={item.short}
             icon={item.icon}
+            variant={item.variant}
             tile={item.tile}
             size="xl"
             homemade={item.homemade}

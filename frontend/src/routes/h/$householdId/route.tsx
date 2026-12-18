@@ -43,7 +43,7 @@ function HouseholdLayout() {
     if (language) void i18n.changeLanguage(language);
   }, [language, i18n]);
   return (
-    <>
+    <div className="speis-app min-h-dvh bg-canvas text-ink">
       <div className="mx-auto max-w-md">
         <OfflineBanner />
       </div>
@@ -55,6 +55,6 @@ function HouseholdLayout() {
       >
         <PendingMarker />
       </div>
-    </>
+    </div>
   );
 }

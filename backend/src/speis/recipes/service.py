@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import delete, insert, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,12 +15,12 @@ async def save_recipe(db: AsyncSession, household_id: UUID, command: SaveRecipe)
     if not name or len(set(food_ids)) != len(food_ids):
         raise Rejected("invalid_entry")
     if food_ids:
-        visible = await db.scalar(
-            select(func.count())
-            .select_from(Food)
+        visible = await db.scalars(
+            select(Food.id)
             .where(Food.id.in_(food_ids), Food.visible_to(household_id))
+            .with_for_update(read=True, key_share=True)
         )
-        if visible != len(food_ids):
+        if len(visible.all()) != len(food_ids):
             raise Rejected("food_not_found")
     values = {
         "name": name,

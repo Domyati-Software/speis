@@ -1,13 +1,13 @@
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import ANY, Mock
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from speis.receipts import photo
 from speis.receipts.generic import parse_generic
-from speis.receipts.photo import Word, lines, photo_text, recover_total, text
+from speis.receipts.photo import Word, lines, recover_total, reseated, text
+from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 
 def test_opposing_column_slopes_keep_amounts_on_their_own_rows() -> None:
@@ -49,6 +49,138 @@ def test_nearby_wide_boxes_outweigh_distant_header_slope() -> None:
     ]
 
 
+def test_long_name_boxes_set_the_slant_of_a_row_over_short_price_boxes() -> None:
+    """Under a crease the narrow price column tilts the other way than the names. The long
+    names measure the slant of their rows better, so each price stays on its name's row."""
+    words = [
+        Word("0,99 € 7", x=520, y=320, height=30, width=110, slope=-0.03),
+        Word("Apfelschorle 0,75", x=210, y=330, height=30, width=340, slope=0.065),
+        Word("1,59 € 7", x=520, y=345, height=30, width=110, slope=-0.045),
+        Word("Pfand 0,15", x=150, y=356, height=30, width=220, slope=0.065),
+        Word("0,15 € 7", x=520, y=370, height=30, width=110, slope=-0.03),
+        Word("Vielen Dank", x=190, y=1940, height=34, width=180, slope=-0.08),
+        Word("Auf Wiedersehen", x=210, y=1970, height=36, width=220, slope=-0.08),
+    ]
+    assert [text(row) for row in lines(words)][:3] == [
+        "0,99 € 7",
+        "Apfelschorle 0,75  1,59 € 7",
+        "Pfand 0,15  0,15 € 7",
+    ]
+
+
+def test_stacked_boxes_that_overlap_horizontally_stay_on_separate_lines() -> None:
+    """Two tightly spaced rows on a slanted crease can fall within half a box height of each
+    other, but their horizontal spans overlap, so they belong on separate lines."""
+    words = [
+        Word("PASTA CHICK SAL", x=628.0, y=384.2, height=56.5, width=181.0, slope=0.199),
+        Word("CAESARSALAT", x=606.5, y=403.2, height=48.5, width=129.0, slope=0.171),
+        Word("2,99", x=926.5, y=425.0, height=28.0, width=55.0, slope=0.0),
+    ]
+    assert [text(row) for row in lines(words)] == [
+        "PASTA CHICK SAL  2,99",
+        "CAESARSALAT",
+    ]
+
+
+def _rows(*rows: tuple[str, ...]) -> list[list[Word]]:
+    return [
+        [Word(part, x=100 + 300 * i, y=0, height=30) for i, part in enumerate(row)] for row in rows
+    ]
+
+
+def test_a_price_column_a_crease_lifted_a_row_goes_back_under_its_names() -> None:
+    """The count line `0,75 € x  4` lost its amount to the line above, which reads its
+    product: every amount from the lone one on goes one line down."""
+    slipped = _rows(
+        ("Milch", "1,19 A"),
+        ("2,49 A",),
+        ("Butter", "0,99 A"),
+        ("Nudeln", "3,00 A"),
+        ("Joghurt 0,75 € x", "4"),
+        ("Brot", "2,20 A"),
+    )
+    assert [text(row) for row in reseated(slipped)] == [
+        "Milch  1,19 A",
+        "Butter  2,49 A",
+        "Nudeln  0,99 A",
+        "Joghurt 0,75 € x  4  3,00 A",
+        "Brot  2,20 A",
+    ]
+
+
+def test_a_lifted_count_moves_down_with_its_amount() -> None:
+    """The count can lift with the prices. Then the slip ends at the first line without one."""
+    slipped = _rows(
+        ("Milch", "1,19 A"),
+        ("2,49 A",),
+        ("Butter", "0,99 A"),
+        ("Nudeln", "4", "3,00 A"),
+        ("Joghurt 0,75 € x", "2,20 A"),
+        ("Brot",),
+        ("Salz", "0,49 A"),
+    )
+    assert [text(row) for row in reseated(slipped)] == [
+        "Milch  1,19 A",
+        "Butter  2,49 A",
+        "Nudeln  0,99 A",
+        "Joghurt 0,75 € x  4  3,00 A",
+        "Brot  2,20 A",
+        "Salz  0,49 A",
+    ]
+
+
+def test_amounts_stay_where_the_count_does_not_prove_a_slip() -> None:
+    rows = _rows(
+        ("Milch", "1,19 A"),
+        ("2,49 A",),
+        ("Butter", "0,99 A"),
+        ("Nudeln", "3,10 A"),
+        ("Joghurt 0,75 € x", "4"),
+    )
+    assert reseated(rows) == rows
+
+
+def test_a_narrow_block_of_print_is_enlarged_even_when_the_merged_rows_parse(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def box(label: str, x: float, y: float, w: float, h: float) -> tuple[str, list]:
+        return (label, [(x, y), (x + w, y), (x + w, y + h), (x, y + h)])
+
+    # The prices read as one tall run, so `BROT` beside the second price is lost, yet the one
+    # row left still parses: REWE's photo rules leave prices out.
+    merged = photo.Read(
+        [
+            box("REWE", 600, 50, 200, 40),
+            box("EUR", 900, 100, 60, 40),
+            box("MILCH", 600, 150, 200, 40),
+            box("129199", 960, 150, 30, 90),
+            box("SUMME", 600, 250, 200, 40),
+        ],
+        0.99,
+    )
+
+    def closer(crop: Image.Image) -> photo.Read:
+        rows = [("REWE", ""), ("", "EUR"), ("MILCH", "1,29 B"), ("BROT", "1,99 B"), ("SUMME", "")]
+        price_x = crop.width - 200
+        return photo.Read(
+            [
+                box(label, x, 40 + 100 * i, 160, 80)
+                for i, row in enumerate(rows)
+                for label, x in zip(row, (40, price_x), strict=True)
+                if label
+            ],
+            0.99,
+        )
+
+    monkeypatch.setattr(photo, "ocr", closer)
+
+    recovered = photo.close_read(Image.new("RGB", (1500, 2000)), merged)
+
+    words = [photo.box_word(label, box) for label, box in recovered.boxes]
+    parsed = parse_receipt("\n".join(map(text, lines(words))), PHOTO_PARSERS)
+    assert [line.name for line in parsed.lines] == ["MILCH", "BROT"]
+
+
 def test_sparse_close_read_pads_horizontally_without_upscaling_large_print(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -79,6 +211,39 @@ def test_sparse_close_read_pads_horizontally_without_upscaling_large_print(
     assert seen_sizes == [(731, 402)]
     xs = [x for _, box in recovered.boxes for x, _ in box]
     assert min(xs) < 540
+
+
+def test_a_photo_no_parser_reads_is_detected_again_on_its_text_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Detection weighs the whole photo: beside a large blank area it can lose a faint price
+    column that it finds on the print alone."""
+    names = [
+        Word(label, x=600, y=y, height=40, width=200)
+        for label, y in [("MILCH", 500), ("BROT", 550), ("SUMME", 600)]
+    ]
+    seen: list[tuple[int, int]] = []
+
+    def on_the_print(crop: Image.Image) -> photo.Read:
+        seen.append(crop.size)
+        rows = [("MILCH", "1,29 B"), ("BROT", "1,99 B"), ("SUMME EUR", "3,28")]
+        boxes = []
+        for y, (name, amount) in zip((120, 170, 220), rows, strict=True):
+            boxes.append((name, [(120, y), (320, y), (320, y + 40), (120, y + 40)]))
+            boxes.append((amount, [(340, y), (400, y), (400, y + 40), (340, y + 40)]))
+        return photo.Read(boxes, 0.99)
+
+    monkeypatch.setattr(photo, "ocr", on_the_print)
+    image = Image.new("RGB", (1500, 2000), "white")
+    transcript = [text(row) for row in lines(names)]
+
+    retry = photo.retry_photo(image, names, transcript)
+
+    assert seen == [(440, 380)]
+    parsed = parse_receipt("\n".join(retry), PHOTO_PARSERS)
+    assert [line.name for line in parsed.lines] == ["MILCH", "BROT"]
+    assert photo.retry_photo(image, names, retry) == retry
+    assert seen == [(440, 380)]
 
 
 def test_touching_decimal_boxes_on_a_slanted_row_form_one_amount() -> None:
@@ -207,14 +372,19 @@ def test_one_box_with_a_missing_letter_can_be_reread(monkeypatch: pytest.MonkeyP
 
 @pytest.mark.ocr
 def test_a_letter_spaced_total_is_reread_without_disabling_detection() -> None:
-    corpus = Path(__file__).parent / "receipts" / "corpus"
-    tilted = (corpus / "aldi-tilted" / "1.jpg").read_bytes()
-    rossmann = (corpus / "other-rossmann" / "1.jpg").read_bytes()
+    image = Image.new("RGB", (240, 160), "white")
+    label = Word("Sume", 70, 130, 20, width=120)
+    ImageDraw.Draw(image).text(
+        (label.x, label.y), "S u m m e", fill="black", font_size=28, anchor="mm"
+    )
+    rows = [*item_rows(), [label, Word("2,10", 180, label.y, 20)]]
+    transcript = [text(row) for row in rows]
+    recover_total(image, rows, transcript)
+    assert transcript[-1] == "Summe  2,10"
+    assert len(parse_generic("\n".join(transcript)).lines) == 2
 
-    receipt = photo_text([tilted])
-    assert "Summe  31.97" in receipt.splitlines()
-    assert len(parse_generic(receipt).lines) == 3
-    assert len(parse_generic(photo_text([rossmann])).lines) == 2
+    # The label retry turns detection off on the cached engine. The next scan needs it back.
+    assert photo.ocr(image).boxes
 
 
 def test_medium_wide_boxes_track_local_slope_on_curved_paper() -> None:
@@ -233,4 +403,61 @@ def test_medium_wide_boxes_track_local_slope_on_curved_paper() -> None:
     assert [text(row) for row in lines(words)][-2:] == [
         "Summe  5,55 EUR",
         "Visa  5,55 EUR",
+    ]
+
+
+# A photo flattened from a receipt torn askew at the top: its rows slant 0.056 on the left and
+# 0.02 on the right, so the amounts sit lower on the right than the names they belong to.
+TORN = [
+    Word("SPAR", x=436.0, y=245.5, height=76.0, width=263.0, slope=0.019),
+    Word("Supermarkt Innsbruck", x=427.75, y=348.0, height=46.0, width=349.5, slope=0.0114),
+    Word("Andreas-Hofer-Strasse 44", x=419.75, y=384.25, height=42.5, width=395.5, slope=0.0152),
+    Word("6020 Innsbruck", x=428.0, y=420.25, height=42.5, width=245.0, slope=0.0245),
+    Word("Ihr Einkauf am 12.12.2026", x=422.0, y=491.0, height=45.0, width=651.0, slope=0.02),
+    Word("EUR", x=701.0, y=566.0, height=42.0, width=62.0, slope=0.0),
+    Word("ENJOY SANDWICH", x=169.5, y=587.0, height=46.0, width=266.0, slope=0.0376),
+    Word("2×2,29", x=186.25, y=624.0, height=47.0, width=231.5, slope=0.0563),  # noqa: RUF001
+    Word("MAYONNAISE", x=132.0, y=651.5, height=44.0, width=196.0, slope=0.0561),
+    Word("4,58 A", x=708.0, y=636.5, height=43.0, width=108.0, slope=0.0),
+    Word("0,20 A", x=706.75, y=669.75, height=44.5, width=110.5, slope=0.027),
+    Word("KETCHUP POR.", x=145.75, y=685.5, height=46.0, width=225.5, slope=0.0575),
+    Word("SPAR BIO-KAISERSEMM.", x=211.5, y=722.0, height=46.0, width=363.0, slope=0.0496),
+    Word("0,20 A", x=706.75, y=705.25, height=43.5, width=110.5, slope=0.027),
+    Word("LEBERKAESE", x=129.0, y=752.5, height=46.0, width=199.0, slope=0.0553),
+    Word("0,44 A", x=707.0, y=739.0, height=40.0, width=106.0, slope=0.0),
+    Word("0,158 kg(N)", x=171.25, y=790.0, height=46.0, width=212.5, slope=0.0563),
+    Word("19,90 EUR/kg", x=454.0, y=800.5, height=43.0, width=223.0, slope=0.0269),
+    Word("3,14 A", x=705.5, y=806.75, height=42.5, width=110.0, slope=0.0273),
+    Word("SUMME:", x=86.5, y=848.0, height=44.0, width=122.0, slope=0.0656),
+    Word("8,56", x=690.0, y=873.0, height=42.0, width=80.0, slope=0.0),
+]
+
+
+def test_a_slant_that_changes_across_the_page_keeps_amounts_on_their_rows() -> None:
+    assert [text(row) for row in lines(TORN)][6:12] == [
+        "ENJOY SANDWICH",
+        "2×2,29  4,58 A",  # noqa: RUF001
+        "MAYONNAISE  0,20 A",
+        "KETCHUP POR.  0,20 A",
+        "SPAR BIO-KAISERSEMM.  0,44 A",
+        "LEBERKAESE",
+    ]
+
+
+def test_curved_paper_whose_slant_differs_by_column_keeps_its_rows() -> None:
+    words = [
+        Word("-K-U-N-D-E-N-B-E-L-E-G-", x=359.0, y=386.0, height=20.0, width=159.0, slope=0.1258),
+        Word("Kartenzahlung", x=357.5, y=475.0, height=21.0, width=101.0, slope=0.1089),
+        Word("kontaktlos", x=362.5, y=491.5, height=20.0, width=80.0, slope=0.0625),
+        Word("Mit besten", x=651.5, y=506.0, height=27.0, width=104.0, slope=0.3365),
+        Word("VISA", x=362.5, y=506.0, height=22.0, width=40.0, slope=0.05),
+        Word("Rohstoffen", x=649.5, y=531.0, height=28.0, width=116.0, slope=0.3276),
+        Word("EUR 5,55", x=358.0, y=536.5, height=24.0, width=122.0, slope=0.0738),
+    ]
+    assert [text(row) for row in lines(words)] == [
+        "-K-U-N-D-E-N-B-E-L-E-G-",
+        "Kartenzahlung  Mit besten",
+        "kontaktlos  Rohstoffen",
+        "VISA",
+        "EUR 5,55",
     ]

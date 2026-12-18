@@ -1,9 +1,13 @@
-from datetime import date
+from pathlib import Path
+from uuid import uuid4
 
 import msgspec
 import pytest
 
+from scripts.food_icons import icon_examples
+from speis.db.models import Food, FoodHabit, Location
 from speis.foods.catalog import (
+    CATALOG_PATH,
     Catalog,
     CatalogCategory,
     Names,
@@ -15,7 +19,14 @@ from speis.foods.catalog import (
     match_category_tags,
     tile_label,
 )
-from speis.foods.predict import predict_expiry, predicted_shelf_life, remember_shelf_life
+from speis.foods.predict import (
+    Learned,
+    Prediction,
+    ShelfLifeLayers,
+    remember_shelf_lives,
+    resolve,
+    shelf_life_layers,
+)
 
 
 def test_the_catalog_file_is_valid() -> None:
@@ -41,6 +52,38 @@ def test_only_a_built_in_food_has_an_icon() -> None:
     assert food_icon("cream") == "jug"
     assert food_icon(None) is None
     assert food_icon("dropped_from_the_catalog") is None
+
+
+def test_packaging_and_varieties_have_food_specific_artwork() -> None:
+    catalog = load_catalog()
+    category_icons = {category.key: category.icon for category in catalog.categories}
+    icons = {food.key: food.icon for food in catalog.foods}
+    assert {"can", "cylinder", "jar"}.isdisjoint(icons.values())
+    assert icons["tuna_can"] == "tuna-can"
+    assert icons["cream_cheese"] == "cream-cheese"
+    assert icons["pudding"] == icons["protein_pudding"] == "pudding"
+    assert icons["yogurt"] == icons["protein_yogurt"] == "yogurt"
+    assert icons["milk"] == icons["uht_milk"] != icons["oat_milk"]
+    assert category_icons["plant_milk"] == "plant-milk"
+    assert category_icons["plant_milk"] != category_icons["dairy"]
+    assert {
+        icons[key]
+        for key in (
+            "plant_drink",
+            "oat_milk",
+            "soy_milk",
+            "plant_cream",
+            "almond_milk",
+            "coconut_drink",
+            "rice_milk",
+        )
+    } == {"plant-milk"}
+    assert icons["oat_milk"] != icons["buttermilk"]
+    assert icons["onions"] != icons["spring_onions"]
+    assert icons["chocolate"] != icons["protein_bar"]
+    assert icons["grapes"] != icons["raisins"]
+    assert icons["flour"] != icons["muesli"]
+    assert len({icons[key] for key in ("gouda", "cheese_sliced", "feta")}) == 3
 
 
 def test_a_catalog_with_duplicate_keys_is_rejected() -> None:
@@ -73,17 +116,34 @@ def test_tile_label(name: str, label: str) -> None:
     assert tile_label(name) == label
 
 
-def test_prediction_prefers_the_household_median() -> None:
-    assert predicted_shelf_life([5, 9, 7], 14) == 7
-    assert predicted_shelf_life([4, 6], 14) == 4
-    assert predicted_shelf_life([], 14) == 14
-    assert predicted_shelf_life([], None) is None
-    assert predict_expiry(date(2026, 12, 4), [], 7) == date(2026, 12, 11)
-    assert predict_expiry(date(2026, 12, 4), [], None) is None
+def test_learned_days_are_the_lower_median_of_the_household_dates() -> None:
+    fridge = Location(id=uuid4(), kind="fridge")
+    milk = Food(shelf_life_days={"fridge": 14}, category="dairy")
+
+    def layers(recent: list[int]) -> ShelfLifeLayers:
+        habit = FoodHabit(recent_shelf_lives={str(fridge.id): recent}, fixed_shelf_lives={})
+        return shelf_life_layers(milk, habit, fridge)
+
+    assert layers([5, 9, 7]).learned == Learned(days=7, count=3)
+    assert layers([4, 6]).learned == Learned(days=4, count=2)
+    assert layers([]) == ShelfLifeLayers(fixed=None, learned=None, built_in=14)
+
+
+def test_fixed_days_win_then_learned_then_built_in() -> None:
+    learned = Learned(days=7, count=3)
+    fixed = ShelfLifeLayers(fixed=10, learned=learned, built_in=14)
+    assert resolve(fixed) == Prediction(days=10, source="fixed")
+    assert resolve(ShelfLifeLayers(fixed=None, learned=learned, built_in=14)) == Prediction(
+        days=7, source="learned"
+    )
+    assert resolve(ShelfLifeLayers(fixed=None, learned=None, built_in=14)) == Prediction(
+        days=14, source="built_in"
+    )
+    assert resolve(ShelfLifeLayers(fixed=None, learned=None, built_in=None)) is None
 
 
 def test_only_the_last_five_shelf_lives_are_remembered() -> None:
-    assert remember_shelf_life([1, 2, 3, 4, 5], 6) == [2, 3, 4, 5, 6]
+    assert remember_shelf_lives([1, 2, 3, 4, 5], [6]) == [2, 3, 4, 5, 6]
 
 
 def test_category_off_categories_parse_and_match_by_specificity() -> None:
@@ -92,8 +152,9 @@ def test_category_off_categories_parse_and_match_by_specificity() -> None:
     data["categories"][0]["off_categories"] = ["en:dairies", "en:yogurts"]
     parsed = msgspec.convert(data, Catalog)
     assert parsed.categories[0].off_categories == ["en:dairies", "en:yogurts"]
-    assert parsed.categories[1].off_categories == ["en:plant-based-milk-alternatives"]
-    assert parsed.categories[4].off_categories == []
+    assert "en:plant-based-milk-alternatives" in parsed.categories[1].off_categories
+    assert "en:egg-substitutes" in parsed.categories[1].off_categories
+    assert next(c for c in parsed.categories if c.key == "leftovers").off_categories == []
     assert "milk" in active_catalog_keys()
 
     cats = [
@@ -160,3 +221,40 @@ def test_split_catalog_foods_and_category_fallback_tags() -> None:
     assert match_category_tags(["en:alcoholic-beverages", "en:spirits"]) == "alcohol"
     assert "en:sodas" in categories["drinks"].off_categories
     assert "en:spices" in categories["spices"].off_categories
+
+
+def test_icon_manifest_uses_decoded_catalog_keys(tmp_path: Path) -> None:
+    path = tmp_path / "foods.yaml"
+    source = CATALOG_PATH.read_text()
+    path.write_text(source.replace("icon: tuna-can", 'icon: "tuna-can"') + "\n# icon: ghost\n")
+    catalog = load_catalog()
+    expected = {entry.icon for entry in [*catalog.categories, *catalog.foods]}
+    assert set(icon_examples(path)) == expected
+    assert icon_examples(path)["flour"] == ["405", "550", "630", "1050", "Tipo 00"]
+    path = tmp_path / "unknown.yaml"
+    path.write_text(source.replace("icon: tuna-can", 'icon: "unassigned-artwork"'))
+    assert "unassigned-artwork" in icon_examples(path)
+
+
+@pytest.mark.parametrize(
+    ("key", "category"),
+    [
+        ("fennel", "vegetables"),
+        ("parsnips", "vegetables"),
+        ("jerusalem_artichoke", "vegetables"),
+        ("chard", "vegetables"),
+        ("pak_choi", "vegetables"),
+        ("sprouts", "vegetables"),
+        ("cress", "fresh_herbs"),
+        ("lemongrass", "fresh_herbs"),
+        ("grapefruit", "fruit"),
+        ("squid", "fish"),
+        ("surimi", "fish"),
+        ("truffles", "mushrooms"),
+        ("bamboo_shoots", "canned"),
+        ("mashed_potatoes", "mixes"),
+    ],
+)
+def test_foods_added_for_austrian_titles_sit_on_their_shelf(key: str, category: str) -> None:
+    foods = {food.key: food for food in load_catalog().foods}
+    assert foods[key].category == category

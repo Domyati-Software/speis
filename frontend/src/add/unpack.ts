@@ -1,5 +1,4 @@
-import { type LotKey, normalizeVariant, variantFrom } from "../data/apply";
-import type { AddCommand } from "../data/commands";
+import { type LotKey, normalizeVariant } from "../data/apply";
 import type { Command } from "../data/speis";
 import {
   addDays,
@@ -8,12 +7,16 @@ import {
   type FoodChoice,
   type IsoDate,
   type Location,
-  namedExactly,
+  type MatchedScan,
   predictedShelfLife,
   type ScanResult,
   type ShoppingItem,
   type UnknownHint,
 } from "../ui/model";
+import { addPack, commit, commitStaged, linkCommand, stamp } from "./commit";
+import { describedVariant } from "./variants";
+
+export { describedVariant };
 
 export type Draft = {
   food: FoodChoice;
@@ -60,6 +63,7 @@ export type SessionEntry = {
   location: Location;
   barcode: string | null;
   receiptText: string | null;
+  unitPriceCents?: number | null;
   /** A remembered code added it at once, so nobody saw which food it became. */
   remembered: boolean;
   expiresOn: IsoDate | null;
@@ -72,7 +76,7 @@ export type SessionEntry = {
   fromList: boolean;
   /** Pre-filled from the shopping basket; not sent to the server until confirmed. */
   staged?: boolean;
-  /** The shopping list rows this staged entry came from, if any. */
+  /** The shopping list rows this entry came from, if any. */
   shoppingItems?: ShoppingItem[];
   undone: boolean;
 };
@@ -118,6 +122,7 @@ export type UnpackEvent =
   | { type: "set_entry_food"; entryId: string; food: FoodChoice }
   /** Undo of a fix: the row is as it was, and the server takes the fix back on its own. */
   | { type: "restore_entry"; entry: SessionEntry }
+  | { type: "re_add"; entry: SessionEntry }
   | { type: "undo"; entryId: string }
   | { type: "revert"; entryId: string; commandIds: readonly string[]; units: number }
   | { type: "added"; entries: SessionEntry[] }
@@ -143,14 +148,6 @@ function predicted(food: FoodChoice, location: Location, today: IsoDate): IsoDat
   return days === null ? null : addDays(today, days);
 }
 
-/**
- * The variety a scan or receipt line fills in: its printed `description`, unless the food is
- * already named that, as a new product named after the line is.
- */
-export function describedVariant(food: FoodChoice, description: string | null | undefined): string {
-  return description && !namedExactly(food.names, description) ? variantFrom(description) : "";
-}
-
 /** A food whose variety tells its lots apart, such as spices, was added without one. */
 export function variantMissing(food: FoodChoice, variant: string | null | undefined): boolean {
   return food.needsVariant && normalizeVariant(variant) === null;
@@ -163,6 +160,44 @@ export function keptVariant(
   description: string | null | undefined,
 ): string {
   return draft?.food.id === food.id ? draft.variant : describedVariant(food, description);
+}
+
+const FROZEN_PRODUCT_PATTERN =
+  /(?<!\p{L})(?:tk(?!\p{L})|tiefgefr|tief(?:ge)?k(?:ü|ue|u)hl|gefroren|frozen(?!\p{L}))/iu;
+
+/** True when a printed receipt line or product name indicates a frozen item. */
+export function isFrozenProductName(text: string | null | undefined): boolean {
+  return Boolean(text && FROZEN_PRODUCT_PATTERN.test(text.normalize("NFC")));
+}
+
+/**
+ * The default storage location for a food from a printed receipt line or product name.
+ * Uses the household's freezer when the printed text indicates a frozen item and a freezer exists.
+ */
+export function locationForPrinted(
+  food: FoodChoice,
+  printed: string | null | undefined,
+  locations: readonly Location[],
+): Location {
+  const fallback = defaultLocation(food, locations);
+  if (fallback.kind === "freezer" || !isFrozenProductName(printed)) return fallback;
+  return locations.find((l) => l.kind === "freezer") ?? fallback;
+}
+
+export function scanVariant(result: MatchedScan): string {
+  return result.variant ?? describedVariant(result.food, result.productName);
+}
+
+export function scannedDraft(result: MatchedScan, context: UnpackContext): Draft {
+  return draftFor(result.food, context, {
+    barcode: result.barcode,
+    linkedFoodId: result.kind === "known" ? result.food.id : null,
+    linkedVariant: result.variant,
+    variant: scanVariant(result),
+    productName: result.productName,
+    location: locationForPrinted(result.food, result.productName, context.locations),
+    scannedPackSize: result.packSize,
+  });
 }
 
 export function draftFor(
@@ -220,44 +255,6 @@ export function isRepeat(state: UnpackState, barcode: string): boolean {
   return sheet.kind === "empty" && lastEntry(state)?.barcode === barcode;
 }
 
-function stamp(context: UnpackContext) {
-  return { id: context.newId(), occurred_at: context.now() };
-}
-
-/** `lot.units` counts packs; the add counts pieces for a food counted by the piece. */
-function addCommand(
-  context: UnpackContext,
-  lot: Pick<
-    SessionEntry,
-    | "food"
-    | "variant"
-    | "location"
-    | "expiresOn"
-    | "dateKind"
-    | "units"
-    | "estimated"
-    | "packSize"
-    | "barcode"
-    | "receiptText"
-  > & { unitPriceCents?: number | null },
-): AddCommand {
-  return {
-    type: "add",
-    ...stamp(context),
-    food_id: lot.food.id,
-    location_id: lot.location.id,
-    expires_on: lot.expiresOn,
-    date_kind: lot.dateKind,
-    units: lot.units * (lot.packSize ?? 1),
-    estimated: lot.estimated,
-    variant: lot.variant,
-    ...(lot.packSize === null ? {} : { pack_size: lot.packSize }),
-    ...(lot.barcode === null ? {} : { barcode: lot.barcode }),
-    ...(lot.receiptText === null ? {} : { receipt_text: lot.receiptText }),
-    ...(lot.unitPriceCents == null ? {} : { unit_price_cents: lot.unitPriceCents }),
-  };
-}
-
 export function editDraft(draft: Draft, edit: DraftEdit, context: UnpackContext): Draft {
   switch (edit.type) {
     case "set_location":
@@ -283,29 +280,6 @@ export function editDraft(draft: Draft, edit: DraftEdit, context: UnpackContext)
 
 const MAX_PACK_SIZE = 99;
 
-/** The scanned code should remember this food, or a variety or pack size other than the one it has. */
-function relinks(draft: Draft, variant: string | null): boolean {
-  if (draft.linkedFoodId !== draft.food.id || draft.linkedVariant !== variant) return true;
-  return draft.packSize !== null && draft.packSize !== draft.scannedPackSize;
-}
-
-/** Links a scanned code to a food and variety, so its next scan adds them at once. */
-function linkCommand(
-  context: UnpackContext,
-  barcode: string,
-  lot: Pick<SessionEntry, "food" | "variant" | "packSize">,
-): Command {
-  return {
-    type: "link_barcode",
-    ...stamp(context),
-    barcode,
-    food_id: lot.food.id,
-    variant: lot.variant,
-    ...(lot.packSize === null ? {} : { pack_size: lot.packSize }),
-    picked: true,
-  };
-}
-
 /** The lot an added row went into. */
 function entryLot(entry: SessionEntry): LotKey {
   return {
@@ -313,57 +287,6 @@ function entryLot(entry: SessionEntry): LotKey {
     location_id: entry.location.id,
     expires_on: entry.expiresOn,
     variant: entry.variant,
-  };
-}
-
-/**
- * The add, plus what the server cannot infer: linking a scanned code to the chosen food, and
- * taking a typed shopping list entry off the list. Food entries leave the list with the add.
- */
-export function commit(
-  draft: Draft,
-  context: UnpackContext,
-  before: Command[] = [],
-): { entry: SessionEntry; send: Command[] } {
-  const estimated = !draft.expiryTouched && draft.expiresOn !== null;
-  const variant = normalizeVariant(draft.variant);
-  const command = addCommand(context, { ...draft, variant, estimated });
-  const send: Command[] = [...before, command];
-  if (draft.barcode && relinks(draft, variant)) {
-    send.push(linkCommand(context, draft.barcode, { ...draft, variant }));
-  }
-  const commands = [command.id];
-  const listed = draft.shoppingItem;
-  if (
-    listed &&
-    (listed.foodId !== draft.food.id || (listed.variant !== null && listed.variant !== variant))
-  ) {
-    const target = listed.foodId
-      ? { food_id: listed.foodId, ...(listed.variant ? { variant: listed.variant } : {}) }
-      : { text: listed.text ?? listed.name };
-    const remove: Command = { type: "shopping_remove", ...stamp(context), ...target };
-    send.push(remove);
-    commands.push(remove.id);
-  }
-  return {
-    entry: {
-      id: command.id,
-      commands,
-      food: draft.food,
-      variant,
-      location: draft.location,
-      barcode: draft.barcode,
-      receiptText: draft.receiptText,
-      remembered: false,
-      expiresOn: draft.expiresOn,
-      dateKind: draft.dateKind,
-      estimated,
-      units: draft.units,
-      packSize: draft.packSize,
-      fromList: context.listedFoodIds?.has(draft.food.id) ?? false,
-      undone: false,
-    },
-    send,
   };
 }
 
@@ -378,6 +301,7 @@ function draftFromEntry(entry: SessionEntry): Draft {
     food: entry.food,
     barcode: entry.barcode,
     receiptText: entry.receiptText,
+    unitPriceCents: entry.unitPriceCents,
     linkedFoodId: entry.remembered ? entry.food.id : null,
     linkedVariant: entry.remembered ? entry.variant : null,
     variant: entry.variant ?? "",
@@ -389,7 +313,7 @@ function draftFromEntry(entry: SessionEntry): Draft {
     units: entry.units,
     packSize: entry.packSize,
     scannedPackSize: entry.packSize,
-    shoppingItem: null,
+    shoppingItem: entry.shoppingItems?.[0] ?? null,
   };
 }
 
@@ -410,6 +334,8 @@ function sameEntry(a: SessionEntry, b: SessionEntry): boolean {
     a.estimated === b.estimated &&
     a.packSize === b.packSize &&
     a.barcode === b.barcode &&
+    a.receiptText === b.receiptText &&
+    a.unitPriceCents === b.unitPriceCents &&
     a.remembered === b.remembered
   );
 }
@@ -447,7 +373,9 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
   });
   const commitOpen = (): { session: SessionEntry[]; send: Command[] } => {
     if (state.sheet.kind !== "draft") return { session: state.session, send: [] };
-    const { entry, send } = commit(state.sheet.draft, context);
+    const { entry, send } = commit(state.sheet.draft, context, {
+      shoppingItems: state.sheet.editing?.shoppingItems,
+    });
     return { session: appendSession(state.session, entry), send };
   };
   const { sheet } = state;
@@ -466,7 +394,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       }
       const last = lastEntry(state);
       if (sheet.kind === "empty" && last && last.barcode === event.barcode) {
-        const more = addCommand(context, { ...last, units: 1 });
+        const more = addPack(context, last);
         return done(
           withEntry(state, last.id, (e) => ({
             ...e,
@@ -496,14 +424,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
           },
         });
       }
-      const draft = draftFor(result.food, context, {
-        barcode: result.barcode,
-        linkedFoodId: result.kind === "known" ? result.food.id : null,
-        linkedVariant: result.variant,
-        variant: result.variant ?? describedVariant(result.food, result.productName),
-        productName: result.productName,
-        scannedPackSize: result.packSize,
-      });
+      const draft = scannedDraft(result, context);
       if (result.kind === "known") {
         const { entry, send } = commit(draft, context);
         const remembered = { ...entry, remembered: true };
@@ -520,6 +441,8 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         sheet.kind === "draft"
           ? {
               barcode: sheet.draft.barcode,
+              receiptText: sheet.draft.receiptText,
+              unitPriceCents: sheet.draft.unitPriceCents,
               linkedFoodId: sheet.draft.linkedFoodId,
               linkedVariant: sheet.draft.linkedVariant,
               variant: keptVariant(sheet.draft, event.food, sheet.draft.productName),
@@ -614,7 +537,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
             expiryTouched: !event.expiry.estimated,
           }
         : draft;
-      const { entry, send } = commit(dated, context, event.before);
+      const { entry, send } = commit(dated, context, { before: event.before });
       const session = appendSession(state.session, entry);
       const closes = event.barcode !== undefined && sheetBarcode(sheet) === event.barcode;
       return done({ session, sheet: closes ? empty : sheet }, send);
@@ -681,6 +604,12 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         [command],
       );
     }
+    case "re_add": {
+      const { entry, send } = commit(draftFromEntry(event.entry), context, {
+        shoppingItems: event.entry.shoppingItems,
+      });
+      return done({ ...state, session: appendSession(state.session, entry) }, send);
+    }
     case "restore_entry":
       return done(withEntry(state, event.entry.id, () => event.entry));
     case "undo":
@@ -734,33 +663,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       return done({ ...state, session });
     }
     case "commit_staged": {
-      const send: Command[] = [];
-      const session = state.session.map((entry) => {
-        if (entry.undone || !entry.staged) return entry;
-        const command = addCommand(context, entry);
-        send.push(command);
-        const commands = [...entry.commands, command.id];
-        for (const listed of entry.shoppingItems ?? []) {
-          if (
-            listed.foodId !== entry.food.id ||
-            (listed.variant !== null && listed.variant !== entry.variant)
-          ) {
-            const target = listed.foodId
-              ? { food_id: listed.foodId, ...(listed.variant ? { variant: listed.variant } : {}) }
-              : { text: listed.text ?? listed.name };
-            const remove: Command = { type: "shopping_remove", ...stamp(context), ...target };
-            send.push(remove);
-            commands.push(remove.id);
-          }
-        }
-        return { ...entry, staged: false, commands };
-      });
-      for (const item of event.clearItems ?? []) {
-        const target = item.foodId
-          ? { food_id: item.foodId, ...(item.variant ? { variant: item.variant } : {}) }
-          : { text: item.text ?? item.name };
-        send.push({ type: "shopping_remove", ...stamp(context), ...target });
-      }
+      const { session, send } = commitStaged(context, state.session, event.clearItems);
       return done({ ...state, session }, send);
     }
   }

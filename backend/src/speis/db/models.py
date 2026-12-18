@@ -17,6 +17,7 @@ from sqlalchemy import (
     MetaData,
     PrimaryKeyConstraint,
     Text,
+    Time,
     UniqueConstraint,
     func,
     or_,
@@ -46,6 +47,7 @@ class Base(DeclarativeBase):
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
+        CheckConstraint("cardinality(digest_times) > 0", name="digest_times"),
         CheckConstraint("locale in ('de', 'en')", name="locale"),
         ForeignKeyConstraint(
             ["id", "main_household_id"],
@@ -66,7 +68,7 @@ class User(Base):
     main_household_id: Mapped[UUID]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     onboarded_at: Mapped[datetime | None]
-    digest_time: Mapped[time] = mapped_column(server_default="08:00")
+    digest_times: Mapped[list[time]] = mapped_column(ARRAY(Time()), server_default="{08:00}")
 
 
 class UserSession(Base):
@@ -119,12 +121,29 @@ class Membership(Base):
         ForeignKey("households.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     role: Mapped[Role] = mapped_column(Text())
-    notify_expiry: Mapped[bool]
+    has_starter_name: Mapped[bool] = mapped_column(server_default="false")
+    notify_expiry: Mapped[bool | None]
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    # The household-local day of the last daily reminder, and of the last one about unsure lots.
-    digest_sent_on: Mapped[date | None]
+    last_digest_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     unsure_nudged_on: Mapped[date | None]
+
+    @classmethod
+    def is_main(cls) -> ColumnElement[bool]:
+        return cls.household_id == User.main_household_id
+
+    @classmethod
+    def can_personalize(cls) -> ColumnElement[bool]:
+        return (
+            cls.has_starter_name
+            & (cls.role == "owner")
+            & cls.is_main()
+            & User.onboarded_at.is_(None)
+        )
+
+    @classmethod
+    def expiry_reminders_enabled(cls) -> ColumnElement[bool]:
+        return func.coalesce(cls.notify_expiry, cls.is_main())
 
 
 class ShoppingTrip(Base):
@@ -154,8 +173,6 @@ class Invite(Base):
     created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     expires_at: Mapped[datetime]
-    used_at: Mapped[datetime | None]
-    used_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class Location(Base):
@@ -171,6 +188,7 @@ class Location(Base):
     name: Mapped[str]
     kind: Mapped[LocationKind] = mapped_column(Text())
     sort_order: Mapped[int]
+    uses_default_name: Mapped[bool] = mapped_column(server_default="false")
 
 
 class FoodCategory(Base):
@@ -317,7 +335,7 @@ class LotPrice(Base):
 
 
 class EventImpact(Base):
-    """Write-time immutable money & environmental impact snapshot for use_up/freeze/discard."""
+    """Value saved or wasted at the time of a stock change or a skipped purchase."""
 
     __tablename__ = "event_impacts"
     __table_args__ = (
@@ -378,6 +396,8 @@ class FoodHabit(Base):
         ForeignKey("locations.id", ondelete="SET NULL")
     )
     recent_shelf_lives: Mapped[dict[str, list[int]]] = mapped_column(JSONB(), server_default="{}")
+    # Days the household set for this food by location id. They win over any estimate.
+    fixed_shelf_lives: Mapped[dict[str, int]] = mapped_column(JSONB(), server_default="{}")
     add_count: Mapped[int] = mapped_column(Integer(), server_default="0")
     last_added_at: Mapped[datetime | None]
     # The units always wanted at home: pieces for a food counted by the piece, else containers.
@@ -598,6 +618,7 @@ class WaitingReceipt(Base):
     lines: Mapped[list[dict[str, object]]] = mapped_column(JSONB())
     # What the receipt shows was not read, as `ParsedReceipt.missing`.
     missing: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
+    capture_id: Mapped[UUID | None] = mapped_column(default=None)
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

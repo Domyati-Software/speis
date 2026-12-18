@@ -1,11 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
-import { TOUR_STEPS } from "../data/device";
-import { keys, meQuery, useData } from "../data/queries";
+import { meQuery, useData } from "../data/queries";
 import { Icon } from "../ui/Icon";
+import { useToast } from "../ui/toast";
 import { useSettleNewcomer } from "../welcome/join";
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    fromHouseholdSetup?: boolean;
+  }
+}
 
 export const Route = createFileRoute("/invite/$code")({
   ssr: false,
@@ -19,9 +25,11 @@ export const Route = createFileRoute("/invite/$code")({
 function Invite() {
   const { t } = useTranslation();
   const { code } = Route.useParams();
+  const fromSetup = useLocation({ select: (location) => location.state.fromHouseholdSetup });
   const data = useData();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const toast = useToast();
   const settleNewcomer = useSettleNewcomer();
   const preview = useQuery({
     queryKey: ["invite", code],
@@ -29,20 +37,19 @@ function Invite() {
     retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
   });
   const join = useMutation({
-    mutationFn: () => data.acceptInvite(code),
-    onSuccess: async (household) => {
+    mutationFn: async (existingId: string | null) =>
+      existingId ?? (await data.acceptInvite(code)).id,
+    onSuccess: async (householdId, existingId) => {
       await queryClient.fetchQuery({ ...meQuery(data), staleTime: 0 });
-      if (await settleNewcomer(household.id)) {
-        await navigate({ to: "/welcome", search: { step: TOUR_STEPS[0] } });
-        return;
+      const newcomer = await settleNewcomer(householdId);
+      if (newcomer && !fromSetup) {
+        await navigate({ to: "/welcome", search: { step: "intro" } });
+      } else {
+        await navigate({ to: "/h/$householdId", params: { householdId } });
       }
-      await navigate({ to: "/h/$householdId", params: { householdId: household.id } });
+      if (newcomer || !existingId) toast({ message: t("invite.renameHint") });
     },
   });
-  const open = async (householdId: string) => {
-    await queryClient.invalidateQueries({ queryKey: keys.me });
-    await navigate({ to: "/h/$householdId", params: { householdId } });
-  };
   const gone = preview.error instanceof ApiError && preview.error.status === 404;
 
   return (
@@ -68,7 +75,8 @@ function Invite() {
           {preview.data.already_member ? (
             <button
               type="button"
-              onClick={() => void open(preview.data.household_id)}
+              disabled={join.isPending}
+              onClick={() => join.mutate(preview.data.household_id)}
               className="pressable min-h-[54px] rounded-2xl bg-brand px-4 text-lg font-extrabold text-white"
             >
               {t("invite.open")}
@@ -77,7 +85,7 @@ function Invite() {
             <button
               type="button"
               disabled={join.isPending}
-              onClick={() => join.mutate()}
+              onClick={() => join.mutate(null)}
               className="pressable min-h-[54px] rounded-2xl bg-brand px-4 text-lg font-extrabold text-white disabled:opacity-60"
             >
               {join.isPending ? t("invite.joining") : t("invite.join")}
@@ -95,7 +103,11 @@ function Invite() {
           <span className="h-8 w-48 animate-skeleton rounded-lg bg-chip" />
         </div>
       )}
-      <Link to="/" className="min-h-11 py-2 font-extrabold text-brand-ink">
+      <Link
+        to={fromSetup ? "/welcome" : "/"}
+        search={fromSetup ? { step: "household" } : {}}
+        className="min-h-11 py-2 font-extrabold text-brand-ink"
+      >
         {t("invite.home")}
       </Link>
     </main>

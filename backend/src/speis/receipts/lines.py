@@ -8,7 +8,10 @@ from msgspec.structs import replace
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
 from speis.stock.commands import RECEIPT_TEXT_LENGTH
 
-_SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT")
+MAX_SEARCH_KEYS = 200
+
+
+_SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT", "TREUERABATT")
 # An amount as every store prints it: `-1,29`.
 AMOUNT = r"-?\d+,\d\d"
 # Marks an invoice or order confirmation, not a till receipt.
@@ -55,6 +58,11 @@ class ParsedReceipt(Struct, frozen=True):
     missing: ItemsMissing | AmountMissing | None = None
 
 
+def fits_search_budget(receipt: ParsedReceipt) -> bool:
+    """Matching searches once per distinct linkable text. Counter rows need no search."""
+    return len({line.text for line in receipt.lines if line.text is not None}) <= MAX_SEARCH_KEYS
+
+
 def receipt_text(text: str) -> str:
     """The key of a receipt line, for aliases too: one space between words, upper case, and
     short enough for `link_receipt_text`."""
@@ -67,8 +75,19 @@ def bought(name: str, amount: str) -> bool:
 
 
 def cents(amount: str) -> int:
-    """`-1,29` as -129."""
-    return int(amount.replace(",", ""))
+    """`-1,29` or `-1.29` as -129."""
+    return int(amount.replace(",", "").replace(".", ""))
+
+
+def stated_count(amount: str, price: str | None, count: str | None) -> int | None:
+    """The count printed after the price of one, or else the amount over that price when the
+    price divides it. None without a price, or when a misread price gives no count."""
+    if price is None:
+        return None
+    if count:
+        return units(int(count))
+    each, paid = cents(price), cents(amount)
+    return units(paid // each) if each > 0 and paid % each == 0 else None
 
 
 def unit_cents(amount: str, count: int) -> int | None:

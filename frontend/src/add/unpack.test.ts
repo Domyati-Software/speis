@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { learnedShelfLife } from "../data/apply";
+import type { AddCommand } from "../data/commands";
 import type { Command } from "../data/speis";
 import type { FoodChoice, Location, ShoppingItem } from "../ui/model";
 import {
   addedCount,
   initialUnpack,
+  isFrozenProductName,
+  locationForPrinted,
   type UnpackEvent,
   type UnpackState,
   type UnpackStep,
@@ -21,7 +25,7 @@ function food(
   id: string,
   de: string,
   dateKind: FoodChoice["dateKind"],
-  predictedDays: Record<string, number>,
+  days: Record<string, number>,
 ): FoodChoice {
   return {
     id,
@@ -32,7 +36,9 @@ function food(
     tile: "blue",
     locationKind: "fridge",
     defaultLocationId: null,
-    predictedDays,
+    predictions: Object.fromEntries(
+      Object.entries(days).map(([id, d]) => [id, { fixed: null, learned: null, built_in: d }]),
+    ),
     kindDays: {},
     openedDays: null,
     dateKind,
@@ -95,6 +101,25 @@ function run(
 
 const cream = food("cream", "Sahne", "use_by", { fridge: 7, freezer: 90 });
 const milk = food("milk", "Milch", "best_before", { fridge: 7, freezer: 90 });
+
+describe("the add a draft sends", () => {
+  const pick: UnpackEvent = { type: "pick", food: milk };
+  const learnedByAdding = (send: readonly Command[]) =>
+    learnedShelfLife(send.find((c): c is AddCommand => c.type === "add") as AddCommand);
+
+  it("learns from a draft added with a typed date", () => {
+    const { send } = run([
+      pick,
+      { type: "set_expiry", expiresOn: "2026-12-16", dateKind: "best_before" },
+      { type: "commit" },
+    ]);
+    expect(learnedByAdding(send)).toBe(12);
+  });
+
+  it("learns nothing from a draft added with the estimate", () => {
+    expect(learnedByAdding(run([pick, { type: "commit" }]).send)).toBeNull();
+  });
+});
 
 describe("unpack session", () => {
   it("fills the sheet from a scan with the usual location, predicted date and date kind", () => {
@@ -285,7 +310,7 @@ describe("unpack session", () => {
     expect(addedCount(state.session)).toBe(1);
   });
 
-  it("adds and clears on Add & scan next, and undo takes the item out of the count", () => {
+  it("adds and clears the draft, and undo takes the item out of the count", () => {
     const { state, sent } = run([
       { type: "pick", food: milk },
       { type: "set_units", units: 2 },
@@ -869,5 +894,109 @@ describe("fixing what a code added", () => {
     ]);
     expect(state.session[0]).toMatchObject({ units: 2, packSize: 6 });
     expect(sent).toMatchObject([{ type: "add", food_id: "eggs", units: 12, pack_size: 6 }]);
+  });
+});
+
+describe("purchase commands", () => {
+  it("keeps packs whole across command limits and tracks every part for undo", () => {
+    const eggs = { ...milk, id: "eggs", packSize: 10 };
+    const normal = run([{ type: "add_now", food: eggs, units: 100 }]);
+    const staged = run([
+      { type: "stage_basket", items: [{ food: eggs, shoppingItem: listed("Eggs", "eggs", 100) }] },
+      { type: "commit_staged" },
+    ]);
+    for (const { state, send } of [normal, staged]) {
+      expect(send).toMatchObject([
+        { units: 990, pack_size: 10 },
+        { units: 10, pack_size: 10 },
+      ]);
+      expect(state.session[0]?.commands).toEqual(send.map((c) => c.id));
+    }
+  });
+
+  it("retains receipt text and exact unit price when editing an unpacked row", () => {
+    const original = run([{ type: "add_now", food: milk, units: 1 }]).state.session[0];
+    if (!original) throw new Error("nothing added");
+    const entry = {
+      ...original,
+      receiptText: "MILCH",
+      unitPriceCents: 115,
+      shoppingItems: [listed("Vollmilch", null), listed("Frischmilch", null)],
+    };
+    const restored = run([{ type: "re_add", entry }]);
+    expect(restored.send).toMatchObject([
+      { type: "add", receipt_text: "MILCH", unit_price_cents: 115 },
+      { type: "shopping_remove", text: "Vollmilch" },
+      { type: "shopping_remove", text: "Frischmilch" },
+    ]);
+    const result = run([
+      { type: "added", entries: [entry] },
+      { type: "edit_entry", entryId: "cmd-1" },
+      { type: "set_units", units: 2 },
+      { type: "commit" },
+    ]);
+    expect(result.send[0]).toMatchObject({
+      units: 2,
+      receipt_text: "MILCH",
+      unit_price_cents: 115,
+    });
+  });
+});
+
+describe("frozen product detection and default location", () => {
+  const broccoli = food("broccoli", "Brokkoli", "best_before", { fridge: 5, freezer: 240 });
+
+  it("detects frozen indicators in German and English product lines", () => {
+    for (const line of [
+      "ja! Broccoli Röschen tiefgefroren 1kg",
+      "BIO TK KAISERG.",
+      "Tiefkühl-Erbsen 750g",
+      "Tiefkuehlgemuese",
+      "Tiefgekühlte Beeren",
+      "TK-Broccoli",
+      "Frozen Peas",
+      "BROCCOLI FROZEN",
+      "Erdbeeren gefroren",
+    ]) {
+      expect(isFrozenProductName(line), line).toBe(true);
+    }
+  });
+
+  it("does not false-match fresh items, piece counts, or words containing tk", () => {
+    for (const line of [
+      "BROCCOLI 500G ST.",
+      "2 Stk",
+      "KART.FESTKOCHEND",
+      "KARTOFFELN FESTK.",
+      "Erdbeeren gefriergetrocknet",
+      "OBSTKUCHEN",
+      "",
+      null,
+      undefined,
+    ]) {
+      expect(isFrozenProductName(line), String(line)).toBe(false);
+    }
+  });
+
+  it("selects the household freezer for frozen lines and falls back when none exists", () => {
+    expect(
+      locationForPrinted(broccoli, "ja! Broccoli Röschen tiefgefroren 1kg", locations).id,
+    ).toBe("freezer");
+    expect(locationForPrinted(broccoli, "BIO TK KAISERG.", locations).id).toBe("freezer");
+    expect(locationForPrinted(broccoli, "BROCCOLI 500G ST.", locations).id).toBe("fridge");
+
+    const noFreezer = locations.filter((l) => l.kind !== "freezer");
+    expect(
+      locationForPrinted(broccoli, "ja! Broccoli Röschen tiefgefroren 1kg", noFreezer).id,
+    ).toBe("fridge");
+
+    const twoFreezers: Location[] = [
+      ...locations,
+      { id: "chest", name: "Gefriertruhe", kind: "freezer" },
+    ];
+    const chestBroccoli: FoodChoice = { ...broccoli, defaultLocationId: "chest" };
+    expect(
+      locationForPrinted(chestBroccoli, "ja! Broccoli Röschen tiefgefroren 1kg", twoFreezers).id,
+    ).toBe("chest");
   });
 });

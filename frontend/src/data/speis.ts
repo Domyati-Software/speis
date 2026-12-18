@@ -15,6 +15,7 @@ export type ApiTrip = Schemas["Trip"];
 export type Alias = Schemas["Alias"];
 export type ReceiptLink = Schemas["ReceiptLink"];
 export type ApiReceipt = Schemas["Receipt"];
+export type ApiReviewedLine = Schemas["ReviewedLine"];
 export type ApiWaitingReceipt = Schemas["WaitingReceiptSummary"];
 export type Resolution = Schemas["Known"] | Schemas["Suggested"] | Schemas["Unknown"];
 export type Command = Schemas["EventOut"]["command"];
@@ -54,12 +55,13 @@ export interface SpeisData {
   waitingReceipts(householdId: string): Promise<ApiWaitingReceipt[]>;
   openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;
+  /** How the member left each line of a collected receipt photo, kept with it for training. */
+  reviewCapture(householdId: string, captureId: string, lines: ApiReviewedLine[]): Promise<void>;
   send(householdId: string, commands: Command[]): Promise<CommandResult[]>;
   /** Starts the caller's shopping trip, or extends it. Needs the network. */
   startTrip(householdId: string): Promise<void>;
   endTrip(householdId: string): Promise<void>;
-  /** Whether the caller hears about the household's shopping trips. */
-  setNotifyTrips(householdId: string, on: boolean): Promise<ApiMe>;
+  updateMembership(householdId: string, changes: Schemas["MembershipUpdate"]): Promise<ApiMe>;
   createInvite(householdId: string): Promise<Schemas["InviteOut"]>;
   previewInvite(code: string): Promise<Schemas["InvitePreview"]>;
   acceptInvite(code: string): Promise<Schemas["HouseholdSummary"]>;

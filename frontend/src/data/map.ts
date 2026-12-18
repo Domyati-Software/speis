@@ -12,9 +12,13 @@ import {
   type Member,
   type MemberHue,
   type MemberRef,
+  type Predictions,
   type Receipt,
+  type ReceiptItem,
   type RememberedLink,
+  resolve,
   type ScanResult,
+  type ShelfLifeLayers,
   type ShoppingItem,
   type ShoppingTrip,
   type StockItem,
@@ -25,6 +29,8 @@ import {
   type WaitingReceipt,
 } from "../ui/model";
 import { keyOf, type Lot, lotId, variantFrom } from "./apply";
+import { minimumChange } from "./commands";
+import type { Snapshot } from "./optimistic";
 import type {
   Alias,
   ApiCatalog,
@@ -60,11 +66,13 @@ export function toMe(me: ApiMe): Me {
       id: h.id,
       name: h.name,
       isMain: h.id === me.main_household_id,
+      canPersonalize: h.can_personalize,
       members: h.member_count,
+      notifyExpiry: h.notify_expiry,
       notifyTrips: h.notify_trips,
     })),
     onboarded: me.onboarded,
-    digestTime: me.digest_time,
+    digestTimes: me.digest_times,
   };
 }
 
@@ -90,7 +98,12 @@ export function toHousehold(
     members,
     locations: [...detail.locations]
       .sort((a, b) => a.sort_order - b.sort_order)
-      .map(({ id, name, kind }) => ({ id, name, kind })),
+      .map(({ id, name, kind, default_names }) => ({
+        id,
+        name,
+        kind,
+        defaultNames: default_names ?? undefined,
+      })),
     thisMonth: {
       eaten: stats?.this_month.eaten ?? 0,
       frozen: stats?.this_month.frozen ?? 0,
@@ -107,6 +120,7 @@ export function toHousehold(
       savedCents: stats?.rescued_cents_last_month ?? 0,
       currency: stats?.currency ?? "EUR",
     },
+    needsInvite: detail.needs_invite,
     getsReceiptMail: detail.receipt_mail_at != null,
   };
 }
@@ -141,13 +155,14 @@ export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): F
     tile: tiles?.get(food.category) ?? "grey",
     locationKind: food.location_kind,
     defaultLocationId: food.default_location_id,
-    predictedDays: food.predicted_days,
+    predictions: food.predictions,
     kindDays: {},
     openedDays: food.opened_days,
     dateKind: food.date_kind,
     addCount: food.add_count,
     minQuantity: food.min_quantity,
     custom: food.custom,
+    catalogMatchId: food.catalog_match_id,
     homemade: food.custom && food.category === "leftovers",
     variants: food.variants,
     needsVariant: food.needs_variant,
@@ -211,7 +226,7 @@ export function toPendingFood(
     tile: category?.tile ?? "grey",
     locationKind: command.location_kind,
     defaultLocationId: null,
-    predictedDays: {},
+    predictions: {},
     kindDays: category?.shelf_life_days ?? {},
     openedDays: null,
     dateKind: command.date_kind ?? "best_before",
@@ -225,43 +240,75 @@ export function toPendingFood(
   };
 }
 
-/** A food as the outbox will leave it: renamed, counted differently, or with a new default. */
-function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice {
-  let { names, minQuantity, packSize, dateKind } = food;
-  for (const command of pending) {
-    if (command.type === "set_expiry") {
-      if (command.lot.food_id === food.id && !command.estimated) dateKind = command.date_kind;
-      continue;
-    }
-    if (!("food_id" in command) || command.food_id !== food.id) continue;
-    if (command.type === "rename_food") {
-      const name = command.name.trim();
-      names = { de: name, en: name };
-    }
-    if (command.type === "set_min_quantity") minQuantity = command.min_quantity;
-    if (command.type === "set_pack_size") packSize = command.pack_size ?? null;
-    if (command.type === "set_date_kind") dateKind = command.date_kind;
-    if (command.type === "add" && !command.estimated) dateKind = command.date_kind;
+/** What the outbox can change about a food before the server answers. */
+export type FoodFacts = Pick<FoodChoice, "minQuantity" | "packSize" | "predictions">;
+
+/** The layers with this place's changed. A place where nothing sets a shelf life is left out. */
+function withLayers(
+  { predictions }: FoodFacts,
+  place: string,
+  change: Partial<ShelfLifeLayers>,
+): Predictions {
+  const { [place]: current, ...rest } = predictions;
+  const layers = { fixed: null, learned: null, built_in: null, ...current, ...change };
+  return resolve(layers) ? { ...rest, [place]: layers } : rest;
+}
+
+/** A food's facts after one command: a new minimum, pack size, or shelf life in one place. */
+export function applyFoodCommand<F extends FoodFacts>(
+  foodId: string,
+  facts: F,
+  command: Command,
+  snapshots?: ReadonlyMap<string, Snapshot>,
+): F {
+  const minimum = minimumChange(command, snapshots);
+  if (minimum?.foodId === foodId) return { ...facts, minQuantity: minimum.quantity };
+  if (!("food_id" in command) || command.food_id !== foodId) return facts;
+  switch (command.type) {
+    case "set_pack_size":
+      return { ...facts, packSize: command.pack_size ?? null };
+    case "set_shelf_life":
+      return {
+        ...facts,
+        predictions: withLayers(facts, command.location_id, { fixed: command.days }),
+      };
+    case "forget_shelf_life":
+      return { ...facts, predictions: withLayers(facts, command.location_id, { learned: null }) };
+    default:
+      return facts;
   }
-  if (
-    names === food.names &&
-    minQuantity === food.minQuantity &&
-    packSize === food.packSize &&
-    dateKind === food.dateKind
-  )
-    return food;
-  return {
-    ...food,
-    names,
-    minQuantity,
-    packSize,
-    dateKind,
-    short: names === food.names ? food.short : shortNames(names.de),
-  };
+}
+
+/** A food as the outbox will leave it: renamed, or with its facts changed. */
+function withPending(
+  food: FoodChoice,
+  pending: readonly Command[],
+  snapshots?: ReadonlyMap<string, Snapshot>,
+): FoodChoice {
+  let next = food;
+  for (const command of pending) {
+    next = applyFoodCommand(food.id, next, command, snapshots);
+    if (
+      (command.type === "set_expiry" && command.lot.food_id === food.id && !command.estimated) ||
+      (command.type === "set_date_kind" && command.food_id === food.id) ||
+      (command.type === "add" && command.food_id === food.id && !command.estimated)
+    ) {
+      next = { ...next, dateKind: command.date_kind };
+    }
+    if (command.type === "rename_food" && command.food_id === food.id) {
+      const name = command.name.trim();
+      next = { ...next, names: { de: name, en: name }, catalogMatchId: null };
+    }
+  }
+  return next.names === food.names ? next : { ...next, short: shortNames(next.names.de) };
 }
 
 /** The household's frequent foods first, then the rest by how often they were added. */
-export function toFoods(catalog: ApiCatalog, pending: readonly Command[] = []): FoodChoice[] {
+export function toFoods(
+  catalog: ApiCatalog,
+  pending: readonly Command[] = [],
+  snapshots?: ReadonlyMap<string, Snapshot>,
+): FoodChoice[] {
   const rank = new Map(catalog.frequent.map((id, index) => [id, index]));
   const categories = toCategories(catalog, pending);
   const tiles = new Map(categories.map((c) => [c.key, c.tile]));
@@ -280,7 +327,7 @@ export function toFoods(catalog: ApiCatalog, pending: readonly Command[] = []): 
           a.name.de.localeCompare(b.name.de),
       )
       .map((food) => toFood(food, tiles)),
-  ].map((food) => withPending(food, pending));
+  ].map((food) => withPending(food, pending, snapshots));
 }
 
 export function toStockItems(
@@ -301,6 +348,7 @@ export function toStockItems(
         short: food.short,
         icon: food.icon,
         variant: lot.variant ?? null,
+        variants: food.variants,
         needsVariant: food.needsVariant,
         category: food.category,
         tile: food.tile,
@@ -314,7 +362,7 @@ export function toStockItems(
         estimated: lot.estimated,
         homemade: food.homemade,
         counted: isCounted(food),
-        predictedDays: food.predictedDays,
+        predictions: food.predictions,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),
         addedBy: memberRef(household, lot.added_by),
@@ -439,13 +487,20 @@ export function toShopping(
   household: Household,
   language: Language,
 ): ShoppingItem[] {
-  return entries.map((entry) => {
+  const ordered = [...entries].sort((a, b) => {
+    const byTime = Date.parse(a.added_at) - Date.parse(b.added_at);
+    if (byTime) return byTime;
+    const aId = shoppingId(a);
+    const bId = shoppingId(b);
+    return aId < bId ? -1 : aId > bId ? 1 : 0;
+  });
+  return ordered.map((entry) => {
     const food = entry.food_id ? foods.get(entry.food_id) : undefined;
     const variant = entry.variant ?? null;
     const baseName = food ? food.names[language] || food.names.de : (entry.text ?? "");
     return {
       id: shoppingId(entry),
-      name: food ? lotName(baseName, food, variant) : baseName,
+      name: food ? lotName(baseName, food, variant, language) : baseName,
       foodId: entry.food_id,
       variant,
       text: entry.text,
@@ -503,26 +558,36 @@ export function toHistory(events: readonly ApiEvent[], household: Household): Hi
   });
 }
 
+function offeredFoodId(match: ApiReceipt["items"][number]["match"]): string | null {
+  if (match.type === "known") return match.food_id;
+  if (match.type === "suggested") return match.food_ids[0] ?? null;
+  return null;
+}
+
 function matchedFood(
   resolution: Resolution,
   foods: ReadonlyMap<string, FoodChoice>,
 ): FoodMatch | null {
   if (resolution.type === "unknown") return null;
-  const known = resolution.type === "known";
-  const food = foods.get(known ? resolution.food_id : (resolution.food_ids[0] ?? ""));
+  const food = foods.get(offeredFoodId(resolution) ?? "");
   if (!food) return null;
   return {
     kind: resolution.type,
     food,
-    variant: known ? resolution.variant : null,
+    variant: resolution.type === "known" ? resolution.variant : null,
   };
 }
 
-/** "10 Stück" or "6 pcs" on a package: how many pieces it holds. Weights and volumes say nothing. */
-export function piecesIn(quantity: string | null | undefined): number | null {
-  const pieces = /^\s*(\d{1,3})\s*(?:stück|stk|st\b|pcs|pc\b|pieces|x\b|eier|eggs)/i.exec(
-    quantity ?? "",
-  )?.[1];
+/**
+ * "10 Stück", "10stk", "6er-Pack" or "6 pcs" in a quantity or printed line: how many pieces a pack
+ * holds. Weights and volumes say nothing.
+ */
+export function piecesIn(text: string | null | undefined): number | null {
+  if (!text) return null;
+  const pieces =
+    /(?<![\d\p{L}.,])(\d{1,2})\s*(?:stück|stk\.?|st\.(?!\p{L})|st(?![\p{L}\d])|er(?:\s*-?\s*pack)?(?![\p{L}\d])|pcs|pc(?![\p{L}\d])|pieces|eier|eggs|x(?![\p{L}\d]))/iu.exec(
+      text,
+    )?.[1];
   return pieces && Number(pieces) > 0 ? Number(pieces) : null;
 }
 
@@ -548,27 +613,42 @@ export function toScanResult(
   const packSize =
     resolution.type === "known"
       ? (resolution.pack_size ?? null)
-      : piecesIn(resolution.product?.quantity);
+      : (piecesIn(resolution.product?.quantity) ?? piecesIn(resolution.product?.name));
   return { ...match, barcode, productName, packSize };
 }
 
 export function toReceipt(
-  { items, missing, store }: ApiReceipt,
+  { items, missing, store, capture_id }: ApiReceipt,
   foods: ReadonlyMap<string, FoodChoice>,
+  links: readonly Extract<Command, { type: "link_receipt_text" }>[] = [],
 ): Receipt {
   return {
-    items: items.map(({ text, name, units, match, unit_price_cents }) => ({
-      text,
-      name,
-      units,
-      unitPriceCents: unit_price_cents ?? null,
-      match:
-        match.type === "not_food"
-          ? { kind: "not_food" }
-          : (matchedFood(match, foods) ?? { kind: "unknown", ...toUnknownHint(match) }),
-    })),
+    items: items.map(({ text, name, units, match, unit_price_cents }): ReceiptItem => {
+      const offered = {
+        kind: match.type,
+        foodId: offeredFoodId(match),
+        variant: match.type === "known" ? match.variant : null,
+        units,
+      };
+      const row = { text, name, units, offered, unitPriceCents: unit_price_cents ?? null };
+      const linked = links.findLast((link) => link.text === text);
+      if (linked) {
+        if (linked.food_id === null) return { ...row, match: { kind: "not_food" } };
+        const food = foods.get(linked.food_id);
+        if (food)
+          return { ...row, match: { kind: "known", food, variant: linked.variant ?? null } };
+      }
+      return {
+        ...row,
+        match:
+          match.type === "not_food"
+            ? { kind: "not_food" }
+            : (matchedFood(match, foods) ?? { kind: "unknown", ...toUnknownHint(match) }),
+      };
+    }),
     missing,
     store,
+    captureId: capture_id ?? null,
   };
 }
 

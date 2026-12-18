@@ -19,10 +19,11 @@ from speis.receipts.lines import (
     cents,
     named,
     receipt_text,
+    stated_count,
     stripped,
     unit_cents,
-    units,
 )
+from speis.stock.apply import MAX_UNIT_PRICE_CENTS
 
 _HEADER = re.compile(r"Einkauf vom\b.*")
 _TOTAL = re.compile(rf"Summe\s+(?P<amount>{AMOUNT})\s*€")
@@ -49,6 +50,17 @@ _PRINT_ITEM = re.compile(
     rf"(?P<name>.*?\S)(?:\s+(?P<price>{AMOUNT})\s*€\s*[xX×]\s*(?P<count>\d*))?"  # noqa: RUF001
     rf"\s*(?P<amount>{AMOUNT})\s*\*?[A-Z]{{0,2}}"
 )
+# A till that prints `*** KASSENBON ***` under the store and lists the items without a tax
+# code down to the subtotal, which OCR spells `ZWISCHENSUME`. The deposit return and the amount
+# due stand under it: `PFANDRUECK.  1,37`, `ZU ZAHLEN  19,59`.
+_KASSENBON_STORE = re.compile(r"EDEKA\b.*")
+_KASSENBON = re.compile(r"\W*KASSENBON\W*")
+_KASSE = re.compile(r"KASSE\s*\d.*")
+_PHOTO_AMOUNT = r"-?\d+[.,]\d\d"
+_SUBTOTAL = re.compile(rf"(?i:zwischensum+e)\b\s*(?P<amount>{_PHOTO_AMOUNT})?")
+_KASSENBON_ITEM = re.compile(rf"(?:(?P<name>.*?\S)\s+)?(?P<amount>{_PHOTO_AMOUNT})")
+# A brand alone on its line, whose product the till wraps onto the next: `SENSODYNE`.
+_BRAND = re.compile(r"[^\sa-zäöüß]+")
 # Counter goods print as their category, `Beleg Wurst/Schinken BED / PREPACK`, not their name.
 _CATEGORY = re.compile(r"(?P<category>BELEG .*?)\s*BED\s*/\s*PREPAC.*")
 
@@ -65,7 +77,14 @@ def parse_edeka(text: str) -> ParsedReceipt:
 def parse_edeka_photo(text: str) -> ParsedReceipt:
     """The items of screenshots of the app, or of a photo of the paper receipt, by their
     header, or by their layout when the header is painted out or cut off."""
-    for parse in (parse_edeka, parse_edeka_print, _app_without_header, _print_without_header):
+    parsers = (
+        parse_edeka,
+        parse_edeka_print,
+        _app_without_header,
+        _print_without_header,
+        parse_edeka_kassenbon,
+    )
+    for parse in parsers:
         try:
             return parse(text)
         except NotAReceipt:
@@ -80,6 +99,54 @@ def parse_edeka_print(text: str) -> ParsedReceipt:
     lines = after(text, _PRINT_HEADER)
     end, total = _print_total(lines)
     return _items(lines[:end], _PRINT_ITEM, total, _print_line)
+
+
+def parse_edeka_kassenbon(text: str) -> ParsedReceipt:
+    """The items of a paper `*** KASSENBON ***` between its header and `ZWISCHENSUMME`, checked
+    against that subtotal; the deposit return under it is no item. OCR reads the amount column
+    apart from the names, so an amount may stand a line below its name, and the subtotal's
+    above `ZWISCHENSUMME`: as many amounts as names pair in order, and otherwise each name
+    takes the amount on its own line, or none."""
+    lines = stripped(text)
+    end = next((i for i, line in enumerate(lines) if _SUBTOTAL.fullmatch(line)), None)
+    header = [i for i, line in enumerate(lines[:end]) if _KASSENBON.fullmatch(line)]
+    if end is None or not header or not any(map(_KASSENBON_STORE.fullmatch, lines[: header[0]])):
+        raise NotAReceipt
+    start = max(i for i, line in enumerate(lines[:end]) if i in header or _KASSE.fullmatch(line))
+    names: list[tuple[str, int | None]] = []
+    amounts: list[int] = []
+    brand = ""
+    for line in lines[start + 1 : end]:
+        item = _KASSENBON_ITEM.fullmatch(line)
+        name, amount = (item["name"], cents(item["amount"])) if item else (line, None)
+        if amount is not None:
+            amounts.append(amount)
+        if not named(name or ""):
+            continue
+        if amount is None and _BRAND.fullmatch(name):
+            brand = f"{brand} {name}"
+            continue
+        names.append((receipt_text(f"{brand} {name}"), amount))
+        brand = ""
+    if brand:
+        names.append((receipt_text(brand), None))
+    printed = _SUBTOTAL.fullmatch(lines[end])
+    subtotal = cents(printed["amount"]) if printed and printed["amount"] else None
+    if amounts[1:] and subtotal != sum(amounts) and amounts[-1] == sum(amounts[:-1]):
+        subtotal, amounts = amounts[-1], amounts[:-1]
+    if len(amounts) == len(names):
+        names = [(name, amount) for (name, _), amount in zip(names, amounts, strict=True)]
+    found = [
+        ReceiptLine(
+            name, name, 1, amount if amount and 0 < amount <= MAX_UNIT_PRICE_CENTS else None
+        )
+        for name, amount in names
+        if bought(name, str(amount or ""))
+    ]
+    if not found:
+        raise NotAReceipt
+    short = subtotal - sum(amounts) if subtotal is not None else 0
+    return ParsedReceipt(found, AmountMissing(short) if short > 0 else None)
 
 
 def _app_without_header(text: str) -> ParsedReceipt:
@@ -134,11 +201,16 @@ def _line(name: str) -> ReceiptLine:
     return ReceiptLine(name, name, 1)
 
 
-def _print_line(name: str) -> ReceiptLine:
-    """A line named by its category is no product: it has no key, so the user picks the food
-    each time and no link remembers it."""
+def counter_category(name: str) -> str | None:
+    """A counter subtotal has no key because the products can change on each visit."""
     if category := _CATEGORY.fullmatch(name):
-        return ReceiptLine(None, category["category"], 1)
+        return category["category"]
+    return None
+
+
+def _print_line(name: str) -> ReceiptLine:
+    if category := counter_category(name):
+        return ReceiptLine(None, category, 1)
     return _line(name)
 
 
@@ -158,7 +230,8 @@ def _items(
     for match in printed:
         name, amount = receipt_text(match["name"]), match["amount"]
         if bought(name, amount):
-            qty = _units(match)
+            groups = match.groupdict()
+            qty = stated_count(amount, groups.get("price"), groups.get("count")) or 1
             found.append(replace(line(name), units=qty, unit_price_cents=unit_cents(amount, qty)))
         elif amount.startswith("-"):
             cancelled = next(
@@ -168,15 +241,3 @@ def _items(
                 del found[cancelled]
     short = cents(total) - sum(cents(match["amount"]) for match in printed)
     return ParsedReceipt(found, AmountMissing(short) if short > 0 else None)
-
-
-def _units(item: re.Match[str]) -> int:
-    """The count printed on the line, or else the amount over the price of one when the price
-    divides it, or else 1: a misread price gives no count."""
-    price = item.groupdict().get("price")
-    if price is None:
-        return 1
-    if item["count"]:
-        return units(int(item["count"]))
-    each, paid = cents(price), cents(item["amount"])
-    return units(paid // each) if each > 0 and paid % each == 0 else 1

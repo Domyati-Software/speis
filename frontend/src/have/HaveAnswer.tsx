@@ -227,6 +227,7 @@ function Unsure({
             <Tile
               short={first.short}
               icon={first.icon}
+              variant={first.variant}
               tile={first.tile}
               size="md"
               homemade={first.homemade}
@@ -409,6 +410,7 @@ function AlsoRow({
       <Tile
         short={food.short}
         icon={food.icon}
+        variant={lot.variant}
         tile={food.tile}
         size="md"
         homemade={food.homemade}

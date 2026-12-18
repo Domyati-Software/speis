@@ -12,7 +12,7 @@ function EditRecipe() {
   const recipes = useRecipes(householdId).data;
   if (!recipes) {
     return (
-      <div className="mx-auto max-w-md px-4 pt-6">
+      <div className="mx-auto max-w-xl px-4 pt-6">
         <SkeletonList count={4} />
       </div>
     );

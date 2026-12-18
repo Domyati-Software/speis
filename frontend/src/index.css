@@ -1,6 +1,10 @@
 @import "./welcome/public.css";
+@import "@fontsource-variable/fraunces/wght.css";
 @import "tailwindcss" source(".");
+@import "./ui/household.css";
 @import "@fontsource-variable/nunito";
+
+@custom-variant dark (&:where([data-app-theme="dark"], [data-app-theme="dark"] *));
 
 @theme inline {
   --font-sans: "Nunito Variable", system-ui, sans-serif;
@@ -74,32 +78,35 @@
   --offline-ink: #4a3f22;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --canvas: #151a17;
-    --card: #212823;
-    --ink: #edeae2;
-    --ink-2: #a9b1aa;
-    --ink-3: #bac2bb;
-    --chip: #2e3631;
-    --chip-ink: #bac2bb;
-    --line: #2e3631;
-    --divider: #2a322d;
-    --track: #2a322d;
-    --thumb: #3a433d;
-    --bar-off: #3d4640;
-    --bar-on: #7fbf98;
-    --brand-ink: #9fd3b4;
-    --brand-soft: #24402f;
-    --basket: #1f2e25;
-    --danger-ink: #f2b4a9;
-    --amber-line: #d9a048;
-    --amber-ink: #f0c27a;
-    --green-line: #7fbf98;
-    --freeze-ink: #a9c9e6;
-    --offline: #39342a;
-    --offline-ink: #e8dcb8;
-  }
+:root[data-app-theme] {
+  color-scheme: light;
+}
+
+:root[data-app-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #151a17;
+  --card: #212823;
+  --ink: #edeae2;
+  --ink-2: #a9b1aa;
+  --ink-3: #bac2bb;
+  --chip: #2e3631;
+  --chip-ink: #bac2bb;
+  --line: #2e3631;
+  --divider: #2a322d;
+  --track: #2a322d;
+  --thumb: #3a433d;
+  --bar-off: #3d4640;
+  --bar-on: #7fbf98;
+  --brand-ink: #9fd3b4;
+  --brand-soft: #24402f;
+  --basket: #1f2e25;
+  --danger-ink: #f2b4a9;
+  --amber-line: #d9a048;
+  --amber-ink: #f0c27a;
+  --green-line: #7fbf98;
+  --freeze-ink: #a9c9e6;
+  --offline: #39342a;
+  --offline-ink: #e8dcb8;
 }
 
 [data-tile="cream"] {
@@ -143,7 +150,7 @@
   --tf: #3b4656;
 }
 
-@media (prefers-color-scheme: dark) {
+:root[data-app-theme="dark"] {
   [data-tile="cream"] {
     --tb: #3a3326;
     --tf: #e6d3a8;
@@ -242,6 +249,7 @@
 html {
   background: var(--canvas);
   -webkit-tap-highlight-color: transparent;
+  touch-action: pan-x pan-y;
 }
 
 body {
@@ -281,15 +289,3 @@ input[type="search"]::-webkit-search-cancel-button {
 .pressable:active {
   transform: scale(0.97);
 }
-
-/* biome-ignore-start lint/complexity/noImportantStyles: reduced motion has to win over every component transition */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-/* biome-ignore-end lint/complexity/noImportantStyles: reduced motion has to win over every component transition */

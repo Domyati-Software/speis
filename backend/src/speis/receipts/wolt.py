@@ -9,6 +9,7 @@ from speis.receipts.lines import (
     ReceiptLine,
     body,
     bought,
+    cents,
     receipt_text,
     unit_cents,
     units,
@@ -50,20 +51,20 @@ def parse_wolt(text: str) -> ParsedReceipt:
     name: list[str] = []
     for line in body(text, _HEADER, _TOTAL):
         if item := _ITEM.fullmatch(line):
-            read_cents += _cents(item["amount"])
+            read_cents += cents(item["amount"])
             printed = " ".join(" ".join([*name, item["text"]]).split())
             name = []
             key = receipt_text(printed)
             if not key.startswith(_FEES) and bought(key, item["amount"]):
                 qty = _units(item["quantity"])
-                price = unit_cents(item["amount"].replace(".", ","), qty)
+                price = unit_cents(item["amount"], qty)
                 items.append(ReceiptLine(key, printed, qty, price))
         elif _HEADER.fullmatch(line) or _GROUP.fullmatch(line):
             name = []
         elif line:
             name.append(line)
     total = _first(text, _TOTAL)
-    missing = _cents(total["amount"]) - read_cents if total is not None else 0
+    missing = cents(total["amount"]) - read_cents if total is not None else 0
     return ParsedReceipt(items, AmountMissing(missing) if missing > 0 else None)
 
 
@@ -72,11 +73,6 @@ def _first(text: str, pattern: re.Pattern[str]) -> re.Match[str] | None:
     return next(
         (match for line in text.splitlines() if (match := pattern.fullmatch(line.strip()))), None
     )
-
-
-def _cents(amount: str) -> int:
-    """`-3.19` or `-3,19` as -319."""
-    return int(amount.replace(".", "").replace(",", ""))
 
 
 def _units(quantity: str) -> int:

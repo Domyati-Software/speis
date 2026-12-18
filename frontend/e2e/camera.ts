@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Page } from "@playwright/test";
 
 const L = [
   "0001101",
@@ -101,6 +102,11 @@ function fakeCameraWith(video: string) {
 
 export function fakeCamera(code: string) {
   return fakeCameraWith(barcodeVideo(code));
+}
+
+/** Stop the looping video before the same package comes back while we edit the list. */
+export async function stopBarcodeCamera(page: Page) {
+  await page.getByRole("button", { name: "Barcode", exact: true, pressed: true }).click();
 }
 
 /**
