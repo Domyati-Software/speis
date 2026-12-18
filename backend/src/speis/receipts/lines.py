@@ -11,7 +11,7 @@ from speis.stock.commands import RECEIPT_TEXT_LENGTH
 MAX_SEARCH_KEYS = 200
 
 
-_SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT")
+_SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT", "TREUERABATT")
 # An amount as every store prints it: `-1,29`.
 AMOUNT = r"-?\d+,\d\d"
 # Marks an invoice or order confirmation, not a till receipt.
