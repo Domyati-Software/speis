@@ -822,6 +822,18 @@
       "isItOneOf": "Oder ist es eins davon?",
       "category": "Kategorie",
       "chooseCategory": "Kategorie auswählen",
+      "searchCategory": "Kategorie suchen…",
+      "createCategory": "Kategorie „{{name}}“ anlegen",
+      "noCategoryMatch": "Keine passende Kategorie",
+      "categoryGroups": {
+        "custom": "Eigene Kategorien",
+        "fresh": "Frisch & Gekühlt",
+        "bakery": "Brot & Gebäck",
+        "frozen": "Tiefkühl & Fertig",
+        "pantry": "Vorrat & Kochen",
+        "snacks": "Snacks & Getränke",
+        "other": "Sonstiges"
+      },
       "addCategory": "Kategorie hinzufügen",
       "nameTooLong": "Bitte kürze den Namen auf höchstens 60 Zeichen.",
       "reservedCategory": "Diese Kategorie ist für selbst gekochte Reste reserviert. Wähle einen anderen Namen.",

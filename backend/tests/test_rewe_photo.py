@@ -1,8 +1,8 @@
 import pytest
 
-from speis.receipts.lines import NotAReceipt, ReceiptLine
-from speis.receipts.rewe import parse_rewe_photo
-from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
+from speis.receipts.lines import AmountMissing, NotAReceipt, ReceiptLine
+from speis.receipts.rewe import parse_rewe, parse_rewe_photo
+from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
 
 
 @pytest.mark.parametrize(("head", "foot"), [("N A H K A U F", ""), ("Markt", "www.nahkauf.de")])
@@ -177,3 +177,50 @@ def test_a_crumpled_rewe_photo_reads_a_folded_summe_line() -> None:
         ReceiptLine("PASTA CHICK SAL", "PASTA CHICK SAL", 1),
         ReceiptLine("CAESARSALAT", "CAESARSALAT", 1),
     ]
+
+
+def test_rewe_lieferservice_reads_multipage_invoice_skips_deposits_and_fees() -> None:
+    text = """
+    Rechnung
+    REWE Markt GmbH, Domstr. 20, 50668 Köln
+    Produkt Menge MwSt. Einzelpreis Gesamt
+    REWE Bio Weizenmehl
+    Type 550 1kg 2 B 0,95 € 1,90 €
+    Pepsi Cola Zero Zucker 6x1,25l 1 A 8,94 € 8,94 €
+    REWE Markt GmbH
+    Seite 1 von 2 www.rewe.de
+    Rechnung
+    Produkt Menge MwSt. Einzelpreis Gesamt
+    PFAND 1,50* 1 A 1,50 € 1,50 €
+    EW RUECKGABE V-MWST* -4 A 0,25 € -1,00 €
+    Pfandtasche* 3 A 0,50 € 1,50 €
+    Pfandtasche* -2 A 0,50 € -1,00 €
+    Liefergebühr 1 A/B 3,90 € 3,90 €
+    Gesamtsumme 15,74 €
+    """
+
+    parsed = parse_receipt(text, PARSERS)
+
+    assert parsed.store == "rewe"
+    assert parsed.missing is None
+    assert parsed.lines == [
+        ReceiptLine("REWE BIO WEIZENMEHL TYPE 550 1KG", "REWE Bio Weizenmehl Type 550 1kg", 2, 95),
+        ReceiptLine("PEPSI COLA ZERO ZUCKER 6X1,25L", "Pepsi Cola Zero Zucker 6x1,25l", 1, 894),
+    ]
+
+
+def test_rewe_lieferservice_reports_missing_amount_and_rejects_other_stores() -> None:
+    text = """
+    Rechnung
+    REWE Markt GmbH, Domstr. 20, 50668 Köln
+    Produkt Menge MwSt. Einzelpreis Gesamt
+    ja! Zartbitter-Schokolade 100g 2 B 0,89 € 1,78 €
+    Gesamtsumme 5,00 €
+    """
+
+    parsed = parse_rewe(text)
+    assert parsed.missing == AmountMissing(322)
+
+    other = text.replace("REWE Markt GmbH, Domstr. 20, 50668 Köln", "Andere GmbH")
+    with pytest.raises(NotAReceipt):
+        parse_rewe(other)

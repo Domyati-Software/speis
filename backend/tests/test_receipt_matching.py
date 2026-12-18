@@ -773,6 +773,15 @@ async def test_rewe_abbreviations_and_confusing_neighbours(db: AsyncSession) -> 
         "PASTA CHICK SAL": "ready_meal",
         "PASTA CHICKEN SALSA": "ready_meal",
         "CAESARSALAT": "mixed_salad",
+        "Treets ChoViva Peanuts vegan 200g": "chocolate",
+        "Treets Erdnussbutter": "peanut_butter",
+        "Ültje Erdnüsse geröstet": "peanuts",
+        "Alpro Skyr-Alternative Ohne Zucker vegan 400g": "plant_yogurt",
+        "Arla Skyr Natur": "skyr",
+        "Kinkartz Domino Star Zartbitter 250g": "chocolate",
+        "Kinkartz Spekulatius": "biscuits",
+        "REWE Bio pflanzlich Eiersatz 15g": "egg_replacer",
+        "REWE Bio Eier": "eggs",
     }
     assert await first_suggestions(db, rewe_names, "rewe") == rewe_names
     assert await first_suggestions(db, {"WILDLACH": "salmon"}, "edeka") == {"WILDLACH": "salmon"}

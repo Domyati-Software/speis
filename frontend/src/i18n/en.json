@@ -822,6 +822,18 @@
       "isItOneOf": "Or is it one of these?",
       "category": "Category",
       "chooseCategory": "Choose a category",
+      "searchCategory": "Search category…",
+      "createCategory": "Create category “{{name}}”",
+      "noCategoryMatch": "No matching category",
+      "categoryGroups": {
+        "custom": "Custom categories",
+        "fresh": "Fresh & chilled",
+        "bakery": "Bakery",
+        "frozen": "Frozen & ready",
+        "pantry": "Pantry & cooking",
+        "snacks": "Snacks & drinks",
+        "other": "Other"
+      },
       "addCategory": "Add category",
       "nameTooLong": "Shorten the name to 60 characters or fewer.",
       "reservedCategory": "This category is reserved for homemade leftovers. Choose another name.",

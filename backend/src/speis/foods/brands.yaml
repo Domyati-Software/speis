@@ -2486,6 +2486,9 @@ Hitschler: {default: hard_candy}
 Trolli: {default: gummy_bears}
 Reber: {default: chocolate}
 "M&M's": {default: chocolate}
+Treets:
+  products:
+    chocolate: [Peanuts, ChoViva Peanuts]
 nucao: {default: chocolate}
 Sarotti: {default: chocolate}
 Jokolade: {default: chocolate}
@@ -2751,6 +2754,11 @@ Lambertz:
   products:
     cake: [Lebkuchen, Lebkuchenmännchen, Vital, Herzen, Sterne, Brezeln, Lebkuchen Mix, Lebkuchenmischung, Petit Soleils, Petits Soleils]
     biscuits: [Spekulatius, Butter Spekulatius, Schoko-Butter Spekulatius]
+    chocolate: [Dominosteine, Domino Star]
+Kinkartz:
+  products:
+    cake: [Lebkuchen, Printen]
+    biscuits: [Spekulatius]
     chocolate: [Dominosteine, Domino Star]
 Reyhani: {default: rice}
 Klancnik:
