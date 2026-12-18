@@ -8,7 +8,7 @@ from typing import Any
 
 from speis.receipts import haiku
 from speis.receipts.lines import ReceiptLine
-from speis.receipts.model_read import PDF
+from speis.receipts.model_read import PDF, SCHEMA
 
 
 async def test_haiku_read_pdf_sends_document_block_and_prompt() -> None:
@@ -16,13 +16,7 @@ async def test_haiku_read_pdf_sends_document_block_and_prompt() -> None:
 
     class FakeStream:
         async def get_final_message(self) -> Any:
-            payload = json.dumps(
-                {
-                    "is_receipt": True,
-                    "store": "lidl",
-                    "lines": [{"name": "Bio Hafermilch", "units": 1, "unit_price_cents": 149}],
-                }
-            )
+            payload = json.dumps({"r": True, "s": "lidl", "l": ["Bio Hafermilch|1|149"]})
             return SimpleNamespace(
                 stop_reason="end_turn",
                 content=[SimpleNamespace(type="text", text=payload)],
@@ -50,6 +44,7 @@ async def test_haiku_read_pdf_sends_document_block_and_prompt() -> None:
             "data": base64.standard_b64encode(pdf).decode(),
         },
     }
+    assert captured["output_config"] == {"format": {"type": "json_schema", "schema": SCHEMA}}
     assert content[1]["type"] == "text"
     assert content[1]["text"].startswith(PDF)
     assert result.receipt is not None

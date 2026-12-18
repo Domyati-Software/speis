@@ -1031,6 +1031,38 @@ The difference in cost is within the run-to-run noise: EDEKA's output varied by 
 
 This measurement used a black fill from a test script. Collection now uses `receipts/redact.py`, the code behind `scripts/redact_receipt.py`, behind `REDACT_RECEIPTS` (see [Receipt collection](#receipt-collection)). A photo without a total is dropped there. The stored image keeps the orientation the phone showed. It has been checked on the two real photos and on drawn receipts in the tests, not yet over the corpus.
 
+#### Prompt and output-format optimization (DSPy)
+
+`backend/scripts/optimize_prompt.py` runs offline DSPy instruction and structure optimization (`GEPA` and zero-demo `MIPROv2`) against a store-stratified train/validation split of the photo corpus, with `dspy` isolated in the optional `dspy` dependency group so neither the server image nor default CI installs it. It can drive the local `claude` and `agy` CLIs (`claude/<model>`, `agy/<model>`) as well as standard DSPy API model IDs.
+
+Measured on 2026-12-18:
+
+- **Plain instruction tuning is saturated on the public corpus.** Over the 29 public photo receipts (21 train, 8 validation) with `claude/haiku` and `agy/gemini-4-neon-medium` reflection, the existing `PROMPT` in `receipts/model_read.py` scored `100%` on every training minibatch and `0.9918` (`88/90` rows, `88/90` units, `4` extra EDEKA counter-category lines) on validation. With zero training errors, GEPA kept `PROMPT` unchanged.
+- **`dspy.Flex` with an output-token penalty found a smaller wire format.** Adding the 3 approved private extended photos (32 total: 22 train, 10 validation) and a `10%` output-token penalty (`--flex --token-weight 0.1 --target-output-tokens 600`) led GEPA to replace JSON output with plain pipe-delimited lines (`<is_receipt>|<store>`, then `<name>|<units>|<unit_price_cents>`) parsed in Python with `rsplit("|", 2)` and a JSON fallback. On the 10 held-out validation receipts via `claude/haiku`, this kept `95/95` rows and `95/95` units while cutting output tokens by `40.4%` (`14,558` to `8,674`).
+
+A direct A/B benchmark then tested the old verbose JSON schema against both the plain pipe format and a compact JSON schema (`{"r": bool, "s": enum(STORES), "l": list[str]}`) on the real Gemini and Anthropic APIs over the same 10 held-out validation photos (95 expected rows, `high` media resolution on Gemini, `0` parse errors in every run):
+
+| Model and thinking | Format | Rows / units | Input tok | Out + think tok | Total time | Billed out delta | Est. cost delta |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `gemini-4-helium` (`medium`) | Old JSON schema | 95/95, 95/95 | 26,238 | 3,538 + 12,623 | 60.7 s | — | — |
+| `gemini-4-helium` (`medium`) | Compact JSON schema | 95/95, 95/95 | 25,728 | 2,131 + 5,893 | 40.4 s | -50.3% | -38.5% |
+| `gemini-4-helium` (`medium`) | Plain compact pipe | 95/95, 95/95 | 23,648 | 1,736 + 5,415 | 37.3 s | -55.8% | -44.5% |
+| `gemini-4-helium` (`low`) | Old JSON schema | 95/95, 95/95 | 26,238 | 4,480 + 5,039 | 44.8 s | -41.1% vs. `medium` JSON | -31.0% vs. `medium` JSON |
+| `gemini-4-helium` (`low`) | Plain compact pipe | 95/95, 95/95 | 23,648 | 1,734 + 4,627 | 32.9 s | -60.6% vs. `medium` JSON | -48.2% vs. `medium` JSON |
+| `gemini-4-hydrogen` (`low`) | Old JSON schema | 95/95, 95/95 | 26,238 | 4,806 + 5,277 | 45.0 s | — | — |
+| `gemini-4-hydrogen` (`low`) | Plain compact pipe | 95/95, 95/95 | 23,648 | 1,736 + 1,260 | 25.0 s | -70.3% | -49.6% ($11.50 to $5.79 / 1k) |
+| `claude-haiku-5-5` | Old JSON schema | 95/95, 95/95 | 57,187 | 10,329 | 57.3 s | — | — |
+| `claude-haiku-5-5` | Compact JSON schema | 95/95, 95/95 | 56,457 | 7,303 | 36.9 s | -29.3% | -14.6% |
+| `claude-haiku-5-5` | Plain compact pipe | 95/95, 95/95 | 53,757 | 7,884 | 36.1 s | -23.7% | -14.4% |
+
+Cost deltas for `gemini-4-helium` and `claude-haiku-5-5` use a 1:5 input:output price ratio; `gemini-4-hydrogen` uses the `$1.50 / $7.50` per million token prices above.
+
+What these runs show:
+
+- **The gain comes from removing repeated per-line JSON keys.** Replacing `{"name", "units", "unit_price_cents"}` objects with `"<name>|<units>|<unit_price_cents>"` strings inside a compact JSON schema (`{"r": bool, "s": enum(STORES), "l": list[str]}`) keeps native constrained decoding while cutting Gemini billed output by `50.3%` and Haiku output tokens by `29.3%` (lower than plain text on Haiku).
+- **Long receipts gain the most.** On `gemini-4-helium` (`medium`), `edeka-a` (37 rows) fell from `17.9 s` (`5,417` out+think tokens) to `8.3 s` (`2,232`), and `edeka-c` (33 rows) from `18.4 s` (`6,145`) to `9.5 s` (`2,676`). On `claude-haiku-5-5`, `edeka-a` fell from `14.7 s` to `7.7 s` and `edeka-c` from `13.2 s` to `8.1 s`.
+- **Production uses Compact JSON schema with constrained decoding.** `receipts/model_read.py`, `receipts/gemini.py`, `receipts/haiku.py` and `scripts/cli_receipts.py` enforce `SCHEMA` (`r`, `s`, `l`) natively and convert back to `Answer` / `StoreReceipt` in `parse_answer()`, with no runtime DSPy dependency.
+
 ### Review list
 
 The phone shows the answer as a review list, kept in its own reducer in `add/receipt.ts`, apart from the unpack reducer. Each line is one row, and its state is a union, so a checked row always has a food:
