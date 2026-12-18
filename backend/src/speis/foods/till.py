@@ -180,6 +180,7 @@ _STORE_EXPANSIONS = {
     "rewe": {
         r"^w[. ]+s(?:ue|ü)(?:ss|ß)(?=[. ]+schoko)": "Vitalis",
         r"\bha[. -]+brustfil(?:et)?\b": "Hähnchenbrustfilet",
+        r"\bpasta[. ]+chick(?:en)?[. ]+sal(?:sa)?\b": "Fertiggericht",
     },
 }
 

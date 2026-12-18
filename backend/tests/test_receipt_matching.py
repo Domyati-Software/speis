@@ -770,6 +770,9 @@ async def test_rewe_abbreviations_and_confusing_neighbours(db: AsyncSession) -> 
         "SAUCE SCHOKOLADE": "dessert_sauce",
         "SAUCE HOLLANDAISE": "sauce",
         "MANDEL ERDN.MIX": "trail_mix",
+        "PASTA CHICK SAL": "ready_meal",
+        "PASTA CHICKEN SALSA": "ready_meal",
+        "CAESARSALAT": "mixed_salad",
     }
     assert await first_suggestions(db, rewe_names, "rewe") == rewe_names
     assert await first_suggestions(db, {"WILDLACH": "salmon"}, "edeka") == {"WILDLACH": "salmon"}
@@ -789,6 +792,8 @@ async def test_rewe_abbreviations_and_confusing_neighbours(db: AsyncSession) -> 
         ("rewe", "MA.GAT KART.CREME", "potatoes"),
         ("edeka", "SOCKEYE WILDLACH", "smoked_salmon"),
         ("rewe", "SAUCE HOLLANDAISE", "dessert_sauce"),
+        ("rewe", "PASTA CHICKEN SALAT", "ready_meal"),
+        ("edeka", "PASTA CHICK SAL", "ready_meal"),
     ],
 )
 def test_short_forms_need_the_right_till_and_product(

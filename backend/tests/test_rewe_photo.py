@@ -160,3 +160,20 @@ def test_a_rewe_photo_reads_the_weight_under_a_weighed_item_as_no_item() -> None
         ReceiptLine("APFEL BRAEBURN", "APFEL BRAEBURN", 1),
         ReceiptLine("ZUCKER 1KG", "ZUCKER 1KG", 1),
     ]
+
+
+def test_a_crumpled_rewe_photo_reads_a_folded_summe_line() -> None:
+    text = """
+    REWE Michael Weisbrod oHG
+    UID Nr.: DE314000829
+    EUR
+    PASTA CHICK SAL  4,79 B
+    CAESARSALAT  2,99 B
+    UMME  EUR  7,78
+    Mastercard  EUR  7,78
+    """
+
+    assert parse_rewe_photo(text).lines == [
+        ReceiptLine("PASTA CHICK SAL", "PASTA CHICK SAL", 1),
+        ReceiptLine("CAESARSALAT", "CAESARSALAT", 1),
+    ]

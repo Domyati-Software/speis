@@ -365,6 +365,28 @@ describe("findReceipt", () => {
     }
   });
 
+  it("picks the receipt over a bright tiled floor with dark grout lines", () => {
+    const floor: Rgb = [140, 142, 138];
+    const image = photo({ sheet: ANGLED, paper: WHITE, table: floor, grainy: false });
+    const toSheet = homography(ANGLED, frame(1, 1));
+    // Add dark grout lines across the floor so the floor's ground has more ink cells than the
+    // receipt and forms a competing patch against the frame edge.
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const { x: u, y: v } = project(toSheet, { x: x + 0.5, y: y + 0.5 });
+        if (u >= 0 && u <= 1 && v >= 0 && v <= 1) continue;
+        if (x % 22 < 2 || y % 22 < 2) {
+          image.data.set([65, 65, 62], (y * image.width + x) * 4);
+        }
+      }
+    }
+
+    const found = findReceipt(image);
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), ANGLED, 12);
+  });
+
   it("finds nothing without print", () => {
     const blank = photo({ sheet: ANGLED, paper: WHITE, table: DARK_TABLE, ink: WHITE });
 
