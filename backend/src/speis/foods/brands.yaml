@@ -1146,14 +1146,14 @@ Coppenrath & Wiese:
   allow_fallback: false
   products:
     rolls: [Unsere Goldstücke, Brötchen, Broetchen, Aufbackbrötchen]
-    cake: [Festtagstorte, Bunte Sahneplatte, Torte, Kuchen, Sahnerolle, Strudel]
+    cake: [Festtagstorte, Bunte Sahneplatte, Torte, Kuchen, Sahnerolle, Strudel, Cheesecake]
 
 Exquisa:
   allow_fallback: false
   products:
     yogurt: [Joghurt]
     quark: [Quark-Genuss, Quark]
-    cake: [Käsekuchen-Snack, Käsekuchen]
+    cake: [Käsekuchen-Snack, Käsekuchen, Cheesecake]
     cream_cheese: [Der Sahnige, Frischkäse, Fitline, Kräuter, Natur]
 
 Harry:
@@ -2546,8 +2546,10 @@ Suchard:
   products:
     cocoa: [Trinkkakao, Backkakao, Express]
 Niemetz:
+  aliases: [Manja Niemetz, Swedy Niemetz]
   default: chocolate
   products:
+    chocolate_bar: [Manja, Swedy]
     cake: [Gugelhupf, Guglhupf]
 Hauswirth: {default: chocolate}
 Gaber: {default: biscuits}
@@ -2926,3 +2928,12 @@ Wiener Zucker: {products: {powdered_sugar: [Staubzucker, Puderzucker, Bio Staubz
 Fireland: {products: {seasoning_mix: [Rub, BBQ Rub]}}
 Unsere Heimat: {products: {honey: [Honig, Blütenhonig, Akazienhonig, Waldhonig]}}
 Heinz: {category: sauces, products: {baked_beans: [Baked Beanz, Beanz, Baked Beans]}}
+Heinrich Kühlmann: {category: spreads}
+Prima Donna: {category: cheese}
+# Wojnar's Tramezzini are spreads for the sandwich, and the line with Wiesbauer is the sandwich.
+Wojnar's:
+  aliases: [Wojnar]
+  category: spreads
+  products:
+    veggie_spread: [Tramezzini]
+    sandwich: [x Wiesbauer]

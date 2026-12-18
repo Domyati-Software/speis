@@ -1605,6 +1605,7 @@ _CARRIERS: dict[str, frozenset[str]] = {
     | {"dairy", "fresh_herbs", "spices", "nuts_dried_fruit", "sauces", "fruit", "sweets"},
 }
 _FILLED_PASTAS = _ids("tortellini ravioli")
+_BARS = _ids("protein_bar cereal_bars")
 
 
 def _fills(carrier: UUID, filling: UUID) -> bool:
@@ -1868,6 +1869,9 @@ def _yields_to_product(phrase: UUID, tokens: tuple[str, ...], at: int) -> bool:
         for food in others
         if food is not None and food_cats[food] in ("ready_meals", "ice_cream", "desserts")
     ):
+        return True
+    # A bar tastes of a sweet or a cake: "ZQX PROTEINRIEGEL DARK CHOCOLATE".
+    if food_cats[phrase] in ("sweets", "cake") and others & _BARS:
         return True
     # Chips, crackers and sauces taste of a phrase: "ZQX CHIPS SOUR CREAM", "ZQX SAUCE SOUR CREAM",
     # though a sauce phrase names the sauce: "ZQX BBQ SAUCE".
