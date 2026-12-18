@@ -63,6 +63,11 @@ def test_an_extended_receipt_may_name_a_food_the_catalog_lacks(tmp_path: Path) -
 
 def test_the_extended_marker_selects_the_extended_set_alone(tmp_path: Path) -> None:
     receipt(tmp_path / "rewe-0123456789ab", manifest=True)
+    receipt(
+        tmp_path / "kaufland-abcdef012345",
+        text="Kaufland\nPreis EUR\nSALAMI 1,99 B\nSumme 1,99\n",
+        manifest=True,
+    )
     command = [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"]
     collected = subprocess.run(
         [*command, "-m", "extended", "tests/test_corpus.py", "tests/test_receipt_matching.py"],
@@ -74,11 +79,36 @@ def test_the_extended_marker_selects_the_extended_set_alone(tmp_path: Path) -> N
     )
 
     assert [line for line in collected.stdout.splitlines() if "::" in line] == [
+        "tests/test_corpus.py::test_the_text_of_a_receipt_reads_as_expected"
+        "[extended-kaufland-abcdef012345]",
         "tests/test_corpus.py::test_the_images_of_a_receipt_read_as_expected"
         "[extended-rewe-0123456789ab]",
         "tests/test_receipt_matching.py::test_every_receipt_item_matches"
+        "[extended-kaufland-abcdef012345]",
+        "tests/test_receipt_matching.py::test_every_receipt_item_matches"
         "[extended-rewe-0123456789ab]",
     ]
+
+
+def test_extended_text_receipt_runs_under_extended_marker(tmp_path: Path) -> None:
+    receipt(
+        tmp_path / "kaufland-abcdef012345",
+        rows=[{"text": "SALAMI", "name": "SALAMI", "units": 1}],
+        labels={"SALAMI": "salami"},
+        text="Kaufland\nPreis EUR\nSALAMI 1,99 B\nSumme 1,99\n",
+        manifest=True,
+    )
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+    ran = subprocess.run(
+        [*command, "-m", "extended", "tests/test_corpus.py"],
+        cwd=Path(__file__).parents[1],
+        env=os.environ | {"SPEIS_EXTENDED_CORPUS": str(tmp_path)},
+        capture_output=True,
+        text=True,
+    )
+
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "1 passed" in ran.stdout
 
 
 def test_a_bad_extended_set_stops_only_the_corpus_suites(tmp_path: Path) -> None:
@@ -146,7 +176,7 @@ def _rows(parsed_lines: list[Any]) -> list[dict[str, Any]]:
     return [{"text": row.text, "name": row.name, "units": row.units} for row in parsed_lines]
 
 
-@pytest.mark.parametrize("receipt", TEXTS, ids=lambda receipt: receipt.name)
+@pytest.mark.parametrize("receipt", with_extended(TEXTS, kind="text"), ids=receipt_id)
 def test_the_text_of_a_receipt_reads_as_expected(receipt: Path) -> None:
     store = receipt.name.split("-", 1)[0]
     parsers = UPLOAD_PARSERS if store == OTHER else PARSERS
@@ -168,7 +198,7 @@ def test_ebon_corpus_receipts_extract_positive_unit_prices() -> None:
 
 
 @pytest.mark.ocr
-@pytest.mark.parametrize("receipt", with_extended(IMAGES), ids=receipt_id)
+@pytest.mark.parametrize("receipt", with_extended(IMAGES, kind="image"), ids=receipt_id)
 @pytest.mark.usefixtures("masked_pages")
 async def test_the_images_of_a_receipt_read_as_expected(anna: Home, receipt: Path) -> None:
     """About 2 s per image on one core, plus model loading on the first photo."""

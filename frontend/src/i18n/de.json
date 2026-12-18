@@ -631,6 +631,7 @@
       "fold": "Einklappen",
       "unfold": "Aufklappen",
       "title": "{{store}}-Kassenbon",
+      "titleOther": "Kassenbon",
       "arrived": "{{when}} angekommen",
       "items_one": "{{count}} Artikel",
       "items_other": "{{count}} Artikel",

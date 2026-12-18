@@ -16,7 +16,7 @@ from speis.domain import DateKind, Locale
 from speis.notifications.digest import Digest, DigestLot, Expiring, Unsure, digest, due_slots
 from speis.notifications.push import Push, Sessions
 from speis.notifications.reminders import send_due_reminders
-from speis.notifications.text import TEXTS, render
+from speis.notifications.text import TEXTS, ReceiptArrived, render
 from tests.conftest import PUBLIC_URL, VAPID_PUBLIC_KEY, FakePush, MakeUser
 from tests.stock_helpers import CREAM, MILK, SALT, Home, join
 
@@ -137,6 +137,26 @@ def test_both_languages_have_the_same_texts() -> None:
             Expiring(count=2, first="Joghurt"),
             "en",
             ("Eat soon", "Joghurt and 1 more expire by tomorrow."),
+        ),
+        (
+            ReceiptArrived(count=1, store=None, items=1),
+            "en",
+            ("New receipt", "A receipt is here, 1 item. Review it?"),
+        ),
+        (
+            ReceiptArrived(count=1, store=None, items=4),
+            "en",
+            ("New receipt", "A receipt is here, 4 items. Review it?"),
+        ),
+        (
+            ReceiptArrived(count=1, store=None, items=1),
+            "de",
+            ("Neuer Kassenbon", "Ein Kassenbon ist da, 1 Artikel. Jetzt durchgehen?"),
+        ),
+        (
+            ReceiptArrived(count=1, store=None, items=4),
+            "de",
+            ("Neuer Kassenbon", "Ein Kassenbon ist da, 4 Artikel. Jetzt durchgehen?"),
         ),
         (Expiring(count=1, first="Milk"), "en", ("Eat soon", "Milk expires by tomorrow.")),
         (

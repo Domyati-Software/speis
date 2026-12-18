@@ -54,6 +54,7 @@ from scripts.captures import (
     captures_root,
     eval_root,
     pulled_pages,
+    pulled_pdf,
     read_capture,
     read_ledger,
     roots,
@@ -84,18 +85,24 @@ def same_images(
     folder: Path, key: str, kept: Path, kept_key: str, bucket: Bucket, receipts: str | None
 ) -> str | None:
     """Why `folder` is no byte-identical duplicate of `kept`, None when it is. Each capture's
-    pages here must first be its own in the receipts bucket."""
+    pages or PDF here must first be its own in the receipts bucket."""
     capture, other = read_capture(folder, key), read_capture(kept, kept_key)
     if key == kept_key or capture.household_id != other.household_id:
         return "not another capture of the same household"
+    if (capture.kind == "photo") != (other.kind == "photo"):
+        return "photo and PDF captures cannot be duplicates"
     if receipts is None:
         return "comparing the images with the receipts bucket needs R2_BUCKET"
     try:
-        pages = pulled_pages(folder, key, capture, bucket, receipts)
-        kept_pages = pulled_pages(kept, kept_key, other, bucket, receipts)
+        if capture.kind == "photo":
+            left: list[bytes] | bytes = pulled_pages(folder, key, capture, bucket, receipts)
+            right: list[bytes] | bytes = pulled_pages(kept, kept_key, other, bucket, receipts)
+        else:
+            left = pulled_pdf(folder, key, capture, bucket, receipts)
+            right = pulled_pdf(kept, kept_key, other, bucket, receipts)
     except Refused as refused:
         return str(refused)
-    if pages != kept_pages:
+    if left != right:
         return "other images than the capture kept"
     return None
 

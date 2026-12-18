@@ -1,5 +1,6 @@
 """Gemini's answer becomes the same receipt the parsers give, with the tokens it billed."""
 
+import base64
 import json
 
 import httpx
@@ -7,8 +8,9 @@ import pytest
 import respx
 
 from scripts.gemini_cost import parts_for
-from speis.receipts.gemini import API, image_parts, read_with_gemini
+from speis.receipts.gemini import API, MODEL, image_parts, read_pdf, read_with_gemini
 from speis.receipts.lines import ReceiptLine
+from speis.receipts.model_read import PDF
 from speis.receipts.photo import Photo
 
 
@@ -115,3 +117,27 @@ async def test_ocr_text_goes_as_text_without_images(respx_mock: respx.Router) ->
     assert "MILCH 1,09 A" in parts[0]["text"]
     assert read.receipt is not None
     assert read.receipt.lines == [ReceiptLine("MILCH", "MILCH", 1, None)]
+
+
+async def test_gemini_read_pdf_sends_application_pdf_and_prompt(respx_mock: respx.Router) -> None:
+    route = respx_mock.post(f"{API}/{MODEL}:generateContent").respond(
+        json=answer(
+            {
+                "is_receipt": True,
+                "store": "penny",
+                "lines": [{"name": "H-MILCH 3,5%", "units": 2, "unit_price_cents": 109}],
+            }
+        )
+    )
+    pdf = b"%PDF-1.4\nfake-pdf"
+    async with httpx.AsyncClient() as client:
+        read = await read_pdf(client, "key", pdf)
+
+    parts = json.loads(route.calls.last.request.content)["contents"][0]["parts"]
+    assert parts[0] == {
+        "inlineData": {"mimeType": "application/pdf", "data": base64.b64encode(pdf).decode()}
+    }
+    assert parts[1]["text"].startswith(PDF)
+    assert read.receipt is not None
+    assert read.receipt.store == "penny"
+    assert read.receipt.lines == [ReceiptLine("H-MILCH 3,5%", "H-MILCH 3,5%", 2, 109)]

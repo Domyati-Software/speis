@@ -631,6 +631,7 @@
       "fold": "Collapse",
       "unfold": "Expand",
       "title": "{{store}} receipt",
+      "titleOther": "Receipt",
       "arrived": "arrived {{when}}",
       "items_one": "{{count}} item",
       "items_other": "{{count}} items",

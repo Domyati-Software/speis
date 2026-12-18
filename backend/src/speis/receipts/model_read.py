@@ -14,6 +14,7 @@ from speis.stock.apply import MAX_UNIT_PRICE_CENTS
 from speis.stock.commands import RECEIPT_TEXT_LENGTH
 
 IMAGES = "These are a photo of a receipt, or screenshots of a store app in order."
+PDF = "This is a supermarket receipt as a PDF, such as a store's eBon."
 PROMPT = """is_receipt: true for a receipt or invoice of goods bought in a shop, such as a
 supermarket, drugstore, bakery or grocery delivery. false for anything else, such as an invoice for
 services or between businesses, a parking or travel ticket, a coupon or a restaurant bill: then

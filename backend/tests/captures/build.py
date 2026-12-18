@@ -13,7 +13,16 @@ import msgspec
 from scripts.approve_capture import approve
 from scripts.captures import Entry, Promotion, Roots, read_ledger, sha256, write_ledger
 from speis.foods.catalog import built_in_food_id
-from speis.receipts.collect import Capture, ModelRead, Outcome, Review, ReviewedLine, ocr_read
+from speis.receipts.collect import (
+    Capture,
+    CaptureKind,
+    ModelRead,
+    Outcome,
+    Review,
+    ReviewedLine,
+    ocr_read,
+    pdf_read,
+)
 from speis.receipts.lines import ReceiptLine
 from speis.receipts.stores import StoreReceipt
 from tests.corpus import CORPUS, SALAMI, receipt
@@ -75,24 +84,30 @@ def capture(
     pages: Sequence[bytes] = (),
     images: int | None = None,
     redacted: bool = False,
+    kind: CaptureKind = "photo",
+    pdf: bytes | None = None,
 ) -> str:
     """Write a capture as `mise run captures:pull` leaves it and return its name. `pages` are
     its photos from `1.jpg` on, `images` the count `record.json` gives, else as many, at least 1."""
+    is_photo = kind == "photo"
     record = Capture(
         id=uuid4(),
         received_at=received_at or datetime.now(UTC),
         household_id=household,
-        images=images if images is not None else max(len(pages), 1),
+        images=images if images is not None else (max(len(pages), 1) if is_photo else 0),
         redacted=redacted,
         answered_by=answered_by,
-        ocr=ocr_read(ocr_text),
+        ocr=ocr_read(ocr_text) if is_photo else pdf_read(ocr_text),
         models=models,
+        kind=kind,
     )
     path = folder / str(household) / str(record.id)
     path.mkdir(parents=True)
     (path / "record.json").write_bytes(msgspec.json.encode(record))
     for number, page in enumerate(pages, 1):
         (path / f"{number}.jpg").write_bytes(page)
+    if pdf is not None:
+        (path / "receipt.pdf").write_bytes(pdf)
     if review is not None:
         lines = Review(record.id, household, datetime.now(UTC), review)
         (path / "review.json").write_bytes(msgspec.json.encode(lines))
