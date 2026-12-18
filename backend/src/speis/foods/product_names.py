@@ -312,6 +312,12 @@ _ROLLS = built_in_food_id("rolls")
 # A croissant beside its ham and cheese is filled too: "ZQX SPECK-KAESE-LAUGENCROISSANT".
 _BREAD_ROLLS = frozenset(built_in_food_id(key) for key in ("rolls", "baguette", "croissants"))
 _ROLL_FILLINGS = frozenset({"cold_cuts", "cheese", "meat", "fish"})
+# Tuna, an egg or nuggets fill a roll too, and greens go beside them: "ZQX THUNFISCH BAGUETTE",
+# "ZQX BAGUETTE EI UND KRAEUTER".
+_ROLL_FILLING_FOODS = frozenset(
+    built_in_food_id(key) for key in ("tuna_can", "eggs", "chicken_nuggets")
+)
+_ROLL_GREENS = frozenset({"vegetables", "fresh_herbs"})
 _BAKED_ON = frozenset(words("ueberbacken gratiniert"))
 _MINCED_MEAT = built_in_food_id("minced_meat")
 _WINE = _KIND_IDS["wine"]
@@ -2332,10 +2338,15 @@ def _food_named(
     # "ZQX BAGUETTE BROETCHEN SCHINKEN KAESE", "ZQX BAGUETTE GOUDA UEBERBACKEN".
     rolls = hits & _BREAD_ROLLS
     fillings = hits - rolls
+    filled = {
+        food
+        for food in fillings
+        if food_cats[food] in _ROLL_FILLINGS or food in _ROLL_FILLING_FOODS
+    }
     if (
         rolls
-        and fillings
-        and all(food_cats[food] in _ROLL_FILLINGS for food in fillings)
+        and filled
+        and all(food in filled or food_cats[food] in _ROLL_GREENS for food in fillings)
         and not _BAKED_ON.intersection(core)
     ):
         return acceptable(_FILLED_ROLL)

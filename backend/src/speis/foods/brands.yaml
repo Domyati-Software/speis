@@ -1134,6 +1134,7 @@ Dr. Oetker La Mia Grande:
 
 # A topped frozen baguette bakes like a pizza.
 Dr. Oetker Bistro:
+  aliases: [Oet. Bistro, Oetk. Bistro]
   default: frozen_pizza
 
 Dr. Oetker Vitalis:
@@ -1156,6 +1157,7 @@ Exquisa:
     cream_cheese: [Der Sahnige, Frischkäse, Fitline, Kräuter, Natur]
 
 Harry:
+  default: bread
   products:
     toast: ["Sammy's Super-Sandwich", Sandwich, Toast]
     bread: [Brot, Vital, Kruste, Vollkorn]
@@ -2913,6 +2915,7 @@ Efko:
     pickles: [Party Mix, Fitness Salat, Mexikanischer Salat, Farmer Salat, Puszta Salat]
     chili: [Diavolos, Piri Piri, Pfefferoni]
     ready_meal: [Bratwürstel Sauerkraut]
+    compote: [Obstmus]
 Retzer: {products: {pickles: [Party-Mix, Party Mix, Pepino, Slowakischer-Salat, Slowakischer Salat]}}
 Schär:
   products:
