@@ -746,6 +746,33 @@ async def test_kaufland_abbreviations_keep_the_product_context(db: AsyncSession)
     assert (await first_suggestions(db, {cheese: None}, "kaufland"))[cheese] != "chicken_nuggets"
 
 
+async def test_rewe_abbreviations_and_confusing_neighbours(db: AsyncSession) -> None:
+    rewe_names: dict[str, str | None] = {
+        "SCHUESSEL SET": None,
+        "BACONWUERFEL": "bacon",
+        "HAEHNCHENBR GEBR": "chicken_breast",
+        "WEINBLAETTER M.": "mixed_antipasti",
+        "SCHAFKAESEWUERFE": "feta",
+        "SOCKEYE WILDLACH": "smoked_salmon",
+        "ISL.RAEUCHERLA": "smoked_salmon",
+        "ROTEBETE WUERFEL": "beetroot",
+        "ROTEBETE SAFT": "beetroot_juice",
+        "KART. FESTK.": "potatoes",
+        "KART. VORW. FESTK.": "potatoes",
+        "KART. MEHLIGK.": "potatoes",
+        "SALTED CARAMEL": "ice_cream",
+        "BOURBON VANILLE": "ice_cream",
+        "TRIPLE CHOC": "ice_cream",
+        "SCHOKOLADE SALTED CARAMEL": "chocolate",
+        "EIS WUNDER": "dessert_sauce",
+        "SAUCE SCHOKOLADE": "dessert_sauce",
+        "SAUCE HOLLANDAISE": "sauce",
+        "MANDEL ERDN.MIX": "trail_mix",
+    }
+    assert await first_suggestions(db, rewe_names, "rewe") == rewe_names
+    assert await first_suggestions(db, {"WILDLACH": "salmon"}, "edeka") == {"WILDLACH": "salmon"}
+
+
 @pytest.mark.parametrize(
     ("store", "printed", "wrong_food"),
     [
@@ -753,6 +780,13 @@ async def test_kaufland_abbreviations_keep_the_product_context(db: AsyncSession)
         ("kaufland", "GUTF.ROAST TURKEY", "turkey_slices"),
         ("kaufland", "KPUR.P.BRUSTFILET", "chicken_breast"),
         ("edeka", "OETK.VAN.PUDD.", "muesli"),
+        ("edeka", "SALTED CARAMEL", "ice_cream"),
+        ("edeka", "BOURBON VANILLE", "ice_cream"),
+        ("edeka", "TRIPLE CHOC", "ice_cream"),
+        ("rewe", "SCHOKOLADE SALTED CARAMEL", "ice_cream"),
+        ("rewe", "MA.GAT KART.CREME", "potatoes"),
+        ("edeka", "SOCKEYE WILDLACH", "smoked_salmon"),
+        ("rewe", "SAUCE HOLLANDAISE", "dessert_sauce"),
     ],
 )
 def test_short_forms_need_the_right_till_and_product(
