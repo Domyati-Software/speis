@@ -378,18 +378,19 @@ function FridgeCheck() {
       )}
 
       {current && (
-        <div className="flex items-center justify-center gap-4">
+        <div className="flex flex-col items-center gap-2">
           <button
             type="button"
             onClick={skip}
-            className="pressable inline-flex min-h-11 items-center rounded-xl px-3 text-[15px] font-extrabold text-ink-2"
+            className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-line bg-card px-5 text-[15px] font-extrabold text-ink-3 shadow-[0_1px_2px_rgba(30,38,33,.06)]"
           >
             {t("check.skip")}
+            <Icon name="chevronRight" size={18} />
           </button>
           <Link
             to="/h/$householdId/add"
             params={{ householdId }}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[15px] font-extrabold text-brand-ink no-underline"
+            className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-[15px] font-extrabold text-brand-ink no-underline"
           >
             <Icon name="plus" size={18} />
             {t("check.addMissing")}
