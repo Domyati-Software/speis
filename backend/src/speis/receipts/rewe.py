@@ -11,11 +11,13 @@ from msgspec.structs import replace
 from speis.receipts.lines import (
     AMOUNT,
     INVOICE,
+    AmountMissing,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
     body,
     bought,
+    cents,
     named,
     receipt_text,
     stripped,
@@ -45,6 +47,16 @@ _OTHER_STORE = re.compile(
     r"\b(?:EDEKA|E-?\s*CENTER|PATSCHULL|PENNY|NAHKAUF|KAUFLAND|LIDL|ALDI|DM-DROGERIE)\b",
     re.IGNORECASE,
 )
+# REWE Lieferservice PDF invoices (`Rechnung`) print a tabular layout instead of the till eBon.
+_DELIVERY_STORE = re.compile(r"\bREWE\s+Markt\b|\brewe\.de\b", re.IGNORECASE)
+_DELIVERY_HEADER = re.compile(r"Produkt\s+Menge\s+MwSt\.\s+Einzelpreis\s+Gesamt")
+_DELIVERY_FOOTER = re.compile(r"REWE\s+Markt\s+GmbH|Seite\s+\d+\s+von\s+\d+")
+_DELIVERY_TOTAL = re.compile(rf"Gesamtsumme\s+(?P<amount>{AMOUNT})\s*€")
+_DELIVERY_ITEM = re.compile(
+    rf"(?P<text>.*\S)\s+(?P<quantity>-?\d+(?:[.,]\d+)?)\s+[A-Z](?:/[A-Z])?\s+"
+    rf"{AMOUNT}\s*€\s+(?P<amount>{AMOUNT})\s*€"
+)
+_DELIVERY_FEES = ("LIEFERGEBÜHR", "MINDESTBESTELLWERT", "SERVICEGEBÜHR")
 
 
 class _Rules(NamedTuple):
@@ -110,8 +122,11 @@ _NAHKAUF_PHOTO = re.compile(rf"{_NAHKAUF.store.pattern}|nahkauf\.de", re.IGNOREC
 
 
 def parse_rewe(text: str) -> ParsedReceipt:
-    """The items of an eBon PDF."""
-    return _parse(text, _PDF)
+    """The items of a REWE eBon PDF or a REWE Lieferservice invoice PDF."""
+    try:
+        return _parse(text, _PDF)
+    except NotAReceipt:
+        return _parse_delivery(text, require_header=True)
 
 
 def parse_nahkauf(text: str) -> ParsedReceipt:
@@ -127,7 +142,10 @@ def parse_rewe_photo(text: str) -> ParsedReceipt:
     try:
         return _parse(text, _PHOTO)
     except NotAReceipt:
-        return _parse_photo_without_name(text)
+        try:
+            return _parse_photo_without_name(text)
+        except NotAReceipt:
+            return _parse_delivery(text, require_header=False)
 
 
 def parse_nahkauf_photo(text: str) -> ParsedReceipt:
@@ -239,3 +257,65 @@ def _parse(text: str, rules: _Rules) -> ParsedReceipt:
     if not any(map(rules.store.search, head)) and not (rules.sign and rules.sign.search(text)):
         raise NotAReceipt
     return ParsedReceipt(_items_of(body(text, _HEADER, rules.total), rules))
+
+
+def _parse_delivery(text: str, *, require_header: bool) -> ParsedReceipt:
+    """The bought items of a REWE Lieferservice invoice PDF between the product table header and
+    `Gesamtsumme`. Deposits, empties returns, deposit bags, and delivery fees count towards the
+    printed total but are not bought."""
+    if not _DELIVERY_STORE.search(text):
+        raise NotAReceipt
+    lines = stripped(text)
+    total_match = next(
+        ((i, match) for i, line in enumerate(lines) if (match := _DELIVERY_TOTAL.fullmatch(line))),
+        None,
+    )
+    if total_match is None:
+        raise NotAReceipt
+    end, total = total_match
+    before_total = lines[:end]
+    first_item = next(
+        (i for i, line in enumerate(before_total) if _DELIVERY_ITEM.fullmatch(line)), None
+    )
+    if first_item is None:
+        raise NotAReceipt
+    header = next(
+        (i for i, line in enumerate(before_total[:first_item]) if _DELIVERY_HEADER.fullmatch(line)),
+        None,
+    )
+    if header is None and require_header:
+        raise NotAReceipt
+    body_lines = before_total[header + 1 if header is not None else first_item :]
+
+    items: list[ReceiptLine] = []
+    read_cents = 0
+    name: list[str] = []
+    between_pages = False
+    for line in body_lines:
+        if _DELIVERY_HEADER.fullmatch(line):
+            between_pages = False
+            name = []
+            continue
+        if between_pages or _DELIVERY_FOOTER.match(line):
+            between_pages = True
+            name = []
+            continue
+        if item := _DELIVERY_ITEM.fullmatch(line):
+            read_cents += cents(item["amount"])
+            printed = " ".join(" ".join([*name, item["text"]]).split())
+            name = []
+            key = receipt_text(printed)
+            quantity = item["quantity"]
+            if (
+                not quantity.startswith("-")
+                and not key.startswith(_DELIVERY_FEES)
+                and bought(key, item["amount"])
+            ):
+                qty = units(int(quantity)) if quantity.isdigit() else 1
+                items.append(ReceiptLine(key, printed, qty, unit_cents(item["amount"], qty)))
+        elif line:
+            name.append(line)
+    if not items:
+        raise NotAReceipt
+    missing = cents(total["amount"]) - read_cents
+    return ParsedReceipt(items, AmountMissing(missing) if missing > 0 else None)
