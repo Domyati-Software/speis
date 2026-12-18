@@ -219,7 +219,7 @@ def headerless_store(receipt: Path) -> str:
 @pytest.mark.parametrize("receipt", PHOTO_TEXTS, ids=lambda receipt: receipt.name)
 def test_the_text_of_a_receipt_reads_without_its_header(receipt: Path) -> None:
     lines = (receipt / "receipt.txt").read_text().splitlines()
-    first = expected(receipt)["rows"][0]["name"]
+    first = receipt_text(expected(receipt)["rows"][0]["name"])
     start = next(i for i, line in enumerate(lines) if first in receipt_text(line))
     parsed = parse_receipt("\n".join(lines[start:]), PHOTO_PARSERS)
 
