@@ -8,7 +8,7 @@ import { variantLabel } from "../ui/variety";
 export type VariantChip = { value: string; label: string };
 
 const PACK_SIZE_SUFFIX =
-  /(?:[\s,\-–/]+|\s*\()\d+(?:[.,]\d+)?(?:\s*[x×]\s*\d+(?:[.,]\d+)?)?\s*(?:k?g|mg|[mcd]?l|stk\.?|st\.?|stück|er(?:-?pack)?)\)?\.?$/iu;
+  /(?:[\s,\-–/]+|\s*\()\d+(?:[.,]\d+)?(?:\s*[x×]\s*\d+(?:[.,]\d+)?)?\s*(?:k?g|mg|[mcd]?l|stk\.?|st\.?|stück|er(?:\s*-?\s*pack)?)\)?\.?$/iu;
 
 /** Removes trailing pack weight, volume, or count tokens (e.g. "15g", "1kg", "6x0,5l", "10 Stk."). */
 export function stripPackSize(text: string): string {

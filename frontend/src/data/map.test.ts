@@ -615,8 +615,41 @@ describe("toScanResult", () => {
 describe("piecesIn", () => {
   it("reads pieces from a package's quantity and ignores weights and volumes", () => {
     expect(
-      ["10 Stück", "6 Stk.", "12 pcs", "4 x", "10 Eier", "500 g", "1 l", "", null].map(piecesIn),
-    ).toEqual([10, 6, 12, 4, 10, null, null, null, null]);
+      [
+        "10 Stück",
+        "6 Stk.",
+        "10stk",
+        "6er",
+        "6er-Pack",
+        "6er Pack",
+        "12 pcs",
+        "4 x",
+        "10 Eier",
+        "REWE Bio Eier 6er-Pack",
+        "Aufbackbrötchen 10 Stk.",
+        "500 g",
+        "1 l",
+        "3,5er",
+        "12x85g",
+        "0 Stk",
+        "",
+        null,
+      ].map(piecesIn),
+    ).toEqual([10, 6, 10, 6, 6, 6, 12, 4, 10, 6, 10, null, null, null, null, null, null, null]);
+  });
+
+  it("reads packSize from product name when quantity is a weight", () => {
+    expect(
+      toScanResult(
+        {
+          type: "suggested",
+          food_ids: ["milk"],
+          product: { name: "REWE Bio Eier 6er-Pack", quantity: "350 g" },
+        },
+        "4",
+        foods,
+      ),
+    ).toMatchObject({ packSize: 6 });
   });
 });
 
