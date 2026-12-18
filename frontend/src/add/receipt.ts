@@ -11,6 +11,7 @@ import type {
   FoodChoice,
   IsoDate,
   Location,
+  MatchedScan,
   Missing,
   Receipt,
   ReceiptItem,
@@ -26,6 +27,7 @@ import {
   editDraft,
   keptVariant,
   type SessionEntry,
+  scannedDraft,
   type UnpackContext,
 } from "./unpack";
 
@@ -64,6 +66,10 @@ export type ReceiptRow = {
     | { kind: "not_food" };
 };
 
+export function canScanPackage(row: ReceiptRow): boolean {
+  return row.text !== null && row.line.kind === "needs_food";
+}
+
 export function acceptsLine(line: ReceiptRow["line"]): boolean {
   return line.kind === "not_food" || (line.kind === "food" && line.checked);
 }
@@ -84,6 +90,7 @@ export type ReceiptReview = {
 
 export type ReceiptEvent =
   | { type: "toggle"; index: number }
+  | { type: "confirm_scan"; index: number; result: MatchedScan }
   | {
       type: "pick";
       index: number;
@@ -170,6 +177,20 @@ export function reviewedLines({ rows }: ReceiptReview): ApiReviewedLine[] {
   });
 }
 
+function pickedLine(row: ReceiptRow, draft: Draft): ReceiptRow["line"] {
+  return {
+    kind: "food",
+    checked: true,
+    suggested: false,
+    draft: {
+      ...draft,
+      receiptText: row.text,
+      units: row.units,
+      unitPriceCents: row.unitPriceCents ?? null,
+    },
+  };
+}
+
 export function receipt(
   review: ReceiptReview,
   event: ReceiptEvent,
@@ -197,6 +218,15 @@ export function receipt(
             : row,
         ),
       );
+    case "confirm_scan": {
+      if (!canScanPackage(target)) return review;
+      const scanned = scannedDraft(event.result, context);
+      return withRows(
+        sameText((row) =>
+          pickedLine(row, row === target ? scanned : { ...scanned, barcode: null }),
+        ),
+      );
+    }
     case "pick": {
       const existing = review.pendingCreates ?? [];
       const { create, createCategory } = event;
@@ -209,9 +239,6 @@ export function receipt(
         pendingCreates,
         rows: sameText((row) => {
           let draft = draftFor(event.food, context, {
-            units: row.units,
-            receiptText: row.text,
-            unitPriceCents: row.unitPriceCents ?? null,
             variant:
               event.variant !== undefined
                 ? (event.variant ?? "")
@@ -225,12 +252,7 @@ export function receipt(
           if (event.expiry) {
             draft = editDraft(draft, { type: "set_expiry", ...event.expiry }, context);
           }
-          return {
-            kind: "food",
-            draft,
-            checked: true,
-            suggested: false,
-          };
+          return pickedLine(row, draft);
         }),
       };
     }

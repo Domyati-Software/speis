@@ -12,6 +12,7 @@ import {
   type Location,
   type Missing,
   predictionAt,
+  type ScanResult,
   UNEXPLAINED,
 } from "../ui/model";
 import { type CloseOverlay, useOverlay } from "../ui/overlay";
@@ -30,7 +31,8 @@ import { DraftForm, useExpiryLine, VariantMissing } from "./DraftForm";
 import { Sheet } from "./FoodSearch";
 import { openingQuery } from "./lineSearch";
 import { NewProduct, type NewProductAdd } from "./NewProduct";
-import { hintedFood, type ReceiptEvent, type ReceiptRow } from "./receipt";
+import { ReceiptBarcode } from "./ReceiptBarcode";
+import { canScanPackage, hintedFood, type ReceiptEvent, type ReceiptRow } from "./receipt";
 import { variantMissing } from "./unpack";
 
 type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
@@ -75,6 +77,7 @@ function sections(rows: readonly ReceiptRow[]) {
 export function ReceiptList({
   rows,
   pendingCreates = [],
+  resolveBarcode,
   missing,
   householdId,
   locations,
@@ -86,6 +89,7 @@ export function ReceiptList({
 }: {
   rows: readonly ReceiptRow[];
   pendingCreates?: readonly FoodCreation[];
+  resolveBarcode?: (code: string) => Promise<ScanResult>;
   missing: Missing | null;
   householdId: string;
   locations: readonly Location[];
@@ -119,7 +123,8 @@ export function ReceiptList({
   const [editing, setEditing] = useState<number | null>(null);
   const [dating, setDating] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [picking, setPicking] = useState<number | null>(null);
+  const [picker, setPicker] = useState<{ index: number; kind: "search" | "scan" } | null>(null);
+  const openPicker = (index: number) => setPicker({ index, kind: "search" });
   const [creating, setCreating] = useState<{
     index: number;
     name: string;
@@ -139,8 +144,8 @@ export function ReceiptList({
   const targetIsFood = target && rows[target.index]?.line.kind === "food";
   const count = foods.reduce((sum, { row, line }) => sum + (line.checked ? row.units : 0), 0);
   const edited = foods.find(({ index }) => index === editing);
-  const picked = picking === null ? undefined : rows[picking];
-  const covered = picking !== null || creating !== null || edited !== undefined || confirming;
+  const picked = picker && rows[picker.index];
+  const covered = picker !== null || creating !== null || edited !== undefined || confirming;
   const ending: ReceiptFinish = finish ?? {
     label: t("add.receipt.add", { count }),
     anyway: t("add.receipt.addAnyway", { count }),
@@ -149,14 +154,14 @@ export function ReceiptList({
 
   const closePicker = () => {
     setRetry(false);
-    setPicking(null);
+    setPicker(null);
   };
   const pick: GuidePickerProps["onPick"] = (choice) => {
     if (lookup && lookup.foodId !== choice.food.id) {
       setRetry(true);
       return;
     }
-    if (picking !== null) onChange({ type: "pick", index: picking, ...choice });
+    if (picker !== null) onChange({ type: "pick", index: picker.index, ...choice });
     closePicker();
   };
 
@@ -284,7 +289,7 @@ export function ReceiptList({
                       type="button"
                       disabled={!!overview || !!nonFood}
                       aria-describedby={highlight && !nonFood ? "receipt-tip" : undefined}
-                      onClick={() => setPicking(index)}
+                      onClick={() => openPicker(index)}
                       className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
                     >
                       <span
@@ -347,7 +352,7 @@ export function ReceiptList({
                 inactive={!!overview || (!!target && target.index !== index)}
                 onToggle={() => onChange({ type: "toggle", index })}
                 onOpen={() => setEditing(index)}
-                onPickOther={() => setPicking(index)}
+                onPickOther={() => openPicker(index)}
               />
             ))}
           </Group>
@@ -431,7 +436,7 @@ export function ReceiptList({
           </div>
         </Sheet>
       )}
-      {edited && picking === null && creating === null && (
+      {edited && picker === null && creating === null && (
         <Sheet label={edited.row.name} onClose={() => setEditing(null)}>
           <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
             <DraftForm
@@ -440,7 +445,7 @@ export function ReceiptList({
               locations={locations}
               hint={edited.row.name}
               onEdit={(edit) => onChange({ ...edit, index: edited.index })}
-              onNotThis={() => setPicking(edited.index)}
+              onNotThis={() => openPicker(edited.index)}
               onSetDate={() => setDating(true)}
               actions={
                 <div className="flex gap-2">
@@ -463,7 +468,7 @@ export function ReceiptList({
           </div>
         </Sheet>
       )}
-      {dating && edited && picking === null && creating === null && (
+      {dating && edited && picker === null && creating === null && (
         <SetDateSheet
           name={lotName(edited.line.draft.food, normalizeVariant(edited.line.draft.variant))}
           current={edited.line.draft}
@@ -479,7 +484,19 @@ export function ReceiptList({
           onClose={() => setDating(false)}
         />
       )}
-      {picking !== null &&
+      {picker?.kind === "scan" && picked && resolveBarcode && (
+        <ReceiptBarcode
+          key={`${householdId}:${picker.index}`}
+          resolve={resolveBarcode}
+          line={picked.name}
+          onClose={() => openPicker(picker.index)}
+          onConfirm={(result) => {
+            onChange({ type: "confirm_scan", index: picker.index, result });
+            closePicker();
+          }}
+        />
+      )}
+      {picker?.kind === "search" &&
         picked &&
         (step?.kind === "create" ? (
           step.render({ onPick: pick, onClose: closePicker })
@@ -525,7 +542,7 @@ export function ReceiptList({
               }
               const { line } = picked;
               setCreating({
-                index: picking,
+                index: picker.index,
                 name: text,
                 category: line.kind === "needs_food" ? (line.suggestedCategory ?? null) : null,
                 variant: line.kind === "needs_food" ? (line.suggestedVariant ?? null) : null,
@@ -534,11 +551,21 @@ export function ReceiptList({
             }}
             onClose={closePicker}
           >
+            {resolveBarcode && canScanPackage(picked) && (
+              <button
+                type="button"
+                onClick={() => setPicker({ index: picker.index, kind: "scan" })}
+                className="pressable flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-brand-soft font-extrabold text-brand-ink"
+              >
+                <Icon name="scan" size={20} />
+                {t("add.receipt.scanPackage")}
+              </button>
+            )}
             {!step && picked.line.kind === "food" && (
               <NotFoodButton
                 onClick={() => {
-                  onChange({ type: "not_food", index: picking });
-                  setPicking(null);
+                  onChange({ type: "not_food", index: picker.index });
+                  setPicker(null);
                   setEditing(null);
                 }}
               />

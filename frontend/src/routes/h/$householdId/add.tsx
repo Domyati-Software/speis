@@ -562,6 +562,11 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           missing={review.missing}
           householdId={householdId}
           locations={household.locations}
+          resolveBarcode={(code) => {
+            // Don't scan the same package again when the receipt closes.
+            setScanning(false);
+            return resolve(code);
+          }}
           onChange={changeReceipt}
           onAdd={addReceipt}
           onClose={() => {

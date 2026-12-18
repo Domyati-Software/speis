@@ -7,7 +7,7 @@ import re
 from functools import cache
 from itertools import pairwise
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 import msgspec
@@ -1560,7 +1560,8 @@ def _match_curated_brand(
             # A distiller's wine names the cask: "ZQX DOUBLE CASK OLOROSO".
             and not (default in _SPIRITS and named in _ALL_WINES)
         )
-        if own_kind or drink == named:
+        plant_version = any(_PLANT_VERSIONS.get(food) == named for food in lines)
+        if own_kind or plant_version or drink == named:
             return ProductMatch(named), "curated"
     if len(matches) == 1:
         return ProductMatch(_flavoured(matches.pop(), rest_tokens)), "curated"
@@ -1709,7 +1710,7 @@ def _brand_match_with_kind(name: str) -> tuple[ProductMatch, str] | None:
 
 
 @cache
-def _off_foods() -> tuple[OffFood, ...]:
+def catalog_off_foods() -> tuple[OffFood, ...]:
     """In key order, like the barcode tag query, so a tie picks the same food."""
     foods = sorted(load_catalog().foods, key=lambda food: food.key)
     return tuple(OffFood(food.id, food.off_categories, food.off_name_words) for food in foods)
@@ -1726,7 +1727,7 @@ def _specific(match: ProductMatch, name: str) -> ProductMatch:
         return ProductMatch(
             None, match.excluded, suggested_category=shelf, suggested_name=clean_name(name) or name
         )
-    preferred = specific_by_name_word(drink, name, _off_foods())
+    preferred = specific_by_name_word(drink, name, catalog_off_foods())
     return msgspec.structs.replace(match, preferred=preferred)
 
 
@@ -1777,23 +1778,24 @@ def _resolve_barcode_probes(
     return ProductMatch(None), None
 
 
-def barcode_match(
+class BarcodePrediction(NamedTuple):
+    match: ProductMatch | None
+    kind: str | None
+
+
+def barcode_prediction(
     full_name: str, name: str, brands: str | None, *, for_babies: bool = False
-) -> ProductMatch | None:
+) -> BarcodePrediction:
     """Check the printed title for non-food evidence before matching the brand-free variety.
 
     A product tagged as baby food counts as one whose title names an age in months.
     """
     resolved = _resolve_barcode_probes(full_name, name, brands)
     if resolved is None:
-        return None
-    return _specific(_for_babies(full_name, resolved[0], for_babies=for_babies), full_name)
-
-
-def barcode_brand_kind(full_name: str, name: str, brands: str | None) -> str | None:
-    """Kind of brand match for a barcode, used to prioritize brand identity over generic tags."""
-    resolved = _resolve_barcode_probes(full_name, name, brands)
-    return resolved[1] if resolved is not None else None
+        return BarcodePrediction(None, None)
+    match, kind = resolved
+    match = _for_babies(full_name, match, for_babies=for_babies)
+    return BarcodePrediction(_specific(match, full_name), kind)
 
 
 def receipt_match(name: str, store: str = "other") -> ProductMatch | None:

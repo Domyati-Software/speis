@@ -737,6 +737,13 @@ The backend validates the barcode at the boundary. It must be 8, 12, or 13 digit
 
 ## Receipt import
 
+For an unresolved line with a receipt key, the member can open the food picker and scan
+the package barcode. The receipt stays in review while the member confirms the food.
+Adding a checked line sends the stock addition with its original receipt key and barcode
+and saves any changed household links. Replacing the food discards the pending scan.
+An unresolved scan leaves the picker available. This flow never updates the shared
+catalog. See [product review](product-review.md) for the separate offline workflow.
+
 `POST /receipts` takes a multipart upload of a receipt PDF, including a BILLA receipt with a text layer. `POST /receipts/photo` takes a photo of a paper Aldi, BILLA or REWE receipt, or the screenshots of a receipt in the EDEKA app, 1 to 8 images in one `file` field in the order the user picked them. Both return one item per food line.
 
 ```python

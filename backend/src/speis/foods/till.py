@@ -46,25 +46,66 @@ _STORE_PRODUCTS = {
 # In Austria a Wecken is a loaf of bread; in Germany it is a roll.
 _AUSTRIAN_BREAD = {r"wecken\b": "brot"}
 
+_VITALIS = {r"^oetk[. ]+(?:v|vit|vital|vitalis)[. ]+(?=kn\b|knus|mü|mue)": "Vitalis "}
+
+_DRUGSTORE = {
+    r"\bdeo[. ]+si?pr(?:ay)?\b": "Deospray",
+    r"\bprot[. ]+(?:rgl|rieg)\b": "Proteinriegel",
+}
+
 _STORE_EXPANSIONS = {
     # HOFER's till runs `RedBullWinter250ml` together.
-    "aldi": {r"^topa\b": "Toilettenpapier", r"^red\s*bul[l1](?=\w)": "Red Bull "},
-    "billa": _AUSTRIAN_BREAD,
+    "aldi": {
+        r"^topa\b": "Toilettenpapier",
+        r"^red\s*bul[l1](?=\w)": "Red Bull ",
+        r"\bh(?:ä|ae)hn[. -]+brustfil(?:et)?\b": "Hähnchenbrustfilet",
+        r"\bgrana[. ]+p\b": "Grana Padano",
+        r"\bschi[. ]*/ *baconw\b": "Schinkenwürfel / Baconwürfel",
+    },
+    "billa": {
+        **_AUSTRIAN_BREAD,
+        r"^sonnenbw[. /-]+bein[. -]*sch(?:i|in|ink|inke)?\b": "Sonnenblumenweckerl Beinschinken",
+        r"\beiscaf[. ]+(?=cappuc)": "Eiscafé ",
+    },
+    "dm": _DRUGSTORE,
+    "rossmann": {
+        **_DRUGSTORE,
+        r"\btat(?:ü|ue)(?=[. ]+box\b)": "Taschentücher",
+        r"\btopa\b": "Toilettenpapier",
+        r"\bk(?:ü|ue)t(?:ü|ue)\b": "Küchentücher",
+    },
     "hofer": _AUSTRIAN_BREAD,
     "spar": _AUSTRIAN_BREAD,
+    "edeka": {
+        **_VITALIS,
+        r"^gutf[. ]+(?=roast[. ]+(?:chicken|turkey)\b|h(?:ä|ae)hn[. ]+brust\b)": "Gutfried ",
+        r"^kerryg[. ]+burg(?:er)?[. ]+ched\b": "Kerrygold Burger Cheddar",
+        r"^ehrm[. ]+(?:h[. ]+)?prot[. ]+pudd?\b": "Ehrmann High Protein Pudding",
+        r"^ehrm[. ]+(?:h[. ]+)?prot[. ]+jogh\b": "Ehrmann High Protein Joghurt",
+    },
     "kaufland": {
+        **_VITALIS,
+        r"\bchampign?\b": "Champignons",
+        r"^gr(?:ü|ue)nl[. ]+(?:leicht[. ]+)?scheib(?:en)?\b": "Grünländer Käsescheiben",
+        r"^kpur[. ]+h[. ]+brustfil(?:et)?\b": "Kpur Hähnchenbrustfilet",
+        r"\bclement?[. ]*/[. ]*mand(?:ar(?:in)?)?\b": "Mandarinen",
+        r"^eras[. ]+(linsen|erbsen)topf\b": r"Erasco \1eintopf",
         r"^ma[. ]*gat(?=\w)": "MA.GAT ",
         r"^ma[. ]+(?=penne|ravioli|fix|helle)": "Maggi ",
-        r"^m(?:ü|ue)[. ]+(?=doppeldecker\b)": "Müller ",
-        r"^oetk[. ]+v[. ]+(?=kn\b|knus|mü|mue)": "Vitalis ",
+        r"^m(?:ü|ue)[. ]+doppel[. -]*deck(?:er?)?\b": "Müller Doppeldecker",
+        r"\bchick(?:en)?[. -]+nugg(?:et)?s?\b": "Chicken Nuggets",
         r"^tala day light\b": "Taschenlampe",
     },
-    "rewe": {r"^w[. ]+s(?:ue|ü)(?:ss|ß)(?=[. ]+schoko)": "Vitalis"},
+    "rewe": {
+        r"^w[. ]+s(?:ue|ü)(?:ss|ß)(?=[. ]+schoko)": "Vitalis",
+        r"\bha[. -]+brustfil(?:et)?\b": "Hähnchenbrustfilet",
+    },
 }
 
 # Expand till terms for matching only. The printed name and household key stay intact.
 _TILL_WORDS = {
     "alpenvoll": "Alpenvollmilchschokolade",
+    "baguett": "Baguette",
     # OCR reads the O of HOFER's `BIO-` as a zero.
     "bi0": "Bio",
     "bratw": "Bratwurst",
@@ -91,15 +132,20 @@ _TILL_WORDS = {
     "mayonn": "Mayonnaise",
     "miniromato": "Miniromatomaten",
     "mortad": "Mortadella",
+    "naturjog": "Naturjoghurt",
     "porr": "Porridge",
+    "proteinpudd": "Proteinpudding",
     # OCR of a blurry photo.
     "protetin": "Protein",
     "raeucher1": "Räucherlachs",
     "raeucherl": "Räucherlachs",
     "sandw": "Sandwichbrot",
+    "schlagsah": "Schlagsahne",
     "schokol": "Schokolade",
     "schweinebratw": "Schweinebratwurst",
+    "speisequ": "Speisequark",
     "stufu": "Studentenfutter",
+    "tafelschoko": "Tafelschokolade",
     "toert": "Törtchen",
     "traub": "Trauben",
     "wurstsp": "Wurstspezialität",
@@ -115,11 +161,13 @@ _TILL_PHRASES = {
     # OCR reads `Powerbar` on a blurry photo as `Poverbar`, `Povertar` or `Povertrar`.
     r"pover(?:b|tr?)ar": "PowerBar",
     r"prot[. ]+pulver": "Proteinpulver",
+    r"prot(?:ein)?[. ]+pudd": "Proteinpudding",
     # Tills shorten Ritter Sport to `RITTER`. Ritter Pils is a beer.
     r"^ritter(?:[ .]+sp\b)?(?![ .-]*(?:sport|pils|bier))": "Ritter Sport",
     r"schmelzk[. ]+scheib": "Schmelzkäsescheiben",
     # `Sandw. Scheiben Gouda` is cheese sliced for sandwiches, not sandwich bread.
-    r"sandw[. ]+scheiben": "Scheiben",
+    r"hochland[. ]+sandw[. ]+scheib(?:en)?": "Hochland Scheiben",
+    r"sandw[. ]+scheiben(?![. ]+(?:weizen|vollkorn|dinkel)\b)": "Scheiben",
     r"ser[. ]+schink": "Serrano Schinken",
     r"spian[. ]+picc": "Spianata Piccante",
     # Tills cut the head of `ORANGENLIMONADE` to `ORANGENLIMONA.`.

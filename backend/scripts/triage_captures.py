@@ -85,7 +85,7 @@ from scripts.chains import chain_of
 from scripts.extended_receipt import LABELS, Expected, check_receipt, checked_draft, expected_rows
 from scripts.extended_receipt import labels as checked_labels
 from scripts.receipt_benchmark import score
-from speis.barcodes.routes import Suggested, Unknown
+from speis.barcodes.resolution import Suggested, Unknown
 from speis.cli import run_sync_foods
 from speis.foods.catalog import load_catalog
 from speis.receipts.collect import Capture, ModelRead, OcrRead, Review, ReviewedLine, ocr_read

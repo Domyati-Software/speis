@@ -18,7 +18,7 @@ from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
+from speis.barcodes.resolution import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import ReceiptAlias, WaitingReceipt
 from speis.foods.catalog import built_in_food_id

@@ -270,8 +270,14 @@ export type UnknownHint = {
 };
 
 /** `packSize` is what the code's package holds, when the link or the product says so. */
+export type MatchedScan = FoodMatch & {
+  barcode: string;
+  productName: string | null;
+  packSize: number | null;
+};
+
 export type ScanResult =
-  | (FoodMatch & { barcode: string; productName: string | null; packSize: number | null })
+  | MatchedScan
   | ({ kind: "unknown"; barcode: string; productName: string | null } & UnknownHint);
 
 /** `text` is the key a line is linked by, `name` what the receipt printed. */
