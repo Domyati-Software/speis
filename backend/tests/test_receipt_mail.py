@@ -945,7 +945,7 @@ async def test_emailed_pdf_uses_collector_stores_capture_and_returns_capture_id(
             {"input_tokens": 300},
         )
 
-    collector = Collector(bucket, pdf_readers={"gemini-4-hydrogen": read_pdf_model})
+    collector = Collector(bucket, pdf_readers={"gemini-4-helium": read_pdf_model})
     raw = receipt_mail(("broken.pdf", b"not-a-pdf"), ("scan.pdf", scanned))
 
     async with AsyncTestClient(
@@ -969,7 +969,7 @@ async def test_emailed_pdf_uses_collector_stores_capture_and_returns_capture_id(
     assert bucket.objects[f"{folder}/receipt.pdf"] == scanned
     assert record["kind"] == "email"
     assert record["images"] == 0
-    assert record["answered_by"] == "gemini-4-hydrogen"
+    assert record["answered_by"] == "gemini-4-helium"
 
 
 async def test_emailed_pdf_with_redact_receipts_uses_local_parser_without_models_or_r2(

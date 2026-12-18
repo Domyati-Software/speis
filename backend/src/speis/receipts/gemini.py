@@ -20,11 +20,12 @@ from speis.receipts.model_read import (
 )
 from speis.receipts.photo import Photo
 
-MODEL = "gemini-4-hydrogen"
+MODEL = "gemini-4-helium"
 WAITS = (10, 30)
 API = "https://generativelanguage.googleapis.com/v1beta/models"
 type ThinkingLevel = Literal["minimal", "low", "medium", "high"]
 type MediaResolution = Literal["low", "medium", "high"]
+THINKING: ThinkingLevel = "medium"
 
 
 class Usage(Struct, frozen=True):
@@ -82,7 +83,7 @@ async def read_with_gemini(
     api_key: str,
     model: str,
     parts: Parts,
-    thinking: ThinkingLevel = "low",
+    thinking: ThinkingLevel = THINKING,
     resolution: MediaResolution = "high",
 ) -> GeminiRead:
     """`client` sets the timeout: a receipt can take Gemini over a minute."""
