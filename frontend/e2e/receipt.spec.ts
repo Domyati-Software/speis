@@ -126,7 +126,7 @@ test("a Kaufland receipt opens as a list with its counts", async ({ page }) => {
   const list = page.getByRole("region", { name: "Kassenbon" });
   await expect(list.getByText("2 Zeilen")).toBeVisible();
   await expect(list.getByText("PFANDARTIKEL")).toBeHidden();
-  await expect(list.getByRole("checkbox", { name: "Milch · MILCH 3,5%" })).toBeChecked();
+  await expect(list.getByRole("checkbox", { name: "Milch · 3,5 % · MILCH 3,5%" })).toBeChecked();
   await expect(list.getByRole("button", { name: /^×2 Sahne · SCHLAGSAHNE / })).toBeVisible();
 });
 

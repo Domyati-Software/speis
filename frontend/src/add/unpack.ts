@@ -1,4 +1,4 @@
-import { type LotKey, normalizeVariant, variantFrom } from "../data/apply";
+import { type LotKey, normalizeVariant } from "../data/apply";
 import type { Command } from "../data/speis";
 import {
   addDays,
@@ -8,13 +8,15 @@ import {
   type IsoDate,
   type Location,
   type MatchedScan,
-  namedExactly,
   predictedShelfLife,
   type ScanResult,
   type ShoppingItem,
   type UnknownHint,
 } from "../ui/model";
 import { addPack, commit, commitStaged, linkCommand, stamp } from "./commit";
+import { describedVariant } from "./variants";
+
+export { describedVariant };
 
 export type Draft = {
   food: FoodChoice;
@@ -144,14 +146,6 @@ export const initialUnpack: UnpackState = { sheet: { kind: "empty" }, session: [
 function predicted(food: FoodChoice, location: Location, today: IsoDate): IsoDate | null {
   const days = predictedShelfLife(food, location);
   return days === null ? null : addDays(today, days);
-}
-
-/**
- * The variety a scan or receipt line fills in: its printed `description`, unless the food is
- * already named that, as a new product named after the line is.
- */
-export function describedVariant(food: FoodChoice, description: string | null | undefined): string {
-  return description && !namedExactly(food.names, description) ? variantFrom(description) : "";
 }
 
 /** A food whose variety tells its lots apart, such as spices, was added without one. */
