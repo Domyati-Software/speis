@@ -10,7 +10,7 @@ description: >-
 
 # Learn from captures
 
-With collection on, every photo upload lands in the receipts bucket as `receipts/<household>/<capture>/`: the images `1.jpg`, `2.jpg` …, `record.json` (`Capture` in `backend/src/speis/receipts/collect.py`, every read of the photo) and, once the member added the receipt, `review.json` (`Review`, what they kept). This skill finds the captures today's code still gets wrong, fixes the code, keeps each learned capture as a redacted receipt of the extended test set, and deletes the capture.
+With collection on, every photo upload, PDF upload, or emailed PDF lands in the receipts bucket as `receipts/<household>/<capture>/`: either the images `1.jpg`, `2.jpg` … (`kind: "photo"`) or `receipt.pdf` (`kind: "pdf" | "email"`), `record.json` (`Capture` in `backend/src/speis/receipts/collect.py`, every read of the receipt) and, once the member added the receipt, `review.json` (`Review`, what they kept). This skill finds the captures today's code still gets wrong, fixes the code, keeps each learned capture as a redacted receipt of the extended test set (`1.jpg`..`N.jpg` for photos, `receipt.txt` for PDFs), and deletes the capture.
 
 The scripts keep captures and receipts safe under accidents, crashes, retries, wrong configuration and text that members wrote. They do not defend against you deliberately tampering with your own local files, such as a hand-edited `ledger.json`, links planted to redirect a path, or files changed while approval runs. Review them against this bar, and add no machinery for the tampering cases.
 
@@ -64,11 +64,11 @@ uv run python -m scripts.triage_captures --details
 
 It replays today's parsers and matching on each capture in a database of its own and prints a count per kind and store, largest first. With `--details` it also writes `$captures/triage.tsv`, readable only by you, one line per finding. Read a finding there; never paste it into a PR or a chat, and never take capture keys from it, since a review's text lands in it. Take keys from `--keys` (step 4). Add `--ocr` after a change to `receipts/photo.py`. A finding that a change fixed is gone on the next run. The script's docstring says how it decides each kind.
 
-The store is the chain the receipt's header names (`backend/scripts/chains.py`), else the one a model named, else the one today's parser reads, else `other`. A named store comes first because REWE's parser reads a Penny receipt too. Once a capture's draft passes approval's checks, or its receipt is approved, triage compares the capture with that receipt alone, as the extended tests do: it reads the receipt's redacted pages again, not the capture's photos, and no longer looks at the model reads or the review.
+The store is the chain the receipt's header names (`backend/scripts/chains.py`), else the one a model named, else the one today's parser reads, else `other`. A named store comes first because REWE's parser reads a Penny receipt too. Once a capture's draft passes approval's checks, or its receipt is approved, triage compares the capture with that receipt alone, as the extended tests do: it reads the receipt's redacted pages or `receipt.txt` again, not the capture's photos or `receipt.pdf`, and no longer looks at the model reads or the review.
 
 | Kind | What it means |
 | --- | --- |
-| `duplicate` | Byte-identical complete images of the capture kept, in the same household. Nothing is wrong with the code. |
+| `duplicate` | Byte-identical complete images or `receipt.pdf` of the capture kept, in the same household. Nothing is wrong with the code. |
 | `possible_duplicate` | The same rows (name, units, unit price), at least 2, as an earlier capture of the household, but other images, whatever store the models named. Its other findings stay. A person decides. A pair told apart with `--distinct` is not reported again. |
 | `incomplete` | Images or a review but no `record.json` for a day: the upload stopped. |
 | `expired` | The receipts bucket no longer has it. Only reported when `R2_BUCKET` is set and the bucket was listed. |
@@ -155,13 +155,13 @@ while read -r key; do
 done < "$captures/group.txt"
 ```
 
-The store is a photo parser's store or a chain from `CHAINS`. The script needs `R2_BUCKET`. When it refuses a capture whose images here differ from the receipts bucket's, pull again. It writes a redacted draft to `$eval_set/drafts/<store>-<random>/`: `expected.json` with today's read and `labels.tsv` with the member's added foods, `?` for the rest. Those labels are the member's guesses, not checked labels. Run it again after a promotion cut short. Its docstring lists what it refuses.
+The store is a photo parser's store or a chain from `CHAINS` for photos, or any parser's store, chain from `CHAINS`, or `other` for PDFs (`kind: "pdf" | "email"`). The script needs `R2_BUCKET`. When it refuses a capture whose images or `receipt.pdf` here differ from the receipts bucket's, pull again. It writes a redacted draft to `$eval_set/drafts/<store>-<random>/`: redacted `1.jpg`..`N.jpg` for photos or redacted `receipt.txt` (cut below the total) for PDFs, `expected.json` with today's read and `labels.tsv` with the member's added foods, `?` for the rest. Those labels are the member's guesses, not checked labels. Run it again after a promotion cut short. Its docstring lists what it refuses.
 
 Check each draft before approval:
 
-1. **Privacy.** Look at every image at full resolution, header and margins included, even when `record.json` says `"redacted": true`. Automatic redaction can leave a delivery address, a name or a loyalty number above the items. Mask anything personal per add-receipt step 3, write the masked file over the page, check the saved file there, and note the page number for `--masked`. Never delete a page: approval refuses a draft with fewer pages than promotion wrote.
-2. **Rows.** Check every row and `missing` in `expected.json` against the photo per add-receipt step 2, and correct the file.
-3. **Labels.** Give every row name in `labels.tsv`, after its web search (step 4), exactly one line with its catalog key, keys joined by `|`, or `none`. Leave no `?`, and add a line for a row you added to `expected.json`. Check the labels promotion filled in from the review against the photo as well, and correct a wrong one. An approved receipt is the truth that triage and the extended tests hold today's code to from then on, so a label copied from a careless review would teach the code the member's mistake.
+1. **Privacy.** For photo drafts, look at every image at full resolution, header and margins included, even when `record.json` says `"redacted": true`; mask anything personal per add-receipt step 3, write the masked file over the page, and note the page number for `--masked`. For PDF drafts, read `receipt.txt` in full (automatic redaction cuts below the total, but a delivery address, name, email, order ID or loyalty number can appear above the items), blank anything personal in `receipt.txt`, and pass `--masked 1` to approval. Never delete a page: approval refuses a draft with fewer pages than promotion wrote.
+2. **Rows.** Check every row and `missing` in `expected.json` against the photo or `receipt.pdf` per add-receipt step 2, and correct the file.
+3. **Labels.** Give every row name in `labels.tsv`, after its web search (step 4), exactly one line with its catalog key, keys joined by `|`, or `none`. Leave no `?`, and add a line for a row you added to `expected.json`. Check the labels promotion filled in from the review against the photo or `receipt.pdf` as well, and correct a wrong one. An approved receipt is the truth that triage and the extended tests hold today's code to from then on, so a label copied from a careless review would teach the code the member's mistake.
 
 ## 6. Check the selected captures on the fix branch
 

@@ -6,12 +6,20 @@ import os
 from collections.abc import Mapping, Sequence
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 
 from scripts.captures import Refused
-from scripts.extended_receipt import MANIFEST, check_receipt, layout, manifest_of, receipt_files
+from scripts.extended_receipt import (
+    MANIFEST,
+    TEXT,
+    check_receipt,
+    layout,
+    manifest_of,
+    receipt_files,
+    text_receipt_files,
+)
 
 CORPUS = Path(__file__).parent / "receipts" / "corpus"
 LABELS = CORPUS.parent / "labels.tsv"
@@ -29,17 +37,23 @@ def receipt(
     labels: Mapping[str, str] | None = None,
     pages: Sequence[bytes] = (b"jpeg",),
     *,
+    text: str | bytes | None = None,
     missing: object = None,
     manifest: bool = False,
 ) -> Path:
-    """`folder` laid out as a receipt of the extended set: `pages` as its images, `rows` and
-    `missing` in `expected.json`, and `labels` by row name, each row `salami` without. With
-    `manifest` it is approved."""
+    """`folder` laid out as a receipt of the extended set: `text` as `receipt.txt` or `pages` as
+    its images, `rows` and `missing` in `expected.json`, and `labels` by row name, each row
+    `salami` without. With `manifest` it is approved."""
     folder.mkdir(parents=True)
     labels = labels if labels is not None else {row["name"]: "salami" for row in rows}
     expected = json.dumps({"rows": list(rows), "missing": missing}).encode()
     tsv = "".join(f"{name}\t{label}\n" for name, label in labels.items()).encode()
-    for file, content in receipt_files(pages, expected, tsv).items():
+    if text is not None:
+        raw = text.encode() if isinstance(text, str) else text
+        files = text_receipt_files(raw, expected, tsv)
+    else:
+        files = receipt_files(pages, expected, tsv)
+    for file, content in files.items():
         (folder / file).write_bytes(content)
     if manifest:
         (folder / MANIFEST).write_bytes(manifest_of(layout(folder, approved=False)))
@@ -90,9 +104,19 @@ def _extended_set() -> list[Path]:
     return extended(os.environ.get("SPEIS_EXTENDED_CORPUS"))
 
 
-def with_extended(receipts: list[Path]) -> list[Any]:
-    """`receipts` and then the extended set, marked `extended`, so `-m extended` runs it alone."""
-    marked = [pytest.param(receipt, marks=pytest.mark.extended) for receipt in _extended_set()]
+def with_extended(
+    receipts: list[Path], *, kind: Literal["all", "text", "image"] = "all"
+) -> list[Any]:
+    """`receipts` and then the extended set (or its text/image subset), marked `extended`, so
+    `-m extended` runs it alone."""
+    subset = [
+        item
+        for item in _extended_set()
+        if kind == "all"
+        or (kind == "text" and (item / TEXT).exists())
+        or (kind == "image" and not (item / TEXT).exists())
+    ]
+    marked = [pytest.param(item, marks=pytest.mark.extended) for item in subset]
     return [*receipts, *marked]
 
 
