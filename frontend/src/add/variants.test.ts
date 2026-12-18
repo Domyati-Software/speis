@@ -69,6 +69,7 @@ describe("stripPackSize", () => {
     ["Gerolsteiner 6x1,5l", "Gerolsteiner"],
     ["Eier 10 Stk.", "Eier"],
     ["Eier 6er-Pack", "Eier"],
+    ["Eier 6er Pack", "Eier"],
     ["Eiersatz (15g)", "Eiersatz"],
     ["Schlagsahne 30 %", "Schlagsahne 30 %"],
     ["7up", "7up"],
