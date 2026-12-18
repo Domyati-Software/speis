@@ -2375,6 +2375,8 @@ def test_foods_of_one_shelf_suggest_it_and_still_search() -> None:
         ("GM Pesendorfer ZQX Kerne Walnuss", "walnuts"),
         ("GM Pesendorfer ZQX Kichererbsen Salz", "chickpeas"),
         ("Danone Dany+Sahne ZQX Schoko", "pudding"),
+        ("Felix ZQX Kleine Feine Gurken", "pickles"),
+        ("Felix ZQX Tomatenketchup", "ketchup"),
         ("Schärdinger ZQX Protein Käse-Kugel", "semi_hard_cheese"),
     ],
 )

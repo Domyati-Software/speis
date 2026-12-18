@@ -2957,3 +2957,5 @@ Mandl's Ziegenhof:
     jam: [Zwiebelmarmelade, Marmelade]
     halloumi: [Grillkäse, Ziegengrillkäse]
 Le Montagnard: {category: cheese}
+# Felix pickles its cucumbers and sells none fresh.
+Felix: {products: {pickles: [Gurken, Gurkerl, Kleine Feine Gurken]}}
