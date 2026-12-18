@@ -42,6 +42,12 @@ export function createApiData(baseUrl = ""): SpeisData {
       if (!data) throw new ApiError(response.status, null);
       return data;
     },
+    async analyticsConfig() {
+      const { data, error, response } = await api.GET("/api/analytics/config");
+      if (response.status === 401) return null;
+      if (!response.ok || !data) throw new ApiError(response.status, detailOf(error));
+      return data;
+    },
     household: (id) => ok(api.GET("/api/households/{household_id}", household(id))),
     stats: (id) => ok(api.GET("/api/households/{household_id}/stats", household(id))),
     stock: (id) => ok(api.GET("/api/households/{household_id}/stock", household(id))),

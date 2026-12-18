@@ -362,6 +362,12 @@
     "switch": "Switch household",
     "main": "Main household",
     "language": "Language",
+    "analytics": {
+      "title": "Usage analytics",
+      "summary": "Help us improve Speis (pseudonymous, EU servers)",
+      "on": "Usage analytics on",
+      "off": "Usage analytics off"
+    },
     "signOut": "Sign out",
     "invite": "Invite someone",
     "inviteFailed": "Couldn't create a code. Are you online?",
@@ -1461,8 +1467,10 @@
       "receiptsHeading": "5. Receipt OCR, PDF Import & Email Forwarding",
       "receiptsBody": "When you upload a receipt photo, import an eBon PDF, or forward digital receipts to your household's Speis address, the file or email content is processed to extract grocery items. Forwarded emails are accepted only from your sign-in address and mailboxes you explicitly authorize (Art. 6(1)(b) GDPR).",
       "cookiesHeading": "6. Cookies, Offline Cache & Push Notifications",
-      "cookiesBody": "Speis uses only a strictly necessary session cookie to keep you signed in (§ 25(2) TDDDG) and does not use advertising or third-party tracking cookies. Your browser's local storage (IndexedDB) caches household data for offline use. Optional daily expiry reminders via Web Push are sent only with your explicit consent (Art. 6(1)(a) GDPR) and can be disabled anytime in Settings.",
-      "rightsHeading": "7. Your Rights",
+      "cookiesBody": "Public pages do not use any tracking or advertising cookies. Speis uses a strictly necessary session cookie to keep you signed in (§ 25(2) TDDDG). Your browser's local storage (IndexedDB) caches household data for offline use. While signed in, optional product analytics (PostHog) uses local storage and a same-origin cookie and can be turned off anytime in Settings. Optional daily expiry reminders via Web Push are sent only with your explicit consent (Art. 6(1)(a) GDPR) and can be disabled anytime in Settings.",
+      "analyticsHeading": "7. Signed-in Usage Analytics (PostHog)",
+      "analyticsBody": "To detect issues and improve Speis, we use PostHog Cloud EU (Frankfurt/EU data center) for signed-in users, proxied through Speis's own server (same origin). Events are associated only with a pseudonymous internal user ID — no email addresses, display names, or receipt and pantry contents are sent (Art. 6(1)(f) GDPR). Public pages are not tracked. You can disable browser analytics at any time in Settings.",
+      "rightsHeading": "8. Your Rights",
       "rightsBody": "Under the GDPR, you have the right to access (Art. 15), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), data portability (Art. 20), and objection (Art. 21), as well as the right to lodge a complaint with a data protection supervisory authority (Art. 77 GDPR)."
     }
   }

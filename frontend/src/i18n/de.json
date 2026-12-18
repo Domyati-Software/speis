@@ -362,6 +362,12 @@
     "switch": "Haushalt wechseln",
     "main": "Haupthaushalt",
     "language": "Sprache",
+    "analytics": {
+      "title": "Nutzungsanalyse",
+      "summary": "Hilf uns, Speis besser zu machen (pseudonym, EU-Server)",
+      "on": "Nutzungsanalyse an",
+      "off": "Nutzungsanalyse aus"
+    },
     "signOut": "Abmelden",
     "invite": "Jemanden einladen",
     "inviteFailed": "Code ließ sich nicht erstellen. Bist du online?",
@@ -1461,8 +1467,10 @@
       "receiptsHeading": "5. Kassenbon-OCR, PDF-Import & E-Mail-Weiterleitung",
       "receiptsBody": "Wenn du ein Bon-Foto hochlädst, ein eBon-PDF importierst oder digitale Bons an die Speis-Adresse deines Haushalts weiterleitest, werden die Datei bzw. der E-Mail-Inhalt verarbeitet, um Lebensmittel zu erkennen. Weitergeleitete E-Mails werden nur von deiner Anmelde-Adresse sowie ausdrücklich freigegebenen Postfächern angenommen (Art. 6 Abs. 1 lit. b DSGVO).",
       "cookiesHeading": "6. Cookies, Offline-Speicher & Push-Mitteilungen",
-      "cookiesBody": "Speis verwendet ausschließlich ein technisch notwendiges Session-Cookie für die Anmeldung (§ 25 Abs. 2 TDDDG) und setzt keine Werbe- oder Tracking-Cookies ein. Im lokalen Browserspeicher (IndexedDB) werden Haushaltsdaten für die Offline-Nutzung zwischengespeichert. Optionale tägliche Erinnerungen per Web-Push erfolgen nur mit deiner ausdrücklichen Einwilligung (Art. 6 Abs. 1 lit. a DSGVO) und können jederzeit in den Einstellungen deaktiviert werden.",
-      "rightsHeading": "7. Deine Rechte",
+      "cookiesBody": "Öffentliche Seiten verwenden keinerlei Tracking- oder Werbe-Cookies. Für die Anmeldung nutzt Speis ein technisch notwendiges Session-Cookie (§ 25 Abs. 2 TDDDG). Im lokalen Browserspeicher (IndexedDB) werden Haushaltsdaten für die Offline-Nutzung zwischengespeichert. Wenn du angemeldet bist, nutzt die optionale Produktanalyse (PostHog) lokalen Browserspeicher und ein Same-Origin-Cookie und kann jederzeit in den Einstellungen deaktiviert werden. Optionale tägliche Erinnerungen per Web-Push erfolgen nur mit deiner ausdrücklichen Einwilligung (Art. 6 Abs. 1 lit. a DSGVO) und können jederzeit in den Einstellungen deaktiviert werden.",
+      "analyticsHeading": "7. Nutzungsanalyse für angemeldete Nutzer (PostHog)",
+      "analyticsBody": "Um Fehler zu erkennen und Speis weiterzuentwickeln, nutzen wir für angemeldete Nutzerinnen und Nutzer PostHog Cloud EU (Rechenzentrum Frankfurt/EU). Anfragen werden über den eigenen Speis-Server (Same-Origin-Proxy) weitergeleitet. Zur Zuordnung verwenden wir ausschließlich eine pseudonyme interne Benutzer-ID – keine E-Mail-Adressen, Namen oder Inhalte deiner Vorräte und Kassenbons (Art. 6 Abs. 1 lit. f DSGVO). Öffentliche Seiten werden nicht erfasst. Du kannst die Browser-Analyse jederzeit in den Einstellungen deaktivieren.",
+      "rightsHeading": "8. Deine Rechte",
       "rightsBody": "Du hast nach der DSGVO das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21) sowie ein Beschwerderecht bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO)."
     }
   }

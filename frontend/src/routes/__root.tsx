@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
+import { useSignedInAnalytics } from "../analytics/posthog";
 import { type Speis, SpeisContext } from "../data/queries";
 import { browserLanguage, createI18n } from "../i18n";
 import styles from "../index.css?url";
@@ -71,6 +72,7 @@ function Root() {
 }
 
 function Document({ isPublic }: { isPublic: boolean }) {
+  useSignedInAnalytics({ isPublic });
   const { i18n } = useTranslation();
   const hydrated = useHydrated();
   const theme = useAppTheme();

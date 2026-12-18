@@ -1,0 +1,194 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  type AnalyticsConfig,
+  createAnalyticsController,
+  type PostHogClient,
+  toAnalyticsConfig,
+} from "./posthog";
+import { ANALYTICS_OPT_OUT_KEY, isAnalyticsOptedOut, setAnalyticsOptOut } from "./preference";
+
+const ENABLED: AnalyticsConfig = {
+  enabled: true,
+  apiKey: "phc_test_key",
+  apiHost: "/api/t",
+};
+
+const DISABLED: AnalyticsConfig = { enabled: false };
+
+function makeFakePostHog() {
+  const client: PostHogClient = {
+    init: vi.fn(),
+    identify: vi.fn(),
+    capture: vi.fn(),
+    opt_out_capturing: vi.fn(),
+    opt_in_capturing: vi.fn(),
+    reset: vi.fn(),
+  };
+  const loader = vi.fn(async () => client);
+  return { client, loader };
+}
+
+function makeMemoryStorage(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() {
+      return map.size;
+    },
+    clear: () => map.clear(),
+    getItem: (key: string) => map.get(key) ?? null,
+    key: (index: number) => [...map.keys()][index] ?? null,
+    removeItem: (key: string) => {
+      map.delete(key);
+    },
+    setItem: (key: string, value: string) => {
+      map.set(key, value);
+    },
+  };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("toAnalyticsConfig", () => {
+  it("returns disabled for null, undefined, disabled, or missing key", () => {
+    expect(toAnalyticsConfig(null)).toEqual({ enabled: false });
+    expect(toAnalyticsConfig(undefined)).toEqual({ enabled: false });
+    expect(toAnalyticsConfig({ enabled: false, api_key: "phc_123", api_host: "/api/t" })).toEqual({
+      enabled: false,
+    });
+    expect(toAnalyticsConfig({ enabled: true, api_key: null, api_host: "/api/t" })).toEqual({
+      enabled: false,
+    });
+    expect(toAnalyticsConfig({ enabled: true, api_key: "   " })).toEqual({ enabled: false });
+  });
+
+  it("returns enabled config with default or explicit apiHost", () => {
+    expect(toAnalyticsConfig({ enabled: true, api_key: "phc_abc" })).toEqual({
+      enabled: true,
+      apiKey: "phc_abc",
+      apiHost: "/api/t",
+    });
+    expect(
+      toAnalyticsConfig({ enabled: true, api_key: "phc_abc", api_host: "/api/custom" }),
+    ).toEqual({
+      enabled: true,
+      apiKey: "phc_abc",
+      apiHost: "/api/custom",
+    });
+  });
+});
+
+describe("analytics opt-out preference", () => {
+  it("reads and writes opt-out flag in localStorage", () => {
+    const storage = makeMemoryStorage();
+    vi.stubGlobal("localStorage", storage);
+
+    expect(isAnalyticsOptedOut()).toBe(false);
+
+    setAnalyticsOptOut(true);
+    expect(storage.getItem(ANALYTICS_OPT_OUT_KEY)).toBe("1");
+    expect(isAnalyticsOptedOut()).toBe(true);
+
+    setAnalyticsOptOut(false);
+    expect(storage.getItem(ANALYTICS_OPT_OUT_KEY)).toBeNull();
+    expect(isAnalyticsOptedOut()).toBe(false);
+  });
+
+  it("fails safely when localStorage is unavailable or throws", () => {
+    vi.stubGlobal("localStorage", undefined);
+    expect(isAnalyticsOptedOut()).toBe(false);
+    expect(() => setAnalyticsOptOut(true)).not.toThrow();
+
+    vi.stubGlobal("localStorage", {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("blocked");
+      },
+      removeItem: () => {
+        throw new Error("blocked");
+      },
+    });
+    expect(isAnalyticsOptedOut()).toBe(false);
+    expect(() => setAnalyticsOptOut(true)).not.toThrow();
+    expect(() => setAnalyticsOptOut(false)).not.toThrow();
+  });
+});
+
+describe("createAnalyticsController", () => {
+  it("does not load posthog when disabled, signed out, or opted out", async () => {
+    const { loader } = makeFakePostHog();
+    const controller = createAnalyticsController(loader);
+
+    await controller.sync({ config: DISABLED, userId: "user-1", optedOut: false });
+    await controller.sync({ config: ENABLED, userId: null, optedOut: false });
+    await controller.sync({ config: ENABLED, userId: "user-1", optedOut: true });
+    controller.capturePageview("https://speis.app/h/1");
+
+    expect(loader).not.toHaveBeenCalled();
+  });
+
+  it("loads once, initializes with EU ui_host and proxy api_host, identifies, and captures pageviews", async () => {
+    const { client, loader } = makeFakePostHog();
+    const controller = createAnalyticsController(loader);
+
+    await controller.sync({ config: ENABLED, userId: "user-1", optedOut: false });
+    await controller.sync({ config: ENABLED, userId: "user-1", optedOut: false });
+    controller.capturePageview("https://speis.app/h/1");
+
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(client.init).toHaveBeenCalledTimes(1);
+    expect(client.init).toHaveBeenCalledWith("phc_test_key", {
+      api_host: "/api/t",
+      ui_host: "https://eu.posthog.com",
+      capture_pageview: false,
+      capture_pageleave: true,
+      persistence: "localStorage+cookie",
+      person_profiles: "identified_only",
+      autocapture: true,
+    });
+    expect(client.identify).toHaveBeenCalledTimes(1);
+    expect(client.identify).toHaveBeenCalledWith("user-1");
+    expect(client.capture).toHaveBeenCalledWith("$pageview", {
+      $current_url: "https://speis.app/h/1",
+    });
+  });
+
+  it("opts out and resets, skips pageviews while opted out, and opts back in when re-enabled", async () => {
+    const { client, loader } = makeFakePostHog();
+    const controller = createAnalyticsController(loader);
+
+    await controller.sync({ config: ENABLED, userId: "user-1", optedOut: false });
+    await controller.sync({ config: ENABLED, userId: "user-1", optedOut: true });
+    controller.capturePageview("https://speis.app/h/1/settings");
+
+    expect(client.opt_out_capturing).toHaveBeenCalledTimes(1);
+    expect(client.reset).toHaveBeenCalledTimes(1);
+    expect(client.capture).not.toHaveBeenCalled();
+
+    await controller.sync({ config: ENABLED, userId: "user-1", optedOut: false });
+    controller.capturePageview("https://speis.app/h/1/stock");
+
+    expect(client.opt_in_capturing).toHaveBeenCalledTimes(1);
+    expect(client.identify).toHaveBeenCalledTimes(2);
+    expect(client.identify).toHaveBeenLastCalledWith("user-1");
+    expect(client.capture).toHaveBeenCalledTimes(1);
+    expect(client.capture).toHaveBeenCalledWith("$pageview", {
+      $current_url: "https://speis.app/h/1/stock",
+    });
+  });
+
+  it("resets on sign-out and ignores subsequent pageviews", async () => {
+    const { client, loader } = makeFakePostHog();
+    const controller = createAnalyticsController(loader);
+
+    await controller.sync({ config: ENABLED, userId: "user-1", optedOut: false });
+    await controller.sync({ config: ENABLED, userId: null, optedOut: false });
+    controller.capturePageview("https://speis.app/login");
+
+    expect(client.reset).toHaveBeenCalledTimes(1);
+    expect(client.capture).not.toHaveBeenCalled();
+  });
+});

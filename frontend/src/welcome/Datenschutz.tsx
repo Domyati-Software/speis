@@ -8,6 +8,7 @@ const SECTIONS = [
   ["pantryHeading", "pantryBody"],
   ["receiptsHeading", "receiptsBody"],
   ["cookiesHeading", "cookiesBody"],
+  ["analyticsHeading", "analyticsBody"],
   ["rightsHeading", "rightsBody"],
 ] as const;
 

@@ -7,6 +7,7 @@ import { usePush } from "../pwa/push";
 import { GuessMark } from "../ui/FixSheet";
 import { Icon, type IconName } from "../ui/Icon";
 import type { Household } from "../ui/model";
+import { AnalyticsRow } from "./AnalyticsRow";
 import { Households, Leave } from "./Households";
 import { InstallRow } from "./InstallRow";
 import { JoinWithCode } from "./JoinWithCode";
@@ -59,6 +60,7 @@ export const SECTIONS = [
     Page: ({ household }) => <Reminder householdId={household.id} />,
   },
   { id: "language", group: "device", Row: LanguageRow },
+  { id: "analytics", group: "device", Row: AnalyticsRow },
   { id: "install", group: "device", Row: InstallRow },
   {
     id: "households",
