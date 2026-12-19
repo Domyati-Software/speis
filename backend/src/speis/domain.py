@@ -4,6 +4,33 @@ from msgspec import Meta, Struct, structs
 
 Locale = Literal["de", "en"]
 Role = Literal["owner", "member"]
+HomeIcon = Literal[
+    "cottage",
+    "apartment",
+    "cabin",
+    "beach",
+    "camper",
+    "garden",
+    "office",
+    "farmhouse",
+    "cats",
+    "dogs",
+    "pets",
+]
+DEFAULT_HOME_ICON: HomeIcon = "cottage"
+HOME_ICONS: tuple[HomeIcon, ...] = (
+    "cottage",
+    "apartment",
+    "cabin",
+    "beach",
+    "camper",
+    "garden",
+    "office",
+    "farmhouse",
+    "cats",
+    "dogs",
+    "pets",
+)
 LocationKind = Literal["fridge", "freezer", "pantry", "other"]
 StockKind = Literal["fridge", "freezer", "pantry"]
 Level = Literal["full", "half", "low"]

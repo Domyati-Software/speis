@@ -1,10 +1,17 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useHousehold, useHouseholdAdmin, useSignOut } from "../../../../data/queries";
+import { Sheet } from "../../../../add/FoodSearch";
+import {
+  useHousehold,
+  useHouseholdAdmin,
+  useSignOut,
+  useUpdateMembership,
+} from "../../../../data/queries";
 import { useServerChange } from "../../../../household/parts";
 import { GROUPS, type Group, SECTIONS } from "../../../../household/sections";
 import { ThisMonth } from "../../../../household/ThisMonth";
+import { HomeIconBadge, HomeIconPicker } from "../../../../ui/HomeBubble";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
 import type { Household } from "../../../../ui/model";
@@ -82,8 +89,10 @@ function HubGroup({ group, household }: { group: Group; household: Household }) 
 function Title({ household }: { household: Household }) {
   const { t } = useTranslation();
   const admin = useHouseholdAdmin(household.id);
+  const updateMembership = useUpdateMembership(household.id);
   const change = useServerChange();
   const [renaming, setRenaming] = useState(false);
+  const [pickingIcon, setPickingIcon] = useState(false);
   if (renaming) {
     return (
       <NameForm
@@ -98,7 +107,15 @@ function Title({ household }: { household: Household }) {
     );
   }
   return (
-    <div className="mx-1 flex items-center gap-2">
+    <div className="mx-1 flex items-center gap-2.5">
+      <button
+        type="button"
+        onClick={() => setPickingIcon(true)}
+        aria-label={t("household.changeIcon")}
+        className="pressable rounded-full"
+      >
+        <HomeIconBadge icon={household.icon} size="md" active />
+      </button>
       <PageTitle>{household.name}</PageTitle>
       {household.role === "owner" && (
         <button
@@ -109,6 +126,20 @@ function Title({ household }: { household: Household }) {
         >
           <Icon name="pencil" size={20} />
         </button>
+      )}
+      {pickingIcon && (
+        <Sheet label={t("household.pickIcon")} onClose={() => setPickingIcon(false)}>
+          <h2 className="m-0 px-1 text-lg font-extrabold text-ink">{t("household.pickIcon")}</h2>
+          <HomeIconPicker
+            value={household.icon}
+            onChange={(icon) => {
+              void change(async () => {
+                await updateMembership({ icon });
+                setPickingIcon(false);
+              });
+            }}
+          />
+        </Sheet>
       )}
     </div>
   );

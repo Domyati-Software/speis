@@ -93,6 +93,7 @@ const catalog: ApiCatalog = {
 const detail: ApiHousehold = {
   id: "h1",
   name: "Zuhause",
+  icon: "cottage",
   timezone: "Europe/Berlin",
   receipt_mail_at: null,
   needs_invite: false,

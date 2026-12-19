@@ -25,6 +25,7 @@ async def test_first_sign_in_creates_a_main_household(make_user: MakeUser) -> No
         {
             "id": me["main_household_id"],
             "name": "Zuhause",
+            "icon": "cottage",
             "role": "owner",
             "notify_expiry": True,
             "notify_trips": True,
@@ -595,3 +596,60 @@ async def test_blank_names_are_rejected_after_trimming(make_user: MakeUser) -> N
     assert (
         await home.client.patch(f"{path}/locations/{home.fridge}", json={"name": " "})
     ).status_code == 400
+
+
+async def test_new_households_pick_unused_icons_and_accept_explicit_icon(
+    make_user: MakeUser,
+) -> None:
+    anna = await make_user("Anna")
+
+    second = await anna.post("/api/households", json={"name": "Wohnung"})
+    assert second.status_code == 201
+    assert second.json()["icon"] == "apartment"
+
+    third = await anna.post("/api/households", json={"name": "Strandhaus", "icon": "beach"})
+    assert third.status_code == 201
+    assert third.json()["icon"] == "beach"
+
+    me = (await anna.get("/api/me")).json()
+    assert {h["name"]: h["icon"] for h in me["households"]} == {
+        "Zuhause": "cottage",
+        "Wohnung": "apartment",
+        "Strandhaus": "beach",
+    }
+
+
+async def test_members_choose_their_own_home_icons_independently(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    ben = await make_user("Ben")
+    household_id = await main_household(anna)
+
+    joined = await ben.post(f"/api/invites/{await invite(anna)}/accept")
+    assert joined.status_code == 201
+    assert joined.json()["icon"] == "apartment"
+
+    anna_updated = await anna.patch(
+        f"/api/households/{household_id}/membership", json={"icon": "cats"}
+    )
+    assert anna_updated.status_code == 200
+    assert anna_updated.json()["households"][0]["icon"] == "cats"
+    assert anna_updated.json()["households"][0]["can_personalize"] is True
+
+    ben_updated = await ben.patch(
+        f"/api/households/{household_id}/membership", json={"icon": "dogs"}
+    )
+    assert ben_updated.status_code == 200
+    ben_by_id = {h["id"]: h["icon"] for h in ben_updated.json()["households"]}
+    assert ben_by_id[household_id] == "dogs"
+
+    anna_detail = (await anna.get(f"/api/households/{household_id}")).json()
+    ben_detail = (await ben.get(f"/api/households/{household_id}")).json()
+    assert anna_detail["icon"] == "cats"
+    assert ben_detail["icon"] == "dogs"
+
+    invalid = await anna.patch(
+        f"/api/households/{household_id}/membership", json={"icon": "castle"}
+    )
+    assert invalid.status_code == 400
+    invalid_new = await anna.post("/api/households", json={"name": "Burg", "icon": "castle"})
+    assert invalid_new.status_code == 400

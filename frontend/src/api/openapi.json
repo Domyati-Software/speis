@@ -4935,6 +4935,22 @@
                     "name": {
                         "type": "string"
                     },
+                    "icon": {
+                        "type": "string",
+                        "enum": [
+                            "cottage",
+                            "apartment",
+                            "cabin",
+                            "beach",
+                            "camper",
+                            "garden",
+                            "office",
+                            "farmhouse",
+                            "cats",
+                            "dogs",
+                            "pets"
+                        ]
+                    },
                     "timezone": {
                         "type": "string"
                     },
@@ -4974,6 +4990,7 @@
                 },
                 "type": "object",
                 "required": [
+                    "icon",
                     "id",
                     "locations",
                     "members",
@@ -4993,6 +5010,22 @@
                     },
                     "name": {
                         "type": "string"
+                    },
+                    "icon": {
+                        "type": "string",
+                        "enum": [
+                            "cottage",
+                            "apartment",
+                            "cabin",
+                            "beach",
+                            "camper",
+                            "garden",
+                            "office",
+                            "farmhouse",
+                            "cats",
+                            "dogs",
+                            "pets"
+                        ]
                     },
                     "role": {
                         "type": "string",
@@ -5017,6 +5050,7 @@
                 "type": "object",
                 "required": [
                     "can_personalize",
+                    "icon",
                     "id",
                     "member_count",
                     "name",
@@ -6121,6 +6155,26 @@
                                 "type": "boolean"
                             }
                         ]
+                    },
+                    "icon": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "enum": [
+                                    "cottage",
+                                    "apartment",
+                                    "cabin",
+                                    "beach",
+                                    "camper",
+                                    "garden",
+                                    "office",
+                                    "farmhouse",
+                                    "cats",
+                                    "dogs",
+                                    "pets"
+                                ]
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -6213,6 +6267,26 @@
                         "type": "string",
                         "maxLength": 60,
                         "minLength": 1
+                    },
+                    "icon": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "cottage",
+                            "apartment",
+                            "cabin",
+                            "beach",
+                            "camper",
+                            "garden",
+                            "office",
+                            "farmhouse",
+                            "cats",
+                            "dogs",
+                            "pets",
+                            null
+                        ]
                     }
                 },
                 "type": "object",

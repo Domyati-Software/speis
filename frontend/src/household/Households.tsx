@@ -2,8 +2,9 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMe, useMyHouseholds } from "../data/queries";
+import { firstUnusedHomeIcon, HomeIconBadge, HomeIconPicker } from "../ui/HomeBubble";
 import { Icon } from "../ui/Icon";
-import type { Household } from "../ui/model";
+import type { HomeIcon, Household } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
 import { useToast } from "../ui/toast";
 import { ROW, SMALL_BUTTON, useServerChange } from "./parts";
@@ -16,6 +17,7 @@ export function Households({ current }: { current: Household }) {
   const change = useServerChange();
   const router = useRouter();
   const [creating, setCreating] = useState(false);
+  const [newIcon, setNewIcon] = useState<HomeIcon>("cottage");
   if (!me) return null;
   const currentRef = me.households.find((h) => h.id === current.id);
 
@@ -32,7 +34,7 @@ export function Households({ current }: { current: Household }) {
               aria-current={here ? "page" : undefined}
               className={`${ROW} font-extrabold text-ink no-underline`}
             >
-              <Icon name="home" className={here ? "text-brand-ink" : "text-ink-2"} />
+              <HomeIconBadge icon={h.icon} size="md" active={here} />
               <span className="min-w-0 flex-1">
                 <span className="block break-words">{h.name}</span>
                 <span className="block text-[13px] font-semibold text-ink-2">
@@ -66,7 +68,8 @@ export function Households({ current }: { current: Household }) {
           </div>
         )}
         {creating ? (
-          <div className="border-divider border-t px-3.5">
+          <div className="flex flex-col gap-3 border-divider border-t px-3.5 py-3">
+            <HomeIconPicker value={newIcon} onChange={setNewIcon} compact />
             <NameForm
               label={t("household.newName")}
               placeholder={t("household.newPlaceholder")}
@@ -75,7 +78,7 @@ export function Households({ current }: { current: Household }) {
               onSubmit={async (name) => {
                 let id = "";
                 const created = await change(async () => {
-                  id = await mine.create(name);
+                  id = await mine.create(name, newIcon);
                 });
                 if (!created) return;
                 setCreating(false);
@@ -85,7 +88,14 @@ export function Households({ current }: { current: Household }) {
           </div>
         ) : (
           <div className="border-divider border-t px-3.5 py-3">
-            <button type="button" onClick={() => setCreating(true)} className={SMALL_BUTTON}>
+            <button
+              type="button"
+              onClick={() => {
+                setNewIcon(firstUnusedHomeIcon(me.households.map((h) => h.icon)));
+                setCreating(true);
+              }}
+              className={SMALL_BUTTON}
+            >
               <Icon name="plus" size={16} />
               {t("household.new")}
             </button>

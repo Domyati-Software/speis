@@ -24,7 +24,7 @@ from speis.db.models import (
     ShoppingEntryRow,
     User,
 )
-from speis.domain import Locale, LocationKind, Role
+from speis.domain import HomeIcon, Locale, LocationKind, Role
 from speis.foods.catalog import Names
 from speis.households.guards import require_owner
 from speis.households.invites import hash_code, invite_window, new_code, normalize_code
@@ -33,6 +33,7 @@ from speis.households.service import (
     create_household,
     find_membership,
     lock_household,
+    pick_unused_home_icon,
 )
 
 HouseholdName = Annotated[str, Meta(min_length=1, max_length=60)]
@@ -48,6 +49,7 @@ def _name(value: str) -> str:
 class HouseholdSummary(Struct):
     id: UUID
     name: str
+    icon: HomeIcon
     role: Role
     notify_expiry: bool
     notify_trips: bool
@@ -115,6 +117,7 @@ class Member(Struct):
 class HouseholdDetail(Struct):
     id: UUID
     name: str
+    icon: HomeIcon
     timezone: str
     role: Role
     locations: list[LocationOut]
@@ -126,6 +129,7 @@ class HouseholdDetail(Struct):
 
 class NewHousehold(Struct):
     name: HouseholdName
+    icon: HomeIcon | None = None
 
 
 class HouseholdUpdate(Struct):
@@ -154,6 +158,7 @@ class MembershipUpdate(Struct):
 
     notify_trips: bool | UnsetType = UNSET
     notify_expiry: bool | UnsetType = UNSET
+    icon: HomeIcon | UnsetType = UNSET
 
 
 class MemberUpdate(Struct):
@@ -186,6 +191,7 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
         select(
             Household.id,
             Household.name,
+            Membership.icon,
             Membership.role,
             Membership.expiry_reminders_enabled(),
             Membership.notify_trips,
@@ -214,7 +220,9 @@ async def build_me(db: AsyncSession, user: User) -> Me:
     )
 
 
-async def household_detail(db: AsyncSession, household_id: UUID, role: Role) -> HouseholdDetail:
+async def household_detail(
+    db: AsyncSession, household_id: UUID, role: Role, icon: HomeIcon
+) -> HouseholdDetail:
     household = await db.get_one(Household, household_id)
     locations = await db.scalars(
         select(Location).where(Location.household_id == household_id).order_by(Location.sort_order)
@@ -237,6 +245,7 @@ async def household_detail(db: AsyncSession, household_id: UUID, role: Role) -> 
     return HouseholdDetail(
         id=household.id,
         name=household.name,
+        icon=icon,
         timezone=household.timezone,
         role=role,
         locations=[
@@ -347,13 +356,19 @@ async def new_household(
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
 ) -> HouseholdDetail:
+    icon = (
+        data.icon
+        if data.icon is not None
+        else await pick_unused_home_icon(db_session, request.user.id)
+    )
     household_id = await create_household(
         db_session,
         name=_name(data.name),
         locale=request.user.locale,
         owner_id=request.user.id,
+        icon=icon,
     )
-    return await household_detail(db_session, household_id, "owner")
+    return await household_detail(db_session, household_id, "owner", icon)
 
 
 async def _open_invite(db: AsyncSession, code: str, now: datetime) -> Invite:
@@ -413,6 +428,7 @@ async def accept_invite(
                 user_id=user.id,
                 household_id=invite.household_id,
                 role="member",
+                icon=await pick_unused_home_icon(db_session, user.id),
             )
         )
         await db_session.flush()
@@ -459,7 +475,7 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
-        return await household_detail(db_session, household_id, membership.role)
+        return await household_detail(db_session, household_id, membership.role, membership.icon)
 
     @patch("", guards=[require_owner])
     async def rename(
@@ -477,7 +493,7 @@ class HouseholdController(Controller):
         await db_session.execute(
             update(Household).where(Household.id == household_id).values(name=_name(data.name))
         )
-        return await household_detail(db_session, household_id, membership.role)
+        return await household_detail(db_session, household_id, membership.role, membership.icon)
 
     @patch("/membership")
     async def update_membership(
@@ -488,7 +504,7 @@ class HouseholdController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> Me:
         user = request.user
-        if data.notify_trips is UNSET and data.notify_expiry is UNSET:
+        if data.notify_trips is UNSET and data.notify_expiry is UNSET and data.icon is UNSET:
             return await build_me(db_session, user)
         statement = update(Membership).where(
             Membership.user_id == user.id,
@@ -501,6 +517,8 @@ class HouseholdController(Controller):
             statement = statement.where(User.id == Membership.user_id).values(
                 notify_expiry=func.nullif(data.notify_expiry, Membership.is_main())
             )
+        if data.icon is not UNSET:
+            statement = statement.values(icon=data.icon)
         if await db_session.scalar(statement.returning(Membership.household_id)) is None:
             raise NotFoundException()
         return await build_me(db_session, user)
@@ -552,7 +570,7 @@ class HouseholdController(Controller):
             )
         )
         await db_session.flush()
-        return await household_detail(db_session, household_id, membership.role)
+        return await household_detail(db_session, household_id, membership.role, membership.icon)
 
     @patch("/locations/{location_id:uuid}")
     async def update_location(
@@ -578,7 +596,7 @@ class HouseholdController(Controller):
         if data.kind is not None:
             location.kind = data.kind
         await db_session.flush()
-        return await household_detail(db_session, household_id, membership.role)
+        return await household_detail(db_session, household_id, membership.role, membership.icon)
 
     @put("/locations/order")
     async def order_locations(
@@ -600,7 +618,7 @@ class HouseholdController(Controller):
         for index, location_id in enumerate(data.location_ids):
             locations[location_id].sort_order = index
         await db_session.flush()
-        return await household_detail(db_session, household_id, membership.role)
+        return await household_detail(db_session, household_id, membership.role, membership.icon)
 
     @delete("/locations/{location_id:uuid}", status_code=200)
     async def delete_location(
@@ -621,7 +639,7 @@ class HouseholdController(Controller):
             raise ClientException("last_location", status_code=409)
         await db_session.delete(location)
         await db_session.flush()
-        return await household_detail(db_session, household_id, membership.role)
+        return await household_detail(db_session, household_id, membership.role, membership.icon)
 
     @patch("/members/{user_id:uuid}", guards=[require_owner])
     async def update_member(
@@ -644,7 +662,7 @@ class HouseholdController(Controller):
         target.role = data.role
         await db_session.flush()
         role = target.role if user_id == membership.user_id else membership.role
-        return await household_detail(db_session, household_id, role)
+        return await household_detail(db_session, household_id, role, membership.icon)
 
     @delete("/members/{user_id:uuid}", status_code=204)
     async def remove_member(

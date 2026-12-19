@@ -12,6 +12,7 @@ import { toRecipes } from "../recipes/model";
 import {
   type Category,
   type FoodChoice,
+  type HomeIcon,
   type Household,
   householdShelfLives,
   type Language,
@@ -325,8 +326,15 @@ export function useUpdateMembership(householdId: string) {
   const queryClient = useQueryClient();
   return useCallback(
     async (changes: Parameters<SpeisData["updateMembership"]>[1]) => {
-      const me = await data.updateMembership(householdId, changes);
-      queryClient.setQueryData(keys.me, toMe(me));
+      const me = toMe(await data.updateMembership(householdId, changes));
+      queryClient.setQueryData(keys.me, me);
+      const updated = me.households.find((h) => h.id === householdId);
+      if (updated) {
+        queryClient.setQueryData<Household>(
+          keys.household(householdId),
+          (old) => old && { ...old, icon: updated.icon },
+        );
+      }
     },
     [data, queryClient, householdId],
   );
@@ -717,8 +725,8 @@ export function useMyHouseholds() {
   const queryClient = useQueryClient();
   return useMemo(
     () => ({
-      create: async (name: string) => {
-        const detail = await data.createHousehold(name);
+      create: async (name: string, icon?: HomeIcon) => {
+        const detail = await data.createHousehold(name, icon);
         await queryClient.invalidateQueries({ queryKey: keys.me });
         return detail.id;
       },

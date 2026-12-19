@@ -4,6 +4,20 @@ import type { FoodIconName } from "./foodIcons.gen";
 import { variantLabel } from "./variety";
 
 export type Language = "de" | "en";
+export type HomeIcon = components["schemas"]["HouseholdSummary"]["icon"];
+export const HOME_ICONS: readonly HomeIcon[] = [
+  "cottage",
+  "apartment",
+  "cabin",
+  "beach",
+  "camper",
+  "garden",
+  "office",
+  "farmhouse",
+  "cats",
+  "dogs",
+  "pets",
+];
 
 /** A calendar date as `YYYY-MM-DD`. Never converted to a `Date` in local time. */
 export type IsoDate = string;
@@ -35,6 +49,7 @@ export type Location = {
 export type HouseholdRef = {
   id: string;
   name: string;
+  icon: HomeIcon;
   isMain: boolean;
   canPersonalize: boolean;
   members: number;
@@ -61,6 +76,7 @@ export type MonthImpact = { savedCents: number; currency: string };
 export type Household = {
   id: string;
   name: string;
+  icon: HomeIcon;
   role: "owner" | "member";
   members: Member[];
   needsInvite: boolean;

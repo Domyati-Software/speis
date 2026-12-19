@@ -2,7 +2,6 @@ import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useHousehold } from "../data/queries";
 import { Icon } from "./Icon";
-import { AvatarStack } from "./parts";
 
 export function SettingsLink({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
@@ -12,9 +11,8 @@ export function SettingsLink({ householdId }: { householdId: string }) {
       to="/h/$householdId/settings"
       params={{ householdId }}
       aria-label={t("recipes.settings")}
-      className="pressable -mr-2 inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl px-2 text-ink hover:bg-chip data-[status=active]:bg-brand-soft"
+      className="pressable inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl px-2 text-ink hover:bg-chip data-[status=active]:bg-brand-soft"
     >
-      <AvatarStack members={household?.members.slice(0, 3) ?? []} />
       <span className="max-w-28 truncate text-sm font-extrabold">{household?.name}</span>
       <Icon name="gear" size={20} className="shrink-0 text-ink-2" />
     </Link>
