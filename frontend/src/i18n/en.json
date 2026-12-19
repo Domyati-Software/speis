@@ -1487,5 +1487,18 @@
       "rightsHeading": "7. Your Rights",
       "rightsBody": "Under the GDPR, you have the right to access (Art. 15), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), data portability (Art. 20), and objection (Art. 21), as well as the right to lodge a complaint with a data protection supervisory authority (Art. 77 GDPR)."
     }
+  },
+  "recalls": {
+    "sectionLabel": "Food recall notices",
+    "kicker": "Food recall notice",
+    "checkPackage": "Please check whether your package matches this official notice.",
+    "matchedStock": "In your stock:",
+    "reason": "Reason",
+    "manufacturer": "Manufacturer",
+    "bestBefore": "Best before",
+    "lotNumber": "Lot / batch",
+    "officialNotice": "Official notice on lebensmittelwarnung.de",
+    "dismiss": "Not affected",
+    "dismissed": "Recall notice hidden"
   }
 }

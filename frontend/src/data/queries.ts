@@ -47,6 +47,7 @@ import type {
   Alias,
   ApiCatalog,
   ApiHousehold,
+  ApiRecallAlert,
   ApiReviewedLine,
   ApiStock,
   Command,
@@ -183,6 +184,30 @@ export function useImpact(householdId: string, range: "month" | "3m" | "year") {
     queryKey: keys.impact(householdId, range),
     queryFn: () => data.impact(householdId, range),
   });
+}
+
+export function useRecalls(householdId: string) {
+  const { data } = useSpeis();
+  return useQuery({
+    queryKey: keys.recalls(householdId),
+    queryFn: () => data.recalls(householdId),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+export function useDismissRecall(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (recallId: string) => {
+      await data.dismissRecall(householdId, recallId);
+      queryClient.setQueryData<ApiRecallAlert[]>(keys.recalls(householdId), (current) =>
+        current?.filter((item) => item.id !== recallId),
+      );
+    },
+    [data, queryClient, householdId],
+  );
 }
 
 /** The catalog's categories with their rough estimates, for naming a new food. */

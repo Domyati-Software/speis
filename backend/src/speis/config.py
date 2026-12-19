@@ -28,6 +28,11 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     off_url: Annotated[str, msgspec.Meta(pattern=r"^https?://[^/]+$")] = (
         "https://world.openfoodfacts.org"
     )
+    # Official German BVL food recall RSS feed (lebensmittelwarnung.de). None disables live fetches.
+    recall_feed_url: Annotated[str, msgspec.Meta(pattern=r"^https?://.+")] | None = (
+        "https://www.lebensmittelwarnung.de/___LMW-Redaktion/RSSNewsfeed/Functions/RssFeeds/"
+        "rssnewsfeed_Alle_DE.xml?nn=314268&type=lebensmittel"
+    )
     # Receipts by email is on when both are set.
     email_ingest_secret: Annotated[str, msgspec.Meta(min_length=32)] | None = None
     email_ingest_mail_domain: (

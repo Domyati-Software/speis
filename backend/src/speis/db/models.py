@@ -669,3 +669,51 @@ class ReceiptMailbox(Base):
     household_id: Mapped[UUID] = mapped_column(primary_key=True)
     user_id: Mapped[UUID] = mapped_column(primary_key=True)
     address: Mapped[str] = mapped_column(primary_key=True)
+
+
+class FoodRecall(Base):
+    """A cached official food recall notice from lebensmittelwarnung.de (BVL)."""
+
+    __tablename__ = "food_recalls"
+    __table_args__ = (Index("ix_food_recalls_active_published", "active", "published_at"),)
+
+    # Stable URL-safe key derived from the feed item's guid/link (sha256 hex prefix).
+    id: Mapped[str] = mapped_column(primary_key=True)
+    external_id: Mapped[str] = mapped_column(unique=True)
+    title: Mapped[str]
+    product_description: Mapped[str]
+    manufacturer: Mapped[str | None]
+    reason: Mapped[str | None]
+    packaging: Mapped[str | None]
+    best_before: Mapped[str | None]
+    lot_number: Mapped[str | None]
+    states: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
+    link: Mapped[str]
+    published_at: Mapped[datetime]
+    fetched_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    active: Mapped[bool] = mapped_column(server_default="true")
+
+
+class RecallFeedState(Base):
+    """Shared cache and rate-limit state for the recall feed across app processes."""
+
+    __tablename__ = "recall_feed_state"
+
+    source: Mapped[str] = mapped_column(primary_key=True)
+    last_fetched_at: Mapped[datetime | None]
+    last_attempt_at: Mapped[datetime | None]
+    etag: Mapped[str | None]
+    last_modified: Mapped[str | None]
+
+
+class RecallDismissal(Base):
+    """A recall notice a household has acknowledged/dismissed."""
+
+    __tablename__ = "recall_dismissals"
+
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
+    )
+    recall_id: Mapped[str] = mapped_column(primary_key=True)
+    dismissed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    dismissed_at: Mapped[datetime] = mapped_column(server_default=func.now())

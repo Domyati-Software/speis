@@ -62,6 +62,14 @@ export function createApiData(baseUrl = ""): SpeisData {
     receiptLinks: (id) =>
       ok(api.GET("/api/households/{household_id}/receipts/links", household(id))),
     recipes: (id) => ok(api.GET("/api/households/{household_id}/recipes", household(id))),
+    recalls: (id) => ok(api.GET("/api/households/{household_id}/recalls", household(id))),
+    dismissRecall: async (id, recallId) => {
+      await ok(
+        api.POST("/api/households/{household_id}/recalls/{recall_id}/dismiss", {
+          params: { path: { household_id: id, recall_id: recallId } },
+        }),
+      );
+    },
     events: (id, foodId) =>
       ok(
         api.GET("/api/households/{household_id}/events", {
