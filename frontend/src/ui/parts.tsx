@@ -512,6 +512,16 @@ export function Checkbox({
   );
 }
 
+/** An inline loading spinner sized via `className` (defaults to `size-4`). */
+export function Spinner({ className = "size-4" }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin ${className}`}
+    />
+  );
+}
+
 /** A setting that is on or off, as a card with a title and a line under it. */
 export function SwitchRow({
   title,

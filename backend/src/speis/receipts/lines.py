@@ -2,8 +2,9 @@
 
 import re
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Annotated
 
-from msgspec import Struct
+from msgspec import Meta, Struct
 from msgspec.structs import replace
 
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
@@ -41,14 +42,14 @@ class ItemsMissing(Struct, frozen=True, tag="items_missing"):
     """The store printed how many items it sold, such as Aldi's `35 Artikel`, and `count` of
     them had no line read."""
 
-    count: int
+    count: Annotated[int, Meta(ge=1)]
 
 
 class AmountMissing(Struct, frozen=True, tag="amount_missing"):
     """The printed total is `cents` more than the amounts read, such as the price of an item
     that no screenshot shows."""
 
-    cents: int
+    cents: Annotated[int, Meta(ge=1)]
 
 
 class ParsedReceipt(Struct, frozen=True):

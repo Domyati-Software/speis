@@ -20,6 +20,7 @@ import {
   Checkbox,
   PrimaryButton,
   SectionTitle,
+  Spinner,
   Tile,
   useLanguage,
   useLotKind,
@@ -84,6 +85,8 @@ export function ReceiptList({
   onChange,
   onAdd,
   onClose,
+  onPark,
+  parking = false,
   guide,
   finish,
 }: {
@@ -96,6 +99,8 @@ export function ReceiptList({
   onChange: (event: ReceiptEvent) => void;
   onAdd: () => void;
   onClose: CloseOverlay;
+  onPark?: () => void;
+  parking?: boolean;
   /** Highlight unresolved lines and put guesses first in the welcome demo. */
   guide?: {
     title: string;
@@ -110,7 +115,7 @@ export function ReceiptList({
   const name = useName();
   const lotName = useLotName();
   const language = useLanguage();
-  useOverlay(onClose);
+  useOverlay(() => (parking ? false : onClose()));
   const catalogCategories = useCategories(householdId);
   const categories = [
     ...(catalogCategories ?? []),
@@ -220,8 +225,9 @@ export function ReceiptList({
         <button
           type="button"
           onClick={onClose}
+          disabled={parking}
           aria-label={t("add.receipt.close")}
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink"
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink disabled:opacity-50"
         >
           <Icon name="close" size={22} />
         </button>
@@ -238,6 +244,17 @@ export function ReceiptList({
             onClick={() => setGuidePhase("skipped")}
           >
             {guide.skip}
+          </button>
+        )}
+        {onPark && !guide && (
+          <button
+            type="button"
+            onClick={onPark}
+            disabled={parking}
+            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-chip px-3.5 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+          >
+            {parking && <Spinner className="size-3.5" />}
+            {t("add.receipt.later")}
           </button>
         )}
       </header>
@@ -395,7 +412,7 @@ export function ReceiptList({
               size="lg"
               icon={ending.icon}
               onClick={() => (needsFood.length > 0 ? setConfirming(true) : onAdd())}
-              disabled={count === 0}
+              disabled={count === 0 || parking}
             >
               {count === 0 ? t("add.receipt.nothingChecked") : ending.label}
             </PrimaryButton>

@@ -76,7 +76,7 @@ import {
   type ShoppingItem,
   UNEXPLAINED,
 } from "../../../ui/model";
-import { PrimaryButton, useLotName, useName, useToday } from "../../../ui/parts";
+import { PrimaryButton, Spinner, useLotName, useName, useToday } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { useLearnedMessage, useToast } from "../../../ui/toast";
 
@@ -407,7 +407,14 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     });
   };
 
-  const { importing, importReceipt } = useReceiptImport(householdId, (read, waitingId) => {
+  const {
+    busy: importing,
+    status: importStatus,
+    parking,
+    importReceipt,
+    parkPhoto,
+    parkReview,
+  } = useReceiptImport(householdId, (read, waitingId) => {
     if (context) setOverlay({ kind: "review", review: receiptReview(read, context), waitingId });
   });
 
@@ -441,6 +448,13 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     step({ type: "added", entries });
     setOverlay(null);
     toastAdded(t("add.receipt.added", { count: addedCount(entries) }), since);
+  };
+
+  const parkAndClose = async () => {
+    if (overlay?.kind !== "review" || overlay.waitingId) return false;
+    const ok = await parkReview(overlay.review);
+    if (ok) setOverlay(null);
+    return ok;
   };
 
   const addNewProduct = (product: NewProductAdd) => {
@@ -540,6 +554,13 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     (draft?.shoppingItem !== null && draft?.food.id === food.id) ||
     (shopping ?? []).some((item) => item.foodId === food.id && !item.checked);
 
+  const canParkReview = hasReceiptRows && !overlay.waitingId;
+  const onPark = canParkReview
+    ? () =>
+        void parkAndClose().then((ok) => {
+          if (ok && blocker.status === "blocked") blocker.proceed();
+        })
+    : undefined;
   const prompt =
     blocker.status === "blocked"
       ? { receipt: hasReceiptRows, onKeep: blocker.reset, onDiscard: blocker.proceed }
@@ -550,7 +571,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
             onDiscard: () => setOverlay(null),
           }
         : null;
-  const leaveSheet = prompt && <LeaveSheet {...prompt} />;
+  const leaveSheet = prompt && <LeaveSheet {...prompt} onPark={onPark} parking={parking} />;
 
   if (reviewing && household) {
     const { review } = overlay;
@@ -569,6 +590,8 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           }}
           onChange={changeReceipt}
           onAdd={addReceipt}
+          onPark={canParkReview ? () => void parkAndClose() : undefined}
+          parking={parking}
           onClose={() => {
             if (prompt) {
               prompt.onKeep();
@@ -690,15 +713,10 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
         ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
             <p role="status" className="mx-0 -my-2 flex flex-col items-end empty:hidden">
-              {importing && (
+              {importStatus && (
                 <span className="mt-2 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink">
-                  <span
-                    aria-hidden="true"
-                    className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin"
-                  />
-                  {importing.kind === "photo"
-                    ? t("add.receipt.readingPhotos", { count: importing.count })
-                    : t("add.receipt.reading")}
+                  <Spinner />
+                  {importStatus}
                 </span>
               )}
             </p>
@@ -816,7 +834,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
                 mailPrompt={household?.getsReceiptMail === false && waiting.length === 0}
                 hasItems={live.length > 0}
                 scanning={scanning}
-                busy={importing !== null}
+                busy={importing}
                 onScanning={setScanning}
                 onPdf={(file) => void importReceipt({ kind: "pdf", file })}
                 onPhoto={() => setOverlay({ kind: "scan" })}
@@ -848,6 +866,10 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           onPhoto={(photo) => {
             setOverlay(null);
             void importReceipt({ kind: "photo", files: [photo] });
+          }}
+          onPark={(photo) => {
+            setOverlay(null);
+            void parkPhoto([photo]);
           }}
           onFiles={(files) => {
             setOverlay(null);
