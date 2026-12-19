@@ -122,7 +122,7 @@
   },
   "assistantPromo": {
     "badge": "Claude · ChatGPT · Gemini",
-    "cta": "Assistent verbinden",
+    "cta": "KI-Assistenten verbinden",
     "dismiss": "Hinweis zum KI-Assistenten ausblenden",
     "home": {
       "title": "Deine Küche. In deinem KI-Chat.",
@@ -1627,11 +1627,35 @@
   },
   "intelligence": {
     "title": "Speis Intelligence",
-    "intro": "Speis lernt deine Küche kennen. Sieh nach, was es sich merkt, oder nutze dein Küchenwissen in deiner KI-App.",
-    "remembersBody": "Sieh dir die Barcodes, Bon-Zeilen und Haltbarkeiten an, die Speis für euren Haushalt gelernt hat.",
+    "intro": "Ein bisschen mehr Küchenwissen. Für alle, die hier zu Hause sind.",
+    "remembersBody": "Mit jedem Scan und jeder Korrektur lernt Speis eure Küche besser kennen.",
     "remembersCta": "Küchenwissen ansehen",
-    "assistantBody": "Teile deinen Vorrat, was bald weg muss und eure Einkaufsliste mit deinem Assistenten.",
-    "assistantCta": "Entdecke, was du fragen kannst",
-    "settingsSummary": "Küchenwissen und KI-Verbindungen"
+    "assistantBody": "Nimm eure Vorräte, bald fälligen Lebensmittel und die Einkaufsliste mit in die KI-App, die du schon nutzt.",
+    "assistantCta": "Entdecken & verbinden",
+    "settingsSummary": "Küchenwissen und KI-Verbindungen",
+    "shareLabel": "Küchenwissen, das weiterhilft",
+    "rememberLabel": "Ein Gedächtnis für euren Haushalt",
+    "kitchenNote": "Aus eurer Küche",
+    "examplePrompt": "„Was können wir kochen mit dem, was weg muss?“",
+    "sharedContext": "Deine KI-Assistenten können nutzen",
+    "together": "Eine Person zeigt es Speis. Der ganze Haushalt hat etwas davon.",
+    "memories": {
+      "barcodes": {
+        "title": "Barcodes",
+        "body": "Ein vertrautes Produkt, beim nächsten Scan wiedererkannt."
+      },
+      "receipts": {
+        "title": "Bon-Zeilen",
+        "body": "Ein Kürzel auf dem Kassenbon, dem richtigen Lebensmittel zugeordnet."
+      },
+      "places": {
+        "title": "Wo was hingehört",
+        "body": "Kühlschrank, Gefrierfach oder Vorratskammer — wo ihr eure Lebensmittel aufbewahrt."
+      },
+      "shelfLives": {
+        "title": "Gelernte Haltbarkeiten",
+        "body": "Eingetragene Daten helfen, künftige Schätzungen zu verbessern."
+      }
+    }
   }
 }

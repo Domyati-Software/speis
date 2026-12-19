@@ -1627,11 +1627,35 @@
   },
   "intelligence": {
     "title": "Speis Intelligence",
-    "intro": "Speis learns about your kitchen. Explore what it remembers, or put your kitchen knowledge to work in your AI app.",
-    "remembersBody": "Review the barcodes, receipt lines and shelf lives Speis has learned for your household.",
+    "intro": "A little more kitchen wisdom, shared by everyone at home.",
+    "remembersBody": "Every scan and correction helps Speis get to know your kitchen.",
     "remembersCta": "View kitchen knowledge",
-    "assistantBody": "Share your stock, Eat soon items and shopping list with your assistant.",
-    "assistantCta": "Explore what you can ask",
-    "settingsSummary": "Kitchen knowledge and AI connections"
+    "assistantBody": "Bring your household’s stock, Eat soon items and shopping list into the AI app you already use.",
+    "assistantCta": "Explore & connect",
+    "settingsSummary": "Kitchen knowledge and AI connections",
+    "shareLabel": "Kitchen knowledge, put to work",
+    "rememberLabel": "A memory for your household",
+    "kitchenNote": "From your kitchen",
+    "examplePrompt": "“What can we cook with what needs eating first?”",
+    "sharedContext": "Your assistant can use",
+    "together": "One person teaches Speis. The whole household benefits.",
+    "memories": {
+      "barcodes": {
+        "title": "Barcodes",
+        "body": "A familiar product, recognised on the next scan."
+      },
+      "receipts": {
+        "title": "Receipt lines",
+        "body": "A cryptic line on a receipt, matched to the right food."
+      },
+      "places": {
+        "title": "Where things go",
+        "body": "Fridge, freezer or pantry — where you keep each food."
+      },
+      "shelfLives": {
+        "title": "Learned shelf lives",
+        "body": "The dates you enter help improve future estimates."
+      }
+    }
   }
 }
