@@ -825,6 +825,16 @@ async def test_dm_glued_protein_bar_abbreviations(db: AsyncSession) -> None:
     assert await first_suggestions(db, dm_names, "dm") == dm_names
 
 
+async def test_nahkauf_creased_chicken_breast_abbreviation(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "HA-BRUSTFILET": "chicken_breast",
+        "HA-BRUSTTLET": "chicken_breast",
+        "HA-BRUST-TLET": "chicken_breast",
+        "PUTENBRUSTFILET": "turkey_breast",
+    }
+    assert await first_suggestions(db, names, "nahkauf") == names
+
+
 @pytest.mark.parametrize(
     ("store", "printed", "wrong_food"),
     [
