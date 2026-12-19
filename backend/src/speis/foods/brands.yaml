@@ -1377,7 +1377,7 @@ Galbani:
 Meggle:
   aliases: [Meg.]
   products:
-    butter: [Streichzart, Kräuterbutter, Alpenbutter, Butter]
+    butter: [Streichzart, Kräuterbutter, Alpenbutter, Butter, Feine Butter, Fein.B]
     baguette: [Baguette, Laugenbaguette]
     bread: [Ciabatta]
     cheese_sliced: [Landkäse]
@@ -2950,7 +2950,8 @@ Schär:
 Wiener Zucker: {products: {powdered_sugar: [Staubzucker, Puderzucker, Bio Staubzucker]}}
 Fireland: {products: {seasoning_mix: [Rub, BBQ Rub]}}
 Unsere Heimat: {products: {honey: [Honig, Blütenhonig, Akazienhonig, Waldhonig]}}
-Heinz: {category: sauces, products: {baked_beans: [Baked Beanz, Beanz, Baked Beans]}}
+Heinz: {category: sauces, products: {baked_beans: [Baked Beanz, Beanz, Baked Beans], sauce: [Spicy Chicken, Spicy Chick]}}
+Sheba: {category: petfood, default: cat_wet_food}
 Heinrich Kühlmann: {category: spreads}
 Prima Donna: {category: cheese}
 # Wojnar's Tramezzini are spreads for the sandwich, and the line with Wiesbauer is the sandwich.

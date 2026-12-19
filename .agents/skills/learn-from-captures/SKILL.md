@@ -2,10 +2,12 @@
 name: learn-from-captures
 description: >-
   Turn the receipt photos that collection keeps in the R2 bucket into fixes:
-  pull them, triage what today's code still gets wrong, fix the largest group
-  with text-only tests, keep each learned capture as an approved receipt of the
-  private extended test set, and delete it. Use when asked to learn from
-  captures, work the capture queue, or improve receipt reading from real uploads.
+  pull them, triage what today's code still gets wrong, and work through every
+  group (largest first, one branch and PR per store) with text-only tests,
+  keeping each learned capture as an approved receipt of the private extended
+  test set and deleting it, until no actionable findings remain. Use when asked
+  to learn from captures, work the capture queue, or improve receipt reading
+  from real uploads.
 ---
 
 # Learn from captures
@@ -204,7 +206,7 @@ done < "$captures/group.txt"
 
 A promoted capture goes once the training bucket holds its approved receipt as approval recorded it. A capture nothing can be learned from, such as a blurry photo or not a receipt, goes without promotion with `--unlearnable "<reason>"`; an approved receipt never goes. Any refusal keeps the capture and fails the run, and a run cut short can run again. The script's docstring lists every condition.
 
-## 10. Pull and triage again
+## 10. Pull, triage again, and repeat until clear
 
 ```sh
 rm "$captures/group.txt"
@@ -212,4 +214,6 @@ mise run captures:pull
 uv run python -m scripts.triage_captures
 ```
 
-This only confirms the cleanup: the forgotten captures are gone, so their findings are too. Step 6 was the check of the fix.
+This confirms the cleanup: the forgotten captures are gone, so their findings are too. Step 6 was the check of the fix.
+
+If `triage_captures` still reports any actionable findings, start a fresh branch off `main` and repeat steps 4 to 10 for the next largest `(kind, store)` group until no actionable findings remain. Stop only when `triage_captures` reports zero findings (or when a remaining capture is blocked on a human decision such as an ambiguous label or unredacted deletion).

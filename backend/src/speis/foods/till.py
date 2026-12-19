@@ -159,6 +159,10 @@ _STORE_EXPANSIONS = {
     "spar": {**_SPAR_COUNTER, **_AUSTRIAN_BREAD},
     "edeka": {
         **_VITALIS,
+        r"\bh-mi\b": "H-Milch",
+        r"\bbechergl\b": "Kuchenglasur",
+        r"\bvani[l1]{2}[. ]+zucker\b": "Vanillezucker",
+        r"\bkatz[ae]nmilch\b": "Katzenmilch",
         r"^gutf[. ]+(?=roast[. ]+(?:chicken|turkey)\b|h(?:ä|ae)hn[. ]+brust\b)": "Gutfried ",
         r"^kerryg[. ]+burg(?:er)?[. ]+ched\b": "Kerrygold Burger Cheddar",
         r"^ehrm[. ]+(?:h[. ]+)?prot[. ]+pudd?\b": "Ehrmann High Protein Pudding",
