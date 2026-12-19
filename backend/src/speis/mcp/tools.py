@@ -8,12 +8,13 @@ from typing import Any
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.barcodes.rules import is_valid_barcode
-from speis.db.models import Food, FoodHabit, Household, Location
+from speis.db.models import Food, FoodCategory, FoodHabit, Household, Location
 from speis.domain import VARIANT_LENGTH, DateKind, LocationKind, normalize_variant
+from speis.foods.catalog import built_in_categories
 from speis.foods.predict import resolve, shelf_life_layers
 from speis.foods.product_names import brand_food
 from speis.foods.routes import SEARCH_LIMIT, default_location, household_locations
@@ -24,6 +25,8 @@ from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS, Add, Lot, UseUp
 from speis.stock.commands import (
     RECEIPT_TEXT_LENGTH,
     Command,
+    CreateCategory,
+    CreateFood,
     LinkBarcode,
     LinkReceiptText,
     ShoppingAdd,
@@ -31,7 +34,8 @@ from speis.stock.commands import (
 from speis.stock.routes import load_stock
 from speis.stock.service import run_commands
 
-MAX_BATCH_ADD = 50
+MAX_BATCH_ADD = 300
+DEFAULT_CATEGORY_KEY = "pantry"
 DATE_KINDS = frozenset({"use_by", "best_before"})
 LOCATION_KINDS = frozenset({"fridge", "freezer", "pantry", "other"})
 
@@ -325,12 +329,78 @@ TOOLS: list[dict[str, Any]] = [
                                     "'aldi', 'lidl', 'edeka', 'kaufland', 'dm')."
                                 ),
                             },
+                            "create_if_missing": {
+                                "type": "boolean",
+                                "default": False,
+                                "description": (
+                                    "If true and `query` has no exact catalog match, create a "
+                                    "custom food for this household (and custom category if "
+                                    "needed) and add it to inventory."
+                                ),
+                            },
+                            "category": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60,
+                                "description": (
+                                    "Optional category key or name used when creating a custom "
+                                    "food (e.g. 'dairy', 'pantry', 'Cheese', or a new custom "
+                                    "category name). Defaults to 'pantry'."
+                                ),
+                            },
                         },
                         "additionalProperties": False,
                     },
                 },
             },
             "required": ["items"],
+            "additionalProperties": False,
+        },
+        "annotations": {
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+    },
+    {
+        "name": "create_food",
+        "description": (
+            "Create a custom food (and, if needed, a new custom category) for this household via "
+            "Speis's event log when an item does not exist in the built-in catalog."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "Display name of the custom food.",
+                },
+                "category": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "description": (
+                        "Built-in category key/name (e.g. 'dairy', 'pantry', 'snacks') or a "
+                        "custom category name (created automatically if new). Defaults to 'pantry'."
+                    ),
+                },
+                "location_kind": {
+                    "type": "string",
+                    "enum": ["fridge", "freezer", "pantry", "other"],
+                    "default": "pantry",
+                    "description": "Default storage location kind for this food.",
+                },
+                "date_kind": {
+                    "type": "string",
+                    "enum": ["use_by", "best_before"],
+                    "default": "best_before",
+                    "description": "Whether dates on this food are use-by or best-before.",
+                },
+            },
+            "required": ["name"],
             "additionalProperties": False,
         },
         "annotations": {
@@ -773,6 +843,120 @@ async def _consume_item(
     )
 
 
+async def _resolve_or_create_category(
+    db: AsyncSession,
+    household_id: UUID,
+    user_id: UUID,
+    raw_category: str | None,
+    now: datetime,
+) -> tuple[str, bool]:
+    """Resolves a built-in or household category by key or name, creating a custom category if
+    none matches. Returns `(category_key, created)`."""
+    if not raw_category:
+        return DEFAULT_CATEGORY_KEY, False
+    cleaned = " ".join(raw_category.split())
+    if not cleaned:
+        return DEFAULT_CATEGORY_KEY, False
+
+    folded = _fold(cleaned)
+    for key, cat in built_in_categories().items():
+        if _fold(key) == folded or _fold(cat.name.de) == folded or _fold(cat.name.en) == folded:
+            return key, False
+
+    existing = await db.scalar(
+        select(FoodCategory).where(
+            FoodCategory.household_id == household_id,
+            (FoodCategory.key == cleaned) | (func.lower(FoodCategory.name) == cleaned.lower()),
+        )
+    )
+    if existing is not None:
+        return existing.key, False
+
+    cat_id = uuid4()
+    cmd = CreateCategory(id=cat_id, occurred_at=now, name=cleaned[:60])
+    results = await run_commands(db, household_id, user_id, [cmd], source="mcp")
+    if results[0].status == "rejected":
+        raise ToolInputError(f"Could not create category '{cleaned}': {results[0].reason}")
+    canonical = await db.scalar(
+        select(FoodCategory.key).where(
+            FoodCategory.household_id == household_id,
+            func.lower(FoodCategory.name) == cmd.name.lower(),
+        )
+    )
+    return canonical or str(cat_id), True
+
+
+async def _create_custom_food(
+    db: AsyncSession,
+    household_id: UUID,
+    user_id: UUID,
+    *,
+    name: str,
+    category: str | None,
+    location_kind: LocationKind,
+    date_kind: DateKind,
+    now: datetime,
+) -> tuple[Food, str, bool]:
+    """Creates a household custom food (and custom category if needed) via the event log."""
+    category_key, created_category = await _resolve_or_create_category(
+        db, household_id, user_id, category, now
+    )
+    food_id = uuid4()
+    cmd = CreateFood(
+        id=food_id,
+        occurred_at=now,
+        name=name[:80],
+        category=category_key,
+        location_kind=location_kind,
+        date_kind=date_kind,
+    )
+    results = await run_commands(db, household_id, user_id, [cmd], source="mcp")
+    if results[0].status == "rejected":
+        raise ToolInputError(f"Could not create food '{name}': {results[0].reason}")
+    food = await db.get(Food, food_id)
+    assert food is not None
+    return food, category_key, created_category
+
+
+async def _create_food(
+    db: AsyncSession, household_id: UUID, user_id: UUID, args: Mapping[str, Any]
+) -> dict[str, Any]:
+    name = _opt_str_arg(args, "name", max_length=80)
+    if not name:
+        raise ToolInputError("'name' is required")
+    category = _opt_str_arg(args, "category", max_length=60)
+    location_kind_raw = _opt_str_arg(args, "location_kind", max_length=20) or "pantry"
+    if location_kind_raw not in LOCATION_KINDS:
+        raise ToolInputError("'location_kind' is invalid")
+    date_kind_raw = _opt_str_arg(args, "date_kind", max_length=20) or "best_before"
+    if date_kind_raw not in DATE_KINDS:
+        raise ToolInputError("'date_kind' must be 'use_by' or 'best_before'")
+
+    now = datetime.now().astimezone()
+    food, category_key, created_category = await _create_custom_food(
+        db,
+        household_id,
+        user_id,
+        name=name,
+        category=category,
+        location_kind=location_kind_raw,  # type: ignore[arg-type]
+        date_kind=date_kind_raw,  # type: ignore[arg-type]
+        now=now,
+    )
+    return _tool_result(
+        {
+            "status": "applied",
+            "food_id": str(food.id),
+            "name_de": food.name_de,
+            "name_en": food.name_en,
+            "category": category_key,
+            "created_category": created_category,
+            "location_kind": food.location_kind,
+            "date_kind": food.date_kind,
+        }
+    )
+
+
 async def _add_to_inventory(
     db: AsyncSession, household_id: UUID, user_id: UUID, args: Mapping[str, Any]
 ) -> dict[str, Any]:
@@ -819,8 +1003,12 @@ async def _add_to_inventory(
         store = _opt_str_arg(entry, "store", max_length=20)
         if store is not None:
             store = store.lower()
+        create_if_missing = _bool_arg(entry, "create_if_missing", False)
+        raw_category = _opt_str_arg(entry, "category", max_length=60)
 
         matched_food: Food | None = None
+        created_food = False
+        created_category = False
         if food_id is not None:
             matched_food = (await _foods_by_id(db, household_id, {food_id})).get(food_id)
             if matched_food is None:
@@ -842,7 +1030,33 @@ async def _add_to_inventory(
                 if candidate is not None and _is_exact_food_match(candidate, query):
                     matched_food = candidate
                     break
-            if matched_food is None:
+            if matched_food is None and create_if_missing:
+                inferred_loc: LocationKind = (
+                    location_kind  # type: ignore[assignment]
+                    if location_kind is not None
+                    else (
+                        locations_by_id[location_id].kind
+                        if location_id is not None and location_id in locations_by_id
+                        else "pantry"
+                    )
+                )
+                inferred_dk: DateKind = (
+                    date_kind_raw  # type: ignore[assignment]
+                    if date_kind_raw is not None
+                    else "best_before"
+                )
+                matched_food, _, created_category = await _create_custom_food(
+                    db,
+                    household_id,
+                    user_id,
+                    name=query,
+                    category=raw_category,
+                    location_kind=inferred_loc,
+                    date_kind=inferred_dk,
+                    now=now,
+                )
+                created_food = True
+            elif matched_food is None:
                 suggestions = [
                     {
                         "food_id": str(foods[cid].id),
@@ -985,6 +1199,8 @@ async def _add_to_inventory(
                 "learned_barcode": clean_barcode is not None,
                 "learned_receipt_line": clean_receipt is not None,
                 "learned_price": unit_price_cents is not None,
+                "created_food": created_food,
+                "created_category": created_category,
             }
         )
 
@@ -1023,6 +1239,8 @@ async def call_tool(
                 return await _consume_item(db, household_id, user_id, arguments)
             case "add_to_inventory":
                 return await _add_to_inventory(db, household_id, user_id, arguments)
+            case "create_food":
+                return await _create_food(db, household_id, user_id, arguments)
             case _:
                 raise UnknownToolError(name)
     except ToolInputError as err:

@@ -132,6 +132,7 @@ async def test_mcp_auth_and_protocol_handshake(make_user: MakeUser, client: Asyn
         "add_to_shopping_list",
         "consume_item",
         "add_to_inventory",
+        "create_food",
     ]
 
     # Error handling: invalid JSON, unknown method, unknown tool.
@@ -886,3 +887,110 @@ async def test_mcp_add_to_inventory_and_teaches_intelligence(
         link["food_id"] == MILK and link["store"] == "rewe" and link["picked"] is True
         for link in receipt_links
     )
+
+
+async def test_mcp_create_custom_food_and_category_and_batch_limit(
+    make_user: MakeUser, client: AsyncTestClient
+):
+    alice = await make_user("Alice")
+    home = await Home.of(alice)
+    token = (await _create_token(alice, home.id, "Gemini Vision"))["token"]
+
+    # 1. Inline create_if_missing in add_to_inventory creates a new custom category + custom food.
+    res = await _rpc(
+        client,
+        token,
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+                "name": "add_to_inventory",
+                "arguments": {
+                    "items": [
+                        {
+                            "query": "Gochujang Paste",
+                            "units": 1,
+                            "location_kind": "fridge",
+                            "create_if_missing": True,
+                            "category": "Korean Pantry",
+                            "receipt_text": "GOCHUJANG PASTE 500G",
+                            "store": "rewe",
+                        },
+                        {
+                            "query": "Doenjang Paste",
+                            "units": 1,
+                            "location_kind": "fridge",
+                            "create_if_missing": True,
+                            "category": "Korean Pantry",
+                        },
+                    ]
+                },
+            },
+        },
+    )
+    assert res.status_code == 200
+    sc = res.json()["result"]["structuredContent"]
+    assert sc["added_count"] == 2
+    first, second = sc["results"]
+    assert first["created_food"] is True
+    assert first["created_category"] is True
+    assert first["learned_receipt_line"] is True
+    assert second["created_food"] is True
+    # Second item reuses the custom category instead of creating a duplicate.
+    assert second["created_category"] is False
+
+    # 2. Dedicated create_food tool resolves built-in categories by German/English name too.
+    cf = (
+        await _rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {
+                    "name": "create_food",
+                    "arguments": {
+                        "name": "Burrata di Bufala",
+                        "category": "Käse",
+                        "location_kind": "fridge",
+                        "date_kind": "use_by",
+                    },
+                },
+            },
+        )
+    ).json()["result"]["structuredContent"]
+    assert cf["status"] == "applied"
+    assert cf["category"] == "cheese"
+    assert cf["created_category"] is False
+
+    # Custom foods and custom category appear in the household's catalog.
+    catalog = await home.foods()
+    assert any(c["name"]["de"] == "Korean Pantry" for c in catalog["categories"])
+    assert any(f["id"] == cf["food_id"] and f["custom"] is True for f in catalog["foods"])
+
+    # 3. Up to 300 items accepted on one receipt; 301 rejected cleanly.
+    too_many = (
+        await _rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {
+                    "name": "add_to_inventory",
+                    "arguments": {"items": [{"food_id": MILK, "units": 1}] * 301},
+                },
+            },
+        )
+    ).json()["result"]
+    assert too_many["isError"] is True
+
+    # Schema advertises maxItems=300.
+    tools = (await _rpc(client, token, {"jsonrpc": "2.0", "id": 4, "method": "tools/list"})).json()[
+        "result"
+    ]["tools"]
+    add_tool = next(t for t in tools if t["name"] == "add_to_inventory")
+    assert add_tool["inputSchema"]["properties"]["items"]["maxItems"] == 300

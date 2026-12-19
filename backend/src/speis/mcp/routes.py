@@ -22,10 +22,11 @@ SERVER_INSTRUCTIONS = (
     "Speis tracks this household's food stock, expiry dates, and shopping list. "
     "Use list_expiring_soon to see what needs to be eaten soon, search_stock to check whether "
     "a food is at home and look up exact Speis food_ids, list_shopping_list and "
-    "add_to_shopping_list for groceries, consume_item when someone ate or used an item, and "
-    "add_to_inventory to unpack groceries, food packages, or receipt photos (include printed "
-    "expiry dates, barcodes, receipt_text, store, and unit_price_cents when visible so Speis "
-    "Intelligence learns them)."
+    "add_to_shopping_list for groceries, consume_item when someone ate or used an item, "
+    "create_food to define a custom food/category when nothing in the catalog matches, and "
+    "add_to_inventory (up to 300 items per receipt, with optional create_if_missing=true) to "
+    "unpack groceries, food packages, or receipt photos (include printed expiry dates, barcodes, "
+    "receipt_text, store, and unit_price_cents when visible so Speis Intelligence learns them)."
 )
 
 
