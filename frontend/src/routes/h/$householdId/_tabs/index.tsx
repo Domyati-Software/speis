@@ -218,7 +218,7 @@ function EatSoon() {
           {t("household.invite")}
         </Link>
       )}
-      {count > 0 && <AssistantPromo householdId={householdId} placement="home" />}
+      <AssistantPromo householdId={householdId} placement="home" />
       {stock.data && <ExpiredPrompt householdId={householdId} items={stock.data} />}
     </div>
   );

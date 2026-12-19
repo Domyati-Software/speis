@@ -121,18 +121,23 @@
     }
   },
   "assistantPromo": {
+    "badge": "Claude · ChatGPT · Gemini",
+    "cta": "KI-Assistent verbinden",
     "dismiss": "Hinweis zum KI-Assistenten ausblenden",
     "home": {
-      "title": "Mit Claude, ChatGPT oder Gemini verbinden",
-      "body": "Frag, was bald abläuft, hol dir Rezeptideen oder ergänz die Einkaufsliste im Chat."
+      "title": "Frag deine KI, was im Kühlschrank ist",
+      "body": "Verbinde Speis in zwei Klicks – so wissen Claude, ChatGPT oder Gemini immer, was da ist, was bald weg muss und was auf der Einkaufsliste steht.",
+      "prompt": "Was läuft diese Woche ab?"
     },
     "recipes": {
-      "title": "Ideen aus deinem Kühlschrank?",
-      "body": "Verbinde Claude, ChatGPT oder Gemini und mach aus bald ablaufenden Vorräten das Abendessen."
+      "title": "Mach aus deinen Vorräten das Abendessen",
+      "body": "Verbinde Claude, ChatGPT oder Gemini für sofortige Rezeptideen aus genau dem, was bei dir zuerst verbraucht werden muss.",
+      "prompt": "Was kann ich heute kochen, bevor etwas schlecht wird?"
     },
     "shopping": {
-      "title": "Hände voll? Per Chat ergänzen",
-      "body": "Verbinde Claude, ChatGPT oder Gemini und sag einfach „Setz Haferflocken auf die Einkaufsliste“."
+      "title": "Einkaufsliste einfach per Chat füllen",
+      "body": "Verbinde Claude, ChatGPT oder Gemini, um unterwegs nachzusehen, was noch da ist, oder direkt etwas auf eure Liste zu setzen.",
+      "prompt": "Setz Haferflocken auf die Einkaufsliste"
     }
   },
   "inventory": {

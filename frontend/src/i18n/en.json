@@ -121,18 +121,23 @@
     }
   },
   "assistantPromo": {
+    "badge": "Claude · ChatGPT · Gemini",
+    "cta": "Connect AI assistant",
     "dismiss": "Dismiss AI assistant suggestion",
     "home": {
-      "title": "Connect Claude, ChatGPT or Gemini",
-      "body": "Ask what expires soon, get dinner ideas, or add to your shopping list in chat."
+      "title": "Ask your AI what’s in your kitchen",
+      "body": "Connect Speis in two taps so Claude, ChatGPT or Gemini always know what’s in your fridge, what expires soon, and what’s on your shopping list.",
+      "prompt": "What expires this week?"
     },
     "recipes": {
-      "title": "Need dinner ideas from your fridge?",
-      "body": "Connect Claude, ChatGPT or Gemini to turn what expires soon into tonight’s meal."
+      "title": "Turn expiring food into tonight’s dinner",
+      "body": "Connect Claude, ChatGPT or Gemini to get instant meal ideas built around what’s actually in your fridge and pantry.",
+      "prompt": "What can I cook tonight before anything goes bad?"
     },
     "shopping": {
-      "title": "Hands full? Add items by chat",
-      "body": "Connect Claude, ChatGPT or Gemini and say “Add oats to the shopping list”."
+      "title": "Add groceries hands-free in chat",
+      "body": "Connect Claude, ChatGPT or Gemini to check whether you still have an item at home or put it straight on your shared list.",
+      "prompt": "Add oats to the shopping list"
     }
   },
   "inventory": {
