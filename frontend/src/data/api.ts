@@ -51,8 +51,16 @@ export function createApiData(baseUrl = ""): SpeisData {
           params: { path: { household_id: id }, query: { month } },
         }),
       ),
+    impact: (id, range) =>
+      ok(
+        api.GET("/api/households/{household_id}/impact", {
+          params: { path: { household_id: id }, query: { range } },
+        }),
+      ),
     foods: (id) => ok(api.GET("/api/households/{household_id}/foods", household(id))),
     barcodes: (id) => ok(api.GET("/api/households/{household_id}/barcodes", household(id))),
+    receiptLinks: (id) =>
+      ok(api.GET("/api/households/{household_id}/receipts/links", household(id))),
     recipes: (id) => ok(api.GET("/api/households/{household_id}/recipes", household(id))),
     events: (id, foodId) =>
       ok(
@@ -82,8 +90,94 @@ export function createApiData(baseUrl = ""): SpeisData {
           bodySerializer: () => upload(images, "receipt.jpg"),
         }),
       ),
+    async receiptAddress(id) {
+      const { data, response } = await api.GET(
+        "/api/households/{household_id}/receipt-address",
+        household(id),
+      );
+      if (response.status === 404) return null;
+      if (!data) throw new ApiError(response.status, null);
+      return data.address;
+    },
+    newReceiptAddress: async (id) =>
+      (await ok(api.POST("/api/households/{household_id}/receipt-address", household(id)))).address,
+    forwardingRequests: (id) =>
+      ok(api.GET("/api/households/{household_id}/forwarding-confirmations", household(id))),
+    forwardingDone: async (id, requestId) => {
+      await ok(
+        api.DELETE("/api/households/{household_id}/forwarding-confirmations/{confirmation_id}", {
+          params: { path: { household_id: id, confirmation_id: requestId } },
+        }),
+      );
+    },
+    receiptMailboxes: (id) =>
+      ok(api.GET("/api/households/{household_id}/receipt-mailboxes", household(id))),
+    addReceiptMailbox: (id, address) =>
+      ok(
+        api.POST("/api/households/{household_id}/receipt-mailboxes", {
+          ...household(id),
+          body: { address },
+        }),
+      ),
+    removeReceiptMailbox: (id, address) =>
+      ok(
+        api.DELETE("/api/households/{household_id}/receipt-mailboxes/{address}", {
+          params: { path: { household_id: id, address } },
+        }),
+      ),
+    waitingReceipts: (id) =>
+      ok(api.GET("/api/households/{household_id}/receipts/waiting", household(id))),
+    parkReceipt: (id, receipt) =>
+      ok(
+        api.POST("/api/households/{household_id}/receipts/waiting", {
+          ...household(id),
+          body: receipt,
+        }),
+      ),
+    parkReceiptPhoto: (id, images) =>
+      ok(
+        api.POST("/api/households/{household_id}/receipts/waiting/photo", {
+          ...household(id),
+          body: { file: ["receipt.jpg"] },
+          bodySerializer: () => upload(images, "receipt.jpg"),
+        }),
+      ),
+    openWaitingReceipt: (id, receiptId) =>
+      ok(
+        api.GET("/api/households/{household_id}/receipts/waiting/{receipt_id}", {
+          params: { path: { household_id: id, receipt_id: receiptId } },
+        }),
+      ),
+    throwAwayReceipt: async (id, receiptId) => {
+      await ok(
+        api.DELETE("/api/households/{household_id}/receipts/waiting/{receipt_id}", {
+          params: { path: { household_id: id, receipt_id: receiptId } },
+        }),
+      );
+    },
+    reviewCapture: async (id, captureId, lines) => {
+      await ok(
+        api.PUT("/api/households/{household_id}/receipts/captures/{capture_id}/review", {
+          params: { path: { household_id: id, capture_id: captureId } },
+          body: { lines },
+        }),
+      );
+    },
     send: (id, commands: Command[]) =>
       ok(api.POST("/api/households/{household_id}/commands", { ...household(id), body: commands })),
+    startTrip: async (id) => {
+      await ok(api.PUT("/api/households/{household_id}/shopping/trip", household(id)));
+    },
+    endTrip: async (id) => {
+      await ok(api.DELETE("/api/households/{household_id}/shopping/trip", household(id)));
+    },
+    updateMembership: (id, changes) =>
+      ok(
+        api.PATCH("/api/households/{household_id}/membership", {
+          ...household(id),
+          body: changes,
+        }),
+      ),
     createInvite: (id) => ok(api.POST("/api/households/{household_id}/invites", household(id))),
     previewInvite: (code) => ok(api.GET("/api/invites/{code}", { params: { path: { code } } })),
     acceptInvite: (code) =>
@@ -93,7 +187,8 @@ export function createApiData(baseUrl = ""): SpeisData {
     },
     setMainHousehold: (id) => ok(api.PUT("/api/me", { body: { main_household_id: id } })),
     updateMe: (changes) => ok(api.PUT("/api/me", { body: changes })),
-    createHousehold: (name) => ok(api.POST("/api/households", { body: { name } })),
+    createHousehold: (name, icon) =>
+      ok(api.POST("/api/households", { body: icon ? { name, icon } : { name } })),
     renameHousehold: (id, name) =>
       ok(api.PATCH("/api/households/{household_id}", { ...household(id), body: { name } })),
     setMemberRole: (id, userId, role) =>
@@ -137,6 +232,18 @@ export function createApiData(baseUrl = ""): SpeisData {
           params: { path: { household_id: id, location_id: locationId } },
         }),
       ),
+    async pushKey() {
+      const { data, response } = await api.GET("/api/push/key");
+      if (response.status === 404) return null;
+      if (!data) throw new ApiError(response.status, null);
+      return data.key;
+    },
+    signUpForPush: async (subscription) => {
+      await ok(api.PUT("/api/me/push-subscriptions", { body: subscription }));
+    },
+    signOffPush: async (endpoint) => {
+      await ok(api.DELETE("/api/me/push-subscriptions", { body: { endpoint } }));
+    },
     signOut: async () => {
       await ok(api.POST("/api/auth/logout"));
     },

@@ -17,6 +17,7 @@ from sqlalchemy import (
     MetaData,
     PrimaryKeyConstraint,
     Text,
+    Time,
     UniqueConstraint,
     func,
     or_,
@@ -27,7 +28,17 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from speis.domain import Category, DateKind, Level, Locale, LocationKind, Role
+from speis.domain import (
+    HOME_ICONS,
+    Category,
+    DateKind,
+    HomeIcon,
+    Level,
+    Locale,
+    LocationKind,
+    PriceSource,
+    Role,
+)
 
 
 class Base(DeclarativeBase):
@@ -46,6 +57,7 @@ class Base(DeclarativeBase):
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
+        CheckConstraint("cardinality(digest_times) > 0", name="digest_times"),
         CheckConstraint("locale in ('de', 'en')", name="locale"),
         ForeignKeyConstraint(
             ["id", "main_household_id"],
@@ -66,7 +78,7 @@ class User(Base):
     main_household_id: Mapped[UUID]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     onboarded_at: Mapped[datetime | None]
-    digest_time: Mapped[time] = mapped_column(server_default="08:00")
+    digest_times: Mapped[list[time]] = mapped_column(ARRAY(Time()), server_default="{08:00}")
 
 
 class UserSession(Base):
@@ -79,6 +91,21 @@ class UserSession(Base):
     expires_at: Mapped[datetime]
 
 
+class PushSubscription(Base):
+    """One phone's browser that receives pushes for its user. The last person signed in on that
+    browser owns it."""
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(unique=True)
+    p256dh: Mapped[str]
+    auth: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_sent_at: Mapped[datetime | None]
+
+
 class Household(Base):
     __tablename__ = "households"
 
@@ -86,11 +113,22 @@ class Household(Base):
     name: Mapped[str]
     timezone: Mapped[str] = mapped_column(server_default="Europe/Berlin")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    receipt_address: Mapped[str | None] = mapped_column(unique=True)
+    # When mail from a member first reached the receipt address, so forwarding is set up.
+    receipt_mail_at: Mapped[datetime | None]
+    # When the last push about a shopping trip went out, so one goes out at most every 30 minutes.
+    trip_pushed_at: Mapped[datetime | None]
 
 
 class Membership(Base):
     __tablename__ = "memberships"
-    __table_args__ = (CheckConstraint("role in ('owner', 'member')", name="role"),)
+    __table_args__ = (
+        CheckConstraint("role in ('owner', 'member')", name="role"),
+        CheckConstraint(
+            f"icon in ({', '.join(repr(icon) for icon in HOME_ICONS)})",
+            name="icon",
+        ),
+    )
 
     user_id: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -99,8 +137,49 @@ class Membership(Base):
         ForeignKey("households.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     role: Mapped[Role] = mapped_column(Text())
-    notify_expiry: Mapped[bool]
+    icon: Mapped[HomeIcon] = mapped_column(Text(), server_default="cottage")
+    has_starter_name: Mapped[bool] = mapped_column(server_default="false")
+    notify_expiry: Mapped[bool | None]
+    notify_trips: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_digest_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
+    unsure_nudged_on: Mapped[date | None]
+
+    @classmethod
+    def is_main(cls) -> ColumnElement[bool]:
+        return cls.household_id == User.main_household_id
+
+    @classmethod
+    def can_personalize(cls) -> ColumnElement[bool]:
+        return (
+            cls.has_starter_name
+            & (cls.role == "owner")
+            & cls.is_main()
+            & User.onboarded_at.is_(None)
+        )
+
+    @classmethod
+    def expiry_reminders_enabled(cls) -> ColumnElement[bool]:
+        return func.coalesce(cls.notify_expiry, cls.is_main())
+
+
+class ShoppingTrip(Base):
+    """A member at the store. It runs until `ends_at`, two hours after it started or was last
+    extended, unless the member ends it sooner. Leaving the household ends it."""
+
+    __tablename__ = "shopping_trips"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "household_id"],
+            ["memberships.user_id", "memberships.household_id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    household_id: Mapped[UUID] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    started_at: Mapped[datetime]
+    ends_at: Mapped[datetime]
 
 
 class Invite(Base):
@@ -111,8 +190,6 @@ class Invite(Base):
     created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     expires_at: Mapped[datetime]
-    used_at: Mapped[datetime | None]
-    used_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class Location(Base):
@@ -122,10 +199,31 @@ class Location(Base):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), index=True
+    )
     name: Mapped[str]
     kind: Mapped[LocationKind] = mapped_column(Text())
     sort_order: Mapped[int]
+    uses_default_name: Mapped[bool] = mapped_column(server_default="false")
+
+
+class FoodCategory(Base):
+    __tablename__ = "food_categories"
+    __table_args__ = (
+        Index(
+            "uq_food_categories_household_name",
+            "household_id",
+            func.lower(sql_text("name")),
+            unique=True,
+        ),
+    )
+
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
+    )
+    key: Mapped[str] = mapped_column(primary_key=True)
+    name: Mapped[str]
 
 
 class Food(Base):
@@ -157,6 +255,8 @@ class Food(Base):
     off_categories: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
     off_name_words: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
     variants: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
+    # The variety is what tells two of this food apart, as with spices, so the add sheet asks.
+    needs_variant: Mapped[bool] = mapped_column(server_default="false")
     # Set for a food counted by the piece, such as eggs: the pieces in a usual pack.
     pack_size: Mapped[int | None]
 
@@ -164,6 +264,115 @@ class Food(Base):
     def visible_to(cls, household_id: UUID) -> ColumnElement[bool]:
         """Built-in foods and the household's own custom foods."""
         return or_(cls.household_id.is_(None), cls.household_id == household_id)
+
+
+class HouseholdImpactSettings(Base):
+    """Country and currency for a household's impact calculations. Absent rows default to DE/EUR."""
+
+    __tablename__ = "household_impact_settings"
+
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
+    )
+    country: Mapped[str] = mapped_column(Text(), server_default="DE")
+    currency: Mapped[str] = mapped_column(Text(), server_default="EUR")
+
+
+class FoodImpact(Base):
+    """Legacy estimates retained for compatibility with the previous release."""
+
+    __tablename__ = "food_impacts"
+
+    food_id: Mapped[UUID] = mapped_column(
+        ForeignKey("foods.id", ondelete="CASCADE"), primary_key=True
+    )
+    avg_weight_g: Mapped[int]
+    co2e_g: Mapped[int]
+    water_l: Mapped[int]
+
+
+class FoodReferencePrice(Base):
+    """Regional reference price per typical unit/pack of a food. Seeded for DE from foods.yaml,
+    and extensible to AT/CH or eBon-derived medians without schema changes."""
+
+    __tablename__ = "food_reference_prices"
+    __table_args__ = (CheckConstraint("unit_price_cents > 0", name="unit_price_cents"),)
+
+    food_id: Mapped[UUID] = mapped_column(
+        ForeignKey("foods.id", ondelete="CASCADE"), primary_key=True
+    )
+    country: Mapped[str] = mapped_column(Text(), primary_key=True)
+    currency: Mapped[str] = mapped_column(Text(), server_default="EUR")
+    unit_price_cents: Mapped[int]
+    source: Mapped[str] = mapped_column(Text(), server_default="catalog")
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class FoodPriceHabit(Base):
+    """Recent receipt unit prices a household paid for a food, used as a learned local median."""
+
+    __tablename__ = "food_price_habits"
+
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
+    )
+    food_id: Mapped[UUID] = mapped_column(
+        ForeignKey("foods.id", ondelete="CASCADE"), primary_key=True
+    )
+    recent_unit_prices_cents: Mapped[list[int]] = mapped_column(JSONB(), server_default="[]")
+
+
+class LotPrice(Base):
+    """Exact receipt price attached to an active lot key until it is consumed or discarded."""
+
+    __tablename__ = "lot_prices"
+    __table_args__ = (
+        UniqueConstraint(
+            "household_id",
+            "food_id",
+            "location_id",
+            "expires_on",
+            "variant",
+            name="uq_lot_prices_natural_key",
+            postgresql_nulls_not_distinct=True,
+        ),
+        CheckConstraint("unit_price_cents > 0", name="unit_price_cents"),
+        CheckConstraint("price_source in ('receipt', 'habit', 'catalog')", name="price_source"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
+    location_id: Mapped[UUID] = mapped_column(ForeignKey("locations.id", ondelete="CASCADE"))
+    expires_on: Mapped[date | None]
+    variant: Mapped[str | None]
+    unit_price_cents: Mapped[int]
+    currency: Mapped[str] = mapped_column(Text(), server_default="EUR")
+    price_source: Mapped[PriceSource] = mapped_column(Text())
+
+
+class EventImpact(Base):
+    """Value saved or wasted at the time of a stock change or a skipped purchase."""
+
+    __tablename__ = "event_impacts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["household_id", "event_id"],
+            ["events.household_id", "events.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    household_id: Mapped[UUID] = mapped_column(primary_key=True)
+    event_id: Mapped[UUID] = mapped_column(primary_key=True)
+    value_cents: Mapped[int]
+    currency: Mapped[str] = mapped_column(Text(), server_default="EUR")
+    # Legacy estimates remain readable for downgrades. New events leave these unset.
+    co2e_g: Mapped[int | None]
+    weight_g: Mapped[int | None]
+    water_l: Mapped[int | None]
+    value_exact: Mapped[bool] = mapped_column(server_default="false")
+    rescued: Mapped[bool] = mapped_column(server_default="false")
 
 
 class FoodTerm(Base):
@@ -186,7 +395,13 @@ class FoodTerm(Base):
 
 class FoodHabit(Base):
     __tablename__ = "food_habits"
-    __table_args__ = (CheckConstraint("pack_size > 0", name="pack_size"),)
+    __table_args__ = (
+        CheckConstraint("pack_size > 0", name="pack_size"),
+        CheckConstraint("min_quantity >= 0", name="min_quantity"),
+        CheckConstraint(
+            "date_kind is null or date_kind in ('use_by', 'best_before')", name="date_kind"
+        ),
+    )
 
     household_id: Mapped[UUID] = mapped_column(
         ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
@@ -198,11 +413,17 @@ class FoodHabit(Base):
         ForeignKey("locations.id", ondelete="SET NULL")
     )
     recent_shelf_lives: Mapped[dict[str, list[int]]] = mapped_column(JSONB(), server_default="{}")
+    # Days the household set for this food by location id. They win over any estimate.
+    fixed_shelf_lives: Mapped[dict[str, int]] = mapped_column(JSONB(), server_default="{}")
     add_count: Mapped[int] = mapped_column(Integer(), server_default="0")
     last_added_at: Mapped[datetime | None]
-    staple: Mapped[bool] = mapped_column(server_default="true")
+    # The units always wanted at home: pieces for a food counted by the piece, else containers.
+    # Below it, the food goes on the shopping list.
+    min_quantity: Mapped[int] = mapped_column(Integer(), server_default="1")
     # The pieces in the pack this household added last, for a food counted by the piece.
     pack_size: Mapped[int | None]
+    # Household-learned date kind override ("use_by" / "best_before") over the catalog default.
+    date_kind: Mapped[DateKind | None] = mapped_column(Text())
 
 
 class LotRow(Base):
@@ -240,6 +461,9 @@ class LotRow(Base):
     last_confirmed_by: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+    # The barcode or receipt line the lot was added from, so a wrong match can be fixed later.
+    barcode: Mapped[str | None]
+    receipt_text: Mapped[str | None]
 
 
 class EventRow(Base):
@@ -248,6 +472,7 @@ class EventRow(Base):
         CheckConstraint("source in ('app', 'alexa')", name="source"),
         Index("ix_events_household_seq", "household_id", "seq"),
         Index("ix_events_household_food", "household_id", "food_id", "seq"),
+        Index("ix_events_household_occurred", "household_id", "occurred_at"),
         # The client picks event ids, so they are unique per household: another household's
         # id is as new as any other.
         PrimaryKeyConstraint("household_id", "id"),
@@ -272,12 +497,17 @@ class ShoppingEntryRow(Base):
     __tablename__ = "shopping_entries"
     __table_args__ = (
         CheckConstraint("(food_id is null) <> (text is null)", name="food_xor_text"),
+        CheckConstraint("variant is null or food_id is not null", name="variant_requires_food"),
         CheckConstraint("quantity > 0", name="quantity"),
+        # Who gets an entry matters only until it is in a basket.
+        CheckConstraint("claimed_by is null or checked_at is null", name="claim_open"),
         Index(
             "uq_shopping_entries_food",
             "household_id",
             "food_id",
+            "variant",
             unique=True,
+            postgresql_nulls_not_distinct=True,
             postgresql_where=sql_text("food_id is not null"),
         ),
         Index(
@@ -292,6 +522,7 @@ class ShoppingEntryRow(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
     food_id: Mapped[UUID | None] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
+    variant: Mapped[str | None]
     text: Mapped[str | None]
     quantity: Mapped[int]
     auto: Mapped[bool]
@@ -299,6 +530,20 @@ class ShoppingEntryRow(Base):
     added_at: Mapped[datetime]
     checked_at: Mapped[datetime | None]
     checked_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # The member who said they will get it, during a shopping trip.
+    claimed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class RetailBarcode(Base):
+    __tablename__ = "retail_barcodes"
+
+    barcode: Mapped[str] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    name_de: Mapped[str | None]
+    name_en: Mapped[str | None]
+    brand: Mapped[str | None]
+    quantity: Mapped[str | None]
+    categories: Mapped[list[str]] = mapped_column(JSONB())
 
 
 class BarcodeAlias(Base):
@@ -313,6 +558,10 @@ class BarcodeAlias(Base):
     variant: Mapped[str | None]
     # The pieces in this package, for a food counted by the piece.
     pack_size: Mapped[int | None]
+    linked_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    linked_at: Mapped[datetime]
+    # Always true for scanned barcodes confirmed by a member; only receipt lines can be guessed.
+    picked: Mapped[bool]
 
 
 class ReceiptAlias(Base):
@@ -324,6 +573,14 @@ class ReceiptAlias(Base):
     text: Mapped[str] = mapped_column(primary_key=True)
     food_id: Mapped[UUID | None] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
     variant: Mapped[str | None]
+    linked_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    linked_at: Mapped[datetime]
+    # A member chose the food; false: they kept the food Speis guessed.
+    picked: Mapped[bool]
+    # The store the line was last linked from, and its printed name, for the list of links:
+    # None for an Aldi line known only by its article number.
+    store: Mapped[str | None]
+    name: Mapped[str | None]
 
 
 class Recipe(Base):
@@ -335,9 +592,8 @@ class Recipe(Base):
     )
 
     id: Mapped[UUID]
-    household_id: Mapped[UUID] = mapped_column(
-        ForeignKey("households.id", ondelete="CASCADE"), index=True
-    )
+    # The primary key leads with household_id, so it serves the lookups an index would.
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
     name: Mapped[str]
     servings: Mapped[int]
     steps: Mapped[str] = mapped_column(server_default="")
@@ -363,3 +619,70 @@ class RecipeIngredient(Base):
     food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
     amount: Mapped[str] = mapped_column(server_default="")
     staple: Mapped[bool] = mapped_column(server_default="false")
+
+
+class WaitingReceipt(Base):
+    """A receipt that arrived by email or was parked from a scan or upload and waits for someone
+    to review it. Only the lines read from it, never the mail, PDF, or photo."""
+
+    __tablename__ = "waiting_receipts"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), index=True
+    )
+    store: Mapped[str]
+    lines: Mapped[list[dict[str, object]]] = mapped_column(JSONB())
+    # What the receipt shows was not read, as `ParsedReceipt.missing`.
+    missing: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
+    capture_id: Mapped[UUID | None] = mapped_column(default=None)
+    received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ForwardingConfirmation(Base):
+    """A mail service's request to confirm that a member's mailbox may forward to the
+    household's receipt address. One per member's address; a newer request replaces it."""
+
+    __tablename__ = "forwarding_confirmations"
+    __table_args__ = (
+        UniqueConstraint("household_id", "requester", name="uq_forwarding_confirmations_requester"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), index=True
+    )
+    # The key of the service in `FORWARDING_SERVICES`, such as `gmail`.
+    service: Mapped[str]
+    # The member's address that asks to forward, lower case.
+    requester: Mapped[str]
+    link: Mapped[str]
+    code: Mapped[str | None]
+    received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+def pack_size(food: Food, habit: FoodHabit | None) -> int | None:
+    """The household's own pack size for a food counted by the piece, else the usual one."""
+    if food.pack_size is None:
+        return None
+    return (habit.pack_size if habit else None) or food.pack_size
+
+
+class ReceiptMailbox(Base):
+    """Another mailbox of a member, such as one at web.de, whose mail counts as the member's
+    at the household's receipt address. It goes when the member leaves."""
+
+    __tablename__ = "receipt_mailboxes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "household_id"],
+            ["memberships.user_id", "memberships.household_id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("address = lower(address)", name="lower_case"),
+    )
+
+    # Household first, so the primary key also finds a household's mailboxes.
+    household_id: Mapped[UUID] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    address: Mapped[str] = mapped_column(primary_key=True)

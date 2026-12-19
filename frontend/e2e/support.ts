@@ -1,40 +1,65 @@
-import { expect, type Page } from "@playwright/test";
+/// <reference lib="esnext.temporal" />
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** Signs in a new person and leaves them on the first welcome step. */
 export async function signUp(page: Page, name = `E2E ${crypto.randomUUID().slice(0, 8)}`) {
   await page.goto("/login");
   await page.getByLabel("Dein Name").fill(name);
+  const login = page.waitForResponse("/api/auth/dev-login");
   await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
-  await expect(page).toHaveURL(/\/welcome\?step=household/);
+  expect((await login).status()).toBeLessThan(300);
+  await expect(page).toHaveURL(/\/welcome\?step=intro/);
+}
+
+export async function skipDemo(page: Page) {
+  await page.getByRole("button", { name: "Zeig mir, wie’s geht" }).click();
+  await page.getByRole("button", { name: "Überspringen" }).click();
+}
+
+export async function toHousehold(page: Page) {
+  await skipDemo(page);
+  await page.getByRole("button", { name: "Nicht jetzt" }).click();
 }
 
 /** Signs in a new person who went through the welcome steps; returns their household id. */
 export async function signIn(page: Page, name?: string): Promise<string> {
   await signUp(page, name);
+  await toHousehold(page);
   await page.getByRole("button", { name: "Haushalt erstellen" }).click();
-  await page.getByRole("button", { name: "Nicht jetzt" }).click();
+  await page.getByRole("button", { name: "Überspringen" }).click();
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
   return new URL(page.url()).pathname.split("/")[2] as string;
 }
 
+/** Shows the page the signed-in person's address at gmail.com instead of dev.localhost, the only
+ * domain dev sign-in makes; the server keeps the real address. */
+export async function asGmail(page: Page) {
+  await page.route(/\/api\/(me|households\/[^/]+\/forwarding-confirmations)$/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replaceAll("@dev.localhost", "@gmail.com");
+    await route.fulfill({ response, body });
+  });
+}
+
 /** Sends commands as the signed-in person, the way the app's outbox does. */
 export async function sendCommands(page: Page, householdId: string, commands: object[]) {
+  const occurred_at = Temporal.Now.zonedDateTimeISO().toString({
+    timeZoneName: "never",
+    smallestUnit: "millisecond",
+  });
   const results = await page.evaluate(
     async ({ householdId, commands }) => {
       const response = await fetch(`/api/households/${householdId}/commands`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(
-          commands.map((c) => ({
-            id: crypto.randomUUID(),
-            occurred_at: new Date().toISOString(),
-            ...c,
-          })),
-        ),
+        body: JSON.stringify(commands),
       });
       return response.json();
     },
-    { householdId, commands },
+    {
+      householdId,
+      commands: commands.map((c) => ({ id: crypto.randomUUID(), occurred_at, ...c })),
+    },
   );
   expect(results).toEqual(commands.map(() => expect.objectContaining({ status: "applied" })));
 }
@@ -51,8 +76,7 @@ export async function foodId(page: Page, householdId: string, name: string): Pro
 
 /** The local date `offset` days from today, as YYYY-MM-DD. */
 export function day(offset: number): string {
-  const d = new Date(Date.now() + offset * 86_400_000);
-  return d.toLocaleDateString("sv-SE");
+  return Temporal.Now.plainDateISO().add({ days: offset }).toString();
 }
 
 export async function fridge(page: Page, householdId: string): Promise<string> {
@@ -62,15 +86,103 @@ export async function fridge(page: Page, householdId: string): Promise<string> {
   }, householdId);
 }
 
-/** Drags a card on Eat soon to the left until its actions show. */
-export async function swipeLeft(page: Page, name: string) {
-  const card = page.getByRole("link", { name: new RegExp(`^${name} `) }).first();
+/** Keep a card clear of the fixed bottom navigation for pointer gestures. */
+export async function centerCard(card: Locator) {
+  await card.evaluate((element) =>
+    element.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
   const box = await card.boundingBox();
   if (!box) throw new Error("card not visible");
+  return box;
+}
+
+/** Drags a card on Eat soon far enough to reveal its actions by default. */
+export async function swipeLeft(page: Page, name: string, distance = 280) {
+  const card = page.getByRole("link").filter({ has: page.getByText(name, { exact: true }) });
+  const box = await centerCard(card);
+  const x = box.x + box.width - 20;
   const y = box.y + box.height / 2;
-  await page.mouse.move(box.x + box.width - 20, y);
+  await page.mouse.move(x, y);
   await page.mouse.down();
-  for (let step = 1; step <= 10; step++)
-    await page.mouse.move(box.x + box.width - 20 - step * 28, y);
+  await page.mouse.move(x - distance, y, { steps: 10 });
   await page.mouse.up();
+}
+
+/** A one-page PDF whose text is a REWE receipt with these item lines. */
+export function receiptPdf(...items: string[]): Buffer {
+  return textPdf("REWE Markt GmbH", "EUR", ...items, "-".repeat(20), "SUMME EUR 0,00");
+}
+
+/** A one-page PDF with one line of text for each of these. */
+export function textPdf(...lines: string[]): Buffer {
+  const stream = `BT /F1 9 Tf 11 TL 20 800 Td ${lines.map((line) => `(${line}) '`).join(" ")} ET`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 842] /Contents 4 0 R" +
+      " /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = objects.map((body, i) => {
+    const offset = pdf.length;
+    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    return offset;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  pdf += offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("");
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, "latin1");
+}
+
+/** Signs in a new person and opens the page that adds what they bought. */
+export async function openAdd(page: Page) {
+  await signIn(page);
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+}
+
+/** New households see setup progress at home. Inventory shows every unpacked item. */
+export async function finishAndOpenInventory(page: Page) {
+  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
+}
+
+/** Picks a category from the searchable category sheet on the New product form. */
+export async function pickCategory(page: Page, product: Locator, label: string) {
+  await product.getByLabel("Kategorie", { exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Kategorie auswählen" });
+  await sheet.getByRole("searchbox").fill(label);
+  await sheet.getByRole("button", { name: label, exact: true }).click();
+}
+
+/** Picks the JPEG photos from the gallery in the receipt scanner. */
+export async function openGallery(page: Page, ...buffers: Buffer[]) {
+  await page.getByRole("button", { name: "Bon-Foto" }).click();
+  await page
+    .getByRole("dialog", { name: "Kassenbon fotografieren" })
+    .getByLabel("Aus der Galerie")
+    .setInputFiles(
+      buffers.map((buffer, i) => ({ name: `bon-${i + 1}.jpg`, mimeType: "image/jpeg", buffer })),
+    );
+}
+
+/** Signs in, picks a receipt photo from the gallery and waits for the corner check, saving a
+ * screenshot to `shot` once its corners have settled. Returns the scanner. */
+export async function openCornerCheck(page: Page, photo: Buffer, shot: string) {
+  await openAdd(page);
+  await openGallery(page, photo);
+  const scanner = page.getByRole("dialog", { name: "Kassenbon fotografieren" });
+  await expect(scanner.getByRole("heading", { name: "Ecken prüfen" })).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: shot });
+  return scanner;
+}
+
+/** Presses "Bon lesen" with the corners as found, and returns the photo route's answer. */
+export async function readWithCorners(page: Page, scanner: Locator) {
+  const answer = page.waitForResponse("**/receipts/photo", { timeout: 60_000 });
+  await scanner.getByRole("button", { name: "Bon lesen" }).click();
+  return answer;
 }

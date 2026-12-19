@@ -1,6 +1,7 @@
 import pytest
 
 from speis.config import ConfigError, load_settings
+from tests.conftest import VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY
 
 VALID_ENV = {
     "DATABASE_URL": "postgresql+asyncpg://speis:speis@db:5432/speis",
@@ -56,3 +57,125 @@ def test_dev_login_is_rejected_on_a_public_url() -> None:
 def test_rejects_a_malformed_variable(name: str, value: str) -> None:
     with pytest.raises(ConfigError, match=name):
         load_settings({**VALID_ENV, name: value})
+
+
+RECEIPT_MAIL = {"EMAIL_INGEST_SECRET": "x" * 44, "EMAIL_INGEST_MAIL_DOMAIN": "bon.speis.example"}
+
+
+def test_receipts_by_email_is_off_unless_configured() -> None:
+    settings = load_settings({**VALID_ENV, **RECEIPT_MAIL})
+
+    assert settings.email_ingest_mail_domain == "bon.speis.example"
+    assert load_settings(VALID_ENV).email_ingest_mail_domain is None
+
+
+@pytest.mark.parametrize("name", sorted(RECEIPT_MAIL))
+def test_receipts_by_email_needs_both_settings(name: str) -> None:
+    with pytest.raises(ConfigError, match="EMAIL_INGEST_SECRET and EMAIL_INGEST_MAIL_DOMAIN"):
+        load_settings({**VALID_ENV, name: RECEIPT_MAIL[name]})
+
+
+def test_logs_are_json_unless_text_is_asked_for() -> None:
+    assert load_settings(VALID_ENV).log_format == "json"
+    assert load_settings({**VALID_ENV, "LOG_FORMAT": "text"}).log_format == "text"
+
+
+def test_rejects_an_unknown_log_format() -> None:
+    with pytest.raises(ConfigError, match="LOG_FORMAT"):
+        load_settings({**VALID_ENV, "LOG_FORMAT": "xml"})
+
+
+PUSH = {"VAPID_PUBLIC_KEY": VAPID_PUBLIC_KEY, "VAPID_PRIVATE_KEY": VAPID_PRIVATE_KEY}
+OTHER_PUBLIC_KEY = (
+    "BMl7Y3qGl0SpxaqPt7pBdpwO07QkxFJeH6fQnB_tUM0r9fOAqxbjeOr1ajvzDiwFdybpCoMvC7CSzkQypM2WdKU"
+)
+
+
+def test_push_is_off_unless_configured() -> None:
+    assert load_settings({**VALID_ENV, **PUSH}).push_on
+    assert not load_settings(VALID_ENV).push_on
+
+
+@pytest.mark.parametrize("name", sorted(PUSH))
+def test_push_needs_both_keys(name: str) -> None:
+    with pytest.raises(ConfigError, match="VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY"):
+        load_settings({**VALID_ENV, name: PUSH[name]})
+
+
+def test_push_rejects_a_public_key_of_another_private_key() -> None:
+    with pytest.raises(ConfigError, match="does not belong"):
+        load_settings({**VALID_ENV, **PUSH, "VAPID_PUBLIC_KEY": OTHER_PUBLIC_KEY})
+
+
+R2 = {
+    "R2_ENDPOINT": "https://account.r2.cloudflarestorage.com",
+    "R2_BUCKET": "speis-receipts",
+    "R2_ACCESS_KEY_ID": "id",
+    "R2_SECRET_ACCESS_KEY": "secret",
+}
+
+
+def test_receipt_collection_is_off_without_a_bucket() -> None:
+    settings = load_settings(VALID_ENV)
+
+    assert not settings.collect_on
+    assert settings.receipt_readers == ("ocr",)
+    assert not settings.redact_receipts
+
+
+def test_receipt_collection_runs_the_named_models() -> None:
+    env = {
+        **VALID_ENV,
+        **R2,
+        "RECEIPT_MODELS": "gemini,haiku",
+        "GEMINI_API_KEY": "g",
+        "ANTHROPIC_API_KEY": "a",
+    }
+
+    settings = load_settings(env)
+
+    assert settings.collect_on
+    assert settings.receipt_readers == ("gemini", "haiku", "ocr")
+
+
+@pytest.mark.parametrize(
+    ("models", "order"),
+    [
+        ("haiku,gemini", ("haiku", "gemini", "ocr")),
+        ("ocr,gemini", ("ocr", "gemini")),
+        ("gemini,gemini,ocr,ocr", ("gemini", "ocr")),
+        ("", ("ocr",)),
+    ],
+)
+def test_receipt_readers_keep_the_first_position_of_each_name(
+    models: str, order: tuple[str, ...]
+) -> None:
+    settings = load_settings({**VALID_ENV, **R2, "RECEIPT_MODELS": models})
+    assert settings.receipt_readers == order
+
+
+@pytest.mark.parametrize("missing", sorted(R2))
+def test_the_bucket_needs_all_four_settings(missing: str) -> None:
+    env = {**VALID_ENV, **{name: value for name, value in R2.items() if name != missing}}
+
+    with pytest.raises(ConfigError, match="R2_ENDPOINT, R2_BUCKET"):
+        load_settings(env)
+
+
+@pytest.mark.parametrize(
+    ("env", "message"),
+    [
+        ({"RECEIPT_MODELS": "ocr"}, "needs the R2 bucket"),
+        ({"RECEIPT_MODELS": "gemini", "GEMINI_API_KEY": "g"}, "needs the R2 bucket"),
+        ({**R2, "RECEIPT_MODELS": "gpt"}, "RECEIPT_MODELS"),
+        ({"REDACT_RECEIPTS": "true"}, "REDACT_RECEIPTS needs the R2 bucket"),
+    ],
+)
+def test_models_need_the_bucket_and_known_names(env: dict[str, str], message: str) -> None:
+    with pytest.raises(ConfigError, match=message):
+        load_settings({**VALID_ENV, **env})
+
+
+def test_collected_photos_are_redacted_only_when_asked() -> None:
+    assert not load_settings({**VALID_ENV, **R2}).redact_receipts
+    assert load_settings({**VALID_ENV, **R2, "REDACT_RECEIPTS": "true"}).redact_receipts

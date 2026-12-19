@@ -21,6 +21,7 @@
   "include": [
     "src",
     "scripts",
+    "loadtest",
     "e2e",
     "vite.config.ts",
     "playwright.config.ts",

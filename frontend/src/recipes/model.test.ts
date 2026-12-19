@@ -5,6 +5,7 @@ import type { FoodChoice, Location, StockItem } from "../ui/model";
 import {
   cookCommands,
   defaultChoice,
+  ingredientChoices,
   leftoverFood,
   matchRecipe,
   type Recipe,
@@ -22,19 +23,22 @@ function food(id: string, de: string, more: Partial<FoodChoice> = {}): FoodChoic
     id,
     names: { de, en: de },
     short: { de: "Xx", en: "Xx" },
+    icon: null,
     category: "pantry",
     tile: "cream",
     locationKind: "fridge",
     defaultLocationId: null,
-    predictedDays: {},
+    predictions: {},
     kindDays: {},
     openedDays: null,
     dateKind: "best_before",
     addCount: 0,
-    staple: true,
+    minQuantity: 1,
     custom: false,
     homemade: false,
+    aliases: [],
     variants: [],
+    needsVariant: false,
     packSize: null,
     ...more,
   };
@@ -47,6 +51,7 @@ function lot(foodId: string, expiresOn: string | null, more: Partial<StockItem> 
     foodId,
     names: { de: foodId, en: foodId },
     short: { de: "Xx", en: "Xx" },
+    icon: null,
     category: "pantry",
     tile: "cream",
     location: fridge,
@@ -59,12 +64,14 @@ function lot(foodId: string, expiresOn: string | null, more: Partial<StockItem> 
     estimated: false,
     homemade: false,
     variant: null,
+    needsVariant: false,
     counted: false,
-    predictedDays: {},
+    predictions: {},
     openedDays: null,
     addedOn: today,
     addedBy: null,
     confirmedOn: today,
+    source: null,
     ...more,
   };
 }
@@ -94,6 +101,26 @@ const bolognese: Recipe = {
     { foodId: "salt", amount: "", staple: true },
   ],
 };
+
+describe("ingredientChoices", () => {
+  it("prefers a whole word over a prefix when the exact ingredient is already used", () => {
+    const choices = [food("rice", "Milchreis"), food("milk", "Milch"), food("uht", "H-Milch")];
+    expect(ingredientChoices(choices, "milch", new Set(["milk"])).map((f) => f.id)).toEqual([
+      "uht",
+      "rice",
+    ]);
+  });
+
+  it("offers food that matches and leaves out pet food and the recipe's own ingredients", () => {
+    const choices = [
+      food("chicken", "Hähnchenbrust"),
+      food("chicken_soup", "Hühnersuppe mit Hähnchen"),
+      food("cat_wet_food", "Katzen-Nassfutter mit Hähnchen", { category: "petfood" }),
+    ];
+
+    expect(ingredientChoices(choices, "hähnchen", new Set(["chicken_soup"]))).toEqual([choices[0]]);
+  });
+});
 
 describe("toRecipes", () => {
   it("applies the outbox's saves and deletes on top of the server, sorted by name", () => {
@@ -231,13 +258,14 @@ describe("cooking", () => {
       location_id: "fridge",
       expires_on: "2026-12-07",
       date_kind: "use_by",
+      estimated: true,
       units: 2,
     });
 
     const made = food(created.id, "Bolognese", {
       custom: true,
       category: "leftovers",
-      predictedDays: { fridge: 4 },
+      predictions: { fridge: { fixed: null, learned: null, built_in: 4 } },
     });
     const again = cookCommands([], {
       name: "Bolognese",
@@ -279,6 +307,13 @@ describe("Do I have", () => {
 
     expect(result.food?.id).toBe("eggs");
     expect(result.also.map((f) => f.id)).toEqual(["egg_noodles"]);
-    expect(searchHave(FOODS, stock, "  ")).toEqual({ food: null, also: [] });
+    expect(searchHave(FOODS, stock, "  ")).toEqual({ food: null, also: [], custom: [] });
+  });
+
+  it("keeps a custom product accessible when only its catalog match is in stock", () => {
+    const custom = { ...food("custom", "Eier"), custom: true };
+    const result = searchHave([...FOODS, custom], [lot("eggs", null)], "eier");
+    expect(result.food?.id).toBe("eggs");
+    expect(result.custom).toEqual([custom]);
   });
 });

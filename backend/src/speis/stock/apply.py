@@ -11,6 +11,7 @@ from msgspec import Meta, Struct, structs
 from speis.domain import DateKind, Level, NormalizesVariant, Variant
 
 MAX_UNITS = 999
+MAX_UNIT_PRICE_CENTS = 100_000
 Units = Annotated[int, Meta(ge=1, le=MAX_UNITS)]
 
 LEVEL_ORDER: dict[Level, int] = {"low": 0, "half": 1, "full": 2}
@@ -28,7 +29,8 @@ class LotKey(NormalizesVariant, Struct, frozen=True):
 class Lot(Struct, frozen=True, kw_only=True):
     """All units of one food and variant in one location with one expiry date. `level` and
     `opened_on` describe the opened unit, if there is one. `estimated` is true while nobody typed
-    the date: it came from a prediction."""
+    the date: it came from a prediction. `barcode` and `receipt_text` are the code or receipt line
+    it was added from, so a wrong match can be fixed from the lot."""
 
     food_id: UUID
     location_id: UUID
@@ -44,6 +46,8 @@ class Lot(Struct, frozen=True, kw_only=True):
     added_at: datetime
     last_confirmed_at: datetime
     last_confirmed_by: UUID | None
+    barcode: str | None = None
+    receipt_text: str | None = None
 
     @property
     def key(self) -> LotKey:
@@ -53,7 +57,7 @@ class Lot(Struct, frozen=True, kw_only=True):
 class Add(NormalizesVariant, Struct, tag="add", kw_only=True):
     """`estimated` says the phone predicted `expires_on` instead of someone typing it.
     `pack_size` is set for a food counted by the piece: `units` counts pieces, and this many
-    come in one pack."""
+    come in one pack. `barcode` or `receipt_text` names the code or receipt line it came from."""
 
     id: UUID
     occurred_at: datetime
@@ -65,6 +69,9 @@ class Add(NormalizesVariant, Struct, tag="add", kw_only=True):
     estimated: bool = False
     variant: Variant | None = None
     pack_size: Units | None = None
+    barcode: str | None = None
+    receipt_text: str | None = None
+    unit_price_cents: Annotated[int, Meta(ge=1, le=MAX_UNIT_PRICE_CENTS)] | None = None
 
 
 class UseUp(Struct, tag="use_up", kw_only=True):
@@ -141,6 +148,7 @@ class SetExpiry(Struct, tag="set_expiry", kw_only=True):
     expires_on: date | None
     date_kind: DateKind
     estimated: bool = False
+    confirm_date_kind: bool = False
     units: Units | None = None
 
 
@@ -161,6 +169,16 @@ class SetVariant(NormalizesVariant, Struct, tag="set_variant", kw_only=True):
     variant: Variant | None
 
 
+class SetFood(Struct, tag="set_food", kw_only=True):
+    """The lot is another food: it keeps its place, date and variant, and merges into a lot of
+    that food with the same key. With no food it was not food at all and leaves the stock."""
+
+    id: UUID
+    occurred_at: datetime
+    lot: LotKey
+    food_id: UUID | None
+
+
 LotCommand = (
     Add
     | UseUp
@@ -173,6 +191,7 @@ LotCommand = (
     | SetExpiry
     | Confirm
     | SetVariant
+    | SetFood
 )
 
 
@@ -204,14 +223,43 @@ def touched_keys(command: LotCommand) -> list[LotKey]:
             return [command.lot, structs.replace(command.lot, expires_on=command.opened_expires_on)]
         case SetVariant():
             return [command.lot, structs.replace(command.lot, variant=command.variant)]
+        case SetFood() if command.food_id is not None:
+            return [command.lot, structs.replace(command.lot, food_id=command.food_id)]
         case _:
             return [command.lot]
 
 
+def learned_date_kind(command: Add | SetExpiry) -> DateKind | None:
+    """A package label can be confirmed while its calendar date remains an estimate."""
+    if command.expires_on is None:
+        return None
+    if not command.estimated or (isinstance(command, SetExpiry) and command.confirm_date_kind):
+        return command.date_kind
+    return None
+
+
+def learned_shelf_life(command: Add | SetExpiry, lot: Lot | None = None) -> int | None:
+    """The days a typed date teaches its food's estimate in its place, or None. Only a date for
+    a sealed lot teaches, counted from the local day of the add, and never a date before it.
+    `lot` is the set_expiry's lot before the change."""
+    if command.estimated or command.expires_on is None:
+        return None
+    if isinstance(command, Add):
+        added_on = command.occurred_at.date()
+    elif lot is None or lot.opened_on is not None:
+        return None
+    else:
+        added_on = lot.added_at.astimezone(command.occurred_at.tzinfo).date()
+    days = (command.expires_on - added_on).days
+    return days if days >= 0 else None
+
+
 def merge(existing: Lot, incoming: Lot) -> Lot:
     """Two lots with one key become one: the sum of units, the emptier opened unit, the stricter
-    date kind, a typed date over an estimate, the first add, and the latest confirmation."""
+    date kind, a typed date over an estimate, the first add, and the latest confirmation. The
+    code and receipt line are the first add's, or the other's where the first has none."""
     first = incoming if incoming.added_at < existing.added_at else existing
+    second = existing if first is incoming else incoming
     last = incoming if incoming.last_confirmed_at > existing.last_confirmed_at else existing
     opened = [day for day in (existing.opened_on, incoming.opened_on) if day is not None]
     return structs.replace(
@@ -228,6 +276,8 @@ def merge(existing: Lot, incoming: Lot) -> Lot:
         added_at=first.added_at,
         last_confirmed_at=last.last_confirmed_at,
         last_confirmed_by=last.last_confirmed_by,
+        barcode=first.barcode if first.barcode is not None else second.barcode,
+        receipt_text=first.receipt_text if first.receipt_text is not None else second.receipt_text,
     )
 
 
@@ -277,6 +327,8 @@ def apply(
                 added_at=command.occurred_at,
                 last_confirmed_at=command.occurred_at,
                 last_confirmed_by=actor,
+                barcode=command.barcode,
+                receipt_text=command.receipt_text,
             ),
         )
         return Outcome(list(stock.values()), command.units)
@@ -354,4 +406,11 @@ def apply(
                 return Outcome(list(stock.values()), 0)
             del stock[lot.key]
             _put(stock, structs.replace(lot, variant=command.variant))
+            return Outcome(list(stock.values()), lot.units)
+        case SetFood():
+            if command.food_id == lot.food_id:
+                return Outcome(list(stock.values()), 0)
+            del stock[lot.key]
+            if command.food_id is not None:
+                _put(stock, structs.replace(lot, food_id=command.food_id))
             return Outcome(list(stock.values()), lot.units)

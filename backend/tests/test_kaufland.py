@@ -13,6 +13,6 @@ def test_a_weighed_item_keeps_its_name_without_its_weight() -> None:
     """
 
     assert parse_kaufland(text).lines == [
-        ReceiptLine("ZUCCHINI KG", "ZUCCHINI KG", 1),
-        ReceiptLine("KARTOFFELN DEA KG", "KARTOFFELN DEA KG", 1),
+        ReceiptLine("ZUCCHINI KG", "ZUCCHINI KG", 1, 37),
+        ReceiptLine("KARTOFFELN DEA KG", "KARTOFFELN DEA KG", 1, 123),
     ]

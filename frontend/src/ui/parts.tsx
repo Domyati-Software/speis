@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
+import { createElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { FoodIconName } from "./foodIcons.gen";
+import { resolveIllustration } from "./foodModifiers";
 import { Icon, type IconName } from "./Icon";
 import {
   type DatedItem,
@@ -8,11 +10,13 @@ import {
   type IsoDate,
   type Language,
   type Level,
+  lotName,
   type MemberRef,
+  type Named,
   type Names,
+  namedByVariant,
   type TileHue,
   todayIso,
-  withVariant,
 } from "./model";
 
 export function useLanguage(): Language {
@@ -21,41 +25,125 @@ export function useLanguage(): Language {
 }
 
 /** A food's name in the user's language, as "Proteinpudding · Schoko" when a variety is given. */
-export function useName(): (names: Names, variant?: string | null) => string {
+export function useName(): (names: Names) => string {
   const language = useLanguage();
-  return (names, variant) => withVariant(names[language] || names.de, variant);
+  return (names) => names[language] || names.de;
+}
+
+/** The food of a lot named by its variety, shown where a category would: "Gewürze" for "Zimt". */
+export function useLotKind(): (food: Named, variant: string | null) => string | null {
+  const name = useName();
+  return (food, variant) => (namedByVariant(food, variant) ? name(food.names) : null);
+}
+
+/** A lot's name in the app's language: "Proteinpudding · Schoko", or "Zimt" for a spice. */
+export function useLotName(): (food: Named, variant: string | null | undefined) => string {
+  const name = useName();
+  const language = useLanguage();
+  return (food, variant) => lotName(name(food.names), food, variant, language);
 }
 
 const TILE_SIZE = {
-  sm: "size-[34px] rounded-[10px] text-[13px]",
-  md: "size-[38px] rounded-[11px] text-sm",
-  lg: "size-11 rounded-xl text-[15px]",
-  xl: "size-14 rounded-[14px] text-lg",
-  hero: "size-[68px] rounded-[18px] text-[22px]",
-  card: "size-[120px] rounded-[32px] text-[40px]",
+  sm: { className: "size-[34px] rounded-[10px] text-[13px]", showLabel: false },
+  md: { className: "size-[38px] rounded-[11px] text-sm", showLabel: false },
+  lg: { className: "size-11 rounded-xl text-[15px]", showLabel: false },
+  xl: { className: "size-14 rounded-[14px] text-lg", showLabel: true },
+  category: { className: "size-12 rounded-[14px] text-[17px]", showLabel: false },
+  hero: { className: "size-[68px] rounded-[18px] text-[22px]", showLabel: true },
+  card: { className: "size-[120px] rounded-[32px] text-[40px]", showLabel: true },
 };
+
+export function FoodIcon({
+  name,
+  variant,
+  size,
+}: {
+  name: FoodIconName;
+  variant?: string | null;
+  size?: keyof typeof TILE_SIZE;
+}) {
+  const { nodes, caption } = resolveIllustration(
+    name,
+    variant,
+    size !== undefined && TILE_SIZE[size].showLabel,
+  );
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-[76%]"
+      viewBox="0 0 100 100"
+      fill="none"
+      stroke="#543321"
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {nodes.map(([tag, attrs], index) => createElement(tag, { key: index, ...attrs }))}
+      {caption && (
+        <text
+          x={caption.x}
+          y={caption.y}
+          dy=".35em"
+          textAnchor="middle"
+          fontFamily="Arial, sans-serif"
+          fontWeight="900"
+          fontSize={caption.text.length > 3 ? 23 : 27}
+          fill={caption.ink}
+          stroke={caption.ink}
+          strokeWidth="0.8"
+        >
+          {caption.text}
+        </text>
+      )}
+    </svg>
+  );
+}
 
 export function Tile({
   short,
+  icon,
+  variant,
   tile,
   size = "lg",
   homemade = false,
+  count,
+  bump,
 }: {
   /** The food's two tile letters; `shortNames` makes them for a name the catalog does not know. */
   short: Names;
+  /** Shown in place of the letters. A custom food, a dish or a recipe has none. */
+  icon: FoodIconName | null;
+  variant?: string | null;
   tile: TileHue;
   size?: keyof typeof TILE_SIZE;
   /** Something the household cooked carries the pot mark. */
   homemade?: boolean;
+  /** Quantity badge on the top-right corner when greater than 1. */
+  count?: number;
+  /** Changing this replays the pop-in animation on the quantity badge. */
+  bump?: number;
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const largeBadge = size === "xl" || size === "lg" || size === "card";
   return (
     <span
       data-tile={tile}
-      className={`relative flex shrink-0 items-center justify-center bg-[var(--tb)] font-extrabold text-[var(--tf)] ${TILE_SIZE[size]}`}
+      className={`relative flex shrink-0 items-center justify-center bg-[var(--tb)] font-extrabold text-[var(--tf)] ${TILE_SIZE[size].className}`}
     >
-      <span aria-hidden="true">{short[language] || short.de}</span>
+      {icon ? (
+        <FoodIcon name={icon} variant={variant} size={size} />
+      ) : (
+        <span aria-hidden="true">{short[language] || short.de}</span>
+      )}
+      {count !== undefined && count > 1 && (
+        <span
+          key={bump}
+          className={`absolute -top-1.5 -right-1.5 flex items-center justify-center rounded-full bg-brand font-extrabold text-white shadow-[0_0_0_2px_var(--color-card)] tabular-nums ${largeBadge ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-[11px]"} ${bump !== undefined ? "animate-[toast-in_160ms_ease-out]" : ""}`}
+        >
+          ×{count}
+        </span>
+      )}
       {homemade && (
         <span
           role="img"
@@ -123,12 +211,48 @@ export function useToday(): IsoDate {
   return todayIso();
 }
 
-export function ExpiryStack({ item }: { item: DatedItem }) {
+export function ExpiryStack({
+  item,
+  layout = "detail",
+}: {
+  item: DatedItem;
+  layout?: "detail" | "card" | "inline";
+}) {
+  const { t, i18n } = useTranslation();
   const badge = useBadge()(item);
+  // Keep the abbreviation together with its duration. Past dates retain their full caption.
+  if (
+    layout !== "detail" &&
+    i18n.language === "de" &&
+    item.dateKind === "best_before" &&
+    item.expiresOn &&
+    !item.estimated &&
+    !badge.check
+  ) {
+    return (
+      <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+        <span
+          aria-hidden="true"
+          title={t("badge.bestBeforeLong")}
+          className="text-xs font-semibold text-ink-2"
+        >
+          {t("badge.bestBeforeShort")}
+        </span>
+        <span className="sr-only">{t("badge.bestBeforeLong")}</span>
+        <Pill badge={badge} />
+      </span>
+    );
+  }
   return (
-    <span className="flex shrink-0 flex-col items-end gap-[3px]">
+    <span
+      className={
+        layout === "inline"
+          ? "flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5"
+          : "flex shrink-0 flex-col items-end gap-[3px]"
+      }
+    >
       {badge.caption && (
-        <span className="max-w-[104px] text-right text-[11px] font-semibold leading-tight text-ink-2">
+        <span className="max-w-[104px] text-right text-xs font-semibold leading-tight text-ink-2">
           {badge.caption}
         </span>
       )}
@@ -165,10 +289,50 @@ export function AvatarStack({ members }: { members: readonly MemberRef[] }) {
   );
 }
 
+/** Empty sections use the same illustrations as the food catalog. */
+export function EmptyState({
+  icon,
+  title,
+  body,
+  children,
+}: {
+  icon: "basket" | "book";
+  title: string;
+  body: string;
+  children?: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col items-center gap-3 rounded-3xl border border-line bg-card px-5 py-10 text-center sm:py-16">
+      <div aria-hidden="true" className="mb-3 flex items-center">
+        <span
+          data-tile="amber"
+          className="flex size-14 -rotate-12 items-center justify-center rounded-2xl bg-[var(--tb)] text-[var(--tf)]"
+        >
+          <FoodIcon name={icon === "book" ? "carrot" : "bread-loaf"} />
+        </span>
+        <span className="z-10 -mx-1 -mt-2 flex size-[72px] items-center justify-center rounded-[20px] bg-brand-soft text-brand-ink ring-4 ring-card">
+          <Icon name={icon} size={38} strokeWidth={1.7} />
+        </span>
+        <span
+          data-tile="red"
+          className="flex size-14 rotate-12 items-center justify-center rounded-2xl bg-[var(--tb)] text-[var(--tf)]"
+        >
+          <FoodIcon name={icon === "book" ? "tomato" : "apple"} />
+        </span>
+      </div>
+      <h2 className="app-display text-2xl text-brand-ink sm:text-3xl">{title}</h2>
+      <p className="max-w-sm text-base font-semibold leading-relaxed text-ink-2">{body}</p>
+      {children}
+    </section>
+  );
+}
+
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="mx-1 flex items-baseline justify-between text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-      <h2 className="m-0 flex items-center gap-1.5 text-[13px] font-extrabold">{children}</h2>
+    <div className="mx-0.5 flex items-center justify-between gap-2 text-ink-3">
+      <h2 className="m-0 flex min-w-0 items-center gap-1.5 text-base font-extrabold text-ink sm:text-lg">
+        {children}
+      </h2>
       {aside && <span className="normal-case tracking-normal">{aside}</span>}
     </div>
   );
@@ -237,7 +401,7 @@ export function SkeletonList({ count = 4 }: { count?: number }) {
 
 export function PageTitle({ children }: { children: ReactNode }) {
   return (
-    <h1 className="m-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.01em]">{children}</h1>
+    <h1 className="app-display min-w-0 text-[28px] text-brand-ink sm:text-[38px]">{children}</h1>
   );
 }
 
@@ -289,19 +453,23 @@ export function PrimaryButton({
   onClick?: () => void;
   disabled?: boolean;
   type?: "button" | "submit";
-  size?: "md" | "lg";
+  size?: "sm" | "md" | "lg";
   icon?: IconName;
   children: ReactNode;
 }) {
-  const large = size === "lg";
+  const dimensions = {
+    sm: "min-h-12 rounded-2xl px-4 text-[15px]",
+    md: "min-h-14 rounded-[18px] px-5 text-[17px]",
+    lg: "min-h-[58px] rounded-[18px] px-5 text-lg shadow-[0_6px_16px_rgba(31,77,54,.25)] disabled:shadow-none",
+  };
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`pressable flex w-full items-center justify-center gap-2.5 rounded-[18px] bg-brand px-5 font-extrabold text-white disabled:opacity-50 ${large ? "min-h-[58px] text-lg shadow-[0_6px_16px_rgba(31,77,54,.25)] disabled:shadow-none" : "min-h-14 text-[17px]"}`}
+      className={`pressable flex w-full items-center justify-center gap-2.5 bg-brand font-extrabold text-white disabled:opacity-50 ${dimensions[size]}`}
     >
-      {icon && <Icon name={icon} size={large ? 22 : 20} />}
+      {icon && <Icon name={icon} size={size === "lg" ? 22 : 20} />}
       {children}
     </button>
   );
@@ -340,6 +508,54 @@ export function Checkbox({
         />
       </span>
       {children}
+    </label>
+  );
+}
+
+/** An inline loading spinner sized via `className` (defaults to `size-4`). */
+export function Spinner({ className = "size-4" }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin ${className}`}
+    />
+  );
+}
+
+/** A setting that is on or off, as a card with a title and a line under it. */
+export function SwitchRow({
+  title,
+  line,
+  checked,
+  onChange,
+}: {
+  title: string;
+  line: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-card px-3.5 py-3 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[#4f9a73]">
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-extrabold">{title}</span>
+        <span className="block text-[13px] font-semibold text-ink-2">{line}</span>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        aria-checked={checked}
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="sr-only"
+      />
+      <span
+        aria-hidden="true"
+        className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors duration-150 ${checked ? "bg-brand" : "bg-bar-off"}`}
+      >
+        <span
+          className={`absolute top-[3px] size-[26px] rounded-full bg-white shadow-sm transition-[left] duration-150 ${checked ? "left-[23px]" : "left-[3px]"}`}
+        />
+      </span>
     </label>
   );
 }

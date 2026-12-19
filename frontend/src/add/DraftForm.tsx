@@ -1,19 +1,24 @@
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeVariant, VARIANT_LENGTH } from "../data/apply";
-import { Stepper } from "../recipes/CookSheet";
+import { useCategoryName } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import {
   type DateKind,
   daysBetween,
   durationLabel,
+  estimateReason,
   formatDate,
   type IsoDate,
+  isApproximate,
   type Location,
+  predictionAt,
+  shelfLifeLabel,
 } from "../ui/model";
 import { Choice, SectionLabel, Segmented, Tile, useLanguage, useName, useToday } from "../ui/parts";
-import type { Draft, DraftEdit } from "./unpack";
-import { useVariantChips } from "./variants";
+import { Stepper } from "../ui/Stepper";
+import { type Draft, type DraftEdit, variantMissing } from "./unpack";
+import { useVariantChips, type VariantChip } from "./variants";
 
 /** "~ 7 days · use by" for an estimate, "Fri 11 Dec" for a typed date. */
 export function useExpiryLine() {
@@ -34,12 +39,20 @@ export function useExpiryLine() {
   };
 }
 
-function EstimateCard({ draft, onSetDate }: { draft: Draft; onSetDate: () => void }) {
+function EstimateCard({
+  draft,
+  category,
+  onSetDate,
+}: {
+  draft: Draft;
+  category: string;
+  onSetDate: () => void;
+}) {
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
-  const kind = t(draft.dateKind === "use_by" ? "expiry.useBy" : "expiry.bestBefore");
-  const estimated = !draft.expiryTouched;
+  const kind = t(draft.dateKind === "use_by" ? "expiry.useBy" : "expiry.bestBefore").toLowerCase();
+  const estimate = draft.expiryTouched ? null : predictionAt(draft.food, draft.location);
   const days = draft.expiresOn ? Math.max(0, daysBetween(today, draft.expiresOn)) : null;
 
   return (
@@ -47,26 +60,24 @@ function EstimateCard({ draft, onSetDate }: { draft: Draft; onSetDate: () => voi
       <div className="flex items-center gap-3 p-3.5">
         <span className="min-w-0 flex-1">
           <span className="block text-[22px] font-extrabold leading-tight">
-            {days === null
-              ? t("flows.add.noEstimate")
-              : `${estimated ? "~ " : ""}${durationLabel(days, t)}`}
+            {days === null ? t("flows.add.noEstimate") : shelfLifeLabel(days, estimate, t)}
           </span>
           <span className="mt-0.5 block text-[13px] font-semibold text-ink-2">
             {days === null
               ? t("flows.add.noEstimateLine")
-              : estimated
-                ? t("flows.add.estimateLine", {
-                    category: t(`category.${draft.food.category}`),
-                    kind: kind.toLowerCase(),
+              : estimate
+                ? t(`flows.add.estimateLine.${estimate.source}`, {
+                    reason: estimateReason(estimate, category, t),
+                    kind,
                   })
-                : t("flows.add.exactLine", { kind: kind.toLowerCase() })}
+                : t("flows.add.exactLine", { kind })}
           </span>
         </span>
         {draft.expiresOn && (
           <span
             className={`shrink-0 whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${draft.dateKind === "use_by" ? "border-danger-ink text-danger-ink" : "border-brand text-brand"}`}
           >
-            {estimated ? "~ " : ""}
+            {isApproximate(estimate) ? "~ " : ""}
             {formatDate(draft.expiresOn, language, "short")}
           </span>
         )}
@@ -85,37 +96,58 @@ function EstimateCard({ draft, onSetDate }: { draft: Draft; onSetDate: () => voi
   );
 }
 
+/** "Sorte fehlt": a food whose variety tells its lots apart has none yet. */
+export function VariantMissing() {
+  const { t } = useTranslation();
+  return (
+    <span className="inline-flex shrink-0 items-center rounded-full bg-amber-fill px-2 py-0.5 text-xs font-extrabold text-amber-fill-ink">
+      {t("variant.missing")}
+    </span>
+  );
+}
+
 /**
  * The optional variety, such as "Schoko": typed, or picked from the household's varieties and
- * the catalog's suggestions. Tapping the chosen chip again clears it.
+ * the catalog's suggestions. Tapping the chosen chip again clears it. `missing` marks a food
+ * whose variety is what tells its lots apart, such as spices, while it has none.
  */
 export function VariantField({
   value,
   chips,
+  missing = false,
   onChange,
 }: {
   value: string;
-  chips: readonly string[];
+  chips: readonly VariantChip[];
+  missing?: boolean;
   onChange: (variant: string) => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
   const chosen = normalizeVariant(value);
+  // A typed prefix can match a suggestion in another language. Never translate mid-keystroke.
+  const [typing, setTyping] = useState(false);
   return (
     <div className="flex flex-col gap-1.5">
-      <SectionLabel htmlFor={id}>{t("variant.label")}</SectionLabel>
+      <span className="flex items-center justify-between gap-2">
+        <SectionLabel htmlFor={id}>{t("variant.label")}</SectionLabel>
+        {missing && <VariantMissing />}
+      </span>
       {chips.length > 0 && (
         <fieldset
           aria-label={t("variant.chips")}
           className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0"
         >
-          {chips.map((chip) => (
+          {chips.map(({ value: chip, label }) => (
             <Choice
               key={chip}
               on={chip === chosen}
-              onClick={() => onChange(chip === chosen ? "" : chip)}
+              onClick={() => {
+                setTyping(false);
+                onChange(chip === chosen ? "" : chip);
+              }}
             >
-              {chip}
+              {label}
             </Choice>
           ))}
         </fieldset>
@@ -123,12 +155,15 @@ export function VariantField({
       <input
         id={id}
         type="text"
-        value={value}
+        value={typing ? value : (chips.find((chip) => chip.value === value)?.label ?? value)}
         maxLength={VARIANT_LENGTH}
         autoComplete="off"
         enterKeyHint="done"
-        placeholder={t("variant.placeholder")}
-        onChange={(event) => onChange(event.target.value)}
+        placeholder={t(missing ? "variant.ask" : "variant.placeholder")}
+        onChange={(event) => {
+          setTyping(true);
+          onChange(event.target.value);
+        }}
         className="h-11 w-full rounded-xl border-[1.5px] border-line bg-card px-3 text-base font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-3 focus:border-brand"
       />
     </div>
@@ -164,29 +199,24 @@ export function DraftForm({
   const name = useName();
   const language = useLanguage();
   const foodName = name(draft.food.names);
-  const chips = useVariantChips(householdId, draft.food.id, draft.food.variants);
-  const meta = [draft.productName ?? hint ?? t(`category.${draft.food.category}`)];
+  const category = useCategoryName(householdId)(draft.food.category);
+  const chips = useVariantChips(householdId, draft.food.id, draft.food);
+  const meta = [draft.productName ?? hint ?? category];
   if (onList) meta.push(t("flows.add.onYourList"));
 
   return (
     <>
       <div className="flex items-center gap-3.5">
-        <span className="relative">
-          <Tile
-            short={draft.food.short}
-            tile={draft.food.tile}
-            size="xl"
-            homemade={draft.food.homemade}
-          />
-          {draft.units > 1 && (
-            <span
-              key={bump}
-              className="absolute -top-1.5 -right-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-extrabold text-white motion-safe:animate-[toast-in_160ms_ease-out]"
-            >
-              ×{draft.units}
-            </span>
-          )}
-        </span>
+        <Tile
+          short={draft.food.short}
+          icon={draft.food.icon}
+          variant={draft.variant}
+          tile={draft.food.tile}
+          size="xl"
+          homemade={draft.food.homemade}
+          count={draft.units}
+          bump={bump}
+        />
         <span className="min-w-0 flex-1">
           <span className="block line-clamp-2 break-words hyphens-auto text-xl font-extrabold leading-tight">
             {foodName}
@@ -232,6 +262,7 @@ export function DraftForm({
       <VariantField
         value={draft.variant}
         chips={chips}
+        missing={variantMissing(draft.food, draft.variant)}
         onChange={(variant) => onEdit({ type: "set_variant", variant })}
       />
       {draft.packSize !== null && (
@@ -246,7 +277,7 @@ export function DraftForm({
         </div>
       )}
 
-      <EstimateCard draft={draft} onSetDate={onSetDate} />
+      <EstimateCard draft={draft} category={category} onSetDate={onSetDate} />
 
       <div>
         <div className="mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">

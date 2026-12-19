@@ -1,12 +1,11 @@
+from collections.abc import Sequence
 from functools import cache
 from pathlib import Path
-from typing import get_args
 from uuid import UUID, uuid5
 
 import msgspec
 
-from speis.domain import Category, DateKind, StockKind, Variant
-from speis.foods.flavors import Flavor
+from speis.domain import Category, DateKind, StockKind, TileHue, Variant
 
 SPEIS_NAMESPACE = UUID("6f1c7a52-3d0e-4b8e-9a51-0c8f2e7d4b19")
 CATALOG_PATH = Path(__file__).with_name("foods.yaml")
@@ -26,9 +25,13 @@ class ShelfLife(msgspec.Struct, frozen=True, omit_defaults=True, forbid_unknown_
 class CatalogCategory(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     key: Category
     name: Names
-    tile: tuple[str, str]
+    tile: TileHue
+    icon: str
+    location: StockKind
     shelf_life_days: ShelfLife
     date_kind: DateKind = "best_before"
+    avg_price_cents: int = 200
+    off_categories: list[str] = msgspec.field(default_factory=list)
 
 
 class CatalogFood(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
@@ -36,15 +39,18 @@ class CatalogFood(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     name: Names
     aliases: list[str]
     category: Category
+    icon: str
     location: StockKind
     shelf_life_days: ShelfLife
     off_categories: list[str]
     off_name_words: list[str] = msgspec.field(default_factory=list)
     variants: list[Variant] = msgspec.field(default_factory=list)
+    needs_variant: bool = False
     opened_days: int | None = None
     date_kind: DateKind = "best_before"
     short: Names | None = None
     pack_size: int | None = None
+    avg_price_cents: int | None = None
 
     @property
     def id(self) -> UUID:
@@ -55,16 +61,18 @@ class Catalog(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     categories: list[CatalogCategory]
     starter: list[str]
     foods: list[CatalogFood]
-    flavors: list[Flavor] = msgspec.field(default_factory=list)
 
     def __post_init__(self) -> None:
+        category_keys = [c.key for c in self.categories]
+        if len(set(category_keys)) != len(category_keys):
+            raise ValueError("category keys must be unique")
         keys = [food.key for food in self.foods]
         if len(set(keys)) != len(keys):
             raise ValueError("food keys must be unique")
         if missing := set(self.starter) - set(keys):
             raise ValueError(f"starter foods not in the catalog: {sorted(missing)}")
-        if [c.key for c in self.categories] != list(get_args(Category)):
-            raise ValueError("categories must match the Category type, in order")
+        if unknown := {food.category for food in self.foods} - set(category_keys):
+            raise ValueError(f"foods reference unknown categories: {sorted(unknown)}")
 
 
 def built_in_food_id(key: str) -> UUID:
@@ -81,10 +89,84 @@ def load_catalog(path: Path = CATALOG_PATH) -> Catalog:
     return msgspec.yaml.decode(path.read_bytes(), type=Catalog)
 
 
+@cache
+def _food_icons() -> dict[str, str]:
+    return {food.key: food.icon for food in load_catalog().foods}
+
+
+def food_icon(key: str | None) -> str | None:
+    """A built-in food's icon. A custom food, or one the catalog no longer has, has none, and its
+    tile shows its letters."""
+    return _food_icons().get(key) if key is not None else None
+
+
+@cache
+def built_in_categories() -> dict[str, CatalogCategory]:
+    return {category.key: category for category in load_catalog().categories}
+
+
 def catalog_shelf_life(food_days: dict[str, int], category: Category, kind: str) -> int | None:
-    """A built-in food's own shelf life at this kind of location. A custom food has none, so it
-    gets its category's rough estimate."""
+    """Use the food's own shelf life or the defaults from its built-in category."""
     if food_days:
         return food_days.get(kind)
-    shelf_life = next(c.shelf_life_days for c in load_catalog().categories if c.key == category)
-    return getattr(shelf_life, kind, None)
+    defaults = built_in_categories().get(category)
+    return getattr(defaults.shelf_life_days, kind, None) if defaults else None
+
+
+@cache
+def active_catalog_keys() -> frozenset[str]:
+    return frozenset(food.key for food in load_catalog().foods)
+
+
+@cache
+def _catalog_names() -> dict[str, UUID]:
+    return {
+        " ".join(name.casefold().split()): food.id
+        for food in load_catalog().foods
+        for name in (food.name.de, food.name.en)
+    }
+
+
+def catalog_match(name: str) -> UUID | None:
+    return _catalog_names().get(" ".join(name.casefold().split()))
+
+
+def match_category_tags(
+    tags: Sequence[str],
+    categories: Sequence[CatalogCategory] | None = None,
+) -> Category | None:
+    """The most specific catalog category whose `off_categories` appear in `tags`."""
+    if not tags:
+        return None
+    position = {tag: i for i, tag in enumerate(tags)}
+    catalog_categories = load_catalog().categories if categories is None else categories
+    best = min(
+        (
+            (
+                -max(position[tag] for tag in category.off_categories if tag in position),
+                i,
+                category.key,
+            )
+            for i, category in enumerate(catalog_categories)
+            if any(tag in position for tag in category.off_categories)
+        ),
+        default=None,
+    )
+    return best[2] if best is not None else None
+
+
+@cache
+def _catalog_foods() -> dict[str, CatalogFood]:
+    return {food.key: food for food in load_catalog().foods}
+
+
+def catalog_price_cents(food_key: str | None, category: Category) -> int:
+    """German fallback reference price for a food or category."""
+    if (
+        food_key is not None
+        and (food := _catalog_foods().get(food_key)) is not None
+        and food.avg_price_cents is not None
+    ):
+        return food.avg_price_cents
+    defaults = built_in_categories().get(category)
+    return defaults.avg_price_cents if defaults else 200

@@ -1,0 +1,12 @@
+name = "speis-mail"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+# Only Email Routing calls it; no public URL.
+workers_dev = false
+
+[vars]
+SPEIS_URL = "https://speis.jsorial.com"
+EMAIL_INGEST_MAIL_DOMAIN = "bon.speis.jsorial.com"
+
+# Secret, set with `wrangler secret put EMAIL_INGEST_SECRET`, never in this file:
+# EMAIL_INGEST_SECRET

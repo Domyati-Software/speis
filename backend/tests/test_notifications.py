@@ -1,0 +1,531 @@
+import asyncio
+from collections.abc import AsyncIterator
+from datetime import date, datetime, time, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import msgspec
+import pytest
+from litestar.testing import AsyncTestClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from speis.app import create_app
+from speis.config import Settings
+from speis.domain import DateKind, Locale
+from speis.notifications.digest import Digest, DigestLot, Expiring, Unsure, digest, due_slots
+from speis.notifications.push import Push, Sessions
+from speis.notifications.reminders import send_due_reminders
+from speis.notifications.text import TEXTS, ReceiptArrived, render
+from tests.conftest import PUBLIC_URL, VAPID_PUBLIC_KEY, FakePush, MakeUser
+from tests.stock_helpers import CREAM, MILK, SALT, Home, join
+
+TODAY = date(2026, 12, 8)
+BERLIN = ZoneInfo("Europe/Berlin")
+
+
+def lot(
+    name: str = "Joghurt",
+    *,
+    expires_in: int | None = None,
+    kind: DateKind = "best_before",
+    seen_days_ago: int = 0,
+) -> DigestLot:
+    return DigestLot(
+        name=name,
+        expires_on=None if expires_in is None else TODAY + timedelta(days=expires_in),
+        date_kind=kind,
+        confirmed_on=TODAY - timedelta(days=seen_days_ago),
+    )
+
+
+def unsure_lots(count: int) -> list[DigestLot]:
+    return [lot(f"Old {n}", seen_days_ago=22) for n in range(count)]
+
+
+def test_lots_overdue_today_and_tomorrow_count_as_expiring() -> None:
+    lots = [lot("A", expires_in=-3), lot("B", expires_in=0), lot("C", expires_in=1)]
+
+    assert digest([*lots, lot("Later", expires_in=2), lot("Undated")], TODAY, None) == Expiring(
+        count=3, first="A"
+    )
+
+
+def test_use_by_comes_before_best_before_then_the_earlier_date() -> None:
+    lots = [
+        lot("Joghurt", expires_in=-1, kind="best_before"),
+        lot("Hähnchen", expires_in=1, kind="use_by"),
+        lot("Hack", expires_in=0, kind="use_by"),
+    ]
+
+    assert digest(lots, TODAY, None) == Expiring(count=3, first="Hack")
+
+
+def test_expiring_beats_unsure() -> None:
+    assert digest([*unsure_lots(4), lot("Milch", expires_in=1)], TODAY, None) == Expiring(
+        count=1, first="Milch"
+    )
+
+
+def test_three_unsure_lots_send_a_nudge() -> None:
+    assert digest([*unsure_lots(3), lot("Fresh")], TODAY, None) == Unsure(count=3)
+
+
+def test_a_lot_seen_exactly_three_weeks_ago_is_not_unsure() -> None:
+    lots = [*unsure_lots(2), lot("Edge", seen_days_ago=21)]
+
+    assert digest(lots, TODAY, None) is None
+
+
+def test_fewer_than_three_unsure_lots_send_nothing() -> None:
+    assert digest(unsure_lots(2), TODAY, None) is None
+
+
+@pytest.mark.parametrize(("nudged_days_ago", "sends"), [(6, False), (7, True)])
+def test_unsure_nudges_wait_a_week(nudged_days_ago: int, sends: bool) -> None:
+    nudged_on = TODAY - timedelta(days=nudged_days_ago)
+
+    assert (digest(unsure_lots(3), TODAY, nudged_on) is not None) is sends
+
+
+def test_a_day_with_nothing_to_say_sends_nothing() -> None:
+    assert digest([lot(expires_in=5)], TODAY, None) is None
+    assert digest([], TODAY, None) is None
+
+
+def at(day: date, hour: int, minute: int = 0, second: int = 0) -> datetime:
+    return datetime.combine(day, time(hour, minute, second), tzinfo=BERLIN)
+
+
+@pytest.mark.parametrize(
+    ("now", "slot"),
+    [
+        (at(TODAY, 7, 59, 59), None),
+        (at(TODAY, 8), TODAY),
+        (at(TODAY, 10, 59, 59), TODAY),
+        (at(TODAY, 11), None),
+    ],
+)
+def test_a_reminder_is_due_for_three_hours_after_its_time(now: datetime, slot: date | None) -> None:
+    assert due_slots(now, [time(8)], None) == ([datetime.combine(slot, time(8))] if slot else [])
+
+
+def test_a_late_reminder_is_still_due_after_midnight() -> None:
+    tomorrow = TODAY + timedelta(days=1)
+
+    late = datetime.combine(TODAY, time(23))
+    early = datetime.combine(tomorrow, time(0))
+    times = [time(0), time(23)]
+    assert due_slots(at(tomorrow, 0, 30), times, None) == [late, early]
+    assert due_slots(at(tomorrow, 0, 30), times, late) == [early]
+    assert due_slots(at(tomorrow, 2), times, None) == [early]
+
+
+def test_both_languages_have_the_same_texts() -> None:
+    assert TEXTS["de"].keys() == TEXTS["en"].keys()
+
+
+@pytest.mark.parametrize(
+    ("message", "locale", "words"),
+    [
+        (
+            Expiring(count=3, first="Joghurt"),
+            "en",
+            ("Eat soon", "Joghurt and 2 more expire by tomorrow."),
+        ),
+        (
+            Expiring(count=2, first="Joghurt"),
+            "en",
+            ("Eat soon", "Joghurt and 1 more expire by tomorrow."),
+        ),
+        (
+            ReceiptArrived(count=1, store=None, items=1),
+            "en",
+            ("New receipt", "A receipt is here, 1 item. Review it?"),
+        ),
+        (
+            ReceiptArrived(count=1, store=None, items=4),
+            "en",
+            ("New receipt", "A receipt is here, 4 items. Review it?"),
+        ),
+        (
+            ReceiptArrived(count=1, store=None, items=1),
+            "de",
+            ("Neuer Kassenbon", "Ein Kassenbon ist da, 1 Artikel. Jetzt durchgehen?"),
+        ),
+        (
+            ReceiptArrived(count=1, store=None, items=4),
+            "de",
+            ("Neuer Kassenbon", "Ein Kassenbon ist da, 4 Artikel. Jetzt durchgehen?"),
+        ),
+        (Expiring(count=1, first="Milk"), "en", ("Eat soon", "Milk expires by tomorrow.")),
+        (
+            Unsure(count=4),
+            "en",
+            ("Fridge check", "4 items nobody has seen in 3 weeks. Quick check?"),
+        ),
+        (
+            Expiring(count=3, first="Joghurt"),
+            "de",
+            ("Bald essen", "Joghurt und noch 2 Sachen laufen bis morgen ab."),
+        ),
+        (Expiring(count=1, first="Milch"), "de", ("Bald essen", "Milch läuft bis morgen ab.")),
+        (
+            Unsure(count=4),
+            "de",
+            ("Kühlschrank-Check", "4 Sachen hat seit 3 Wochen niemand gesehen. Kurz nachschauen?"),
+        ),
+    ],
+)
+def test_renders_the_message_in_the_recipients_language(
+    message: Digest, locale: Locale, words: tuple[str, str]
+) -> None:
+    assert render(message, locale) == words
+
+
+ENDPOINT = "https://fcm.googleapis.com/fcm/send/phone-1"
+
+
+def subscription(endpoint: str = ENDPOINT, p256dh: str = "key-1") -> dict[str, Any]:
+    return {"endpoint": endpoint, "expirationTime": None, "keys": {"p256dh": p256dh, "auth": "a1"}}
+
+
+async def subscriptions(settings: Settings) -> list[tuple[str, str, str]]:
+    """Each row's owner, endpoint and p256dh key."""
+    engine = create_async_engine(settings.database_url)
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text(
+                "select u.display_name, s.endpoint, s.p256dh from push_subscriptions s"
+                " join users u on u.id = s.user_id order by u.display_name, s.endpoint"
+            )
+        )
+        result = [tuple(row) for row in rows]
+    await engine.dispose()
+    return result
+
+
+async def test_the_push_key_is_the_public_vapid_key(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+
+    response = await anna.get("/api/push/key")
+
+    assert response.status_code == 200
+    assert response.json() == {"key": VAPID_PUBLIC_KEY}
+
+
+async def test_without_vapid_keys_there_is_no_push_key(settings: Settings) -> None:
+    off = msgspec.structs.replace(settings, vapid_public_key=None, vapid_private_key=None)
+    async with AsyncTestClient(app=create_app(off), base_url=PUBLIC_URL) as client:
+        response = await client.get("/api/push/key")
+
+    assert response.status_code == 404
+
+
+async def test_a_phone_signs_up_once_and_again_with_new_keys(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    anna = await make_user("Anna")
+
+    first = await anna.put("/api/me/push-subscriptions", json=subscription())
+    again = await anna.put("/api/me/push-subscriptions", json=subscription(p256dh="key-2"))
+
+    assert (first.status_code, again.status_code) == (204, 204)
+    assert await subscriptions(settings) == [("Anna", ENDPOINT, "key-2")]
+
+
+async def test_a_phone_moves_to_the_person_who_signed_up_last(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    anna, ben = await make_user("Anna"), await make_user("Ben")
+    await anna.put("/api/me/push-subscriptions", json=subscription())
+
+    await ben.put("/api/me/push-subscriptions", json=subscription())
+
+    assert await subscriptions(settings) == [("Ben", ENDPOINT, "key-1")]
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "http://push.example/1",
+        "javascript:alert(1)",
+        "",
+        "https://127.0.0.1/push",
+        "https://169.254.169.254/latest/meta-data",
+        "https://[::1]/push",
+        "https://localhost/push",
+        "https://db/push",
+        "https://printer.local/push",
+        "https://user:pass@fcm.googleapis.com/fcm/send/1",
+        "https://fcm.googleapis.com:8443/fcm/send/1",
+    ],
+)
+async def test_an_endpoint_must_be_https(make_user: MakeUser, endpoint: str) -> None:
+    anna = await make_user("Anna")
+
+    response = await anna.put("/api/me/push-subscriptions", json=subscription(endpoint))
+
+    assert response.status_code == 400
+
+
+async def test_a_user_cannot_register_unbounded_push_subscriptions(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    for i in range(20):
+        ok = await anna.put(
+            "/api/me/push-subscriptions",
+            json=subscription(f"https://fcm.googleapis.com/fcm/send/phone-{i}"),
+        )
+        assert ok.status_code == 204
+
+    too_many = await anna.put(
+        "/api/me/push-subscriptions",
+        json=subscription("https://fcm.googleapis.com/fcm/send/phone-overflow"),
+    )
+
+    assert too_many.status_code == 409
+
+
+async def test_signing_off_removes_only_the_callers_phone(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    anna, ben = await make_user("Anna"), await make_user("Ben")
+    other = "https://fcm.googleapis.com/fcm/send/phone-2"
+    await anna.put("/api/me/push-subscriptions", json=subscription())
+    await ben.put("/api/me/push-subscriptions", json=subscription(other))
+
+    by_ben = await ben.request("DELETE", "/api/me/push-subscriptions", json={"endpoint": ENDPOINT})
+    assert by_ben.status_code == 204
+    assert await subscriptions(settings) == [("Anna", ENDPOINT, "key-1"), ("Ben", other, "key-1")]
+
+    by_anna = await anna.request(
+        "DELETE", "/api/me/push-subscriptions", json={"endpoint": ENDPOINT}
+    )
+    assert by_anna.status_code == 204
+    assert await subscriptions(settings) == [("Ben", other, "key-1")]
+
+
+@pytest.fixture
+async def sessions(settings: Settings) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    engine = create_async_engine(settings.database_url)
+    yield async_sessionmaker(engine)
+    await engine.dispose()
+
+
+async def subscribed(home: Home, endpoint: str = ENDPOINT) -> Home:
+    response = await home.client.put("/api/me/push-subscriptions", json=subscription(endpoint))
+    assert response.status_code == 204
+    return home
+
+
+async def digest_history(settings: Settings) -> list[tuple[datetime | None, date | None]]:
+    engine = create_async_engine(settings.database_url)
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text("select last_digest_slot, unsure_nudged_on from memberships")
+        )
+        result = [tuple(row) for row in rows]
+    await engine.dispose()
+    return result
+
+
+# Anna's reminder time is 08:00 and her household is in Berlin. The lots were added on 4 December.
+MORNING = datetime(2026, 12, 9, 8, 30, tzinfo=BERLIN)
+
+
+async def test_a_lot_expiring_tomorrow_brings_one_reminder_that_day(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna")))
+    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+
+    first = await send_due_reminders(sessions, MORNING, pushes)
+    again = await send_due_reminders(sessions, MORNING + timedelta(minutes=15), pushes)
+
+    assert (first, again) == (1, 0)
+    assert pushes.sent == [
+        (
+            ENDPOINT,
+            Push(
+                title="Bald essen",
+                body="Milch läuft bis morgen ab.",
+                url=f"/h/{anna.id}",
+                tag=f"digest:{anna.id}:2026-12-09T08:00",
+            ),
+        )
+    ]
+    assert await digest_history(settings) == [(datetime(2026, 12, 9, 8), None)]
+
+
+async def test_a_day_with_nothing_to_say_sends_nothing_and_stays_open(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna")))
+    await anna.send(anna.add(MILK, expires_on="2026-12-20"))
+
+    assert await send_due_reminders(sessions, MORNING, pushes) == 0
+    assert pushes.sent == []
+    assert await digest_history(settings) == [(None, None)]
+
+
+async def test_lots_nobody_has_seen_open_the_fridge_check_at_most_weekly(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    await anna.client.put("/api/me", json={"digest_times": ["08:00", "08:05"]})
+    later = "2027-03-01"
+    await anna.send(*(anna.add(food, expires_on=later) for food in (MILK, CREAM, SALT)))
+    four_weeks_on = MORNING + timedelta(days=22)
+
+    sent = await send_due_reminders(sessions, four_weeks_on, pushes)
+    next_day = await send_due_reminders(sessions, four_weeks_on + timedelta(days=1), pushes)
+
+    assert (sent, next_day) == (1, 0)
+    assert pushes.sent == [
+        (
+            ENDPOINT,
+            Push(
+                title="Fridge check",
+                body="3 items nobody has seen in 3 weeks. Quick check?",
+                url=f"/h/{anna.id}/check?unsure=true",
+                tag=f"digest:{anna.id}:2026-12-31T08:00",
+            ),
+        )
+    ]
+    assert await digest_history(settings) == [(datetime(2026, 12, 31, 8), date(2026, 12, 31))]
+
+
+async def test_outside_the_three_hours_after_the_time_nothing_is_sent(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna")))
+    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+
+    early = await send_due_reminders(sessions, MORNING - timedelta(minutes=31), pushes)
+    late = await send_due_reminders(sessions, MORNING + timedelta(hours=2, minutes=30), pushes)
+
+    assert (early, late) == (0, 0)
+    assert pushes.sent == []
+
+
+async def test_a_phone_the_push_service_forgot_is_dropped(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
+) -> None:
+    other = "https://fcm.googleapis.com/fcm/send/phone-2"
+    anna = await subscribed(await subscribed(await Home.of(await make_user("Anna"))), other)
+    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+    pushes.answers[ENDPOINT] = "gone"
+
+    await send_due_reminders(sessions, MORNING, pushes)
+
+    assert sorted(endpoint for endpoint, _ in pushes.sent) == [ENDPOINT, other]
+    assert await subscriptions(settings) == [("Anna", other, "key-1")]
+
+
+async def test_a_member_without_a_phone_signed_up_gets_nothing(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
+) -> None:
+    anna = await Home.of(await make_user("Anna"))
+    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+
+    assert await send_due_reminders(sessions, MORNING, pushes) == 0
+    assert await digest_history(settings) == [(None, None)]
+
+
+async def test_reminders_follow_the_main_household_after_joining_another(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna")))
+    ben = await Home.of(await make_user("Ben"))
+    joined = await join(ben, anna.client)
+    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+    await ben.send(ben.add(CREAM, expires_on="2026-12-10"))
+
+    assert await send_due_reminders(sessions, MORNING, pushes) == 1
+    assert [(endpoint, push.url) for endpoint, push in pushes.sent] == [(ENDPOINT, f"/h/{anna.id}")]
+
+    changed = await anna.client.put("/api/me", json={"main_household_id": joined.id})
+    assert changed.status_code == 200
+    assert {h["id"]: h["notify_expiry"] for h in changed.json()["households"]} == {
+        anna.id: False,
+        joined.id: True,
+    }
+
+    assert await send_due_reminders(sessions, MORNING + timedelta(days=1), pushes) == 1
+    assert [(endpoint, push.url) for endpoint, push in pushes.sent[1:]] == [
+        (ENDPOINT, f"/h/{joined.id}")
+    ]
+
+
+async def test_expiry_overrides_are_per_household_and_reopt_in_restores_the_default(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    main = await subscribed(await Home.of(await make_user("Anna")))
+    created = await main.client.post("/api/households", json={"name": "Cabin"})
+    assert created.status_code == 201
+    cabin = await Home.of(main.client, created.json()["id"])
+    await main.send(main.add(MILK, expires_on="2026-12-10"))
+    await cabin.send(cabin.add(CREAM, expires_on="2026-12-10"))
+
+    async def patch_membership(home: Home, **settings: bool) -> dict[str, tuple[bool, bool]]:
+        response = await home.client.patch(f"/api/households/{home.id}/membership", json=settings)
+        assert response.status_code == 200
+        return {
+            h["id"]: (h["notify_expiry"], h["notify_trips"]) for h in response.json()["households"]
+        }
+
+    assert await patch_membership(main, notify_expiry=False) == {
+        main.id: (False, True),
+        cabin.id: (False, True),
+    }
+    assert await patch_membership(cabin, notify_expiry=True, notify_trips=False) == {
+        main.id: (False, True),
+        cabin.id: (True, False),
+    }
+    for home in (cabin, main):
+        response = await main.client.put("/api/me", json={"main_household_id": home.id})
+        assert response.status_code == 200
+    assert await patch_membership(main) == {main.id: (False, True), cabin.id: (True, False)}
+
+    assert await send_due_reminders(sessions, MORNING, pushes) == 1
+    assert [push.url for _, push in pushes.sent] == [f"/h/{cabin.id}"]
+
+    assert await patch_membership(main, notify_expiry=True) == {
+        main.id: (True, True),
+        cabin.id: (True, False),
+    }
+    assert await patch_membership(cabin, notify_expiry=False) == {
+        main.id: (True, True),
+        cabin.id: (False, False),
+    }
+    assert await send_due_reminders(sessions, MORNING, pushes) == 1
+    assert [push.url for _, push in pushes.sent[1:]] == [f"/h/{main.id}"]
+
+    assert (
+        await main.client.put("/api/me", json={"main_household_id": cabin.id})
+    ).status_code == 200
+    assert await send_due_reminders(sessions, MORNING + timedelta(days=1), pushes) == 1
+    assert [push.url for _, push in pushes.sent[2:]] == [f"/h/{cabin.id}"]
+
+
+async def test_workers_claim_every_due_time_once(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna")))
+    other = "https://fcm.googleapis.com/fcm/send/phone-2"
+    ben = await subscribed(await join(anna, await make_user("Ben")), other)
+    enabled = await ben.client.patch(
+        f"/api/households/{ben.id}/membership", json={"notify_expiry": True}
+    )
+    assert enabled.status_code == 200
+    await anna.client.put("/api/me", json={"digest_times": ["08:29", "08:30", "17:00"]})
+    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+
+    counts = await asyncio.gather(
+        *(send_due_reminders(sessions, MORNING, pushes) for _ in range(2))
+    )
+    assert sum(counts) == 3
+    assert await send_due_reminders(sessions, MORNING, pushes) == 0
+    assert await send_due_reminders(sessions, MORNING.replace(hour=17), pushes) == 1
+    assert [endpoint for endpoint, _ in pushes.sent].count(other) == 1
+    assert len({push.tag for endpoint, push in pushes.sent if endpoint == ENDPOINT}) == 3

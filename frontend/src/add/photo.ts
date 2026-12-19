@@ -1,9 +1,13 @@
 /** The long edge the server reads a receipt photo at. */
-const LONG_EDGE = 2000;
+export const LONG_EDGE = 2000;
 
-/** The size a photo is drawn at so its long edge is at most `LONG_EDGE`. */
-export function fitted(width: number, height: number): { width: number; height: number } {
-  const scale = Math.min(1, LONG_EDGE / Math.max(width, height));
+/** The size a photo is drawn at so its long edge is at most `longEdge`. */
+export function fitted(
+  width: number,
+  height: number,
+  longEdge = LONG_EDGE,
+): { width: number; height: number } {
+  const scale = Math.min(1, longEdge / Math.max(width, height));
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 

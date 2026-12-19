@@ -1,0 +1,32 @@
+Acceptance of order / Invoice #814322
+Order details
+Customer
+Order ID
+Venue Wolt Market Darmstadt
+Order type Delivery
+Delivery time 29.10.2026 11:37
+Payment method
+PayPal  30.31
+Wolt+ service fee discount  0.94
+Item VAT % Quantity Gross unit price Price
+Mutti Passata, 0,7 kg 7% 1  3.19  3.19
+REWE Feine Welt Hüftsteak 7% 1  7.49  7.49
+Rewe Beste Wahl High Protein Pudding
+Vanille 200g 7% 2  0.99  1.98
+REWE Beste Wahl stückige Tomaten
+400g 7% 1  1.49  1.49
+Mutti Solo Pomodori Geschälte Tomaten,
+400 g 7% 1  2.29  2.29
+REWE frei von H-Milch 1,5%, 1 l 7% 2  1.09  2.18
+Ja! Komfort Toilettenpapier 3-lagig, 4 x
+220 Blatt 19% 1  5.37  5.37
+Schwälbchen Schlagsahne 30%, 200 g 7% 1  1.79  1.79
+Weihenstephan Butter mild gesäuert
+82%, 250 g 7% 1  3.39  3.39
+Delivery  0.00
+Delivery 19% 1  0.00  0.00
+Delivery 7% 1  0.00  0.00
+Service fee  2.08
+Service fee 7% 1  1.70  1.70
+Service fee 19% 1  0.38  0.38
+Total in EUR (incl. VAT)  31.25

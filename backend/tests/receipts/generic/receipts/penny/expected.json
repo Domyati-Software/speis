@@ -1,0 +1,9 @@
+{
+  "rows": [
+    {"text": "H-MILCH 1,5%", "name": "H-MILCH 1,5%", "units": 2},
+    {"text": "TOAST AMERICAN", "name": "TOAST AMERICAN", "units": 1},
+    {"text": "PAPRIKA ROT", "name": "PAPRIKA ROT", "units": 1},
+    {"text": "APFELSAFT KLAR", "name": "APFELSAFT KLAR", "units": 1}
+  ],
+  "missing": null
+}

@@ -37,15 +37,36 @@ export function rememberDeviceWelcomed() {
   }
 }
 
-export type WelcomeStep = "household" | "home" | "notify";
+const MILESTONE_PREFIX = "speis.milestone.";
 
+export function celebratedMilestone(householdId: string): number | null {
+  try {
+    const raw = localStorage.getItem(`${MILESTONE_PREFIX}${householdId}`);
+    if (raw === null) return null;
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function rememberCelebratedMilestone(householdId: string, milestone: number) {
+  try {
+    localStorage.setItem(`${MILESTONE_PREFIX}${householdId}`, String(milestone));
+  } catch {
+    return;
+  }
+}
+
+export const WELCOME_STEPS = ["intro", "demo", "home", "notify", "household"] as const;
+export type WelcomeStep = (typeof WELCOME_STEPS)[number];
 /**
  * Where a signed in person has to start the welcome steps, or null when there is nothing to show.
  * An iPhone gets the device steps again: Safari and the Home Screen app keep separate storage, and
  * reminders only work from the Home Screen.
  */
 export function welcomeStep(me: { onboarded: boolean }): WelcomeStep | null {
-  if (!me.onboarded) return "household";
+  if (!me.onboarded) return "intro";
   const device = currentDevice();
   if (isIosDevice(device) && !deviceWelcomed()) return device.standalone ? "notify" : "home";
   return null;

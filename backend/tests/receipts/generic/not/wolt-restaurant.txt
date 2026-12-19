@@ -1,0 +1,7 @@
+Bestellannahme / Rechnung #861204
+Geschäft Pizzeria Napoli Darmstadt
+Artikel MwSt. % Menge Bruttostückpreis Preis
+Pizza Margherita 7% 1  9,50  9,50
+Tiramisu 7% 1  4,90  4,90
+Lieferung 19% 1  1,99  1,99
+Gesamt in EUR (inkl. MwSt.)  16,39

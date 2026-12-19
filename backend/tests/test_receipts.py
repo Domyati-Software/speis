@@ -2,16 +2,26 @@ import random
 import time
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
 
 from speis.foods.catalog import built_in_food_id
 from speis.receipts import pdf, routes
 from speis.receipts.kaufland import parse_kaufland
-from speis.receipts.lines import NotAReceipt, ParsedReceipt, ReceiptLine, receipt_text
+from speis.receipts.lines import (
+    MAX_SEARCH_KEYS,
+    NotAReceipt,
+    ParsedReceipt,
+    ReceiptLine,
+    receipt_text,
+)
 from speis.receipts.rewe import parse_rewe, parse_rewe_photo
 from speis.receipts.routes import MAX_BYTES
-from speis.receipts.stores import PARSERS, parse_receipt
+from speis.receipts.stores import PARSERS, UPLOAD_PARSERS, StoreReceipt, parse_receipt
+from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
+from speis.stock.commands import RECEIPT_TEXT_LENGTH
 from tests.conftest import MakeUser
 from tests.stock_helpers import (
     CREAM,
@@ -31,9 +41,9 @@ ITEMS = (CORPUS / "rewe-ebon" / "receipt.txt").read_text()
 EDEKA_ITEMS = (CORPUS / "edeka-b-ebon" / "receipt.txt").read_text()
 
 
-def line(text: str, units: int) -> ReceiptLine:
+def line(text: str, units: int, price: int | None) -> ReceiptLine:
     """A line of a store that prints no article number: its key is its name."""
-    return ReceiptLine(text, text, units)
+    return ReceiptLine(text, text, units, price)
 
 
 def test_weight_discounts_and_coupons() -> None:
@@ -51,7 +61,7 @@ def test_weight_discounts_and_coupons() -> None:
     SUMME                   EUR       2,30
     """
 
-    assert parse_rewe(text).lines == [line("BANANE", 1), line("BIO VOLLMILCH", 1)]
+    assert parse_rewe(text).lines == [line("BANANE", 1, 123), line("BIO VOLLMILCH", 1, 119)]
 
 
 def test_a_name_like_the_total_and_a_page_break_keep_the_items() -> None:
@@ -66,7 +76,7 @@ def test_a_name_like_the_total_and_a_page_break_keep_the_items() -> None:
     SUMME                   EUR       3,68
     """
 
-    assert parse_rewe(text).lines == [line("SUMMER ROLLS", 1), line("MILCH", 1)]
+    assert parse_rewe(text).lines == [line("SUMMER ROLLS", 1, 249), line("MILCH", 1, 119)]
 
 
 def test_units_reach_their_item_across_other_lines() -> None:
@@ -85,7 +95,7 @@ def test_units_reach_their_item_across_other_lines() -> None:
     SUMME                   EUR       7,97
     """
 
-    assert parse_rewe(text).lines == [line("H-MILCH MINUS L", 2), line("BANANE", 3)]
+    assert parse_rewe(text).lines == [line("H-MILCH MINUS L", 2, 189), line("BANANE", 3, 123)]
 
 
 def test_units_stay_in_the_range_an_add_accepts() -> None:
@@ -99,7 +109,7 @@ def test_units_stay_in_the_range_an_add_accepts() -> None:
     SUMME                   EUR     150,00
     """
 
-    assert parse_rewe(text).lines == [line("SAHNE", 1), line("WASSER", 999)]
+    assert parse_rewe(text).lines == [line("SAHNE", 1, None), line("WASSER", 999, 15)]
 
 
 def test_a_long_line_is_cut_to_what_a_link_accepts() -> None:
@@ -120,8 +130,8 @@ def test_a_kaufland_count_under_a_line_without_a_price_belongs_to_that_line() ->
     """
 
     assert parse_kaufland(text).lines == [
-        line("MILCH 3,5%", 1),
-        line("VOLVIC NATURELLE", 3),
+        line("MILCH 3,5%", 1, 119),
+        line("VOLVIC NATURELLE", 3, 89),
     ]
 
 
@@ -152,6 +162,86 @@ def test_a_rewe_layout_without_rewe_above_it_is_not_a_rewe_receipt() -> None:
         parse_rewe(ITEMS.replace("REWE", "EDEKA"))
 
 
+# An eBon's items and total, and what REWE's till prints under the total at every market. The
+# digits are made up.
+BODY = """
+                                   EUR
+    BIO VOLLMILCH                     1,19 B
+    ----------------------------------------
+    SUMME                   EUR       1,19
+"""
+TILL = """
+    Seriennnummer Kasse: REWE:00:11:22:33:44:55:66
+    Markt:1234     Kasse:1   Bed.:000000
+"""
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        "REWE Markt GmbH",
+        "REWE Erika Mustermann oHG",
+        "R E W E",
+        "R E W E  Mustermann oHG",
+        "REWE City",
+        "REWE Center",
+        "REWE To Go",
+        "Rewe Markt GmbH",
+        "rewe",
+        "R  E  W  E",
+    ],
+)
+def test_a_head_that_names_rewe_is_a_rewe_receipt(head: str) -> None:
+    text = f"{head}\nMusterstr. 1\n12345 Musterstadt\nUID Nr.: DE000000000\n{BODY}"
+
+    receipt = parse_receipt(text, PARSERS)
+
+    assert receipt.store == "rewe"
+    assert receipt.lines == [line("BIO VOLLMILCH", 1, 119)]
+
+
+def test_an_ebon_whose_head_names_no_store_is_rewe_by_its_till() -> None:
+    """Some markets print only their address above the items."""
+    text = f"Musterstr. 1\n12345 Musterstadt\nUID Nr.: DE000000000\n{BODY}{TILL}"
+
+    receipt = parse_receipt(text, PARSERS)
+
+    assert receipt.store == "rewe"
+    assert receipt.lines == [line("BIO VOLLMILCH", 1, 119)]
+
+
+@pytest.mark.parametrize(
+    ("head", "foot"),
+    [
+        ("N A H K A U F", ""),
+        ("Nahkauf Muster", ""),
+        # No store in the head: the website under the total names it.
+        ("Muster GmbH+Co.KG", "    Antworten gibt es unter www.nahkauf.de\n"),
+    ],
+)
+def test_a_nahkauf_ebon_stays_nahkauf_though_rewes_till_printed_it(head: str, foot: str) -> None:
+    text = f"{head}\nMusterstr. 1\nSteuernummer 00000000000\n{BODY}{TILL}{foot}"
+
+    receipt = parse_receipt(text, PARSERS)
+
+    assert receipt.store == "nahkauf"
+    assert receipt.lines == [line("BIO VOLLMILCH", 1, 119)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"Musterstr. 1\n12345 Musterstadt\nUID Nr.: DE000000000\n{BODY}",
+        f"EDEKA Muster\nMusterstr. 1\n{BODY}    Kasse: 1  Bon: 1234\n",
+        f"Brewery Shop\nPrewetter Str. 1\n{BODY}",
+        f"Muster Markt\nMusterstr. 1\n{BODY}    Seriennummer Kasse: 00:11:22\n",
+    ],
+)
+def test_an_eur_header_and_a_summe_line_alone_are_not_rewe(text: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_rewe(text)
+
+
 def test_lines_with_the_same_text_are_one_row_with_their_units() -> None:
     """Kaufland prints `EHRM.PROTEIN PUDD.` as 1, then 3, then 1 further down."""
     text = """
@@ -164,14 +254,30 @@ def test_lines_with_the_same_text_are_one_row_with_their_units() -> None:
     """
 
     assert parse_receipt(text, PARSERS).lines == [
-        line("EHRM.PROTEIN PUDD.", 5),
-        line("MILCH 3,5%", 1),
+        line("EHRM.PROTEIN PUDD.", 5, 129),
+        line("MILCH 3,5%", 1, 119),
     ]
 
 
-def test_text_of_no_store_we_read_is_not_a_receipt() -> None:
+@pytest.mark.parametrize(
+    ("receipt", "store"),
+    [("rewe-ebon", "rewe"), ("kaufland-ebon", "kaufland"), ("edeka-b-ebon", "edeka")],
+)
+def test_a_receipt_names_the_store_that_read_it(receipt: str, store: str) -> None:
+    parsed = parse_receipt((CORPUS / receipt / "receipt.txt").read_text(), PARSERS)
+
+    assert parsed.store == store
+    assert parsed.lines
+
+
+def test_a_store_without_rules_is_read_from_an_upload_but_not_from_mail() -> None:
+    """Every PDF of a forwarded mail is tried, so mail reads only the stores Speis has rules
+    for."""
+    text = (CORPUS.parent / "generic" / "receipts" / "lidl" / "receipt.txt").read_text()
+
+    assert parse_receipt(text, UPLOAD_PARSERS).store == "other"
     with pytest.raises(NotAReceipt):
-        parse_receipt("LIDL\nMilch 1,19 A\nzu zahlen 1,19", PARSERS)
+        parse_receipt(text, PARSERS)
 
 
 def test_one_key_for_every_spelling_of_a_line() -> None:
@@ -210,6 +316,7 @@ async def test_a_receipt_suggests_foods_for_its_lines(anna: Home) -> None:
         "name": "XQZJ VWKY",
         "units": 1,
         "match": {"type": "unknown", "product": None},
+        "unit_price_cents": 100,
     }
 
 
@@ -273,24 +380,6 @@ async def test_a_line_marked_as_not_food_is_not_food_until_linked_to_a_food(anna
     assert result["status"] == "applied"
     assert first[0]["match"] == {"type": "not_food"}
     assert second[0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
-
-
-async def test_a_line_suggests_the_variety_it_names(anna: Home) -> None:
-    pdf = receipt_pdf("ALMIGHURT ERD.      0,79 B", "ERDBEEREN 500G      2,99 B")
-
-    suggested = (await anna.read_receipt(pdf)).json()["items"][0]["match"]
-    await anna.send(command("link_receipt_text", text="ALMIGHURT ERD.", food_id=YOGURT))
-    yogurt, strawberries = (await anna.read_receipt(pdf)).json()["items"]
-
-    assert (suggested["food_ids"][0], suggested["guessed_variant"]) == (YOGURT, "Erdbeere")
-    assert yogurt["match"] == {
-        "type": "known",
-        "food_id": YOGURT,
-        "variant": None,
-        "guessed_variant": "Erdbeere",
-    }
-    assert strawberries["match"]["food_ids"][0] == str(built_in_food_id("strawberries"))
-    assert "guessed_variant" not in strawberries["match"]
 
 
 async def test_a_linked_line_remembers_its_variant(anna: Home) -> None:
@@ -373,12 +462,12 @@ def test_any_error_while_reading_a_pdf_is_not_a_pdf(
         pdf.pdf_text(receipt_pdf())
 
 
-async def test_a_pdf_with_more_pages_than_a_receipt_is_too_large(anna: Home) -> None:
+def test_only_the_first_pages_of_a_long_pdf_are_read() -> None:
+    """Wolt attaches its terms of use after the receipt."""
     started = time.monotonic()
-    response = await anna.read_receipt(text_pdf("A", pages=pdf.MAX_PAGES + 1))
+    text = pdf.pdf_text(text_pdf("A", pages=pdf.MAX_PAGES + 1))
 
-    assert response.status_code == 413
-    assert response.json()["detail"] == "receipt_too_large"
+    assert len(text.splitlines()) == pdf.MAX_PAGES
     assert time.monotonic() - started < 5
 
 
@@ -400,22 +489,17 @@ async def test_a_pdf_that_takes_too_long_to_read_is_too_large(
 async def test_a_receipt_with_more_lines_than_a_shop_prints_is_too_large(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    searched: list[str] = []
-
-    async def counted(session: object, household_id: object, text: str, limit: int) -> list:
-        searched.append(text)
-        return []
-
-    monkeypatch.setattr(routes, "search_foods", counted)
-    items = [f"A{n:04d}  1,00 B" for n in range(routes.MAX_LINES + 1)]
+    search = AsyncMock(return_value=[])
+    monkeypatch.setattr(routes, "search_foods", search)
+    items = [f"A{n:04d}  1,00 B" for n in range(MAX_SEARCH_KEYS + 1)]
 
     response = await anna.read_receipt(receipt_pdf(*items))
-    fits = await anna.read_receipt(receipt_pdf(*items[: routes.MAX_LINES]))
+    fits = await anna.read_receipt(receipt_pdf(*items[:MAX_SEARCH_KEYS]))
 
     assert response.status_code == 413
     assert response.json()["detail"] == "receipt_too_large"
     assert fits.status_code == 200
-    assert len(searched) == routes.MAX_LINES
+    assert search.await_count == MAX_SEARCH_KEYS
 
 
 async def test_an_upload_over_the_limit_is_refused_as_too_large(anna: Home) -> None:
@@ -452,14 +536,8 @@ async def test_a_long_line_can_be_linked_and_is_known_next_time(anna: Home) -> N
 async def test_a_text_printed_twice_is_one_row_searched_once(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    searched: list[str] = []
-    search = routes.search_foods
-
-    async def counted(session: object, household_id: object, text: str, limit: int) -> object:
-        searched.append(text)
-        return await search(session, household_id, text, limit)  # type: ignore[arg-type]
-
-    monkeypatch.setattr(routes, "search_foods", counted)
+    search = AsyncMock(wraps=routes.search_foods)
+    monkeypatch.setattr(routes, "search_foods", search)
 
     response = await anna.read_receipt(
         receipt_pdf("MILCH  1,19 B", "BROT  2,49 B", "MILCH  1,19 B")
@@ -467,4 +545,185 @@ async def test_a_text_printed_twice_is_one_row_searched_once(
 
     items = [(item["text"], item["units"]) for item in response.json()["items"]]
     assert items == [("MILCH", 2), ("BROT", 1)]
-    assert searched == ["MILCH", "BROT"]
+    assert [call.args[2] for call in search.await_args_list] == ["MILCH", "BROT"]
+
+
+async def test_parking_a_receipt_lists_and_opens_it_with_live_aliases(anna: Home) -> None:
+    capture_id = str(uuid4())
+    parked = await anna.client.post(
+        f"/api/households/{anna.id}/receipts/waiting",
+        json={
+            "store": "rewe",
+            "lines": [
+                {
+                    "text": "H-MILCH MINUS L",
+                    "name": "H-MILCH MINUS L",
+                    "units": 2,
+                    "unit_price_cents": 189,
+                },
+                {
+                    "text": "SCHLAGSAHNE",
+                    "name": "SCHLAGSAHNE",
+                    "units": 1,
+                    "unit_price_cents": 99,
+                },
+            ],
+            "missing": {"type": "items_missing", "count": 2},
+            "capture_id": capture_id,
+        },
+    )
+    assert parked.status_code == 201, parked.text
+    summary = parked.json()
+    assert summary["store"] == "rewe"
+    assert summary["lines"] == 2
+    assert summary["received_at"]
+
+    listed = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting")
+    assert listed.status_code == 200
+    assert [entry["id"] for entry in listed.json()] == [summary["id"]]
+
+    # A link made after parking applies when the receipt is opened later.
+    await anna.send(command("link_receipt_text", text="H-MILCH MINUS L", food_id=MILK))
+
+    opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{summary['id']}")
+    assert opened.status_code == 200
+    body = opened.json()
+    assert body["store"] == "rewe"
+    assert body["missing"] == {"type": "items_missing", "count": 2}
+    assert body["capture_id"] == capture_id
+    assert body["items"][0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
+    assert body["items"][0]["units"] == 2
+    assert body["items"][0]["unit_price_cents"] == 189
+    assert body["items"][1]["text"] == "SCHLAGSAHNE"
+
+
+@pytest.mark.parametrize(
+    ("payload", "status", "detail"),
+    [
+        ({"store": "rewe", "lines": []}, 422, "empty_receipt"),
+        (
+            {
+                "store": "rewe",
+                "lines": [
+                    {"text": f"ITEM {n}", "name": f"ITEM {n}", "units": 1}
+                    for n in range(MAX_SEARCH_KEYS + 1)
+                ],
+            },
+            413,
+            "receipt_too_large",
+        ),
+    ],
+)
+async def test_parking_a_receipt_enforces_receipt_limits(
+    anna: Home, payload: dict[str, object], status: int, detail: str
+) -> None:
+    response = await anna.client.post(f"/api/households/{anna.id}/receipts/waiting", json=payload)
+
+    assert response.status_code == status
+    assert response.json()["detail"] == detail
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"store": "rewe", "lines": [{"text": "MILCH", "name": "MILCH", "units": 0}]},
+        {"store": "rewe", "lines": [{"text": "MILCH", "name": "MILCH", "units": MAX_UNITS + 1}]},
+        {"store": "rewe", "lines": [{"text": "MILCH", "name": "", "units": 1}]},
+        {"store": "rewe", "lines": [{"text": "MILCH", "name": "x" * 501, "units": 1}]},
+        {"store": "rewe", "lines": [{"text": "", "name": "MILCH", "units": 1}]},
+        {
+            "store": "rewe",
+            "lines": [{"text": "x" * (RECEIPT_TEXT_LENGTH + 1), "name": "MILCH", "units": 1}],
+        },
+        {
+            "store": "rewe",
+            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1, "unit_price_cents": 0}],
+        },
+        {
+            "store": "rewe",
+            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1, "unit_price_cents": -1}],
+        },
+        {
+            "store": "rewe",
+            "lines": [
+                {
+                    "text": "MILCH",
+                    "name": "MILCH",
+                    "units": 1,
+                    "unit_price_cents": MAX_UNIT_PRICE_CENTS + 1,
+                }
+            ],
+        },
+        {"store": "", "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}]},
+        {"store": "x" * 21, "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}]},
+        {
+            "store": "rewe",
+            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}],
+            "missing": {"type": "items_missing", "count": 0},
+        },
+        {
+            "store": "rewe",
+            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}],
+            "missing": {"type": "amount_missing", "cents": 0},
+        },
+    ],
+)
+async def test_parking_a_receipt_validates_field_bounds(
+    anna: Home, payload: dict[str, object]
+) -> None:
+    response = await anna.client.post(f"/api/households/{anna.id}/receipts/waiting", json=payload)
+
+    assert response.status_code == 400
+
+
+async def test_parking_a_photo_reads_and_saves_a_waiting_receipt(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        routes,
+        "read_photo",
+        AsyncMock(
+            return_value=(
+                "REWE\nEUR\n"
+                "H-MILCH MINUS L     1,89 B\n"
+                "SCHLAGSAHNE         0,99 B\n"
+                "SUMME EUR           2,88\n"
+            )
+        ),
+    )
+    photo = (CORPUS / "rewe-torn-single-item" / "1.jpg").read_bytes()
+
+    parked = await anna.client.post(
+        f"/api/households/{anna.id}/receipts/waiting/photo",
+        files=[("file", ("bon.jpg", photo, "image/jpeg"))],
+    )
+    assert parked.status_code == 201, parked.text
+    summary = parked.json()
+    assert summary["store"] == "rewe"
+    assert summary["lines"] == 2
+
+    listed = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting")
+    assert listed.status_code == 200
+    assert [entry["id"] for entry in listed.json()] == [summary["id"]]
+
+    opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{summary['id']}")
+    assert opened.status_code == 200
+    assert [item["text"] for item in opened.json()["items"]] == ["H-MILCH MINUS L", "SCHLAGSAHNE"]
+
+
+async def test_parking_an_empty_photo_is_rejected(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(routes, "read_photo", AsyncMock(return_value=""))
+    monkeypatch.setattr(
+        routes, "parse_text", lambda _text, _parsers: StoreReceipt(store="rewe", lines=[])
+    )
+    photo = (CORPUS / "rewe-torn-single-item" / "1.jpg").read_bytes()
+
+    response = await anna.client.post(
+        f"/api/households/{anna.id}/receipts/waiting/photo",
+        files=[("file", ("bon.jpg", photo, "image/jpeg"))],
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "empty_receipt"

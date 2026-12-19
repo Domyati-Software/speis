@@ -1,26 +1,69 @@
-import type { Category } from "../ui/model";
-
-/** The catalog's category order. */
-export const CATEGORY_ORDER: readonly Category[] = [
-  "dairy",
-  "cheese",
-  "meat",
-  "fish",
-  "vegetables",
-  "fruit",
-  "bread",
-  "frozen",
-  "leftovers",
-  "pantry",
-  "canned",
-  "spreads",
-  "sauces",
-  "snacks",
-  "drinks",
-];
+import type { CategoryInfo } from "../data/map";
+import type { FoodIconName } from "../ui/foodIcons.gen";
+import type { Category, Names, TileHue } from "../ui/model";
 
 const RECENT = 3;
 const key = (householdId: string) => `speis.have.recent.${householdId}`;
+
+export type CategoryBucket<T> = {
+  key: Category;
+  names: Names;
+  icon: FoodIconName | null;
+  tile: TileHue;
+  items: T[];
+};
+
+/**
+ * Buckets items by category in catalog order, then appends any stocked category missing from the
+ * catalog so items never disappear when a catalog cache is stale.
+ */
+export function groupByCategory<T extends { category: Category }>(
+  items: readonly T[],
+  categories: readonly Pick<CategoryInfo, "key" | "name" | "icon" | "tile">[],
+  fallbackLabel: string,
+  include: Category | null = null,
+): CategoryBucket<T>[] {
+  const byKey = new Map<Category, T[]>();
+  for (const item of items) {
+    const bucket = byKey.get(item.category);
+    if (bucket) bucket.push(item);
+    else byKey.set(item.category, [item]);
+  }
+  const result: CategoryBucket<T>[] = [];
+  for (const category of categories) {
+    const grouped = byKey.get(category.key);
+    if (grouped || category.key === include) {
+      result.push({
+        key: category.key,
+        names: category.name,
+        icon: category.icon,
+        tile: category.tile,
+        items: grouped ?? [],
+      });
+      byKey.delete(category.key);
+    }
+  }
+  const fallbackNames: Names = { de: fallbackLabel, en: fallbackLabel };
+  for (const [categoryKey, grouped] of byKey) {
+    result.push({
+      key: categoryKey,
+      names: fallbackNames,
+      icon: null,
+      tile: "grey",
+      items: grouped,
+    });
+  }
+  if (include !== null && !result.some((entry) => entry.key === include)) {
+    result.push({
+      key: include,
+      names: fallbackNames,
+      icon: null,
+      tile: "grey",
+      items: [],
+    });
+  }
+  return result;
+}
 
 /** The foods this phone asked about last, newest first. Lost storage only loses the chips. */
 export function recentSearches(householdId: string): string[] {

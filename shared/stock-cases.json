@@ -5,7 +5,9 @@
     "`stock` and `expected` are sets: compare them without regard to order.",
     "`command` is the wire format of POST /commands. `actor` defaults to `actors.anna`; `needs_review` defaults to false.",
     "`units` is the number of units the command acted on, as stored on the event.",
-    "Dates and times are compared as the strings given: a lot copies `occurred_at` from the command unchanged. Today is the date part of `occurred_at`."
+    "Dates and times are compared as the strings given: a lot copies `occurred_at` from the command unchanged. Today is the date part of `occurred_at`.",
+    "`shortfall_cases` are for the shopping list's minimum: the packs milk is short with `stock` at home, `min_quantity` and `pack_size` (null for a food not counted by the piece). pytest runs them against `counted_units` and `shortfall` in backend/src/speis/stock/service.py, Vitest against `foodShortfall` in frontend/src/data/optimistic.ts.",
+    "`learned_cases` are for the days a typed date teaches its food's estimate in its place, null for none. `lot` is a set_expiry's lot before the command, over `lot_defaults`. pytest runs them against `learned_shelf_life` in backend/src/speis/stock/apply.py, Vitest against `learnedShelfLife` in frontend/src/data/apply.ts."
   ],
   "actors": {
     "anna": "00000000-0000-4000-8000-00000000000a",
@@ -32,7 +34,9 @@
     "added_by": "00000000-0000-4000-8000-00000000000a",
     "added_at": "2026-12-01T10:00:00+01:00",
     "last_confirmed_at": "2026-12-01T10:00:00+01:00",
-    "last_confirmed_by": "00000000-0000-4000-8000-00000000000a"
+    "last_confirmed_by": "00000000-0000-4000-8000-00000000000a",
+    "barcode": null,
+    "receipt_text": null
   },
   "cases": [
     {
@@ -401,6 +405,86 @@
       "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0092", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": null, "variant": "Schoko"}, "expires_on": "2026-12-09", "date_kind": "use_by"},
       "expected": [{"variant": "Schoko", "expires_on": "2026-12-09", "date_kind": "use_by"}],
       "units": 1
+    },
+    {
+      "name": "add keeps the code it was scanned from",
+      "stock": [],
+      "command": {"type": "add", "id": "00000000-0000-4000-8000-0000000c0201", "occurred_at": "2026-12-04T18:30:00+01:00", "food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "date_kind": "best_before", "barcode": "4001513000613"},
+      "expected": [{"barcode": "4001513000613", "added_at": "2026-12-04T18:30:00+01:00", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
+      "units": 1
+    },
+    {
+      "name": "add merging keeps the first add's code and takes a receipt line the first lacks",
+      "stock": [{"barcode": "4001513000613"}],
+      "command": {"type": "add", "id": "00000000-0000-4000-8000-0000000c0202", "occurred_at": "2026-12-04T18:30:00+01:00", "food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "date_kind": "best_before", "barcode": "40084004", "receipt_text": "MEERSALZSCHINKEN"},
+      "expected": [{"units": 2, "barcode": "4001513000613", "receipt_text": "MEERSALZSCHINKEN", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
+      "units": 1
+    },
+    {
+      "name": "set_food moves the lot to the other food with its place, date, variant and line",
+      "stock": [{"units": 2, "variant": "MEERSALZSCHINKEN", "receipt_text": "MEERSALZSCHINKEN", "level": "half", "opened_on": "2026-12-02"}],
+      "command": {"type": "set_food", "id": "00000000-0000-4000-8000-0000000c0203", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "variant": "MEERSALZSCHINKEN"}, "food_id": "00000000-0000-4000-8000-000000000f02"},
+      "expected": [{"food_id": "00000000-0000-4000-8000-000000000f02", "units": 2, "variant": "MEERSALZSCHINKEN", "receipt_text": "MEERSALZSCHINKEN", "level": "half", "opened_on": "2026-12-02"}],
+      "units": 2
+    },
+    {
+      "name": "set_food into a lot of that food with the same key merges",
+      "stock": [{"receipt_text": "MEERSALZSCHINKEN"}, {"food_id": "00000000-0000-4000-8000-000000000f02", "units": 3}],
+      "command": {"type": "set_food", "id": "00000000-0000-4000-8000-0000000c0204", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "food_id": "00000000-0000-4000-8000-000000000f02"},
+      "expected": [{"food_id": "00000000-0000-4000-8000-000000000f02", "units": 4, "receipt_text": "MEERSALZSCHINKEN"}],
+      "units": 1
+    },
+    {
+      "name": "set_food without a food takes the lot out of the stock",
+      "stock": [{"units": 2, "receipt_text": "BAUMWOLLTASCHE"}],
+      "command": {"type": "set_food", "id": "00000000-0000-4000-8000-0000000c0205", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "food_id": null},
+      "expected": [],
+      "units": 2
+    },
+    {
+      "name": "set_food to the food it is changes nothing",
+      "stock": [{"barcode": "4001513000613"}],
+      "command": {"type": "set_food", "id": "00000000-0000-4000-8000-0000000c0206", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "food_id": "00000000-0000-4000-8000-000000000f01"},
+      "expected": [{"barcode": "4001513000613"}],
+      "units": 0
+    },
+    {
+      "name": "set_food of a lot that is gone changes nothing",
+      "stock": [],
+      "command": {"type": "set_food", "id": "00000000-0000-4000-8000-0000000c0207", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "food_id": "00000000-0000-4000-8000-000000000f02"},
+      "expected": [],
+      "units": 0
+    },
+    {
+      "name": "move keeps the code the lot came from",
+      "stock": [{"units": 2, "barcode": "4001513000613"}],
+      "command": {"type": "move", "id": "00000000-0000-4000-8000-0000000c0208", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "to_location_id": "00000000-0000-4000-8000-000000000102", "units": 1},
+      "expected": [{"barcode": "4001513000613"}, {"location_id": "00000000-0000-4000-8000-000000000102", "barcode": "4001513000613"}],
+      "units": 1
     }
+  ],
+  "shortfall_cases": [
+    {"name": "a last unit nearly empty is short one", "stock": [{"level": "low", "opened_on": "2026-12-03"}], "min_quantity": 1, "pack_size": null, "packs": 1},
+    {"name": "a nearly empty unit with a sealed one elsewhere is enough", "stock": [{"level": "low", "opened_on": "2026-12-03"}, {"expires_on": "2026-12-20"}], "min_quantity": 1, "pack_size": null, "packs": 0},
+    {"name": "a half full unit still counts", "stock": [{"level": "half", "opened_on": "2026-12-03"}], "min_quantity": 1, "pack_size": null, "packs": 0},
+    {"name": "kept at 3, two sealed and one nearly empty ask for one more", "stock": [{"units": 2}, {"expires_on": "2026-12-06", "level": "low", "opened_on": "2026-12-03"}], "min_quantity": 3, "pack_size": null, "packs": 1},
+    {"name": "a lot of three with its opened unit nearly empty counts two", "stock": [{"units": 3, "level": "low", "opened_on": "2026-12-03"}], "min_quantity": 3, "pack_size": null, "packs": 1},
+    {"name": "nothing at home is short the whole minimum", "stock": [], "min_quantity": 4, "pack_size": null, "packs": 4},
+    {"name": "a minimum of 0 never lists, not even nearly empty", "stock": [{"level": "low", "opened_on": "2026-12-03"}], "min_quantity": 0, "pack_size": null, "packs": 0},
+    {"name": "pieces count toward the minimum and buy whole packs", "stock": [{"units": 6}], "min_quantity": 10, "pack_size": 10, "packs": 1},
+    {"name": "another food's lots do not count", "stock": [{"food_id": "00000000-0000-4000-8000-000000000f02", "units": 5}], "min_quantity": 1, "pack_size": null, "packs": 1}
+  ],
+  "learned_cases": [
+    {"name": "an add with a typed date teaches its days", "command": {"type": "add", "id": "00000000-0000-4000-8000-0000000c0301", "occurred_at": "2026-12-04T18:30:00+01:00", "food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-12", "date_kind": "best_before"}, "learned": 8},
+    {"name": "an add dated today teaches no days at all", "command": {"type": "add", "id": "00000000-0000-4000-8000-0000000c0302", "occurred_at": "2026-12-04T18:30:00+01:00", "food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-04", "date_kind": "best_before"}, "learned": 0},
+    {"name": "an estimated add teaches nothing", "command": {"type": "add", "id": "00000000-0000-4000-8000-0000000c0303", "occurred_at": "2026-12-04T18:30:00+01:00", "food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-12", "date_kind": "best_before", "estimated": true}, "learned": null},
+    {"name": "an add without a date teaches nothing", "command": {"type": "add", "id": "00000000-0000-4000-8000-0000000c0304", "occurred_at": "2026-12-04T18:30:00+01:00", "food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": null, "date_kind": "best_before"}, "learned": null},
+    {"name": "an add dated before its day teaches nothing", "command": {"type": "add", "id": "00000000-0000-4000-8000-0000000c0305", "occurred_at": "2026-12-04T18:30:00+01:00", "food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-03", "date_kind": "best_before"}, "learned": null},
+    {"name": "a typed date for a sealed lot counts from the day of its add", "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0306", "occurred_at": "2026-12-05T09:00:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": "2026-12-15", "date_kind": "best_before"}, "lot": {}, "learned": 14},
+    {"name": "a date for an opened lot teaches nothing", "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0307", "occurred_at": "2026-12-05T09:00:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": "2026-12-15", "date_kind": "best_before"}, "lot": {"opened_on": "2026-12-03"}, "learned": null},
+    {"name": "an estimated new date teaches nothing", "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0308", "occurred_at": "2026-12-05T09:00:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": "2026-12-15", "date_kind": "best_before", "estimated": true}, "lot": {}, "learned": null},
+    {"name": "a removed date teaches nothing", "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0309", "occurred_at": "2026-12-05T09:00:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": null, "date_kind": "best_before"}, "lot": {}, "learned": null},
+    {"name": "a date before the add teaches nothing", "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0310", "occurred_at": "2026-12-05T09:00:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": "2026-11-30", "date_kind": "best_before"}, "lot": {}, "learned": null},
+    {"name": "the add's day is the local day where the date is typed", "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0311", "occurred_at": "2026-12-05T09:00:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": "2026-12-10", "date_kind": "best_before"}, "lot": {"added_at": "2026-12-01T23:30:00+00:00"}, "learned": 8}
   ]
 }

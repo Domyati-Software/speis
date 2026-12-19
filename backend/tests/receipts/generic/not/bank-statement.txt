@@ -1,0 +1,7 @@
+Kontoauszug 12/2026
+Datum   Buchung                 Betrag EUR
+01.12.  Lastschrift Stadtwerke     -45,39
+02.12.  Kartenzahlung Bäckerei      -2,75
+Summe Belastungen                  -48,14
+Gehalt                           2.500,00
+Neuer Saldo                      3.120,55

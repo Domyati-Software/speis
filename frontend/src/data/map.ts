@@ -1,3 +1,4 @@
+import { FOOD_ICONS, type FoodIconName } from "../ui/foodIcons.gen";
 import {
   type Category,
   type FoodChoice,
@@ -6,20 +7,32 @@ import {
   type HistoryKind,
   type Household,
   type Language,
+  lotName,
   type Me,
   type Member,
   type MemberHue,
   type MemberRef,
+  type Predictions,
   type Receipt,
+  type ReceiptItem,
+  type RememberedLink,
+  resolve,
   type ScanResult,
+  type ShelfLifeLayers,
   type ShoppingItem,
+  type ShoppingTrip,
   type StockItem,
   shortNames,
   type TileHue,
   toIsoDate,
+  type UnknownHint,
+  type WaitingReceipt,
 } from "../ui/model";
-import { keyOf, type Lot, lotId } from "./apply";
+import { keyOf, type Lot, learnedDateKind, lotId, variantFrom } from "./apply";
+import { minimumChange } from "./commands";
+import type { Snapshot } from "./optimistic";
 import type {
+  Alias,
   ApiCatalog,
   ApiEvent,
   ApiFood,
@@ -28,27 +41,12 @@ import type {
   ApiReceipt,
   ApiShoppingEntry,
   ApiStats,
+  ApiTrip,
+  ApiWaitingReceipt,
   Command,
+  ReceiptLink,
   Resolution,
 } from "./speis";
-
-const CATEGORY_TILE: Record<Category, TileHue> = {
-  dairy: "blue",
-  cheese: "amber",
-  meat: "peach",
-  fish: "blue",
-  vegetables: "green",
-  fruit: "red",
-  bread: "cream",
-  frozen: "blue",
-  leftovers: "grey",
-  pantry: "cream",
-  canned: "tin",
-  spreads: "red",
-  sauces: "butter",
-  snacks: "lilac",
-  drinks: "grey",
-};
 
 const MEMBER_HUES: readonly MemberHue[] = ["blue", "peach", "green", "lilac"];
 
@@ -62,15 +60,20 @@ export function toMe(me: ApiMe): Me {
     id: me.id,
     name: me.display_name,
     language: me.locale,
+    email: me.email,
     mainHouseholdId: me.main_household_id,
     households: me.households.map((h) => ({
       id: h.id,
       name: h.name,
+      icon: h.icon,
       isMain: h.id === me.main_household_id,
+      canPersonalize: h.can_personalize,
       members: h.member_count,
+      notifyExpiry: h.notify_expiry,
+      notifyTrips: h.notify_trips,
     })),
     onboarded: me.onboarded,
-    digestTime: me.digest_time,
+    digestTimes: me.digest_times,
   };
 }
 
@@ -96,7 +99,12 @@ export function toHousehold(
     members,
     locations: [...detail.locations]
       .sort((a, b) => a.sort_order - b.sort_order)
-      .map(({ id, name, kind }) => ({ id, name, kind })),
+      .map(({ id, name, kind, default_names }) => ({
+        id,
+        name,
+        kind,
+        defaultNames: default_names ?? undefined,
+      })),
     thisMonth: {
       eaten: stats?.this_month.eaten ?? 0,
       frozen: stats?.this_month.frozen ?? 0,
@@ -104,92 +112,204 @@ export function toHousehold(
     },
     lastMonthDiscarded: stats?.last_month.thrown_away ?? 0,
     rescuedThisWeek: stats?.rescued_this_week ?? 0,
+    totalAdded: stats ? stats.total_added : null,
+    impactThisMonth: {
+      savedCents: stats?.rescued_cents_this_month ?? 0,
+      currency: stats?.currency ?? "EUR",
+    },
+    impactLastMonth: {
+      savedCents: stats?.rescued_cents_last_month ?? 0,
+      currency: stats?.currency ?? "EUR",
+    },
+    needsInvite: detail.needs_invite,
+    getsReceiptMail: detail.receipt_mail_at != null,
   };
 }
 
+function memberOf(household: Household, userId: string | null | undefined): Member | null {
+  return household.members.find((m) => m.id === userId) ?? null;
+}
+
 function memberRef(household: Household, userId: string | null): MemberRef | null {
-  const member = household.members.find((m) => m.id === userId);
+  const member = memberOf(household, userId);
   return member ? { name: member.name, initial: member.initial, hue: member.hue } : null;
 }
 
-export function toFood(food: ApiFood): FoodChoice {
+/** Its units are pieces or portions that go one at a time, not packs with a fill level. */
+export function isCounted(food: Pick<FoodChoice, "homemade" | "packSize">): boolean {
+  return food.homemade || food.packSize !== null;
+}
+
+/** The icon the server names, or none when this build does not have it, such as a newer one's. */
+function foodIcon(name: string | null): FoodIconName | null {
+  return name !== null && Object.hasOwn(FOOD_ICONS, name) ? (name as FoodIconName) : null;
+}
+
+export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): FoodChoice {
   return {
     id: food.id,
     names: food.name,
+    aliases: food.aliases,
     short: food.short,
+    icon: foodIcon(food.icon),
     category: food.category,
-    tile: CATEGORY_TILE[food.category],
+    tile: tiles?.get(food.category) ?? "grey",
     locationKind: food.location_kind,
     defaultLocationId: food.default_location_id,
-    predictedDays: food.predicted_days,
+    predictions: food.predictions,
     kindDays: {},
     openedDays: food.opened_days,
     dateKind: food.date_kind,
     addCount: food.add_count,
-    staple: food.staple,
+    minQuantity: food.min_quantity,
     custom: food.custom,
+    catalogMatchId: food.catalog_match_id,
     homemade: food.custom && food.category === "leftovers",
     variants: food.variants,
+    needsVariant: food.needs_variant,
     packSize: food.pack_size ?? null,
   };
 }
 
-export type CategoryInfo = ApiCatalog["categories"][number];
+/** A catalog category, with its icon checked against this build's icons. */
+export type CategoryInfo = Omit<ApiCatalog["categories"][number], "icon"> & {
+  icon: FoodIconName | null;
+};
+
+export function pendingCategory(
+  command: Extract<Command, { type: "create_category" }>,
+): CategoryInfo {
+  const name = command.name.trim().replace(/\s+/gu, " ");
+  return {
+    key: command.id,
+    name: { de: name, en: name },
+    tile: "grey",
+    icon: null,
+    shelf_life_days: {},
+    date_kind: "best_before",
+    location_kind: "pantry",
+  };
+}
+
+export function toCategories(catalog: ApiCatalog, pending: readonly Command[]): CategoryInfo[] {
+  const categories = catalog.categories.map((category) => ({
+    ...category,
+    icon: foodIcon(category.icon),
+  }));
+  const known = new Set(categories.map((category) => category.key));
+  const queued: CategoryInfo[] = [];
+  for (const command of pending) {
+    if (command.type !== "create_category" || known.has(command.id)) continue;
+    queued.push(pendingCategory(command));
+    known.add(command.id);
+  }
+  queued.sort(
+    (a, b) =>
+      a.name.de.localeCompare(b.name.de, undefined, { sensitivity: "base" }) ||
+      a.key.localeCompare(b.key),
+  );
+  return [...categories, ...queued];
+}
 
 /** A custom food that only exists in the outbox so far. Its estimates come from its category. */
 export function toPendingFood(
   command: Extract<Command, { type: "create_food" }>,
-  categories: readonly CategoryInfo[] = [],
+  categories: readonly Pick<CategoryInfo, "key" | "tile" | "shelf_life_days">[] = [],
 ): FoodChoice {
   const category = categories.find((c) => c.key === command.category);
   return {
     id: command.id,
     names: { de: command.name, en: command.name },
+    aliases: [],
     short: shortNames(command.name),
+    icon: null,
     category: command.category,
-    tile: CATEGORY_TILE[command.category],
+    tile: category?.tile ?? "grey",
     locationKind: command.location_kind,
     defaultLocationId: null,
-    predictedDays: {},
+    predictions: {},
     kindDays: category?.shelf_life_days ?? {},
     openedDays: null,
     dateKind: command.date_kind ?? "best_before",
     addCount: 0,
-    staple: true,
+    minQuantity: 1,
     custom: true,
     homemade: command.category === "leftovers",
     variants: [],
+    needsVariant: false,
     packSize: null,
   };
 }
 
-/** A food as the outbox will leave it: renamed, counted differently, or with its staple flag changed. */
-function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice {
-  let { names, staple, packSize } = food;
-  for (const command of pending) {
-    if (!("food_id" in command) || command.food_id !== food.id) continue;
-    if (command.type === "rename_food") {
-      const name = command.name.trim();
-      names = { de: name, en: name };
-    }
-    if (command.type === "set_staple") staple = command.staple;
-    if (command.type === "set_pack_size") packSize = command.pack_size ?? null;
+/** What the outbox can change about a food before the server answers. */
+export type FoodFacts = Pick<FoodChoice, "minQuantity" | "packSize" | "predictions">;
+
+/** The layers with this place's changed. A place where nothing sets a shelf life is left out. */
+function withLayers(
+  { predictions }: FoodFacts,
+  place: string,
+  change: Partial<ShelfLifeLayers>,
+): Predictions {
+  const { [place]: current, ...rest } = predictions;
+  const layers = { fixed: null, learned: null, built_in: null, ...current, ...change };
+  return resolve(layers) ? { ...rest, [place]: layers } : rest;
+}
+
+/** A food's facts after one command: a new minimum, pack size, or shelf life in one place. */
+export function applyFoodCommand<F extends FoodFacts>(
+  foodId: string,
+  facts: F,
+  command: Command,
+  snapshots?: ReadonlyMap<string, Snapshot>,
+): F {
+  const minimum = minimumChange(command, snapshots);
+  if (minimum?.foodId === foodId) return { ...facts, minQuantity: minimum.quantity };
+  if (!("food_id" in command) || command.food_id !== foodId) return facts;
+  switch (command.type) {
+    case "set_pack_size":
+      return { ...facts, packSize: command.pack_size ?? null };
+    case "set_shelf_life":
+      return {
+        ...facts,
+        predictions: withLayers(facts, command.location_id, { fixed: command.days }),
+      };
+    case "forget_shelf_life":
+      return { ...facts, predictions: withLayers(facts, command.location_id, { learned: null }) };
+    default:
+      return facts;
   }
-  if (names === food.names && staple === food.staple && packSize === food.packSize) return food;
-  return {
-    ...food,
-    names,
-    staple,
-    packSize,
-    short: names === food.names ? food.short : shortNames(names.de),
-  };
+}
+
+/** A food as the outbox will leave it: renamed, or with its facts changed. */
+function withPending(
+  food: FoodChoice,
+  pending: readonly Command[],
+  snapshots?: ReadonlyMap<string, Snapshot>,
+): FoodChoice {
+  let next = food;
+  for (const command of pending) {
+    next = applyFoodCommand(food.id, next, command, snapshots);
+    const label = learnedDateKind(command);
+    if (label?.foodId === food.id) next = { ...next, dateKind: label.dateKind };
+    if (command.type === "rename_food" && command.food_id === food.id) {
+      const name = command.name.trim();
+      next = { ...next, names: { de: name, en: name }, catalogMatchId: null };
+    }
+  }
+  return next.names === food.names ? next : { ...next, short: shortNames(next.names.de) };
 }
 
 /** The household's frequent foods first, then the rest by how often they were added. */
-export function toFoods(catalog: ApiCatalog, pending: readonly Command[] = []): FoodChoice[] {
+export function toFoods(
+  catalog: ApiCatalog,
+  pending: readonly Command[] = [],
+  snapshots?: ReadonlyMap<string, Snapshot>,
+): FoodChoice[] {
   const rank = new Map(catalog.frequent.map((id, index) => [id, index]));
+  const categories = toCategories(catalog, pending);
+  const tiles = new Map(categories.map((c) => [c.key, c.tile]));
   const created = pending.flatMap((c) =>
-    c.type === "create_food" ? [toPendingFood(c, catalog.categories)] : [],
+    c.type === "create_food" ? [toPendingFood(c, categories)] : [],
   );
   const known = new Set(catalog.foods.map((f) => f.id));
   return [
@@ -202,8 +322,8 @@ export function toFoods(catalog: ApiCatalog, pending: readonly Command[] = []): 
           b.add_count - a.add_count ||
           a.name.de.localeCompare(b.name.de),
       )
-      .map(toFood),
-  ].map((food) => withPending(food, pending));
+      .map((food) => toFood(food, tiles)),
+  ].map((food) => withPending(food, pending, snapshots));
 }
 
 export function toStockItems(
@@ -222,7 +342,10 @@ export function toStockItems(
         foodId: lot.food_id,
         names: food.names,
         short: food.short,
+        icon: food.icon,
         variant: lot.variant ?? null,
+        variants: food.variants,
+        needsVariant: food.needsVariant,
         category: food.category,
         tile: food.tile,
         location,
@@ -234,19 +357,124 @@ export function toStockItems(
         needsReview: lot.needs_review,
         estimated: lot.estimated,
         homemade: food.homemade,
-        counted: food.homemade || food.packSize !== null,
-        predictedDays: food.predictedDays,
+        counted: isCounted(food),
+        predictions: food.predictions,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),
         addedBy: memberRef(household, lot.added_by),
         confirmedOn: localDate(lot.last_confirmed_at),
+        source: lot.barcode
+          ? { source: "barcode", key: lot.barcode }
+          : lot.receipt_text
+            ? { source: "receipt_line", key: lot.receipt_text }
+            : null,
       },
     ];
   });
 }
 
-export function shoppingId(key: { food_id?: string | null; text?: string | null }): string {
-  return key.food_id ? `food:${key.food_id}` : `text:${(key.text ?? "").toLowerCase()}`;
+/**
+ * The links as they will be once the outbox is sent: a link replaces the one for its code or
+ * line, and a forgotten one is gone.
+ */
+export function withPendingLinks(
+  barcodes: readonly Alias[],
+  lines: readonly ReceiptLink[],
+  pending: readonly Command[],
+  me: string | null,
+): { barcodes: Alias[]; lines: ReceiptLink[] } {
+  const codes = new Map(barcodes.map((alias) => [alias.barcode, alias]));
+  const texts = new Map(lines.map((line) => [line.text, line]));
+  for (const c of pending) {
+    const linked = { linked_by: me, linked_at: c.occurred_at };
+    if (c.type === "link_barcode") {
+      codes.set(c.barcode, {
+        barcode: c.barcode,
+        food_id: c.food_id,
+        variant: c.variant ?? null,
+        pack_size: c.pack_size ?? null,
+        picked: true,
+        ...linked,
+      });
+    } else if (c.type === "link_receipt_text") {
+      const before = texts.get(c.text);
+      texts.set(c.text, {
+        text: c.text,
+        name: c.name ?? before?.name ?? null,
+        store: c.store ?? before?.store ?? null,
+        food_id: c.food_id,
+        variant: c.variant ?? null,
+        picked: c.picked ?? true,
+        ...linked,
+      });
+    } else if (c.type === "forget_link") {
+      if (c.source === "barcode") codes.delete(c.key);
+      else texts.delete(c.key);
+    }
+  }
+  return { barcodes: [...codes.values()], lines: [...texts.values()] };
+}
+
+/** The last digits of a code, enough to find it on the package. */
+export function codeTail(barcode: string): string {
+  return `…${barcode.slice(-4)}`;
+}
+
+/**
+ * Every barcode and receipt line the household linked, the newest first. A link to a food this
+ * phone does not know yet is left out until the catalog catches up.
+ */
+export function toRememberedLinks(
+  barcodes: readonly Alias[],
+  lines: readonly ReceiptLink[],
+  foods: ReadonlyMap<string, FoodChoice>,
+  household: Household,
+): RememberedLink[] {
+  const links: RememberedLink[] = [];
+  for (const alias of barcodes) {
+    const food = foods.get(alias.food_id);
+    if (!food) continue;
+    links.push({
+      source: "barcode",
+      key: alias.barcode,
+      name: alias.variant ?? codeTail(alias.barcode),
+      store: null,
+      food,
+      variant: alias.variant,
+      packSize: alias.pack_size,
+      linkedBy: memberRef(household, alias.linked_by),
+      linkedAt: alias.linked_at,
+      picked: true,
+    });
+  }
+  for (const line of lines) {
+    const food = line.food_id === null ? null : foods.get(line.food_id);
+    if (food === undefined) continue;
+    links.push({
+      source: "receipt_line",
+      key: line.text,
+      name: line.name,
+      store: line.store,
+      food,
+      variant: line.variant,
+      packSize: null,
+      linkedBy: memberRef(household, line.linked_by),
+      linkedAt: line.linked_at,
+      picked: line.picked,
+    });
+  }
+  return links.sort((a, b) => Date.parse(b.linkedAt) - Date.parse(a.linkedAt));
+}
+
+export function shoppingId(key: {
+  food_id?: string | null;
+  text?: string | null;
+  variant?: string | null;
+}): string {
+  if (key.food_id) {
+    return key.variant ? `food:${key.food_id}|${key.variant}` : `food:${key.food_id}`;
+  }
+  return `text:${(key.text ?? "").toLowerCase()}`;
 }
 
 export function toShopping(
@@ -255,18 +483,37 @@ export function toShopping(
   household: Household,
   language: Language,
 ): ShoppingItem[] {
-  return entries.map((entry) => {
+  const ordered = [...entries].sort((a, b) => {
+    const byTime = Date.parse(a.added_at) - Date.parse(b.added_at);
+    if (byTime) return byTime;
+    const aId = shoppingId(a);
+    const bId = shoppingId(b);
+    return aId < bId ? -1 : aId > bId ? 1 : 0;
+  });
+  return ordered.map((entry) => {
     const food = entry.food_id ? foods.get(entry.food_id) : undefined;
+    const variant = entry.variant ?? null;
+    const baseName = food ? food.names[language] || food.names.de : (entry.text ?? "");
     return {
       id: shoppingId(entry),
-      name: food ? food.names[language] || food.names.de : (entry.text ?? ""),
+      name: food ? lotName(baseName, food, variant, language) : baseName,
       foodId: entry.food_id,
+      variant,
       text: entry.text,
       units: entry.quantity,
       source: entry.auto ? "auto" : "manual",
       addedBy: memberRef(household, entry.added_by),
       checked: entry.checked_at !== null,
+      claimedBy: memberOf(household, entry.claimed_by),
     };
+  });
+}
+
+/** The members at the store, the first to start first. A trip of someone who left is gone. */
+export function toTrips(trips: readonly ApiTrip[], household: Household): ShoppingTrip[] {
+  return trips.flatMap((trip) => {
+    const member = memberOf(household, trip.user_id);
+    return member ? [{ member, startedAt: trip.started_at }] : [];
   });
 }
 
@@ -307,28 +554,48 @@ export function toHistory(events: readonly ApiEvent[], household: Household): Hi
   });
 }
 
+function offeredFoodId(match: ApiReceipt["items"][number]["match"]): string | null {
+  if (match.type === "known") return match.food_id;
+  if (match.type === "suggested") return match.food_ids[0] ?? null;
+  return null;
+}
+
 function matchedFood(
   resolution: Resolution,
   foods: ReadonlyMap<string, FoodChoice>,
 ): FoodMatch | null {
   if (resolution.type === "unknown") return null;
-  const known = resolution.type === "known";
-  const food = foods.get(known ? resolution.food_id : (resolution.food_ids[0] ?? ""));
+  const food = foods.get(offeredFoodId(resolution) ?? "");
   if (!food) return null;
   return {
     kind: resolution.type,
     food,
-    variant: known ? resolution.variant : null,
-    guess: resolution.guessed_variant ?? null,
+    variant: resolution.type === "known" ? resolution.variant : null,
   };
 }
 
-/** "10 Stück" or "6 pcs" on a package: how many pieces it holds. Weights and volumes say nothing. */
-export function piecesIn(quantity: string | null | undefined): number | null {
-  const pieces = /^\s*(\d{1,3})\s*(?:stück|stk|st\b|pcs|pc\b|pieces|x\b|eier|eggs)/i.exec(
-    quantity ?? "",
-  )?.[1];
+/**
+ * "10 Stück", "10stk", "6er-Pack" or "6 pcs" in a quantity or printed line: how many pieces a pack
+ * holds. Weights and volumes say nothing.
+ */
+export function piecesIn(text: string | null | undefined): number | null {
+  if (!text) return null;
+  const pieces =
+    /(?<![\d\p{L}.,])(\d{1,2})\s*(?:stück|stk\.?|st\.(?!\p{L})|st(?![\p{L}\d])|er(?:\s*-?\s*pack)?(?![\p{L}\d])|pcs|pc(?![\p{L}\d])|pieces|eier|eggs|x(?![\p{L}\d]))/iu.exec(
+      text,
+    )?.[1];
   return pieces && Number(pieces) > 0 ? Number(pieces) : null;
+}
+
+function toUnknownHint(resolution: Resolution): UnknownHint {
+  if (resolution.type !== "unknown") {
+    return { suggestedCategory: null, suggestedName: null, suggestedVariant: null };
+  }
+  return {
+    suggestedCategory: resolution.suggested_category ?? null,
+    suggestedName: resolution.suggested_name ?? null,
+    suggestedVariant: variantFrom(resolution.suggested_variant) || null,
+  };
 }
 
 export function toScanResult(
@@ -338,28 +605,54 @@ export function toScanResult(
 ): ScanResult {
   const productName = resolution.type === "known" ? null : (resolution.product?.name ?? null);
   const match = matchedFood(resolution, foods);
-  if (!match) return { kind: "unknown", barcode, productName };
+  if (!match) return { kind: "unknown", barcode, productName, ...toUnknownHint(resolution) };
   const packSize =
     resolution.type === "known"
       ? (resolution.pack_size ?? null)
-      : piecesIn(resolution.product?.quantity);
+      : (piecesIn(resolution.product?.quantity) ?? piecesIn(resolution.product?.name));
   return { ...match, barcode, productName, packSize };
 }
 
 export function toReceipt(
-  { items, missing }: ApiReceipt,
+  { items, missing, store, capture_id }: ApiReceipt,
   foods: ReadonlyMap<string, FoodChoice>,
+  links: readonly Extract<Command, { type: "link_receipt_text" }>[] = [],
 ): Receipt {
   return {
-    items: items.map(({ text, name, units, match }) => ({
-      text,
-      name,
-      units,
-      match:
-        match.type === "not_food"
-          ? { kind: "not_food" }
-          : (matchedFood(match, foods) ?? { kind: "unknown" }),
-    })),
+    items: items.map(({ text, name, units, match, unit_price_cents }): ReceiptItem => {
+      const offered = {
+        kind: match.type,
+        foodId: offeredFoodId(match),
+        variant: match.type === "known" ? match.variant : null,
+        units,
+      };
+      const row = { text, name, units, offered, unitPriceCents: unit_price_cents ?? null };
+      const linked = links.findLast((link) => link.text === text);
+      if (linked) {
+        if (linked.food_id === null) return { ...row, match: { kind: "not_food" } };
+        const food = foods.get(linked.food_id);
+        if (food)
+          return { ...row, match: { kind: "known", food, variant: linked.variant ?? null } };
+      }
+      return {
+        ...row,
+        match:
+          match.type === "not_food"
+            ? { kind: "not_food" }
+            : (matchedFood(match, foods) ?? { kind: "unknown", ...toUnknownHint(match) }),
+      };
+    }),
     missing,
+    store,
+    captureId: capture_id ?? null,
+  };
+}
+
+export function toWaitingReceipt(receipt: ApiWaitingReceipt): WaitingReceipt {
+  return {
+    id: receipt.id,
+    store: receipt.store,
+    receivedAt: receipt.received_at,
+    lines: receipt.lines,
   };
 }

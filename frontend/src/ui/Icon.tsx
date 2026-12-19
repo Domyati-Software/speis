@@ -1,9 +1,15 @@
+import type { ReactNode } from "react";
+
 const PATHS = {
+  moon: "M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z",
+  sun: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
   leaf: "M5 19c0-8 6-14 14-14 0 8-6 14-14 14zM5 19l7-7",
   box: "M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM4 12h16M10 8h4M10 16h4",
   scan: "M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 12h8",
   basket: "M5 9h14l-1.5 10h-11zM9 9l3-5 3 5",
   home: "M4 11l8-7 8 7v9H4zM10 20v-5h4v5",
+  people:
+    "M9 4a3.5 3.5 0 1 1 0 7a3.5 3.5 0 0 1 0-7zM3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1M16 4.5a3.5 3.5 0 0 1 0 6.5M21 20v-1a5 5 0 0 0-3.5-4.8",
   check: "M5 12l5 5 9-10",
   bin: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   snow: "M12 2v20M4 6l16 12M20 6L4 18",
@@ -11,9 +17,9 @@ const PATHS = {
   eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 1 0 6a3 3 0 0 1 0-6z",
   warn: "M12 3l9 16H3zM12 10v4M12 17h.01",
   close: "M6 6l12 12M18 6L6 18",
-  keyboard:
-    "M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM7 10h.01M11 10h.01M15 10h.01M7 14h10",
   plus: "M12 5v14M5 12h14",
+  plusMinus: "M12 3v12M6 9h12M6 20h12",
+  split: "M12 21v-6a6 6 0 0 0-6-6H3m0 0 4-4M3 9l4 4m5 2a6 6 0 0 1 6-6h3m0 0-4-4m4 4-4 4",
   minus: "M5 12h14",
   calendar:
     "M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M9 3v4M15 3v4",
@@ -31,11 +37,16 @@ const PATHS = {
     "M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01",
   camera:
     "M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 10a3.5 3.5 0 1 1 0 7a3.5 3.5 0 0 1 0-7z",
+  image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01",
   cameraOff: "M3 3l18 18M9 5h6l2 3h3a1 1 0 0 1 1 1v9M18 20H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h3",
   undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
+  mail: "M3 6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 7l9 6 9-6",
   receipt: "M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5zM9 8h6M9 12h6M9 16h3",
+  barcode: "M4 5v14M8 5v14M12 5v14M17 5v14M20 5v14M14.5 5v14",
+  ban: "M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18zM5.7 5.7l12.6 12.6",
   down: "M12 5v14M6 13l6 6 6-6",
   sealed: "M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+  play: "M7 4v16l13-8z",
   pause: "M9 5v14M15 5v14",
   globe: "M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
   logout: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4",
@@ -53,16 +64,17 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
-export function Icon({
-  name,
-  size = 20,
+/** The 24×24 round-cap line drawing every icon in the app shares, in the current text colour. */
+export function StrokeSvg({
+  size,
   className,
   strokeWidth = 2,
+  children,
 }: {
-  name: IconName;
   size?: number;
   className?: string;
   strokeWidth?: number;
+  children: ReactNode;
 }) {
   return (
     <svg
@@ -75,9 +87,27 @@ export function Icon({
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={`shrink-0 ${className ?? ""}`}
+      className={className}
     >
-      <path d={PATHS[name]} />
+      {children}
     </svg>
+  );
+}
+
+export function Icon({
+  name,
+  size = 20,
+  className,
+  strokeWidth = 2,
+}: {
+  name: IconName;
+  size?: number;
+  className?: string;
+  strokeWidth?: number;
+}) {
+  return (
+    <StrokeSvg size={size} strokeWidth={strokeWidth} className={`shrink-0 ${className ?? ""}`}>
+      <path d={PATHS[name]} />
+    </StrokeSvg>
   );
 }

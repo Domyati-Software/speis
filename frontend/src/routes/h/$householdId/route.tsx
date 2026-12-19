@@ -2,9 +2,14 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { rememberHousehold, welcomeStep } from "../../../data/device";
-import { householdQuery, meQuery, useMe } from "../../../data/queries";
+import { householdQuery, meQuery, useData, useMe } from "../../../data/queries";
+import { keepSignedUp } from "../../../pwa/push";
+import { MilestoneCelebration } from "../../../ui/MilestoneCelebration";
+import { OfflineBanner } from "../../../ui/OfflineBanner";
+import { PendingMarker } from "../../../ui/PendingMarker";
 
 export const Route = createFileRoute("/h/$householdId")({
+  ssr: false,
   beforeLoad: async ({ context, params, location }) => {
     const query = meQuery(context.speis.data);
     let me = await context.queryClient.ensureQueryData(query);
@@ -28,10 +33,28 @@ export const Route = createFileRoute("/h/$householdId")({
 function HouseholdLayout() {
   const { householdId } = Route.useParams();
   const { i18n } = useTranslation();
+  const data = useData();
   const language = useMe().data?.language;
   useEffect(() => rememberHousehold(householdId), [householdId]);
   useEffect(() => {
+    void keepSignedUp(data).catch(() => undefined);
+  }, [data]);
+  useEffect(() => {
     if (language) void i18n.changeLanguage(language);
   }, [language, i18n]);
-  return <Outlet />;
+  return (
+    <div className="speis-app min-h-dvh bg-canvas text-ink">
+      <div className="mx-auto max-w-md">
+        <OfflineBanner />
+      </div>
+      <Outlet />
+      <MilestoneCelebration householdId={householdId} />
+      <div
+        className="pointer-events-none fixed inset-x-0 z-40 mx-auto flex max-w-md justify-end px-3"
+        style={{ bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }}
+      >
+        <PendingMarker />
+      </div>
+    </div>
+  );
 }

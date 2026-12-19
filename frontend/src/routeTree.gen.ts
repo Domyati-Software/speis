@@ -10,16 +10,25 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DatenschutzRouteImport } from './routes/datenschutz'
+import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as VersionDotjsonRouteImport } from './routes/version[.]json'
 import { Route as WelcomeRouteImport } from './routes/welcome'
+import { Route as EnIndexRouteImport } from './routes/en.index'
+import { Route as EnDatenschutzRouteImport } from './routes/en.datenschutz'
+import { Route as EnImpressumRouteImport } from './routes/en.impressum'
 import { Route as HHouseholdIdRouteRouteImport } from './routes/h/$householdId/route'
 import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as HHouseholdIdTabsRouteRouteImport } from './routes/h/$householdId/_tabs/route'
 import { Route as HHouseholdIdAddRouteImport } from './routes/h/$householdId/add'
 import { Route as HHouseholdIdCheckRouteImport } from './routes/h/$householdId/check'
+import { Route as HHouseholdIdGuideRouteImport } from './routes/h/$householdId/guide'
 import { Route as HHouseholdIdTabsIndexRouteImport } from './routes/h/$householdId/_tabs/index'
 import { Route as HHouseholdIdTabsInventoryRouteImport } from './routes/h/$householdId/_tabs/inventory'
 import { Route as HHouseholdIdTabsRecipesRouteImport } from './routes/h/$householdId/_tabs/recipes'
+import { Route as HHouseholdIdTabsRemembersRouteImport } from './routes/h/$householdId/_tabs/remembers'
 import { Route as HHouseholdIdTabsSettingsRouteImport } from './routes/h/$householdId/_tabs/settings'
 import { Route as HHouseholdIdTabsShoppingRouteImport } from './routes/h/$householdId/_tabs/shopping'
 import { Route as HHouseholdIdTabsWasteRouteImport } from './routes/h/$householdId/_tabs/waste'
@@ -27,6 +36,7 @@ import { Route as HHouseholdIdFoodFoodIdRouteImport } from './routes/h/$househol
 import { Route as HHouseholdIdRecipeRecipeIdRouteImport } from './routes/h/$householdId/recipe.$recipeId'
 import { Route as HHouseholdIdRecipeNewRouteImport } from './routes/h/$householdId/recipe.new'
 import { Route as HHouseholdIdTabsInventoryHaveRouteImport } from './routes/h/$householdId/_tabs/inventory_.have'
+import { Route as HHouseholdIdTabsSettingsSectionRouteImport } from './routes/h/$householdId/_tabs/settings_.$section'
 import { Route as HHouseholdIdRecipeRecipeIdEditRouteImport } from './routes/h/$householdId/recipe.$recipeId_.edit'
 import { Route as HHouseholdIdTabsInventoryHaveCategoryRouteImport } from './routes/h/$householdId/_tabs/inventory_.have_.$category'
 
@@ -35,14 +45,49 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DatenschutzRoute = DatenschutzRouteImport.update({
+  id: '/datenschutz',
+  path: '/datenschutz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImpressumRoute = ImpressumRouteImport.update({
+  id: '/impressum',
+  path: '/impressum',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VersionDotjsonRoute = VersionDotjsonRouteImport.update({
+  id: '/version.json',
+  path: '/version.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WelcomeRoute = WelcomeRouteImport.update({
   id: '/welcome',
   path: '/welcome',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnIndexRoute = EnIndexRouteImport.update({
+  id: '/en/',
+  path: '/en/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnDatenschutzRoute = EnDatenschutzRouteImport.update({
+  id: '/en/datenschutz',
+  path: '/en/datenschutz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnImpressumRoute = EnImpressumRouteImport.update({
+  id: '/en/impressum',
+  path: '/en/impressum',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HHouseholdIdRouteRoute = HHouseholdIdRouteRouteImport.update({
@@ -69,6 +114,11 @@ const HHouseholdIdCheckRoute = HHouseholdIdCheckRouteImport.update({
   path: '/check',
   getParentRoute: () => HHouseholdIdRouteRoute,
 } as any)
+const HHouseholdIdGuideRoute = HHouseholdIdGuideRouteImport.update({
+  id: '/guide',
+  path: '/guide',
+  getParentRoute: () => HHouseholdIdRouteRoute,
+} as any)
 const HHouseholdIdTabsIndexRoute = HHouseholdIdTabsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -85,6 +135,12 @@ const HHouseholdIdTabsRecipesRoute = HHouseholdIdTabsRecipesRouteImport.update({
   path: '/recipes',
   getParentRoute: () => HHouseholdIdTabsRouteRoute,
 } as any)
+const HHouseholdIdTabsRemembersRoute =
+  HHouseholdIdTabsRemembersRouteImport.update({
+    id: '/remembers',
+    path: '/remembers',
+    getParentRoute: () => HHouseholdIdTabsRouteRoute,
+  } as any)
 const HHouseholdIdTabsSettingsRoute =
   HHouseholdIdTabsSettingsRouteImport.update({
     id: '/settings',
@@ -124,6 +180,12 @@ const HHouseholdIdTabsInventoryHaveRoute =
     path: '/inventory/have',
     getParentRoute: () => HHouseholdIdTabsRouteRoute,
   } as any)
+const HHouseholdIdTabsSettingsSectionRoute =
+  HHouseholdIdTabsSettingsSectionRouteImport.update({
+    id: '/settings_/$section',
+    path: '/settings/$section',
+    getParentRoute: () => HHouseholdIdTabsRouteRoute,
+  } as any)
 const HHouseholdIdRecipeRecipeIdEditRoute =
   HHouseholdIdRecipeRecipeIdEditRouteImport.update({
     id: '/recipe/$recipeId_/edit',
@@ -139,14 +201,23 @@ const HHouseholdIdTabsInventoryHaveCategoryRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/datenschutz': typeof DatenschutzRoute
+  '/impressum': typeof ImpressumRoute
   '/login': typeof LoginRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/version.json': typeof VersionDotjsonRoute
   '/welcome': typeof WelcomeRoute
   '/h/$householdId': typeof HHouseholdIdRouteRouteWithChildren
+  '/en/datenschutz': typeof EnDatenschutzRoute
+  '/en/impressum': typeof EnImpressumRoute
   '/invite/$code': typeof InviteCodeRoute
+  '/en/': typeof EnIndexRoute
   '/h/$householdId/add': typeof HHouseholdIdAddRoute
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
+  '/h/$householdId/guide': typeof HHouseholdIdGuideRoute
   '/h/$householdId/inventory': typeof HHouseholdIdTabsInventoryRoute
   '/h/$householdId/recipes': typeof HHouseholdIdTabsRecipesRoute
+  '/h/$householdId/remembers': typeof HHouseholdIdTabsRemembersRoute
   '/h/$householdId/settings': typeof HHouseholdIdTabsSettingsRoute
   '/h/$householdId/shopping': typeof HHouseholdIdTabsShoppingRoute
   '/h/$householdId/waste': typeof HHouseholdIdTabsWasteRoute
@@ -155,19 +226,29 @@ export interface FileRoutesByFullPath {
   '/h/$householdId/recipe/new': typeof HHouseholdIdRecipeNewRoute
   '/h/$householdId/': typeof HHouseholdIdTabsIndexRoute
   '/h/$householdId/inventory/have': typeof HHouseholdIdTabsInventoryHaveRoute
+  '/h/$householdId/settings/$section': typeof HHouseholdIdTabsSettingsSectionRoute
   '/h/$householdId/recipe/$recipeId/edit': typeof HHouseholdIdRecipeRecipeIdEditRoute
   '/h/$householdId/inventory/have/$category': typeof HHouseholdIdTabsInventoryHaveCategoryRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/datenschutz': typeof DatenschutzRoute
+  '/impressum': typeof ImpressumRoute
   '/login': typeof LoginRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/version.json': typeof VersionDotjsonRoute
   '/welcome': typeof WelcomeRoute
   '/h/$householdId': typeof HHouseholdIdTabsIndexRoute
+  '/en/datenschutz': typeof EnDatenschutzRoute
+  '/en/impressum': typeof EnImpressumRoute
   '/invite/$code': typeof InviteCodeRoute
+  '/en': typeof EnIndexRoute
   '/h/$householdId/add': typeof HHouseholdIdAddRoute
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
+  '/h/$householdId/guide': typeof HHouseholdIdGuideRoute
   '/h/$householdId/inventory': typeof HHouseholdIdTabsInventoryRoute
   '/h/$householdId/recipes': typeof HHouseholdIdTabsRecipesRoute
+  '/h/$householdId/remembers': typeof HHouseholdIdTabsRemembersRoute
   '/h/$householdId/settings': typeof HHouseholdIdTabsSettingsRoute
   '/h/$householdId/shopping': typeof HHouseholdIdTabsShoppingRoute
   '/h/$householdId/waste': typeof HHouseholdIdTabsWasteRoute
@@ -175,21 +256,31 @@ export interface FileRoutesByTo {
   '/h/$householdId/recipe/$recipeId': typeof HHouseholdIdRecipeRecipeIdRoute
   '/h/$householdId/recipe/new': typeof HHouseholdIdRecipeNewRoute
   '/h/$householdId/inventory/have': typeof HHouseholdIdTabsInventoryHaveRoute
+  '/h/$householdId/settings/$section': typeof HHouseholdIdTabsSettingsSectionRoute
   '/h/$householdId/recipe/$recipeId/edit': typeof HHouseholdIdRecipeRecipeIdEditRoute
   '/h/$householdId/inventory/have/$category': typeof HHouseholdIdTabsInventoryHaveCategoryRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/datenschutz': typeof DatenschutzRoute
+  '/impressum': typeof ImpressumRoute
   '/login': typeof LoginRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/version.json': typeof VersionDotjsonRoute
   '/welcome': typeof WelcomeRoute
   '/h/$householdId': typeof HHouseholdIdRouteRouteWithChildren
+  '/en/datenschutz': typeof EnDatenschutzRoute
+  '/en/impressum': typeof EnImpressumRoute
   '/invite/$code': typeof InviteCodeRoute
+  '/en/': typeof EnIndexRoute
   '/h/$householdId/_tabs': typeof HHouseholdIdTabsRouteRouteWithChildren
   '/h/$householdId/add': typeof HHouseholdIdAddRoute
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
+  '/h/$householdId/guide': typeof HHouseholdIdGuideRoute
   '/h/$householdId/_tabs/inventory': typeof HHouseholdIdTabsInventoryRoute
   '/h/$householdId/_tabs/recipes': typeof HHouseholdIdTabsRecipesRoute
+  '/h/$householdId/_tabs/remembers': typeof HHouseholdIdTabsRemembersRoute
   '/h/$householdId/_tabs/settings': typeof HHouseholdIdTabsSettingsRoute
   '/h/$householdId/_tabs/shopping': typeof HHouseholdIdTabsShoppingRoute
   '/h/$householdId/_tabs/waste': typeof HHouseholdIdTabsWasteRoute
@@ -198,6 +289,7 @@ export interface FileRoutesById {
   '/h/$householdId/recipe/new': typeof HHouseholdIdRecipeNewRoute
   '/h/$householdId/_tabs/': typeof HHouseholdIdTabsIndexRoute
   '/h/$householdId/_tabs/inventory_/have': typeof HHouseholdIdTabsInventoryHaveRoute
+  '/h/$householdId/_tabs/settings_/$section': typeof HHouseholdIdTabsSettingsSectionRoute
   '/h/$householdId/recipe/$recipeId_/edit': typeof HHouseholdIdRecipeRecipeIdEditRoute
   '/h/$householdId/_tabs/inventory_/have_/$category': typeof HHouseholdIdTabsInventoryHaveCategoryRoute
 }
@@ -205,14 +297,23 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/datenschutz'
+    | '/impressum'
     | '/login'
+    | '/robots.txt'
+    | '/version.json'
     | '/welcome'
     | '/h/$householdId'
+    | '/en/datenschutz'
+    | '/en/impressum'
     | '/invite/$code'
+    | '/en/'
     | '/h/$householdId/add'
     | '/h/$householdId/check'
+    | '/h/$householdId/guide'
     | '/h/$householdId/inventory'
     | '/h/$householdId/recipes'
+    | '/h/$householdId/remembers'
     | '/h/$householdId/settings'
     | '/h/$householdId/shopping'
     | '/h/$householdId/waste'
@@ -221,19 +322,29 @@ export interface FileRouteTypes {
     | '/h/$householdId/recipe/new'
     | '/h/$householdId/'
     | '/h/$householdId/inventory/have'
+    | '/h/$householdId/settings/$section'
     | '/h/$householdId/recipe/$recipeId/edit'
     | '/h/$householdId/inventory/have/$category'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/datenschutz'
+    | '/impressum'
     | '/login'
+    | '/robots.txt'
+    | '/version.json'
     | '/welcome'
     | '/h/$householdId'
+    | '/en/datenschutz'
+    | '/en/impressum'
     | '/invite/$code'
+    | '/en'
     | '/h/$householdId/add'
     | '/h/$householdId/check'
+    | '/h/$householdId/guide'
     | '/h/$householdId/inventory'
     | '/h/$householdId/recipes'
+    | '/h/$householdId/remembers'
     | '/h/$householdId/settings'
     | '/h/$householdId/shopping'
     | '/h/$householdId/waste'
@@ -241,20 +352,30 @@ export interface FileRouteTypes {
     | '/h/$householdId/recipe/$recipeId'
     | '/h/$householdId/recipe/new'
     | '/h/$householdId/inventory/have'
+    | '/h/$householdId/settings/$section'
     | '/h/$householdId/recipe/$recipeId/edit'
     | '/h/$householdId/inventory/have/$category'
   id:
     | '__root__'
     | '/'
+    | '/datenschutz'
+    | '/impressum'
     | '/login'
+    | '/robots.txt'
+    | '/version.json'
     | '/welcome'
     | '/h/$householdId'
+    | '/en/datenschutz'
+    | '/en/impressum'
     | '/invite/$code'
+    | '/en/'
     | '/h/$householdId/_tabs'
     | '/h/$householdId/add'
     | '/h/$householdId/check'
+    | '/h/$householdId/guide'
     | '/h/$householdId/_tabs/inventory'
     | '/h/$householdId/_tabs/recipes'
+    | '/h/$householdId/_tabs/remembers'
     | '/h/$householdId/_tabs/settings'
     | '/h/$householdId/_tabs/shopping'
     | '/h/$householdId/_tabs/waste'
@@ -263,16 +384,24 @@ export interface FileRouteTypes {
     | '/h/$householdId/recipe/new'
     | '/h/$householdId/_tabs/'
     | '/h/$householdId/_tabs/inventory_/have'
+    | '/h/$householdId/_tabs/settings_/$section'
     | '/h/$householdId/recipe/$recipeId_/edit'
     | '/h/$householdId/_tabs/inventory_/have_/$category'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DatenschutzRoute: typeof DatenschutzRoute
+  ImpressumRoute: typeof ImpressumRoute
   LoginRoute: typeof LoginRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
+  VersionDotjsonRoute: typeof VersionDotjsonRoute
   WelcomeRoute: typeof WelcomeRoute
   HHouseholdIdRouteRoute: typeof HHouseholdIdRouteRouteWithChildren
+  EnDatenschutzRoute: typeof EnDatenschutzRoute
+  EnImpressumRoute: typeof EnImpressumRoute
   InviteCodeRoute: typeof InviteCodeRoute
+  EnIndexRoute: typeof EnIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -284,6 +413,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/datenschutz': {
+      id: '/datenschutz'
+      path: '/datenschutz'
+      fullPath: '/datenschutz'
+      preLoaderRoute: typeof DatenschutzRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/impressum': {
+      id: '/impressum'
+      path: '/impressum'
+      fullPath: '/impressum'
+      preLoaderRoute: typeof ImpressumRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -291,11 +434,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/version.json': {
+      id: '/version.json'
+      path: '/version.json'
+      fullPath: '/version.json'
+      preLoaderRoute: typeof VersionDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/welcome': {
       id: '/welcome'
       path: '/welcome'
       fullPath: '/welcome'
       preLoaderRoute: typeof WelcomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/': {
+      id: '/en/'
+      path: '/en'
+      fullPath: '/en/'
+      preLoaderRoute: typeof EnIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/datenschutz': {
+      id: '/en/datenschutz'
+      path: '/en/datenschutz'
+      fullPath: '/en/datenschutz'
+      preLoaderRoute: typeof EnDatenschutzRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/impressum': {
+      id: '/en/impressum'
+      path: '/en/impressum'
+      fullPath: '/en/impressum'
+      preLoaderRoute: typeof EnImpressumRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/h/$householdId': {
@@ -333,6 +511,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HHouseholdIdCheckRouteImport
       parentRoute: typeof HHouseholdIdRouteRoute
     }
+    '/h/$householdId/guide': {
+      id: '/h/$householdId/guide'
+      path: '/guide'
+      fullPath: '/h/$householdId/guide'
+      preLoaderRoute: typeof HHouseholdIdGuideRouteImport
+      parentRoute: typeof HHouseholdIdRouteRoute
+    }
     '/h/$householdId/_tabs/': {
       id: '/h/$householdId/_tabs/'
       path: '/'
@@ -352,6 +537,13 @@ declare module '@tanstack/react-router' {
       path: '/recipes'
       fullPath: '/h/$householdId/recipes'
       preLoaderRoute: typeof HHouseholdIdTabsRecipesRouteImport
+      parentRoute: typeof HHouseholdIdTabsRouteRoute
+    }
+    '/h/$householdId/_tabs/remembers': {
+      id: '/h/$householdId/_tabs/remembers'
+      path: '/remembers'
+      fullPath: '/h/$householdId/remembers'
+      preLoaderRoute: typeof HHouseholdIdTabsRemembersRouteImport
       parentRoute: typeof HHouseholdIdTabsRouteRoute
     }
     '/h/$householdId/_tabs/settings': {
@@ -403,6 +595,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HHouseholdIdTabsInventoryHaveRouteImport
       parentRoute: typeof HHouseholdIdTabsRouteRoute
     }
+    '/h/$householdId/_tabs/settings_/$section': {
+      id: '/h/$householdId/_tabs/settings_/$section'
+      path: '/settings/$section'
+      fullPath: '/h/$householdId/settings/$section'
+      preLoaderRoute: typeof HHouseholdIdTabsSettingsSectionRouteImport
+      parentRoute: typeof HHouseholdIdTabsRouteRoute
+    }
     '/h/$householdId/recipe/$recipeId_/edit': {
       id: '/h/$householdId/recipe/$recipeId_/edit'
       path: '/recipe/$recipeId/edit'
@@ -423,22 +622,26 @@ declare module '@tanstack/react-router' {
 interface HHouseholdIdTabsRouteRouteChildren {
   HHouseholdIdTabsInventoryRoute: typeof HHouseholdIdTabsInventoryRoute
   HHouseholdIdTabsRecipesRoute: typeof HHouseholdIdTabsRecipesRoute
+  HHouseholdIdTabsRemembersRoute: typeof HHouseholdIdTabsRemembersRoute
   HHouseholdIdTabsSettingsRoute: typeof HHouseholdIdTabsSettingsRoute
   HHouseholdIdTabsShoppingRoute: typeof HHouseholdIdTabsShoppingRoute
   HHouseholdIdTabsWasteRoute: typeof HHouseholdIdTabsWasteRoute
   HHouseholdIdTabsIndexRoute: typeof HHouseholdIdTabsIndexRoute
   HHouseholdIdTabsInventoryHaveRoute: typeof HHouseholdIdTabsInventoryHaveRoute
+  HHouseholdIdTabsSettingsSectionRoute: typeof HHouseholdIdTabsSettingsSectionRoute
   HHouseholdIdTabsInventoryHaveCategoryRoute: typeof HHouseholdIdTabsInventoryHaveCategoryRoute
 }
 
 const HHouseholdIdTabsRouteRouteChildren: HHouseholdIdTabsRouteRouteChildren = {
   HHouseholdIdTabsInventoryRoute: HHouseholdIdTabsInventoryRoute,
   HHouseholdIdTabsRecipesRoute: HHouseholdIdTabsRecipesRoute,
+  HHouseholdIdTabsRemembersRoute: HHouseholdIdTabsRemembersRoute,
   HHouseholdIdTabsSettingsRoute: HHouseholdIdTabsSettingsRoute,
   HHouseholdIdTabsShoppingRoute: HHouseholdIdTabsShoppingRoute,
   HHouseholdIdTabsWasteRoute: HHouseholdIdTabsWasteRoute,
   HHouseholdIdTabsIndexRoute: HHouseholdIdTabsIndexRoute,
   HHouseholdIdTabsInventoryHaveRoute: HHouseholdIdTabsInventoryHaveRoute,
+  HHouseholdIdTabsSettingsSectionRoute: HHouseholdIdTabsSettingsSectionRoute,
   HHouseholdIdTabsInventoryHaveCategoryRoute:
     HHouseholdIdTabsInventoryHaveCategoryRoute,
 }
@@ -452,6 +655,7 @@ interface HHouseholdIdRouteRouteChildren {
   HHouseholdIdTabsRouteRoute: typeof HHouseholdIdTabsRouteRouteWithChildren
   HHouseholdIdAddRoute: typeof HHouseholdIdAddRoute
   HHouseholdIdCheckRoute: typeof HHouseholdIdCheckRoute
+  HHouseholdIdGuideRoute: typeof HHouseholdIdGuideRoute
   HHouseholdIdFoodFoodIdRoute: typeof HHouseholdIdFoodFoodIdRoute
   HHouseholdIdRecipeRecipeIdRoute: typeof HHouseholdIdRecipeRecipeIdRoute
   HHouseholdIdRecipeNewRoute: typeof HHouseholdIdRecipeNewRoute
@@ -462,6 +666,7 @@ const HHouseholdIdRouteRouteChildren: HHouseholdIdRouteRouteChildren = {
   HHouseholdIdTabsRouteRoute: HHouseholdIdTabsRouteRouteWithChildren,
   HHouseholdIdAddRoute: HHouseholdIdAddRoute,
   HHouseholdIdCheckRoute: HHouseholdIdCheckRoute,
+  HHouseholdIdGuideRoute: HHouseholdIdGuideRoute,
   HHouseholdIdFoodFoodIdRoute: HHouseholdIdFoodFoodIdRoute,
   HHouseholdIdRecipeRecipeIdRoute: HHouseholdIdRecipeRecipeIdRoute,
   HHouseholdIdRecipeNewRoute: HHouseholdIdRecipeNewRoute,
@@ -473,11 +678,27 @@ const HHouseholdIdRouteRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DatenschutzRoute: DatenschutzRoute,
+  ImpressumRoute: ImpressumRoute,
   LoginRoute: LoginRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  VersionDotjsonRoute: VersionDotjsonRoute,
   WelcomeRoute: WelcomeRoute,
   HHouseholdIdRouteRoute: HHouseholdIdRouteRouteWithChildren,
+  EnDatenschutzRoute: EnDatenschutzRoute,
+  EnImpressumRoute: EnImpressumRoute,
   InviteCodeRoute: InviteCodeRoute,
+  EnIndexRoute: EnIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.ts'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}

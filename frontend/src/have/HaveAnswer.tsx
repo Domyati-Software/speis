@@ -8,6 +8,7 @@ import {
   durationLabel,
   type FoodChoice,
   type IsoDate,
+  isOnShoppingList,
   relativeDay,
   type StockItem,
 } from "../ui/model";
@@ -18,10 +19,12 @@ import {
   Tile,
   useBadge,
   useLanguage,
+  useLotName,
   useName,
   useToday,
 } from "../ui/parts";
-import { useToast } from "../ui/toast";
+import { countLabel } from "../ui/StockCard";
+import { useToast, useUndoable } from "../ui/toast";
 import { answerFor } from "./answer";
 
 /** The yes, no or unsure card for one food, and other matching foods in stock. */
@@ -145,8 +148,9 @@ function Yes({
           >
             <LocationChip name={lot.location.name} />
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-extrabold">
-                {t("recipes.have.left", { count: lot.units })}
+              <span className="block truncate text-[15px] font-extrabold">
+                {lot.variant && `${lot.variant} · `}
+                {lot.counted ? countLabel(t, lot) : t("recipes.have.left", { count: lot.units })}
                 {index === 0 && lots.length > 1 && ` · ${t("recipes.have.older")}`}
               </span>
               <span className="mt-0.5 block truncate text-xs font-semibold text-ink-2">
@@ -177,14 +181,14 @@ function Unsure({
   onAct: () => void;
 }) {
   const { t } = useTranslation();
-  const name = useName();
+  const lotName = useLotName();
   const badge = useBadge();
   const today = useToday();
   const { send, undo } = useCommands(householdId);
   const toast = useToast();
   const first = lots[0];
   if (!first) return null;
-  const label = name(food.names);
+  const label = lotName(first, first.variant);
 
   const still = () => {
     onAct();
@@ -220,13 +224,20 @@ function Unsure({
           className="flex items-center gap-3 rounded-[14px] border-[1.5px] border-dashed border-[#b99a55] bg-white/55 px-3 py-2 text-ink no-underline dark:bg-black/20"
         >
           <span className="opacity-75">
-            <Tile short={first.short} tile={first.tile} size="md" />
+            <Tile
+              short={first.short}
+              icon={first.icon}
+              variant={first.variant}
+              tile={first.tile}
+              size="md"
+              homemade={first.homemade}
+            />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-base font-bold text-ink-2">{label}</span>
             <span className="mt-0.5 flex items-center gap-2 whitespace-nowrap text-xs font-semibold text-ink-2">
               <LocationChip name={first.location.name} />
-              <LevelBars level={first.level} />
+              {first.counted ? countLabel(t, first) : <LevelBars level={first.level} />}
             </span>
           </span>
           <Pill badge={badge(first)} />
@@ -270,10 +281,9 @@ function No({
   const history = useHistory(householdId, food.id).data;
   const shopping = useShopping(householdId).data;
   const recipes = useRecipes(householdId).data ?? [];
-  const { send } = useCommands(householdId);
-  const toast = useToast();
+  const undoable = useUndoable(householdId);
   const label = name(food.names);
-  const listed = shopping?.some((entry) => entry.foodId === food.id) ?? false;
+  const listed = isOnShoppingList(shopping, food.id);
   const last = history?.find((entry) => entry.kind === "used_up" || entry.kind === "discarded");
   const usedIn = recipes.filter((r) =>
     r.ingredients.some((i) => i.foodId === food.id && !i.staple),
@@ -285,7 +295,7 @@ function No({
       })
     : history
       ? t("recipes.have.neverHad")
-      : " ";
+      : "\u00a0";
 
   return (
     <section className="flex flex-col gap-3.5 rounded-[20px] border-2 border-bar-off p-4">
@@ -307,8 +317,10 @@ function No({
           type="button"
           onClick={() => {
             onAct();
-            send(shoppingAddCommand({ food_id: food.id }));
-            toast({ message: t("recipes.detail.addedOne", { name: label }) });
+            undoable(
+              shoppingAddCommand({ food_id: food.id }),
+              t("recipes.detail.addedOne", { name: label }),
+            );
           }}
           className="pressable flex min-h-14 items-center justify-center gap-2.5 rounded-[18px] bg-brand text-[17px] font-extrabold text-white"
         >
@@ -337,22 +349,41 @@ function No({
 
 function Unknown({ householdId, query }: { householdId: string; query: string }) {
   const { t } = useTranslation();
-  const { send } = useCommands(householdId);
-  const toast = useToast();
+  const shopping = useShopping(householdId).data;
+  const undoable = useUndoable(householdId);
+  const listed = (shopping ?? []).some(
+    (entry) =>
+      !entry.checked &&
+      entry.foodId === null &&
+      entry.name.trim().toLowerCase() === query.trim().toLowerCase(),
+  );
   return (
     <section className="flex flex-col gap-3.5 rounded-[20px] border-2 border-bar-off p-4">
       <p className="m-0 text-base font-bold">{t("recipes.have.unknown", { query })}</p>
-      <button
-        type="button"
-        onClick={() => {
-          send(shoppingAddCommand({ text: query }));
-          toast({ message: t("recipes.detail.addedOne", { name: query }) });
-        }}
-        className="pressable flex min-h-14 items-center justify-center gap-2.5 rounded-[18px] bg-brand px-4 text-base font-extrabold text-white"
-      >
-        <Icon name="basket" size={20} />
-        {t("recipes.have.addText", { query })}
-      </button>
+      {listed ? (
+        <Link
+          to="/h/$householdId/shopping"
+          params={{ householdId }}
+          className="pressable flex min-h-14 items-center justify-center gap-2.5 rounded-[18px] border-[1.5px] border-line bg-card text-base font-extrabold text-brand-ink no-underline"
+        >
+          <Icon name="check" size={20} />
+          {t("recipes.have.onList")}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          onClick={() =>
+            undoable(
+              shoppingAddCommand({ text: query }),
+              t("recipes.detail.addedOne", { name: query }),
+            )
+          }
+          className="pressable flex min-h-14 items-center justify-center gap-2.5 rounded-[18px] bg-brand px-4 text-base font-extrabold text-white"
+        >
+          <Icon name="basket" size={20} />
+          {t("recipes.have.addText", { query })}
+        </button>
+      )}
     </section>
   );
 }
@@ -366,7 +397,8 @@ function AlsoRow({
   food: FoodChoice;
   stock: readonly StockItem[];
 }) {
-  const name = useName();
+  const { t } = useTranslation();
+  const lotName = useLotName();
   const badge = useBadge();
   const lot = stock.find((item) => item.foodId === food.id);
   if (!lot) return null;
@@ -375,12 +407,19 @@ function AlsoRow({
       {...foodLink(householdId, food.id)}
       className="flex min-h-14 items-center gap-3 border-divider border-t px-3.5 py-2 text-ink no-underline first:border-t-0"
     >
-      <Tile short={food.short} tile={food.tile} size="md" />
+      <Tile
+        short={food.short}
+        icon={food.icon}
+        variant={lot.variant}
+        tile={food.tile}
+        size="md"
+        homemade={food.homemade}
+      />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-base font-bold">{name(food.names)}</span>
-        <span className="mt-0.5 flex items-center gap-2">
+        <span className="block truncate text-base font-bold">{lotName(lot, lot.variant)}</span>
+        <span className="mt-0.5 flex items-center gap-2 text-xs font-semibold text-ink-2">
           <LocationChip name={lot.location.name} />
-          <LevelBars level={lot.level} />
+          {lot.counted ? countLabel(t, lot) : <LevelBars level={lot.level} />}
         </span>
       </span>
       <Pill badge={badge(lot)} />

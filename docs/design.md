@@ -37,9 +37,9 @@ A household is the unit that owns everything: locations, custom foods, stock, an
 - The user picks the current household with a switcher in the header. Every screen shows the current household only: stock, search, the "use soon" list, and the shopping list. Every add goes into the current household.
 - The current household is part of the URL: `/h/{household_id}/...`. Links and browser history therefore always point at one household.
 - At start, the app opens the household that was current last time on this device. On a new device, or if the user left that household, the app opens the main household. A weekend at the parents' home stays on their household until the user switches back.
-- Expiry notifications default to on for the main household and off for secondary households. Each member can change this per household.
-- On first sign-in, the server creates a household named after the user and makes it the main household. A user therefore always has a main household, and the app never shows an empty "join a household" screen.
-- A member joins a household through an invite link. The link holds a single-use token that expires after seven days.
+- Expiry notifications default to on for the main household and off for secondary households. Each member can change this under **Household**. Turning reminders off for the main household requires checking a box and confirming. Other households use a single switch.
+- On first sign-in, the server creates **Home** or **Zuhause** and makes it the main household. When the original owner finishes setup, the server personalizes that name if nobody has renamed it. Existing households keep their names.
+- A member joins a household through an invite link. Anyone who opens the link by the end of the next day in the household's timezone can join, so one link posted in a group chat brings in everyone there. The link lasts one to two days.
 - A member can make any of their households the main household.
 
 Roles stay minimal. An `owner` can invite members, remove members, and rename or delete the household. A `member` can change the stock and the shopping list.
@@ -54,31 +54,38 @@ People add food in batches. They come home with a bag and unpack six to fifteen 
 
 The add screen is an unpack session, not a single scan:
 
-- **The screen is usable at once.** The bottom sheet, the shopping list chips, and **Type it** render before the camera starts. The camera area shows a calm placeholder until the first frame arrives. Nothing waits on the camera.
+- **The screen is usable at once.** The bottom sheet, its search field and the shopping list chips render before the camera starts. The camera area shows a calm placeholder until the first frame arrives. Nothing waits on the camera.
 - **The camera starts once per session.** It stays on between items. Adding an item does not restart it. The session ends when the user closes the screen or after two minutes without a scan, to save battery. The camera pauses while a receipt list covers it.
-- **A scan never interrupts.** A code the household has scanned before is added at once, with the estimated date, and lands at the top of "Scanned this unpack" marked "just now". A scan of that code again adds one more unit to the same row, so three yogurts are three beeps. A code that Open Food Facts maps to a food, and a food tapped in the grid or found by **Type it**, fill the bottom sheet first: the item, a card with the estimate ("~ 7 days, estimated, usual for dairy, best before") and an optional **Set real date**, and the usual location. One tap on **Add & scan next** saves it. A second scan of the same code while the sheet is open adds one more unit; a scan of a different code saves the open item first, and so does closing the screen or **Done, 6 items added**; only the **×** next to **Add & scan next** drops it.
+- **A scan never interrupts.** A code the household has scanned before is added at once, with the estimated date, and lands at the top of "Scanned this unpack" marked "just now". A scan of that code again adds one more unit to the same row, so three yogurts are three beeps. A code that Open Food Facts maps to a food, and a food tapped in the grid or found by search, fill the bottom sheet first: the item, a card with the estimate ("~ 7 days, estimated, usual for dairy, best before") and an optional **Set real date**, and the usual location. Tap **Add** for a food from search or the grid. For a barcode, tap **Add & scan next**. A second scan of the same code while the sheet is open adds one more unit; a scan of a different code saves the open item first, and so does closing the screen or **Done, 6 items added**; only the **×** next to the add button drops it.
 - **Dates are optional.** Every row in "Scanned this unpack" has **Set date**, which opens "What does the package say?" with Today, +2 days, +1 week and a month calendar. Saving there sends a `set_expiry` for that lot, which makes the date exact and teaches Speis the product's real shelf life.
 - **A scan gives clear feedback.** A short vibration where the phone supports it, a sound, and the scan frame turns green. The user then looks at the packages, not at the screen.
-- **The user can always get out of the camera.** **Type it** opens search over foods. The sheet shows the shopping list as dashed chips, "From your list" before the first add and "Still on your list" after it; one tap adds that food and takes it off the list. Anything not bought stays on the list. Most fresh food has no barcode, so these two paths are as important as the camera.
-- **Three ways to add, one switch.** Under the camera, **Scan**, **No barcode** and **Cooked it** switch the way in. **No barcode** opens Quick add: a grid of loose produce and bread the household often buys, each with its estimate ("~ 7 days"). One tap per item counts it up (×2), the badge takes one back, and **Add to stock** adds them all with estimated dates. **Cooked it** opens "Something you cooked": a name with the household's recent dishes as chips, portions instead of a fill level, the day it was cooked, and Fridge or Freezer. A dish is a custom food in the leftovers category, always use by ("~ 3 days, use by" in the fridge, "~ 3 months" in the freezer), and carries the pot mark on its tile everywhere.
+- **The user can always get out of the camera.** The search field at the top of the sheet searches foods in place: the matches replace the grid or the list, the camera goes away, and the dock slides down until the field is left. A new food is offered only once something is typed that no food is called. The sheet shows the shopping list as dashed chips, "From your list" before the first add and "Still on your list" after it; one tap adds that food and takes it off the list. Anything not bought stays on the list. Most fresh food has no barcode, so these two paths are as important as the camera.
+- **The camera and a grid, no switch.** Add opens on the household's frequent foods and a search, with the camera off. A dock in the thumb zone holds the ways in. Until a member's mail has reached the receipt address, a slim row on top asks to **Get eBons by mail**; it goes for good once one arrives. **Import eBon (PDF)** follows, because one receipt adds a whole shop, with the stores it reads. **Barcode** turns the camera on (so does dragging the grab bar down) and **Receipt photo** opens the receipt scanner. Once the camera is on or something is added, the dock shrinks to one row of the three. The sheet lists added items above the frequent foods grid. Leftovers come from cooking a recipe. A dish is a custom food in the leftovers category, always use by ("~ 3 days, use by" in the fridge, "~ 3 months" in the freezer), counted in portions, and carries the pot mark on its tile everywhere.
 - **An unknown barcode is named once.** A code that neither the household nor Open Food Facts knows opens "New product": the name (prefilled with the Open Food Facts product name when there is one), "Or is it one of these?" with matching foods, and the category. The category sets the estimate and the date kind ("~ 4 days, check it" for best before, "~ 2 days, use by" for meat). **Add & scan next** creates the food, adds it and links the code, so the next scan adds it at once. **Set real date instead** types the date first. A name typed in search that matches no food opens the same screen without a code.
-- **The app is honest when the scanner struggles.** After five seconds with a code in view but no read, a hint suggests **Type it**. If the camera permission is denied, the camera area explains how to allow it, and the rest of the screen still works.
-- **The app shows what it read.** After a first scan, the sheet shows the product name from Open Food Facts as a hint, for example "Schlagsahne 30 %, 200 ml", next to the food it maps to, "Sahne". **Not this?** picks another food. The app does not store the product name.
-- **A receipt opens as a list.** **Kassenbon einlesen** reads the PDF receipt that REWE, Kaufland or EDEKA sends after a purchase, and the stores sit next to it, as logos or by name. **Foto oder Screenshots vom Bon** opens the gallery or the camera for a photo of a paper Aldi or REWE receipt, upright, sideways or upside down, or for the screenshots of a receipt that the EDEKA app shows only on screen, several at once in the order they were taken. A line under both says which works where. Either way Speis shows the receipt as a list in place of the camera, one row per food line in receipt order. Deposits, empties, and discounts never show up. Aldi prints a line once per item, so an item bought twice is one row with two units. When the photo missed lines that Aldi counts under the total, a notice above the list says how many ("2 Artikel auf dem Bon wurden nicht gelesen. Bitte prüfen."). When the EDEKA total is more than the lines read, it says for how much ("Artikel für 1,29 € fehlen in den Screenshots. Bitte prüfen."). Each row shows the food, the receipt text as a hint ("H-MILCH MINUS L" under "H-Milch"), the units printed on the receipt ("2 Stk x" is two), and the estimate and usual place ("~ 7 days · Fridge"). A line the household linked before shows its food. Any other line gets the food whose name comes closest, marked with a **?** so a wrong guess stands out. Every row with a food starts checked, and unchecking it leaves that line out of this receipt.
+- **The app is honest when the scanner struggles.** After five seconds with a code in view but no read, a hint suggests searching instead. If the camera permission is denied, the camera area explains how to allow it, and the rest of the screen still works.
+- **The app shows what it read.** After a first scan, the sheet shows the product name from Open Food Facts, without its brand, as a hint, for example "Schlagsahne 30 %, 200 ml", next to the food it maps to, "Sahne". **Not this?** picks another food. The app does not store the product name.
+- **A receipt opens as a list.** **Kassenbon einlesen** reads digital PDF receipts from REWE, Nahkauf, Kaufland, EDEKA, BILLA Austria and Wolt Market. The logos sit next to the button. **Foto oder Screenshots vom Bon** opens a receipt scanner for a photo of a paper Aldi, REWE or Austrian BILLA receipt, upright, sideways or upside down. Like a document scanner, it outlines the receipt it sees in the camera, on white paper or grey eco paper, so the user sees what it caught before taking the photo. The shutter shows the photo with the receipt's four corners, which the user can drag onto the receipt's corners, and **Bon lesen** reads the receipt flat and cut from the table. **Neues Foto** goes back to the camera. **Aus der Galerie** in the scanner picks a photo taken earlier, which opens on the same corners, with **Anderes Foto** in place of **Neues Foto**, or the screenshots of a receipt that the EDEKA app shows only on screen, several at once in the order they were taken, which it reads as they are. Without a camera, the gallery still works. A line under both buttons says which works where. Either way Speis shows the receipt as a list in place of the camera, one row per food line in receipt order. Deposits, empties, and discounts never show up. Aldi prints a line once per item, so an item bought twice is one row with two units. When the photo missed lines that Aldi counts under the total, a notice above the list says how many ("2 Artikel auf dem Bon wurden nicht gelesen. Bitte prüfen."). When the EDEKA total is more than the lines read, it says for how much ("Artikel für 1,29 € fehlen in den Screenshots. Bitte prüfen."). Each row shows the food with its variety, which starts as the receipt text ("H-Milch · H-MILCH MINUS L"); the receipt text shows again as a hint only when the variety differs, the units printed on the receipt ("2 Stk x" is two), and the estimate and usual place ("~ 7 days · Fridge"). A line the household linked before shows its food. Any other line gets the food whose name comes closest, marked with an amber **Guessed** chip with a pencil at the top right, above its chevron, so a wrong guess stands out. A guessed row shows its receipt text in full, never cut off, so the user can tell a wrong guess from the row, and tapping **Guessed** opens the food search for that line. Every row with a food starts checked, and unchecking it leaves that line out of this receipt.
   - Tapping a row with a food opens the same form as a scan: **Not this?**, units, the estimate card with **Set real date**, and the place. **Done** returns to the list. A food picked for a line is picked for every line with the same text.
-  - A line with no close food sits at the top under **Needs a food**, unchecked. Tapping it opens the food search with the receipt text, and picking a food checks it. A search with no match leads to **New product**, with the receipt text as its name; adding there creates the food, picks it for every line with that text, and returns to the list, and **Back** returns to the list unchanged. Its row has **Not food** as well.
-  - Not everything on a receipt is food. **Not food** in the form marks a line such as a carrier bag or detergent, and the household remembers it. On later receipts the line sits under **Not food** at the bottom, collapsed and unchecked, and **This is food** takes it back.
-  - **Add 16 items** adds every checked row with its estimate, remembers each food the user picked for a line the same way it remembers a barcode, and returns to the scan screen, where the items show in "Scanned this unpack" and the counter, each with undo. Closing the list adds nothing. The list replaces any receipt still open, and a scan does nothing while it is open.
+  - A line with no close food sits at the top under **Needs a food**, unchecked. Tapping it opens the food search, which shows the receipt text under its title ("On the receipt: PATROS NATUR 150G"). The search starts with the line's words, without amounts such as "150G", when they find a food, and the matches come before a new food named after the line. When the words find nothing, the search starts empty with the frequent foods, so a field that offers only a new food named after the receipt never opens. **Guessed** on the row and **Not this?** in its form open the same search for a row with a food, starting with its words only when they find a food other than the one it has. Picking a food checks the line. A search with no match leads to **New product**, with what was typed as its name; adding there creates the food, picks it for every line with that text, and returns to the list, and **Back** returns to the list unchanged. Its row has **Not food** as well.
+  - Not everything on a receipt is food. **Not food** in the form, or in the search that **Guessed** and **Not this?** open, marks a line such as a carrier bag or detergent, and the household remembers it. On later receipts the line sits under **Not food** at the bottom, collapsed and unchecked, and **This is food** takes it back.
+  - **Add 16 items** adds every checked row with its estimate, remembers each food the user picked for a line the same way it remembers a barcode, and returns to the scan screen, where the items show in "Scanned this unpack" and the counter, each with undo. Closing the receipt asks for confirmation. If you leave, Speis discards the review and adds nothing. The list replaces any receipt still open, and a scan does nothing while it is open.
   - Reading a receipt needs the network.
+- **Basket items wait for confirmation.** When you unpack a shopping basket, Speis warns you before you leave with unsaved items. If you leave, your edits are lost and the items stay in your basket. Items already added to inventory stay there.
 - **A counter shows progress.** "6 items added" at the top confirms that the scans landed. Once something came off the shopping list, it reads "3 of 8 from your list" instead. Tapping it lists the session's items, each with undo. **Done unpacking** closes the screen.
 
 ## The first minutes
 
-Someone signing in for the first time goes through three short steps before anything else:
+Choose English or German on the welcome screen. The default names for the fridge, freezer and pantry follow each member’s language until someone renames them.
 
-1. **Start a household or join one.** The household that came with the account gets a name, "Zuhause" by default. Or an invite code joins someone else's household; that household becomes the main one and the empty one from sign-up goes away. A wrong code says so and keeps what was typed.
+The store logos autoplay even when the device requests reduced motion. On touchscreens the pause button sits beside the logos. With a mouse or keyboard it appears on hover or focus. The scan preview and correction recap show their results immediately with reduced motion.
+
+The optional practice session uses a sample receipt on screen. Type **Orange juice** to match **ORNG JUICE 1L** and tap **Green** to choose the grape variety. Practice leaves your inventory unchanged.
+
+Account setup has three steps.
+
+1. **Start a household or join one.** Setup uses the first name, for example **Alex's Home** or **Alex's Zuhause**, and falls back to **Home** or **Zuhause**. After joining, guests get a playful suggestion to propose a shared name. The owner can rename it later in Settings. Joining with an invite code makes the shared household the main one and removes the empty household from sign-up. A wrong code says so and keeps what was typed.
 2. **Put Speis on the Home Screen.** Skipped when Speis already runs from the Home Screen. An iPhone gets three numbered steps for Safari's Share menu. Where Chrome offers to install Speis, on Android or a desktop, the step shows **Install**, which opens Chrome's own prompt and goes on once Speis is installed. An Android browser that offers nothing, such as Firefox, or a prompt someone already dismissed, gets three steps through the ⋮ menu. A desktop browser without a prompt skips the step. **Later, continue in the browser** always goes on. While Chrome still offers it, the Household screen shows **Install Speis** for someone who skipped this step.
-3. **One nudge a day.** An example notification, a choice of when it arrives (07:00, 08:00, 12:00, 17:00, or another time), **Allow notifications**, which asks the phone for permission, and **Not now**. The time is kept per person and can be changed under Household.
+3. **Choose reminder times.** Each person can pick one or more times, starting with 08:00. **Allow notifications** asks the phone for permission. **Not now** skips this step. You can add, change, or remove times under **Household**. All enabled households share your times. Each uses its own time zone.
 
 Someone who follows an invite link joins first and starts at step 2. An iPhone asks steps 2 and 3 again once per device, because Safari and the Home Screen app keep separate storage and reminders only work from the Home Screen. People who used Speis before these steps existed skip them.
 
@@ -95,11 +102,11 @@ A new household is empty. Eat soon and Inventory then explain the two ways in, s
 3. **Use up.** Swipe an item to reveal **Eaten**, **Thrown away**, **Freeze**, and **Opened**. The level bars on an item change it to full, half, or nearly empty.
 
 **Counted by the piece.** Some foods go one at a time: eggs, bread rolls, sausages, lemons. The catalog marks them with a pack size (eggs: 10), and a custom food gets the same with **Count by the piece** on its page. Their lots count pieces and have no level: the card reads "7 pieces", **Opened** is off, and **Eaten** or **Thrown away** asks "How many did you eat?" with a stepper that starts at one and an **All** button. Adding a pack adds its pieces. The scan sheet shows **Per pack** with the usual size, or what Open Food Facts says the package holds ("6 Stück"), and a changed size is remembered for that barcode, so the next scan of the 6-pack adds 6 at once. Adds without a code use the size the household added last. The shopping list still counts packs: unpacking one box of eggs takes one off the list. In the fridge check, **Less** takes one piece. When cooking, **Some left** takes the recipe's number of pieces and leaves at least one. A homemade dish counts its portions the same way.
-4. **Restock.** A food that runs out goes onto the household's shopping list automatically.
+4. **Restock.** A food that runs out, or whose last one is nearly empty, goes onto the household's shopping list automatically. When adding a food to the shopping list with one left at home, choose **Spoiled, buy a replacement** to record it as waste and add a replacement. **Undo** reverses both changes.
 
-The item page shows every lot of one food. **Move** on a lot, or a tap on its place, asks where it goes and lists every other place of the household; for a lot of more than one it also asks how many, all by default. Moving into a freezer freezes it with a freezer date. The same sheet opens from **Move** in a card's swipe actions on Eat soon, and from a long press (or a right click) on a card on Eat soon, on a single-lot card in Stock, or on a batch row of an expanded card there. A switch, **Always keep in stock**, decides whether the food goes on the shopping list when the last one is gone; it is on for every food until someone turns it off. When the last one of such a food is eaten or thrown away, the undo message says that it is now on the shopping list. A food the household made itself can be renamed there. One tap on **Put on the shopping list** lists the food; when it is already listed, the row says so and opens the list.
+The item page shows every lot of one food. **Move** on a lot, or a tap on its place, asks where it goes and lists every other place of the household; for a lot of more than one it also asks how many, all by default. Moving into a freezer freezes it with a freezer date. The same sheet opens from **Move** in a card's swipe actions on Eat soon, and from a long press on Eat soon. In Inventory, tapping an item or batch opens the food page. The separate **⋯** button or a right click opens the move sheet. A switch, **Always keep in stock**, decides whether the food goes on the shopping list when the last one is gone or nearly empty; it is on for every food until someone turns it off. **Keep at least** below it sets how many the household wants at home; a nearly empty opened one does not count toward it. So the last milk set to nearly empty puts milk on the list, and a second, sealed one keeps it off. When the last one of such a food is eaten or thrown away, the undo message says that it is now on the shopping list. A food the household made itself can be renamed there. One tap on **Put on the shopping list** lists the food; when it is already listed, the row says so and opens the list.
 
-The app tracks generic foods, not branded products. "Weihenstephan H-Milch 1,5 %" and "Milsani Frischmilch" are both "Milch". A generic food answers the questions people ask at home: "Do we have milk?" and "What do I need to buy?". Brand and package size answer neither question, and asking for them slows every add.
+The app groups different brands of the same food. Fresh milk and long milk stay separate because they have different storage needs. A generic food answers the questions people ask at home: "Do we have milk?" and "What do I need to buy?". Brand and package size answer neither question, and asking for them slows every add.
 
 Search matches both languages and common spellings: "Joghurt", "Jogurt", and "yogurt" find the same food. A search with no match offers **Add "Hafermilch" as a new food**.
 
@@ -115,14 +122,19 @@ The tab bar has **Eat soon**, **Inventory**, the round **+** in the middle, **Re
 
 ### Where expiry predictions come from
 
-1. The household's own typed dates for this food and location, after at least one.
-2. Otherwise, the default shelf life from the built-in food catalog.
-3. Otherwise, for a food the household made itself, the rough estimate of its category.
-4. Otherwise, no expiry date. The app marks the lot for review.
+1. The number of days the household fixed for this food and location.
+2. Otherwise, the household's own typed dates for this food and location, after at least one.
+3. Otherwise, the default shelf life from the built-in food catalog.
+4. Otherwise, for a food the household made itself, the rough estimate of its category.
+5. Otherwise, no expiry date. The app marks the lot for review.
+
+The app shows which source an estimate came from. The add sheet, the date sheet and the food page say "learned from the last 3 dates you entered" for the household's own dates, and "usual for dairy" for a built-in estimate. The food page lists how long the food keeps in each place it is stocked or usually kept. Saving a date that Speis learns from says so in its toast: "Speis learned: Milch keeps ~ 12 days in Kühlschrank". Speis learns from a typed date for a sealed lot that is not earlier than the day the lot was added. It learns nothing from an estimate or from the date of an opened lot. **What Speis remembers** lists every learned shelf life, and **Forget** there brings back the built-in estimate.
+
+Open **What Speis remembers** from Eat soon or Household, or tap a shelf life on the food page. Type a number from 1 to 3,650 or use the plus and minus buttons to adjust the days. **Set** fixes the days, and every add there takes them until someone forgets them. A fixed value reads "10 days · set by you" without "~", exact to the day, in the add sheet, the date sheet and the keep line. What Speis remembers lists fixed shelf lives too, in the same sheet. **Forget** always forgets what the sheet shows: the fixed days if there are any, else the learned dates. Typed dates still teach Speis while days are fixed, so forgetting fixed days brings back what it learned, which a second **Forget** clears.
 
 ## Recipes and "Do I have?"
 
-A recipe is a dish the household cooks again: a name, a number of portions, ingredients, and free-text steps. Each ingredient is a food from the catalog or a custom food, with a free-text amount ("500 g", "1 Dose", "4"). An ingredient can be marked **staple**: salt, oil, and spices count as always at home and are left out of "4 of 6 at home". A new household has no recipes; the Recipes tab says what recipes are for and offers **Write a recipe**. The app never seeds recipes.
+A recipe is a dish the household cooks again: a name, a number of portions, ingredients, and free-text steps. Each ingredient is a food from the catalog or a custom food, never pet food, with a free-text amount ("500 g", "1 Dose", "4"). An ingredient can be marked **staple**: salt, oil, and spices count as always at home and are left out of "4 of 6 at home". A new household has no recipes; the Recipes tab says what recipes are for and offers **Write a recipe**. The app never seeds recipes.
 
 The phone matches every recipe against the stock, so matching also works offline:
 
@@ -139,7 +151,9 @@ The phone matches every recipe against the stock, so matching also works offline
 - **Probably:** the food is in stock, but nobody has added or confirmed it for 21 days, the age at which Inventory marks a lot unsure. **Still there** confirms every lot, **Gone** uses them up with undo.
 - **No:** when it was last eaten or thrown away, a button that puts it on the shopping list, and the recipes that use it.
 
-Without a query the screen shows the last three foods asked about on this device and the kinds of food in stock, with a red dot when something of that kind expires today and an amber dot for the next three days. A kind opens every lot of it in every place, soonest first.
+Without a query the screen shows the last three foods asked about on this device and the kinds of food in stock, with a red dot when something of that kind expires today and an amber dot for the next three days. A kind opens every lot of it in every place, soonest first, one group per food and variety: Gewürze lists Zimt and Pfeffer.
+
+Inventory itself filters twice. The first row of chips picks a place, the second a category such as Gewürze. Each row counts what the other lets through, and tapping the chosen category again shows every category. The category row lists only categories in stock.
 
 ## Data model
 
@@ -170,10 +184,10 @@ class Membership:
 	user_id: UUID
 	household_id: UUID
 	role: Literal["owner", "member"]
-	notify_expiry: bool          # default True for the main household, False otherwise
+	notify_expiry: bool | None   # None follows the main household
 
 class Invite:
-	token: str                   # random, single use
+	token: str                   # random; anyone with it can join until it expires
 	household_id: UUID
 	created_by: UUID
 	expires_at: datetime
@@ -188,7 +202,7 @@ class Food:
 	name: dict[Literal["de", "en"], str]   # custom foods may have only one language
 	aliases: list[str]           # "Jogurt", "yogurt", "Yoghurt"; used by search and Alexa
 	category: str                # "dairy", "vegetables", "bakery", ...
-	icon: str                    # emoji or icon key for the add grid
+	icon: str | None             # the tile's picture; None for custom foods, which show two letters
 	default_location_kind: Literal["fridge", "freezer", "pantry", "other"]
 	default_shelf_life_days: dict[LocationKind, int]   # built-in guesses: fridge 7, freezer 90
 	pack_size: int | None        # set for a food counted by the piece: pieces in a usual pack
@@ -219,7 +233,7 @@ class Lot:
 	food_id: UUID
 	location_id: UUID
 	expires_on: date | None
-	variant: str | None          # "Schoko", "405": the flavor or variety, never a brand
+	variant: str | None          # "Schoko", "405", "Mutti Polpa": the variety or printed description
 	opened_on: date | None
 	units: int                   # >= 1, derived from events. Usually 1. Pieces for a counted food.
 	level: Literal["full", "half", "low"]   # level of the opened unit, derived from events
@@ -237,40 +251,44 @@ class Event:
 	payload: ...                 # one shape per kind
 ```
 
-A lot with `units: 3` and `level: "half"` reads as "three jars, one of them half full". When the last unit of a food is used up, the lot leaves the stock view and the food goes onto the shopping list.
+A lot with `units: 3` and `level: "half"` reads as "three jars, one of them half full". When the last unit of a food is used up, the lot leaves the stock view and the food goes onto the shopping list. A nearly empty opened unit counts as gone for the list: `level: "low"` on the last unit lists the food too.
 
 The shopping list is a separate table of entries per household. An entry points to a `Food` or holds free text.
 
 The field on top of the list suggests foods while someone types. The name in the app's language decides the order: one that starts with the text, then one with a word that does (H-Milch for "milch"), then any other match, and among those the foods the household adds most come first. Foods that match only in the other language come last. A tap puts that food on the list. A food already listed says what a tap does: "Steht drauf · +1" adds one more, and "Im Korb · zurück auf die Liste" takes it back out of the basket. Enter or **+** takes the highlighted suggestion, or else adds the food with exactly that name, or the text as written, such as "Milch vom Bauern". A number in front or behind sets how many: "2x Milch", "2 Milch" and "Milch 2x" put two on the list. The suggestions come from the foods on the phone, so they work offline.
 
-On the list, the **⋯** next to an entry sets how many to buy and takes it off the list, with undo. A typed entry such as "Milch vom Bauern" that is unpacked as Milch leaves the list with the add, and undoing the add puts it back.
+On the list, tap a food to edit its variety or take it off the list. A typed entry such as "Milch vom Bauern" that is unpacked as Milch leaves the list with the add, and undoing the add puts it back.
 
 ### Varieties
 
 Speis records generic foods, so a chocolate and a vanilla protein pudding are both Proteinpudding. People still want to tell them apart in the fridge. Each lot therefore has an optional **variety** (Sorte), free text such as "Schoko", "Vanille", or "405" for a type of flour. Every screen that names a lot shows it after the food: "Proteinpudding · Schoko". The variety is part of what makes a lot: two varieties are two lots and two rows in the inventory, and the same variety merges.
 
-The variety never slows down adding. The add sheet has an optional Sorte field. Its chips show the varieties the household already has for that food, in stock or remembered for a barcode, and then the catalog's suggestions, such as the types of flour. A suggestion is only a chip and is never chosen on its own. A barcode or receipt line remembers the variety it was added with, so the second scan of a chocolate pudding adds a chocolate pudding at once. Speis never guesses a variety from the Open Food Facts product name. **Sorte ändern** on the long-press sheet and the food page changes the variety of a lot, and undo takes it back.
+The variety never slows down adding. The add sheet has an optional Sorte field. Its chips show the varieties the household already has for that food, in stock or remembered for a barcode, and then the catalog's suggestions, such as the types of flour. A suggestion is only a chip and is never chosen on its own. A barcode or receipt line remembers the variety it was added with, so the second scan of a chocolate pudding adds a chocolate pudding at once. A new barcode or receipt line starts with its printed description as the variety, the Open Food Facts product name or the receipt text, so a tin of chopped tomatoes and a tube of paste never look alike. A variety never names a brand: "Ostmann Zimt gemahlen 40 g" fills in "Zimt gemahlen". The user can change or clear it. **Sorte ändern** on the long-press sheet and the food page changes the variety of a lot, and undo takes it back.
 
-The shopping list, recipes, "Do we have …?", the add grid, and the staple rule stay per food. Pudding runs out when the last pudding of any variety is gone.
+For some foods the variety is the thing people care about. "Gewürze" alone says nothing; Zimt, Paprika edelsüß and Kreuzkümmel do. The catalog marks these foods with `needs_variant`: today spices and tea. Such a lot goes by its variety alone, "Zimt" and not "Gewürze · Zimt", and the food's name stands under it: "Gewürze". Spices have a category of their own, Gewürze, so the Inventory filter and **Do I have …?** show every spice at once. For such a food without a variety, the Sorte field says **Sorte fehlt** and asks "Welche Sorte?". Adding still works without one, so the five seconds hold. The row in "Scanned this unpack" then shows **Sorte fehlt**, and a tap on it asks for the variety, renames the lot, and links the scanned code with it. The next scan of that jar adds Zimt at once.
+
+The shopping list, recipes, "Do we have …?", the add grid, and the staple rule stay per food. Pudding runs out when the last pudding of any variety is gone. This holds for spices too: running out of Zimt while Pfeffer is still there puts nothing on the list. Varieties are for telling lots apart, not for restocking. Restocking per variety would change the shopping list's key, its commands and the restock rule on the server and the phone, and waits until people ask for it.
 
 The split between `Food` and `FoodHabit` matters for households. What milk is stays the same in every household, so built-in foods are shared. Where a household keeps milk and how fast it goes off are habits of that household, so they live on `FoodHabit`.
 
 ### The built-in food catalog
 
-The repo ships a file `backend/speis/foods.yaml` with about 250 common foods. Each entry has a German name, an English name, aliases, a category, an icon, a default location, and default shelf lives. A migration loads the file, and a later migration updates it. The catalog gives a new household useful predictions from the first add.
+The [built-in catalog](../backend/src/speis/foods/foods.yaml) lists common foods. Each entry has a German name, an English name, aliases, a category, an icon, a default location, and default shelf lives. Each category has an icon too. A migration loads the file, and a later migration updates it. The catalog gives a new household useful predictions from the first add.
 
 ```yaml
 - key: milk
-  name: {de: Milch, en: Milk}
-  aliases: [Frischmilch, H-Milch, Vollmilch]
+  name: {de: Milch, en: Fresh milk}
+  aliases: [Milk, Frischmilch, Vollmilch, fettarme Milch, Leichtmilch, Kuhmilch, whole milk]
   category: dairy
-  icon: "🥛"
+  icon: milk                   # a Speis illustration name
   location: fridge
   shelf_life_days: {fridge: 7, freezer: 90}
   off_categories: [en:milks]   # Open Food Facts categories that map to this food
 ```
 
 A household that wants a finer split adds custom foods, for example "Hafermilch" next to "Milch". The app never splits foods on its own.
+
+The same food illustration appears on its category-coloured tile in Eat soon, Inventory, Do I have…?, the add grid, search, the receipt list and the food page. Several built-in foods can share an illustration, such as the kinds of milk. Each names its icon explicitly. Category cards in Do I have…? use the category icon. Custom foods, cooked dishes and recipes show their two letters. The [food icon design system](food-icons.md) covers drawing, sizing, colour and variety modifiers.
 
 ## Authorization
 
@@ -355,11 +373,11 @@ The item slot uses a custom slot type. The built-in food catalog generates its v
 
 ## Languages
 
-- The frontend uses `react-i18next` with one JSON file per language. The default comes from the browser. The user can change it in settings, and the server stores it in `User.locale`.
+- The frontend uses `react-i18next` with one JSON file per language. The default comes from the browser. The user can change it during onboarding or in settings, and the server stores it in `User.locale`.
 - Dates and numbers use the `Intl` API with the user's locale.
 - The API returns error codes, not sentences. The frontend translates the codes.
 - Built-in foods have a German and an English name. A custom food has the name its creator typed. The app shows that name in both languages until someone adds a translation.
-- Default location names are created in the language of the user who creates the household. Users can rename them.
+- Default location names follow each member’s language. Once renamed, a location keeps the same name for everyone.
 
 ## Architecture
 
@@ -374,7 +392,7 @@ one container on Coolify
   Litestar
     /api/*      JSON API, OpenAPI schema
     /*          the built React files
-  scheduled job: daily expiry check, sends web push
+  reminder loop: checks for due reminders every 15 minutes
         │
         ├──▶ Postgres (Coolify database with scheduled backups)
         ├──▶ Google OpenID Connect (sign-in)
@@ -392,7 +410,7 @@ The TypeScript API client is generated from the Litestar OpenAPI schema. The fro
 - msgspec structs for request and response bodies. Validation happens at the API boundary. Internal code trusts the types.
 - `authlib` for the Google OpenID Connect flow.
 - `pywebpush` with VAPID keys for push notifications.
-- A Coolify scheduled task runs `litestar run-expiry-check` once per day. The app needs no in-process scheduler.
+- Each app process checks for reminders. A row lock keeps two processes from sending the same reminder.
 
 ### Frontend
 
@@ -407,7 +425,7 @@ A barcode identifies a package. The app turns it into a generic food and forgets
 The backend resolves a barcode in this order:
 
 1. **Household alias.** The household scanned this barcode before. The app adds the food at once, with the variety the barcode was last added with. The user sees only the expiry confirmation.
-2. **Open Food Facts.** The backend asks Open Food Facts for the product's categories, for example `en:milks`. It matches the categories against `off_categories` in the built-in food catalog and suggests "Milch". The user confirms with one tap, or picks another food from the grid.
+2. **Open Food Facts.** The backend asks Open Food Facts for the product's categories, for example `en:milks`. It matches the categories against `off_categories` in the built-in food catalog and suggests "Milch". Pet food lives in Open Pet Food Facts, so the backend asks for every product type, and Open Food Facts sends it there: a can of cat food (`en:wet-cat-food`) suggests "Katzen-Nassfutter" under Tierfutter. The user confirms with one tap, or picks another food from the grid.
 3. **No match.** Open Food Facts does not know the barcode, or no category matches. The app shows the food grid and search. The user picks a food or creates a custom food.
 
 After step 2 or step 3, the backend stores the barcode as an alias of the chosen food and variety. Every later scan of that package takes the fast path in step 1. Adding the package with another variety updates the alias.
@@ -437,6 +455,32 @@ These constraints come from the browsers, not from the stack.
 - Camera access works in installed PWAs on current iOS and Android. The camera, service workers, and push all need HTTPS. Coolify provides HTTPS through Traefik and Let's Encrypt.
 - Open Food Facts asks clients to send a descriptive `User-Agent` and to stay under about 100 product reads per minute. The app looks up each barcode once per household, so it stays far below that limit.
 
+## Next features
+
+### Receipts by email
+
+REWE sends the eBon as an email; Kaufland keeps it in its app. Today it takes five steps to get it into Speis: open the mail, save the PDF, open Speis, tap **Kassenbon einlesen**, pick the file. That is too much to do after every shop.
+
+- **Each household has its own address.** The Household screen shows it, for example `bon-k7m2xq@speis.jsorial.com`, with **Copy** and a short guide for each store that mails its eBon, for forwarding that mail there from the address you sign in with. **New address** replaces it, and the old address stops working.
+- **Only members can send.** Speis takes a receipt only from the address a member signs in with, and only when the mail proves it came from there. A store cannot send to the address directly, and neither can anyone who learns it. Automatic forwarding from that address in Gmail, Outlook, or Hotmail counts, since the forward proves which mailbox sent it.
+- **Confirming a forward.** Gmail and Yahoo mail the receipt address a link before they forward to it. Speis shows that link on the Household screen, "Gmail asks before anna@gmail.com forwards mail here", with **Confirm in Gmail** and **Done**, when the address it names belongs to a member. A member who signs in with Gmail sees three steps instead, with this link as the second: add the address in Gmail's settings, confirm, and create a filter that forwards only eBons, so the rest of their mail stays put.
+- **A receipt waits.** A receipt that arrives by email does nothing to the stock on its own. The add screen shows it as a card above the camera, "REWE receipt, arrived today, 14 items", with **Review**. Review opens the same list as **Kassenbon einlesen**. The Eat soon screen shows the same card while a receipt waits, because people open Speis there.
+- **Receipts that were never reviewed go away.** After 14 days a waiting receipt disappears. Two waiting receipts show as two cards, newest first. A card stays until someone reviews it or throws it away: **Review** opens the list, and **Throw away** deletes it for everyone. There is no in-between. A row above the cards says how many receipts wait and folds the cards away on this phone; the row itself stays while any receipt waits, so none is out of sight.
+- **Only receipts get in.** Mail with no PDF the parsers can read, or from anyone but a member, is dropped and leaves no trace in the app. Speis keeps only the receipt lines it read, never the mail or the PDF.
+
+### Shopping trips
+
+"I'm at the store, do we need anything?" is a phone call that happens in every household. Speis can do it without the call.
+
+- **Two ways to start a trip.** **Ich bin einkaufen** on the Shopping tab starts one. So does putting something in the basket: the app asks once, "Bist du gerade einkaufen? Wir sagen den anderen Bescheid.", with **Ja** and **Nein**. After **Nein** this phone does not ask again for two hours. A household of one sees neither, since there is nobody to tell.
+- **The others learn it once.** Every other member gets one notification, "Anna ist einkaufen. Noch was dazu?", which opens the list. Until live updates arrive, the list on a phone that shows a trip fetches itself again every 15 seconds and whenever the app comes back to the front, so what Ben adds reaches Anna's list while she shops.
+- **Everyone sees the trip.** While a trip runs, the Shopping tab of every member shows "Anna ist einkaufen, seit 17:40", and Anna gets **Fertig**. Items Anna puts in her basket show as checked for everyone, so Ben does not buy milk on his way home too.
+- **Split who buys what.** While any trip runs, each open entry offers **Ich hole das**. A claimed entry says "Ben holt das" in Ben's colour for everyone, and Ben can let it go with **Doch nicht**. Two people at two stores split the list this way. An entry in a basket needs nobody to get it, so its claim goes.
+- **Two trips are fine.** If Ben starts a trip while Anna's runs, the line names both, and nobody gets a second notification.
+- **A trip ends on its own.** It ends when Anna taps **Fertig**, when she finishes unpacking, or after two hours. What she said she would get and did not is free again.
+- **It needs the network.** Starting a trip is news for the others now, so offline the button says it needs a connection.
+- **The notification respects the person.** It goes only to members who allowed notifications, at most once per household in 30 minutes, and a person can turn trip notifications off for a household on the Household screen without losing the daily reminder.
+
 ## Scope by phase
 
 ### Phase 0: risk prototype
@@ -461,9 +505,9 @@ These constraints come from the browsers, not from the stack.
 - Fridge check: one card per lot, oldest confirmation first, with **Still here**, **Less**, and **Gone**. The check keeps the stock true without anybody editing it item by item. **Gone** logs the lot as gone, which counts as unknown, not as waste. **Less** and **Gone** show an undo message; undo puts the card back. At the end, "Fridge is up to date" says how long it took and counts what was confirmed, gone and added; for each lot that was gone, **Eaten** or **Thrown away** can be picked, and skipping that leaves it unknown.
 - Unsure items: a lot nobody confirmed for three weeks shows dashed in Inventory, "last confirmed 3 weeks ago", with **Still there?**. A card on top, "3 items we are not sure about", starts a check of just those lots, wherever they are.
 - Alexa skill with the intents in [Alexa](#alexa) and the code linking flow.
-- Daily push notification: "3 items expire in the next 2 days". Sent only for households where `notify_expiry` is on.
+- At each reminder time, Speis checks which items still need using up. Only members with `notify_expiry` on for that household get the reminder. If nothing is expiring, Speis can suggest a fridge check at most once a week.
 - Live updates when another household member changes the stock.
-- REWE and Kaufland receipt import: a PDF receipt opens as a review list on the add screen. A photo of a paper Aldi or REWE receipt, or the screenshots of an EDEKA app receipt, opens the same list. See [Adding things: the unpack flow](#adding-things-the-unpack-flow).
+- A digital PDF receipt opens as a review list on the add screen. A photo of a paper Aldi, REWE or Austrian BILLA receipt, or the screenshots of an EDEKA app receipt, opens the same list. See [Adding things: the unpack flow](#adding-things-the-unpack-flow).
 
 ### Phase 3: maybe
 

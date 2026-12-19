@@ -1,0 +1,7 @@
+Order details
+Venue Corner Shop Darmstadt
+Item VAT % Quantity Gross unit price Price
+Oat milk, 1 l 7% 2  1.49  2.98
+Basmati rice 1 kg 7% 1  2.99  2.99
+Delivery 19% 1  1.99  1.99
+Total in EUR (incl. VAT)  7.96

@@ -12,12 +12,18 @@ MILK = str(built_in_food_id("milk"))
 CREAM = str(built_in_food_id("cream"))
 SALT = str(built_in_food_id("salt"))
 PUDDING = str(built_in_food_id("protein_pudding"))
+CINNAMON = str(built_in_food_id("cinnamon"))
 NOW = "2026-12-04T18:30:00+01:00"
 
 
 def receipt_pdf(*items: str) -> bytes:
     """A one-page PDF whose text is a REWE receipt with these item lines."""
     return text_pdf("REWE Markt GmbH", "EUR", *items, "-" * 20, "SUMME EUR 0,00")
+
+
+def lidl_pdf() -> bytes:
+    """A one-page PDF whose text is a receipt of a store without rules of its own."""
+    return text_pdf("LIDL", "EUR", "Milch  1,19 A", "Butter  2,29 A", "zu zahlen  3,48")
 
 
 def kaufland_pdf(*items: str) -> bytes:
@@ -105,6 +111,14 @@ class Home:
     async def shopping(self) -> list[dict[str, Any]]:
         return (await self.stock())["shopping"]
 
+    async def foods(self) -> dict[str, Any]:
+        return (await self.client.get(f"/api/households/{self.id}/foods")).json()
+
+    async def prediction_at(self, food_id: str, location_id: str) -> dict[str, Any] | None:
+        """What sets the food's shelf life in this place: fixed, learned and built-in days."""
+        food = next(f for f in (await self.foods())["foods"] if f["id"] == food_id)
+        return food["predictions"].get(location_id)
+
     def add(self, food_id: str = MILK, **fields: Any) -> dict[str, Any]:
         return command(
             "add",
@@ -146,3 +160,20 @@ def summary(lots: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
         )
         for lot in lots
     )
+
+
+async def join(home: Home, client: AsyncTestClient) -> Home:
+    """The client's person joins the household with an invite, and their view of it."""
+    response = await home.client.post(f"/api/households/{home.id}/invites")
+    assert response.status_code == 201
+    assert (await client.post(f"/api/invites/{response.json()['code']}/accept")).is_success
+    return await Home.of(client, home.id)
+
+
+async def signed_up(home: Home) -> str:
+    """Signs the member's phone up for pushes and answers its endpoint."""
+    me = (await home.client.get("/api/me")).json()
+    endpoint = f"https://fcm.googleapis.com/fcm/send/{me['display_name']}"
+    subscription = {"endpoint": endpoint, "keys": {"p256dh": "p", "auth": "a"}}
+    assert (await home.client.put("/api/me/push-subscriptions", json=subscription)).is_success
+    return endpoint

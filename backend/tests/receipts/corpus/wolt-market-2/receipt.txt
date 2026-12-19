@@ -1,0 +1,23 @@
+Acceptance of order / Invoice #856955
+Order details
+Customer
+Order ID
+Venue Wolt Market Darmstadt
+Order type Delivery
+Delivery time 08.12.2026 15:39
+Payment method
+Apple Pay  31.43
+Wolt+ service fee discount  0.87
+Item VAT % Quantity Gross unit price Price
+Mutti Passata, 0,7 kg 7% 1  3.19  3.19
+Wilhelm Brandenburg Rinder-Hackfleisch,
+500 g 7% 1  8.89  8.89
+Bio Champignons Braun 250g 7% 1  2.79  2.79
+REWE Bio Hähnchenbrustfilet ca. 320g 7% 1  8.99  8.99
+Arla Finello Gratinkäse, 150 g 7% 1  2.39  2.39
+Barilla Fusilli Pasta Nr.98 7% 1  2.19  2.19
+Weihenstephan Sahne zum Kochen 15%,
+250 g 7% 1  1.69  1.69
+Delivery 7% 1  0.00  0.00
+Service fee 7% 1  2.17  2.17
+Total in EUR (incl. VAT)  32.30

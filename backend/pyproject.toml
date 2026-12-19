@@ -6,6 +6,7 @@ requires-python = ">=3.13"
 dependencies = [
     "advanced-alchemy>=1.12.0",
     "alembic>=1.20.1",
+    "anthropic>=2.21.0",
     "asyncpg>=0.32.0",
     "httpx>=0.29.0",
     "joserfc>=1.8.0",
@@ -14,6 +15,7 @@ dependencies = [
     "onnxruntime>=1.32.0",
     "pillow>=13.0.0",
     "pypdf>=7.2.0",
+    "pywebpush>=2.5.0",
     "pyyaml>=6.0.4",
     "rapidocr>=3.10.0",
     "uvicorn>=0.55.0",
@@ -25,11 +27,15 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "locust>=2.48.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "respx>=0.23.1",
     "ruff>=0.17.6",
+]
+dspy = [
+    "dspy>=3.5.0",
 ]
 
 [tool.ruff]
@@ -39,7 +45,9 @@ line-length = 100
 select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
 
 [tool.pyright]
-include = ["src", "tests", "migrations", "scripts"]
+include = ["src", "tests", "migrations", "scripts", "loadtest"]
+# Each OCR engine there runs in its own virtual environment with its own libraries.
+exclude = ["scripts/ocr_compare/engines", "**/__pycache__", "**/.*"]
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
@@ -51,4 +59,5 @@ testpaths = ["tests"]
 filterwarnings = ["ignore:The declarative_mixin decorator:DeprecationWarning"]
 markers = [
     "ocr: runs the real OCR on receipt images, seconds each (`-m ocr` runs only these)",
+    "extended: a receipt of the private extended set in SPEIS_EXTENDED_CORPUS (`-m extended`)",
 ]

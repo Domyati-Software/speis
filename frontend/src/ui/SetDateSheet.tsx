@@ -1,19 +1,22 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
-import { Stepper } from "../recipes/CookSheet";
 import { Icon } from "./Icon";
 import {
   addDays,
   addMonths,
   type DateKind,
   daysBetween,
-  durationLabel,
+  type Estimate,
   formatDate,
   type IsoDate,
   monthGrid,
+  relativeDay,
+  shelfLifeLabel,
 } from "./model";
 import { Choice, PrimaryButton, Segmented, useLanguage, useToday } from "./parts";
+import { Stepper } from "./Stepper";
+import { SheetToast } from "./toast";
 
 type Step = "plus2" | "week" | "month";
 const NO_TAPS: Record<Step, number> = { plus2: 0, week: 0, month: 0 };
@@ -28,14 +31,15 @@ export type DateChoice = { expiresOn: IsoDate; dateKind: DateKind; units?: numbe
 export function SetDateSheet({
   name,
   current,
-  estimated,
+  estimate,
   units: total = 1,
   onSave,
   onClose,
 }: {
   name: string;
   current: { expiresOn: IsoDate | null; dateKind: DateKind };
-  estimated: boolean;
+  /** Why the current date is an estimate, or null for a typed date. */
+  estimate: Estimate | null;
   units?: number;
   onSave: (choice: DateChoice) => void;
   onClose: () => void;
@@ -43,7 +47,9 @@ export function SetDateSheet({
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
-  const [picked, setPicked] = useState<IsoDate>(current.expiresOn ?? today);
+  const initialDate = current.expiresOn ?? today;
+  const correctingUseBy = !estimate && current.dateKind === "use_by" && initialDate < today;
+  const [picked, setPicked] = useState<IsoDate>(initialDate);
   const [dateKind, setDateKind] = useState<DateKind>(current.dateKind);
   const [units, setUnits] = useState(total);
   const [month, setMonth] = useState<IsoDate>(`${picked.slice(0, 7)}-01`);
@@ -76,25 +82,30 @@ export function SetDateSheet({
     { key: "week", label: t("flows.setDate.week") },
     { key: "month", label: t("flows.setDate.month") },
   ];
-  const estimate =
-    estimated && current.expiresOn
-      ? t("flows.setDate.estimate", {
+  const estimateDays = current.expiresOn ? daysBetween(today, current.expiresOn) : 0;
+  const line =
+    estimate && current.expiresOn
+      ? t(`flows.setDate.estimate.${estimate.source}`, {
           name,
-          when: `~ ${durationLabel(Math.max(0, daysBetween(today, current.expiresOn)), t)}`,
+          when:
+            estimateDays < 0
+              ? relativeDay(current.expiresOn, today, t, language)
+              : shelfLifeLabel(estimateDays, estimate, t),
           date: formatDate(current.expiresOn, language, "short"),
+          count: estimate.learnedFrom,
         })
       : current.expiresOn
         ? t("flows.setDate.now", { name, date: formatDate(current.expiresOn, language, "short") })
         : name;
 
   return (
-    <Sheet label={t("flows.setDate.title")} onClose={onClose}>
+    <Sheet label={t("flows.setDate.title")} onClose={onClose} above={<SheetToast />}>
       <div className="flex flex-col gap-[13px] overflow-y-auto">
         <div>
           <h2 className="m-0 text-[21px] font-extrabold leading-tight">
             {t("flows.setDate.title")}
           </h2>
-          <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">{estimate}</p>
+          <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">{line}</p>
         </div>
         {total > 1 && (
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
@@ -108,17 +119,19 @@ export function SetDateSheet({
             />
           </div>
         )}
-        <div className="flex flex-wrap gap-1.5">
-          <Choice on={picked === today} onClick={() => pick(today)}>
-            {t("flows.setDate.today")}
-          </Choice>
-          {steps.map(({ key, label }) => (
-            <Choice key={key} on={taps[key] > 0} onClick={() => step(key)}>
-              {label}
-              {taps[key] > 1 && <span aria-hidden="true">×{taps[key]}</span>}
+        {!correctingUseBy && (
+          <div className="flex flex-wrap gap-1.5">
+            <Choice on={picked === today} onClick={() => pick(today)}>
+              {t("flows.setDate.today")}
             </Choice>
-          ))}
-        </div>
+            {steps.map(({ key, label }) => (
+              <Choice key={key} on={taps[key] > 0} onClick={() => step(key)}>
+                {label}
+                {taps[key] > 1 && <span aria-hidden="true">×{taps[key]}</span>}
+              </Choice>
+            ))}
+          </div>
+        )}
         <div className="rounded-2xl bg-card px-2.5 pt-2.5 pb-2">
           <div className="flex items-center justify-between px-0.5 pb-1">
             <button
@@ -173,34 +186,48 @@ export function SetDateSheet({
             })}
           </div>
         </div>
-        <Segmented
-          label={t("expiry.kindLabel")}
-          size="lg"
-          value={dateKind}
-          onChange={setDateKind}
-          options={[
-            {
-              value: "best_before",
-              label: (
-                <>
-                  <Icon name="eye" size={16} />
-                  {t("expiry.bestBefore")}
-                </>
-              ),
-            },
-            {
-              value: "use_by",
-              className: "!text-danger-ink",
-              label: (
-                <>
-                  <Icon name="warn" size={16} />
-                  {t("expiry.useBy")}
-                </>
-              ),
-            },
-          ]}
-        />
-        <PrimaryButton onClick={() => onSave({ expiresOn: picked, dateKind, units })}>
+        <div className="flex flex-col gap-1.5">
+          <Segmented
+            label={t("expiry.kindLabel")}
+            size="lg"
+            value={dateKind}
+            onChange={setDateKind}
+            options={[
+              {
+                value: "best_before",
+                label: (
+                  <>
+                    <Icon name="eye" size={16} />
+                    {t("expiry.bestBefore")}
+                  </>
+                ),
+              },
+              {
+                value: "use_by",
+                className: "!text-danger-ink",
+                label: (
+                  <>
+                    <Icon name="warn" size={16} />
+                    {t("expiry.useBy")}
+                  </>
+                ),
+              },
+            ]}
+          />
+          <p
+            className={`m-0 px-1 text-[12.5px] font-semibold leading-snug ${
+              dateKind === "use_by" ? "text-danger-ink" : "text-ink-2"
+            }`}
+          >
+            {t(dateKind === "use_by" ? "flows.setDate.useByInfo" : "flows.setDate.bestBeforeInfo")}
+          </p>
+        </div>
+        <PrimaryButton
+          disabled={
+            correctingUseBy && picked === current.expiresOn && dateKind === current.dateKind
+          }
+          onClick={() => onSave({ expiresOn: picked, dateKind, units })}
+        >
           {t("flows.setDate.save", { date: formatDate(picked, language, "short") })}
         </PrimaryButton>
         <button
@@ -208,7 +235,7 @@ export function SetDateSheet({
           onClick={onClose}
           className="-mt-2 -mb-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
         >
-          {estimated ? t("flows.setDate.keep") : t("common.cancel")}
+          {estimate ? t("flows.setDate.keep") : t("common.cancel")}
         </button>
       </div>
     </Sheet>

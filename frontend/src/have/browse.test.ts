@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { groupByCategory } from "./browse";
+
+const CATEGORIES = [
+  {
+    key: "dairy",
+    name: { de: "Milchprodukte & Eier", en: "Dairy & eggs" },
+    icon: "milk",
+    tile: "blue",
+  },
+  {
+    key: "cake",
+    name: { de: "Kuchen & süßes Gebäck", en: "Cake & sweet pastries" },
+    icon: "cake-slice",
+    tile: "lilac",
+  },
+] as const;
+
+describe("groupByCategory", () => {
+  it("groups items in catalog order and keeps unknown categories visible", () => {
+    const items = [
+      { id: "1", category: "custom-stale-id" },
+      { id: "2", category: "cake" },
+      { id: "3", category: "dairy" },
+      { id: "4", category: "custom-stale-id" },
+    ];
+    const groups = groupByCategory(items, CATEGORIES, "Kategorie");
+    expect(groups.map((g) => [g.key, g.names.de, g.tile, g.items.map((i) => i.id)])).toEqual([
+      ["dairy", "Milchprodukte & Eier", "blue", ["3"]],
+      ["cake", "Kuchen & süßes Gebäck", "lilac", ["2"]],
+      ["custom-stale-id", "Kategorie", "grey", ["1", "4"]],
+    ]);
+  });
+
+  it("keeps an active empty category filter chip", () => {
+    const groups = groupByCategory(
+      [{ id: "1", category: "dairy" }],
+      CATEGORIES,
+      "Kategorie",
+      "cake",
+    );
+    expect(groups.map((g) => [g.key, g.items.length])).toEqual([
+      ["dairy", 1],
+      ["cake", 0],
+    ]);
+  });
+});

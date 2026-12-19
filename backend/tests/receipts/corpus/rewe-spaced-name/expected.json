@@ -1,0 +1,10 @@
+{
+  "rows": [
+    {"text": "SERRANO SCHINKEN", "name": "SERRANO SCHINKEN", "units": 1},
+    {"text": "GALBANI GER.", "name": "GALBANI GER.", "units": 2},
+    {"text": "KARTOFFEL GNOCC", "name": "KARTOFFEL GNOCC", "units": 1},
+    {"text": "FLAMMKUCHENTEIG", "name": "FLAMMKUCHENTEIG", "units": 1},
+    {"text": "RUCOLA BIO", "name": "RUCOLA BIO", "units": 1}
+  ],
+  "missing": null
+}

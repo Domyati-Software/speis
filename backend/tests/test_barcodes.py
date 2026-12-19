@@ -1,15 +1,20 @@
 import uuid
+from typing import Any
 
 import httpx
+import msgspec
 import pytest
 import respx
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.barcodes import off
-from speis.barcodes.off import PRODUCT_PATH
+from speis.barcodes.off import PRODUCT_PATH, without_brand
 from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
+from speis.config import Settings
 from speis.foods.catalog import built_in_food_id, load_catalog
 from tests.conftest import PUBLIC_URL, MakeUser
-from tests.stock_helpers import CREAM, MILK, PUDDING, Home, command
+from tests.stock_helpers import CINNAMON, CREAM, MILK, PUDDING, Home, command
 
 CODE = "4006381333931"
 
@@ -75,9 +80,35 @@ def test_a_word_in_the_product_name_picks_the_variant_of_a_food() -> None:
     ("tags", "key"),
     [
         (["en:cereals-and-their-products", "en:breads", "en:bread-crumbs"], "breadcrumbs"),
-        (["en:canned-foods", "en:meals", "en:canned-meals"], "canned_meal"),
-        (["en:meals", "en:soups", "en:canned-meals", "en:canned-soups"], "canned_meal"),
-        (["en:canned-foods", "en:canned-fishes"], "canned_food"),
+        (["en:canned-foods", "en:meals", "en:canned-raviolis"], "canned_ravioli"),
+        (["en:meals", "en:soups", "en:canned-meals", "en:canned-soups"], "canned_stew"),
+        (["en:canned-foods", "en:canned-tunas"], "tuna_can"),
+        (["en:cheeses", "en:grated-cheese", "en:grated-mozzarella"], "mozzarella"),
+        (["en:cheeses", "en:italian-cheeses", "en:mozzarella"], "mozzarella"),
+        (["en:cheeses", "en:grated-cheese"], "grated_cheese"),
+        (["en:canned-tomato-products", "en:tomato-pastes"], "tomato_paste"),
+        (["en:sauces", "en:tomato-sauces", "en:tomato-purees"], "passata"),
+        (
+            ["en:canned-tomato-products", "en:canned-tomatoes", "en:peeled-tomatoes"],
+            "canned_tomatoes",
+        ),
+        (["en:sauces", "en:tomato-sauces"], "pasta_sauce"),
+        (["en:dog-and-cat-food", "en:cat-food"], "cat_wet_food"),
+        (
+            ["en:dog-and-cat-food", "en:cat-food", "en:wet-pet-food", "en:wet-cat-food"],
+            "cat_wet_food",
+        ),
+        (
+            ["en:dog-and-cat-food", "en:cat-food", "en:dry-pet-food", "en:dry-cat-food"],
+            "cat_dry_food",
+        ),
+        (["en:dog-and-cat-food", "en:cat-food", "en:cat-biscuits"], "cat_treats"),
+        (["en:dog-and-cat-food", "en:dog-food"], "dog_wet_food"),
+        (
+            ["en:dog-and-cat-food", "en:dog-food", "en:dry-pet-food", "en:dry-dog-food"],
+            "dog_dry_food",
+        ),
+        (["en:dog-food", "en:dry-pet-food", "en:dry-dog-food", "en:dog-biscuit"], "dog_treats"),
     ],
 )
 def test_the_catalog_names_a_product_by_its_most_specific_category(
@@ -88,6 +119,53 @@ def test_the_catalog_names_a_product_by_its_most_specific_category(
     ]
 
     assert match_categories(tags, "", foods)[0] == built_in_food_id(key)
+
+
+@pytest.mark.parametrize(
+    ("name", "brands", "variety"),
+    [
+        ("Ostmann Zimt gemahlen", "Ostmann", "Zimt gemahlen"),
+        ("Fuchs Ras el Hanout 40 g", "Fuchs", "Ras el Hanout"),
+        ("OSTMANN Paprika edelsüß", "Ostmann,Ostmann Gewürze", "Paprika edelsüß"),
+        ("Fuchs Gewürze Kurkuma gemahlen", "Fuchs, Fuchs Gewürze", "Kurkuma gemahlen"),
+        ("Ja! Pfeffer schwarz gemahlen 50g", "Ja!", "Pfeffer schwarz gemahlen"),
+        ("Gut & Günstig Haferflocken zart 500 g", "Gut & Günstig,Edeka", "Haferflocken zart"),
+        ("Bio Kreuzkümmel - Alnatura", "Alnatura", "Bio Kreuzkümmel"),
+        ("Weizenmehl Type 405, 1 kg", "Aurora", "Weizenmehl Type 405"),
+        ("Jasmin Reis", "Ja!", "Jasmin Reis"),
+        ("Zimt gemahlen", None, "Zimt gemahlen"),
+        ("Nutella", "Nutella,Ferrero", "Nutella"),
+    ],
+)
+def test_a_variety_from_a_product_name_leaves_out_its_brand_and_quantity(
+    name: str, brands: str | None, variety: str
+) -> None:
+    assert without_brand(name, brands) == variety
+
+
+async def test_a_scanned_spice_shows_its_name_without_the_brand(
+    anna: Home, respx_mock: respx.Router
+) -> None:
+    route = open_food_facts(respx_mock).respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name": "Ostmann Zimt gemahlen",
+                "brands": "Ostmann",
+                "quantity": "40 g",
+                "categories_tags": ["en:plant-based-foods", "en:condiments", "en:spices"],
+            },
+        }
+    )
+
+    response = await resolve(anna)
+
+    assert response.json() == {
+        "type": "suggested",
+        "food_ids": [CINNAMON],
+        "product": {"name": "Zimt gemahlen", "quantity": "40 g"},
+    }
+    assert "brands" in route.calls.last.request.url.params["fields"]
 
 
 async def test_a_new_barcode_suggests_foods_and_shows_the_product(
@@ -117,23 +195,76 @@ async def test_a_new_barcode_suggests_foods_and_shows_the_product(
     assert "categories_tags" in request.url.params["fields"]
 
 
-async def test_a_new_barcode_suggests_the_variety_its_product_name_names(
-    anna: Home, respx_mock: respx.Router
-) -> None:
-    open_food_facts(respx_mock).respond(
+async def test_an_orange_soda_is_not_a_lemonade(anna: Home, respx_mock: respx.Router) -> None:
+    open_food_facts(respx_mock, "4311596436101").respond(
         json={
             "status": 1,
             "product": {
-                "product_name_de": "Almighurt Erdbeere",
-                "categories_tags": ["en:dairies", "en:yogurts", "en:fruit-yogurts"],
+                "product_name": "Orangen Limonade",
+                "product_name_de": "Orangen Limonade",
+                "brands": "GUT&GÜNSTIG",
+                "categories_tags": [
+                    "en:beverages-and-beverages-preparations",
+                    "en:plant-based-foods-and-beverages",
+                    "en:beverages",
+                    "en:fruit-based-foods-and-beverages",
+                    "en:non-alcoholic-beverages",
+                    "en:plant-based-beverages",
+                    "en:soft-drinks",
+                    "en:carbonated-drinks",
+                    "en:flavoured-soft-drinks",
+                    "en:fruit-based-beverages",
+                    "en:sodas",
+                    "en:beverages-with-orange",
+                    "en:sweetened-beverages",
+                ],
             },
         }
     )
 
-    match = (await resolve(anna)).json()
+    response = await resolve(anna, "4311596436101")
 
-    assert match["food_ids"][0] == str(built_in_food_id("yogurt"))
-    assert match["guessed_variant"] == "Erdbeere"
+    assert response.json()["food_ids"][0] == str(built_in_food_id("orange_soda"))
+
+
+async def test_cat_food_is_found_in_open_pet_food_facts(
+    anna: Home, respx_mock: respx.Router
+) -> None:
+    pet_food_facts = "https://world.openpetfoodfacts.org" + PRODUCT_PATH.format(code=CODE)
+    route = open_food_facts(respx_mock).respond(302, headers={"location": pet_food_facts})
+    respx_mock.get(pet_food_facts).respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name": "Kitekat Geflügel-Allerlei",
+                "quantity": "12x85g",
+                "categories_tags": [
+                    "en:dog-and-cat-food",
+                    "en:cat-food",
+                    "en:wet-pet-food",
+                    "en:wet-cat-food",
+                ],
+            },
+        }
+    )
+
+    response = await resolve(anna)
+
+    assert response.json()["food_ids"][0] == str(built_in_food_id("cat_wet_food"))
+    assert route.calls.last.request.url.params["product_type"] == "all"
+
+
+async def test_a_product_of_another_open_facts_database_is_unknown_without_a_second_request(
+    anna: Home, respx_mock: respx.Router
+) -> None:
+    beauty_facts = "https://world.openbeautyfacts.org" + PRODUCT_PATH.format(code=CODE)
+    open_food_facts(respx_mock).respond(302, headers={"location": beauty_facts})
+    beauty = respx_mock.get(beauty_facts)
+
+    response = await resolve(anna)
+
+    assert response.json() == {"type": "unknown", "product": None}
+    assert not beauty.called
 
 
 async def test_a_product_without_a_matching_category_is_unknown_with_a_hint(
@@ -213,6 +344,11 @@ async def test_open_food_facts_is_asked_again_after_a_failure(
     assert answers == [None, {"name": "Space food", "quantity": None}]
 
 
+def link_of(alias: dict[str, Any]) -> dict[str, Any]:
+    """What a barcode link says, without who made it and when."""
+    return {key: alias[key] for key in ("barcode", "food_id", "variant", "pack_size")}
+
+
 async def test_a_linked_barcode_is_known_without_asking_open_food_facts(
     anna: Home, respx_mock: respx.Router
 ) -> None:
@@ -224,7 +360,7 @@ async def test_a_linked_barcode_is_known_without_asking_open_food_facts(
     aliases = await anna.client.get(f"/api/households/{anna.id}/barcodes")
 
     assert response.json() == {"type": "known", "food_id": MILK, "variant": None}
-    assert aliases.json() == [
+    assert [link_of(alias) for alias in aliases.json()] == [
         {"barcode": CODE, "food_id": MILK, "variant": None, "pack_size": None}
     ]
     assert not route.called
@@ -239,7 +375,7 @@ async def test_a_linked_barcode_remembers_its_variant(anna: Home) -> None:
 
     assert first == {"type": "known", "food_id": PUDDING, "variant": "Schoko"}
     assert second == {"type": "known", "food_id": PUDDING, "variant": None}
-    assert aliases.json() == [
+    assert [link_of(alias) for alias in aliases.json()] == [
         {"barcode": CODE, "food_id": PUDDING, "variant": None, "pack_size": None}
     ]
 
@@ -272,3 +408,427 @@ async def test_linking_needs_a_food_of_this_household(anna: Home) -> None:
     rejected = await anna.send(command("link_barcode", barcode=CODE, food_id=str(uuid.uuid4())))
 
     assert rejected[0]["reason"] == "food_not_found"
+
+
+@pytest.mark.parametrize(
+    ("name", "tags", "expected"),
+    [
+        ("Nelken ganz", ["en:Gewürze"], "cloves"),
+        ("Zwiebel Granuliert", [], "onion_powder"),
+        ("Safran gemahlen", [], "saffron"),
+        ("Garam Masala Gewürzmischung", [], "garam_masala"),
+        ("Pizzagewürz", ["en:gewürze"], "seasoning_mix"),
+        ("Frischer Flammkuchenteig", ["de:Flammkuchenteig"], "flammkuchen_dough"),
+        ("Kräuter Butter Salz", [], None),
+        ("Cinnamon cereal", [], "muesli"),
+        ("Pepper", [], None),
+        ("Safran gemahlen", ["en:canned-tomatoes"], "canned_tomatoes"),
+    ],
+)
+async def test_barcode_product_name_fallback(
+    anna: Home, respx_mock: respx.Router, name: str, tags: list[str], expected: str | None
+) -> None:
+    open_food_facts(respx_mock).respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name": f"Marke {name} 40 g",
+                "brands": "Marke",
+                "categories_tags": tags,
+            },
+        }
+    )
+    result = (await resolve(anna)).json()
+    assert result["product"]["name"] == name
+    if expected is None:
+        assert result["type"] == "unknown"
+    else:
+        assert result["type"] == "suggested"
+        assert result["food_ids"][0] == str(built_in_food_id(expected))
+
+
+@pytest.mark.parametrize(
+    ("name", "tags"),
+    [
+        ("Bockshornklee gemahlen", []),
+    ],
+)
+async def test_barcode_spice_hint_without_specific_food(
+    anna: Home, respx_mock: respx.Router, name: str, tags: list[str]
+) -> None:
+    open_food_facts(respx_mock).respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name": f"Marke {name} 40 g",
+                "brands": "Marke",
+                "categories_tags": tags,
+            },
+        }
+    )
+    result = (await resolve(anna)).json()
+    assert result == {
+        "type": "unknown",
+        "product": {"name": name, "quantity": None},
+        "suggested_category": "spices",
+        "suggested_name": name,
+    }
+
+
+@pytest.mark.parametrize(
+    ("brand", "name", "expected"),
+    [
+        ("Milka", "Multipack", "chocolate"),
+        ("Milka", "Alpenmilch", "chocolate"),
+        ("Milka", "Noisette", "chocolate"),
+        ("Kinder", "Bueno 6+2", "chocolate"),
+        ("Kinder", "Riegel", "chocolate"),
+        ("Kinder", "Country", "chocolate"),
+        ("Kinder", "Haaracce", None),
+        ("Milka", "Ice cream sandwich", "ice_cream"),
+        ("Barilla", "Girandole", "pasta"),
+        ("Barilla", "Spaghetti No. 5", "spaghetti"),
+        ("Barilla", "Pesto alla Genovese", "pesto"),
+        ("Barilla", "Basissauce", "pasta_sauce"),
+        ("Barilla", "Multipack", None),
+        ("Iglo", "Erbsen", "frozen_peas"),
+        ("Maggi", "Guten Appetit Waldpilz Cremesuppe", "soup"),
+        ("Paulaner", "Spezi Zero", "paulaner_spezi"),
+        ("Paulaner", "Multipack", None),
+        ("Coca-Cola", "Coca-Cola Zero", "coca_cola"),
+        ("Pepsi", "Pepsi Max", "pepsi"),
+        ("Fanta", "Fanta Exotic", "fanta"),
+        ("Bizzl", "Bizzl Orange", "bizzl"),
+        ("Deit", "Tropische Früchte", "deit"),
+        ("HOFGLÜCK", "Speckstreifen", "bacon"),
+        ("Sprite", "Sprite", "sprite"),
+        ("Red Bull", "Red Bull Wassermelone", "red_bull"),
+        ("Monster", "Monster Mango", "monster_energy"),
+        ("Gerolsteiner", "Naturell", "water"),
+        ("Haribo", "Goldbären", "gummy_bears"),
+        ("Haribo", "Goldbären Minis", "gummy_bears"),
+        ("Ritter Sport", "Voll-Nuss", "chocolate"),
+        ("Ritter Sport", "Marzipan", "chocolate"),
+    ],
+)
+async def test_brand_can_identify_a_product_family(
+    anna: Home, respx_mock: respx.Router, brand: str, name: str, expected: str | None
+) -> None:
+    open_food_facts(respx_mock).respond(
+        json={"status": 1, "product": {"brands": brand, "product_name": name}}
+    )
+    result = (await resolve(anna)).json()
+    if expected:
+        assert result["food_ids"][0] == str(built_in_food_id(expected))
+    else:
+        assert result["type"] == "unknown"
+
+
+@pytest.mark.parametrize(
+    ("brand", "name", "tags", "suggested_category", "suggested_name", "suggested_variant"),
+    [
+        ("Crazy Wolf", "Crazy Wolf Mango", ["en:energy-drinks"], "drinks", "Crazy Wolf", "Mango"),
+        ("VIVIL", "Vivil Classic", ["en:candies", "en:gummies"], "sweets", "VIVIL", "Classic"),
+    ],
+)
+async def test_brand_identity_barcode_suggests_brand_and_category(
+    anna: Home,
+    respx_mock: respx.Router,
+    brand: str,
+    name: str,
+    tags: list[str],
+    suggested_category: str,
+    suggested_name: str,
+    suggested_variant: str | None,
+) -> None:
+    open_food_facts(respx_mock).respond(
+        json={
+            "status": 1,
+            "product": {"brands": brand, "product_name": name, "categories_tags": tags},
+        }
+    )
+    result = (await resolve(anna)).json()
+    assert result["type"] == "unknown"
+    assert result["suggested_category"] == suggested_category
+    assert result["suggested_name"] == suggested_name
+    assert result.get("suggested_variant") == suggested_variant
+
+
+@pytest.mark.parametrize(
+    ("code", "key"),
+    [
+        ("4070765022759", "oat_milk"),
+        ("4001513000613", "water"),
+        ("4337256765237", "lemon_juice"),
+        ("4066447889772", "baby_jar"),  # Bio Tomatengemüse mit Nudeln, was pasta
+        ("4018852029526", "baby_porridge"),  # Bebivita Milchbrei
+        ("4066447950465", "fruit_pouch"),  # babylove Quetschie, was desserts
+        ("4056631001950", "infant_formula"),  # Aptamil Anfangsmilch PRE, was milk
+        ("4008638951202", "instant_noodles"),  # was pasta
+        ("4021900131546", "potato_salad"),  # was mixed_salad
+        ("01416220", "meat_salad"),  # was mixed_salad
+        ("26026527", "meat_salad"),  # was the spreads category
+        ("4013109011873", "baking_mix"),  # Kathi, was cake through the brand
+        ("4020500920154", "canned_herring"),  # Appel, was fish_fillet through the brand
+        ("20012472", "salami"),  # en:pork-salami, was pork
+        ("4251099601791", "baby_jar"),  # Alete Abendbrei 190g jar, was baby_porridge
+        ("4056631002414", "bottled_formula"),  # Aptamil Pre 4x200ml trinkfertig
+        ("4056631003411", "bottled_formula"),  # Aptamil ha pre 2x90ml, through the tags' name words
+        ("8445290478153", "bottled_formula"),  # BEBA Pre Anfangsmilch 200ml, untagged, by name
+        ("4002971244502", "protein_pudding"),  # Ehrmann High Protein Grieß Pudding, untagged
+        ("4056489216162", "protein_pudding"),  # Lidl High Protein Pudding, was pudding by brand
+        ("4000540020175", "frying_oil"),  # Biskin Reines Pflanzenöl
+        ("7640161878952", "olive_oil"),  # Holle olive oil despite the baby brand
+        # "Gläschen" alone does not make a dessert a baby jar.
+        ("4061458142762", "pudding"),  # Dessert im Gläschen - Praliné
+    ],
+)
+async def test_indexed_barcode_suggests_food_until_household_overrides_it(
+    anna: Home, respx_mock: respx.Router, code: str, key: str
+) -> None:
+    upstream = open_food_facts(respx_mock, code)
+    result = (await resolve(anna, code)).json()
+    assert result["type"] == "suggested"
+    assert result["food_ids"][0] == str(built_in_food_id(key))
+    assert result["product"]["name"]
+
+    await anna.send(command("link_barcode", barcode=code, food_id=MILK))
+    assert (await resolve(anna, code)).json() == {"type": "known", "food_id": MILK, "variant": None}
+    assert not upstream.called
+
+
+@pytest.mark.parametrize(
+    ("code", "suggested_category", "suggested_name"),
+    [
+        # Stripping Volvic and Capri-Sun leaves varieties starting with non-food brand names.
+        ("3057640503368", "drinks", "Volvic Essence"),
+        ("4000177170700", "drinks", "Fairy Drink"),
+        ("4001929011975", "meat", "Gourmet-Geflügel-Frikadellen"),
+        ("4003246075265", "baby_food", "Fleischzubereitung Rind"),
+    ],
+)
+async def test_indexed_category_brand_barcode_suggests_category_until_household_overrides_it(
+    anna: Home,
+    respx_mock: respx.Router,
+    code: str,
+    suggested_category: str,
+    suggested_name: str,
+) -> None:
+    upstream = open_food_facts(respx_mock, code)
+    result = (await resolve(anna, code)).json()
+    assert result["type"] == "unknown"
+    assert result["suggested_category"] == suggested_category
+    assert result["suggested_name"] == suggested_name
+    assert result["product"]["name"]
+    assert not upstream.called
+
+    await anna.send(command("link_barcode", barcode=code, food_id=MILK))
+    assert (await resolve(anna, code)).json() == {"type": "known", "food_id": MILK, "variant": None}
+    assert not upstream.called
+
+
+async def test_a_juice_makers_carrot_is_a_carrot_juice(
+    anna: Home, respx_mock: respx.Router
+) -> None:
+    upstream = open_food_facts(respx_mock, "4015533053849")
+    result = (await resolve(anna, "4015533053849")).json()
+    assert result["type"] == "suggested"
+    assert result["food_ids"][0] == str(built_in_food_id("carrot_juice"))
+    assert not upstream.called
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "4062300419391",  # HiPP Haut und Haar Waschgel
+        "4058172458682",  # babylove Feuchtetücher
+        "4058172434044",  # babylove Pflegecreme, was cream
+    ],
+)
+async def test_baby_brand_care_products_are_not_baby_food(
+    anna: Home, respx_mock: respx.Router, code: str
+) -> None:
+    open_food_facts(respx_mock, code).respond(json={"status": 0})
+    result = (await resolve(anna, code)).json()
+    assert result["type"] == "unknown"
+    assert result.get("suggested_category") is None
+
+
+async def test_indexed_barcode_preserves_leading_zeroes(
+    anna: Home, respx_mock: respx.Router
+) -> None:
+    code = "0000448972280"
+    upstream = open_food_facts(respx_mock, code)
+    assert "naan" in (await resolve(anna, code)).json()["product"]["name"].lower()
+    assert not upstream.called
+
+
+@pytest.mark.parametrize(
+    ("brand", "name", "tags"),
+    [
+        ("Pril", "Pril Zitrone", ["en:lemons"]),
+        ("NIVEA", "Nivea Creme", ["en:creams"]),
+        ("Lornamead", "CD Milde Seife Avocado", ["en:avocados"]),
+        ("Happy End", "Toilettenpapier", ["en:puddings"]),
+    ],
+)
+async def test_non_food_products_never_suggest_food_even_with_bad_tags(
+    anna: Home, respx_mock: respx.Router, brand: str, name: str, tags: list[str]
+) -> None:
+    open_food_facts(respx_mock).respond(
+        json={
+            "status": 1,
+            "product": {"brands": brand, "product_name": name, "categories_tags": tags},
+        }
+    )
+    result = (await resolve(anna)).json()
+    assert result["type"] == "unknown"
+
+
+async def test_categoryless_retail_barcode_falls_back_to_open_food_facts(
+    anna: Home, respx_mock: respx.Router
+) -> None:
+    # The snapshot has an Elstar variety and weight but no category.
+    code = "0398830111257"
+    upstream = open_food_facts(respx_mock, code).respond(
+        json={"status": 1, "product": {"product_name": "Elstar", "categories_tags": ["en:apples"]}}
+    )
+    result = (await resolve(anna, code)).json()
+    assert upstream.called
+    assert result["type"] == "suggested"
+    assert result["food_ids"][0] == str(built_in_food_id("apples"))
+
+
+async def test_categoryless_retail_barcode_keeps_local_hint_on_miss(
+    anna: Home, respx_mock: respx.Router
+) -> None:
+    code = "0398830111257"
+    upstream = open_food_facts(respx_mock, code).respond(status_code=404)
+    result = (await resolve(anna, code)).json()
+    assert upstream.called
+    assert result == {
+        "type": "unknown",
+        "product": {"name": "Elstar Bodensee", "quantity": "1 kg"},
+    }
+
+
+async def test_indexed_clothing_is_not_spaghetti(anna: Home, respx_mock: respx.Router) -> None:
+    code = "4337256611305"
+    upstream = open_food_facts(respx_mock, code)
+    result = (await resolve(anna, code)).json()
+    assert result["type"] == "unknown"
+    assert "Spaghetti Top" in result["product"]["name"]
+    assert not upstream.called
+
+
+async def test_retired_built_in_food_is_excluded_from_barcode_matching(
+    anna: Home, settings: Settings, respx_mock: respx.Router
+) -> None:
+    retired_id = str(built_in_food_id("retired_umbrella"))
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "insert into foods (id, key, household_id, name_de, name_en, short_de, short_en,"
+                " aliases, category, location_kind, shelf_life_days, date_kind, off_categories)"
+                " values (:id, 'retired_umbrella', null, 'Alt', 'Old', 'Al', 'Ol', '{}', 'spices',"
+                " 'pantry', '{}', 'best_before', :tags)"
+            ),
+            {"id": retired_id, "tags": ["en:retired-only-tag"]},
+        )
+    await engine.dispose()
+
+    open_food_facts(respx_mock).respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name": "Exotic Retired Item",
+                "categories_tags": ["en:retired-only-tag"],
+            },
+        }
+    )
+
+    result = (await resolve(anna)).json()
+    assert result == {
+        "type": "unknown",
+        "product": {"name": "Exotic Retired Item", "quantity": None},
+    }
+
+
+async def test_unknown_product_gets_category_fallback_hint_when_category_matches(
+    anna: Home, respx_mock: respx.Router, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = load_catalog()
+    updated_categories = [
+        msgspec.structs.replace(cat, off_categories=["en:exotic-teas"])
+        if cat.key == "coffee_tea"
+        else cat
+        for cat in base.categories
+    ]
+    monkeypatch.setattr(
+        "speis.foods.catalog.load_catalog",
+        lambda: msgspec.structs.replace(base, categories=updated_categories),
+    )
+
+    open_food_facts(respx_mock).respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name": "Kräuterhaus Hibiskusblüten",
+                "brands": "Kräuterhaus",
+                "quantity": "45 g",
+                "categories_tags": ["en:beverages", "en:exotic-teas"],
+            },
+        }
+    )
+    food_result = (await resolve(anna)).json()
+    assert food_result == {
+        "type": "unknown",
+        "product": {"name": "Hibiskusblüten", "quantity": "45 g"},
+        "suggested_category": "coffee_tea",
+        "suggested_name": "Hibiskusblüten",
+    }
+
+    # Non-food products never receive a suggested_category even with matching tags.
+    open_food_facts(respx_mock, "96385074").respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name": "Pril Zitrone",
+                "brands": "Pril",
+                "categories_tags": ["en:exotic-teas"],
+            },
+        }
+    )
+    non_food_result = (await resolve(anna, "96385074")).json()
+    assert non_food_result == {
+        "type": "unknown",
+        "product": {"name": "Zitrone", "quantity": None},
+    }
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["4008298445110", "4043362518321", "4311501070925", "4337256533393", "4337256816823"],
+)
+async def test_named_nuggets_beat_generic_poultry_and_cold_cuts(anna: Home, code: str) -> None:
+    result = (await resolve(anna, code)).json()
+    assert result["food_ids"][0] == str(built_in_food_id("chicken_nuggets"))
+
+
+@pytest.mark.parametrize(
+    ("tags", "first"),
+    [
+        (["en:chickens"], "chicken_nuggets"),
+        (["en:chicken-breasts"], "chicken_breast"),
+        (["en:chickens", "en:sausages"], "sausages"),
+    ],
+)
+async def test_nugget_name_overrides_only_a_lone_generic_chicken_match(
+    anna: Home, respx_mock: respx.Router, tags: list[str], first: str
+) -> None:
+    open_food_facts(respx_mock).respond(
+        json={"status": 1, "product": {"product_name": "Chicken Nuggets", "categories_tags": tags}}
+    )
+    result = (await resolve(anna)).json()
+    assert result["food_ids"][0] == str(built_in_food_id(first))

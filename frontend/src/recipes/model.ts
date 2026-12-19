@@ -8,7 +8,9 @@ import {
   type Level,
   type Location,
   namedExactly,
+  resolve,
   type StockItem,
+  searchFoods,
   urgencyGroup,
 } from "../ui/model";
 
@@ -83,6 +85,18 @@ export function saveRecipeCommand(id: string, draft: RecipeDraft): SaveRecipe {
       staple: i.staple,
     })),
   };
+}
+
+/** Foods that match the text and can go in a recipe: not pet food, and not in it already. */
+export function ingredientChoices(
+  foods: readonly FoodChoice[],
+  text: string,
+  used: ReadonlySet<string>,
+  language?: "de" | "en",
+): FoodChoice[] {
+  return searchFoods(foods, text, language).filter(
+    (f) => f.category !== "petfood" && !used.has(f.id),
+  );
 }
 
 export function deleteRecipeCommand(id: string): Command {
@@ -233,6 +247,7 @@ export function cookCommands(
       location_id: leftovers.fridge.id,
       expires_on: addDays(leftovers.today, leftoverDays(leftovers)),
       date_kind: "use_by",
+      estimated: true,
       units: leftovers.portions,
     });
   }
@@ -241,5 +256,5 @@ export function cookCommands(
 
 /** Days until the leftovers expire, for the sheet's caption. */
 export function leftoverDays(leftovers: Pick<Leftovers, "food" | "fridge">): number {
-  return leftovers.food?.predictedDays[leftovers.fridge.id] ?? LEFTOVER_DAYS;
+  return resolve(leftovers.food?.predictions[leftovers.fridge.id])?.days ?? LEFTOVER_DAYS;
 }

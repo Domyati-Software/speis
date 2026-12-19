@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { learnedShelfLife } from "../data/apply";
+import type { AddCommand } from "../data/commands";
 import type { Command } from "../data/speis";
 import type { FoodChoice, Location, ShoppingItem } from "../ui/model";
 import {
   addedCount,
   initialUnpack,
+  isFrozenProductName,
+  locationForPrinted,
   type UnpackEvent,
   type UnpackState,
   type UnpackStep,
   unpack,
+  variantMissing,
 } from "./unpack";
 
 const locations: Location[] = [
@@ -20,39 +25,51 @@ function food(
   id: string,
   de: string,
   dateKind: FoodChoice["dateKind"],
-  predictedDays: Record<string, number>,
+  days: Record<string, number>,
 ): FoodChoice {
   return {
     id,
     names: { de, en: de },
     short: { de: "Xx", en: "Xx" },
+    icon: null,
     category: "dairy",
     tile: "blue",
     locationKind: "fridge",
     defaultLocationId: null,
-    predictedDays,
+    predictions: Object.fromEntries(
+      Object.entries(days).map(([id, d]) => [id, { fixed: null, learned: null, built_in: d }]),
+    ),
     kindDays: {},
     openedDays: null,
     dateKind,
     addCount: 0,
-    staple: true,
+    minQuantity: 1,
     custom: false,
     homemade: false,
+    aliases: [],
     variants: [],
+    needsVariant: false,
     packSize: null,
   };
 }
 
-function listed(name: string, foodId: string | null, units = 1): ShoppingItem {
+function listed(
+  name: string,
+  foodId: string | null,
+  units = 1,
+  variant: string | null = null,
+): ShoppingItem {
   return {
-    id: foodId ? `food:${foodId}` : `text:${name.toLowerCase()}`,
+    id: foodId ? `food:${foodId}|${variant ?? ""}` : `text:${name.toLowerCase()}`,
     name,
     foodId,
+    variant,
     text: foodId ? null : name,
     units,
     source: "manual",
     addedBy: null,
     checked: false,
+    claimedBy: null,
   };
 }
 
@@ -85,6 +102,25 @@ function run(
 const cream = food("cream", "Sahne", "use_by", { fridge: 7, freezer: 90 });
 const milk = food("milk", "Milch", "best_before", { fridge: 7, freezer: 90 });
 
+describe("the add a draft sends", () => {
+  const pick: UnpackEvent = { type: "pick", food: milk };
+  const learnedByAdding = (send: readonly Command[]) =>
+    learnedShelfLife(send.find((c): c is AddCommand => c.type === "add") as AddCommand);
+
+  it("learns from a draft added with a typed date", () => {
+    const { send } = run([
+      pick,
+      { type: "set_expiry", expiresOn: "2026-12-16", dateKind: "best_before" },
+      { type: "commit" },
+    ]);
+    expect(learnedByAdding(send)).toBe(12);
+  });
+
+  it("learns nothing from a draft added with the estimate", () => {
+    expect(learnedByAdding(run([pick, { type: "commit" }]).send)).toBeNull();
+  });
+});
+
 describe("unpack session", () => {
   it("fills the sheet from a scan with the usual location, predicted date and date kind", () => {
     const { state } = run([
@@ -109,6 +145,7 @@ describe("unpack session", () => {
         expiresOn: "2026-12-11",
         dateKind: "use_by",
         productName: "Schlagsahne 30 %",
+        variant: "Schlagsahne 30 %",
         units: 1,
       },
     });
@@ -273,7 +310,7 @@ describe("unpack session", () => {
     expect(addedCount(state.session)).toBe(1);
   });
 
-  it("adds and clears on Add & scan next, and undo takes the item out of the count", () => {
+  it("adds and clears the draft, and undo takes the item out of the count", () => {
     const { state, sent } = run([
       { type: "pick", food: milk },
       { type: "set_units", units: 2 },
@@ -399,6 +436,53 @@ describe("unpack session", () => {
     expect(unchanged.sent).toEqual(["milk×1", "link_barcode:milk"]);
   });
 
+  it("names a spice added without a variety, and links its code with the name", () => {
+    const spices = { ...food("spices", "Gewürze", "best_before", {}), needsVariant: true };
+    const scanned = {
+      kind: "suggested",
+      barcode: "1",
+      food: spices,
+      variant: null,
+      productName: null,
+      packSize: null,
+    } as const;
+    const added = run([
+      { type: "read", barcode: "1" },
+      { type: "resolved", result: scanned },
+      { type: "commit" },
+    ]);
+    const [entry] = added.state.session;
+    expect(entry && variantMissing(entry.food, entry.variant)).toBe(true);
+
+    const named = run([
+      { type: "read", barcode: "1" },
+      { type: "resolved", result: scanned },
+      { type: "commit" },
+      { type: "set_entry_variant", entryId: "cmd-1", variant: " Zimt " },
+    ]);
+
+    expect(named.sent).toEqual([
+      "spices×1",
+      "link_barcode:spices",
+      "set_variant: Zimt",
+      "link_barcode:spices Zimt",
+    ]);
+    const [renamed] = named.state.session;
+    expect(renamed).toMatchObject({ variant: "Zimt", commands: ["cmd-1", "cmd-3"] });
+    expect(renamed && variantMissing(renamed.food, renamed.variant)).toBe(false);
+    expect(named.send[0]).toMatchObject({
+      type: "set_variant",
+      lot: { food_id: "spices", location_id: "fridge", variant: null },
+      variant: "Zimt",
+    });
+  });
+
+  it("asks for the variety only of a food whose varieties tell its lots apart", () => {
+    expect(variantMissing({ ...milk, needsVariant: true }, "  ")).toBe(true);
+    expect(variantMissing({ ...milk, needsVariant: true }, "Zimt")).toBe(false);
+    expect(variantMissing(milk, null)).toBe(false);
+  });
+
   it("counts a receipt's adds with the session's and undoes them one at a time", () => {
     const fromReceipt = run([
       { type: "quick_add", food: milk, shoppingItem: listed("Milch", "milk", 2) },
@@ -522,5 +606,397 @@ describe("unpack session", () => {
       ]);
       expect(state.sheet).toMatchObject({ draft: { packSize: null } });
     });
+  });
+
+  it("merges duplicate manual adds when food, location, expiry, and variant match", () => {
+    const { state } = run([
+      { type: "pick", food: milk },
+      { type: "commit" },
+      { type: "pick", food: milk },
+      { type: "set_units", units: 2 },
+      { type: "commit" },
+    ]);
+    expect(state.session).toHaveLength(1);
+    expect(state.session[0]).toMatchObject({ food: milk, units: 3 });
+    expect(state.session[0]?.commands).toHaveLength(2);
+  });
+
+  it("keeps manual adds separate when expiry or variant differs", () => {
+    const { state } = run([
+      { type: "pick", food: milk },
+      { type: "set_variant", variant: "Bio" },
+      { type: "commit" },
+      { type: "pick", food: milk },
+      { type: "set_variant", variant: "Hafer" },
+      { type: "commit" },
+      { type: "pick", food: milk },
+      { type: "set_variant", variant: "Bio" },
+      { type: "set_expiry", expiresOn: "2026-12-20", dateKind: "best_before" },
+      { type: "commit" },
+    ]);
+    expect(state.session).toHaveLength(3);
+  });
+
+  describe("unpacking from the shopping basket", () => {
+    const eggs: FoodChoice = {
+      ...food("eggs", "Eier", "best_before", { fridge: 21 }),
+      packSize: 10,
+    };
+
+    it("stages basket foods without sending commands until confirmed", () => {
+      const staged = run([
+        {
+          type: "stage_basket",
+          items: [
+            { food: milk, shoppingItem: listed("Milch", "milk", 2) },
+            { food: eggs, shoppingItem: listed("Eier", "eggs", 1) },
+          ],
+        },
+      ]);
+      expect(staged.send).toEqual([]);
+      expect(staged.state.session).toHaveLength(2);
+      expect(staged.state.session[0]).toMatchObject({ food: milk, units: 2, staged: true });
+      expect(staged.state.session[1]).toMatchObject({ food: eggs, units: 1, staged: true });
+
+      const firstId = staged.state.session[0]?.id ?? "";
+      const edited = run([
+        {
+          type: "stage_basket",
+          items: [{ food: milk, shoppingItem: listed("Milch", "milk", 2) }],
+        },
+        { type: "edit_entry", entryId: firstId },
+        { type: "set_units", units: 3 },
+        { type: "set_expiry", expiresOn: "2026-12-20", dateKind: "best_before" },
+        { type: "commit" },
+      ]);
+      expect(edited.send).toEqual([]);
+      expect(edited.state.session).toHaveLength(1);
+      expect(edited.state.session[0]).toMatchObject({
+        food: milk,
+        units: 3,
+        expiresOn: "2026-12-20",
+        estimated: false,
+        staged: true,
+      });
+    });
+
+    it("commits staged foods and clears checked non-food basket items on confirm", () => {
+      const nonFood = listed("Klopapier", null, 1);
+      const step = run([
+        {
+          type: "stage_basket",
+          items: [
+            { food: milk, shoppingItem: listed("Milch", "milk", 2) },
+            { food: eggs, shoppingItem: listed("Eier", "eggs", 1) },
+          ],
+        },
+        { type: "commit_staged", clearItems: [nonFood] },
+      ]);
+      expect(step.send).toEqual([
+        expect.objectContaining({ type: "add", food_id: "milk", units: 2 }),
+        expect.objectContaining({ type: "add", food_id: "eggs", units: 10, pack_size: 10 }),
+        expect.objectContaining({ type: "shopping_remove", text: "Klopapier" }),
+      ]);
+      expect(step.state.session.every((e) => !e.staged && e.commands.length > 0)).toBe(true);
+    });
+
+    it("does not emit an extra shopping_remove when a generic basket item is given a variant", () => {
+      const staged = run([
+        {
+          type: "stage_basket",
+          items: [{ food: milk, shoppingItem: listed("Milch", "milk", 3) }],
+        },
+      ]);
+      const id = staged.state.session[0]?.id ?? "";
+      const step = run([
+        {
+          type: "stage_basket",
+          items: [{ food: milk, shoppingItem: listed("Milch", "milk", 3) }],
+        },
+        { type: "edit_entry", entryId: id },
+        { type: "set_units", units: 1 },
+        { type: "set_variant", variant: "Hafer" },
+        { type: "commit" },
+        { type: "commit_staged" },
+      ]);
+      expect(step.send).toEqual([
+        expect.objectContaining({ type: "add", food_id: "milk", units: 1, variant: "Hafer" }),
+      ]);
+    });
+
+    it("reverts only the merged units when undoing a repeat add", () => {
+      const step = run([
+        { type: "pick", food: milk },
+        { type: "commit" },
+        { type: "pick", food: milk },
+        { type: "set_units", units: 2 },
+        { type: "commit" },
+      ]);
+      const entry = step.state.session[0];
+      expect(entry?.units).toBe(3);
+      const lastCmd = entry?.commands.at(-1) ?? "";
+      const reverted = run([
+        { type: "pick", food: milk },
+        { type: "commit" },
+        { type: "pick", food: milk },
+        { type: "set_units", units: 2 },
+        { type: "commit" },
+        { type: "revert", entryId: entry?.id ?? "", commandIds: [lastCmd], units: 2 },
+      ]);
+      expect(reverted.state.session[0]).toMatchObject({ units: 1, undone: false });
+      expect(reverted.state.session[0]?.commands).toHaveLength(1);
+    });
+  });
+});
+
+describe("fixing what a code added", () => {
+  const context = () => {
+    let counter = 0;
+    return {
+      locations,
+      today: "2026-12-04",
+      newId: () => `cmd-${++counter}`,
+      now: () => "2026-12-04T18:00:00+01:00",
+    };
+  };
+  function sentBy(events: UnpackEvent[]): { state: UnpackState; sent: Command[] } {
+    const ctx = context();
+    let state = initialUnpack;
+    const sent: Command[] = [];
+    for (const event of events) {
+      const step = unpack(state, event, ctx);
+      state = step.state;
+      sent.push(...step.send);
+    }
+    return { state, sent };
+  }
+  const scanned = (kind: "known" | "suggested"): UnpackEvent[] => [
+    { type: "read", barcode: "4001513000613" },
+    {
+      type: "resolved",
+      result: {
+        kind,
+        barcode: "4001513000613",
+        food: cream,
+        variant: null,
+        productName: null,
+        packSize: null,
+      },
+    },
+  ];
+
+  it("adds a scanned lot with its code, so the lot can be fixed later", () => {
+    const { sent } = sentBy(scanned("known"));
+
+    expect(sent).toMatchObject([{ type: "add", food_id: "cream", barcode: "4001513000613" }]);
+  });
+
+  it("links a confirmed barcode as the member's choice, whether they kept the suggestion or picked another food", () => {
+    const confirmed = sentBy([...scanned("suggested"), { type: "commit" }]).sent;
+    const picked = sentBy([
+      ...scanned("suggested"),
+      { type: "pick", food: milk },
+      { type: "commit" },
+    ]).sent;
+
+    expect(confirmed.find((c) => c.type === "link_barcode")).toMatchObject({
+      food_id: "cream",
+      picked: true,
+    });
+    expect(picked.find((c) => c.type === "link_barcode")).toMatchObject({
+      food_id: "milk",
+      picked: true,
+    });
+  });
+
+  it("offers a fix only for a row a remembered code added unseen", () => {
+    expect(sentBy(scanned("known")).state.session[0]?.remembered).toBe(true);
+    expect(sentBy([...scanned("suggested"), { type: "commit" }]).state.session[0]?.remembered).toBe(
+      false,
+    );
+  });
+
+  it("moves the row's lot to the picked food, and undo puts the row back", () => {
+    const added = sentBy(scanned("known")).state.session[0];
+    if (!added) throw new Error("nothing added");
+    const { state, sent } = sentBy([
+      ...scanned("known"),
+      { type: "set_entry_food", entryId: added.id, food: milk },
+    ]);
+
+    expect(sent.at(-1)).toMatchObject({
+      type: "set_food",
+      lot: { food_id: "cream", location_id: "fridge", expires_on: "2026-12-11", variant: null },
+      food_id: "milk",
+    });
+    expect(state.session[0]).toMatchObject({ food: milk, remembered: false });
+    expect(state.session[0]?.commands).toEqual([added.id, sent.at(-1)?.id]);
+    const back = unpack(state, { type: "restore_entry", entry: added }, context());
+    expect(back.state.session[0]).toEqual(added);
+    expect(back.send).toEqual([]);
+  });
+
+  it("preserves unknown scan hints on the sheet and saves variant on add_now or pick", () => {
+    const resolved = run([
+      { type: "read", barcode: "5449000054227" },
+      {
+        type: "resolved",
+        result: {
+          kind: "unknown",
+          barcode: "5449000054227",
+          productName: "Coca-Cola Zero 1L",
+          suggestedCategory: "beverages",
+          suggestedName: "Coca-Cola",
+          suggestedVariant: "Zero",
+        },
+      },
+    ]);
+    expect(resolved.state.sheet).toEqual({
+      kind: "unknown",
+      barcode: "5449000054227",
+      productName: "Coca-Cola Zero 1L",
+      suggestedCategory: "beverages",
+      suggestedName: "Coca-Cola",
+      suggestedVariant: "Zero",
+    });
+
+    const added = run(
+      [
+        {
+          type: "add_now",
+          food: milk,
+          units: 1,
+          barcode: "5449000054227",
+          variant: "Zero",
+        },
+      ],
+      resolved.state,
+    );
+    expect(added.state.sheet).toEqual({ kind: "empty" });
+    expect(added.sent).toEqual(["milk×1 Zero", "link_barcode:milk Zero"]);
+
+    const picked = run([{ type: "pick", food: milk }], resolved.state);
+    expect(picked.state.sheet).toMatchObject({
+      kind: "draft",
+      draft: { food: { id: "milk" }, barcode: "5449000054227", variant: "Zero" },
+    });
+  });
+
+  it("keeps packSize when add_now restores a removed piece-counted item", () => {
+    const pieceFood: FoodChoice = { ...milk, id: "eggs", packSize: 10 };
+    const { state, sent } = sentBy([
+      {
+        type: "add_now",
+        food: pieceFood,
+        units: 2,
+        packSize: 6,
+      },
+    ]);
+    expect(state.session[0]).toMatchObject({ units: 2, packSize: 6 });
+    expect(sent).toMatchObject([{ type: "add", food_id: "eggs", units: 12, pack_size: 6 }]);
+  });
+});
+
+describe("purchase commands", () => {
+  it("keeps packs whole across command limits and tracks every part for undo", () => {
+    const eggs = { ...milk, id: "eggs", packSize: 10 };
+    const normal = run([{ type: "add_now", food: eggs, units: 100 }]);
+    const staged = run([
+      { type: "stage_basket", items: [{ food: eggs, shoppingItem: listed("Eggs", "eggs", 100) }] },
+      { type: "commit_staged" },
+    ]);
+    for (const { state, send } of [normal, staged]) {
+      expect(send).toMatchObject([
+        { units: 990, pack_size: 10 },
+        { units: 10, pack_size: 10 },
+      ]);
+      expect(state.session[0]?.commands).toEqual(send.map((c) => c.id));
+    }
+  });
+
+  it("retains receipt text and exact unit price when editing an unpacked row", () => {
+    const original = run([{ type: "add_now", food: milk, units: 1 }]).state.session[0];
+    if (!original) throw new Error("nothing added");
+    const entry = {
+      ...original,
+      receiptText: "MILCH",
+      unitPriceCents: 115,
+      shoppingItems: [listed("Vollmilch", null), listed("Frischmilch", null)],
+    };
+    const restored = run([{ type: "re_add", entry }]);
+    expect(restored.send).toMatchObject([
+      { type: "add", receipt_text: "MILCH", unit_price_cents: 115 },
+      { type: "shopping_remove", text: "Vollmilch" },
+      { type: "shopping_remove", text: "Frischmilch" },
+    ]);
+    const result = run([
+      { type: "added", entries: [entry] },
+      { type: "edit_entry", entryId: "cmd-1" },
+      { type: "set_units", units: 2 },
+      { type: "commit" },
+    ]);
+    expect(result.send[0]).toMatchObject({
+      units: 2,
+      receipt_text: "MILCH",
+      unit_price_cents: 115,
+    });
+  });
+});
+
+describe("frozen product detection and default location", () => {
+  const broccoli = food("broccoli", "Brokkoli", "best_before", { fridge: 5, freezer: 240 });
+
+  it("detects frozen indicators in German and English product lines", () => {
+    for (const line of [
+      "ja! Broccoli Röschen tiefgefroren 1kg",
+      "BIO TK KAISERG.",
+      "Tiefkühl-Erbsen 750g",
+      "Tiefkuehlgemuese",
+      "Tiefgekühlte Beeren",
+      "TK-Broccoli",
+      "Frozen Peas",
+      "BROCCOLI FROZEN",
+      "Erdbeeren gefroren",
+    ]) {
+      expect(isFrozenProductName(line), line).toBe(true);
+    }
+  });
+
+  it("does not false-match fresh items, piece counts, or words containing tk", () => {
+    for (const line of [
+      "BROCCOLI 500G ST.",
+      "2 Stk",
+      "KART.FESTKOCHEND",
+      "KARTOFFELN FESTK.",
+      "Erdbeeren gefriergetrocknet",
+      "OBSTKUCHEN",
+      "",
+      null,
+      undefined,
+    ]) {
+      expect(isFrozenProductName(line), String(line)).toBe(false);
+    }
+  });
+
+  it("selects the household freezer for frozen lines and falls back when none exists", () => {
+    expect(
+      locationForPrinted(broccoli, "ja! Broccoli Röschen tiefgefroren 1kg", locations).id,
+    ).toBe("freezer");
+    expect(locationForPrinted(broccoli, "BIO TK KAISERG.", locations).id).toBe("freezer");
+    expect(locationForPrinted(broccoli, "BROCCOLI 500G ST.", locations).id).toBe("fridge");
+
+    const noFreezer = locations.filter((l) => l.kind !== "freezer");
+    expect(
+      locationForPrinted(broccoli, "ja! Broccoli Röschen tiefgefroren 1kg", noFreezer).id,
+    ).toBe("fridge");
+
+    const twoFreezers: Location[] = [
+      ...locations,
+      { id: "chest", name: "Gefriertruhe", kind: "freezer" },
+    ];
+    const chestBroccoli: FoodChoice = { ...broccoli, defaultLocationId: "chest" };
+    expect(
+      locationForPrinted(chestBroccoli, "ja! Broccoli Röschen tiefgefroren 1kg", twoFreezers).id,
+    ).toBe("chest");
   });
 });

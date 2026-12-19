@@ -1,16 +1,25 @@
 """What every store's receipt parser shares. Pure: no database, no network."""
 
 import re
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Annotated
 
-from msgspec import Struct
+from msgspec import Meta, Struct
 from msgspec.structs import replace
 
-from speis.stock.apply import MAX_UNITS
+from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
 from speis.stock.commands import RECEIPT_TEXT_LENGTH
 
-_SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT")
+MAX_SEARCH_KEYS = 200
+
+
+_SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT", "TREUERABATT")
 # An amount as every store prints it: `-1,29`.
 AMOUNT = r"-?\d+,\d\d"
+# Marks an invoice or order confirmation, not a till receipt.
+INVOICE = re.compile(r"(?i:invoice|rechnungs-?(?:nummer|nr)|rechnung\s*(?:#|nr)|bestellnummer)\b")
+# A tax line, which a till prints under its total and an invoice above it.
+TAX_WORD = re.compile(r"\b(?i:mwst|ust|vat|steuer)\b")
 
 
 class NotAReceipt(Exception):
@@ -26,20 +35,21 @@ class ReceiptLine(Struct, frozen=True):
     text: str | None
     name: str
     units: int
+    unit_price_cents: int | None = None
 
 
 class ItemsMissing(Struct, frozen=True, tag="items_missing"):
     """The store printed how many items it sold, such as Aldi's `35 Artikel`, and `count` of
     them had no line read."""
 
-    count: int
+    count: Annotated[int, Meta(ge=1)]
 
 
 class AmountMissing(Struct, frozen=True, tag="amount_missing"):
     """The printed total is `cents` more than the amounts read, such as the price of an item
     that no screenshot shows."""
 
-    cents: int
+    cents: Annotated[int, Meta(ge=1)]
 
 
 class ParsedReceipt(Struct, frozen=True):
@@ -48,6 +58,11 @@ class ParsedReceipt(Struct, frozen=True):
 
     lines: list[ReceiptLine]
     missing: ItemsMissing | AmountMissing | None = None
+
+
+def fits_search_budget(receipt: ParsedReceipt) -> bool:
+    """Matching searches once per distinct linkable text. Counter rows need no search."""
+    return len({line.text for line in receipt.lines if line.text is not None}) <= MAX_SEARCH_KEYS
 
 
 def receipt_text(text: str) -> str:
@@ -62,8 +77,38 @@ def bought(name: str, amount: str) -> bool:
 
 
 def cents(amount: str) -> int:
-    """`-1,29` as -129."""
-    return int(amount.replace(",", ""))
+    """`-1,29` or `-1.29` as -129."""
+    return int(amount.replace(",", "").replace(".", ""))
+
+
+def stated_count(amount: str, price: str | None, count: str | None) -> int | None:
+    """The count printed after the price of one, or else the amount over that price when the
+    price divides it. None without a price, or when a misread price gives no count."""
+    if price is None:
+        return None
+    if count:
+        return units(int(count))
+    each, paid = cents(price), cents(amount)
+    return units(paid // each) if each > 0 and paid % each == 0 else None
+
+
+def unit_cents(amount: str, count: int) -> int | None:
+    """Per-unit positive price in cents from a printed line total, or None if unavailable."""
+    if not amount:
+        return None
+    total = cents(amount)
+    if not 0 < total <= MAX_UNIT_PRICE_CENTS * count:
+        return None
+    return max(1, round(total / count))
+
+
+def gross_unit_cents(amount: Decimal, vat_percent: Decimal | None = None) -> int | None:
+    """Gross per-unit price in cents from a Decimal amount and optional VAT percentage."""
+    gross = (
+        amount * (Decimal(1) + vat_percent / Decimal(100)) if vat_percent is not None else amount
+    )
+    price_cents = int((gross * Decimal(100)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return price_cents if 0 < price_cents <= MAX_UNIT_PRICE_CENTS else None
 
 
 def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:
@@ -74,7 +119,16 @@ def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:
     for line in lines:
         if line.text is not None and line.text in at:
             first = found[at[line.text]]
-            found[at[line.text]] = replace(first, units=units(first.units + line.units))
+            combined = units(first.units + line.units)
+            price = first.unit_price_cents
+            if first.unit_price_cents is not None and line.unit_price_cents is not None:
+                price = round(
+                    (first.unit_price_cents * first.units + line.unit_price_cents * line.units)
+                    / (first.units + line.units)
+                )
+            elif price is None:
+                price = line.unit_price_cents
+            found[at[line.text]] = replace(first, units=combined, unit_price_cents=price)
             continue
         if line.text is not None:
             at[line.text] = len(found)
@@ -87,10 +141,19 @@ def units(count: int) -> int:
     return min(max(count, 1), MAX_UNITS)
 
 
+def stripped(text: str) -> list[str]:
+    return [line.strip() for line in text.splitlines()]
+
+
+def named(text: str) -> bool:
+    """Two letters at least: a product's name, not a price, a code or OCR noise."""
+    return sum(map(str.isalpha, text)) >= 2
+
+
 def after(text: str, header: re.Pattern[str]) -> list[str]:
     """The stripped lines after the first header line. Without one it is not this store's
     receipt."""
-    lines = [line.strip() for line in text.splitlines()]
+    lines = stripped(text)
     start = next((i for i, line in enumerate(lines) if header.fullmatch(line)), None)
     if start is None:
         raise NotAReceipt

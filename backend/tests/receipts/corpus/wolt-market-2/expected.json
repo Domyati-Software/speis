@@ -1,0 +1,12 @@
+{
+  "rows": [
+    {"text": "MUTTI PASSATA, 0,7 KG", "name": "Mutti Passata, 0,7 kg", "units": 1},
+    {"text": "WILHELM BRANDENBURG RINDER-HACKFLEISCH, 500 G", "name": "Wilhelm Brandenburg Rinder-Hackfleisch, 500 g", "units": 1},
+    {"text": "BIO CHAMPIGNONS BRAUN 250G", "name": "Bio Champignons Braun 250g", "units": 1},
+    {"text": "REWE BIO HÄHNCHENBRUSTFILET CA. 320G", "name": "REWE Bio Hähnchenbrustfilet ca. 320g", "units": 1},
+    {"text": "ARLA FINELLO GRATINKÄSE, 150 G", "name": "Arla Finello Gratinkäse, 150 g", "units": 1},
+    {"text": "BARILLA FUSILLI PASTA NR.98", "name": "Barilla Fusilli Pasta Nr.98", "units": 1},
+    {"text": "WEIHENSTEPHAN SAHNE ZUM KOCHEN 15%, 250 G", "name": "Weihenstephan Sahne zum Kochen 15%, 250 g", "units": 1}
+  ],
+  "missing": null
+}

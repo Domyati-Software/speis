@@ -4,86 +4,185 @@ node = "26"
 uv = "0.13"
 pnpm = "12"
 lefthook = "2"
+aws-cli = "2"
 
 [env]
 LITESTAR_APP = "speis.app:create_app"
 DATABASE_URL = "postgresql+asyncpg://speis:speis@localhost:54329/speis"
-TEST_DATABASE_URL = "postgresql+asyncpg://speis:speis@localhost:54329/speis_test"
 PUBLIC_URL = "http://localhost:5173"
 GOOGLE_CLIENT_ID = "set-in-.env"
 GOOGLE_CLIENT_SECRET = "set-in-.env"
 COOKIE_SECRET = "ZGV2LW9ubHktY29va2llLXNlY3JldC0zMi1ieXRlcyE="
 DEV_LOGIN = "true"
+LOG_FORMAT = "text"
+EMAIL_INGEST_SECRET = "dev-only-email-ingest-secret-for-the-mail-worker"
+EMAIL_INGEST_MAIL_DOMAIN = "bon.localhost"
+VAPID_PUBLIC_KEY = "BFLPg542UdA8K2P1S88gX86mqFgJCXpO3Tz-_FRiTu7f5J_2G4iFued44-DCZOUu9TLHbGjFM3wzz1N3ExDICfs"
+VAPID_PRIVATE_KEY = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgqImj89IC6phzLnXOMwO0f4hw4EZHj0J3xaFm9Svdfu+hRANCAARSz4OeNlHQPCtj9UvPIF/OpqhYCQl6Tt08/vxUYk7u3+Sf9huIhbnneOPgwmTlLvUyx2xoxTN8M89TdxMQyAn7"
 _.file = ".env"
 
+[tasks."install:backend"]
+dir = "backend"
+run = "uv sync --locked"
+
+[tasks."install:frontend"]
+dir = "frontend"
+run = "pnpm install --frozen-lockfile"
+
+[tasks."install:chromium"]
+dir = "frontend"
+depends = ["install:frontend"]
+run = "pnpm exec playwright install --only-shell chromium"
+
 [tasks.install]
-run = [
-  "cd backend && uv sync --locked",
-  "cd frontend && pnpm install --frozen-lockfile",
-]
+depends = ["install:backend", "install:frontend"]
 
 [tasks.db]
-description = "Start the development Postgres (CI uses its own service container)"
-run = "[ -n \"$CI\" ] || docker compose up -d --wait db"
+description = "Start the development Postgres (CI starts a disposable container)"
+run = "[ -n \"$CI\" ] || docker compose up -d --no-recreate --wait db"
 
 [tasks.migrate]
 dir = "backend"
 depends = ["db", "install"]
 run = "uv run alembic upgrade head && uv run litestar speis sync-foods"
 
+[tasks."captures:pull"]
+description = "Copy new receipt captures from the R2 bucket to a private folder outside the repository"
+run = "uv --directory backend run --quiet python -m scripts.captures pull"
+
+[tasks."captures:pull-eval"]
+description = "Copy the approved extended test set from the training bucket"
+run = "uv --directory backend run --quiet python -m scripts.captures pull-eval"
+
 [tasks.dev]
-description = "Backend on :8000 and Vite on :5173, Vite proxies /api"
-depends = ["dev:backend", "dev:frontend"]
+description = "Start the backend and Vite on available local ports"
+run = "python tools/ports.py DEV mise run dev:backend ::: dev:frontend"
 
 [tasks."dev:backend"]
 dir = "backend"
 depends = ["migrate"]
-run = "uv run litestar run --reload --port 8000"
+run = 'PUBLIC_URL="http://localhost:${DEV_WEB_PORT:-5173}" uv run litestar run --reload --port "${DEV_API_PORT:-8000}"'
 
 [tasks."dev:frontend"]
 dir = "frontend"
 depends = ["install"]
-run = "pnpm dev"
+run = 'SPEIS_API="http://localhost:${DEV_API_PORT:-8000}" pnpm dev --port "${DEV_WEB_PORT:-5173}" --strictPort'
 
 [tasks.build]
+wait_for = ["test:frontend"]
 dir = "frontend"
-depends = ["install"]
+depends = ["install:frontend"]
 run = "pnpm build"
 
 [tasks.gen-api]
-description = "Regenerate the TypeScript API types from the backend"
+description = "Regenerate the TypeScript API types and the food icons from the backend"
 depends = ["install"]
-run = [
-  "cd backend && uv run litestar schema openapi --output ../frontend/src/api/openapi.json",
-  "cd frontend && pnpm openapi-typescript src/api/openapi.json -o src/api/schema.d.ts --default-non-nullable false",
-]
+run = "bash tools/generate.sh"
+
+[tasks."check:generated"]
+depends = ["install"]
+run = "bash tools/generate.sh --check"
 
 [tasks.e2e]
 description = "Playwright end-to-end test against a real backend on its own database"
 depends = ["db", "install"]
-env = { DATABASE_URL = "{{ env.E2E_DATABASE_URL | default(value='postgresql+asyncpg://speis:speis@localhost:54329/speis_e2e') }}" }
-run = [
-  "[ -n \"$CI\" ] || docker compose exec -T db createdb -U speis \"${DATABASE_URL##*/}\" 2>/dev/null || true",
-  "cd backend && uv run alembic upgrade head && uv run litestar speis sync-foods",
-  "cd frontend && pnpm playwright test",
-]
+# Share setup in CI, then let the build and backend OCR finish before starting Vite and OCR again.
+wait_for = ["install:chromium", "check:frontend", "test:backend"]
+run = "python tools/ports.py E2E uv run --directory backend --no-sync python -m tests.e2e"
+
+[tasks."lint:backend"]
+dir = "backend"
+depends = ["install:backend"]
+run = "uv run --no-sync ruff check && uv run --no-sync ruff format --check && uv run --no-sync pyright"
+
+[tasks."lint:frontend"]
+dir = "frontend"
+depends = ["install:frontend"]
+run = "pnpm biome check && pnpm tsc --noEmit && pnpm check-i18n"
 
 [tasks.lint]
-depends = ["install"]
-run = [
-  "cd backend && uv run ruff check && uv run ruff format --check && uv run pyright",
-  "cd frontend && pnpm biome check && pnpm tsc --noEmit && pnpm check-i18n",
-]
+depends = ["lint:backend", "lint:frontend"]
+
+[tasks."test:backend"]
+wait_for = ["lint:backend", "check:generated"]
+dir = "backend"
+depends = ["db", "install:backend"]
+run = "bash ../tools/test-backend.sh"
+
+[tasks."test:focus"]
+description = "Run focused pytest cases in isolation. Start mise run db once for DB tests."
+dir = "backend"
+run = "uv run --locked pytest -q -x --tb=short"
+
+[tasks."test:related"]
+description = "Run Vitest tests related to the given frontend source paths"
+depends = ["install:frontend"]
+dir = "frontend"
+run = "node_modules/.bin/vitest related --run"
+
+[tasks."test:changed"]
+description = "Select Vitest and pytest tests from Git changes"
+run = "python tools/changed_tests.py"
+
+[tasks."test:testmon"]
+description = "Run Python tests selected from previous Testmon coverage"
+dir = "backend"
+depends = ["db", "install:backend"]
+run = "uv run --no-sync --with pytest-testmon==2.4.2 pytest --testmon"
+
+[tasks."test:frontend"]
+wait_for = ["lint:frontend", "check:generated"]
+dir = "frontend"
+depends = ["install:frontend"]
+run = "pnpm vitest run"
 
 [tasks.test]
-depends = ["db", "install"]
-run = ["cd backend && uv run pytest", "cd frontend && pnpm vitest run"]
+depends = ["test:backend", "test:frontend"]
+
+[tasks."check:frontend"]
+depends = ["lint:frontend", "test:frontend", "build"]
+dir = "frontend"
+run = "pnpm check-build"
+
+[tasks."check:backend"]
+depends = ["lint:backend", "test:backend"]
 
 [tasks.check]
-description = "Everything CI runs"
-depends = ["gen-api"]
-run = [
-  "git diff --exit-code -- frontend/src/api",
-  { task = "lint" },
-  { task = "test" },
-]
+description = "Run checks without rewriting generated files. Run Playwright separately with e2e."
+depends = ["check:generated", "check:frontend", "check:backend"]
+run = "python -m unittest discover -s tools"
+
+[tasks.loadtest]
+description = "Run headless Locust load test against backend on :8000 (pass extra Locust flags after --)"
+dir = "backend"
+depends = ["install"]
+run = "uv run locust -f loadtest/locustfile.py --host http://127.0.0.1:8000 --headless -u 12 -r 4 -t 30s"
+
+[tasks."loadtest:ui"]
+description = "Start the interactive Locust Web UI on :8089 against backend on :8000"
+dir = "backend"
+depends = ["install"]
+run = "uv run locust -f loadtest/locustfile.py --host http://127.0.0.1:8000"
+
+[tasks."loadtest:household"]
+description = "Benchmark a shared household of up to 30 members against an isolated API and database"
+dir = "backend"
+depends = ["db", "install:backend"]
+run = "uv run --locked python -m loadtest.local"
+
+[tasks."loadtest:client"]
+description = "Measure client operations, JSON serialization, outbox sync and receipt detection"
+dir = "frontend"
+depends = ["install:frontend"]
+run = "pnpm vitest run --config loadtest/vitest.config.ts"
+
+[tasks."loadtest:assets"]
+description = "Measure raw and gzipped production assets"
+dir = "frontend"
+depends = ["build"]
+run = "node loadtest/assets.ts"
+
+[tasks."learn-products"]
+description = "Review product coverage and receipt abbreviation candidates offline"
+dir = "backend"
+run = "uv run --locked python -m scripts.learn_products"

@@ -2,7 +2,14 @@
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true, "root": ".." },
   "files": {
-    "includes": ["**", "!src/routeTree.gen.ts", "!src/api/openapi.json", "!src/api/schema.d.ts"]
+    "includes": [
+      "**",
+      "!src/routeTree.gen.ts",
+      "!src/ui/foodIcons.gen.ts",
+      "!scripts/food-icons/*.json",
+      "!src/api/openapi.json",
+      "!src/api/schema.d.ts"
+    ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 100 },
   "linter": { "enabled": true, "rules": { "preset": "recommended" } },

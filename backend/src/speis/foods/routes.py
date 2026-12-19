@@ -6,13 +6,32 @@ from litestar import Controller, get
 from litestar.di import NamedDependency
 from litestar.params import FromPath, QueryParameter
 from msgspec import Struct
-from sqlalchemy import and_, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food, FoodHabit, Location
-from speis.domain import Category, DateKind, LocationKind
-from speis.foods.catalog import Names, ShelfLife, catalog_shelf_life, load_catalog
-from speis.foods.predict import predicted_shelf_life
+from speis.db.models import (
+    BarcodeAlias,
+    Food,
+    FoodCategory,
+    FoodHabit,
+    Location,
+    LotRow,
+    ReceiptAlias,
+    RecipeIngredient,
+    ShoppingEntryRow,
+    pack_size,
+)
+from speis.domain import Category, DateKind, LocationKind, StockKind, TileHue
+from speis.foods.catalog import (
+    Names,
+    ShelfLife,
+    active_catalog_keys,
+    catalog_match,
+    food_icon,
+    load_catalog,
+)
+from speis.foods.predict import ShelfLifeLayers, resolve, shelf_life_layers
+from speis.foods.product_names import brand_food
 from speis.foods.terms import search_foods
 
 FREQUENT_COUNT = 24
@@ -22,10 +41,12 @@ SEARCH_LIMIT = 20
 class CategoryOut(Struct):
     key: Category
     name: Names
-    tile_bg: str
-    tile_fg: str
+    tile: TileHue
+    icon: str | None
+    """An icon name, for a tile that stands for the whole category."""
     shelf_life_days: ShelfLife
     date_kind: DateKind
+    location_kind: StockKind
 
 
 class FoodOut(Struct):
@@ -34,6 +55,8 @@ class FoodOut(Struct):
     custom: bool
     name: Names
     short: Names
+    icon: str | None
+    """The catalog food's icon name. None for a custom food, whose tile shows its letters."""
     aliases: list[str]
     category: Category
     location_kind: LocationKind
@@ -41,13 +64,18 @@ class FoodOut(Struct):
     opened_days: int | None
     date_kind: DateKind
     add_count: int
-    staple: bool
+    min_quantity: int
+    """The units the household always wants at home: pieces for a food counted by the piece."""
     default_location_id: UUID | None
-    predicted_days: dict[UUID, int]
+    predictions: dict[UUID, ShelfLifeLayers]
+    """What sets the shelf life by location id. A place where nothing does is left out."""
     variants: list[str]
     """Varieties the catalog suggests, such as a flour's type."""
+    needs_variant: bool
+    """The variety is what tells two of this food apart, as with spices: the add sheet asks."""
     pack_size: int | None
     """Set for a food counted by the piece: the pieces in the pack the household adds."""
+    catalog_match_id: UUID | None = None
 
 
 class FoodCatalog(Struct):
@@ -66,44 +94,30 @@ def default_location(
     return chosen[0].id if chosen else None
 
 
-def pack_size(food: Food, habit: FoodHabit | None) -> int | None:
-    """The household's own pack size for a food counted by the piece, else the usual one."""
-    if food.pack_size is None:
-        return None
-    return (habit.pack_size if habit else None) or food.pack_size
-
-
 def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location]) -> FoodOut:
-    recent = habit.recent_shelf_lives if habit else {}
-    predicted = {
-        loc.id: days
-        for loc in locations
-        if (
-            days := predicted_shelf_life(
-                recent.get(str(loc.id), []),
-                catalog_shelf_life(food.shelf_life_days, food.category, loc.kind),
-            )
-        )
-        is not None
-    }
+    layers = {loc.id: shelf_life_layers(food, habit, loc) for loc in locations}
+    predictions = {loc: place for loc, place in layers.items() if resolve(place) is not None}
     return FoodOut(
         id=food.id,
         key=food.key,
         custom=food.key is None,
         name=Names(de=food.name_de, en=food.name_en),
         short=Names(de=food.short_de, en=food.short_en),
+        icon=food_icon(food.key),
         aliases=food.aliases,
         category=food.category,
         location_kind=food.location_kind,
         shelf_life_days=ShelfLife(**food.shelf_life_days),
         opened_days=food.opened_days,
-        date_kind=food.date_kind,
+        date_kind=habit.date_kind if habit and habit.date_kind is not None else food.date_kind,
         add_count=habit.add_count if habit else 0,
-        staple=habit.staple if habit else True,
+        min_quantity=habit.min_quantity if habit else 1,
         default_location_id=default_location(food, habit, locations),
-        predicted_days=predicted,
+        predictions=predictions,
         variants=food.variants,
+        needs_variant=food.needs_variant,
         pack_size=pack_size(food, habit),
+        catalog_match_id=catalog_match(food.name_de) if food.key is None else None,
     )
 
 
@@ -120,6 +134,23 @@ async def household_foods(
     )
     if only is not None:
         statement = statement.where(Food.id.in_(only))
+    else:
+        # Known scans and receipt matches need their food even after the last lot is gone.
+        references = (LotRow, ShoppingEntryRow, RecipeIngredient, BarcodeAlias, ReceiptAlias)
+        statement = statement.where(
+            or_(
+                Food.key.is_(None),
+                Food.key.in_(active_catalog_keys()),
+                *(
+                    exists(
+                        select(1).where(
+                            model.household_id == household_id, model.food_id == Food.id
+                        )
+                    )
+                    for model in references
+                ),
+            )
+        )
     return [(food, habit) for food, habit in (await db.execute(statement)).all()]
 
 
@@ -159,17 +190,35 @@ class FoodsController(Controller):
     ) -> FoodCatalog:
         locations = await household_locations(db_session, household_id)
         rows = await household_foods(db_session, household_id)
+        custom_categories = await db_session.scalars(
+            select(FoodCategory)
+            .where(FoodCategory.household_id == household_id)
+            .order_by(func.lower(FoodCategory.name), FoodCategory.key)
+        )
         return FoodCatalog(
             categories=[
                 CategoryOut(
                     key=c.key,
                     name=c.name,
-                    tile_bg=c.tile[0],
-                    tile_fg=c.tile[1],
+                    tile=c.tile,
+                    icon=c.icon,
                     shelf_life_days=c.shelf_life_days,
                     date_kind=c.date_kind,
+                    location_kind=c.location,
                 )
                 for c in load_catalog().categories
+            ]
+            + [
+                CategoryOut(
+                    key=c.key,
+                    name=Names(de=c.name, en=c.name),
+                    tile="grey",
+                    icon=None,
+                    shelf_life_days=ShelfLife(),
+                    date_kind="best_before",
+                    location_kind="pantry",
+                )
+                for c in custom_categories
             ],
             foods=[food_out(food, habit, locations) for food, habit in rows],
             frequent=frequent_foods(rows),
@@ -182,7 +231,10 @@ class FoodsController(Controller):
         db_session: NamedDependency[AsyncSession],
         q: Annotated[str, QueryParameter(min_length=1, max_length=60)],
     ) -> list[FoodOut]:
-        ranked = await search_foods(db_session, household_id, q.strip(), SEARCH_LIMIT)
+        query = q.strip()
+        ranked = await search_foods(
+            db_session, household_id, query, SEARCH_LIMIT, preferred=brand_food(query)
+        )
         if not ranked:
             return []
         locations = await household_locations(db_session, household_id)

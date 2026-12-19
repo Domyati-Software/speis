@@ -1,52 +1,36 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  useHousehold,
-  useHouseholdAdmin,
-  useSetLanguage,
-  useSignOut,
-} from "../../../../data/queries";
-import { Households, Leave } from "../../../../household/Households";
-import { InstallRow } from "../../../../household/InstallRow";
-import { Locations } from "../../../../household/Locations";
-import { Members } from "../../../../household/Members";
+import { useHousehold, useHouseholdAdmin, useMe, useSignOut } from "../../../../data/queries";
+import { EditableHomeIcon } from "../../../../household/EditableHomeIcon";
 import { useServerChange } from "../../../../household/parts";
-import { Reminder } from "../../../../household/Reminder";
+import { GROUPS, type Group, SECTIONS } from "../../../../household/sections";
+import { ThisMonth } from "../../../../household/ThisMonth";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
-import type { Household, Language } from "../../../../ui/model";
+import { DEFAULT_HOME_ICON, type Household } from "../../../../ui/model";
 import { NameForm } from "../../../../ui/NameForm";
-import { PageTitle, SectionTitle, Segmented, useLanguage } from "../../../../ui/parts";
+import { PageTitle, SectionTitle, SkeletonList } from "../../../../ui/parts";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/settings")({
   component: HouseholdSettings,
 });
 
+/** The household screen: this month's numbers, then one row per section in three groups. */
 function HouseholdSettings() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { householdId } = Route.useParams();
   const household = useHousehold(householdId).data;
-  const language = useLanguage();
-  const setLanguage = useSetLanguage();
   const signOutAndForget = useSignOut();
   const navigate = useNavigate();
-
-  const changeLanguage = (next: Language) => {
-    void i18n.changeLanguage(next);
-    setLanguage.mutate(next);
-  };
 
   const signOut = async () => {
     await signOutAndForget();
     await navigate({ to: "/login" });
   };
 
-  const stats = household?.thisMonth;
-  const total = stats ? stats.eaten + stats.frozen + stats.discarded : 0;
-
   return (
-    <div className="flex flex-col gap-3.5 px-4 pt-[max(24px,env(safe-area-inset-top))]">
+    <div className="tab-page mx-auto max-w-2xl">
       <div className="flex items-center gap-2.5">
         <BackHome householdId={householdId} />
         {household ? (
@@ -56,73 +40,16 @@ function HouseholdSettings() {
         )}
       </div>
 
-      {stats && total > 0 && (
-        <section className="flex flex-col gap-2.5 rounded-[20px] bg-[#1f4d36] p-4 text-white">
-          <span className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-[#cfe3d5]">
-            {t("household.thisMonth")}
-          </span>
-          <span className="text-[22px] font-extrabold leading-[1.2]">
-            {t("household.stats", {
-              eaten: stats.eaten,
-              frozen: stats.frozen,
-              discarded: stats.discarded,
-            })}
-          </span>
-          <div aria-hidden="true" className="flex h-2.5 gap-[3px]">
-            <span className="rounded-[5px] bg-[#9fd3b4]" style={{ flex: stats.eaten }} />
-            <span className="rounded-[5px] bg-[#a9c9e6]" style={{ flex: stats.frozen }} />
-            <span className="rounded-[5px] bg-[#e8a99f]" style={{ flex: stats.discarded }} />
-          </div>
-          {household.lastMonthDiscarded > stats.discarded && (
-            <span className="text-sm font-semibold text-[#e2ece3]">
-              {t("household.fewerThrown", {
-                count: household.lastMonthDiscarded - stats.discarded,
-              })}
-            </span>
-          )}
-        </section>
-      )}
-
-      <Link
-        to="/h/$householdId/waste"
-        params={{ householdId }}
-        className="pressable flex min-h-[56px] items-center gap-3 rounded-2xl bg-card px-4 text-base font-extrabold text-ink no-underline"
-      >
-        <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
-          <Icon name="chart" />
-        </span>
-        <span className="flex-1">{t("flows.waste.title")}</span>
-        <Icon name="chevronRight" className="text-ink-2" />
-      </Link>
-
-      {household && (
+      {household ? (
         <>
-          <Members household={household} />
-          <Locations household={household} />
-          <Households current={household} />
+          <ThisMonth household={household} />
+          {GROUPS.map((group) => (
+            <HubGroup key={group} group={group} household={household} />
+          ))}
         </>
+      ) : (
+        <SkeletonList />
       )}
-
-      <JoinWithCode />
-
-      <InstallRow />
-
-      <Reminder />
-
-      <section className="flex flex-col gap-1.5">
-        <SectionTitle>{t("household.language")}</SectionTitle>
-        <Segmented
-          label={t("household.language")}
-          value={language}
-          onChange={changeLanguage}
-          options={[
-            { value: "de", label: "Deutsch" },
-            { value: "en", label: "English" },
-          ]}
-        />
-      </section>
-
-      {household && <Leave household={household} />}
 
       <button
         type="button"
@@ -136,11 +63,30 @@ function HouseholdSettings() {
   );
 }
 
+function HubGroup({ group, household }: { group: Group; household: Household }) {
+  const { t } = useTranslation();
+  const heading = useId();
+  return (
+    <section aria-labelledby={heading} className="flex flex-col gap-1.5">
+      <SectionTitle>
+        <span id={heading}>{t(`household.hub.${group}`)}</span>
+      </SectionTitle>
+      <div className="divide-y divide-divider overflow-hidden rounded-2xl bg-card">
+        {SECTIONS.filter((entry) => entry.group === group).map((entry) => (
+          <entry.Row key={entry.id} household={household} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function Title({ household }: { household: Household }) {
   const { t } = useTranslation();
+  const me = useMe().data;
   const admin = useHouseholdAdmin(household.id);
   const change = useServerChange();
   const [renaming, setRenaming] = useState(false);
+  const icon = me?.households.find((h) => h.id === household.id)?.icon ?? DEFAULT_HOME_ICON;
   if (renaming) {
     return (
       <NameForm
@@ -155,7 +101,13 @@ function Title({ household }: { household: Household }) {
     );
   }
   return (
-    <div className="mx-1 flex items-center gap-2">
+    <div className="mx-1 flex items-center gap-2.5">
+      <EditableHomeIcon
+        householdId={household.id}
+        icon={icon}
+        sheetTitle={t("household.pickIcon")}
+        active
+      />
       <PageTitle>{household.name}</PageTitle>
       {household.role === "owner" && (
         <button
@@ -168,40 +120,5 @@ function Title({ household }: { household: Household }) {
         </button>
       )}
     </div>
-  );
-}
-
-function JoinWithCode() {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const [code, setCode] = useState("");
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const trimmed = code.trim();
-    if (trimmed) void navigate({ to: "/invite/$code", params: { code: trimmed } });
-  };
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-1.5">
-      <SectionTitle>{t("invite.enterCode")}</SectionTitle>
-      <div className="flex gap-2">
-        <label className="flex h-[50px] min-w-0 flex-1 items-center rounded-[14px] border border-line bg-card px-3.5 focus-within:border-brand">
-          <span className="sr-only">{t("invite.enterCode")}</span>
-          <input
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            placeholder={t("invite.codePlaceholder")}
-            autoCapitalize="characters"
-            autoComplete="off"
-            className="min-w-0 flex-1 bg-transparent text-base font-semibold uppercase tracking-[0.06em] text-ink outline-none placeholder:normal-case placeholder:tracking-normal placeholder:text-ink-2"
-          />
-        </label>
-        <button
-          type="submit"
-          className="pressable min-h-[50px] shrink-0 rounded-[14px] bg-brand-soft px-4 font-extrabold text-brand-ink"
-        >
-          {t("invite.go")}
-        </button>
-      </div>
-    </form>
   );
 }

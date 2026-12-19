@@ -50,7 +50,8 @@ async def test_a_barcode_remembers_its_pack_size(anna: Home) -> None:
     aliases = await anna.client.get(f"/api/households/{anna.id}/barcodes")
 
     assert response.json() == {"type": "known", "food_id": EGGS, "variant": None, "pack_size": 6}
-    assert aliases.json() == [{"barcode": CODE, "food_id": EGGS, "variant": None, "pack_size": 6}]
+    [alias] = aliases.json()
+    assert (alias["barcode"], alias["food_id"], alias["pack_size"]) == (CODE, EGGS, 6)
 
 
 async def test_a_custom_food_can_count_by_the_piece(anna: Home) -> None:

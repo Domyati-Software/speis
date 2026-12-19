@@ -1,0 +1,10 @@
+{
+  "rows": [
+    {"text": "JASMINREIS 4.5KG", "name": "JASMINREIS 4.5KG", "units": 1},
+    {"text": "SOJASAUCE 0.5L", "name": "SOJASAUCE 0.5L", "units": 1},
+    {"text": "TOFU NATUR", "name": "TOFU NATUR", "units": 2},
+    {"text": "KOKOSMILCH 400ML", "name": "KOKOSMILCH 400ML", "units": 1},
+    {"text": "MEHRWEGTÜTE", "name": "MEHRWEGTÜTE", "units": 1}
+  ],
+  "missing": null
+}

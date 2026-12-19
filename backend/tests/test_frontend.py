@@ -17,7 +17,10 @@ async def site(
 ) -> AsyncIterator[AsyncTestClient]:
     static = tmp_path / "static"
     (static / "assets").mkdir(parents=True)
-    (static / "index.html").write_text(INDEX)
+    (static / "app.html").write_text(INDEX)
+    (static / "en").mkdir()
+    for page in ("index", "impressum", "datenschutz", "en", "en/impressum", "en/datenschutz"):
+        (static / f"{page}.html").write_text(f"<h1>{page}</h1>")
     (static / "sw.js").write_text("self.addEventListener('install', () => {})")
     (static / "manifest.webmanifest").write_text('{"name": "Speis"}')
     (static / "assets" / "index-Bx7f3k2a.js").write_text("console.log('app')")
@@ -26,7 +29,18 @@ async def site(
         yield client
 
 
-@pytest.mark.parametrize("path", ["/", "/scanner-test", "/h/123/add"])
+@pytest.mark.parametrize(
+    "path", ["/", "/impressum", "/datenschutz", "/en", "/en/impressum", "/en/datenschutz"]
+)
+async def test_public_pages_get_static_html(site: AsyncTestClient, path: str) -> None:
+    response = await site.get(path)
+
+    assert response.status_code == 200
+    assert response.text == f"<h1>{path.strip('/') or 'index'}</h1>"
+    assert response.headers["content-type"].startswith("text/html")
+
+
+@pytest.mark.parametrize("path", ["/login", "/scanner-test", "/h/123/add"])
 async def test_client_routes_get_the_app_shell(site: AsyncTestClient, path: str) -> None:
     response = await site.get(path)
 
@@ -63,3 +77,28 @@ async def test_unknown_api_paths_are_not_the_app_shell(site: AsyncTestClient, pa
 
     assert response.status_code == 404
     assert response.text != INDEX
+
+
+@pytest.mark.parametrize("path", ["/.env", "/.git/config", "/h/123/.env", "/.well-known/x"])
+async def test_dotfiles_are_not_the_app_shell(site: AsyncTestClient, path: str) -> None:
+    response = await site.get(path)
+
+    assert response.status_code == 404
+    assert response.text != INDEX
+
+
+async def test_responses_carry_security_headers(site: AsyncTestClient) -> None:
+    response = await site.get("/")
+
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert "max-age=" in response.headers["strict-transport-security"]
+
+
+@pytest.mark.parametrize("path", ["/assets/waste-Dsc_Eta1.js", "/.env"])
+async def test_missing_files_are_never_stored(site: AsyncTestClient, path: str) -> None:
+    response = await site.get(path)
+
+    assert response.status_code == 404
+    assert response.headers["cache-control"] == "no-store"

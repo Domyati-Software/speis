@@ -9,6 +9,10 @@ dist/
 dev-dist/
 *.tsbuildinfo
 backend/static/
+backend/data/product-review/
 frontend/.tanstack/
 test-results/
 playwright-report/
+.wrangler/
+
+.testmondata*

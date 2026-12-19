@@ -1,9 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { useStock } from "../../../../data/queries";
-import { CATEGORY_ORDER } from "../../../../have/browse";
+import { useCategoryName, useStock } from "../../../../data/queries";
 import { Icon } from "../../../../ui/Icon";
-import { byExpiry, type Category, relativeDay, type StockItem } from "../../../../ui/model";
+import { byFood, relativeDay, type StockItem } from "../../../../ui/model";
 import {
   LevelBars,
   Pill,
@@ -11,31 +10,25 @@ import {
   Tile,
   useBadge,
   useLanguage,
-  useName,
+  useLotName,
   useToday,
 } from "../../../../ui/parts";
+import { countLabel } from "../../../../ui/StockCard";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/inventory_/have_/$category")({
   component: CategoryView,
 });
 
-function isCategory(value: string): value is Category {
-  return (CATEGORY_ORDER as readonly string[]).includes(value);
-}
-
 function CategoryView() {
   const { t } = useTranslation();
   const { householdId, category } = Route.useParams();
   const stock = useStock(householdId).data;
-  const items = isCategory(category)
-    ? (stock ?? []).filter((item) => item.category === category).sort(byExpiry)
-    : [];
-  const groups = [...new Set(items.map((item) => item.foodId))].map((foodId) =>
-    items.filter((item) => item.foodId === foodId),
-  );
+  const categoryName = useCategoryName(householdId)(category);
+  const items = (stock ?? []).filter((item) => item.category === category);
+  const groups = byFood(items).map((group) => group.lots);
 
   return (
-    <div className="flex flex-col gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))]">
+    <div className="tab-page mx-auto max-w-2xl">
       <div className="flex items-center gap-2.5">
         <Link
           to="/h/$householdId/inventory/have"
@@ -46,9 +39,7 @@ function CategoryView() {
           <Icon name="back" size={22} />
         </Link>
         <div className="min-w-0">
-          <h1 className="m-0 text-2xl font-extrabold leading-[1.2]">
-            {isCategory(category) ? t(`category.${category}`) : category}
-          </h1>
+          <h1 className="m-0 break-words text-2xl font-extrabold leading-[1.2]">{categoryName}</h1>
           <div className="text-[13px] font-semibold text-ink-2">
             {t("recipes.have.categorySub", {
               items: t("recipes.have.items", { count: items.length }),
@@ -63,23 +54,28 @@ function CategoryView() {
           {t("recipes.have.nothing")}
         </p>
       ) : (
-        groups.map((lots) => (
-          <FoodGroup key={lots[0]?.foodId} householdId={householdId} lots={lots} />
-        ))
+        groups.map((lots) => <FoodGroup key={lots[0]?.id} householdId={householdId} lots={lots} />)
       )}
     </div>
   );
 }
 
 function FoodGroup({ householdId, lots }: { householdId: string; lots: StockItem[] }) {
-  const name = useName();
+  const lotName = useLotName();
   const first = lots[0];
   if (!first) return null;
-  const label = name(first.names);
+  const label = lotName(first, first.variant);
   return (
     <div className="overflow-hidden rounded-2xl bg-card">
       <div className="flex items-center gap-3 px-3.5 py-2">
-        <Tile short={first.short} tile={first.tile} size="md" />
+        <Tile
+          short={first.short}
+          icon={first.icon}
+          variant={first.variant}
+          tile={first.tile}
+          size="md"
+          homemade={first.homemade}
+        />
         <span className="min-w-0 flex-1 truncate text-base font-extrabold">{label}</span>
         <span className="text-sm font-extrabold text-ink-2">
           {lots.reduce((sum, lot) => sum + lot.units, 0)}
@@ -112,9 +108,9 @@ function LotRow({ householdId, lot }: { householdId: string; lot: StockItem }) {
       <span className="shrink-0 whitespace-nowrap rounded-full bg-chip px-2 py-0.5 text-xs font-bold text-chip-ink">
         {lot.location.name}
       </span>
-      {(lot.openedOn || lot.level !== "full") && <LevelBars level={lot.level} />}
+      {!lot.counted && (lot.openedOn || lot.level !== "full") && <LevelBars level={lot.level} />}
       <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink-3">
-        {lot.units > 1 ? `${lot.units} × ${state}` : state}
+        {lot.counted ? countLabel(t, lot) : lot.units > 1 ? `${lot.units} × ${state}` : state}
       </span>
       <Pill badge={badge(lot)} />
     </Link>

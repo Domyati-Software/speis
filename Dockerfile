@@ -5,6 +5,7 @@ COPY shared/ /src/shared/
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
+ARG SITE_URL
 RUN pnpm build
 
 FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim
@@ -17,7 +18,9 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-ins
 RUN .venv/bin/python -c "from PIL import Image; from rapidocr import RapidOCR; RapidOCR()(Image.new('RGB', (64, 32), 'white'))"
 COPY backend/ ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev
-COPY --from=web /src/frontend/dist ./static
+COPY --from=web /src/frontend/dist/client ./static
+RUN useradd --system --no-create-home --uid 10001 speis && chown -R speis:speis /app
+USER speis
 ENV PATH="/app/.venv/bin:$PATH" LITESTAR_APP=speis.app:create_app
 EXPOSE 8000
 HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"

@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useFoodMap, useRecipes, useStock } from "../data/queries";
@@ -90,15 +90,21 @@ export function HomeLine({ match }: { match: RecipeMatch }) {
 
 export function BackToRecipes({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
   return (
-    <Link
-      to="/h/$householdId/recipes"
-      params={{ householdId }}
-      className="-ml-1 inline-flex min-h-11 items-center gap-1 text-[15px] font-extrabold text-brand-ink no-underline"
+    <button
+      type="button"
+      aria-label={t("common.back")}
+      onClick={() =>
+        canGoBack
+          ? router.history.back()
+          : void router.navigate({ to: "/h/$householdId/recipes", params: { householdId } })
+      }
+      className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
     >
       <Icon name="back" size={22} />
-      {t("recipes.title")}
-    </Link>
+    </button>
   );
 }
 

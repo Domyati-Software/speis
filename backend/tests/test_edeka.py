@@ -2,8 +2,9 @@ from pathlib import Path
 
 import pytest
 
+from speis.foods.catalog import built_in_food_id
 from speis.receipts import routes
-from speis.receipts.edeka import parse_edeka, parse_edeka_pdf
+from speis.receipts.edeka import parse_edeka, parse_edeka_kassenbon, parse_edeka_print
 from speis.receipts.lines import AmountMissing, NotAReceipt, ReceiptLine
 from speis.receipts.photo import Word, page_lines, stitch
 from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
@@ -80,9 +81,9 @@ def test_a_negative_line_cancels_the_weighed_goods_it_names() -> None:
     receipt = parse_receipt(text, PHOTO_PARSERS)
 
     assert receipt.lines == [
-        ReceiptLine("HOHES C MULTI 1L", "HOHES C MULTI 1L", 1),
-        ReceiptLine("DE CEC.CAPELLINI", "DE CEC.CAPELLINI", 2),
-        ReceiptLine("HACK RIND ZU GAREN", "HACK RIND ZU GAREN", 1),
+        ReceiptLine("HOHES C MULTI 1L", "HOHES C MULTI 1L", 1, 289),
+        ReceiptLine("DE CEC.CAPELLINI", "DE CEC.CAPELLINI", 2, 129),
+        ReceiptLine("HACK RIND ZU GAREN", "HACK RIND ZU GAREN", 1, 843),
     ]
     assert receipt.missing is None
 
@@ -111,19 +112,274 @@ def test_an_edeka_pdf_line_with_a_glued_amount_or_any_tax_code_is_an_item() -> N
     receipt = parse_receipt(text, PARSERS)
 
     assert receipt.lines == [
-        ReceiptLine("VOLLMILCH 3,8% LANGE HALTBAR", "VOLLMILCH 3,8% LANGE HALTBAR", 1),
-        ReceiptLine("HEINZ TOMA.KETCHUP", "HEINZ TOMA.KETCHUP", 1),
-        ReceiptLine("BIO AEPFEL", "BIO AEPFEL", 2),
+        ReceiptLine("VOLLMILCH 3,8% LANGE HALTBAR", "VOLLMILCH 3,8% LANGE HALTBAR", 1, 119),
+        ReceiptLine("HEINZ TOMA.KETCHUP", "HEINZ TOMA.KETCHUP", 1, 199),
+        ReceiptLine("BIO AEPFEL", "BIO AEPFEL", 2, 399),
+    ]
+    assert receipt.missing is None
+
+
+def test_a_paper_edeka_receipt_reads_its_counts_even_one_that_ocr_dropped() -> None:
+    text = """
+    EDEKA
+    E-Center Patschull
+    EUR
+    DALLM.ROESTKA 7,99 € x 10  79,90 AW
+    MBK BROETCHEN 0,55 € X  2,20 A
+    DALLM.PRODOMO  7,99 AW
+    Coupon: 10002078
+    Posten: 15
+    SUMME  €  90,09
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.lines == [
+        ReceiptLine("DALLM.ROESTKA", "DALLM.ROESTKA", 10, 799),
+        ReceiptLine("MBK BROETCHEN", "MBK BROETCHEN", 4, 55),
+        ReceiptLine("DALLM.PRODOMO", "DALLM.PRODOMO", 1, 799),
     ]
     assert receipt.missing is None
 
 
 @pytest.mark.parametrize(
+    ("item", "count"),
+    [
+        ("MBK BROETCHEN 0,00 € X  2,20 A", 1),
+        ("MBK BROETCHEN 0,55 € X  2,21 A", 1),
+        ("MBK BROETCHEN 0,55 € X42,20 A", 4),
+    ],
+)
+def test_a_misread_price_gives_no_count_but_a_glued_count_still_reads(
+    item: str, count: int
+) -> None:
+    text = f"EUR\n{item}\nPosten: 1\nSUMME€ 2,20"
+
+    assert parse_receipt(text, PHOTO_PARSERS).lines[0].units == count
+
+
+def test_app_screenshots_read_a_price_and_count_as_part_of_the_name() -> None:
+    text = "Einkauf vom 08.10.2026\nSTICKERPACK 1,99 € X 3  5,97€\nSumme  5,97 €"
+
+    assert parse_edeka(text).lines == [
+        ReceiptLine("STICKERPACK 1,99 € X 3", "STICKERPACK 1,99 € X 3", 1, 597)
+    ]
+
+
+@pytest.mark.parametrize(
     "text", ["", "EUR\nBIO AEPFEL 3,99 A\nSumme 3,99", "EUR\nBIO AEPFEL 3,99 A\n----Posten: 1"]
 )
-def test_text_without_a_count_and_a_total_is_not_an_edeka_pdf(text: str) -> None:
+def test_text_without_a_count_and_a_total_is_not_a_printed_edeka_receipt(text: str) -> None:
     with pytest.raises(NotAReceipt):
-        parse_edeka_pdf(text)
+        parse_edeka_print(text)
+
+
+def test_app_screenshots_without_header_read_as_edeka() -> None:
+    text = """
+    GUTFR.HAEHN.BRUST  1,86€
+    HERZ.MANGOS  2,99€
+    Summe  4,85 €
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "edeka"
+    assert receipt.lines == [
+        ReceiptLine("GUTFR.HAEHN.BRUST", "GUTFR.HAEHN.BRUST", 1, 186),
+        ReceiptLine("HERZ.MANGOS", "HERZ.MANGOS", 1, 299),
+    ]
+
+
+def test_paper_edeka_photo_without_eur_header_reads_as_edeka() -> None:
+    text = """
+    BIO KAI.5-KORNBROT  5,05 A
+    MBK BROETCHEN 0,55 € X  2,20 A
+    Posten: 5
+    SUMME  €  7,25
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "edeka"
+    assert receipt.lines == [
+        ReceiptLine("BIO KAI.5-KORNBROT", "BIO KAI.5-KORNBROT", 1, 505),
+        ReceiptLine("MBK BROETCHEN", "MBK BROETCHEN", 4, 55),
+    ]
+
+
+def test_tilted_paper_edeka_photo_pairs_downward_shifted_amounts_and_decimal_dots() -> None:
+    text = """
+    EDEKA
+    EUR
+    VOLLMILCH 1.15 € x  3,45 A
+    BUTTERKEKSE  3
+    ROTE ZWIEBELN  2,19 A
+    KRAEUTERBUTTER  1,49 A
+    1,25€x  2  2,50 AW
+    BIRNEN  1.89 A
+    Posten: 8
+    SUMME  €  11,52
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "edeka"
+    assert receipt.missing is None
+    assert receipt.lines == [
+        ReceiptLine("VOLLMILCH", "VOLLMILCH", 3, 115),
+        ReceiptLine("BUTTERKEKSE", "BUTTERKEKSE", 1, 219),
+        ReceiptLine("ROTE ZWIEBELN", "ROTE ZWIEBELN", 1, 149),
+        ReceiptLine("KRAEUTERBUTTER", "KRAEUTERBUTTER", 2, 125),
+        ReceiptLine("BIRNEN", "BIRNEN", 1, 189),
+    ]
+
+
+def test_tilted_paper_edeka_photo_without_posten_pairs_upward_shifted_amounts() -> None:
+    text = """
+    EDEKA
+    EUR
+    0,35 B
+    PAPIERTUETE  1,98 8
+    APFELSCHORLE  0,99 € X  2  0,50*8
+    Pfand  0,25 € x  2  1,79 A
+    ORANGEN
+    0,500 kg \u00d7  3.58 €/kg  2,49 A
+    DINKELMEHL  1.29 A
+    HAFERFLOCKEN
+    SUMME  €  8,40
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "edeka"
+    assert receipt.missing is None
+    assert receipt.lines == [
+        ReceiptLine("PAPIERTUETE", "PAPIERTUETE", 1, 35),
+        ReceiptLine("APFELSCHORLE", "APFELSCHORLE", 2, 99),
+        ReceiptLine("ORANGEN", "ORANGEN", 1, 179),
+        ReceiptLine("DINKELMEHL", "DINKELMEHL", 1, 249),
+        ReceiptLine("HAFERFLOCKEN", "HAFERFLOCKEN", 1, 129),
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Online-Ticket\nFlexpreis  16,90 €\nSumme  16,90 €",
+        "Speisekarte\nSchnitzel  14,50 €\nSalat  8,90 €",
+        "Rechnungsnummer DE-1\nKabel  9,99€\nHülle  14,99€\nSumme  24,98 €",
+        "MwSt.  19,00€\nKabel  9,99€\nSumme  28,99 €",
+    ],
+)
+def test_non_edeka_text_without_header_is_not_an_edeka_photo(text: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_receipt(text, {"edeka": PHOTO_PARSERS["edeka"]})
+
+
+def test_a_paper_kassenbon_reads_its_items_against_the_subtotal_not_the_deposit_return() -> None:
+    text = """
+    EDEKA MUSTERMANN
+    MUSTERSTRASSE 1, 12345 MUSTERSTADT
+    ***  KASSENBON  ***
+    KASSE 2 14/02/2016 - 11:57
+    K-BIO Basis-Müsli  4,99
+    JACOBS Kaffeepads  9.99
+    BEBE Reinigungstücher  1,99
+    ZWISCHENSUME  16,97
+    PFANDRUECK.  1,37
+    ZU ZAHLEN  15,60
+    BAR  20,00
+    RUECKGELD  4,40
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "edeka"
+    assert receipt.lines == [
+        ReceiptLine("K-BIO BASIS-MÜSLI", "K-BIO BASIS-MÜSLI", 1, 499),
+        ReceiptLine("JACOBS KAFFEEPADS", "JACOBS KAFFEEPADS", 1, 999),
+        ReceiptLine("BEBE REINIGUNGSTÜCHER", "BEBE REINIGUNGSTÜCHER", 1, 199),
+    ]
+    assert receipt.missing is None
+
+
+def test_a_kassenbon_whose_amounts_slid_down_pairs_them_in_order() -> None:
+    """OCR reads the amount column apart from the names: the amounts land a line or two
+    below their names, and the subtotal's above `ZWISCHENSUME`. The brand alone on a line is
+    the start of the name under it."""
+    text = """
+    EDEKA MUSTERMANN
+    MUSTERSTRASSE 1, 12345 MUSTERSTADT
+    ***
+    KASSENBON
+    SENSODYNE
+    Mundspülung Cool & Fresh  3,99
+    1,29
+    SILIT Wok-Pfanne  1.49
+    MOVENPICK Eis
+    6,77
+    ZWISCHENSUME  0.44
+    PFANDRUECK.
+    6,33
+    ZU ZAHLEN  7,00
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.lines == [
+        ReceiptLine(
+            "SENSODYNE MUNDSPÜLUNG COOL & FRESH", "SENSODYNE MUNDSPÜLUNG COOL & FRESH", 1, 399
+        ),
+        ReceiptLine("SILIT WOK-PFANNE", "SILIT WOK-PFANNE", 1, 129),
+        ReceiptLine("MOVENPICK EIS", "MOVENPICK EIS", 1, 149),
+    ]
+    assert receipt.missing is None
+
+
+def test_a_kassenbon_name_without_an_amount_is_an_item_without_a_price() -> None:
+    text = """
+    EDEKA MUSTERMANN
+    *** KASSENBON ***
+    KASSE 2 16/02/2020 - 16:55
+    Sennenkäse  1.39
+    MONDAMIN Teig-Mix
+    K-TO GO Sushi-Box Tokyo  0,99
+    ZWISCHENSUMME  2,38
+    PFANDRUECK.  0,66
+    ZU ZAHLEN  1,72
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.lines == [
+        ReceiptLine("SENNENKÄSE", "SENNENKÄSE", 1, 139),
+        ReceiptLine("MONDAMIN TEIG-MIX", "MONDAMIN TEIG-MIX", 1, None),
+        ReceiptLine("K-TO GO SUSHI-BOX TOKYO", "K-TO GO SUSHI-BOX TOKYO", 1, 99),
+    ]
+    assert receipt.missing is None
+
+
+def test_a_kassenbon_subtotal_above_the_amounts_read_names_what_is_missing() -> None:
+    text = "EDEKA\n*** KASSENBON ***\nSennenkäse  1,39\nSENSODYNE\nZWISCHENSUMME  2,87"
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert [line.name for line in receipt.lines] == ["SENNENKÄSE", "SENSODYNE"]
+    assert receipt.missing == AmountMissing(148)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "*** KASSENBON ***\nSennenkäse  1,39\nZWISCHENSUMME  1,39",
+        "EDEKA\nSennenkäse  1,39\nZWISCHENSUMME  1,39",
+        "EDEKA\n*** KASSENBON ***\nSennenkäse  1,39\nSUMME  1,39",
+        "EDEKA\n*** KASSENBON ***\nZWISCHENSUMME  1,00",
+    ],
+)
+def test_text_without_edeka_kassenbon_and_subtotal_is_no_kassenbon(text: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_edeka_kassenbon(text)
 
 
 @pytest.fixture
@@ -147,9 +403,10 @@ async def test_a_category_line_never_takes_a_food_linked_before(anna: Home) -> N
         "EDEKA Center",
         "EUR",
         "Beleg Wurst/Schinken BED / PREPACK1,44",
+        "Beleg Theke BED / PREPACK2,00",
         "BIO AEPFEL 3,99 A",
-        "----------Posten: 2",
-        "Summe 5,43",
+        "----------Posten: 3",
+        "Summe 7,43",
     )
 
     receipt = (await anna.read_receipt(pdf)).json()
@@ -158,6 +415,13 @@ async def test_a_category_line_never_takes_a_food_linked_before(anna: Home) -> N
         "text": None,
         "name": "BELEG WURST/SCHINKEN",
         "units": 1,
-        "match": {"type": "unknown", "product": None},
+        "match": {
+            "type": "suggested",
+            "food_ids": [str(built_in_food_id("deli_meat"))],
+            "product": None,
+        },
+        "unit_price_cents": 144,
     }
+    assert receipt["items"][1]["text"] is None
+    assert receipt["items"][1]["match"] == {"type": "unknown", "product": None}
     assert receipt["missing"] is None

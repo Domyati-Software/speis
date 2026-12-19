@@ -6,11 +6,9 @@ import { useVariantChips } from "../add/variants";
 import { normalizeVariant } from "../data/apply";
 import { setVariantCommand } from "../data/commands";
 import { useFoodMap } from "../data/queries";
-import type { StockItem } from "./model";
-import { PrimaryButton, useName } from "./parts";
+import type { Names, StockItem } from "./model";
+import { PrimaryButton, useLotName, useName } from "./parts";
 import { useUndoable } from "./toast";
-
-const NO_VARIANTS: readonly string[] = [];
 
 /** "Sorte ändern": gives a lot another variety, or none. A lot of that variety takes it in. */
 export function VariantSheet({
@@ -23,21 +21,49 @@ export function VariantSheet({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const name = useName();
+  const lotName = useLotName();
   const undoable = useUndoable(householdId);
-  const suggested = useFoodMap(householdId)?.get(item.foodId)?.variants ?? NO_VARIANTS;
-  const chips = useVariantChips(householdId, item.foodId, suggested);
-  const [text, setText] = useState(item.variant ?? "");
-  const variant = normalizeVariant(text);
-  const title = t("variant.title", { name: name(item.names) });
+  return (
+    <VariantForm
+      householdId={householdId}
+      foodId={item.foodId}
+      names={item.names}
+      current={item.variant}
+      onSave={(variant) => {
+        onClose();
+        undoable(
+          setVariantCommand(item, variant),
+          t("variant.changed", { name: lotName(item, variant) }),
+        );
+      }}
+      onClose={onClose}
+    />
+  );
+}
 
-  const save = () => {
-    onClose();
-    undoable(
-      setVariantCommand(item, variant),
-      t("variant.changed", { name: name(item.names, variant) }),
-    );
-  };
+/** The sheet that asks which variety something is, and hands the tidied answer to `onSave`. */
+export function VariantForm({
+  householdId,
+  foodId,
+  names,
+  current,
+  onSave,
+  onClose,
+}: {
+  householdId: string;
+  foodId: string;
+  names: Names;
+  current: string | null;
+  onSave: (variant: string | null) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const name = useName();
+  const food = useFoodMap(householdId)?.get(foodId);
+  const chips = useVariantChips(householdId, foodId, food);
+  const [text, setText] = useState(current ?? "");
+  const variant = normalizeVariant(text);
+  const title = t("variant.title", { name: name(names) });
 
   return (
     <Sheet label={title} onClose={onClose}>
@@ -45,17 +71,17 @@ export function VariantSheet({
         className="flex flex-col gap-[13px] overflow-y-auto"
         onSubmit={(event) => {
           event.preventDefault();
-          if (variant !== item.variant) save();
+          if (variant !== current) onSave(variant);
         }}
       >
         <div>
           <h2 className="m-0 text-[21px] font-extrabold leading-tight">{title}</h2>
           <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">
-            {t("variant.now", { variant: item.variant ?? t("variant.none") })}
+            {t("variant.now", { variant: current ?? t("variant.none") })}
           </p>
         </div>
         <VariantField value={text} chips={chips} onChange={setText} />
-        <PrimaryButton type="submit" icon="check" disabled={variant === item.variant}>
+        <PrimaryButton type="submit" icon="check" disabled={variant === current}>
           {t("variant.save")}
         </PrimaryButton>
         <button

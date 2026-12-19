@@ -5,7 +5,7 @@ from litestar.testing import AsyncTestClient
 from speis.app import create_app
 from speis.config import Settings
 
-LOCAL_URL = "https://localhost"
+LOCAL_URL = "https://127.0.0.1"
 
 
 @pytest.fixture

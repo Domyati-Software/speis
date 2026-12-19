@@ -1,7 +1,25 @@
 import type { TFunction } from "i18next";
 import type { components } from "../api/schema";
+import type { FoodIconName } from "./foodIcons.gen";
+import { variantLabel } from "./variety";
 
 export type Language = "de" | "en";
+export type HomeIcon = components["schemas"]["HouseholdSummary"]["icon"];
+const HOME_ICON_SET: Record<HomeIcon, true> = {
+  cottage: true,
+  apartment: true,
+  cabin: true,
+  beach: true,
+  camper: true,
+  garden: true,
+  office: true,
+  farmhouse: true,
+  cats: true,
+  dogs: true,
+  pets: true,
+};
+export const HOME_ICONS = Object.keys(HOME_ICON_SET) as readonly HomeIcon[];
+export const DEFAULT_HOME_ICON: HomeIcon = "cottage";
 
 /** A calendar date as `YYYY-MM-DD`. Never converted to a `Date` in local time. */
 export type IsoDate = string;
@@ -10,17 +28,7 @@ export type Names = Record<Language, string>;
 export type Level = "full" | "half" | "low";
 export type DateKind = "use_by" | "best_before";
 export type LocationKind = "fridge" | "freezer" | "pantry" | "other";
-export type TileHue =
-  | "cream"
-  | "green"
-  | "peach"
-  | "lilac"
-  | "blue"
-  | "red"
-  | "butter"
-  | "amber"
-  | "grey"
-  | "tin";
+export type TileHue = components["schemas"]["CategoryOut"]["tile"];
 export type MemberHue = "blue" | "peach" | "green" | "lilac";
 export type Category = components["schemas"]["FoodOut"]["category"];
 export type LotKey = components["schemas"]["LotKey"];
@@ -33,64 +41,128 @@ export type Member = MemberRef & {
   isYou: boolean;
 };
 
-export type Location = { id: string; name: string; kind: LocationKind };
+export type Location = {
+  id: string;
+  name: string;
+  kind: LocationKind;
+  defaultNames?: Names;
+};
 
-export type HouseholdRef = { id: string; name: string; isMain: boolean; members: number };
+export type HouseholdRef = {
+  id: string;
+  name: string;
+  icon: HomeIcon;
+  isMain: boolean;
+  canPersonalize: boolean;
+  members: number;
+  notifyExpiry: boolean;
+  notifyTrips: boolean;
+};
 
 export type Me = {
   id: string;
   name: string;
   language: Language;
+  /** The Google sign-in address, the only one Speis takes receipt mail from. */
+  email: string;
   mainHouseholdId: string;
   households: HouseholdRef[];
   onboarded: boolean;
-  /** "08:00": when the daily reminder arrives. */
-  digestTime: string;
+  /** Sorted HH:MM times in each household’s timezone. */
+  digestTimes: string[];
 };
 
 export type MonthStats = { eaten: number; frozen: number; discarded: number };
+export type MonthImpact = { savedCents: number; currency: string };
 
 export type Household = {
   id: string;
   name: string;
   role: "owner" | "member";
   members: Member[];
+  needsInvite: boolean;
   locations: Location[];
   thisMonth: MonthStats;
   lastMonthDiscarded: number;
   rescuedThisWeek: number;
+  /** Lifetime items added by this household, or null when stats could not be loaded. */
+  totalAdded: number | null;
+  impactThisMonth?: MonthImpact;
+  impactLastMonth?: MonthImpact;
+  /** A member's mail has reached the receipt address, so receipts by email are set up. */
+  getsReceiptMail: boolean;
 };
 
 /** A generic food the user can add: from the frequent grid, search, a scan, or the shopping list. */
 export type FoodChoice = {
   id: string;
   names: Names;
+  /** Other names and common spellings, such as "Mozarella", that search finds it by. */
+  aliases: readonly string[];
   /** The two letters on its tile. The catalog sets them where two foods would look alike. */
   short: Names;
+  /** The picture on its tile in place of the letters: a catalog food has one, a custom food none. */
+  icon: FoodIconName | null;
   category: Category;
   tile: TileHue;
   locationKind: LocationKind;
   defaultLocationId: string | null;
-  /** Expected shelf life in days, by location id. */
-  predictedDays: Record<string, number>;
+  /** What sets its shelf life, by location id. */
+  predictions: Predictions;
   /** The category's rough estimate by kind of location, for a food the server has not seen yet. */
   kindDays: Partial<Record<LocationKind, number | null>>;
   openedDays: number | null;
   dateKind: DateKind;
   addCount: number;
-  staple: boolean;
+  /**
+   * The units always wanted at home: pieces for a food counted by the piece, else containers.
+   * Below it, the food goes on the list.
+   */
+  minQuantity: number;
   /** The household made this food, so it may rename it. */
   custom: boolean;
+  catalogMatchId?: string | null;
   /** A dish the household cooked: a custom food among the leftovers. */
   homemade: boolean;
   /** Varieties the catalog suggests, such as the types of flour. Never chosen on their own. */
   variants: string[];
+  /** The variety is what tells two of this food apart, as with spices, so adding asks for it. */
+  needsVariant: boolean;
   /**
    * Set for a food counted by the piece, such as eggs: the pieces in the pack the household
    * adds. Its lots count pieces, and have no fill level.
    */
   packSize: number | null;
 };
+
+/**
+ * What sets how long a food keeps in one place, from each source: days the household fixed, the
+ * median of its typed dates and how many, and the catalog's days.
+ */
+export type ShelfLifeLayers = components["schemas"]["ShelfLifeLayers"];
+
+/** Shelf life layers by location id. A place where nothing sets a shelf life is left out. */
+export type Predictions = Readonly<Record<string, ShelfLifeLayers>>;
+
+/**
+ * An expected shelf life and where it comes from. `learnedFrom` counts the typed dates Speis
+ * keeps, also under a fixed value.
+ */
+export type Prediction = {
+  days: number;
+  source: "fixed" | "learned" | "built_in";
+  learnedFrom: number;
+};
+
+/** The household's fixed days, else its learned days, else the catalog's: `resolve` in predict.py. */
+export function resolve(layers: ShelfLifeLayers | undefined): Prediction | null {
+  if (!layers) return null;
+  const learnedFrom = layers.learned?.count ?? 0;
+  if (layers.fixed !== null) return { days: layers.fixed, source: "fixed", learnedFrom };
+  if (layers.learned) return { days: layers.learned.days, source: "learned", learnedFrom };
+  if (layers.built_in === null) return null;
+  return { days: layers.built_in, source: "built_in", learnedFrom: 0 };
+}
 
 /** One lot: all units of one food in one location with one expiry date. */
 export type StockItem = {
@@ -99,8 +171,12 @@ export type StockItem = {
   foodId: string;
   names: Names;
   short: Names;
+  icon: FoodIconName | null;
+  variants?: readonly string[];
   /** The flavor or variety, such as "Schoko": part of the lot's key. */
   variant: string | null;
+  /** The food goes by its variety, as spices do: "Zimt". */
+  needsVariant: boolean;
   category: Category;
   tile: TileHue;
   location: Location;
@@ -115,24 +191,85 @@ export type StockItem = {
   homemade: boolean;
   /** Its units are pieces or portions that go one at a time, not packs with a fill level. */
   counted: boolean;
-  /** From the food: expected shelf life by location id, and after opening. */
-  predictedDays: Record<string, number>;
+  /** From the food: what sets its shelf life by location id, and after opening. */
+  predictions: Predictions;
   openedDays: number | null;
   addedOn: IsoDate;
   addedBy: MemberRef | null;
   confirmedOn: IsoDate;
+  /** The code or receipt line it was added from, so a wrong match can be fixed from the lot. */
+  source: LinkKey | null;
 };
+
+/** A barcode, or a receipt line by its key: what Speis remembers a food for. */
+export type LinkKey = { source: "barcode" | "receipt_line"; key: string };
+
+/** A barcode or receipt line the household linked, for "What Speis remembers". */
+export type RememberedLink = LinkKey & {
+  /**
+   * What the list calls it: the printed line, or the variety a code was linked with. Null for an
+   * Aldi line known only by its article number, which nobody can read.
+   */
+  name: string | null;
+  /** The store a line was last linked from: rewe, aldi, ... */
+  store: string | null;
+  /** Null: the line is not food. */
+  food: FoodChoice | null;
+  variant: string | null;
+  packSize: number | null;
+  linkedBy: MemberRef | null;
+  linkedAt: string;
+  /** A member chose the food; false while it is what Speis guessed and someone kept. */
+  picked: boolean;
+};
+
+/** How long one food keeps in one place, and why. */
+export type ShelfLife = { food: FoodChoice; location: Location; prediction: Prediction };
+
+/** How long the food keeps in each of these places where Speis can say. */
+export function shelfLivesOf(food: FoodChoice, locations: readonly Location[]): ShelfLife[] {
+  return locations.flatMap((location) => {
+    const prediction = predictionAt(food, location);
+    return prediction ? [{ food, location, prediction }] : [];
+  });
+}
+
+/**
+ * Every food and place whose shelf life the household set, by fixing it or by its typed dates, in
+ * the order given.
+ */
+export function householdShelfLives(
+  foods: readonly FoodChoice[],
+  locations: readonly Location[],
+): ShelfLife[] {
+  return foods
+    .flatMap((food) => shelfLivesOf(food, locations))
+    .filter((shelfLife) => shelfLife.prediction.source !== "built_in");
+}
+
+/** One row of "What Speis remembers": a linked code or receipt line, or a shelf life. */
+export type Remembered = { key: string; food: FoodChoice | null } & (
+  | { kind: RememberedLink["source"]; link: RememberedLink }
+  | { kind: "shelf_life"; shelfLife: ShelfLife }
+);
 
 export type ShoppingItem = {
   id: string;
   name: string;
   foodId: string | null;
+  /** The flavor or variety to buy, such as "Erdbeere" or "Zimt". */
+  variant: string | null;
   text: string | null;
   units: number;
   source: "auto" | "manual";
   addedBy: MemberRef | null;
   checked: boolean;
+  /** Who said they will get it on a shopping trip. Never set for an entry in the basket. */
+  claimedBy: Member | null;
 };
+
+/** A member at the store. */
+export type ShoppingTrip = { member: Member; startedAt: string };
 
 /** A food a code or receipt line stands for, with the variety it was linked with. */
 export type FoodMatch = {
@@ -140,14 +277,25 @@ export type FoodMatch = {
   food: FoodChoice;
   /** The variety a known code or line remembers. */
   variant: string | null;
-  /** The variety its product name or line names, to fill in when it remembers none. */
-  guess?: string | null;
+};
+
+/** Hints the backend provides for an unrecognized barcode or receipt line. */
+export type UnknownHint = {
+  suggestedCategory?: Category | null;
+  suggestedName?: string | null;
+  suggestedVariant?: string | null;
 };
 
 /** `packSize` is what the code's package holds, when the link or the product says so. */
+export type MatchedScan = FoodMatch & {
+  barcode: string;
+  productName: string | null;
+  packSize: number | null;
+};
+
 export type ScanResult =
-  | (FoodMatch & { barcode: string; productName: string | null; packSize: number | null })
-  | { kind: "unknown"; barcode: string; productName: string | null };
+  | MatchedScan
+  | ({ kind: "unknown"; barcode: string; productName: string | null } & UnknownHint);
 
 /** `text` is the key a line is linked by, `name` what the receipt printed. */
 export type ReceiptItem = {
@@ -155,7 +303,15 @@ export type ReceiptItem = {
   text: string | null;
   name: string;
   units: number;
-  match: FoodMatch | { kind: "unknown" } | { kind: "not_food" };
+  /** The server match before catalog lookup and pending household links. */
+  offered: {
+    kind: "known" | "suggested" | "unknown" | "not_food";
+    foodId: string | null;
+    variant: string | null;
+    units: number;
+  };
+  match: FoodMatch | ({ kind: "unknown" } & UnknownHint) | { kind: "not_food" };
+  unitPriceCents?: number | null;
 };
 
 /** What the receipt itself shows was not read: items it counts, or an amount its total has
@@ -164,11 +320,59 @@ export type Missing =
   | { type: "items_missing"; count: number }
   | { type: "amount_missing"; cents: number };
 
-export type Receipt = { items: ReceiptItem[]; missing: Missing | null };
+/** `store` is the parser that read it: rewe, aldi, ... `captureId` is the photo's capture when
+ * receipt collection kept it, which takes the review once the receipt is added. */
+export type Receipt = {
+  items: ReceiptItem[];
+  missing: Missing | null;
+  store: string;
+  captureId: string | null;
+};
 
-/** "Proteinpudding · Schoko": how every screen names a lot. */
-export function withVariant(name: string, variant: string | null | undefined): string {
-  return variant ? `${name} · ${variant}` : name;
+/** A receipt that arrived by email and waits for someone to review it. */
+export type WaitingReceipt = { id: string; store: string; receivedAt: string; lines: number };
+
+export type FoodGroup = { key: string; foodId: string; lots: StockItem[] };
+
+/** One row per food and variety, soonest first: "Proteinpudding · Schoko" and "· Vanille" are two. */
+export function byFood(items: readonly StockItem[]): FoodGroup[] {
+  const groups = new Map<string, FoodGroup>();
+  for (const item of [...items].sort(byExpiry)) {
+    const key = `${item.foodId}|${item.variant ?? ""}`;
+    const group = groups.get(key) ?? { key, foodId: item.foodId, lots: [] };
+    groups.set(key, { ...group, lots: [...group.lots, item] });
+  }
+  return [...groups.values()];
+}
+
+/** What naming a lot needs to know about its food. */
+export type Named = { names: Names; needsVariant: boolean; variants?: readonly string[] };
+
+/**
+ * A food whose variety is the thing, such as spices, goes by its variety alone once it has one:
+ * "Zimt", not "Gewürze · Zimt". Its food's name then stands where a category would.
+ */
+export function namedByVariant(
+  food: Pick<Named, "needsVariant">,
+  variant: string | null | undefined,
+): variant is string {
+  return food.needsVariant && !!variant;
+}
+
+export function displayVariant(food: Pick<Named, "variants">, value: string, language: Language) {
+  return food.variants?.includes(value) ? variantLabel(value, language) : value;
+}
+
+export function lotName(
+  name: string,
+  food: Pick<Named, "needsVariant" | "variants">,
+  variant?: string | null,
+  language?: Language,
+) {
+  if (namedByVariant(food, variant)) return variant;
+  return variant
+    ? `${name} · ${language ? displayVariant(food, variant, language) : variant}`
+    : name;
 }
 
 export type HistoryKind =
@@ -309,6 +513,32 @@ export function durationLabel(days: number, t: TFunction): string {
   return t("badge.months", { count: Math.round(days / 30) });
 }
 
+/**
+ * Why a date is an estimate: the prediction behind it, or `unexplained` for an estimate whose
+ * reason Speis no longer knows, such as a lot's.
+ */
+export type Estimate = Pick<Prediction, "learnedFrom"> & {
+  source: Prediction["source"] | "unexplained";
+};
+
+export const UNEXPLAINED: Estimate = { source: "unexplained", learnedFrom: 0 };
+
+/** An estimate is approximate, "~", unless the household fixed its days. */
+export function isApproximate(estimate: Estimate | null): boolean {
+  return estimate !== null && estimate.source !== "fixed";
+}
+
+/** "10 Tage" for days the household fixed, "~ 1 Woche" for an estimate, "1 Woche" for a typed date. */
+export function shelfLifeLabel(days: number, estimate: Estimate | null, t: TFunction): string {
+  if (estimate?.source === "fixed") return t("badge.days", { count: days });
+  return `${isApproximate(estimate) ? "~ " : ""}${durationLabel(days, t)}`;
+}
+
+/** Why a shelf life is what it is: the household fixed it, its own dates, or the category's usual one. */
+export function estimateReason(prediction: Prediction, category: string, t: TFunction): string {
+  return t(`expiry.reason.${prediction.source}`, { count: prediction.learnedFrom, category });
+}
+
 export type DatedItem = Pick<StockItem, "expiresOn" | "dateKind"> & { estimated?: boolean };
 
 export function expiryBadge(
@@ -345,6 +575,13 @@ export function expiryBadge(
     label: guess + durationLabel(days, t),
     caption,
   };
+}
+
+export const STARTER_GOAL = 10;
+
+/** When lifetime statistics are missing, current stock still counts toward setup. */
+export function isStartingStock(count: number, totalAdded: number | null | undefined): boolean {
+  return count < STARTER_GOAL && (totalAdded ?? 0) < STARTER_GOAL;
 }
 
 export type UrgencyGroup = "today" | "next3" | "week" | "later";
@@ -394,25 +631,6 @@ export function monthGrid(month: IsoDate): IsoDate[] {
   return days;
 }
 
-/** Where a new food of this category usually goes. */
-export const CATEGORY_KIND: Record<Category, LocationKind> = {
-  dairy: "fridge",
-  cheese: "fridge",
-  meat: "fridge",
-  fish: "fridge",
-  vegetables: "fridge",
-  fruit: "pantry",
-  bread: "pantry",
-  frozen: "freezer",
-  leftovers: "fridge",
-  pantry: "pantry",
-  canned: "pantry",
-  spreads: "fridge",
-  sauces: "pantry",
-  snacks: "pantry",
-  drinks: "pantry",
-};
-
 /** A category's rough shelf life in this kind of place, if it has one. */
 export function kindDays(
   days: FoodChoice["kindDays"] | undefined,
@@ -421,8 +639,18 @@ export function kindDays(
   return days?.[kind] ?? null;
 }
 
+/** The food's shelf life in this place, built in from its category for a food the server has not seen. */
+export function predictionAt(food: FoodChoice, location: Location): Prediction | null {
+  const layers = food.predictions[location.id];
+  return resolve({
+    fixed: layers?.fixed ?? null,
+    learned: layers?.learned ?? null,
+    built_in: layers?.built_in ?? food.kindDays[location.kind] ?? null,
+  });
+}
+
 export function predictedShelfLife(food: FoodChoice, location: Location): number | null {
-  return food.predictedDays[location.id] ?? food.kindDays[location.kind] ?? null;
+  return predictionAt(food, location)?.days ?? null;
 }
 
 export function defaultLocation(food: FoodChoice, locations: readonly Location[]): Location {
@@ -435,7 +663,7 @@ export function defaultLocation(food: FoodChoice, locations: readonly Location[]
 }
 
 /** A name equal to the text, ignoring case and surrounding spaces. */
-export function namedExactly(names: Names, text: string): boolean {
+export function namedExactly(names: Names | readonly string[], text: string): boolean {
   const wanted = text.trim().toLocaleLowerCase();
   return Object.values(names).some((name) => name.trim().toLocaleLowerCase() === wanted);
 }
@@ -448,21 +676,54 @@ function fold(text: string): string {
     .replace(/gh/g, "g");
 }
 
-/** Matches both languages and common spellings, so "Jogurt", "Joghurt" and "yogurt" match. */
+/** Whether `text` holds what is typed, ignoring case and accents. */
+export function matchesQuery(text: string, query: string): boolean {
+  return fold(text).includes(fold(query.trim()));
+}
+
+function matchStrength(name: string, q: string): number | undefined {
+  const n = fold(name);
+  if (!n.includes(q)) return undefined;
+  if (n === q) return 0;
+  const words = n.split(/[\s\-/]+/);
+  if (words.includes(q)) return 1;
+  if (n.startsWith(q)) return 2;
+  if (words.some((word) => word.startsWith(q))) return 3;
+  return 4;
+}
+
+/** Compare sources before match strength. Alias-only matches keep household order. */
+function rankMatch(names: Names, q: string, language: Language) {
+  const shown = matchStrength(names[language] || names.de, q);
+  if (shown !== undefined) return { source: 0, strength: shown };
+  const other = matchStrength(names[language === "de" ? "en" : "de"], q);
+  if (other !== undefined) return { source: 1, strength: other };
+  return { source: 2, strength: 0 };
+}
+
 /**
- * Foods whose name contains the query. When none does, foods whose name is inside the query,
- * longest first, so a typed "Milch vom Bauern" or "Bio-Eier" still offers Milch or Eier.
+ * Foods whose name or alias contains the query, ranked with whole names, words and active-language matches
+ * first. When none contains the query, falls back to foods whose name or alias is inside the
+ * query, longest first, so "Milch vom Bauern" or "Bio-Eier" still offers Milch or Eier.
  */
-export function searchFoods<T extends { names: Names }>(foods: readonly T[], query: string): T[] {
-  const direct = foods.filter((food) => matchesQuery(food.names, query));
-  if (direct.length > 0) return direct;
+export function searchFoods<T extends { names: Names; aliases?: readonly string[] }>(
+  foods: readonly T[],
+  query: string,
+  language: Language = "de",
+): T[] {
   const q = fold(query.trim());
+  const terms = (food: T) => [...Object.values(food.names), ...(food.aliases ?? [])].map(fold);
+  const direct = foods.filter((food) => terms(food).some((term) => term.includes(q)));
+  if (direct.length > 0) {
+    if (q === "") return direct;
+    return direct
+      .map((food) => ({ food, ...rankMatch(food.names, q, language) }))
+      .sort((a, b) => a.source - b.source || a.strength - b.strength)
+      .map(({ food }) => food);
+  }
   const longest = (food: T) =>
     Math.max(
-      ...Object.values(food.names).map((name) => {
-        const n = fold(name);
-        return n.length >= 3 && q.includes(n) ? n.length : 0;
-      }),
+      ...terms(food).map((term) => (term.length >= 3 && q.includes(term) ? term.length : 0)),
     );
   return foods
     .map((food) => ({ food, score: longest(food) }))
@@ -473,7 +734,7 @@ export function searchFoods<T extends { names: Names }>(foods: readonly T[], que
 
 /**
  * What the shopping list suggests while someone types. The name shown in `language` decides
- * first: one that starts with the text, then one with a word that does ("H-Milch" for "milch"),
+ * first: a full match, then a whole word ("H-Milch" for "milch"), then a name or word prefix,
  * then one that holds it. A food that matches only in the other language comes after those.
  * Within each group the order of `foods` stays, so the foods the household adds most come first.
  */
@@ -485,21 +746,7 @@ export function suggestFoods<T extends { names: Names }>(
 ): T[] {
   const q = fold(query.trim());
   if (q === "") return [];
-  const tier = (name: string) => {
-    const n = fold(name);
-    if (n.startsWith(q)) return 0;
-    if (n.split(/[\s\-/]+/).some((word) => word.startsWith(q))) return 1;
-    return n.includes(q) ? 2 : 3;
-  };
-  const rank = (food: T) => {
-    const shown = tier(food.names[language] || food.names.de);
-    return shown < 3 ? shown : 3 + Math.min(...Object.values(food.names).map(tier));
-  };
-  return searchFoods(foods, query)
-    .map((food, index) => ({ food, index, rank: rank(food) }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
-    .slice(0, limit)
-    .map(({ food }) => food);
+  return searchFoods(foods, query, language).slice(0, limit);
 }
 
 /**
@@ -515,12 +762,6 @@ export function splitQuantity(text: string): { quantity: number; name: string } 
   const quantity = Number(before?.[1] ?? after?.[2] ?? after?.[3]);
   const name = (before?.[2] ?? after?.[1] ?? "").trim();
   return quantity >= 1 && name ? { quantity, name } : { quantity: 1, name: trimmed };
-}
-
-export function matchesQuery(names: Names, query: string): boolean {
-  const q = fold(query.trim());
-  if (q === "") return true;
-  return Object.values(names).some((name) => fold(name).includes(q));
 }
 
 /** A use by item nobody answered for this long is logged as gone: unknown, not waste. */
@@ -540,6 +781,21 @@ export function abandoned(item: StockItem, today: IsoDate): boolean {
     item.expiresOn !== null &&
     daysBetween(item.expiresOn, today) >= GONE_AFTER_DAYS
   );
+}
+
+/** True when `foodId` is on the shopping list and not yet checked off into the basket. */
+export function isOnShoppingList(
+  items: readonly ShoppingItem[] | undefined,
+  foodId: string,
+): boolean {
+  return (items ?? []).some((entry) => entry.foodId === foodId && !entry.checked);
+}
+
+/** Extracts the bare invite code from either a code or a pasted invite URL. */
+export function parseInviteCode(raw: string): string {
+  const trimmed = raw.trim();
+  const match = /\/invite\/([^/?#]+)/i.exec(trimmed);
+  return match?.[1] ? decodeURIComponent(match[1]).trim() : trimmed;
 }
 
 export function isUnsure(item: StockItem, today: IsoDate): boolean {

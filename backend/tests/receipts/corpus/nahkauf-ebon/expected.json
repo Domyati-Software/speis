@@ -1,0 +1,20 @@
+{
+  "rows": [
+    {"text": "RD-HACKFLEISCH", "name": "RD-HACKFLEISCH", "units": 1},
+    {"text": "MINI GEFL.BRATW", "name": "MINI GEFL.BRATW", "units": 1},
+    {"text": "ORANGE", "name": "ORANGE", "units": 1},
+    {"text": "BANANE", "name": "BANANE", "units": 1},
+    {"text": "APFEL BRAEBURN", "name": "APFEL BRAEBURN", "units": 1},
+    {"text": "TOMATE MINCHERRY", "name": "TOMATE MINCHERRY", "units": 1},
+    {"text": "SALATGURKE", "name": "SALATGURKE", "units": 2},
+    {"text": "PAPRIKA MIX REWE", "name": "PAPRIKA MIX REWE", "units": 1},
+    {"text": "JA! MARKENBUTTER", "name": "JA! MARKENBUTTER", "units": 2},
+    {"text": "GR. JOGHURT PUR", "name": "GR. JOGHURT PUR", "units": 1},
+    {"text": "BIO PORR. BEERE", "name": "BIO PORR. BEERE", "units": 1},
+    {"text": "TOMATEN STUECKIG", "name": "TOMATEN STUECKIG", "units": 2},
+    {"text": "JA DOPPELKEKS", "name": "JA DOPPELKEKS", "units": 1},
+    {"text": "TASCHENTUCH BOX", "name": "TASCHENTUCH BOX", "units": 2},
+    {"text": "MICRO AAA LR03", "name": "MICRO AAA LR03", "units": 2}
+  ],
+  "missing": null
+}

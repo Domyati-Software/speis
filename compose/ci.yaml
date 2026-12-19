@@ -1,0 +1,11 @@
+services:
+  db:
+    # The same official image from Google's Docker Hub mirror: Docker Hub refuses anonymous pulls
+    # from CI runners at times (a Cloudflare challenge instead of the manifest).
+    image: mirror.gcr.io/library/postgres:17
+    volumes:
+      # Replace only the data mount. Keep the initialization SQL from compose.yaml.
+      - type: tmpfs
+        target: /var/lib/postgresql/data
+        tmpfs:
+          size: 2147483648 # 2 GiB shared by both test databases

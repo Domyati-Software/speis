@@ -4,6 +4,8 @@ from litestar.middleware import ASGIMiddleware
 from litestar.types import ASGIApp, Receive, Scope, Send
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+# A route with this in its `opt` proves itself another way, such as a secret.
+SKIP_ORIGIN_CHECK = "skip_origin_check"
 
 
 def is_origin_allowed(method: str, path: str, origin: str | None, public_url: str) -> bool:
@@ -14,6 +16,8 @@ def is_origin_allowed(method: str, path: str, origin: str | None, public_url: st
 
 
 class OriginCheck(ASGIMiddleware):
+    exclude_opt_key = SKIP_ORIGIN_CHECK
+
     def __init__(self, public_url: str) -> None:
         self.public_url = public_url
 

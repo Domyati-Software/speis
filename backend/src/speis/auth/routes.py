@@ -8,7 +8,7 @@ from litestar import Controller, Request, Response, get, post
 from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.exceptions import ValidationException
-from litestar.params import FromQuery, QueryParameter
+from litestar.params import FromQuery, JSONBody, QueryParameter
 from litestar.response import Redirect
 from msgspec import Meta, Struct
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -104,7 +104,9 @@ class DevLogin(Struct):
 
 @post("/auth/dev-login", status_code=204, include_in_schema=False)
 async def dev_login(
-    data: DevLogin, request: Request[Any, Any, State], db_session: NamedDependency[AsyncSession]
+    data: JSONBody[DevLogin],
+    request: Request[Any, Any, State],
+    db_session: NamedDependency[AsyncSession],
 ) -> Response[None]:
     """Signs in as a local test user without Google. Only registered when DEV_LOGIN is on."""
     slug = data.name.strip().lower().replace(" ", "-")

@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Page } from "@playwright/test";
 
 const L = [
   "0001101",
@@ -70,24 +71,75 @@ export function barcodeVideo(code: string, showSeconds = 1.5, gapSeconds = 3): s
       if (modules[Math.floor(x / scale)] === "1") luma[y * WIDTH + left + x] = 16;
     }
   }
-  const chroma = Buffer.alloc((WIDTH * HEIGHT) / 2, 128);
-  const header = Buffer.from(`YUV4MPEG2 W${WIDTH} H${HEIGHT} F${FPS}:1 Ip A1:1 C420jpeg\n`);
-  const frame = (y: Buffer) => [Buffer.from("FRAME\n"), y, chroma];
-  const frames = [
-    ...Array.from({ length: Math.round(showSeconds * FPS) }, () => frame(luma)),
-    ...Array.from({ length: Math.round(gapSeconds * FPS) }, () => frame(blank)),
-  ].flat();
-  const path = join(tmpdir(), `speis-barcode-${code}.y4m`);
-  writeFileSync(path, Buffer.concat([header, ...frames]));
+  return writeY4m(`speis-barcode-${code}.y4m`, WIDTH, HEIGHT, [
+    ...Array.from({ length: Math.round(showSeconds * FPS) }, () => luma),
+    ...Array.from({ length: Math.round(gapSeconds * FPS) }, () => blank),
+  ]);
+}
+
+/** A grey Y4M video of `frames`, each the luma of one frame, in the temp folder. */
+function writeY4m(name: string, width: number, height: number, frames: Buffer[]): string {
+  const chroma = Buffer.alloc((width * height) / 2, 128);
+  const header = Buffer.from(`YUV4MPEG2 W${width} H${height} F${FPS}:1 Ip A1:1 C420jpeg\n`);
+  const path = join(tmpdir(), name);
+  writeFileSync(
+    path,
+    Buffer.concat([header, ...frames.flatMap((luma) => [Buffer.from("FRAME\n"), luma, chroma])]),
+  );
   return path;
 }
 
-export function fakeCamera(code: string) {
+/** Launch options for Chromium with `video` as its camera. */
+function fakeCameraWith(video: string) {
   return {
     args: [
       "--use-fake-device-for-media-stream",
       "--use-fake-ui-for-media-stream",
-      `--use-file-for-fake-video-capture=${barcodeVideo(code)}`,
+      `--use-file-for-fake-video-capture=${video}`,
     ],
   };
+}
+
+export function fakeCamera(code: string) {
+  return fakeCameraWith(barcodeVideo(code));
+}
+
+/** Stop the looping video before the same package comes back while we edit the list. */
+export async function stopBarcodeCamera(page: Page) {
+  await page.getByRole("button", { name: "Barcode", exact: true, pressed: true }).click();
+}
+
+/**
+ * A Y4M video for Chromium's fake camera of a receipt lying turned a little on a dark table:
+ * white paper with rows of thin strokes like print.
+ */
+function receiptVideo(): string {
+  const width = 480;
+  const height = 640;
+  // The sheet's corners, clockwise from the top left.
+  const corners = [
+    [140, 90],
+    [350, 110],
+    [380, 560],
+    [100, 540],
+  ] as const;
+  const inside = (x: number, y: number) =>
+    corners.every(([ax, ay], i) => {
+      const [bx, by] = corners[(i + 1) % 4] as readonly [number, number];
+      return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0;
+    });
+  const luma = Buffer.alloc(width * height, 40);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!inside(x, y)) continue;
+      const printed =
+        y > 150 && y < 480 && x > 150 && x < 330 && y % 14 < 6 && x % 3 === 0 && (x >> 4) % 5;
+      luma[y * width + x] = printed ? 30 : 230;
+    }
+  }
+  return writeY4m("speis-receipt.y4m", width, height, [luma, luma]);
+}
+
+export function fakeReceiptCamera() {
+  return fakeCameraWith(receiptVideo());
 }

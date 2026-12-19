@@ -1,0 +1,4 @@
+Online-Ticket
+Darmstadt Hbf -> Frankfurt(Main)Hbf
+Flexpreis                       16,90 €
+Summe                           16,90 €

@@ -1,0 +1,9 @@
+Speis German retail barcode index
+
+This bundled derivative database contains data from Open Food Facts contributors
+under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
+https://huggingface.co/datasets/openfoodfacts/product-database/tree/c5354e98ec73b534b355d750728d0cdb5988c339
+
+Regional REWE observations derive from L480/rewe-price-data (Apache 2.0).
+https://github.com/L480/rewe-price-data
+The package includes the license in speis/foods/rewe_products.LICENSE.txt.

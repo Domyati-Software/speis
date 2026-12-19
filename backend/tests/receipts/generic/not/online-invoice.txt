@@ -1,0 +1,7 @@
+Rechnungsnummer DE-2026-118842
+Bestelldatum 03.12.2026
+Artikel                     Menge  Preis
+USB-C Kabel 2 m                 1  9,99 €
+Handyhülle                      1  14,99 €
+Versand                            0,00 €
+Gesamtsumme                        24,98 €

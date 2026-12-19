@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
-test("the waste log counts this month against the last and names what gets thrown away", async ({
+test("household impact shows savings, waste trends, month selection, and calculation details", async ({
   page,
 }) => {
   const householdId = await signIn(page);
@@ -12,36 +12,78 @@ test("the waste log counts this month against the last and names what gets throw
   const bought = new Date(lastMonth.getTime() - 4 * 86_400_000).toISOString();
   const milk = await foodId(page, householdId, "Milch");
   const yogurt = await foodId(page, householdId, "Joghurt");
-  const lot = (food_id: string) => ({ food_id, location_id: location, expires_on: day(30) });
-  const add = (food_id: string, units: number) => ({
-    type: "add",
-    occurred_at: bought,
-    ...lot(food_id),
-    date_kind: "best_before",
-    units,
-  });
-  await sendCommands(page, householdId, [add(milk, 6), add(yogurt, 2)]);
+  const soonLot = (food_id: string) => ({ food_id, location_id: location, expires_on: day(1) });
+  const farLot = (food_id: string) => ({ food_id, location_id: location, expires_on: day(30) });
+
+  await sendCommands(page, householdId, [
+    {
+      type: "add",
+      occurred_at: bought,
+      ...farLot(milk),
+      date_kind: "best_before",
+      units: 6,
+    },
+    {
+      type: "add",
+      occurred_at: bought,
+      ...soonLot(yogurt),
+      date_kind: "best_before",
+      units: 2,
+      unit_price_cents: 189,
+    },
+  ]);
   await sendCommands(page, householdId, [
     ...[1, 2, 3].map(() => ({
       type: "discard",
       occurred_at: lastMonth.toISOString(),
-      lot: lot(milk),
+      lot: farLot(milk),
     })),
-    { type: "discard", lot: lot(milk) },
-    { type: "discard", lot: lot(yogurt), units: 1 },
-    { type: "use_up", lot: lot(yogurt) },
+    { type: "discard", lot: farLot(milk) },
+    { type: "discard", lot: soonLot(yogurt), units: 1 },
+    { type: "use_up", lot: soonLot(yogurt), units: 1 },
   ]);
 
+  const environment = page.getByText(/Fußabdruck|CO₂|Wasserverbrauch|Emissionen|Autofahrt/);
+  // Settings shows the dark-green impact summary card and links to Eure Bilanz & Weggeworfen
   await page.goto(`/h/${householdId}/settings`);
-  await page.getByRole("link", { name: /^Weg.?geworfen$/ }).click();
-  await expect(page.getByRole("heading", { name: /^Weg.?geworfen$/ })).toBeVisible();
-  await expect(page.getByText("1 gegessen, 2 weggeworfen")).toBeVisible();
-  await expect(page.getByText(/^1 weniger als im \S+\. Gut gemacht\.$/)).toBeVisible();
-  const top = page.locator("section", { hasText: "Am häufigsten weggeworfen" });
-  await expect(top.getByText("Meist 4 Tage nach dem Einkauf")).toBeVisible();
-  await expect(top.getByText("4-mal")).toBeVisible();
-  await expect(top.getByText("Joghurt")).toBeVisible();
+  const thisMonth = page.getByRole("link", { name: /^Diesen Monat/ });
+  await expect(thisMonth).toContainText(/Warenwert .*1,89/);
+  await expect(environment).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Eure Bilanz & Weggeworfen" })).toBeHidden();
+  await thisMonth.click();
 
-  await page.getByRole("group", { name: "Monat" }).getByRole("button").first().click();
-  await expect(page.getByText("0 gegessen, 3 weggeworfen")).toBeVisible();
+  // Impact page header, hero savings (exact eBon yogurt = 1,89 €), usage rate, and streak
+  await expect(page.getByRole("heading", { name: "Eure Bilanz" })).toBeVisible();
+  await expect(page.getByText("1,89 €").first()).toBeVisible();
+  await expect(page.getByText("33 % gegessen oder eingefroren")).toBeVisible();
+  await expect(page.getByText(/^1 weniger als im \S+\. Gut gemacht\.$/)).toBeVisible();
+
+  await expect(environment).toHaveCount(0);
+
+  // Biggest saves shows exact eBon tag, and wasted eBon item has exact minus (no tilde)
+  const saves = page.locator("section", { hasText: "Größte Rettungen" });
+  await expect(saves.getByText("eBon")).toBeVisible();
+  const top = page.locator("section", { hasText: "Am häufigsten weggeworfen" });
+  await expect(top.getByText("Joghurt")).toBeVisible();
+  await expect(top.getByText("−1,89 €")).toBeVisible();
+
+  // Switching timeframe to 3M includes last month's 3 discarded milks (4 total)
+  await page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: "3M" }).click();
+  await expect(top.getByText("4-mal")).toBeVisible();
+
+  // Tapping an earlier month bar in the 6-month trend updates the summary pill
+  const trendSection = page.locator("section", { hasText: "Gerettet vs. weggeworfen" });
+  await trendSection.locator("button").nth(4).click();
+  await expect(trendSection.getByText(/Weggeworfen:/)).toBeVisible();
+
+  // The calculation sheet explains estimates without offering to hide them.
+  await page.getByRole("button", { name: /So wird gerechnet/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/Doppelkauf/)).toBeVisible();
+  await expect(environment).toHaveCount(0);
+  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Verstanden" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Eure Ersparnis", { exact: true })).toBeVisible();
 });

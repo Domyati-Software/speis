@@ -4,7 +4,8 @@ from uuid import UUID
 
 from msgspec import Meta, Struct
 
-RecipeName = Annotated[str, Meta(min_length=1, max_length=80)]
+from speis.domain import FoodName
+
 Amount = Annotated[str, Meta(max_length=40)]
 Steps = Annotated[str, Meta(max_length=4000)]
 Servings = Annotated[int, Meta(ge=1, le=99)]
@@ -25,7 +26,7 @@ class SaveRecipe(Struct, tag="save_recipe", kw_only=True):
     id: UUID
     occurred_at: datetime
     recipe_id: UUID
-    name: RecipeName
+    name: FoodName
     servings: Servings
     steps: Steps = ""
     ingredients: Annotated[list[Ingredient], Meta(max_length=60)]

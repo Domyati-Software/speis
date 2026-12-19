@@ -1,13 +1,20 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFoods, useStock } from "../../../../data/queries";
+import { useCategories, useFoods, useStock } from "../../../../data/queries";
 import { searchHave } from "../../../../have/answer";
-import { CATEGORY_ORDER, recentSearches, rememberSearch } from "../../../../have/browse";
+import { groupByCategory, recentSearches, rememberSearch } from "../../../../have/browse";
 import { HaveAnswer } from "../../../../have/HaveAnswer";
 import { Icon } from "../../../../ui/Icon";
-import { type StockItem, urgencyGroup } from "../../../../ui/model";
-import { SectionTitle, SkeletonList, useName, useToday } from "../../../../ui/parts";
+import { type StockItem, shortLabel, urgencyGroup } from "../../../../ui/model";
+import {
+  SectionTitle,
+  SkeletonList,
+  Tile,
+  useLanguage,
+  useName,
+  useToday,
+} from "../../../../ui/parts";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/inventory_/have")({
   validateSearch: (search: Record<string, unknown>): { q?: string } =>
@@ -17,6 +24,8 @@ export const Route = createFileRoute("/h/$householdId/_tabs/inventory_/have")({
 
 function DoIHave() {
   const { t } = useTranslation();
+  const language = useLanguage();
+  const name = useName();
   const { householdId } = Route.useParams();
   const { q = "" } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
@@ -27,11 +36,11 @@ function DoIHave() {
     setQuery(next);
     void navigate({ search: next.trim() ? { q: next } : {}, replace: true });
   };
-  const result = foods && stock ? searchHave(foods, stock, query) : null;
+  const result = foods && stock ? searchHave(foods, stock, query, language) : null;
   const remember = () => result?.food && rememberSearch(householdId, result.food.id);
 
   return (
-    <div className="flex flex-col gap-3.5 px-4 pt-[max(16px,env(safe-area-inset-top))]">
+    <div className="tab-page mx-auto max-w-2xl">
       <div className="flex items-center gap-2">
         <Link
           to="/h/$householdId/inventory"
@@ -71,13 +80,29 @@ function DoIHave() {
       {!foods || !stock ? (
         <SkeletonList count={3} />
       ) : query.trim() ? (
-        <HaveAnswer
-          householdId={householdId}
-          query={query}
-          food={result?.food ?? null}
-          also={result?.also ?? []}
-          onAct={remember}
-        />
+        <>
+          <HaveAnswer
+            householdId={householdId}
+            query={query}
+            food={result?.food ?? null}
+            also={result?.also ?? []}
+            onAct={remember}
+          />
+          {result?.custom.map((food) => (
+            <Link
+              key={food.id}
+              to="/h/$householdId/food/$foodId"
+              params={{ householdId, foodId: food.id }}
+              className="pressable flex min-h-12 items-center gap-3 rounded-2xl bg-card p-3 font-extrabold text-brand-ink no-underline"
+            >
+              <Tile short={food.short} icon={food.icon} tile={food.tile} homemade={food.homemade} />
+              <span className="min-w-0 flex-1 break-words">
+                {t("detail.manage", { name: name(food.names) })}
+              </span>
+              <Icon name="chevronRight" size={18} />
+            </Link>
+          ))}
+        </>
       ) : (
         <Browse householdId={householdId} stock={stock} onPick={search} />
       )}
@@ -98,15 +123,15 @@ function Browse({
   const name = useName();
   const today = useToday();
   const foods = useFoods(householdId).data ?? [];
+  const catalogCategories = useCategories(householdId) ?? [];
   const recent = recentSearches(householdId).flatMap((id) => foods.find((f) => f.id === id) ?? []);
-  const categories = CATEGORY_ORDER.flatMap((category) => {
-    const items = stock.filter((item) => item.category === category);
-    const first = items[0];
-    if (!first) return [];
-    const groups = items.map((item) => urgencyGroup(item.expiresOn, today));
-    const urgency = groups.includes("today") ? "today" : groups.includes("next3") ? "soon" : null;
-    return [{ category, count: items.length, tile: first.tile, urgency }];
-  });
+  const categories = groupByCategory(stock, catalogCategories, t("inventory.categoryLabel")).map(
+    ({ key: category, names, icon, tile, items }) => {
+      const groups = items.map((item) => urgencyGroup(item.expiresOn, today));
+      const urgency = groups.includes("today") ? "today" : groups.includes("next3") ? "soon" : null;
+      return { category, names, count: items.length, tile, icon, urgency };
+    },
+  );
 
   return (
     <>
@@ -140,22 +165,24 @@ function Browse({
             {t("recipes.have.browse")}
           </SectionTitle>
           <div className="grid grid-cols-3 gap-2">
-            {categories.map(({ category, count, tile, urgency }) => (
+            {categories.map(({ category, names, count, tile, icon, urgency }) => (
               <Link
                 key={category}
                 to="/h/$householdId/inventory/have/$category"
                 params={{ householdId, category }}
                 className="pressable relative flex min-h-[108px] flex-col items-center gap-1 rounded-2xl bg-card px-1 pt-3 pb-2.5 text-center text-ink no-underline"
               >
-                <span
-                  data-tile={tile}
-                  aria-hidden="true"
-                  className="flex size-12 items-center justify-center rounded-[14px] bg-[var(--tb)] text-[17px] font-extrabold text-[var(--tf)]"
-                >
-                  {t(`category.${category}`).slice(0, 2)}
-                </span>
-                <span className="line-clamp-2 text-sm font-extrabold leading-tight">
-                  {t(`category.${category}`)}
+                <Tile
+                  short={{
+                    de: shortLabel(names.de),
+                    en: shortLabel(names.en),
+                  }}
+                  icon={icon}
+                  tile={tile}
+                  size="category"
+                />
+                <span className="line-clamp-2 break-words text-sm font-extrabold leading-tight">
+                  {name(names)}
                 </span>
                 <span className="text-xs font-semibold text-ink-2">
                   {t("recipes.have.items", { count })}

@@ -1,32 +1,121 @@
 import { useMemo } from "react";
-import { normalizeVariant } from "../data/apply";
+import { normalizeVariant, variantFrom } from "../data/apply";
 import { useBarcodeLinks, useStock } from "../data/queries";
+import { type FoodChoice, type Language, namedExactly } from "../ui/model";
+import { useLanguage } from "../ui/parts";
+import { variantLabel } from "../ui/variety";
 
-/**
- * The Sorte chips for a food: the varieties the household already uses first, then the
- * catalog's suggestions not among them, each once.
- */
-export function variantChips(
-  used: readonly (string | null | undefined)[],
-  suggested: readonly string[],
-): string[] {
-  const chips: string[] = [];
-  for (const text of [...used, ...suggested]) {
-    const variant = normalizeVariant(text);
-    if (variant && !chips.includes(variant)) chips.push(variant);
+export type VariantChip = { value: string; label: string };
+
+const PACK_SIZE_SUFFIX =
+  /(?:[\s,\-–/]+|\s*\()\d+(?:[.,]\d+)?(?:\s*[x×]\s*\d+(?:[.,]\d+)?)?\s*(?:k?g|mg|[mcd]?l|stk\.?|st\.?|stück|er(?:\s*-?\s*pack)?)\)?\.?$/iu;
+
+/** Removes trailing pack weight, volume, or count tokens (e.g. "15g", "1kg", "6x0,5l", "10 Stk."). */
+export function stripPackSize(text: string): string {
+  let result = text.trim();
+  while (PACK_SIZE_SUFFIX.test(result)) {
+    const next = result.replace(PACK_SIZE_SUFFIX, "").trim();
+    if (next.length === result.length) break;
+    result = next;
   }
-  return chips;
+  return result;
+}
+
+function normalizeForMatch(text: string): string {
+  return text.toLowerCase().replace(/ß/g, "ss");
+}
+
+function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function matchesVariantToken(
+  haystack: string,
+  needle: string,
+  allowGermanSuffix: boolean,
+): boolean {
+  const n = normalizeForMatch(needle.trim());
+  if (!n) return false;
+
+  const pct = /^(\d+)[.,](\d+)\s*%$/.exec(n);
+  if (pct) {
+    return new RegExp(`(?<!\\d)${pct[1]}[.,]${pct[2]}\\s*%`, "u").test(haystack);
+  }
+
+  if (/^\d+$/.test(n)) {
+    return new RegExp(`(?<!\\d)${n}(?![\\d\\p{L}])`, "u").test(haystack);
+  }
+
+  const parts = n.split(/\s+/).map(escapeRegex);
+  const body = parts.join("\\s+");
+  let suffix = "";
+  if (allowGermanSuffix && parts.length === 1 && /^\p{L}+$/u.test(n)) {
+    suffix = n.length >= 5 ? "\\p{L}*" : "(?:e[rnsm]?)?";
+  }
+  return new RegExp(`(?<![\\p{L}\\d])${body}${suffix}(?![\\p{L}\\d])`, "u").test(haystack);
 }
 
 /**
- * The household uses a variety when a lot in stock or a linked barcode has it. `suggested` is the
- * food's catalog list, which the caller already holds.
+ * Picks a single canonical catalog variant when `description` clearly names it (e.g. "405",
+ * "Zartbitter", "3,5 %"). Returns null when none or more than one matches.
  */
+export function matchCatalogVariant(
+  variants: readonly string[] | undefined,
+  description: string | null | undefined,
+): string | null {
+  if (!variants?.length || !description) return null;
+  const haystack = normalizeForMatch(description);
+  const matches = variants.filter((value) => {
+    if (matchesVariantToken(haystack, value, true)) return true;
+    const en = variantLabel(value, "en");
+    return en !== value && matchesVariantToken(haystack, en, false);
+  });
+  return matches.length === 1 ? (matches[0] ?? null) : null;
+}
+
+/**
+ * The variety a scan or receipt line fills in: empty when the line only repeats the food's name
+ * (optionally with a pack size/weight), the canonical catalog variant when one clearly matches,
+ * or the printed `description` cut to fit.
+ */
+export function describedVariant(
+  food: Pick<FoodChoice, "names" | "variants">,
+  description: string | null | undefined,
+): string {
+  const cleaned = normalizeVariant(description);
+  if (!cleaned) return "";
+  if (namedExactly(food.names, cleaned) || namedExactly(food.names, stripPackSize(cleaned))) {
+    return "";
+  }
+  return matchCatalogVariant(food.variants, cleaned) ?? variantFrom(cleaned);
+}
+
+/** Preserve each existing lot key. A translated suggestion may reuse a previous spelling. */
+export function variantChips(
+  used: readonly (string | null | undefined)[],
+  suggested: readonly string[],
+  language: Language,
+): VariantChip[] {
+  const chips = new Map<string, string>();
+  for (const text of used) {
+    const value = normalizeVariant(text);
+    if (value) chips.set(value, value);
+  }
+  for (const value of suggested) {
+    const aliases = new Set([value, variantLabel(value, "de"), variantLabel(value, "en")]);
+    const existing = [...aliases].filter((alias) => chips.has(alias));
+    if (existing.length > 1) continue;
+    chips.set(existing[0] ?? value, variantLabel(value, language));
+  }
+  return Array.from(chips, ([value, label]) => ({ value, label }));
+}
+
 export function useVariantChips(
   householdId: string,
   foodId: string,
-  suggested: readonly string[],
-): string[] {
+  food: FoodChoice | undefined,
+): VariantChip[] {
+  const language = useLanguage();
   const stock = useStock(householdId).data;
   const links = useBarcodeLinks(householdId);
   return useMemo(
@@ -36,8 +125,9 @@ export function useVariantChips(
           ...(stock ?? []).filter((item) => item.foodId === foodId).map((item) => item.variant),
           ...links.filter((link) => link.food_id === foodId).map((link) => link.variant),
         ],
-        suggested,
+        food?.variants ?? [],
+        language,
       ),
-    [stock, links, foodId, suggested],
+    [stock, links, foodId, food, language],
   );
 }

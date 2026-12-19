@@ -10,3 +10,4 @@ docs
 frontend/dist
 frontend/dev-dist
 backend/static
+backend/data

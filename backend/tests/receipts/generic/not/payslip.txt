@@ -1,0 +1,5 @@
+Entgeltabrechnung Dezember 2026
+Grundgehalt                     2.800,00
+Zulage                            200,00
+Gesamtbrutto                    3.000,00
+Lohnsteuer                       -412,25
