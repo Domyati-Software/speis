@@ -30,7 +30,15 @@ from scripts.receipt_benchmark import (
     score,
 )
 from speis.receipts.haiku import SYSTEM, image_blocks
-from speis.receipts.model_read import SCHEMA, Answer, answered_receipt
+from speis.receipts.model_read import (
+    SCHEMA,
+    Answer,
+    CompactAnswer,
+    answered_or_none,
+    parse_answer,
+    parse_compact,
+)
+from speis.receipts.photo import for_models
 
 
 @dataclass
@@ -57,7 +65,7 @@ async def run(command: list[str], stdin: bytes | None = None, cwd: Path | None =
 
 
 async def ask_claude(options: argparse.Namespace, sent: Sent) -> Run:
-    content = image_blocks(photos(sent)) if isinstance(sent, list) else []
+    content = image_blocks([for_models(p) for p in photos(sent)]) if isinstance(sent, list) else []
     if isinstance(sent, Pdf):
         data = base64.b64encode(sent.content).decode()
         content.append(
@@ -84,7 +92,7 @@ async def ask_claude(options: argparse.Namespace, sent: Sent) -> Run:
         raise RuntimeError(str(result.get("result"))[:500])
     (usage,) = result["modelUsage"].values()
     return Run(
-        msgspec.convert(result["structured_output"], Answer),
+        parse_compact(msgspec.convert(result["structured_output"], CompactAnswer)),
         took,
         usage["inputTokens"] + usage["cacheCreationInputTokens"] + usage["cacheReadInputTokens"],
         usage["outputTokens"],
@@ -108,7 +116,7 @@ async def ask_codex(options: argparse.Namespace, sent: Sent, overhead: int) -> R
         start = perf_counter()
         out = await run([*command, "--", prompt_for(sent)], cwd=work)
         took = perf_counter() - start
-        answer = msgspec.json.decode((work / "answer.json").read_bytes(), type=Answer)
+        answer = parse_answer((work / "answer.json").read_text())
     usage = next(
         e["usage"] for e in map(json.loads, out.splitlines()) if e.get("type") == "turn.completed"
     )
@@ -173,7 +181,8 @@ async def main() -> None:
             print(f"{receipt.name:22}failed: {outcome}")
             continue
         rows = json.loads((receipt / "expected.json").read_text())["rows"]
-        lines = answered_receipt(outcome.answer).lines
+        read = answered_or_none(outcome.answer)
+        lines = read.lines if read else []
         names, right_units = score(rows, lines)
         totals = [totals[0] + len(rows), totals[1] + names, totals[2] + right_units]
         seconds.append(outcome.seconds)

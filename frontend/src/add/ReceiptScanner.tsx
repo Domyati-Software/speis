@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { convex, type Point, type Quad } from "../scanner/quad";
 import { Icon, type IconName } from "../ui/Icon";
 import { useOverlay } from "../ui/overlay";
+import { Spinner } from "../ui/parts";
 import { CameraBlocked } from "./CameraBlocked";
 import { flatPhoto, frameLooker, look, openPhoto, preview, takeStill } from "./scan";
 import { useCameraStream } from "./useCamera";
@@ -35,7 +36,7 @@ type Phase =
       quad: Quad;
       shown: Blob;
       url: string;
-      busy: boolean;
+      busy: null | "use" | "park";
     };
 
 const SOURCES = {
@@ -64,16 +65,20 @@ const SOURCES = {
  */
 export function ReceiptScanner({
   onPhoto,
+  onPark,
   onFiles,
   onClose,
 }: {
   onPhoto: (photo: Blob) => void;
+  onPark: (photo: Blob) => void;
   onFiles: (files: File[]) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
+  const closed = useRef(false);
   const dismiss = () => {
+    closed.current = true;
     dialog.current?.close();
     onClose();
   };
@@ -81,8 +86,12 @@ export function ReceiptScanner({
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
+    closed.current = false;
     element.showModal();
-    return () => element.close();
+    return () => {
+      closed.current = true;
+      element.close();
+    };
   }, []);
   const video = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "live" });
@@ -128,7 +137,7 @@ export function ReceiptScanner({
             found?.quad ?? inset(taken.width, taken.height, SOURCES[source.kind].insetWhenNotFound),
           shown,
           url: URL.createObjectURL(shown),
-          busy: false,
+          busy: null,
         });
       } catch {
         taken.close();
@@ -140,10 +149,13 @@ export function ReceiptScanner({
     };
   }, [source]);
 
-  const use = async () => {
-    if (phase.kind !== "check") return;
-    setPhase({ ...phase, busy: true });
-    onPhoto(await flatPhoto(phase.still, phase.quad).catch(() => phase.shown));
+  const finish = async (action: "use" | "park") => {
+    if (phase.kind !== "check" || phase.busy !== null) return;
+    setPhase({ ...phase, busy: action });
+    const blob = await flatPhoto(phase.still, phase.quad).catch(() => phase.shown);
+    if (closed.current) return;
+    if (action === "park") onPark(blob);
+    else onPhoto(blob);
   };
 
   return (
@@ -154,7 +166,7 @@ export function ReceiptScanner({
         dismiss();
       }}
       aria-label={t("add.scan.title")}
-      className="unpack-page h-auto max-h-none w-full overflow-hidden bg-cam text-white motion-safe:animate-[fade-in_150ms_ease-out]"
+      className="unpack-page h-auto max-h-none w-full overflow-hidden bg-cam text-white animate-[fade-in_150ms_ease-out]"
     >
       {phase.kind === "check" ? (
         <Check
@@ -174,7 +186,8 @@ export function ReceiptScanner({
             }
           }}
           onClose={dismiss}
-          onUse={() => void use()}
+          onUse={() => void finish("use")}
+          onPark={() => void finish("park")}
         />
       ) : (
         <>
@@ -325,18 +338,20 @@ function Check({
   onGallery,
   onClose,
   onUse,
+  onPark,
 }: {
   url: string;
   width: number;
   height: number;
   quad: Quad;
-  busy: boolean;
+  busy: null | "use" | "park";
   source: Source["kind"];
   onChange: (quad: Quad) => void;
   onRetake: () => void;
   onGallery: (files: File[]) => void;
   onClose: () => void;
   onUse: () => void;
+  onPark: () => void;
 }) {
   const { t } = useTranslation();
   const svg = useRef<SVGSVGElement>(null);
@@ -456,7 +471,7 @@ function Check({
           {t("add.scan.keys")}
         </p>
       </div>
-      <div className="flex shrink-0 gap-2 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+      <div className="flex shrink-0 flex-col gap-2 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
         {source === "gallery" && (
           <input
             ref={picker}
@@ -471,30 +486,34 @@ function Check({
             }}
           />
         )}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => (source === "gallery" ? picker.current?.click() : onRetake())}
+            disabled={busy !== null}
+            className="pressable flex min-h-[52px] flex-1 items-center justify-center gap-1.5 rounded-[16px] bg-white/15 text-[15px] font-extrabold disabled:opacity-50"
+          >
+            <Icon name={SOURCES[source].icon} size={20} />
+            {t(SOURCES[source].again)}
+          </button>
+          <button
+            type="button"
+            onClick={onUse}
+            disabled={busy !== null || !valid}
+            className="pressable flex min-h-[52px] flex-[1.4] items-center justify-center gap-1.5 rounded-[16px] bg-white text-[15px] font-extrabold text-[#1f4d36] disabled:opacity-50"
+          >
+            {busy === "use" ? <Spinner /> : <Icon name="check" size={20} />}
+            {t("add.scan.use")}
+          </button>
+        </div>
         <button
           type="button"
-          onClick={() => (source === "gallery" ? picker.current?.click() : onRetake())}
-          disabled={busy}
-          className="pressable flex min-h-[52px] flex-1 items-center justify-center gap-1.5 rounded-[16px] bg-white/15 text-[15px] font-extrabold disabled:opacity-50"
+          onClick={onPark}
+          disabled={busy !== null || !valid}
+          className="pressable flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-[16px] bg-white/15 text-[15px] font-extrabold text-white disabled:opacity-50"
         >
-          <Icon name={SOURCES[source].icon} size={20} />
-          {t(SOURCES[source].again)}
-        </button>
-        <button
-          type="button"
-          onClick={onUse}
-          disabled={busy || !valid}
-          className="pressable flex min-h-[52px] flex-[1.4] items-center justify-center gap-1.5 rounded-[16px] bg-white text-[15px] font-extrabold text-[#1f4d36] disabled:opacity-50"
-        >
-          {busy ? (
-            <span
-              aria-hidden="true"
-              className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
-            />
-          ) : (
-            <Icon name="check" size={20} />
-          )}
-          {t("add.scan.use")}
+          {busy === "park" ? <Spinner /> : <Icon name="receipt" size={18} />}
+          {t("add.scan.later")}
         </button>
       </div>
     </>

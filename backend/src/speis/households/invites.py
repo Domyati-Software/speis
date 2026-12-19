@@ -1,11 +1,14 @@
 import hashlib
 import secrets
+from datetime import date, datetime, time, timedelta
+from typing import NamedTuple
+from zoneinfo import ZoneInfo
 
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 # People type codes, so 80 bits in four groups rather than a longer token: far past guessing
 # by request, still short enough to read out.
 CODE_LENGTH = 16
-# Codes minted before codes grew still work until they expire, at most seven days.
+# Codes minted before codes grew still work until they expire.
 OLD_CODE_LENGTH = 8
 _LOOKALIKES = str.maketrans({"O": "0", "I": "1", "L": "1", "U": "V"})
 
@@ -28,3 +31,19 @@ def normalize_code(value: str) -> str | None:
 
 def hash_code(normalized: str) -> bytes:
     return hashlib.sha256(normalized.encode()).digest()
+
+
+class InviteWindow(NamedTuple):
+    last_day: date
+    """The last day in the household's timezone on which the link works."""
+    expires_at: datetime
+    """The household's midnight at the end of `last_day`."""
+
+
+def invite_window(now: datetime, zone: ZoneInfo) -> InviteWindow:
+    """Anyone with the link can join through the next day in the household's timezone, so a link
+    posted in a group chat stays open for one to two days."""
+    last_day = now.astimezone(zone).date() + timedelta(days=1)
+    return InviteWindow(
+        last_day, datetime.combine(last_day + timedelta(days=1), time(0), tzinfo=zone)
+    )

@@ -473,6 +473,7 @@ function FoodRow({
       <Tile
         short={food?.short ?? shortNames("?")}
         icon={food?.icon ?? null}
+        variant={variant}
         tile={food?.tile ?? "grey"}
         size="md"
         homemade={food?.homemade}

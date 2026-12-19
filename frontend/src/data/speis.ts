@@ -1,5 +1,5 @@
 import type { components } from "../api/schema";
-import type { Language, LocationKind } from "../ui/model";
+import type { HomeIcon, Language, LocationKind } from "../ui/model";
 
 type Schemas = components["schemas"];
 export type ApiMe = Schemas["Me"];
@@ -17,6 +17,7 @@ export type ReceiptLink = Schemas["ReceiptLink"];
 export type ApiReceipt = Schemas["Receipt"];
 export type ApiReviewedLine = Schemas["ReviewedLine"];
 export type ApiWaitingReceipt = Schemas["WaitingReceiptSummary"];
+export type ApiParkReceipt = Schemas["ParkReceipt"];
 export type Resolution = Schemas["Known"] | Schemas["Suggested"] | Schemas["Unknown"];
 export type Command = Schemas["EventOut"]["command"];
 export type CommandResult = Schemas["CommandResult"];
@@ -53,6 +54,8 @@ export interface SpeisData {
   addReceiptMailbox(householdId: string, address: string): Promise<string[]>;
   removeReceiptMailbox(householdId: string, address: string): Promise<string[]>;
   waitingReceipts(householdId: string): Promise<ApiWaitingReceipt[]>;
+  parkReceipt(householdId: string, receipt: ApiParkReceipt): Promise<ApiWaitingReceipt>;
+  parkReceiptPhoto(householdId: string, images: Blob[]): Promise<ApiWaitingReceipt>;
   openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;
   /** How the member left each line of a collected receipt photo, kept with it for training. */
@@ -61,15 +64,14 @@ export interface SpeisData {
   /** Starts the caller's shopping trip, or extends it. Needs the network. */
   startTrip(householdId: string): Promise<void>;
   endTrip(householdId: string): Promise<void>;
-  /** Whether the caller hears about the household's shopping trips. */
-  setNotifyTrips(householdId: string, on: boolean): Promise<ApiMe>;
+  updateMembership(householdId: string, changes: Schemas["MembershipUpdate"]): Promise<ApiMe>;
   createInvite(householdId: string): Promise<Schemas["InviteOut"]>;
   previewInvite(code: string): Promise<Schemas["InvitePreview"]>;
   acceptInvite(code: string): Promise<Schemas["HouseholdSummary"]>;
   setLanguage(language: Language): Promise<void>;
   setMainHousehold(householdId: string): Promise<ApiMe>;
   updateMe(changes: Schemas["MeUpdate"]): Promise<ApiMe>;
-  createHousehold(name: string): Promise<ApiHousehold>;
+  createHousehold(name: string, icon?: HomeIcon): Promise<ApiHousehold>;
   renameHousehold(householdId: string, name: string): Promise<ApiHousehold>;
   setMemberRole(householdId: string, userId: string, role: Role): Promise<ApiHousehold>;
   removeMember(householdId: string, userId: string): Promise<void>;

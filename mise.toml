@@ -4,6 +4,7 @@ node = "26"
 uv = "0.13"
 pnpm = "12"
 lefthook = "2"
+aws-cli = "2"
 
 [env]
 LITESTAR_APP = "speis.app:create_app"
@@ -44,6 +45,14 @@ run = "[ -n \"$CI\" ] || docker compose up -d --no-recreate --wait db"
 dir = "backend"
 depends = ["db", "install"]
 run = "uv run alembic upgrade head && uv run litestar speis sync-foods"
+
+[tasks."captures:pull"]
+description = "Copy new receipt captures from the R2 bucket to a private folder outside the repository"
+run = "uv --directory backend run --quiet python -m scripts.captures pull"
+
+[tasks."captures:pull-eval"]
+description = "Copy the approved extended test set from the training bucket"
+run = "uv --directory backend run --quiet python -m scripts.captures pull-eval"
 
 [tasks.dev]
 description = "Start the backend and Vite on available local ports"
@@ -172,3 +181,8 @@ description = "Measure raw and gzipped production assets"
 dir = "frontend"
 depends = ["build"]
 run = "node loadtest/assets.ts"
+
+[tasks."learn-products"]
+description = "Review product coverage and receipt abbreviation candidates offline"
+dir = "backend"
+run = "uv run --locked python -m scripts.learn_products"

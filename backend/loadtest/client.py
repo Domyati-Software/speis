@@ -1,6 +1,5 @@
 """Authenticated sessions and invite-based household setup for Locust."""
 
-from collections import deque
 from http.cookies import SimpleCookie
 from typing import Any
 from uuid import uuid4
@@ -52,31 +51,33 @@ def sign_in(client: HttpSession, origin: str, name: str) -> dict[str, Any]:
 
 
 class Households:
-    """Give each group one owner and a single-use invitation per other member."""
+    """Give each group one owner, whose one invitation lets every other member join."""
 
     def __init__(self, size: int):
         if not 1 <= size <= MAX_MEMBERS:
             raise ValueError(f"Expected 1 to {MAX_MEMBERS} members")
         self.size = size
         self.run_id = uuid4().hex[:12]
-        self._codes: deque[str] = deque()
+        self._code = ""
+        self._open_seats = 0
         self._lock = Semaphore()
 
     def join(self, client: HttpSession, own_home: str) -> str:
         if self.size == 1:
             return own_home
         with self._lock:
-            if not self._codes:
-                for _ in range(self.size - 1):
-                    invite = client.post(
-                        f"/api/households/{own_home}/invites",
-                        name="setup: create invite",
-                        timeout=30,
-                    )
-                    invite.raise_for_status()
-                    self._codes.append(invite.json()["code"])
+            if not self._open_seats:
+                invite = client.post(
+                    f"/api/households/{own_home}/invites",
+                    name="setup: create invite",
+                    timeout=30,
+                )
+                invite.raise_for_status()
+                self._code = invite.json()["code"]
+                self._open_seats = self.size - 1
                 return own_home
-            code = self._codes.popleft()
+            self._open_seats -= 1
+            code = self._code
         accepted = client.post(
             f"/api/invites/{code}/accept", name="setup: accept invite", timeout=30
         )

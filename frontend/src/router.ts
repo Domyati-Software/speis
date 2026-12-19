@@ -5,7 +5,7 @@ import { createRouter } from "@tanstack/react-router";
 import { del, get, set } from "idb-keyval";
 import { createApiData } from "./data/api";
 import type { Speis } from "./data/queries";
-import { createSync } from "./data/sync";
+import { createSync, restoreCachedMe } from "./data/sync";
 import { listenForInstall } from "./pwa/install";
 import { keepUpdated } from "./pwa/update";
 import { routeTree } from "./routeTree.gen";
@@ -39,7 +39,7 @@ export async function getRouter() {
         throttleTime: 100,
       }),
       maxAge: WEEK_MS,
-      buster: "2",
+      buster: "4",
       dehydrateOptions: {
         shouldDehydrateQuery: (query) =>
           query.state.status === "success" &&
@@ -48,6 +48,9 @@ export async function getRouter() {
       },
     });
     await Promise.all([restored.catch(() => undefined), speis.sync.load()]);
+    restoreCachedMe(queryClient);
+    // A reload can beat the persisted catalog write after a household corrects a label.
+    void queryClient.invalidateQueries({ queryKey: ["foods"] });
     speis.sync.start();
   }
   return createRouter({

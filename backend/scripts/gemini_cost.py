@@ -27,6 +27,7 @@ from scripts.receipt_benchmark import (
 )
 from speis.receipts.gemini import (
     MODEL,
+    THINKING,
     GeminiRead,
     Parts,
     image_parts,
@@ -72,7 +73,7 @@ async def patient_read(
 async def main() -> None:
     args = argparse.ArgumentParser()
     args.add_argument("--model", default=MODEL)
-    args.add_argument("--thinking", default="low", choices=["minimal", "low", "medium", "high"])
+    args.add_argument("--thinking", default=THINKING, choices=["minimal", "low", "medium", "high"])
     args.add_argument("--resolution", default="high", choices=["low", "medium", "high"])
     args.add_argument("--input-price", type=float, required=True, help="USD per 1M input tokens")
     args.add_argument("--output-price", type=float, required=True, help="USD per 1M output tokens")
@@ -112,7 +113,7 @@ async def main() -> None:
                 + (u.output_tokens + u.thinking_tokens) * options.output_price
             ) / 1e6
             rows = json.loads((receipt / "expected.json").read_text())["rows"]
-            names, right_units = score(rows, read.receipt.lines)
+            names, right_units = score(rows, read.receipt.lines if read.receipt else [])
             costs.append(usd)
             seconds.append(took)
             totals = [totals[0] + len(rows), totals[1] + names, totals[2] + right_units]

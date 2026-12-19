@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { localDate } from "../data/map";
 import { useCreateInvite, useHouseholdAdmin } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import { formatDayMonth, type Household, type Member } from "../ui/model";
-import { Avatar, SectionTitle, useLanguage } from "../ui/parts";
+import type { Household, Member } from "../ui/model";
+import { Avatar } from "../ui/parts";
 import { useToast } from "../ui/toast";
-import { ROW, SMALL_BUTTON, useCopy, useServerChange } from "./parts";
+import { InviteCode } from "./InviteCode";
+import { ROW, SMALL_BUTTON, useServerChange } from "./parts";
 
 export function Members({ household }: { household: Household }) {
   const { t } = useTranslation();
@@ -14,7 +14,6 @@ export function Members({ household }: { household: Household }) {
   const owner = household.role === "owner";
   return (
     <section className="flex flex-col gap-1.5">
-      <SectionTitle>{t("household.members")}</SectionTitle>
       <div className="overflow-hidden rounded-2xl bg-card">
         {household.members.map((member) => (
           <div key={member.id} className="border-divider border-t first:border-t-0">
@@ -103,61 +102,33 @@ function MemberActions({
 
 function InviteRow({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
-  const language = useLanguage();
   const create = useCreateInvite(householdId);
   const invite = create.data;
-  const copyText = useCopy();
-  const copy = (text: string) => copyText(text, t("household.copied"));
-  const share = async () => {
-    if (!invite) return;
-    const payload = { title: "Speis", text: t("household.shareText"), url: invite.url };
-    if (navigator.share && navigator.canShare?.(payload) !== false) {
-      await navigator.share(payload).catch(() => undefined);
-    } else {
-      await copy(invite.url);
-    }
-  };
 
-  if (!invite) {
+  if (invite) {
     return (
-      <div className="flex flex-col gap-1.5 border-divider border-t px-3.5 py-3">
-        <button
-          type="button"
-          disabled={create.isPending}
-          onClick={() => create.mutate()}
-          className={`${SMALL_BUTTON} self-start`}
-        >
-          <Icon name="plus" size={16} />
-          {t("household.invite")}
-        </button>
-        {create.isError && (
-          <span className="text-[13px] font-semibold text-danger-ink">
-            {t("household.inviteFailed")}
-          </span>
-        )}
+      <div className="border-divider border-t">
+        <InviteCode invite={invite} />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2.5 border-divider border-t px-3.5 py-3">
-      <span className="min-w-[140px] flex-1">
-        <span className="block text-[13px] font-bold text-ink-2">{t("household.inviteCode")}</span>
-        <span className="block text-xl font-extrabold tracking-[0.08em]">{invite.code}</span>
-        <span className="block text-xs font-semibold text-ink-2">
-          {t("household.inviteValid", {
-            date: formatDayMonth(localDate(invite.expires_at), language),
-          })}
+    <div className="flex flex-col gap-1.5 border-divider border-t px-3.5 py-3">
+      <button
+        type="button"
+        disabled={create.isPending}
+        onClick={() => create.mutate()}
+        className={`${SMALL_BUTTON} self-start`}
+      >
+        <Icon name="plus" size={16} />
+        {t("household.invite")}
+      </button>
+      {create.isError && (
+        <span className="text-[13px] font-semibold text-danger-ink">
+          {t("household.inviteFailed")}
         </span>
-      </span>
-      <button type="button" onClick={() => void copy(invite.url)} className={SMALL_BUTTON}>
-        <Icon name="copy" size={16} />
-        {t("household.copyLink")}
-      </button>
-      <button type="button" onClick={() => void share()} className={SMALL_BUTTON}>
-        <Icon name="share" size={16} />
-        {t("household.share")}
-      </button>
+      )}
     </div>
   );
 }

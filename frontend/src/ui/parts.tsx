@@ -1,7 +1,8 @@
 import { createElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { FOOD_ICONS, type FoodIconName } from "./foodIcons.gen";
-import { Icon, type IconName, StrokeSvg } from "./Icon";
+import type { FoodIconName } from "./foodIcons.gen";
+import { resolveIllustration } from "./foodModifiers";
+import { Icon, type IconName } from "./Icon";
 import {
   type DatedItem,
   type ExpiryBadge,
@@ -38,31 +39,70 @@ export function useLotKind(): (food: Named, variant: string | null) => string | 
 /** A lot's name in the app's language: "Proteinpudding · Schoko", or "Zimt" for a spice. */
 export function useLotName(): (food: Named, variant: string | null | undefined) => string {
   const name = useName();
-  return (food, variant) => lotName(name(food.names), food, variant);
+  const language = useLanguage();
+  return (food, variant) => lotName(name(food.names), food, variant, language);
 }
 
 const TILE_SIZE = {
-  sm: "size-[34px] rounded-[10px] text-[13px]",
-  md: "size-[38px] rounded-[11px] text-sm",
-  lg: "size-11 rounded-xl text-[15px]",
-  xl: "size-14 rounded-[14px] text-lg",
-  category: "size-12 rounded-[14px] text-[17px]",
-  hero: "size-[68px] rounded-[18px] text-[22px]",
-  card: "size-[120px] rounded-[32px] text-[40px]",
+  sm: { className: "size-[34px] rounded-[10px] text-[13px]", showLabel: false },
+  md: { className: "size-[38px] rounded-[11px] text-sm", showLabel: false },
+  lg: { className: "size-11 rounded-xl text-[15px]", showLabel: false },
+  xl: { className: "size-14 rounded-[14px] text-lg", showLabel: true },
+  category: { className: "size-12 rounded-[14px] text-[17px]", showLabel: false },
+  hero: { className: "size-[68px] rounded-[18px] text-[22px]", showLabel: true },
+  card: { className: "size-[120px] rounded-[32px] text-[40px]", showLabel: true },
 };
 
-/** A food's picture, drawn in the tile's foreground colour at a little over half its size. */
-export function FoodIcon({ name }: { name: FoodIconName }) {
+export function FoodIcon({
+  name,
+  variant,
+  size,
+}: {
+  name: FoodIconName;
+  variant?: string | null;
+  size?: keyof typeof TILE_SIZE;
+}) {
+  const { nodes, caption } = resolveIllustration(
+    name,
+    variant,
+    size !== undefined && TILE_SIZE[size].showLabel,
+  );
   return (
-    <StrokeSvg className="size-[58%]">
-      {FOOD_ICONS[name].map(([tag, attrs], index) => createElement(tag, { key: index, ...attrs }))}
-    </StrokeSvg>
+    <svg
+      aria-hidden="true"
+      className="size-[76%]"
+      viewBox="0 0 100 100"
+      fill="none"
+      stroke="#543321"
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {nodes.map(([tag, attrs], index) => createElement(tag, { key: index, ...attrs }))}
+      {caption && (
+        <text
+          x={caption.x}
+          y={caption.y}
+          dy=".35em"
+          textAnchor="middle"
+          fontFamily="Arial, sans-serif"
+          fontWeight="900"
+          fontSize={caption.text.length > 3 ? 23 : 27}
+          fill={caption.ink}
+          stroke={caption.ink}
+          strokeWidth="0.8"
+        >
+          {caption.text}
+        </text>
+      )}
+    </svg>
   );
 }
 
 export function Tile({
   short,
   icon,
+  variant,
   tile,
   size = "lg",
   homemade = false,
@@ -73,6 +113,7 @@ export function Tile({
   short: Names;
   /** Shown in place of the letters. A custom food, a dish or a recipe has none. */
   icon: FoodIconName | null;
+  variant?: string | null;
   tile: TileHue;
   size?: keyof typeof TILE_SIZE;
   /** Something the household cooked carries the pot mark. */
@@ -88,17 +129,17 @@ export function Tile({
   return (
     <span
       data-tile={tile}
-      className={`relative flex shrink-0 items-center justify-center bg-[var(--tb)] font-extrabold text-[var(--tf)] ${TILE_SIZE[size]}`}
+      className={`relative flex shrink-0 items-center justify-center bg-[var(--tb)] font-extrabold text-[var(--tf)] ${TILE_SIZE[size].className}`}
     >
       {icon ? (
-        <FoodIcon name={icon} />
+        <FoodIcon name={icon} variant={variant} size={size} />
       ) : (
         <span aria-hidden="true">{short[language] || short.de}</span>
       )}
       {count !== undefined && count > 1 && (
         <span
           key={bump}
-          className={`absolute -top-1.5 -right-1.5 flex items-center justify-center rounded-full bg-brand font-extrabold text-white shadow-[0_0_0_2px_var(--color-card)] tabular-nums ${largeBadge ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-[11px]"} ${bump !== undefined ? "motion-safe:animate-[toast-in_160ms_ease-out]" : ""}`}
+          className={`absolute -top-1.5 -right-1.5 flex items-center justify-center rounded-full bg-brand font-extrabold text-white shadow-[0_0_0_2px_var(--color-card)] tabular-nums ${largeBadge ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-[11px]"} ${bump !== undefined ? "animate-[toast-in_160ms_ease-out]" : ""}`}
         >
           ×{count}
         </span>
@@ -468,6 +509,16 @@ export function Checkbox({
       </span>
       {children}
     </label>
+  );
+}
+
+/** An inline loading spinner sized via `className` (defaults to `size-4`). */
+export function Spinner({ className = "size-4" }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin ${className}`}
+    />
   );
 }
 

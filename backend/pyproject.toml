@@ -34,6 +34,9 @@ dev = [
     "respx>=0.23.1",
     "ruff>=0.17.6",
 ]
+dspy = [
+    "dspy>=3.5.0",
+]
 
 [tool.ruff]
 line-length = 100
@@ -56,4 +59,5 @@ testpaths = ["tests"]
 filterwarnings = ["ignore:The declarative_mixin decorator:DeprecationWarning"]
 markers = [
     "ocr: runs the real OCR on receipt images, seconds each (`-m ocr` runs only these)",
+    "extended: a receipt of the private extended set in SPEIS_EXTENDED_CORPUS (`-m extended`)",
 ]

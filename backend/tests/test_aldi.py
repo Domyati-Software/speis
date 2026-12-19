@@ -8,9 +8,10 @@ import pytest
 from PIL import Image
 
 from speis.receipts import routes
-from speis.receipts.aldi import parse_aldi
+from speis.receipts.aldi import article_line, parse_aldi, readable_name
 from speis.receipts.lines import ItemsMissing, NotAReceipt, ParsedReceipt, ReceiptLine
 from speis.receipts.photo import Word, lines, text
+from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 from tests.conftest import MakeUser
 from tests.stock_helpers import Home
 
@@ -131,6 +132,165 @@ def test_an_aldi_receipt_without_its_header_reads_by_article_numbers_and_tax_let
         ReceiptLine("ALDI 700351", "FLEXI KORB EIMER", 1),
         ReceiptLine("ALDI 702002", "AUFBEWAHRUNGSBOX", 1),
     ]
+
+
+def test_rules_that_read_no_product_leave_the_receipt_to_the_next_rules() -> None:
+    other = ReceiptLine("BROT", "BROT", 1)
+    parsers = {"aldi": parse_aldi, "other": lambda _: ParsedReceipt([other])}
+
+    receipt = parse_receipt("ALDI\nMusterstrasse 1\nSumme  0,00", parsers)
+
+    assert receipt.store == "other"
+    assert receipt.lines == [other]
+
+
+def test_an_aldi_receipt_that_reads_no_product_is_not_a_receipt() -> None:
+    with pytest.raises(NotAReceipt):
+        parse_receipt("ALDI SÜD\nMusterstrasse 1\nSumme  0,00", {"aldi": parse_aldi})
+
+
+def test_an_aldi_nord_receipt_without_article_numbers_reads_names_counts_and_weights() -> None:
+    """Until 2020 Aldi Nord printed no article numbers and tax letters C and D. A count line
+    stands above its item, the weight under a weighed item, which is 1."""
+    text = """
+    ALDI
+    Musterstrasse 1
+    UNSERE ÖFFNUNGSZEITEN
+    MO.-SA. 8.00 UHR - 20.00 UHR
+    12 x  1,09
+    MANDEL-/KOKOSNUSSDRINK  13,08  D
+    MANDARINEN  1,45  C
+    BANANEN LOSE  C
+    kg  EURO/kg  EURO
+    1,422  0,99  1,41
+    0,20  C
+    SCHLAUFEN TRAGETASCHE  0,20 D
+    DESIGN-DRAHTKÖRBE  39,99 D
+    DESIGN-DRAHTKÖRBE  MINUS  39,99- D
+    MANDARINEN  1.45 C
+    PFANDRÜCKGABE  -0,25 D
+    BANANEN LOSE
+    kg  C
+    FURO/kg  FURO
+    WRAPS
+    SUMME  20,00
+    """
+
+    assert parse_aldi(text) == ParsedReceipt(
+        [
+            ReceiptLine("MANDEL-/KOKOSNUSSDRINK", "MANDEL-/KOKOSNUSSDRINK", 12),
+            ReceiptLine("MANDARINEN", "MANDARINEN", 1),
+            ReceiptLine("BANANEN LOSE", "BANANEN LOSE", 1),
+            ReceiptLine("SCHLAUFEN TRAGETASCHE", "SCHLAUFEN TRAGETASCHE", 1),
+            ReceiptLine("MANDARINEN", "MANDARINEN", 1),
+            ReceiptLine("BANANEN LOSE", "BANANEN LOSE", 1),
+            ReceiptLine("WRAPS", "WRAPS", 1),
+        ]
+    )
+
+
+def test_an_aldi_nord_photo_cut_above_its_header_reads_by_its_layout() -> None:
+    """Without `ALDI` the signs are Aldi Nord's own: item lines with tax letters C and D, and
+    its weight block. OCR garbled one count, which the amount over the price gives instead."""
+    text = """
+    UNSERE ÖFFNUNGSZEITEN
+    MO.-SA. 8.00 UHR - 20.00 UHR
+    12 x  1,09
+    13,08  D
+    MANDEL-/KOKOSNUSSDRINK
+    MANDARINEN  1,45  C
+    ee x  0,59
+    RADIESCHEN  2,36  C
+    BANANEN LOSE  C
+    kg  EURO/kg  EURO
+    1,422  0,99  1,41
+    ZUGBANDSÄCKE  2,59  D
+    KG  1,99  C
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "aldi"
+    assert receipt.lines == [
+        ReceiptLine("MANDEL-/KOKOSNUSSDRINK", "MANDEL-/KOKOSNUSSDRINK", 12),
+        ReceiptLine("MANDARINEN", "MANDARINEN", 1),
+        ReceiptLine("RADIESCHEN", "RADIESCHEN", 4),
+        ReceiptLine("BANANEN LOSE", "BANANEN LOSE", 1),
+        ReceiptLine("ZUGBANDSÄCKE", "ZUGBANDSÄCKE", 1),
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "BANANE  2,08 B\n1,614 kg x  1,29 EUR/kg\nMILCH  1,19 B\nBROT  2,49 B\nSUMME  EUR  5,76",
+        "Bananen  1,14 A\n0,760 kg x  1,50 EUR/kg\nMilch  1,19 A\n2 x 0,79\nBrot  1,58 A\n"
+        "zu zahlen  3,91",
+        "MBK BROETCHEN 0,55 € x 4  2,20 A\nBIO KAI.5-KORNBROT  5,05 A\nPosten: 2\nSUMME  €  7,25",
+        "Joghurt 150g  0,98 B\n2 x 0,49\nBananen  1,14 B\n0,760 kg x  1,50 EUR/kg\n"
+        "SUMME [3]  2,12\n-K-U-N-D-E-N-B-E-L-E-G-",
+        "MANDARINEN  1,45  C\nBAUMKUCHEN  2,59  C\nZUGBANDSÄCKE  2,59  D\nSumme  6,63",
+    ],
+    ids=["rewe", "lidl", "edeka", "netto", "tax-letters-alone"],
+)
+def test_a_photo_without_aldis_header_or_its_signs_is_not_an_aldi_receipt(text: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_aldi(text)
+
+
+def test_an_aldi_receipt_with_tax_letters_a_and_b_but_no_article_numbers_is_not_read() -> None:
+    with pytest.raises(NotAReceipt):
+        parse_receipt(
+            "ALDI SÜD\nSchmand LF 24%  0,99 A\nFlammkuchenteig  1,99 A\nSumme  2,98",
+            {"aldi": parse_aldi},
+        )
+
+
+def test_an_aldi_sued_receipt_with_short_article_numbers_keys_them_as_the_long_ones() -> None:
+    text = """
+    ALDI SÜD
+    Musterstrasse 1
+    12345 Musterstadt
+    EUR
+    46200 Eifeler  0,69 A
+    5001 Eier aus Bodenhaltung  1,19 A
+    6019  Speisequark Magerstufe  0,69 A
+    5001 Eier aus Bodenhaltung  1,19 A
+    Summe  3,76
+    5 Artikel
+    """
+
+    assert parse_aldi(text) == ParsedReceipt(
+        [
+            ReceiptLine("ALDI 46200", "EIFELER", 1),
+            ReceiptLine("ALDI 5001", "EIER AUS BODENHALTUNG", 1),
+            ReceiptLine("ALDI 6019", "SPEISEQUARK MAGERSTUFE", 1),
+            ReceiptLine("ALDI 5001", "EIER AUS BODENHALTUNG", 1),
+        ],
+        missing=ItemsMissing(1),
+    )
+
+
+@pytest.mark.parametrize(
+    ("printed", "key", "name"),
+    [
+        ("5001 Eier aus Bodenhaltung", "ALDI 5001", "EIER AUS BODENHALTUNG"),
+        ("46200 Eifeler", "ALDI 46200", "EIFELER"),
+        ("665935 Schmand LF 24%", "ALDI 665935", "SCHMAND LF 24%"),
+        ("BANANEN LOSE", "BANANEN LOSE", "BANANEN LOSE"),
+    ],
+)
+def test_a_model_line_is_keyed_and_named_as_the_parser_keys_it(
+    printed: str, key: str, name: str
+) -> None:
+    assert article_line(printed) == (key, name)
+    assert readable_name(key, name) == name
+
+
+@pytest.mark.parametrize("key", ["ALDI 5001", "ALDI 46200", "ALDI 665935"])
+def test_an_aldi_line_named_only_by_its_number_has_no_readable_name(key: str) -> None:
+    assert readable_name(key, None) is None
+    assert readable_name(key, key.removeprefix("ALDI ")) is None
 
 
 def png(width: int, height: int) -> bytes:

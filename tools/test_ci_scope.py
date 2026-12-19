@@ -20,7 +20,7 @@ class ScopeTests(unittest.TestCase):
             "backend/uv.lock": {"backend", "generated"},
             "frontend/src/page.tsx": {"frontend"},
             "frontend/src/add/ReceiptStores.tsx": {"backend", "frontend"},
-            "frontend/scripts/food-icons-drawn.json": {"frontend", "generated"},
+            "frontend/scripts/food-icons/foods.json": {"frontend", "generated"},
             "frontend/src/ui/foodIcons.gen.ts": {"frontend", "generated"},
             "frontend/src/api/schema.d.ts": {"frontend", "generated"},
             "frontend/pnpm-lock.yaml": {"frontend", "generated"},

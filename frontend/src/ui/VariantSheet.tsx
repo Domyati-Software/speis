@@ -10,8 +10,6 @@ import type { Names, StockItem } from "./model";
 import { PrimaryButton, useLotName, useName } from "./parts";
 import { useUndoable } from "./toast";
 
-const NO_VARIANTS: readonly string[] = [];
-
 /** "Sorte ändern": gives a lot another variety, or none. A lot of that variety takes it in. */
 export function VariantSheet({
   householdId,
@@ -61,8 +59,8 @@ export function VariantForm({
 }) {
   const { t } = useTranslation();
   const name = useName();
-  const suggested = useFoodMap(householdId)?.get(foodId)?.variants ?? NO_VARIANTS;
-  const chips = useVariantChips(householdId, foodId, suggested);
+  const food = useFoodMap(householdId)?.get(foodId);
+  const chips = useVariantChips(householdId, foodId, food);
   const [text, setText] = useState(current ?? "");
   const variant = normalizeVariant(text);
   const title = t("variant.title", { name: name(names) });

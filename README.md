@@ -118,6 +118,13 @@ It skips duplicate push runs after merges. If those protections are disabled,
 restore push checks on `main`. The full suite runs daily at 03:17 UTC and can
 also be started from the Actions tab with **Run workflow**.
 
+## Review product recognition
+
+Run `mise run learn-products -- --output "$HOME/speis-reports"` to check the bundled
+barcodes and public receipt corpus offline. Add `--titles kaufland=/absolute/path/kaufland.json`
+to include a store snapshot. The [product review guide](docs/product-review.md)
+explains the reports and how to test proposed abbreviations.
+
 ## Benchmarks
 
 Run these from the repository root. The household task starts a local API on a

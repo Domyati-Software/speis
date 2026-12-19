@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from math import ceil
 from typing import Any
 from uuid import UUID, uuid4
@@ -18,8 +18,8 @@ from speis.db.models import (
     FoodTerm,
     Location,
 )
-from speis.foods.catalog import built_in_categories, catalog_shelf_life, tile_label
-from speis.foods.predict import predicted_shelf_life, remember_shelf_life
+from speis.foods.catalog import built_in_categories, tile_label
+from speis.foods.predict import remember_shelf_lives, resolve, shelf_life_layers
 from speis.foods.terms import insert_terms
 from speis.households.service import lock_household
 from speis.receipts.lines import receipt_text
@@ -41,6 +41,8 @@ from speis.stock.apply import (
     SetLevel,
     UseUp,
     apply,
+    learned_date_kind,
+    learned_shelf_life,
     touched_keys,
 )
 from speis.stock.commands import (
@@ -52,11 +54,13 @@ from speis.stock.commands import (
     CreateCategory,
     CreateFood,
     DeleteFood,
+    ForgetShelfLife,
     LotEdit,
     Rejected,
     RenameFood,
     SetMinQuantity,
     SetPackSize,
+    SetShelfLife,
     ShoppingCommand,
     Undo,
 )
@@ -72,11 +76,7 @@ from speis.stock.impact import (
 )
 from speis.stock.links import LinkCommand, change_link, link_key, relink, replace_link
 from speis.stock.shopping import fulfil_shopping, replace_entries, restock, shopping
-from speis.stock.state import (
-    Context,
-    Record,
-    StoredState,
-)
+from speis.stock.state import Context, HabitBefore, Record, StoredState, stored_state
 from speis.stock.storage import lock_lots, locked_habit, require_food, write_lots
 
 
@@ -185,6 +185,10 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             food.pack_size = command.pack_size
             await _upsert_habit(db, ctx, food.id, pack_size=command.pack_size)
             return Record(food_id=food.id)
+        case ForgetShelfLife():
+            return await _forget_shelf_life(db, ctx, command)
+        case SetShelfLife():
+            return await _set_shelf_life(db, ctx, command)
         case SetMinQuantity():
             food = await require_food(db, ctx, command.food_id)
             habit = await locked_habit(db, ctx, food.id)
@@ -192,7 +196,7 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             await _upsert_habit(db, ctx, food.id, min_quantity=command.min_quantity)
             return Record(
                 food_id=food.id,
-                previous_min_quantity=previous,
+                habit=HabitBefore(min_quantity=previous),
                 shopping=await restock(db, ctx, food, command.occurred_at),
             )
         case CheckStock():
@@ -261,11 +265,7 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
             location = await _require_location(db, ctx, command.location_id)
             habit = await locked_habit(db, ctx, command.food_id)
             if command.expires_on is None:
-                recent = habit.recent_shelf_lives.get(str(location.id), []) if habit else []
-                catalog_days = catalog_shelf_life(
-                    food.shelf_life_days, food.category, location.kind
-                )
-                needs_review = predicted_shelf_life(recent, catalog_days) is None
+                needs_review = resolve(shelf_life_layers(food, habit, location)) is None
             await _remember_add(db, ctx, command, habit)
         case Move() | Freeze():
             await _require_location(db, ctx, command.to_location_id)
@@ -366,7 +366,7 @@ async def _check_stock(db: AsyncSession, ctx: Context, command: CheckStock) -> R
         previous = habit.min_quantity if habit else 1
         if previous != command.minimum.previous:
             raise Rejected("stock_changed")
-        record.previous_min_quantity = previous
+        record.habit = HabitBefore(min_quantity=previous)
         await _upsert_habit(db, ctx, food.id, min_quantity=command.minimum.quantity)
 
     after = {}
@@ -481,45 +481,104 @@ async def _upsert_habit(db: AsyncSession, ctx: Context, food_id: UUID, **values:
     )
 
 
-def _learned(habit: FoodHabit | None, location_id: UUID, days: int | None) -> dict[str, list[int]]:
-    recent = dict(habit.recent_shelf_lives) if habit else {}
-    if days is not None and days >= 0:
-        location = str(location_id)
-        recent[location] = remember_shelf_life(recent.get(location, []), days)
-    return recent
+def _placed[T](places: Mapping[str, T], location_id: UUID, value: T | None) -> dict[str, T]:
+    """A habit's values by location id, with this location's set, or dropped for None or []."""
+    placed = {key: v for key, v in places.items() if key != str(location_id)}
+    if value is not None and value != []:
+        placed[str(location_id)] = value
+    return placed
+
+
+def _learned(recent: Mapping[str, list[int]], location_id: UUID, days: int) -> dict[str, list[int]]:
+    return _placed(
+        recent, location_id, remember_shelf_lives(recent.get(str(location_id), []), [days])
+    )
+
+
+async def _forget_shelf_life(db: AsyncSession, ctx: Context, command: ForgetShelfLife) -> Record:
+    food = await require_food(db, ctx, command.food_id)
+    habit = await locked_habit(db, ctx, food.id)
+    recent = habit.recent_shelf_lives if habit else {}
+    before = recent.get(str(command.location_id))
+    if before is None:
+        return Record(food_id=food.id)
+    await _upsert_habit(
+        db, ctx, food.id, recent_shelf_lives=_placed(recent, command.location_id, None)
+    )
+    return Record(
+        food_id=food.id, habit=HabitBefore(recent_shelf_lives={command.location_id: before})
+    )
+
+
+async def _set_shelf_life(db: AsyncSession, ctx: Context, command: SetShelfLife) -> Record:
+    food = await require_food(db, ctx, command.food_id)
+    await _require_location(db, ctx, command.location_id)
+    habit = await locked_habit(db, ctx, food.id)
+    fixed = habit.fixed_shelf_lives if habit else {}
+    before = fixed.get(str(command.location_id))
+    if before == command.days:
+        return Record(food_id=food.id)
+    await _upsert_habit(
+        db, ctx, food.id, fixed_shelf_lives=_placed(fixed, command.location_id, command.days)
+    )
+    return Record(
+        food_id=food.id, habit=HabitBefore(fixed_shelf_lives={command.location_id: before})
+    )
+
+
+async def _restore_habit(
+    db: AsyncSession, ctx: Context, food_id: UUID, before: HabitBefore
+) -> None:
+    """Puts back what an event changed. Dates typed since a forget stay, as the newest."""
+    habit = await locked_habit(db, ctx, food_id)
+    values: dict[str, Any] = {}
+    if before.min_quantity is not None:
+        values["min_quantity"] = before.min_quantity
+    if before.recent_shelf_lives:
+        recent = habit.recent_shelf_lives if habit else {}
+        for location_id, days in before.recent_shelf_lives.items():
+            restored = remember_shelf_lives(days, recent.get(str(location_id), []))
+            recent = _placed(recent, location_id, restored)
+        values["recent_shelf_lives"] = recent
+    if before.fixed_shelf_lives:
+        fixed = habit.fixed_shelf_lives if habit else {}
+        for location_id, days in before.fixed_shelf_lives.items():
+            fixed = _placed(fixed, location_id, days)
+        values["fixed_shelf_lives"] = fixed
+    await _upsert_habit(db, ctx, food_id, **values)
 
 
 async def _remember_add(
     db: AsyncSession, ctx: Context, command: Add, habit: FoodHabit | None
 ) -> None:
-    days = None
-    if command.expires_on is not None and not command.estimated:
-        days = (command.expires_on - command.occurred_at.date()).days
+    recent = habit.recent_shelf_lives if habit else {}
+    if (days := learned_shelf_life(command)) is not None:
+        recent = _learned(recent, command.location_id, days)
     await _upsert_habit(
         db,
         ctx,
         command.food_id,
         default_location_id=command.location_id,
-        recent_shelf_lives=_learned(habit, command.location_id, days),
+        recent_shelf_lives=recent,
         add_count=(habit.add_count if habit else 0) + 1,
         last_added_at=command.occurred_at,
         pack_size=command.pack_size or (habit.pack_size if habit else None),
+        date_kind=learned_date_kind(command) or (habit.date_kind if habit else None),
     )
 
 
 async def _remember_correction(
     db: AsyncSession, ctx: Context, lot: Lot, command: SetExpiry
 ) -> None:
-    """A date typed for a sealed lot teaches the next estimate for this food in this place."""
-    if command.estimated or command.expires_on is None or lot.opened_on is not None:
+    kind = learned_date_kind(command)
+    if kind is None:
         return
-    days = (command.expires_on - lot.added_at.date()).days
-    if days < 0:
-        return
-    habit = await locked_habit(db, ctx, lot.food_id)
-    await _upsert_habit(
-        db, ctx, lot.food_id, recent_shelf_lives=_learned(habit, lot.location_id, days)
-    )
+    values: dict[str, Any] = {"date_kind": kind}
+    if (days := learned_shelf_life(command, lot)) is not None:
+        habit = await locked_habit(db, ctx, lot.food_id)
+        recent = habit.recent_shelf_lives if habit else {}
+        values["recent_shelf_lives"] = _learned(recent, lot.location_id, days)
+    await _upsert_habit(db, ctx, lot.food_id, **values)
 
 
 async def _create_category(db: AsyncSession, ctx: Context, command: CreateCategory) -> Record:
@@ -632,11 +691,12 @@ async def _ensure_unchanged(db: AsyncSession, event: EventRow, stored: StoredSta
     lots = {key for key, _ in stored.lots}
     entries = {key for key, _ in stored.shopping}
     for food_id, payload in await db.execute(later):
-        other = msgspec.convert(payload, StoredState)
+        other = stored_state(payload)
         if (
-            stored.previous_min_quantity is not None
-            and other.previous_min_quantity is not None
-            and food_id == event.food_id
+            food_id == event.food_id
+            and stored.habit is not None
+            and other.habit is not None
+            and stored.habit.overlaps(other.habit)
         ):
             raise Rejected("stock_changed")
         if any(key in lots for key, _ in other.lots) or any(
@@ -660,7 +720,7 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
     # Restoring a snapshot from before a catalog merge would erase unrelated units.
     if event.payload.get("merged_snapshot"):
         raise Rejected("cannot_undo")
-    stored = msgspec.convert(event.payload, StoredState)
+    stored = stored_state(event.payload)
     # A location may have been emptied and deleted since the original event.
     locations = {key.location_id for key, lot in stored.lots if lot is not None}
     if locations:
@@ -671,14 +731,16 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
         )
         if existing != len(locations):
             raise Rejected("cannot_undo")
-    if event.kind in ("set_min_quantity", "check_stock"):
+    if event.kind in ("set_min_quantity", "check_stock") or stored.habit is not None:
         await _ensure_unchanged(db, event, stored)
-    if event.kind == "set_min_quantity" and stored.previous_min_quantity is None:
+    if event.kind == "set_min_quantity" and (
+        stored.habit is None or stored.habit.min_quantity is None
+    ):
         raise Rejected("cannot_undo")
-    if stored.previous_min_quantity is not None:
+    if stored.habit is not None:
         if event.food_id is None:
             raise Rejected("cannot_undo")
-        await _upsert_habit(db, ctx, event.food_id, min_quantity=stored.previous_min_quantity)
+        await _restore_habit(db, ctx, event.food_id, stored.habit)
     lots = await _replace_lots(db, ctx, stored.lots) if stored.lots else []
     for key, price in stored.prices:
         await set_lot_price(db, ctx.household_id, key, price)

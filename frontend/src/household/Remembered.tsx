@@ -32,6 +32,7 @@ function LinkTile({ link }: { link: RememberedLink }) {
       <Tile
         short={link.food.short}
         icon={link.food.icon}
+        variant={link.variant}
         tile={link.food.tile}
         homemade={link.food.homemade}
       />
@@ -77,7 +78,7 @@ export function LinkRow({ link, onOpen }: { link: RememberedLink; onOpen: () => 
   );
 }
 
-function SheetButton({
+export function SheetButton({
   icon,
   tone = "text-ink-3",
   onClick,
@@ -166,7 +167,7 @@ export function LinkSheet({
       <FixSearchSheet
         householdId={householdId}
         title={title}
-        source={link.source}
+        hint={t(link.source === "barcode" ? "fix.hintCode" : "fix.hintLine")}
         onPick={relinkTo}
         onCreate={setCreating}
         onClose={() => setSearching(false)}

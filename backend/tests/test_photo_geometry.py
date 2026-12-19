@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 
 from speis.receipts import photo
 from speis.receipts.generic import parse_generic
-from speis.receipts.photo import Word, lines, recover_total, text
+from speis.receipts.photo import Word, lines, recover_total, reseated, text
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 
@@ -47,6 +47,97 @@ def test_nearby_wide_boxes_outweigh_distant_header_slope() -> None:
         "Summe  5,55 EUR",
         "Visa  5,55 EUR",
     ]
+
+
+def test_long_name_boxes_set_the_slant_of_a_row_over_short_price_boxes() -> None:
+    """Under a crease the narrow price column tilts the other way than the names. The long
+    names measure the slant of their rows better, so each price stays on its name's row."""
+    words = [
+        Word("0,99 € 7", x=520, y=320, height=30, width=110, slope=-0.03),
+        Word("Apfelschorle 0,75", x=210, y=330, height=30, width=340, slope=0.065),
+        Word("1,59 € 7", x=520, y=345, height=30, width=110, slope=-0.045),
+        Word("Pfand 0,15", x=150, y=356, height=30, width=220, slope=0.065),
+        Word("0,15 € 7", x=520, y=370, height=30, width=110, slope=-0.03),
+        Word("Vielen Dank", x=190, y=1940, height=34, width=180, slope=-0.08),
+        Word("Auf Wiedersehen", x=210, y=1970, height=36, width=220, slope=-0.08),
+    ]
+    assert [text(row) for row in lines(words)][:3] == [
+        "0,99 € 7",
+        "Apfelschorle 0,75  1,59 € 7",
+        "Pfand 0,15  0,15 € 7",
+    ]
+
+
+def test_stacked_boxes_that_overlap_horizontally_stay_on_separate_lines() -> None:
+    """Two tightly spaced rows on a slanted crease can fall within half a box height of each
+    other, but their horizontal spans overlap, so they belong on separate lines."""
+    words = [
+        Word("PASTA CHICK SAL", x=628.0, y=384.2, height=56.5, width=181.0, slope=0.199),
+        Word("CAESARSALAT", x=606.5, y=403.2, height=48.5, width=129.0, slope=0.171),
+        Word("2,99", x=926.5, y=425.0, height=28.0, width=55.0, slope=0.0),
+    ]
+    assert [text(row) for row in lines(words)] == [
+        "PASTA CHICK SAL  2,99",
+        "CAESARSALAT",
+    ]
+
+
+def _rows(*rows: tuple[str, ...]) -> list[list[Word]]:
+    return [
+        [Word(part, x=100 + 300 * i, y=0, height=30) for i, part in enumerate(row)] for row in rows
+    ]
+
+
+def test_a_price_column_a_crease_lifted_a_row_goes_back_under_its_names() -> None:
+    """The count line `0,75 € x  4` lost its amount to the line above, which reads its
+    product: every amount from the lone one on goes one line down."""
+    slipped = _rows(
+        ("Milch", "1,19 A"),
+        ("2,49 A",),
+        ("Butter", "0,99 A"),
+        ("Nudeln", "3,00 A"),
+        ("Joghurt 0,75 € x", "4"),
+        ("Brot", "2,20 A"),
+    )
+    assert [text(row) for row in reseated(slipped)] == [
+        "Milch  1,19 A",
+        "Butter  2,49 A",
+        "Nudeln  0,99 A",
+        "Joghurt 0,75 € x  4  3,00 A",
+        "Brot  2,20 A",
+    ]
+
+
+def test_a_lifted_count_moves_down_with_its_amount() -> None:
+    """The count can lift with the prices. Then the slip ends at the first line without one."""
+    slipped = _rows(
+        ("Milch", "1,19 A"),
+        ("2,49 A",),
+        ("Butter", "0,99 A"),
+        ("Nudeln", "4", "3,00 A"),
+        ("Joghurt 0,75 € x", "2,20 A"),
+        ("Brot",),
+        ("Salz", "0,49 A"),
+    )
+    assert [text(row) for row in reseated(slipped)] == [
+        "Milch  1,19 A",
+        "Butter  2,49 A",
+        "Nudeln  0,99 A",
+        "Joghurt 0,75 € x  4  3,00 A",
+        "Brot  2,20 A",
+        "Salz  0,49 A",
+    ]
+
+
+def test_amounts_stay_where_the_count_does_not_prove_a_slip() -> None:
+    rows = _rows(
+        ("Milch", "1,19 A"),
+        ("2,49 A",),
+        ("Butter", "0,99 A"),
+        ("Nudeln", "3,10 A"),
+        ("Joghurt 0,75 € x", "4"),
+    )
+    assert reseated(rows) == rows
 
 
 def test_a_narrow_block_of_print_is_enlarged_even_when_the_merged_rows_parse(
@@ -120,6 +211,39 @@ def test_sparse_close_read_pads_horizontally_without_upscaling_large_print(
     assert seen_sizes == [(731, 402)]
     xs = [x for _, box in recovered.boxes for x, _ in box]
     assert min(xs) < 540
+
+
+def test_a_photo_no_parser_reads_is_detected_again_on_its_text_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Detection weighs the whole photo: beside a large blank area it can lose a faint price
+    column that it finds on the print alone."""
+    names = [
+        Word(label, x=600, y=y, height=40, width=200)
+        for label, y in [("MILCH", 500), ("BROT", 550), ("SUMME", 600)]
+    ]
+    seen: list[tuple[int, int]] = []
+
+    def on_the_print(crop: Image.Image) -> photo.Read:
+        seen.append(crop.size)
+        rows = [("MILCH", "1,29 B"), ("BROT", "1,99 B"), ("SUMME EUR", "3,28")]
+        boxes = []
+        for y, (name, amount) in zip((120, 170, 220), rows, strict=True):
+            boxes.append((name, [(120, y), (320, y), (320, y + 40), (120, y + 40)]))
+            boxes.append((amount, [(340, y), (400, y), (400, y + 40), (340, y + 40)]))
+        return photo.Read(boxes, 0.99)
+
+    monkeypatch.setattr(photo, "ocr", on_the_print)
+    image = Image.new("RGB", (1500, 2000), "white")
+    transcript = [text(row) for row in lines(names)]
+
+    retry = photo.retry_photo(image, names, transcript)
+
+    assert seen == [(440, 380)]
+    parsed = parse_receipt("\n".join(retry), PHOTO_PARSERS)
+    assert [line.name for line in parsed.lines] == ["MILCH", "BROT"]
+    assert photo.retry_photo(image, names, retry) == retry
+    assert seen == [(440, 380)]
 
 
 def test_touching_decimal_boxes_on_a_slanted_row_form_one_amount() -> None:

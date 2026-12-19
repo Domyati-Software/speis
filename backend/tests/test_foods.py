@@ -40,10 +40,18 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "key": "milk",
         "custom": False,
         "catalog_match_id": None,
-        "name": {"de": "Milch", "en": "Milk"},
-        "short": {"de": "Mi", "en": "Mi"},
+        "name": {"de": "Milch", "en": "Fresh milk"},
+        "short": {"de": "Mi", "en": "Fr"},
         "icon": "milk",
-        "aliases": ["Frischmilch", "Vollmilch", "fettarme Milch", "Kuhmilch", "whole milk"],
+        "aliases": [
+            "Milk",
+            "Frischmilch",
+            "Vollmilch",
+            "fettarme Milch",
+            "Leichtmilch",
+            "Kuhmilch",
+            "whole milk",
+        ],
         "category": "dairy",
         "location_kind": "fridge",
         "shelf_life_days": {"fridge": 8, "freezer": 90},
@@ -52,8 +60,11 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "add_count": 0,
         "min_quantity": 1,
         "default_location_id": locations["fridge"],
-        "predicted_days": {locations["fridge"]: 8, locations["freezer"]: 90},
-        "variants": [],
+        "predictions": {
+            locations["fridge"]: {"fixed": None, "learned": None, "built_in": 8},
+            locations["freezer"]: {"fixed": None, "learned": None, "built_in": 90},
+        },
+        "variants": ["1,5 %", "3,5 %", "3,8 %"],
         "needs_variant": False,
         "pack_size": None,
     }
@@ -153,9 +164,9 @@ async def test_new_built_in_categories_provide_shelf_life_estimates_for_custom_f
 
     body = await catalog(anna.client)
     by_id = {food["id"]: food for food in body["foods"]}
-    assert by_id[cake["id"]]["predicted_days"][anna.pantry] == 3
-    assert by_id[cake["id"]]["predicted_days"][anna.fridge] == 4
-    assert by_id[salami["id"]]["predicted_days"][anna.fridge] == 7
+    assert by_id[cake["id"]]["predictions"][anna.pantry]["built_in"] == 3
+    assert by_id[cake["id"]]["predictions"][anna.fridge]["built_in"] == 4
+    assert by_id[salami["id"]]["predictions"][anna.fridge]["built_in"] == 7
 
 
 async def test_the_catalog_suggests_the_types_of_flour(make_user: MakeUser) -> None:
@@ -221,6 +232,9 @@ async def test_a_new_household_sees_the_starter_set(make_user: MakeUser) -> None
         ("Joghurt", "yogurt"),
         ("yoghurt", "yogurt"),
         ("milk", "milk"),
+        ("fresh milk", "milk"),
+        ("long milk", "uht_milk"),
+        ("UHT milk", "uht_milk"),
         ("Milch", "milk"),
         ("mil", "milk"),
         ("kase in scheiben", "cheese_sliced"),

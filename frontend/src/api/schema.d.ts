@@ -521,6 +521,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/receipts/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Waiting */
+        get: operations["ApiHouseholdsHouseholdIdReceiptsWaitingWaiting"];
+        put?: never;
+        /** Park */
+        post: operations["ApiHouseholdsHouseholdIdReceiptsWaitingPark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/receipts/waiting/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** ParkPhoto */
+        post: operations["ApiHouseholdsHouseholdIdReceiptsWaitingPhotoParkPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/receipts/photo": {
         parameters: {
             query?: never;
@@ -565,23 +600,6 @@ export interface paths {
         get?: never;
         /** Review */
         put: operations["ApiHouseholdsHouseholdIdReceiptsCapturesCaptureIdReviewReview"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/households/{household_id}/receipts/waiting": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Waiting */
-        get: operations["ApiHouseholdsHouseholdIdReceiptsWaitingWaiting"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -869,7 +887,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "add" | "use_up" | "discard" | "gone" | "set_level" | "open" | "freeze" | "move" | "set_expiry" | "confirm" | "set_variant" | "set_food" | "create_category" | "create_food" | "rename_food" | "delete_food" | "set_pack_size" | "set_min_quantity" | "check_stock" | "avoid_duplicate" | "link_barcode" | "link_receipt_text" | "forget_link" | "shopping_add" | "shopping_check" | "shopping_claim" | "shopping_set_quantity" | "shopping_set_variant" | "shopping_remove" | "save_recipe" | "delete_recipe" | "undo";
+            kind: "add" | "use_up" | "discard" | "gone" | "set_level" | "open" | "freeze" | "move" | "set_expiry" | "confirm" | "set_variant" | "set_food" | "create_category" | "create_food" | "rename_food" | "delete_food" | "set_pack_size" | "set_min_quantity" | "check_stock" | "avoid_duplicate" | "link_barcode" | "link_receipt_text" | "forget_link" | "forget_shelf_life" | "set_shelf_life" | "shopping_add" | "shopping_check" | "shopping_claim" | "shopping_set_quantity" | "shopping_set_variant" | "shopping_remove" | "save_recipe" | "delete_recipe" | "undo";
             user_id: string | null;
             /** Format: date-time */
             occurred_at: string;
@@ -878,7 +896,7 @@ export interface components {
             food_id: string | null;
             units: number;
             undone: boolean;
-            command: components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["Gone"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["SetVariant"] | components["schemas"]["SetFood"] | components["schemas"]["CreateCategory"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["DeleteFood"] | components["schemas"]["SetPackSize"] | components["schemas"]["SetMinQuantity"] | components["schemas"]["CheckStock"] | components["schemas"]["AvoidDuplicate"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ForgetLink"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingClaim"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingSetVariant"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"];
+            command: components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["Gone"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["SetVariant"] | components["schemas"]["SetFood"] | components["schemas"]["CreateCategory"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["DeleteFood"] | components["schemas"]["SetPackSize"] | components["schemas"]["SetMinQuantity"] | components["schemas"]["CheckStock"] | components["schemas"]["AvoidDuplicate"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ForgetLink"] | components["schemas"]["ForgetShelfLife"] | components["schemas"]["SetShelfLife"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingClaim"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingSetVariant"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"];
         };
         /** EventPage */
         EventPage: {
@@ -911,8 +929,8 @@ export interface components {
             add_count: number;
             min_quantity: number;
             default_location_id: string | null;
-            predicted_days: {
-                [key: string]: number;
+            predictions: {
+                [key: string]: components["schemas"]["ShelfLifeLayers"];
             };
             variants: string[];
             needs_variant: boolean;
@@ -930,6 +948,19 @@ export interface components {
             key: string;
             /** @constant */
             type: "forget_link";
+        };
+        /** ForgetShelfLife */
+        ForgetShelfLife: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            /** Format: uuid */
+            food_id: string;
+            /** Format: uuid */
+            location_id: string;
+            /** @constant */
+            type: "forget_shelf_life";
         };
         /** ForwardingRequest */
         ForwardingRequest: {
@@ -983,6 +1014,7 @@ export interface components {
             locations: components["schemas"]["LocationOut"][];
             members: components["schemas"]["Member"][];
             receipt_mail_at: string | null;
+            needs_invite: boolean;
         };
         /** HouseholdSummary */
         HouseholdSummary: {
@@ -990,10 +1022,13 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
+            icon: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets";
+            /** @enum {string} */
             role: "owner" | "member";
             notify_expiry: boolean;
             notify_trips: boolean;
             member_count: number;
+            can_personalize: boolean;
         };
         /** HouseholdUpdate */
         HouseholdUpdate: {
@@ -1080,6 +1115,8 @@ export interface components {
             url: string;
             /** Format: date-time */
             expires_at: string;
+            /** Format: date */
+            last_day: string;
         };
         /** InvitePreview */
         InvitePreview: {
@@ -1105,6 +1142,11 @@ export interface components {
             pack_size?: number | null;
             /** @constant */
             type: "known";
+        };
+        /** Learned */
+        Learned: {
+            days: number;
+            count: number;
         };
         /** LinkBarcode */
         LinkBarcode: {
@@ -1150,6 +1192,7 @@ export interface components {
             /** @enum {string} */
             kind: "fridge" | "freezer" | "pantry" | "other";
             sort_order: number;
+            default_names?: components["schemas"]["Names"] | null;
         };
         /** LocationUpdate */
         LocationUpdate: {
@@ -1216,17 +1259,33 @@ export interface components {
             main_household_id: string;
             households: components["schemas"]["HouseholdSummary"][];
             onboarded: boolean;
-            /** @example 08:00 */
-            digest_time: string;
+            /**
+             * @description Daily reminder times in local household time (HH:MM).
+             * @example [
+             *       "08:00",
+             *       "17:00"
+             *     ]
+             */
+            digest_times: string[];
         };
         /** MeUpdate */
         MeUpdate: {
             /** @enum {null|string} */
             locale?: "de" | "en" | null;
             main_household_id?: string | null;
-            /** @example 08:00 */
-            digest_time?: string | null;
+            /**
+             * @description Daily reminder times in local household time (HH:MM).
+             * @example [
+             *       "08:00",
+             *       "17:00"
+             *     ]
+             */
+            digest_times?: string[] | null;
             onboarded?: boolean | null;
+            starter_household_name?: string | null;
+            /** @enum {null|string} */
+            starter_household_icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets" | null;
+            discard_starter_id?: string | null;
         };
         /** Member */
         Member: {
@@ -1246,7 +1305,9 @@ export interface components {
         };
         /** MembershipUpdate */
         MembershipUpdate: {
-            notify_trips: boolean;
+            notify_trips?: boolean;
+            notify_expiry?: boolean;
+            icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets";
         };
         /** MinimumChange */
         MinimumChange: {
@@ -1274,6 +1335,8 @@ export interface components {
         /** NewHousehold */
         NewHousehold: {
             name: string;
+            /** @enum {null|string} */
+            icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets" | null;
         };
         /** NewLocation */
         NewLocation: {
@@ -1309,6 +1372,20 @@ export interface components {
             opened_expires_on?: string | null;
             /** @constant */
             type: "open";
+        };
+        /** ParkReceipt */
+        ParkReceipt: {
+            store: string;
+            lines: components["schemas"]["ParkReceiptLine"][];
+            missing?: components["schemas"]["ItemsMissing"] | components["schemas"]["AmountMissing"] | null;
+            capture_id?: string | null;
+        };
+        /** ParkReceiptLine */
+        ParkReceiptLine: {
+            text: string | null;
+            name: string;
+            units: number;
+            unit_price_cents?: number | null;
         };
         /** PhotoUpload */
         PhotoUpload: {
@@ -1443,6 +1520,8 @@ export interface components {
             date_kind: "use_by" | "best_before";
             /** @default false */
             estimated?: boolean;
+            /** @default false */
+            confirm_date_kind?: boolean;
             units?: number | null;
             /** @constant */
             type: "set_expiry";
@@ -1494,6 +1573,20 @@ export interface components {
             /** @constant */
             type: "set_pack_size";
         };
+        /** SetShelfLife */
+        SetShelfLife: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            /** Format: uuid */
+            food_id: string;
+            /** Format: uuid */
+            location_id: string;
+            days: number | null;
+            /** @constant */
+            type: "set_shelf_life";
+        };
         /** SetVariant */
         SetVariant: {
             /** Format: uuid */
@@ -1510,6 +1603,12 @@ export interface components {
             fridge?: number | null;
             freezer?: number | null;
             pantry?: number | null;
+        };
+        /** ShelfLifeLayers */
+        ShelfLifeLayers: {
+            fixed: number | null;
+            learned: components["schemas"]["Learned"] | null;
+            built_in: number | null;
         };
         /** ShoppingAdd */
         ShoppingAdd: {
@@ -2601,7 +2700,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": (components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["Gone"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["SetVariant"] | components["schemas"]["SetFood"] | components["schemas"]["CreateCategory"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["DeleteFood"] | components["schemas"]["SetPackSize"] | components["schemas"]["SetMinQuantity"] | components["schemas"]["CheckStock"] | components["schemas"]["AvoidDuplicate"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ForgetLink"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingClaim"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingSetVariant"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"])[];
+                "application/json": (components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["Gone"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["SetVariant"] | components["schemas"]["SetFood"] | components["schemas"]["CreateCategory"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["DeleteFood"] | components["schemas"]["SetPackSize"] | components["schemas"]["SetMinQuantity"] | components["schemas"]["CheckStock"] | components["schemas"]["AvoidDuplicate"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ForgetLink"] | components["schemas"]["ForgetShelfLife"] | components["schemas"]["SetShelfLife"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingClaim"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingSetVariant"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"])[];
             };
         };
         responses: {
@@ -3083,6 +3182,125 @@ export interface operations {
             };
         };
     };
+    ApiHouseholdsHouseholdIdReceiptsWaitingWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingReceiptSummary"][];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdReceiptsWaitingPark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParkReceipt"];
+            };
+        };
+        responses: {
+            /** @description Document created, URL follows */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingReceiptSummary"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdReceiptsWaitingPhotoParkPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["PhotoUpload"];
+            };
+        };
+        responses: {
+            /** @description Document created, URL follows */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingReceiptSummary"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
     ApiHouseholdsHouseholdIdReceiptsPhotoPhoto: {
         parameters: {
             query?: never;
@@ -3187,43 +3405,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Bad request syntax or unsupported method */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        status_code: number;
-                        detail: string;
-                        extra?: null | {
-                            [key: string]: unknown;
-                        } | unknown[];
-                    };
-                };
-            };
-        };
-    };
-    ApiHouseholdsHouseholdIdReceiptsWaitingWaiting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                household_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Request fulfilled, document follows */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaitingReceiptSummary"][];
-                };
             };
             /** @description Bad request syntax or unsupported method */
             400: {

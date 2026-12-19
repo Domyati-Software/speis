@@ -1,3 +1,4 @@
+import asyncio
 import email
 import email.policy
 import hmac
@@ -10,7 +11,6 @@ from typing import Annotated
 from uuid import UUID
 
 import anyio
-import msgspec
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 from litestar import Controller, Litestar, Request, Response, delete, get, post
 from litestar.background_tasks import BackgroundTask
@@ -35,6 +35,8 @@ from speis.db.models import (
 )
 from speis.notifications.push import Notice, PushSender, Sessions, push_quietly
 from speis.notifications.text import ForwardingRequested, ReceiptArrived
+from speis.receipts import collect
+from speis.receipts.collect import Collector
 from speis.receipts.mail import (
     ADDRESS_PATTERN,
     SERVICE_LABELS,
@@ -45,8 +47,8 @@ from speis.receipts.mail import (
     recipient_local_part,
     verified_senders,
 )
-from speis.receipts.routes import MAX_BYTES, read_receipt
-from speis.receipts.stores import PARSERS, STORE_NAMES
+from speis.receipts.routes import MAX_BYTES, read_pdf_receipt, waiting_receipt
+from speis.receipts.stores import STORE_NAMES, StoreReceipt
 
 # The mail worker rejects bigger mail before it gets here.
 MAX_MAIL_BYTES = 5 * 1024 * 1024
@@ -261,6 +263,7 @@ async def inbound_receipts(
     # Litestar cannot check a Protocol or a Callable.
     push: NamedDependency[SkipValidation[PushSender | None]],
     sessions: NamedDependency[SkipValidation[Sessions]],
+    collector: NamedDependency[SkipValidation[Collector | None]],
 ) -> Response[None]:
     """A raw mail from the Cloudflare Email Worker. Each PDF receipt it carries waits for review
     in the household that owns the recipient address, when a member sent it or a member's
@@ -275,7 +278,7 @@ async def inbound_receipts(
     given = request.headers.get("authorization", "").encode()
     if settings.email_ingest_secret is None or not hmac.compare_digest(expected, given):
         raise NotAuthorizedException()
-    outcome = await _take_mail(request, recipient, envelope_from, settings, db_session)
+    outcome = await _take_mail(request, recipient, envelope_from, settings, db_session, collector)
     # The 204 is the same whatever happened, so this line is the only trace of a mail.
     logger.info("%s", outcome.summary, extra=outcome.fields)
     notice = outcome.notice
@@ -286,12 +289,29 @@ async def inbound_receipts(
     )
 
 
+async def _read_mail_pdf(
+    household_id: UUID,
+    content: bytes,
+    collector: Collector | None,
+    deadline: float,
+) -> tuple[StoreReceipt, UUID | None] | str:
+    if len(content) > MAX_BYTES:
+        return f"too_large ({len(content)} bytes)"
+    try:
+        return await read_pdf_receipt(
+            content, household_id, collector, kind="email", deadline=deadline
+        )
+    except ClientException as error:
+        return str(error.detail)
+
+
 async def _take_mail(
     request: Request,
     recipient: str,
     envelope_from: str,
     settings: Settings,
     db_session: AsyncSession,
+    collector: Collector | None = None,
 ) -> _Outcome:
     local_part = recipient_local_part(recipient, settings.email_ingest_mail_domain or "")
     if local_part is None:
@@ -367,7 +387,7 @@ async def _take_mail(
             notice,
         )
     await _mail_arrived(db_session, household_id)
-    receipts = []
+    receipts: list[StoreReceipt] = []
     pdfs = receipt_pdfs(message)
     if not pdfs:
         return _dropped(
@@ -378,27 +398,20 @@ async def _take_mail(
     # Why each PDF was not kept, in order, such as `unsupported_receipt` for a store layout no
     # parser knows.
     refused: list[str] = []
-    for content in pdfs:
-        if len(content) > MAX_BYTES:
-            refused.append(f"too_large ({len(content)} bytes)")
+    deadline = anyio.current_time() + collect.READ_SECONDS
+    async with asyncio.TaskGroup() as tasks:
+        reads = [
+            tasks.create_task(_read_mail_pdf(household_id, content, collector, deadline))
+            for content in pdfs
+        ]
+    for task in reads:
+        result = task.result()
+        if isinstance(result, str):
+            refused.append(result)
             continue
-        try:
-            receipt = await read_receipt(content, PARSERS)
-        except ClientException as error:
-            refused.append(str(error.detail))
-            continue
-        if not receipt.lines:
-            refused.append(f"no_items ({receipt.store})")
-            continue
+        receipt, capture_id = result
         receipts.append(receipt)
-        db_session.add(
-            WaitingReceipt(
-                household_id=household_id,
-                store=receipt.store,
-                lines=msgspec.to_builtins(receipt.lines),
-                missing=msgspec.to_builtins(receipt.missing),
-            )
-        )
+        db_session.add(waiting_receipt(household_id, receipt, capture_id))
     if not receipts:
         return _dropped(
             f"no PDF is a readable receipt: {', '.join(refused)}",
@@ -413,7 +426,7 @@ async def _take_mail(
         user_ids=list(everyone),
         message=ReceiptArrived(
             count=len(receipts),
-            store=STORE_NAMES.get(first.store, first.store),
+            store=STORE_NAMES.get(first.store),
             items=len(first.lines),
         ),
         url=f"/h/{household_id}/add",

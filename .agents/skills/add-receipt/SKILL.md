@@ -2,8 +2,9 @@
 name: add-receipt
 description: >-
   Add a receipt image, app screenshots or PDF eBon to the Speis corpus. Redact
-  personal data, fix receipt parsing, and improve food matching until every
-  purchased food has the correct first suggestion. Verify, review and land the PR.
+  personal data, fix receipt parsing, learn store-specific abbreviations and
+  improve food matching until every purchased food has the correct first
+  suggestion. Verify, review and land the PR.
 ---
 
 # Add receipt
@@ -14,7 +15,7 @@ Add a real receipt to `backend/tests/receipts/corpus/`. Verify both the printed 
 
 Ask the user for any detail missing from their request. Skip questions they already answered.
 
-- **Source files.** Path to the photo, scrolling screenshots in order, or PDF.
+- **Source files.** Path to the photo, scrolling screenshots in order, or PDF. Never a capture from the R2 bucket: captures are other households' purchases and never enter the repository, not even redacted. The **learn-from-captures** skill says which steps of this skill apply to them.
 - **Name.** Short lowercase slug without the store prefix, such as `rossdorf-curved` or `dm-eco`. The corpus folder becomes `<store>-<name>` or `other-<name>` and must match `[a-z]+-[a-z0-9-]+`.
 - **Type of paper.**
   - **Paper photo.** Single photo of a physical receipt. Note the paper condition, such as thermal white, blue or grey eco paper, curled, creased, torn, or faint print.
@@ -122,13 +123,22 @@ Check every store, including `other`, and every input type. Capture the initial 
    uv run pytest -q 'tests/test_receipt_matching.py::test_every_receipt_item_matches[<store>-<name>]'
    ```
    Check that `Suggested.food_ids[0]` resolves to the intended food. A lower-ranked candidate, a category hint, a create-food prompt, an `Unknown`, or a saved alias cannot count. Non-food products must receive no food suggestion.
-3. Investigate every miss and wrong first choice. Fix the earliest cause and add a regression case for the reusable rule, including a nearby product it must leave alone.
+3. **Review abbreviations on every new public receipt**, even when every first suggestion is correct. After labeling the new rows, run the [offline product review](../../../docs/product-review.md) from the repo root. One run covers the whole public corpus, including the new fixture and all stores.
+   ```sh
+   review=$(mktemp -d /tmp/speis-abbreviations.XXXXXXXX)
+   mise run learn-products -- --output "$review"
+   ```
+   - When local store snapshots are available, append `--titles "STORE=/absolute/path/to/products.json"` for each relevant source. Use the actual store key. Without a snapshot, use the bundled barcodes. Keep reports outside the repo. For **learn-from-captures**, use only invented examples and follow its privacy rules.
+   - In `$review/receipt_candidates.tsv`, find the new fixture's linkable rows by `store` and `printed` (`row.name`). Check the supporting products, disagreements and abstentions against step 2. Inspect abbreviated names the learner missed, including single fragments. A correct food prediction alone does not verify a word expansion.
+   - Check `abbreviation_pairs.tsv` for the store and compare other stores' uses of the same fragments. Look for competing products in `shortened.tsv` and `products.tsv`. If the full product name also fails, check `unresolved_names.tsv`, `unmapped_tags.tsv` and `conflicts.tsv` for a catalog or brand issue.
+   - Teach verified, reusable expansions in `backend/src/speis/foods/till.py`. Use the narrowest store and product context that distinguishes the food. For example, expand Kaufland's `MÜ` before `DOPPELDECKER` without rewriting every `MÜ`. Keep the printed alias key unchanged. Leave ambiguous guesses out of shared rules. Test a new spelling or truncation and a confusing neighbour in `backend/tests/test_receipt_matching.py`. Check another store when the same fragment has a different meaning.
+4. Investigate every miss and wrong first choice. Fix the earliest cause and add a regression case for the reusable rule, including a nearby product it must leave alone.
    - Fix lost text, counts and prices in OCR or the parser. Distinguish promotional flags from brands. For example, BILLA's `IC` marks a price and `CV` identifies Clever. Scope ambiguous abbreviations to the store.
    - Check `foods/till.py`, `foods/product_names.py`, `foods/brands.yaml` and `foods/terms.py` under `backend/src/speis/`. Follow comparable stores. For bulk classifications, check `backend/scripts/build_retail_brands.py` and `backend/scripts/store_brands.tsv`.
    - Reuse the correct food or add a verified synonym in `foods/foods.yaml`. When the product represents a missing food type, add a reusable catalog entry with both languages and appropriate storage defaults. Keep varieties and brands distinct from food types. Never hard-code a receipt, price, or household answer. After changing brand inputs or catalog mappings, run `uv run python scripts/build_retail_brands.py` from `backend/` and inspect the generated diff.
-4. Rerun the strict check and `uv run pytest tests/test_receipt_matching.py tests/test_brand_matching.py tests/test_catalog.py`. Check every receipt in the suite without exceptions. Run `mise run check` at the root.
-5. For a single paper photo, repeat the scanner test if the parser or matcher changed. Compare `frontend/test-results/receipt-corpus/<store>-<name>.json` with the labels in receipt order. Resolve each first suggestion with `load_catalog()` from `speis.foods.catalog`. Check the counts and prices again.
-6. **Before opening a PR**, require a correct first suggestion for every food and zero food suggestions for non-food rows. If public evidence cannot settle an item, finish the other rows, then ask the user about the specific label and keep the receipt pending. Never guess a food to reach 100%.
+5. Rerun the strict check and `uv run pytest tests/test_receipt_matching.py tests/test_brand_matching.py tests/test_catalog.py` from `backend/`. Check every receipt in the suite without exceptions. Run `mise run check` at the root.
+6. For a single paper photo, repeat the scanner test if the parser or matcher changed. Compare `frontend/test-results/receipt-corpus/<store>-<name>.json` with the labels in receipt order. Resolve each first suggestion with `load_catalog()` from `speis.foods.catalog`. Check the counts and prices again.
+7. **Before opening a PR**, require a correct first suggestion for every food and zero food suggestions for non-food rows. If public evidence cannot settle an item, finish the other rows, then ask the user about the specific label and keep the receipt pending. Never guess a food to reach 100%.
 
 When adding a store, update `frontend/src/add/ReceiptStores.tsx` and add the store's real logo to `frontend/public/stores/`, following the **add-store** skill. Never draw a placeholder. Check the add screen, onboarding and both languages of the home page. List each store only for the import methods it supports. Verify those lists in Playwright.
 
@@ -154,7 +164,7 @@ When the agent finishes, review its diff yourself and rerun the verification in 
    ```sh
    gh pr create --title "fix(receipts): <short summary>" --body "<concise Why, What changed, Verification>"
    ```
-   Include before and after `evaluate_generic.py` numbers whenever you changed `generic.py` or `photo.py`. In the PR and final report, give correct first suggestions over total food rows before and after, non-food mistakes, and what Speis learned. Report any unresolved item explicitly.
+   Include before and after `evaluate_generic.py` numbers whenever you changed `generic.py` or `photo.py`. In the PR and final report, give correct first suggestions over total food rows before and after, non-food mistakes, and what Speis learned. Distinguish abbreviations added to the matcher from candidates left out and explain why. Report any unresolved item explicitly.
 4. Watch CI until all required checks finish:
    ```sh
    gh pr checks <pr> --watch

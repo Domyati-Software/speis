@@ -8,7 +8,14 @@ import { useFoods, useHousehold, useShopping, useStock } from "../data/queries";
 import type { Command } from "../data/speis";
 import { Icon, type IconName } from "./Icon";
 import { HOLDABLE, SLOP, useLongPress } from "./longPress";
-import { isOnShoppingList, type Location, lotName, relativeDay, type StockItem } from "./model";
+import {
+  displayVariant,
+  isOnShoppingList,
+  type Location,
+  lotName,
+  relativeDay,
+  type StockItem,
+} from "./model";
 import {
   Avatar,
   ExpiryStack,
@@ -163,9 +170,11 @@ export function SwipeCard({
 }) {
   const { t } = useTranslation();
   const food = useName()(item.names);
-  const name = lotName(food, item, item.variant);
+  const language = useLanguage();
+  const name = lotName(food, item, item.variant, language);
   // For foods such as spices the variety already is the name.
-  const variety = item.needsVariant ? null : item.variant;
+  const variety =
+    item.needsVariant || !item.variant ? null : displayVariant(item, item.variant, language);
   const hold = useLongPress(onMove);
   const [dragX, setDragX] = useState<number | null>(null);
   const gesture = useRef<{
@@ -248,7 +257,13 @@ export function SwipeCard({
           }}
           className={`flex min-w-0 flex-1 items-center gap-x-2 rounded-2xl py-2.5 pl-3 text-ink no-underline focus-visible:-outline-offset-3 sm:gap-x-3 ${variety ? "flex-wrap gap-y-1.5" : ""}`}
         >
-          <Tile short={item.short} icon={item.icon} tile={item.tile} homemade={item.homemade} />
+          <Tile
+            short={item.short}
+            icon={item.icon}
+            variant={item.variant}
+            tile={item.tile}
+            homemade={item.homemade}
+          />
           <span className="min-w-0 flex-1">
             <span className="flex items-baseline gap-1 font-extrabold">
               <span className="line-clamp-2 min-w-0 break-words hyphens-auto text-base leading-snug">

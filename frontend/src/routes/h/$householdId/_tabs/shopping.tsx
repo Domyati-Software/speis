@@ -196,7 +196,7 @@ function TripBar({ trip, online }: { trip: ReturnType<typeof useTrips>; online: 
   return (
     <section
       aria-label={line}
-      className="flex flex-col gap-2.5 rounded-2xl bg-basket p-3 motion-safe:animate-[fade-in_150ms_ease-out]"
+      className="flex flex-col gap-2.5 rounded-2xl bg-basket p-3 animate-[fade-in_150ms_ease-out]"
     >
       <div className="flex items-center gap-2.5">
         <AvatarStack members={trips.map((shopper) => shopper.member)} />
@@ -296,6 +296,7 @@ function Row({
             <Tile
               short={food.short}
               icon={food.icon}
+              variant={item.variant}
               tile={food.tile}
               size="sm"
               homemade={food.homemade}
@@ -388,8 +389,6 @@ function Row({
   );
 }
 
-const NO_VARIANTS: readonly string[] = [];
-
 function ShoppingItemSheet({
   householdId,
   item,
@@ -404,7 +403,7 @@ function ShoppingItemSheet({
   const { t } = useTranslation();
   const lotName = useLotName();
   const undoable = useUndoable(householdId);
-  const chips = useVariantChips(householdId, food?.id ?? "", food?.variants ?? NO_VARIANTS);
+  const chips = useVariantChips(householdId, food?.id ?? "", food);
   const [text, setText] = useState(item.variant ?? "");
   const variant = normalizeVariant(text);
   const variantChanged = Boolean(food) && variant !== item.variant;
@@ -432,6 +431,7 @@ function ShoppingItemSheet({
             <Tile
               short={food.short}
               icon={food.icon}
+              variant={variant}
               tile={food.tile}
               size="md"
               homemade={food.homemade}

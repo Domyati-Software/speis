@@ -5,12 +5,16 @@ import type { Language } from "../ui/model";
 export const STORES = [
   { key: "aldi", name: "Aldi", pdf: false, photo: true, byEmail: false },
   { key: "lidl", name: "Lidl", pdf: false, photo: true, byEmail: false },
+  { key: "netto", name: "Netto", pdf: false, photo: true, byEmail: false },
   { key: "kaufland", name: "Kaufland", pdf: true, photo: false, byEmail: false },
   { key: "rewe", name: "REWE", pdf: true, photo: true, byEmail: true },
   { key: "nahkauf", name: "Nahkauf", pdf: true, photo: true, byEmail: true },
   { key: "edeka", name: "EDEKA", pdf: true, photo: true, byEmail: true },
+  { key: "dm", name: "dm", pdf: true, photo: true, byEmail: false },
+  { key: "rossmann", name: "Rossmann", pdf: true, photo: true, byEmail: false },
   { key: "billa", name: "BILLA", pdf: true, photo: true, byEmail: false },
   { key: "spar", name: "SPAR", pdf: false, photo: true, byEmail: false },
+  { key: "hofer", name: "HOFER", pdf: false, photo: true, byEmail: false },
   { key: "wolt", name: "Wolt Market", pdf: true, photo: false, byEmail: true },
   { key: "flink", name: "Flink", pdf: true, photo: false, byEmail: true },
 ] as const;
@@ -20,14 +24,23 @@ export const RECEIPT_STORES = STORES.filter((store) => store.pdf);
 export const PHOTO_STORES = STORES.filter((store) => store.photo);
 export const EMAIL_STORES = STORES.filter((store) => store.byEmail);
 
-/** The backend's key for a receipt of a store without rules of its own, whose name it does
- * not know. */
+/** Stores without rules of their own yet, whose receipts only a model reads and names. */
+const MODEL_STORES = [
+  { key: "penny", name: "PENNY" },
+  { key: "norma", name: "NORMA" },
+  { key: "globus", name: "Globus" },
+  { key: "tegut", name: "tegut" },
+  { key: "alnatura", name: "Alnatura" },
+  { key: "mueller", name: "Müller" },
+] as const;
+
+/** The backend's key for a receipt of a store whose name it does not know. */
 export const OTHER_STORE = "other";
 
-/** "REWE" for the backend's store key `rewe`, "Aldi" for `aldi`, null for `other`. */
+/** "REWE" for the backend's store key `rewe`, "dm" for `dm`, null for `other`. */
 export function storeName(key: string): string | null {
   if (key === OTHER_STORE) return null;
-  return STORES.find((store) => store.key === key)?.name ?? key;
+  return [...STORES, ...MODEL_STORES].find((store) => store.key === key)?.name ?? key;
 }
 
 /** "Kaufland und REWE": the stores as one phrase, for a message. */

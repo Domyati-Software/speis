@@ -4,9 +4,16 @@ import base64
 from typing import Any
 
 import anthropic
-import msgspec
 
-from speis.receipts.model_read import IMAGES, PROMPT, SCHEMA, Answer, ModelAnswer, answered_receipt
+from speis.receipts.model_read import (
+    IMAGES,
+    PDF,
+    PROMPT,
+    SCHEMA,
+    ModelAnswer,
+    answered_or_none,
+    parse_answer,
+)
 from speis.receipts.photo import Photo
 
 MODEL = "claude-haiku-5-5"
@@ -33,9 +40,18 @@ def image_blocks(images: list[Photo]) -> list[Any]:
     ]
 
 
-async def read_with_haiku(client: anthropic.AsyncAnthropic, images: list[Photo]) -> ModelAnswer:
-    content = image_blocks(images)
-    content.append({"type": "text", "text": f"{IMAGES}\n{PROMPT}"})
+def pdf_block(content: bytes) -> dict[str, Any]:
+    return {
+        "type": "document",
+        "source": {
+            "type": "base64",
+            "media_type": "application/pdf",
+            "data": base64.standard_b64encode(content).decode(),
+        },
+    }
+
+
+async def _read_blocks(client: anthropic.AsyncAnthropic, content: list[Any]) -> ModelAnswer:
     async with client.messages.stream(
         model=MODEL,
         max_tokens=MAX_TOKENS,
@@ -46,6 +62,17 @@ async def read_with_haiku(client: anthropic.AsyncAnthropic, images: list[Photo])
         message = await stream.get_final_message()
     if message.stop_reason != "end_turn":
         raise Refused(message.stop_reason)
-    text = next(block.text for block in message.content if block.type == "text")
-    answer = msgspec.json.decode(text, type=Answer)
-    return ModelAnswer(answered_receipt(answer), message.usage.model_dump(mode="json"))
+    text = "".join(block.text for block in message.content if block.type == "text")
+    answer = parse_answer(text)
+    return ModelAnswer(answered_or_none(answer), message.usage.model_dump(mode="json"))
+
+
+async def read_with_haiku(client: anthropic.AsyncAnthropic, images: list[Photo]) -> ModelAnswer:
+    content = image_blocks(images)
+    content.append({"type": "text", "text": f"{IMAGES}\n{PROMPT}"})
+    return await _read_blocks(client, content)
+
+
+async def read_pdf_with_haiku(client: anthropic.AsyncAnthropic, content: bytes) -> ModelAnswer:
+    blocks = [pdf_block(content), {"type": "text", "text": f"{PDF}\n{PROMPT}"}]
+    return await _read_blocks(client, blocks)

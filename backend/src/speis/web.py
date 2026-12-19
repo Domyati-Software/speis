@@ -1,7 +1,7 @@
 import mimetypes
 from pathlib import Path
 
-from litestar import Router, get
+from litestar import Request, Response, Router, get
 from litestar.datastructures import CacheControlHeader
 from litestar.exceptions import NotFoundException
 from litestar.params import FromPath
@@ -54,10 +54,25 @@ def serve_frontend(path: FromPath[str]) -> File:
     return frontend_file(path)
 
 
+def not_found(_: Request, exc: NotFoundException) -> Response:
+    """A 404 that nobody stores. During a rolling deploy the old container answers 404 for the
+    new build's assets, and Cloudflare would keep that 404 at the edge and tell browsers to keep
+    it for hours, so the service worker's install fails long after the deploy ends."""
+    return Response(
+        {"status_code": exc.status_code, "detail": exc.detail},
+        status_code=exc.status_code,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 def frontend_router() -> Router:
     assets = create_static_files_router(
         path="/assets",
         directories=[STATIC_DIR / "assets"],
         cache_control=CacheControlHeader(max_age=31_536_000, public=True, immutable=True),
     )
-    return Router(path="/", route_handlers=[assets, serve_index, serve_frontend])
+    return Router(
+        path="/",
+        route_handlers=[assets, serve_index, serve_frontend],
+        exception_handlers={NotFoundException: not_found},
+    )

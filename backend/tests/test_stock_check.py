@@ -2,7 +2,10 @@ import asyncio
 from typing import Any
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
 
+from speis.config import Settings
 from tests.conftest import MakeUser
 from tests.stock_helpers import MILK, Home, command
 
@@ -80,6 +83,47 @@ async def test_undo_rejects_newer_changes_to_the_minimum_or_entry(
     assert result["reason"] == "stock_changed"
     assert await minimum(home) == (5 if newer == "minimum" else 2)
     assert (await home.shopping())[0]["quantity"] == 4
+
+
+async def stored_in_old_shape(settings: Settings, event_id: str, previous: int) -> None:
+    """Rewrites a set_min_quantity event as events were stored before habit snapshots."""
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "update events set payload = (payload - 'habit') || jsonb_build_object("
+                "'previous_min_quantity', cast(:previous as integer)) where id = :id"
+            ),
+            {"id": event_id, "previous": previous},
+        )
+    await engine.dispose()
+
+
+async def test_a_minimum_stored_before_habit_snapshots_still_undoes(
+    home: Home, settings: Settings
+) -> None:
+    change = command("set_min_quantity", food_id=MILK, min_quantity=4)
+    await home.send(change)
+    await stored_in_old_shape(settings, change["id"], previous=1)
+
+    [result] = await home.send(command("undo", event_id=change["id"]))
+
+    assert result["status"] == "applied"
+    assert await minimum(home) == 1
+
+
+async def test_a_minimum_stored_before_habit_snapshots_is_not_undone_over_a_newer_one(
+    home: Home, settings: Settings
+) -> None:
+    older = command("set_min_quantity", food_id=MILK, min_quantity=4)
+    await home.send(older)
+    await stored_in_old_shape(settings, older["id"], previous=1)
+    await home.send(command("set_min_quantity", food_id=MILK, min_quantity=5))
+
+    [result] = await home.send(command("undo", event_id=older["id"]))
+
+    assert result["reason"] == "stock_changed"
+    assert await minimum(home) == 5
 
 
 async def test_large_merged_lot_split_and_undo(home: Home) -> None:

@@ -26,6 +26,7 @@ from speis.stock.state import (
     SHOPPING_FIELDS,
     ShoppingEntry,
     StoredState,
+    stored_state,
 )
 from speis.stock.trips import Trip, running_trips
 
@@ -349,9 +350,7 @@ class StockController(Controller):
         by_food: dict[UUID, list[tuple[datetime, StoredState]]] = defaultdict(list)
         for row in recent:
             if row.food_id is not None:
-                by_food[row.food_id].append(
-                    (row.occurred_at, msgspec.convert(row.payload, StoredState))
-                )
+                by_food[row.food_id].append((row.occurred_at, stored_state(row.payload)))
         ranked = sorted(by_food.items(), key=lambda item: (-len(item[1]), str(item[0])))
         top: list[WasteFood] = []
         for food_id, rows in ranked[:WASTE_TOP_FOODS]:
@@ -501,7 +500,7 @@ class StockController(Controller):
                     discards_by_food[row.food_id].append(
                         (
                             row.occurred_at,
-                            msgspec.convert(row.payload, StoredState),
+                            stored_state(row.payload),
                             val_cents,
                             is_exact,
                         )

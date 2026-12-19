@@ -1,19 +1,32 @@
+/// <reference lib="esnext.temporal" />
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /** Signs in a new person and leaves them on the first welcome step. */
 export async function signUp(page: Page, name = `E2E ${crypto.randomUUID().slice(0, 8)}`) {
   await page.goto("/login");
   await page.getByLabel("Dein Name").fill(name);
+  const login = page.waitForResponse("/api/auth/dev-login");
   await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
-  await expect(page).toHaveURL(/\/welcome\?step=household/);
+  expect((await login).status()).toBeLessThan(300);
+  await expect(page).toHaveURL(/\/welcome\?step=intro/);
+}
+
+export async function skipDemo(page: Page) {
+  await page.getByRole("button", { name: "Zeig mir, wie’s geht" }).click();
+  await page.getByRole("button", { name: "Überspringen" }).click();
+}
+
+export async function toHousehold(page: Page) {
+  await skipDemo(page);
+  await page.getByRole("button", { name: "Nicht jetzt" }).click();
 }
 
 /** Signs in a new person who went through the welcome steps; returns their household id. */
 export async function signIn(page: Page, name?: string): Promise<string> {
   await signUp(page, name);
+  await toHousehold(page);
   await page.getByRole("button", { name: "Haushalt erstellen" }).click();
-  await page.getByRole("button", { name: "Tour überspringen" }).click();
-  await page.getByRole("button", { name: "Nicht jetzt" }).click();
+  await page.getByRole("button", { name: "Überspringen" }).click();
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
   return new URL(page.url()).pathname.split("/")[2] as string;
 }
@@ -30,22 +43,23 @@ export async function asGmail(page: Page) {
 
 /** Sends commands as the signed-in person, the way the app's outbox does. */
 export async function sendCommands(page: Page, householdId: string, commands: object[]) {
+  const occurred_at = Temporal.Now.zonedDateTimeISO().toString({
+    timeZoneName: "never",
+    smallestUnit: "millisecond",
+  });
   const results = await page.evaluate(
     async ({ householdId, commands }) => {
       const response = await fetch(`/api/households/${householdId}/commands`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(
-          commands.map((c) => ({
-            id: crypto.randomUUID(),
-            occurred_at: new Date().toISOString(),
-            ...c,
-          })),
-        ),
+        body: JSON.stringify(commands),
       });
       return response.json();
     },
-    { householdId, commands },
+    {
+      householdId,
+      commands: commands.map((c) => ({ id: crypto.randomUUID(), occurred_at, ...c })),
+    },
   );
   expect(results).toEqual(commands.map(() => expect.objectContaining({ status: "applied" })));
 }
@@ -62,8 +76,7 @@ export async function foodId(page: Page, householdId: string, name: string): Pro
 
 /** The local date `offset` days from today, as YYYY-MM-DD. */
 export function day(offset: number): string {
-  const d = new Date(Date.now() + offset * 86_400_000);
-  return d.toLocaleDateString("sv-SE");
+  return Temporal.Now.plainDateISO().add({ days: offset }).toString();
 }
 
 export async function fridge(page: Page, householdId: string): Promise<string> {
@@ -134,6 +147,14 @@ export async function openAdd(page: Page) {
 export async function finishAndOpenInventory(page: Page) {
   await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
+}
+
+/** Picks a category from the searchable category sheet on the New product form. */
+export async function pickCategory(page: Page, product: Locator, label: string) {
+  await product.getByLabel("Kategorie", { exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Kategorie auswählen" });
+  await sheet.getByRole("searchbox").fill(label);
+  await sheet.getByRole("button", { name: label, exact: true }).click();
 }
 
 /** Picks the JPEG photos from the gallery in the receipt scanner. */

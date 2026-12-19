@@ -1,6 +1,6 @@
 import { type FormEvent, type KeyboardEvent, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { variantChips } from "../add/variants";
+import { type VariantChip, variantChips } from "../add/variants";
 import { normalizeVariant, variantFrom } from "../data/apply";
 import { type ShoppingTarget, shoppingAddCommand, shoppingTarget } from "../data/commands";
 import { shoppingId } from "../data/map";
@@ -10,7 +10,6 @@ import {
   type FoodChoice,
   lotName,
   matchesQuery,
-  namedExactly,
   type ShoppingItem,
   splitQuantity,
   suggestFoods,
@@ -35,7 +34,7 @@ function variantOptions(
   food: FoodChoice,
   query: string,
   shownName: string,
-  chips: readonly string[],
+  chips: readonly VariantChip[],
 ): Option[] {
   const trimmed = query.trim();
   const names = [shownName, ...Object.values(food.names)];
@@ -55,14 +54,12 @@ function variantOptions(
   if (!extra) return [];
   const results: Option[] = [];
   const seen = new Set<string>();
-  for (const v of chips) {
-    if (matchesQuery(v, extra)) {
-      const normalized = normalizeVariant(v);
-      if (normalized && !seen.has(normalized.toLocaleLowerCase())) {
-        seen.add(normalized.toLocaleLowerCase());
-        results.push({ kind: "food", food, variant: normalized });
-      }
-    }
+  for (const { value, label } of chips) {
+    if (!matchesQuery(label, extra) && !matchesQuery(value, extra)) continue;
+    if (seen.has(value.toLocaleLowerCase())) continue;
+    seen.add(value.toLocaleLowerCase());
+    seen.add(label.toLocaleLowerCase());
+    results.push({ kind: "food", food, variant: value });
   }
   if (!seen.has(extra.toLocaleLowerCase())) {
     results.unshift({ kind: "food", food, variant: extra });
@@ -73,8 +70,7 @@ function variantOptions(
 /**
  * The shopping list's add field. While someone types it suggests foods, so "zwi" puts Zwiebeln
  * on the list with one tap, "2x zwi" puts two, and "Joghurt Erdbeere" suggests the variety.
- * Enter or + adds the highlighted suggestion, or else what was typed: a food with exactly that
- * name, or the text as written.
+ * Enter or + adds the highlighted suggestion, or else resolves the typed name or alias.
  */
 export function ShoppingAdd({
   householdId,
@@ -104,7 +100,7 @@ export function ShoppingAdd({
     return map;
   }, [stock, links]);
   const chipsFor = (food: FoodChoice) =>
-    variantChips(usedVariants.get(food.id) ?? [], food.variants);
+    variantChips(usedVariants.get(food.id) ?? [], food.variants, language);
   const [check, setCheck] = useState<ShoppingStockCheck | null>(null);
   const [text, setText] = useState("");
   // The highlighted option by its key, so a list that reorders under it never moves the choice.
@@ -119,7 +115,7 @@ export function ShoppingAdd({
 
   const { quantity, name: query } = splitQuantity(text);
   const suggestions = suggestFoods(foods ?? [], query, language);
-  const exact = suggestions.some((food) => namedExactly(food.names, query));
+  const typed = foods && query ? shoppingTarget(query, foods) : null;
   const variantMatches = suggestions
     .flatMap((food) => variantOptions(food, query, name(food.names), chipsFor(food)))
     .slice(0, 3);
@@ -127,7 +123,8 @@ export function ShoppingAdd({
     ...variantMatches,
     ...suggestions.map((food): Option => ({ kind: "food", food, variant: null })),
   ];
-  if (suggestions.length > 0 && !exact) options.push({ kind: "text", text: query });
+  if (suggestions.length > 0 && typed && "text" in typed)
+    options.push({ kind: "text", text: typed.text });
   const active = options.findIndex((option) => keyOf(option) === activeKey);
   const open = !hidden && options.length > 0;
   const listed = useMemo(
@@ -174,8 +171,7 @@ export function ShoppingAdd({
     add(target);
   };
 
-  /** What was typed is a food with exactly that name, or else a note. Before the catalog has
-   * arrived that is not known yet, so the entry waits for it rather than become a note. */
+  /** Wait for a cold catalog before deciding whether the typed text identifies a food. */
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const chosen = options[active];
@@ -183,7 +179,7 @@ export function ShoppingAdd({
     if (!query) return;
     clear();
     const known = foods ?? (await loadFoods().catch(() => []));
-    add(shoppingTarget(query, known), known);
+    add(typed ?? shoppingTarget(query, known), known);
   };
 
   const move = (step: number) => {
@@ -289,12 +285,13 @@ export function ShoppingAdd({
                       <Tile
                         short={option.food.short}
                         icon={option.food.icon}
+                        variant={option.variant}
                         tile={option.food.tile}
                         size="sm"
                         homemade={option.food.homemade}
                       />
                       <span className="min-w-0 flex-1 break-words">
-                        {lotName(name(option.food.names), option.food, option.variant)}
+                        {lotName(name(option.food.names), option.food, option.variant, language)}
                         {quantity > 1 && (
                           <span className="ml-1 text-xs font-semibold text-ink-2">×{quantity}</span>
                         )}
@@ -330,7 +327,7 @@ export function ShoppingAdd({
                 </div>
                 {option.kind === "food" && chips.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 px-3.5 pb-2 pl-[60px]">
-                    {chips.map((variant) => (
+                    {chips.map(({ value: variant, label }) => (
                       <button
                         key={variant}
                         type="button"
@@ -339,7 +336,7 @@ export function ShoppingAdd({
                         onClick={() => pick({ kind: "food", food: option.food, variant })}
                         className="pressable inline-flex min-h-7 items-center rounded-full border border-line bg-canvas px-2.5 text-xs font-bold text-ink-2 hover:border-brand hover:text-brand-ink"
                       >
-                        {variant}
+                        {label}
                       </button>
                     ))}
                   </div>

@@ -127,6 +127,21 @@ export function createApiData(baseUrl = ""): SpeisData {
       ),
     waitingReceipts: (id) =>
       ok(api.GET("/api/households/{household_id}/receipts/waiting", household(id))),
+    parkReceipt: (id, receipt) =>
+      ok(
+        api.POST("/api/households/{household_id}/receipts/waiting", {
+          ...household(id),
+          body: receipt,
+        }),
+      ),
+    parkReceiptPhoto: (id, images) =>
+      ok(
+        api.POST("/api/households/{household_id}/receipts/waiting/photo", {
+          ...household(id),
+          body: { file: ["receipt.jpg"] },
+          bodySerializer: () => upload(images, "receipt.jpg"),
+        }),
+      ),
     openWaitingReceipt: (id, receiptId) =>
       ok(
         api.GET("/api/households/{household_id}/receipts/waiting/{receipt_id}", {
@@ -156,11 +171,11 @@ export function createApiData(baseUrl = ""): SpeisData {
     endTrip: async (id) => {
       await ok(api.DELETE("/api/households/{household_id}/shopping/trip", household(id)));
     },
-    setNotifyTrips: (id, on) =>
+    updateMembership: (id, changes) =>
       ok(
         api.PATCH("/api/households/{household_id}/membership", {
           ...household(id),
-          body: { notify_trips: on },
+          body: changes,
         }),
       ),
     createInvite: (id) => ok(api.POST("/api/households/{household_id}/invites", household(id))),
@@ -172,7 +187,8 @@ export function createApiData(baseUrl = ""): SpeisData {
     },
     setMainHousehold: (id) => ok(api.PUT("/api/me", { body: { main_household_id: id } })),
     updateMe: (changes) => ok(api.PUT("/api/me", { body: changes })),
-    createHousehold: (name) => ok(api.POST("/api/households", { body: { name } })),
+    createHousehold: (name, icon) =>
+      ok(api.POST("/api/households", { body: icon ? { name, icon } : { name } })),
     renameHousehold: (id, name) =>
       ok(api.PATCH("/api/households/{household_id}", { ...household(id), body: { name } })),
     setMemberRole: (id, userId, role) =>

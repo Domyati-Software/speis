@@ -3,7 +3,6 @@ import { loadNewVersion, useNewVersion } from "../pwa/update";
 import { Icon } from "./Icon";
 import { TOAST_ACTION, TOAST_CARD, TOAST_ICON } from "./toast";
 
-/** "A new version is ready. Refresh": over every screen once the server has one. */
 export function UpdateBanner() {
   const { t } = useTranslation();
   if (!useNewVersion()) return null;
