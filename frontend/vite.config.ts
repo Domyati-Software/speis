@@ -53,6 +53,12 @@ export default defineConfig(({ command }) => ({
   ],
   test: { exclude: [...configDefaults.exclude, "e2e/**"] },
   server: {
-    proxy: { "/api": process.env.SPEIS_API ?? "http://localhost:8000" },
+    proxy: {
+      "/api": process.env.SPEIS_API ?? "http://localhost:8000",
+      "/.well-known": process.env.SPEIS_API ?? "http://localhost:8000",
+    },
   },
+  // The prerender step fetches pages from this server at the address Vite reports. With "localhost"
+  // Node may listen on ::1 while Vite reports 127.0.0.1, so `docker build` failed to connect.
+  preview: { host: "127.0.0.1" },
 }));

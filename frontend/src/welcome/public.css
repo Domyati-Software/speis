@@ -46,6 +46,7 @@ html:has(.speis-public[data-theme="dark"]) {
   --header-height: calc(var(--bar) + env(safe-area-inset-top));
   --receipt-backdrop: #d3e6cf;
   --shopping-backdrop: #f5dcad;
+  --assistant-backdrop: #dce7ef;
 }
 .speis-public[data-theme="dark"] {
   --paper: #102219;
@@ -59,6 +60,7 @@ html:has(.speis-public[data-theme="dark"]) {
   --on-action: #082718;
   --receipt-backdrop: #295139;
   --shopping-backdrop: #58412a;
+  --assistant-backdrop: #233c4a;
 }
 .speis-public main {
   flex: 1;

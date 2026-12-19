@@ -23,6 +23,12 @@ export type Command = Schemas["EventOut"]["command"];
 export type CommandResult = Schemas["CommandResult"];
 export type Role = Schemas["Member"]["role"];
 export type ApiRecipe = Schemas["RecipeOut"];
+export type ApiMcpToken = Schemas["McpTokenOut"];
+export type ApiMcpTokens = Schemas["McpTokensOut"];
+export type ApiMcpTokenCreated = Schemas["McpTokenCreated"];
+export type ApiOAuthClientPreview = Schemas["OAuthClientPreview"];
+export type ApiOAuthApproveRequest = Schemas["OAuthApproveRequest"];
+export type ApiOAuthApproveResponse = Schemas["OAuthApproveResponse"];
 
 /**
  * Everything the app reads from and writes to the server, in the API's own shapes.
@@ -53,6 +59,11 @@ export interface SpeisData {
   receiptMailboxes(householdId: string): Promise<string[]>;
   addReceiptMailbox(householdId: string, address: string): Promise<string[]>;
   removeReceiptMailbox(householdId: string, address: string): Promise<string[]>;
+  mcpTokens(householdId: string): Promise<ApiMcpTokens>;
+  createMcpToken(householdId: string, name: string): Promise<ApiMcpTokenCreated>;
+  revokeMcpToken(householdId: string, tokenId: string): Promise<void>;
+  previewOAuthClient(clientId: string, redirectUri: string): Promise<ApiOAuthClientPreview>;
+  approveOAuth(request: ApiOAuthApproveRequest): Promise<ApiOAuthApproveResponse>;
   waitingReceipts(householdId: string): Promise<ApiWaitingReceipt[]>;
   parkReceipt(householdId: string, receipt: ApiParkReceipt): Promise<ApiWaitingReceipt>;
   parkReceiptPhoto(householdId: string, images: Blob[]): Promise<ApiWaitingReceipt>;

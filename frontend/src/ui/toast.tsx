@@ -19,6 +19,7 @@ import { useLotName } from "./parts";
 type Toast = {
   id: number;
   message: string;
+  /** An error is red with a warning sign, so a failure never looks like a success. */
   tone?: "success" | "error";
   commandId?: string;
   onSaving?: (saving: NonNullable<CommandResult["saving"]>) => string;
@@ -104,20 +105,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
   const success = toast?.tone === "success";
+  const error = toast?.tone === "error";
   const card = toast && (
     <div
       key={toast.id}
-      role="status"
+      role={error ? "alert" : "status"}
       className={
         success
           ? "pointer-events-auto relative flex w-full items-center gap-2 overflow-hidden rounded-2xl bg-brand px-3.5 py-1 text-xs font-bold text-white shadow-lg animate-[toast-in_160ms_ease-out]"
-          : TOAST_CARD
+          : error
+            ? "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-danger py-1.5 pr-1.5 pl-4 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_ease-out]"
+            : TOAST_CARD
       }
     >
       {success ? (
         <span aria-hidden="true">★</span>
       ) : (
-        <Icon name={toast.tone === "error" ? "warn" : "check"} size={20} className={TOAST_ICON} />
+        <Icon
+          name={error ? "warn" : "check"}
+          size={20}
+          className={error ? "shrink-0 text-white" : TOAST_ICON}
+        />
       )}
       <span className="min-w-0 flex-1">{toast.message}</span>
       {toast.undo && (
@@ -136,7 +144,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       )}
       <span
         aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-[#9fd3b4] animate-[toast-progress_5s_linear_forwards] dark:bg-[#2e6a4c]"
+        className={`absolute inset-x-0 bottom-0 h-[3px] origin-left animate-[toast-progress_5s_linear_forwards] ${
+          error ? "bg-white/60" : "bg-[#9fd3b4] dark:bg-[#2e6a4c]"
+        }`}
       />
     </div>
   );

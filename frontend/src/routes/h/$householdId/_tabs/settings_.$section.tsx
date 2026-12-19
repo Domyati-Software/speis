@@ -10,13 +10,14 @@ export const Route = createFileRoute("/h/$householdId/_tabs/settings_/$section")
     parse: (raw) => {
       if (isPageSection(raw.section)) return { section: raw.section };
       // The router hands parse the parent's params as well, though its type names only ours.
-      throw "householdId" in raw && typeof raw.householdId === "string"
-        ? redirect({
-            to: "/h/$householdId/settings",
-            params: { householdId: raw.householdId },
-            replace: true,
-          })
-        : redirect({ to: "/", replace: true });
+      if ("householdId" in raw && typeof raw.householdId === "string") {
+        throw redirect({
+          to: raw.section === "mcp" ? "/h/$householdId/assistant" : "/h/$householdId/settings",
+          params: { householdId: raw.householdId },
+          replace: true,
+        });
+      }
+      throw redirect({ to: "/", replace: true });
     },
     stringify: ({ section }) => ({ section }),
   },

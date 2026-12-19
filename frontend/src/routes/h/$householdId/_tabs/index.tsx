@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
+import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstRun, StarterGoal } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
@@ -130,14 +131,6 @@ function EatSoon() {
               <span className="sm:hidden">{formatDate(today, language, "short")}</span>
               <span className="hidden sm:inline">{formatDate(today, language, "long")}</span>
             </time>
-            <Link
-              to="/h/$householdId/remembers"
-              params={{ householdId }}
-              className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-soft px-3 text-sm font-extrabold text-brand-ink"
-            >
-              <Icon name="leaf" size={18} />
-              {t("remembers.title")}
-            </Link>
           </div>
           {stock.isPending ? (
             <span className="my-1 h-8 w-64 animate-skeleton rounded-lg bg-chip" />
@@ -206,6 +199,7 @@ function EatSoon() {
           {urgent && starting && <StarterGoal householdId={householdId} count={count} />}
         </>
       )}
+      {!stock.isPending && <AssistantPromo householdId={householdId} placement="home" />}
       {household?.needsInvite && (
         <Link
           to="/h/$householdId/guide"

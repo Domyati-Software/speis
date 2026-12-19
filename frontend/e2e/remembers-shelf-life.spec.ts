@@ -3,7 +3,7 @@ import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
 
-test("the home shortcut opens remembered shelf lives for direct editing", async ({ page }) => {
+test("Intelligence opens remembered shelf lives for direct editing", async ({ page }) => {
   const householdId = await signIn(page);
   const id = await foodId(page, householdId, "Butter");
   await page.goto(`/h/${householdId}/food/${id}`);
@@ -16,10 +16,12 @@ test("the home shortcut opens remembered shelf lives for direct editing", async 
   await page.getByRole("button", { name: "Zurück", exact: true }).click();
   await page.getByRole("link", { name: "Bald essen" }).click();
 
-  const shortcut = page.getByRole("link", { name: "Was Speis sich merkt" });
+  await expect(page.getByText("Was Speis sich merkt", { exact: true })).toHaveCount(0);
+  const shortcut = page.getByRole("link", { name: "Speis Intelligence", exact: true });
   await expect(shortcut).toBeInViewport();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/home-intelligence.png` });
   await shortcut.click();
+  await page.getByRole("link", { name: /^Küchenwissen ansehen/ }).click();
   const butter = page.getByRole("button", { name: /^Butter · Kühlschrank/ });
   await butter.click();
   const save = sheet.getByRole("button", { name: "Festlegen" });
@@ -39,6 +41,8 @@ test("the home shortcut opens remembered shelf lives for direct editing", async 
   await save.click();
   await expect(butter).toContainText("60 Tage · von dir festgelegt");
   await page.getByRole("button", { name: "Zurück", exact: true }).click();
+  await expect(page).toHaveURL(`/h/${householdId}/intelligence`);
+  await page.getByRole("button", { name: "Zurück zu Bald essen", exact: true }).click();
   await expect(page).toHaveURL(`/h/${householdId}`);
   await expect(shortcut).toBeInViewport();
 });
@@ -73,10 +77,11 @@ test("a learned shelf life is listed with what Speis remembers, and forgetting i
   // In the app, not by reloading: a reload can restore the catalog cached before the save.
   await page.getByRole("button", { name: "Zurück" }).click();
   await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
-  await expect(page.getByRole("link", { name: /^Was Speis sich merkt/ })).toContainText(
-    "1 gemerkt",
-  );
-  await page.getByRole("link", { name: /^Was Speis sich merkt/ }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Speis Intelligence/ })
+    .click();
+  await page.getByRole("link", { name: /^Küchenwissen ansehen/ }).click();
   await page.getByRole("button", { name: /^Haltbarkeiten/ }).click();
   const learned = page.getByRole("region", { name: "Haltbarkeiten" });
   const row = learned.getByRole("button", { name: /^Milch · Kühlschrank/ });
@@ -142,7 +147,11 @@ test("a fixed shelf life is listed as set by you, and forgetting it leaves what 
   // In the app, not by reloading: a reload can restore the catalog cached before the save.
   await page.getByRole("button", { name: "Zurück" }).click();
   await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
-  await page.getByRole("link", { name: /^Was Speis sich merkt/ }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Speis Intelligence/ })
+    .click();
+  await page.getByRole("link", { name: /^Küchenwissen ansehen/ }).click();
   await page.getByRole("button", { name: /^Haltbarkeiten/ }).click();
   const row = page
     .getByRole("region", { name: "Haltbarkeiten" })

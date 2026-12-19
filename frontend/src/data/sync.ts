@@ -29,6 +29,7 @@ export const keys = {
   waitingReceipts: (h: string) => ["waitingReceipts", h] as const,
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,
   receiptMailboxes: (h: string) => ["receiptMailboxes", h] as const,
+  mcpTokens: (h: string) => ["mcpTokens", h] as const,
 };
 
 type SingleTimeProfile = Omit<Me, "digestTimes" | "households"> & {

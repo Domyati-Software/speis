@@ -41,11 +41,14 @@ export function Locations({ household }: { household: Household }) {
   const remove = (location: Location) => {
     const units = unitsIn(location);
     if (units > 0) {
-      toast({ message: t("household.locations.notEmpty", { name: location.name, count: units }) });
+      toast({
+        message: t("household.locations.notEmpty", { name: location.name, count: units }),
+        tone: "error",
+      });
       return;
     }
     if (locations.length === 1) {
-      toast({ message: t("household.errors.last_location") });
+      toast({ message: t("household.errors.last_location"), tone: "error" });
       return;
     }
     const restore = admin.preview((h) => ({

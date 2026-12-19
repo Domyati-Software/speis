@@ -576,10 +576,13 @@ test("a photo of no receipt names the stores it reads from a photo", async ({ pa
     ),
   );
 
+  // A failure is an alert, red with a warning sign, never the green check of a success.
   await expect(
-    page.getByText(
-      "Speis findet auf diesem Foto keine Artikel, die die Summe ergeben. Es liest Fotos und Screenshots von Kassenbons von Aldi, Lidl, Netto, REWE, Nahkauf, EDEKA, dm, Rossmann, BILLA, SPAR und HOFER, von anderen Läden, wenn jeder Preis scharf ist.",
-    ),
+    page
+      .getByRole("alert")
+      .getByText(
+        "Speis findet auf diesem Foto keine Artikel, die die Summe ergeben. Es liest Fotos und Screenshots von Kassenbons von Aldi, Lidl, Netto, REWE, Nahkauf, EDEKA, dm, Rossmann, BILLA, SPAR und HOFER, von anderen Läden, wenn jeder Preis scharf ist.",
+      ),
   ).toBeVisible({
     timeout: 30_000,
   });
