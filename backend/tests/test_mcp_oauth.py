@@ -263,6 +263,36 @@ async def test_mcp_oauth_pkce_scope_resource_and_json_validation(
     )
     assert bad_challenge.status_code == 400
 
+    # Long OAuth state tokens (e.g. Google OpenAuth / Gemini > 512 chars) are accepted,
+    # while absurdly oversized state values are still rejected.
+    long_state = "s" * 1024
+    long_state_approve = await alice.post(
+        "/api/oauth/authorize",
+        json={
+            "client_id": client_id,
+            "redirect_uri": REDIRECT_URI,
+            "household_id": home.id,
+            "code_challenge": CHALLENGE,
+            "state": long_state,
+        },
+    )
+    assert long_state_approve.status_code == 200, long_state_approve.text
+    assert parse_qs(urlsplit(long_state_approve.json()["redirect_to"]).query)["state"] == [
+        long_state
+    ]
+
+    too_long_state = await alice.post(
+        "/api/oauth/authorize",
+        json={
+            "client_id": client_id,
+            "redirect_uri": REDIRECT_URI,
+            "household_id": home.id,
+            "code_challenge": CHALLENGE,
+            "state": "s" * 4097,
+        },
+    )
+    assert too_long_state.status_code == 400
+
     approve = await alice.post(
         "/api/oauth/authorize",
         json={
