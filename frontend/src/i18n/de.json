@@ -609,12 +609,15 @@
       "reading": "Kassenbon wird gelesen …",
       "readingPhotos_one": "Foto wird gelesen … Das dauert ein paar Sekunden.",
       "readingPhotos_other": "{{count}} Bilder werden gelesen … Das dauert ein paar Sekunden pro Bild.",
+      "savingLater": "Kassenbon wird für später gespeichert …",
       "empty": "Auf diesem Kassenbon steht nichts zu essen.",
       "title": "Kassenbon",
+      "later": "Später",
       "close": "Kassenbon schließen",
       "discard": "Kassenbon schließen?",
       "discardBody": "Deine Änderungen gehen verloren und die Artikel kommen nicht in den Vorrat.",
       "keep": "Weiter prüfen",
+      "saveForLater": "Für später speichern",
       "back": "Zurück zum Kassenbon",
       "lines_one": "{{count}} Zeile",
       "lines_other": "{{count}} Zeilen",
@@ -683,7 +686,8 @@
       },
       "retake": "Neues Foto",
       "otherPhoto": "Anderes Foto",
-      "use": "Bon lesen"
+      "use": "Bon lesen",
+      "later": "Später ansehen"
     },
     "perPack": "Pro Packung",
     "waiting": {
@@ -700,6 +704,7 @@
       "review": "Ansehen",
       "throwAway": "Wegwerfen",
       "thrownAway": "Kassenbon weggeworfen",
+      "saved": "Kassenbon für später gespeichert",
       "gone": "Dieser Kassenbon ist nicht mehr da. Jemand anderes hat ihn schon erledigt."
     },
     "scanBarcode": "Barcode",

@@ -622,8 +622,8 @@ class RecipeIngredient(Base):
 
 
 class WaitingReceipt(Base):
-    """A receipt that arrived by email and waits for someone to review it. Only the lines read
-    from it, never the mail or the PDF."""
+    """A receipt that arrived by email or was parked from a scan or upload and waits for someone
+    to review it. Only the lines read from it, never the mail, PDF, or photo."""
 
     __tablename__ = "waiting_receipts"
 

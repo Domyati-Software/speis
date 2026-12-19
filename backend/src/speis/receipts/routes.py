@@ -1,7 +1,7 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Protocol
 from uuid import UUID
 
 import anyio
@@ -13,7 +13,7 @@ from litestar.di import NamedDependency
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import ClientException, NotFoundException
 from litestar.params import Body, FromPath, JSONBody, SkipValidation
-from msgspec import Struct
+from msgspec import Meta, Struct
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,10 +28,12 @@ from speis.foods.till import COUNTER_FOODS
 from speis.receipts import collect
 from speis.receipts.collect import CaptureKind, Collector, OcrRead, ReviewIn, ocr_read, pdf_read
 from speis.receipts.lines import (
+    MAX_SEARCH_KEYS,
     AmountMissing,
     ItemsMissing,
     NotAReceipt,
     ParsedReceipt,
+    ReceiptLine,
     fits_search_budget,
 )
 from speis.receipts.pdf import NotAPdf, PdfContent, pdf_content
@@ -44,6 +46,8 @@ from speis.receipts.stores import (
     parse_receipt,
 )
 from speis.receipts.zugferd import parse_zugferd_attachments
+from speis.stock.apply import MAX_UNIT_PRICE_CENTS, Units
+from speis.stock.commands import ReceiptText, StoreKey
 
 MAX_BYTES = 2 * 1024 * 1024
 READ_SECONDS = 10
@@ -115,6 +119,49 @@ class WaitingReceiptSummary(Struct):
     store: str
     received_at: datetime
     lines: int
+
+
+PrintedName = Annotated[str, Meta(min_length=1, max_length=500)]
+UnitPriceCents = Annotated[int, Meta(ge=1, le=MAX_UNIT_PRICE_CENTS)]
+
+
+class ParkReceiptLine(Struct, frozen=True):
+    text: ReceiptText | None
+    name: PrintedName
+    units: Units
+    unit_price_cents: UnitPriceCents | None = None
+
+
+class ParkReceipt(Struct):
+    store: StoreKey
+    lines: list[ParkReceiptLine]
+    missing: ItemsMissing | AmountMissing | None = None
+    capture_id: UUID | None = None
+
+
+class WaitingReceiptSource(Protocol):
+    @property
+    def store(self) -> str: ...
+
+    @property
+    def lines(self) -> Sequence[ReceiptLine | ParkReceiptLine]: ...
+
+    @property
+    def missing(self) -> ItemsMissing | AmountMissing | None: ...
+
+
+def waiting_receipt(
+    household_id: UUID,
+    receipt: WaitingReceiptSource,
+    capture_id: UUID | None = None,
+) -> WaitingReceipt:
+    return WaitingReceipt(
+        household_id=household_id,
+        store=receipt.store,
+        lines=msgspec.to_builtins(receipt.lines),
+        missing=msgspec.to_builtins(receipt.missing),
+        capture_id=capture_id,
+    )
 
 
 async def in_worker[T, R](
@@ -206,6 +253,36 @@ async def read_ours(images: list[bytes]) -> OcrRead:
         return OcrRead("", None, error.detail)
 
 
+async def _read_photo_receipt(
+    images: list[bytes],
+    household_id: UUID,
+    collector: Collector | None,
+    *,
+    deadline: float,
+) -> tuple[StoreReceipt, UUID | None]:
+    checked = check_photo(images)
+    if collector:
+        result = await collector.collect(
+            household_id, checked, lambda: read_ours(images), deadline=deadline
+        )
+        if result.receipt is None:
+            raise ClientException("unreadable_photo", status_code=422)
+        return result.receipt, result.capture_id
+    return parse_text(await read_photo(images), PHOTO_PARSERS), None
+
+
+async def _save_waiting(
+    db_session: AsyncSession,
+    household_id: UUID,
+    receipt: WaitingReceiptSource,
+    capture_id: UUID | None = None,
+) -> WaitingReceiptSummary:
+    row = waiting_receipt(household_id, receipt, capture_id)
+    db_session.add(row)
+    await db_session.flush()
+    return WaitingReceiptSummary(row.id, row.store, row.received_at, len(receipt.lines))
+
+
 class ReceiptsController(Controller):
     path = "/receipts"
 
@@ -244,18 +321,9 @@ class ReceiptsController(Controller):
         order, or 422 unreadable_photo. Only a queued capture has a capture_id."""
         deadline = anyio.current_time() + collect.READ_SECONDS
         images = [await file.read() for file in data.file]
-        checked = check_photo(images)
-        capture_id = None
-        if collector:
-            result = await collector.collect(
-                household_id, checked, lambda: read_ours(images), deadline=deadline
-            )
-            if result.receipt is None:
-                raise ClientException("unreadable_photo", status_code=422)
-            receipt = result.receipt
-            capture_id = result.capture_id
-        else:
-            receipt = parse_text(await read_photo(images), PHOTO_PARSERS)
+        receipt, capture_id = await _read_photo_receipt(
+            images, household_id, collector, deadline=deadline
+        )
         matched = await match_receipt(db_session, household_id, receipt, receipt.store)
         matched.capture_id = capture_id
         return matched
@@ -299,7 +367,7 @@ class ReceiptsController(Controller):
     async def waiting(
         self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
     ) -> list[WaitingReceiptSummary]:
-        """The receipts that arrived by email and wait for review, newest first."""
+        """The receipts that arrived by email or were parked for later review, newest first."""
         rows = await db_session.execute(
             select(
                 WaitingReceipt.id,
@@ -311,6 +379,38 @@ class ReceiptsController(Controller):
             .order_by(WaitingReceipt.received_at.desc(), WaitingReceipt.id)
         )
         return [WaitingReceiptSummary(*row) for row in rows]
+
+    @post("/waiting", status_code=201)
+    async def park(
+        self,
+        household_id: FromPath[UUID],
+        data: JSONBody[ParkReceipt],
+        db_session: NamedDependency[AsyncSession],
+    ) -> WaitingReceiptSummary:
+        """Park a receipt that was already read for later review."""
+        if not data.lines:
+            raise ClientException("empty_receipt", status_code=422)
+        if len(data.lines) > MAX_SEARCH_KEYS:
+            raise ClientException("receipt_too_large", status_code=413)
+        return await _save_waiting(db_session, household_id, data, data.capture_id)
+
+    @post("/waiting/photo", status_code=201, request_max_body_size=MAX_PHOTO_BYTES)
+    async def park_photo(
+        self,
+        household_id: FromPath[UUID],
+        data: Annotated[PhotoUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
+        db_session: NamedDependency[AsyncSession],
+        collector: NamedDependency[SkipValidation[Collector | None]],
+    ) -> WaitingReceiptSummary:
+        """Read a photo receipt and park it for later review."""
+        deadline = anyio.current_time() + collect.READ_SECONDS
+        images = [await file.read() for file in data.file]
+        receipt, capture_id = await _read_photo_receipt(
+            images, household_id, collector, deadline=deadline
+        )
+        if not receipt.lines:
+            raise ClientException("empty_receipt", status_code=422)
+        return await _save_waiting(db_session, household_id, receipt, capture_id)
 
     @get("/waiting/{receipt_id:uuid}")
     async def open_waiting(

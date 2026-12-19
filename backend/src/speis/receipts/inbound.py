@@ -11,7 +11,6 @@ from typing import Annotated
 from uuid import UUID
 
 import anyio
-import msgspec
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 from litestar import Controller, Litestar, Request, Response, delete, get, post
 from litestar.background_tasks import BackgroundTask
@@ -48,7 +47,7 @@ from speis.receipts.mail import (
     recipient_local_part,
     verified_senders,
 )
-from speis.receipts.routes import MAX_BYTES, read_pdf_receipt
+from speis.receipts.routes import MAX_BYTES, read_pdf_receipt, waiting_receipt
 from speis.receipts.stores import STORE_NAMES, StoreReceipt
 
 # The mail worker rejects bigger mail before it gets here.
@@ -412,15 +411,7 @@ async def _take_mail(
             continue
         receipt, capture_id = result
         receipts.append(receipt)
-        db_session.add(
-            WaitingReceipt(
-                household_id=household_id,
-                store=receipt.store,
-                lines=msgspec.to_builtins(receipt.lines),
-                missing=msgspec.to_builtins(receipt.missing),
-                capture_id=capture_id,
-            )
-        )
+        db_session.add(waiting_receipt(household_id, receipt, capture_id))
     if not receipts:
         return _dropped(
             f"no PDF is a readable receipt: {', '.join(refused)}",

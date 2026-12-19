@@ -48,8 +48,10 @@ import type {
   Alias,
   ApiCatalog,
   ApiHousehold,
+  ApiParkReceipt,
   ApiReviewedLine,
   ApiStock,
+  ApiWaitingReceipt,
   Command,
   Role,
   SpeisData,
@@ -542,7 +544,7 @@ export function useReadReceipt(householdId: string) {
   );
 }
 
-/** The receipts that arrived by email and wait for review. */
+/** The receipts that arrived by email or were parked and wait for review. */
 export function useWaitingReceipts(householdId: string) {
   const data = useData();
   return useQuery({
@@ -550,6 +552,41 @@ export function useWaitingReceipts(householdId: string) {
     queryFn: async () => (await data.waitingReceipts(householdId)).map(toWaitingReceipt),
     refetchOnMount: "always",
   });
+}
+
+function recordWaitingReceipt(
+  queryClient: QueryClient,
+  householdId: string,
+  summary: ApiWaitingReceipt,
+): WaitingReceipt {
+  const added = toWaitingReceipt(summary);
+  const key = keys.waitingReceipts(householdId);
+  queryClient.setQueryData<WaitingReceipt[]>(key, (list) => [
+    added,
+    ...(list?.filter((r) => r.id !== added.id) ?? []),
+  ]);
+  void queryClient.invalidateQueries({ queryKey: key });
+  return added;
+}
+
+export type ParkTarget =
+  | { kind: "reviewed"; receipt: ApiParkReceipt }
+  | { kind: "photo"; files: Blob[] };
+
+/** Parks an already-read receipt or reads and parks receipt photos for later review. */
+export function useParkReceipt(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (target: ParkTarget): Promise<WaitingReceipt> => {
+      const summary =
+        target.kind === "photo"
+          ? await data.parkReceiptPhoto(householdId, target.files)
+          : await data.parkReceipt(householdId, target.receipt);
+      return recordWaitingReceipt(queryClient, householdId, summary);
+    },
+    [data, queryClient, householdId],
+  );
 }
 
 /** Deletes a waiting receipt for everyone. The card goes at once, and comes back if that fails. */
