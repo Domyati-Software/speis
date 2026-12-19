@@ -7,7 +7,7 @@ import json
 import secrets
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, unquote_plus, urlencode, urlsplit, urlunsplit
 from uuid import UUID
 
 from litestar import Controller, Request, Response, Router, get, post
@@ -33,7 +33,8 @@ MAX_REDIRECT_URIS = 10
 MAX_URI_LENGTH = 512
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
-AuthMethod = Literal["none", "client_secret_post"]
+AuthMethod = Literal["none", "client_secret_post", "client_secret_basic"]
+AUTH_METHODS = frozenset({"none", "client_secret_post", "client_secret_basic"})
 
 
 class OAuthClientPreview(Struct):
@@ -93,6 +94,23 @@ def _pkce_s256(verifier: str) -> str:
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
+def _basic_auth(authorization: str | None) -> tuple[str, str] | None:
+    """Decodes an HTTP Basic header per RFC 6749 §2.3.1."""
+    if not authorization:
+        return None
+    scheme, _, encoded = authorization.partition(" ")
+    if scheme.lower() != "basic" or not encoded.strip():
+        return None
+    try:
+        decoded = base64.b64decode(encoded.strip(), validate=True).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if ":" not in decoded:
+        return None
+    raw_id, _, raw_secret = decoded.partition(":")
+    return unquote_plus(raw_id), unquote_plus(raw_secret)
+
+
 def _append_query(uri: str, params: dict[str, str]) -> str:
     parsed = urlsplit(uri)
     existing = parse_qsl(parsed.query, keep_blank_values=True)
@@ -135,7 +153,11 @@ async def authorization_server_metadata(
         "registration_endpoint": f"{issuer}/api/oauth/register",
         "response_types_supported": ["code"],
         "grant_types_supported": ["authorization_code"],
-        "token_endpoint_auth_methods_supported": ["none", "client_secret_post"],
+        "token_endpoint_auth_methods_supported": [
+            "none",
+            "client_secret_post",
+            "client_secret_basic",
+        ],
         "code_challenge_methods_supported": ["S256"],
         "scopes_supported": ["mcp"],
     }
@@ -189,10 +211,11 @@ class PublicOAuthController(Controller):
         client_name = (" ".join(raw_name.split()) or "MCP Client")[:80]
 
         auth_method = payload.get("token_endpoint_auth_method", "none")
-        if auth_method not in ("none", "client_secret_post"):
+        if auth_method not in AUTH_METHODS:
             return _oauth_error(
                 "invalid_client_metadata",
-                "token_endpoint_auth_method must be 'none' or 'client_secret_post'",
+                "token_endpoint_auth_method must be 'none', 'client_secret_post', "
+                "or 'client_secret_basic'",
             )
 
         grant_types = payload.get("grant_types", ["authorization_code"])
@@ -209,7 +232,7 @@ class PublicOAuthController(Controller):
         client_id = f"{CLIENT_ID_PREFIX}{secrets.token_urlsafe(18)}"
         client_secret: str | None = None
         secret_hash: bytes | None = None
-        if auth_method == "client_secret_post":
+        if auth_method in ("client_secret_post", "client_secret_basic"):
             client_secret = f"{CLIENT_SECRET_PREFIX}{secrets.token_urlsafe(32)}"
             secret_hash = hash_token(client_secret)
 
@@ -271,8 +294,9 @@ class PublicOAuthController(Controller):
                 "unsupported_grant_type", "Only grant_type=authorization_code is supported"
             )
 
+        basic = _basic_auth(request.headers.get("authorization"))
         code = params.get("code", "").strip()
-        client_id = params.get("client_id", "").strip()
+        client_id = params.get("client_id", "").strip() or (basic[0] if basic else "")
         redirect_uri = params.get("redirect_uri", "").strip()
         code_verifier = params.get("code_verifier", "").strip()
         if not code or not client_id or not redirect_uri or not code_verifier:
@@ -284,7 +308,16 @@ class PublicOAuthController(Controller):
         client = await db_session.get(McpOAuthClient, client_id)
         if client is None:
             return _oauth_error("invalid_client", "Unknown client_id", status_code=401)
-        if client.token_endpoint_auth_method == "client_secret_post":
+        if client.token_endpoint_auth_method == "client_secret_basic":
+            if basic is None or basic[0] != client_id or client.client_secret_hash is None:
+                return _oauth_error(
+                    "invalid_client",
+                    "HTTP Basic client authentication required",
+                    status_code=401,
+                )
+            if not hmac.compare_digest(hash_token(basic[1]), client.client_secret_hash):
+                return _oauth_error("invalid_client", "Invalid client_secret", status_code=401)
+        elif client.token_endpoint_auth_method == "client_secret_post":
             provided_secret = params.get("client_secret", "")
             if not provided_secret or client.client_secret_hash is None:
                 return _oauth_error("invalid_client", "client_secret is required", status_code=401)

@@ -106,6 +106,18 @@ async def test_mcp_auth_and_protocol_handshake(make_user: MakeUser, client: Asyn
     assert notif_res.status_code == 202
 
     # Ping and tools/list.
+    init_2025_06 = await _rpc(
+        client,
+        token,
+        {
+            "jsonrpc": "2.0",
+            "id": "v2",
+            "method": "initialize",
+            "params": {"protocolVersion": "2025-06-18", "capabilities": {}},
+        },
+    )
+    assert init_2025_06.json()["result"]["protocolVersion"] == "2025-06-18"
+
     ping_res = await _rpc(client, token, {"jsonrpc": "2.0", "id": "p1", "method": "ping"})
     assert ping_res.status_code == 200
     assert ping_res.json()["result"] == {}
@@ -731,3 +743,57 @@ async def test_mcp_oauth_discovery_dcr_and_pkce_flow(make_user: MakeUser, client
     )
     assert with_secret.status_code == 200
     assert with_secret.json()["access_token"].startswith("speis_mcp_")
+
+    # Confidential client (client_secret_basic) authenticates via HTTP Basic header.
+    basic_dcr = await client.post(
+        "/api/oauth/register",
+        json={
+            "client_name": "Orca MCP",
+            "redirect_uris": ["http://127.0.0.1:4321/cb"],
+            "token_endpoint_auth_method": "client_secret_basic",
+        },
+    )
+    assert basic_dcr.status_code == 201
+    basic_reg = basic_dcr.json()
+    approve4 = await alice.post(
+        "/api/oauth/authorize",
+        json={
+            "client_id": basic_reg["client_id"],
+            "redirect_uri": "http://127.0.0.1:4321/cb",
+            "household_id": alice_home.id,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        },
+    )
+    auth_code_4 = parse_qs(urlsplit(approve4.json()["redirect_to"]).query)["code"][0]
+
+    # Missing Basic header -> 401 invalid_client.
+    no_basic = await client.post(
+        "/api/oauth/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": auth_code_4,
+            "client_id": basic_reg["client_id"],
+            "redirect_uri": "http://127.0.0.1:4321/cb",
+            "code_verifier": verifier,
+        },
+    )
+    assert no_basic.status_code == 401
+    assert no_basic.json()["error"] == "invalid_client"
+
+    # Valid Basic header (even without client_id in form body) -> 200 OK.
+    basic_token = base64.b64encode(
+        f"{basic_reg['client_id']}:{basic_reg['client_secret']}".encode()
+    ).decode("ascii")
+    with_basic = await client.post(
+        "/api/oauth/token",
+        headers={"Authorization": f"Basic {basic_token}"},
+        data={
+            "grant_type": "authorization_code",
+            "code": auth_code_4,
+            "redirect_uri": "http://127.0.0.1:4321/cb",
+            "code_verifier": verifier,
+        },
+    )
+    assert with_basic.status_code == 200
+    assert with_basic.json()["access_token"].startswith("speis_mcp_")

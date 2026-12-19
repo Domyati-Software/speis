@@ -703,7 +703,7 @@ class McpOAuthClient(Base):
     __tablename__ = "mcp_oauth_clients"
     __table_args__ = (
         CheckConstraint(
-            "token_endpoint_auth_method in ('none', 'client_secret_post')",
+            "token_endpoint_auth_method in ('none', 'client_secret_post', 'client_secret_basic')",
             name="token_endpoint_auth_method",
         ),
     )

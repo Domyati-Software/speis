@@ -14,7 +14,7 @@ from speis.mcp.oauth import resource_metadata_url
 from speis.mcp.tokens import authenticate_mcp_token
 from speis.mcp.tools import TOOLS, UnknownToolError, call_tool
 
-SUPPORTED_PROTOCOL_VERSIONS = frozenset({"2025-03-26", "2024-11-05"})
+SUPPORTED_PROTOCOL_VERSIONS = frozenset({"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"})
 DEFAULT_PROTOCOL_VERSION = "2025-03-26"
 
 SERVER_INFO = {"name": "speis", "version": "0.1.0"}

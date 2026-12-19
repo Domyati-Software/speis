@@ -36,7 +36,7 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.CheckConstraint(
-            "token_endpoint_auth_method in ('none', 'client_secret_post')",
+            "token_endpoint_auth_method in ('none', 'client_secret_post', 'client_secret_basic')",
             name=op.f("ck_mcp_oauth_clients_token_endpoint_auth_method"),
         ),
         sa.PrimaryKeyConstraint("client_id", name=op.f("pk_mcp_oauth_clients")),
