@@ -470,7 +470,7 @@
       "too_many_mcp_tokens": "Euer Haushalt hat schon 20 aktive KI-Tokens. Widerruf erst eins, um ein neues anzulegen."
     },
     "mcp": {
-      "title": "Speis Intelligence",
+      "title": "Assistenten verbinden",
       "heroTitle": "Dein Küchenwissen. Auch in deinem KI-Chat.",
       "heroBody": "Speis kennt deinen Vorrat, was bald weg muss und eure Einkaufsliste. Verbinde deinen KI-Assistenten, um dieses Wissen auch dort zu nutzen.",
       "examplesLabel": "Beispielfragen",
@@ -1624,5 +1624,13 @@
     "disconnect": "Du kannst einen Assistenten jederzeit in den Verbindungseinstellungen trennen.",
     "compatible": "Funktioniert mit jeder KI-App, die MCP unterstützt.",
     "otherApps": "Eine andere MCP-kompatible App verbinden"
+  },
+  "intelligence": {
+    "title": "Speis Intelligence",
+    "intro": "Speis lernt deine Küche kennen. Sieh nach, was es sich merkt, oder nutze dein Küchenwissen in deiner KI-App.",
+    "remembersBody": "Sieh dir die Barcodes, Bon-Zeilen und Haltbarkeiten an, die Speis für euren Haushalt gelernt hat.",
+    "remembersCta": "Küchenwissen ansehen",
+    "assistantBody": "Teile deinen Vorrat, was bald weg muss und eure Einkaufsliste mit deinem Assistenten.",
+    "assistantCta": "Entdecke, was du fragen kannst"
   }
 }

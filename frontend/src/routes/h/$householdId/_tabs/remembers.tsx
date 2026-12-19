@@ -68,6 +68,14 @@ function Remembers() {
 
   return (
     <div className="tab-page mx-auto max-w-2xl">
+      <Link
+        to="/h/$householdId/intelligence"
+        params={{ householdId }}
+        className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-bold text-brand-ink hover:underline"
+      >
+        <Icon name="chevronRight" size={14} className="rotate-180" />
+        {t("intelligence.title")}
+      </Link>
       <div className="flex items-center gap-2.5">
         <button
           type="button"

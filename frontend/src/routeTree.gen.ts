@@ -28,6 +28,7 @@ import { Route as HHouseholdIdCheckRouteImport } from './routes/h/$householdId/c
 import { Route as HHouseholdIdGuideRouteImport } from './routes/h/$householdId/guide'
 import { Route as HHouseholdIdTabsIndexRouteImport } from './routes/h/$householdId/_tabs/index'
 import { Route as HHouseholdIdTabsAssistantRouteImport } from './routes/h/$householdId/_tabs/assistant'
+import { Route as HHouseholdIdTabsIntelligenceRouteImport } from './routes/h/$householdId/_tabs/intelligence'
 import { Route as HHouseholdIdTabsInventoryRouteImport } from './routes/h/$householdId/_tabs/inventory'
 import { Route as HHouseholdIdTabsRecipesRouteImport } from './routes/h/$householdId/_tabs/recipes'
 import { Route as HHouseholdIdTabsRemembersRouteImport } from './routes/h/$householdId/_tabs/remembers'
@@ -137,6 +138,12 @@ const HHouseholdIdTabsAssistantRoute =
     path: '/assistant',
     getParentRoute: () => HHouseholdIdTabsRouteRoute,
   } as any)
+const HHouseholdIdTabsIntelligenceRoute =
+  HHouseholdIdTabsIntelligenceRouteImport.update({
+    id: '/intelligence',
+    path: '/intelligence',
+    getParentRoute: () => HHouseholdIdTabsRouteRoute,
+  } as any)
 const HHouseholdIdTabsInventoryRoute =
   HHouseholdIdTabsInventoryRouteImport.update({
     id: '/inventory',
@@ -230,6 +237,7 @@ export interface FileRoutesByFullPath {
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
   '/h/$householdId/guide': typeof HHouseholdIdGuideRoute
   '/h/$householdId/assistant': typeof HHouseholdIdTabsAssistantRoute
+  '/h/$householdId/intelligence': typeof HHouseholdIdTabsIntelligenceRoute
   '/h/$householdId/inventory': typeof HHouseholdIdTabsInventoryRoute
   '/h/$householdId/recipes': typeof HHouseholdIdTabsRecipesRoute
   '/h/$householdId/remembers': typeof HHouseholdIdTabsRemembersRoute
@@ -263,6 +271,7 @@ export interface FileRoutesByTo {
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
   '/h/$householdId/guide': typeof HHouseholdIdGuideRoute
   '/h/$householdId/assistant': typeof HHouseholdIdTabsAssistantRoute
+  '/h/$householdId/intelligence': typeof HHouseholdIdTabsIntelligenceRoute
   '/h/$householdId/inventory': typeof HHouseholdIdTabsInventoryRoute
   '/h/$householdId/recipes': typeof HHouseholdIdTabsRecipesRoute
   '/h/$householdId/remembers': typeof HHouseholdIdTabsRemembersRoute
@@ -297,6 +306,7 @@ export interface FileRoutesById {
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
   '/h/$householdId/guide': typeof HHouseholdIdGuideRoute
   '/h/$householdId/_tabs/assistant': typeof HHouseholdIdTabsAssistantRoute
+  '/h/$householdId/_tabs/intelligence': typeof HHouseholdIdTabsIntelligenceRoute
   '/h/$householdId/_tabs/inventory': typeof HHouseholdIdTabsInventoryRoute
   '/h/$householdId/_tabs/recipes': typeof HHouseholdIdTabsRecipesRoute
   '/h/$householdId/_tabs/remembers': typeof HHouseholdIdTabsRemembersRoute
@@ -332,6 +342,7 @@ export interface FileRouteTypes {
     | '/h/$householdId/check'
     | '/h/$householdId/guide'
     | '/h/$householdId/assistant'
+    | '/h/$householdId/intelligence'
     | '/h/$householdId/inventory'
     | '/h/$householdId/recipes'
     | '/h/$householdId/remembers'
@@ -365,6 +376,7 @@ export interface FileRouteTypes {
     | '/h/$householdId/check'
     | '/h/$householdId/guide'
     | '/h/$householdId/assistant'
+    | '/h/$householdId/intelligence'
     | '/h/$householdId/inventory'
     | '/h/$householdId/recipes'
     | '/h/$householdId/remembers'
@@ -398,6 +410,7 @@ export interface FileRouteTypes {
     | '/h/$householdId/check'
     | '/h/$householdId/guide'
     | '/h/$householdId/_tabs/assistant'
+    | '/h/$householdId/_tabs/intelligence'
     | '/h/$householdId/_tabs/inventory'
     | '/h/$householdId/_tabs/recipes'
     | '/h/$householdId/_tabs/remembers'
@@ -565,6 +578,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HHouseholdIdTabsAssistantRouteImport
       parentRoute: typeof HHouseholdIdTabsRouteRoute
     }
+    '/h/$householdId/_tabs/intelligence': {
+      id: '/h/$householdId/_tabs/intelligence'
+      path: '/intelligence'
+      fullPath: '/h/$householdId/intelligence'
+      preLoaderRoute: typeof HHouseholdIdTabsIntelligenceRouteImport
+      parentRoute: typeof HHouseholdIdTabsRouteRoute
+    }
     '/h/$householdId/_tabs/inventory': {
       id: '/h/$householdId/_tabs/inventory'
       path: '/inventory'
@@ -661,6 +681,7 @@ declare module '@tanstack/react-router' {
 
 interface HHouseholdIdTabsRouteRouteChildren {
   HHouseholdIdTabsAssistantRoute: typeof HHouseholdIdTabsAssistantRoute
+  HHouseholdIdTabsIntelligenceRoute: typeof HHouseholdIdTabsIntelligenceRoute
   HHouseholdIdTabsInventoryRoute: typeof HHouseholdIdTabsInventoryRoute
   HHouseholdIdTabsRecipesRoute: typeof HHouseholdIdTabsRecipesRoute
   HHouseholdIdTabsRemembersRoute: typeof HHouseholdIdTabsRemembersRoute
@@ -675,6 +696,7 @@ interface HHouseholdIdTabsRouteRouteChildren {
 
 const HHouseholdIdTabsRouteRouteChildren: HHouseholdIdTabsRouteRouteChildren = {
   HHouseholdIdTabsAssistantRoute: HHouseholdIdTabsAssistantRoute,
+  HHouseholdIdTabsIntelligenceRoute: HHouseholdIdTabsIntelligenceRoute,
   HHouseholdIdTabsInventoryRoute: HHouseholdIdTabsInventoryRoute,
   HHouseholdIdTabsRecipesRoute: HHouseholdIdTabsRecipesRoute,
   HHouseholdIdTabsRemembersRoute: HHouseholdIdTabsRemembersRoute,

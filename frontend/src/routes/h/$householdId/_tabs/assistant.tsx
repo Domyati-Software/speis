@@ -75,9 +75,17 @@ function AssistantPage() {
   const copy = useCopy();
   return (
     <div className="tab-page mx-auto max-w-4xl">
+      <Link
+        to="/h/$householdId/intelligence"
+        params={{ householdId }}
+        className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-bold text-brand-ink hover:underline"
+      >
+        <Icon name="chevronRight" size={14} className="rotate-180" />
+        {t("intelligence.title")}
+      </Link>
       <div className="flex items-center gap-2.5">
         <BackHome householdId={householdId} />
-        <h1 className="m-0 text-2xl font-extrabold">{t("household.mcp.title")}</h1>
+        <h1 className="m-0 text-2xl font-extrabold">{t("assistantPromo.cta")}</h1>
       </div>
       <section className="flex flex-col gap-4 rounded-3xl border border-brand-ink/50 bg-[#faf6e9] p-5 dark:bg-card sm:p-7">
         <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#1f4d36] px-3 py-1 text-xs font-extrabold text-[#fffdf5]">

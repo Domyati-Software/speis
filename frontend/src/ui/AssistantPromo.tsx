@@ -42,7 +42,7 @@ export function AssistantPromo({
       <div className="flex h-7 items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1f4d36] px-2.5 py-1 text-xs font-extrabold text-[#fffdf5]">
           <Icon name="sparkle" size={14} className="text-[#e4c47f]" />
-          {t("household.mcp.title")}
+          {t("intelligence.title")}
         </span>
         <button
           type="button"
