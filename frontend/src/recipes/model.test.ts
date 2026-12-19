@@ -71,6 +71,7 @@ function lot(foodId: string, expiresOn: string | null, more: Partial<StockItem> 
     addedOn: today,
     addedBy: null,
     confirmedOn: today,
+    confirmedAt: `${today}T12:00:00Z`,
     source: null,
     ...more,
   };

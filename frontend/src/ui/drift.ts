@@ -9,7 +9,6 @@ import {
   type LocationKind,
   resolve,
   type StockItem,
-  UNSURE_AFTER_DAYS,
 } from "./model";
 
 export type DriftReason =
@@ -22,6 +21,7 @@ export type DriftReason =
 
 export type DriftAssessment = {
   horizon: number;
+  seenDays: number;
   drift: number;
   unsure: boolean;
   eligible: boolean;
@@ -31,8 +31,18 @@ export type DriftAssessment = {
 export type CheckScope = "smart" | "unsure" | "all";
 export type SmartCheckEntry = { item: StockItem; assessment: DriftAssessment };
 
+/** Precomputed household stock facts so assessing every lot takes O(N) instead of O(N²). */
+export type DriftIndex = {
+  countedByFood: ReadonlyMap<string, number>;
+  newestAddedByFood: ReadonlyMap<string, IsoDate>;
+  newestAddedByVariant: ReadonlyMap<string, IsoDate>;
+};
+
 export const SMART_CHECK_LIMIT = 10;
 export const SKIP_SNOOZE_DAYS = 3;
+
+const DEFAULT_HORIZON_DAYS = 21;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const LEVEL_FACTOR: Record<Level, number> = { full: 1.0, half: 0.7, low: 0.4 };
 
@@ -51,15 +61,18 @@ function normalizeVariantKey(variant: string | null): string {
   return (variant ?? "").trim().toLocaleLowerCase();
 }
 
+function variantGroupKey(foodId: string, variant: string | null): string {
+  return `${foodId}\0${normalizeVariantKey(variant)}`;
+}
+
 function horizonDetails(
   item: StockItem,
   food: FoodChoice | undefined,
-  _today: IsoDate,
 ): { horizon: number; openedTerm: number | null; expiryBinding: boolean } {
   const base =
     resolve(item.predictions[item.location.id])?.days ??
     food?.kindDays[item.location.kind] ??
-    UNSURE_AFTER_DAYS;
+    DEFAULT_HORIZON_DAYS;
   const openedTerm =
     item.openedOn !== null ? (item.openedDays ?? Math.max(3, Math.round(base / 2))) : null;
   const toExpiry =
@@ -86,60 +99,66 @@ function horizonDetails(
   };
 }
 
-/** Days after which this household's record of `item` is expected to have gone stale. */
-export function horizonOf(item: StockItem, food: FoodChoice | undefined, today: IsoDate): number {
-  return horizonDetails(item, food, today).horizon;
+/** Precomputes per-food counted unit totals and newest addition dates in a single O(N) pass. */
+export function buildDriftIndex(stock: readonly StockItem[]): DriftIndex {
+  const countedByFood = new Map<string, number>();
+  const newestAddedByFood = new Map<string, IsoDate>();
+  const newestAddedByVariant = new Map<string, IsoDate>();
+
+  for (const lot of stock) {
+    countedByFood.set(
+      lot.foodId,
+      (countedByFood.get(lot.foodId) ?? 0) + countedUnits(lot.units, lot.level),
+    );
+    const prevFood = newestAddedByFood.get(lot.foodId);
+    if (!prevFood || lot.addedOn > prevFood) {
+      newestAddedByFood.set(lot.foodId, lot.addedOn);
+    }
+    const vKey = variantGroupKey(lot.foodId, lot.variant);
+    const prevVariant = newestAddedByVariant.get(vKey);
+    if (!prevVariant || lot.addedOn > prevVariant) {
+      newestAddedByVariant.set(vKey, lot.addedOn);
+    }
+  }
+
+  return { countedByFood, newestAddedByFood, newestAddedByVariant };
 }
 
-function reboughtOn(item: StockItem, stock: readonly StockItem[]): IsoDate | null {
+function reboughtOn(item: StockItem, index: DriftIndex): IsoDate | null {
   const vulnerable =
     item.openedOn !== null || item.level !== "full" || (item.counted && item.units <= 2);
   if (!vulnerable) return null;
 
-  const variantKey = item.needsVariant ? normalizeVariantKey(item.variant) : null;
-  let latest: IsoDate | null = null;
-  for (const other of stock) {
-    if (other.id === item.id || other.foodId !== item.foodId) continue;
-    if (variantKey !== null && normalizeVariantKey(other.variant) !== variantKey) continue;
-    if (daysBetween(item.addedOn, other.addedOn) < 2) continue;
-    if (other.addedOn <= item.confirmedOn) continue;
-    if (latest === null || other.addedOn > latest) latest = other.addedOn;
-  }
+  const latest = item.needsVariant
+    ? index.newestAddedByVariant.get(variantGroupKey(item.foodId, item.variant))
+    : index.newestAddedByFood.get(item.foodId);
+  if (!latest) return null;
+  if (latest <= item.confirmedOn) return null;
+  if (daysBetween(item.addedOn, latest) < 2) return null;
   return latest;
 }
 
-function hasListImpact(
-  item: StockItem,
-  stock: readonly StockItem[],
-  food: FoodChoice | undefined,
-): boolean {
+function hasListImpact(item: StockItem, index: DriftIndex, food: FoodChoice | undefined): boolean {
   if (!food || food.minQuantity <= 0) return false;
-  let total = 0;
-  for (const lot of stock) {
-    if (lot.foodId === item.foodId) total += countedUnits(lot.units, lot.level);
-  }
+  const total = index.countedByFood.get(item.foodId) ?? 0;
   const without = total - countedUnits(item.units, item.level);
   const pack = food.packSize ?? 1;
   return shortfall(food.minQuantity, pack, without) > shortfall(food.minQuantity, pack, total);
 }
 
-/**
- * Pure drift assessment for one lot against the household's stock.
- * Replaces the fixed 21-day cutoff with shelf-life, open state, rebuy, review, and list signals.
- */
-export function driftOf(
+/** O(1) drift assessment for one lot against a precomputed household `DriftIndex`. */
+export function assessLot(
   item: StockItem,
-  stock: readonly StockItem[],
-  foodsById: ReadonlyMap<string, FoodChoice>,
+  index: DriftIndex,
+  food: FoodChoice | undefined,
   today: IsoDate,
 ): DriftAssessment {
-  const food = foodsById.get(item.foodId);
-  const { horizon, openedTerm, expiryBinding } = horizonDetails(item, food, today);
+  const { horizon, openedTerm, expiryBinding } = horizonDetails(item, food);
   const seenDays = Math.max(0, daysBetween(item.confirmedOn, today));
   const baseDrift = seenDays / horizon;
 
-  const reboughtDate = reboughtOn(item, stock);
-  const listImpact = hasListImpact(item, stock, food);
+  const reboughtDate = reboughtOn(item, index);
+  const listImpact = hasListImpact(item, index, food);
 
   const drift =
     baseDrift + (reboughtDate ? 0.5 : 0) + (item.needsReview ? 0.3 : 0) + (listImpact ? 0.25 : 0);
@@ -161,7 +180,33 @@ export function driftOf(
     reason = { kind: "stale", horizon: Math.round(horizon), seenDays };
   }
 
-  return { horizon, drift, unsure, eligible, reason };
+  return { horizon, seenDays, drift, unsure, eligible, reason };
+}
+
+/** Assesses every lot in `stock` in O(N) time by indexing stock facts once. */
+export function assessStock(
+  stock: readonly StockItem[],
+  foodsById: ReadonlyMap<string, FoodChoice>,
+  today: IsoDate,
+): SmartCheckEntry[] {
+  const index = buildDriftIndex(stock);
+  return stock.map((item) => ({
+    item,
+    assessment: assessLot(item, index, foodsById.get(item.foodId), today),
+  }));
+}
+
+/**
+ * Pure drift assessment for one lot against the household's stock.
+ * Prefer `assessStock` or `buildDriftIndex` + `assessLot` when assessing multiple lots.
+ */
+export function driftOf(
+  item: StockItem,
+  stock: readonly StockItem[],
+  foodsById: ReadonlyMap<string, FoodChoice>,
+  today: IsoDate,
+): DriftAssessment {
+  return assessLot(item, buildDriftIndex(stock), foodsById.get(item.foodId), today);
 }
 
 function byDriftDesc(a: SmartCheckEntry, b: SmartCheckEntry): number {
@@ -185,10 +230,64 @@ function groupByLocations(
   });
 }
 
-function isFoodMap(
-  foods: ReadonlyMap<string, FoodChoice> | readonly FoodChoice[],
-): foods is ReadonlyMap<string, FoodChoice> {
-  return !Array.isArray(foods);
+function isActionableForScope(
+  entry: SmartCheckEntry,
+  today: IsoDate,
+  scope: CheckScope,
+  skippedIds?: ReadonlySet<string>,
+): boolean {
+  const { item, assessment } = entry;
+  if (scope === "all") return item.location.kind === "fridge";
+  if (item.confirmedOn === today || skippedIds?.has(item.id)) return false;
+  if (scope === "unsure") return assessment.unsure;
+  if (!assessment.eligible) return false;
+  if (item.expiresOn !== null && item.expiresOn < today) return false;
+  if (item.location.kind === "fridge") return true;
+  return item.location.kind !== "freezer" && assessment.unsure;
+}
+
+/** Counts actionable entries for `scope` from already-assessed stock without sorting. */
+export function countQueue(
+  entries: readonly SmartCheckEntry[],
+  today: IsoDate,
+  scope: CheckScope,
+  skippedIds?: ReadonlySet<string>,
+): number {
+  let count = 0;
+  for (const entry of entries) {
+    if (!isActionableForScope(entry, today, scope, skippedIds)) continue;
+    count += 1;
+    if (scope !== "all" && count >= SMART_CHECK_LIMIT) return SMART_CHECK_LIMIT;
+  }
+  return count;
+}
+
+/** Selects and orders check entries from already-assessed stock. */
+export function selectQueue(
+  entries: readonly SmartCheckEntry[],
+  locations: readonly Location[],
+  today: IsoDate,
+  scope: CheckScope,
+  skippedIds?: ReadonlySet<string>,
+): SmartCheckEntry[] {
+  if (scope === "all") {
+    return entries
+      .filter(({ item }) => item.location.kind === "fridge")
+      .sort((a, b) =>
+        a.item.confirmedOn < b.item.confirmedOn
+          ? -1
+          : a.item.confirmedOn > b.item.confirmedOn
+            ? 1
+            : a.item.id.localeCompare(b.item.id),
+      );
+  }
+
+  const selected = entries
+    .filter((entry) => isActionableForScope(entry, today, scope, skippedIds))
+    .sort(byDriftDesc)
+    .slice(0, SMART_CHECK_LIMIT);
+
+  return groupByLocations(selected, locations);
 }
 
 /**
@@ -200,56 +299,20 @@ function isFoodMap(
  */
 export function smartQueue(
   stock: readonly StockItem[],
-  foods: ReadonlyMap<string, FoodChoice> | readonly FoodChoice[],
+  foodsById: ReadonlyMap<string, FoodChoice>,
   locations: readonly Location[],
   today: IsoDate,
   scope: CheckScope,
   skippedIds?: ReadonlySet<string>,
 ): SmartCheckEntry[] {
-  const foodsById = isFoodMap(foods) ? foods : new Map(foods.map((food) => [food.id, food]));
-
-  if (scope === "all") {
-    return stock
-      .filter((item) => item.location.kind === "fridge")
-      .sort((a, b) =>
-        a.confirmedOn < b.confirmedOn
-          ? -1
-          : a.confirmedOn > b.confirmedOn
-            ? 1
-            : a.id.localeCompare(b.id),
-      )
-      .map((item) => ({ item, assessment: driftOf(item, stock, foodsById, today) }));
-  }
-
-  const assessed = stock
-    .filter((item) => item.confirmedOn !== today && !skippedIds?.has(item.id))
-    .map((item) => ({ item, assessment: driftOf(item, stock, foodsById, today) }));
-
-  if (scope === "unsure") {
-    const selected = assessed
-      .filter(({ assessment }) => assessment.unsure)
-      .sort(byDriftDesc)
-      .slice(0, SMART_CHECK_LIMIT);
-    return groupByLocations(selected, locations);
-  }
-
-  const selected = assessed
-    .filter(({ item, assessment }) => {
-      if (!assessment.eligible) return false;
-      if (item.expiresOn !== null && item.expiresOn < today) return false;
-      if (item.location.kind === "fridge") return true;
-      return item.location.kind !== "freezer" && assessment.unsure;
-    })
-    .sort(byDriftDesc)
-    .slice(0, SMART_CHECK_LIMIT);
-
-  return groupByLocations(selected, locations);
+  return selectQueue(assessStock(stock, foodsById, today), locations, today, scope, skippedIds);
 }
 
 function skipStorageKey(householdId: string): string {
   return `speis.check.skip.${householdId}`;
 }
 
+/** Strictly read-only: filters expired or malformed entries without writing to storage. */
 function readActiveSkips(householdId: string, today: IsoDate): Record<string, IsoDate> {
   try {
     const raw = globalThis.localStorage?.getItem(skipStorageKey(householdId));
@@ -257,19 +320,9 @@ function readActiveSkips(householdId: string, today: IsoDate): Record<string, Is
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
     const active: Record<string, IsoDate> = {};
-    let pruned = false;
     for (const [lotId, until] of Object.entries(parsed)) {
-      if (typeof until === "string" && until > today) {
+      if (typeof until === "string" && ISO_DATE_RE.test(until) && until > today) {
         active[lotId] = until;
-      } else {
-        pruned = true;
-      }
-    }
-    if (pruned) {
-      if (Object.keys(active).length === 0) {
-        globalThis.localStorage?.removeItem(skipStorageKey(householdId));
-      } else {
-        globalThis.localStorage?.setItem(skipStorageKey(householdId), JSON.stringify(active));
       }
     }
     return active;
@@ -278,12 +331,12 @@ function readActiveSkips(householdId: string, today: IsoDate): Record<string, Is
   }
 }
 
-/** Locally snoozed lot IDs for `householdId` that have not expired yet. */
+/** Locally snoozed lot IDs for `householdId` that have not expired yet. Read-only. */
 export function skippedLotIds(householdId: string, today: IsoDate): Set<string> {
   return new Set(Object.keys(readActiveSkips(householdId, today)));
 }
 
-/** Snoozes `lotId` locally for 3 days so a skipped card stays out of the queue without confirming. */
+/** Snoozes `lotId` locally for 3 days and prunes expired entries on write. */
 export function snoozeLot(householdId: string, lotId: string, today: IsoDate): void {
   try {
     const active = readActiveSkips(householdId, today);

@@ -1,6 +1,5 @@
 import type { TFunction } from "i18next";
 import type { components } from "../api/schema";
-import { driftOf } from "./drift";
 import type { FoodIconName } from "./foodIcons.gen";
 import { variantLabel } from "./variety";
 
@@ -181,6 +180,7 @@ export type StockItem = {
   addedOn: IsoDate;
   addedBy: MemberRef | null;
   confirmedOn: IsoDate;
+  confirmedAt: string;
   /** The code or receipt line it was added from, so a wrong match can be fixed from the lot. */
   source: LinkKey | null;
 };
@@ -383,9 +383,6 @@ export type HistoryEntry = {
 export type Invite = { code: string; url: string; expiresOn: IsoDate };
 
 const DAY_MS = 86_400_000;
-
-/** A lot nobody has added or confirmed for longer than this is unsure. */
-export const UNSURE_AFTER_DAYS = 21;
 
 function dayNumber(date: IsoDate): number {
   const [y, m, d] = date.split("-").map(Number);
@@ -780,10 +777,4 @@ export function parseInviteCode(raw: string): string {
   const trimmed = raw.trim();
   const match = /\/invite\/([^/?#]+)/i.exec(trimmed);
   return match?.[1] ? decodeURIComponent(match[1]).trim() : trimmed;
-}
-
-const EMPTY_FOODS: ReadonlyMap<string, FoodChoice> = new Map();
-
-export function isUnsure(item: StockItem, today: IsoDate): boolean {
-  return driftOf(item, [item], EMPTY_FOODS, today).unsure;
 }

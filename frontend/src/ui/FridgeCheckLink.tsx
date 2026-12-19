@@ -1,25 +1,31 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { useFoodMap, useHousehold, useStock } from "../data/queries";
-import { skippedLotIds, smartQueue } from "./drift";
+import { useFoodMap, useStock } from "../data/queries";
+import { assessStock, countQueue, skippedLotIds } from "./drift";
 import { Icon } from "./Icon";
 import { useToday } from "./parts";
 
-export function FridgeCheckLink({ householdId }: { householdId: string }) {
+export function FridgeCheckLink({
+  householdId,
+  count: precomputedCount,
+}: {
+  householdId: string;
+  /** Optional precomputed smart-queue count from a screen that already assessed household stock. */
+  count?: number;
+}) {
   const { t } = useTranslation();
   const stock = useStock(householdId).data;
   const foods = useFoodMap(householdId);
-  const locations = useHousehold(householdId).data?.locations ?? [];
   const today = useToday();
   if (!stock?.length) return null;
-  const count = smartQueue(
-    stock,
-    foods ?? new Map(),
-    locations,
-    today,
-    "smart",
-    skippedLotIds(householdId, today),
-  ).length;
+  const count =
+    precomputedCount ??
+    countQueue(
+      assessStock(stock, foods ?? new Map(), today),
+      today,
+      "smart",
+      skippedLotIds(householdId, today),
+    );
   return (
     <Link
       to="/h/$householdId/check"

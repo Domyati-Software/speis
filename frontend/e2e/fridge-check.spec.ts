@@ -95,4 +95,66 @@ test("smart check shows why, snoozes skipped items, and offers full fridge check
   await page.getByRole("link", { name: "Ganzen Kühlschrank prüfen" }).click();
   await expect(page).toHaveURL(`/h/${householdId}/check?scope=all`);
   await expect(page.getByRole("heading", { name: "Milch" })).toBeVisible();
+
+  // Closing the full check returns to smart check cleanly (never stranded on a loading skeleton).
+  await page.getByRole("button", { name: "Check schließen" }).click();
+  await expect(page).toHaveURL(`/h/${householdId}/check`);
+  await expect(page.getByRole("heading", { name: "Gerade nichts zu prüfen" })).toBeVisible();
+
+  // Inventory hides the Unsure Start banner once the only unsure lot is snoozed.
+  await page.goto(`/h/${householdId}/inventory`);
+  await expect(page.getByText(/unsicher sind/)).toBeHidden();
+});
+
+test("low multi-container Less shows remaining count and cross-scope Undo leaves full check intact", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  const location = await fridge(page, householdId);
+  const milkId = await foodId(page, householdId, "Milch");
+  const appleId = await foodId(page, householdId, "Äpfel");
+  const milkExpiry = day(14);
+  await sendCommands(page, householdId, [
+    {
+      type: "add",
+      occurred_at: daysAgo(12),
+      food_id: milkId,
+      location_id: location,
+      expires_on: milkExpiry,
+      date_kind: "best_before",
+      units: 2,
+    },
+    {
+      type: "set_level",
+      occurred_at: daysAgo(10),
+      lot: { food_id: milkId, location_id: location, expires_on: milkExpiry },
+      level: "low",
+    },
+    {
+      type: "add",
+      occurred_at: daysAgo(0),
+      food_id: appleId,
+      location_id: location,
+      expires_on: day(14),
+      date_kind: "best_before",
+      units: 1,
+    },
+  ]);
+
+  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Kühlschrank-Check · 1" }).click();
+  await expect(page.getByRole("heading", { name: "Milch" })).toBeVisible();
+  await page.getByRole("button", { name: "Weniger", exact: true }).click();
+
+  // Toast shows "Milch — noch 1" (never "Milch — noch ")
+  await expect(page.getByText("Milch — noch 1")).toBeVisible();
+
+  // Switch to full fridge check while the toast is still active, then press Undo.
+  await page.getByRole("link", { name: "Ganzen Kühlschrank prüfen" }).click();
+  await expect(page).toHaveURL(`/h/${householdId}/check?scope=all`);
+  await expect(page.getByText("1/2")).toBeVisible();
+
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  // Full check keeps both items in its queue (1/2, not overwritten by the previous smart session).
+  await expect(page.getByText("1/2")).toBeVisible();
 });

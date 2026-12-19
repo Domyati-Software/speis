@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
 import { MAX_UNITS } from "../data/apply";
 import type { RemovalOutcome } from "../data/commands";
 import { isCounted } from "../data/map";
 import { useFoodMap, useStock } from "../data/queries";
-import { driftOf } from "./drift";
+import { assessLot, buildDriftIndex } from "./drift";
 import { Icon } from "./Icon";
 import { formatMoney } from "./impactFormat";
 import { daysBetween, relativeDay, type StockItem } from "./model";
@@ -48,10 +48,12 @@ export function ShoppingStockSheet({
   const language = useLanguage();
   const today = useToday();
   const allStock = useStock(householdId).data ?? lots;
-  const foodsById = useFoodMap(householdId) ?? new Map([[food.id, food]]);
+  const foodsById = useFoodMap(householdId);
+  const driftIndex = useMemo(() => buildDriftIndex(allStock), [allStock]);
+  const foodFacts = foodsById?.get(food.id) ?? food;
   const lastSeenDays = (lot: StockItem): number | null => {
-    if (!driftOf(lot, allStock, foodsById, today).unsure) return null;
-    return Math.max(1, daysBetween(lot.confirmedOn, today));
+    const assessment = assessLot(lot, driftIndex, foodFacts, today);
+    return assessment.unsure ? assessment.seenDays : null;
   };
   const name = useLotName()(food, variant);
   const [drafts, setDrafts] = useState(new Map<string, LotDraft>());

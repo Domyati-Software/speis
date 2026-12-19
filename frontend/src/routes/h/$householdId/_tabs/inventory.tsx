@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { type MouseEvent, useState } from "react";
+import { type MouseEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCategories, useFoodMap, useHousehold, useStock } from "../../../../data/queries";
 import { groupByCategory } from "../../../../have/browse";
-import { driftOf } from "../../../../ui/drift";
+import { assessStock, countQueue, skippedLotIds } from "../../../../ui/drift";
 import { FirstRun, StarterGoal } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
@@ -55,10 +55,14 @@ function Inventory() {
   const [moving, setMoving] = useState<StockItem | null>(null);
 
   const items = stock.data ?? [];
-  const foodsById = foods ?? new Map();
+  const foodsById = useMemo(() => foods ?? new Map(), [foods]);
+  const assessed = useMemo(() => assessStock(items, foodsById, today), [items, foodsById, today]);
+  const skipped = skippedLotIds(householdId, today);
   const unsureIds = new Set(
-    items.filter((item) => driftOf(item, items, foodsById, today).unsure).map((item) => item.id),
+    assessed.filter(({ assessment }) => assessment.unsure).map(({ item }) => item.id),
   );
+  const actionableUnsureCount = countQueue(assessed, today, "unsure", skipped);
+  const smartCount = countQueue(assessed, today, "smart", skipped);
   const starting = isStartingStock(items.length, household?.totalAdded);
   // Each row of chips counts what the other row lets through.
   const inLocation = items.filter((i) => !locationId || i.location.id === locationId);
@@ -91,7 +95,7 @@ function Inventory() {
     <div className="tab-page">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <PageTitle>{t("inventory.title")}</PageTitle>
-        <FridgeCheckLink householdId={householdId} />
+        <FridgeCheckLink householdId={householdId} count={smartCount} />
       </header>
       {stock.data?.length === 0 ? (
         <FirstRun
@@ -156,7 +160,7 @@ function Inventory() {
             </fieldset>
           ) : null}
 
-          <UnsureCard householdId={householdId} count={unsureIds.size} />
+          <UnsureCard householdId={householdId} count={actionableUnsureCount} />
           {stock.isPending ? (
             <SkeletonList count={6} />
           ) : shown.length === 0 ? (

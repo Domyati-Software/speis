@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { driftOf, horizonOf, skippedLotIds, smartQueue, snoozeLot } from "./drift";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { assessStock, countQueue, driftOf, skippedLotIds, smartQueue, snoozeLot } from "./drift";
 import type { FoodChoice, Location, StockItem } from "./model";
 
 const today = "2026-12-18";
@@ -39,6 +39,7 @@ function makeLot(id: string, foodId: string, overrides: Partial<StockItem> = {})
   const location = overrides.location ?? fridge;
   const expiresOn = overrides.expiresOn === undefined ? "2026-12-28" : overrides.expiresOn;
   const variant = overrides.variant ?? null;
+  const confirmedOn = overrides.confirmedOn ?? "2026-12-10";
   return {
     id,
     key: { food_id: foodId, location_id: location.id, expires_on: expiresOn, variant },
@@ -64,7 +65,8 @@ function makeLot(id: string, foodId: string, overrides: Partial<StockItem> = {})
     openedDays: null,
     addedOn: "2026-12-10",
     addedBy: null,
-    confirmedOn: "2026-12-10",
+    confirmedOn,
+    confirmedAt: `${confirmedOn}T12:00:00Z`,
     source: null,
     ...overrides,
   };
@@ -74,7 +76,7 @@ function foodMap(...foods: FoodChoice[]): Map<string, FoodChoice> {
   return new Map(foods.map((food) => [food.id, food]));
 }
 
-describe("horizonOf & driftOf", () => {
+describe("driftOf & assessStock", () => {
   it("flags opened milk/mozzarella quickly while keeping sealed mustard/mayo calm", () => {
     const milkFood = makeFood("milk", { openedDays: 4 });
     const milk = makeLot("milk-1", "milk", {
@@ -101,12 +103,14 @@ describe("horizonOf & driftOf", () => {
 
     // Opened milk: min(10, 4) * 0.7 = 2.8 -> clamped to 3.0; 8 / 3 = 2.67
     expect(milkDrift.horizon).toBe(3);
+    expect(milkDrift.seenDays).toBe(8);
     expect(milkDrift.unsure).toBe(true);
     expect(milkDrift.eligible).toBe(true);
     expect(milkDrift.reason).toEqual({ kind: "opened", days: 8 });
 
     // Sealed mustard: 365 -> clamped to 45; 22 / 45 = 0.49
     expect(mustardDrift.horizon).toBe(45);
+    expect(mustardDrift.seenDays).toBe(22);
     expect(mustardDrift.unsure).toBe(false);
     expect(mustardDrift.eligible).toBe(false);
   });
@@ -191,6 +195,20 @@ describe("horizonOf & driftOf", () => {
     });
     const sealedAssessment = driftOf(sealedOld, [sealedOld, newMozz], foodMap(mozzFood), today);
     expect(sealedAssessment.reason.kind).not.toBe("rebought");
+
+    // 5. Confirming the old lot on or after the rebuy suppresses the rebought boost
+    const confirmedAfterRebuy = makeLot("mozz-seen", "mozzarella", {
+      openedOn: "2026-12-10",
+      addedOn: "2026-12-10",
+      confirmedOn: "2026-12-16",
+    });
+    const suppressed = driftOf(
+      confirmedAfterRebuy,
+      [confirmedAfterRebuy, newMozz],
+      foodMap(mozzFood),
+      today,
+    );
+    expect(suppressed.reason.kind).not.toBe("rebought");
   });
 
   it("applies shopping list shortfall boost when losing a lot triggers restocking", () => {
@@ -234,16 +252,47 @@ describe("horizonOf & driftOf", () => {
     });
 
     // toExpiry = daysBetween(Dec 12, Dec 19) + 2 = 9 < 14
-    expect(horizonOf(estimatedLot, undefined, today)).toBe(9);
-    expect(horizonOf(typedLot, undefined, today)).toBe(14);
-    expect(driftOf(estimatedLot, [estimatedLot], new Map(), today).reason).toEqual({
+    const estAssessment = driftOf(estimatedLot, [estimatedLot], new Map(), today);
+    const typedAssessment = driftOf(typedLot, [typedLot], new Map(), today);
+    expect(estAssessment.horizon).toBe(9);
+    expect(typedAssessment.horizon).toBe(14);
+    expect(estAssessment.reason).toEqual({
       kind: "estimatedExpiry",
       on: "2026-12-19",
     });
   });
+
+  it("assesses stock in O(N) element reads with exact parity against driftOf", () => {
+    const n = 100;
+    const lots = Array.from({ length: n }, (_, i) =>
+      makeLot(`lot-${i}`, `food-${i}`, {
+        addedOn: "2026-12-01",
+        confirmedOn: "2026-12-01",
+        openedOn: "2026-12-02",
+        openedDays: 4,
+        expiresOn: null,
+      }),
+    );
+    const foods = foodMap(...lots.map((lot) => makeFood(lot.foodId, { minQuantity: 1 })));
+    let reads = 0;
+    const proxy = new Proxy(lots, {
+      get(target, key) {
+        if (typeof key === "string" && /^\d+$/.test(key)) reads += 1;
+        return Reflect.get(target, key);
+      },
+    });
+
+    const entries = assessStock(proxy, foods, today);
+    // One pass for buildDriftIndex + one pass for stock.map = 2 * N reads (vs 2 * N^2 + N).
+    expect(reads).toBe(2 * n);
+    expect(entries).toHaveLength(n);
+    const firstLot = lots[0];
+    if (!firstLot) throw new Error("expected at least one lot");
+    expect(entries[0]?.assessment).toEqual(driftOf(firstLot, lots, foods, today));
+  });
 });
 
-describe("smartQueue", () => {
+describe("smartQueue & countQueue", () => {
   it("never pads with low-drift filler lots and excludes today, past-date, freezer, and skipped", () => {
     const fresh = makeLot("fresh", "milk", { confirmedOn: "2026-12-17" });
     const seenToday = makeLot("today", "milk", { confirmedOn: today, needsReview: true });
@@ -264,19 +313,22 @@ describe("smartQueue", () => {
       predictions: { [fridge.id]: { fixed: null, learned: null, built_in: 14 } },
     });
 
-    const queue = smartQueue(
-      [fresh, seenToday, expired, frozenUnsure, eligible, skipped],
-      [],
-      locations,
-      today,
-      "smart",
-      new Set(["skipped"]),
-    );
-
+    const stock = [fresh, seenToday, expired, frozenUnsure, eligible, skipped];
+    const queue = smartQueue(stock, foodMap(), locations, today, "smart", new Set(["skipped"]));
     expect(queue.map((entry) => entry.item.id)).toEqual(["eligible"]);
+
+    // Unsure scope excludes snoozed and today's items, matching countQueue
+    const assessed = assessStock(stock, foodMap(), today);
+    expect(countQueue(assessed, today, "smart", new Set(["skipped"]))).toBe(1);
+    expect(countQueue(assessed, today, "unsure", new Set(["skipped", "expired", "frozen"]))).toBe(
+      1,
+    );
+    expect(
+      countQueue(assessed, today, "unsure", new Set(["skipped", "expired", "frozen", "eligible"])),
+    ).toBe(0);
   });
 
-  it("caps smart queue at 10 and groups selected items by location order, drift desc within each", () => {
+  it("caps smart queue at 10, picks the highest-drift 10, and groups by location order", () => {
     const pantryUnsure = makeLot("pantry-1", "oats", {
       location: pantry,
       confirmedOn: "2026-08-01",
@@ -290,45 +342,80 @@ describe("smartQueue", () => {
       }),
     );
 
-    const queue = smartQueue([pantryUnsure, ...fridgeLots], [], locations, today, "smart");
+    const stock = [pantryUnsure, ...fridgeLots];
+    const queue = smartQueue(stock, foodMap(), locations, today, "smart");
 
     expect(queue).toHaveLength(10);
-    // Fridge comes before Pantry in `locations` even though pantryUnsure has highest drift
-    expect(queue.at(-1)?.item.id).toBe("pantry-1");
-    expect(queue.slice(0, 9).every((e) => e.item.location.id === fridge.id)).toBe(true);
-    // Within fridge, drift is descending
-    for (let i = 1; i < 9; i++) {
-      expect(queue[i - 1]?.assessment.drift).toBeGreaterThanOrEqual(
-        queue[i]?.assessment.drift ?? 0,
-      );
-    }
+    // Exact 9 oldest fridge lots (0..8) in descending drift order, then pantry-1
+    expect(queue.map((entry) => entry.item.id)).toEqual([
+      "fridge-0",
+      "fridge-1",
+      "fridge-2",
+      "fridge-3",
+      "fridge-4",
+      "fridge-5",
+      "fridge-6",
+      "fridge-7",
+      "fridge-8",
+      "pantry-1",
+    ]);
+
+    // Full scope is uncapped and includes every fridge lot oldest-first
+    const allQueue = smartQueue(stock, foodMap(), locations, today, "all");
+    expect(allQueue).toHaveLength(12);
+    expect(allQueue.map((entry) => entry.item.id)).toEqual(fridgeLots.map((lot) => lot.id));
+    expect(countQueue(assessStock(stock, foodMap(), today), today, "all")).toBe(12);
   });
 });
 
 describe("3-day skip snooze", () => {
+  const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+
   afterEach(() => {
-    globalThis.localStorage?.clear();
+    if (originalDescriptor) {
+      Object.defineProperty(globalThis, "localStorage", originalDescriptor);
+    } else {
+      delete (globalThis as { localStorage?: Storage }).localStorage;
+    }
   });
 
-  it("snoozes a lot for 3 days per household and prunes expired entries", () => {
+  it("keeps skippedLotIds strictly read-only and prunes expired/malformed entries inside snoozeLot", () => {
     const storage = new Map<string, string>();
+    const setItem = vi.fn((key: string, value: string) => storage.set(key, value));
+    const removeItem = vi.fn((key: string) => storage.delete(key));
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
       value: {
         getItem: (key: string) => storage.get(key) ?? null,
-        setItem: (key: string, value: string) => storage.set(key, value),
-        removeItem: (key: string) => storage.delete(key),
+        setItem,
+        removeItem,
         clear: () => storage.clear(),
       },
     });
 
     snoozeLot("hh-1", "lot-a", "2026-12-18");
+    expect(setItem).toHaveBeenCalledTimes(1);
 
-    expect(skippedLotIds("hh-1", "2026-12-18").has("lot-a")).toBe(true);
-    expect(skippedLotIds("hh-1", "2026-12-20").has("lot-a")).toBe(true);
-    expect(skippedLotIds("hh-2", "2026-12-18").has("lot-a")).toBe(false);
-    // On day 3 (Dec 21), snooze expires and gets pruned
-    expect(skippedLotIds("hh-1", "2026-12-21").has("lot-a")).toBe(false);
-    expect(storage.has("speis.check.skip.hh-1")).toBe(false);
+    // Inject a malformed date string alongside the valid snooze
+    storage.set(
+      "speis.check.skip.hh-1",
+      JSON.stringify({ "lot-a": "2026-12-21", "lot-bad": "zzz" }),
+    );
+    setItem.mockClear();
+    removeItem.mockClear();
+
+    expect(skippedLotIds("hh-1", "2026-12-18")).toEqual(new Set(["lot-a"]));
+    expect(skippedLotIds("hh-1", "2026-12-20")).toEqual(new Set(["lot-a"]));
+    expect(skippedLotIds("hh-2", "2026-12-18")).toEqual(new Set());
+    // On day 3 (Dec 21), snooze expires — reading must NOT mutate localStorage
+    expect(skippedLotIds("hh-1", "2026-12-21")).toEqual(new Set());
+    expect(setItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+
+    // Next snoozeLot prunes the expired and malformed entries on write
+    snoozeLot("hh-1", "lot-b", "2026-12-21");
+    expect(JSON.parse(storage.get("speis.check.skip.hh-1") ?? "{}")).toEqual({
+      "lot-b": "2026-12-24",
+    });
   });
 });

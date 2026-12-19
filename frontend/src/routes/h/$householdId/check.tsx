@@ -1,32 +1,32 @@
 import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  checkStockCommand,
-  confirmCommand,
-  goneCommand,
-  lotEdit,
-  setLevelCommand,
-  takeOutCommand,
-  undoCommand,
-} from "../../../data/commands";
+import { takeOutCommand, undoCommand } from "../../../data/commands";
 import { useCommands, useFoodMap, useHousehold, useStock } from "../../../data/queries";
-import type { Command } from "../../../data/speis";
+import {
+  type AnswerEffect,
+  type CheckSession,
+  canRestoreUndo,
+  createCheckSession,
+  type GoneLot,
+  planAnswer,
+  resolveLiveCursor,
+} from "../../../ui/checkSession";
 import {
   type CheckScope,
   type DriftReason,
-  type SmartCheckEntry,
   skippedLotIds,
   smartQueue,
   snoozeLot,
 } from "../../../ui/drift";
 import { Icon, type IconName } from "../../../ui/Icon";
 import {
+  type FoodChoice,
   formatDayMonth,
+  type Household,
   type IsoDate,
   type Language,
-  type Level,
   relativeDay,
   type StockItem,
 } from "../../../ui/model";
@@ -52,46 +52,11 @@ export const Route = createFileRoute("/h/$householdId/check")({
   component: FridgeCheck,
 });
 
-const LOWER: Record<Level, Level | null> = { full: "half", half: "low", low: null };
-
-type Outcome = "gone" | "eaten" | "discarded";
-type GoneLot = { item: StockItem; commandId: string; outcome: Outcome };
-
-/** One run through the fridge. It survives a detour to the add screen for something missing. */
-type CheckSession = {
-  queue: SmartCheckEntry[];
-  before: ReadonlySet<string>;
-  done: number;
-  confirmed: number;
-  corrected: number;
-  skipped: number;
-  gone: GoneLot[];
-  startedAt: number;
-  finishedAt: number | null;
-};
-
 const sessions = new Map<string, CheckSession>();
 
-function isResolvedLive(
-  entry: SmartCheckEntry,
-  liveStock: ReadonlyMap<string, StockItem>,
-): boolean {
-  const live = liveStock.get(entry.item.id);
-  return !live || live.confirmedOn > entry.item.confirmedOn;
-}
-
-function nextActiveIndex(
-  queue: readonly SmartCheckEntry[],
-  from: number,
-  liveStock: ReadonlyMap<string, StockItem>,
-): number {
-  let index = from;
-  while (index < queue.length) {
-    const entry = queue[index];
-    if (!entry || !isResolvedLive(entry, liveStock)) break;
-    index += 1;
-  }
-  return index;
+/** Exposed for route tests to isolate in-memory resumable sessions between runs. */
+export function clearCheckSessions(): void {
+  sessions.clear();
 }
 
 function FridgeCheck() {
@@ -105,199 +70,72 @@ function FridgeCheck() {
   const stock = useStock(householdId);
   const foods = useFoodMap(householdId);
   const household = useHousehold(householdId).data;
-  const { send, undo } = useCommands(householdId);
-  const toast = useToast();
-  const lotName = useLotName();
   const sessionKey = `${householdId}:${checkScope}`;
-  const [session, setSession] = useState<CheckSession | null>(
-    () => sessions.get(sessionKey) ?? null,
-  );
-  const closingRef = useRef(false);
-  const sessionRef = useRef(session);
-  sessionRef.current = session;
 
-  const update = (next: CheckSession | null) => {
-    if (next) sessions.set(sessionKey, next);
-    else sessions.delete(sessionKey);
-    setSession(next);
-  };
-
-  useEffect(() => {
-    setSession(sessions.get(sessionKey) ?? null);
-  }, [sessionKey]);
-
-  useEffect(() => {
-    if (closingRef.current || session || !stock.data || !foods || !household) return;
-    const queue = smartQueue(
-      stock.data,
-      foods,
-      household.locations,
-      today,
-      checkScope,
-      skippedLotIds(householdId, today),
-    );
-    const next: CheckSession = {
-      queue,
-      before: new Set(stock.data.map((item) => item.id)),
-      done: 0,
-      confirmed: 0,
-      corrected: 0,
-      skipped: 0,
-      gone: [],
-      startedAt: Date.now(),
-      finishedAt: queue.length === 0 ? Date.now() : null,
-    };
-    sessions.set(sessionKey, next);
-    setSession(next);
-  }, [session, stock.data, foods, household, checkScope, today, householdId, sessionKey]);
-
-  // Live multi-member skip: advance past lots removed or confirmed since this session started.
-  useEffect(() => {
-    if (!session || session.finishedAt !== null || !stock.data) return;
-    const liveStock = new Map(stock.data.map((item) => [item.id, item]));
-    const nextDone = nextActiveIndex(session.queue, session.done, liveStock);
-    if (nextDone === session.done) return;
-    const next: CheckSession = {
-      ...session,
-      done: nextDone,
-      finishedAt: nextDone >= session.queue.length ? Date.now() : null,
-    };
-    sessions.set(sessionKey, next);
-    setSession(next);
-  }, [session, stock.data, sessionKey]);
-
-  // Clear finished or empty sessions on unmount (including browser Back) so re-entering starts fresh.
-  useEffect(() => {
-    return () => {
-      const active = sessionRef.current;
-      if (!active || active.finishedAt !== null || active.queue.length === 0) {
-        sessions.delete(sessionKey);
-      }
-    };
-  }, [sessionKey]);
-
-  const liveStock = stock.data ? new Map(stock.data.map((item) => [item.id, item])) : null;
-  const entries = session?.queue ?? null;
-  const done =
-    session && liveStock && session.finishedAt === null
-      ? nextActiveIndex(session.queue, session.done, liveStock)
-      : (session?.done ?? 0);
-  const currentEntry = session ? entries?.[done] : undefined;
-  const current = currentEntry?.item;
-  const total = entries?.length ?? 0;
-
-  let locationRemaining = 0;
-  if (entries && current) {
-    for (let i = done; i < entries.length; i++) {
-      if (entries[i]?.item.location.id !== current.location.id) break;
-      locationRemaining += 1;
-    }
-  }
-
-  const close = () => {
-    closingRef.current = true;
-    sessions.delete(sessionKey);
+  const navigateBack = () => {
     if (canGoBack) router.history.back();
     else void router.navigate({ to: "/h/$householdId/inventory", params: { householdId } });
   };
 
-  const skip = () => {
-    if (!current || !session) return;
-    snoozeLot(householdId, current.id, today);
-    const next: CheckSession = {
-      ...session,
-      done: done + 1,
-      skipped: session.skipped + 1,
-    };
-    if (next.done >= next.queue.length) next.finishedAt = Date.now();
-    update(next);
-  };
+  if (!stock.data || !foods || !household) {
+    return (
+      <CheckShell
+        title={t(checkScope === "unsure" ? "check.unsureTitle" : "check.title")}
+        progressLabel=""
+        done={0}
+        total={0}
+        onClose={navigateBack}
+      >
+        <div className="h-[440px] animate-skeleton rounded-[28px] bg-card" />
+      </CheckShell>
+    );
+  }
 
-  const answer = (kind: "still" | "less" | "gone") => {
-    if (!current || !session) return;
-    // A lot counted by the piece has no level: less is one piece fewer.
-    const lower = current.counted ? null : LOWER[current.level];
-    const next: CheckSession = { ...session, done: done + 1 };
-    let commands: Command[];
-    if (kind === "still") {
-      commands = [confirmCommand(current)];
-      next.confirmed += 1;
-    } else if (kind === "less" && lower) {
-      commands = [setLevelCommand(current, lower)];
-      next.corrected += 1;
-    } else if (kind === "less") {
-      const remaining = current.units - 1;
-      const command = checkStockCommand(current.foodId, [lotEdit(current, remaining)]);
-      commands = [command];
-      if (remaining === 0) {
-        next.gone = [...session.gone, { item: current, commandId: command.id, outcome: "gone" }];
-      } else {
-        next.corrected += 1;
-      }
-    } else {
-      const command = goneCommand(current);
-      commands = [command];
-      next.gone = [...session.gone, { item: current, commandId: command.id, outcome: "gone" }];
-    }
-    if (next.done >= next.queue.length) next.finishedAt = Date.now();
-    send(...commands);
-    update(next);
-    if (kind === "still") return;
-    const label = lotName(current, current.variant);
-    const remaining = current.units - 1;
-    toast({
-      message:
-        kind === "gone" || (!lower && remaining === 0)
-          ? t("check.goneDone", { name: label })
-          : lower
-            ? t("check.lessDone", { name: label, level: t(`level.${lower}`).toLowerCase() })
-            : t("check.lessCounted", {
-                name: label,
-                left: countLabel(t, { ...current, units: remaining }),
-              }),
-      undo: () => {
-        for (const command of commands) undo(command.id);
-        update({ ...session, done });
-      },
-    });
-  };
+  return (
+    <CheckRunner
+      key={sessionKey}
+      sessionKey={sessionKey}
+      householdId={householdId}
+      checkScope={checkScope}
+      today={today}
+      stock={stock.data}
+      foods={foods}
+      household={household}
+      onNavigateBack={navigateBack}
+    />
+  );
+}
 
-  const reclassify = (lot: GoneLot, outcome: "eaten" | "discarded") => {
-    if (!session || lot.outcome === outcome) return;
-    const command = takeOutCommand(lot.item, outcome, lot.item.units);
-    send(undoCommand(lot.commandId), command);
-    update({
-      ...session,
-      gone: session.gone.map((g) =>
-        g.item.id === lot.item.id ? { ...g, commandId: command.id, outcome } : g,
-      ),
-    });
-  };
-
-  const added = (stock.data ?? []).filter(
-    (item) =>
-      session !== null &&
-      !session.before.has(item.id) &&
-      item.addedOn === today &&
-      item.openedOn === null,
-  ).length;
-
+function CheckShell({
+  title,
+  progressLabel,
+  done,
+  total,
+  onClose,
+  children,
+}: {
+  title: string;
+  progressLabel: string;
+  done: number;
+  total: number;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const { t } = useTranslation();
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-4 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
       <div className="flex items-center justify-between">
         <button
           type="button"
           aria-label={t("check.close")}
-          onClick={close}
+          onClick={onClose}
           className="pressable flex size-11 items-center justify-center rounded-full bg-track text-ink-3"
         >
           <Icon name="close" size={22} />
         </button>
-        <h1 className="app-display text-center text-xl text-brand-ink sm:text-[26px]">
-          {t(checkScope === "unsure" ? "check.unsureTitle" : "check.title")}
-        </h1>
+        <h1 className="app-display text-center text-xl text-brand-ink sm:text-[26px]">{title}</h1>
         <span className="min-w-11 text-right text-[15px] font-extrabold text-brand-ink">
-          {entries && current ? `${done + 1}/${total}` : total > 0 ? t("common.done") : ""}
+          {progressLabel}
         </span>
       </div>
       <div
@@ -313,14 +151,171 @@ function FridgeCheck() {
           style={{ width: `${total ? (done / total) * 100 : 0}%` }}
         />
       </div>
+      {children}
+    </div>
+  );
+}
 
-      {!entries ? (
-        <div className="h-[440px] animate-skeleton rounded-[28px] bg-card" />
-      ) : currentEntry && current ? (
+function CheckRunner({
+  sessionKey,
+  householdId,
+  checkScope,
+  today,
+  stock,
+  foods,
+  household,
+  onNavigateBack,
+}: {
+  sessionKey: string;
+  householdId: string;
+  checkScope: CheckScope;
+  today: IsoDate;
+  stock: readonly StockItem[];
+  foods: ReadonlyMap<string, FoodChoice>;
+  household: Household;
+  onNavigateBack: () => void;
+}) {
+  const { t } = useTranslation();
+  const { send, undo } = useCommands(householdId);
+  const toast = useToast();
+  const lotName = useLotName();
+
+  const [session, setSession] = useState<CheckSession>(() => {
+    const saved = sessions.get(sessionKey);
+    if (saved && saved.finishedAt === null && saved.slots.length > 0) return saved;
+    const queue = smartQueue(
+      stock,
+      foods,
+      household.locations,
+      today,
+      checkScope,
+      skippedLotIds(householdId, today),
+    );
+    const created = createCheckSession(
+      queue,
+      stock.map((item) => item.id),
+    );
+    sessions.set(sessionKey, created);
+    return created;
+  });
+
+  const closingRef = useRef(false);
+  const mountedRef = useRef(true);
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+
+  const update = (next: CheckSession) => {
+    sessions.set(sessionKey, next);
+    setSession(next);
+  };
+
+  const liveStock = useMemo(() => new Map(stock.map((item) => [item.id, item])), [stock]);
+  const cursor = useMemo(
+    () =>
+      session.finishedAt === null
+        ? resolveLiveCursor(session.slots, session.done, liveStock)
+        : { done: session.done, current: null, locationRemaining: 0 },
+    [session.finishedAt, session.slots, session.done, liveStock],
+  );
+
+  // Live multi-member skip: persist cursor advancement past lots removed or confirmed externally.
+  useEffect(() => {
+    if (session.finishedAt !== null || cursor.done === session.done) return;
+    const next: CheckSession = {
+      ...session,
+      done: cursor.done,
+      finishedAt: cursor.done >= session.slots.length ? Date.now() : null,
+    };
+    sessions.set(sessionKey, next);
+    setSession(next);
+  }, [session, cursor.done, sessionKey]);
+
+  // Clear finished, empty, or closed runs on unmount so re-entering starts fresh.
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      const active = sessionRef.current;
+      if (closingRef.current || active.finishedAt !== null || active.slots.length === 0) {
+        sessions.delete(sessionKey);
+      }
+    };
+  }, [sessionKey]);
+
+  const { done, current, locationRemaining } = cursor;
+  const total = session.slots.length;
+
+  const close = () => {
+    closingRef.current = true;
+    sessions.delete(sessionKey);
+    onNavigateBack();
+  };
+
+  const skip = () => {
+    if (!current) return;
+    snoozeLot(householdId, current.item.id, today);
+    const nextDone = done + 1;
+    update({
+      ...session,
+      transition: session.transition + 1,
+      done: nextDone,
+      skipped: session.skipped + 1,
+      finishedAt: nextDone >= session.slots.length ? Date.now() : null,
+    });
+  };
+
+  const answer = (kind: "still" | "less" | "gone") => {
+    if (!current) return;
+    const previous = session;
+    const { command, next, effect } = planAnswer(previous, done, current.item, kind);
+    send(command);
+    update(next);
+    if (effect.kind === "still") return;
+
+    const label = lotName(current.item, current.item.variant);
+    toast({
+      message: answerToastMessage(t, label, current.item, effect),
+      undo: () => {
+        undo(command.id);
+        if (
+          mountedRef.current &&
+          canRestoreUndo(sessions.get(sessionKey) ?? null, previous.runId, next.transition)
+        ) {
+          update({ ...previous, done, finishedAt: null });
+        }
+      },
+    });
+  };
+
+  const reclassify = (lot: GoneLot, outcome: "eaten" | "discarded") => {
+    if (lot.outcome === outcome) return;
+    const command = takeOutCommand(lot.item, outcome, lot.item.units);
+    send(undoCommand(lot.commandId), command);
+    update({
+      ...session,
+      gone: session.gone.map((g) =>
+        g.item.id === lot.item.id ? { ...g, commandId: command.id, outcome } : g,
+      ),
+    });
+  };
+
+  const added = stock.filter(
+    (item) => !session.before.has(item.id) && item.addedOn === today && item.openedOn === null,
+  ).length;
+
+  return (
+    <CheckShell
+      title={t(checkScope === "unsure" ? "check.unsureTitle" : "check.title")}
+      progressLabel={current ? `${done + 1}/${total}` : total > 0 ? t("common.done") : ""}
+      done={done}
+      total={total}
+      onClose={close}
+    >
+      {current ? (
         <>
           <div className="flex justify-center">
             <span className="inline-flex items-center rounded-full bg-chip px-3 py-1 text-xs font-extrabold text-chip-ink">
-              {current.location.name} · {locationRemaining}
+              {current.item.location.name} · {locationRemaining}
             </span>
           </div>
           <div className="relative h-[min(440px,52dvh)]">
@@ -332,7 +327,7 @@ function FridgeCheck() {
               aria-hidden="true"
               className="absolute inset-x-3 top-3 -bottom-2 rounded-[28px] bg-track"
             />
-            <CheckCard key={current.id} entry={currentEntry} />
+            <CheckCard key={current.item.id} item={current.item} reason={current.reason} />
           </div>
           <div className="mt-2 flex gap-2.5">
             <BigButton
@@ -355,8 +350,14 @@ function FridgeCheck() {
             />
           </div>
         </>
-      ) : total > 0 && session ? (
-        <CheckDone session={session} scope={checkScope} added={added} onReclassify={reclassify} />
+      ) : total > 0 ? (
+        <CheckDone
+          householdId={householdId}
+          session={session}
+          scope={checkScope}
+          added={added}
+          onReclassify={reclassify}
+        />
       ) : (
         <div className="flex h-[min(440px,52dvh)] flex-col items-center justify-center gap-3 rounded-[28px] bg-card p-6 text-center">
           <span className="flex size-[88px] items-center justify-center rounded-full bg-brand-soft text-brand-ink">
@@ -365,14 +366,10 @@ function FridgeCheck() {
           <h2 className="m-0 text-[26px] font-extrabold">{t("check.nothingTitle")}</h2>
           <p className="m-0 max-w-[320px] text-[15px] text-ink-2">{t("check.nothingBody")}</p>
           {checkScope !== "all" && (
-            <Link
-              to="/h/$householdId/check"
-              params={{ householdId }}
-              search={{ scope: "all" }}
+            <FullCheckLink
+              householdId={householdId}
               className="pressable mt-2 inline-flex min-h-11 items-center rounded-full bg-brand-soft px-4 text-sm font-extrabold text-brand-ink no-underline"
-            >
-              {t("check.checkAll")}
-            </Link>
+            />
           )}
         </div>
       )}
@@ -397,23 +394,58 @@ function FridgeCheck() {
           </Link>
         </div>
       )}
-    </div>
+    </CheckShell>
+  );
+}
+
+function answerToastMessage(
+  t: TFunction,
+  label: string,
+  item: StockItem,
+  effect: Exclude<AnswerEffect, { kind: "still" }>,
+): string {
+  if (effect.kind === "gone" || effect.outcome.kind === "gone") {
+    return t("check.goneDone", { name: label });
+  }
+  if (effect.outcome.kind === "level") {
+    return t("check.lessDone", {
+      name: label,
+      level: t(`level.${effect.outcome.next}`).toLowerCase(),
+    });
+  }
+  const left =
+    countLabel(t, { ...item, units: effect.outcome.left }) ?? String(effect.outcome.left);
+  return t("check.lessCounted", { name: label, left });
+}
+
+function FullCheckLink({ householdId, className }: { householdId: string; className: string }) {
+  const { t } = useTranslation();
+  return (
+    <Link
+      to="/h/$householdId/check"
+      params={{ householdId }}
+      search={{ scope: "all" }}
+      className={className}
+    >
+      {t("check.checkAll")}
+    </Link>
   );
 }
 
 function CheckDone({
+  householdId,
   session,
   scope,
   added,
   onReclassify,
 }: {
+  householdId: string;
   session: CheckSession;
   scope: CheckScope;
   added: number;
   onReclassify: (lot: GoneLot, outcome: "eaten" | "discarded") => void;
 }) {
   const { t } = useTranslation();
-  const { householdId } = Route.useParams();
   const lotName = useLotName();
   const seconds = Math.max(
     1,
@@ -428,36 +460,33 @@ function CheckDone({
       label: t("flows.check.confirmed"),
       count: session.confirmed,
       className: "bg-brand-soft text-brand-ink",
+      show: true,
     },
-    ...(session.corrected > 0
-      ? [
-          {
-            label: t("flows.check.corrected"),
-            count: session.corrected,
-            className: "bg-[#fcebcc] text-[#6b4100]",
-          },
-        ]
-      : []),
-    { label: t("flows.check.gone"), count: session.gone.length, className: "bg-track text-ink-3" },
-    ...(session.skipped > 0
-      ? [
-          {
-            label: t("flows.check.skipped"),
-            count: session.skipped,
-            className: "bg-chip text-chip-ink",
-          },
-        ]
-      : []),
-    ...(added > 0 || (session.corrected === 0 && session.skipped === 0)
-      ? [
-          {
-            label: t("flows.check.added"),
-            count: added,
-            className: "bg-[var(--tb)] text-[var(--tf)]",
-          },
-        ]
-      : []),
-  ];
+    {
+      label: t("flows.check.corrected"),
+      count: session.corrected,
+      className: "bg-[#fcebcc] text-[#6b4100]",
+      show: session.corrected > 0,
+    },
+    {
+      label: t("flows.check.gone"),
+      count: session.gone.length,
+      className: "bg-track text-ink-3",
+      show: true,
+    },
+    {
+      label: t("flows.check.skipped"),
+      count: session.skipped,
+      className: "bg-chip text-chip-ink",
+      show: session.skipped > 0,
+    },
+    {
+      label: t("flows.check.added"),
+      count: added,
+      className: "bg-[var(--tb)] text-[var(--tf)]",
+      show: added > 0 || (session.corrected === 0 && session.skipped === 0),
+    },
+  ].filter((stat) => stat.show);
 
   return (
     <>
@@ -542,14 +571,10 @@ function CheckDone({
           {t("flows.check.back")}
         </Link>
         {scope !== "all" && (
-          <Link
-            to="/h/$householdId/check"
-            params={{ householdId }}
-            search={{ scope: "all" }}
+          <FullCheckLink
+            householdId={householdId}
             className="pressable flex min-h-11 items-center justify-center rounded-xl text-[15px] font-extrabold text-brand-ink no-underline"
-          >
-            {t("check.checkAll")}
-          </Link>
+          />
         )}
       </div>
     </>
@@ -590,8 +615,7 @@ function whyLine(
   }
 }
 
-function CheckCard({ entry }: { entry: SmartCheckEntry }) {
-  const { item, assessment } = entry;
+function CheckCard({ item, reason }: { item: StockItem; reason: DriftReason }) {
   const { t } = useTranslation();
   const name = useLotName()(item, item.variant);
   const badge = useBadge()(item);
@@ -606,7 +630,7 @@ function CheckCard({ entry }: { entry: SmartCheckEntry }) {
     item.expiresOn && badge.caption
       ? `${badge.caption} ${formatDayMonth(item.expiresOn, language)}`
       : badge.label;
-  const why = whyLine(assessment.reason, name, today, t, language);
+  const why = whyLine(reason, name, today, t, language);
   return (
     <article className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 rounded-[28px] bg-card p-6 text-center shadow-[0_8px_24px_rgba(30,38,33,.10)] animate-[toast-in_180ms_ease-out]">
       <Tile

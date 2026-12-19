@@ -360,6 +360,7 @@ export function toStockItems(
         addedOn: localDate(lot.added_at),
         addedBy: memberRef(household, lot.added_by),
         confirmedOn: localDate(lot.last_confirmed_at),
+        confirmedAt: lot.last_confirmed_at,
         source: lot.barcode
           ? { source: "barcode", key: lot.barcode }
           : lot.receipt_text

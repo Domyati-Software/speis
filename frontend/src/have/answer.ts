@@ -1,4 +1,4 @@
-import { driftOf } from "../ui/drift";
+import { assessLot, buildDriftIndex } from "../ui/drift";
 import {
   byExpiry,
   type FoodChoice,
@@ -20,14 +20,14 @@ export type Answer =
 export function answerFor(food: FoodChoice, stock: readonly StockItem[], today: IsoDate): Answer {
   const lots = stock.filter((item) => item.foodId === food.id).sort(byExpiry);
   if (lots.length === 0) return { kind: "no", food };
-  const units = lots.reduce((sum, lot) => sum + lot.units, 0);
-  const confirmedOn =
-    lots
-      .map((lot) => lot.confirmedOn)
-      .sort()
-      .at(-1) ?? today;
-  const foodsById = new Map([[food.id, food]]);
-  if (lots.every((lot) => driftOf(lot, stock, foodsById, today).unsure)) {
+  let units = 0;
+  let confirmedOn = lots[0]?.confirmedOn ?? today;
+  for (const lot of lots) {
+    units += lot.units;
+    if (lot.confirmedOn > confirmedOn) confirmedOn = lot.confirmedOn;
+  }
+  const index = buildDriftIndex(lots);
+  if (lots.every((lot) => assessLot(lot, index, food, today).unsure)) {
     return { kind: "unsure", food, lots, units, confirmedOn };
   }
   return { kind: "yes", food, lots, units };
