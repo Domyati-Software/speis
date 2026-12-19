@@ -746,7 +746,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
         ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
             <p role="status" className="mx-0 -my-2 flex flex-col items-end empty:hidden">
-              {importing && (
+              {importing && importing.kind !== "waiting" && (
                 <span className="mt-2 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink">
                   <span
                     aria-hidden="true"
