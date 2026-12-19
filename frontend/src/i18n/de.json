@@ -118,6 +118,11 @@
       "fridgeCheck": "Schneller Kühlschrank-Check",
       "fridgeCheckHint": "Dauert etwa eine Minute",
       "noDates": "Nichts davon hat ein Datum, das drängt."
+    },
+    "assistant": {
+      "title": "Mit Claude, ChatGPT oder Gemini verbinden",
+      "body": "Frag, was bald abläuft, hol dir Rezeptideen oder ergänz die Einkaufsliste im Chat.",
+      "dismiss": "Hinweis zum KI-Assistenten ausblenden"
     }
   },
   "inventory": {
@@ -382,7 +387,7 @@
       "mailWaiting_other": "{{count}} Bestätigungen warten",
       "mcpConnected_one": "{{count}} Assistent verbunden",
       "mcpConnected_other": "{{count}} Assistenten verbunden",
-      "mcpOff": "Frag Claude oder ChatGPT nach deiner Küche"
+      "mcpOff": "Frag Claude, ChatGPT oder Gemini nach deiner Küche"
     },
     "people_one": "{{count}} Person",
     "people_other": "{{count}} Personen",
@@ -445,7 +450,7 @@
     "mcp": {
       "title": "KI-Assistent",
       "heroTitle": "Frag einfach deine Küche",
-      "heroBody": "Verbinde Speis mit Claude oder ChatGPT – so weiß dein Assistent immer, was im Kühlschrank liegt, was bald weg muss und was auf die Einkaufsliste gehört.",
+      "heroBody": "Verbinde Speis mit Claude, ChatGPT oder Gemini – so weiß dein Assistent immer, was im Kühlschrank liegt, was bald weg muss und was auf die Einkaufsliste gehört.",
       "examplesLabel": "Beispielfragen",
       "examples": {
         "expiring": "Was läuft diese Woche ab?",
@@ -455,8 +460,8 @@
       "step1Title": "Speis-Link kopieren",
       "copyUrl": "Link kopieren",
       "urlCopied": "Speis-Link kopiert",
-      "step2Title": "In Claude oder ChatGPT einfügen",
-      "step2Body": "Leg in Claude oder ChatGPT eine neue Verbindung an, füg diesen Link ein und meld dich mit Speis an – ganz ohne Schlüssel.",
+      "step2Title": "In Claude, ChatGPT oder Gemini einfügen",
+      "step2Body": "Leg in Claude, ChatGPT oder Gemini eine neue Verbindung an, füg diesen Link ein und meld dich mit Speis an – ganz ohne Schlüssel.",
       "tokensTitle": "Verbundene Assistenten",
       "empty": "Noch kein Assistent verbunden.",
       "lastUsed": "Zuletzt genutzt am {{date}}",
@@ -1477,13 +1482,13 @@
       "mockSaved": "Nicht gekauft · ~1,79 € gespart"
     },
     "assistant": {
-      "badge": "Für Claude & ChatGPT (MCP)",
+      "badge": "Für Claude, ChatGPT & Gemini (MCP)",
       "title": "Frag deine KI, was es heute gibt.",
-      "body": "Verbinde Speis in zwei Klicks mit Claude oder ChatGPT. Dein Assistent sieht, was im Kühlschrank liegt, was bald weg muss, und ergänzt deine Einkaufsliste oder hakt Gegessenes für dich ab.",
+      "body": "Verbinde Speis in zwei Klicks mit Claude, ChatGPT oder Gemini. Dein Assistent sieht, was im Kühlschrank liegt, was bald weg muss, und ergänzt deine Einkaufsliste oder hakt Gegessenes für dich ab.",
       "point1": "Rezeptideen aus dem, was zuerst verbraucht werden muss",
       "point2": "Von unterwegs fragen: „Haben wir noch Milch?“",
       "point3": "Einkaufsliste ergänzen und Vorräte direkt im Chat abhaken",
-      "mockClient": "Claude · ChatGPT",
+      "mockClient": "Claude · ChatGPT · Gemini",
       "mockConnected": "Speis verbunden",
       "mockQuestion": "Was kann ich heute kochen, bevor etwas schlecht wird?",
       "mockAnswer": "Deine Tomaten (heute) und der Babyspinat (2 Tage) sollten weg – wie wäre es mit schneller Tomaten-Spinat-Pasta? Nudeln und Knoblauch habt ihr schon im Vorrat.",

@@ -118,6 +118,11 @@
       "fridgeCheck": "Quick fridge check",
       "fridgeCheckHint": "Takes about a minute",
       "noDates": "Nothing here has a date that presses."
+    },
+    "assistant": {
+      "title": "Connect Claude, ChatGPT or Gemini",
+      "body": "Ask what expires soon, get dinner ideas, or add to your shopping list in chat.",
+      "dismiss": "Dismiss AI assistant suggestion"
     }
   },
   "inventory": {
@@ -382,7 +387,7 @@
       "mailWaiting_other": "{{count}} confirmations waiting",
       "mcpConnected_one": "{{count}} assistant connected",
       "mcpConnected_other": "{{count}} assistants connected",
-      "mcpOff": "Ask Claude or ChatGPT about your kitchen"
+      "mcpOff": "Ask Claude, ChatGPT or Gemini about your kitchen"
     },
     "people_one": "{{count}} person",
     "people_other": "{{count}} people",
@@ -445,7 +450,7 @@
     "mcp": {
       "title": "AI Assistant",
       "heroTitle": "Chat with your kitchen",
-      "heroBody": "Connect Speis to Claude or ChatGPT so your assistant always knows what is in your fridge, what needs eating soon, and what belongs on your shopping list.",
+      "heroBody": "Connect Speis to Claude, ChatGPT or Gemini so your assistant always knows what is in your fridge, what needs eating soon, and what belongs on your shopping list.",
       "examplesLabel": "Example questions",
       "examples": {
         "expiring": "What expires this week?",
@@ -455,8 +460,8 @@
       "step1Title": "Copy your Speis link",
       "copyUrl": "Copy link",
       "urlCopied": "Speis link copied",
-      "step2Title": "Paste it into Claude or ChatGPT",
-      "step2Body": "Add a new custom connector in Claude or ChatGPT, paste this link, and sign in with Speis. No manual key needed.",
+      "step2Title": "Paste it into Claude, ChatGPT or Gemini",
+      "step2Body": "Add a new custom connector in Claude, ChatGPT or Gemini, paste this link, and sign in with Speis. No manual key needed.",
       "tokensTitle": "Connected assistants",
       "empty": "No assistant connected yet.",
       "lastUsed": "Last used {{date}}",
@@ -1477,13 +1482,13 @@
       "mockSaved": "Skipped · You saved ~€1.79"
     },
     "assistant": {
-      "badge": "Works with Claude & ChatGPT (MCP)",
+      "badge": "Works with Claude, ChatGPT & Gemini (MCP)",
       "title": "Ask your AI what’s for dinner.",
-      "body": "Connect Speis to Claude or ChatGPT in two taps. Your assistant sees what’s in your fridge, what needs eating soon, and can update your shopping list or mark items eaten for you.",
+      "body": "Connect Speis to Claude, ChatGPT or Gemini in two taps. Your assistant sees what’s in your fridge, what needs eating soon, and can update your shopping list or mark items eaten for you.",
       "point1": "Get meal ideas built around what expires first",
       "point2": "Ask “Do we have milk?” from anywhere",
       "point3": "Add groceries to your list or mark them eaten in chat",
-      "mockClient": "Claude · ChatGPT",
+      "mockClient": "Claude · ChatGPT · Gemini",
       "mockConnected": "Speis connected",
       "mockQuestion": "What can I cook tonight before anything goes bad?",
       "mockAnswer": "Your tomatoes (today) and spinach (2 days) are ready to use — how about a quick tomato-spinach pasta? You already have pasta and garlic in the pantry.",
