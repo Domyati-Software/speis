@@ -3,6 +3,7 @@
  * `shared/stock-cases.json` keeps the two equal.
  */
 import type { components } from "../api/schema";
+import type { Command } from "./speis";
 
 type Schemas = components["schemas"];
 export type Lot = Schemas["Lot"];
@@ -57,6 +58,16 @@ export function keyOf(lot: LotKey): LotKey {
     expires_on: lot.expires_on,
     variant: lot.variant ?? null,
   };
+}
+
+/** Mirrors learned_date_kind. A reminder alone cannot teach a package label. */
+export function learnedDateKind(command: Command) {
+  if (command.type !== "add" && command.type !== "set_expiry") return null;
+  if (!command.expires_on) return null;
+  if (command.estimated && !(command.type === "set_expiry" && command.confirm_date_kind))
+    return null;
+  const foodId = command.type === "add" ? command.food_id : command.lot.food_id;
+  return { foodId, dateKind: command.date_kind };
 }
 
 /** The calendar date of an ISO timestamp in the offset it was written with. */

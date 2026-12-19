@@ -41,6 +41,7 @@ from scripts.captures import (
     eval_root,
     private_dir,
     pulled_pages,
+    pulled_pdf,
     read_capture,
     read_ledger,
     read_review,
@@ -51,13 +52,21 @@ from scripts.captures import (
     write_private,
 )
 from scripts.chains import CHAINS
-from scripts.extended_receipt import EXPECTED, LABELS, receipt_files
+from scripts.extended_receipt import EXPECTED, LABELS, receipt_files, text_receipt_files
 from speis.foods.catalog import load_catalog
 from speis.receipts.collect import Capture, Review
 from speis.receipts.lines import NotAReceipt, ParsedReceipt
+from speis.receipts.pdf import NotAPdf, pdf_text
 from speis.receipts.photo import photo_text
-from speis.receipts.redact import redacted_photo
-from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
+from speis.receipts.redact import redacted_photo, redacted_text
+from speis.receipts.stores import (
+    OTHER,
+    PARSERS,
+    PHOTO_PARSERS,
+    UPLOAD_PARSERS,
+    Parsers,
+    parse_receipt,
+)
 
 
 def redacted(capture: Capture, images: list[bytes]) -> list[bytes]:
@@ -75,15 +84,29 @@ def redacted(capture: Capture, images: list[bytes]) -> list[bytes]:
     raise Refused("no image has a total to cut below")
 
 
-def draft_rows(capture: Capture, images: list[bytes]) -> ParsedReceipt:
+def draft_rows(capture: Capture, text: str, parsers: Parsers) -> ParsedReceipt:
     try:
-        return parse_receipt(photo_text(images), PHOTO_PARSERS)
+        return parse_receipt(text, parsers)
     except NotAReceipt:
         model = reference(capture)
         if model is None or model.receipt is None:
             raise Refused("nothing reads it: forget it as unlearnable") from None
         print(f"Today's code reads no receipt: the rows are {model.model}'s.", file=sys.stderr)
         return model.receipt
+
+
+def redacted_pdf_text(content: bytes) -> str:
+    """Extract text from `receipt.pdf` and cut below the total."""
+    try:
+        text = pdf_text(content)
+    except NotAPdf as error:
+        raise Refused("receipt.pdf is not a valid PDF") from error
+    if not text.strip():
+        raise Refused("receipt.pdf has no text layer (scanned receipt): cannot promote to text")
+    cut = redacted_text(text)
+    if cut is None:
+        raise Refused("no total line found to cut below")
+    return cut
 
 
 def draft_labels(parsed: ParsedReceipt, review: Review | None) -> str:
@@ -111,11 +134,16 @@ def promote(
     folder: Path, store: str, bucket: Bucket, *, receipts: str, captures: Path, eval_set: Path
 ) -> Path:
     """Write the capture's draft folder in `eval_set/drafts` and return it."""
-    if store not in PHOTO_PARSERS and store not in CHAINS:
-        raise Refused(f"{store} is no photo parser's store and no chain in CHAINS")
     checked = roots(captures, eval_set)
     key = capture_key(folder, checked.captures)
     capture = read_capture(folder, key)
+    allowed = (
+        PHOTO_PARSERS.keys() | CHAINS.keys()
+        if capture.kind == "photo"
+        else PARSERS.keys() | PHOTO_PARSERS.keys() | CHAINS.keys() | {OTHER}
+    )
+    if store not in allowed:
+        raise Refused(f"{store} is no known store and no chain in CHAINS")
     ledger = read_ledger(checked.captures)
     entry = ledger.captures.get(key, Entry())
     if entry.promotion and Path(entry.promotion.eval_set) != checked.eval_set:
@@ -124,15 +152,23 @@ def promote(
     if name and checked.receipt(name).taken():
         raise Refused(f"already promoted to {name}")
     review = read_review(folder)
-    images = redacted(capture, pulled_pages(folder, key, capture, bucket, receipts))
-    parsed = draft_rows(capture, images)
+    if capture.kind == "photo":
+        content: list[bytes] | bytes = redacted(
+            capture, pulled_pages(folder, key, capture, bucket, receipts)
+        )
+        parsed = draft_rows(capture, photo_text(content), PHOTO_PARSERS)
+        pages = [sha256(image) for image in content]
+    else:
+        cut = redacted_pdf_text(pulled_pdf(folder, key, capture, bucket, receipts))
+        parsed = draft_rows(capture, cut, UPLOAD_PARSERS)
+        content = cut.encode()
+        pages = [sha256(content)]
     if name is not None and not name.startswith(f"{store}-"):
         # A promotion cut short under another store leaves its partial folder behind.
         shutil.rmtree(checked.receipt(name).partial, ignore_errors=True)
         name = None
     if name is None:
         name = new_name(store, checked)
-    pages = [sha256(image) for image in images]
     promotion = Promotion(name, str(checked.eval_set), pages)
     ledger.captures[key] = msgspec.structs.replace(entry, promotion=promotion)
     write_ledger(checked.captures, ledger)
@@ -140,9 +176,15 @@ def promote(
     private_dir(checked.drafts)
     shutil.rmtree(receipt.partial, ignore_errors=True)
     private_dir(receipt.partial)
-    files = receipt_files(images, expected(parsed).encode(), draft_labels(parsed, review).encode())
-    for file, content in files.items():
-        write_private(receipt.partial / file, content)
+    expected_bytes = expected(parsed).encode()
+    labels_bytes = draft_labels(parsed, review).encode()
+    files = (
+        receipt_files(content, expected_bytes, labels_bytes)
+        if isinstance(content, list)
+        else text_receipt_files(content, expected_bytes, labels_bytes)
+    )
+    for file, data in files.items():
+        write_private(receipt.partial / file, data)
     return receipt.partial.rename(receipt.draft)
 
 

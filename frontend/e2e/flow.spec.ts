@@ -10,7 +10,7 @@ async function addMilkFromGrid(page: Page) {
   const setDate = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
   await setDate.getByRole("button", { name: "+2 Tage" }).click();
   await setDate.getByRole("button", { name: /^Speichern/ }).click();
-  await page.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await expect(
     page.getByRole("button", { name: /^1 (hinzugefügt|von 1 aus deiner Liste)$/ }),
   ).toBeVisible();

@@ -4994,6 +4994,22 @@
                     "name": {
                         "type": "string"
                     },
+                    "icon": {
+                        "type": "string",
+                        "enum": [
+                            "cottage",
+                            "apartment",
+                            "cabin",
+                            "beach",
+                            "camper",
+                            "garden",
+                            "office",
+                            "farmhouse",
+                            "cats",
+                            "dogs",
+                            "pets"
+                        ]
+                    },
                     "role": {
                         "type": "string",
                         "enum": [
@@ -5009,10 +5025,15 @@
                     },
                     "member_count": {
                         "type": "integer"
+                    },
+                    "can_personalize": {
+                        "type": "boolean"
                     }
                 },
                 "type": "object",
                 "required": [
+                    "can_personalize",
+                    "icon",
                     "id",
                     "member_count",
                     "name",
@@ -5628,6 +5649,16 @@
                     },
                     "sort_order": {
                         "type": "integer"
+                    },
+                    "default_names": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Names"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -6006,6 +6037,49 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "starter_household_name": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 60,
+                        "minLength": 1
+                    },
+                    "starter_household_icon": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "cottage",
+                            "apartment",
+                            "cabin",
+                            "beach",
+                            "camper",
+                            "garden",
+                            "office",
+                            "farmhouse",
+                            "cats",
+                            "dogs",
+                            "pets",
+                            null
+                        ]
+                    },
+                    "discard_starter_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -6082,6 +6156,26 @@
                         "oneOf": [
                             {
                                 "type": "boolean"
+                            }
+                        ]
+                    },
+                    "icon": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "enum": [
+                                    "cottage",
+                                    "apartment",
+                                    "cabin",
+                                    "beach",
+                                    "camper",
+                                    "garden",
+                                    "office",
+                                    "farmhouse",
+                                    "cats",
+                                    "dogs",
+                                    "pets"
+                                ]
                             }
                         ]
                     }
@@ -6176,6 +6270,26 @@
                         "type": "string",
                         "maxLength": 60,
                         "minLength": 1
+                    },
+                    "icon": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "cottage",
+                            "apartment",
+                            "cabin",
+                            "beach",
+                            "camper",
+                            "garden",
+                            "office",
+                            "farmhouse",
+                            "cats",
+                            "dogs",
+                            "pets",
+                            null
+                        ]
                     }
                 },
                 "type": "object",
@@ -6905,6 +7019,10 @@
                         ]
                     },
                     "estimated": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "confirm_date_kind": {
                         "type": "boolean",
                         "default": false
                     },

@@ -6,6 +6,8 @@ import type { FoodChoice, Location, ShoppingItem } from "../ui/model";
 import {
   addedCount,
   initialUnpack,
+  isFrozenProductName,
+  locationForPrinted,
   type UnpackEvent,
   type UnpackState,
   type UnpackStep,
@@ -308,7 +310,7 @@ describe("unpack session", () => {
     expect(addedCount(state.session)).toBe(1);
   });
 
-  it("adds and clears on Add & scan next, and undo takes the item out of the count", () => {
+  it("adds and clears the draft, and undo takes the item out of the count", () => {
     const { state, sent } = run([
       { type: "pick", food: milk },
       { type: "set_units", units: 2 },
@@ -938,5 +940,63 @@ describe("purchase commands", () => {
       receipt_text: "MILCH",
       unit_price_cents: 115,
     });
+  });
+});
+
+describe("frozen product detection and default location", () => {
+  const broccoli = food("broccoli", "Brokkoli", "best_before", { fridge: 5, freezer: 240 });
+
+  it("detects frozen indicators in German and English product lines", () => {
+    for (const line of [
+      "ja! Broccoli Röschen tiefgefroren 1kg",
+      "BIO TK KAISERG.",
+      "Tiefkühl-Erbsen 750g",
+      "Tiefkuehlgemuese",
+      "Tiefgekühlte Beeren",
+      "TK-Broccoli",
+      "Frozen Peas",
+      "BROCCOLI FROZEN",
+      "Erdbeeren gefroren",
+    ]) {
+      expect(isFrozenProductName(line), line).toBe(true);
+    }
+  });
+
+  it("does not false-match fresh items, piece counts, or words containing tk", () => {
+    for (const line of [
+      "BROCCOLI 500G ST.",
+      "2 Stk",
+      "KART.FESTKOCHEND",
+      "KARTOFFELN FESTK.",
+      "Erdbeeren gefriergetrocknet",
+      "OBSTKUCHEN",
+      "",
+      null,
+      undefined,
+    ]) {
+      expect(isFrozenProductName(line), String(line)).toBe(false);
+    }
+  });
+
+  it("selects the household freezer for frozen lines and falls back when none exists", () => {
+    expect(
+      locationForPrinted(broccoli, "ja! Broccoli Röschen tiefgefroren 1kg", locations).id,
+    ).toBe("freezer");
+    expect(locationForPrinted(broccoli, "BIO TK KAISERG.", locations).id).toBe("freezer");
+    expect(locationForPrinted(broccoli, "BROCCOLI 500G ST.", locations).id).toBe("fridge");
+
+    const noFreezer = locations.filter((l) => l.kind !== "freezer");
+    expect(
+      locationForPrinted(broccoli, "ja! Broccoli Röschen tiefgefroren 1kg", noFreezer).id,
+    ).toBe("fridge");
+
+    const twoFreezers: Location[] = [
+      ...locations,
+      { id: "chest", name: "Gefriertruhe", kind: "freezer" },
+    ];
+    const chestBroccoli: FoodChoice = { ...broccoli, defaultLocationId: "chest" };
+    expect(
+      locationForPrinted(chestBroccoli, "ja! Broccoli Röschen tiefgefroren 1kg", twoFreezers).id,
+    ).toBe("chest");
   });
 });

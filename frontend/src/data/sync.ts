@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { del, get, set } from "idb-keyval";
 import type { HouseholdRef, Me } from "../ui/model";
 import { ApiError } from "./api";
+import { learnedDateKind } from "./apply";
 import { type DeleteFoodCommand, undoCommand } from "./commands";
 import type { Snapshot } from "./optimistic";
 import type { ApiStock, Command, CommandResult, SpeisData } from "./speis";
@@ -21,7 +22,7 @@ export const keys = {
   barcodes: (h: string) => ["barcodes", h] as const,
   receiptLinks: (h: string) => ["receiptLinks", h] as const,
   recipes: (h: string) => ["recipes", h] as const,
-  history: (h: string, foodId: string) => ["history", h, foodId] as const,
+  history: (h: string, foodId: string) => ["history", h, foodId, "events"] as const,
   waste: (h: string, month: string) => ["waste", h, month] as const,
   impact: (h: string, range: "month" | "3m" | "year") => ["impact", h, range] as const,
   receiptAddress: (h: string) => ["receiptAddress", h] as const,
@@ -121,6 +122,7 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
     const revision = revisions.get(householdId);
     const contained = new Set(batch);
     const changesFoods = batch.some(({ command }) => {
+      if (learnedDateKind(command)) return true;
       if (command.type === "check_stock") return !!command.minimum;
       if (command.type === "undo") {
         const before = snapshots.get(command.event_id);

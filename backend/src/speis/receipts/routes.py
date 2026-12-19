@@ -18,7 +18,7 @@ from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
+from speis.barcodes.resolution import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import ReceiptAlias, WaitingReceipt
 from speis.foods.catalog import built_in_food_id
@@ -26,7 +26,7 @@ from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
 from speis.foods.till import COUNTER_FOODS
 from speis.receipts import collect
-from speis.receipts.collect import Collector, OcrRead, ReviewIn, ocr_read
+from speis.receipts.collect import CaptureKind, Collector, OcrRead, ReviewIn, ocr_read, pdf_read
 from speis.receipts.lines import (
     AmountMissing,
     ItemsMissing,
@@ -34,7 +34,7 @@ from speis.receipts.lines import (
     ParsedReceipt,
     fits_search_budget,
 )
-from speis.receipts.pdf import NotAPdf, pdf_text
+from speis.receipts.pdf import NotAPdf, PdfContent, pdf_content
 from speis.receipts.photo import OCR_LIMITER, NotAnImage, Photo, TooLarge, photo_text
 from speis.receipts.stores import (
     PHOTO_PARSERS,
@@ -43,6 +43,7 @@ from speis.receipts.stores import (
     StoreReceipt,
     parse_receipt,
 )
+from speis.receipts.zugferd import parse_zugferd_attachments
 
 MAX_BYTES = 2 * 1024 * 1024
 READ_SECONDS = 10
@@ -116,15 +117,15 @@ class WaitingReceiptSummary(Struct):
     lines: int
 
 
-async def in_worker[T](
-    read: Callable[[T], str],
+async def in_worker[T, R](
+    read: Callable[[T], R],
     content: T,
     seconds: float,
     unreadable: tuple[type[Exception], str],
     too_large: tuple[type[Exception], ...],
     limiter: anyio.CapacityLimiter | None = None,
-) -> str:
-    """The text `read` finds in an upload. A crafted file can keep a reader busy for days, so
+) -> R:
+    """The result `read` finds in an upload. A crafted file can keep a reader busy for days, so
     it runs in a worker process that is killed after `seconds`. Waiting for a free worker
     counts too."""
     error_type, code = unreadable
@@ -137,17 +138,44 @@ async def in_worker[T](
         raise ClientException("receipt_too_large", status_code=413) from error
 
 
-async def read_pdf(content: bytes) -> str:
-    """The receipt's text, read within READ_SECONDS."""
-    return await in_worker(pdf_text, content, READ_SECONDS, (NotAPdf, "not_a_pdf"), ())
+async def read_pdf_content(content: bytes) -> PdfContent:
+    """The receipt's text and embedded XML attachments, read within READ_SECONDS."""
+    return await in_worker(pdf_content, content, READ_SECONDS, (NotAPdf, "not_a_pdf"), ())
 
 
-async def read_receipt(content: bytes, parsers: Parsers) -> StoreReceipt:
-    """The store and lines of a receipt PDF, as the first of `parsers` that reads it."""
-    text = await read_pdf(content)
-    if not text.strip():
-        raise ClientException("scanned_receipt", status_code=422)
-    return parse_text(text, parsers)
+def _checked_zugferd(extracted: PdfContent) -> StoreReceipt | None:
+    receipt = parse_zugferd_attachments(extracted.xml_attachments)
+    if receipt is None:
+        return None
+    if not fits_search_budget(receipt):
+        raise ClientException("receipt_too_large", status_code=413)
+    return receipt
+
+
+async def read_pdf_receipt(
+    content: bytes,
+    household_id: UUID,
+    collector: Collector | None,
+    *,
+    kind: CaptureKind,
+    deadline: float | None = None,
+) -> tuple[StoreReceipt, UUID | None]:
+    """Read a PDF receipt locally, or concurrently with configured models when collection is on.
+    Embedded ZUGFeRD XML with line items is structured, so it returns directly without visual or
+    model parsing."""
+    extracted = await read_pdf_content(content)
+    if (zugferd := _checked_zugferd(extracted)) is not None:
+        return zugferd, None
+    if collector is None:
+        if not extracted.text.strip():
+            raise ClientException("scanned_receipt", status_code=422)
+        return parse_text(extracted.text, UPLOAD_PARSERS), None
+    ours = pdf_read(extracted.text)
+    result = await collector.collect_pdf(household_id, content, ours, kind=kind, deadline=deadline)
+    if result.receipt is None:
+        status = 413 if ours.error == "receipt_too_large" else 422
+        raise ClientException(ours.error or "unsupported_receipt", status_code=status)
+    return result.receipt, result.capture_id
 
 
 def check_photo(images: list[bytes]) -> list[Photo]:
@@ -187,12 +215,20 @@ class ReceiptsController(Controller):
         household_id: FromPath[UUID],
         data: Annotated[ReceiptUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
         db_session: NamedDependency[AsyncSession],
+        collector: NamedDependency[SkipValidation[Collector | None]],
     ) -> Receipt:
-        """The receipt's items, each with the food it most likely is. Stores nothing. A body over
-        2 MB answers 413 before it is read, and so does a PDF with more pages or distinct
-        lines than a receipt, or one that takes too long to read."""
-        receipt = await read_receipt(await data.file.read(), UPLOAD_PARSERS)
-        return await match_receipt(db_session, household_id, receipt, receipt.store)
+        """The receipt's items, each with the food it most likely is. Stores nothing unless
+        receipt collection is on. A body over 2 MB answers 413 before it is read, and so does
+        a PDF with more pages or distinct lines than a receipt, or one that takes too long to
+        read."""
+        deadline = anyio.current_time() + collect.READ_SECONDS
+        content = await data.file.read()
+        receipt, capture_id = await read_pdf_receipt(
+            content, household_id, collector, kind="pdf", deadline=deadline
+        )
+        matched = await match_receipt(db_session, household_id, receipt, receipt.store)
+        matched.capture_id = capture_id
+        return matched
 
     @post("/photo", status_code=200, request_max_body_size=MAX_PHOTO_BYTES)
     async def photo(
@@ -287,7 +323,12 @@ class ReceiptsController(Controller):
         it arrived count."""
         row = (
             await db_session.execute(
-                select(WaitingReceipt.lines, WaitingReceipt.missing, WaitingReceipt.store).where(
+                select(
+                    WaitingReceipt.lines,
+                    WaitingReceipt.missing,
+                    WaitingReceipt.store,
+                    WaitingReceipt.capture_id,
+                ).where(
                     WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id
                 )
             )
@@ -295,7 +336,9 @@ class ReceiptsController(Controller):
         if row is None:
             raise NotFoundException()
         receipt = msgspec.convert({"lines": row.lines, "missing": row.missing}, ParsedReceipt)
-        return await match_receipt(db_session, household_id, receipt, row.store)
+        matched = await match_receipt(db_session, household_id, receipt, row.store)
+        matched.capture_id = row.capture_id
+        return matched
 
     @delete("/waiting/{receipt_id:uuid}", status_code=204)
     async def throw_away(

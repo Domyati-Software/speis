@@ -4,6 +4,22 @@ import type { FoodIconName } from "./foodIcons.gen";
 import { variantLabel } from "./variety";
 
 export type Language = "de" | "en";
+export type HomeIcon = components["schemas"]["HouseholdSummary"]["icon"];
+const HOME_ICON_SET: Record<HomeIcon, true> = {
+  cottage: true,
+  apartment: true,
+  cabin: true,
+  beach: true,
+  camper: true,
+  garden: true,
+  office: true,
+  farmhouse: true,
+  cats: true,
+  dogs: true,
+  pets: true,
+};
+export const HOME_ICONS = Object.keys(HOME_ICON_SET) as readonly HomeIcon[];
+export const DEFAULT_HOME_ICON: HomeIcon = "cottage";
 
 /** A calendar date as `YYYY-MM-DD`. Never converted to a `Date` in local time. */
 export type IsoDate = string;
@@ -25,12 +41,19 @@ export type Member = MemberRef & {
   isYou: boolean;
 };
 
-export type Location = { id: string; name: string; kind: LocationKind };
+export type Location = {
+  id: string;
+  name: string;
+  kind: LocationKind;
+  defaultNames?: Names;
+};
 
 export type HouseholdRef = {
   id: string;
   name: string;
+  icon: HomeIcon;
   isMain: boolean;
+  canPersonalize: boolean;
   members: number;
   notifyExpiry: boolean;
   notifyTrips: boolean;
@@ -264,8 +287,14 @@ export type UnknownHint = {
 };
 
 /** `packSize` is what the code's package holds, when the link or the product says so. */
+export type MatchedScan = FoodMatch & {
+  barcode: string;
+  productName: string | null;
+  packSize: number | null;
+};
+
 export type ScanResult =
-  | (FoodMatch & { barcode: string; productName: string | null; packSize: number | null })
+  | MatchedScan
   | ({ kind: "unknown"; barcode: string; productName: string | null } & UnknownHint);
 
 /** `text` is the key a line is linked by, `name` what the receipt printed. */
@@ -634,7 +663,7 @@ export function defaultLocation(food: FoodChoice, locations: readonly Location[]
 }
 
 /** A name equal to the text, ignoring case and surrounding spaces. */
-export function namedExactly(names: Names, text: string): boolean {
+export function namedExactly(names: Names | readonly string[], text: string): boolean {
   const wanted = text.trim().toLocaleLowerCase();
   return Object.values(names).some((name) => name.trim().toLocaleLowerCase() === wanted);
 }

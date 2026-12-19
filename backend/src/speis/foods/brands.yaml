@@ -10,6 +10,10 @@
 # - brand_as_food: true when the brand itself is the food identity (emits Unknown with
 #   suggested_name = brand name and suggested_variant = rest)
 # - products: food key -> explicit product-line/variant keywords
+# A default or product may also be `wine` or `juice`: a wine of no one colour or a juice of no
+#   one fruit. Neither is a food (the degeneralize migration retired both); a colour, grape or
+#   fruit word in the title still names the food, and otherwise the title gets the alcohol or
+#   drinks shelf as a new food.
 # - allow_fallback: false for ambiguous words (like "Kinder") that require an explicit
 #   product clue and must never strip the prefix to guess a food.
 
@@ -24,19 +28,21 @@ Kinder:
   allow_fallback: false
   products:
     chocolate:
+      - Überraschungsei
+      - Überraschungseier
+      - XL Family Pack
+      - Figur
+      - Geschenktüte
+      - Happy Moments
+      - Mix
       - Bueno
       - Riegel
       - Schokolade
       - Überraschung
       - Surprise
       - Country
-      - Pingui
-      - Maxi King
       - Maxi Mix
-      - Milch-Schnitte
-      - Milchschnitte
       - Happy Hippo
-      - Choco Fresh
       - Schoko-Bons
       - Cards
       - Weihn
@@ -45,6 +51,132 @@ Kinder:
       - Friends
       - Duo
       - Tronky
+      - Kugeln
+      - Adventkalender
+      - Hohlfigur
+      - Weihnachtsmann
+    # The chilled snacks are sponge cake with a milk filling, kept in the fridge.
+    milk_snack: [Pingui, Maxi King, Milch-Schnitte, Milchschnitte, Choco Fresh, Paradiso]
+    cake: [Delice]
+    biscuits: [Cookies]
+    ice_cream: [Ice Cream, Cone, Eis]
+
+# Ferrero's own lines; a sub-brand such as Kinder names the rest.
+Ferrero:
+  aliases: [Ferr.]
+  products:
+    chocolate:
+      - Rocher
+      - Die Besten
+      - Kind
+      - Mon Cheri
+      - Mon Chéri
+      - Raffaello
+      - Rocher
+      - Küsschen
+      - Giotto
+      - Die Besten
+      - Prestige
+      - Pocket Coffee
+    milk_snack: [Milchschnitte, Milch-Schnitte]
+    ice_cream: [Ice Cream, Eis]
+
+# Storck's lines; Nimm 2 is its own brand.
+Storck:
+  products:
+    chocolate:
+      - Merci
+      - Toffifee
+      - Riesen
+      - Schokoriesen
+      - Dickmann's
+      - Dickmanns
+      - Vollmilchbrocken
+      - Vollmilch Brocken
+      - Schoko Toffees
+      - Mint Chocs
+      - Schokokaramell
+    hard_candy: [Campino, Werther's, Werthers, Durchbeißer, Kau Früchtchen, Kaufrüchtchen, California]
+    cough_drops: [Euka]
+    gummy_bears: [Mamba]
+    mints: [Ice Fresh]
+    waffles: [Knoppers]
+
+# Manner bakes wafers; its chocolate, biscuits and cocoa name themselves.
+Manner:
+  default: waffles
+  products:
+    chocolate:
+      - Schokolade
+      - Haushaltsschokolade
+      - Kochschokolade
+      - Kuvertüre
+      - Glasur
+      - Punschglasur
+      - Schokoglasur
+      - Kakaoglasur
+      - Mozartkugeln
+      - Pralinés
+      - Nusskugeln
+      - Knöpfe
+      - Würfel
+      - Glückswürfel
+      - Nougatwürfel
+    biscuits: [Kekse, Keks, Keksi, Keksmischung, Belvedere, Biskotten, Eierbiskotten, Biskuit, Kokosmakrone, Weinbeisser, Lebkuchen]
+    cocoa: [Trink Cacao, Kakao]
+    liqueur: [Likör, Cremelikör]
+
+Küfferle:
+  default: chocolate
+
+Kotányi:
+  category: spices
+
+Saint Agur:
+  default: blue_cheese
+
+Tirol Milch:
+  category: cheese
+  products:
+    semi_hard_cheese: [Kaiser Max]
+
+Saint Albray:
+  default: camembert
+
+# HOFER's butcher: its toast duo is ham for toast, its fine duo a cold-cut pack.
+Sonnhof:
+  products:
+    ham: [Toast-Duo, Puten-Toast, Putentoast]
+    deli_meat: [Feines Duett]
+    beef: [Pfeffersteaks]
+
+# An Austrian bakery: its sandwiches are sandwich loaves, its Brötle and Laible rolls.
+Ölz:
+  products:
+    toast: [Sandwich, Toast]
+    rolls: [Brötle, Laible]
+    cake: [Bussi, Mini Bussi, Zimtbussi, Mini Zimtbussi, Haselnuss Bussi, Erdbeermaus, Erdbeer Maus, Nuss Stangen, Mini Nuss Stangen, Schnecke, Schnecken, Nussschnecken, Nuss-Schnecken, Taschen, Walnusskranz, Osterzopf]
+
+# HOFER's in-store bakery.
+Backbox:
+  products:
+    rolls: [Stangerl, Käsestangerl, Dinkelkrusterl, Ähre, Pizzaschnecke, Briocheknopferl, Linsentaler]
+    pretzels: [Laugenzopf]
+    baguette: [Baguettino]
+
+# HOFER's cheese: its tender slices are sliced cheese.
+Roi de Trefle:
+  category: cheese
+  products:
+    cheese_sliced: [Zarte Scheiben]
+
+Casali:
+  default: chocolate
+  products:
+    liqueur: [Likör, Cremelikör]
+
+Cheetos:
+  default: crisps
 
 Haribo:
   default: gummy_bears
@@ -60,8 +192,7 @@ VIVIL:
     hard_candy: [Limette Minz, Limette Minze]
 
 Knoppers:
-  category: sweets
-  brand_as_food: true
+  default: waffles
   products:
     chocolate_bar: [Nussriegel, Nussrieg.]
 
@@ -111,6 +242,16 @@ Gerolsteiner:
 Selters:
   default: water
 
+# Water brands whose few soft drinks keep their retail evidence below one food.
+Saskia:
+  default: water
+
+Vilsa:
+  default: water
+
+Franken Brunnen:
+  default: water
+
 Urquelle:
   aliases: [Clever Urquelle]
   default: water
@@ -155,6 +296,7 @@ Capri-Sun:
     apple_spritzer: [Schorle, Apfelschorle]
     grape_juice: [Traube]
     cherry_juice: [Kirsche]
+    fruit_drink: [Monster Alarm, Mystic Dragon, Jungle Drink, Safari Fruits]
 
 Granini:
   category: drinks
@@ -179,6 +321,7 @@ Rapps:
 Coca-Cola:
   aliases: [Coke, CocaCola]
   default: coca_cola
+  products: {fanta: [Fanta], sprite: [Sprite]}
 
 Pepsi:
   default: pepsi
@@ -205,6 +348,7 @@ Dr Pepper:
 
 Red Bull:
   default: red_bull
+  products: {fruit_soda: [Organics]}
 
 Monster:
   aliases: [Monster Energy]
@@ -248,8 +392,8 @@ Rockstar:
   brand_as_food: true
 
 Orangina:
-  category: drinks
-  brand_as_food: true
+  aliases: [Orangia Orangina]
+  default: orange_soda
 
 Uludag:
   category: drinks
@@ -265,34 +409,6 @@ Karamalz:
 
 Booster:
   category: drinks
-  brand_as_food: true
-
-Snickers:
-  category: sweets
-  brand_as_food: true
-
-Twix:
-  category: sweets
-  brand_as_food: true
-
-Duplo:
-  category: sweets
-  brand_as_food: true
-
-Ricola:
-  category: sweets
-  brand_as_food: true
-
-Tic Tac:
-  category: sweets
-  brand_as_food: true
-
-Fisherman's Friend:
-  category: sweets
-  brand_as_food: true
-
-Werther's Original:
-  category: sweets
   brand_as_food: true
 
 Paulaner:
@@ -355,7 +471,7 @@ Ottakringer:
 # A brewery that sells only lemonades under its own name.
 Storchenbräu:
   category: drinks
-  products: {fruit_soda: [Lemonade, Limonade, Kracherl]}
+  products: {fruit_soda: [Lemonade, Limonade, Kracherl, Almino], orange_soda: [Orangino]}
 
 Wieselburger:
   default: beer
@@ -513,6 +629,8 @@ Stella Artois:
 Zwettler:
   products:
     beer: [Original, Saphir, Dunkel, Dunkles, Festbock, Luftikus, Frei, Porter, Kraftwerk]
+    fruit_soda: [Korl, Mitzi]
+    apple_spritzer: [Schurli, Johann]
 
 Rieder:
   products:
@@ -521,9 +639,29 @@ Rieder:
 Barilla:
   allow_fallback: false
   products:
-    spaghetti: [Spaghetto, Spaghetti]
+    spaghetti: [Spaghetto, Spaghetti, Spaghettini, Spaghettoni]
+    biscuits: [Mulino Bianco, Pavesi]
     pasta:
       - Girandole
+      - Radiatori
+      - Cannelloni
+      - Castellane
+      - Trofie
+      - Conchiglie
+      - Fettuccine
+      - Lasagne
+      - Lasagneblätter
+      - Treccine
+      - Pipe Rigate
+      - Pennette
+      - Fusilloni
+      - Gobbetti
+      - Risoni
+      - Stelline
+      - Bucatini
+      - Cellentani
+      - Orecchiette
+      - Gnocchi
       - Penne
       - Fusilli
       - Rigatoni
@@ -537,7 +675,7 @@ Barilla:
       - Mezze Penne
       - Classic Pasta
       - Pasta
-    pasta_sauce: [Basissauce, Pasta-Sauce, Sauce, Sugo, Basilico, Arrabbiata, Napoletana, Bolognese, Ricotta, Toscana]
+    pasta_sauce: [Basissauce, Pasta-Sauce, Sauce, Sugo, Basilico, Arrabbiata, Napoletana, Bolognese, Ricotta, Toscana, Ragù]
 
 Barilla Pesto:
   default: pesto
@@ -549,6 +687,14 @@ De Cecco:
     pasta: [Capellini, Galletti, Penne, Fusilli, Rigatoni, Linguine, Farfalle, Tagliatelle, Maccheroni, Pasta]
     olive_oil: [Olivenöl, Olivenoel]
     pesto: [Pesto]
+
+# An Austrian pasta maker: its Hörnchen and Lasagne are pasta, not croissants or a dish.
+Recheis:
+  default: pasta
+  products:
+    spaghetti: [Spaghetti, Spaghettini]
+    tortellini: [Tortellini]
+    semolina: [Nockerlgrieß, Grieß]
 
 Delverde:
   aliases: [Delv.]
@@ -602,7 +748,8 @@ Maggi:
   products:
     ready_meal: [Penne Tomate Mozzarella, PenneTomMozza]
     canned_ravioli: [Ravioli]
-    sauce_mix: [Helle Soße, Fix Spag., Fix Spaghetti]
+    sauce_mix: [Helle Soße, Fix Spag., Fix Spaghetti, Geniesser, Genießer]
+    seasoning_mix: [Würze]
 
 Knorr Fix:
   aliases: [Kn. Fix]
@@ -644,6 +791,10 @@ Fuchs:
   category: spices
   products:
     seasoning_mix: [Suppeng, Suppengew, Suppengewürz]
+    # SPAR's Fuchs bakery: "ZQX MINI ROGGEN", "ZQX DINKELBR-OETLE".
+    bread: [Roggen, Vollkorn, Paerle]
+    rolls: [Brötle, Broetle, Dinkelbrötle, Dinkelbroetle, Dinkelbr Oetle]
+    cake: [Zopfkipfel, Zopf Kipfel]
 
 # Mustard, and the gherkins tills print as `BAUTZ. ... GURKEN`.
 Bautz'ner:
@@ -652,17 +803,268 @@ Bautz'ner:
   products:
     pickles: [Gurken, Gewürzgurken, Gurkensticks]
 
+# Kelly's snacks are crisps by their line, its nuts and popcorn name themselves: "ZQX JUMPYS
+# SOUR CREAM", "ZQX ERDNUESSE".
+Kelly's:
+  aliases: [Kellys]
+  products:
+    crisps:
+      - Chips
+      - Popchips
+      - Snips
+      - POM-BÄR
+      - Pombär
+      - Jumpys
+      - Zirkus Räder
+      - Zirkusräder
+      - Mini Fritts
+      - Sing Sing
+      - Mexicanos
+      - Big Pep
+      - Furiosi
+      - Zwiebli-Ringe
+      - RifRaf
+
+# Bahlsen bakes biscuits; its cakes and wafers go by their line: "ZQX MESSINO VOLLMILCH".
+Bahlsen:
+  aliases: [Bahl.]
+  default: biscuits
+  products:
+    cake: [Contessa, Lebkuchen, Jupiter]
+    waffles: [Waffeletten]
+
+# Oreo is a biscuit; its ice cream, cakes and milk snack go by their line.
+Oreo:
+  default: biscuits
+  products:
+    ice_cream: [Eis, Cones, Mini Cones, Stick, Eis Sandwiches, Sandwich]
+    cake: [Cheesecake, Donut]
+    milk_snack: [Milk-Snack]
+    pudding: [Mousse]
+
+# Chocolate makers whose bars and pralines carry only a name: "ZQX MITZI BLUE", "ZQX SISSI
+# TALER". Their drinking chocolate, jellies and cakes go by their line.
+Zotter:
+  default: chocolate
+  products:
+    cocoa: [Trinkschokolade, Bio-Trinkschokolade]
+
+Heindl:
+  default: chocolate
+  products:
+    gummy_bears: [Gelee, Gelee-Mix, Gelee Minis, Orangen Spalten, Orangenspalten, Fruchtis, Früchte Dragees, Rohkost Früchte]
+    cake: [Rehrücken]
+    pudding: [Mousse au Chocolat]
+    almonds: [Krachmandeln, Mandeln]
+
+Hofbauer:
+  default: chocolate
+
+# A wine estate, not the chocolate maker.
+Hofbauer-Schmidt:
+  category: alcohol
+
+# Loidl makes salami; its other cold cuts name themselves: "ZQX SALAMI-PRALINEN", "ZQX DUERRE".
+Loidl:
+  category: cold_cuts
+  default: salami
+  products:
+    lard: [Verhackert]
+
+# Dairies named for milk: the name is no milk, the words after it name the product, and their
+# cheeses go by name: "ZQX MILCH DRAUTALER".
+Vorarlberg Milch:
+  products:
+    semi_hard_cheese: [Sura Käs, Drautaler, Klostertaler, Arlberger, Montforter, Rheintaler, Traunsteinkönig, Traunstein König, Schloss Orth, Mölltaler]
+
+Gmundner Milch:
+  products:
+    semi_hard_cheese: [Drautaler, Klostertaler, Arlberger, Montforter, Rheintaler, Traunsteinkönig, Traunstein König, Schloss Orth, Mölltaler]
+
+Kärntnermilch:
+  products:
+    protein_drink: [Milkfit]
+    semi_hard_cheese: [Drautaler, Klostertaler, Arlberger, Montforter, Rheintaler, Traunsteinkönig, Traunstein König, Schloss Orth, Mölltaler]
+
+Pinzgau Milch:
+  products:
+    semi_hard_cheese: [Drautaler, Klostertaler, Arlberger, Montforter, Rheintaler, Traunsteinkönig, Traunstein König, Schloss Orth, Mölltaler]
+
+# Chocolate makers whose marzipan pieces are chocolates too: "ZQX MARZIPAN ZARTBITTER".
+Anthon Berg:
+  default: chocolate
+
+Das exquisite:
+  default: chocolate
+
+Moser Roth:
+  default: chocolate
+
+Stollwerck:
+  default: chocolate
+
+# Mautner Markhof's Kren is its product, not a flavour: "ZQX KREN SCHARF".
+Mautner Markhof:
+  products:
+    horseradish: [Kren, Tafelkren, Oberskren, Apfelkren]
+    mustard: [Hüttensenf, Estragonsenf, Kremser Senf]
+
+# Yoghurt lines whose name holds no yoghurt word: "ZQX FRU FRU ERDBEERE".
+NÖM:
+  products:
+    yogurt: [fru fru, Cremix]
+
+# Schärdinger's Grieskirchner is a cheese, not the brewery of that name. Its named cheeses
+# stay on its line so that they do not pull other makers' titles in search.
+Schärdinger:
+  products:
+    yogurt: [Jogurella, Beerentraum, Mangotraum, Marillentraum, Vanilletraum, Erdbeer Traum, Beeren Traum]
+    semi_hard_cheese: [Grieskirchner, Schlossdamer, Baronesse, St. Patron, Amadeus, Dachsteinerin, Protein Kugel, Protein Käse-Kugel]
+    butter: [Streichgenuss, Primina]
+    camembert: [Kaisertaler]
+
+# A dried fruit and nut maker whose fruit is dried, not a flavour: "ZQX DELIKATESS FEIGEN".
+Seeberger:
+  products:
+    dried_figs: [Feigen]
+    dried_mango: [Mango]
+    prunes: [Pflaumen, Soft Pflaumen]
+    banana_chips: [Bananenchips]
+    trail_mix: [Nuts 'n Berries]
+
+# A Mozartkugel maker: "ZQX MOZARTTALER".
+Mirabell:
+  default: chocolate
+
+# A crisps maker whose flavours name other foods: "ZQX STRIPZ WASABI".
+Hot Chip:
+  aliases: [Hot Chips, Stripz]
+  default: crisps
+
+# A crisps maker whose snacks of beans, peas and roots name a flavour: "ZQX VAYA SNACK BEAN
+# SALT". Its corn snacks are tortilla chips.
+Zweifel:
+  default: crisps
+  products:
+    tortilla_chips: [Corn Taquitos, Taquitos]
+
+# HOFER's seafood label: "ZQX FRUTTI DI MARE".
+Golden Seafood:
+  products:
+    shrimp: [Frutti di Mare]
+
+# Wiesbauer's Bergsteiger and Beskada are dry sausages: "ZQX BERGSTEIGER SNACK".
+Wiesbauer:
+  category: cold_cuts
+  aliases: [Wiesbauer's]
+  products:
+    salami: [Bergsteiger, Beskada]
+
+Zott:
+  products:
+    ice_cream: [Ice Cream, Eis]
+    pudding: [Monte]
+    yogurt: [Sahnejog, Sahnejoghurt]
+
+# A cheese dairy whose cheeses are named "-rebell": "ZQX NUSSREBELL".
+Käserebellen:
+  products:
+    semi_hard_cheese:
+      - Rebell
+      - Nussrebell
+      - Chilirebell
+      - Bärlauchrebell
+      - Pfefferrebell
+      - Heublumenrebell
+      - Kürbiskernrebell
+      - Sommerrebell
+      - Bauernrebell
+      - Holunderrebell
+
+# Knorr's packet sauces and clear soups go by their line; its other titles name themselves.
+Knorr:
+  products:
+    sauce_mix: [Feinschmecker, Sauce Pur, Sauce zu Braten, Basis, Fix]
+    stock_cubes: [Klare Suppe, Goldaugen, Rindessa]
+    instant_noodles: [Snackbecher, Pasta Snack, Asia Noodles, Asia Noddles, Asia]
+    mashed_potatoes: [Kartoffel Snack, Potato Pot]
+
+# Inzersdorfer cooks ready meals: the meat in a dish's name is no raw meat, and its spreads,
+# soups and sugos name themselves. "ZQX RINDSGULASCH", "ZQX LINSEN MIT SPECK".
+Inzersdorfer:
+  products:
+    ready_meal:
+      - Gulasch
+      - Rindsgulasch
+      - Schweinsgulasch
+      - Erdäpfelgulasch
+      - Bohnengulasch
+      - Riesenbohnengulasch
+      - Krautfleisch
+      - Reisfleisch
+      - Weinbeuschel
+      - Gefüllte Paprika
+      - Bauernschmaus
+      - Paprikahendl
+      - Paprikahendlragout
+      - Paprikahendl-Ragout
+      - Einmachhendl
+      - Zwiebelrindsbraten
+      - Rindsroulade
+      - Rahmschnitzel
+      - Rahmschnitzerl
+      - Champignonschnitzel
+      - Champignonschnitzerl
+      - Schweinsgeschnetzeltes
+      - Hühnerbruststreifen
+      - Hühnercurry
+      - Curry
+      - Bohnen mit Speck
+      - Linsen mit Speck
+      - Krautfleckerl
+      - Schinkennudeln
+      - Nudeln
+      - Würstel in Gulaschsaft
+      - Kaiserschmarrn
+
 Ankerkraut:
   category: spices
 
 Just Spices:
   category: spices
+  default: seasoning_mix
 
 BioWagner:
   category: spices
 
 Kiri:
   default: cream_cheese
+
+# Cream cheese named by its brand alone: "ZQX BRUNCH PAPRIKA", HOFER's "Fraicho, Kräuter".
+Brunch:
+  default: cream_cheese
+
+Fraicho:
+  default: cream_cheese
+
+# Canned tuna, plain or as a salad: HOFER's "Thunfischfilets, Oliven Öl".
+Rio Mare:
+  default: tuna_can
+  products:
+    pesto: [Pesto]
+
+# Chewing gum by its maker or its line: "ZQX ORBIT SPEARMINT".
+Wrigley:
+  default: chewing_gum
+
+Orbit:
+  default: chewing_gum
+
+Airwaves:
+  default: chewing_gum
+
+Hubba Bubba:
+  default: chewing_gum
 
 # Fresh cheese spreads (Knoblauch, Feine Kräuter, Balance), and a Brie.
 Bresso:
@@ -699,15 +1101,41 @@ Crispy Rob:
   aliases: [Rob's]
   default: crisps
 
+# A frozen-food maker: its berries, herbs and vegetable mixes are frozen ones.
 Iglo:
   products:
-    fish_bake: [Schlemmerfilet, Schlemmer-Filet, Schlemmerf.]
-    fish_fillet: [Filegro]
-    frozen_peas: [Erbsen]
+    fish_bake: [Schlemmerfilet, Schlemmer-Filet, Schlemmerf., Goldschatz, Müllerin, paniert, Knusper Abenteuer, Fisch'n'Crunch, Fisch'n'Rösti]
+    fish_fillet: [Filegro, Naturfilet, Naturfilets]
+    frozen_peas: [Erbsen, Frühlingserbsen]
     frozen_spinach: [Rahm-Spinat, Rahmspinat, Blattspinat, Spinat]
     fish_fingers: [Stäbchen, Fischstäbchen, Backfischstäbchen]
+    frozen_berries: [Himbeeren, Heidelbeeren, Erdbeeren, Beeren, Beerenmix]
+    frozen_herbs: [Petersilie, Italienische Kräuter, Schnittlauch, Dill, Basilikum, Zwiebel]
+    frozen_vegetables: [Röstgemüse, Zarte Mischung, Rosen-Mischung, Letscho, Kohlgemüse, Sommergemüse, Zuckererbsenschoten, Wok-Gemüse, Farmers Gemüse, Gemüse Trio, Gemüse Mix, Broccoli, Ideenküche]
+    buttered_vegetables: [à la Crème]
+    frozen_chicken: [Hühner Sticks, Backhendlstreifen, Crispy Chicken]
+    chicken_nuggets: [Nuggets]
+    ready_meal: [Genießer-Pfanne, Genießer Pfanne, GP, Take away, Gemüse Curry]
+    fries: [Frites]
+    roesti: [Röstinchen, Kartoffelpuffer]
+    shrimp: [Ofengarnel, Garnelen]
 
 Dr. Oetker Ristorante:
+  default: frozen_pizza
+
+Dr. Oetker Ofenfrische:
+  aliases: [Dr. Oetker Die Ofenfrische]
+  default: frozen_pizza
+
+Dr. Oetker Tradizionale:
+  default: frozen_pizza
+
+Dr. Oetker La Mia Grande:
+  default: frozen_pizza
+
+# A topped frozen baguette bakes like a pizza.
+Dr. Oetker Bistro:
+  aliases: [Oet. Bistro, Oetk. Bistro]
   default: frozen_pizza
 
 Dr. Oetker Vitalis:
@@ -719,16 +1147,18 @@ Coppenrath & Wiese:
   allow_fallback: false
   products:
     rolls: [Unsere Goldstücke, Brötchen, Broetchen, Aufbackbrötchen]
-    cake: [Festtagstorte, Bunte Sahneplatte, Torte, Kuchen, Sahnerolle, Strudel]
+    cake: [Festtagstorte, Bunte Sahneplatte, Torte, Kuchen, Sahnerolle, Strudel, Cheesecake]
 
 Exquisa:
   allow_fallback: false
   products:
+    yogurt: [Joghurt]
     quark: [Quark-Genuss, Quark]
-    cake: [Käsekuchen-Snack, Käsekuchen]
+    cake: [Käsekuchen-Snack, Käsekuchen, Cheesecake]
     cream_cheese: [Der Sahnige, Frischkäse, Fitline, Kräuter, Natur]
 
 Harry:
+  default: bread
   products:
     toast: ["Sammy's Super-Sandwich", Sandwich, Toast]
     bread: [Brot, Vital, Kruste, Vollkorn]
@@ -774,9 +1204,10 @@ Teekanne:
     peppermint_tea: [Pfefferminze, Pfefferminz, Minze, Pfefferminztee, Minztee]
     chamomile_tea: [Kamille, Kamillentee]
     herbal_tea: [Kräutertee, Kräuter, Kräuterteemischung]
-    fruit_tea: [Früchtetee, Früchteteemischung, Früchte]
+    fruit_tea: [Früchtetee, Früchteteemischung, Früchte, Früchtetee kalt]
     rooibos_tea: [Rooibos, Rotbusch]
     chai_tea: [Chai]
+    iced_tea: [Eistee, Fresh Eistee, Fresh Pfirsich, Iced Tea]
 
 Meßmer:
   category: coffee_tea
@@ -847,9 +1278,16 @@ The Vegetarian Butcher:
 # veggie schnitzel and "Vegavita Frankfurter" a veggie sausage.
 Vegavita:
   plant_based: true
+  products:
+    plant_cheese: [Scheiben, Hirtengenuss]
+    ice_cream: [Bananensplit]
 
 planted:
   plant_based: true
+  category: plant_protein
+  products:
+    veggie_pieces: [pulled]
+    veggie_skewers: [Grillspieß]
 
 The Green Mountain:
   aliases: [Green Mountain]
@@ -873,6 +1311,7 @@ The Wonder:
 Ovomaltine:
   allow_fallback: false
   products:
+    chocolate: [Schokolade]
     chocolate_spread: [Crunchy Cream]
     biscuits: [Crunchy Biscuit, Biscuit, Kekse]
     muesli: [Crunchy Müsli, Müsli]
@@ -885,7 +1324,7 @@ Bonne Maman:
     pudding: [Mousse, Crème, Creme]
 
 Ehrmann High Protein Pudding:
-  aliases: [Ehrm. H. Prot. Pudd., Ehrm. Protein Pudd.]
+  aliases: [Ehrm. H. Prot. Pudd., Ehrm. Protein Pudd., Ehrm.HP]
   default: protein_pudding
 
 Ehrmann High Protein Joghurt:
@@ -938,7 +1377,7 @@ Galbani:
 Meggle:
   aliases: [Meg.]
   products:
-    butter: [Streichzart, Kräuterbutter, Alpenbutter, Butter]
+    butter: [Streichzart, Kräuterbutter, Alpenbutter, Butter, Feine Butter, Fein.B]
     baguette: [Baguette, Laugenbaguette]
     bread: [Ciabatta]
     cheese_sliced: [Landkäse]
@@ -965,14 +1404,15 @@ Gutfried:
   aliases: [Gutfr.]
   category: cold_cuts
   products:
-    chicken_slices: [Geflügelwurst, Hähnchen, Haehn., Brust, Chicken]
+    chicken_slices: [Geflügelwurst, Hähnchen, Haehn., Brust, Roast Chicken]
+    chicken_nuggets: [Chicken Nuggets]
     turkey_slices: [Pute, Turkey]
     lyoner: [Lyoner]
     fleischwurst: [Fleischwurst]
     sausages: [Wiener, Bockwurst, Geflügelwiener]
 
 Hellmann's:
-  aliases: [Hell.]
+  aliases: [Hell., Hellmanns]
   products:
     mayonnaise: [Real, Real Sq., Mayo, Mayonnaise]
     ketchup: [Ketchup]
@@ -1043,6 +1483,7 @@ WellMix Sport:
 
 Voelkel:
   category: drinks
+  default: juice
   products:
     lemon_juice: [Zitronensaft, Zitronendirektsaft, Limettensaft, Zitrone pur, Limette pur]
     apple_cider_vinegar: [Apfelessig]
@@ -1057,8 +1498,13 @@ Forest Gum:
   category: sweets
   brand_as_food: true
 
+# A ham maker and a bakery share the name: the bakery's bread and rolls are its own.
 Berger:
   category: cold_cuts
+  products:
+    deli_meat: [Schweinsbraten, Kümmelbraten, Braten]
+    bread: [Brot, Hausbrot, Krustenbrot, Dinkelvollkornbrot, Natursauerteigbrot, Halbweiße, Halbweisse, Strutzen]
+    rolls: [Semmel, Semmeln]
 
 # Herring in sauce: the sauce word ("Senf", "Teriyaki") must not become the food.
 Appel:
@@ -1139,6 +1585,7 @@ Holle:
     infant_formula: [Pre, Anfangsmilch, Folgemilch, Kindermilch, Ziegenmilch]
     baby_porridge: [Brei, Milchbrei, Getreidebrei, Porridge]
     fruit_pouch: [Quetschi, Quetschie]
+    herbal_tea: [Still-Tee, Stilltee, Baby-Tee, Babytee]
 
 # Austrian soft drinks, waters and spirits.
 Almdudler:
@@ -1162,10 +1609,6 @@ Waldquelle:
 Evian:
   default: water
 
-# Burgenland's sweet wine estate, no Kracherl.
-Kracher:
-  category: alcohol
-
 # Gasteiner is also a sausage maker's name.
 Gasteiner:
   products:
@@ -1174,24 +1617,37 @@ Gasteiner:
 Rauch:
   category: drinks
   products:
-    iced_tea: [Eistee, Ice Tea, IceTea]
+    semolina: [Grieß, Hartweizengrieß]
+    honey: [Honig, Blütenhonig, Waldhonig]
+    iced_tea: [Eistee, Ice Tea, IceTea, Nativa]
     fruit_soda: [Eislimo]
-    multivitamin_juice: [Multivitamin]
+    multivitamin_juice: [Multivitamin, Multivit, Multi]
+    juice: [Happy Day, Bravo, Juice Bar, Saft]
+    lemon_juice: [Limettensaft, Zitronensaft]
+    fruit_drink: [Yippy, Durstlöscher]
+    sports_drink: [Sport]
 
 Pfanner:
   category: drinks
-  products: {multivitamin_juice: [Multivitamin]}
+  default: juice
+  products:
+    multivitamin_juice: [Multivitamin, BCE, ACE, CDA]
+    fruit_drink: [Getränk, Refresh, Fresh & Vita, Fruity]
+    iced_tea: [Eistee, Eisteer, Ice Tea, IceTea, Pure Tea, Grüner Tee, Der Grüne, Der Gelbe, Der Weiße, Der Schwarze, Teegetränk]
 
 Fever-Tree:
   category: drinks
+  default: tonic_water
 
 Thomas Henry:
   category: drinks
+  default: tonic_water
 
 Martini:
   products:
     vermouth: [Vermouth, Bianco, Rosso, Extra Dry, Fiero]
-    sparkling_wine: [Asti, Prosecco, Spumante, Frizzante]
+    sparkling_wine: [Asti, Prosecco, Spumante, Frizzante, Bellini, Mimosa]
+    alcohol_free_spirit: [Floreale, Vibrante]
 
 Stroh:
   default: rum
@@ -1327,6 +1783,10 @@ Canella:
 Henkell:
   default: sparkling_wine
 
+Mumm:
+  aliases: [Mumm & Co.]
+  default: sparkling_wine
+
 # Wine estates whose wines are nearly all red. A grape or colour on the label still decides.
 Pöckl:
   default: red_wine
@@ -1351,6 +1811,592 @@ Château Haut-Brion:
 Château La Mission Haut-Brion:
   default: red_wine
 
+# Wine estates, read from the colour of their wines on the shelf: one colour when nine in ten
+# of their still wines have it, else a wine. A grape, colour word or wine style on the label
+# still decides.
+"A&H Nittnaus": {default: wine}
+Achs Paul: {default: wine}
+Allacher: {default: wine}
+Alphart: {default: white_wine}
+Ao Yun: {default: red_wine}
+Apothic: {default: wine}
+Arnoux-Lachaux: {default: red_wine}
+Arthur Barolet: {default: wine}
+Artner: {default: wine}
+Aumann: {default: wine}
+Banfi: {default: wine}
+Baron Philippe de Rothschild: {default: wine}
+Barone Montalto: {default: wine}
+Biegler: {default: wine}
+Bodega Numanthia: {default: red_wine}
+Bond Bill Harlan: {default: red_wine}
+Braida Bricco dell Uccellone: {default: red_wine}
+Braunstein Birgit: {default: wine}
+Brigl: {default: wine}
+Bründlmayer: {default: wine}
+Caleo: {default: wine}
+Castello del Terriccio: {default: red_wine}
+Castillo de Anna: {default: wine}
+Cazes: {default: wine}
+Chadwick Eduardo: {default: red_wine}
+Chapelle de la Mission: {default: red_wine}
+Chateau Capion: {default: wine}
+Chateau Peyros: {default: red_wine}
+Cheval des Andes: {default: red_wine}
+Cheval Noir: {default: red_wine}
+Christ: {default: wine}
+Château Carbonnieux: {default: wine}
+Château de Fieuzal: {default: wine}
+Château de Rully: {default: wine}
+"Château d’Esclans": {default: rose_wine}
+Château Gassier: {default: rose_wine}
+Château Grillet: {default: white_wine}
+Château Haut-Bailly: {default: red_wine}
+Château la Garde: {default: wine}
+Château Latour Martillac: {default: wine}
+Château les Carmes-Haut-Brion: {default: red_wine}
+Château Musar: {default: wine}
+Château Picque Caillou: {default: wine}
+Château Smith Haut Lafitte: {default: red_wine}
+Clos de los Siete: {default: red_wine}
+Cobenzl: {default: wine}
+Comte Armand: {default: red_wine}
+Concha y Toro: {default: wine}
+Corte dei Mori: {default: wine}
+CORVEZZO: {default: wine}
+Curatolo Arini Don Carlo: {default: red_wine}
+CVNE: {default: wine}
+Cà dei Frati: {default: wine, products: {rose_wine: [Rosa]}}
+Dalla Valle: {default: red_wine}
+Dalmatian Dog: {default: wine}
+Dockner: {default: wine}
+Domaine Berthoumieu: {default: red_wine}
+Domaine Charles Lachaux: {default: wine}
+Domaine de Chevalier: {default: wine}
+Domaine de la Romanée Conti: {default: red_wine}
+Domaine des Comtes Lafon: {default: wine}
+Domaine des Heritiers Louis Ja: {default: wine}
+Domaine des Sénéchaux: {default: wine}
+Domaine du Castel: {default: wine}
+Domaine Georges Roumier: {default: red_wine}
+Domaine Jean Grivot: {default: red_wine}
+Domaine Leroy: {default: wine}
+"Domaine Méo – Camuzet": {default: red_wine}
+Domaine Tollot-Beaut: {default: red_wine}
+Dominio Pingus: {default: red_wine}
+Dominus: {default: red_wine}
+Domäne Wachau Selection: {default: wine}
+Donnafugata: {default: wine}
+Dorigati: {default: wine}
+Dreisiebner Muster: {default: white_wine}
+Dveri-Pax: {default: wine}
+Edlmoser: {default: wine}
+Egon Müller: {default: white_wine}
+Emiliana: {default: wine}
+Epicuro: {default: wine}
+Erste Versuchung: {default: wine}
+Eschlböck: {default: wine}
+Etienne Guigal: {default: wine}
+Faiveley: {default: wine}
+Fattoria Le Pupille: {default: red_wine}
+Feiler-Artinger: {default: wine}
+Flagstone: {default: wine}
+Flam Winery: {default: wine}
+Fontodi: {default: red_wine}
+Frascati: {default: wine}
+Frescobaldi: {default: wine}
+Frühwirth: {default: wine}
+Fuchs-Steinklammer: {default: wine}
+Félix Solis: {default: wine}
+Félix Solis Viña Albali: {default: red_wine}
+"G + R Triebaumer": {default: wine}
+G. Metz: {default: wine}
+Gaja: {default: wine}
+Gallo: {default: wine}
+Gassier: {default: rose_wine}
+"Georges & Christophe Roumier": {default: wine}
+Gerard Bertrand: {default: wine}
+Gesellmann: {default: red_wine}
+Giuseppe Quintarelli: {default: red_wine}
+Glatzer: {default: red_wine}
+Grand Sud: {default: wine}
+Grand Tokaj: {default: wine}
+Grassl Philipp: {default: wine}
+Gsellmann Andreas: {default: wine}
+Hagn: {default: wine}
+Harlan Estate: {default: red_wine}
+Haus Pöttelsdorf: {default: red_wine}
+"Heidsieck & CO": {default: sparkling_wine}
+"Heinrich Gernot & Heike": {default: red_wine}
+Heinrich Silvia: {default: red_wine}
+Henschke: {default: red_wine}
+Hillinger Der Steppensee: {default: wine}
+Hillinger Small Hill: {default: wine}
+Holzer: {default: wine}
+Huber Markus: {default: white_wine}
+IBY Rotweingut: {default: red_wine}
+Inglenook: {default: red_wine}
+Inycon: {default: wine}
+Iro Markus: {default: red_wine}
+Jadot: {default: wine}
+Jalits: {default: red_wine}
+Joseph Phelps: {default: wine}
+"Jo´s Kreation Norbert Szigeti": {default: sparkling_wine}
+Juris: {default: wine}
+Kaltern: {default: wine}
+Kellerei Bozen: {default: wine}
+Kellerei Bozen Cantina Gries: {default: wine}
+Kellerei Meran: {default: wine}
+Kellerei Terlan: {default: wine}
+Kellerei Tramin: {default: wine}
+Keringer: {default: wine}
+Kerschbaum: {default: red_wine}
+Khareba: {default: wine}
+Klein Jacqueline: {default: red_wine}
+Kollwentz: {default: wine}
+Kourtaki: {default: wine}
+Kourtakis: {default: wine}
+Krutzler: {default: red_wine}
+Kurtatsch: {default: wine}
+Kutjevo: {default: wine}
+Kutjevo Kutjevo d.d.: {default: wine}
+Lagler: {default: white_wine}
+Landauer - Gisperg: {default: wine}
+Lang Rotweingut: {default: red_wine}
+Lapostolle: {default: red_wine}
+Larsini: {default: wine, products: {sparkling_wine: [Frizzante, Hugo, Sprizz]}}
+Laurent Perrier: {default: sparkling_wine}
+Le Clarence de Haut-Brion: {default: red_wine}
+Lenz Moser: {default: wine}
+Lenz Moser Alter Knabe: {default: wine}
+Lenz Moser Servus: {default: wine}
+Lenz Moser Storch: {default: wine}
+Les Dauphins: {default: wine}
+Linteo: {default: red_wine}
+Lobner: {default: wine}
+Louis Latour: {default: wine}
+MAD Haus Marienberg: {default: wine}
+Manincor: {default: wine}
+Markowitsch: {default: wine}
+Markowitsch Gerhard: {default: wine}
+Masser: {default: wine}
+Mayer am Pfarrplatz: {default: white_wine}
+Meine Rebe: {default: wine, products: {rose_wine: [Rosa]}}
+Meinklang: {default: wine}
+"Michael & Carina Auer": {default: wine}
+Migsich: {default: wine}
+Moderne Allegorie: {default: wine}
+Muratie: {default: wine}
+Muri-Gries: {default: wine}
+Muster Reinhard: {default: white_wine}
+Neckenmarkt Terra Cognita: {default: wine}
+Netzl: {default: wine}
+"Netzl F&C": {default: wine}
+"Nittnaus Hans & Anita": {default: red_wine}
+Norbert Szigeti: {default: sparkling_wine}
+Notte Rossa: {default: red_wine}
+Nössing: {default: wine}
+Opus One: {default: red_wine}
+Paul Jaboulet Ainé: {default: wine}
+Penfolds: {default: red_wine}
+Peter Skoff: {default: white_wine}
+Petit Smith Haut Lafitte: {default: wine}
+Pfaffl: {default: wine}
+Pfaffl Schloss Bockfliess: {default: wine}
+Piccini: {default: red_wine}
+Pittnauer: {default: wine}
+Pittnauer Gerhard: {default: red_wine}
+Planeta: {default: wine}
+Polz: {default: white_wine}
+Preisinger Claus: {default: red_wine}
+Preisinger Georg: {default: wine}
+Realm Cellars: {default: red_wine}
+Reeh Hannes: {default: wine}
+Regele: {default: white_wine}
+Regele Weinlust: {default: wine}
+Renner: {default: wine}
+Rottensteiner: {default: wine}
+Rotweingut Prickler: {default: red_wine}
+Sabathi Erwin: {default: white_wine}
+Sabathi Hannes: {default: white_wine}
+San Marzano: {default: wine}
+Santa Cristina: {default: wine}
+Sarotto: {default: wine}
+Scheiblhofer: {default: wine}
+Scheiblhofer Erich: {default: red_wine}
+Schiefer Uwe: {default: red_wine}
+Schloss Fels: {default: wine}
+Schloss Gobelsburg: {default: wine}
+Schloss Raggendorf: {default: wine}
+Schneeberger: {default: white_wine}
+Schrader Cellars: {default: red_wine}
+Schwarzböck: {default: wine}
+Silvia Heinrich: {default: red_wine}
+Silvio Jermann: {default: white_wine}
+Skoff Walter: {default: wine}
+Societa Agericola Montevertine: {default: red_wine}
+Sonnleiten: {default: wine}
+Spritzweinmonarchie: {default: wine}
+St.Michael - Eppan: {default: wine}
+Stefan Potzinger: {default: white_wine}
+Steininger: {default: white_wine}
+Stemmari: {default: wine}
+Taferner: {default: wine}
+Taggenbrunn: {default: wine}
+Tement: {default: white_wine}
+Terra Patriae: {default: wine}
+Tesch: {default: red_wine}
+The Mascot: {default: red_wine}
+Torres Miguel: {default: wine, products: {alcohol_free_wine: [Natureo]}}
+Triebaumer Ernst: {default: red_wine}
+Umathum: {default: red_wine, products: {rose_wine: [Rosa]}}
+Vignobles Jean Jean: {default: wine}
+Villa Ilona: {default: wine}
+Vinedo Chadwick: {default: red_wine}
+Viña Almaviva: {default: red_wine}
+Wageck: {default: wine}
+Wegenstein: {default: wine}
+Weingut Jäger: {default: white_wine}
+Weingut Schloss Fels: {default: sparkling_wine}
+Weingut Waberer: {default: wine}
+Weingut Walter Wien: {default: wine}
+Wellanschitz: {default: red_wine}
+Weninger: {default: wine}
+Wieder Juliana: {default: red_wine}
+Winzer Krems: {default: white_wine}
+Wohlmuth: {default: wine}
+Wöber: {default: wine}
+Zahel: {default: wine}
+Zind Humbrecht: {default: white_wine, products: {white_wine: [Brand]}}
+
+# Sparkling wine houses, cider makers, port and sherry houses, sweet-wine estates, spirits
+# houses, premixes and alcohol-free spirits, and the juice, fruit drink, lemonade, iced tea,
+# sports drink and syrup brands on Austrian shelves. A brand that also sells food names only
+# its drink lines.
+Schlumberger: {default: sparkling_wine}
+Kupferberg: {default: sparkling_wine}
+Hochriegl: {default: sparkling_wine}
+Kattus: {default: sparkling_wine}
+Szigeti: {default: sparkling_wine}
+Inführ: {default: sparkling_wine}
+Wiener Hofburg: {default: sparkling_wine}
+Schloss Perle: {default: sparkling_wine}
+Piper-Heidsieck: {default: sparkling_wine}
+Taittinger: {default: sparkling_wine}
+Pommery: {default: sparkling_wine}
+Deutz: {default: sparkling_wine}
+Chandon: {default: sparkling_wine}
+Born: {category: sauces, products: {sparkling_wine: [Brut, Rambla]}}
+Segura Viudas: {default: sparkling_wine}
+Schumacher: {default: sparkling_wine}
+Goldeck: {default: sparkling_wine}
+Gracioso: {default: sparkling_wine, products: {sparkling_wine: [Spritz]}}
+Erzherzog Johann: {products: {white_wine: [Hey Jo], rose_wine: [Hey An]}}
+Krispel: {products: {white_wine: [Krispelino], wine: [Basaltwein, Regionsweine], alcohol_free_wine: [Zero]}}
+Krispelino: {default: white_wine}
+Montes: {products: {red_wine: [Alpha, Muse, Purple Angel], water: [Mineralwasser]}}
+Mosketto: {default: wine, products: {rose_wine: [Pink]}}
+Temento: {default: white_wine}
+Madini: {default: wine}
+Schilerol: {default: rose_wine, products: {sparkling_wine: [Spritzeritif]}}
+Vintonic: {default: mixed_drink, products: {mixed_drink: [Tonic, Aperitivo]}}
+Zweiger: {products: {wine: [Spritzer]}}
+La Gioiosa: {default: sparkling_wine}
+Mionetto: {default: sparkling_wine, products: {liqueur: [Aperitivo, Orange Spritz]}}
+Freixenet: {default: sparkling_wine}
+Silva: {default: sparkling_wine}
+Lohningers: {default: sparkling_wine}
+Nussböckgut: {default: sparkling_wine}
+Katlenburger: {aliases: [Kaltenburger Katlenburger, Kaltenburger], default: sparkling_wine, products: {mixed_drink: [Alcoholic Ice Tea]}}
+Kaiserin Elisabeth: {default: sparkling_wine}
+Valdo: {default: sparkling_wine}
+Santero: {default: sparkling_wine}
+Martellozzo: {default: sparkling_wine}
+Astoria: {default: sparkling_wine, products: {water: [Mineralwasser]}}
+Brut Dargent: {default: sparkling_wine}
+Litschi Kiss: {default: sparkling_wine}
+"Fritz & Fredo": {default: sparkling_wine}
+Maison Sainte Marguerite: {default: sparkling_wine}
+Berlucchi: {default: sparkling_wine}
+Bellavista: {default: sparkling_wine}
+Cipriani: {products: {sparkling_wine: [Bellini, Cocktail Bellini]}}
+Darbo Secco: {default: sparkling_wine}
+Rich Secco: {default: sparkling_wine}
+Trummer: {products: {sparkling_wine: [Sparkling, Sekt], rose_wine: [Gespritzt]}}
+Somersby: {default: cider}
+Strongbow: {default: cider}
+Kopparberg: {default: cider}
+Bulmers: {default: cider}
+Thatchers: {default: cider}
+Blakstoc: {default: cider}
+"Henney's": {default: cider}
+Goldkehlchen: {default: cider}
+Stibitzer: {default: cider, products: {white_wine: [Weisser Spritzer]}}
+Liesl: {default: cider}
+Fonseca: {default: dessert_wine}
+Taylors: {aliases: ["Taylor's"], default: dessert_wine}
+Sandeman: {default: dessert_wine}
+Quinta do Portal: {default: dessert_wine}
+Royal Oporto: {default: dessert_wine}
+Lustau: {default: dessert_wine}
+"Henriques & Henriques": {default: dessert_wine}
+Gonzalez Byass: {default: dessert_wine}
+"Justino's": {default: dessert_wine}
+Château Coutet: {default: dessert_wine}
+Château Suduiraut: {default: dessert_wine}
+Château Doisy-Daene: {default: dessert_wine}
+Château Lafaurie-Peyraguey: {default: dessert_wine}
+Château Roumieu: {default: dessert_wine}
+Joh. Jos. Prüm: {default: dessert_wine}
+Kracher: {default: dessert_wine}
+Tschida: {products: {dessert_wine: [Auslese, Spätlese, Cuvée, Stay sweet]}}
+Gebrüder Nittnaus: {aliases: [Gebr. Nittnaus], default: wine}
+Absolut: {products: {vodka: [Vodka, Elyx, Lemonade]}}
+Smirnoff: {products: {vodka: [Vodka, Ice, Red Label, Black Label, Blue Label, No. 21]}}
+Eristoff: {default: vodka}
+Stolichnaya: {aliases: [Stoli], default: vodka}
+Taiga: {default: vodka}
+Gschpusi: {default: vodka}
+Breezer: {aliases: [Bacardi Breezer], default: rum}
+Malibu: {default: liqueur}
+Peachtree: {default: liqueur}
+De Kuyper: {default: liqueur}
+Cointreau: {default: liqueur}
+Luxardo: {default: liqueur}
+Caffo: {default: liqueur}
+Lucano: {default: liqueur}
+Pallini: {default: liqueur}
+Carissima: {default: liqueur}
+Batida: {aliases: [Batida de Coco], default: liqueur}
+Mozart: {products: {liqueur: [Likör, Sahnelikör, Cream, Chocolate Cream, Dark Chocolate, White Chocolate, Chocolate Coconut, Coffee Chocolate, Trio]}}
+Wilde Engel: {default: liqueur}
+Lehar: {default: liqueur}
+Gänserndorfer: {default: liqueur}
+Brennerei Baumann: {default: liqueur}
+Bailoni: {default: liqueur}
+Erber: {default: liqueur}
+Schroffen: {default: liqueur, products: {liqueur: [Hexengeist]}}
+Nannerl: {default: liqueur}
+Tiroler Kräuterdestillerie: {default: liqueur, products: {liqueur: [Wurzelgeist]}}
+Guter Stern: {aliases: [Boonekamp, Boonekamp Guter Stern], default: liqueur}
+Wiener Mocca: {default: liqueur}
+Berliner Luft: {default: liqueur}
+Xuxu: {default: liqueur, products: {liqueur: [Erdbeerdrink]}}
+Fireball: {default: liqueur, products: {liqueur: [Cinnamon]}}
+Italicus: {default: liqueur}
+Sarti: {default: liqueur}
+Fernet Branca: {aliases: ["Fernet"], default: liqueur}
+Badel: {products: {liqueur: [Pelinkovac, Kruškovac, Kruskovac], schnapps: [Slivovitz, Slivovica, Brand]}}
+Felser: {default: schnapps, products: {liqueur: [Sour]}}
+Dolomiti Alpenfeinkost: {default: schnapps, products: {liqueur: [Bombardino]}}
+Kössler: {default: schnapps}
+Freihof: {default: schnapps, products: {liqueur: [Mirtillo]}}
+Herzinger: {default: schnapps}
+Zu Plun: {default: schnapps}
+Pircher: {default: schnapps}
+Emil 1868: {default: schnapps}
+Unholde: {default: schnapps}
+Brennerei Höck: {default: schnapps}
+HochBROTzentig: {default: schnapps}
+Pernod: {default: schnapps}
+Ricard: {default: schnapps}
+Ouzo 12: {default: schnapps}
+Yeni Raki: {default: schnapps}
+Scharlachberg: {default: brandy, products: {brandy: [Meisterspirituose, Meisterbrand]}}
+Hellerschmid: {products: {schnapps: ["B'soffene", Zwetschgerl, Wachauer Marille]}}
+Lillet: {default: vermouth}
+Motif: {default: vermouth}
+Amouro: {default: vermouth}
+Beefeater: {default: gin}
+"Gordon's": {aliases: [Gordons], default: gin}
+Siegfried: {default: gin, products: {alcohol_free_spirit: [Wonderleaf, Wonderoak, Wonderazul, Wonderspritz]}}
+The Illusionist: {default: gin}
+Sierra: {category: alcohol, products: {tequila: [Tequila, Silver, Reposado, Antiguo], mixed_drink: [Margarita]}}
+Jim Beam: {default: whisky}
+Dassai: {default: wine}
+Kizakura: {default: wine}
+Choya: {default: wine}
+Le Coq: {default: mixed_drink}
+Coppa: {default: mixed_drink}
+MH Cocktail: {default: mixed_drink}
+Speakeasy: {default: mixed_drink}
+Tails: {aliases: [Tails Cocktails], default: mixed_drink, products: {mixed_drink: [Cocktail]}}
+Aperito: {default: mixed_drink, products: {mixed_drink: [Spritz, Cocktail]}}
+Boscabana: {default: mixed_drink}
+Modin: {default: mixed_drink}
+Mario Hofferer: {default: mixed_drink}
+White Claw: {default: mixed_drink}
+Laori: {default: alcohol_free_spirit}
+"Lyre's": {aliases: ["Lyres"], default: alcohol_free_spirit}
+Undone: {default: alcohol_free_spirit}
+"Rebels 0.0%": {aliases: [Rebels], default: alcohol_free_spirit}
+Sir. James 101: {default: alcohol_free_spirit}
+Stin: {default: gin}
+Crodino: {default: alcohol_free_spirit}
+Barettino: {products: {alcohol_free_spirit: [Alkoholfrei, Rubino, Ambraviva, Zaffiro]}}
+Pago: {default: juice, products: {lemon_soda: [Limonada]}}
+Höllinger: {default: juice, products: {apple_spritzer: [Sprizz, Spritzer], fruit_soda: [Limonade, Bio-Limonade], syrup: [Sirup, Barsirup, Bar-Sirup]}}
+Maaza: {default: juice}
+Rabenhorst: {default: juice}
+"Granny's": {products: {apple_spritzer: [Gespritzt, Sport], juice: [Apfel, Birne, Streuobst, Still]}}
+Land-Drink: {default: juice, products: {fruit_soda: [Gsprudla], cider: [Most]}}
+Loaster: {default: juice, products: {cider: [Obstmost, Most]}}
+Mohr-Sederl: {default: juice}
+Willi Dungl: {products: {juice: [Saft, Fruchtsaft, Kraft für den Tag, Munter]}}
+Rotbäckchen: {default: juice}
+Kloster Kitchen: {aliases: [Klosterkitchen], default: juice}
+Curing Shot: {default: juice}
+I am Superjuice: {default: juice}
+Ocean Spray: {default: juice}
+Retter: {default: juice}
+Weinviertler: {default: juice}
+Lotte: {products: {fruit_drink: [Aloe Vera, Aloe-Vera]}}
+OKF: {default: fruit_drink}
+"Dreh & Trink": {aliases: ["Dreh und Trink"], default: fruit_drink}
+"Pure & Fun": {products: {fruit_drink: [Drink, Heldentrank, Bio-Heldentrank, Trinkzauber, Teegetränk]}}
+Surprise Drink: {default: fruit_drink}
+Cappy: {default: fruit_drink, products: {apple_spritzer: ["g'spritzt", gespritzt]}}
+Durstlöscher: {aliases: [Durslöscher Durstlöscher], default: fruit_drink}
+Cedevita: {default: fruit_drink, products: {syrup: [Pulver, Brausepulver]}}
+TeeFee: {default: fruit_drink}
+LiveFresh: {default: smoothie}
+Innocent: {category: drinks, default: juice, products: {smoothie: [Smoothie]}}
+Nussyy: {products: {smoothie: [Smoothie], juice: [Shot], iced_tea: [Eistee]}}
+Schartner Bombe: {default: fruit_soda}
+Gröbi: {default: fruit_soda}
+Frucade: {default: fruit_soda}
+Mirinda: {aliases: [Mirinda Miranda], default: fruit_soda}
+Paulberger: {default: fruit_soda}
+XOXO: {default: fruit_soda}
+XIXO: {default: fruit_soda}
+More Fizi: {default: fruit_soda}
+San Pellegrino: {default: water, products: {fruit_soda: [Limonata, Sanbitter, Chinotto, Melograno, Pompelmo]}}
+Fonti di Crodo: {default: fruit_soda}
+Lemonaid: {default: fruit_soda}
+Thalheim: {default: fruit_soda, products: {water: [Heilwasser, Mineralwasser], beer: [Pils, Märzen, Bier]}}
+Vita Pop: {default: fruit_soda}
+Super Pop: {default: fruit_soda}
+Balis: {default: fruit_soda}
+Cucumis: {default: fruit_soda}
+Enzo: {default: fruit_soda}
+Pipi: {default: fruit_soda}
+Pona: {default: fruit_soda}
+Calypso: {default: fruit_soda}
+Lobsters: {default: tonic_water}
+Kaahée: {default: fruit_soda}
+Green Sheep: {default: fruit_soda}
+Vo Üs: {default: fruit_soda}
+Stieglitz: {default: fruit_soda}
+Radlberger: {default: fruit_soda}
+Bärnstein: {default: fruit_soda}
+Silberquelle: {default: fruit_soda, products: {apple_spritzer: ["g'spritzt", gespritzt]}}
+Cockta: {default: cola}
+Hoobert: {default: cola}
+Fentimans: {default: tonic_water}
+Kinley: {default: tonic_water}
+Wann: {default: tonic_water}
+Hakuma: {products: {iced_tea: [Focus, Passion, Eistee, Iced Tea, Ice Tea]}}
+Charitea: {default: iced_tea}
+Bratee: {default: iced_tea}
+OMG Bubble Tea: {default: iced_tea}
+Marry: {default: iced_tea}
+all i need: {default: iced_tea}
+Holy Iced Tea: {default: iced_tea}
+San Benedetto Eistee: {default: iced_tea}
+Nocco: {default: sports_drink}
+Peeroton: {products: {sports_drink: [Hypotonic, Isotonic, Drink]}}
+Powerade: {default: sports_drink}
+Gatorade: {default: sports_drink}
+Electrolit: {default: sports_drink}
+Holy Hydration: {default: sports_drink}
+Iso Power: {default: sports_drink}
+Monin: {default: syrup}
+Sodapop: {default: syrup}
+fyl: {default: syrup}
+Riemerschmid: {default: syrup}
+More Zerup: {default: syrup}
+Waterdrop: {category: drinks, brand_as_food: true, products: {syrup: [Microdrink], sports_drink: [Hydration]}}
+Ricola Drink Cubes: {default: syrup}
+The Organics by Red Bull: {default: fruit_soda, products: {tonic_water: [Tonic Water, Ginger Ale], cola: [Cola]}}
+Nativa: {default: iced_tea}
+Carpe Diem: {products: {kombucha: [Kombucha], iced_tea: [Matcha]}}
+Vitamin Well: {default: water, products: {sports_drink: [Electrolytes, Hydrate]}}
+Alpro:
+  products:
+    protein_drink: [Meal to go]
+    plant_yogurt: [Greek Style, Kids, Soja Erdbeere, Soja Zitrone-Limette, Soja Natur mit Kokos, Soja Mango]
+    soy_milk: [Soja Drink, Soja Vanille Drink, Soja Natural Drink, Soja Natural]
+    oat_milk: [This is Tasty, Not Mlk]
+    plant_drink: [Barista Drink]
+Salvamaro Pater Johannes Pausch: {aliases: [Salvamaro], default: tonic_water}
+Caol Ila: {default: whisky}
+Cragganmore: {default: whisky}
+Glenkinchie: {default: whisky}
+The Dalmore: {aliases: [Dalmore], default: whisky}
+Chivas Regal: {aliases: [Chivas], default: whisky}
+Midleton: {default: whisky}
+Port Charlotte: {default: whisky}
+Torabhaig: {default: whisky}
+The Matsui: {aliases: [Matsui], default: whisky}
+Tokinoka: {default: whisky}
+Tipperary: {default: whisky}
+Glendalough: {default: whisky}
+WhistlePig: {default: whisky}
+Tamnavulin: {default: whisky}
+Caisteal Chamuis: {default: whisky}
+Kilbeggan: {default: whisky}
+Jura: {products: {whisky: [Cask, YO, Journey, Single Malt]}}
+Kuenz: {products: {whisky: [Rauchkofel, Whiskybox]}}
+Wieser: {products: {whisky: [WIESky]}}
+Baron Otard: {aliases: [Otard], default: brandy}
+Stock: {products: {brandy: [Bewährte Tradition]}}
+A.H. Riise: {default: rum}
+Barbossa: {default: rum}
+Barcelo: {default: rum}
+Cihuatán: {default: rum}
+Don Q: {default: rum}
+HSE: {default: rum}
+Hawienero: {default: rum}
+Malteco: {default: rum}
+Papas Pilar: {default: rum}
+Ron Centenario: {default: rum}
+The Real McCoy: {default: rum}
+Austrian Empire: {default: rum}
+Angostura: {products: {rum: [Rum, Tamboo], liqueur: [Bitters]}}
+Bulldog Gin: {aliases: [Bulldog London], default: gin}
+Generous Gin: {default: gin}
+Gin Sul: {default: gin}
+Sonnfeld: {default: gin}
+Wacholderbär: {default: gin}
+Roku: {default: gin}
+Elephant: {products: {gin: [Gin]}}
+Skyy: {default: vodka}
+Three Sixty: {default: vodka}
+Grasovka: {default: vodka}
+UKIYO: {products: {vodka: [Vodka], gin: [Gin]}}
+Gölles: {products: {liqueur: [Vogelbeerbitter, Bitter]}}
+Obergut: {products: {liqueur: [Apfelport]}}
+Belsazar: {default: vermouth}
+Distillery Krauss: {products: {liqueur: [Ginerol]}}
+Granta: {default: liqueur}
+Herak: {products: {liqueur: [Aperitif]}}
+Jojo: {products: {liqueur: [Aperitivo]}}
+Wiener Dirndl: {products: {liqueur: [Aperitivo, Bio-Aperitivo]}}
+Casal Garcia: {default: white_wine, products: {wine: [Fruitzy]}}
+958 Santero: {default: sparkling_wine, products: {liqueur: [Spritz]}}
+Machater: {default: rose_wine}
+Schilrosso: {default: rose_wine}
+Min Gin: {default: mixed_drink}
+Bravo: {category: drinks, default: juice}
+# S. Spitz bakes biscuits and distils.
+Spitz: {default: biscuits, products: {schnapps: [Obstschnaps, Korn, Schnaps], brandy: [Weinbrand]}}
+Yo: {products: {syrup: [Sirup, Ingwer, Mojito, Rosenblüte, Aperitivo, Bitter Orange]}}
+Sodastream: {products: {syrup: [Sirup, Drink Mix, Mix]}}
+yfood: {default: protein_drink}
+Huel: {products: {protein_drink: [Trinkmahlzeit, Ready-to-drink]}}
+Barebells: {default: protein_bar, products: {protein_drink: [Trinkmahlzeit, Milchshake, Shake]}}
+Treml: {default: punch, products: {syrup: [Alkoholfreier, Kinderpunsch]}}
+
 Hornig:
   aliases: [J. Hornig]
   default: coffee
@@ -1374,12 +2420,45 @@ Segafredo:
 Darbo:
   default: jam
   products:
-    syrup: [Sirup, Fruchtsirup, Sommersirup]
+    syrup: [Sirup, Fruchtsirup, Sommersirup, Blütensirup, Sommerauslese]
 
+# Staud's also packs honey, pickled vegetables and fruit stewed for the pantry.
 Staud's:
   default: jam
   products:
     syrup: [Sirup, Fruchtsirup, Sommersirup]
+    honey: [Honig, Blütenhonig, Waldhonig, Akazienhonig, Cremehonig, Kastanienhonig, Bluetenhonig]
+    pickles:
+      - Gurken
+      - Gürkchen
+      - Gurkentopf
+      - Senfgurken
+      - Salzgurken
+      - Honiggurken
+      - Gewürzgurken
+      - Piccolo-Gurken
+      - Pfefferoni
+      - Kirschpfefferoni
+      - Knoblauch
+      - Silberzwiebel
+      - Gemüsevariation
+      - Sticks
+      - Spargel
+      - Maiskölbchen
+      - Paprika
+      - Rübensalat
+      - Rüben Salat
+      - Krautsalat
+      - Schwarzwurzel Salat
+    canned_mushrooms: [Champignons]
+    compote: [Röster, Zwetschkenröster, Marillenröster, Hollerröster, Kompott]
+    applesauce: [Apfelmus]
+    sauce: [Chutney]
+
+# Two makers share the name: a noodle maker and a bakery. Neither makes pickles.
+Stangl:
+  products:
+    pasta: [Nudeln, Fadennudeln, Bandnudeln, Fleckerl, Spiralen, Hörnchen, Suppennudeln, Sternderl, Gerstl, ABC]
 
 Jack Daniel's:
   aliases: [Jack Daniels]
@@ -1387,3 +2466,508 @@ Jack Daniel's:
   products:
     liqueur: [Tennessee Honey, Tennessee Fire, Tennessee Apple, Tennessee Blackberry]
     bbq_sauce: [Barbecue, BBQ]
+
+# Sweets brands whose name is the product: the brand says what it makes.
+Snickers: {default: chocolate_bar}
+Twix: {default: chocolate_bar}
+Duplo: {default: chocolate_bar, products: {chocolate: [Weihnachtsmann, Osterhase]}}
+Mars: {default: chocolate_bar, products: {ice_cream: [Ice Cream], protein_bar: [Protein], chocolate: [Maltesers, Malteser]}}
+Ricola: {default: cough_drops}
+Wick: {default: cough_drops}
+Alpenbauer: {default: cough_drops}
+Tic Tac: {default: mints}
+"Fisherman's Friend": {default: mints}
+"Werther's Original": {default: hard_candy, products: {popcorn: [Popcorn]}}
+Mentos: {default: hard_candy, products: {chewing_gum: [Gum], mints: [Mint, Spearmint, Clean Breath]}}
+Maoam: {default: hard_candy}
+Skittles: {default: hard_candy}
+Fritt: {default: hard_candy}
+Hitschler: {default: hard_candy}
+Trolli: {default: gummy_bears}
+Reber: {default: chocolate}
+"M&M's": {default: chocolate}
+Treets:
+  products:
+    chocolate: [Peanuts, ChoViva Peanuts]
+nucao: {default: chocolate}
+Sarotti: {default: chocolate}
+Jokolade: {default: chocolate}
+Trumpf: {default: chocolate}
+Lindor: {default: chocolate}
+"Tony's": {aliases: ["Tony's Chocolonely"], default: chocolate}
+Cadbury: {default: chocolate}
+Niederegger: {default: marzipan}
+Loacker: {default: waffles}
+Küchle: {products: {waffles: [Esspapier, Oblaten]}}
+Matilde Vicenzi: {default: biscuits}
+Hej: {default: protein_bar, products: {cereal_bars: [Nut Bar]}}
+Nature Valley: {default: cereal_bars}
+Bergland: {aliases: [Bergland-Honig], default: honey}
+# A maker of pickles and pesto whose titles name them: "ZQX SILBERZWIEBERL".
+Frey: {allow_fallback: true, products: {pickles: [Gurken, Silberzwieberl, Silberzwieberln, Pfefferoni, Ölpfefferoni, Maiskölbchen, Gefüllte Paprika, Kräuter Knoblauch, Oriental Knoblauch], pesto: [Pesto], mustard: [Senfrelish]}}
+
+# SPAR's butcher counter: its sausages go by name, its cuts by the animal or breed the title
+# names: "ZQX EXTRA RING", "ZQX MURBODNER GULASCHFLEISCH".
+TANN:
+  allow_fallback: true
+  products:
+    lyoner: [Extra, Extra Ring, Extra-Ring, Jubiläumsextra, Extra Pikant, Extra-Pikant, Extrapikant, Champignon Extra]
+    sausages: [Scharfe, Gartenfeine, Grillduo, Grill-Duo, St. Johanner, Easy Cheesy Griller, Fränkfurter, Krainer]
+    pork: [Jägerpfanne]
+    beef: [Burger]
+    salami: [Wörtherseer, Woertherseer, Rinder Snack, Kaminwurzerl]
+    ready_meal: [Cordon Bleu, Laibchen, Stelze m Kornspitz]
+    fresh_meat: [Fleisch]
+    deli_meat: [Wurstvariation, Sulz, Bauernsulz, Feinspitz, Feinkostplatte, Gemischte Auswahl]
+
+# More brands whose name is the product: a title that names only a line reads as the maker's food.
+Bounty:
+  default: chocolate_bar
+  products:
+    ice_cream: [Ice Cream, Eis]
+    biscuits: [Biscuits, Kekse]
+Amicelli: {default: waffles}
+Celebrations: {default: chocolate}
+Toblerone: {default: chocolate}
+Mikado: {default: biscuits}
+Balisto: {default: chocolate_bar}
+Maltesers: {default: chocolate}
+Yogurette: {default: chocolate_bar}
+Kit Kat:
+  aliases: [KitKat]
+  default: chocolate_bar
+  products:
+    ice_cream: [Eis, Ice Cream]
+    chocolate: [Tafel]
+    muesli: [Cerealien]
+Nestlé:
+  allow_fallback: true
+  products:
+    chocolate_bar: [Lion, KitKat, Kit Kat, Nuts]
+    ice_cream: [Pirulo, Bum Bum, Schöller]
+    cocoa: [Nesquik]
+    muesli: [Cerealien]
+    chocolate: [Tafel, Adventkalender]
+    syrup: [Schokosirup, Sirup]
+Hitschies: {default: hard_candy}
+Lachgummi: {default: gummy_bears}
+PEZ: {default: hard_candy}
+Campino: {default: hard_candy}
+Lutti: {default: gummy_bears}
+Fizzers: {default: hard_candy}
+Suchard:
+  default: chocolate
+  products:
+    cocoa: [Trinkkakao, Backkakao, Express]
+Niemetz:
+  aliases: [Manja Niemetz, Swedy Niemetz]
+  default: chocolate
+  products:
+    chocolate_bar: [Manja, Swedy]
+    cake: [Gugelhupf, Guglhupf]
+Hauswirth: {default: chocolate}
+Gaber: {default: biscuits}
+Jomo: {default: cake}
+# A sweets maker and a brewery share the name: the beer reads by its own words.
+Egger:
+  allow_fallback: true
+  products:
+    hard_candy: [Original, Milchmalz, Malz]
+    cough_drops: [Hustenstopper, Atemperle]
+    gummy_bears: [Sportgummi]
+Kandisin: {default: sweetener}
+Natreen: {default: sweetener}
+Zuegg:
+  allow_fallback: true
+  products:
+    jam: [Marille, Konfitüre, Fruchtaufstrich, Maronencreme]
+Rapso: {default: rapeseed_oil}
+Becel: {default: margarine}
+Flora: {default: margarine}
+Vegeta: {default: seasoning_mix}
+Mestemacher:
+  default: bread
+  products:
+    rolls: [Toastbrötchen, Brötchen]
+Formil:
+  allow_fallback: true
+  products:
+    uht_milk: [Haltbarmilch]
+Südobst:
+  allow_fallback: true
+  products:
+    canned_peas: [Erbsen]
+    pickles: [Jalapenos, Jalapeños, Maiskölbchen, Gurkensticks]
+Philadelphia:
+  default: cream_cheese
+  products:
+    cottage_cheese: [Cottage Cheese, Hüttenkäse]
+Mr. Brownie: {default: brownie}
+Leksands: {default: crispbread}
+# A Montafon butcher: a bare title is its counter, not salt.
+Salzgeber:
+  category: cold_cuts
+
+# Austrian bakeries sold at SPAR's bread counter, by their counter abbreviation.
+Huber:
+  category: bread
+  products:
+    toast: [Sandwich]
+Huber Bräu: {default: beer}
+Haubis:
+  category: bread
+  aliases: [Haub.]
+  products:
+    toast: [Sandwich, Kornsandwich, Sing.Sandwich]
+Ströck: {category: bread}
+Reichl: {category: bread}
+Krenn: {category: bread}
+Pokorny: {category: bread, aliases: [Pok.]}
+Rathmayr: {category: bread, aliases: [Rathm., Rath.]}
+Moshammer: {category: bread, aliases: [Mosh.]}
+Holztrattner: {category: bread, aliases: [Holzt., Holztra., Holztrattn.]}
+Mittelberger: {category: bread, aliases: [Mittelb.]}
+Walch: {category: bread}
+Bacher: {category: bread, aliases: [Bach.]}
+Drexel: {category: bread}
+Haller: {category: bread}
+Wachmann: {category: bread, aliases: [Wachm.]}
+Stelzhammer: {category: bread, aliases: [Stelzh., Stelz., Stelzha.]}
+Gradwohl: {category: bread, aliases: [Gradw.]}
+Probst: {category: bread}
+Vogl: {category: bread}
+Baumg.: {category: bread, aliases: [Baumgart.]}
+Buchgraber: {category: bread, aliases: [Buchg., Buchgr.]}
+Hiestand: {category: bread, aliases: [Hiest.]}
+Peterlin: {category: bread}
+Kranich:
+  category: bread
+  aliases: [Kran.]
+  products:
+    toast: [Sandwich]
+Schwarzmayr: {category: bread, aliases: [Schwarzm.]}
+Nahmer: {category: bread, aliases: [Nahmer's]}
+Stoegermayr: {category: cake, aliases: [Stoegerm., Stoeger.]}
+# Cold cuts makers.
+Sorger:
+  category: cold_cuts
+  products:
+    salami: [Salanettis, SNIX, Pfefferblock, Salami]
+Reiter:
+  category: cold_cuts
+  products:
+    cured_ham: [Feine Anschnitte]
+    salami: [Cervelat, Block-Cervelat, Eberschwanger]
+Knabber Nossi: {default: sausages}
+Handl:
+  category: cold_cuts
+  aliases: [Handl Tyrol]
+  products:
+    sausages: [Pausensticks, Kabanossi, Knabbersticks, Tyrolini, Kletter, Kletter Maxi, Bergwurz, Snack Duo]
+    bacon: [Speck, Almjause]
+Greisinger: {category: cold_cuts}
+Radatz: {category: cold_cuts, products: {sausages: [Franzfurter]}}
+Frierss: {category: cold_cuts}
+Hotwagner: {category: cold_cuts}
+Hink: {category: cold_cuts}
+Graf: {category: cold_cuts}
+Hütthaler: {category: cold_cuts}
+Ablinger: {category: cold_cuts}
+Neuburger:
+  default: leberkaese
+  products:
+    meat_salad: [Fleischsalat]
+    veggie_spread: [Aufstrich, Krenaufstrich]
+Gourmetfein: {category: cold_cuts}
+BiFi: {default: salami}
+Vulcano:
+  category: cold_cuts
+  products:
+    cured_ham: [Rohschinken, Schinken, Trüffel-Filet, Filet]
+    bacon: [Speck]
+Turza: {category: cold_cuts}
+Hörtnagl: {category: cold_cuts}
+Schluge: {category: cold_cuts}
+Stastnik: {category: cold_cuts}
+Fischelmaier: {category: cold_cuts}
+# Snacks.
+Lays:
+  default: crisps
+  aliases: [Lay's]
+  products:
+    tortilla_chips: [Bugles]
+    peanut_puffs: [Cheetos]
+Soletti:
+  default: pretzel_sticks
+  products:
+    crackers: [Goldfischli, Goldfish, Goldfisch, Happy Mix, Fledermäuse, SuperSize, Super Size, Cracker, Crackets, Brezelchips]
+Vendo:
+  default: peanut_puffs
+  products:
+    crisps: [Pommes, Chips, Long Chips]
+Maretti: {default: crackers}
+Trenker: {default: crackers}
+Leicht & Cross: {default: crispbread}
+Finn Crisp: {default: crispbread}
+GM Pesendorfer:
+  category: nuts_dried_fruit
+  aliases: [Pesendorfer]
+  products:
+    walnuts: [Walnuss]
+    chickpeas: [Kichererbsen]
+    trail_mix: [Mix, Mischung, Apero Mix, Bar Mix, Fire Mix, Fernseh Mischung, Intelligenz Mischung, Edelnuss Selection, Party Mix, Cranberry Schoko Trio]
+    crackers: [Thai Sushi]
+# Sweets.
+Dextro Energy: {default: hard_candy}
+Chupa Chups: {default: hard_candy}
+Ahoj: {default: hard_candy, aliases: [Ahoj-Brause]}
+Nerds: {default: hard_candy}
+Swizzels: {default: hard_candy, aliases: [Swizz.]}
+Milky Way: {default: chocolate_bar}
+Clif Bar: {default: cereal_bars, aliases: [Clif]}
+Neoh:
+  default: chocolate_bar
+  products:
+    waffles: [Waffel]
+Napoli:
+  default: waffles
+  products:
+    biscuits: [Dragee Keksi, Keksi]
+Pischinger:
+  default: waffles
+  products:
+    chocolate: [Schokolade, Schoko Maroni]
+Frucht & Sinne: {default: chocolate}
+Decocino:
+  default: sprinkles
+  products:
+    baking_mix: [Buttercreme]
+Haas Dekor: {default: sprinkles}
+Ildefonso: {default: chocolate}
+Marlenka: {default: cake}
+Prinzen Rolle: {default: biscuits}
+Funsch:
+  default: chocolate
+  products:
+    marzipan: [Marzipan]
+Lambertz:
+  products:
+    cake: [Lebkuchen, Lebkuchenmännchen, Vital, Herzen, Sterne, Brezeln, Lebkuchen Mix, Lebkuchenmischung, Petit Soleils, Petits Soleils]
+    biscuits: [Spekulatius, Butter Spekulatius, Schoko-Butter Spekulatius]
+    chocolate: [Dominosteine, Domino Star]
+Kinkartz:
+  products:
+    cake: [Lebkuchen, Printen]
+    biscuits: [Spekulatius]
+    chocolate: [Dominosteine, Domino Star]
+Reyhani: {default: rice}
+Klancnik:
+  products:
+    ravioli: [Nudeln, Nudel, Nude, Kasnudel]
+Arlitscherhof:
+  products:
+    pasta: [Rilli]
+# Cheese houses: what they name is a cheese, "ZQX GIPFELSTUERMER".
+Deutschmann: {category: cheese}
+Lechtaler: {category: cheese}
+Leeb: {category: cheese}
+Langenegger: {category: cheese}
+Figerhof: {category: cheese}
+Fromi: {category: cheese}
+Mandl's Ziegenhof: {category: cheese, aliases: [Mandls Ziegenhof]}
+Sojer: {category: cheese}
+Rotholzer: {category: cheese}
+Schnepfau: {category: cheese}
+Sulzberger: {category: cheese, aliases: [Sulzb.]}
+Voecklataler: {category: cheese}
+Walserstolz: {category: cheese}
+Woerle: {category: cheese}
+Bonbel: {category: cheese}
+Rambol: {category: cheese}
+Schlierbacher: {category: cheese}
+Steinbacher: {category: cheese, aliases: [Steinb.]}
+St. Leonhardter: {category: cheese, aliases: [St.Leonhar.]}
+Sandrell: {category: cheese}
+Garcia Baquero: {category: cheese, aliases: [GarciaBaq.]}
+Geramont: {category: cheese}
+Erlebnissennerei Zillertal: {category: cheese}
+Hofkäserei Windischhof: {category: cheese}
+Almsenner: {category: cheese}
+Adneter: {category: cheese}
+Alp Senn: {category: cheese, aliases: [Alp Senn AG]}
+Bergbauer: {category: cheese}
+Konixberger: {category: cheese, aliases: [Konixb.]}
+Zillertaler Sennerei: {category: cheese, aliases: [Zill.BioSenn, Zill.]}
+# Spice houses: their blend is a seasoning mix, "ZQX SAFARI".
+Wiberg: {category: spices}
+Ciao Mamma: {category: spices}
+Didi Maier: {category: spices, aliases: [Didi Maier Mai Spice]}
+Mabura: {category: spices}
+Puro Mundo: {category: spices}
+yebo.: {category: spices}
+ehrenwort: {category: spices}
+Stay Spiced!: {category: spices}
+Baron de Sel: {category: spices}
+Johanna Maier: {category: spices}
+Maldon: {category: spices}
+salt&more: {category: spices}
+El Avión: {category: spices, aliases: [ElAvión]}
+Las Hermanas: {category: spices}
+# Mills: their flour, "ZQX ROGGEN 1KG".
+Biohof Tomic: {category: baking, aliases: [Tomic]}
+Uitz Mühle: {category: baking}
+Herzig: {category: baking}
+Ebentaler: {category: baking}
+Motschiunig: {category: baking}
+Rösselmühle: {category: baking}
+Schafler: {category: baking}
+Traussner Mühle: {category: baking, aliases: [Traussner]}
+Viktorhof: {category: baking, aliases: [ViktorhofBio]}
+Wieneroither: {category: baking, aliases: [Wieneroith., Wienero.]}
+Vorarlberger Mehl: {category: baking}
+Kropfitsch: {category: baking}
+Bamberger Mühle: {category: baking, aliases: [BamberMueh.]}
+Fohlenhof: {category: baking}
+Pickerd: {category: baking}
+Langeggerhof: {category: grains_pasta}
+Holzmann: {category: grains_pasta}
+Hasenhof: {category: grains_pasta}
+After Eight: {default: chocolate}
+Witor's: {default: chocolate}
+Lerchenmühle:
+  products:
+    muesli: [Crunchy]
+Manniladen: {default: pumpkin_seeds}
+Pep Up Life:
+  products:
+    sprouts: [Sprossenbeutel]
+    seeds: [Keimsaaten]
+Truffes Jean Baudoin:
+  aliases: [Truffes Jean Baudoin Fils]
+  products:
+    truffles: [Trüffel, Sommertrüffel, Wintertrüffel, Trüffelzubereitung]
+Menes:
+  products:
+    coriander_spice: [Koriander]
+    paprika_powder: [Paprika]
+    black_pepper: [Pfeffer, Rosa Beeren]
+Jogurella: {default: yogurt}
+So Good So Veggie: {default: plant_yogurt, aliases: [Andros So Good So Veggie]}
+Chavroux: {default: goat_cheese}
+Sonnenalm: {category: dairy}
+# Baby and toddler makers: their snack is a baby snack, "ZQX PARTY POPS BANANE".
+Freche Freunde: {category: baby_food}
+Pure & Fun: {category: baby_food}
+Pumpkin Organics: {category: baby_food}
+BioSaurus: {category: baby_food}
+Wolf Eigold:
+  category: grains_pasta
+  products:
+    pasta: [Hörnchen, Ringerl, Sternchen, Tiere, Hausmacher]
+# Bakeries named alone on the counter label: "ZQX GRANDIOSO".
+Betz: {category: bread}
+Der Mann: {category: bread, aliases: [Mann]}
+Gabriel: {category: bread}
+Hager: {category: bread}
+Hutter: {category: bread}
+Lattella: {default: milk_drink}
+bedda: {plant_based: true, default: plant_cheese}
+Violife: {plant_based: true, default: plant_cheese}
+Vanozza: {plant_based: true, default: plant_cheese}
+Mondarella: {plant_based: true, default: plant_cheese}
+new roots: {plant_based: true, default: plant_cheese}
+Simply V: {plant_based: true, default: plant_cheese}
+die Ohne: {plant_based: true, products: {plant_cheese: [Scheiben, pflanzliche Scheiben]}}
+Goldblatt: {plant_based: true, default: veggie_spread}
+Kameel:
+  default: veggie_spread
+  products:
+    deli_salad: [Gemuesesalat, Gemüsesalat]
+Maka: {default: instant_noodles}
+Meica: {products: {sausages: [Mini Wini, Wini, Würstchen, Würstchenkette, Curry King]}}
+Laurentius: {default: semi_hard_cheese}
+Nestlé Smarties: {products: {chocolate: [Minis, Riesenrolle, Rolle]}}
+Hellmann's Mayo: {default: mayonnaise, aliases: [Hellmanns mit]}
+FEUERzeug: {default: hot_sauce}
+Ländle: {category: cheese}
+SalzburgMilch: {category: cheese}
+Obersteirische Molkerei: {category: cheese}
+Walchseer: {category: cheese}
+Felber:
+  products:
+    chocolate: [Adam und Eva, Alles Gute, Danke, Feine Kramell, Für Dich, Graz, Herzlichen, Honigbienchen, Kirschtraum, Steirerbua, Steirerdirndl, Uhrturm, Viel Glück, Fruchtige]
+Kastner:
+  products:
+    chocolate: [Rumba]
+    cake: [Lebzelter, Herzerl, Brezerl]
+Backstüberl:
+  products:
+    cake: [Törtchen, Sachersterne]
+Neni:
+  products:
+    seasoning_mix: [Dukkah, Harissa, Jerusalem, Sweet Heart, Tel Aviv, Yallah Yallah]
+Haeberlein–Metzger: {default: cake}
+Weiss: {products: {cake: [Lebkuchen, Herzen, Sterne, Brezel]}}
+Miree: {default: cream_cheese}
+Wilmersburger: {plant_based: true, default: plant_cheese}
+11er: {category: frozen}
+Stritzinger: {products: {chicken_breast: [Chicken-Frites, Chicken Frites]}}
+Olasagasti: {products: {tuna_can: [Thunfischfilet, Thunfisch]}}
+Argeta: {default: veggie_spread}
+Ehrmann: {products: {pudding: [VanilleTraum, Vanille Traum, Vanilletraum]}}
+Danone Obstgarten: {default: quark}
+# Dany is Danone's pudding, with cream on top or without.
+Danone Dany: {aliases: [Dany+Sahne], default: pudding}
+Maresi: {products: {cream: [Original, Leicht, Das Original]}}
+QimiQ: {products: {cream: [Classic]}}
+Ceres: {products: {coconut_oil: [Pflanzenfett, soft, Kokosfett]}}
+Cremana: {products: {coconut_oil: [Reines Pflanzenfett, Pflanzenfett, Kokosfett]}}
+Frivissa: {products: {coconut_oil: [Reines Pflanzenfett, Pflanzenfett, Kokosfett]}}
+Parmalat: {products: {cream: [Chef Panna, Panna]}}
+Levoni: {products: {salami: [Salsiccia, Sopressa]}}
+Ellersdorfer: {category: cheese}
+Driscoll's: {category: fruit}
+Simon Tötschinger: {default: honey}
+Tauern Biene: {default: honey}
+Floimayr: {default: eggs}
+Ledo: {default: ice_cream}
+Knusperli: {default: muesli, products: {oats: [Porridge]}}
+Oatsome: {default: muesli}
+Imperial: {products: {cake: [das Original, Torte, Piccolo, Queen]}}
+Kletzerl: {default: salami}
+Efko:
+  products:
+    pickles: [Party Mix, Fitness Salat, Mexikanischer Salat, Farmer Salat, Puszta Salat]
+    chili: [Diavolos, Piri Piri, Pfefferoni]
+    ready_meal: [Bratwürstel Sauerkraut]
+    compote: [Obstmus]
+Retzer: {products: {pickles: [Party-Mix, Party Mix, Pepino, Slowakischer-Salat, Slowakischer Salat, Jausenzwiebel]}}
+Schär:
+  products:
+    bread: [Meisterbäckers, Pure & Active, Bon Matin, Classic]
+    biscuits: [Notes]
+    flour: [Mix Kuchen und Kekse, Mehlmischung]
+Wiener Zucker: {products: {powdered_sugar: [Staubzucker, Puderzucker, Bio Staubzucker]}}
+Fireland: {products: {seasoning_mix: [Rub, BBQ Rub]}}
+Unsere Heimat: {products: {honey: [Honig, Blütenhonig, Akazienhonig, Waldhonig]}}
+Heinz: {category: sauces, products: {baked_beans: [Baked Beanz, Beanz, Baked Beans], sauce: [Spicy Chicken, Spicy Chick]}}
+Sheba: {category: petfood, default: cat_wet_food}
+Heinrich Kühlmann: {category: spreads}
+Prima Donna: {category: cheese}
+# Wojnar's Tramezzini are spreads for the sandwich, and the line with Wiesbauer is the sandwich.
+Wojnar's:
+  aliases: [Wojnar]
+  category: spreads
+  products:
+    veggie_spread: [Tramezzini]
+    sandwich: [x Wiesbauer]
+Mandl's Ziegenhof:
+  default: goat_cheese
+  products:
+    jam: [Zwiebelmarmelade, Marmelade]
+    halloumi: [Grillkäse, Ziegengrillkäse]
+Le Montagnard: {category: cheese}
+# Felix pickles its cucumbers and sells none fresh.
+Felix: {products: {pickles: [Gurken, Gurkerl, Kleine Feine Gurken]}}
+# Beba is Nestlé's infant formula: "ZQX EXPERT HA PRE".
+Beba: {default: infant_formula, products: {bottled_formula: [trinkfertig, flüssig]}}

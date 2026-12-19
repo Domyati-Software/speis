@@ -1,28 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import { day, foodId, fridge, pickCategory, sendCommands, signIn } from "./support";
 
-test("after the first item, quick add takes loose items in one go, with estimated dates", async ({
-  page,
-}) => {
-  await signIn(page);
+test("closing without a staged basket saves the open draft once", async ({ page }) => {
+  const id = await signIn(page);
+  const bread = await foodId(page, id, "Brot");
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
-  await page.getByRole("group", { name: "Häufig" }).getByRole("button", { name: "Milch" }).click();
-  await page.getByRole("button", { name: "Hinzufügen & weiter" }).click();
-  await page.getByRole("button", { name: "Schnell hinzufügen" }).click();
-
-  const quick = page.getByRole("region", { name: "Schnell hinzufügen" });
-  await quick.getByRole("button", { name: /^Tomaten/ }).click();
-  await quick.getByRole("button", { name: /^Tomaten/ }).click();
-  await quick.getByRole("button", { name: /^Gurke/ }).click();
-  await expect(quick.getByText("3 Teile gewählt")).toBeVisible();
-  await quick.getByRole("button", { name: "Ein Tomaten weniger" }).click();
-  await quick.getByRole("button", { name: /^Tomaten/ }).click();
-  await quick.getByRole("button", { name: "In den Vorrat" }).click();
-
-  await expect(page.getByText("3 Teile dazu")).toBeVisible();
-  const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
-  await expect(list.getByRole("button", { name: /^Tomaten ×2 ~/ })).toBeVisible();
-  await expect(list.getByRole("button", { name: /^Gurke ~/ })).toBeVisible();
+  await page.getByRole("group", { name: "Häufig" }).getByRole("button", { name: "Brot" }).click();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  await expect(page.getByRole("link", { name: "Auspacken oder scannen" })).toBeVisible();
+  const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
+  await expect.poll(stock).toMatchObject({ lots: [{ food_id: bread, units: 1 }] });
 });
 
 test("the wrong suggestion can become a new food of its own", async ({ page }) => {
@@ -37,8 +24,8 @@ test("the wrong suggestion can become a new food of its own", async ({ page }) =
   await other.getByRole("button", { name: "„Semmelknödel“ als neues Lebensmittel" }).click();
   const product = page.getByRole("region", { name: "Neues Produkt" });
   await product.getByLabel("Name").fill("Semmelknödel");
-  await product.getByLabel("Kategorie", { exact: true }).selectOption("pantry");
-  await product.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await pickCategory(page, product, "Vorrat");
+  await product.getByRole("button", { name: "Hinzufügen", exact: true }).click();
 
   const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
   await expect(list.getByRole("button", { name: /^Semmelknödel .*gerade eben/ })).toBeVisible();
@@ -53,6 +40,7 @@ test("the add screen opens without the camera, and dragging the grab bar down sh
   const video = page.locator("video");
   const scan = page.getByRole("button", { name: "Barcode", exact: true });
   await expect(page.getByRole("group", { name: "Häufig" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Schnell hinzufügen" })).toHaveCount(0);
   await expect(video).toHaveCount(0);
   await expect(scan).toHaveAttribute("aria-pressed", "false");
 
@@ -128,9 +116,8 @@ test("a household category can be created, reused, and browsed in the inventory"
 
   const product = page.getByRole("region", { name: "Neues Produkt" });
   const categories = product.getByLabel("Kategorie", { exact: true });
-  await expect(categories.getByRole("option", { name: "Kuchen & süßes Gebäck" })).toHaveCount(1);
-  await categories.selectOption("meat");
-  const add = product.getByRole("button", { name: "Hinzufügen & weiter" });
+  await pickCategory(page, product, "Fleisch");
+  const add = product.getByRole("button", { name: "Hinzufügen", exact: true });
   const productName = product.getByLabel("Name", { exact: true });
   await productName.fill("a".repeat(61));
   await expect(product.getByRole("alert")).toContainText("60");
@@ -145,15 +132,15 @@ test("a household category can be created, reused, and browsed in the inventory"
   await expect(add).toBeDisabled();
   await product.getByLabel("Name der Kategorie").fill("Reiseproviant");
   await product.getByRole("button", { name: "Speichern" }).click();
-  const customOption = categories.getByRole("option", { name: "Reiseproviant" });
-  const key = await customOption.getAttribute("value");
+  const key = await categories.getAttribute("data-category");
   expect(key).toBeTruthy();
-  await expect(categories).toHaveValue(key ?? "");
+  await expect(categories).toContainText("Reiseproviant");
   await expect(product.getByText("Keine Schätzung")).toBeVisible();
 
-  await categories.selectOption("cake");
-  await categories.selectOption({ label: "Reiseproviant" });
-  await product.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await pickCategory(page, product, "Kuchen & süßes Gebäck");
+  await pickCategory(page, product, "Reiseproviant");
+  await expect(categories).toHaveAttribute("data-category", key ?? "");
+  await product.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
 
   await expect

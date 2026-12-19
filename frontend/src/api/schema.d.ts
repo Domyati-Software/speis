@@ -1004,10 +1004,13 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
+            icon: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets";
+            /** @enum {string} */
             role: "owner" | "member";
             notify_expiry: boolean;
             notify_trips: boolean;
             member_count: number;
+            can_personalize: boolean;
         };
         /** HouseholdUpdate */
         HouseholdUpdate: {
@@ -1171,6 +1174,7 @@ export interface components {
             /** @enum {string} */
             kind: "fridge" | "freezer" | "pantry" | "other";
             sort_order: number;
+            default_names?: components["schemas"]["Names"] | null;
         };
         /** LocationUpdate */
         LocationUpdate: {
@@ -1260,6 +1264,10 @@ export interface components {
              */
             digest_times?: string[] | null;
             onboarded?: boolean | null;
+            starter_household_name?: string | null;
+            /** @enum {null|string} */
+            starter_household_icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets" | null;
+            discard_starter_id?: string | null;
         };
         /** Member */
         Member: {
@@ -1281,6 +1289,7 @@ export interface components {
         MembershipUpdate: {
             notify_trips?: boolean;
             notify_expiry?: boolean;
+            icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets";
         };
         /** MinimumChange */
         MinimumChange: {
@@ -1308,6 +1317,8 @@ export interface components {
         /** NewHousehold */
         NewHousehold: {
             name: string;
+            /** @enum {null|string} */
+            icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets" | null;
         };
         /** NewLocation */
         NewLocation: {
@@ -1477,6 +1488,8 @@ export interface components {
             date_kind: "use_by" | "best_before";
             /** @default false */
             estimated?: boolean;
+            /** @default false */
+            confirm_date_kind?: boolean;
             units?: number | null;
             /** @constant */
             type: "set_expiry";

@@ -1,6 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
+import { useSetLanguage } from "../data/queries";
+import type { Language } from "../i18n";
 import { Icon } from "../ui/Icon";
+import { Segmented, useLanguage } from "../ui/parts";
 import { useToast } from "../ui/toast";
 
 export const ROW =
@@ -80,5 +83,33 @@ export function IconButton({
     >
       <Icon name={icon} size={20} />
     </button>
+  );
+}
+
+export function LanguagePicker() {
+  const { t, i18n } = useTranslation();
+  const language = useLanguage();
+  const setLanguage = useSetLanguage();
+  const change = useServerChange();
+  const choose = (next: Language) => {
+    if (language === next || setLanguage.isPending) return;
+    void i18n.changeLanguage(next);
+    void change(
+      () => setLanguage.mutateAsync(next),
+      () => void i18n.changeLanguage(language),
+    );
+  };
+  return (
+    <div className="w-44 shrink-0">
+      <Segmented
+        label={t("household.language")}
+        value={language}
+        onChange={choose}
+        options={[
+          { value: "de", label: "Deutsch" },
+          { value: "en", label: "English" },
+        ]}
+      />
+    </div>
   );
 }

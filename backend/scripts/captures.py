@@ -25,6 +25,7 @@ REPO = Path(__file__).resolve().parents[2]
 R2 = REPO / "tools" / "r2.sh"
 _SHARE = Path.home() / ".local" / "share" / "speis"
 LEDGER = "ledger.json"
+PDF_FILE = "receipt.pdf"
 
 
 class Refused(Exception):
@@ -291,6 +292,26 @@ def pulled_pages(
     if changed := [name for name, md5 in zip(want, md5s, strict=True) if there[name] != md5]:
         raise Refused(f"{changed} on this machine differ from s3://{receipts}")
     return pages
+
+
+def pulled_pdf(folder: Path, key: str, capture: Capture, bucket: Bucket, receipts: str) -> bytes:
+    """The capture's `receipt.pdf`. Refused unless this machine and the receipts bucket hold
+    exactly that file beside `record.json` and any `review.json`, with the bucket's md5 as
+    its ETag."""
+    here = sorted(
+        path.name for path in folder.iterdir() if path.name not in ("record.json", "review.json")
+    )
+    if here != [PDF_FILE]:
+        raise Refused(f"record.json is a {capture.kind} capture, this machine has {here}")
+    prefix = f"receipts/{key}/"
+    listed = bucket.etags(receipts, prefix)
+    there = {name.removeprefix(prefix): etag for name, etag in listed.items()}
+    if (remote := sorted(there.keys() - {"record.json", "review.json"})) != [PDF_FILE]:
+        raise Refused(f"record.json is a {capture.kind} capture, s3://{receipts} has {remote}")
+    content = (folder / PDF_FILE).read_bytes()
+    if there[PDF_FILE] != md5(content):
+        raise Refused(f"{PDF_FILE} on this machine differs from s3://{receipts}")
+    return content
 
 
 def reference(capture: Capture) -> ModelRead | None:

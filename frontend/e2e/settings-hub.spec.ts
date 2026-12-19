@@ -61,7 +61,7 @@ test("the household screen sums up each section and opens it on its own page", a
   await expect(row("Mitglieder")).toContainText(`Anna ${suffix}, Ben ${suffix}, Cleo ${suffix}`);
   await expect(row("Orte")).toContainText("Keller");
   await expect(row("Kassenbons per E-Mail")).toContainText("Noch nicht eingerichtet");
-  await expect(row("Was Speis sich merkt")).toBeVisible();
+  await expect(row("Was Speis sich merkt")).toBeInViewport();
   await expect(row("Mitteilungen")).toContainText("Täglich um 08:00");
   const householdName = (await title.textContent()) ?? "";
   await expect(row("Deine Haushalte")).toContainText(householdName);
@@ -91,7 +91,7 @@ test("the household screen sums up each section and opens it on its own page", a
 
   await row("Was Speis sich merkt").click();
   await expect(page).toHaveURL(`/h/${householdId}/remembers`);
-  await page.getByRole("button", { name: "Zurück zum Haushalt" }).click();
+  await page.getByRole("button", { name: "Zurück", exact: true }).click();
   await expect(page).toHaveURL(hub);
 
   // A section opened from a link, with nothing to go back to, still leads to the hub.

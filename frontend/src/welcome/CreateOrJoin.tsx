@@ -1,17 +1,17 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiError } from "../data/api";
-import { keys, useData, useUpdateMe } from "../data/queries";
-import { type Me, parseInviteCode } from "../ui/model";
+import { useUpdateMe } from "../data/queries";
+import { HomeIconBadge, HomeIconPicker } from "../ui/HomeIcon";
+import { DEFAULT_HOME_ICON, type HomeIcon, type Me, parseInviteCode } from "../ui/model";
 import { FoodIcon, PrimaryButton } from "../ui/parts";
 import { House } from "./House";
+import { householdName } from "./householdName";
 import { Heading, Page, type Progress } from "./WelcomePage";
 
 import "./HouseholdScene.css";
 
-function HouseholdScene({ name }: { name: string }) {
+function HouseholdScene({ name, icon }: { name: string; icon: HomeIcon }) {
   return (
     <div
       aria-hidden="true"
@@ -19,17 +19,18 @@ function HouseholdScene({ name }: { name: string }) {
     >
       <div className="relative aspect-[13/5] h-[70%]">
         <House />
-        {(["apple", "bread-loaf", "milk"] as const).map((icon) => (
+        {(["apple", "bread-loaf", "milk"] as const).map((foodIcon) => (
           <span
-            key={icon}
+            key={foodIcon}
             className="household-grocery absolute flex aspect-square w-[17%] items-center justify-center rounded-full bg-[#fff9e9] shadow-sm"
           >
-            <FoodIcon name={icon} />
+            <FoodIcon name={foodIcon} />
           </span>
         ))}
       </div>
-      <span className="max-w-full truncate rounded-full bg-card px-4 py-1 text-sm font-extrabold leading-tight">
-        {name}
+      <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-card py-1 pr-3.5 pl-1.5 text-sm font-extrabold leading-tight">
+        <HomeIconBadge icon={icon} size="sm" active />
+        <span className="truncate">{name}</span>
       </span>
     </div>
   );
@@ -38,7 +39,7 @@ function HouseholdScene({ name }: { name: string }) {
 const fieldClass =
   "h-[52px] w-full min-w-0 rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-[17px] font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-2 focus:border-brand";
 
-/** Name the household that came with the account, or join someone else's with a code. */
+/** Use the household that came with the account, or join someone else's with a code. */
 export function CreateOrJoin({
   me,
   progress,
@@ -51,37 +52,30 @@ export function CreateOrJoin({
   onBack?: () => void;
 }) {
   const { t } = useTranslation();
-  const data = useData();
-  const queryClient = useQueryClient();
   const updateMe = useUpdateMe();
   const navigate = useNavigate();
-  const [name, setName] = useState(() => t("flows.welcome.defaultName"));
+  const main = me.households.find((home) => home.isMain);
+  const starterName = main?.canPersonalize ? householdName(me.name, t) : undefined;
+  const [icon, setIcon] = useState<HomeIcon>(main?.icon ?? DEFAULT_HOME_ICON);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<"badCode" | "failed" | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  const run = async (work: () => Promise<unknown>) => {
+  const create = async () => {
     setBusy(true);
-    setError(null);
+    setFailed(false);
     try {
-      await work();
+      await updateMe({
+        onboarded: true,
+        starter_household_name: starterName,
+        starter_household_icon: icon !== (main?.icon ?? DEFAULT_HOME_ICON) ? icon : undefined,
+      });
       onDone();
-    } catch (cause) {
-      setError(cause instanceof ApiError && cause.status === 404 ? "badCode" : "failed");
+    } catch {
+      setFailed(true);
     } finally {
       setBusy(false);
     }
-  };
-
-  const create = (event: FormEvent) => {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    void run(async () => {
-      await data.renameHousehold(me.mainHouseholdId, trimmed);
-      await queryClient.invalidateQueries({ queryKey: keys.household(me.mainHouseholdId) });
-      await updateMe({ onboarded: true });
-    });
   };
 
   const join = (event: FormEvent) => {
@@ -97,26 +91,25 @@ export function CreateOrJoin({
 
   return (
     <Page progress={progress} onBack={onBack}>
-      <HouseholdScene name={name.trim() || t("flows.welcome.defaultName")} />
+      <HouseholdScene
+        name={starterName ?? main?.name ?? t("flows.welcome.defaultName")}
+        icon={icon}
+      />
       <Heading title={t("flows.welcome.householdTitle")} body={t("flows.welcome.householdBody")} />
-      <form onSubmit={create} className="flex flex-col gap-2 rounded-[20px] bg-card p-3">
-        <label
-          htmlFor="welcome-household"
-          className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3"
-        >
-          {t("flows.welcome.start")}
-        </label>
-        <input
-          id="welcome-household"
-          value={name}
-          maxLength={60}
-          onChange={(event) => setName(event.target.value)}
-          className={fieldClass}
-        />
-        <PrimaryButton type="submit" disabled={busy || !name.trim()}>
-          {t("flows.welcome.create")}
-        </PrimaryButton>
-      </form>
+      <section className="flex flex-col gap-2">
+        <span className="mx-1 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+          {t("household.pickIcon")}
+        </span>
+        <HomeIconPicker value={icon} onChange={setIcon} disabled={busy} compact />
+      </section>
+      <PrimaryButton onClick={create} disabled={busy}>
+        {t("flows.welcome.create")}
+      </PrimaryButton>
+      {failed && (
+        <p role="alert" className="m-0 rounded-xl bg-card p-3 font-semibold text-danger-ink">
+          {t("flows.welcome.failed")}
+        </p>
+      )}
       <div
         aria-hidden="true"
         className="flex items-center gap-3 text-[13px] font-extrabold text-ink-2"
@@ -152,11 +145,6 @@ export function CreateOrJoin({
         </div>
         <span className="text-[13px] font-semibold text-ink-2">{t("flows.welcome.joinHint")}</span>
       </form>
-      {error && (
-        <p role="alert" className="m-0 rounded-xl bg-card p-3 font-semibold text-danger-ink">
-          {t(`flows.welcome.${error}`)}
-        </p>
-      )}
     </Page>
   );
 }

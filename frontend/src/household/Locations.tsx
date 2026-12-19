@@ -72,7 +72,10 @@ export function Locations({ household }: { household: Household }) {
                 submitLabel={t("common.save")}
                 onCancel={() => setRenaming(null)}
                 onSubmit={async (name) => {
-                  if (await change(() => admin.renameLocation(location.id, name))) {
+                  if (
+                    name === location.name ||
+                    (await change(() => admin.renameLocation(location.id, name)))
+                  ) {
                     setRenaming(null);
                   }
                 }}

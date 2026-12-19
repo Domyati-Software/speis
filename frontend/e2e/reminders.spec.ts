@@ -7,7 +7,9 @@ test("turning off expiry reminders for the main household takes confirmation", a
   await page.getByRole("link", { name: /^Mitteilungen/ }).click();
   const expiry = page.getByRole("switch", { name: /Ablauferinnerungen/ });
   await expect(expiry).toBeChecked();
-  const sheet = page.getByRole("dialog", { name: /Erinnerungen für „Zuhause“ ausschalten/ });
+  const sheet = page.getByRole("dialog", {
+    name: "Erinnerungen für „E2E's Zuhause“ ausschalten?",
+  });
   const mute = sheet.getByRole("button", { name: "Erinnerungen ausschalten" });
 
   await page.getByText("Ablauferinnerungen", { exact: true }).click();
@@ -39,7 +41,7 @@ test("a second household is quiet until the member opts in", async ({ page }) =>
   await page.getByRole("button", { name: "Anlegen", exact: true }).click();
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
   // The new household's page takes over once it has loaded; until then the link still opens Zuhause.
-  await expect(settings).toContainText("Eltern");
+  await expect(page.getByTestId("home-bubble")).toContainText("Eltern");
   await settings.click();
   const reminder = page.getByRole("link", { name: /^Mitteilungen/ });
   await expect(reminder).toContainText("Ablauferinnerungen aus");

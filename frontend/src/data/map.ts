@@ -28,7 +28,7 @@ import {
   type UnknownHint,
   type WaitingReceipt,
 } from "../ui/model";
-import { keyOf, type Lot, lotId, variantFrom } from "./apply";
+import { keyOf, type Lot, learnedDateKind, lotId, variantFrom } from "./apply";
 import { minimumChange } from "./commands";
 import type { Snapshot } from "./optimistic";
 import type {
@@ -65,7 +65,9 @@ export function toMe(me: ApiMe): Me {
     households: me.households.map((h) => ({
       id: h.id,
       name: h.name,
+      icon: h.icon,
       isMain: h.id === me.main_household_id,
+      canPersonalize: h.can_personalize,
       members: h.member_count,
       notifyExpiry: h.notify_expiry,
       notifyTrips: h.notify_trips,
@@ -97,7 +99,12 @@ export function toHousehold(
     members,
     locations: [...detail.locations]
       .sort((a, b) => a.sort_order - b.sort_order)
-      .map(({ id, name, kind }) => ({ id, name, kind })),
+      .map(({ id, name, kind, default_names }) => ({
+        id,
+        name,
+        kind,
+        defaultNames: default_names ?? undefined,
+      })),
     thisMonth: {
       eaten: stats?.this_month.eaten ?? 0,
       frozen: stats?.this_month.frozen ?? 0,
@@ -282,6 +289,8 @@ function withPending(
   let next = food;
   for (const command of pending) {
     next = applyFoodCommand(food.id, next, command, snapshots);
+    const label = learnedDateKind(command);
+    if (label?.foodId === food.id) next = { ...next, dateKind: label.dateKind };
     if (command.type === "rename_food" && command.food_id === food.id) {
       const name = command.name.trim();
       next = { ...next, names: { de: name, en: name }, catalogMatchId: null };
@@ -565,11 +574,16 @@ function matchedFood(
   };
 }
 
-/** "10 Stück" or "6 pcs" on a package: how many pieces it holds. Weights and volumes say nothing. */
-export function piecesIn(quantity: string | null | undefined): number | null {
-  const pieces = /^\s*(\d{1,3})\s*(?:stück|stk|st\b|pcs|pc\b|pieces|x\b|eier|eggs)/i.exec(
-    quantity ?? "",
-  )?.[1];
+/**
+ * "10 Stück", "10stk", "6er-Pack" or "6 pcs" in a quantity or printed line: how many pieces a pack
+ * holds. Weights and volumes say nothing.
+ */
+export function piecesIn(text: string | null | undefined): number | null {
+  if (!text) return null;
+  const pieces =
+    /(?<![\d\p{L}.,])(\d{1,2})\s*(?:stück|stk\.?|st\.(?!\p{L})|st(?![\p{L}\d])|er(?:\s*-?\s*pack)?(?![\p{L}\d])|pcs|pc(?![\p{L}\d])|pieces|eier|eggs|x(?![\p{L}\d]))/iu.exec(
+      text,
+    )?.[1];
   return pieces && Number(pieces) > 0 ? Number(pieces) : null;
 }
 
@@ -595,7 +609,7 @@ export function toScanResult(
   const packSize =
     resolution.type === "known"
       ? (resolution.pack_size ?? null)
-      : piecesIn(resolution.product?.quantity);
+      : (piecesIn(resolution.product?.quantity) ?? piecesIn(resolution.product?.name));
   return { ...match, barcode, productName, packSize };
 }
 

@@ -13,6 +13,7 @@ from scripts import forget_capture
 from scripts.captures import Ledger, Refused, Roots, read_ledger, write_ledger
 from scripts.extended_receipt import manifest_of
 from scripts.forget_capture import forget
+from scripts.promote_capture import promote
 from tests.captures.build import (
     HOUSEHOLD,
     NAME,
@@ -23,8 +24,10 @@ from tests.captures.build import (
     capture,
     drafted,
     key_of,
+    pulled,
     pulled_capture,
 )
+from tests.stock_helpers import kaufland_pdf
 
 
 def promoted(roots: Roots, bucket: FakeBucket) -> Path:
@@ -475,3 +478,45 @@ def test_a_draft_is_looked_for_where_it_was_promoted(roots: Roots, tmp_path: Pat
 
     assert run(bucket, roots, folder, unlearnable="blurry", yes=True)
     assert not draft.exists()
+
+
+def test_duplicate_pdf_captures_can_be_forgotten_and_cross_kind_is_refused(roots: Roots) -> None:
+    bucket = FakeBucket()
+    pdf = kaufland_pdf("SALAMI 1,99 B")
+    kept = roots.captures / capture(roots.captures, "", [], answered_by=None, kind="pdf", pdf=pdf)
+    dup = roots.captures / capture(roots.captures, "", [], answered_by=None, kind="email", pdf=pdf)
+    photo = roots.captures / capture(
+        roots.captures, "", [], answered_by=None, kind="photo", pages=[b"jpeg"]
+    )
+    for folder in (kept, dup, photo):
+        pulled(bucket, folder)
+
+    assert not run(bucket, roots, dup, duplicate_of=photo, yes=True)
+    assert dup.exists()
+
+    assert run(bucket, roots, dup, duplicate_of=kept, yes=True)
+    assert not dup.exists()
+    assert kept.exists()
+
+
+def test_a_promoted_and_approved_pdf_capture_can_be_forgotten(roots: Roots) -> None:
+    bucket = FakeBucket()
+    pdf = kaufland_pdf("SALAMI 1,99 B")
+    folder = roots.captures / capture(roots.captures, "", [], answered_by=None, kind="pdf", pdf=pdf)
+    pulled(bucket, folder)
+
+    draft = promote(
+        folder,
+        "kaufland",
+        bucket,
+        receipts=RECEIPTS,
+        captures=roots.captures,
+        eval_set=roots.eval_set,
+    )
+    (draft / "labels.tsv").write_text("SALAMI\tsalami\n")
+    approved(bucket, roots, draft)
+
+    assert run(bucket, roots, folder, yes=True)
+    assert not folder.exists()
+    assert bucket.objects[RECEIPTS] == {}
+    assert (roots.approved / draft.name / "receipt.txt").is_file()

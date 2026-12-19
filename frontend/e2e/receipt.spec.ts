@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, type Request, test } from "@playwright/test";
-import { finishAndOpenInventory, openAdd, openGallery, receiptPdf, textPdf } from "./support";
+import {
+  finishAndOpenInventory,
+  openAdd,
+  openGallery,
+  pickCategory,
+  receiptPdf,
+  textPdf,
+} from "./support";
 
 /** A redacted photo of a paper Aldi receipt with 35 lines, two of them printed twice. */
 const ALDI_PHOTO = readFileSync(
@@ -119,7 +126,7 @@ test("a Kaufland receipt opens as a list with its counts", async ({ page }) => {
   const list = page.getByRole("region", { name: "Kassenbon" });
   await expect(list.getByText("2 Zeilen")).toBeVisible();
   await expect(list.getByText("PFANDARTIKEL")).toBeHidden();
-  await expect(list.getByRole("checkbox", { name: "Milch · MILCH 3,5%" })).toBeChecked();
+  await expect(list.getByRole("checkbox", { name: "Milch · 3,5 % · MILCH 3,5%" })).toBeChecked();
   await expect(list.getByRole("button", { name: /^×2 Sahne · SCHLAGSAHNE / })).toBeVisible();
 });
 
@@ -169,7 +176,7 @@ test("a line nobody knows is named once on New product", async ({ page }) => {
   await picker.getByRole("searchbox").fill("XQZJ VWKY");
   await picker.getByRole("button", { name: "„XQZJ VWKY“ als neues Lebensmittel" }).click();
   await product.getByLabel("Name").fill("Bio Feldsalat");
-  await product.getByLabel("Kategorie", { exact: true }).selectOption("vegetables");
+  await pickCategory(page, product, "Gemüse");
   await product.getByRole("button", { name: "Für Bon verwenden" }).click();
 
   await expect(product).toBeHidden();
@@ -196,7 +203,7 @@ test("clearing a new food's variety keeps the printed line out of the variety", 
   const variety = product.getByLabel("Sorte", { exact: true });
   await variety.fill("Grün");
   await variety.clear();
-  await product.getByLabel("Kategorie", { exact: true }).selectOption("vegetables");
+  await pickCategory(page, product, "Gemüse");
   await product.getByRole("button", { name: "Für Bon verwenden" }).click();
   await list.getByRole("button", { name: "1 hinzufügen" }).click();
   await expect(
@@ -259,12 +266,27 @@ test("a guessed line that is not food is marked from its search, and taken back"
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
 });
 
-test("closing the list adds nothing", async ({ page }) => {
+test("closing a receipt warns before discarding the list, even after cancelling Back", async ({
+  page,
+}) => {
   await openAdd(page);
   await upload(page, "ebon.pdf", MILK_AND_CREAM);
   const list = page.getByRole("region", { name: "Kassenbon" });
 
+  const milk = list.getByRole("checkbox", { name: /^H-Milch/ });
+  await milk.uncheck();
+  const warning = page.getByRole("dialog", { name: "Kassenbon schließen?" });
   await list.getByRole("button", { name: "Kassenbon schließen" }).click();
+  await expect(warning).toContainText("die Artikel kommen nicht in den Vorrat");
+  await warning.getByRole("button", { name: "Weiter prüfen" }).click();
+  await expect(milk).not.toBeChecked();
+  await page.goBack();
+  await expect(warning).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(warning).toBeHidden();
+  await expect(milk).not.toBeChecked();
+  await page.goBack();
+  await warning.getByRole("button", { name: "Verlassen und Änderungen verwerfen" }).click();
 
   await expect(list).toBeHidden();
   await expect(page.getByRole("button", { name: /hinzugefügt/ })).toBeHidden();

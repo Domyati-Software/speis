@@ -12,6 +12,7 @@ import { toRecipes } from "../recipes/model";
 import {
   type Category,
   type FoodChoice,
+  type HomeIcon,
   type Household,
   householdShelfLives,
   type Language,
@@ -113,7 +114,19 @@ export function useMe() {
 }
 
 export function useHousehold(householdId: string) {
-  return useQuery(householdQuery(useSpeis(), useQueryClient(), householdId));
+  const language = useLanguage();
+  return useQuery({
+    ...householdQuery(useSpeis(), useQueryClient(), householdId),
+    select: useCallback(
+      (household: Household): Household => ({
+        ...household,
+        locations: household.locations.map((place) =>
+          place.defaultNames ? { ...place, name: place.defaultNames[language] } : place,
+        ),
+      }),
+      [language],
+    ),
+  });
 }
 
 function usePending(householdId: string): Command[] {
@@ -132,13 +145,14 @@ export function usePendingCount(): number {
 
 export function useFoods(householdId: string) {
   const speis = useSpeis();
-  const catalog = useQuery(foodsQuery(speis, householdId)).data;
+  const query = useQuery(foodsQuery(speis, householdId));
+  const catalog = query.data;
   const pending = usePending(householdId);
   const data = useMemo(
     () => (catalog ? toFoods(catalog, pending, speis.sync.snapshots) : undefined),
     [catalog, pending, speis.sync.snapshots],
   );
-  return { data, catalog };
+  return { data, catalog, query };
 }
 
 /** Loads the foods as `useFoods` has them, for a choice that cannot wait for the next render:
@@ -336,17 +350,12 @@ export function useRecipes(householdId: string) {
 }
 
 export function useHistory(householdId: string, foodId: string) {
-  const speis = useSpeis();
-  const queryClient = useQueryClient();
+  const data = useData();
+  const household = useHousehold(householdId).data;
   return useQuery({
     queryKey: keys.history(householdId, foodId),
-    queryFn: async () => {
-      const [page, household] = await Promise.all([
-        speis.data.events(householdId, foodId),
-        queryClient.ensureQueryData(householdQuery(speis, queryClient, householdId)),
-      ]);
-      return toHistory(page.events, household);
-    },
+    queryFn: () => data.events(householdId, foodId),
+    select: (page) => household && toHistory(page.events, household),
   });
 }
 
@@ -709,8 +718,8 @@ export function useMyHouseholds() {
   const queryClient = useQueryClient();
   return useMemo(
     () => ({
-      create: async (name: string) => {
-        const detail = await data.createHousehold(name);
+      create: async (name: string, icon?: HomeIcon) => {
+        const detail = await data.createHousehold(name, icon);
         await queryClient.invalidateQueries({ queryKey: keys.me });
         return detail.id;
       },
@@ -747,6 +756,9 @@ export function useUpdateMe() {
     async (changes: Parameters<SpeisData["updateMe"]>[0]) => {
       const me = toMe(await data.updateMe(changes));
       queryClient.setQueryData(keys.me, me);
+      if (changes.starter_household_name) {
+        await queryClient.invalidateQueries({ queryKey: keys.household(me.mainHouseholdId) });
+      }
       return me;
     },
     [data, queryClient],
