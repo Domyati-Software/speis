@@ -21,6 +21,7 @@ import {
 } from "../../../../data/queries";
 import { asksAboutTrip, declineTrip, tripDeclinedAt } from "../../../../data/trip";
 import { useServerChange } from "../../../../household/parts";
+import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import type { FoodChoice, ShoppingItem } from "../../../../ui/model";
@@ -129,6 +130,7 @@ function Shopping() {
           )}
         </>
       )}
+      <AssistantPromo householdId={householdId} placement="shopping" />
       {asking && (
         <TripQuestion
           onYes={() => {

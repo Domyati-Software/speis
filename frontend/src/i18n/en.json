@@ -118,11 +118,21 @@
       "fridgeCheck": "Quick fridge check",
       "fridgeCheckHint": "Takes about a minute",
       "noDates": "Nothing here has a date that presses."
-    },
-    "assistant": {
+    }
+  },
+  "assistantPromo": {
+    "dismiss": "Dismiss AI assistant suggestion",
+    "home": {
       "title": "Connect Claude, ChatGPT or Gemini",
-      "body": "Ask what expires soon, get dinner ideas, or add to your shopping list in chat.",
-      "dismiss": "Dismiss AI assistant suggestion"
+      "body": "Ask what expires soon, get dinner ideas, or add to your shopping list in chat."
+    },
+    "recipes": {
+      "title": "Need dinner ideas from your fridge?",
+      "body": "Connect Claude, ChatGPT or Gemini to turn what expires soon into tonight’s meal."
+    },
+    "shopping": {
+      "title": "Hands full? Add items by chat",
+      "body": "Connect Claude, ChatGPT or Gemini and say “Add oats to the shopping list”."
     }
   },
   "inventory": {

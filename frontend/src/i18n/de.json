@@ -118,11 +118,21 @@
       "fridgeCheck": "Schneller Kühlschrank-Check",
       "fridgeCheckHint": "Dauert etwa eine Minute",
       "noDates": "Nichts davon hat ein Datum, das drängt."
-    },
-    "assistant": {
+    }
+  },
+  "assistantPromo": {
+    "dismiss": "Hinweis zum KI-Assistenten ausblenden",
+    "home": {
       "title": "Mit Claude, ChatGPT oder Gemini verbinden",
-      "body": "Frag, was bald abläuft, hol dir Rezeptideen oder ergänz die Einkaufsliste im Chat.",
-      "dismiss": "Hinweis zum KI-Assistenten ausblenden"
+      "body": "Frag, was bald abläuft, hol dir Rezeptideen oder ergänz die Einkaufsliste im Chat."
+    },
+    "recipes": {
+      "title": "Ideen aus deinem Kühlschrank?",
+      "body": "Verbinde Claude, ChatGPT oder Gemini und mach aus bald ablaufenden Vorräten das Abendessen."
+    },
+    "shopping": {
+      "title": "Hände voll? Per Chat ergänzen",
+      "body": "Verbinde Claude, ChatGPT oder Gemini und sag einfach „Setz Haferflocken auf die Einkaufsliste“."
     }
   },
   "inventory": {
