@@ -1,13 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useHousehold, useHouseholdAdmin, useSignOut } from "../../../../data/queries";
+import { useHousehold, useHouseholdAdmin, useMe, useSignOut } from "../../../../data/queries";
+import { EditableHomeIcon } from "../../../../household/EditableHomeIcon";
 import { useServerChange } from "../../../../household/parts";
 import { GROUPS, type Group, SECTIONS } from "../../../../household/sections";
 import { ThisMonth } from "../../../../household/ThisMonth";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
-import type { Household } from "../../../../ui/model";
+import { DEFAULT_HOME_ICON, type Household } from "../../../../ui/model";
 import { NameForm } from "../../../../ui/NameForm";
 import { PageTitle, SectionTitle, SkeletonList } from "../../../../ui/parts";
 
@@ -81,9 +82,11 @@ function HubGroup({ group, household }: { group: Group; household: Household }) 
 
 function Title({ household }: { household: Household }) {
   const { t } = useTranslation();
+  const me = useMe().data;
   const admin = useHouseholdAdmin(household.id);
   const change = useServerChange();
   const [renaming, setRenaming] = useState(false);
+  const icon = me?.households.find((h) => h.id === household.id)?.icon ?? DEFAULT_HOME_ICON;
   if (renaming) {
     return (
       <NameForm
@@ -98,7 +101,13 @@ function Title({ household }: { household: Household }) {
     );
   }
   return (
-    <div className="mx-1 flex items-center gap-2">
+    <div className="mx-1 flex items-center gap-2.5">
+      <EditableHomeIcon
+        householdId={household.id}
+        icon={icon}
+        sheetTitle={t("household.pickIcon")}
+        active
+      />
       <PageTitle>{household.name}</PageTitle>
       {household.role === "owner" && (
         <button

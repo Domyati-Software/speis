@@ -1004,6 +1004,8 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
+            icon: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets";
+            /** @enum {string} */
             role: "owner" | "member";
             notify_expiry: boolean;
             notify_trips: boolean;
@@ -1263,6 +1265,8 @@ export interface components {
             digest_times?: string[] | null;
             onboarded?: boolean | null;
             starter_household_name?: string | null;
+            /** @enum {null|string} */
+            starter_household_icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets" | null;
             discard_starter_id?: string | null;
         };
         /** Member */
@@ -1285,6 +1289,7 @@ export interface components {
         MembershipUpdate: {
             notify_trips?: boolean;
             notify_expiry?: boolean;
+            icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets";
         };
         /** MinimumChange */
         MinimumChange: {
@@ -1312,6 +1317,8 @@ export interface components {
         /** NewHousehold */
         NewHousehold: {
             name: string;
+            /** @enum {null|string} */
+            icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets" | null;
         };
         /** NewLocation */
         NewLocation: {

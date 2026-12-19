@@ -12,6 +12,7 @@ import { toRecipes } from "../recipes/model";
 import {
   type Category,
   type FoodChoice,
+  type HomeIcon,
   type Household,
   householdShelfLives,
   type Language,
@@ -717,8 +718,8 @@ export function useMyHouseholds() {
   const queryClient = useQueryClient();
   return useMemo(
     () => ({
-      create: async (name: string) => {
-        const detail = await data.createHousehold(name);
+      create: async (name: string, icon?: HomeIcon) => {
+        const detail = await data.createHousehold(name, icon);
         await queryClient.invalidateQueries({ queryKey: keys.me });
         return detail.id;
       },

@@ -28,7 +28,17 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from speis.domain import Category, DateKind, Level, Locale, LocationKind, PriceSource, Role
+from speis.domain import (
+    HOME_ICONS,
+    Category,
+    DateKind,
+    HomeIcon,
+    Level,
+    Locale,
+    LocationKind,
+    PriceSource,
+    Role,
+)
 
 
 class Base(DeclarativeBase):
@@ -112,7 +122,13 @@ class Household(Base):
 
 class Membership(Base):
     __tablename__ = "memberships"
-    __table_args__ = (CheckConstraint("role in ('owner', 'member')", name="role"),)
+    __table_args__ = (
+        CheckConstraint("role in ('owner', 'member')", name="role"),
+        CheckConstraint(
+            f"icon in ({', '.join(repr(icon) for icon in HOME_ICONS)})",
+            name="icon",
+        ),
+    )
 
     user_id: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -121,6 +137,7 @@ class Membership(Base):
         ForeignKey("households.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     role: Mapped[Role] = mapped_column(Text())
+    icon: Mapped[HomeIcon] = mapped_column(Text(), server_default="cottage")
     has_starter_name: Mapped[bool] = mapped_column(server_default="false")
     notify_expiry: Mapped[bool | None]
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
