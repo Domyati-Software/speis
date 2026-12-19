@@ -130,6 +130,10 @@ function OAuthAuthorize() {
             </li>
             <li className="flex items-center gap-2">
               <Icon name="check" size={16} className="text-brand" />
+              <span>{t("oauth.permAdd")}</span>
+            </li>
+            <li className="flex items-center gap-2">
+              <Icon name="check" size={16} className="text-brand" />
               <span>{t("oauth.permShopping")}</span>
             </li>
             <li className="flex items-center gap-2">

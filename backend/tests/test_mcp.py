@@ -131,6 +131,7 @@ async def test_mcp_auth_and_protocol_handshake(make_user: MakeUser, client: Asyn
         "list_shopping_list",
         "add_to_shopping_list",
         "consume_item",
+        "add_to_inventory",
     ]
 
     # Error handling: invalid JSON, unknown method, unknown tool.
@@ -797,3 +798,91 @@ async def test_mcp_oauth_discovery_dcr_and_pkce_flow(make_user: MakeUser, client
     )
     assert with_basic.status_code == 200
     assert with_basic.json()["access_token"].startswith("speis_mcp_")
+
+
+async def test_mcp_add_to_inventory_and_teaches_intelligence(
+    make_user: MakeUser, client: AsyncTestClient
+):
+    today = datetime.now(UTC).date()
+    printed_expiry = (today + timedelta(days=9)).isoformat()
+
+    alice = await make_user("Alice")
+    home = await Home.of(alice)
+    # Put Milk on the shopping list first so we verify unpacking fulfils it.
+    await home.send(command("shopping_add", food_id=MILK, quantity=2))
+    token = (await _create_token(alice, home.id, "Claude Vision"))["token"]
+
+    # Batch unpack: one item with printed date, barcode, receipt line & price; one with predicted
+    # expiry; one ambiguous query returning catalog suggestions.
+    res = await _rpc(
+        client,
+        token,
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+                "name": "add_to_inventory",
+                "arguments": {
+                    "items": [
+                        {
+                            "food_id": MILK,
+                            "units": 2,
+                            "variant": "3,5 %",
+                            "expires_on": printed_expiry,
+                            "unit_price_cents": 119,
+                            "barcode": "4388844022911",
+                            "receipt_text": "JA! H-VOLLMILCH 3,5%",
+                            "store": "rewe",
+                        },
+                        {
+                            "query": "Haferflocken",
+                            "units": 1,
+                        },
+                        {
+                            "query": "xyz_unknown_thing_999",
+                            "units": 1,
+                        },
+                    ]
+                },
+            },
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()["result"]
+    assert body["isError"] is False
+    sc = body["structuredContent"]
+    assert sc["added_count"] == 2
+    assert sc["total_requested"] == 3
+
+    milk_out, oats_out, unknown_out = sc["results"]
+    assert milk_out["status"] == "applied"
+    assert milk_out["food_id"] == MILK
+    assert milk_out["expires_on"] == printed_expiry
+    assert milk_out["estimated"] is False
+    assert milk_out["learned_barcode"] is True
+    assert milk_out["learned_receipt_line"] is True
+    assert milk_out["learned_price"] is True
+
+    assert oats_out["status"] == "applied"
+    assert oats_out["food_id"] == OATS
+    assert oats_out["estimated"] is True
+    assert oats_out["expires_on"] is not None
+
+    assert unknown_out["status"] == "needs_match"
+    assert isinstance(unknown_out["suggestions"], list)
+
+    # Stock has both lots and shopping list for Milk was fulfilled.
+    lots = await home.lots()
+    assert {lot["food_id"] for lot in lots} == {MILK, OATS}
+    assert await home.shopping() == []
+
+    # Speis Intelligence ("What Speis remembers") learned both the barcode and the receipt line!
+    barcodes = (await alice.get(f"/api/households/{home.id}/barcodes")).json()
+    assert any(b["barcode"] == "4388844022911" and b["food_id"] == MILK for b in barcodes)
+
+    receipt_links = (await alice.get(f"/api/households/{home.id}/receipts/links")).json()
+    assert any(
+        link["food_id"] == MILK and link["store"] == "rewe" and link["picked"] is True
+        for link in receipt_links
+    )

@@ -11,16 +11,29 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food, Household, Location
-from speis.domain import VARIANT_LENGTH, normalize_variant
+from speis.barcodes.rules import is_valid_barcode
+from speis.db.models import Food, FoodHabit, Household, Location
+from speis.domain import VARIANT_LENGTH, DateKind, LocationKind, normalize_variant
+from speis.foods.predict import resolve, shelf_life_layers
 from speis.foods.product_names import brand_food
-from speis.foods.routes import SEARCH_LIMIT, household_locations
+from speis.foods.routes import SEARCH_LIMIT, default_location, household_locations
 from speis.foods.terms import search_foods
 from speis.notifications.digest import UNSURE_AFTER
-from speis.stock.apply import MAX_UNITS, Lot, UseUp
-from speis.stock.commands import ShoppingAdd
+from speis.receipts.lines import receipt_text as normalize_receipt_text
+from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS, Add, Lot, UseUp
+from speis.stock.commands import (
+    RECEIPT_TEXT_LENGTH,
+    Command,
+    LinkBarcode,
+    LinkReceiptText,
+    ShoppingAdd,
+)
 from speis.stock.routes import load_stock
 from speis.stock.service import run_commands
+
+MAX_BATCH_ADD = 50
+DATE_KINDS = frozenset({"use_by", "best_before"})
+LOCATION_KINDS = frozenset({"fridge", "freezer", "pantry", "other"})
 
 TOOLS: list[dict[str, Any]] = [
     {
@@ -196,6 +209,137 @@ TOOLS: list[dict[str, Any]] = [
             "openWorldHint": False,
         },
     },
+    {
+        "name": "add_to_inventory",
+        "description": (
+            "Add one or more grocery items to this household's inventory (fridge, freezer, or "
+            "pantry) via Speis's event log. Designed for unpacking groceries, packages, or receipt "
+            "photos parsed by your vision model: predicts missing expiry dates, fulfils matching "
+            "shopping-list items, and teaches Speis Intelligence (shelf lives, prices, barcode "
+            "links, and receipt-line links)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": MAX_BATCH_ADD,
+                    "description": "Items to add to inventory.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "food_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "description": (
+                                    "Exact Speis food UUID from search_stock (preferred)."
+                                ),
+                            },
+                            "query": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60,
+                                "description": (
+                                    "Food name in German or English if food_id is omitted. "
+                                    "If no exact catalog match exists, returns candidate "
+                                    "suggestions so you can pick the right food_id."
+                                ),
+                            },
+                            "units": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": MAX_UNITS,
+                                "default": 1,
+                                "description": "Number of packs/containers (or pieces for eggs).",
+                            },
+                            "location_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "description": "Optional exact storage location UUID.",
+                            },
+                            "location_kind": {
+                                "type": "string",
+                                "enum": ["fridge", "freezer", "pantry", "other"],
+                                "description": (
+                                    "Optional storage type; if omitted, uses the household's "
+                                    "learned or default location for this food."
+                                ),
+                            },
+                            "expires_on": {
+                                "type": "string",
+                                "format": "date",
+                                "description": (
+                                    "Printed expiry date (YYYY-MM-DD) read from the package. "
+                                    "If omitted, Speis predicts it from shelf-life rules."
+                                ),
+                            },
+                            "date_kind": {
+                                "type": "string",
+                                "enum": ["use_by", "best_before"],
+                                "description": (
+                                    "Optional date kind; defaults to household habit or catalog."
+                                ),
+                            },
+                            "variant": {
+                                "type": "string",
+                                "maxLength": VARIANT_LENGTH,
+                                "description": "Optional variety/flavor (e.g. '3,5 %', 'Schoko').",
+                            },
+                            "pack_size": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": MAX_UNITS,
+                                "description": "Optional pieces per pack for piece-counted foods.",
+                            },
+                            "unit_price_cents": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": MAX_UNIT_PRICE_CENTS,
+                                "description": (
+                                    "Optional price per unit in cents from a receipt (teaches "
+                                    "Speis household price tracking)."
+                                ),
+                            },
+                            "barcode": {
+                                "type": "string",
+                                "maxLength": 32,
+                                "description": (
+                                    "Optional EAN/UPC barcode read from the package (teaches "
+                                    "Speis Intelligence for future scans)."
+                                ),
+                            },
+                            "receipt_text": {
+                                "type": "string",
+                                "maxLength": RECEIPT_TEXT_LENGTH,
+                                "description": (
+                                    "Optional raw printed receipt line (teaches Speis "
+                                    "Intelligence for future receipts and eBons)."
+                                ),
+                            },
+                            "store": {
+                                "type": "string",
+                                "maxLength": 20,
+                                "description": (
+                                    "Optional store key for receipt learning (e.g. 'rewe', "
+                                    "'aldi', 'lidl', 'edeka', 'kaufland', 'dm')."
+                                ),
+                            },
+                        },
+                        "additionalProperties": False,
+                    },
+                },
+            },
+            "required": ["items"],
+            "additionalProperties": False,
+        },
+        "annotations": {
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+    },
 ]
 
 TOOL_NAMES = frozenset(tool["name"] for tool in TOOLS)
@@ -237,6 +381,12 @@ def _int_arg(args: Mapping[str, Any], key: str, default: int, *, minimum: int, m
     if raw < minimum or raw > maximum:
         raise ToolInputError(f"'{key}' must be between {minimum} and {maximum}")
     return raw
+
+
+def _opt_int_arg(args: Mapping[str, Any], key: str, *, minimum: int, maximum: int) -> int | None:
+    if key not in args or args[key] is None:
+        return None
+    return _int_arg(args, key, minimum, minimum=minimum, maximum=maximum)
 
 
 def _bool_arg(args: Mapping[str, Any], key: str, default: bool) -> bool:
@@ -623,6 +773,233 @@ async def _consume_item(
     )
 
 
+async def _add_to_inventory(
+    db: AsyncSession, household_id: UUID, user_id: UUID, args: Mapping[str, Any]
+) -> dict[str, Any]:
+    raw_items = args.get("items")
+    if not isinstance(raw_items, list) or not raw_items:
+        raise ToolInputError("'items' must be a non-empty list")
+    if len(raw_items) > MAX_BATCH_ADD:
+        raise ToolInputError(f"'items' can contain at most {MAX_BATCH_ADD} entries")
+
+    household, _, today, locations_by_id = await _household_context(db, household_id)
+    location_list = list(locations_by_id.values())
+    if not location_list:
+        return _tool_result({"error": "no_locations"}, is_error=True)
+
+    now = datetime.now().astimezone()
+    results_out: list[dict[str, Any]] = []
+    added_count = 0
+
+    for idx, entry in enumerate(raw_items):
+        if not isinstance(entry, Mapping):
+            raise ToolInputError(f"items[{idx}] must be an object")
+
+        food_id = _opt_uuid_arg(entry, "food_id")
+        query = _opt_str_arg(entry, "query", max_length=60)
+        if food_id is None and query is None:
+            raise ToolInputError(f"items[{idx}] must provide 'food_id' or 'query'")
+
+        units = _int_arg(entry, "units", 1, minimum=1, maximum=MAX_UNITS)
+        location_id = _opt_uuid_arg(entry, "location_id")
+        location_kind = _opt_str_arg(entry, "location_kind", max_length=20)
+        if location_kind is not None and location_kind not in LOCATION_KINDS:
+            raise ToolInputError(f"items[{idx}].location_kind is invalid")
+        expires_on = _opt_date_arg(entry, "expires_on")
+        date_kind_raw = _opt_str_arg(entry, "date_kind", max_length=20)
+        if date_kind_raw is not None and date_kind_raw not in DATE_KINDS:
+            raise ToolInputError(f"items[{idx}].date_kind must be 'use_by' or 'best_before'")
+        variant = normalize_variant(_opt_str_arg(entry, "variant", max_length=VARIANT_LENGTH))
+        item_pack_size = _opt_int_arg(entry, "pack_size", minimum=1, maximum=MAX_UNITS)
+        unit_price_cents = _opt_int_arg(
+            entry, "unit_price_cents", minimum=1, maximum=MAX_UNIT_PRICE_CENTS
+        )
+        raw_barcode = _opt_str_arg(entry, "barcode", max_length=32)
+        raw_receipt = _opt_str_arg(entry, "receipt_text", max_length=RECEIPT_TEXT_LENGTH)
+        store = _opt_str_arg(entry, "store", max_length=20)
+        if store is not None:
+            store = store.lower()
+
+        matched_food: Food | None = None
+        if food_id is not None:
+            matched_food = (await _foods_by_id(db, household_id, {food_id})).get(food_id)
+            if matched_food is None:
+                results_out.append(
+                    {
+                        "index": idx,
+                        "status": "error",
+                        "error": "food_not_found",
+                        "food_id": str(food_id),
+                    }
+                )
+                continue
+        else:
+            assert query is not None
+            ranked = await search_foods(db, household_id, query, 5, preferred=brand_food(query))
+            foods = await _foods_by_id(db, household_id, set(ranked))
+            for candidate_id in ranked:
+                candidate = foods.get(candidate_id)
+                if candidate is not None and _is_exact_food_match(candidate, query):
+                    matched_food = candidate
+                    break
+            if matched_food is None:
+                suggestions = [
+                    {
+                        "food_id": str(foods[cid].id),
+                        "name_de": foods[cid].name_de,
+                        "name_en": foods[cid].name_en,
+                        "variants": foods[cid].variants,
+                    }
+                    for cid in ranked
+                    if cid in foods
+                ]
+                results_out.append(
+                    {
+                        "index": idx,
+                        "status": "needs_match",
+                        "error": "no_exact_match",
+                        "query": query,
+                        "suggestions": suggestions,
+                    }
+                )
+                continue
+
+        habit = await db.get(FoodHabit, (household_id, matched_food.id))
+
+        chosen_location: Location | None = None
+        if location_id is not None:
+            chosen_location = locations_by_id.get(location_id)
+            if chosen_location is None:
+                results_out.append(
+                    {
+                        "index": idx,
+                        "status": "error",
+                        "error": "location_not_found",
+                        "location_id": str(location_id),
+                    }
+                )
+                continue
+        elif location_kind is not None:
+            kind_typed: LocationKind = location_kind  # type: ignore[assignment]
+            chosen_location = next((loc for loc in location_list if loc.kind == kind_typed), None)
+        if chosen_location is None:
+            default_id = default_location(matched_food, habit, location_list)
+            chosen_location = locations_by_id.get(default_id) if default_id else location_list[0]
+        assert chosen_location is not None
+
+        estimated = False
+        if expires_on is None:
+            prediction = resolve(shelf_life_layers(matched_food, habit, chosen_location))
+            if prediction is not None:
+                expires_on = today + timedelta(days=prediction.days)
+                estimated = True
+
+        date_kind: DateKind = (
+            date_kind_raw  # type: ignore[assignment]
+            if date_kind_raw is not None
+            else (
+                habit.date_kind
+                if habit is not None and habit.date_kind is not None
+                else matched_food.date_kind
+            )
+        )
+
+        clean_barcode = (
+            raw_barcode if raw_barcode is not None and is_valid_barcode(raw_barcode) else None
+        )
+        clean_receipt = normalize_receipt_text(raw_receipt) if raw_receipt is not None else None
+        if clean_receipt == "":
+            clean_receipt = None
+
+        add_cmd = Add(
+            id=uuid4(),
+            occurred_at=now,
+            food_id=matched_food.id,
+            location_id=chosen_location.id,
+            expires_on=expires_on,
+            date_kind=date_kind,
+            units=units,
+            estimated=estimated,
+            variant=variant,
+            pack_size=item_pack_size,
+            barcode=clean_barcode,
+            receipt_text=clean_receipt,
+            unit_price_cents=unit_price_cents,
+        )
+        commands: list[Command] = [add_cmd]
+        if clean_barcode is not None:
+            commands.append(
+                LinkBarcode(
+                    id=uuid4(),
+                    occurred_at=now,
+                    barcode=clean_barcode,
+                    food_id=matched_food.id,
+                    variant=variant,
+                    pack_size=item_pack_size,
+                    picked=True,
+                )
+            )
+        if clean_receipt is not None:
+            commands.append(
+                LinkReceiptText(
+                    id=uuid4(),
+                    occurred_at=now,
+                    text=clean_receipt,
+                    food_id=matched_food.id,
+                    variant=variant,
+                    picked=True,
+                    store=store,
+                    name=raw_receipt,
+                )
+            )
+
+        cmd_results = await run_commands(db, household_id, user_id, commands, source="mcp")
+        add_result = cmd_results[0]
+        if add_result.status == "rejected":
+            results_out.append(
+                {
+                    "index": idx,
+                    "status": "error",
+                    "error": add_result.reason or "rejected",
+                    "food_id": str(matched_food.id),
+                }
+            )
+            continue
+
+        added_count += 1
+        results_out.append(
+            {
+                "index": idx,
+                "status": add_result.status,
+                "event_id": str(add_cmd.id),
+                "food_id": str(matched_food.id),
+                "name_de": matched_food.name_de,
+                "name_en": matched_food.name_en,
+                "variant": variant,
+                "location_id": str(chosen_location.id),
+                "location_name": chosen_location.name,
+                "units": units,
+                "expires_on": expires_on.isoformat() if expires_on else None,
+                "estimated": estimated,
+                "date_kind": date_kind,
+                "learned_barcode": clean_barcode is not None,
+                "learned_receipt_line": clean_receipt is not None,
+                "learned_price": unit_price_cents is not None,
+            }
+        )
+
+    return _tool_result(
+        {
+            "household": household.name,
+            "today": today.isoformat(),
+            "added_count": added_count,
+            "total_requested": len(raw_items),
+            "results": results_out,
+        },
+        is_error=added_count == 0,
+    )
+
+
 async def call_tool(
     db: AsyncSession,
     household_id: UUID,
@@ -644,6 +1021,8 @@ async def call_tool(
                 return await _add_to_shopping_list(db, household_id, user_id, arguments)
             case "consume_item":
                 return await _consume_item(db, household_id, user_id, arguments)
+            case "add_to_inventory":
+                return await _add_to_inventory(db, household_id, user_id, arguments)
             case _:
                 raise UnknownToolError(name)
     except ToolInputError as err:

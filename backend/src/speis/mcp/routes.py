@@ -21,8 +21,11 @@ SERVER_INFO = {"name": "speis", "version": "0.1.0"}
 SERVER_INSTRUCTIONS = (
     "Speis tracks this household's food stock, expiry dates, and shopping list. "
     "Use list_expiring_soon to see what needs to be eaten soon, search_stock to check whether "
-    "a food is at home, list_shopping_list and add_to_shopping_list for groceries, and "
-    "consume_item when someone ate or used an item."
+    "a food is at home and look up exact Speis food_ids, list_shopping_list and "
+    "add_to_shopping_list for groceries, consume_item when someone ate or used an item, and "
+    "add_to_inventory to unpack groceries, food packages, or receipt photos (include printed "
+    "expiry dates, barcodes, receipt_text, store, and unit_price_cents when visible so Speis "
+    "Intelligence learns them)."
 )
 
 

@@ -1571,6 +1571,7 @@
     "title": "{{client}} verbinden?",
     "subtitle": "Dieser Assistent bittet um Zugriff auf einen deiner Speis-Haushalte.",
     "permStock": "Vorräte und bald ablaufende Lebensmittel ansehen",
+    "permAdd": "Einkäufe aus Fotos, Packungen oder Kassenbons hinzufügen",
     "permShopping": "Einkaufsliste lesen und Einträge hinzufügen",
     "permConsume": "Vorräte als gegessen oder verbraucht markieren",
     "chooseHousehold": "Haushalt wählen",

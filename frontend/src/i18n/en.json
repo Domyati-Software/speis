@@ -1571,6 +1571,7 @@
     "title": "Connect {{client}}?",
     "subtitle": "This assistant is asking for access to one of your Speis households.",
     "permStock": "View current stock and expiring items",
+    "permAdd": "Add groceries from photos, packages or receipts",
     "permShopping": "Read and add items to the shopping list",
     "permConsume": "Mark stocked items as eaten or used",
     "chooseHousehold": "Choose household",
