@@ -51,7 +51,7 @@ export function useCopy() {
       await navigator.clipboard.writeText(text);
       toast({ message: copied });
     } catch {
-      toast({ message: t("household.copyFailed") });
+      toast({ message: t("household.copyFailed"), tone: "error" });
     }
   };
 }
@@ -68,6 +68,7 @@ export function useServerChange() {
       onError?.();
       const detail = error instanceof ApiError ? error.detail : null;
       toast({
+        tone: "error",
         message: isKnown(detail)
           ? t(`household.errors.${detail}`)
           : error instanceof ApiError
