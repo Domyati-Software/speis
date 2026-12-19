@@ -2767,6 +2767,237 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/receipts/waiting": {
+            "get": {
+                "summary": "Waiting",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptsWaitingWaiting",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/WaitingReceiptSummary"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            },
+            "post": {
+                "summary": "Park",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptsWaitingPark",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ParkReceipt"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Document created, URL follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WaitingReceiptSummary"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/receipts/waiting/photo": {
+            "post": {
+                "summary": "ParkPhoto",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptsWaitingPhotoParkPhoto",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PhotoUpload"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Document created, URL follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WaitingReceiptSummary"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/receipts/photo": {
             "post": {
                 "summary": "Photo",
@@ -2967,79 +3198,6 @@
                     "204": {
                         "description": "Request fulfilled, nothing follows",
                         "headers": {}
-                    },
-                    "400": {
-                        "description": "Bad request syntax or unsupported method",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "properties": {
-                                        "status_code": {
-                                            "type": "integer"
-                                        },
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "extra": {
-                                            "additionalProperties": {},
-                                            "type": [
-                                                "null",
-                                                "object",
-                                                "array"
-                                            ]
-                                        }
-                                    },
-                                    "type": "object",
-                                    "required": [
-                                        "detail",
-                                        "status_code"
-                                    ],
-                                    "description": "Validation Exception",
-                                    "examples": [
-                                        {
-                                            "status_code": 400,
-                                            "detail": "Bad Request",
-                                            "extra": {}
-                                        }
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                },
-                "deprecated": false
-            }
-        },
-        "/api/households/{household_id}/receipts/waiting": {
-            "get": {
-                "summary": "Waiting",
-                "operationId": "ApiHouseholdsHouseholdIdReceiptsWaitingWaiting",
-                "parameters": [
-                    {
-                        "name": "household_id",
-                        "in": "path",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid"
-                        },
-                        "required": true,
-                        "deprecated": false
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Request fulfilled, document follows",
-                        "headers": {},
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "items": {
-                                        "$ref": "#/components/schemas/WaitingReceiptSummary"
-                                    },
-                                    "type": "array"
-                                }
-                            }
-                        }
                     },
                     "400": {
                         "description": "Bad request syntax or unsupported method",
@@ -6419,6 +6577,49 @@
                 ],
                 "title": "Open"
             },
+            "ParkReceipt": {
+                "properties": {
+                    "store": {
+                        "type": "string"
+                    },
+                    "lines": {
+                        "items": {
+                            "$ref": "#/components/schemas/ReceiptLine"
+                        },
+                        "type": "array"
+                    },
+                    "missing": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ItemsMissing"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AmountMissing"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "capture_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "lines",
+                    "store"
+                ],
+                "title": "ParkReceipt"
+            },
             "PhotoUpload": {
                 "properties": {
                     "file": {
@@ -6621,6 +6822,43 @@
                     "units"
                 ],
                 "title": "ReceiptItem"
+            },
+            "ReceiptLine": {
+                "properties": {
+                    "text": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "units": {
+                        "type": "integer"
+                    },
+                    "unit_price_cents": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "name",
+                    "text",
+                    "units"
+                ],
+                "title": "ReceiptLine"
             },
             "ReceiptLink": {
                 "properties": {

@@ -3,6 +3,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
 
@@ -18,7 +19,8 @@ from speis.receipts.lines import (
 )
 from speis.receipts.rewe import parse_rewe, parse_rewe_photo
 from speis.receipts.routes import MAX_BYTES
-from speis.receipts.stores import PARSERS, UPLOAD_PARSERS, parse_receipt
+from speis.receipts.stores import PARSERS, UPLOAD_PARSERS, StoreReceipt, parse_receipt
+from speis.stock.apply import MAX_UNITS
 from tests.conftest import MakeUser
 from tests.stock_helpers import (
     CREAM,
@@ -543,3 +545,159 @@ async def test_a_text_printed_twice_is_one_row_searched_once(
     items = [(item["text"], item["units"]) for item in response.json()["items"]]
     assert items == [("MILCH", 2), ("BROT", 1)]
     assert [call.args[2] for call in search.await_args_list] == ["MILCH", "BROT"]
+
+
+async def test_parking_a_receipt_lists_and_opens_it_with_live_aliases(anna: Home) -> None:
+    capture_id = str(uuid4())
+    parked = await anna.client.post(
+        f"/api/households/{anna.id}/receipts/waiting",
+        json={
+            "store": "rewe",
+            "lines": [
+                {
+                    "text": "H-MILCH MINUS L",
+                    "name": "H-MILCH MINUS L",
+                    "units": 2,
+                    "unit_price_cents": 189,
+                },
+                {
+                    "text": "SCHLAGSAHNE",
+                    "name": "SCHLAGSAHNE",
+                    "units": 1,
+                    "unit_price_cents": 99,
+                },
+            ],
+            "missing": {"type": "items_missing", "count": 2},
+            "capture_id": capture_id,
+        },
+    )
+    assert parked.status_code == 201, parked.text
+    summary = parked.json()
+    assert summary["store"] == "rewe"
+    assert summary["lines"] == 2
+    assert summary["received_at"]
+
+    listed = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting")
+    assert listed.status_code == 200
+    assert [entry["id"] for entry in listed.json()] == [summary["id"]]
+
+    # A link made after parking applies when the receipt is opened later.
+    await anna.send(command("link_receipt_text", text="H-MILCH MINUS L", food_id=MILK))
+
+    opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{summary['id']}")
+    assert opened.status_code == 200
+    body = opened.json()
+    assert body["store"] == "rewe"
+    assert body["missing"] == {"type": "items_missing", "count": 2}
+    assert body["capture_id"] == capture_id
+    assert body["items"][0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
+    assert body["items"][0]["units"] == 2
+    assert body["items"][0]["unit_price_cents"] == 189
+    assert body["items"][1]["text"] == "SCHLAGSAHNE"
+
+
+@pytest.mark.parametrize(
+    ("payload", "status", "detail"),
+    [
+        ({"store": "rewe", "lines": []}, 422, "empty_receipt"),
+        (
+            {
+                "store": "rewe",
+                "lines": [
+                    {"text": f"ITEM {n}", "name": f"ITEM {n}", "units": 1}
+                    for n in range(MAX_SEARCH_KEYS + 1)
+                ],
+            },
+            413,
+            "receipt_too_large",
+        ),
+        (
+            {"store": "rewe", "lines": [{"text": "MILCH", "name": "MILCH", "units": 0}]},
+            422,
+            "invalid_receipt",
+        ),
+        (
+            {
+                "store": "rewe",
+                "lines": [{"text": "MILCH", "name": "MILCH", "units": MAX_UNITS + 1}],
+            },
+            422,
+            "invalid_receipt",
+        ),
+        (
+            {"store": "rewe", "lines": [{"text": "MILCH", "name": "", "units": 1}]},
+            422,
+            "invalid_receipt",
+        ),
+        (
+            {"store": "", "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}]},
+            422,
+            "invalid_store",
+        ),
+        (
+            {"store": "x" * 65, "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}]},
+            422,
+            "invalid_store",
+        ),
+    ],
+)
+async def test_parking_a_receipt_validates_lines_and_store(
+    anna: Home, payload: dict[str, object], status: int, detail: str
+) -> None:
+    response = await anna.client.post(f"/api/households/{anna.id}/receipts/waiting", json=payload)
+
+    assert response.status_code == status
+    assert response.json()["detail"] == detail
+
+
+async def test_parking_a_photo_reads_and_saves_a_waiting_receipt(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        routes,
+        "read_photo",
+        AsyncMock(
+            return_value=(
+                "REWE\nEUR\n"
+                "H-MILCH MINUS L     1,89 B\n"
+                "SCHLAGSAHNE         0,99 B\n"
+                "SUMME EUR           2,88\n"
+            )
+        ),
+    )
+    photo = (CORPUS / "rewe-torn-single-item" / "1.jpg").read_bytes()
+
+    parked = await anna.client.post(
+        f"/api/households/{anna.id}/receipts/waiting/photo",
+        files=[("file", ("bon.jpg", photo, "image/jpeg"))],
+    )
+    assert parked.status_code == 201, parked.text
+    summary = parked.json()
+    assert summary["store"] == "rewe"
+    assert summary["lines"] == 2
+
+    listed = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting")
+    assert listed.status_code == 200
+    assert [entry["id"] for entry in listed.json()] == [summary["id"]]
+
+    opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{summary['id']}")
+    assert opened.status_code == 200
+    assert [item["text"] for item in opened.json()["items"]] == ["H-MILCH MINUS L", "SCHLAGSAHNE"]
+
+
+async def test_parking_an_empty_photo_is_rejected(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(routes, "read_photo", AsyncMock(return_value=""))
+    monkeypatch.setattr(
+        routes, "parse_text", lambda _text, _parsers: StoreReceipt(store="rewe", lines=[])
+    )
+    photo = (CORPUS / "rewe-torn-single-item" / "1.jpg").read_bytes()
+
+    response = await anna.client.post(
+        f"/api/households/{anna.id}/receipts/waiting/photo",
+        files=[("file", ("bon.jpg", photo, "image/jpeg"))],
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "empty_receipt"

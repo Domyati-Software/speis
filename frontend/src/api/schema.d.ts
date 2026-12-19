@@ -521,6 +521,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/receipts/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Waiting */
+        get: operations["ApiHouseholdsHouseholdIdReceiptsWaitingWaiting"];
+        put?: never;
+        /** Park */
+        post: operations["ApiHouseholdsHouseholdIdReceiptsWaitingPark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/receipts/waiting/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** ParkPhoto */
+        post: operations["ApiHouseholdsHouseholdIdReceiptsWaitingPhotoParkPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/receipts/photo": {
         parameters: {
             query?: never;
@@ -565,23 +600,6 @@ export interface paths {
         get?: never;
         /** Review */
         put: operations["ApiHouseholdsHouseholdIdReceiptsCapturesCaptureIdReviewReview"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/households/{household_id}/receipts/waiting": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Waiting */
-        get: operations["ApiHouseholdsHouseholdIdReceiptsWaitingWaiting"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1355,6 +1373,13 @@ export interface components {
             /** @constant */
             type: "open";
         };
+        /** ParkReceipt */
+        ParkReceipt: {
+            store: string;
+            lines: components["schemas"]["ReceiptLine"][];
+            missing?: components["schemas"]["ItemsMissing"] | components["schemas"]["AmountMissing"] | null;
+            capture_id?: string | null;
+        };
         /** PhotoUpload */
         PhotoUpload: {
             file: string[];
@@ -1392,6 +1417,13 @@ export interface components {
             name: string;
             units: number;
             match: components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"] | components["schemas"]["NotFood"];
+            unit_price_cents?: number | null;
+        };
+        /** ReceiptLine */
+        ReceiptLine: {
+            text: string | null;
+            name: string;
+            units: number;
             unit_price_cents?: number | null;
         };
         /** ReceiptLink */
@@ -3150,6 +3182,125 @@ export interface operations {
             };
         };
     };
+    ApiHouseholdsHouseholdIdReceiptsWaitingWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingReceiptSummary"][];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdReceiptsWaitingPark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParkReceipt"];
+            };
+        };
+        responses: {
+            /** @description Document created, URL follows */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingReceiptSummary"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdReceiptsWaitingPhotoParkPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["PhotoUpload"];
+            };
+        };
+        responses: {
+            /** @description Document created, URL follows */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingReceiptSummary"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
     ApiHouseholdsHouseholdIdReceiptsPhotoPhoto: {
         parameters: {
             query?: never;
@@ -3254,43 +3405,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Bad request syntax or unsupported method */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        status_code: number;
-                        detail: string;
-                        extra?: null | {
-                            [key: string]: unknown;
-                        } | unknown[];
-                    };
-                };
-            };
-        };
-    };
-    ApiHouseholdsHouseholdIdReceiptsWaitingWaiting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                household_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Request fulfilled, document follows */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaitingReceiptSummary"][];
-                };
             };
             /** @description Bad request syntax or unsupported method */
             400: {

@@ -52,12 +52,14 @@ import {
 import { useCamera } from "../../../add/useCamera";
 import { useReceiptImport } from "../../../add/useReceiptImport";
 import { WaitingReceipts } from "../../../add/WaitingReceipts";
+import { ApiError } from "../../../data/api";
 import { creationCommands, newId, nowIso } from "../../../data/commands";
 import { codeTail } from "../../../data/map";
 import {
   useCommands,
   useFoods,
   useHousehold,
+  useParkReceipt,
   useResolveBarcode,
   useReviewCapture,
   useShopping,
@@ -168,8 +170,10 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const { send, undo: undoCommand } = useCommands(householdId);
   const resolve = useResolveBarcode(householdId);
   const waiting = useWaitingReceipts(householdId).data ?? [];
+  const parkReceipt = useParkReceipt(householdId);
   const throwAwayReceipt = useThrowAwayReceipt(householdId);
   const reviewCapture = useReviewCapture(householdId);
+  const [parking, setParking] = useState(false);
 
   const [state, setState] = useState(initialUnpack);
   const stateRef = useRef(initialUnpack);
@@ -407,9 +411,12 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     });
   };
 
-  const { importing, importReceipt } = useReceiptImport(householdId, (read, waitingId) => {
-    if (context) setOverlay({ kind: "review", review: receiptReview(read, context), waitingId });
-  });
+  const { importing, importReceipt, parkPhoto } = useReceiptImport(
+    householdId,
+    (read, waitingId) => {
+      if (context) setOverlay({ kind: "review", review: receiptReview(read, context), waitingId });
+    },
+  );
 
   const openWaiting = (id: string) => importReceipt({ kind: "waiting", id });
   const openFromMail = useEffectEvent(openWaiting);
@@ -441,6 +448,37 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     step({ type: "added", entries });
     setOverlay(null);
     toastAdded(t("add.receipt.added", { count: addedCount(entries) }), since);
+  };
+
+  const parkCurrentReceipt = async (after?: () => void) => {
+    if (overlay?.kind !== "review" || overlay.waitingId || parking) return;
+    const { review } = overlay;
+    setParking(true);
+    try {
+      await parkReceipt({
+        store: review.store,
+        lines: review.rows.map((r) => ({
+          text: r.text,
+          name: r.name,
+          units: r.units,
+          unit_price_cents: r.unitPriceCents ?? null,
+        })),
+        missing: review.missing,
+        capture_id: review.captureId,
+      });
+      toast({ message: t("add.waiting.saved") });
+      if (after) after();
+      else setOverlay(null);
+    } catch (error) {
+      toast({
+        message:
+          error instanceof ApiError
+            ? t("add.receipt.errors.failed")
+            : t("add.receipt.errors.offline"),
+      });
+    } finally {
+      setParking(false);
+    }
   };
 
   const addNewProduct = (product: NewProductAdd) => {
@@ -540,14 +578,30 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     (draft?.shoppingItem !== null && draft?.food.id === food.id) ||
     (shopping ?? []).some((item) => item.foodId === food.id && !item.checked);
 
+  const canParkReview = reviewing && !overlay.waitingId;
   const prompt =
     blocker.status === "blocked"
-      ? { receipt: hasReceiptRows, onKeep: blocker.reset, onDiscard: blocker.proceed }
+      ? {
+          receipt: hasReceiptRows,
+          onKeep: blocker.reset,
+          onDiscard: blocker.proceed,
+          ...(canParkReview
+            ? {
+                onPark: () =>
+                  void parkCurrentReceipt(() => {
+                    setOverlay(null);
+                    blocker.proceed();
+                  }),
+                parking,
+              }
+            : {}),
+        }
       : reviewing && overlay.confirmingDiscard
         ? {
             receipt: true,
             onKeep: () => setOverlay({ ...overlay, confirmingDiscard: false }),
             onDiscard: () => setOverlay(null),
+            ...(canParkReview ? { onPark: () => void parkCurrentReceipt(), parking } : {}),
           }
         : null;
   const leaveSheet = prompt && <LeaveSheet {...prompt} />;
@@ -569,6 +623,8 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           }}
           onChange={changeReceipt}
           onAdd={addReceipt}
+          onPark={canParkReview ? () => void parkCurrentReceipt() : undefined}
+          parking={parking}
           onClose={() => {
             if (prompt) {
               prompt.onKeep();
@@ -696,9 +752,11 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
                     aria-hidden="true"
                     className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin"
                   />
-                  {importing.kind === "photo"
-                    ? t("add.receipt.readingPhotos", { count: importing.count })
-                    : t("add.receipt.reading")}
+                  {importing.action === "park"
+                    ? t("add.receipt.savingLater")
+                    : importing.kind === "photo"
+                      ? t("add.receipt.readingPhotos", { count: importing.count })
+                      : t("add.receipt.reading")}
                 </span>
               )}
             </p>
@@ -848,6 +906,10 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           onPhoto={(photo) => {
             setOverlay(null);
             void importReceipt({ kind: "photo", files: [photo] });
+          }}
+          onPark={(photo) => {
+            setOverlay(null);
+            void parkPhoto([photo]);
           }}
           onFiles={(files) => {
             setOverlay(null);

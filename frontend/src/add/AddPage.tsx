@@ -7,10 +7,14 @@ export function LeaveSheet({
   receipt,
   onKeep,
   onDiscard,
+  onPark,
+  parking = false,
 }: {
   receipt: boolean;
   onKeep: () => void;
   onDiscard: () => void;
+  onPark?: () => void;
+  parking?: boolean;
 }) {
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -46,6 +50,22 @@ export function LeaveSheet({
       <PrimaryButton onClick={onKeep}>
         {receipt ? t("add.receipt.keep") : t("add.keepUnpacking")}
       </PrimaryButton>
+      {receipt && onPark && (
+        <button
+          type="button"
+          disabled={parking}
+          className="pressable mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-line bg-card font-extrabold text-brand-ink disabled:opacity-50"
+          onClick={onPark}
+        >
+          {parking && (
+            <span
+              aria-hidden="true"
+              className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin"
+            />
+          )}
+          {t("add.receipt.saveForLater")}
+        </button>
+      )}
       <button
         type="button"
         className="pressable mt-1 min-h-12 w-full rounded-2xl font-extrabold text-danger-ink"

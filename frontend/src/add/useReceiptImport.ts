@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
-import { keys, type ReceiptUpload, useReadReceipt } from "../data/queries";
+import { keys, type ReceiptUpload, useParkReceiptPhoto, useReadReceipt } from "../data/queries";
 import type { Receipt } from "../ui/model";
 import { useLanguage } from "../ui/parts";
 import { useToast } from "../ui/toast";
@@ -27,8 +27,8 @@ function receiptError(error: unknown, kind: ReceiptUpload["kind"]) {
   return known === "unsupported_receipt" && kind === "photo" ? "unsupported_photo" : known;
 }
 
-/** What the status line says is being read. */
-type Importing = { kind: ReceiptUpload["kind"]; count: number };
+/** What the status line says is being read or saved for later. */
+export type Importing = { kind: ReceiptUpload["kind"]; count: number; action: "read" | "park" };
 
 /** Gallery files still need shrinking. A cropped scan is ready for upload. */
 type ReceiptSource = ReceiptUpload | { kind: "gallery"; files: File[] };
@@ -43,8 +43,24 @@ export function useReceiptImport(
   const toast = useToast();
   const queryClient = useQueryClient();
   const readReceipt = useReadReceipt(householdId);
+  const parkReceiptPhoto = useParkReceiptPhoto(householdId);
   const latestImport = useRef(0);
   const [importing, setImporting] = useState<Importing | null>(null);
+
+  const showReceiptError = (error: unknown, kind: ReceiptUpload["kind"]) => {
+    if (error instanceof ApiError && error.detail === "empty_receipt") {
+      toast({ message: t("add.receipt.empty") });
+      return;
+    }
+    toast({
+      message: t(`add.receipt.errors.${receiptError(error, kind)}`, {
+        stores: storeList(
+          language,
+          (kind === "photo" ? PHOTO_STORES : RECEIPT_STORES).map((store) => store.name),
+        ),
+      }),
+    });
+  };
 
   const importReceipt = async (source: ReceiptSource) => {
     if (source.kind === "pdf" && source.file.size > MAX_RECEIPT_BYTES) {
@@ -53,7 +69,7 @@ export function useReceiptImport(
     }
     const ticket = ++latestImport.current;
     const kind = source.kind === "gallery" ? "photo" : source.kind;
-    setImporting({ kind, count: "files" in source ? source.files.length : 1 });
+    setImporting({ kind, count: "files" in source ? source.files.length : 1, action: "read" });
     try {
       const read = await readReceipt(
         source.kind === "gallery"
@@ -70,18 +86,26 @@ export function useReceiptImport(
         void queryClient.invalidateQueries({ queryKey: keys.waitingReceipts(householdId) });
         return;
       }
-      toast({
-        message: t(`add.receipt.errors.${receiptError(error, kind)}`, {
-          stores: storeList(
-            language,
-            (kind === "photo" ? PHOTO_STORES : RECEIPT_STORES).map((store) => store.name),
-          ),
-        }),
-      });
+      showReceiptError(error, kind);
     } finally {
       if (ticket === latestImport.current) setImporting(null);
     }
   };
 
-  return { importing, importReceipt };
+  const parkPhoto = async (files: Blob[]) => {
+    const ticket = ++latestImport.current;
+    setImporting({ kind: "photo", count: files.length, action: "park" });
+    try {
+      await parkReceiptPhoto(files);
+      if (ticket !== latestImport.current) return;
+      toast({ message: t("add.waiting.saved") });
+    } catch (error) {
+      if (ticket !== latestImport.current) return;
+      showReceiptError(error, "photo");
+    } finally {
+      if (ticket === latestImport.current) setImporting(null);
+    }
+  };
+
+  return { importing, importReceipt, parkPhoto };
 }

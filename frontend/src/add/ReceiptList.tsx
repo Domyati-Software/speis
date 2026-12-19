@@ -84,6 +84,8 @@ export function ReceiptList({
   onChange,
   onAdd,
   onClose,
+  onPark,
+  parking = false,
   guide,
   finish,
 }: {
@@ -96,6 +98,8 @@ export function ReceiptList({
   onChange: (event: ReceiptEvent) => void;
   onAdd: () => void;
   onClose: CloseOverlay;
+  onPark?: () => void;
+  parking?: boolean;
   /** Highlight unresolved lines and put guesses first in the welcome demo. */
   guide?: {
     title: string;
@@ -238,6 +242,22 @@ export function ReceiptList({
             onClick={() => setGuidePhase("skipped")}
           >
             {guide.skip}
+          </button>
+        )}
+        {onPark && !guide && (
+          <button
+            type="button"
+            onClick={onPark}
+            disabled={parking}
+            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-chip px-3.5 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+          >
+            {parking && (
+              <span
+                aria-hidden="true"
+                className="size-3.5 shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin"
+              />
+            )}
+            {t("add.receipt.later")}
           </button>
         )}
       </header>

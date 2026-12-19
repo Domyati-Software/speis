@@ -48,8 +48,10 @@ import type {
   Alias,
   ApiCatalog,
   ApiHousehold,
+  ApiParkReceipt,
   ApiReviewedLine,
   ApiStock,
+  ApiWaitingReceipt,
   Command,
   Role,
   SpeisData,
@@ -542,7 +544,7 @@ export function useReadReceipt(householdId: string) {
   );
 }
 
-/** The receipts that arrived by email and wait for review. */
+/** The receipts that arrived by email or were parked and wait for review. */
 export function useWaitingReceipts(householdId: string) {
   const data = useData();
   return useQuery({
@@ -550,6 +552,47 @@ export function useWaitingReceipts(householdId: string) {
     queryFn: async () => (await data.waitingReceipts(householdId)).map(toWaitingReceipt),
     refetchOnMount: "always",
   });
+}
+
+function recordWaitingReceipt(
+  queryClient: QueryClient,
+  householdId: string,
+  summary: ApiWaitingReceipt,
+): WaitingReceipt {
+  const added = toWaitingReceipt(summary);
+  const key = keys.waitingReceipts(householdId);
+  queryClient.setQueryData<WaitingReceipt[]>(key, (list) => [
+    added,
+    ...(list?.filter((r) => r.id !== added.id) ?? []),
+  ]);
+  void queryClient.invalidateQueries({ queryKey: key });
+  return added;
+}
+
+/** Parks an already-read receipt for later review. */
+export function useParkReceipt(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (receipt: ApiParkReceipt): Promise<WaitingReceipt> => {
+      const summary = await data.parkReceipt(householdId, receipt);
+      return recordWaitingReceipt(queryClient, householdId, summary);
+    },
+    [data, queryClient, householdId],
+  );
+}
+
+/** Reads a receipt photo on the server and parks it for later review. */
+export function useParkReceiptPhoto(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (images: Blob[]): Promise<WaitingReceipt> => {
+      const summary = await data.parkReceiptPhoto(householdId, images);
+      return recordWaitingReceipt(queryClient, householdId, summary);
+    },
+    [data, queryClient, householdId],
+  );
 }
 
 /** Deletes a waiting receipt for everyone. The card goes at once, and comes back if that fails. */
