@@ -59,16 +59,18 @@ export function McpSettings({ householdId }: { householdId: string }) {
   return (
     <section className="flex flex-col gap-3">
       <div className="overflow-hidden rounded-2xl bg-card">
-        <div className="flex flex-col gap-3 px-4 py-4">
+        <div className="flex flex-col gap-4 bg-[#1f4d36] p-5 text-[#fffdf5] sm:p-6">
           <div className="flex items-start gap-3">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand-ink">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-[#fffdf5]">
               <Icon name="sparkle" size={22} />
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <h2 className="m-0 text-lg font-extrabold leading-snug">
+              <h2 className="app-display m-0 text-[26px] leading-tight sm:text-[32px]">
                 {t("household.mcp.heroTitle")}
               </h2>
-              <p className={TEXT}>{t("household.mcp.heroBody")}</p>
+              <p className="m-0 text-sm font-semibold text-[#d3e6d8]">
+                {t("household.mcp.heroBody")}
+              </p>
             </div>
           </div>
 
@@ -79,7 +81,7 @@ export function McpSettings({ householdId }: { householdId: string }) {
             {EXAMPLE_KEYS.map((key) => (
               <li
                 key={key}
-                className="rounded-full border border-line bg-canvas px-3 py-1.5 text-[13px] font-bold text-ink"
+                className="rounded-2xl rounded-br-sm bg-white/15 px-3 py-2 text-[13px] font-bold"
               >
                 “{t(key)}”
               </li>

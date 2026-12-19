@@ -14,8 +14,12 @@ export function SettingsLink({ householdId }: { householdId: string }) {
       aria-label={t("recipes.settings")}
       className="pressable -mr-2 inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl px-2 text-ink hover:bg-chip data-[status=active]:bg-brand-soft"
     >
-      <AvatarStack members={household?.members.slice(0, 3) ?? []} />
-      <span className="max-w-28 truncate text-sm font-extrabold">{household?.name}</span>
+      <span className="hidden sm:block lg:hidden xl:block">
+        <AvatarStack members={household?.members.slice(0, 3) ?? []} />
+      </span>
+      <span className="hidden max-w-28 truncate text-sm font-extrabold sm:inline lg:hidden xl:inline">
+        {household?.name}
+      </span>
       <Icon name="gear" size={20} className="shrink-0 text-ink-2" />
     </Link>
   );

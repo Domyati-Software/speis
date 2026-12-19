@@ -106,10 +106,21 @@ function TabsLayout() {
           </nav>
           <div className="household-bar">
             <span className="flex items-center gap-2 text-brand-ink lg:order-first">
-              <img src="/logo.svg" width={34} height={34} alt="" />
-              <span className="app-display text-[28px]">Speis</span>
+              <img src="/logo.svg" width={28} height={28} alt="" />
+              <span className="app-display text-[24px]">Speis</span>
             </span>
-            <SettingsLink householdId={householdId} />
+            <div className="flex min-w-0 items-center gap-2">
+              <Link
+                to="/h/$householdId/settings/$section"
+                params={{ householdId, section: "mcp" }}
+                aria-label={t("household.mcp.title")}
+                className="pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-brand-soft px-3 text-[13px] font-extrabold text-brand-ink no-underline ring-brand-ink/25 hover:ring-2 data-[status=active]:ring-2"
+              >
+                <Icon name="sparkle" size={18} />
+                <span className="hidden xl:inline">Speis</span> Intelligence
+              </Link>
+              <SettingsLink householdId={householdId} />
+            </div>
           </div>
         </div>
       </header>

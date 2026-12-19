@@ -122,22 +122,28 @@
   },
   "assistantPromo": {
     "badge": "Claude · ChatGPT · Gemini",
-    "cta": "KI-Assistent verbinden",
+    "cta": "Assistent verbinden",
     "dismiss": "Hinweis zum KI-Assistenten ausblenden",
     "home": {
-      "title": "Frag deine KI, was im Kühlschrank ist",
-      "body": "Verbinde Speis in zwei Klicks – so wissen Claude, ChatGPT oder Gemini immer, was da ist, was bald weg muss und was auf der Einkaufsliste steht.",
+      "title": "Dein Küchenwissen. Auch in deinem KI-Chat.",
+      "body": "Speis kennt deinen Vorrat, was bald weg muss und eure Einkaufsliste. Verbinde deinen KI-Assistenten, um dieses Wissen auch dort zu nutzen.",
       "prompt": "Was läuft diese Woche ab?"
     },
     "recipes": {
       "title": "Mach aus deinen Vorräten das Abendessen",
-      "body": "Verbinde Claude, ChatGPT oder Gemini für sofortige Rezeptideen aus genau dem, was bei dir zuerst verbraucht werden muss.",
+      "body": "Teile dein Küchenwissen mit deinem KI-Assistenten. So kann er dir Gerichte mit dem vorschlagen, was du schon hast und bald verbrauchen solltest.",
       "prompt": "Was kann ich heute kochen, bevor etwas schlecht wird?"
     },
     "shopping": {
-      "title": "Einkaufsliste einfach per Chat füllen",
-      "body": "Verbinde Claude, ChatGPT oder Gemini, um unterwegs nachzusehen, was noch da ist, oder direkt etwas auf eure Liste zu setzen.",
+      "title": "Deine Einkaufsliste weiß mit.",
+      "body": "Dein KI-Assistent kann mit Speis in deinem Vorrat nachsehen und fehlende Zutaten auf eure Einkaufsliste setzen.",
       "prompt": "Setz Haferflocken auf die Einkaufsliste"
+    },
+    "exampleLabel": "Frag in deiner KI-App zum Beispiel",
+    "knowledge": {
+      "stock": "Dein Vorrat",
+      "expiring": "Bald aufbrauchen",
+      "shopping": "Einkaufsliste"
     }
   },
   "inventory": {
@@ -463,9 +469,9 @@
       "too_many_mcp_tokens": "Euer Haushalt hat schon 20 aktive KI-Tokens. Widerruf erst eins, um ein neues anzulegen."
     },
     "mcp": {
-      "title": "KI-Assistent",
-      "heroTitle": "Frag einfach deine Küche",
-      "heroBody": "Verbinde Speis mit Claude, ChatGPT oder Gemini – so weiß dein Assistent immer, was im Kühlschrank liegt, was bald weg muss und was auf die Einkaufsliste gehört.",
+      "title": "Speis Intelligence",
+      "heroTitle": "Dein Küchenwissen. Auch in deinem KI-Chat.",
+      "heroBody": "Speis kennt deinen Vorrat, was bald weg muss und eure Einkaufsliste. Verbinde deinen KI-Assistenten, um dieses Wissen auch dort zu nutzen.",
       "examplesLabel": "Beispielfragen",
       "examples": {
         "expiring": "Was läuft diese Woche ab?",

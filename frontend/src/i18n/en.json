@@ -122,22 +122,28 @@
   },
   "assistantPromo": {
     "badge": "Claude · ChatGPT · Gemini",
-    "cta": "Connect AI assistant",
+    "cta": "Connect your assistant",
     "dismiss": "Dismiss AI assistant suggestion",
     "home": {
-      "title": "Ask your AI what’s in your kitchen",
-      "body": "Connect Speis in two taps so Claude, ChatGPT or Gemini always know what’s in your fridge, what expires soon, and what’s on your shopping list.",
+      "title": "Your kitchen knowledge, shared.",
+      "body": "Speis knows your stock, what needs eating soon and your shopping list. Share that knowledge with your AI assistant.",
       "prompt": "What expires this week?"
     },
     "recipes": {
       "title": "Turn expiring food into tonight’s dinner",
-      "body": "Connect Claude, ChatGPT or Gemini to get instant meal ideas built around what’s actually in your fridge and pantry.",
+      "body": "Share your kitchen knowledge with your AI assistant for meal ideas using what you already have and what needs eating soon.",
       "prompt": "What can I cook tonight before anything goes bad?"
     },
     "shopping": {
-      "title": "Add groceries hands-free in chat",
-      "body": "Connect Claude, ChatGPT or Gemini to check whether you still have an item at home or put it straight on your shared list.",
+      "title": "A shopping list that knows your kitchen.",
+      "body": "Connect your AI assistant to check your Speis stock and add missing ingredients to your shared shopping list.",
       "prompt": "Add oats to the shopping list"
+    },
+    "exampleLabel": "Try asking in your AI app",
+    "knowledge": {
+      "stock": "Your stock",
+      "expiring": "Use soon",
+      "shopping": "Shopping list"
     }
   },
   "inventory": {
@@ -463,9 +469,9 @@
       "too_many_mcp_tokens": "Your household already has 20 active AI tokens. Revoke one to create another."
     },
     "mcp": {
-      "title": "AI Assistant",
-      "heroTitle": "Chat with your kitchen",
-      "heroBody": "Connect Speis to Claude, ChatGPT or Gemini so your assistant always knows what is in your fridge, what needs eating soon, and what belongs on your shopping list.",
+      "title": "Speis Intelligence",
+      "heroTitle": "Your kitchen knowledge, shared.",
+      "heroBody": "Speis knows your stock, what needs eating soon and your shopping list. Share that knowledge with your AI assistant.",
       "examplesLabel": "Example questions",
       "examples": {
         "expiring": "What expires this week?",

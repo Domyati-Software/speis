@@ -187,6 +187,8 @@ function EatSoon() {
         }
       />
 
+      <AssistantPromo householdId={householdId} placement="home" />
+
       {stock.isPending ? (
         <SkeletonList count={5} />
       ) : !urgent && !starting ? (
@@ -218,7 +220,6 @@ function EatSoon() {
           {t("household.invite")}
         </Link>
       )}
-      <AssistantPromo householdId={householdId} placement="home" />
       {stock.data && <ExpiredPrompt householdId={householdId} items={stock.data} />}
     </div>
   );
