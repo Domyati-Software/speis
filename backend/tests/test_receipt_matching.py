@@ -816,6 +816,15 @@ async def test_edeka_till_abbreviations_and_confusing_neighbours(db: AsyncSessio
     assert await first_suggestions(db, edeka_names, "edeka") == edeka_names
 
 
+async def test_dm_glued_protein_bar_abbreviations(db: AsyncSession) -> None:
+    dm_names: dict[str, str | None] = {
+        "ZQX 24% PROTRGLS": "protein_bar",
+        "ZQX PROTRGL": "protein_bar",
+        "ZQX DEOSPRAY EXTRA DRY": None,
+    }
+    assert await first_suggestions(db, dm_names, "dm") == dm_names
+
+
 @pytest.mark.parametrize(
     ("store", "printed", "wrong_food"),
     [

@@ -131,7 +131,7 @@ _VITALIS = {r"^oetk[. ]+(?:v|vit|vital|vitalis)[. ]+(?=kn\b|knus|mü|mue)": "Vit
 
 _DRUGSTORE = {
     r"\bdeo[. ]+si?pr(?:ay)?\b": "Deospray",
-    r"\bprot[. ]+(?:rgl|rieg)\b": "Proteinriegel",
+    r"\bprot[. ]*(?:rgl|rieg)[a-z]?\b": "Proteinriegel",
 }
 
 _STORE_EXPANSIONS = {
