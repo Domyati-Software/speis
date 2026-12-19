@@ -71,7 +71,7 @@ function HubGroup({ group, household }: { group: Group; household: Household }) 
         <span id={heading}>{t(`household.hub.${group}`)}</span>
       </SectionTitle>
       <div className="divide-y divide-divider overflow-hidden rounded-2xl bg-card">
-        {SECTIONS.filter((entry) => entry.group === group).map((entry) => (
+        {SECTIONS.filter((entry) => entry.group === group && entry.id !== "mcp").map((entry) => (
           <entry.Row key={entry.id} household={household} />
         ))}
       </div>
