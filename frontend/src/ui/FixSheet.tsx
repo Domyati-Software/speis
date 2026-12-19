@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FoodSearchPanel, Sheet } from "../add/FoodSearch";
+import { type FoodGuide, FoodSearchPanel, Sheet } from "../add/FoodSearch";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { storeName } from "../add/ReceiptStores";
 import { creationCommands, setFoodCommand } from "../data/commands";
@@ -73,11 +73,28 @@ export function useSourceLine(householdId: string, item: StockItem): string | nu
   return store ? t("fix.fromReceiptAt", { store }) : t("fix.fromReceipt", { name: label });
 }
 
-/** "Was ist MEERSALZSCHINKEN?" with the food search, for a lot or a remembered link. */
+export function FixHeading({ title, hint }: { title: string; hint: string }) {
+  return (
+    <div>
+      <h2 className="m-0 text-[21px] font-extrabold leading-tight break-words">{title}</h2>
+      <p className="mt-1 mb-0 break-words text-sm font-semibold text-ink-2">{hint}</p>
+    </div>
+  );
+}
+
+/**
+ * "Was ist MEERSALZSCHINKEN?" with the food search: which food a receipt line or code is, for a
+ * lot, a remembered link or a line of the receipt under review. `children` sit under the search
+ * and stay in view while something is typed.
+ */
 export function FixSearchSheet({
+  guide,
   householdId,
   title,
-  source,
+  hint,
+  initialQuery = "",
+  newName,
+  createLast = false,
   onPick,
   onCreate,
   onClose,
@@ -85,31 +102,50 @@ export function FixSearchSheet({
 }: {
   householdId: string;
   title: string;
-  source: LinkKey["source"];
+  guide?: FoodGuide;
+  /** The line under the title: what to do, or what the receipt printed. */
+  hint: string;
+  initialQuery?: string;
+  /** What a new food is called before anything is typed. */
+  newName?: string;
+  /** Offers a new food after the matches, since a match is what the line most likely is. */
+  createLast?: boolean;
   onPick: (food: FoodChoice) => void;
   onCreate: (text: string) => void;
   onClose: () => void;
   children?: ReactNode;
 }) {
-  const { t } = useTranslation();
   return (
     <Sheet label={title} onClose={onClose} tall>
-      <div>
-        <h2 className="m-0 text-[21px] font-extrabold leading-tight break-words">{title}</h2>
-        <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">
-          {t(source === "barcode" ? "fix.hintCode" : "fix.hintLine")}
-        </p>
-      </div>
+      <FixHeading title={title} hint={hint} />
       <FoodSearchPanel
+        guide={guide}
         householdId={householdId}
-        initialQuery=""
-        title={t("add.searchTitle.notThis")}
+        initialQuery={initialQuery}
+        title={title}
+        newName={newName}
+        createLast={createLast}
         onPick={onPick}
         onCreate={onCreate}
         onClose={onClose}
       />
       {children}
     </Sheet>
+  );
+}
+
+/** "Kein Lebensmittel" under the search of a fix sheet. */
+export function NotFoodButton({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="pressable flex min-h-14 shrink-0 items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-line px-3.5 text-left text-base font-extrabold"
+    >
+      <Icon name="ban" className="text-ink-3" />
+      <span className="flex-1">{t("add.receipt.notFood")}</span>
+    </button>
   );
 }
 
@@ -173,19 +209,12 @@ export function FixLotSheet({
     <FixSearchSheet
       householdId={householdId}
       title={title}
-      source={item.source.source}
+      hint={t(item.source.source === "barcode" ? "fix.hintCode" : "fix.hintLine")}
       onPick={pick}
       onCreate={setCreating}
       onClose={onClose}
     >
-      <button
-        type="button"
-        onClick={() => move(null, t("fix.notFood", { name: what }))}
-        className="pressable flex min-h-14 shrink-0 items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-line px-3.5 text-left text-base font-extrabold"
-      >
-        <Icon name="ban" className="text-ink-3" />
-        <span className="flex-1">{t("add.receipt.notFood")}</span>
-      </button>
+      <NotFoodButton onClick={() => move(null, t("fix.notFood", { name: what }))} />
     </FixSearchSheet>
   );
 }

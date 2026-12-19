@@ -1,11 +1,19 @@
+import json
 from datetime import UTC, datetime
 from uuid import uuid4
 
 import msgspec
 import pytest
 
-from speis.receipts.lines import NotAReceipt
-from speis.receipts.model_read import SCHEMA, Answer, AnswerLine, answered_receipt
+from speis.receipts.lines import NotAReceipt, ReceiptLine
+from speis.receipts.model_read import (
+    SCHEMA,
+    Answer,
+    AnswerLine,
+    answered_or_none,
+    answered_receipt,
+    parse_answer,
+)
 from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, parse_receipt
 from speis.stock.apply import Add
 from speis.stock.commands import LinkReceiptText
@@ -40,6 +48,7 @@ def test_model_rows_can_be_added_and_linked(price: int, expected: int | None) ->
         ("aldi", "123456 MILCH", "ALDI SÜD\n123456 MILCH  1,00 A\n123456 MILCH  1,00 A\nSumme"),
         ("aldi", "5001 Eier", "ALDI SÜD\n5001 Eier  1,19 A\n5001 Eier  1,19 A\nSumme"),
         ("aldi", "BANANEN LOSE", "ALDI\n" + "BANANEN LOSE  C\nkg  EURO/kg  EURO\n" * 2 + "Summe"),
+        ("hofer", "200021 Kefir", "HOFER KG\n" + "200021 Kefir  1,29 A\n" * 2 + "HOFER PREIS"),
         (
             "edeka",
             "Beleg Wurst/Schinken BED / PREPACK",
@@ -65,11 +74,11 @@ def test_a_model_that_sees_no_receipt_is_refused_like_the_rules_refuse_it() -> N
 
 
 def test_a_model_names_every_store_with_rules_and_the_big_ones_without() -> None:
-    stores = set(SCHEMA["properties"]["store"]["enum"])
+    stores = set(SCHEMA["properties"]["s"]["enum"])
     assert set(PARSERS) | set(PHOTO_PARSERS) <= stores
     assert {"netto", "penny", "norma", "dm", "rossmann"} <= stores
     assert all(store == store.lower() for store in stores)
-    assert next(iter(SCHEMA["properties"])) == "is_receipt"
+    assert next(iter(SCHEMA["properties"])) == "r"
 
 
 @pytest.mark.parametrize(("store", "expected"), [("penny", "penny"), ("kaufland", "kaufland")])
@@ -77,3 +86,43 @@ def test_a_store_keeps_its_key_without_photo_rules(store: str, expected: str) ->
     receipt = answered_receipt(Answer(store, [AnswerLine("Milch", 1, 100)]))
     assert receipt.store == expected
     assert answered_receipt(Answer("corner shop", [])).store == OTHER
+
+
+def test_compact_json_converts_identically_to_normal_answer_and_store_receipt() -> None:
+    compact = json.dumps(
+        {
+            "r": True,
+            "s": "aldi",
+            "l": [
+                "123456 BIO APFELMUS 360G|1|129",
+                "123456 BIO APFELMUS 360G|2|1,29",
+                "MILCH | FRISCH 1L|1|null",
+                "PFAND RUECK|-1|-25",
+            ],
+        }
+    )
+    expected_answer = Answer(
+        store="aldi",
+        lines=[
+            AnswerLine("123456 BIO APFELMUS 360G", 1, 129),
+            AnswerLine("123456 BIO APFELMUS 360G", 2, 129),
+            AnswerLine("MILCH | FRISCH 1L", 1, None),
+        ],
+        is_receipt=True,
+    )
+
+    compact_answer = parse_answer(compact)
+    assert compact_answer == expected_answer
+
+    compact_receipt = answered_receipt(compact_answer)
+    assert compact_receipt == answered_receipt(expected_answer)
+    assert compact_receipt.store == "aldi"
+    assert compact_receipt.lines == [
+        ReceiptLine("ALDI 123456", "BIO APFELMUS 360G", 3, 129),
+        ReceiptLine("MILCH | FRISCH 1L", "MILCH | FRISCH 1L", 1, None),
+    ]
+
+    rejected = parse_answer(json.dumps({"r": False, "s": "other", "l": ["IGNORED|1|100"]}))
+    assert rejected.is_receipt is False
+    assert rejected.lines == []
+    assert answered_or_none(rejected) is None

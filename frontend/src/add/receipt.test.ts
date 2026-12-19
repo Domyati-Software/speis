@@ -5,6 +5,7 @@ import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
   hintedFood,
+  parkableReceipt,
   type ReceiptEvent,
   type ReceiptReview,
   receipt,
@@ -27,7 +28,7 @@ function food(id: string, locationKind: FoodChoice["locationKind"] = "fridge"): 
     tile: "blue",
     locationKind,
     defaultLocationId: null,
-    predictedDays: { fridge: 7 },
+    predictions: { fridge: { fixed: null, learned: null, built_in: 7 } },
     kindDays: {},
     openedDays: null,
     dateKind: "best_before",
@@ -615,5 +616,254 @@ describe("receipt review list", () => {
     const read = { items: [milkLine], missing: null, store: "rewe", captureId: "capture-1" };
 
     expect(receiptReview(read, ctx).captureId).toBe("capture-1");
+  });
+
+  it("takes pack size from printed piece counts like 10stk or 6er-Pack for piece-counted foods", () => {
+    const eggs = { ...food("eggs"), packSize: 10 };
+    const rolls = { ...food("rolls", "pantry"), packSize: 1 };
+    const sixEggs: ReceiptItem = {
+      text: "REWE BIO EIER 6ER-PACK",
+      name: "REWE Bio Eier 6er-Pack",
+      units: 2,
+      offered: { kind: "suggested", foodId: eggs.id, variant: null, units: 2 },
+      match: { kind: "suggested", food: eggs, variant: null },
+    };
+    const tenRolls: ReceiptItem = {
+      text: "AUFBACKBROETCHEN 10STK",
+      name: "Aufbackbrötchen 10stk",
+      units: 1,
+      offered: { kind: "unknown", foodId: null, variant: null, units: 1 },
+      match: { kind: "unknown" },
+    };
+    const containerItem: ReceiptItem = {
+      text: "KINDER RIEGEL 10 STK.",
+      name: "Kinder Riegel 10 Stk.",
+      units: 1,
+      offered: { kind: "suggested", foodId: milk.id, variant: null, units: 1 },
+      match: { kind: "suggested", food: milk, variant: null },
+    };
+
+    const state = review(
+      [sixEggs, tenRolls, containerItem],
+      [{ type: "pick", index: 1, food: rolls }],
+    );
+
+    expect(state.rows[0]?.line).toMatchObject({
+      kind: "food",
+      draft: { units: 2, packSize: 6 },
+    });
+    expect(state.rows[1]?.line).toMatchObject({
+      kind: "food",
+      draft: { units: 1, packSize: 10 },
+    });
+    expect(state.rows[2]?.line).toMatchObject({
+      kind: "food",
+      draft: { units: 1, packSize: null },
+    });
+
+    const adds = commitReceipt(state, context()).send.filter((c) => c.type === "add");
+    expect(adds).toMatchObject([
+      { food_id: "eggs", units: 12, pack_size: 6 },
+      { food_id: "rolls", units: 10, pack_size: 10 },
+      { food_id: "milk", units: 1 },
+    ]);
+  });
+
+  it("defaults frozen receipt lines to the freezer with freezer shelf life", () => {
+    const withFreezer: Location[] = [
+      ...locations,
+      { id: "freezer", name: "Gefrierfach", kind: "freezer" },
+    ];
+    const broccoli: FoodChoice = {
+      ...food("broccoli", "fridge"),
+      predictions: {
+        fridge: { fixed: null, learned: null, built_in: 5 },
+        freezer: { fixed: null, learned: null, built_in: 240 },
+      },
+    };
+    const frozenBroccoli: ReceiptItem = {
+      text: "JA BROCCOLI ROESCHEN TIEFGEFROREN 1KG",
+      name: "ja! Broccoli Röschen tiefgefroren 1kg",
+      units: 1,
+      offered: { kind: "suggested", foodId: broccoli.id, variant: null, units: 1 },
+      match: { kind: "suggested", food: broccoli, variant: null },
+    };
+    const freshBroccoli: ReceiptItem = {
+      text: "BROCCOLI 500G ST.",
+      name: "BROCCOLI 500G ST.",
+      units: 1,
+      offered: { kind: "suggested", foodId: broccoli.id, variant: null, units: 1 },
+      match: { kind: "suggested", food: broccoli, variant: null },
+    };
+    const unknownTk: ReceiptItem = {
+      text: "BIO TK KAISERG.",
+      name: "BIO TK KAISERG.",
+      units: 1,
+      offered: { kind: "unknown", foodId: null, variant: null, units: 1 },
+      match: { kind: "unknown" },
+    };
+
+    const ctx = { ...context(), locations: withFreezer };
+    const start = receiptReview(
+      {
+        items: [frozenBroccoli, freshBroccoli, unknownTk],
+        missing: null,
+        store: "rewe",
+        captureId: null,
+      },
+      ctx,
+    );
+    const picked = receipt(start, { type: "pick", index: 2, food: broccoli }, ctx);
+
+    expect(picked.rows[0]?.line).toMatchObject({
+      kind: "food",
+      draft: { location: { id: "freezer" }, expiresOn: "2027-08-01" },
+    });
+    expect(picked.rows[1]?.line).toMatchObject({
+      kind: "food",
+      draft: { location: { id: "fridge" }, expiresOn: "2026-12-09" },
+    });
+    expect(picked.rows[2]?.line).toMatchObject({
+      kind: "food",
+      draft: { location: { id: "freezer" }, expiresOn: "2027-08-01" },
+    });
+
+    const withoutFreezer = receiptReview(
+      { items: [frozenBroccoli], missing: null, store: "rewe", captureId: null },
+      context(),
+    );
+    expect(withoutFreezer.rows[0]?.line).toMatchObject({
+      kind: "food",
+      draft: { location: { id: "fridge" }, expiresOn: "2026-12-09" },
+    });
+  });
+});
+
+describe("confirming a package for an unresolved receipt line", () => {
+  const scan = {
+    type: "confirm_scan",
+    index: 0,
+    result: {
+      kind: "suggested",
+      barcode: "4006381333931",
+      food: water,
+      variant: null,
+      productName: "Sprudel",
+      packSize: null,
+    },
+  } as const;
+
+  it("adds the printed quantity and price, linking the barcode and original text together", () => {
+    const row = { ...waterLine, name: "NAT.", unitPriceCents: 65 };
+    const { send } = commitReceipt(review([row], [scan]), context());
+    expect(send).toEqual([
+      expect.objectContaining({
+        type: "add",
+        food_id: water.id,
+        units: 2,
+        variant: "Sprudel",
+        unit_price_cents: 65,
+        barcode: scan.result.barcode,
+        receipt_text: row.text,
+      }),
+      expect.objectContaining({
+        type: "link_barcode",
+        food_id: water.id,
+        barcode: scan.result.barcode,
+        variant: "Sprudel",
+        picked: true,
+      }),
+      expect.objectContaining({
+        type: "link_receipt_text",
+        store: "rewe",
+        text: row.text,
+        name: row.name,
+        food_id: water.id,
+        variant: "Sprudel",
+        picked: true,
+      }),
+    ]);
+  });
+
+  it("applies the food to repeated lines but links the scanned package once", () => {
+    const { entries, send } = commitReceipt(
+      review(
+        [
+          { ...waterLine, unitPriceCents: 65 },
+          { ...waterLine, units: 1, unitPriceCents: 55 },
+        ],
+        [{ ...scan, index: 1 }],
+      ),
+      context(),
+    );
+    expect(entries.map((entry) => [entry.barcode, entry.units, entry.unitPriceCents])).toEqual([
+      [null, 2, 65],
+      [scan.result.barcode, 1, 55],
+    ]);
+    expect(send.filter((c) => c.type === "link_barcode")).toHaveLength(1);
+    expect(send.filter((c) => c.type === "link_receipt_text")).toHaveLength(1);
+  });
+
+  it("ignores a late confirmation after another choice resolved the row", () => {
+    const picked = review([waterLine], [{ type: "pick", index: 0, food: cream }]);
+    expect(receipt(picked, scan, context())).toBe(picked);
+  });
+
+  it("keeps a known package's variety without rewriting its link", () => {
+    const known = { ...scan.result, kind: "known", variant: "Still", productName: null } as const;
+    expect(added(review([waterLine], [{ ...scan, result: known }]))).toEqual([
+      "add water×2 pantry Still",
+      "link NATURELLE=water Still",
+    ]);
+  });
+
+  it("does not teach an unchecked, replaced, or unlinked line", () => {
+    expect(added(review([waterLine], [scan, { type: "toggle", index: 0 }]))).toEqual([]);
+    const changed = review([waterLine], [scan, { type: "pick", index: 0, food: cream }]);
+    expect(commitReceipt(changed, context()).send).toEqual([
+      expect.not.objectContaining({ barcode: scan.result.barcode }),
+      expect.objectContaining({ type: "link_receipt_text", food_id: cream.id }),
+    ]);
+    expect(added(review([{ ...waterLine, text: null }], [scan]))).toEqual([]);
+  });
+});
+
+describe("parkableReceipt", () => {
+  it("serializes rows with edited units, optional prices, missing info, and capture id", () => {
+    const ctx = context();
+    const start = receiptReview(
+      {
+        items: [
+          { ...milkLine, unitPriceCents: 189 },
+          { ...creamLine, unitPriceCents: null },
+          waterLine,
+        ],
+        missing: { type: "items_missing", count: 2 },
+        store: "aldi",
+        captureId: "cap-123",
+      },
+      ctx,
+    );
+    const edited = receipt(start, { type: "set_units", index: 0, units: 4 }, ctx);
+
+    expect(parkableReceipt(edited)).toEqual({
+      store: "aldi",
+      lines: [
+        { text: "H-MILCH", name: "H-MILCH", units: 4, unit_price_cents: 189 },
+        { text: "SAHNE", name: "SAHNE", units: 1, unit_price_cents: null },
+        { text: "NATURELLE", name: "NATURELLE", units: 2, unit_price_cents: null },
+      ],
+      missing: { type: "items_missing", count: 2 },
+      capture_id: "cap-123",
+    });
+  });
+
+  it("preserves null missing and null capture id", () => {
+    expect(parkableReceipt(review([bagLine]))).toEqual({
+      store: "rewe",
+      lines: [{ text: "TRAGETASCHE", name: "TRAGETASCHE", units: 1, unit_price_cents: null }],
+      missing: null,
+      capture_id: null,
+    });
   });
 });

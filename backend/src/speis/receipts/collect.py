@@ -28,7 +28,14 @@ from speis.receipts.model_read import ModelAnswer
 from speis.receipts.photo import OCR_LIMITER, Photo, for_models
 from speis.receipts.r2 import R2Bucket
 from speis.receipts.redact import redacted_photo, redacted_text
-from speis.receipts.stores import PHOTO_PARSERS, ReceiptTooLarge, StoreReceipt, parse_text
+from speis.receipts.stores import (
+    PHOTO_PARSERS,
+    UPLOAD_PARSERS,
+    Parsers,
+    ReceiptTooLarge,
+    StoreReceipt,
+    parse_text,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -70,11 +77,14 @@ class ModelRead(Struct, frozen=True):
     billed: dict[str, Any] | None = None
 
 
+type CaptureKind = Literal["photo", "pdf", "email"]
+
+
 class Capture(Struct, frozen=True):
-    """`record.json`: one photo upload and every read of it. Images are numbered from 1.
-    With `redacted`, the images and `ocr.text` end at the total, and every read was of them.
-    `answered_by` is the model ID, or `ocr`, whose read the member got, or None when no read
-    had lines and the member was asked for a clearer photo."""
+    """`record.json`: one upload or emailed receipt and every read of it. Images are numbered
+    from 1 for photos; PDFs store `receipt.pdf` with `images=0`. With `redacted`, the images
+    and `ocr.text` end at the total, and every read was of them. `answered_by` is the model ID,
+    or `ocr`, whose read the member got, or None when no read had lines."""
 
     id: UUID
     received_at: datetime
@@ -84,6 +94,7 @@ class Capture(Struct, frozen=True):
     answered_by: str | None
     ocr: OcrRead
     models: list[ModelRead]
+    kind: CaptureKind = "photo"
 
 
 OCR = "ocr"
@@ -95,6 +106,7 @@ class Collected(Struct, frozen=True):
 
 
 type Reader = Callable[[list[Photo]], Awaitable[ModelAnswer]]
+type PdfReader = Callable[[bytes], Awaitable[ModelAnswer]]
 type Redactor = Callable[[list[Photo]], Awaitable[list[Photo] | None]]
 type Shrinker = Callable[[list[Photo]], Awaitable[list[Photo]]]
 type Ocr = Callable[[], Awaitable[OcrRead]]
@@ -155,9 +167,15 @@ class Review(Struct, frozen=True):
     lines: list[ReviewedLine]
 
 
+class Artifact(Struct, frozen=True):
+    name: str
+    content: bytes
+    content_type: str
+
+
 class Write(Struct, frozen=True):
     capture: Capture
-    images: list[Photo]
+    files: list[Artifact]
 
 
 def answer(
@@ -176,15 +194,27 @@ def _folder(household_id: UUID, capture_id: UUID) -> str:
     return f"receipts/{household_id}/{capture_id}"
 
 
-def ocr_read(text: str) -> OcrRead:
-    """What our OCR's `text` reads as, with the error the route answers when it reads nothing."""
+def _parse_local(text: str, parsers: Parsers) -> OcrRead:
     try:
-        receipt = parse_text(text, PHOTO_PARSERS)
+        receipt = parse_text(text, parsers)
     except NotAReceipt:
         return OcrRead(text, None, "unsupported_receipt")
     except ReceiptTooLarge:
         return OcrRead("", None, "receipt_too_large")
     return OcrRead(text, receipt, None)
+
+
+def ocr_read(text: str) -> OcrRead:
+    """What our OCR's `text` reads as, with the error the route answers when it reads nothing."""
+    return _parse_local(text, PHOTO_PARSERS)
+
+
+def pdf_read(text: str) -> OcrRead:
+    """What a PDF's extracted `text` reads as, with the error the route answers when it reads
+    nothing."""
+    if not text.strip():
+        return OcrRead(text, None, "scanned_receipt")
+    return _parse_local(text, UPLOAD_PARSERS)
 
 
 async def _safe_ocr(ocr: OcrRead, deadline: float) -> OcrRead | None:
@@ -207,16 +237,22 @@ class Collector:
     def __init__(
         self,
         bucket: Bucket,
-        readers: Mapping[str, Reader],
+        readers: Mapping[str, Reader] | None = None,
         redact: Redactor | None = None,
         order: list[str] | None = None,
         shrink: Shrinker | None = None,
+        pdf_readers: Mapping[str, PdfReader] | None = None,
     ) -> None:
         self._bucket = bucket
-        self._readers = readers
+        self._readers: Mapping[str, Reader] = readers or {}
+        self._pdf_readers: Mapping[str, PdfReader] = pdf_readers or {}
         self._redact = redact
         self._shrink = shrink
-        self.order = order if order is not None else [*readers, OCR]
+        self.order = (
+            order
+            if order is not None
+            else [*dict.fromkeys([*self._readers, *self._pdf_readers]), OCR]
+        )
         self._send, self._receive = anyio.create_memory_object_stream[Write](WAITING)
 
     async def collect(
@@ -259,31 +295,92 @@ class Collector:
 
         ours = local.result()
         reads = [task.result() for task in models]
+        if prepared is None:
+            chosen = answer(self.order, reads, ours)
+            return Collected(chosen[1] if chosen else None, None)
+        files = [
+            Artifact(f"{number}.{image.suffix}", image.content, image.media_type)
+            for number, image in enumerate(prepared, start=1)
+        ]
+        stored_ocr = await _safe_ocr(ours, deadline) if self._redact else ours
+        return self._finish(
+            household_id,
+            received,
+            ours,
+            reads,
+            files,
+            images=len(prepared),
+            redacted=self._redact is not None,
+            kind="photo",
+            stored_ocr=stored_ocr,
+        )
+
+    async def collect_pdf(
+        self,
+        household_id: UUID,
+        content: bytes,
+        ours: OcrRead,
+        *,
+        kind: CaptureKind = "pdf",
+        deadline: float | None = None,
+    ) -> Collected:
+        """Read a PDF with every configured PDF model concurrently within `deadline`, choose the
+        winner in configured order, and queue `receipt.pdf` + `record.json` for R2."""
+        if self._redact is not None:
+            chosen = answer([OCR], [], ours)
+            return Collected(chosen[1] if chosen else None, None)
+        received = datetime.now(UTC)
+        if deadline is None:
+            deadline = anyio.current_time() + READ_SECONDS
+        async with asyncio.TaskGroup() as tasks:
+            models = [
+                tasks.create_task(_read(name, reader, content, deadline))
+                for name, reader in self._pdf_readers.items()
+            ]
+        reads = [task.result() for task in models]
+        files = [Artifact("receipt.pdf", content, "application/pdf")]
+        return self._finish(
+            household_id, received, ours, reads, files, images=0, redacted=False, kind=kind
+        )
+
+    def _finish(
+        self,
+        household_id: UUID,
+        received: datetime,
+        ours: OcrRead,
+        reads: list[ModelRead],
+        files: list[Artifact],
+        *,
+        images: int,
+        redacted: bool,
+        kind: CaptureKind = "photo",
+        stored_ocr: OcrRead | None = None,
+    ) -> Collected:
         chosen = answer(self.order, reads, ours)
         winner, receipt = chosen or (None, None)
-        if prepared is None or (receipt and len(receipt.lines) > MAX_REVIEW_ROWS):
+        if receipt and len(receipt.lines) > MAX_REVIEW_ROWS:
             return Collected(receipt, None)
-        safe = await _safe_ocr(ours, deadline) if self._redact else ours
         # A review echoes the selected lines. Never invite one for removed text.
-        if safe is None or (winner == OCR and safe.receipt != receipt):
+        if redacted and (stored_ocr is None or (winner == OCR and stored_ocr.receipt != receipt)):
             return Collected(receipt, None)
         capture = Capture(
             id=uuid4(),
             received_at=received,
             household_id=household_id,
-            images=len(prepared),
-            redacted=self._redact is not None,
+            images=images,
+            redacted=redacted,
             answered_by=winner,
-            ocr=safe,
+            ocr=stored_ocr if stored_ocr is not None else ours,
             models=reads,
+            kind=kind,
         )
-        return Collected(receipt, self._keep(capture, prepared))
+        return Collected(receipt, self._keep(capture, files))
 
-    def _keep(self, capture: Capture, images: list[Photo]) -> UUID | None:
+    def _keep(self, capture: Capture, files: list[Artifact]) -> UUID | None:
         try:
-            self._send.send_nowait(Write(capture, images))
+            self._send.send_nowait(Write(capture, files))
         except anyio.WouldBlock:
-            logger.warning("Dropped a receipt photo: %d wait to be written", WAITING)
+            logger.warning("Dropped a receipt capture: %d wait to be written", WAITING)
             return None
         return capture.id
 
@@ -299,10 +396,8 @@ class Collector:
     async def write(self, write: Write) -> None:
         """Raises when the bucket fails."""
         folder = _folder(write.capture.household_id, write.capture.id)
-        for number, image in enumerate(write.images, start=1):
-            await self._bucket.put(
-                f"{folder}/{number}.{image.suffix}", image.content, image.media_type
-            )
+        for file in write.files:
+            await self._bucket.put(f"{folder}/{file.name}", file.content, file.content_type)
         record = msgspec.json.format(msgspec.json.encode(write.capture), indent=2)
         await self._bucket.put(f"{folder}/record.json", record, "application/json")
 
@@ -334,15 +429,17 @@ async def _ocr(ocr: Ocr, deadline: float) -> OcrRead:
         return OcrRead("", None, "receipt_too_large")
 
 
-async def _read(name: str, reader: Reader, images: list[Photo], deadline: float) -> ModelRead:
+async def _read[T](
+    name: str, reader: Callable[[T], Awaitable[ModelAnswer]], payload: T, deadline: float
+) -> ModelRead:
     start = anyio.current_time()
     try:
         with anyio.fail_after(min(MODEL_SECONDS, deadline - start)):
-            result = await reader(images)
+            result = await reader(payload)
     except Exception as error:
         # Provider exception messages can contain the submitted data or credentials.
         reason = type(error).__name__
-        logger.warning("%s could not read a receipt photo (%s)", name, reason)
+        logger.warning("%s could not read a receipt (%s)", name, reason)
         return ModelRead(name, anyio.current_time() - start, error=reason)
     seconds = anyio.current_time() - start
     if result.receipt is None:
@@ -399,20 +496,24 @@ async def _configured(settings: Settings, stack: AsyncExitStack) -> Collector:
         settings.r2_secret_access_key,
     )
 
-    def claude(key: str) -> Reader:
+    def claude(key: str) -> tuple[Reader, PdfReader]:
         client = anthropic.AsyncAnthropic(api_key=key)
         stack.push_async_callback(client.close)
-        return partial(haiku.read_with_haiku, client)
+        return partial(haiku.read_with_haiku, client), partial(haiku.read_pdf_with_haiku, client)
 
-    providers: dict[str, tuple[str, str | None, Callable[[str], Reader]]] = {
+    providers: dict[str, tuple[str, str | None, Callable[[str], tuple[Reader, PdfReader]]]] = {
         "gemini": (
             gemini.MODEL,
             settings.gemini_api_key,
-            lambda key: partial(gemini.read_photo, http, key),
+            lambda key: (
+                partial(gemini.read_photo, http, key),
+                partial(gemini.read_pdf, http, key),
+            ),
         ),
         "haiku": (haiku.MODEL, settings.anthropic_api_key, claude),
     }
     readers: dict[str, Reader] = {}
+    pdf_readers: dict[str, PdfReader] = {}
     order = []
     for name in settings.receipt_readers:
         if name == OCR:
@@ -422,7 +523,7 @@ async def _configured(settings: Settings, stack: AsyncExitStack) -> Collector:
         if key is None:
             logger.warning("RECEIPT_MODELS names %s, but its API key is not set", name)
             continue
-        readers[model] = build(key)
+        readers[model], pdf_readers[model] = build(key)
         order.append(model)
     redact = redact_in_worker if settings.redact_receipts else None
-    return Collector(bucket, readers, redact, order, shrink_in_thread)
+    return Collector(bucket, readers, redact, order, shrink_in_thread, pdf_readers=pdf_readers)

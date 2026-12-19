@@ -86,6 +86,7 @@ export function UnpackList({
                 <Tile
                   short={entry.food.short}
                   icon={entry.food.icon}
+                  variant={entry.variant}
                   tile={entry.food.tile}
                   size="md"
                   homemade={entry.food.homemade}
@@ -175,6 +176,7 @@ export function SessionList({
             <Tile
               short={entry.food.short}
               icon={entry.food.icon}
+              variant={entry.variant}
               tile={entry.food.tile}
               size="md"
               homemade={entry.food.homemade}

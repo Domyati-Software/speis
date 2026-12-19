@@ -30,7 +30,14 @@ from scripts.receipt_benchmark import (
     score,
 )
 from speis.receipts.haiku import SYSTEM, image_blocks
-from speis.receipts.model_read import SCHEMA, Answer, answered_or_none
+from speis.receipts.model_read import (
+    SCHEMA,
+    Answer,
+    CompactAnswer,
+    answered_or_none,
+    parse_answer,
+    parse_compact,
+)
 from speis.receipts.photo import for_models
 
 
@@ -85,7 +92,7 @@ async def ask_claude(options: argparse.Namespace, sent: Sent) -> Run:
         raise RuntimeError(str(result.get("result"))[:500])
     (usage,) = result["modelUsage"].values()
     return Run(
-        msgspec.convert(result["structured_output"], Answer),
+        parse_compact(msgspec.convert(result["structured_output"], CompactAnswer)),
         took,
         usage["inputTokens"] + usage["cacheCreationInputTokens"] + usage["cacheReadInputTokens"],
         usage["outputTokens"],
@@ -109,7 +116,7 @@ async def ask_codex(options: argparse.Namespace, sent: Sent, overhead: int) -> R
         start = perf_counter()
         out = await run([*command, "--", prompt_for(sent)], cwd=work)
         took = perf_counter() - start
-        answer = msgspec.json.decode((work / "answer.json").read_bytes(), type=Answer)
+        answer = parse_answer((work / "answer.json").read_text())
     usage = next(
         e["usage"] for e in map(json.loads, out.splitlines()) if e.get("type") == "turn.completed"
     )

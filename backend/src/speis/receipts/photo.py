@@ -118,31 +118,44 @@ def photo_text(images: list[bytes]) -> str:
                 cut_bottom=i < last,
                 image=image if last == 0 else None,
             )
-            pages.append(retry_small_photo(image, transcript) if last == 0 else transcript)
+            pages.append(retry_photo(image, words, transcript) if last == 0 else transcript)
     finally:
         if _malloc_trim:
             _malloc_trim(0)
     return "\n".join(stitch(pages))
 
 
-def retry_small_photo(image: Image.Image, transcript: list[str]) -> list[str]:
-    """Enlarge a small photo once if none of the receipt parsers can read it."""
-    size = (image.width * 3 // 2, image.height * 3 // 2)
-    if max(size) > DETECT_EDGE or not transcript:
+def retry_photo(image: Image.Image, words: list[Word], transcript: list[str]) -> list[str]:
+    """Read a photo once more if none of the receipt parsers can read it: a small photo
+    enlarged, a larger one cut to its text. Detection weighs the whole photo, so the faint
+    print of a receipt that fills little of it, beside blank paper or a painted-out footer, can
+    go unseen. dm-blurry loses its whole price column so."""
+    if not transcript or _reads(transcript):
         return transcript
+    size = (image.width * 3 // 2, image.height * 3 // 2)
+    if max(size) <= DETECT_EDGE:
+        again = image.resize(size, Image.Resampling.BICUBIC)
+    else:
+        pad = 3 * median(word.height for word in words)
+        again = image.crop(
+            (
+                max(0, floor(min(word.x - word.width / 2 for word in words) - pad)),
+                max(0, floor(min(word.y - word.height / 2 for word in words) - pad)),
+                min(image.width, ceil(max(word.x + word.width / 2 for word in words) + pad)),
+                min(image.height, ceil(max(word.y + word.height / 2 for word in words) + pad)),
+            )
+        )
+    words = [box_word(text, box) for text, box in ocr(again).boxes]
+    retry = page_lines(words, again.height, cut_top=False, cut_bottom=False, image=again)
+    return retry if _reads(retry) else transcript
+
+
+def _reads(transcript: list[str]) -> bool:
     try:
         parse_receipt("\n".join(transcript), PHOTO_PARSERS)
     except NotAReceipt:
-        enlarged = image.resize(size, Image.Resampling.BICUBIC)
-        words = [box_word(text, box) for text, box in ocr(enlarged).boxes]
-        retry = page_lines(words, enlarged.height, cut_top=False, cut_bottom=False, image=enlarged)
-        try:
-            parse_receipt("\n".join(retry), PHOTO_PARSERS)
-        except NotAReceipt:
-            pass
-        else:
-            return retry
-    return transcript
+        return False
+    return True
 
 
 def upright(content: bytes) -> tuple[list[Word], Image.Image]:
@@ -364,12 +377,26 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
     first_level = 0.0
     for level, word in sorted(zip(levels, words, strict=True), key=lambda pair: pair[0]):
         first = found[-1][0] if found else None
-        if first and level - first_level < min(word.height, first.height) / 2:
+        if (
+            first
+            and level - first_level < min(word.height, first.height) / 2
+            and not any(_overlaps_x(word, other) for other in found[-1])
+        ):
             found[-1].append(word)
         else:
             found.append([word])
             first_level = level
     return [sorted(line, key=lambda word: word.x) for line in found]
+
+
+def _overlaps_x(a: Word, b: Word) -> bool:
+    """True when `a` and `b` share more than half of the narrower box's horizontal span, so one
+    sits directly above the other on a separate row rather than beside it on the same line."""
+    narrow = min(a.width, b.width)
+    if narrow <= 0:
+        return False
+    overlap = min(a.x + a.width / 2, b.x + b.width / 2) - max(a.x - a.width / 2, b.x - b.width / 2)
+    return overlap > narrow / 2
 
 
 def _turn(words: list[Word], middle: float) -> float:

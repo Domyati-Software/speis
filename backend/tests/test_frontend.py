@@ -94,3 +94,11 @@ async def test_responses_carry_security_headers(site: AsyncTestClient) -> None:
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
     assert "max-age=" in response.headers["strict-transport-security"]
+
+
+@pytest.mark.parametrize("path", ["/assets/waste-Dsc_Eta1.js", "/.env"])
+async def test_missing_files_are_never_stored(site: AsyncTestClient, path: str) -> None:
+    response = await site.get(path)
+
+    assert response.status_code == 404
+    assert response.headers["cache-control"] == "no-store"

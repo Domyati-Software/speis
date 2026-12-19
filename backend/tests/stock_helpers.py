@@ -111,6 +111,14 @@ class Home:
     async def shopping(self) -> list[dict[str, Any]]:
         return (await self.stock())["shopping"]
 
+    async def foods(self) -> dict[str, Any]:
+        return (await self.client.get(f"/api/households/{self.id}/foods")).json()
+
+    async def prediction_at(self, food_id: str, location_id: str) -> dict[str, Any] | None:
+        """What sets the food's shelf life in this place: fixed, learned and built-in days."""
+        food = next(f for f in (await self.foods())["foods"] if f["id"] == food_id)
+        return food["predictions"].get(location_id)
+
     def add(self, food_id: str = MILK, **fields: Any) -> dict[str, Any]:
         return command(
             "add",

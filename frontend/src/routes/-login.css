@@ -1,0 +1,82 @@
+.login-scan-copy {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-scan-line::after,
+  .login-scan-copy,
+  .login-scan-product {
+    animation-duration: 5s;
+    animation-iteration-count: infinite;
+  }
+
+  .login-scan-line::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-right: 2px solid var(--color-brand);
+    background: linear-gradient(90deg, transparent 40%, rgb(64 186 112 / 35%));
+    animation-name: login-sweep;
+    animation-timing-function: ease-in-out;
+  }
+
+  .login-scan-copy {
+    display: block;
+    animation-name: login-transfer;
+    animation-timing-function: ease-in-out;
+  }
+
+  .login-scan-product {
+    animation-name: login-reveal;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+}
+
+@keyframes login-sweep {
+  0%,
+  4% {
+    transform: translateX(-100%);
+    opacity: 1;
+  }
+  16% {
+    opacity: 1;
+  }
+  20%,
+  100% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+}
+
+@keyframes login-transfer {
+  0%,
+  16% {
+    opacity: 0;
+    transform: none;
+  }
+  20% {
+    opacity: 1;
+  }
+  27%,
+  100% {
+    transform: translateY(2.75rem) scale(0.8);
+    filter: blur(3px);
+    opacity: 0;
+  }
+}
+
+@keyframes login-reveal {
+  0%,
+  22%,
+  100% {
+    transform: translateY(-0.4rem) scale(0.96);
+    filter: blur(4px);
+    opacity: 0;
+  }
+  32%,
+  95% {
+    transform: none;
+    filter: none;
+    opacity: 1;
+  }
+}

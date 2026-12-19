@@ -16,6 +16,7 @@ from scripts.captures import Bucket, Refused, md5, page_names, sha256
 from speis.foods.catalog import load_catalog
 from speis.receipts.lines import AmountMissing, ItemsMissing, ParsedReceipt, ReceiptLine
 
+TEXT = "receipt.txt"
 EXPECTED = "expected.json"
 LABELS = "labels.tsv"
 MANIFEST = "manifest.json"
@@ -48,24 +49,37 @@ class Manifest(Struct, frozen=True, forbid_unknown_fields=True):
 
 
 def receipt_files(images: Sequence[bytes], expected: bytes, labels: bytes) -> dict[str, bytes]:
-    """A receipt's files by name, in `layout`'s order, without the manifest."""
+    """A photo receipt's files by name, in `layout`'s order, without the manifest."""
     return dict(zip(page_names(len(images)), images, strict=True)) | {
         EXPECTED: expected,
         LABELS: labels,
     }
 
 
+def text_receipt_files(text: bytes, expected: bytes, labels: bytes) -> dict[str, bytes]:
+    """A text receipt's files by name, in `layout`'s order, without the manifest."""
+    return {TEXT: text, EXPECTED: expected, LABELS: labels}
+
+
 def layout(folder: Path, *, approved: bool) -> list[Path]:
-    """The receipt's files in order: its images, `expected.json` and `labels.tsv`, without the
-    manifest. Refuses a gap in the images, a missing file, a link, or any other file, and the
-    manifest in a draft or its absence in an approved receipt."""
+    """The receipt's files in order: its images `1.jpg`..`N.jpg` or its `receipt.txt`, then
+    `expected.json` and `labels.tsv`, without the manifest. Refuses both or neither, a gap in
+    the images, a missing file, a link, or any other file, and the manifest in a draft or its
+    absence in an approved receipt."""
     if not NAME.fullmatch(folder.name):
         raise Refused(f"{folder.name} is not named <store>-<12 hex digits>")
     present = {path.name: path for path in folder.iterdir()}
     images = sorted((name for name in present if IMAGE.fullmatch(name)), key=lambda n: int(n[:-4]))
-    if not images or images != page_names(len(images)):
-        raise Refused(f"{folder.name} has the images {images}, not 1.jpg on")
-    names = [*images, EXPECTED, LABELS, *([MANIFEST] if approved else [])]
+    has_text = TEXT in present
+    if has_text and images:
+        raise Refused(f"{folder.name} holds both {TEXT} and images {images}")
+    if has_text:
+        content = [TEXT]
+    elif images and images == page_names(len(images)):
+        content = images
+    else:
+        raise Refused(f"{folder.name} has the images {images}, not 1.jpg on (and no {TEXT})")
+    names = [*content, EXPECTED, LABELS, *([MANIFEST] if approved else [])]
     if others := sorted(present.keys() - set(names)):
         raise Refused(f"{folder.name} holds {others}, which a receipt does not have")
     if missing := [name for name in names if name not in present]:
@@ -109,17 +123,21 @@ def labels(folder: Path, rows: Expected, *, catalog: bool = True) -> dict[str, s
 
 
 def checked_draft(folder: Path) -> dict[str, bytes]:
-    """The draft's files by name once its layout, rows and labels hold: the images as they are,
-    `expected.json` and `labels.tsv` encoded again from what was checked, so a key given twice or
-    anything else the check passed over stays behind."""
+    """The draft's files by name once its layout, rows and labels hold: the images or
+    `receipt.txt` as they are, `expected.json` and `labels.tsv` encoded again from what was
+    checked, so a key given twice or anything else the check passed over stays behind."""
     files = layout(folder, approved=False)
     rows = expected_rows(folder)
     found = labels(folder, rows)
     read = [ReceiptLine(row.text, row.name, row.units) for row in rows.rows]
+    expected_bytes = expected(ParsedReceipt(read, rows.missing)).encode()
+    labels_bytes = "".join(f"{name}\t{label}\n" for name, label in found.items()).encode()
+    if (folder / TEXT).exists():
+        return text_receipt_files((folder / TEXT).read_bytes(), expected_bytes, labels_bytes)
     return receipt_files(
         [path.read_bytes() for path in files if IMAGE.fullmatch(path.name)],
-        expected(ParsedReceipt(read, rows.missing)).encode(),
-        "".join(f"{name}\t{label}\n" for name, label in found.items()).encode(),
+        expected_bytes,
+        labels_bytes,
     )
 
 

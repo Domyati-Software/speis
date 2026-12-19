@@ -55,6 +55,7 @@ from scripts.captures import (
 from scripts.extended_receipt import (
     IMAGE,
     MANIFEST,
+    TEXT,
     check_receipt,
     checked_draft,
     layout,
@@ -85,14 +86,17 @@ def run_extended_tests(folder: Path) -> None:
 
 
 def same_pages(files: dict[str, bytes], pages: list[str], masked: Set[int]) -> None:
-    """Refuses images that are not the pages promotion wrote, but for the `masked` ones."""
-    images = [content for name, content in files.items() if IMAGE.fullmatch(name)]
-    if len(images) != len(pages):
-        raise Refused(f"promotion wrote {len(pages)} pages, the draft has {len(images)}")
+    """Refuses images or text that are not the pages promotion wrote, but for the `masked` ones."""
+    if TEXT in files:
+        originals = [files[TEXT]]
+    else:
+        originals = [content for name, content in files.items() if IMAGE.fullmatch(name)]
+    if len(originals) != len(pages):
+        raise Refused(f"promotion wrote {len(pages)} pages, the draft has {len(originals)}")
     if extra := sorted(masked - set(range(1, len(pages) + 1))):
         raise Refused(f"there is no page {extra} to mask")
-    for number, (image, page) in enumerate(zip(images, pages, strict=True), 1):
-        if number not in masked and sha256(image) != page:
+    for number, (content, page) in enumerate(zip(originals, pages, strict=True), 1):
+        if number not in masked and sha256(content) != page:
             raise Refused(f"page {number} is not the page promotion wrote: pass --masked {number}")
 
 

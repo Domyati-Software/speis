@@ -28,7 +28,7 @@ function food(id: string, de: string, more: Partial<FoodChoice> = {}): FoodChoic
     tile: "cream",
     locationKind: "fridge",
     defaultLocationId: null,
-    predictedDays: {},
+    predictions: {},
     kindDays: {},
     openedDays: null,
     dateKind: "best_before",
@@ -66,7 +66,7 @@ function lot(foodId: string, expiresOn: string | null, more: Partial<StockItem> 
     variant: null,
     needsVariant: false,
     counted: false,
-    predictedDays: {},
+    predictions: {},
     openedDays: null,
     addedOn: today,
     addedBy: null,
@@ -258,13 +258,14 @@ describe("cooking", () => {
       location_id: "fridge",
       expires_on: "2026-12-07",
       date_kind: "use_by",
+      estimated: true,
       units: 2,
     });
 
     const made = food(created.id, "Bolognese", {
       custom: true,
       category: "leftovers",
-      predictedDays: { fridge: 4 },
+      predictions: { fridge: { fixed: null, learned: null, built_in: 4 } },
     });
     const again = cookCommands([], {
       name: "Bolognese",

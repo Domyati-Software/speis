@@ -1,20 +1,28 @@
+import {
+  cells,
+  chroma,
+  clamp,
+  colorAt,
+  dilate,
+  dist,
+  flood,
+  type Grid,
+  lumaOf,
+  median,
+  type Pixels,
+  quantile,
+  toCell,
+  toColor,
+} from "./grid";
 import { cellHull, enclosingQuad, grow, minAreaRect, sidesOf } from "./outline";
 import { area, convex, frame, inQuad, type Point, type Quad } from "./quad";
 
-/** RGBA pixels, like `ImageData`. */
-export type Pixels = { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer> };
+export type { Pixels };
 
 /** Where the receipt is, and how it was found: by the edge of its paper, or by its print when
  * the paper looks too much like what it lies on. */
 export type Found = { quad: Quad; by: "paper" | "print" };
 
-// The image is looked at as a grid of cells about this many across its long edge, so the
-// same rules hold for a 320 px frame and a full photo.
-const CELLS = 96;
-// A pixel is ink when it is this much darker than the paper around it, in 0 to 255, and at
-// least a fifth darker. The paper around it is what is left with strokes up to a cell wide
-// closed over, so the dark table along a sheet's bright edge is no ink.
-const INK = 24;
 // A cell is print when at least this share of it is ink. Blank paper has none, and a line of
 // receipt text a cell tall covers about a fifth.
 const PRINT = 0.05;
@@ -71,21 +79,14 @@ const BEYOND = 3;
 const CUT = 4;
 const TINT = 20;
 const SHADED = 0.4;
+// A sheet holds the print on it. A side that print runs on past even then, such as one along the
+// hand that holds the sheet, with no blank paper beyond, cuts rows off: an outline that leaves
+// more than this share of the print out is no outline of the sheet, and the print is. On the
+// corpus, outlines of the sheet hold at least 98% of the print, and one along a thumb 89%.
+const HOLDS = 0.97;
 // An outline that covers less than `WEDGE` of its enclosing rectangle is a wedge that a diagonal
 // shadow cut out of the sheet, not the sheet seen at an angle.
 const WEDGE = 0.7;
-
-type Grid = {
-  columns: number;
-  rows: number;
-  size: number;
-  /** The colour of each cell's paper: its pixels that are not ink. */
-  color: Float32Array;
-  /** The share of each cell that is ink. */
-  ink: Float32Array;
-  /** The sharpest step between neighbouring pixels in each cell. */
-  sharp: Float32Array;
-};
 
 /**
  * The receipt in the image, or null when there is no print in it. Paper on a table is a patch of
@@ -107,18 +108,26 @@ export function findReceipt(image: Pixels): Found | null {
       y: clamp(p.y * grid.size, 0, image.height),
     })) as Quad;
   let fallback: Quad | null = null;
-  let held: Quad | null = null;
+  let best: { quad: Quad; whole: boolean; weak: number } | null = null;
   let fills = false;
   for (const marks of byGround(grid, marked(grid))) {
     const print = printRegion(grid, marks);
     if (!print) continue;
     const sheet = sheetAround(grid, print);
-    if (sheet === "fills") fills = true;
-    else if (sheet?.whole) return { quad: toImage(sheet.quad), by: "paper" };
-    else if (sheet && !fills) held ??= sheet.quad;
+    if (sheet === "fills") {
+      fills = true;
+    } else if (sheet) {
+      if (!best) {
+        best = sheet;
+      } else {
+        const clear = sheet.whole && sheet.weak >= CLEAR;
+        const bestClear = best.whole && best.weak >= CLEAR;
+        if (clear !== bestClear ? clear : sheet.weak > best.weak) best = sheet;
+      }
+    }
     fallback ??= print.quad;
   }
-  if (held) return { quad: toImage(held), by: "paper" };
+  if (best && (best.whole || !fills)) return { quad: toImage(best.quad), by: "paper" };
   if (fills) return { quad: toImage(frame(grid.columns, grid.rows)), by: "paper" };
   return fallback && { quad: toImage(fallback), by: "print" };
 }
@@ -128,7 +137,10 @@ type Sheet = { quad: Quad; edge: number; solid: number };
 
 /** The sheet of paper that the print lies on, whether no hand hides part of it, "fills" when the
  * paper fills the frame, or null when no patch around the print is a sheet. */
-function sheetAround(grid: Grid, print: Print): { quad: Quad; whole: boolean } | "fills" | null {
+function sheetAround(
+  grid: Grid,
+  print: Print,
+): { quad: Quad; whole: boolean; weak: number } | "fills" | null {
   // A strict flood stops at a faint edge, and a loose one crosses into a table of nearly the
   // paper's colour, so its outline no longer runs along the paper's edge and the colour barely
   // changes across it. Of the floods shaped like a sheet with about the clearest outline, the
@@ -166,7 +178,11 @@ function sheetAround(grid: Grid, print: Print): { quad: Quad; whole: boolean } |
   // Flattening a wedge as the sheet would stretch the print left in it.
   const rect = minAreaRect(quad);
   const sheet = area(quad) < WEDGE * area(rect) ? rect : quad;
-  return { quad: aroundPrint(grid, sheet, seed), whole: whole.length > 0 };
+  const outline = aroundPrint(grid, sheet, seed);
+  if (holds(grid, outline, print.cells) < HOLDS) return null;
+  // Measure the weakest side on the flood quad before `toFrame` can extend a weak side to the
+  // frame border and hide that the flood stopped mid-floor.
+  return { quad: outline, whole: whole.length > 0, weak: weakestSide(grid, best.quad) };
 }
 
 /** The quad with each side that runs through print moved out past it. A row of print runs on
@@ -219,118 +235,6 @@ function aroundPrint(grid: Grid, quad: Quad, paper: number[]): Quad {
     return meet(before[0], before[1], line[0], line[1]) ?? (quad[i] as Point);
   }) as Quad;
   return convex(corners) ? corners : quad;
-}
-
-const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
-
-function cells(image: Pixels): Grid {
-  const { width, height, data } = image;
-  const size = Math.max(1, Math.round(Math.max(width, height) / CELLS));
-  const columns = Math.ceil(width / size);
-  const rows = Math.ceil(height / size);
-  const luma = new Float32Array(width * height);
-  for (let i = 0; i < width * height; i++) {
-    luma[i] = lumaOf(data, i);
-  }
-  const paper = closing(luma, width, height, Math.max(2, Math.round(size * 0.75)));
-  const sums = new Float32Array(columns * rows * 4);
-  const ink = new Float32Array(columns * rows);
-  const sharp = new Float32Array(columns * rows);
-  const smooth = boxBlur(luma, width, height, 1);
-  const counts = new Float32Array(columns * rows);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = y * width + x;
-      const cell = Math.floor(y / size) * columns + Math.floor(x / size);
-      counts[cell] = (counts[cell] as number) + 1;
-      if (x > 0 && y > 0) {
-        const step =
-          Math.abs((smooth[i] as number) - (smooth[i - 1] as number)) +
-          Math.abs((smooth[i] as number) - (smooth[i - width] as number));
-        if (step > (sharp[cell] as number)) sharp[cell] = step;
-      }
-      const dark =
-        (paper[i] as number) - (luma[i] as number) > Math.max(INK, (paper[i] as number) * 0.2);
-      if (dark) {
-        ink[cell] = (ink[cell] as number) + 1;
-        continue;
-      }
-      sums[cell * 4] = (sums[cell * 4] as number) + (data[i * 4] as number);
-      sums[cell * 4 + 1] = (sums[cell * 4 + 1] as number) + (data[i * 4 + 1] as number);
-      sums[cell * 4 + 2] = (sums[cell * 4 + 2] as number) + (data[i * 4 + 2] as number);
-      sums[cell * 4 + 3] = (sums[cell * 4 + 3] as number) + 1;
-    }
-  }
-  const color = new Float32Array(columns * rows * 3);
-  for (let cell = 0; cell < columns * rows; cell++) {
-    const n = sums[cell * 4 + 3] as number;
-    for (let c = 0; c < 3; c++) color[cell * 3 + c] = n ? (sums[cell * 4 + c] as number) / n : 0;
-    ink[cell] = (ink[cell] as number) / Math.max(1, counts[cell] as number);
-  }
-  return { columns, rows, size, color, ink, sharp };
-}
-
-/** The image with dark marks up to `radius` * 2 pixels wide filled with what is around them:
- * the darkest of the lightest within `radius`, along rows then columns. */
-function closing(values: Float32Array, width: number, height: number, radius: number) {
-  const pass = (from: Float32Array, lightest: boolean, step: number, length: number) => {
-    const to = new Float32Array(from.length);
-    const lines = from.length / length;
-    const stride = step === 1 ? length : 1;
-    for (let line = 0; line < lines; line++) {
-      const base = line * stride;
-      for (let i = 0; i < length; i++) {
-        let best = from[base + i * step] as number;
-        const low = Math.max(0, i - radius);
-        const high = Math.min(length - 1, i + radius);
-        for (let j = low; j <= high; j++) {
-          const v = from[base + j * step] as number;
-          if (lightest ? v > best : v < best) best = v;
-        }
-        to[base + i * step] = best;
-      }
-    }
-    return to;
-  };
-  const lightest = pass(pass(values, true, 1, width), true, width, height);
-  return pass(pass(lightest, false, 1, width), false, width, height);
-}
-
-/** A box blur of `radius` by running sums, along rows then columns. */
-function boxBlur(values: Float32Array, width: number, height: number, radius: number) {
-  const pass = (
-    from: Float32Array,
-    length: number,
-    lines: number,
-    stride: number,
-    step: number,
-  ) => {
-    const to = new Float32Array(from.length);
-    for (let line = 0; line < lines; line++) {
-      const base = line * stride;
-      let sum = 0;
-      let n = 0;
-      for (let i = 0; i < Math.min(radius, length); i++) {
-        sum += from[base + i * step] as number;
-        n++;
-      }
-      for (let i = 0; i < length; i++) {
-        const add = i + radius;
-        if (add < length) {
-          sum += from[base + add * step] as number;
-          n++;
-        }
-        const drop = i - radius - 1;
-        if (drop >= 0) {
-          sum -= from[base + drop * step] as number;
-          n--;
-        }
-        to[base + i * step] = sum / n;
-      }
-    }
-    return to;
-  };
-  return pass(pass(values, width, height, width, 1), height, width, 1, width);
 }
 
 /** The cells with print on them: some ink, on light ground. */
@@ -696,14 +600,6 @@ function toFrame(grid: Grid, quad: Quad, paper: number[]): Quad {
   return quad;
 }
 
-/** The difference in tint, even if part of the paper falls in shadow. */
-function chroma(a: number[], b: number[]): number {
-  const r = (a[0] as number) - (b[0] as number);
-  const g = (a[1] as number) - (b[1] as number);
-  const blue = (a[2] as number) - (b[2] as number);
-  return Math.max(r, g, blue) - Math.min(r, g, blue);
-}
-
 /** Where the line through `a` and `b` meets the line through `c` and `d`. */
 function meet(a: Point, b: Point, c: Point, d: Point): Point | null {
   const denom = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x);
@@ -754,8 +650,6 @@ function paperQuad(
   // The sheet holds the print. One that leaves print outside cuts the receipt, or is some
   // other patch, such as a white table.
   if (holds(grid, quad, near) < 0.85) return null;
-  const edge = contrast(grid, quad);
-  if (edge < CLEAR) return sheet.length > total * FILLS ? "fills" : null;
   // A hand that holds the sheet cuts a notch into the patch, and the outline then runs along the
   // hand. The sheet's sides are the lines along which most of the patch ends. They win when they
   // bring back a corner the hand hid, or when they hold all of the patch but a share `SPILL`.
@@ -764,7 +658,10 @@ function paperQuad(
     sides &&
     convex(sides) &&
     (area(sides) >= area(quad) || holds(grid, sides, filled) >= 1 - SPILL);
-  return { quad: fits ? sides : quad, edge, solid };
+  const chosen = fits ? sides : quad;
+  const edge = contrast(grid, chosen);
+  if (edge < CLEAR) return sheet.length > total * FILLS ? "fills" : null;
+  return { quad: chosen, edge, solid };
 }
 
 /** The share of the `cells` whose middle lies in the quad. */
@@ -778,22 +675,35 @@ function middleOf(cell: number, columns: number): Point {
   return { x: x + 0.5, y: (cell - x) / columns + 0.5 };
 }
 
-/** How much the colour changes across the quad's edges: the median difference between the
- * paper a cell and a half inside each edge and what lies as far outside it. Where an edge runs
- * along the frame there is nothing outside to compare. */
-function contrast(grid: Grid, quad: Quad): number {
+/** Colour steps across the side from `a` to `b`, a cell and a half to either side. */
+function sideSteps(grid: Grid, a: Point, b: Point): number[] {
+  if (a.x === b.x && a.y === b.y) return [];
+  const along = side(a, b);
   const steps: number[] = [];
-  quad.forEach((a, i) => {
-    const b = quad[(i + 1) % 4] as Point;
-    if (a.x === b.x && a.y === b.y) return;
-    const along = side(a, b);
-    for (let k = 1; k < 16; k++) {
-      const inner = colorAt(grid, along(k / 16, -1.5));
-      const outer = colorAt(grid, along(k / 16, 1.5));
-      if (inner && outer) steps.push(dist(inner, outer));
-    }
-  });
+  for (let k = 1; k < 16; k++) {
+    const inner = colorAt(grid, along(k / 16, -1.5));
+    const outer = colorAt(grid, along(k / 16, 1.5));
+    if (inner && outer) steps.push(dist(inner, outer));
+  }
+  return steps;
+}
+
+/** How much the colour changes across the quad's edges overall. */
+function contrast(grid: Grid, quad: Quad): number {
+  const steps = quad.flatMap((a, i) => sideSteps(grid, a, quad[(i + 1) % 4] as Point));
   return steps.length ? median(steps) : 0;
+}
+
+/** The median colour step of the quad's weakest visible side (with at least 4 samples inside
+ * the frame), or 0 when fewer than two sides are visible inside the frame. A patterned floor
+ * jammed into a corner of the frame borrows only one edge of the receipt. */
+function weakestSide(grid: Grid, quad: Quad): number {
+  const sides: number[] = [];
+  quad.forEach((a, i) => {
+    const steps = sideSteps(grid, a, quad[(i + 1) % 4] as Point);
+    if (steps.length >= 4) sides.push(median(steps));
+  });
+  return sides.length >= 2 ? Math.min(...sides) : 0;
 }
 
 /** The point a share `t` along the side from `a` to `b`, moved `out` cells outwards. */
@@ -807,31 +717,6 @@ function side(a: Point, b: Point): (t: number, out: number) => Point {
     y: a.y + (b.y - a.y) * t + ny * out,
   });
 }
-
-/** The colour of the cell that holds `p`, or null outside the image. */
-function colorAt({ columns, rows, color }: Grid, p: Point): number[] | null {
-  const x = Math.floor(p.x);
-  const y = Math.floor(p.y);
-  if (x < 0 || y < 0 || x >= columns || y >= rows) return null;
-  const cell = y * columns + x;
-  return [color[cell * 3], color[cell * 3 + 1], color[cell * 3 + 2]] as number[];
-}
-
-/** How far the colour of `cell` is from `other`. */
-const toColor = (color: Float32Array, cell: number, other: readonly number[]) =>
-  Math.hypot(
-    (color[cell * 3] as number) - (other[0] as number),
-    (color[cell * 3 + 1] as number) - (other[1] as number),
-    (color[cell * 3 + 2] as number) - (other[2] as number),
-  );
-
-/** How far the colours of two cells are apart. */
-const toCell = (color: Float32Array, a: number, b: number) =>
-  Math.hypot(
-    (color[a * 3] as number) - (color[b * 3] as number),
-    (color[a * 3 + 1] as number) - (color[b * 3 + 1] as number),
-    (color[a * 3 + 2] as number) - (color[b * 3 + 2] as number),
-  );
 
 /** The cells with every cell that they enclose, which a flood from the border cannot reach. */
 function withHoles(sheet: number[], columns: number, rows: number): number[] {
@@ -848,74 +733,6 @@ function withHoles(sheet: number[], columns: number, rows: number): number[] {
     if (value !== 0) all.push(cell);
   });
   return all;
-}
-
-const dist = (a: readonly number[], b: readonly number[]) =>
-  Math.hypot(
-    (a[0] as number) - (b[0] as number),
-    (a[1] as number) - (b[1] as number),
-    (a[2] as number) - (b[2] as number),
-  );
-
-const median = (values: number[]) => quantile(Float32Array.from(values), 0.5);
-
-/** The value that a share `q` of `values` lies below. */
-function quantile(values: Float32Array, q: number): number {
-  const sorted = values.slice().sort();
-  return sorted[Math.floor(sorted.length * q)] as number;
-}
-
-/** The brightness of the colour at `at` in RGB(A) `values` that hold `stride` numbers a colour. */
-const lumaOf = (values: ArrayLike<number>, at: number, stride = 4) =>
-  0.299 * (values[at * stride] as number) +
-  0.587 * (values[at * stride + 1] as number) +
-  0.114 * (values[at * stride + 2] as number);
-
-function dilate(mask: Uint8Array, columns: number, rows: number, by: number): Uint8Array {
-  const out = new Uint8Array(mask.length);
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < columns; x++) {
-      if (!mask[y * columns + x]) continue;
-      for (let dy = -by; dy <= by; dy++) {
-        for (let dx = -by; dx <= by; dx++) {
-          const nx = x + dx;
-          const ny = y + dy;
-          if (nx >= 0 && ny >= 0 && nx < columns && ny < rows) out[ny * columns + nx] = 1;
-        }
-      }
-    }
-  }
-  return out;
-}
-
-/** The cells reachable from `start` through neighbours that `joins` lets in, marked with `id`. */
-function flood(
-  columns: number,
-  rows: number,
-  start: number,
-  label: Int32Array,
-  id: number,
-  joins: (from: number, to: number) => boolean,
-): number[] {
-  const found = [start];
-  label[start] = id;
-  for (let i = 0; i < found.length; i++) {
-    const cell = found[i] as number;
-    const x = cell % columns;
-    const y = (cell - x) / columns;
-    const next = [
-      x > 0 ? cell - 1 : -1,
-      x < columns - 1 ? cell + 1 : -1,
-      y > 0 ? cell - columns : -1,
-      y < rows - 1 ? cell + columns : -1,
-    ];
-    for (const to of next) {
-      if (to < 0 || label[to] !== -1 || !joins(cell, to)) continue;
-      label[to] = id;
-      found.push(to);
-    }
-  }
-  return found;
 }
 
 /** Whether `cell` can be the paper of the `seed` colour: about as bright, or in shade, which

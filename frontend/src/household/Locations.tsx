@@ -4,7 +4,7 @@ import { useHouseholdAdmin, useStock } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { Household, Location, LocationKind } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
-import { SectionTitle, Segmented } from "../ui/parts";
+import { Segmented } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import { IconButton, ROW, SMALL_BUTTON, useServerChange } from "./parts";
 
@@ -41,11 +41,14 @@ export function Locations({ household }: { household: Household }) {
   const remove = (location: Location) => {
     const units = unitsIn(location);
     if (units > 0) {
-      toast({ message: t("household.locations.notEmpty", { name: location.name, count: units }) });
+      toast({
+        message: t("household.locations.notEmpty", { name: location.name, count: units }),
+        tone: "error",
+      });
       return;
     }
     if (locations.length === 1) {
-      toast({ message: t("household.errors.last_location") });
+      toast({ message: t("household.errors.last_location"), tone: "error" });
       return;
     }
     const restore = admin.preview((h) => ({
@@ -61,22 +64,6 @@ export function Locations({ household }: { household: Household }) {
 
   return (
     <section className="flex flex-col gap-1.5">
-      <SectionTitle
-        aside={
-          <button
-            type="button"
-            onClick={() => {
-              setEditing(!editing);
-              setRenaming(null);
-            }}
-            className="-my-2 min-h-11 rounded-lg px-1 text-[13px] font-extrabold text-brand-ink"
-          >
-            {editing ? t("common.done") : t("household.locations.edit")}
-          </button>
-        }
-      >
-        {t("household.locations.title")}
-      </SectionTitle>
       <div className="overflow-hidden rounded-2xl bg-card">
         {locations.map((location, index) =>
           renaming === location.id ? (
@@ -88,7 +75,10 @@ export function Locations({ household }: { household: Household }) {
                 submitLabel={t("common.save")}
                 onCancel={() => setRenaming(null)}
                 onSubmit={async (name) => {
-                  if (await change(() => admin.renameLocation(location.id, name))) {
+                  if (
+                    name === location.name ||
+                    (await change(() => admin.renameLocation(location.id, name)))
+                  ) {
                     setRenaming(null);
                   }
                 }}
@@ -151,10 +141,21 @@ export function Locations({ household }: { household: Household }) {
             />
           </div>
         ) : (
-          <div className="border-divider border-t px-3.5 py-3">
+          <div className="flex flex-wrap gap-2 border-divider border-t px-3.5 py-3">
             <button type="button" onClick={() => setAdding(true)} className={SMALL_BUTTON}>
               <Icon name="plus" size={16} />
               {t("household.locations.add")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(!editing);
+                setRenaming(null);
+              }}
+              className={SMALL_BUTTON}
+            >
+              <Icon name={editing ? "check" : "pencil"} size={16} />
+              {editing ? t("common.done") : t("household.locations.edit")}
             </button>
           </div>
         )}

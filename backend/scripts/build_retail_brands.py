@@ -19,6 +19,8 @@ import csv
 import gzip
 import json
 import re
+import subprocess
+import sys
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -131,13 +133,19 @@ STORE_BRANDS = (
     "BILLA Simply Good",
     "clever",
     "Da komm ich her!",
-    "Hofstädter",
     "Ja! Natürlich",
     "Omis Schmankerl",
     "Omis Schmankerl von BILLA",
     "Simply Good",
     "Vegavita",
     "Wunderlinge",
+    # SPAR Austria (https://www.spar.at/eigenmarken). The meat labels Tann and maxi.Fleisch and
+    # BILLA's Hofstädter are multi_food in store_brands.tsv: as store_brand, a flavour became the
+    # food ("Chili Käsekrainer" was chili).
+    "SPAR",
+    "SPAR Natur*pur",
+    "SPAR Premium",
+    "S-Budget",
     # Schwarz Group (Lidl, Kaufland). Lidl's labels carry its GS1 prefix 4056489; most of them
     # sell one theme (Kania spices, Lord Nelson tea), so only those spanning aisles go here.
     "Lidl",
@@ -200,7 +208,6 @@ STORE_BRANDS = (
     # Organic, regional & drugstore food labels
     "Alnatura",
     "dmBio",
-    "enerBiO",
     "Dennree",
     "Demeter",
     "Bioland",
@@ -439,6 +446,7 @@ def main() -> None:
     # Kaufland or Lidl snapshot. Repeat for several stores.
     parser.add_argument("--titles", type=Path, action="append", default=[])
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--report-dir", type=Path, default=BACKEND / "data/product-review/brands")
     args = parser.parse_args()
 
     rows = build_brand_table(args.barcodes, args.rewe, args.titles)
@@ -449,6 +457,24 @@ def main() -> None:
 
     counts = Counter(kind for _, kind, _, _ in rows)
     print(f"Wrote {len(rows)} brands to {args.output}: {dict(sorted(counts.items()))}")
+
+    if args.titles or args.rewe:
+        print(f"Auditing with the active brand table at {DEFAULT_OUTPUT}", flush=True)
+        sources = [(path.stem.lower(), path) for path in args.titles]
+        if args.rewe:
+            sources.append(("rewe", args.rewe))
+        command = [
+            sys.executable,
+            "-m",
+            "scripts.catalog_gaps",
+            "--barcodes",
+            str(args.barcodes.resolve()),
+            "--output",
+            str(args.report_dir.resolve()),
+        ]
+        for store, path in sources:
+            command.extend(["--titles", f"{store}={path.resolve()}"])
+        subprocess.run(command, cwd=BACKEND, check=True)
 
 
 if __name__ == "__main__":

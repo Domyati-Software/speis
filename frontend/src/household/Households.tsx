@@ -4,9 +4,9 @@ import { useTranslation } from "react-i18next";
 import { useMe, useMyHouseholds } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { Household } from "../ui/model";
-import { NameForm } from "../ui/NameForm";
-import { SectionTitle } from "../ui/parts";
 import { useToast } from "../ui/toast";
+import { EditableHomeIcon } from "./EditableHomeIcon";
+import { NewHouseholdForm } from "./NewHouseholdForm";
 import { ROW, SMALL_BUTTON, useServerChange } from "./parts";
 
 /** Your households: switch, choose the main one, start a new one. */
@@ -15,43 +15,48 @@ export function Households({ current }: { current: Household }) {
   const me = useMe().data;
   const mine = useMyHouseholds();
   const change = useServerChange();
-  const router = useRouter();
   const [creating, setCreating] = useState(false);
   if (!me) return null;
   const currentRef = me.households.find((h) => h.id === current.id);
 
   return (
     <section className="flex flex-col gap-1.5">
-      <SectionTitle>{t("household.yours")}</SectionTitle>
       <div className="overflow-hidden rounded-2xl bg-card">
         {me.households.map((h) => {
           const here = h.id === current.id;
           return (
-            <Link
-              key={h.id}
-              to="/h/$householdId"
-              params={{ householdId: h.id }}
-              aria-current={here ? "page" : undefined}
-              className={`${ROW} font-extrabold text-ink no-underline`}
-            >
-              <Icon name="home" className={here ? "text-brand-ink" : "text-ink-2"} />
-              <span className="min-w-0 flex-1">
-                <span className="block break-words">{h.name}</span>
-                <span className="block text-[13px] font-semibold text-ink-2">
-                  {[
-                    h.isMain ? t("household.main") : null,
-                    t("household.people", { count: h.members }),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+            <div key={h.id} className={`${ROW} gap-3`}>
+              <EditableHomeIcon
+                householdId={h.id}
+                icon={h.icon}
+                sheetTitle={h.name}
+                ariaLabel={`${t("household.changeIcon")}: ${h.name}`}
+                active={here}
+              />
+              <Link
+                to="/h/$householdId"
+                params={{ householdId: h.id }}
+                aria-current={here ? "page" : undefined}
+                className="flex min-w-0 flex-1 items-center gap-3 font-extrabold text-ink no-underline"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words">{h.name}</span>
+                  <span className="block text-[13px] font-semibold text-ink-2">
+                    {[
+                      h.isMain ? t("household.main") : null,
+                      t("household.people", { count: h.members }),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
                 </span>
-              </span>
-              {here ? (
-                <Icon name="check" className="text-brand-ink" />
-              ) : (
-                <Icon name="chevronRight" className="text-ink-2" />
-              )}
-            </Link>
+                {here ? (
+                  <Icon name="check" className="text-brand-ink" />
+                ) : (
+                  <Icon name="chevronRight" className="text-ink-2" />
+                )}
+              </Link>
+            </div>
           );
         })}
         {currentRef && !currentRef.isMain && (
@@ -68,21 +73,11 @@ export function Households({ current }: { current: Household }) {
           </div>
         )}
         {creating ? (
-          <div className="border-divider border-t px-3.5">
-            <NameForm
-              label={t("household.newName")}
-              placeholder={t("household.newPlaceholder")}
-              submitLabel={t("household.create")}
+          <div className="border-divider border-t px-3.5 py-3">
+            <NewHouseholdForm
+              usedIcons={me.households.map((h) => h.icon)}
               onCancel={() => setCreating(false)}
-              onSubmit={async (name) => {
-                let id = "";
-                const created = await change(async () => {
-                  id = await mine.create(name);
-                });
-                if (!created) return;
-                setCreating(false);
-                await router.navigate({ to: "/h/$householdId", params: { householdId: id } });
-              }}
+              onCreated={() => setCreating(false)}
             />
           </div>
         ) : (

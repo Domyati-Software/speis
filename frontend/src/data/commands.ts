@@ -8,6 +8,8 @@ import {
   type Location,
   namedExactly,
   type RememberedLink,
+  resolve,
+  type ShelfLife,
   type ShoppingItem,
   type StockItem,
   toIsoDate,
@@ -99,7 +101,7 @@ export function freezeCommand(
   today: IsoDate,
   units?: number,
 ): Command {
-  const days = item.predictedDays[freezer.id];
+  const days = resolve(item.predictions[freezer.id])?.days;
   return {
     type: "freeze",
     ...stamp(),
@@ -136,6 +138,7 @@ export function setExpiryCommand(
     expires_on: expiresOn,
     date_kind: dateKind,
     estimated,
+    confirm_date_kind: estimated && item.dateKind !== dateKind,
     ...partOf(item, units),
   };
 }
@@ -161,6 +164,28 @@ export function setFoodCommand(item: StockItem, foodId: string | null): Command 
 /** Speis forgets a code or line, and asks again the next time it sees it. */
 export function forgetLinkCommand(link: LinkKey): Command {
   return { type: "forget_link", ...stamp(), source: link.source, key: link.key };
+}
+
+/**
+ * Speis forgets the dates it learned for a food in one place, and estimates as it did at first. A
+ * fixed shelf life stays.
+ */
+export function forgetShelfLifeCommand({ food, location }: ShelfLife): Command {
+  return { type: "forget_shelf_life", ...stamp(), food_id: food.id, location_id: location.id };
+}
+
+/** The most days a household can fix a shelf life to: `SetShelfLife.days` on the server. */
+export const MAX_FIXED_DAYS = 3650;
+
+/** The food keeps `days` in this place, over any estimate; `null` lets Speis estimate again. */
+export function setShelfLifeCommand({ food, location }: ShelfLife, days: number | null): Command {
+  return {
+    type: "set_shelf_life",
+    ...stamp(),
+    food_id: food.id,
+    location_id: location.id,
+    days,
+  };
 }
 
 /**
@@ -288,11 +313,15 @@ export function setPackSizeCommand(foodId: string, packSize: number | null): Com
 
 export type ShoppingTarget = { food_id: string; variant?: string | null } | { text: string };
 
-/** A typed name that matches a food exactly goes on the list as that food. */
-export function shoppingTarget(name: string, foods: readonly FoodChoice[]): ShoppingTarget {
+/** Exact names take priority over aliases. Either must identify a single food. */
+export function shoppingTarget(
+  name: string,
+  foods: readonly Pick<FoodChoice, "id" | "names" | "aliases">[],
+): ShoppingTarget {
   const text = name.trim();
-  const food = foods.find((f) => namedExactly(f.names, text));
-  return food ? { food_id: food.id } : { text };
+  const names = foods.filter((food) => namedExactly(food.names, text));
+  const matches = names.length ? names : foods.filter((food) => namedExactly(food.aliases, text));
+  return matches.length === 1 && matches[0] ? { food_id: matches[0].id } : { text };
 }
 
 export function targetOf(item: ShoppingItem): ShoppingTarget {

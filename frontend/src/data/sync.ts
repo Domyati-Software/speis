@@ -1,5 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
+import type { HouseholdRef, Me } from "../ui/model";
 import { ApiError } from "./api";
+import { learnedDateKind } from "./apply";
 import { type DeleteFoodCommand, undoCommand } from "./commands";
 import { toMe } from "./map";
 import type { Snapshot } from "./optimistic";
@@ -19,13 +21,14 @@ const householdKeys = {
   barcodes: (h: string) => ["barcodes", h] as const,
   receiptLinks: (h: string) => ["receiptLinks", h] as const,
   recipes: (h: string) => ["recipes", h] as const,
-  history: (h: string, foodId: string) => ["history", h, foodId] as const,
+  history: (h: string, foodId: string) => ["history", h, foodId, "events"] as const,
   waste: (h: string, month: string) => ["waste", h, month] as const,
   impact: (h: string, range: "month" | "3m" | "year") => ["impact", h, range] as const,
   receiptAddress: (h: string) => ["receiptAddress", h] as const,
   waitingReceipts: (h: string) => ["waitingReceipts", h] as const,
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,
   receiptMailboxes: (h: string) => ["receiptMailboxes", h] as const,
+  mcpTokens: (h: string) => ["mcpTokens", h] as const,
 };
 
 export const keys = { me: ["me"] as const, ...householdKeys };
@@ -36,6 +39,26 @@ function householdOf(key: readonly unknown[]) {
     typeof key[1] === "string"
     ? key[1]
     : undefined;
+}
+
+type SingleTimeProfile = Omit<Me, "digestTimes" | "households"> & {
+  digestTime: string;
+  households: Omit<HouseholdRef, "notifyExpiry">[];
+};
+
+/** Keep the offline profile usable across the schedule upgrade. Revalidate on mount
+ * because a reload can beat the last throttled write to IndexedDB. */
+export function restoreCachedMe(client: QueryClient) {
+  const cached = client.getQueryData<Me | SingleTimeProfile | null>(keys.me);
+  if (cached && "digestTime" in cached) {
+    const { digestTime, ...me } = cached;
+    client.setQueryData<Me>(keys.me, {
+      ...me,
+      digestTimes: [digestTime],
+      households: me.households.map((h) => ({ ...h, notifyExpiry: h.isMain })),
+    });
+  }
+  void client.invalidateQueries({ queryKey: keys.me });
 }
 
 /** A batch the server will never take: drop it instead of retrying forever. */
@@ -63,6 +86,8 @@ const LINK_COMMANDS = new Set<Command["type"]>([
 
 /** Commands that always require a fresh food catalog. */
 const FOOD_COMMANDS = new Set<Command["type"]>([
+  "forget_shelf_life",
+  "set_shelf_life",
   "create_category",
   "create_food",
   "rename_food",
@@ -157,6 +182,7 @@ export function createSync(
     const revision = revisions.get(householdId);
     const contained = new Set(batch);
     const changesFoods = batch.some(({ command }) => {
+      if (learnedDateKind(command)) return true;
       if (command.type === "check_stock") return !!command.minimum;
       if (command.type === "undo") {
         const before = snapshots.get(command.event_id);

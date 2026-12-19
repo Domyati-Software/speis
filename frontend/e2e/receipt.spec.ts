@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, type Request, test } from "@playwright/test";
-import { finishAndOpenInventory, openAdd, openGallery, receiptPdf, textPdf } from "./support";
+import {
+  finishAndOpenInventory,
+  openAdd,
+  openGallery,
+  pickCategory,
+  receiptPdf,
+  textPdf,
+} from "./support";
 
 /** A redacted photo of a paper Aldi receipt with 35 lines, two of them printed twice. */
 const ALDI_PHOTO = readFileSync(
@@ -45,11 +52,22 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
   await expect(milk).toBeChecked();
   await expect(list.getByRole("button", { name: /^×2 H-Milch · H-MILCH MINUS L / })).toBeVisible();
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
-  await expect(list.getByRole("img", { name: "Geraten, bitte prüfen" }).first()).toBeVisible();
+  await expect(
+    list.getByRole("button", { name: /^Geraten, anderes Lebensmittel wählen: / }).first(),
+  ).toBeVisible();
   await expect(list.getByText("XQZJ VWKY")).toBeVisible();
   await expect(page.getByRole("region", { name: SCANNED })).toBeHidden();
+  await expect(list.getByText("1 Zeile kennt Speis noch nicht.", { exact: false })).toBeVisible();
 
+  // A line still without a food is left out, so adding asks first.
   await list.getByRole("button", { name: "3 hinzufügen" }).click();
+  const skip = page.getByRole("dialog", { name: "1 Zeile ohne Lebensmittel" });
+  await expect(skip.getByText("XQZJ VWKY")).toBeVisible();
+  await skip.getByRole("button", { name: "Zurück zum Kassenbon" }).click();
+  await expect(skip).toBeHidden();
+  await expect(list).toBeVisible();
+  await list.getByRole("button", { name: "3 hinzufügen" }).click();
+  await skip.getByRole("button", { name: "Trotzdem 3 hinzufügen" }).click();
 
   await expect(list).toBeHidden();
   await expect(page.getByRole("button", { name: "3 hinzugefügt" })).toBeVisible();
@@ -67,14 +85,24 @@ test("the add screen names the stores whose receipts it reads", async ({ page })
   await openAdd(page);
 
   const stores = page.getByRole("list", { name: "Kassenbons von" });
-  for (const store of ["Kaufland", "REWE", "Nahkauf", "EDEKA", "BILLA", "Wolt Market", "Flink"]) {
+  for (const store of [
+    "Kaufland",
+    "REWE",
+    "Nahkauf",
+    "EDEKA",
+    "dm",
+    "Rossmann",
+    "BILLA",
+    "Wolt Market",
+    "Flink",
+  ]) {
     await expect(stores.getByRole("img", { name: store })).toBeVisible();
   }
   await expect(page.getByLabel("eBon einlesen (PDF)")).toHaveAccessibleDescription(
-    "Den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, BILLA oder SPAR als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
+    "Den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
   );
   await expect(page.getByRole("button", { name: "Bon-Foto" })).toHaveAccessibleDescription(
-    "Den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, BILLA oder SPAR als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
+    "Den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
   );
 });
 
@@ -98,7 +126,7 @@ test("a Kaufland receipt opens as a list with its counts", async ({ page }) => {
   const list = page.getByRole("region", { name: "Kassenbon" });
   await expect(list.getByText("2 Zeilen")).toBeVisible();
   await expect(list.getByText("PFANDARTIKEL")).toBeHidden();
-  await expect(list.getByRole("checkbox", { name: "Milch · MILCH 3,5%" })).toBeChecked();
+  await expect(list.getByRole("checkbox", { name: "Milch · 3,5 % · MILCH 3,5%" })).toBeChecked();
   await expect(list.getByRole("button", { name: /^×2 Sahne · SCHLAGSAHNE / })).toBeVisible();
 });
 
@@ -109,7 +137,7 @@ test("a receipt from another store names the stores it reads", async ({ page }) 
 
   await expect(
     page.getByText(
-      "Speis findet in diesem PDF keine Artikel, die die Summe ergeben. Jeden eBon liest es von Kaufland, REWE, Nahkauf, EDEKA, BILLA, Wolt Market und Flink.",
+      "Speis findet in diesem PDF keine Artikel, die die Summe ergeben. Jeden eBon liest es von Kaufland, REWE, Nahkauf, EDEKA, dm, Rossmann, BILLA, Wolt Market und Flink.",
     ),
   ).toBeVisible();
 });
@@ -121,7 +149,7 @@ test("a PDF without text is named a scan, not another store", async ({ page }) =
 
   await expect(
     page.getByText(
-      "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, BILLA oder SPAR als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild.",
+      "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild.",
     ),
   ).toBeVisible();
 });
@@ -133,16 +161,22 @@ test("a line nobody knows is named once on New product", async ({ page }) => {
   const product = page.getByRole("region", { name: "Neues Produkt" });
   const picker = page.getByRole("dialog", { name: "Welches Lebensmittel ist das?" });
 
+  // The line's words find no food, so the search starts empty and a new food is typed.
   await list.getByRole("button", { name: /^XQZJ VWKY/ }).click();
+  await expect(picker.getByText("Auf dem Bon: XQZJ VWKY")).toBeVisible();
+  await expect(picker.getByRole("searchbox")).toHaveValue("");
+  await expect(picker.getByRole("button", { name: /als neues Lebensmittel/ })).toHaveCount(0);
+  await picker.getByRole("searchbox").fill("XQZJ VWKY");
   await picker.getByRole("button", { name: "„XQZJ VWKY“ als neues Lebensmittel" }).click();
   await expect(product.getByLabel("Name")).toHaveValue("XQZJ VWKY");
   await product.getByRole("button", { name: "Zurück zum Kassenbon" }).click();
   await expect(list.getByText("Braucht ein Lebensmittel")).toBeVisible();
 
   await list.getByRole("button", { name: /^XQZJ VWKY/ }).click();
+  await picker.getByRole("searchbox").fill("XQZJ VWKY");
   await picker.getByRole("button", { name: "„XQZJ VWKY“ als neues Lebensmittel" }).click();
   await product.getByLabel("Name").fill("Bio Feldsalat");
-  await product.getByLabel("Kategorie", { exact: true }).selectOption("vegetables");
+  await pickCategory(page, product, "Gemüse");
   await product.getByRole("button", { name: "Für Bon verwenden" }).click();
 
   await expect(product).toBeHidden();
@@ -152,6 +186,30 @@ test("a line nobody knows is named once on New product", async ({ page }) => {
     page
       .getByRole("region", { name: SCANNED })
       .getByRole("button", { name: /^Bio Feldsalat · XQZJ VWKY ~ 4 Tage · Kühlschrank/ }),
+  ).toBeVisible();
+});
+
+test("clearing a new food's variety keeps the printed line out of the variety", async ({
+  page,
+}) => {
+  await openAdd(page);
+  await upload(page, "ebon.pdf", receiptPdf("XQZJ VWKY           1,00 B"));
+  const list = page.getByRole("region", { name: "Kassenbon" });
+  await list.getByRole("button", { name: /^XQZJ VWKY/ }).click();
+  const picker = page.getByRole("dialog", { name: "Welches Lebensmittel ist das?" });
+  await picker.getByRole("searchbox").fill("Bio Feldsalat");
+  await picker.getByRole("button", { name: "„Bio Feldsalat“ als neues Lebensmittel" }).click();
+  const product = page.getByRole("region", { name: "Neues Produkt" });
+  const variety = product.getByLabel("Sorte", { exact: true });
+  await variety.fill("Grün");
+  await variety.clear();
+  await pickCategory(page, product, "Gemüse");
+  await product.getByRole("button", { name: "Für Bon verwenden" }).click();
+  await list.getByRole("button", { name: "1 hinzufügen" }).click();
+  await expect(
+    page
+      .getByRole("region", { name: SCANNED })
+      .getByRole("button", { name: /^Bio Feldsalat ~ 4 Tage/ }),
   ).toBeVisible();
 });
 
@@ -173,12 +231,62 @@ test("a row's form changes that line, and an unchecked line stays out", async ({
   await expect(page.getByRole("link", { name: /^Sahne/ })).toBeHidden();
 });
 
-test("closing the list adds nothing", async ({ page }) => {
+test("a guessed line that is not food is marked from its search, and taken back", async ({
+  page,
+}) => {
   await openAdd(page);
   await upload(page, "ebon.pdf", MILK_AND_CREAM);
   const list = page.getByRole("region", { name: "Kassenbon" });
 
+  await list
+    .getByRole("button", { name: "Geraten, anderes Lebensmittel wählen: Sahne · SCHLAGSAHNE" })
+    .click();
+  const other = page.getByRole("dialog", { name: "Anderes Lebensmittel wählen" });
+  await other.getByRole("searchbox").fill("Sahne");
+  await other.getByRole("button", { name: "Kein Lebensmittel", exact: true }).click();
+
+  await expect(other).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "SCHLAGSAHNE" })).toHaveCount(0);
+  await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toHaveCount(0);
+  await list.getByRole("button", { name: "Kein Lebensmittel · 1" }).click();
+  await expect(list.getByText("SCHLAGSAHNE", { exact: true })).toBeVisible();
+  // Taken back, the line needs a food again, as from the form.
+  await list.getByRole("button", { name: "Ist ein Lebensmittel" }).click();
+  await expect(list.getByRole("button", { name: /^Kein Lebensmittel · / })).toHaveCount(0);
+  await expect(list.getByText("Braucht ein Lebensmittel")).toBeVisible();
+  await list.getByRole("button", { name: /^SCHLAGSAHNE/ }).click();
+  const picker = page.getByRole("dialog", { name: "Welches Lebensmittel ist das?" });
+  await expect(picker.getByRole("button", { name: "Kein Lebensmittel", exact: true })).toHaveCount(
+    0,
+  );
+  await picker
+    .getByRole("button", { name: /^Sahne / })
+    .first()
+    .click();
+  await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
+});
+
+test("closing a receipt warns before discarding the list, even after cancelling Back", async ({
+  page,
+}) => {
+  await openAdd(page);
+  await upload(page, "ebon.pdf", MILK_AND_CREAM);
+  const list = page.getByRole("region", { name: "Kassenbon" });
+
+  const milk = list.getByRole("checkbox", { name: /^H-Milch/ });
+  await milk.uncheck();
+  const warning = page.getByRole("dialog", { name: "Kassenbon schließen?" });
   await list.getByRole("button", { name: "Kassenbon schließen" }).click();
+  await expect(warning).toContainText("die Artikel kommen nicht in den Vorrat");
+  await warning.getByRole("button", { name: "Weiter prüfen" }).click();
+  await expect(milk).not.toBeChecked();
+  await page.goBack();
+  await expect(warning).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(warning).toBeHidden();
+  await expect(milk).not.toBeChecked();
+  await page.goBack();
+  await warning.getByRole("button", { name: "Verlassen und Änderungen verwerfen" }).click();
 
   await expect(list).toBeHidden();
   await expect(page.getByRole("button", { name: /hinzugefügt/ })).toBeHidden();
@@ -419,7 +527,11 @@ test("adding a collected photo sends how each line was left to its capture", asy
 
   await list.getByRole("checkbox", { name: "Garnelen · GARNELEN ASC NATUR" }).uncheck();
   const review = page.waitForRequest(`**/receipts/captures/${captureId}/review`);
-  await list.getByRole("button", { name: /hinzufügen$/ }).click();
+  await list.getByRole("button", { name: /^\d+ hinzufügen$/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Trotzdem/ })
+    .click();
 
   const { lines } = (await review).postDataJSON() as {
     lines: { name: string; outcome: string; read_units: number; units: number }[];
@@ -464,10 +576,13 @@ test("a photo of no receipt names the stores it reads from a photo", async ({ pa
     ),
   );
 
+  // A failure is an alert, red with a warning sign, never the green check of a success.
   await expect(
-    page.getByText(
-      "Speis findet auf diesem Foto keine Artikel, die die Summe ergeben. Es liest Fotos und Screenshots von Kassenbons von Aldi, Lidl, Netto, REWE, Nahkauf, EDEKA, BILLA und SPAR, von anderen Läden, wenn jeder Preis scharf ist.",
-    ),
+    page
+      .getByRole("alert")
+      .getByText(
+        "Speis findet auf diesem Foto keine Artikel, die die Summe ergeben. Es liest Fotos und Screenshots von Kassenbons von Aldi, Lidl, Netto, REWE, Nahkauf, EDEKA, dm, Rossmann, BILLA, SPAR und HOFER, von anderen Läden, wenn jeder Preis scharf ist.",
+      ),
   ).toBeVisible({
     timeout: 30_000,
   });
@@ -524,4 +639,83 @@ test("two brand flavours on one receipt share a single new food", async ({ page 
   const scanned = page.getByRole("region", { name: SCANNED });
   await expect(scanned.getByRole("button", { name: /^Crazy Wolf · ORANGE ~ / })).toBeVisible();
   await expect(scanned.getByRole("button", { name: /^Crazy Wolf · ZITRONE ~ / })).toBeVisible();
+});
+
+test("a scanned receipt photo can be saved for later and reviewed from waiting receipts", async ({
+  page,
+}) => {
+  await openAdd(page);
+
+  await openGallery(page, ALDI_PHOTO);
+
+  const scanner = page.getByRole("dialog", { name: "Kassenbon fotografieren" });
+  await expect(scanner.getByRole("heading", { name: "Ecken prüfen" })).toBeVisible();
+  await scanner.getByRole("button", { name: "Später ansehen" }).click();
+
+  await expect(scanner).toBeHidden();
+  await expect(page.getByText("Kassenbon für später gespeichert")).toBeVisible({ timeout: 30_000 });
+
+  const waiting = page.getByRole("region", { name: "Kassenbons zum Ansehen" });
+  await expect(waiting.getByText("Aldi-Kassenbon")).toBeVisible();
+  await waiting.getByRole("button", { name: "Ansehen" }).click();
+
+  const list = page.getByRole("region", { name: "Kassenbon", exact: true });
+  await expect(list.getByText("33 Zeilen")).toBeVisible();
+  await expect(list.getByRole("button", { name: "Später" })).toBeHidden();
+  await list.getByRole("button", { name: /\d+ hinzufügen/ }).click();
+  const skip = page.getByRole("dialog", { name: /ohne Lebensmittel/ });
+  if (await skip.isVisible()) {
+    await skip.getByRole("button", { name: /Trotzdem \d+ hinzufügen/ }).click();
+  }
+
+  await expect(list).toBeHidden();
+  await expect(waiting).toBeHidden();
+  await expect(page.getByRole("button", { name: /\d+ hinzugefügt/ })).toBeVisible();
+});
+
+test("an uploaded receipt can be parked from the header or leave sheet and reviewed later", async ({
+  page,
+}) => {
+  await openAdd(page);
+
+  // Park from the ReceiptList header button.
+  await upload(page, "ebon.pdf", MILK_AND_CREAM);
+  const list = page.getByRole("region", { name: "Kassenbon", exact: true });
+  await expect(list.getByText("2 Zeilen")).toBeVisible();
+  await list.getByRole("button", { name: "Später" }).click();
+
+  await expect(list).toBeHidden();
+  await expect(page.getByText("Kassenbon für später gespeichert")).toBeVisible();
+
+  const waiting = page.getByRole("region", { name: "Kassenbons zum Ansehen" });
+  await expect(waiting.getByText("REWE-Kassenbon")).toBeVisible();
+  await waiting.getByRole("button", { name: "Ansehen" }).click();
+
+  await expect(list.getByText("2 Zeilen")).toBeVisible();
+  await expect(list.getByRole("button", { name: "Später" })).toBeHidden();
+  await list.getByRole("button", { name: "2 hinzufügen" }).click();
+  await expect(list).toBeHidden();
+  await expect(waiting).toBeHidden();
+  await expect(page.getByRole("button", { name: "2 hinzugefügt" })).toBeVisible();
+
+  // Park from the LeaveSheet when closing the receipt.
+  await upload(page, "ebon.pdf", MILK_AND_CREAM);
+  await expect(list.getByText("2 Zeilen")).toBeVisible();
+  await list.getByRole("button", { name: "Kassenbon schließen" }).click();
+
+  const leave = page.getByRole("dialog", { name: "Kassenbon schließen?" });
+  await leave.getByRole("button", { name: "Für später speichern" }).click();
+
+  await expect(leave).toBeHidden();
+  await expect(list).toBeHidden();
+  await expect(page.getByText("Kassenbon für später gespeichert")).toBeVisible();
+
+  await expect(waiting.getByText("REWE-Kassenbon")).toBeVisible();
+  await waiting.getByRole("button", { name: "Ansehen" }).click();
+
+  await expect(list.getByText("2 Zeilen")).toBeVisible();
+  await list.getByRole("button", { name: "2 hinzufügen" }).click();
+  await expect(list).toBeHidden();
+  await expect(waiting).toBeHidden();
+  await expect(page.getByRole("button", { name: "4 hinzugefügt" })).toBeVisible();
 });

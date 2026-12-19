@@ -3,7 +3,7 @@ import { get, update } from "idb-keyval";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
 import type { ApiMe, ApiStock, Command } from "./speis";
-import { createSync, keys, type OutboxEntry, type SyncData } from "./sync";
+import { createSync, keys, type OutboxEntry, restoreCachedMe, type SyncData } from "./sync";
 
 let saved: OutboxEntry[];
 vi.mock("idb-keyval", () => ({
@@ -33,14 +33,16 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
     email: "a@example.test",
     main_household_id: HOUSEHOLD,
     onboarded: true,
-    digest_time: "08:00",
+    digest_times: ["08:00"],
     households: homes.map((id) => ({
       id,
       name: id,
+      icon: "cottage",
       member_count: 1,
       role: "owner",
       notify_trips: true,
       notify_expiry: true,
+      can_personalize: false,
     })),
   };
 }
@@ -91,6 +93,38 @@ async function sentButUnseen() {
   await setup.sync.settled();
   return setup;
 }
+
+describe("restoring a saved profile", () => {
+  it("keeps the previous time offline and defaults to the main household", () => {
+    const client = new QueryClient();
+    const households = [
+      { isMain: true, notifyTrips: false },
+      { isMain: false, notifyTrips: true },
+    ];
+    client.setQueryData(keys.me, { digestTime: "19:45", households });
+    restoreCachedMe(client);
+    expect(client.getQueryData(keys.me)).toEqual({
+      digestTimes: ["19:45"],
+      households: [
+        { ...households[0], notifyExpiry: true },
+        { ...households[1], notifyExpiry: false },
+      ],
+    });
+    expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
+  });
+
+  it("preserves explicit choices until the server can refresh them", () => {
+    const client = new QueryClient();
+    const profile = {
+      digestTimes: ["08:30", "20:00"],
+      households: [{ isMain: false, notifyExpiry: true }],
+    };
+    client.setQueryData(keys.me, profile);
+    restoreCachedMe(client);
+    expect(client.getQueryData(keys.me)).toEqual(profile);
+    expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
+  });
+});
 
 describe("sync", () => {
   it("cancels a queued stock check as one unit while an earlier batch is in flight", async () => {

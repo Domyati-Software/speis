@@ -38,10 +38,11 @@ async def test_delete_is_household_scoped_and_removes_search_terms(
     assert source not in [f["id"] for f in search.json()]
 
 
-async def test_only_a_matching_catalog_food_is_allowed(anna: Home) -> None:
-    source = await custom(anna, "mILK")
-    other = await custom(anna, "Milk")
-    alias = await custom(anna, "Vollmilch")
+@pytest.mark.parametrize("alias_name", ["Milk", "Vollmilch"])
+async def test_only_a_matching_catalog_food_is_allowed(anna: Home, alias_name: str) -> None:
+    source = await custom(anna, "Fresh mILK")
+    other = await custom(anna, "Fresh milk")
+    alias = await custom(anna, alias_name)
     catalog = await foods(anna)
     assert catalog[source]["catalog_match_id"] == MILK
     assert catalog[alias]["catalog_match_id"] is None
@@ -318,3 +319,28 @@ async def test_migration_must_not_lose_remaining_demand(anna: Home, action: str)
     assert result["reason"] == "shopping_conflict"
     assert await anna.shopping() == before
     assert source in await foods(anna)
+
+
+async def test_a_forgotten_shelf_life_cannot_come_back_after_its_food_is_merged(
+    anna: Home,
+) -> None:
+    source = await custom(anna)
+    forget = command("forget_shelf_life", food_id=source, location_id=anna.fridge)
+    results = await anna.send(
+        anna.add(source, expires_on="2026-12-30"),
+        forget,
+        command("delete_food", food_id=source, replacement_id=MILK),
+        command("undo", event_id=forget["id"]),
+    )
+    assert results[-1]["reason"] == "cannot_undo"
+    assert (await foods(anna))[MILK]["predictions"][anna.fridge]["learned"] is None
+
+
+async def test_migration_keeps_a_label_when_the_catalog_food_has_only_estimates(anna: Home) -> None:
+    source = await custom(anna)
+    await anna.send(
+        anna.add(estimated=True),
+        anna.add(source, date_kind="use_by"),
+        command("delete_food", food_id=source, replacement_id=MILK),
+    )
+    assert (await foods(anna))[MILK]["date_kind"] == "use_by"

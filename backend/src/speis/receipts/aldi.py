@@ -1,4 +1,5 @@
-"""Aldi receipt rules, for the text OCR reads off a photo. Pure: no database, no network."""
+"""Aldi receipt rules, for the text OCR reads off a photo, and HOFER's, Aldi Süd's Austrian
+chain, whose till prints the same layout. Pure: no database, no network."""
 
 import re
 from itertools import takewhile
@@ -18,8 +19,13 @@ from speis.receipts.lines import (
 )
 
 # The number, then the name up to the first gap between columns and the price when OCR read
-# them. Aldi Süd printed 4- or 5-digit numbers until 2019, which the name always follows.
-_ITEM = re.compile(r"(?P<number>\d{6}|\d{4,5}(?=\s))(?:\s+(?P<name>\S+(?: \S+)*)(?P<rest>.*))?")
+# them. Aldi Süd printed 4- or 5-digit numbers until 2019, which the name always follows. HOFER
+# prints an 8-digit number before the deposit it adds under a drink, `80000472 Einweg Pfand`,
+# which the till counts among the items and nobody buys.
+_ITEM = re.compile(
+    r"(?P<number>\d{6}|(?:(?P<deposit>\d{8})|\d{4,5})(?=\s))"
+    r"(?:\s+(?P<name>\S+(?: \S+)*)(?P<rest>.*))?"
+)
 # OCR reads `,` as `.` on some photos (`0.99 A`).
 _AMOUNT = re.compile(r"-?\d+[,.]\d\d")
 _PRICED_ITEM = re.compile(
@@ -27,10 +33,16 @@ _PRICED_ITEM = re.compile(
 )
 _TAX_LETTER = re.compile(r"\s+[AB](?:\s|$)")
 _HEADER = re.compile(r"ALDI\b.*")
-# The total, printed letter-spaced as "S u m m e", or what follows the items when the photo
-# stops above it: the "K-U-N-D-E-N-B-E-L-E-G" banner, which OCR reads as "K--" at times, and
-# the payment.
-_END = re.compile(r"(?i:S\s*u\s*m\s*m\s*e)\b.*|K-U-N.*|K--.*|Bezahlung\b.*")
+# HOFER's header and its total. Its name alone may be a street's: `Andreas Hofer-Straße`.
+_HOFER_HEADER = re.compile(r"HOFER\s+KG\b.*")
+_HOFER_TOTAL = re.compile(r"HOFER\s+PREIS\b.*")
+# The total, printed letter-spaced as "S u m m e" or as HOFER's "HOFER PREIS", or what follows
+# the items when the photo stops above it: the "K-U-N-D-E-N-B-E-L-E-G" banner, which OCR reads
+# as "K--" at times, the payment, and the card slip HOFER prints above its total.
+_END = re.compile(
+    r"(?i:S\s*u\s*m\s*m\s*e)\b.*|HOFER\s+PREIS\b.*|K-U-N.*|K--.*|Bezahlung\b.*"
+    r"|(?i:.*\bCardholder\b.*)"
+)
 _SPACED_TOTAL = re.compile(r"S\s+u\s+m\s+m\s+e\b.*|K-U-N.*|K--.*")
 _COUNT = re.compile(r"(?P<count>\d+)\s+Artikel\b.*")
 # The key of an Aldi line: its article number, which OCR reads more reliably than the name.
@@ -121,21 +133,18 @@ def _nord_layout(lines: list[str], before_end: list[str]) -> bool:
 
 
 def _item(line: str) -> re.Match[str] | None:
-    """The numbered item on `line`. A 4- or 5-digit number needs a price after its name, as a
-    postal code `12345 Musterstadt` in the header has a number and a name too."""
+    """The numbered item on `line`. A number of other than 6 digits needs a price after it, as
+    a postal code `12345 Musterstadt` in the header has a number and a name too. OCR may set the
+    price apart from the name or not: `80000472 Einweg Pfand 0,25 C`."""
     item = _ITEM.fullmatch(line)
-    if item and len(item["number"]) < 6 and not _AMOUNT.search(item["rest"]):
+    if item and len(item["number"]) != 6 and not _AMOUNT.search(line, item.end("number")):
         return None
     return item
 
 
 def parse_aldi(text: str) -> ParsedReceipt:
     """The items after the `ALDI` header, or from the first 6-digit item line when the header
-    is gone, up to the `Summe` total, the banner or the payment under them, or the end of the
-    photo, one for every line, keyed by article number. A line whose price or name OCR could not
-    read is still an item, named by its number when the name is lost. `missing` counts the
-    `35 Artikel` under the total that no line was read for, and is None when the photo shows no
-    count. Without any article number, see `_nord_items`."""
+    is gone, see `_numbered_items`. Without any article number, see `_nord_items`."""
     try:
         body_lines = after(text, _HEADER)
     except NotAReceipt:
@@ -143,12 +152,40 @@ def parse_aldi(text: str) -> ParsedReceipt:
     body_lines = list(takewhile(lambda line: not _END.fullmatch(line), body_lines))
     if not any(map(_item, body_lines)):
         return ParsedReceipt(_nord_items(body_lines))
+    return _numbered_items(text, body_lines)
+
+
+def parse_hofer(text: str) -> ParsedReceipt:
+    """A receipt with HOFER's header `HOFER KG` above its items, or its total `HOFER PREIS`
+    when the photo starts below the header, read as Aldi's numbered items."""
+    if INVOICE.search(text):
+        raise NotAReceipt
+    lines = stripped(text)
+    first_item = next((i for i, line in enumerate(lines) if _item(line)), len(lines))
+    header = next((i for i, line in enumerate(lines) if _HOFER_HEADER.fullmatch(line)), None)
+    if header is not None and header < first_item:
+        body_lines = lines[header + 1 :]
+    elif any(map(_HOFER_TOTAL.fullmatch, lines)):
+        body_lines = lines
+    else:
+        raise NotAReceipt
+    return _numbered_items(text, list(takewhile(lambda line: not _END.fullmatch(line), body_lines)))
+
+
+def _numbered_items(text: str, body_lines: list[str]) -> ParsedReceipt:
+    """One item for every numbered line up to the total, the banner or the payment under them,
+    or the end of the photo, keyed by article number. A line whose price or name OCR could not
+    read is still an item, named by its number when the name is lost. `missing` counts the
+    `35 Artikel` under the total that no line was read for, and is None when the photo shows no
+    count."""
     items: list[ReceiptLine] = []
     read = 0
     for line in body_lines:
         if (item := _item(line)) is None:
             continue
         read += 1
+        if item["deposit"]:
+            continue
         name = receipt_text(item["name"] or item["number"])
         amount = _AMOUNT.search(item["rest"] or "")
         if bought(name, amount[0] if amount else ""):

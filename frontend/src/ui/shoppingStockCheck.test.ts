@@ -20,7 +20,7 @@ const food: FoodChoice = {
   tile: "cream",
   locationKind: "fridge",
   defaultLocationId: null,
-  predictedDays: {},
+  predictions: {},
   kindDays: {},
   openedDays: null,
   dateKind: "best_before",

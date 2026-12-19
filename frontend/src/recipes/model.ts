@@ -8,6 +8,7 @@ import {
   type Level,
   type Location,
   namedExactly,
+  resolve,
   type StockItem,
   searchFoods,
   urgencyGroup,
@@ -246,6 +247,7 @@ export function cookCommands(
       location_id: leftovers.fridge.id,
       expires_on: addDays(leftovers.today, leftoverDays(leftovers)),
       date_kind: "use_by",
+      estimated: true,
       units: leftovers.portions,
     });
   }
@@ -254,5 +256,5 @@ export function cookCommands(
 
 /** Days until the leftovers expire, for the sheet's caption. */
 export function leftoverDays(leftovers: Pick<Leftovers, "food" | "fridge">): number {
-  return leftovers.food?.predictedDays[leftovers.fridge.id] ?? LEFTOVER_DAYS;
+  return resolve(leftovers.food?.predictions[leftovers.fridge.id])?.days ?? LEFTOVER_DAYS;
 }

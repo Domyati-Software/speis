@@ -22,7 +22,7 @@ test("a receipt line added as the wrong food is fixed from the lot, and Speis re
   // Speis guesses ham, and the member mistakenly makes it salt.
   let list = await readReceipt(page, householdId);
   await list.getByRole("button", { name: /^Schinken · MEERSALZSCHINKEN/ }).click();
-  await page.getByRole("button", { name: "Nicht das?" }).click();
+  await page.getByRole("button", { name: "Nicht das?", exact: true }).click();
   const other = page.getByRole("dialog", { name: "Anderes Lebensmittel wählen" });
   await other.getByRole("searchbox").fill("Salz");
   await other
@@ -56,11 +56,16 @@ test("a receipt line added as the wrong food is fixed from the lot, and Speis re
   // The next receipt with the line knows it is ham.
   list = await readReceipt(page, householdId);
   await expect(list.getByRole("checkbox", { name: /^Schinken · MEERSALZSCHINKEN/ })).toBeChecked();
+  page.once("dialog", (dialog) => dialog.accept());
   await list.getByRole("button", { name: "Kassenbon schließen" }).click();
 
   // What Speis remembers lists the line, what it becomes, and who linked it.
   await page.goto(`/h/${householdId}/settings`);
-  await page.getByRole("link", { name: /^Was Speis sich merkt/ }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Speis Intelligence/ })
+    .click();
+  await page.getByRole("link", { name: /^Küchenwissen ansehen/ }).click();
   const chosen = page.getByRole("region", { name: "Von euch gewählt" });
   const row = chosen.getByRole("button", { name: /^MEERSALZSCHINKEN/ });
   await expect(row).toContainText(`Schinken · REWE · ${member}, heute`);

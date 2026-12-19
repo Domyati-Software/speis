@@ -15,7 +15,7 @@
   --progress-track: #c6d9c2;
 }
 
-@media (prefers-color-scheme: dark) {
+:root[data-app-theme="dark"] {
   .speis-app {
     --canvas: #151a17;
     --ink: #f2f4ee;
@@ -61,7 +61,7 @@
   /* Only the household row moves. The fixed tabs stay outside its transform. */
   .household-bar {
     @apply pointer-events-auto box-content flex min-h-16 items-center justify-between gap-3 border-b border-line bg-card px-5 pt-[env(safe-area-inset-top)] sm:px-8 lg:contents;
-    @apply motion-safe:transition-transform duration-200 ease-out;
+    @apply transition-transform duration-200 ease-out;
   }
 
   header[data-collapsed]:not(:has(:focus-visible)) .household-bar {
@@ -83,6 +83,20 @@
   .food-row {
     @apply rounded-2xl border border-line bg-card transition-colors hover:border-green-line;
   }
+
+  .intelligence-notebook {
+    border-radius: 5px 18px 18px 5px;
+    box-shadow:
+      5px 5px 0 -1px var(--canvas),
+      5px 5px 0 0 var(--line),
+      0 12px 28px rgb(32 59 36 / 6%);
+    transform: rotate(1deg);
+  }
+  @media (min-width: 640px) {
+    .intelligence-notebook {
+      transform: rotate(2deg);
+    }
+  }
 }
 
 /* Keep search and the frequent foods usable above the receipt controls in landscape. */
@@ -100,5 +114,71 @@
   .receipt-options .receipt-pdf {
     font-size: 0.875rem;
     text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .receipt-demo-action > button:enabled {
+    animation: receipt-heartbeat 4s ease-in-out 450ms infinite;
+  }
+}
+
+@keyframes receipt-heartbeat {
+  0%,
+  9%,
+  20%,
+  100% {
+    scale: 1;
+  }
+  5% {
+    scale: 1.038;
+  }
+  14% {
+    scale: 1.023;
+  }
+}
+
+.receipt-beam {
+  animation: receipt-scan 1.2s linear both;
+}
+.receipt-beam::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 32px;
+  background: linear-gradient(transparent, rgb(42 203 123 / 24%));
+  border-bottom: 3px solid #18ac68;
+  box-shadow: 0 6px 8px -6px #16bd72;
+}
+
+@keyframes receipt-scan {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  8%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@keyframes store-scroll {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes show-total {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }

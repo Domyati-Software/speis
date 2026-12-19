@@ -6,7 +6,7 @@ import { releasePreviousDevice } from "../pwa/push";
 import { createApiData } from "./api";
 import type { Speis } from "./queries";
 import type { ApiMe } from "./speis";
-import { createSync, keys } from "./sync";
+import { createSync, keys, restoreCachedMe } from "./sync";
 
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const ACCOUNT = "speis.account";
@@ -90,7 +90,7 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
       throttleTime: 100,
     }),
     maxAge: WEEK_MS,
-    buster: "3",
+    buster: "4",
     dehydrateOptions: {
       shouldDehydrateQuery: (query) =>
         query.state.status === "success" &&
@@ -99,6 +99,9 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
     },
   });
   await Promise.all([restored.catch(() => undefined), sync.load()]);
+  restoreCachedMe(queryClient);
+  // A reload can beat the persisted catalog write after a household corrects a label.
+  void queryClient.invalidateQueries({ queryKey: ["foods"] });
   if (me) sync.applyAccount(me);
   const stop = sync.start();
 

@@ -27,11 +27,10 @@ from speis.foods.catalog import (
     ShelfLife,
     active_catalog_keys,
     catalog_match,
-    catalog_shelf_life,
     food_icon,
     load_catalog,
 )
-from speis.foods.predict import predicted_shelf_life
+from speis.foods.predict import ShelfLifeLayers, resolve, shelf_life_layers
 from speis.foods.product_names import brand_food
 from speis.foods.terms import search_foods
 
@@ -68,7 +67,8 @@ class FoodOut(Struct):
     min_quantity: int
     """The units the household always wants at home: pieces for a food counted by the piece."""
     default_location_id: UUID | None
-    predicted_days: dict[UUID, int]
+    predictions: dict[UUID, ShelfLifeLayers]
+    """What sets the shelf life by location id. A place where nothing does is left out."""
     variants: list[str]
     """Varieties the catalog suggests, such as a flour's type."""
     needs_variant: bool
@@ -95,18 +95,8 @@ def default_location(
 
 
 def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location]) -> FoodOut:
-    recent = habit.recent_shelf_lives if habit else {}
-    predicted = {
-        loc.id: days
-        for loc in locations
-        if (
-            days := predicted_shelf_life(
-                recent.get(str(loc.id), []),
-                catalog_shelf_life(food.shelf_life_days, food.category, loc.kind),
-            )
-        )
-        is not None
-    }
+    layers = {loc.id: shelf_life_layers(food, habit, loc) for loc in locations}
+    predictions = {loc: place for loc, place in layers.items() if resolve(place) is not None}
     return FoodOut(
         id=food.id,
         key=food.key,
@@ -119,11 +109,11 @@ def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location])
         location_kind=food.location_kind,
         shelf_life_days=ShelfLife(**food.shelf_life_days),
         opened_days=food.opened_days,
-        date_kind=food.date_kind,
+        date_kind=habit.date_kind if habit and habit.date_kind is not None else food.date_kind,
         add_count=habit.add_count if habit else 0,
         min_quantity=habit.min_quantity if habit else 1,
         default_location_id=default_location(food, habit, locations),
-        predicted_days=predicted,
+        predictions=predictions,
         variants=food.variants,
         needs_variant=food.needs_variant,
         pack_size=pack_size(food, habit),

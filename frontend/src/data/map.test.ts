@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FoodChoice } from "../ui/model";
+import { type FoodChoice, householdShelfLives, type Location, predictionAt } from "../ui/model";
 import type { Lot } from "./apply";
 import {
   piecesIn,
@@ -18,7 +18,15 @@ import {
   withPendingLinks,
 } from "./map";
 import { prepareBatch } from "./optimistic";
-import type { Alias, ApiCatalog, ApiEvent, ApiFood, ApiHousehold, ReceiptLink } from "./speis";
+import type {
+  Alias,
+  ApiCatalog,
+  ApiEvent,
+  ApiFood,
+  ApiHousehold,
+  Command,
+  ReceiptLink,
+} from "./speis";
 
 const ANNA = "00000000-0000-4000-8000-00000000000a";
 const BEN = "00000000-0000-4000-8000-00000000000b";
@@ -42,7 +50,10 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
     add_count: 0,
     min_quantity: 1,
     default_location_id: null,
-    predicted_days: { [FRIDGE]: 7, [FREEZER]: 90 },
+    predictions: {
+      [FRIDGE]: { fixed: null, learned: { days: 9, count: 2 }, built_in: 7 },
+      [FREEZER]: { fixed: null, learned: null, built_in: 90 },
+    },
     variants: [],
     needs_variant: false,
     pack_size: null,
@@ -84,6 +95,7 @@ const detail: ApiHousehold = {
   name: "Zuhause",
   timezone: "Europe/Berlin",
   receipt_mail_at: null,
+  needs_invite: false,
   role: "owner",
   locations: [
     { id: FREEZER, name: "Gefrierschrank", kind: "freezer", sort_order: 1 },
@@ -150,6 +162,45 @@ describe("toFoods", () => {
     expect(pending[0]).toMatchObject({ id: "new", names: { de: "Hummus", en: "Hummus" } });
   });
 
+  describe("shelf lives the outbox changes", () => {
+    const occurred_at = "2026-12-04T18:00:00+01:00";
+    const fridge = household.locations[0] as Location;
+    const change = (id: string, days?: number | null): Command =>
+      days === undefined
+        ? { type: "forget_shelf_life", id, occurred_at, food_id: "butter", location_id: FRIDGE }
+        : { type: "set_shelf_life", id, occurred_at, food_id: "butter", location_id: FRIDGE, days };
+    const butterAfter = (...pending: Command[]) =>
+      toFoods(catalog, pending).find((f) => f.id === "butter") as FoodChoice;
+    const fridgeAfter = (...pending: Command[]) => predictionAt(butterAfter(...pending), fridge);
+
+    it("estimates as at first once the learned dates are forgotten", () => {
+      const listed = (...pending: Command[]) =>
+        householdShelfLives([butterAfter(...pending)], household.locations).length;
+
+      expect([listed(), listed(change("a"))]).toEqual([1, 0]);
+      expect(fridgeAfter(change("a"))).toEqual({ days: 7, source: "built_in", learnedFrom: 0 });
+    });
+
+    it("uses fixed days, and what is under them once unfixed", () => {
+      expect(fridgeAfter(change("a", 10))).toEqual({ days: 10, source: "fixed", learnedFrom: 2 });
+      expect(fridgeAfter(change("a", 10), change("b", null))).toEqual({
+        days: 9,
+        source: "learned",
+        learnedFrom: 2,
+      });
+      expect(fridgeAfter(change("a", 10), change("b"))).toEqual({
+        days: 10,
+        source: "fixed",
+        learnedFrom: 0,
+      });
+      expect(fridgeAfter(change("a", 10), change("b"), change("c", null))).toEqual({
+        days: 7,
+        source: "built_in",
+        learnedFrom: 0,
+      });
+    });
+  });
+
   it("shows a rename and a new minimum the outbox still holds", () => {
     const at = "2026-12-04T18:00:00+01:00";
     const pending = toFoods(catalog, [
@@ -164,6 +215,16 @@ describe("toFoods", () => {
       { type: "rename_food", id: "r", occurred_at: at, food_id: "new", name: " Humus " },
       { type: "set_min_quantity", id: "s", occurred_at: at, food_id: "milk", min_quantity: 4 },
       { type: "set_pack_size", id: "p", occurred_at: at, food_id: "new", pack_size: 4 },
+      {
+        type: "set_expiry",
+        id: "d",
+        occurred_at: at,
+        lot: { food_id: "milk", location_id: "fridge", expires_on: "2026-12-10" },
+        expires_on: "2026-12-10",
+        date_kind: "use_by",
+        estimated: true,
+        confirm_date_kind: true,
+      },
     ]);
     expect(pending.find((f) => f.id === "new")).toMatchObject({
       names: { de: "Humus", en: "Humus" },
@@ -171,7 +232,10 @@ describe("toFoods", () => {
       custom: true,
       packSize: 4,
     });
-    expect(pending.find((f) => f.id === "milk")?.minQuantity).toBe(4);
+    expect(pending.find((f) => f.id === "milk")).toMatchObject({
+      minQuantity: 4,
+      dateKind: "use_by",
+    });
   });
 
   it("shows the previous minimum while an undo is waiting to sync", () => {
@@ -181,7 +245,7 @@ describe("toFoods", () => {
       [{ type: "set_min_quantity", id: "s", occurred_at, food_id: "milk", min_quantity: 1 }],
       {
         actor: ANNA,
-        foods: new Map([["milk", { minQuantity: 0, packSize: null, predictedDays: {} }]]),
+        foods: new Map([["milk", { minQuantity: 0, packSize: null, predictions: {} }]]),
         snapshots: new Map(),
       },
     );
@@ -209,7 +273,10 @@ describe("toFoods", () => {
 
   it("keys predictions by location id and picks a tile colour per category", () => {
     expect(foods.get("butter")).toMatchObject({
-      predictedDays: { [FRIDGE]: 7, [FREEZER]: 90 },
+      predictions: {
+        [FRIDGE]: { fixed: null, learned: { days: 9, count: 2 }, built_in: 7 },
+        [FREEZER]: { fixed: null, learned: null, built_in: 90 },
+      },
       openedDays: 3,
       tile: "red",
     });
@@ -561,8 +628,41 @@ describe("toScanResult", () => {
 describe("piecesIn", () => {
   it("reads pieces from a package's quantity and ignores weights and volumes", () => {
     expect(
-      ["10 Stück", "6 Stk.", "12 pcs", "4 x", "10 Eier", "500 g", "1 l", "", null].map(piecesIn),
-    ).toEqual([10, 6, 12, 4, 10, null, null, null, null]);
+      [
+        "10 Stück",
+        "6 Stk.",
+        "10stk",
+        "6er",
+        "6er-Pack",
+        "6er Pack",
+        "12 pcs",
+        "4 x",
+        "10 Eier",
+        "REWE Bio Eier 6er-Pack",
+        "Aufbackbrötchen 10 Stk.",
+        "500 g",
+        "1 l",
+        "3,5er",
+        "12x85g",
+        "0 Stk",
+        "",
+        null,
+      ].map(piecesIn),
+    ).toEqual([10, 6, 10, 6, 6, 6, 12, 4, 10, 6, 10, null, null, null, null, null, null, null]);
+  });
+
+  it("reads packSize from product name when quantity is a weight", () => {
+    expect(
+      toScanResult(
+        {
+          type: "suggested",
+          food_ids: ["milk"],
+          product: { name: "REWE Bio Eier 6er-Pack", quantity: "350 g" },
+        },
+        "4",
+        foods,
+      ),
+    ).toMatchObject({ packSize: 6 });
   });
 });
 
@@ -631,6 +731,15 @@ describe("toReceipt", () => {
 });
 
 describe("toFood", () => {
+  it.each(["milk", "drink-carton", "new-carton", null])(
+    "retains catalog suggestions with icon %s",
+    (icon) => {
+      const variants = ["1,5 %", "3,5 %"];
+      const milk = toFood(food("milk", "Milch", { icon, variants }));
+      expect(milk.variants).toEqual(variants);
+    },
+  );
+
   it("keeps an icon this build has and shows letters for any other", () => {
     expect(toFood(food("milk", "Milch", { icon: "milk" })).icon).toBe("milk");
     expect(toFood(food("kale", "Grünkohl", { icon: "kale-from-a-newer-server" })).icon).toBeNull();

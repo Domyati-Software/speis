@@ -32,6 +32,17 @@ def upgrade() -> None:
             UNION ALL
             SELECT jsonb_build_array(home, 'minimum', food)::text
             WHERE snapshot->>'previous_min_quantity' IS NOT NULL
+               OR snapshot->'habit'->>'min_quantity' IS NOT NULL
+            UNION ALL
+            SELECT jsonb_build_array(home, 'recent_shelf_life', food, loc)::text
+            FROM jsonb_object_keys(
+              COALESCE(snapshot->'habit'->'recent_shelf_lives', '{}'::jsonb)
+            ) loc
+            UNION ALL
+            SELECT jsonb_build_array(home, 'fixed_shelf_life', food, loc)::text
+            FROM jsonb_object_keys(
+              COALESCE(snapshot->'habit'->'fixed_shelf_lives', '{}'::jsonb)
+            ) loc
           )
         $$
     """)

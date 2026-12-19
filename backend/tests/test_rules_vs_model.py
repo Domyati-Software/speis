@@ -89,6 +89,8 @@ def test_a_model_that_sees_no_receipt_in_what_the_rules_read_refused_it() -> Non
 
 
 def test_a_store_without_rules_is_told_apart_from_rules_that_missed() -> None:
-    rules = receipt("other", ("BALEA DUSCHE", 1))
+    rules = receipt("other", ("LAVERA DUSCHE", 1))
 
-    assert compare(rules, receipt("dm", ("Balea Dusche", 1))).verdict == Verdict.NO_STORE_RULES
+    model = receipt("mueller", ("Lavera Dusche", 1))
+
+    assert compare(rules, model).verdict == Verdict.NO_STORE_RULES

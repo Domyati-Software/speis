@@ -341,6 +341,7 @@ Elbtal	multi_food
 Elixyr	multi_food		
 Elo Frost	multi_food		
 Emmi's	multi_food		
+enerBiO	multi_food		
 Englert	multi_food		
 Entrup	multi_food		
 Eppers	multi_food		
@@ -536,6 +537,7 @@ Hitzkopf	multi_food
 Hofbräu	multi_food		
 Hofbräu München	multi_food		
 Hofpfisterei	multi_food		
+Hofstädter	multi_food		
 Hohes C	brand_as_food		drinks
 Holla die Waldfee	multi_food		
 Holtseer Tilsiter	multi_food		
@@ -574,6 +576,7 @@ Jolly Time	multi_food
 Jordan Olivenöl	multi_food		
 Jose Cuervo	single_category		alcohol
 JPS	multi_food		
+JT Global Food	multi_food		
 Jules Mumm	multi_food		
 Julia	multi_food		
 Juliusspital	multi_food		
@@ -746,6 +749,7 @@ Masi	multi_food
 Matilde	multi_food		
 Matroschka	multi_food		
 Maxi Nutrition	multi_food		
+maxi.Fleisch	multi_food		
 Maximal G	multi_food		
 Mayka	multi_food		
 Mc Intyre	multi_food		
@@ -1091,6 +1095,7 @@ Südtirol St. Magdalener	multi_food
 Tabasco	multi_food		
 Takovo Eurocrem	multi_food		
 Talisker	multi_food		
+Tann	multi_food		
 Tannenhof	multi_food		
 Tanqueray	single_food	gin	
 Tanqueray Gin	multi_food		

@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import type { Me } from "../ui/model";
 import { toMe } from "./map";
-import { createNotificationSaver, keys } from "./queries";
+import { createMembershipSaver, keys } from "./queries";
 import type { ApiMe, SpeisData } from "./speis";
 
 function response(expiry: boolean, trips: boolean): ApiMe {
@@ -13,7 +13,7 @@ function response(expiry: boolean, trips: boolean): ApiMe {
     avatar_url: null,
     locale: "de",
     onboarded: true,
-    digest_time: "08:00",
+    digest_times: ["08:00"],
     main_household_id: "home",
     households: [
       {
@@ -21,8 +21,10 @@ function response(expiry: boolean, trips: boolean): ApiMe {
         name: "Home",
         member_count: 2,
         role: "owner",
+        icon: "cottage",
         notify_expiry: expiry,
         notify_trips: trips,
+        can_personalize: false,
       },
     ],
   };
@@ -51,15 +53,18 @@ it.each([
     const expiry = pendingResponse();
     const trips = pendingResponse();
     const data = {
-      setNotifications: vi
-        .fn<SpeisData["setNotifications"]>()
+      updateMembership: vi
+        .fn<SpeisData["updateMembership"]>()
         .mockReturnValueOnce(expiry.promise)
         .mockReturnValueOnce(trips.promise),
     };
-    const save = createNotificationSaver(data, client, "home");
-    const a = save("notifyExpiry", false).catch((error: Error) => error.message);
-    const b = save("notifyTrips", false);
-    client.setQueryData<Me>(keys.me, (current) => current && { ...current, digestTime: "09:00" });
+    const save = createMembershipSaver(data, client, "home");
+    const a = save({ notify_expiry: false }).catch((error: Error) => error.message);
+    const b = save({ notify_trips: false });
+    client.setQueryData<Me>(
+      keys.me,
+      (current) => current && { ...current, digestTimes: ["09:00"] },
+    );
     async function finishExpiry() {
       if (fails) expiry.reject(new Error("offline"));
       else expiry.resolve(response(false, true));
@@ -75,7 +80,7 @@ it.each([
     }
     expect(client.getQueryData(keys.me)).toMatchObject({
       households: [{ notifyTrips: false, notifyExpiry: fails }],
-      digestTime: "09:00",
+      digestTimes: ["09:00"],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
   },

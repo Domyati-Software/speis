@@ -28,6 +28,7 @@ import {
   useStock,
 } from "../../../data/queries";
 import { LinkRow, LinkSheet } from "../../../household/Remembered";
+import { KeepsFor } from "../../../household/ShelfLife";
 import { FixLotSheet, useSourceLine } from "../../../ui/FixSheet";
 import type { FoodIconName } from "../../../ui/foodIcons.gen";
 import { Icon, type IconName } from "../../../ui/Icon";
@@ -43,6 +44,7 @@ import {
   type StockItem,
   shortNames,
   type TileHue,
+  UNEXPLAINED,
 } from "../../../ui/model";
 import { NameForm } from "../../../ui/NameForm";
 import {
@@ -64,7 +66,7 @@ import { SplitQuantities } from "../../../ui/SplitQuantities";
 import { Stepper } from "../../../ui/Stepper";
 import { canOpen, countLabel, partName, type StockAction } from "../../../ui/StockCard";
 import { useTakeOut } from "../../../ui/TakeOutSheet";
-import { useUndoable } from "../../../ui/toast";
+import { useLearnedMessage, useUndoable } from "../../../ui/toast";
 import { VariantSheet } from "../../../ui/VariantSheet";
 
 export const Route = createFileRoute("/h/$householdId/food/$foodId")({
@@ -122,6 +124,7 @@ function FoodDetail() {
             names={names}
             short={food?.short ?? first?.short ?? shortNames(names.de)}
             icon={food?.icon ?? first?.icon ?? null}
+            variant={lots.every((lot) => lot.variant === first?.variant) ? first?.variant : null}
             tile={food?.tile ?? first?.tile ?? "grey"}
             homemade={food?.homemade ?? first?.homemade ?? false}
             subtitle={`${categoryName(food?.category ?? first?.category ?? "pantry")} · ${
@@ -158,6 +161,7 @@ function FoodDetail() {
               </div>
             </div>
           )}
+          {food && <KeepsFor householdId={householdId} food={food} lots={lots} />}
           {food && <MinQuantity householdId={householdId} food={food} />}
           {food?.custom && !food.homemade && (
             <CountedSwitch householdId={householdId} food={food} />
@@ -285,6 +289,7 @@ function FoodHeader({
   names,
   short,
   icon,
+  variant,
   tile,
   homemade,
   subtitle,
@@ -294,6 +299,7 @@ function FoodHeader({
   names: Names;
   short: Names;
   icon: FoodIconName | null;
+  variant?: string | null;
   tile: TileHue;
   homemade: boolean;
   subtitle: string;
@@ -319,7 +325,14 @@ function FoodHeader({
   }
   return (
     <header className="flex items-center gap-3.5">
-      <Tile short={short} icon={icon} tile={tile} size="hero" homemade={homemade} />
+      <Tile
+        short={short}
+        icon={icon}
+        variant={variant}
+        tile={tile}
+        size="hero"
+        homemade={homemade}
+      />
       <div className="min-w-0 flex-1">
         <h1 className="app-display hyphens-auto text-[26px] text-brand-ink sm:text-[32px]">
           {name(names)}
@@ -605,6 +618,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
   const lotName = useLotName();
   const { send } = useCommands(householdId);
   const undoable = useUndoable(householdId);
+  const learned = useLearnedMessage(householdId);
   const [editing, setEditing] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -708,16 +722,20 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
         <SetDateSheet
           name={`${lotName(lot, lot.variant)} · ${lot.location.name}`}
           current={lot}
-          estimated={lot.estimated}
+          estimate={lot.estimated ? UNEXPLAINED : null}
           units={lot.units}
           onClose={() => setEditing(false)}
           onSave={(choice) => {
             setEditing(false);
+            const command = setExpiryCommand(lot, choice.expiresOn, choice.dateKind, {
+              units: choice.units,
+            });
             undoable(
-              setExpiryCommand(lot, choice.expiresOn, choice.dateKind, { units: choice.units }),
-              t("flows.setDate.saved", {
-                name: partName(lotName(lot, lot.variant), lot, choice.units),
-              }),
+              command,
+              learned(command, lot) ??
+                t("flows.setDate.saved", {
+                  name: partName(lotName(lot, lot.variant), lot, choice.units),
+                }),
             );
           }}
         />

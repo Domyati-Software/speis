@@ -1,32 +1,37 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Icon } from "../ui/Icon";
 
 export type Progress = { step: number; of: number };
 
 export function Page({
   children,
   footer,
+  headerAction,
   progress,
   onBack,
 }: {
   children: ReactNode;
   footer?: ReactNode;
+  headerAction?: ReactNode;
   progress: Progress;
   onBack?: () => void;
 }) {
   const { t } = useTranslation();
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-canvas px-5 pt-[max(36px,env(safe-area-inset-top))] pb-[max(34px,env(safe-area-inset-bottom))] text-ink">
-      {onBack && (
-        <button
-          type="button"
-          aria-label={t("common.back")}
-          onClick={onBack}
-          className="pressable -mt-2 flex size-11 shrink-0 items-center justify-center self-start rounded-full bg-track text-ink-3"
-        >
-          <Icon name="back" size={22} />
-        </button>
+      {(onBack || headerAction) && (
+        <div className="-mt-2 flex items-center justify-end gap-2">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="pressable mr-auto min-h-11 rounded-full bg-track px-4 text-sm font-extrabold text-brand-ink"
+            >
+              {t("common.back")}
+            </button>
+          )}
+          {headerAction}
+        </div>
       )}
       {children}
       <div className="mt-auto flex flex-col gap-2.5 pt-2">
@@ -83,14 +88,5 @@ export function Quiet({ children, onClick }: { children: ReactNode; onClick: () 
     >
       {children}
     </button>
-  );
-}
-
-export function Tip({ children }: { children: ReactNode }) {
-  return (
-    <p className="m-0 flex items-start gap-2.5 rounded-[14px] bg-track px-3 py-2.5 text-[13px] font-semibold text-ink-3">
-      <Icon name="question" size={18} className="shrink-0" />
-      <span>{children}</span>
-    </p>
   );
 }

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
+import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstRun, StarterGoal } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
@@ -120,15 +121,17 @@ function EatSoon() {
   const groups = groupByUrgency(stock.data ?? [], today);
   const urgent = groups.today.length + groups.next3.length > 0;
   const navigate = useNavigate();
-
   return (
     <div className="tab-page">
       <header className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-2">
-          <time dateTime={today} className="flex items-center gap-2 text-sm font-bold text-ink-2">
-            <Icon name="calendar" size={18} />
-            {formatDate(today, language, "long")}
-          </time>
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <time dateTime={today} className="flex items-center gap-2 text-sm font-bold text-ink-2">
+              <Icon name="calendar" size={18} />
+              <span className="sm:hidden">{formatDate(today, language, "short")}</span>
+              <span className="hidden sm:inline">{formatDate(today, language, "long")}</span>
+            </time>
+          </div>
           {stock.isPending ? (
             <span className="my-1 h-8 w-64 animate-skeleton rounded-lg bg-chip" />
           ) : urgent ? (
@@ -185,11 +188,28 @@ function EatSoon() {
           {urgent ? (
             <CookTonight householdId={householdId} />
           ) : (
-            <FirstRun householdId={householdId} title={t("firstRun.title")} count={count} />
+            <FirstRun
+              householdId={householdId}
+              title={t("firstRun.title")}
+              count={count}
+              showDemo={starting}
+            />
           )}
           {count > 0 && <Groups householdId={householdId} groups={groups} />}
           {urgent && starting && <StarterGoal householdId={householdId} count={count} />}
         </>
+      )}
+      {!stock.isPending && <AssistantPromo householdId={householdId} placement="home" />}
+      {household?.needsInvite && (
+        <Link
+          to="/h/$householdId/guide"
+          params={{ householdId }}
+          search={{ topic: "invite" }}
+          className="pressable flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand-soft px-3 py-2 text-sm font-extrabold text-brand-ink"
+        >
+          <Icon name="people" size={20} />
+          {t("household.invite")}
+        </Link>
       )}
       {stock.data && <ExpiredPrompt householdId={householdId} items={stock.data} />}
     </div>
@@ -305,6 +325,7 @@ function NothingUrgent({ householdId, later }: { householdId: string; later: Sto
                 <Tile
                   short={item.short}
                   icon={item.icon}
+                  variant={item.variant}
                   tile={item.tile}
                   size="sm"
                   homemade={item.homemade}

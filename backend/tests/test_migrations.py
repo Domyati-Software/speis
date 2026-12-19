@@ -13,7 +13,7 @@ from speis.cli import run_sync_foods
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id, load_catalog
 from tests.conftest import MakeUser
-from tests.stock_helpers import Home
+from tests.stock_helpers import Home, join
 from tests.stock_helpers import command as stock_command
 
 
@@ -106,7 +106,7 @@ async def test_existing_users_skip_the_welcome_steps(settings: Settings) -> None
         row = (
             await connection.execute(
                 text(
-                    "select onboarded_at = created_at, digest_time::text from users"
+                    "select onboarded_at = created_at, digest_times[1]::text from users"
                     " where google_sub = 'dev:older'"
                 )
             )
@@ -158,7 +158,9 @@ async def test_the_models_match_the_migrations(settings: Settings) -> None:
     await asyncio.to_thread(command.check, config)
 
 
-async def test_joined_members_get_the_reminder(settings: Settings) -> None:
+async def test_push_subscription_migration_enabled_reminders_for_joined_members(
+    settings: Settings,
+) -> None:
     config = alembic_config(settings)
     await asyncio.to_thread(command.downgrade, config, "6d1f4b8e2a93")
     engine = create_async_engine(settings.database_url)
@@ -186,7 +188,7 @@ async def test_joined_members_get_the_reminder(settings: Settings) -> None:
             ),
             {"owner": owner, "joined": joined, "h": household},
         )
-    await asyncio.to_thread(command.upgrade, config, "head")
+    await asyncio.to_thread(command.upgrade, config, "4b9d2f6a8e17")
     async with engine.connect() as connection:
         rows = await connection.execute(
             text("select role, notify_expiry from memberships where household_id = :h"),
@@ -194,6 +196,7 @@ async def test_joined_members_get_the_reminder(settings: Settings) -> None:
         )
         assert sorted(tuple(row) for row in rows) == [("member", True), ("owner", False)]
     await engine.dispose()
+    await asyncio.to_thread(command.upgrade, config, "head")
 
 
 async def test_existing_links_keep_who_linked_them_and_count_as_chosen(settings: Settings) -> None:
@@ -464,7 +467,6 @@ async def test_degeneralize_foods_migrates_spices_drinks_custom_foods_and_aliase
 ) -> None:
     config = alembic_config(settings)
     await asyncio.to_thread(command.upgrade, config, "head")
-    await asyncio.to_thread(command.downgrade, config, "7c1d8e4a2b31")
 
     engine = create_async_engine(settings.database_url)
     split_targets = [
@@ -527,7 +529,8 @@ async def test_degeneralize_foods_migrates_spices_drinks_custom_foods_and_aliase
     )
     assert all(r["status"] == "applied" for r in results), results
 
-    await asyncio.to_thread(command.upgrade, config, "9f2a4c7e1b80")
+    await asyncio.to_thread(command.downgrade, config, "7c1d8e4a2b31")
+    await asyncio.to_thread(command.upgrade, config, "head")
     await run_sync_foods(settings.database_url)
 
     black_pepper = built_in_food_id("black_pepper")
@@ -675,7 +678,6 @@ async def test_degeneralize_foods_merges_conflicts_and_roundtrips_downgrade(
 ) -> None:
     config = alembic_config(settings)
     await asyncio.to_thread(command.upgrade, config, "head")
-    await asyncio.to_thread(command.downgrade, config, "7c1d8e4a2b31")
 
     seed_engine = create_async_engine(settings.database_url)
     async with seed_engine.begin() as conn:
@@ -769,6 +771,7 @@ async def test_degeneralize_foods_merges_conflicts_and_roundtrips_downgrade(
     )
     assert all(r["status"] == "applied" for r in results)
 
+    await asyncio.to_thread(command.downgrade, config, "7c1d8e4a2b31")
     await asyncio.to_thread(command.upgrade, config, "head")
     await asyncio.to_thread(command.downgrade, config, "7c1d8e4a2b31")
     await asyncio.to_thread(command.upgrade, config, "head")
@@ -873,3 +876,142 @@ async def test_degeneralize_foods_merges_conflicts_and_roundtrips_downgrade(
     assert [row["quantity"] for row in await home.shopping() if row["food_id"] == black_pepper] == [
         8
     ]
+
+
+async def test_reminder_schedule_preserves_the_previous_time_and_last_send(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    await make_user("Anna")
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.downgrade, config, "5d3b9e1f7a24")
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as conn:
+        await conn.execute(text("update users set digest_time = '17:35'"))
+        await conn.execute(text("update memberships set digest_sent_on = '2026-12-10'"))
+    await asyncio.to_thread(command.upgrade, config, "head")
+    async with engine.connect() as conn:
+        assert await conn.scalar(
+            text(
+                "select digest_times = array[time '17:35']"
+                " and last_digest_slot = timestamp '2026-12-10 17:35'"
+                " from users join memberships on memberships.user_id = users.id"
+            )
+        )
+    await engine.dispose()
+
+
+async def test_expiry_reminder_migration_uses_main_household_instead_of_seeded_flags(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    anna = await Home.of(await make_user("Anna"))
+    ben = await Home.of(await make_user("Ben"))
+    await join(ben, anna.client)
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.downgrade, config, "b73cde01f462")
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("update memberships set notify_expiry = true where role = 'member'")
+        )
+    await asyncio.to_thread(command.upgrade, config, "head")
+    async with engine.connect() as conn:
+        assert await conn.scalar(text("select bool_and(notify_expiry is null) from memberships"))
+    await engine.dispose()
+
+    me = (await anna.client.get("/api/me")).json()
+    assert {h["id"]: h["notify_expiry"] for h in me["households"]} == {
+        anna.id: True,
+        ben.id: False,
+    }
+
+
+async def test_invites_from_before_reusable_links_close_or_last_a_day_at_most(
+    settings: Settings,
+) -> None:
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.downgrade, config, "6ce8a042bf57")
+    engine = create_async_engine(settings.database_url)
+    household, owner, guest = (
+        "00000000-0000-0000-0000-0000000000a6",
+        "00000000-0000-0000-0000-0000000000b6",
+        "00000000-0000-0000-0000-0000000000b7",
+    )
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("insert into households (id, name) values (:h, 'Shared')"), {"h": household}
+        )
+        for user, sub in ((owner, "dev:inviter"), (guest, "dev:guest")):
+            await connection.execute(
+                text(
+                    "insert into users (id, google_sub, email, display_name, locale,"
+                    " main_household_id) values (:u, :sub, :sub, 'Someone', 'en', :h)"
+                ),
+                {"u": user, "sub": sub, "h": household},
+            )
+        await connection.execute(
+            text(
+                "insert into memberships (user_id, household_id, role, notify_expiry) values"
+                " (:owner, :h, 'owner', true), (:guest, :h, 'member', true)"
+            ),
+            {"owner": owner, "guest": guest, "h": household},
+        )
+        await connection.execute(
+            text(
+                "insert into invites (code_hash, household_id, created_by, expires_at, used_at,"
+                " used_by) values"
+                " ('used', :h, :owner, now() + interval '5 days', now(), :guest),"
+                " ('week', :h, :owner, now() + interval '6 days', null, null),"
+                " ('hour', :h, :owner, now() + interval '1 hour', null, null)"
+            ),
+            {"h": household, "owner": owner, "guest": guest},
+        )
+    await asyncio.to_thread(command.upgrade, config, "head")
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text(
+                "select convert_from(code_hash, 'UTF8'), expires_at <= now(),"
+                " expires_at - now() between interval '23 hours' and interval '24 hours'"
+                " from invites where household_id = :h order by 1"
+            ),
+            {"h": household},
+        )
+        assert [tuple(row) for row in rows] == [
+            ("hour", False, False),
+            ("used", True, False),
+            ("week", False, True),
+        ]
+    await engine.dispose()
+
+
+async def test_existing_default_location_names(settings: Settings) -> None:
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.downgrade, config, "6b2d9e4f1a58")
+    engine = create_async_engine(settings.database_url)
+    household = uuid4()
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("insert into households (id, name) values (:h, 'Shared')"), {"h": household}
+        )
+        await connection.execute(
+            text(
+                "insert into locations (id, household_id, name, kind, sort_order) values"
+                " (gen_random_uuid(), :h, 'Pantry', 'pantry', 0),"
+                " (gen_random_uuid(), :h, 'Kühlschrank', 'fridge', 1),"
+                " (gen_random_uuid(), :h, 'Cellar', 'pantry', 2),"
+                " (gen_random_uuid(), :h, 'Fridge', 'other', 3),"
+                " (gen_random_uuid(), :h, 'Freezer', 'freezer', 4),"
+                " (gen_random_uuid(), :h, 'Gefrierfach', 'freezer', 5)"
+            ),
+            {"h": household},
+        )
+    await asyncio.to_thread(command.upgrade, config, "head")
+    async with engine.connect() as connection:
+        flags = await connection.scalars(
+            text(
+                "select uses_default_name from locations"
+                " where household_id = :h order by sort_order"
+            ),
+            {"h": household},
+        )
+        assert list(flags) == [True, True, False, False, False, False]
+    await engine.dispose()
