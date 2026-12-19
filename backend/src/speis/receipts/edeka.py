@@ -60,7 +60,7 @@ _PHOTO_AMOUNT = r"-?\d+[.,]\d\d"
 _PHOTO_COUNT = rf"(?P<price>{_PHOTO_AMOUNT})\s*€\s*[xX×]\s*(?P<count>\d*)"  # noqa: RUF001
 _PHOTO_TAIL = rf"(?P<amount>{_PHOTO_AMOUNT})\s*\*?[A-Z8]{{0,2}}"
 _PRINT_PHOTO_TOTAL = re.compile(rf"(?i:summe)\s*(?:€\s*)?(?P<amount>{_PHOTO_AMOUNT})")
-_PRINT_PHOTO_ITEM = re.compile(rf"(?:(?P<name>.*?\S)\s+)??(?:{_PHOTO_COUNT}\s*)?{_PHOTO_TAIL}")
+_PRINT_PHOTO_ITEM = re.compile(rf"(?:(?P<name>.*?\S)\s*)??(?:{_PHOTO_COUNT}\s*)?{_PHOTO_TAIL}")
 _PRINT_PHOTO_WEIGHT = re.compile(
     rf"\d+[.,]\d+\s*(?i:kg)\s*[xX×]\s*{_PHOTO_AMOUNT}\s*€?/(?i:kg)(?:\s+{_PHOTO_TAIL}$)?",  # noqa: RUF001
 )
