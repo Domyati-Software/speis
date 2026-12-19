@@ -24,7 +24,7 @@ from speis.db.models import (
     ShoppingEntryRow,
     User,
 )
-from speis.domain import Locale, LocationKind, Role
+from speis.domain import HomeIcon, Locale, LocationKind, Role
 from speis.foods.catalog import Names
 from speis.households.guards import require_owner
 from speis.households.invites import hash_code, invite_window, new_code, normalize_code
@@ -33,6 +33,7 @@ from speis.households.service import (
     create_household,
     find_membership,
     lock_household,
+    pick_unused_home_icon,
 )
 
 HouseholdName = Annotated[str, Meta(min_length=1, max_length=60)]
@@ -48,6 +49,7 @@ def _name(value: str) -> str:
 class HouseholdSummary(Struct):
     id: UUID
     name: str
+    icon: HomeIcon
     role: Role
     notify_expiry: bool
     notify_trips: bool
@@ -93,6 +95,7 @@ class MeUpdate(Struct):
     digest_times: DigestTimes | None = None
     onboarded: bool | None = None
     starter_household_name: HouseholdName | None = None
+    starter_household_icon: HomeIcon | None = None
     discard_starter_id: UUID | None = None
 
 
@@ -126,6 +129,7 @@ class HouseholdDetail(Struct):
 
 class NewHousehold(Struct):
     name: HouseholdName
+    icon: HomeIcon | None = None
 
 
 class HouseholdUpdate(Struct):
@@ -154,6 +158,7 @@ class MembershipUpdate(Struct):
 
     notify_trips: bool | UnsetType = UNSET
     notify_expiry: bool | UnsetType = UNSET
+    icon: HomeIcon | UnsetType = UNSET
 
 
 class MemberUpdate(Struct):
@@ -186,6 +191,7 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
         select(
             Household.id,
             Household.name,
+            Membership.icon,
             Membership.role,
             Membership.expiry_reminders_enabled(),
             Membership.notify_trips,
@@ -329,6 +335,15 @@ async def update_me(
             elif owner is not None and data.starter_household_name is not None:
                 starter.name = _name(data.starter_household_name)
                 owner.has_starter_name = False
+        if data.starter_household_icon is not None and data.main_household_id is None:
+            await db_session.execute(
+                update(Membership)
+                .where(
+                    Membership.user_id == user.id,
+                    Membership.household_id == user.main_household_id,
+                )
+                .values(icon=data.starter_household_icon)
+            )
         if user.onboarded_at is None:
             user.onboarded_at = datetime.now().astimezone()
     if data.main_household_id is not None:
@@ -352,6 +367,7 @@ async def new_household(
         name=_name(data.name),
         locale=request.user.locale,
         owner_id=request.user.id,
+        icon=data.icon,
     )
     return await household_detail(db_session, household_id, "owner")
 
@@ -413,6 +429,7 @@ async def accept_invite(
                 user_id=user.id,
                 household_id=invite.household_id,
                 role="member",
+                icon=await pick_unused_home_icon(db_session, user.id),
             )
         )
         await db_session.flush()
@@ -488,7 +505,7 @@ class HouseholdController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> Me:
         user = request.user
-        if data.notify_trips is UNSET and data.notify_expiry is UNSET:
+        if data.notify_trips is UNSET and data.notify_expiry is UNSET and data.icon is UNSET:
             return await build_me(db_session, user)
         statement = update(Membership).where(
             Membership.user_id == user.id,
@@ -501,6 +518,8 @@ class HouseholdController(Controller):
             statement = statement.where(User.id == Membership.user_id).values(
                 notify_expiry=func.nullif(data.notify_expiry, Membership.is_main())
             )
+        if data.icon is not UNSET:
+            statement = statement.values(icon=data.icon)
         if await db_session.scalar(statement.returning(Membership.household_id)) is None:
             raise NotFoundException()
         return await build_me(db_session, user)

@@ -1,7 +1,7 @@
 """add household mcp tokens and allow mcp event source
 
 Revision ID: 8f2a9c4d1e63
-Revises: c5f714ab8e60
+Revises: d8e4a1f2b3c4
 Create Date: 2027-01-07 09:00:00
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "8f2a9c4d1e63"
-down_revision: str | Sequence[str] | None = "c5f714ab8e60"
+down_revision: str | Sequence[str] | None = "d8e4a1f2b3c4"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

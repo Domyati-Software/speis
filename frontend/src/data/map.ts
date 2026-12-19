@@ -65,6 +65,7 @@ export function toMe(me: ApiMe): Me {
     households: me.households.map((h) => ({
       id: h.id,
       name: h.name,
+      icon: h.icon,
       isMain: h.id === me.main_household_id,
       canPersonalize: h.can_personalize,
       members: h.member_count,

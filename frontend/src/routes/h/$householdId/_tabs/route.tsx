@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { HomeBubble } from "../../../../household/HomeSwitcher";
 import { SettingsLink } from "../../../../ui/HomeLinks";
 import { Icon, type IconName } from "../../../../ui/Icon";
 
@@ -109,7 +110,7 @@ function TabsLayout() {
               <img src="/logo.svg" width={28} height={28} alt="" />
               <span className="app-display text-[24px]">Speis</span>
             </span>
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
               <Link
                 to="/h/$householdId/intelligence"
                 params={{ householdId }}
@@ -120,6 +121,7 @@ function TabsLayout() {
                 <span className="xl:hidden">{t("intelligence.shortTitle")}</span>
                 <span className="hidden xl:inline">{t("intelligence.title")}</span>
               </Link>
+              <HomeBubble householdId={householdId} />
               <SettingsLink householdId={householdId} />
             </div>
           </div>

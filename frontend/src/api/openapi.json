@@ -5365,6 +5365,22 @@
                     "name": {
                         "type": "string"
                     },
+                    "icon": {
+                        "type": "string",
+                        "enum": [
+                            "cottage",
+                            "apartment",
+                            "cabin",
+                            "beach",
+                            "camper",
+                            "garden",
+                            "office",
+                            "farmhouse",
+                            "cats",
+                            "dogs",
+                            "pets"
+                        ]
+                    },
                     "role": {
                         "type": "string",
                         "enum": [
@@ -5388,6 +5404,7 @@
                 "type": "object",
                 "required": [
                     "can_personalize",
+                    "icon",
                     "id",
                     "member_count",
                     "name",
@@ -6505,6 +6522,26 @@
                         "maxLength": 60,
                         "minLength": 1
                     },
+                    "starter_household_icon": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "cottage",
+                            "apartment",
+                            "cabin",
+                            "beach",
+                            "camper",
+                            "garden",
+                            "office",
+                            "farmhouse",
+                            "cats",
+                            "dogs",
+                            "pets",
+                            null
+                        ]
+                    },
                     "discard_starter_id": {
                         "oneOf": [
                             {
@@ -6591,6 +6628,26 @@
                         "oneOf": [
                             {
                                 "type": "boolean"
+                            }
+                        ]
+                    },
+                    "icon": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "enum": [
+                                    "cottage",
+                                    "apartment",
+                                    "cabin",
+                                    "beach",
+                                    "camper",
+                                    "garden",
+                                    "office",
+                                    "farmhouse",
+                                    "cats",
+                                    "dogs",
+                                    "pets"
+                                ]
                             }
                         ]
                     }
@@ -6685,6 +6742,26 @@
                         "type": "string",
                         "maxLength": 60,
                         "minLength": 1
+                    },
+                    "icon": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "cottage",
+                            "apartment",
+                            "cabin",
+                            "beach",
+                            "camper",
+                            "garden",
+                            "office",
+                            "farmhouse",
+                            "cats",
+                            "dogs",
+                            "pets",
+                            null
+                        ]
                     }
                 },
                 "type": "object",

@@ -224,3 +224,37 @@ def test_rewe_lieferservice_reports_missing_amount_and_rejects_other_stores() ->
     other = text.replace("REWE Markt GmbH, Domstr. 20, 50668 Köln", "Andere GmbH")
     with pytest.raises(NotAReceipt):
         parse_rewe(other)
+
+
+def test_rewe_lieferservice_screenshot_without_header_or_total_reads_tabular_rows() -> None:
+    text = """
+    Bio Haferflocken zart 500g  2  B  1,15 €  2,30 €
+    Mineralwasser Classic 6x1l  1  A  4,20 €  4,20 €
+    Bio Haferflocken zart 500g  1  B  1,15 €  1,15 €
+    """
+
+    parsed = parse_receipt(text, PHOTO_PARSERS)
+
+    assert parsed.store == "rewe"
+    assert parsed.missing is None
+    assert parsed.lines == [
+        ReceiptLine("BIO HAFERFLOCKEN ZART 500G", "Bio Haferflocken zart 500g", 3, 115),
+        ReceiptLine("MINERALWASSER CLASSIC 6X1L", "Mineralwasser Classic 6x1l", 1, 420),
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Bio Haferflocken zart 500g  2  B  1,15 €  2,30 €",
+        (
+            "EDEKA Markt\n"
+            "Bio Haferflocken zart 500g  2  B  1,15 €  2,30 €\n"
+            "Apfelsaft 1l  1  A  1,49 €  1,49 €"
+        ),
+    ],
+    ids=["single-row", "other-store"],
+)
+def test_rewe_lieferservice_screenshot_rejects_single_row_or_other_stores(text: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_rewe_photo(text)

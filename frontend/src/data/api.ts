@@ -194,7 +194,8 @@ export function createApiData(baseUrl = ""): SpeisData {
     },
     setMainHousehold: (id) => ok(api.PUT("/api/me", { body: { main_household_id: id } })),
     updateMe: (changes) => ok(api.PUT("/api/me", { body: changes })),
-    createHousehold: (name) => ok(api.POST("/api/households", { body: { name } })),
+    createHousehold: (name, icon) =>
+      ok(api.POST("/api/households", { body: icon ? { name, icon } : { name } })),
     renameHousehold: (id, name) =>
       ok(api.PATCH("/api/households/{household_id}", { ...household(id), body: { name } })),
     setMemberRole: (id, userId, role) =>

@@ -41,7 +41,7 @@ test("a second household is quiet until the member opts in", async ({ page }) =>
   await page.getByRole("button", { name: "Anlegen", exact: true }).click();
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
   // The new household's page takes over once it has loaded; until then the link still opens Zuhause.
-  await expect(settings).toContainText("Eltern");
+  await expect(page.getByTestId("home-bubble")).toContainText("Eltern");
   await settings.click();
   const reminder = page.getByRole("link", { name: /^Mitteilungen/ });
   await expect(reminder).toContainText("Ablauferinnerungen aus");

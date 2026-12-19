@@ -260,20 +260,25 @@ def _parse(text: str, rules: _Rules) -> ParsedReceipt:
 
 
 def _parse_delivery(text: str, *, require_header: bool) -> ParsedReceipt:
-    """The bought items of a REWE Lieferservice invoice PDF between the product table header and
-    `Gesamtsumme`. Deposits, empties returns, deposit bags, and delivery fees count towards the
-    printed total but are not bought."""
-    if not _DELIVERY_STORE.search(text):
-        raise NotAReceipt
+    """The bought items of a REWE Lieferservice invoice PDF or screenshot between the product
+    table header and `Gesamtsumme`. Photos may crop the header, store name, and total; without a
+    store name or table header they need at least two tabular item rows. Deposits, empties returns,
+    deposit bags, and delivery fees count towards the printed total but are not bought."""
     lines = stripped(text)
+    has_store = bool(_DELIVERY_STORE.search(text))
+    if require_header and not has_store:
+        raise NotAReceipt
+    if not has_store and any(
+        _OTHER_STORE.search(line) for line in lines if not _AMOUNT.search(line)
+    ):
+        raise NotAReceipt
     total_match = next(
         ((i, match) for i, line in enumerate(lines) if (match := _DELIVERY_TOTAL.fullmatch(line))),
         None,
     )
-    if total_match is None:
+    if total_match is None and require_header:
         raise NotAReceipt
-    end, total = total_match
-    before_total = lines[:end]
+    before_total = lines[: total_match[0]] if total_match is not None else lines
     first_item = next(
         (i for i, line in enumerate(before_total) if _DELIVERY_ITEM.fullmatch(line)), None
     )
@@ -315,7 +320,9 @@ def _parse_delivery(text: str, *, require_header: bool) -> ParsedReceipt:
                 items.append(ReceiptLine(key, printed, qty, unit_cents(item["amount"], qty)))
         elif line:
             name.append(line)
-    if not items:
+    if not items or (not has_store and header is None and len(items) < 2):
         raise NotAReceipt
-    missing = cents(total["amount"]) - read_cents
+    if total_match is None:
+        return ParsedReceipt(items)
+    missing = cents(total_match[1]["amount"]) - read_cents
     return ParsedReceipt(items, AmountMissing(missing) if missing > 0 else None)

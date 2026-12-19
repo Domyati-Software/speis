@@ -795,6 +795,36 @@ async def test_rewe_abbreviations_and_confusing_neighbours(db: AsyncSession) -> 
     assert await first_suggestions(db, {"WILDLACH": "salmon"}, "edeka") == {"WILDLACH": "salmon"}
 
 
+async def test_edeka_till_abbreviations_and_confusing_neighbours(db: AsyncSession) -> None:
+    edeka_names: dict[str, str | None] = {
+        "ZQX LFR H-MI 3,5%": "uht_milk",
+        "ZQX BECHERGL DUNKEL": "chocolate",
+        "ZQX VANI11.ZUCKER": "vanilla_sugar",
+        "ZQX VANILL.ZUCKER": "vanilla_sugar",
+        "ZQX FEINER ZUCKER": "sugar",
+        "ZQX KATZENMILCH 200ML": "cat_treats",
+        "ZQX KATZANMILCH": "cat_treats",
+        "ZQX VOLLMILCH": "milk",
+        "MEGGLE FEIN.B 250G": "butter",
+        "MEGGLE BAGUETTE": "baguette",
+        "HEINZ SPICY CHICK.": "sauce",
+        "HEINZ BAKED BEANZ": "baked_beans",
+        "SHEBA RAGOUT": "cat_wet_food",
+        "ZQX BITTERM.AROMA": "baking_aroma",
+        "ZQX RUM-AROMA": "baking_aroma",
+    }
+    assert await first_suggestions(db, edeka_names, "edeka") == edeka_names
+
+
+async def test_dm_glued_protein_bar_abbreviations(db: AsyncSession) -> None:
+    dm_names: dict[str, str | None] = {
+        "ZQX 24% PROTRGLS": "protein_bar",
+        "ZQX PROTRGL": "protein_bar",
+        "ZQX DEOSPRAY EXTRA DRY": None,
+    }
+    assert await first_suggestions(db, dm_names, "dm") == dm_names
+
+
 @pytest.mark.parametrize(
     ("store", "printed", "wrong_food"),
     [

@@ -131,7 +131,7 @@ _VITALIS = {r"^oetk[. ]+(?:v|vit|vital|vitalis)[. ]+(?=kn\b|knus|mü|mue)": "Vit
 
 _DRUGSTORE = {
     r"\bdeo[. ]+si?pr(?:ay)?\b": "Deospray",
-    r"\bprot[. ]+(?:rgl|rieg)\b": "Proteinriegel",
+    r"\bprot[. ]*(?:rgl|rieg)[a-z]?\b": "Proteinriegel",
 }
 
 _STORE_EXPANSIONS = {
@@ -159,6 +159,10 @@ _STORE_EXPANSIONS = {
     "spar": {**_SPAR_COUNTER, **_AUSTRIAN_BREAD},
     "edeka": {
         **_VITALIS,
+        r"\bh-mi\b": "H-Milch",
+        r"\bbechergl\b": "Kuchenglasur",
+        r"\bvani[l1]{2}[. ]+zucker\b": "Vanillezucker",
+        r"\bkatz[ae]nmilch\b": "Katzenmilch",
         r"^gutf[. ]+(?=roast[. ]+(?:chicken|turkey)\b|h(?:ä|ae)hn[. ]+brust\b)": "Gutfried ",
         r"^kerryg[. ]+burg(?:er)?[. ]+ched\b": "Kerrygold Burger Cheddar",
         r"^ehrm[. ]+(?:h[. ]+)?prot[. ]+pudd?\b": "Ehrmann High Protein Pudding",

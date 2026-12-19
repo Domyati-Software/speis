@@ -1,5 +1,5 @@
 import type { components } from "../api/schema";
-import type { Language, LocationKind } from "../ui/model";
+import type { HomeIcon, Language, LocationKind } from "../ui/model";
 
 type Schemas = components["schemas"];
 export type ApiMe = Schemas["Me"];
@@ -79,7 +79,7 @@ export interface SpeisData {
   setLanguage(language: Language): Promise<void>;
   setMainHousehold(householdId: string): Promise<ApiMe>;
   updateMe(changes: Schemas["MeUpdate"]): Promise<ApiMe>;
-  createHousehold(name: string): Promise<ApiHousehold>;
+  createHousehold(name: string, icon?: HomeIcon): Promise<ApiHousehold>;
   renameHousehold(householdId: string, name: string): Promise<ApiHousehold>;
   setMemberRole(householdId: string, userId: string, role: Role): Promise<ApiHousehold>;
   removeMember(householdId: string, userId: string): Promise<void>;
