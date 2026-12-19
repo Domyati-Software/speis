@@ -1618,7 +1618,7 @@
     "purchasePhoto": {
       "title": "Add groceries from a photo",
       "body": "Share a photo of your groceries or receipt in an AI app that can read images, then ask it to add your purchases to Speis.",
-      "imageAlt": "Example grocery photo: milk, yogurt, tomatoes, bananas and bread on a kitchen counter."
+      "illustrationLabel": "Grocery icons in a photo frame, with an arrow showing them being added to Speis stock."
     },
     "used": {
       "title": "Keep your stock up to date",

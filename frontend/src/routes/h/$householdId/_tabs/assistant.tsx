@@ -5,6 +5,7 @@ import { useCopy } from "../../../../household/parts";
 import { AssistantProviders } from "../../../../ui/AssistantProviders";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon, type IconName } from "../../../../ui/Icon";
+import { FoodIcon } from "../../../../ui/parts";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/assistant")({
   component: AssistantPage,
@@ -15,7 +16,7 @@ type Scenario = {
   icon: IconName;
   title: ParseKeys;
   body: ParseKeys;
-} & ({ prompt: ParseKeys } | { image: string; imageAlt: ParseKeys });
+} & ({ prompt: ParseKeys } | { illustration: "purchasePhoto" });
 const SCENARIOS = [
   {
     id: "eatSoon",
@@ -50,8 +51,7 @@ const SCENARIOS = [
     icon: "camera",
     title: "assistantPage.purchasePhoto.title",
     body: "assistantPage.purchasePhoto.body",
-    image: "/assistant-grocery-example.webp",
-    imageAlt: "assistantPage.purchasePhoto.imageAlt",
+    illustration: "purchasePhoto",
   },
   {
     id: "used",
@@ -61,6 +61,32 @@ const SCENARIOS = [
     prompt: "assistantPage.used.prompt",
   },
 ] as const satisfies readonly Scenario[];
+
+function GroceryPhotoExample() {
+  const { t } = useTranslation();
+  return (
+    <div
+      role="img"
+      aria-label={t("assistantPage.purchasePhoto.illustrationLabel")}
+      className="mt-auto flex items-center justify-center gap-3 rounded-xl bg-canvas p-4 text-brand-ink"
+    >
+      <div className="min-w-0 max-w-[190px] flex-1 rounded-xl border border-line bg-card p-2.5">
+        <Icon name="camera" size={17} className="mb-1" />
+        <div className="grid grid-cols-3 gap-1">
+          {(["milk", "yogurt", "bread-loaf", "banana", "tomato", "apple"] as const).map((name) => (
+            <span key={name} className="flex aspect-square items-center justify-center">
+              <FoodIcon name={name} />
+            </span>
+          ))}
+        </div>
+      </div>
+      <Icon name="chevronRight" size={18} />
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand-soft">
+        <Icon name="fridgeCheck" size={30} />
+      </span>
+    </div>
+  );
+}
 
 function SetupLink({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
@@ -140,15 +166,8 @@ function AssistantPage() {
                 <h3 className="m-0 text-base font-extrabold">{t(scenario.title)}</h3>
               </div>
               <p className="m-0 text-sm font-semibold text-ink-2">{t(scenario.body)}</p>
-              {"image" in scenario ? (
-                <img
-                  src={scenario.image}
-                  alt={t(scenario.imageAlt)}
-                  width={768}
-                  height={512}
-                  loading="lazy"
-                  className="mt-auto w-full rounded-xl"
-                />
+              {"illustration" in scenario ? (
+                <GroceryPhotoExample />
               ) : (
                 <>
                   <blockquote className="m-0 mt-auto rounded-xl bg-canvas p-3 text-sm font-bold text-ink">
