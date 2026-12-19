@@ -14,6 +14,7 @@ from speis.receipts.lines import NotAReceipt, ParsedReceipt, merged
 from speis.receipts.netto import parse_netto
 from speis.receipts.rewe import parse_nahkauf, parse_nahkauf_photo, parse_rewe, parse_rewe_photo
 from speis.receipts.rossmann import parse_rossmann
+from speis.receipts.shopware import parse_shopware
 from speis.receipts.spar import parse_spar
 from speis.receipts.wolt import parse_wolt
 
@@ -39,7 +40,16 @@ PARSERS: Parsers = {
 # so a photo whose prices OCR misread or an invoice without receipt totals is refused rather
 # than read wrong.
 OTHER = "other"
-UPLOAD_PARSERS: Parsers = {**PARSERS, OTHER: parse_generic}
+
+
+def _parse_other_upload(text: str) -> ParsedReceipt:
+    try:
+        return parse_shopware(text)
+    except NotAReceipt:
+        return parse_generic(text)
+
+
+UPLOAD_PARSERS: Parsers = {**PARSERS, OTHER: _parse_other_upload}
 PHOTO_PARSERS: Parsers = {
     "hofer": parse_hofer,
     "aldi": parse_aldi,

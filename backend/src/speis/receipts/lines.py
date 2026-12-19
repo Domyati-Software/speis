@@ -1,6 +1,7 @@
 """What every store's receipt parser shares. Pure: no database, no network."""
 
 import re
+from decimal import ROUND_HALF_UP, Decimal
 
 from msgspec import Struct
 from msgspec.structs import replace
@@ -98,6 +99,15 @@ def unit_cents(amount: str, count: int) -> int | None:
     if not 0 < total <= MAX_UNIT_PRICE_CENTS * count:
         return None
     return max(1, round(total / count))
+
+
+def gross_unit_cents(amount: Decimal, vat_percent: Decimal | None = None) -> int | None:
+    """Gross per-unit price in cents from a Decimal amount and optional VAT percentage."""
+    gross = (
+        amount * (Decimal(1) + vat_percent / Decimal(100)) if vat_percent is not None else amount
+    )
+    price_cents = int((gross * Decimal(100)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return price_cents if 0 < price_cents <= MAX_UNIT_PRICE_CENTS else None
 
 
 def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:
