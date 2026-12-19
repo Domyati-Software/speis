@@ -4018,7 +4018,8 @@
             "AmountMissing": {
                 "properties": {
                     "cents": {
-                        "type": "integer"
+                        "type": "integer",
+                        "minimum": 1.0
                     },
                     "type": {
                         "type": "string",
@@ -5563,7 +5564,8 @@
             "ItemsMissing": {
                 "properties": {
                     "count": {
-                        "type": "integer"
+                        "type": "integer",
+                        "minimum": 1.0
                     },
                     "type": {
                         "type": "string",
@@ -6580,11 +6582,13 @@
             "ParkReceipt": {
                 "properties": {
                     "store": {
-                        "type": "string"
+                        "type": "string",
+                        "maxLength": 20,
+                        "minLength": 1
                     },
                     "lines": {
                         "items": {
-                            "$ref": "#/components/schemas/ReceiptLine"
+                            "$ref": "#/components/schemas/ParkReceiptLine"
                         },
                         "type": "array"
                     },
@@ -6619,6 +6623,51 @@
                     "store"
                 ],
                 "title": "ParkReceipt"
+            },
+            "ParkReceiptLine": {
+                "properties": {
+                    "text": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 80,
+                        "minLength": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "minLength": 1
+                    },
+                    "units": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 1.0
+                    },
+                    "unit_price_cents": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 100000,
+                        "minimum": 1
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "name",
+                    "text",
+                    "units"
+                ],
+                "title": "ParkReceiptLine"
             },
             "PhotoUpload": {
                 "properties": {
@@ -6822,43 +6871,6 @@
                     "units"
                 ],
                 "title": "ReceiptItem"
-            },
-            "ReceiptLine": {
-                "properties": {
-                    "text": {
-                        "oneOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "name": {
-                        "type": "string"
-                    },
-                    "units": {
-                        "type": "integer"
-                    },
-                    "unit_price_cents": {
-                        "oneOf": [
-                            {
-                                "type": "integer"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "name",
-                    "text",
-                    "units"
-                ],
-                "title": "ReceiptLine"
             },
             "ReceiptLink": {
                 "properties": {

@@ -569,26 +569,20 @@ function recordWaitingReceipt(
   return added;
 }
 
-/** Parks an already-read receipt for later review. */
+export type ParkTarget =
+  | { kind: "reviewed"; receipt: ApiParkReceipt }
+  | { kind: "photo"; files: Blob[] };
+
+/** Parks an already-read receipt or reads and parks receipt photos for later review. */
 export function useParkReceipt(householdId: string) {
   const data = useData();
   const queryClient = useQueryClient();
   return useCallback(
-    async (receipt: ApiParkReceipt): Promise<WaitingReceipt> => {
-      const summary = await data.parkReceipt(householdId, receipt);
-      return recordWaitingReceipt(queryClient, householdId, summary);
-    },
-    [data, queryClient, householdId],
-  );
-}
-
-/** Reads a receipt photo on the server and parks it for later review. */
-export function useParkReceiptPhoto(householdId: string) {
-  const data = useData();
-  const queryClient = useQueryClient();
-  return useCallback(
-    async (images: Blob[]): Promise<WaitingReceipt> => {
-      const summary = await data.parkReceiptPhoto(householdId, images);
+    async (target: ParkTarget): Promise<WaitingReceipt> => {
+      const summary =
+        target.kind === "photo"
+          ? await data.parkReceiptPhoto(householdId, target.files)
+          : await data.parkReceipt(householdId, target.receipt);
       return recordWaitingReceipt(queryClient, householdId, summary);
     },
     [data, queryClient, householdId],

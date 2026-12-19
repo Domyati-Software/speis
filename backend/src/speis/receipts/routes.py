@@ -1,7 +1,7 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Protocol
 from uuid import UUID
 
 import anyio
@@ -13,7 +13,7 @@ from litestar.di import NamedDependency
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import ClientException, NotFoundException
 from litestar.params import Body, FromPath, JSONBody, SkipValidation
-from msgspec import Struct
+from msgspec import Meta, Struct
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,7 +46,8 @@ from speis.receipts.stores import (
     parse_receipt,
 )
 from speis.receipts.zugferd import parse_zugferd_attachments
-from speis.stock.apply import MAX_UNITS
+from speis.stock.apply import MAX_UNIT_PRICE_CENTS, Units
+from speis.stock.commands import ReceiptText, StoreKey
 
 MAX_BYTES = 2 * 1024 * 1024
 READ_SECONDS = 10
@@ -120,11 +121,47 @@ class WaitingReceiptSummary(Struct):
     lines: int
 
 
+PrintedName = Annotated[str, Meta(min_length=1, max_length=500)]
+UnitPriceCents = Annotated[int, Meta(ge=1, le=MAX_UNIT_PRICE_CENTS)]
+
+
+class ParkReceiptLine(Struct, frozen=True):
+    text: ReceiptText | None
+    name: PrintedName
+    units: Units
+    unit_price_cents: UnitPriceCents | None = None
+
+
 class ParkReceipt(Struct):
-    store: str
-    lines: list[ReceiptLine]
+    store: StoreKey
+    lines: list[ParkReceiptLine]
     missing: ItemsMissing | AmountMissing | None = None
     capture_id: UUID | None = None
+
+
+class WaitingReceiptSource(Protocol):
+    @property
+    def store(self) -> str: ...
+
+    @property
+    def lines(self) -> Sequence[ReceiptLine | ParkReceiptLine]: ...
+
+    @property
+    def missing(self) -> ItemsMissing | AmountMissing | None: ...
+
+
+def waiting_receipt(
+    household_id: UUID,
+    receipt: WaitingReceiptSource,
+    capture_id: UUID | None = None,
+) -> WaitingReceipt:
+    return WaitingReceipt(
+        household_id=household_id,
+        store=receipt.store,
+        lines=msgspec.to_builtins(receipt.lines),
+        missing=msgspec.to_builtins(receipt.missing),
+        capture_id=capture_id,
+    )
 
 
 async def in_worker[T, R](
@@ -237,21 +274,13 @@ async def _read_photo_receipt(
 async def _save_waiting(
     db_session: AsyncSession,
     household_id: UUID,
-    store: str,
-    lines: list[ReceiptLine],
-    missing: ItemsMissing | AmountMissing | None,
-    capture_id: UUID | None,
+    receipt: WaitingReceiptSource,
+    capture_id: UUID | None = None,
 ) -> WaitingReceiptSummary:
-    row = WaitingReceipt(
-        household_id=household_id,
-        store=store,
-        lines=msgspec.to_builtins(lines),
-        missing=msgspec.to_builtins(missing),
-        capture_id=capture_id,
-    )
+    row = waiting_receipt(household_id, receipt, capture_id)
     db_session.add(row)
     await db_session.flush()
-    return WaitingReceiptSummary(row.id, row.store, row.received_at, len(lines))
+    return WaitingReceiptSummary(row.id, row.store, row.received_at, len(receipt.lines))
 
 
 class ReceiptsController(Controller):
@@ -361,17 +390,9 @@ class ReceiptsController(Controller):
         """Park a receipt that was already read for later review."""
         if not data.lines:
             raise ClientException("empty_receipt", status_code=422)
-        if len(data.lines) > MAX_SEARCH_KEYS or not fits_search_budget(
-            ParsedReceipt(data.lines, data.missing)
-        ):
+        if len(data.lines) > MAX_SEARCH_KEYS:
             raise ClientException("receipt_too_large", status_code=413)
-        if not data.store or len(data.store) > 64:
-            raise ClientException("invalid_store", status_code=422)
-        if any(not line.name or line.units < 1 or line.units > MAX_UNITS for line in data.lines):
-            raise ClientException("invalid_receipt", status_code=422)
-        return await _save_waiting(
-            db_session, household_id, data.store, data.lines, data.missing, data.capture_id
-        )
+        return await _save_waiting(db_session, household_id, data, data.capture_id)
 
     @post("/waiting/photo", status_code=201, request_max_body_size=MAX_PHOTO_BYTES)
     async def park_photo(
@@ -389,9 +410,7 @@ class ReceiptsController(Controller):
         )
         if not receipt.lines:
             raise ClientException("empty_receipt", status_code=422)
-        return await _save_waiting(
-            db_session, household_id, receipt.store, receipt.lines, receipt.missing, capture_id
-        )
+        return await _save_waiting(db_session, household_id, receipt, capture_id)
 
     @get("/waiting/{receipt_id:uuid}")
     async def open_waiting(

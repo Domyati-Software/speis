@@ -5,6 +5,7 @@ import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
   hintedFood,
+  parkableReceipt,
   type ReceiptEvent,
   type ReceiptReview,
   receipt,
@@ -824,5 +825,45 @@ describe("confirming a package for an unresolved receipt line", () => {
       expect.objectContaining({ type: "link_receipt_text", food_id: cream.id }),
     ]);
     expect(added(review([{ ...waterLine, text: null }], [scan]))).toEqual([]);
+  });
+});
+
+describe("parkableReceipt", () => {
+  it("serializes rows with edited units, optional prices, missing info, and capture id", () => {
+    const ctx = context();
+    const start = receiptReview(
+      {
+        items: [
+          { ...milkLine, unitPriceCents: 189 },
+          { ...creamLine, unitPriceCents: null },
+          waterLine,
+        ],
+        missing: { type: "items_missing", count: 2 },
+        store: "aldi",
+        captureId: "cap-123",
+      },
+      ctx,
+    );
+    const edited = receipt(start, { type: "set_units", index: 0, units: 4 }, ctx);
+
+    expect(parkableReceipt(edited)).toEqual({
+      store: "aldi",
+      lines: [
+        { text: "H-MILCH", name: "H-MILCH", units: 4, unit_price_cents: 189 },
+        { text: "SAHNE", name: "SAHNE", units: 1, unit_price_cents: null },
+        { text: "NATURELLE", name: "NATURELLE", units: 2, unit_price_cents: null },
+      ],
+      missing: { type: "items_missing", count: 2 },
+      capture_id: "cap-123",
+    });
+  });
+
+  it("preserves null missing and null capture id", () => {
+    expect(parkableReceipt(review([bagLine]))).toEqual({
+      store: "rewe",
+      lines: [{ text: "TRAGETASCHE", name: "TRAGETASCHE", units: 1, unit_price_cents: null }],
+      missing: null,
+      capture_id: null,
+    });
   });
 });

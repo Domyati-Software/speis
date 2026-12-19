@@ -1376,9 +1376,16 @@ export interface components {
         /** ParkReceipt */
         ParkReceipt: {
             store: string;
-            lines: components["schemas"]["ReceiptLine"][];
+            lines: components["schemas"]["ParkReceiptLine"][];
             missing?: components["schemas"]["ItemsMissing"] | components["schemas"]["AmountMissing"] | null;
             capture_id?: string | null;
+        };
+        /** ParkReceiptLine */
+        ParkReceiptLine: {
+            text: string | null;
+            name: string;
+            units: number;
+            unit_price_cents?: number | null;
         };
         /** PhotoUpload */
         PhotoUpload: {
@@ -1417,13 +1424,6 @@ export interface components {
             name: string;
             units: number;
             match: components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"] | components["schemas"]["NotFood"];
-            unit_price_cents?: number | null;
-        };
-        /** ReceiptLine */
-        ReceiptLine: {
-            text: string | null;
-            name: string;
-            units: number;
             unit_price_cents?: number | null;
         };
         /** ReceiptLink */

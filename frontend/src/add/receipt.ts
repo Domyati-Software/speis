@@ -6,7 +6,7 @@ import {
   type FoodCreation,
 } from "../data/commands";
 import { piecesIn } from "../data/map";
-import type { ApiReviewedLine, Command } from "../data/speis";
+import type { ApiParkReceipt, ApiReviewedLine, Command } from "../data/speis";
 import type {
   DateKind,
   FoodChoice,
@@ -153,6 +153,21 @@ export function receiptReview(
     };
   });
   return { rows, linked, missing, store, pendingCreates: [], captureId };
+}
+
+/** The receipt's lines in the shape `POST /receipts/waiting` accepts for later review. */
+export function parkableReceipt(review: ReceiptReview): ApiParkReceipt {
+  return {
+    store: review.store,
+    lines: review.rows.map(({ text, name, units, unitPriceCents }) => ({
+      text,
+      name,
+      units,
+      unit_price_cents: unitPriceCents ?? null,
+    })),
+    missing: review.missing,
+    capture_id: review.captureId,
+  };
 }
 
 /** How the member left each line when they added the receipt, for its capture. */

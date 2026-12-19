@@ -20,7 +20,8 @@ from speis.receipts.lines import (
 from speis.receipts.rewe import parse_rewe, parse_rewe_photo
 from speis.receipts.routes import MAX_BYTES
 from speis.receipts.stores import PARSERS, UPLOAD_PARSERS, StoreReceipt, parse_receipt
-from speis.stock.apply import MAX_UNITS
+from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
+from speis.stock.commands import RECEIPT_TEXT_LENGTH
 from tests.conftest import MakeUser
 from tests.stock_helpers import (
     CREAM,
@@ -611,43 +612,68 @@ async def test_parking_a_receipt_lists_and_opens_it_with_live_aliases(anna: Home
             413,
             "receipt_too_large",
         ),
-        (
-            {"store": "rewe", "lines": [{"text": "MILCH", "name": "MILCH", "units": 0}]},
-            422,
-            "invalid_receipt",
-        ),
-        (
-            {
-                "store": "rewe",
-                "lines": [{"text": "MILCH", "name": "MILCH", "units": MAX_UNITS + 1}],
-            },
-            422,
-            "invalid_receipt",
-        ),
-        (
-            {"store": "rewe", "lines": [{"text": "MILCH", "name": "", "units": 1}]},
-            422,
-            "invalid_receipt",
-        ),
-        (
-            {"store": "", "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}]},
-            422,
-            "invalid_store",
-        ),
-        (
-            {"store": "x" * 65, "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}]},
-            422,
-            "invalid_store",
-        ),
     ],
 )
-async def test_parking_a_receipt_validates_lines_and_store(
+async def test_parking_a_receipt_enforces_receipt_limits(
     anna: Home, payload: dict[str, object], status: int, detail: str
 ) -> None:
     response = await anna.client.post(f"/api/households/{anna.id}/receipts/waiting", json=payload)
 
     assert response.status_code == status
     assert response.json()["detail"] == detail
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"store": "rewe", "lines": [{"text": "MILCH", "name": "MILCH", "units": 0}]},
+        {"store": "rewe", "lines": [{"text": "MILCH", "name": "MILCH", "units": MAX_UNITS + 1}]},
+        {"store": "rewe", "lines": [{"text": "MILCH", "name": "", "units": 1}]},
+        {"store": "rewe", "lines": [{"text": "MILCH", "name": "x" * 501, "units": 1}]},
+        {"store": "rewe", "lines": [{"text": "", "name": "MILCH", "units": 1}]},
+        {
+            "store": "rewe",
+            "lines": [{"text": "x" * (RECEIPT_TEXT_LENGTH + 1), "name": "MILCH", "units": 1}],
+        },
+        {
+            "store": "rewe",
+            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1, "unit_price_cents": 0}],
+        },
+        {
+            "store": "rewe",
+            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1, "unit_price_cents": -1}],
+        },
+        {
+            "store": "rewe",
+            "lines": [
+                {
+                    "text": "MILCH",
+                    "name": "MILCH",
+                    "units": 1,
+                    "unit_price_cents": MAX_UNIT_PRICE_CENTS + 1,
+                }
+            ],
+        },
+        {"store": "", "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}]},
+        {"store": "x" * 21, "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}]},
+        {
+            "store": "rewe",
+            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}],
+            "missing": {"type": "items_missing", "count": 0},
+        },
+        {
+            "store": "rewe",
+            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}],
+            "missing": {"type": "amount_missing", "cents": 0},
+        },
+    ],
+)
+async def test_parking_a_receipt_validates_field_bounds(
+    anna: Home, payload: dict[str, object]
+) -> None:
+    response = await anna.client.post(f"/api/households/{anna.id}/receipts/waiting", json=payload)
+
+    assert response.status_code == 400
 
 
 async def test_parking_a_photo_reads_and_saves_a_waiting_receipt(

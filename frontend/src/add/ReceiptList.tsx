@@ -20,6 +20,7 @@ import {
   Checkbox,
   PrimaryButton,
   SectionTitle,
+  Spinner,
   Tile,
   useLanguage,
   useLotKind,
@@ -114,7 +115,7 @@ export function ReceiptList({
   const name = useName();
   const lotName = useLotName();
   const language = useLanguage();
-  useOverlay(onClose);
+  useOverlay(() => (parking ? false : onClose()));
   const catalogCategories = useCategories(householdId);
   const categories = [
     ...(catalogCategories ?? []),
@@ -224,8 +225,9 @@ export function ReceiptList({
         <button
           type="button"
           onClick={onClose}
+          disabled={parking}
           aria-label={t("add.receipt.close")}
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink"
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink disabled:opacity-50"
         >
           <Icon name="close" size={22} />
         </button>
@@ -251,12 +253,7 @@ export function ReceiptList({
             disabled={parking}
             className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-chip px-3.5 text-sm font-extrabold text-brand-ink disabled:opacity-50"
           >
-            {parking && (
-              <span
-                aria-hidden="true"
-                className="size-3.5 shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin"
-              />
-            )}
+            {parking && <Spinner className="size-3.5" />}
             {t("add.receipt.later")}
           </button>
         )}
@@ -415,7 +412,7 @@ export function ReceiptList({
               size="lg"
               icon={ending.icon}
               onClick={() => (needsFood.length > 0 ? setConfirming(true) : onAdd())}
-              disabled={count === 0}
+              disabled={count === 0 || parking}
             >
               {count === 0 ? t("add.receipt.nothingChecked") : ending.label}
             </PrimaryButton>

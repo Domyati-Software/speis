@@ -1,7 +1,7 @@
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useOverlay } from "../ui/overlay";
-import { PrimaryButton } from "../ui/parts";
+import { PrimaryButton, Spinner } from "../ui/parts";
 
 export function LeaveSheet({
   receipt,
@@ -31,7 +31,7 @@ export function LeaveSheet({
       closedby="any"
       onCancel={(event) => {
         event.preventDefault();
-        onKeep();
+        if (!parking) onKeep();
       }}
       aria-labelledby="leave-title"
       aria-describedby="leave-description"
@@ -47,28 +47,24 @@ export function LeaveSheet({
       <p id="leave-description" className="mt-2 mb-6 text-base leading-snug text-ink-2">
         {receipt ? t("add.receipt.discardBody") : t("add.leaveBasketBody")}
       </p>
-      <PrimaryButton onClick={onKeep}>
+      <PrimaryButton disabled={parking} onClick={onKeep}>
         {receipt ? t("add.receipt.keep") : t("add.keepUnpacking")}
       </PrimaryButton>
-      {receipt && onPark && (
+      {onPark && (
         <button
           type="button"
           disabled={parking}
           className="pressable mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-line bg-card font-extrabold text-brand-ink disabled:opacity-50"
           onClick={onPark}
         >
-          {parking && (
-            <span
-              aria-hidden="true"
-              className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin"
-            />
-          )}
+          {parking && <Spinner />}
           {t("add.receipt.saveForLater")}
         </button>
       )}
       <button
         type="button"
-        className="pressable mt-1 min-h-12 w-full rounded-2xl font-extrabold text-danger-ink"
+        disabled={parking}
+        className="pressable mt-1 min-h-12 w-full rounded-2xl font-extrabold text-danger-ink disabled:opacity-50"
         onClick={onDiscard}
       >
         {t("add.leaveDiscard")}
