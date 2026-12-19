@@ -640,3 +640,148 @@ async def test_mcp_nul_bytes_in_string_args_return_is_error_not_500(
         assert res.status_code == 200, f"Expected 200 for {tool_name}, got {res.status_code}"
         assert res.json()["result"]["isError"] is True
         assert res.json()["result"]["structuredContent"]["error"] == "invalid_arguments"
+
+
+async def test_mcp_reduce_inventory_and_set_min_quantity(
+    make_user: MakeUser, client: AsyncTestClient
+):
+    alice = await make_user("Alice")
+    home = await Home.of(alice)
+    token = (await create_mcp_token(alice, home.id, "Claude"))["token"]
+
+    # Stock 2 packs of Milk, 1 pack of Oats, and 1 pack of Salt.
+    await home.send(
+        command(
+            "add",
+            food_id=MILK,
+            location_id=home.fridge,
+            expires_on=None,
+            date_kind="best_before",
+            units=2,
+        ),
+        command(
+            "add",
+            food_id=OATS,
+            location_id=home.pantry,
+            expires_on=None,
+            date_kind="best_before",
+            units=1,
+        ),
+        command(
+            "add",
+            food_id=SALT,
+            location_id=home.pantry,
+            expires_on=None,
+            date_kind="best_before",
+            units=1,
+        ),
+    )
+
+    # 1. Book out a cooked recipe in one batch:
+    #    - Milk: remove 1 carton and mark the remaining carton "low" (triggers auto-restock!)
+    #    - Oats: directly remove the whole pack (units=1 -> removed=True, triggers auto-restock!)
+    #    - Salt: reduce remaining level to "half" without removing it
+    reduce_res = (
+        await mcp_rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {
+                    "name": "reduce_inventory",
+                    "arguments": {
+                        "items": [
+                            {"food_id": MILK, "units": 1, "level": "low"},
+                            {"food_id": OATS, "units": 1},
+                            {"food_id": SALT, "level": "half"},
+                        ]
+                    },
+                },
+            },
+        )
+    ).json()["result"]["structuredContent"]
+    assert reduce_res["updated_count"] == 3
+    by_food = {r["food_id"]: r for r in reduce_res["results"]}
+    assert by_food[MILK]["status"] == "reduced"
+    assert by_food[MILK]["consumed_units"] == 1
+    assert by_food[MILK]["remaining_units"] == 1
+    assert by_food[MILK]["level"] == "low"
+    assert by_food[MILK]["removed"] is False
+
+    assert by_food[OATS]["status"] == "removed"
+    assert by_food[OATS]["remaining_units"] == 0
+    assert by_food[OATS]["removed"] is True
+
+    assert by_food[SALT]["status"] == "reduced"
+    assert by_food[SALT]["consumed_units"] == 0
+    assert by_food[SALT]["remaining_units"] == 1
+    assert by_food[SALT]["level"] == "half"
+    assert by_food[SALT]["removed"] is False
+
+    # Milk (marked low -> 0 counted units < min 1) and Oats (0 units < min 1) were auto-restocked;
+    # Salt (half -> 1 counted unit >= min 1) was not.
+    added_ids = {e["food_id"] for e in reduce_res["shopping_list_added"]}
+    assert added_ids == {MILK, OATS}
+
+    # 2. Raise minimum quantity of Salt to 3 -> immediately auto-adds 2 packs to shopping list!
+    min_res = (
+        await mcp_rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {
+                    "name": "set_min_quantity",
+                    "arguments": {"food_id": SALT, "min_quantity": 3},
+                },
+            },
+        )
+    ).json()["result"]["structuredContent"]
+    assert min_res["status"] == "applied"
+    assert min_res["previous_min_quantity"] == 1
+    assert min_res["min_quantity"] == 3
+    assert min_res["in_stock_units"] == 1
+    assert min_res["auto_added_to_shopping_list"] is True
+    assert min_res["shopping_list_quantity"] == 2
+
+    # search_stock exposes the updated min_quantity.
+    search = (
+        await mcp_rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "search_stock", "arguments": {"query": "Salt"}},
+            },
+        )
+    ).json()["result"]["structuredContent"]
+    salt_match = next(m for m in search["matches"] if m["food_id"] == SALT)
+    assert salt_match["min_quantity"] == 3
+    assert salt_match["on_shopping_list"] is True
+    assert salt_match["lots"][0]["level"] == "half"
+
+    # 3. Setting min_quantity to 0 disables auto-restock cleanly.
+    disable_res = (
+        await mcp_rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {
+                    "name": "set_min_quantity",
+                    "arguments": {"query": "Salt", "min_quantity": 0},
+                },
+            },
+        )
+    ).json()["result"]["structuredContent"]
+    assert disable_res["previous_min_quantity"] == 3
+    assert disable_res["min_quantity"] == 0
+    assert disable_res["auto_added_to_shopping_list"] is False

@@ -110,6 +110,8 @@ async def test_mcp_auth_and_protocol_handshake(make_user: MakeUser, client: Asyn
         "add_to_shopping_list",
         "remove_from_shopping_list",
         "consume_item",
+        "reduce_inventory",
+        "set_min_quantity",
         "add_to_inventory",
         "create_food",
     ]
