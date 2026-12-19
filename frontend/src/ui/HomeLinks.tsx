@@ -12,7 +12,7 @@ export function SettingsLink({ householdId }: { householdId: string }) {
       to="/h/$householdId/settings"
       params={{ householdId }}
       aria-label={t("recipes.settings")}
-      className="pressable -mr-2 inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl px-2 text-ink hover:bg-chip data-[status=active]:bg-brand-soft"
+      className="pressable -mr-2 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-2 text-ink hover:bg-chip data-[status=active]:bg-brand-soft"
     >
       <span className="hidden sm:block lg:hidden xl:block">
         <AvatarStack members={household?.members.slice(0, 3) ?? []} />
