@@ -9,11 +9,17 @@ import { IconButton, SMALL_BUTTON, useCopy, useServerChange } from "./parts";
 
 const TEXT = "m-0 text-[13px] font-semibold text-ink-2";
 
+const EXAMPLE_KEYS = [
+  "household.mcp.examples.expiring",
+  "household.mcp.examples.cook",
+  "household.mcp.examples.shopping",
+] as const;
+
 function formatDate(iso: string, language: string): string {
   return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(iso));
 }
 
-/** Connect this household to Claude, ChatGPT or any MCP-compatible assistant. */
+/** Connect this household to Claude, ChatGPT or another AI assistant. */
 export function McpSettings({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -53,76 +59,72 @@ export function McpSettings({ householdId }: { householdId: string }) {
   return (
     <section className="flex flex-col gap-3">
       <div className="overflow-hidden rounded-2xl bg-card">
-        <div className="flex flex-col gap-2.5 px-3.5 py-3">
-          <p className={TEXT}>{t("household.mcp.intro")}</p>
-          <span>
-            <span className="block text-[13px] font-bold text-ink-2">
-              {t("household.mcp.urlLabel")}
+        <div className="flex flex-col gap-3 px-4 py-4">
+          <div className="flex items-start gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand-ink">
+              <Icon name="sparkle" size={22} />
             </span>
-            <span className="block break-all font-mono text-sm font-extrabold">{endpointUrl}</span>
-          </span>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => void copy(endpointUrl, t("household.mcp.urlCopied"))}
-              className={SMALL_BUTTON}
-            >
-              <Icon name="copy" size={16} />
-              {t("household.mcp.copyUrl")}
-            </button>
-          </div>
-          <p className={TEXT}>{t("household.mcp.authHint")}</p>
-        </div>
-
-        {created && (
-          <div className="flex flex-col gap-2 border-divider border-t bg-brand-soft/40 px-3.5 py-3">
-            <p className="m-0 text-sm font-extrabold text-brand-ink">
-              {t("household.mcp.createdTitle", { name: created.name })}
-            </p>
-            <p className={TEXT}>{t("household.mcp.createdOnce")}</p>
-            <code className="block break-all rounded-xl border border-line bg-canvas px-3 py-2 font-mono text-xs font-bold text-ink">
-              {created.token}
-            </code>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => void copy(created.token, t("household.mcp.tokenCopied"))}
-                className={SMALL_BUTTON}
-              >
-                <Icon name="copy" size={16} />
-                {t("household.mcp.copyToken")}
-              </button>
-              <button type="button" onClick={() => setCreated(null)} className={SMALL_BUTTON}>
-                {t("common.done")}
-              </button>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <h2 className="m-0 text-lg font-extrabold leading-snug">
+                {t("household.mcp.heroTitle")}
+              </h2>
+              <p className={TEXT}>{t("household.mcp.heroBody")}</p>
             </div>
           </div>
-        )}
 
-        <div className="flex flex-col gap-2 border-divider border-t px-3.5 py-3">
-          <p className="m-0 text-sm font-bold">{t("household.mcp.createTitle")}</p>
-          <form onSubmit={(event) => void submit(event)} className="flex gap-2">
-            <label className="flex h-11 min-w-0 flex-1 items-center rounded-xl border border-line bg-canvas px-3 focus-within:border-brand">
-              <span className="sr-only">{t("household.mcp.nameLabel")}</span>
-              <input
-                type="text"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder={t("household.mcp.namePlaceholder")}
-                enterKeyHint="done"
-                maxLength={60}
-                className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-ink outline-none placeholder:text-ink-2"
-              />
-            </label>
-            <button type="submit" disabled={create.isPending} className={SMALL_BUTTON}>
-              <Icon name="plus" size={16} />
-              {t("household.mcp.createButton")}
-            </button>
-          </form>
+          <ul
+            aria-label={t("household.mcp.examplesLabel")}
+            className="m-0 flex list-none flex-wrap gap-2 p-0"
+          >
+            {EXAMPLE_KEYS.map((key) => (
+              <li
+                key={key}
+                className="rounded-full border border-line bg-canvas px-3 py-1.5 text-[13px] font-bold text-ink"
+              >
+                “{t(key)}”
+              </li>
+            ))}
+          </ul>
         </div>
 
-        <div className="flex flex-col gap-2 border-divider border-t px-3.5 py-3">
-          <p className="m-0 text-sm font-bold">{t("household.mcp.tokensTitle")}</p>
+        <ol className="m-0 list-none border-divider border-t p-0">
+          <li className="flex gap-3 px-4 py-3.5">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[13px] font-extrabold text-brand-ink">
+              1
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <p className="m-0 text-sm font-extrabold">{t("household.mcp.step1Title")}</p>
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2">
+                <span className="min-w-0 flex-1 break-all font-mono text-xs font-bold text-ink">
+                  {endpointUrl}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void copy(endpointUrl, t("household.mcp.urlCopied"))}
+                  className="pressable inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-extrabold text-white"
+                >
+                  <Icon name="copy" size={14} />
+                  {t("household.mcp.copyUrl")}
+                </button>
+              </div>
+            </div>
+          </li>
+
+          <li className="flex gap-3 border-divider border-t px-4 py-3.5">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[13px] font-extrabold text-brand-ink">
+              2
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <p className="m-0 text-sm font-extrabold">{t("household.mcp.step2Title")}</p>
+              <p className={TEXT}>{t("household.mcp.step2Body")}</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <div className="overflow-hidden rounded-2xl bg-card">
+        <div className="flex flex-col gap-2 px-4 py-3.5">
+          <p className="m-0 text-sm font-extrabold">{t("household.mcp.tokensTitle")}</p>
           {tokens.length === 0 ? (
             <p className={TEXT}>{t("household.mcp.empty")}</p>
           ) : (
@@ -132,8 +134,6 @@ export function McpSettings({ householdId }: { householdId: string }) {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-extrabold">{token.name}</span>
                     <span className="block truncate text-xs font-semibold text-ink-2">
-                      <span className="font-mono">{token.token_prefix}…</span>
-                      {" · "}
                       {token.last_used_at
                         ? t("household.mcp.lastUsed", {
                             date: formatDate(token.last_used_at, language),
@@ -152,6 +152,61 @@ export function McpSettings({ householdId }: { householdId: string }) {
             </ul>
           )}
         </div>
+
+        <details open={created !== null} className="border-divider border-t">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-bold text-ink-2">
+            <span>{t("household.mcp.manualTitle")}</span>
+            <Icon name="chevronDown" size={18} className="text-ink-2" />
+          </summary>
+
+          <div className="flex flex-col gap-3 px-4 pb-4">
+            <p className={TEXT}>{t("household.mcp.manualHint")}</p>
+
+            {created && (
+              <div className="flex flex-col gap-2 rounded-xl bg-brand-soft/40 p-3">
+                <p className="m-0 text-sm font-extrabold text-brand-ink">
+                  {t("household.mcp.createdTitle", { name: created.name })}
+                </p>
+                <p className={TEXT}>{t("household.mcp.createdOnce")}</p>
+                <code className="block break-all rounded-xl border border-line bg-canvas px-3 py-2 font-mono text-xs font-bold text-ink">
+                  {created.token}
+                </code>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void copy(created.token, t("household.mcp.tokenCopied"))}
+                    className={SMALL_BUTTON}
+                  >
+                    <Icon name="copy" size={16} />
+                    {t("household.mcp.copyToken")}
+                  </button>
+                  <button type="button" onClick={() => setCreated(null)} className={SMALL_BUTTON}>
+                    {t("common.done")}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={(event) => void submit(event)} className="flex gap-2">
+              <label className="flex h-11 min-w-0 flex-1 items-center rounded-xl border border-line bg-canvas px-3 focus-within:border-brand">
+                <span className="sr-only">{t("household.mcp.nameLabel")}</span>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder={t("household.mcp.namePlaceholder")}
+                  enterKeyHint="done"
+                  maxLength={60}
+                  className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-ink outline-none placeholder:text-ink-2"
+                />
+              </label>
+              <button type="submit" disabled={create.isPending} className={SMALL_BUTTON}>
+                <Icon name="plus" size={16} />
+                {t("household.mcp.createButton")}
+              </button>
+            </form>
+          </div>
+        </details>
       </div>
     </section>
   );
