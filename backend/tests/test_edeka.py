@@ -207,6 +207,61 @@ def test_paper_edeka_photo_without_eur_header_reads_as_edeka() -> None:
     ]
 
 
+def test_tilted_paper_edeka_photo_pairs_downward_shifted_amounts_and_decimal_dots() -> None:
+    text = """
+    EDEKA
+    EUR
+    VOLLMILCH 1.15 € x  3,45 A
+    BUTTERKEKSE  3
+    ROTE ZWIEBELN  2,19 A
+    KRAEUTERBUTTER  1,49 A
+    1,25€x  2  2,50 AW
+    BIRNEN  1.89 A
+    Posten: 8
+    SUMME  €  11,52
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "edeka"
+    assert receipt.missing is None
+    assert receipt.lines == [
+        ReceiptLine("VOLLMILCH", "VOLLMILCH", 3, 115),
+        ReceiptLine("BUTTERKEKSE", "BUTTERKEKSE", 1, 219),
+        ReceiptLine("ROTE ZWIEBELN", "ROTE ZWIEBELN", 1, 149),
+        ReceiptLine("KRAEUTERBUTTER", "KRAEUTERBUTTER", 2, 125),
+        ReceiptLine("BIRNEN", "BIRNEN", 1, 189),
+    ]
+
+
+def test_tilted_paper_edeka_photo_without_posten_pairs_upward_shifted_amounts() -> None:
+    text = """
+    EDEKA
+    EUR
+    0,35 B
+    PAPIERTUETE  1,98 8
+    APFELSCHORLE  0,99 € X  2  0,50*8
+    Pfand  0,25 € x  2  1,79 A
+    ORANGEN
+    0,500 kg \u00d7  3.58 €/kg  2,49 A
+    DINKELMEHL  1.29 A
+    HAFERFLOCKEN
+    SUMME  €  8,40
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "edeka"
+    assert receipt.missing is None
+    assert receipt.lines == [
+        ReceiptLine("PAPIERTUETE", "PAPIERTUETE", 1, 35),
+        ReceiptLine("APFELSCHORLE", "APFELSCHORLE", 2, 99),
+        ReceiptLine("ORANGEN", "ORANGEN", 1, 179),
+        ReceiptLine("DINKELMEHL", "DINKELMEHL", 1, 249),
+        ReceiptLine("HAFERFLOCKEN", "HAFERFLOCKEN", 1, 129),
+    ]
+
+
 @pytest.mark.parametrize(
     "text",
     [
