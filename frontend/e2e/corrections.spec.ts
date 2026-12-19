@@ -61,6 +61,10 @@ test("a receipt line added as the wrong food is fixed from the lot, and Speis re
 
   // What Speis remembers lists the line, what it becomes, and who linked it.
   await page.goto(`/h/${householdId}/settings`);
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Speis Intelligence/ })
+    .click();
   await page.getByRole("link", { name: /^Was Speis sich merkt/ }).click();
   const chosen = page.getByRole("region", { name: "Von euch gewählt" });
   const row = chosen.getByRole("button", { name: /^MEERSALZSCHINKEN/ });

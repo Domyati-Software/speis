@@ -1631,6 +1631,7 @@
     "remembersBody": "Review the barcodes, receipt lines and shelf lives Speis has learned for your household.",
     "remembersCta": "View kitchen knowledge",
     "assistantBody": "Share your stock, Eat soon items and shopping list with your assistant.",
-    "assistantCta": "Explore what you can ask"
+    "assistantCta": "Explore what you can ask",
+    "settingsSummary": "Kitchen knowledge and AI connections"
   }
 }

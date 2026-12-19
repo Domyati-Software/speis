@@ -2,15 +2,8 @@ import { Link } from "@tanstack/react-router";
 import type { ParseKeys } from "i18next";
 import type { ComponentType, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  useData,
-  useForwardingRequests,
-  useMcpTokens,
-  useMe,
-  useRemembered,
-} from "../data/queries";
+import { useData, useForwardingRequests, useMcpTokens, useMe } from "../data/queries";
 import { usePush } from "../pwa/push";
-import { GuessMark } from "../ui/FixSheet";
 import { Icon, type IconName } from "../ui/Icon";
 import type { Household } from "../ui/model";
 import { Households, Leave } from "./Households";
@@ -36,7 +29,7 @@ type Section = { id: string; group: Group; Row: ComponentType<Props> } & (
 
 /** Every settings section in hub order. The hub and the section route read only this table. */
 export const SECTIONS = [
-  { id: "remembers", group: "household", Row: RemembersRow },
+  { id: "intelligence", group: "household", Row: IntelligenceRow },
   {
     id: "members",
     group: "household",
@@ -106,7 +99,7 @@ function HubLink({
   ...target
 }: { householdId: string; icon: IconName; summary: ReactNode } & (
   | { section: PageSectionId }
-  | { to: "/h/$householdId/remembers"; title: ParseKeys }
+  | { to: "/h/$householdId/intelligence"; title: ParseKeys }
 )) {
   const { t } = useTranslation();
   const body = (title: ParseKeys) => (
@@ -200,38 +193,15 @@ function McpRow({ household }: Props) {
   );
 }
 
-/** How many links and learned shelf lives Speis remembers, and how many links are its unchecked
- * guesses. */
-function RemembersRow({ household }: Props) {
+function IntelligenceRow({ household }: Props) {
   const { t } = useTranslation();
-  const items = useRemembered(household.id);
-  const remembered = items?.length ?? 0;
-  const guessed =
-    items?.filter((item) => item.kind !== "shelf_life" && !item.link.picked).length ?? 0;
   return (
     <HubLink
-      to="/h/$householdId/remembers"
-      title="remembers.title"
+      to="/h/$householdId/intelligence"
+      title="intelligence.title"
       householdId={household.id}
-      icon="leaf"
-      summary={
-        remembered > 0 ? (
-          <span className="inline-flex items-center gap-1.5 align-bottom">
-            {t("remembers.summary", { count: remembered })}
-            {guessed > 0 && (
-              <>
-                {" · "}
-                <GuessMark />
-                <span className="font-extrabold text-amber-ink">
-                  {t("remembers.summaryGuessed", { count: guessed })}
-                </span>
-              </>
-            )}
-          </span>
-        ) : (
-          t("remembers.topics")
-        )
-      }
+      icon="sparkle"
+      summary={t("intelligence.settingsSummary")}
     />
   );
 }
