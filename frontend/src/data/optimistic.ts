@@ -1,4 +1,4 @@
-import { apply, type Lot, type LotCommand, lotId, normalizeVariant } from "./apply";
+import { apply, type Lot, type LotCommand, lotId, normalizeVariant, sighted } from "./apply";
 import { type Minimum, minimumChange, type StockCheck } from "./commands";
 import { applyFoodCommand, type FoodFacts, shoppingId } from "./map";
 import type { ApiShoppingEntry, ApiStock, Command } from "./speis";
@@ -343,13 +343,18 @@ function applyCheck(stock: ApiStock, command: StockCheck, context: OptimisticCon
     const units = lot.units - used + (edit.increase ?? 0);
     if (!units) byId.delete(id);
     else
-      byId.set(id, {
-        ...lot,
-        units,
-        ...(used ? { level: "full" as const, opened_on: null } : {}),
-        last_confirmed_at: command.occurred_at,
-        last_confirmed_by: context.actor,
-      });
+      byId.set(
+        id,
+        sighted(
+          {
+            ...lot,
+            units,
+            ...(used ? { level: "full" as const, opened_on: null } : {}),
+          },
+          command.occurred_at,
+          context.actor,
+        ),
+      );
   }
   const lots = [...byId.values()];
   if (purchase && purchase.action !== "buy") return { ...stock, lots };

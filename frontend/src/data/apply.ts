@@ -238,31 +238,18 @@ export function apply(
       return stock.done(1);
     }
     case "open": {
+      const seen = sighted(lot, command.occurred_at, actor);
       const newDate = command.opened_expires_on ?? null;
-      if (newDate === null || (lot.expires_on !== null && newDate >= lot.expires_on)) {
-        stock.set(
-          sighted({ ...lot, opened_on: lot.opened_on ?? today }, command.occurred_at, actor),
-        );
+      if (newDate === null || (seen.expires_on !== null && newDate >= seen.expires_on)) {
+        stock.set({ ...seen, opened_on: seen.opened_on ?? today });
         return stock.done(1);
       }
-      const opened = lot.opened_on ?? today;
-      stock.delete(lot);
-      if (lot.units > 1) {
-        stock.set(
-          sighted(
-            { ...lot, units: lot.units - 1, level: "full", opened_on: null },
-            command.occurred_at,
-            actor,
-          ),
-        );
+      const opened = seen.opened_on ?? today;
+      stock.delete(seen);
+      if (seen.units > 1) {
+        stock.set({ ...seen, units: seen.units - 1, level: "full", opened_on: null });
       }
-      stock.put(
-        sighted(
-          { ...lot, units: 1, expires_on: newDate, opened_on: opened, estimated: true },
-          command.occurred_at,
-          actor,
-        ),
-      );
+      stock.put({ ...seen, units: 1, expires_on: newDate, opened_on: opened, estimated: true });
       return stock.done(1);
     }
     case "move":
