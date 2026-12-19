@@ -12,7 +12,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.barcodes.rules import is_valid_barcode
 from speis.db.models import Food, FoodCategory, Location
-from speis.domain import Category, DateKind, FoodName, LocationKind, NormalizesVariant, Variant
+from speis.domain import (
+    Category,
+    DateKind,
+    FoodName,
+    Level,
+    LocationKind,
+    NormalizesVariant,
+    Variant,
+)
 from speis.foods.catalog import built_in_categories
 from speis.foods.predict import resolve, shelf_life_layers
 from speis.foods.routes import default_location
@@ -30,7 +38,7 @@ from speis.mcp.context import (
 )
 from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
 from speis.receipts.lines import receipt_text as normalize_receipt_text
-from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS, Add
+from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS, Add, LotKey, SetLevel
 from speis.stock.commands import (
     RECEIPT_TEXT_LENGTH,
     Command,
@@ -96,6 +104,18 @@ class InventoryItemInput(NormalizesVariant, Struct, forbid_unknown_fields=True, 
             description="Number of packs/containers (or pieces for eggs).",
         ),
     ] = 1
+    level: (
+        Annotated[
+            Level,
+            Meta(
+                description=(
+                    "Optional initial fill status ('full', 'half', or 'low') when adding an "
+                    "already-opened or partially-used item (defaults to 'full')."
+                )
+            ),
+        ]
+        | None
+    ) = None
     location_id: (
         Annotated[UUID, Meta(description="Optional exact storage location UUID.")] | None
     ) = None
@@ -280,6 +300,7 @@ class _PlannedItem:
     created_food: bool
     created_category: bool
     unit_price_cents: int | None
+    level: Level | None
     barcode_cmd: LinkBarcode | None
     receipt_cmd: LinkReceiptText | None
 
@@ -593,6 +614,7 @@ async def _add_to_inventory(
                 created_food=created_food,
                 created_category=created_category,
                 unit_price_cents=item.unit_price_cents,
+                level=item.level,
                 barcode_cmd=barcode_cmd,
                 receipt_cmd=receipt_cmd,
             )
@@ -605,26 +627,42 @@ async def _add_to_inventory(
         else []
     )
 
-    # Phase 2B: only link barcodes / receipt lines for Add commands that succeeded.
-    link_commands: list[Command] = []
-    link_indices: dict[int, tuple[int | None, int | None]] = {}
+    # Phase 2B: apply fill levels and link barcodes/receipts only for succeeded Adds.
+    followup_commands: list[Command] = []
+    followup_indices: dict[int, tuple[int | None, int | None, int | None]] = {}
     for planned in planned_items:
         add_res = phase2a_results[planned.add_cmd_idx]
         if add_res.status == "rejected":
             continue
+        lvl_idx: int | None = None
         bc_idx: int | None = None
         rc_idx: int | None = None
+        if planned.level is not None and planned.level != "full":
+            lvl_idx = len(followup_commands)
+            followup_commands.append(
+                SetLevel(
+                    id=uuid4(),
+                    occurred_at=now,
+                    lot=LotKey(
+                        planned.food_id,
+                        planned.location.id,
+                        planned.expires_on,
+                        planned.add_cmd.variant,
+                    ),
+                    level=planned.level,
+                )
+            )
         if planned.barcode_cmd is not None:
-            bc_idx = len(link_commands)
-            link_commands.append(planned.barcode_cmd)
+            bc_idx = len(followup_commands)
+            followup_commands.append(planned.barcode_cmd)
         if planned.receipt_cmd is not None:
-            rc_idx = len(link_commands)
-            link_commands.append(planned.receipt_cmd)
-        link_indices[planned.index] = (bc_idx, rc_idx)
+            rc_idx = len(followup_commands)
+            followup_commands.append(planned.receipt_cmd)
+        followup_indices[planned.index] = (lvl_idx, bc_idx, rc_idx)
 
-    link_results = (
-        await run_commands(db, household_id, user_id, link_commands, source="mcp")
-        if link_commands
+    followup_results = (
+        await run_commands(db, household_id, user_id, followup_commands, source="mcp")
+        if followup_commands
         else []
     )
 
@@ -639,9 +677,16 @@ async def _add_to_inventory(
                 "food_id": str(planned.food_id),
             }
             continue
-        bc_idx, rc_idx = link_indices[planned.index]
-        learned_barcode = bc_idx is not None and link_results[bc_idx].status != "rejected"
-        learned_receipt = rc_idx is not None and link_results[rc_idx].status != "rejected"
+        lvl_idx, bc_idx, rc_idx = followup_indices[planned.index]
+        applied_level: Level = (
+            planned.level
+            if lvl_idx is not None
+            and planned.level is not None
+            and followup_results[lvl_idx].status != "rejected"
+            else "full"
+        )
+        learned_barcode = bc_idx is not None and followup_results[bc_idx].status != "rejected"
+        learned_receipt = rc_idx is not None and followup_results[rc_idx].status != "rejected"
         added_count += 1
         results_by_index[planned.index] = {
             "index": planned.index,
@@ -654,6 +699,7 @@ async def _add_to_inventory(
             "location_id": str(planned.location.id),
             "location_name": planned.location.name,
             "units": planned.add_cmd.units,
+            "level": applied_level,
             "expires_on": planned.expires_on.isoformat() if planned.expires_on else None,
             "estimated": planned.estimated,
             "date_kind": planned.date_kind,
@@ -688,12 +734,13 @@ ADD_TO_INVENTORY_SPEC = ToolSpec(
     name="add_to_inventory",
     description=(
         "Add one or more grocery items to this household's inventory (fridge, freezer, or "
-        "pantry) via Speis's event log. Designed for unpacking groceries, packages, or receipt "
-        "photos parsed by your vision model: predicts missing expiry dates, automatically "
-        "fulfils exact matching shopping-list items, teaches Speis Intelligence (shelf lives, "
-        "prices, barcode links, and receipt-line links), and returns `shopping_list_removed` "
-        "plus `remaining_shopping_list` so you can remove any remaining bought items "
-        "(non-food items, free-text entries, or similar foods/variants) via "
+        "pantry) via Speis's event log. Supports an optional `level` ('full', 'half', or 'low') "
+        "when adding an already-opened or partially-used item. Designed for unpacking groceries, "
+        "packages, or receipt photos parsed by your vision model: predicts missing expiry dates, "
+        "automatically fulfils exact matching shopping-list items, teaches Speis Intelligence "
+        "(shelf lives, prices, barcode links, and receipt-line links), and returns "
+        "`shopping_list_removed` plus `remaining_shopping_list` so you can remove any remaining "
+        "bought items (non-food items, free-text entries, or similar foods/variants) via "
         "`remove_from_shopping_list`."
     ),
     input_type=AddToInventoryInput,

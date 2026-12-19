@@ -785,3 +785,119 @@ async def test_mcp_reduce_inventory_and_set_min_quantity(
     assert disable_res["previous_min_quantity"] == 3
     assert disable_res["min_quantity"] == 0
     assert disable_res["auto_added_to_shopping_list"] is False
+
+
+async def test_mcp_missing_items_and_fill_status_on_add(
+    make_user: MakeUser, client: AsyncTestClient
+):
+    alice = await make_user("Alice")
+    home = await Home.of(alice)
+    token = (await create_mcp_token(alice, home.id, "Claude"))["token"]
+
+    await home.send(
+        command(
+            "add",
+            food_id=MILK,
+            location_id=home.fridge,
+            expires_on=None,
+            date_kind="best_before",
+            units=1,
+        )
+    )
+
+    # Reduce Milk (in stock) alongside Onions (not in stock by query) and Oats (not in stock by id).
+    reduce_res = (
+        await mcp_rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {
+                    "name": "reduce_inventory",
+                    "arguments": {
+                        "items": [
+                            {"food_id": MILK, "units": 1},
+                            {"query": "Onions", "level": "half"},
+                            {"food_id": OATS, "units": 1},
+                        ]
+                    },
+                },
+            },
+        )
+    ).json()["result"]
+    assert reduce_res["isError"] is False
+    body = reduce_res["structuredContent"]
+    assert body["updated_count"] == 1
+    assert len(body["missing_from_inventory"]) == 2
+
+    missing_onions = next(m for m in body["missing_from_inventory"] if m.get("query") == "Onions")
+    assert missing_onions["error"] == "not_in_stock"
+    assert missing_onions["counted_by"] == "pack"
+    assert missing_onions["food_id"] is not None
+    assert "how full" in missing_onions["message"].lower()
+
+    missing_oats = next(m for m in body["missing_from_inventory"] if m.get("food_id") == OATS)
+    assert missing_oats["error"] == "lot_not_found"
+    assert missing_oats["counted_by"] == "pack"
+
+    # User says yes to adding Onions as half full -> add_to_inventory sets initial fill level.
+    add_res = (
+        await mcp_rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {
+                    "name": "add_to_inventory",
+                    "arguments": {
+                        "items": [
+                            {"food_id": missing_onions["food_id"], "units": 1, "level": "half"}
+                        ]
+                    },
+                },
+            },
+        )
+    ).json()["result"]["structuredContent"]
+    assert add_res["added_count"] == 1
+    assert add_res["results"][0]["level"] == "half"
+
+    # search_stock exposes counted_by='pack' + persisted level='half' for Onions,
+    # and counted_by='piece' for piece-counted foods like Eggs.
+    onions_search = (
+        await mcp_rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "search_stock", "arguments": {"query": "Onions"}},
+            },
+        )
+    ).json()["result"]["structuredContent"]
+    onion_match = next(
+        m for m in onions_search["matches"] if m["food_id"] == missing_onions["food_id"]
+    )
+    assert onion_match["counted_by"] == "pack"
+    assert onion_match["pack_size"] is None
+    assert onion_match["lots"][0]["level"] == "half"
+
+    eggs_search = (
+        await mcp_rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {"name": "search_stock", "arguments": {"query": "Eggs"}},
+            },
+        )
+    ).json()["result"]["structuredContent"]
+    eggs_match = next(m for m in eggs_search["matches"] if m["name_en"] == "Eggs")
+    assert eggs_match["counted_by"] == "piece"
+    assert eggs_match["pack_size"] is not None

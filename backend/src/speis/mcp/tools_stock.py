@@ -246,6 +246,8 @@ async def _search_stock(
                 "food_id": str(food.id),
                 "name_de": food.name_de,
                 "name_en": food.name_en,
+                "counted_by": "piece" if food.pack_size is not None else "pack",
+                "pack_size": food.pack_size,
                 "status": status,
                 "total_units": sum(lot.units for lot in food_lots),
                 "min_quantity": habit.min_quantity if habit is not None else 1,
@@ -291,6 +293,30 @@ def _select_lot(
     return candidates[0] if candidates else None
 
 
+def _missing_stock_payload(
+    *,
+    error: str,
+    food: Food | None,
+    query: str | None = None,
+) -> dict[str, Any]:
+    label = food.name_en if food is not None else (query or "this item")
+    payload: dict[str, Any] = {
+        "error": error,
+        "counted_by": "piece" if (food is not None and food.pack_size is not None) else "pack",
+        "message": (
+            f"'{label}' is not in Speis inventory. Ask the user if they want to add it to Speis "
+            "and how full it is ('full', 'half', or 'low')."
+        ),
+    }
+    if query is not None:
+        payload["query"] = query
+    if food is not None:
+        payload["food_id"] = str(food.id)
+        payload["name_de"] = food.name_de
+        payload["name_en"] = food.name_en
+    return payload
+
+
 async def _resolve_stocked_food(
     db: AsyncSession,
     household_id: UUID,
@@ -304,7 +330,7 @@ async def _resolve_stocked_food(
             return None, {"error": "food_not_found", "food_id": str(food_id)}
         return target, None
     assert query is not None
-    _, ranked_foods = await find_exact_food(db, household_id, query, limit=SEARCH_LIMIT)
+    exact, ranked_foods = await find_exact_food(db, household_id, query, limit=SEARCH_LIMIT)
     in_stock_ids = {lot.food_id for lot in lots if lot.units > 0}
     rank_index = {food.id: idx for idx, food in enumerate(ranked_foods)}
     ordered = sorted(
@@ -312,7 +338,7 @@ async def _resolve_stocked_food(
         key=lambda food: (0 if is_exact_food_match(food, query) else 1, rank_index[food.id]),
     )
     if not ordered:
-        return None, {"error": "not_in_stock", "message": f"No matching stock found for '{query}'."}
+        return None, _missing_stock_payload(error="not_in_stock", food=exact, query=query)
     return ordered[0], None
 
 
@@ -371,12 +397,7 @@ async def _consume_item(
     )
     if lot is None:
         return tool_result(
-            {
-                "error": "lot_not_found",
-                "food_id": str(target_food.id),
-                "name_de": target_food.name_de,
-                "name_en": target_food.name_en,
-            },
+            _missing_stock_payload(error="lot_not_found", food=target_food, query=query),
             is_error=True,
         )
 
@@ -464,10 +485,9 @@ async def _reduce_inventory(
                     {
                         "index": idx,
                         "status": "error",
-                        "error": "lot_not_found",
-                        "food_id": str(target_food.id),
-                        "name_de": target_food.name_de,
-                        "name_en": target_food.name_en,
+                        **_missing_stock_payload(
+                            error="lot_not_found", food=target_food, query=query
+                        ),
                     },
                     [],
                 )
@@ -540,12 +560,16 @@ async def _reduce_inventory(
     shopping_list_added = await _shopping_diff_added(
         db, household_id, shopping_before, shopping_after
     )
+    missing_from_inventory = [
+        item for item in results_out if item.get("error") in ("not_in_stock", "lot_not_found")
+    ]
     return tool_result(
         {
             "household": ctx.household.name,
             "updated_count": updated_count,
             "total_requested": len(data.items),
             "results": results_out,
+            "missing_from_inventory": missing_from_inventory,
             "shopping_list_added": shopping_list_added,
         },
         is_error=updated_count == 0,
@@ -661,8 +685,10 @@ CONSUME_ITEM_SPEC = ToolSpec(
     description=(
         "Mark one or more units of a stocked item as eaten/used, or lower an opened container's "
         "remaining fill level (`level`: 'half' or 'low'), via Speis's event log (updates rescued "
-        "stats and auto-restocks the shopping list if below minimum). Provide `food_id` or "
-        "`query`; when multiple lots exist, targets the earliest-expiring matching lot first."
+        "stats and auto-restocks the shopping list if below minimum). For pack-counted items with "
+        "an unspecified count (`counted_by='pack'`, e.g. onions, potatoes, cartons), ask the user "
+        "about the remaining fill status before booking them out. If the item is not in Speis, "
+        "ask the user if they want to add it and how full it is ('full', 'half', or 'low')."
     ),
     input_type=ConsumeItemInput,
     handler=_consume_item,
@@ -673,9 +699,13 @@ REDUCE_INVENTORY_SPEC = ToolSpec(
     description=(
         "Book out multiple ingredients from inventory in one atomic call (e.g. after cooking a "
         "suggested recipe). For each item, pass `units` to remove finished items directly or "
-        "`level` ('half' / 'low') to reduce how much is left in an opened container. "
-        "Automatically restocks the shopping list for any item that drops below its minimum "
-        "quantity and returns `shopping_list_added`."
+        "`level` ('half' / 'low') to reduce how much is left in an opened container. For "
+        "pack-counted items with an unspecified count (`counted_by='pack'`, e.g. onions, bags, "
+        "cartons), ask the user about the remaining fill status before booking them out. If any "
+        "items are returned in `missing_from_inventory` (`not_in_stock` / `lot_not_found`), reply "
+        "and ask the user if they want to add them to Speis and how full they are ('full', "
+        "'half', or 'low'). Automatically restocks the shopping list for any item that drops "
+        "below its minimum quantity and returns `shopping_list_added`."
     ),
     input_type=ReduceInventoryInput,
     handler=_reduce_inventory,
