@@ -49,13 +49,14 @@ async def create_household(
     name: str,
     locale: Locale,
     owner_id: UUID,
-    icon: HomeIcon = DEFAULT_HOME_ICON,
+    icon: HomeIcon | None = None,
 ) -> UUID:
     household_id = uuid4()
+    resolved_icon = icon if icon is not None else await pick_unused_home_icon(db, owner_id)
     await _insert_household(db, household_id, name, locale)
     await db.execute(
         insert(Membership).values(
-            user_id=owner_id, household_id=household_id, role="owner", icon=icon
+            user_id=owner_id, household_id=household_id, role="owner", icon=resolved_icon
         )
     )
     return household_id

@@ -1,9 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useUpdateMe, useUpdateMembership } from "../data/queries";
-import { HomeIconBadge, HomeIconPicker } from "../ui/HomeBubble";
-import { type HomeIcon, type Me, parseInviteCode } from "../ui/model";
+import { useUpdateMe } from "../data/queries";
+import { HomeIconBadge, HomeIconPicker } from "../ui/HomeIcon";
+import { DEFAULT_HOME_ICON, type HomeIcon, type Me, parseInviteCode } from "../ui/model";
 import { FoodIcon, PrimaryButton } from "../ui/parts";
 import { House } from "./House";
 import { householdName } from "./householdName";
@@ -53,11 +53,10 @@ export function CreateOrJoin({
 }) {
   const { t } = useTranslation();
   const updateMe = useUpdateMe();
-  const updateMembership = useUpdateMembership(me.mainHouseholdId);
   const navigate = useNavigate();
   const main = me.households.find((home) => home.isMain);
   const starterName = main?.canPersonalize ? householdName(me.name, t) : undefined;
-  const [icon, setIcon] = useState<HomeIcon>(main?.icon ?? "cottage");
+  const [icon, setIcon] = useState<HomeIcon>(main?.icon ?? DEFAULT_HOME_ICON);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -66,10 +65,11 @@ export function CreateOrJoin({
     setBusy(true);
     setFailed(false);
     try {
-      await updateMe({ onboarded: true, starter_household_name: starterName });
-      if (icon !== (main?.icon ?? "cottage")) {
-        await updateMembership({ icon });
-      }
+      await updateMe({
+        onboarded: true,
+        starter_household_name: starterName,
+        starter_household_icon: icon !== (main?.icon ?? DEFAULT_HOME_ICON) ? icon : undefined,
+      });
       onDone();
     } catch {
       setFailed(true);

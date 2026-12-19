@@ -5,19 +5,21 @@ import { variantLabel } from "./variety";
 
 export type Language = "de" | "en";
 export type HomeIcon = components["schemas"]["HouseholdSummary"]["icon"];
-export const HOME_ICONS: readonly HomeIcon[] = [
-  "cottage",
-  "apartment",
-  "cabin",
-  "beach",
-  "camper",
-  "garden",
-  "office",
-  "farmhouse",
-  "cats",
-  "dogs",
-  "pets",
-];
+const HOME_ICON_SET: Record<HomeIcon, true> = {
+  cottage: true,
+  apartment: true,
+  cabin: true,
+  beach: true,
+  camper: true,
+  garden: true,
+  office: true,
+  farmhouse: true,
+  cats: true,
+  dogs: true,
+  pets: true,
+};
+export const HOME_ICONS = Object.keys(HOME_ICON_SET) as readonly HomeIcon[];
+export const DEFAULT_HOME_ICON: HomeIcon = "cottage";
 
 /** A calendar date as `YYYY-MM-DD`. Never converted to a `Date` in local time. */
 export type IsoDate = string;
@@ -76,7 +78,6 @@ export type MonthImpact = { savedCents: number; currency: string };
 export type Household = {
   id: string;
   name: string;
-  icon: HomeIcon;
   role: "owner" | "member";
   members: Member[];
   needsInvite: boolean;

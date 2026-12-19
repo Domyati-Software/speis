@@ -326,15 +326,8 @@ export function useUpdateMembership(householdId: string) {
   const queryClient = useQueryClient();
   return useCallback(
     async (changes: Parameters<SpeisData["updateMembership"]>[1]) => {
-      const me = toMe(await data.updateMembership(householdId, changes));
-      queryClient.setQueryData(keys.me, me);
-      const updated = me.households.find((h) => h.id === householdId);
-      if (updated) {
-        queryClient.setQueryData<Household>(
-          keys.household(householdId),
-          (old) => old && { ...old, icon: updated.icon },
-        );
-      }
+      const me = await data.updateMembership(householdId, changes);
+      queryClient.setQueryData(keys.me, toMe(me));
     },
     [data, queryClient, householdId],
   );
@@ -733,14 +726,6 @@ export function useMyHouseholds() {
       setMain: async (householdId: string) => {
         const me = await data.setMainHousehold(householdId);
         queryClient.setQueryData(keys.me, toMe(me));
-      },
-      setIcon: async (householdId: string, icon: HomeIcon) => {
-        const me = await data.updateMembership(householdId, { icon });
-        queryClient.setQueryData(keys.me, toMe(me));
-        queryClient.setQueryData<Household>(
-          keys.household(householdId),
-          (old) => old && { ...old, icon },
-        );
       },
       /** Hides the household now. `restore` brings it back if the leave is undone or fails. */
       hide(householdId: string): () => void {

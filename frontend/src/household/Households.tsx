@@ -1,13 +1,12 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { useMe, useMyHouseholds } from "../data/queries";
-import { firstUnusedHomeIcon, HomeIconBadge, HomeIconPicker } from "../ui/HomeBubble";
 import { Icon } from "../ui/Icon";
-import type { HomeIcon, Household, HouseholdRef } from "../ui/model";
-import { NameForm } from "../ui/NameForm";
+import type { Household } from "../ui/model";
 import { useToast } from "../ui/toast";
+import { EditableHomeIcon } from "./EditableHomeIcon";
+import { NewHouseholdForm } from "./NewHouseholdForm";
 import { ROW, SMALL_BUTTON, useServerChange } from "./parts";
 
 /** Your households: switch, choose the main one, start a new one. */
@@ -16,10 +15,7 @@ export function Households({ current }: { current: Household }) {
   const me = useMe().data;
   const mine = useMyHouseholds();
   const change = useServerChange();
-  const router = useRouter();
   const [creating, setCreating] = useState(false);
-  const [newIcon, setNewIcon] = useState<HomeIcon>("cottage");
-  const [pickingFor, setPickingFor] = useState<HouseholdRef | null>(null);
   if (!me) return null;
   const currentRef = me.households.find((h) => h.id === current.id);
 
@@ -30,20 +26,13 @@ export function Households({ current }: { current: Household }) {
           const here = h.id === current.id;
           return (
             <div key={h.id} className={`${ROW} gap-3`}>
-              <button
-                type="button"
-                onClick={() => setPickingFor(h)}
-                aria-label={`${t("household.changeIcon")}: ${h.name}`}
-                className="pressable relative shrink-0 rounded-full"
-              >
-                <HomeIconBadge icon={h.icon} size="md" active={here} />
-                <span
-                  aria-hidden="true"
-                  className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full bg-card text-ink-2 ring-1 ring-line"
-                >
-                  <Icon name="pencil" size={11} />
-                </span>
-              </button>
+              <EditableHomeIcon
+                householdId={h.id}
+                icon={h.icon}
+                sheetTitle={h.name}
+                ariaLabel={`${t("household.changeIcon")}: ${h.name}`}
+                active={here}
+              />
               <Link
                 to="/h/$householdId"
                 params={{ householdId: h.id }}
@@ -84,55 +73,22 @@ export function Households({ current }: { current: Household }) {
           </div>
         )}
         {creating ? (
-          <div className="flex flex-col gap-3 border-divider border-t px-3.5 py-3">
-            <HomeIconPicker value={newIcon} onChange={setNewIcon} compact />
-            <NameForm
-              label={t("household.newName")}
-              placeholder={t("household.newPlaceholder")}
-              submitLabel={t("household.create")}
+          <div className="border-divider border-t px-3.5 py-3">
+            <NewHouseholdForm
+              usedIcons={me.households.map((h) => h.icon)}
               onCancel={() => setCreating(false)}
-              onSubmit={async (name) => {
-                let id = "";
-                const created = await change(async () => {
-                  id = await mine.create(name, newIcon);
-                });
-                if (!created) return;
-                setCreating(false);
-                await router.navigate({ to: "/h/$householdId", params: { householdId: id } });
-              }}
+              onCreated={() => setCreating(false)}
             />
           </div>
         ) : (
           <div className="border-divider border-t px-3.5 py-3">
-            <button
-              type="button"
-              onClick={() => {
-                setNewIcon(firstUnusedHomeIcon(me.households.map((h) => h.icon)));
-                setCreating(true);
-              }}
-              className={SMALL_BUTTON}
-            >
+            <button type="button" onClick={() => setCreating(true)} className={SMALL_BUTTON}>
               <Icon name="plus" size={16} />
               {t("household.new")}
             </button>
           </div>
         )}
       </div>
-      {pickingFor && (
-        <Sheet label={t("household.pickIcon")} onClose={() => setPickingFor(null)}>
-          <h2 className="m-0 px-1 text-lg font-extrabold text-ink">{pickingFor.name}</h2>
-          <HomeIconPicker
-            value={pickingFor.icon}
-            onChange={(icon) => {
-              const targetId = pickingFor.id;
-              void change(async () => {
-                await mine.setIcon(targetId, icon);
-                setPickingFor(null);
-              });
-            }}
-          />
-        </Sheet>
-      )}
     </section>
   );
 }

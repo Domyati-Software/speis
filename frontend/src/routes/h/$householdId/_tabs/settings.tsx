@@ -1,20 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../../../../add/FoodSearch";
-import {
-  useHousehold,
-  useHouseholdAdmin,
-  useSignOut,
-  useUpdateMembership,
-} from "../../../../data/queries";
+import { useHousehold, useHouseholdAdmin, useMe, useSignOut } from "../../../../data/queries";
+import { EditableHomeIcon } from "../../../../household/EditableHomeIcon";
 import { useServerChange } from "../../../../household/parts";
 import { GROUPS, type Group, SECTIONS } from "../../../../household/sections";
 import { ThisMonth } from "../../../../household/ThisMonth";
-import { HomeIconBadge, HomeIconPicker } from "../../../../ui/HomeBubble";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
-import type { Household } from "../../../../ui/model";
+import { DEFAULT_HOME_ICON, type Household } from "../../../../ui/model";
 import { NameForm } from "../../../../ui/NameForm";
 import { PageTitle, SectionTitle, SkeletonList } from "../../../../ui/parts";
 
@@ -88,11 +82,11 @@ function HubGroup({ group, household }: { group: Group; household: Household }) 
 
 function Title({ household }: { household: Household }) {
   const { t } = useTranslation();
+  const me = useMe().data;
   const admin = useHouseholdAdmin(household.id);
-  const updateMembership = useUpdateMembership(household.id);
   const change = useServerChange();
   const [renaming, setRenaming] = useState(false);
-  const [pickingIcon, setPickingIcon] = useState(false);
+  const icon = me?.households.find((h) => h.id === household.id)?.icon ?? DEFAULT_HOME_ICON;
   if (renaming) {
     return (
       <NameForm
@@ -108,20 +102,12 @@ function Title({ household }: { household: Household }) {
   }
   return (
     <div className="mx-1 flex items-center gap-2.5">
-      <button
-        type="button"
-        onClick={() => setPickingIcon(true)}
-        aria-label={t("household.changeIcon")}
-        className="pressable relative shrink-0 rounded-full"
-      >
-        <HomeIconBadge icon={household.icon} size="md" active />
-        <span
-          aria-hidden="true"
-          className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full bg-card text-ink-2 ring-1 ring-line"
-        >
-          <Icon name="pencil" size={11} />
-        </span>
-      </button>
+      <EditableHomeIcon
+        householdId={household.id}
+        icon={icon}
+        sheetTitle={t("household.pickIcon")}
+        active
+      />
       <PageTitle>{household.name}</PageTitle>
       {household.role === "owner" && (
         <button
@@ -132,20 +118,6 @@ function Title({ household }: { household: Household }) {
         >
           <Icon name="pencil" size={20} />
         </button>
-      )}
-      {pickingIcon && (
-        <Sheet label={t("household.pickIcon")} onClose={() => setPickingIcon(false)}>
-          <h2 className="m-0 px-1 text-lg font-extrabold text-ink">{t("household.pickIcon")}</h2>
-          <HomeIconPicker
-            value={household.icon}
-            onChange={(icon) => {
-              void change(async () => {
-                await updateMembership({ icon });
-                setPickingIcon(false);
-              });
-            }}
-          />
-        </Sheet>
       )}
     </div>
   );

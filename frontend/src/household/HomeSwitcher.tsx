@@ -2,15 +2,16 @@ import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { type PointerEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
-import { useHousehold, useMe, useMyHouseholds } from "../data/queries";
-import { ROW, SMALL_BUTTON, useServerChange } from "../household/parts";
-import { Icon } from "./Icon";
-import { HOME_ICONS, type HomeIcon } from "./model";
-import { NameForm } from "./NameForm";
-import { AvatarStack } from "./parts";
+import { useHousehold, useMe } from "../data/queries";
+import { HomeIconBadge } from "../ui/HomeIcon";
+import { Icon } from "../ui/Icon";
+import { DEFAULT_HOME_ICON, type HomeIcon } from "../ui/model";
+import { AvatarStack } from "../ui/parts";
+import { NewHouseholdForm } from "./NewHouseholdForm";
+import { ROW, SMALL_BUTTON } from "./parts";
 
 const SWIPE_THRESHOLD_PX = 24;
-const BUBBLE_SIZE_PX = 36;
+const MAX_DRAG_PX = 40;
 const TAB_ROUTE = /^\/h\/[^/]+\/(inventory|recipes|shopping|settings)\/?$/;
 
 export function nextHouseholdId(
@@ -30,90 +31,11 @@ export function targetTabPath(pathname: string, nextId: string): string {
   return match?.[1] ? `/h/${nextId}/${match[1]}` : `/h/${nextId}`;
 }
 
-export function firstUnusedHomeIcon(used: readonly HomeIcon[]): HomeIcon {
-  const taken = new Set(used);
-  return HOME_ICONS.find((icon) => !taken.has(icon)) ?? "cottage";
-}
-
-const BADGE_SIZES = {
-  sm: "size-9",
-  md: "size-11",
-  lg: "size-14",
-} as const;
-
-export function HomeIconBadge({
-  icon,
-  size = "md",
-  shape = "circle",
-  active = false,
-  className = "",
-}: {
-  icon: HomeIcon;
-  size?: "sm" | "md" | "lg";
-  shape?: "circle" | "tile";
-  active?: boolean;
-  className?: string;
-}) {
-  return (
-    <span
-      className={`inline-flex shrink-0 overflow-hidden bg-chip ${BADGE_SIZES[size]} ${shape === "tile" ? "rounded-2xl" : "rounded-full"} ${active ? "ring-2 ring-brand" : "ring-1 ring-line"} ${className}`}
-    >
-      <img
-        src={`/homes/${icon}.webp`}
-        alt=""
-        draggable={false}
-        className="size-full select-none object-cover"
-      />
-    </span>
-  );
-}
-
-export function HomeIconPicker({
-  value,
-  onChange,
-  disabled = false,
-  compact = false,
-}: {
-  value: HomeIcon;
-  onChange: (icon: HomeIcon) => void;
-  disabled?: boolean;
-  compact?: boolean;
-}) {
-  const { t } = useTranslation();
-  return (
-    <div className="grid grid-cols-4 gap-2">
-      {HOME_ICONS.map((icon) => {
-        const selected = icon === value;
-        return (
-          <button
-            key={icon}
-            type="button"
-            disabled={disabled}
-            aria-pressed={selected}
-            onClick={() => onChange(icon)}
-            className={`pressable flex flex-col items-center gap-1 rounded-2xl px-1.5 py-2 text-center transition-colors ${
-              selected
-                ? "bg-brand-soft text-brand-ink ring-2 ring-brand"
-                : "bg-card text-ink-2 ring-1 ring-line hover:bg-chip"
-            }`}
-          >
-            <HomeIconBadge icon={icon} size={compact ? "sm" : "md"} active={selected} />
-            <span className="w-full truncate text-[11px] font-bold leading-tight">
-              {t(`household.icons.${icon}`)}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 type DragState = { id: number; x: number; y: number; dragged: boolean };
 
 export function HomeBubble({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const me = useMe().data;
-  const household = useHousehold(householdId).data;
   const router = useRouter();
   const location = useLocation();
   const [open, setOpen] = useState(false);
@@ -123,8 +45,8 @@ export function HomeBubble({ householdId }: { householdId: string }) {
 
   const households = me?.households ?? [];
   const currentRef = households.find((h) => h.id === householdId);
-  const currentIcon: HomeIcon = household?.icon ?? currentRef?.icon ?? "cottage";
-  const currentName = household?.name ?? currentRef?.name ?? "";
+  const currentIcon: HomeIcon = currentRef?.icon ?? DEFAULT_HOME_ICON;
+  const currentName = currentRef?.name ?? "";
 
   const incomingId =
     dragY !== 0 && households.length >= 2
@@ -134,6 +56,7 @@ export function HomeBubble({ householdId }: { householdId: string }) {
 
   const onPointerDown = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
+    suppressClickRef.current = false;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     dragRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragged: false };
   };
@@ -143,13 +66,15 @@ export function HomeBubble({ householdId }: { householdId: string }) {
     if (!start || start.id !== e.pointerId) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
-    if (Math.abs(dy) > 4 && Math.abs(dy) >= Math.abs(dx)) {
+    if (!start.dragged && Math.abs(dy) > 4 && Math.abs(dy) >= Math.abs(dx)) {
       start.dragged = true;
-      if (households.length >= 2) {
-        setDragY(Math.max(-BUBBLE_SIZE_PX, Math.min(BUBBLE_SIZE_PX, dy)));
-      } else {
-        setDragY(Math.max(-10, Math.min(10, dy * 0.2)));
-      }
+    }
+    if (start.dragged) {
+      setDragY(
+        households.length >= 2
+          ? Math.max(-MAX_DRAG_PX, Math.min(MAX_DRAG_PX, dy))
+          : Math.max(-10, Math.min(10, dy * 0.2)),
+      );
     }
   };
 
@@ -223,7 +148,7 @@ export function HomeBubble({ householdId }: { householdId: string }) {
               alt=""
               draggable={false}
               style={{
-                transform: `translateY(${dragY > 0 ? dragY - BUBBLE_SIZE_PX : dragY + BUBBLE_SIZE_PX}px)`,
+                transform: `translateY(calc(${dragY}px ${dragY > 0 ? "- 100%" : "+ 100%"}))`,
               }}
               className="absolute inset-0 size-full select-none object-cover"
             />
@@ -245,26 +170,15 @@ export function HomeSwitcherSheet({
   const { t } = useTranslation();
   const me = useMe().data;
   const household = useHousehold(householdId).data;
-  const mine = useMyHouseholds();
-  const change = useServerChange();
   const router = useRouter();
   const location = useLocation();
-
   const [creating, setCreating] = useState(false);
+
   const households = me?.households ?? [];
-  const [newIcon, setNewIcon] = useState<HomeIcon>(() =>
-    firstUnusedHomeIcon(households.map((h) => h.icon)),
-  );
-
   const currentRef = households.find((h) => h.id === householdId);
-  const currentIcon: HomeIcon = household?.icon ?? currentRef?.icon ?? "cottage";
-  const currentName = household?.name ?? currentRef?.name ?? "";
+  const currentIcon: HomeIcon = currentRef?.icon ?? DEFAULT_HOME_ICON;
+  const currentName = currentRef?.name ?? household?.name ?? "";
   const others = households.filter((h) => h.id !== householdId);
-
-  const openCreate = () => {
-    setNewIcon(firstUnusedHomeIcon(households.map((h) => h.icon)));
-    setCreating(true);
-  };
 
   return (
     <Sheet label={t("household.switch")} onClose={onClose}>
@@ -323,28 +237,19 @@ export function HomeSwitcherSheet({
         )}
 
         {creating ? (
-          <div className="flex flex-col gap-3 rounded-2xl bg-card p-3.5 ring-1 ring-line">
-            <HomeIconPicker value={newIcon} onChange={setNewIcon} compact />
-            <NameForm
-              label={t("household.newName")}
-              placeholder={t("household.newPlaceholder")}
-              submitLabel={t("household.create")}
+          <div className="rounded-2xl bg-card p-3.5 ring-1 ring-line">
+            <NewHouseholdForm
+              usedIcons={households.map((h) => h.icon)}
               onCancel={() => setCreating(false)}
-              onSubmit={async (name) => {
-                let id = "";
-                const created = await change(async () => {
-                  id = await mine.create(name, newIcon);
-                });
-                if (!created) return;
+              onCreated={() => {
                 setCreating(false);
                 onClose();
-                await router.navigate({ to: "/h/$householdId", params: { householdId: id } });
               }}
             />
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <button type="button" onClick={openCreate} className={SMALL_BUTTON}>
+            <button type="button" onClick={() => setCreating(true)} className={SMALL_BUTTON}>
               <Icon name="plus" size={16} />
               {t("household.new")}
             </button>

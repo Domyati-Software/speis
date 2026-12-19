@@ -29,6 +29,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from speis.domain import (
+    HOME_ICONS,
     Category,
     DateKind,
     HomeIcon,
@@ -124,8 +125,7 @@ class Membership(Base):
     __table_args__ = (
         CheckConstraint("role in ('owner', 'member')", name="role"),
         CheckConstraint(
-            "icon in ('cottage', 'apartment', 'cabin', 'beach', 'camper', 'garden', "
-            "'office', 'farmhouse', 'cats', 'dogs', 'pets')",
+            f"icon in ({', '.join(repr(icon) for icon in HOME_ICONS)})",
             name="icon",
         ),
     )

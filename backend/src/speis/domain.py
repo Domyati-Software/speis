@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Annotated, Literal, cast
+from typing import TYPE_CHECKING, Annotated, Literal, cast, get_args
 
 from msgspec import Meta, Struct, structs
 
@@ -17,20 +17,8 @@ HomeIcon = Literal[
     "dogs",
     "pets",
 ]
-DEFAULT_HOME_ICON: HomeIcon = "cottage"
-HOME_ICONS: tuple[HomeIcon, ...] = (
-    "cottage",
-    "apartment",
-    "cabin",
-    "beach",
-    "camper",
-    "garden",
-    "office",
-    "farmhouse",
-    "cats",
-    "dogs",
-    "pets",
-)
+HOME_ICONS: tuple[HomeIcon, ...] = get_args(HomeIcon)
+DEFAULT_HOME_ICON: HomeIcon = HOME_ICONS[0]
 LocationKind = Literal["fridge", "freezer", "pantry", "other"]
 StockKind = Literal["fridge", "freezer", "pantry"]
 Level = Literal["full", "half", "low"]

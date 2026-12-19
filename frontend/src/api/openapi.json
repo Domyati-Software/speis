@@ -4935,22 +4935,6 @@
                     "name": {
                         "type": "string"
                     },
-                    "icon": {
-                        "type": "string",
-                        "enum": [
-                            "cottage",
-                            "apartment",
-                            "cabin",
-                            "beach",
-                            "camper",
-                            "garden",
-                            "office",
-                            "farmhouse",
-                            "cats",
-                            "dogs",
-                            "pets"
-                        ]
-                    },
                     "timezone": {
                         "type": "string"
                     },
@@ -4990,7 +4974,6 @@
                 },
                 "type": "object",
                 "required": [
-                    "icon",
                     "id",
                     "locations",
                     "members",
@@ -6066,6 +6049,26 @@
                         ],
                         "maxLength": 60,
                         "minLength": 1
+                    },
+                    "starter_household_icon": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "cottage",
+                            "apartment",
+                            "cabin",
+                            "beach",
+                            "camper",
+                            "garden",
+                            "office",
+                            "farmhouse",
+                            "cats",
+                            "dogs",
+                            "pets",
+                            null
+                        ]
                     },
                     "discard_starter_id": {
                         "oneOf": [

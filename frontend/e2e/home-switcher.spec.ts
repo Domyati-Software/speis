@@ -20,7 +20,7 @@ test("swipe and tap the home bubble to swap households and pick icons", async ({
   const settingsLink = page.getByRole("link", { name: "Haushalt und Einstellungen" });
 
   await expect(bubble.locator("img").first()).toHaveAttribute("src", "/homes/cottage.webp");
-  await expect(settingsLink).toContainText("Zuhause");
+  await expect(bubble).toContainText("Zuhause");
 
   // Open the switcher sheet and create a second household with the cabin icon.
   await bubble.click();
@@ -32,7 +32,7 @@ test("swipe and tap the home bubble to swap households and pick icons", async ({
   await sheet.getByRole("button", { name: "Anlegen" }).click();
 
   await expect(sheet).toBeHidden();
-  await expect(settingsLink).toContainText("Berghütte");
+  await expect(bubble).toContainText("Berghütte");
   await expect(bubble.locator("img").first()).toHaveAttribute("src", "/homes/cabin.webp");
   const secondId = new URL(page.url()).pathname.split("/")[2];
   expect(secondId).not.toBe(firstId);
@@ -51,7 +51,7 @@ test("swipe and tap the home bubble to swap households and pick icons", async ({
   await page.mouse.up();
 
   await expect(page).toHaveURL(new RegExp(`/h/${firstId}/inventory$`));
-  await expect(settingsLink).toContainText("Zuhause");
+  await expect(bubble).toContainText("Zuhause");
   await expect(bubble.locator("img").first()).toHaveAttribute("src", "/homes/cottage.webp");
 
   // Change the current household's icon from Household settings.
@@ -63,12 +63,19 @@ test("swipe and tap the home bubble to swap households and pick icons", async ({
   await expect(picker).toBeHidden();
   await expect(bubble.locator("img").first()).toHaveAttribute("src", "/homes/cats.webp");
 
-  // Tap the bubble to switch via the switcher sheet (keeping the settings tab).
+  // Also edit another household's icon directly from "Your households".
+  await page.getByRole("link", { name: /^Deine Haushalte/ }).click();
+  await page.getByRole("button", { name: "Symbol ändern: Berghütte" }).click();
+  await expect(picker).toBeVisible();
+  await picker.getByRole("button", { name: "Strand" }).click();
+  await expect(picker).toBeHidden();
+
+  // Tap the bubble to switch via the switcher sheet.
   await bubble.click();
   await expect(sheet).toBeVisible();
   await sheet.getByRole("button", { name: /Berghütte/ }).click();
   await expect(sheet).toBeHidden();
-  await expect(page).toHaveURL(new RegExp(`/h/${secondId}/settings$`));
-  await expect(settingsLink).toContainText("Berghütte");
-  await expect(bubble.locator("img").first()).toHaveAttribute("src", "/homes/cabin.webp");
+  await expect(page).toHaveURL(new RegExp(`/h/${secondId}$`));
+  await expect(bubble).toContainText("Berghütte");
+  await expect(bubble.locator("img").first()).toHaveAttribute("src", "/homes/beach.webp");
 });

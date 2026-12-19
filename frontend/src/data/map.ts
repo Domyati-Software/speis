@@ -95,7 +95,6 @@ export function toHousehold(
   return {
     id: detail.id,
     name: detail.name,
-    icon: detail.icon,
     role: detail.role,
     members,
     locations: [...detail.locations]

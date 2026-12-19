@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { HomeBubble } from "../../../../ui/HomeBubble";
+import { HomeBubble } from "../../../../household/HomeSwitcher";
 import { SettingsLink } from "../../../../ui/HomeLinks";
 import { Icon, type IconName } from "../../../../ui/Icon";
 
