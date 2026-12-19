@@ -1,10 +1,11 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Sheet } from "../add/FoodSearch";
 import { useMe, useMyHouseholds } from "../data/queries";
 import { firstUnusedHomeIcon, HomeIconBadge, HomeIconPicker } from "../ui/HomeBubble";
 import { Icon } from "../ui/Icon";
-import type { HomeIcon, Household } from "../ui/model";
+import type { HomeIcon, Household, HouseholdRef } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
 import { useToast } from "../ui/toast";
 import { ROW, SMALL_BUTTON, useServerChange } from "./parts";
@@ -18,6 +19,7 @@ export function Households({ current }: { current: Household }) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [newIcon, setNewIcon] = useState<HomeIcon>("cottage");
+  const [pickingFor, setPickingFor] = useState<HouseholdRef | null>(null);
   if (!me) return null;
   const currentRef = me.households.find((h) => h.id === current.id);
 
@@ -27,31 +29,45 @@ export function Households({ current }: { current: Household }) {
         {me.households.map((h) => {
           const here = h.id === current.id;
           return (
-            <Link
-              key={h.id}
-              to="/h/$householdId"
-              params={{ householdId: h.id }}
-              aria-current={here ? "page" : undefined}
-              className={`${ROW} font-extrabold text-ink no-underline`}
-            >
-              <HomeIconBadge icon={h.icon} size="md" active={here} />
-              <span className="min-w-0 flex-1">
-                <span className="block break-words">{h.name}</span>
-                <span className="block text-[13px] font-semibold text-ink-2">
-                  {[
-                    h.isMain ? t("household.main") : null,
-                    t("household.people", { count: h.members }),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+            <div key={h.id} className={`${ROW} gap-3`}>
+              <button
+                type="button"
+                onClick={() => setPickingFor(h)}
+                aria-label={`${t("household.changeIcon")}: ${h.name}`}
+                className="pressable relative shrink-0 rounded-full"
+              >
+                <HomeIconBadge icon={h.icon} size="md" active={here} />
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full bg-card text-ink-2 ring-1 ring-line"
+                >
+                  <Icon name="pencil" size={11} />
                 </span>
-              </span>
-              {here ? (
-                <Icon name="check" className="text-brand-ink" />
-              ) : (
-                <Icon name="chevronRight" className="text-ink-2" />
-              )}
-            </Link>
+              </button>
+              <Link
+                to="/h/$householdId"
+                params={{ householdId: h.id }}
+                aria-current={here ? "page" : undefined}
+                className="flex min-w-0 flex-1 items-center gap-3 font-extrabold text-ink no-underline"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words">{h.name}</span>
+                  <span className="block text-[13px] font-semibold text-ink-2">
+                    {[
+                      h.isMain ? t("household.main") : null,
+                      t("household.people", { count: h.members }),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </span>
+                {here ? (
+                  <Icon name="check" className="text-brand-ink" />
+                ) : (
+                  <Icon name="chevronRight" className="text-ink-2" />
+                )}
+              </Link>
+            </div>
           );
         })}
         {currentRef && !currentRef.isMain && (
@@ -102,6 +118,21 @@ export function Households({ current }: { current: Household }) {
           </div>
         )}
       </div>
+      {pickingFor && (
+        <Sheet label={t("household.pickIcon")} onClose={() => setPickingFor(null)}>
+          <h2 className="m-0 px-1 text-lg font-extrabold text-ink">{pickingFor.name}</h2>
+          <HomeIconPicker
+            value={pickingFor.icon}
+            onChange={(icon) => {
+              const targetId = pickingFor.id;
+              void change(async () => {
+                await mine.setIcon(targetId, icon);
+                setPickingFor(null);
+              });
+            }}
+          />
+        </Sheet>
+      )}
     </section>
   );
 }

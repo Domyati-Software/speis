@@ -734,6 +734,14 @@ export function useMyHouseholds() {
         const me = await data.setMainHousehold(householdId);
         queryClient.setQueryData(keys.me, toMe(me));
       },
+      setIcon: async (householdId: string, icon: HomeIcon) => {
+        const me = await data.updateMembership(householdId, { icon });
+        queryClient.setQueryData(keys.me, toMe(me));
+        queryClient.setQueryData<Household>(
+          keys.household(householdId),
+          (old) => old && { ...old, icon },
+        );
+      },
       /** Hides the household now. `restore` brings it back if the leave is undone or fails. */
       hide(householdId: string): () => void {
         const before = queryClient.getQueryData<Me | null>(keys.me);
