@@ -34,8 +34,9 @@ export function answerFor(food: FoodChoice, stock: readonly StockItem[], today: 
 }
 
 /**
- * The food a "Do I have" search is about, and the other matching foods in stock. A food named
- * exactly like the query wins, then a food that is in stock, then the search order.
+ * The food a "Do I have" search is about, and the other matching foods (in-stock first, then
+ * out-of-stock). A food named exactly like the query wins, then a food that is in stock, then the
+ * search order.
  */
 export function searchHave(
   foods: readonly FoodChoice[],
@@ -54,7 +55,7 @@ export function searchHave(
   const [food = null, ...rest] = matches;
   return {
     food,
-    also: rest.filter((other) => inStock.has(other.id)).slice(0, 5),
+    also: rest.slice(0, 5),
     custom: matches.filter((match) => match.custom),
   };
 }

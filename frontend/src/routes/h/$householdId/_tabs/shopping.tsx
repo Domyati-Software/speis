@@ -455,6 +455,17 @@ function ShoppingItemSheet({
             {t("variant.save")}
           </PrimaryButton>
         )}
+        {food && (
+          <Link
+            to="/h/$householdId/food/$foodId"
+            params={{ householdId, foodId: food.id }}
+            onClick={onClose}
+            className="pressable inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-brand-ink no-underline"
+          >
+            <span>{t("detail.openFood")}</span>
+            <Icon name="chevronRight" size={18} />
+          </Link>
+        )}
         <button
           type="button"
           onClick={() => {

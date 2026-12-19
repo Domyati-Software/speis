@@ -1,5 +1,53 @@
 import { describe, expect, it } from "vitest";
-import { groupByCategory } from "./browse";
+import type { FoodChoice, StockItem } from "../ui/model";
+import { groupByCategory, outOfStockFoods } from "./browse";
+
+function makeFood(id: string, addCount: number): FoodChoice {
+  return {
+    id,
+    names: { de: id, en: id },
+    short: { de: id.slice(0, 2), en: id.slice(0, 2) },
+    icon: null,
+    category: "dairy",
+    tile: "blue",
+    locationKind: "fridge",
+    defaultLocationId: null,
+    predictions: {},
+    kindDays: {},
+    openedDays: null,
+    dateKind: "best_before",
+    addCount,
+    minQuantity: 0,
+    custom: false,
+    homemade: false,
+    aliases: [],
+    variants: [],
+    needsVariant: false,
+    packSize: null,
+  };
+}
+
+function makeLot(food: FoodChoice): StockItem {
+  return {
+    ...food,
+    id: `lot-${food.id}`,
+    key: { food_id: food.id, expires_on: "2026-12-20", location_id: "fridge", variant: null },
+    foodId: food.id,
+    location: { id: "fridge", kind: "fridge", name: "Fridge" },
+    expiresOn: "2026-12-20",
+    variant: null,
+    units: 1,
+    level: "full",
+    openedOn: null,
+    needsReview: false,
+    estimated: false,
+    counted: false,
+    addedOn: "2026-12-10",
+    addedBy: null,
+    confirmedOn: "2026-12-10",
+    source: null,
+  };
+}
 
 const CATEGORIES = [
   {
@@ -43,5 +91,15 @@ describe("groupByCategory", () => {
       ["dairy", 1],
       ["cake", 0],
     ]);
+  });
+});
+
+describe("outOfStockFoods", () => {
+  it("returns only previously added foods that are not in stock", () => {
+    const stocked = makeFood("milk", 3);
+    const emptied = makeFood("butter", 2);
+    const neverAdded = makeFood("cream", 0);
+
+    expect(outOfStockFoods([stocked, emptied, neverAdded], [makeLot(stocked)])).toEqual([emptied]);
   });
 });
