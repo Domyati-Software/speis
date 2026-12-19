@@ -130,6 +130,7 @@ async def test_mcp_auth_and_protocol_handshake(make_user: MakeUser, client: Asyn
         "search_stock",
         "list_shopping_list",
         "add_to_shopping_list",
+        "remove_from_shopping_list",
         "consume_item",
         "add_to_inventory",
         "create_food",
@@ -994,3 +995,93 @@ async def test_mcp_create_custom_food_and_category_and_batch_limit(
     ]["tools"]
     add_tool = next(t for t in tools if t["name"] == "add_to_inventory")
     assert add_tool["inputSchema"]["properties"]["items"]["maxItems"] == 300
+
+
+async def test_mcp_receipt_checks_and_removes_from_shopping_list(
+    make_user: MakeUser, client: AsyncTestClient
+):
+    alice = await make_user("Alice")
+    home = await Home.of(alice)
+    token = (await _create_token(alice, home.id, "Claude"))["token"]
+
+    # Put a catalog food (qty 2), a free-text non-food item, and another free-text item (qty 3)
+    # on the shopping list.
+    for idx, args in enumerate(
+        [
+            {"food_id": MILK, "quantity": 2},
+            {"item": "Parchment paper", "quantity": 1},
+            {"item": "Dish soap", "quantity": 3},
+        ],
+        start=1,
+    ):
+        res = await _rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": idx,
+                "method": "tools/call",
+                "params": {"name": "add_to_shopping_list", "arguments": args},
+            },
+        )
+        assert res.json()["result"]["isError"] is False
+
+    # 1. Unpacking 2 packs of Milk via add_to_inventory auto-removes Milk and reports both
+    #    shopping_list_removed and remaining_shopping_list.
+    unpack = (
+        await _rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "tools/call",
+                "params": {
+                    "name": "add_to_inventory",
+                    "arguments": {"items": [{"food_id": MILK, "units": 2}]},
+                },
+            },
+        )
+    ).json()["result"]["structuredContent"]
+    assert unpack["added_count"] == 1
+    assert len(unpack["shopping_list_removed"]) == 1
+    removed_milk = unpack["shopping_list_removed"][0]
+    assert removed_milk["food_id"] == MILK
+    assert removed_milk["previous_quantity"] == 2
+    assert removed_milk["remaining_quantity"] == 0
+    assert removed_milk["removed"] is True
+
+    remaining_by_text = {e["text"]: e for e in unpack["remaining_shopping_list"]}
+    assert set(remaining_by_text) == {"Parchment paper", "Dish soap"}
+
+    # 2. Remove Parchment paper by exact id, reduce Dish soap by 1 via text, and handle not_found.
+    paper_id = remaining_by_text["Parchment paper"]["id"]
+    rm = (
+        await _rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "tools/call",
+                "params": {
+                    "name": "remove_from_shopping_list",
+                    "arguments": {
+                        "items": [
+                            {"id": paper_id},
+                            {"item": "dish soap", "quantity": 1},
+                            {"item": "Not on list"},
+                        ]
+                    },
+                },
+            },
+        )
+    ).json()["result"]["structuredContent"]
+    assert rm["removed_count"] == 1
+    assert rm["updated_count"] == 1
+    assert [r["status"] for r in rm["results"]] == ["removed", "reduced", "not_found"]
+    assert rm["results"][1]["previous_quantity"] == 3
+    assert rm["results"][1]["remaining_quantity"] == 2
+    assert len(rm["remaining_shopping_list"]) == 1
+    assert rm["remaining_shopping_list"][0]["text"] == "Dish soap"
+    assert rm["remaining_shopping_list"][0]["quantity"] == 2

@@ -21,12 +21,16 @@ SERVER_INFO = {"name": "speis", "version": "0.1.0"}
 SERVER_INSTRUCTIONS = (
     "Speis tracks this household's food stock, expiry dates, and shopping list. "
     "Use list_expiring_soon to see what needs to be eaten soon, search_stock to check whether "
-    "a food is at home and look up exact Speis food_ids, list_shopping_list and "
-    "add_to_shopping_list for groceries, consume_item when someone ate or used an item, "
-    "create_food to define a custom food/category when nothing in the catalog matches, and "
-    "add_to_inventory (up to 300 items per receipt, with optional create_if_missing=true) to "
-    "unpack groceries, food packages, or receipt photos (include printed expiry dates, barcodes, "
-    "receipt_text, store, and unit_price_cents when visible so Speis Intelligence learns them)."
+    "a food is at home and look up exact Speis food_ids, list_shopping_list, "
+    "add_to_shopping_list, and remove_from_shopping_list for groceries, consume_item when someone "
+    "ate or used an item, create_food to define a custom food/category when nothing in the "
+    "catalog matches, and add_to_inventory (up to 300 items per receipt, with optional "
+    "create_if_missing=true) to unpack groceries, food packages, or receipt photos (include "
+    "printed expiry dates, barcodes, receipt_text, store, and unit_price_cents when visible so "
+    "Speis Intelligence learns them). After reading a receipt and unpacking food with "
+    "add_to_inventory, always review the returned remaining_shopping_list (or call "
+    "list_shopping_list) and call remove_from_shopping_list for any remaining bought items on "
+    "the receipt (such as non-food household items, free-text entries, or similar foods/variants)."
 )
 
 

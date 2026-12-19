@@ -2,7 +2,7 @@
 
 import json
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -30,9 +30,12 @@ from speis.stock.commands import (
     LinkBarcode,
     LinkReceiptText,
     ShoppingAdd,
+    ShoppingRemove,
+    ShoppingSetQuantity,
 )
 from speis.stock.routes import load_stock
 from speis.stock.service import run_commands
+from speis.stock.state import ShoppingEntry
 
 MAX_BATCH_ADD = 300
 DEFAULT_CATEGORY_KEY = "pantry"
@@ -160,6 +163,78 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "remove_from_shopping_list",
+        "description": (
+            "Remove bought or unneeded items from this household's shopping list (or lower their "
+            "quantity) via the event log. After reading a receipt and calling `add_to_inventory`, "
+            "inspect `remaining_shopping_list` and call this tool to remove any remaining bought "
+            "items (such as non-food household items, free-text entries, or similar "
+            "foods/variants)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": MAX_BATCH_ADD,
+                    "description": "Shopping list entries to remove or reduce.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "description": (
+                                    "Exact shopping entry UUID from `list_shopping_list` or "
+                                    "`add_to_inventory`'s `remaining_shopping_list` (preferred)."
+                                ),
+                            },
+                            "food_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "description": "Catalog food UUID if `id` is omitted.",
+                            },
+                            "item": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80,
+                                "description": (
+                                    "Free-text entry or food name to match on the shopping list "
+                                    "if `id` and `food_id` are omitted."
+                                ),
+                            },
+                            "variant": {
+                                "type": "string",
+                                "maxLength": VARIANT_LENGTH,
+                                "description": "Optional variety to narrow a catalog food match.",
+                            },
+                            "quantity": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": MAX_UNITS,
+                                "description": (
+                                    "Number of packs bought. If omitted or >= the entry's "
+                                    "quantity, removes the entry completely; otherwise lowers "
+                                    "its remaining quantity."
+                                ),
+                            },
+                        },
+                        "additionalProperties": False,
+                    },
+                },
+            },
+            "required": ["items"],
+            "additionalProperties": False,
+        },
+        "annotations": {
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+    },
+    {
         "name": "consume_item",
         "description": (
             "Mark one or more units of a stocked item as eaten/used via Speis's event log "
@@ -218,9 +293,12 @@ TOOLS: list[dict[str, Any]] = [
         "description": (
             "Add one or more grocery items to this household's inventory (fridge, freezer, or "
             "pantry) via Speis's event log. Designed for unpacking groceries, packages, or receipt "
-            "photos parsed by your vision model: predicts missing expiry dates, fulfils matching "
-            "shopping-list items, and teaches Speis Intelligence (shelf lives, prices, barcode "
-            "links, and receipt-line links)."
+            "photos parsed by your vision model: predicts missing expiry dates, automatically "
+            "fulfils exact matching shopping-list items, teaches Speis Intelligence (shelf lives, "
+            "prices, barcode links, and receipt-line links), and returns `shopping_list_removed` "
+            "plus `remaining_shopping_list` so you can remove any remaining bought items "
+            "(non-food items, free-text entries, or similar foods/variants) via "
+            "`remove_from_shopping_list`."
         ),
         "inputSchema": {
             "type": "object",
@@ -656,6 +734,33 @@ async def _search_stock(
     )
 
 
+async def _serialize_shopping_entries(
+    db: AsyncSession, household_id: UUID, entries: Sequence[ShoppingEntry]
+) -> list[dict[str, Any]]:
+    foods = await _foods_by_id(
+        db, household_id, {entry.food_id for entry in entries if entry.food_id is not None}
+    )
+    return [
+        {
+            "id": str(entry.id),
+            "food_id": str(entry.food_id) if entry.food_id is not None else None,
+            "name_de": foods[entry.food_id].name_de
+            if entry.food_id is not None and entry.food_id in foods
+            else None,
+            "name_en": foods[entry.food_id].name_en
+            if entry.food_id is not None and entry.food_id in foods
+            else None,
+            "variant": entry.variant,
+            "text": entry.text,
+            "quantity": entry.quantity,
+            "auto": entry.auto,
+            "checked": entry.checked_at is not None,
+            "checked_at": entry.checked_at.isoformat() if entry.checked_at else None,
+        }
+        for entry in entries
+    ]
+
+
 async def _list_shopping_list(
     db: AsyncSession, household_id: UUID, args: Mapping[str, Any]
 ) -> dict[str, Any]:
@@ -663,26 +768,7 @@ async def _list_shopping_list(
     household, _, _, _ = await _household_context(db, household_id)
     stock = await load_stock(db, household_id)
     entries = [entry for entry in stock.shopping if include_checked or entry.checked_at is None]
-    foods = await _foods_by_id(
-        db, household_id, {entry.food_id for entry in entries if entry.food_id is not None}
-    )
-    items = []
-    for entry in entries:
-        food = foods.get(entry.food_id) if entry.food_id is not None else None
-        items.append(
-            {
-                "id": str(entry.id),
-                "food_id": str(entry.food_id) if entry.food_id is not None else None,
-                "name_de": food.name_de if food else None,
-                "name_en": food.name_en if food else None,
-                "variant": entry.variant,
-                "text": entry.text,
-                "quantity": entry.quantity,
-                "auto": entry.auto,
-                "checked": entry.checked_at is not None,
-                "checked_at": entry.checked_at.isoformat() if entry.checked_at else None,
-            }
-        )
+    items = await _serialize_shopping_entries(db, household_id, entries)
     return _tool_result(
         {
             "household": household.name,
@@ -745,6 +831,213 @@ async def _add_to_shopping_list(
             "text": text_entry,
             "variant": variant,
             "quantity_added": quantity,
+        }
+    )
+
+
+def _match_shopping_entry(
+    entries: Sequence[ShoppingEntry],
+    foods: Mapping[UUID, Food],
+    *,
+    entry_id: UUID | None,
+    food_id: UUID | None,
+    item: str | None,
+    variant: str | None,
+) -> ShoppingEntry | None:
+    if entry_id is not None:
+        return next((e for e in entries if e.id == entry_id), None)
+    if food_id is not None:
+        exact = next((e for e in entries if e.food_id == food_id and e.variant == variant), None)
+        if exact is not None:
+            return exact
+        if variant is not None:
+            generic = next((e for e in entries if e.food_id == food_id and e.variant is None), None)
+            if generic is not None:
+                return generic
+        else:
+            candidates = [e for e in entries if e.food_id == food_id]
+            if len(candidates) == 1:
+                return candidates[0]
+        return None
+    if item is not None:
+        folded = _fold(item)
+        text_match = next(
+            (e for e in entries if e.text is not None and _fold(e.text) == folded), None
+        )
+        if text_match is not None:
+            return text_match
+        food_matches = [
+            e
+            for e in entries
+            if e.food_id is not None
+            and (food := foods.get(e.food_id)) is not None
+            and _is_exact_food_match(food, item)
+        ]
+        if variant is not None:
+            exact_var = next((e for e in food_matches if e.variant == variant), None)
+            if exact_var is not None:
+                return exact_var
+            generic = next((e for e in food_matches if e.variant is None), None)
+            if generic is not None:
+                return generic
+        else:
+            generic = next((e for e in food_matches if e.variant is None), None)
+            if generic is not None:
+                return generic
+            if len(food_matches) == 1:
+                return food_matches[0]
+    return None
+
+
+async def _remove_from_shopping_list(
+    db: AsyncSession, household_id: UUID, user_id: UUID, args: Mapping[str, Any]
+) -> dict[str, Any]:
+    raw_items = args.get("items")
+    if not isinstance(raw_items, list) or not raw_items:
+        raise ToolInputError("'items' must be a non-empty list")
+    if len(raw_items) > MAX_BATCH_ADD:
+        raise ToolInputError(f"'items' can contain at most {MAX_BATCH_ADD} entries")
+
+    household, _, _, _ = await _household_context(db, household_id)
+    stock = await load_stock(db, household_id)
+    working: dict[UUID, ShoppingEntry] = {entry.id: entry for entry in stock.shopping}
+    foods = await _foods_by_id(
+        db,
+        household_id,
+        {entry.food_id for entry in stock.shopping if entry.food_id is not None},
+    )
+
+    now = datetime.now().astimezone()
+    commands: list[Command] = []
+    pending_results: list[tuple[int, dict[str, Any], int | None]] = []
+
+    for idx, raw in enumerate(raw_items):
+        if not isinstance(raw, Mapping):
+            raise ToolInputError(f"items[{idx}] must be an object")
+        entry_id = _opt_uuid_arg(raw, "id")
+        food_id = _opt_uuid_arg(raw, "food_id")
+        item = _opt_str_arg(raw, "item", max_length=80)
+        variant = normalize_variant(_opt_str_arg(raw, "variant", max_length=VARIANT_LENGTH))
+        quantity = _opt_int_arg(raw, "quantity", minimum=1, maximum=MAX_UNITS)
+        if entry_id is None and food_id is None and item is None:
+            raise ToolInputError(f"items[{idx}] must provide 'id', 'food_id', or 'item'")
+
+        matched = _match_shopping_entry(
+            list(working.values()),
+            foods,
+            entry_id=entry_id,
+            food_id=food_id,
+            item=item,
+            variant=variant,
+        )
+        if matched is None:
+            pending_results.append(
+                (
+                    idx,
+                    {
+                        "index": idx,
+                        "status": "not_found",
+                        "id": str(entry_id) if entry_id else None,
+                        "food_id": str(food_id) if food_id else None,
+                        "item": item,
+                        "variant": variant,
+                    },
+                    None,
+                )
+            )
+            continue
+
+        food = foods.get(matched.food_id) if matched.food_id is not None else None
+        remaining = matched.quantity - quantity if quantity is not None else 0
+        cmd_idx = len(commands)
+        if remaining > 0:
+            cmd: Command = ShoppingSetQuantity(
+                id=uuid4(),
+                occurred_at=now,
+                food_id=matched.food_id,
+                variant=matched.variant,
+                text=matched.text,
+                quantity=remaining,
+            )
+            working[matched.id] = ShoppingEntry(
+                id=matched.id,
+                food_id=matched.food_id,
+                variant=matched.variant,
+                text=matched.text,
+                quantity=remaining,
+                auto=False,
+                added_by=matched.added_by,
+                added_at=matched.added_at,
+                checked_at=matched.checked_at,
+                checked_by=matched.checked_by,
+                claimed_by=matched.claimed_by,
+            )
+            action = "reduced"
+        else:
+            cmd = ShoppingRemove(
+                id=uuid4(),
+                occurred_at=now,
+                food_id=matched.food_id,
+                variant=matched.variant,
+                text=matched.text,
+            )
+            del working[matched.id]
+            remaining = 0
+            action = "removed"
+
+        commands.append(cmd)
+        pending_results.append(
+            (
+                idx,
+                {
+                    "index": idx,
+                    "status": action,
+                    "event_id": str(cmd.id),
+                    "id": str(matched.id),
+                    "food_id": str(matched.food_id) if matched.food_id else None,
+                    "name_de": food.name_de if food else None,
+                    "name_en": food.name_en if food else None,
+                    "text": matched.text,
+                    "variant": matched.variant,
+                    "previous_quantity": matched.quantity,
+                    "remaining_quantity": remaining,
+                },
+                cmd_idx,
+            )
+        )
+
+    cmd_results = (
+        await run_commands(db, household_id, user_id, commands, source="mcp") if commands else []
+    )
+    results_out: list[dict[str, Any]] = []
+    removed_count = 0
+    updated_count = 0
+    for _, payload, cmd_idx in pending_results:
+        if cmd_idx is not None:
+            res = cmd_results[cmd_idx]
+            if res.status == "rejected":
+                payload = {
+                    "index": payload["index"],
+                    "status": "error",
+                    "error": res.reason or "rejected",
+                    "id": payload["id"],
+                }
+            elif payload["status"] == "removed":
+                removed_count += 1
+            elif payload["status"] == "reduced":
+                updated_count += 1
+        results_out.append(payload)
+
+    after_stock = await load_stock(db, household_id)
+    remaining_list = await _serialize_shopping_entries(db, household_id, after_stock.shopping)
+    return _tool_result(
+        {
+            "household": household.name,
+            "removed_count": removed_count,
+            "updated_count": updated_count,
+            "total_requested": len(raw_items),
+            "results": results_out,
+            "remaining_shopping_list": remaining_list,
         }
     )
 
@@ -971,6 +1264,7 @@ async def _add_to_inventory(
     if not location_list:
         return _tool_result({"error": "no_locations"}, is_error=True)
 
+    shopping_before = (await load_stock(db, household_id)).shopping
     now = datetime.now().astimezone()
     results_out: list[dict[str, Any]] = []
     added_count = 0
@@ -1204,6 +1498,30 @@ async def _add_to_inventory(
             }
         )
 
+    shopping_after = (await load_stock(db, household_id)).shopping
+    after_by_key = {(e.food_id, e.text, e.variant): e for e in shopping_after}
+    before_food_ids = {e.food_id for e in shopping_before if e.food_id is not None}
+    before_foods = await _foods_by_id(db, household_id, before_food_ids)
+    shopping_list_removed: list[dict[str, Any]] = []
+    for entry in shopping_before:
+        after_entry = after_by_key.get((entry.food_id, entry.text, entry.variant))
+        if after_entry is None or after_entry.quantity < entry.quantity:
+            food = before_foods.get(entry.food_id) if entry.food_id is not None else None
+            shopping_list_removed.append(
+                {
+                    "id": str(entry.id),
+                    "food_id": str(entry.food_id) if entry.food_id is not None else None,
+                    "name_de": food.name_de if food else None,
+                    "name_en": food.name_en if food else None,
+                    "variant": entry.variant,
+                    "text": entry.text,
+                    "previous_quantity": entry.quantity,
+                    "remaining_quantity": after_entry.quantity if after_entry else 0,
+                    "removed": after_entry is None,
+                }
+            )
+    remaining_shopping_list = await _serialize_shopping_entries(db, household_id, shopping_after)
+
     return _tool_result(
         {
             "household": household.name,
@@ -1211,6 +1529,8 @@ async def _add_to_inventory(
             "added_count": added_count,
             "total_requested": len(raw_items),
             "results": results_out,
+            "shopping_list_removed": shopping_list_removed,
+            "remaining_shopping_list": remaining_shopping_list,
         },
         is_error=added_count == 0,
     )
@@ -1235,6 +1555,8 @@ async def call_tool(
                 return await _list_shopping_list(db, household_id, arguments)
             case "add_to_shopping_list":
                 return await _add_to_shopping_list(db, household_id, user_id, arguments)
+            case "remove_from_shopping_list":
+                return await _remove_from_shopping_list(db, household_id, user_id, arguments)
             case "consume_item":
                 return await _consume_item(db, household_id, user_id, arguments)
             case "add_to_inventory":
