@@ -120,6 +120,26 @@
       "noDates": "Nichts davon hat ein Datum, das drängt."
     }
   },
+  "assistantPromo": {
+    "cta": "KI-Assistenten verbinden",
+    "dismiss": "Hinweis zum KI-Assistenten ausblenden",
+    "home": {
+      "title": "Deine Küche. In deinem KI-Chat."
+    },
+    "recipes": {
+      "title": "Mach aus deinen Vorräten das Abendessen"
+    },
+    "shopping": {
+      "title": "Deine Einkaufsliste weiß mit."
+    },
+    "exampleLabel": "Frag in deiner KI-App zum Beispiel",
+    "knowledge": {
+      "stock": "Dein Vorrat",
+      "expiring": "Bald essen",
+      "shopping": "Einkaufsliste"
+    },
+    "otherApps": "Und jede App mit MCP"
+  },
   "inventory": {
     "title": "Vorrat",
     "filterLabel": "Ort",
@@ -454,7 +474,31 @@
       "last_location": "Ein Ort muss bleiben.",
       "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
       "offline": "Das geht nur mit Internet.",
-      "too_many_mailboxes": "Euer Haushalt hat schon 5 andere Postfächer. Entfernt eins, um ein anderes hinzuzufügen."
+      "too_many_mailboxes": "Euer Haushalt hat schon 5 andere Postfächer. Entfernt eins, um ein anderes hinzuzufügen.",
+      "too_many_mcp_tokens": "Euer Haushalt hat schon 20 aktive KI-Tokens. Widerruf erst eins, um ein neues anzulegen."
+    },
+    "mcp": {
+      "step1Title": "Speis-Link kopieren",
+      "copyUrl": "Link kopieren",
+      "urlCopied": "Speis-Link kopiert",
+      "step2Title": "In deiner KI-App verbinden",
+      "step2Body": "Füge Speis in einer KI-App, die MCP unterstützt, mit diesem Link als Connector hinzu. Melde dich mit Speis an, wenn du dazu aufgefordert wirst. Fragt deine App nach einem Schlüssel, erstelle unten einen.",
+      "tokensTitle": "Verbundene Assistenten",
+      "empty": "Noch kein Assistent verbunden.",
+      "lastUsed": "Zuletzt genutzt am {{date}}",
+      "neverUsed": "Verbunden · noch nicht genutzt",
+      "revoke": "{{name}} trennen",
+      "revoked": "„{{name}}“ getrennt",
+      "manualTitle": "Andere App? Mit Schlüssel verbinden",
+      "manualHint": "Für Apps, die statt automatischer Anmeldung einen persönlichen Schlüssel verlangen.",
+      "nameLabel": "Name des Assistenten",
+      "namePlaceholder": "z. B. Claude Desktop",
+      "defaultName": "KI-Assistent",
+      "createButton": "Schlüssel erstellen",
+      "createdTitle": "Schlüssel für {{name}} erstellt",
+      "createdOnce": "Kopier diesen Schlüssel jetzt – aus Sicherheitsgründen wird er nicht noch einmal angezeigt.",
+      "copyToken": "Schlüssel kopieren",
+      "tokenCopied": "Schlüssel kopiert"
     },
     "receiptMail": {
       "title": "Kassenbons per E-Mail",
@@ -1346,7 +1390,6 @@
   },
   "remembers": {
     "title": "Was Speis sich merkt",
-    "topics": "Barcodes, Bonzeilen und Haltbarkeiten",
     "lead": "Diese Barcodes, Bonzeilen und Haltbarkeiten hat sich Speis gemerkt. Stimmt etwas nicht, tipp drauf.",
     "search": "Bonzeile, Barcode, Lebensmittel, Ort",
     "filter": "Zeigen",
@@ -1357,8 +1400,6 @@
     "chosen": "Von euch gewählt",
     "empty": "Noch nichts. Speis merkt sich Barcodes und Bonzeilen, sobald ihr etwas scannt oder einen Bon einlest, und Haltbarkeiten, sobald ihr ein Datum eintragt.",
     "noMatch": "Nichts gefunden.",
-    "summary": "{{count}} gemerkt",
-    "summaryGuessed": "{{count}} geraten",
     "formerMember": "frühere Person",
     "kind": {
       "barcode": "Barcode",
@@ -1396,6 +1437,7 @@
       "features": "Funktionen",
       "receipts": "Kassenbons",
       "shopping": "Einkaufsliste",
+      "assistant": "KI-Assistent",
       "signIn": "Anmelden",
       "menu": "Hauptmenü",
       "lightMode": "Hellen Modus aktivieren",
@@ -1462,6 +1504,19 @@
       "mockAtHome": "Noch 1 Hafermilch im Vorrat",
       "mockSaved": "Nicht gekauft · ~1,79 € gespart"
     },
+    "assistant": {
+      "badge": "Für Claude, ChatGPT & Gemini (MCP)",
+      "title": "Frag deine KI, was es heute gibt.",
+      "body": "Verbinde Speis in zwei Klicks mit Claude, ChatGPT oder Gemini. Dein Assistent sieht, was im Kühlschrank liegt, was bald weg muss, und ergänzt deine Einkaufsliste oder hakt Gegessenes für dich ab.",
+      "point1": "Rezeptideen aus dem, was zuerst verbraucht werden muss",
+      "point2": "Von unterwegs fragen: „Haben wir noch Milch?“",
+      "point3": "Einkaufsliste ergänzen und Vorräte direkt im Chat abhaken",
+      "mockClient": "Claude · ChatGPT · Gemini",
+      "mockConnected": "Speis verbunden",
+      "mockQuestion": "Was kann ich heute kochen, bevor etwas schlecht wird?",
+      "mockAnswer": "Deine Tomaten (heute) und der Babyspinat (2 Tage) sollten weg – wie wäre es mit schneller Tomaten-Spinat-Pasta? Nudeln und Knoblauch habt ihr schon im Vorrat.",
+      "mockAction": "Parmesan auf die Einkaufsliste gesetzt"
+    },
     "cta": {
       "title": "Weniger wegwerfen. Weniger tippen.",
       "body": "Erstelle deinen Haushalt in Sekunden, lade Mitbewohner oder Familie ein und verliere nie wieder den Überblick.",
@@ -1509,6 +1564,104 @@
       "cookiesBody": "Speis verwendet ausschließlich ein technisch notwendiges Session-Cookie für die Anmeldung (§ 25 Abs. 2 TDDDG) und setzt keine Werbe- oder Tracking-Cookies ein. Im lokalen Browserspeicher (IndexedDB) werden Haushaltsdaten für die Offline-Nutzung zwischengespeichert. Optionale tägliche Erinnerungen per Web-Push erfolgen nur mit deiner ausdrücklichen Einwilligung (Art. 6 Abs. 1 lit. a DSGVO) und können jederzeit in den Einstellungen deaktiviert werden.",
       "rightsHeading": "7. Deine Rechte",
       "rightsBody": "Du hast nach der DSGVO das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21) sowie ein Beschwerderecht bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO)."
+    }
+  },
+  "oauth": {
+    "eyebrow": "Speis KI-Assistent",
+    "title": "{{client}} verbinden?",
+    "redirectsTo": "Leitet weiter an {{origin}}",
+    "subtitle": "Dieser Assistent bittet um Zugriff auf einen deiner Speis-Haushalte.",
+    "permStock": "Vorräte und bald ablaufende Lebensmittel ansehen",
+    "permAdd": "Einkäufe aus Fotos, Packungen oder Kassenbons hinzufügen",
+    "permShopping": "Einkaufsliste lesen sowie Einträge hinzufügen und entfernen",
+    "permConsume": "Vorräte als gegessen oder verbraucht markieren",
+    "chooseHousehold": "Haushalt wählen",
+    "allow": "Zugriff erlauben",
+    "connecting": "Verbindet…",
+    "deny": "Abbrechen",
+    "revokeHint": "Du kannst die Verbindung jederzeit unter Speis Intelligence → Assistent verbinden trennen.",
+    "invalidTitle": "Ungültige Verbindungsanfrage",
+    "invalidBody": "Die Client-Registrierung oder Weiterleitungsadresse fehlt oder ist ungültig. Starte die Verbindung erneut aus deinem KI-Assistenten.",
+    "offlineTitle": "Anfrage konnte nicht geprüft werden",
+    "offlineBody": "Speis konnte den Server nicht erreichen. Prüfe deine Verbindung und versuch es noch einmal.",
+    "retry": "Nochmal versuchen",
+    "backHome": "Zurück zu Speis",
+    "failed": "Verbindung konnte gerade nicht erlaubt werden. Versuch es noch einmal.",
+    "loading": "Anfrage wird geprüft…"
+  },
+  "assistantPage": {
+    "kicker": "Küchenwissen, geteilt",
+    "intro": "Gib deinem Assistenten das Küchenwissen, das ihm fehlt: was du da hast, was bald weg muss und was auf eurer Einkaufsliste steht.",
+    "where": "Du chattest in deiner KI-App. Speis liefert das Küchenwissen.",
+    "examplesTitle": "Was könntest du fragen?",
+    "examplesHint": "Verbinde zuerst deinen Assistenten. Kopiere dann ein Beispiel in deinen KI-Chat.",
+    "copy": "Beispiel kopieren",
+    "copyLabel": "Beispiel kopieren: {{title}}",
+    "copied": "Beispiel kopiert. Füge es in deinen KI-Chat ein.",
+    "eatSoon": {
+      "title": "Bald essen",
+      "body": "Sieh nach, welche Lebensmittel du zuerst aufbrauchen solltest, bevor sie in Vergessenheit geraten.",
+      "prompt": "Was in meiner Küche läuft diese Woche ab? Was sollte ich zuerst verbrauchen?"
+    },
+    "cook": {
+      "title": "Kochen mit dem, was da ist",
+      "body": "Lass dir ein Gericht mit deinen Vorräten vorschlagen. Was bald weg muss, kommt zuerst dran.",
+      "prompt": "Schau in meinen Speis-Vorrat und schlage ein einfaches Abendessen mit dem vor, was bald weg muss."
+    },
+    "stock": {
+      "title": "Vor dem Einkauf nachsehen",
+      "body": "Schau nach einer Zutat und ob sie schon auf eurer Einkaufsliste steht.",
+      "prompt": "Haben wir noch Milch zu Hause und steht sie auf unserer Einkaufsliste?"
+    },
+    "shopping": {
+      "title": "Eure Einkaufsliste ergänzen",
+      "body": "Frag nach eurer gemeinsamen Liste und lass deinen Assistenten ergänzen, was fehlt.",
+      "prompt": "Was steht auf unserer Einkaufsliste? Setz Haferflocken drauf, falls sie fehlen."
+    },
+    "purchasePhoto": {
+      "title": "Einkauf per Foto eintragen",
+      "body": "Teile ein Foto deines Einkaufs oder Kassenbons in einer KI-App, die Bilder versteht. Bitte sie dann, die Lebensmittel in Speis einzutragen.",
+      "illustrationLabel": "Ein Korb mit Milch, Joghurt, Brot, Bananen, einer Tomate und einem Apfel, dargestellt mit Speis-Lebensmittel-Icons."
+    },
+    "used": {
+      "title": "Deinen Vorrat aktuell halten",
+      "body": "Sag deinem Assistenten, wenn du etwas verbraucht hast. Er kann es in Speis als verbraucht markieren.",
+      "prompt": "Ich habe einen Joghurt verbraucht. Finde ihn in meinem Speis-Vorrat und markiere ihn als verbraucht."
+    },
+    "compatible": "Funktioniert mit jeder KI-App, die MCP unterstützt."
+  },
+  "intelligence": {
+    "title": "Speis Intelligence",
+    "shortTitle": "Intelligence",
+    "intro": "Ein bisschen mehr Küchenwissen. Für alle, die hier zu Hause sind.",
+    "remembersBody": "Mit jedem Scan und jeder Korrektur lernt Speis eure Küche besser kennen.",
+    "remembersCta": "Küchenwissen ansehen",
+    "assistantBody": "Nimm eure Vorräte, bald fälligen Lebensmittel und die Einkaufsliste mit in die KI-App, die du schon nutzt.",
+    "assistantCta": "Entdecken & verbinden",
+    "settingsSummary": "Küchenwissen und KI-Verbindungen",
+    "shareLabel": "Küchenwissen, das weiterhilft",
+    "rememberLabel": "Ein Gedächtnis für euren Haushalt",
+    "kitchenNote": "Aus eurer Küche",
+    "examplePrompt": "„Was können wir kochen mit dem, was weg muss?“",
+    "sharedContext": "Deine KI-Assistenten können nutzen",
+    "together": "Eine Person zeigt es Speis. Der ganze Haushalt hat etwas davon.",
+    "memories": {
+      "barcodes": {
+        "title": "Barcodes",
+        "body": "Ein vertrautes Produkt, beim nächsten Scan wiedererkannt."
+      },
+      "receipts": {
+        "title": "Bon-Zeilen",
+        "body": "Ein Kürzel auf dem Kassenbon, dem richtigen Lebensmittel zugeordnet."
+      },
+      "places": {
+        "title": "Wo was hingehört",
+        "body": "Kühlschrank, Gefrierfach oder Vorratskammer — wo ihr eure Lebensmittel aufbewahrt."
+      },
+      "shelfLives": {
+        "title": "Gelernte Haltbarkeiten",
+        "body": "Eingetragene Daten helfen, künftige Schätzungen zu verbessern."
+      }
     }
   }
 }

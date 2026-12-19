@@ -514,6 +514,156 @@
                 "deprecated": false
             }
         },
+        "/api/oauth/authorize": {
+            "post": {
+                "summary": "ApproveAuthorization",
+                "operationId": "ApiOauthAuthorizeApproveAuthorization",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OAuthApproveRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OAuthApproveResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/oauth/clients/{client_id}": {
+            "get": {
+                "summary": "PreviewClient",
+                "operationId": "ApiOauthClientsClientIdPreviewClient",
+                "parameters": [
+                    {
+                        "name": "client_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "redirect_uri",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 512,
+                            "minLength": 1
+                        },
+                        "required": true,
+                        "deprecated": false,
+                        "allowEmptyValue": false,
+                        "allowReserved": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OAuthClientPreview"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/me/push-subscriptions": {
             "put": {
                 "summary": "SignUp",
@@ -3761,6 +3911,227 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/mcp-tokens": {
+            "get": {
+                "summary": "ListTokens",
+                "operationId": "ApiHouseholdsHouseholdIdMcpTokensListTokens",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/McpTokensOut"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            },
+            "post": {
+                "summary": "CreateToken",
+                "operationId": "ApiHouseholdsHouseholdIdMcpTokensCreateToken",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NewMcpToken"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Document created, URL follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/McpTokenCreated"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/mcp-tokens/{token_id}": {
+            "delete": {
+                "summary": "RevokeToken",
+                "operationId": "ApiHouseholdsHouseholdIdMcpTokensTokenIdRevokeToken",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "token_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {}
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/recipes": {
             "get": {
                 "summary": "Recipes",
@@ -6072,6 +6443,107 @@
                 ],
                 "title": "LotKey"
             },
+            "McpTokenCreated": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "token": {
+                        "type": "string"
+                    },
+                    "token_prefix": {
+                        "type": "string"
+                    },
+                    "created_by": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "mcp_url": {
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "created_at",
+                    "created_by",
+                    "id",
+                    "mcp_url",
+                    "name",
+                    "token",
+                    "token_prefix"
+                ],
+                "title": "McpTokenCreated"
+            },
+            "McpTokenOut": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "token_prefix": {
+                        "type": "string"
+                    },
+                    "created_by": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "last_used_at": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "created_at",
+                    "created_by",
+                    "id",
+                    "last_used_at",
+                    "name",
+                    "token_prefix"
+                ],
+                "title": "McpTokenOut"
+            },
+            "McpTokensOut": {
+                "properties": {
+                    "mcp_url": {
+                        "type": "string"
+                    },
+                    "tokens": {
+                        "items": {
+                            "$ref": "#/components/schemas/McpTokenOut"
+                        },
+                        "type": "array"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "mcp_url",
+                    "tokens"
+                ],
+                "title": "McpTokensOut"
+            },
             "Me": {
                 "properties": {
                     "id": {
@@ -6496,6 +6968,20 @@
                 ],
                 "title": "NewMailbox"
             },
+            "NewMcpToken": {
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 60,
+                        "minLength": 1
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "name"
+                ],
+                "title": "NewMcpToken"
+            },
             "NewSubscription": {
                 "properties": {
                     "endpoint": {
@@ -6526,6 +7012,101 @@
                     "type"
                 ],
                 "title": "NotFood"
+            },
+            "OAuthApproveRequest": {
+                "properties": {
+                    "client_id": {
+                        "type": "string",
+                        "maxLength": 120,
+                        "minLength": 1
+                    },
+                    "redirect_uri": {
+                        "type": "string",
+                        "maxLength": 512,
+                        "minLength": 1
+                    },
+                    "household_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "code_challenge": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 43
+                    },
+                    "code_challenge_method": {
+                        "type": "string",
+                        "const": "S256",
+                        "default": "S256"
+                    },
+                    "state": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 512
+                    },
+                    "scope": {
+                        "type": "string",
+                        "maxLength": 120,
+                        "default": "mcp"
+                    },
+                    "resource": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 512
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "client_id",
+                    "code_challenge",
+                    "household_id",
+                    "redirect_uri"
+                ],
+                "title": "OAuthApproveRequest"
+            },
+            "OAuthApproveResponse": {
+                "properties": {
+                    "redirect_to": {
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "redirect_to"
+                ],
+                "title": "OAuthApproveResponse"
+            },
+            "OAuthClientPreview": {
+                "properties": {
+                    "client_id": {
+                        "type": "string"
+                    },
+                    "client_name": {
+                        "type": "string"
+                    },
+                    "redirect_uri": {
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "client_id",
+                    "client_name",
+                    "redirect_uri"
+                ],
+                "title": "OAuthClientPreview"
             },
             "OldSubscription": {
                 "properties": {

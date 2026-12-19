@@ -16,18 +16,26 @@ export function SettingsLink({ householdId }: { householdId: string }) {
   );
 }
 
-export function BackHome({ householdId }: { householdId: string }) {
+export function BackHome({
+  householdId,
+  fallback = "/h/$householdId",
+  label,
+}: {
+  householdId: string;
+  fallback?: "/h/$householdId" | "/h/$householdId/intelligence";
+  label?: string;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const canGoBack = useCanGoBack();
   return (
     <button
       type="button"
-      aria-label={t("recipes.backHome")}
+      aria-label={label ?? t("recipes.backHome")}
       onClick={() =>
         canGoBack
           ? router.history.back()
-          : void router.navigate({ to: "/h/$householdId", params: { householdId } })
+          : void router.navigate({ to: fallback, params: { householdId } })
       }
       className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
     >
