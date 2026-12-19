@@ -99,7 +99,7 @@ GENERIC_STOP = frozenset(
         schweizer franzoesisch italienisch griechisch tuerkisch back baeckerei backstube metzgerei
         molkerei kaeserei brauerei kelterei roesterei manufaktur muehle gutshof landgut kloster
         schloss max afrika europa asien amerika hausmarke marke eigenmarke speise kochen backen
-        danke disney playmobil tonies dc marvel peppa reine delikatess thueringer
+        danke disney playmobil tonies dc marvel peppa reine delikatess thueringer negroni
     """)
 )
 

@@ -1,9 +1,10 @@
-import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFoodMap, useRemembered } from "../../../../data/queries";
 import { LinkRow, LinkSheet } from "../../../../household/Remembered";
 import { ShelfLifeRow, ShelfLifeSheet } from "../../../../household/ShelfLife";
+import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
 import { matchesQuery, type Remembered } from "../../../../ui/model";
 import { Choice, SectionTitle, SkeletonList, useName } from "../../../../ui/parts";
@@ -49,8 +50,6 @@ function Remembers() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
   const { food: foodId } = Route.useSearch();
-  const router = useRouter();
-  const canGoBack = useCanGoBack();
   const name = useName();
   const items = useRemembered(householdId);
   const food = useFoodMap(householdId)?.get(foodId ?? "");
@@ -69,18 +68,11 @@ function Remembers() {
   return (
     <div className="tab-page mx-auto max-w-2xl">
       <div className="flex items-center gap-2.5">
-        <button
-          type="button"
-          aria-label={t("common.back")}
-          onClick={() =>
-            canGoBack
-              ? router.history.back()
-              : void router.navigate({ to: "/h/$householdId/settings", params: { householdId } })
-          }
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
-        >
-          <Icon name="back" size={22} />
-        </button>
+        <BackHome
+          householdId={householdId}
+          fallback="/h/$householdId/intelligence"
+          label={t("common.back")}
+        />
         <h1 className="m-0 flex-1 text-2xl font-extrabold leading-tight">{t("remembers.title")}</h1>
       </div>
       <p className="mx-1 my-0 text-[15px] font-semibold text-ink-2">{t("remembers.lead")}</p>

@@ -24,7 +24,7 @@ from speis.foods.predict import REMEMBERED_SHELF_LIVES
 from speis.stock.apply import Lot, LotKey, merge
 from speis.stock.commands import UNDOABLE, Rejected
 from speis.stock.impact import MAX_RECENT_PRICES, lot_price, set_lot_price
-from speis.stock.shopping import counted_units, shortfall
+from speis.stock.shopping import counted_units, merge_entries, shortfall
 from speis.stock.state import (
     LOT_FIELDS,
     SHOPPING_FIELDS,
@@ -133,16 +133,10 @@ async def _merge_habits(
 
 
 def _combine_entries(a: ShoppingEntry, b: ShoppingEntry) -> ShoppingEntry:
-    if (a.checked_at is None) != (b.checked_at is None) or (
-        a.claimed_by and b.claimed_by and a.claimed_by != b.claimed_by
-    ):
+    # Product replacement may not move part of a basket back onto the list.
+    if (a.checked_at is None) != (b.checked_at is None):
         raise Rejected("shopping_conflict")
-    return structs.replace(
-        a,
-        quantity=a.quantity + b.quantity,
-        auto=a.auto and b.auto,
-        claimed_by=a.claimed_by or b.claimed_by,
-    )
+    return merge_entries(a, b)
 
 
 async def _move_shopping(
@@ -181,6 +175,9 @@ async def _move_shopping(
             after[key] = structs.replace(automatic, food_id=target, quantity=missing)
         elif requested.checked_at is None and requested.claimed_by is None:
             after[key] = structs.replace(requested, quantity=max(requested.quantity, missing))
+        elif requested.quantity < missing:
+            # Recalculating demand must not silently change a claimed item or a basket.
+            raise Rejected("shopping_conflict")
     await write_entries(db, ctx, before, after)
     return {
         k

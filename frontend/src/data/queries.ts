@@ -60,7 +60,7 @@ import { keys, type Sync } from "./sync";
 
 export { keys };
 
-export type Speis = { data: SpeisData; sync: Sync };
+export type Speis = { data: SpeisData; sync: Sync; close: () => Promise<void> };
 
 export const SpeisContext = createContext<Speis | null>(null);
 
@@ -77,6 +77,8 @@ export function useData(): SpeisData {
 export const meQuery = (data: SpeisData) =>
   queryOptions({
     queryKey: keys.me,
+    refetchOnWindowFocus: "always",
+    refetchInterval: (query) => (query.state.data ? 60_000 : false),
     queryFn: async () => {
       const me = await data.me();
       return me ? toMe(me) : null;
@@ -323,14 +325,51 @@ export function useTrips(householdId: string, { live = false }: { live?: boolean
   return { trips, mine: trips.find((trip) => trip.member.isYou), ...actions };
 }
 
+/** Independent saves can finish in any order. Merge only the fields this response confirms. */
+export function createMembershipSaver(
+  data: Pick<SpeisData, "updateMembership">,
+  client: QueryClient,
+  householdId: string,
+) {
+  let pending = 0;
+  return async (changes: Parameters<SpeisData["updateMembership"]>[1]) => {
+    pending++;
+    try {
+      const me = toMe(await data.updateMembership(householdId, changes));
+      const saved = me.households.find((h) => h.id === householdId);
+      if (!saved) return;
+      client.setQueryData<Me | null>(keys.me, (current) =>
+        current?.id === me.id
+          ? {
+              ...current,
+              households: current.households.map((h) =>
+                h.id === householdId
+                  ? {
+                      ...h,
+                      ...(changes.notify_trips !== undefined
+                        ? { notifyTrips: saved.notifyTrips }
+                        : {}),
+                      ...(changes.notify_expiry !== undefined
+                        ? { notifyExpiry: saved.notifyExpiry }
+                        : {}),
+                      ...(changes.icon !== undefined ? { icon: saved.icon } : {}),
+                    }
+                  : h,
+              ),
+            }
+          : current,
+      );
+    } finally {
+      if (--pending === 0) void client.invalidateQueries({ queryKey: keys.me });
+    }
+  };
+}
+
 export function useUpdateMembership(householdId: string) {
   const data = useData();
   const queryClient = useQueryClient();
-  return useCallback(
-    async (changes: Parameters<SpeisData["updateMembership"]>[1]) => {
-      const me = await data.updateMembership(householdId, changes);
-      queryClient.setQueryData(keys.me, toMe(me));
-    },
+  return useMemo(
+    () => createMembershipSaver(data, queryClient, householdId),
     [data, queryClient, householdId],
   );
 }
@@ -634,7 +673,10 @@ export function useReceiptAddress(householdId: string) {
   });
   const replace = useMutation({
     mutationFn: () => data.newReceiptAddress(householdId),
-    onSuccess: (next) => queryClient.setQueryData(keys.receiptAddress(householdId), next),
+    onSuccess: (next) => {
+      queryClient.setQueryData(keys.receiptAddress(householdId), next);
+      return queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
+    },
   });
   return { address: address.data, replace };
 }
@@ -672,9 +714,40 @@ export function useReceiptMailboxes(householdId: string) {
   });
   const remove = useMutation({
     mutationFn: (address: string) => data.removeReceiptMailbox(householdId, address),
-    onSuccess: update,
+    onSuccess: (next) => {
+      update(next);
+      return queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
+    },
   });
   return { mailboxes: mailboxes.data ?? [], add, remove };
+}
+
+/** Per-household personal access tokens for connecting external MCP assistants. */
+export function useMcpTokens(householdId: string, enabled = true) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  const key = keys.mcpTokens(householdId);
+  const query = useQuery({
+    queryKey: key,
+    queryFn: () => data.mcpTokens(householdId),
+    enabled,
+    refetchOnMount: "always",
+  });
+  const create = useMutation({
+    mutationFn: (name: string) => data.createMcpToken(householdId, name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+  const revoke = useMutation({
+    mutationFn: (tokenId: string) => data.revokeMcpToken(householdId, tokenId),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+  return {
+    mcpUrl: query.data?.mcp_url,
+    tokens: query.data?.tokens ?? [],
+    isLoading: query.isLoading,
+    create,
+    revoke,
+  };
 }
 
 export function useCreateInvite(householdId: string) {
@@ -734,6 +807,7 @@ export function useHouseholdAdmin(householdId: string) {
         data.setMemberRole(householdId, userId, role).then(store),
       removeMember: async (userId: string) => {
         await data.removeMember(householdId, userId);
+        await queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
         await queryClient.invalidateQueries({ queryKey: keys.household(householdId) });
       },
       addLocation: (name: string, kind: LocationKind) =>
@@ -751,7 +825,7 @@ export function useHouseholdAdmin(householdId: string) {
 
 /** Your households: create one, choose the main one, leave one. */
 export function useMyHouseholds() {
-  const data = useData();
+  const { data, sync } = useSpeis();
   const queryClient = useQueryClient();
   return useMemo(
     () => ({
@@ -777,11 +851,11 @@ export function useMyHouseholds() {
       },
       leave: async (householdId: string, userId: string) => {
         await data.removeMember(householdId, userId);
-        queryClient.removeQueries({ queryKey: keys.household(householdId) });
+        sync.forget(householdId);
         await queryClient.invalidateQueries({ queryKey: keys.me });
       },
     }),
-    [data, queryClient],
+    [data, queryClient, sync],
   );
 }
 
@@ -792,7 +866,16 @@ export function useUpdateMe() {
   return useCallback(
     async (changes: Parameters<SpeisData["updateMe"]>[0]) => {
       const me = toMe(await data.updateMe(changes));
-      queryClient.setQueryData(keys.me, me);
+      queryClient.setQueryData<Me | null>(keys.me, (current) => {
+        if (!current || current.id !== me.id) return current;
+        // Onboarding also creates, renames or joins a household before this request.
+        if (changes.onboarded != null || changes.main_household_id != null) return me;
+        return {
+          ...current,
+          digestTimes: changes.digest_times == null ? current.digestTimes : me.digestTimes,
+          language: changes.locale == null ? current.language : me.language,
+        };
+      });
       if (changes.starter_household_name) {
         await queryClient.invalidateQueries({ queryKey: keys.household(me.mainHouseholdId) });
       }
@@ -812,13 +895,13 @@ export function useSetLanguage() {
 }
 
 export function useSignOut() {
-  const { data, sync } = useSpeis();
-  const queryClient = useQueryClient();
+  const { data, sync, close } = useSpeis();
+  const { t } = useTranslation();
   return async () => {
+    if ((await sync.hasUnsent()) && !window.confirm(t("household.discardPending"))) return false;
     await signOff(data).catch(() => undefined);
     await data.signOut();
-    await sync.clear();
-    queryClient.clear();
-    queryClient.setQueryData(keys.me, null);
+    await close();
+    return true;
   };
 }

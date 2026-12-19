@@ -432,6 +432,52 @@ async def test_a_member_without_a_phone_signed_up_gets_nothing(
     assert await digest_history(settings) == [(None, None)]
 
 
+@pytest.mark.parametrize(("status", "expected"), [(201, "sent"), (302, "failed"), (410, "gone")])
+async def test_push_contacts_only_the_validated_address(
+    monkeypatch: pytest.MonkeyPatch, status: int, expected: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    from unittest.mock import MagicMock
+
+    from speis.db.models import PushSubscription
+    from speis.notifications import push
+    from tests.conftest import VAPID_PRIVATE_KEY
+
+    resolver = MagicMock(return_value=[(2, 1, 6, "", ("8.8.8.8", 443))])
+    monkeypatch.setattr(push.socket, "getaddrinfo", resolver)
+    pool = MagicMock()
+    monkeypatch.setattr(push.urllib3, "HTTPSConnectionPool", pool)
+    post = pool.return_value.__enter__.return_value.urlopen
+    post.return_value.status = status
+
+    post.return_value.data = b"private-response"
+    sender = push.WebPush(VAPID_PRIVATE_KEY, PUBLIC_URL)
+    device = PushSubscription(
+        endpoint=ENDPOINT, auth="YWFhYWFhYWFhYWFhYWFhYQ", p256dh=VAPID_PUBLIC_KEY
+    )
+    result = await sender(device, Push("Title", "Text", "/", "notice"))
+    assert result == expected
+    assert resolver.call_count == post.call_count == 1
+    assert pool.call_args.args == ("8.8.8.8",)
+    assert pool.call_args.kwargs["server_hostname"] == "fcm.googleapis.com"
+    assert pool.call_args.kwargs["assert_hostname"] == "fcm.googleapis.com"
+    assert post.call_args.kwargs["redirect"] is False
+    assert isinstance(post.call_args.kwargs["body"], bytes)
+    assert b"Title" not in post.call_args.kwargs["body"]
+    assert post.call_args.kwargs["headers"]["Host"] == "fcm.googleapis.com"
+    assert "private-response" not in caplog.text and "phone-1" not in caplog.text
+
+
+def test_push_refuses_mixed_dns_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    from speis.notifications import push
+
+    monkeypatch.setattr(
+        push.socket,
+        "getaddrinfo",
+        lambda *a, **k: [(2, 1, 6, "", ("8.8.8.8", 443)), (2, 1, 6, "", ("127.0.0.1", 443))],
+    )
+    assert push._public_address("push.example") is None
+
+
 async def test_reminders_follow_the_main_household_after_joining_another(
     make_user: MakeUser, sessions: Sessions, pushes: FakePush
 ) -> None:

@@ -27,7 +27,7 @@ async def test_a_request_is_logged_with_the_visitor_from_cloudflare(
         )
 
     [entry] = [r for r in caplog.records if r.name == "speis.access_log"]
-    assert entry.getMessage() == '203.0.113.9 DE "GET /api/unknown?x=1" 404 "Googlebot/2.1"'
+    assert entry.getMessage() == '203.0.113.9 DE "GET <unmatched>" 404 "Googlebot/2.1"'
     assert entry.__dict__["client_ip"] == "203.0.113.9"
     assert entry.__dict__["status"] == 404
 
@@ -58,3 +58,17 @@ def test_control_characters_are_sanitized_in_access_log() -> None:
     from speis.access_log import _sanitize
 
     assert _sanitize("Mozilla/5.0\r\nFAKE LOG") == "Mozilla/5.0  FAKE LOG"
+
+
+async def test_route_values_and_queries_are_absent_from_both_formats(
+    client: AsyncTestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    from speis.logs import JsonFormatter
+
+    caplog.set_level("INFO", logger="speis.access_log")
+    async with client:
+        await client.get("/api/invites/private-marker?state=secret-value")
+    [entry] = [r for r in caplog.records if r.name == "speis.access_log"]
+    assert "/api/invites/{" in entry.getMessage()
+    assert "private-marker" not in JsonFormatter().format(entry)
+    assert "secret-value" not in JsonFormatter().format(entry)

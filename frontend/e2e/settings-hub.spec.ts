@@ -56,12 +56,14 @@ test("the household screen sums up each section and opens it on its own page", a
 
   const hub = `/h/${householdId}/settings`;
   await page.goto(hub);
-  const row = (name: string) => page.getByRole("link", { name: new RegExp(`^${name}`) });
+  const row = (name: string) =>
+    page.getByRole("main").getByRole("link", { name: new RegExp(`^${name}`) });
   const title = page.getByRole("heading", { level: 1 });
   await expect(row("Mitglieder")).toContainText(`Anna ${suffix}, Ben ${suffix}, Cleo ${suffix}`);
   await expect(row("Orte")).toContainText("Keller");
   await expect(row("Kassenbons per E-Mail")).toContainText("Noch nicht eingerichtet");
-  await expect(row("Was Speis sich merkt")).toBeInViewport();
+  await expect(row("Speis Intelligence")).toBeInViewport();
+  await expect(page.getByText("Was Speis sich merkt", { exact: true })).toHaveCount(0);
   await expect(row("Mitteilungen")).toContainText("Täglich um 08:00");
   const householdName = (await title.textContent()) ?? "";
   await expect(row("Deine Haushalte")).toContainText(householdName);
@@ -89,9 +91,14 @@ test("the household screen sums up each section and opens it on its own page", a
     await expect(title).toHaveText(householdName);
   }
 
-  await row("Was Speis sich merkt").click();
+  await row("Speis Intelligence").click();
+  await expect(page).toHaveURL(`/h/${householdId}/intelligence`);
+  await row("Küchenwissen ansehen").click();
   await expect(page).toHaveURL(`/h/${householdId}/remembers`);
+  await expect(title).toHaveText("Was Speis sich merkt");
   await page.getByRole("button", { name: "Zurück", exact: true }).click();
+  await expect(page).toHaveURL(`/h/${householdId}/intelligence`);
+  await page.getByRole("button", { name: "Zurück zu Bald essen", exact: true }).click();
   await expect(page).toHaveURL(hub);
 
   // A section opened from a link, with nothing to go back to, still leads to the hub.

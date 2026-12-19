@@ -1,21 +1,20 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { del, get, set } from "idb-keyval";
 import type { HouseholdRef, Me } from "../ui/model";
 import { ApiError } from "./api";
 import { learnedDateKind } from "./apply";
 import { type DeleteFoodCommand, undoCommand } from "./commands";
+import { toMe } from "./map";
 import type { Snapshot } from "./optimistic";
-import type { ApiStock, Command, CommandResult, SpeisData } from "./speis";
+import { createOutbox, type OutboxEntry } from "./outbox";
+import type { ApiMe, ApiStock, Command, CommandResult, SpeisData } from "./speis";
 
-/** `sent`: the server has it, but no stock fetched since shows it. It stays to keep showing. */
-export type OutboxEntry = { householdId: string; command: Command; sent?: boolean };
+export type { OutboxEntry } from "./outbox";
+export type SyncData = Pick<SpeisData, "stock" | "foods" | "send" | "me">;
 
-const STORAGE_KEY = "speis.outbox";
 const MAX_BATCH = 500;
 const RETRY_MS = 30_000;
 
-export const keys = {
-  me: ["me"] as const,
+const householdKeys = {
   household: (h: string) => ["household", h] as const,
   stock: (h: string) => ["stock", h] as const,
   foods: (h: string) => ["foods", h] as const,
@@ -29,7 +28,18 @@ export const keys = {
   waitingReceipts: (h: string) => ["waitingReceipts", h] as const,
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,
   receiptMailboxes: (h: string) => ["receiptMailboxes", h] as const,
+  mcpTokens: (h: string) => ["mcpTokens", h] as const,
 };
+
+export const keys = { me: ["me"] as const, ...householdKeys };
+
+function householdOf(key: readonly unknown[]) {
+  return typeof key[0] === "string" &&
+    Object.hasOwn(householdKeys, key[0]) &&
+    typeof key[1] === "string"
+    ? key[1]
+    : undefined;
+}
 
 type SingleTimeProfile = Omit<Me, "digestTimes" | "households"> & {
   digestTime: string;
@@ -93,7 +103,13 @@ const FOOD_COMMANDS = new Set<Command["type"]>([
  * stock fetch failed stays in the outbox, marked `sent`, until a later fetch succeeds.
  */
 
-export function createSync(data: SpeisData, queryClient: QueryClient) {
+export function createSync(
+  data: SyncData,
+  queryClient: QueryClient,
+  userId: string | null,
+  confirmed = true,
+) {
+  const revoked = new Set<string>();
   let entries: readonly OutboxEntry[] = [];
   const inFlight = new Set<OutboxEntry>();
   const snapshots = new Map<string, Snapshot>();
@@ -102,12 +118,56 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
   const flushing = new Map<string, Promise<void>>();
   const revisions = new Map<string, number>();
   let session = 0;
-
-  const change = (next: readonly OutboxEntry[]) => {
-    entries = next;
-    void set(STORAGE_KEY, entries).catch(() => undefined);
+  const cancelling = new Set<OutboxEntry>();
+  const notify = () => {
     for (const listener of listeners) listener();
   };
+  const outbox = createOutbox(userId, notify);
+
+  function change(next: readonly OutboxEntry[]) {
+    entries = next;
+    notify();
+  }
+
+  function forget(householdId: string) {
+    if (revoked.has(householdId)) return;
+    revoked.add(householdId);
+    for (const e of entries) if (e.householdId === householdId) snapshots.delete(e.command.id);
+    outbox.forget(householdId);
+    change(entries.filter((e) => e.householdId !== householdId));
+    queryClient.removeQueries({ predicate: (q) => householdOf(q.queryKey) === householdId });
+  }
+
+  function applyAccount(me: ApiMe) {
+    if (me.id !== userId) return;
+    confirmed = true;
+    const ids = new Set(me.households.map((h) => h.id));
+    const known = new Set(entries.map((e) => e.householdId));
+    for (const { queryKey } of queryClient.getQueryCache().getAll()) {
+      const id = householdOf(queryKey);
+      if (id) known.add(id);
+    }
+    for (const id of ids) revoked.delete(id);
+    for (const id of known) if (!ids.has(id)) forget(id);
+    queryClient.setQueryData(keys.me, toMe(me));
+  }
+
+  // Session queries, offline startup and recovery after a 404 share one request.
+  let checking: Promise<ApiMe | null> | undefined;
+  function me() {
+    const account = session;
+    checking ??= data
+      .me()
+      .then((current) => {
+        if (account !== session || !current || current.id !== userId) return null;
+        applyAccount(current);
+        return current;
+      })
+      .finally(() => {
+        if (account === session) checking = undefined;
+      });
+    return checking;
+  }
 
   /**
    * Fetches the stock and, in the same step, drops the commands in `batch` from the outbox.
@@ -134,12 +194,13 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
       data.stock(householdId),
       changesFoods ? data.foods(householdId) : undefined,
     ]);
-    if (account !== session) throw new Error("Session ended");
+    if (account !== session || revoked.has(householdId)) throw new Error("Session ended");
     // A write started after this background read. Its refresh takes priority.
     if (revision !== revisions.get(householdId)) return readStock(householdId);
     queryClient.setQueryData(keys.stock(householdId), stock);
     if (foods) queryClient.setQueryData(keys.foods(householdId), foods);
     if (contained.size === 0) return stock;
+    outbox.finish(batch, "remove");
     change(entries.filter((entry) => !contained.has(entry)));
     // The shopping list lives in the stock just set, so a list change refetches nothing else.
     if (batch.every((e) => e.command.type.startsWith("shopping_"))) return stock;
@@ -163,7 +224,7 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
   async function readStock(householdId: string): Promise<ApiStock> {
     const account = session;
     while (flushing.has(householdId)) await flushing.get(householdId);
-    if (account !== session) throw new Error("Session ended");
+    if (account !== session || revoked.has(householdId)) throw new Error("Session ended");
     const sent = entries.filter((e) => e.sent && e.householdId === householdId);
     return refresh(householdId, sent, account);
   }
@@ -196,28 +257,44 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
   async function send(householdId: string, batch: readonly OutboxEntry[]): Promise<boolean> {
     const account = session;
     revisions.set(householdId, (revisions.get(householdId) ?? 0) + 1);
-    const unsent = batch.filter((entry) => !entry.sent);
     for (const entry of batch) inFlight.add(entry);
+    const claim = await outbox.claim(batch);
     try {
-      if (unsent.length > 0)
+      if (!claim || account !== session || revoked.has(householdId)) return false;
+      if (claim.entries.length)
         await submit(
           householdId,
-          unsent.map((entry) => entry.command),
+          claim.entries.map((e) => e.command),
           account,
         );
-      if (account !== session) return false;
-      const fresh = await refresh(householdId, batch, account).catch(() => undefined);
-      if (account !== session) return false;
-      if (!fresh) {
+      if (account !== session || revoked.has(householdId)) return false;
+      try {
+        await refresh(householdId, batch, account);
+      } catch (error) {
+        if (account !== session || revoked.has(householdId)) return false;
+        if (error instanceof ApiError && error.status === 404) {
+          await me().catch(() => null);
+          if (account !== session || revoked.has(householdId)) return false;
+        }
+        outbox.finish(batch, "sent");
         const done = new Set(batch);
         change(entries.map((entry) => (done.has(entry) ? { ...entry, sent: true } : entry)));
         return false;
       }
       return true;
     } catch (error) {
-      if (account !== session || !isPermanent(error)) return false;
+      if (!claim || account !== session || revoked.has(householdId)) return false;
+      if (error instanceof ApiError && error.status === 404) {
+        await me().catch(() => null);
+        if (account !== session || revoked.has(householdId)) return false;
+      }
+      if (!isPermanent(error) || (error instanceof ApiError && error.status === 404)) {
+        if (claim.until) outbox.finish(claim.entries, "release", claim.until);
+        return false;
+      }
       console.error("Speis: dropping commands the server refused", error);
-      const dropped = new Set(unsent);
+      const dropped = new Set(claim.entries);
+      outbox.finish(claim.entries, "remove");
       change(entries.filter((entry) => !dropped.has(entry)));
       void queryClient.invalidateQueries({ queryKey: keys.stock(householdId) });
       return true;
@@ -228,17 +305,30 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
 
   // One ordered queue per household. A failed refresh in one must not block another.
   async function drain(householdId: string) {
-    while (true) {
-      const batch = entries.filter((e) => e.householdId === householdId).slice(0, MAX_BATCH);
-      if (!batch.length || !(await send(householdId, batch))) return;
+    const account = session;
+    if (!confirmed && !(await me().catch(() => null))) return;
+    while (account === session && !revoked.has(householdId)) {
+      const delivered = await outbox.deliver(householdId, async () => {
+        // A cancellation can finish while this tab waits for the household lock.
+        if (cancelling.size) await outbox.settled();
+        if (account !== session || revoked.has(householdId)) return false;
+        const batch = entries.filter((e) => e.householdId === householdId).slice(0, MAX_BATCH);
+        if (!batch.length || batch.some((e) => cancelling.has(e))) return false;
+        return send(householdId, batch);
+      });
+      if (!delivered) return;
     }
   }
 
   async function settled() {
-    while (flushing.size) await Promise.all(flushing.values());
+    do {
+      await Promise.all(flushing.values());
+      await outbox.settled();
+    } while (flushing.size);
   }
 
   function flush() {
+    outbox.retry();
     for (const id of new Set(entries.map((entry) => entry.householdId))) {
       if (!flushing.has(id)) {
         const account = session;
@@ -252,15 +342,25 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
   }
 
   return {
+    forget,
+    me,
+    applyAccount,
+    storageFailed: outbox.failed,
+    async hasUnsent() {
+      if (entries.some((e) => !e.sent)) return true;
+      const saved = await outbox.read();
+      return outbox.failed() || saved.some((e) => !e.sent);
+    },
     async load() {
-      const saved = await get<OutboxEntry[]>(STORAGE_KEY).catch(() => undefined);
-      if (saved?.length) change([...saved, ...entries]);
+      const account = session;
+      const saved = await outbox.read();
+      if (account === session && saved.length) change([...saved, ...entries]);
     },
 
     /** Starts flushing on reconnect, when the app comes back to the front, and every 30 s. */
     start(): () => void {
       const kick = () => {
-        if (entries.length > 0) void flush();
+        if (entries.length || outbox.failed()) void flush();
       };
       const visible = () => document.visibilityState === "visible" && kick();
       window.addEventListener("online", kick);
@@ -290,8 +390,11 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
     snapshots: snapshots as ReadonlyMap<string, Snapshot>,
 
     enqueue(householdId: string, items: readonly { command: Command; before?: Snapshot }[]) {
+      if (revoked.has(householdId)) return;
       for (const { command, before } of items) if (before) snapshots.set(command.id, before);
-      change([...entries, ...items.map(({ command }) => ({ householdId, command }))]);
+      const added = items.map(({ command }) => ({ householdId, command }));
+      outbox.append(added);
+      change([...entries, ...added]);
       void flush();
     },
 
@@ -301,8 +404,21 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
         (e) => e.householdId === householdId && e.command.id === commandId,
       );
       if (entry && !entry.sent && !inFlight.has(entry)) {
-        snapshots.delete(commandId);
-        change(entries.filter((e) => e !== entry));
+        if (cancelling.has(entry)) return;
+        cancelling.add(entry);
+        const undo = { householdId, command: undoCommand(commandId) };
+        const account = session;
+        outbox.cancel(entry, undo, (compensate) => {
+          cancelling.delete(entry);
+          if (account !== session || revoked.has(householdId)) return;
+          if (compensate) {
+            change([...entries, undo]);
+            void flush();
+          } else {
+            snapshots.delete(commandId);
+            change(entries.filter((e) => e !== entry));
+          }
+        });
         return;
       }
       this.enqueue(householdId, [{ command: undoCommand(commandId) }]);
@@ -314,12 +430,12 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
       const account = session;
       if (command !== "refresh") {
         await flush();
-        if (account !== session) throw new Error("Session ended");
+        if (account !== session || revoked.has(householdId)) throw new Error("Session ended");
         if (entries.some((entry) => entry.householdId === householdId)) {
           throw new Error("Pending household changes");
         }
         const [result] = await data.send(householdId, [command]);
-        if (account !== session) throw new Error("Session ended");
+        if (account !== session || revoked.has(householdId)) throw new Error("Session ended");
         if (!result) throw new Error("Missing command result");
         if (result.status === "rejected") {
           if (result.reason === "food_not_found" || result.reason === "invalid_entry") {
@@ -330,7 +446,9 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
           }
           return result.reason ?? "invalid_entry";
         }
-        change([...entries, { householdId, command, sent: true }]);
+        const sent = { householdId, command, sent: true };
+        outbox.append([sent]);
+        change([...entries, sent]);
       }
       await flush();
       return entries.some(
@@ -343,13 +461,17 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
     settled,
     stock: readStock,
 
-    async clear() {
+    async clear(disposition: "retain" | "discard" = "discard") {
       session++;
       flushing.clear();
       revisions.clear();
-      change([]);
+      revoked.clear();
+      checking = undefined;
+      cancelling.clear();
+      entries = [];
       snapshots.clear();
-      await del(STORAGE_KEY).catch(() => undefined);
+      for (const listener of listeners) listener();
+      await outbox.close(disposition);
     },
   };
 }

@@ -469,8 +469,15 @@ class LotRow(Base):
 class EventRow(Base):
     __tablename__ = "events"
     __table_args__ = (
-        CheckConstraint("source in ('app', 'alexa')", name="source"),
+        CheckConstraint("source in ('app', 'alexa', 'mcp')", name="source"),
         Index("ix_events_household_seq", "household_id", "seq"),
+        Index(
+            "ix_events_undo_keys",
+            sql_text("speis_undo_keys(household_id, food_id, payload)"),
+            postgresql_using="gin",
+            postgresql_with={"fastupdate": "off"},
+            postgresql_where=sql_text("undone_by IS NULL"),
+        ),
         Index("ix_events_household_food", "household_id", "food_id", "seq"),
         Index("ix_events_household_occurred", "household_id", "occurred_at"),
         # The client picks event ids, so they are unique per household: another household's
@@ -656,6 +663,8 @@ class ForwardingConfirmation(Base):
     service: Mapped[str]
     # The member's address that asks to forward, lower case.
     requester: Mapped[str]
+    # Pre-migration confirmations have no verifiable destination and expire unseen.
+    destination: Mapped[str | None]
     link: Mapped[str]
     code: Mapped[str | None]
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -686,3 +695,74 @@ class ReceiptMailbox(Base):
     household_id: Mapped[UUID] = mapped_column(primary_key=True)
     user_id: Mapped[UUID] = mapped_column(primary_key=True)
     address: Mapped[str] = mapped_column(primary_key=True)
+
+
+class McpToken(Base):
+    """A revocable per-household personal access token for an external MCP client (such as Claude
+    or ChatGPT). Stored as a SHA-256 hash; leaves with the member who created it."""
+
+    __tablename__ = "mcp_tokens"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["created_by", "household_id"],
+            ["memberships.user_id", "memberships.household_id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), index=True
+    )
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str]
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary(), unique=True)
+    token_prefix: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_used_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+
+
+class McpOAuthClient(Base):
+    """An OAuth 2.1 client registered dynamically via RFC 7591 for MCP connections."""
+
+    __tablename__ = "mcp_oauth_clients"
+    __table_args__ = (
+        CheckConstraint(
+            "token_endpoint_auth_method in ('none', 'client_secret_post', 'client_secret_basic')",
+            name="token_endpoint_auth_method",
+        ),
+    )
+
+    client_id: Mapped[str] = mapped_column(primary_key=True)
+    client_secret_hash: Mapped[bytes | None] = mapped_column(LargeBinary())
+    client_name: Mapped[str]
+    redirect_uris: Mapped[list[str]] = mapped_column(ARRAY(Text()))
+    token_endpoint_auth_method: Mapped[str] = mapped_column(Text(), server_default="none")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class McpOAuthCode(Base):
+    """A short-lived, single-use OAuth 2.1 PKCE authorization code bound to one household."""
+
+    __tablename__ = "mcp_oauth_codes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "household_id"],
+            ["memberships.user_id", "memberships.household_id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    code_hash: Mapped[bytes] = mapped_column(LargeBinary(), primary_key=True)
+    client_id: Mapped[str] = mapped_column(
+        ForeignKey("mcp_oauth_clients.client_id", ondelete="CASCADE"), index=True
+    )
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    redirect_uri: Mapped[str]
+    code_challenge: Mapped[str]
+    scope: Mapped[str] = mapped_column(Text(), server_default="mcp")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(index=True)
+    used_at: Mapped[datetime | None]

@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from litestar import Controller, Request, Response, delete, get, patch, post, put
 from litestar.datastructures import State
 from litestar.di import NamedDependency
-from litestar.exceptions import ClientException, NotFoundException, PermissionDeniedException
+from litestar.exceptions import ClientException, NotFoundException
 from litestar.params import FromPath, JSONBody
 from msgspec import UNSET, Meta, Struct, UnsetType
 from sqlalchemy import delete as sql_delete
@@ -30,10 +30,13 @@ from speis.households.guards import require_owner
 from speis.households.invites import hash_code, invite_window, new_code, normalize_code
 from speis.households.service import (
     DEFAULT_LOCATIONS,
+    change_member_role,
     create_household,
     find_membership,
     lock_household,
+    lock_member_household,
     pick_unused_home_icon,
+    remove_membership,
 )
 
 HouseholdName = Annotated[str, Meta(min_length=1, max_length=60)]
@@ -311,10 +314,12 @@ async def update_me(
                 .with_for_update()
             )
             starter = next((h for h in homes if h.id == user.main_household_id), None)
+            if await find_membership(db_session, user.id, data.main_household_id) is None:
+                raise NotFoundException()
         else:
-            await lock_household(db_session, data.main_household_id, resource=f"main:{user.id}")
-        if await find_membership(db_session, user.id, data.main_household_id) is None:
-            raise NotFoundException()
+            await lock_member_household(
+                db_session, data.main_household_id, user.id, resource=f"main:{user.id}"
+            )
     elif data.onboarded and data.starter_household_name is not None:
         starter = await lock_household(db_session, user.main_household_id)
     if data.onboarded:
@@ -446,26 +451,6 @@ async def _household_location(db: AsyncSession, household_id: UUID, location_id:
     return location
 
 
-async def _members_for_update(
-    db: AsyncSession, household_id: UUID, actor_id: UUID, *, owner_required: bool
-) -> list[Membership]:
-    await lock_household(db, household_id)
-    members = list(
-        await db.scalars(
-            select(Membership)
-            .where(Membership.household_id == household_id)
-            .execution_options(populate_existing=True)
-        )
-    )
-    # Another owner may have changed the caller's role while this request waited.
-    actor = next((m for m in members if m.user_id == actor_id), None)
-    if actor is None:
-        raise NotFoundException()
-    if owner_required and actor.role != "owner":
-        raise PermissionDeniedException("Only an owner can do this")
-    return members
-
-
 class HouseholdController(Controller):
     path = ""
 
@@ -486,30 +471,38 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
-        members = await _members_for_update(
+        household, actor = await lock_member_household(
             db_session, household_id, membership.user_id, owner_required=True
         )
-        for member in members:
-            member.has_starter_name = False
         await db_session.execute(
-            update(Household).where(Household.id == household_id).values(name=_name(data.name))
+            update(Membership)
+            .where(Membership.household_id == household_id)
+            .values(has_starter_name=False)
         )
-        return await household_detail(db_session, household_id, membership.role)
+        household.name = _name(data.name)
+        await db_session.flush()
+        return await household_detail(db_session, household_id, actor.role)
 
     @patch("/membership")
     async def update_membership(
         self,
-        household_id: FromPath[UUID],
+        membership: NamedDependency[Membership],
         data: JSONBody[MembershipUpdate],
         request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
     ) -> Me:
         user = request.user
+        await lock_member_household(
+            db_session,
+            membership.household_id,
+            membership.user_id,
+            resource=f"preferences:{membership.user_id}",
+        )
         if data.notify_trips is UNSET and data.notify_expiry is UNSET and data.icon is UNSET:
             return await build_me(db_session, user)
         statement = update(Membership).where(
             Membership.user_id == user.id,
-            Membership.household_id == household_id,
+            Membership.household_id == membership.household_id,
         )
         if data.notify_trips is not UNSET:
             statement = statement.values(notify_trips=data.notify_trips)
@@ -532,6 +525,7 @@ class HouseholdController(Controller):
         settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
     ) -> InviteOut:
+        await lock_member_household(db_session, household_id, request.user.id, owner_required=True)
         code = new_code()
         household = await db_session.get_one(Household, household_id)
         window = invite_window(datetime.now().astimezone(), ZoneInfo(household.timezone))
@@ -558,7 +552,7 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
-        await lock_household(db_session, household_id)
+        _, actor = await lock_member_household(db_session, household_id, membership.user_id)
         last = await db_session.scalar(
             select(func.max(Location.sort_order)).where(Location.household_id == household_id)
         )
@@ -571,7 +565,7 @@ class HouseholdController(Controller):
             )
         )
         await db_session.flush()
-        return await household_detail(db_session, household_id, membership.role)
+        return await household_detail(db_session, household_id, actor.role)
 
     @patch("/locations/{location_id:uuid}")
     async def update_location(
@@ -582,7 +576,7 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
-        await lock_household(db_session, household_id)
+        _, actor = await lock_member_household(db_session, household_id, membership.user_id)
         location = await _household_location(db_session, household_id, location_id)
         if data.name is not None:
             location.name = _name(data.name)
@@ -597,7 +591,7 @@ class HouseholdController(Controller):
         if data.kind is not None:
             location.kind = data.kind
         await db_session.flush()
-        return await household_detail(db_session, household_id, membership.role)
+        return await household_detail(db_session, household_id, actor.role)
 
     @put("/locations/order")
     async def order_locations(
@@ -607,7 +601,7 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
-        await lock_household(db_session, household_id)
+        _, actor = await lock_member_household(db_session, household_id, membership.user_id)
         locations = {
             loc.id: loc
             for loc in await db_session.scalars(
@@ -619,7 +613,7 @@ class HouseholdController(Controller):
         for index, location_id in enumerate(data.location_ids):
             locations[location_id].sort_order = index
         await db_session.flush()
-        return await household_detail(db_session, household_id, membership.role)
+        return await household_detail(db_session, household_id, actor.role)
 
     @delete("/locations/{location_id:uuid}", status_code=200)
     async def delete_location(
@@ -629,7 +623,7 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
-        await lock_household(db_session, household_id)
+        _, actor = await lock_member_household(db_session, household_id, membership.user_id)
         location = await _household_location(db_session, household_id, location_id)
         if await db_session.scalar(select(LotRow.id).where(LotRow.location_id == location_id)):
             raise ClientException("location_not_empty", status_code=409)
@@ -640,7 +634,7 @@ class HouseholdController(Controller):
             raise ClientException("last_location", status_code=409)
         await db_session.delete(location)
         await db_session.flush()
-        return await household_detail(db_session, household_id, membership.role)
+        return await household_detail(db_session, household_id, actor.role)
 
     @patch("/members/{user_id:uuid}", guards=[require_owner])
     async def update_member(
@@ -651,18 +645,9 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
-        members = await _members_for_update(
-            db_session, household_id, membership.user_id, owner_required=True
+        role = await change_member_role(
+            db_session, household_id, membership.user_id, user_id, data.role
         )
-        target = next((m for m in members if m.user_id == user_id), None)
-        if target is None:
-            raise NotFoundException()
-        owners = [m for m in members if m.role == "owner"]
-        if data.role == "member" and owners == [target]:
-            raise ClientException("last_owner", status_code=409)
-        target.role = data.role
-        await db_session.flush()
-        role = target.role if user_id == membership.user_id else membership.role
         return await household_detail(db_session, household_id, role)
 
     @delete("/members/{user_id:uuid}", status_code=204)
@@ -673,35 +658,5 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> Response[None]:
-        members = await _members_for_update(
-            db_session,
-            household_id,
-            membership.user_id,
-            owner_required=user_id != membership.user_id,
-        )
-        target = next((m for m in members if m.user_id == user_id), None)
-        if target is None:
-            raise NotFoundException()
-        owners = [m for m in members if m.role == "owner"]
-        if owners == [target] and len(members) > 1:
-            raise ClientException("last_owner", status_code=409)
-        # Removals from different households also share the same main-household choice.
-        await db_session.scalar(select(User.id).where(User.id == user_id).with_for_update())
-        others = list(
-            await db_session.scalars(
-                select(Membership.household_id)
-                .where(Membership.user_id == user_id, Membership.household_id != household_id)
-                .order_by(Membership.joined_at)
-            )
-        )
-        if not others:
-            raise ClientException("only_household", status_code=409)
-        await db_session.execute(
-            update(User)
-            .where(User.id == user_id, User.main_household_id == household_id)
-            .values(main_household_id=others[0])
-        )
-        await db_session.delete(target)
-        if len(members) == 1:
-            await db_session.execute(sql_delete(Household).where(Household.id == household_id))
+        await remove_membership(db_session, household_id, membership.user_id, user_id)
         return Response(None, status_code=204)

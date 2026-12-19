@@ -6,7 +6,7 @@ import { keys, type ReceiptUpload, useParkReceipt, useReadReceipt } from "../dat
 import type { Receipt } from "../ui/model";
 import { useLanguage } from "../ui/parts";
 import { useToast } from "../ui/toast";
-import { shrinkPhotos } from "./photo";
+import { PhotoDecodeError, shrinkPhotos } from "./photo";
 import { PHOTO_STORES, RECEIPT_STORES, storeList } from "./ReceiptStores";
 import { parkableReceipt, type ReceiptReview } from "./receipt";
 
@@ -22,6 +22,7 @@ const RECEIPT_ERRORS = [
 ] as const;
 
 function receiptError(error: unknown, kind: ReceiptUpload["kind"]) {
+  if (error instanceof PhotoDecodeError) return "not_an_image";
   if (!(error instanceof ApiError)) return "offline";
   if (error.status === 413) return "receipt_too_large";
   const known = RECEIPT_ERRORS.find((detail) => detail === error.detail) ?? "failed";

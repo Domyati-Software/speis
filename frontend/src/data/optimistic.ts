@@ -6,6 +6,7 @@ import type { ApiShoppingEntry, ApiStock, Command } from "./speis";
 /** The lots and shopping entries a command changed, as they were before it. Undo restores them. */
 export type Snapshot = {
   minimum?: Minimum;
+  trips?: ApiStock["trips"];
   lots: [string, Lot | null][];
   shopping: [string, ApiShoppingEntry | null][];
 };
@@ -90,9 +91,11 @@ function changedRows<T>(
 }
 
 export function snapshot(before: ApiStock, after: ApiStock): Snapshot {
+  const shopping = changedRows(before.shopping, after.shopping, shoppingId);
   return {
     lots: changedRows(before.lots, after.lots, lotId),
-    shopping: changedRows(before.shopping, after.shopping, shoppingId),
+    shopping,
+    trips: shopping.some(([, row]) => row?.claimed_by) ? before.trips : undefined,
   };
 }
 
@@ -149,10 +152,21 @@ function restoreRows<T>(
 }
 
 function restore(stock: ApiStock, saved: Snapshot): ApiStock {
+  const shopping = saved.shopping.map(([key, row]): [string, ApiShoppingEntry | null] => {
+    if (!row?.claimed_by) return [key, row];
+    const held = stock.shopping.some(
+      (e) => e.claimed_by === row.claimed_by && shoppingId(e) === key,
+    );
+    const trip = saved.trips?.find((t) => t.user_id === row.claimed_by);
+    const active =
+      trip &&
+      stock.trips?.some((t) => t.user_id === trip.user_id && t.started_at === trip.started_at);
+    return [key, held || active ? row : { ...row, claimed_by: null }];
+  });
   return {
     ...stock,
     lots: restoreRows(stock.lots, saved.lots, lotId),
-    shopping: restoreRows(stock.shopping, saved.shopping, shoppingId),
+    shopping: restoreRows(stock.shopping, shopping, shoppingId),
   };
 }
 
@@ -266,12 +280,21 @@ function shopping(stock: ApiStock, command: Command, actor: string): ApiShopping
       const newId = shoppingId({ food_id: command.food_id, variant: newVariant });
       const existing = stock.shopping.find((entry) => shoppingId(entry) === oldId);
       if (!existing) return stock.shopping;
+      const destination = stock.shopping.find((entry) => shoppingId(entry) === newId);
+      if (
+        destination?.claimed_by &&
+        existing.claimed_by &&
+        destination.claimed_by !== existing.claimed_by
+      )
+        return stock.shopping;
       const withoutOld = stock.shopping.filter((entry) => shoppingId(entry) !== oldId);
       return setEntry(withoutOld, newId, (target) =>
         target
           ? {
               ...target,
               quantity: target.quantity + existing.quantity,
+              auto: target.auto && existing.auto,
+              claimed_by: target.claimed_by ?? existing.claimed_by,
               checked_at:
                 target.checked_at === null || existing.checked_at === null
                   ? null

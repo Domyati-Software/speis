@@ -38,6 +38,7 @@ export function PublicLayout({ path, children }: { path: PublicPath; children: R
     [`${prefix}#problem`, t("landing.nav.features")],
     [`${prefix}#ereceipts`, t("landing.nav.receipts")],
     [`${prefix}#shopping`, t("landing.nav.shopping")],
+    [`${prefix}#assistant`, t("landing.nav.assistant")],
   ] as const;
 
   return (

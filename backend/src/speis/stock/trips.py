@@ -16,7 +16,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Membership, ShoppingEntryRow, ShoppingTrip, User
-from speis.households.service import lock_household
+from speis.households.service import lock_member_household
 from speis.notifications.push import Notice, PushSender, Sessions, push_quietly
 from speis.notifications.text import TripStarted
 
@@ -45,7 +45,7 @@ async def start_trip(
     """Starts the member's trip, or extends a running one to two hours from now, and answers
     the members to notify. Only the first trip of a round notifies, so a second shopper or an
     extension says nothing, and a round starts with no claims left from the last one."""
-    household = await lock_household(db, household_id)
+    household, _ = await lock_member_household(db, household_id, user_id)
     round_running = await db.scalar(
         select(
             exists().where(ShoppingTrip.household_id == household_id, ShoppingTrip.ends_at > now)
@@ -128,8 +128,8 @@ class ShoppingTripController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> None:
         """Ends the caller's trip. What they said they would get and did not is up for grabs."""
-        await lock_household(db_session, household_id)
         user_id = request.user.id
+        await lock_member_household(db_session, household_id, user_id)
         await db_session.execute(
             sql_delete(ShoppingTrip).where(
                 ShoppingTrip.household_id == household_id, ShoppingTrip.user_id == user_id

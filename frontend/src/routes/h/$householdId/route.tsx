@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Navigate, Outlet, redirect } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { rememberHousehold, welcomeStep } from "../../../data/device";
@@ -34,14 +34,19 @@ function HouseholdLayout() {
   const { householdId } = Route.useParams();
   const { i18n } = useTranslation();
   const data = useData();
-  const language = useMe().data?.language;
+  const me = useMe().data;
+  const language = me?.language;
   useEffect(() => rememberHousehold(householdId), [householdId]);
   useEffect(() => {
-    void keepSignedUp(data).catch(() => undefined);
-  }, [data]);
+    if (me) void keepSignedUp(data, me.id).catch(() => undefined);
+  }, [data, me]);
   useEffect(() => {
     if (language) void i18n.changeLanguage(language);
   }, [language, i18n]);
+  if (!me) return null;
+  if (!me.households.some((h) => h.id === householdId)) {
+    return <Navigate replace to="/h/$householdId" params={{ householdId: me.mainHouseholdId }} />;
+  }
   return (
     <div className="speis-app min-h-dvh bg-canvas text-ink">
       <div className="mx-auto max-w-md">

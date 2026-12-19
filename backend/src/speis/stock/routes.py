@@ -16,18 +16,13 @@ from sqlalchemy import Date, Select, and_, func, select
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import EventImpact, EventRow, Household, LotRow, ShoppingEntryRow, User
+from speis.db.models import EventImpact, EventRow, Household, User
 from speis.stock.apply import Discard, Freeze, Lot, UseUp
 from speis.stock.commands import AvoidDuplicate, Command, CommandKind, CommandResult
 from speis.stock.impact import RESCUE_WINDOW_DAYS, household_locale_settings
 from speis.stock.service import run_commands
-from speis.stock.state import (
-    LOT_FIELDS,
-    SHOPPING_FIELDS,
-    ShoppingEntry,
-    StoredState,
-    stored_state,
-)
+from speis.stock.state import ShoppingEntry, StoredState, stored_state
+from speis.stock.storage import load_lots, load_shopping
 from speis.stock.trips import Trip, running_trips
 
 MAX_COMMANDS = 500
@@ -175,19 +170,9 @@ class ImpactReport(Struct):
 
 
 async def load_stock(db: AsyncSession, household_id: UUID) -> Stock:
-    lots = await db.execute(
-        select(*(getattr(LotRow, name) for name in LOT_FIELDS))
-        .where(LotRow.household_id == household_id)
-        .order_by(LotRow.expires_on.asc().nulls_last(), LotRow.added_at)
-    )
-    entries = await db.execute(
-        select(*(getattr(ShoppingEntryRow, name) for name in SHOPPING_FIELDS))
-        .where(ShoppingEntryRow.household_id == household_id)
-        .order_by(ShoppingEntryRow.added_at, ShoppingEntryRow.id)
-    )
     return Stock(
-        lots=[Lot(**row._mapping) for row in lots],
-        shopping=[ShoppingEntry(**row._mapping) for row in entries],
+        lots=await load_lots(db, household_id),
+        shopping=await load_shopping(db, household_id),
         trips=await running_trips(db, household_id, datetime.now().astimezone()),
     )
 
