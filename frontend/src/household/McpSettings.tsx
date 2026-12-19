@@ -9,12 +9,44 @@ import { IconButton, SMALL_BUTTON, useCopy, useServerChange } from "./parts";
 
 const TEXT = "m-0 text-[13px] font-semibold text-ink-2";
 
-const EXAMPLE_KEYS = [
-  "household.mcp.examples.expiring",
-  "household.mcp.examples.cook",
-  "household.mcp.examples.shopping",
-  "household.mcp.examples.youtubeShort",
+const EXAMPLES = [
+  { key: "household.mcp.examples.expiring", assistant: null },
+  { key: "household.mcp.examples.cook", assistant: null },
+  { key: "household.mcp.examples.shopping", assistant: null },
+  { key: "household.mcp.examples.youtubeShort", assistant: "gemini" },
 ] as const;
+
+function GeminiLogo() {
+  return (
+    <svg
+      width={14}
+      height={14}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <defs>
+        <linearGradient
+          id="speis-gemini-logo"
+          x1="2"
+          y1="2"
+          x2="22"
+          y2="22"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0%" stopColor="#4285F4" />
+          <stop offset="50%" stopColor="#9B72CB" />
+          <stop offset="100%" stopColor="#D96570" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M12 1C12 7.075 16.925 12 23 12C16.925 12 12 16.925 12 23C12 16.925 7.075 12 1 12C7.075 12 12 7.075 12 1Z"
+        fill="url(#speis-gemini-logo)"
+      />
+    </svg>
+  );
+}
 
 function formatDate(iso: string, language: string): string {
   return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(iso));
@@ -79,12 +111,18 @@ export function McpSettings({ householdId }: { householdId: string }) {
             aria-label={t("household.mcp.examplesLabel")}
             className="m-0 flex list-none flex-wrap gap-2 p-0"
           >
-            {EXAMPLE_KEYS.map((key) => (
+            {EXAMPLES.map(({ key, assistant }) => (
               <li
                 key={key}
-                className="rounded-2xl rounded-br-sm bg-white/15 px-3 py-2 text-[13px] font-bold"
+                className="flex flex-wrap items-center gap-2 rounded-2xl rounded-br-sm bg-white/15 px-3 py-2 text-[13px] font-bold"
               >
-                “{t(key)}”
+                {assistant === "gemini" ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#fffdf5] px-2 py-0.5 text-[11px] font-extrabold text-[#1f4d36]">
+                    <GeminiLogo />
+                    Gemini
+                  </span>
+                ) : null}
+                <span>“{t(key)}”</span>
               </li>
             ))}
           </ul>
