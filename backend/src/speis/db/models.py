@@ -471,6 +471,13 @@ class EventRow(Base):
     __table_args__ = (
         CheckConstraint("source in ('app', 'alexa', 'mcp')", name="source"),
         Index("ix_events_household_seq", "household_id", "seq"),
+        Index(
+            "ix_events_undo_keys",
+            sql_text("speis_undo_keys(household_id, food_id, payload)"),
+            postgresql_using="gin",
+            postgresql_with={"fastupdate": "off"},
+            postgresql_where=sql_text("undone_by IS NULL"),
+        ),
         Index("ix_events_household_food", "household_id", "food_id", "seq"),
         Index("ix_events_household_occurred", "household_id", "occurred_at"),
         # The client picks event ids, so they are unique per household: another household's
@@ -656,6 +663,8 @@ class ForwardingConfirmation(Base):
     service: Mapped[str]
     # The member's address that asks to forward, lower case.
     requester: Mapped[str]
+    # Pre-migration confirmations have no verifiable destination and expire unseen.
+    destination: Mapped[str | None]
     link: Mapped[str]
     code: Mapped[str | None]
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())

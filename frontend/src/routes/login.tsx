@@ -1,8 +1,7 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { meQuery, useData } from "../data/queries";
+import { meQuery } from "../data/queries";
 import { FoodIcon } from "../ui/parts";
 import { localizedPath } from "../welcome/publicPaths";
 import "./-login.css";
@@ -203,9 +202,6 @@ function DevLogin({ next }: { next: string }) {
   const { t } = useTranslation();
   const [name, setName] = useState("Dev");
   const [failed, setFailed] = useState(false);
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const data = useData();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -214,11 +210,8 @@ function DevLogin({ next }: { next: string }) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name }),
     });
-    const me = response.ok
-      ? await queryClient.fetchQuery({ ...meQuery(data), staleTime: 0 })
-      : null;
-    setFailed(!me);
-    if (me) await navigate({ href: next });
+    if (response.ok) window.location.assign(next);
+    else setFailed(true);
   }
 
   return (

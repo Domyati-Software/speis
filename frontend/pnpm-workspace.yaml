@@ -1,3 +1,6 @@
 peerDependencyRules:
   allowedVersions:
     openapi-typescript>typescript: "6"
+# Workbox 7 uses globSync. Scope the security update to its build-time dependency.
+overrides:
+  workbox-build@7.4.1>glob: 14.0.9

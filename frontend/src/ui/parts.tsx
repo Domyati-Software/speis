@@ -524,6 +524,7 @@ export function Spinner({ className = "size-4" }: { className?: string }) {
 
 /** A setting that is on or off, as a card with a title and a line under it. */
 export function SwitchRow({
+  busy = false,
   title,
   line,
   checked,
@@ -532,6 +533,7 @@ export function SwitchRow({
   title: string;
   line: string;
   checked: boolean;
+  busy?: boolean;
   onChange: (checked: boolean) => void;
 }) {
   return (
@@ -543,6 +545,8 @@ export function SwitchRow({
       <input
         type="checkbox"
         role="switch"
+        disabled={busy}
+        aria-busy={busy}
         aria-checked={checked}
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
@@ -550,7 +554,7 @@ export function SwitchRow({
       />
       <span
         aria-hidden="true"
-        className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors duration-150 ${checked ? "bg-brand" : "bg-bar-off"}`}
+        className={`relative ${busy ? "opacity-50" : ""} h-8 w-[52px] shrink-0 rounded-full transition-colors duration-150 ${checked ? "bg-brand" : "bg-bar-off"}`}
       >
         <span
           className={`absolute top-[3px] size-[26px] rounded-full bg-white shadow-sm transition-[left] duration-150 ${checked ? "left-[23px]" : "left-[3px]"}`}

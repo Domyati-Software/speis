@@ -25,8 +25,7 @@ function HouseholdSettings() {
   const navigate = useNavigate();
 
   const signOut = async () => {
-    await signOutAndForget();
-    await navigate({ to: "/login" });
+    if (await signOutAndForget()) await navigate({ to: "/login" });
   };
 
   return (

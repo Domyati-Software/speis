@@ -400,6 +400,7 @@
     },
     "main": "Main household",
     "language": "Language",
+    "discardPending": "Some changes have not been sent. Sign out and discard them on this device?",
     "signOut": "Sign out",
     "invite": "Invite someone",
     "inviteFailed": "Couldn't create a code. Are you online?",
@@ -433,7 +434,7 @@
     "makeOwner": "Can manage too",
     "makeMember": "Stop managing",
     "remove": "Remove from household",
-    "removed": "{{name}} is no longer in",
+    "removed": "Removing {{name}} from this household",
     "leave": {
       "button": "Leave “{{name}}”",
       "only": "This is your only household. Start a new one or join one first.",
@@ -763,6 +764,7 @@
     "best_before": "best before"
   },
   "sync": {
+    "storageFailed": "Unsaved changes. Keep this tab open.",
     "changed": "Stock or the list changed. Please check the latest values.",
     "rejected": "The change could not be saved.",
     "waiting_one": "{{count}} not sent yet",

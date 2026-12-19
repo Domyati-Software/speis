@@ -474,8 +474,9 @@ def test_only_the_first_pages_of_a_long_pdf_are_read() -> None:
 async def test_a_pdf_that_takes_too_long_to_read_is_too_large(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(routes, "READ_SECONDS", 1)
+    # Start the worker under the normal deadline so cold imports do not time out the control.
     assert (await anna.read_receipt(receipt_pdf("MILCH  1,19 B"))).status_code == 200
+    monkeypatch.setattr(routes, "READ_SECONDS", 1)
     slow = text_pdf(*["A"] * 400_000, compress=True)
 
     started = time.monotonic()
@@ -546,6 +547,26 @@ async def test_a_text_printed_twice_is_one_row_searched_once(
     items = [(item["text"], item["units"]) for item in response.json()["items"]]
     assert items == [("MILCH", 2), ("BROT", 1)]
     assert [call.args[2] for call in search.await_args_list] == ["MILCH", "BROT"]
+
+
+@pytest.mark.parametrize("text", ["A" * 256001, "A\n" * 4001], ids=["characters", "lines"])
+def test_extraction_limits_apply_before_receipt_parsers(text: str) -> None:
+    from speis.receipts.stores import ReceiptTooLarge, parse_text
+
+    with pytest.raises(ReceiptTooLarge):
+        parse_text(text, PARSERS)
+
+
+def test_blank_photo_is_unsupported_even_with_one_parser(monkeypatch: pytest.MonkeyPatch) -> None:
+    from speis.receipts.pdf import PdfContent
+
+    monkeypatch.setattr(routes, "PHOTO_PARSERS", {"rewe": parse_rewe_photo})
+    monkeypatch.setattr(routes, "photo_text", lambda _: " ")
+    monkeypatch.setattr(routes, "pdf_content", lambda _: PdfContent(" ", ()))
+    with pytest.raises(NotAReceipt):
+        routes._photo_job([b""])
+    with pytest.raises(routes.ScannedReceipt):
+        routes._pdf_job(b"", PARSERS)
 
 
 async def test_parking_a_receipt_lists_and_opens_it_with_live_aliases(anna: Home) -> None:
@@ -681,13 +702,14 @@ async def test_parking_a_photo_reads_and_saves_a_waiting_receipt(
 ) -> None:
     monkeypatch.setattr(
         routes,
-        "read_photo",
+        "in_worker",
         AsyncMock(
-            return_value=(
+            return_value=routes.parse_text(
                 "REWE\nEUR\n"
                 "H-MILCH MINUS L     1,89 B\n"
                 "SCHLAGSAHNE         0,99 B\n"
-                "SUMME EUR           2,88\n"
+                "SUMME EUR           2,88\n",
+                routes.PHOTO_PARSERS,
             )
         ),
     )
@@ -714,9 +736,8 @@ async def test_parking_a_photo_reads_and_saves_a_waiting_receipt(
 async def test_parking_an_empty_photo_is_rejected(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(routes, "read_photo", AsyncMock(return_value=""))
     monkeypatch.setattr(
-        routes, "parse_text", lambda _text, _parsers: StoreReceipt(store="rewe", lines=[])
+        routes, "in_worker", AsyncMock(return_value=StoreReceipt(store="rewe", lines=[]))
     )
     photo = (CORPUS / "rewe-torn-single-item" / "1.jpg").read_bytes()
 

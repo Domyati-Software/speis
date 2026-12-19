@@ -32,8 +32,9 @@ from speis.receipts.stores import (
     PHOTO_PARSERS,
     UPLOAD_PARSERS,
     Parsers,
+    ReceiptTooLarge,
     StoreReceipt,
-    parse_receipt,
+    parse_text,
 )
 
 logger = logging.getLogger(__name__)
@@ -195,11 +196,11 @@ def _folder(household_id: UUID, capture_id: UUID) -> str:
 
 def _parse_local(text: str, parsers: Parsers) -> OcrRead:
     try:
-        receipt = parse_receipt(text, parsers)
+        receipt = parse_text(text, parsers)
     except NotAReceipt:
         return OcrRead(text, None, "unsupported_receipt")
-    if not fits_search_budget(receipt):
-        return OcrRead(text, None, "receipt_too_large")
+    except ReceiptTooLarge:
+        return OcrRead("", None, "receipt_too_large")
     return OcrRead(text, receipt, None)
 
 
@@ -216,10 +217,16 @@ def pdf_read(text: str) -> OcrRead:
     return _parse_local(text, UPLOAD_PARSERS)
 
 
-def _safe_ocr(ocr: OcrRead) -> OcrRead | None:
-    """Our read of the text redaction keeps. None when no total is found to cut below."""
+async def _safe_ocr(ocr: OcrRead, deadline: float) -> OcrRead | None:
+    """Only keep text up to the total. Reparse changed text within the same deadline."""
     text = redacted_text(ocr.text)
-    return None if text is None else ocr_read(text)
+    if text is None:
+        return None
+    if text == ocr.text:
+        return ocr
+    with anyio.move_on_after(deadline - anyio.current_time()):
+        return await anyio.to_process.run_sync(ocr_read, text, cancellable=True)
+    return None
 
 
 class Collector:
@@ -267,15 +274,17 @@ class Collector:
                 try:
                     with anyio.fail_after(deadline - anyio.current_time()):
                         prepared = await self._redact(images)
-                except Exception:
-                    logger.exception("Redacting a receipt photo failed")
+                except Exception as error:
+                    logger.error("Redacting a receipt photo failed (%s)", type(error).__name__)
                     prepared = None
             if prepared is not None and self._shrink:
                 try:
                     with anyio.fail_after(deadline - anyio.current_time()):
                         prepared = await self._shrink(prepared)
-                except Exception:
-                    logger.exception("Shrinking a receipt photo for the models failed")
+                except Exception as error:
+                    logger.error(
+                        "Shrinking a receipt photo for the models failed (%s)", type(error).__name__
+                    )
                     prepared = None
             models = []
             if prepared is not None:
@@ -293,7 +302,7 @@ class Collector:
             Artifact(f"{number}.{image.suffix}", image.content, image.media_type)
             for number, image in enumerate(prepared, start=1)
         ]
-        stored_ocr = _safe_ocr(ours) if self._redact else ours
+        stored_ocr = await _safe_ocr(ours, deadline) if self._redact else ours
         return self._finish(
             household_id,
             received,
@@ -397,8 +406,8 @@ class Collector:
             async for write in self._receive:
                 try:
                     await self.write(write)
-                except Exception:
-                    logger.exception("Writing a receipt capture failed")
+                except Exception as error:
+                    logger.error("Writing a receipt capture failed (%s)", type(error).__name__)
 
         async with self._receive, anyio.create_task_group() as tasks:
             for _ in range(AT_ONCE):
@@ -428,8 +437,10 @@ async def _read[T](
         with anyio.fail_after(min(MODEL_SECONDS, deadline - start)):
             result = await reader(payload)
     except Exception as error:
-        logger.warning("%s could not read a receipt: %r", name, error)
-        return ModelRead(name, anyio.current_time() - start, error=repr(error))
+        # Provider exception messages can contain the submitted data or credentials.
+        reason = type(error).__name__
+        logger.warning("%s could not read a receipt (%s)", name, reason)
+        return ModelRead(name, anyio.current_time() - start, error=reason)
     seconds = anyio.current_time() - start
     if result.receipt is None:
         return ModelRead(name, seconds, error="not_a_receipt", billed=result.billed)

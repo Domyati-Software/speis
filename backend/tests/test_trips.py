@@ -1,4 +1,6 @@
+import json
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -321,3 +323,69 @@ async def test_leaving_the_household_ends_the_trip(anna: Home, ben: Home) -> Non
 
     assert response.status_code == 204
     assert await trips(anna) == []
+
+
+@pytest.mark.parametrize("restart", [False, True])
+async def test_quantity_undo_keeps_claim_released_after_trip(
+    anna: Home, ben: Home, restart: bool
+) -> None:
+    await start(anna)
+    await anna.send(command("shopping_add", food_id=MILK), claim())
+    change = command("shopping_set_quantity", food_id=MILK, quantity=3)
+    await ben.send(change)
+    assert await claims(anna) == {MILK: await user_id(anna)}
+    await end(anna)
+    if restart:
+        await start(anna)
+    [result] = await ben.send(command("undo", event_id=change["id"]))
+    assert result["status"] == "applied"
+    assert await claims(anna) == {MILK: None}
+    assert (await anna.shopping())[0]["quantity"] == 1
+
+
+@pytest.mark.parametrize(
+    "case",
+    json.loads((Path(__file__).parents[2] / "shared/shopping-merges.json").read_text()),
+    ids=lambda c: c["name"],
+)
+async def test_variant_merge_preserves_claims(anna: Home, ben: Home, case: dict[str, Any]) -> None:
+    shoppers = {"anna": anna, "ben": ben}
+    await start(anna)
+    await start(ben)
+    await anna.send(
+        command("shopping_add", food_id=MILK), command("shopping_add", food_id=MILK, variant="Bio")
+    )
+    if case["target"]:
+        await shoppers[case["target"]].send(claim())
+    if case["source"]:
+        await shoppers[case["source"]].send(claim(food_id=MILK, variant="Bio"))
+    before = await anna.shopping()
+    [result] = await anna.send(
+        command("shopping_set_variant", food_id=MILK, variant="Bio", new_variant=None)
+    )
+    if case["conflict"]:
+        assert result["reason"] == "shopping_conflict"
+        assert await anna.shopping() == before
+    else:
+        assert result["status"] == "applied"
+        [item] = await anna.shopping()
+        assert item["quantity"] == 2
+        expected = case["expected"]
+        assert item["claimed_by"] == (await user_id(shoppers[expected]) if expected else None)
+
+
+@pytest.mark.parametrize("ended", [False, True])
+async def test_undo_removal_only_restores_a_claim_during_its_trip(
+    anna: Home, ben: Home, ended: bool
+) -> None:
+    await start(anna)
+    await anna.send(command("shopping_add", food_id=MILK), claim())
+    remove = command("shopping_remove", food_id=MILK)
+    await ben.send(remove)
+    assert await anna.shopping() == []
+    if ended:
+        await end(anna)
+        await start(anna)
+    [result] = await ben.send(command("undo", event_id=remove["id"]))
+    assert result["status"] == "applied"
+    assert await claims(anna) == {MILK: None if ended else await user_id(anna)}

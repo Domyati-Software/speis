@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { type PushInputs, pushState } from "./push";
+import { describe, expect, it, vi } from "vitest";
+import { keepSignedUp, type PushInputs, pushState, releasePreviousDevice, signUp } from "./push";
 
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/phone-1";
 
@@ -42,4 +42,112 @@ describe("pushState", () => {
   it("is unsupported where the browser or the server cannot push", () => {
     expect(pushState(inputs({ supported: false }))).toBe("unsupported");
   });
+});
+
+it("does not treat a previous person's browser permission as a new opt-in", async () => {
+  const unsubscribe = vi.fn();
+  const pushKey = vi.fn();
+  vi.stubGlobal("Notification", { permission: "granted" });
+  vi.stubGlobal("window", { Notification, PushManager: {} });
+  vi.stubGlobal("navigator", {
+    serviceWorker: {
+      getRegistration: async () => ({
+        pushManager: {
+          getSubscription: async () => ({ endpoint: ENDPOINT, unsubscribe }),
+        },
+      }),
+    },
+  });
+  vi.stubGlobal("localStorage", {
+    getItem: () => JSON.stringify({ userId: "anna", endpoint: ENDPOINT }),
+    removeItem: vi.fn(),
+  });
+  try {
+    await releasePreviousDevice("ben");
+    await keepSignedUp({ pushKey, signUpForPush: vi.fn() }, "ben");
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(pushKey).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each([
+  null,
+  "{",
+  JSON.stringify({ userId: "anna" }),
+  JSON.stringify({ endpoint: ENDPOINT }),
+  JSON.stringify({ userId: "anna", endpoint: "bad" }),
+])(
+  "requires complete device enrollment even after a failed storage write (%s)",
+  async (initial) => {
+    vi.stubGlobal("Notification", { permission: "granted" });
+    vi.stubGlobal("window", { Notification, PushManager: {} });
+    const subscription = {
+      endpoint: ENDPOINT,
+      toJSON: () => ({ endpoint: ENDPOINT, keys: { auth: "a", p256dh: "p" } }),
+    };
+    const registration = {
+      pushManager: { getSubscription: async () => null, subscribe: async () => subscription },
+    };
+    vi.stubGlobal("navigator", {
+      serviceWorker: {
+        ready: Promise.resolve(registration),
+        getRegistration: async () => registration,
+      },
+    });
+    const setItem = vi.fn(() => {
+      throw new Error("quota");
+    });
+    vi.stubGlobal("localStorage", { getItem: () => initial, setItem });
+    const data = { pushKey: async () => "YQ", signUpForPush: vi.fn() };
+    try {
+      await signUp(data, "anna");
+      expect(setItem).toHaveBeenCalledExactlyOnceWith(
+        "speis.pushDevice.v1",
+        JSON.stringify({ endpoint: ENDPOINT, userId: "anna" }),
+      );
+      await keepSignedUp({ ...data }, "anna");
+      expect(data.signUpForPush).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
+it("retries a failed renewal and checks each account session independently", async () => {
+  vi.stubGlobal("Notification", { permission: "granted" });
+  vi.stubGlobal("window", { Notification, PushManager: {} });
+  const sub = { toJSON: () => ({ endpoint: ENDPOINT, keys: { auth: "a", p256dh: "p" } }) };
+  const registration = {
+    pushManager: { getSubscription: async () => null, subscribe: async () => sub },
+  };
+  vi.stubGlobal("navigator", {
+    serviceWorker: {
+      ready: Promise.resolve(registration),
+      getRegistration: async () => registration,
+    },
+  });
+  let owner = "anna";
+  vi.stubGlobal("localStorage", {
+    getItem: () => JSON.stringify({ userId: owner, endpoint: ENDPOINT }),
+    setItem: vi.fn(),
+    removeItem: vi.fn(),
+  });
+  const anna = {
+    pushKey: async () => "YQ",
+    signUpForPush: vi.fn().mockRejectedValueOnce(new Error("offline")),
+  };
+  const ben = { ...anna, signUpForPush: vi.fn() };
+  try {
+    await expect(keepSignedUp(anna, "anna")).rejects.toThrow("offline");
+    await keepSignedUp(anna, "anna");
+    await keepSignedUp(anna, "anna");
+    expect(anna.signUpForPush).toHaveBeenCalledTimes(2);
+    owner = "ben";
+    await keepSignedUp(ben, "ben");
+    expect(ben.signUpForPush).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

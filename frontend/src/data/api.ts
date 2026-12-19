@@ -31,8 +31,26 @@ function upload(files: Blob[], name: string): FormData {
 }
 
 /** The Speis API on openapi-fetch. Answers come back in the API's own shapes. */
-export function createApiData(baseUrl = ""): SpeisData {
+export function createApiData(
+  baseUrl = "",
+  session?: {
+    userId: string;
+    expired: () => void;
+    active: () => boolean;
+  },
+): SpeisData {
   const api = createClient<paths>({ baseUrl });
+  if (session)
+    api.use({
+      onRequest({ request }) {
+        if (!session.active()) throw new ApiError(401, null);
+        request.headers.set("X-Speis-User", session.userId);
+      },
+      onResponse({ response }) {
+        if (!session.active()) throw new ApiError(401, null);
+        if (response.status === 401) session.expired();
+      },
+    });
   const household = (id: string) => ({ params: { path: { household_id: id } } });
 
   return {

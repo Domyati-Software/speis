@@ -10,7 +10,7 @@ from speis.receipts.flink import parse_flink
 from speis.receipts.generic import parse_generic
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lidl import parse_lidl
-from speis.receipts.lines import NotAReceipt, ParsedReceipt, merged
+from speis.receipts.lines import NotAReceipt, ParsedReceipt, fits_search_budget, merged
 from speis.receipts.netto import parse_netto
 from speis.receipts.rewe import parse_nahkauf, parse_nahkauf_photo, parse_rewe, parse_rewe_photo
 from speis.receipts.rossmann import parse_rossmann
@@ -108,3 +108,17 @@ def parse_receipt(text: str, parsers: Parsers) -> StoreReceipt:
         if parsed.lines:
             return StoreReceipt(merged(parsed.lines), parsed.missing, store=store)
     raise NotAReceipt
+
+
+class ReceiptTooLarge(Exception):
+    pass
+
+
+def parse_text(text: str, parsers: Parsers) -> StoreReceipt:
+    """Bound the extracted text and the number of item lookups it can trigger."""
+    if len(text) > 256_000 or len(text.splitlines()) > 4_000:
+        raise ReceiptTooLarge
+    parsed = parse_receipt(text, parsers)
+    if not fits_search_budget(parsed):
+        raise ReceiptTooLarge
+    return parsed
