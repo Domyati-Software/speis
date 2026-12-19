@@ -52,10 +52,11 @@ export function useReceiptImport(
 
   const showReceiptError = (error: unknown, kind: ReceiptUpload["kind"]) => {
     if (error instanceof ApiError && error.detail === "empty_receipt") {
-      toast({ message: t("add.receipt.empty") });
+      toast({ message: t("add.receipt.empty"), tone: "error" });
       return;
     }
     toast({
+      tone: "error",
       message: t(`add.receipt.errors.${receiptError(error, kind)}`, {
         stores: storeList(
           language,
@@ -67,7 +68,7 @@ export function useReceiptImport(
 
   const importReceipt = async (source: ReceiptSource) => {
     if (source.kind === "pdf" && source.file.size > MAX_RECEIPT_BYTES) {
-      toast({ message: t("add.receipt.errors.receipt_too_large") });
+      toast({ message: t("add.receipt.errors.receipt_too_large"), tone: "error" });
       return;
     }
     const ticket = ++latestImport.current;
@@ -80,12 +81,12 @@ export function useReceiptImport(
           : source,
       );
       if (ticket !== latestImport.current) return;
-      if (read.items.length === 0) toast({ message: t("add.receipt.empty") });
+      if (read.items.length === 0) toast({ message: t("add.receipt.empty"), tone: "error" });
       else onRead(read, source.kind === "waiting" ? source.id : undefined);
     } catch (error) {
       if (ticket !== latestImport.current) return;
       if (kind === "waiting" && error instanceof ApiError && error.status === 404) {
-        toast({ message: t("add.waiting.gone") });
+        toast({ message: t("add.waiting.gone"), tone: "error" });
         void queryClient.invalidateQueries({ queryKey: keys.waitingReceipts(householdId) });
         return;
       }
