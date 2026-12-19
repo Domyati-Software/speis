@@ -2,7 +2,7 @@ import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { type PointerEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
-import { useHousehold, useMe, useMyHouseholds, useUpdateMembership } from "../data/queries";
+import { useHousehold, useMe, useMyHouseholds } from "../data/queries";
 import { ROW, SMALL_BUTTON, useServerChange } from "../household/parts";
 import { Icon } from "./Icon";
 import { HOME_ICONS, type HomeIcon } from "./model";
@@ -246,12 +246,10 @@ export function HomeSwitcherSheet({
   const me = useMe().data;
   const household = useHousehold(householdId).data;
   const mine = useMyHouseholds();
-  const updateMembership = useUpdateMembership(householdId);
   const change = useServerChange();
   const router = useRouter();
   const location = useLocation();
 
-  const [pickingIcon, setPickingIcon] = useState(false);
   const [creating, setCreating] = useState(false);
   const households = me?.households ?? [];
   const [newIcon, setNewIcon] = useState<HomeIcon>(() =>
@@ -266,54 +264,26 @@ export function HomeSwitcherSheet({
   const openCreate = () => {
     setNewIcon(firstUnusedHomeIcon(households.map((h) => h.icon)));
     setCreating(true);
-    setPickingIcon(false);
   };
 
   return (
     <Sheet label={t("household.switch")} onClose={onClose}>
       <div className="flex max-h-[75dvh] flex-col gap-3 overflow-y-auto pb-1">
-        <div className="flex flex-col gap-3 rounded-2xl bg-card p-3.5 ring-1 ring-line">
-          <div className="flex items-center gap-3">
-            <HomeIconBadge icon={currentIcon} size="lg" active />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-lg font-extrabold text-ink">{currentName}</div>
-              <div className="mt-0.5 flex items-center gap-2 text-[13px] font-semibold text-ink-2">
-                {household && household.members.length > 0 && (
-                  <AvatarStack members={household.members.slice(0, 4)} />
-                )}
-                <span>
-                  {t("household.people", {
-                    count: household?.members.length ?? currentRef?.members ?? 1,
-                  })}
-                </span>
-              </div>
+        <div className="flex items-center gap-3 rounded-2xl bg-card p-3.5 ring-1 ring-line">
+          <HomeIconBadge icon={currentIcon} size="lg" active />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-lg font-extrabold text-ink">{currentName}</div>
+            <div className="mt-0.5 flex items-center gap-2 text-[13px] font-semibold text-ink-2">
+              {household && household.members.length > 0 && (
+                <AvatarStack members={household.members.slice(0, 4)} />
+              )}
+              <span>
+                {t("household.people", {
+                  count: household?.members.length ?? currentRef?.members ?? 1,
+                })}
+              </span>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setPickingIcon((v) => !v);
-                setCreating(false);
-              }}
-              aria-expanded={pickingIcon}
-              className={SMALL_BUTTON}
-            >
-              {t("household.changeIcon")}
-            </button>
           </div>
-          {pickingIcon && (
-            <div className="border-divider border-t pt-3">
-              <HomeIconPicker
-                value={currentIcon}
-                compact
-                onChange={(icon) => {
-                  void change(async () => {
-                    await updateMembership({ icon });
-                    setPickingIcon(false);
-                  });
-                }}
-              />
-            </div>
-          )}
         </div>
 
         {others.length > 0 && (

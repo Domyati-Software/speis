@@ -1,5 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./support";
+import { signIn, signUp, toHousehold } from "./support";
+
+test("onboarding lets a new user pick their household icon", async ({ page }) => {
+  await signUp(page);
+  await toHousehold(page);
+  await page.getByRole("button", { name: "Hunde" }).click();
+  await page.getByRole("button", { name: "Haushalt erstellen" }).click();
+  await page.getByRole("button", { name: "Überspringen" }).click();
+  await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
+  await expect(page.getByTestId("home-bubble").locator("img").first()).toHaveAttribute(
+    "src",
+    "/homes/dogs.webp",
+  );
+});
 
 test("swipe and tap the home bubble to swap households and pick icons", async ({ page }) => {
   const firstId = await signIn(page);
@@ -41,16 +54,21 @@ test("swipe and tap the home bubble to swap households and pick icons", async ({
   await expect(settingsLink).toContainText("Zuhause");
   await expect(bubble.locator("img").first()).toHaveAttribute("src", "/homes/cottage.webp");
 
-  // Tap the bubble to change the current household's icon and switch via tap.
-  await bubble.click();
-  await expect(sheet).toBeVisible();
-  await sheet.getByRole("button", { name: "Symbol ändern" }).click();
-  await sheet.getByRole("button", { name: "Katzen" }).click();
+  // Change the current household's icon from Household settings.
+  await settingsLink.click();
+  await page.getByRole("button", { name: "Symbol ändern" }).click();
+  const picker = page.getByRole("dialog", { name: "Symbol wählen" });
+  await expect(picker).toBeVisible();
+  await picker.getByRole("button", { name: "Katzen" }).click();
+  await expect(picker).toBeHidden();
   await expect(bubble.locator("img").first()).toHaveAttribute("src", "/homes/cats.webp");
 
+  // Tap the bubble to switch via the switcher sheet (keeping the settings tab).
+  await bubble.click();
+  await expect(sheet).toBeVisible();
   await sheet.getByRole("button", { name: /Berghütte/ }).click();
   await expect(sheet).toBeHidden();
-  await expect(page).toHaveURL(new RegExp(`/h/${secondId}/inventory$`));
+  await expect(page).toHaveURL(new RegExp(`/h/${secondId}/settings$`));
   await expect(settingsLink).toContainText("Berghütte");
   await expect(bubble.locator("img").first()).toHaveAttribute("src", "/homes/cabin.webp");
 });

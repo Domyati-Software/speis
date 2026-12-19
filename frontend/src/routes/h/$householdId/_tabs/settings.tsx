@@ -112,9 +112,15 @@ function Title({ household }: { household: Household }) {
         type="button"
         onClick={() => setPickingIcon(true)}
         aria-label={t("household.changeIcon")}
-        className="pressable rounded-full"
+        className="pressable relative shrink-0 rounded-full"
       >
         <HomeIconBadge icon={household.icon} size="md" active />
+        <span
+          aria-hidden="true"
+          className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full bg-card text-ink-2 ring-1 ring-line"
+        >
+          <Icon name="pencil" size={11} />
+        </span>
       </button>
       <PageTitle>{household.name}</PageTitle>
       {household.role === "owner" && (
