@@ -42,6 +42,7 @@ ABANDONED_CLIENT_LIFETIME = timedelta(hours=24)
 CLEANUP_SECONDS = 3600
 MAX_REDIRECT_URIS = 10
 MAX_URI_LENGTH = 512
+MAX_STATE_LENGTH = 4096
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 SUPPORTED_SCOPES = frozenset({"mcp"})
 BASIC_AUTH_HEADER = 'Basic realm="Speis OAuth"'
@@ -65,7 +66,7 @@ class OAuthApproveRequest(Struct):
     household_id: UUID
     code_challenge: Annotated[str, Meta(min_length=43, max_length=128)]
     code_challenge_method: Literal["S256"] = "S256"
-    state: Annotated[str, Meta(max_length=512)] | None = None
+    state: Annotated[str, Meta(max_length=MAX_STATE_LENGTH)] | None = None
     scope: Annotated[str, Meta(max_length=120)] = "mcp"
     resource: Annotated[str, Meta(max_length=MAX_URI_LENGTH)] | None = None
 

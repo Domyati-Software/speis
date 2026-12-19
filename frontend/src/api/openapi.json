@@ -7048,7 +7048,7 @@
                                 "type": "null"
                             }
                         ],
-                        "maxLength": 512
+                        "maxLength": 4096
                     },
                     "scope": {
                         "type": "string",
