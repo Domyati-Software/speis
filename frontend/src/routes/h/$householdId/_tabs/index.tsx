@@ -31,6 +31,7 @@ import {
   useLotName,
   useToday,
 } from "../../../../ui/parts";
+import { RecallNotices } from "../../../../ui/RecallNotices";
 import { type StockAction, SwipeCard, showsTimes } from "../../../../ui/StockCard";
 import { useTakeOut } from "../../../../ui/TakeOutSheet";
 
@@ -174,6 +175,8 @@ function EatSoon() {
         today={today}
         language={language}
       />
+
+      <RecallNotices householdId={householdId} />
 
       <WaitingReceipts
         householdId={householdId}

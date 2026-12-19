@@ -35,6 +35,8 @@ from speis.logs import log_server_error, logging_config
 from speis.notifications.push import PushSender, WebPush
 from speis.notifications.reminders import send_reminders_every_quarter_hour
 from speis.notifications.routes import PushSubscriptionController, push_key
+from speis.recalls.feed import refresh_recalls_hourly
+from speis.recalls.routes import RecallsController
 from speis.receipts.collect import Collector, collector_for
 from speis.receipts.inbound import (
     ForwardingConfirmationController,
@@ -129,6 +131,7 @@ def create_app(
             ReceiptAddressController,
             ForwardingConfirmationController,
             ReceiptMailboxController,
+            RecallsController,
             RecipesController,
         ],
         guards=[membership_guard(alchemy)],
@@ -158,7 +161,12 @@ def create_app(
             refresh_session_cookie,
             log_access,
         ],
-        lifespan=[forget_old_receipts_hourly(alchemy), *reminders, collecting],
+        lifespan=[
+            forget_old_receipts_hourly(alchemy),
+            refresh_recalls_hourly(sessions, settings),
+            *reminders,
+            collecting,
+        ],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
         dependencies={
             "settings": Provide(lambda: settings, sync_to_thread=False),

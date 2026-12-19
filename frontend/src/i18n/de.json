@@ -1487,5 +1487,18 @@
       "rightsHeading": "7. Deine Rechte",
       "rightsBody": "Du hast nach der DSGVO das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21) sowie ein Beschwerderecht bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO)."
     }
+  },
+  "recalls": {
+    "sectionLabel": "Lebensmittelrückrufe",
+    "kicker": "Hinweis zu einem Lebensmittelrückruf",
+    "checkPackage": "Bitte prüfe, ob deine Packung von dieser offiziellen Meldung betroffen ist.",
+    "matchedStock": "Im Vorrat:",
+    "reason": "Grund",
+    "manufacturer": "Hersteller",
+    "bestBefore": "Haltbarkeit",
+    "lotNumber": "Charge / Los",
+    "officialNotice": "Meldung auf lebensmittelwarnung.de",
+    "dismiss": "Nicht betroffen",
+    "dismissed": "Rückruf-Hinweis ausgeblendet"
   }
 }

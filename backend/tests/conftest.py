@@ -50,6 +50,7 @@ def settings(clean_database: str) -> Settings:
         email_ingest_mail_domain=EMAIL_INGEST_MAIL_DOMAIN,
         vapid_public_key=VAPID_PUBLIC_KEY,
         vapid_private_key=VAPID_PRIVATE_KEY,
+        recall_feed_url=None,
     )
 
 

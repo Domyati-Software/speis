@@ -61,6 +61,7 @@ import {
   useName,
   useToday,
 } from "../../../ui/parts";
+import { RecallNotices } from "../../../ui/RecallNotices";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { SplitQuantities } from "../../../ui/SplitQuantities";
 import { Stepper } from "../../../ui/Stepper";
@@ -139,6 +140,7 @@ function FoodDetail() {
                 : t("detail.noneLeft")
             }`}
           />
+          <RecallNotices householdId={householdId} foodId={foodId} />
           {food?.custom && match && (
             <div className="flex items-center gap-3 rounded-2xl bg-brand-soft p-3">
               <Tile short={match.short} icon={match.icon} tile={match.tile} />

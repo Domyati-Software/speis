@@ -22,6 +22,7 @@ export type Command = Schemas["EventOut"]["command"];
 export type CommandResult = Schemas["CommandResult"];
 export type Role = Schemas["Member"]["role"];
 export type ApiRecipe = Schemas["RecipeOut"];
+export type ApiRecallAlert = Schemas["RecallAlert"];
 
 /**
  * Everything the app reads from and writes to the server, in the API's own shapes.
@@ -39,6 +40,8 @@ export interface SpeisData {
   /** The receipt lines the household linked, the newest first. */
   receiptLinks(householdId: string): Promise<ReceiptLink[]>;
   recipes(householdId: string): Promise<ApiRecipe[]>;
+  recalls(householdId: string): Promise<ApiRecallAlert[]>;
+  dismissRecall(householdId: string, recallId: string): Promise<void>;
   events(householdId: string, foodId: string): Promise<Schemas["EventPage"]>;
   resolveBarcode(householdId: string, barcode: string): Promise<Resolution>;
   readReceipt(householdId: string, pdf: Blob): Promise<ApiReceipt>;

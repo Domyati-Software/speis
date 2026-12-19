@@ -22,6 +22,7 @@ export const keys = {
   barcodes: (h: string) => ["barcodes", h] as const,
   receiptLinks: (h: string) => ["receiptLinks", h] as const,
   recipes: (h: string) => ["recipes", h] as const,
+  recalls: (h: string) => ["recalls", h] as const,
   history: (h: string, foodId: string) => ["history", h, foodId, "events"] as const,
   waste: (h: string, month: string) => ["waste", h, month] as const,
   impact: (h: string, range: "month" | "3m" | "year") => ["impact", h, range] as const,

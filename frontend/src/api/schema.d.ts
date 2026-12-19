@@ -676,6 +676,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/recalls/{recall_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** DismissRecall */
+        post: operations["ApiHouseholdsHouseholdIdRecallsRecallIdDismissDismissRecall"];
+        /** RestoreRecall */
+        delete: operations["ApiHouseholdsHouseholdIdRecallsRecallIdDismissRestoreRecall"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/recalls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ListRecalls */
+        get: operations["ApiHouseholdsHouseholdIdRecallsListRecalls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/recipes": {
         parameters: {
             query?: never;
@@ -1226,6 +1261,12 @@ export interface components {
             expires_on: string | null;
             variant?: string | null;
         };
+        /** MatchedFood */
+        MatchedFood: {
+            /** Format: uuid */
+            food_id: string;
+            variants: string[];
+        };
         /** Me */
         Me: {
             /** Format: uuid */
@@ -1367,6 +1408,22 @@ export interface components {
         /** PushKey */
         PushKey: {
             key: string;
+        };
+        /** RecallAlert */
+        RecallAlert: {
+            id: string;
+            title: string;
+            product_description: string;
+            manufacturer: string | null;
+            reason: string | null;
+            packaging: string | null;
+            best_before: string | null;
+            lot_number: string | null;
+            states: string[];
+            link: string;
+            /** Format: date-time */
+            published_at: string;
+            matched_foods: components["schemas"]["MatchedFood"][];
         };
         /** Receipt */
         Receipt: {
@@ -3546,6 +3603,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdRecallsRecallIdDismissDismissRecall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+                recall_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdRecallsRecallIdDismissRestoreRecall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+                recall_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdRecallsListRecalls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallAlert"][];
                 };
             };
             /** @description Bad request syntax or unsupported method */
