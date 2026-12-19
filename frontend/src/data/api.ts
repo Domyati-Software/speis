@@ -127,6 +127,21 @@ export function createApiData(baseUrl = ""): SpeisData {
       ),
     waitingReceipts: (id) =>
       ok(api.GET("/api/households/{household_id}/receipts/waiting", household(id))),
+    parkReceipt: (id, receipt) =>
+      ok(
+        api.POST("/api/households/{household_id}/receipts/waiting", {
+          ...household(id),
+          body: receipt,
+        }),
+      ),
+    parkReceiptPhoto: (id, images) =>
+      ok(
+        api.POST("/api/households/{household_id}/receipts/waiting/photo", {
+          ...household(id),
+          body: { file: ["receipt.jpg"] },
+          bodySerializer: () => upload(images, "receipt.jpg"),
+        }),
+      ),
     openWaitingReceipt: (id, receiptId) =>
       ok(
         api.GET("/api/households/{household_id}/receipts/waiting/{receipt_id}", {

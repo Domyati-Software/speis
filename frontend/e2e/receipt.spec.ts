@@ -637,3 +637,82 @@ test("two brand flavours on one receipt share a single new food", async ({ page 
   await expect(scanned.getByRole("button", { name: /^Crazy Wolf · ORANGE ~ / })).toBeVisible();
   await expect(scanned.getByRole("button", { name: /^Crazy Wolf · ZITRONE ~ / })).toBeVisible();
 });
+
+test("a scanned receipt photo can be saved for later and reviewed from waiting receipts", async ({
+  page,
+}) => {
+  await openAdd(page);
+
+  await openGallery(page, ALDI_PHOTO);
+
+  const scanner = page.getByRole("dialog", { name: "Kassenbon fotografieren" });
+  await expect(scanner.getByRole("heading", { name: "Ecken prüfen" })).toBeVisible();
+  await scanner.getByRole("button", { name: "Später ansehen" }).click();
+
+  await expect(scanner).toBeHidden();
+  await expect(page.getByText("Kassenbon für später gespeichert")).toBeVisible({ timeout: 30_000 });
+
+  const waiting = page.getByRole("region", { name: "Kassenbons zum Ansehen" });
+  await expect(waiting.getByText("Aldi-Kassenbon")).toBeVisible();
+  await waiting.getByRole("button", { name: "Ansehen" }).click();
+
+  const list = page.getByRole("region", { name: "Kassenbon", exact: true });
+  await expect(list.getByText("33 Zeilen")).toBeVisible();
+  await expect(list.getByRole("button", { name: "Später" })).toBeHidden();
+  await list.getByRole("button", { name: /\d+ hinzufügen/ }).click();
+  const skip = page.getByRole("dialog", { name: /ohne Lebensmittel/ });
+  if (await skip.isVisible()) {
+    await skip.getByRole("button", { name: /Trotzdem \d+ hinzufügen/ }).click();
+  }
+
+  await expect(list).toBeHidden();
+  await expect(waiting).toBeHidden();
+  await expect(page.getByRole("button", { name: /\d+ hinzugefügt/ })).toBeVisible();
+});
+
+test("an uploaded receipt can be parked from the header or leave sheet and reviewed later", async ({
+  page,
+}) => {
+  await openAdd(page);
+
+  // Park from the ReceiptList header button.
+  await upload(page, "ebon.pdf", MILK_AND_CREAM);
+  const list = page.getByRole("region", { name: "Kassenbon", exact: true });
+  await expect(list.getByText("2 Zeilen")).toBeVisible();
+  await list.getByRole("button", { name: "Später" }).click();
+
+  await expect(list).toBeHidden();
+  await expect(page.getByText("Kassenbon für später gespeichert")).toBeVisible();
+
+  const waiting = page.getByRole("region", { name: "Kassenbons zum Ansehen" });
+  await expect(waiting.getByText("REWE-Kassenbon")).toBeVisible();
+  await waiting.getByRole("button", { name: "Ansehen" }).click();
+
+  await expect(list.getByText("2 Zeilen")).toBeVisible();
+  await expect(list.getByRole("button", { name: "Später" })).toBeHidden();
+  await list.getByRole("button", { name: "2 hinzufügen" }).click();
+  await expect(list).toBeHidden();
+  await expect(waiting).toBeHidden();
+  await expect(page.getByRole("button", { name: "2 hinzugefügt" })).toBeVisible();
+
+  // Park from the LeaveSheet when closing the receipt.
+  await upload(page, "ebon.pdf", MILK_AND_CREAM);
+  await expect(list.getByText("2 Zeilen")).toBeVisible();
+  await list.getByRole("button", { name: "Kassenbon schließen" }).click();
+
+  const leave = page.getByRole("dialog", { name: "Kassenbon schließen?" });
+  await leave.getByRole("button", { name: "Für später speichern" }).click();
+
+  await expect(leave).toBeHidden();
+  await expect(list).toBeHidden();
+  await expect(page.getByText("Kassenbon für später gespeichert")).toBeVisible();
+
+  await expect(waiting.getByText("REWE-Kassenbon")).toBeVisible();
+  await waiting.getByRole("button", { name: "Ansehen" }).click();
+
+  await expect(list.getByText("2 Zeilen")).toBeVisible();
+  await list.getByRole("button", { name: "2 hinzufügen" }).click();
+  await expect(list).toBeHidden();
+  await expect(waiting).toBeHidden();
+  await expect(page.getByRole("button", { name: "4 hinzugefügt" })).toBeVisible();
+});
