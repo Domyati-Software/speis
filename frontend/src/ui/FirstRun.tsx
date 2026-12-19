@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "./Icon";
 import { STARTER_GOAL } from "./model";
@@ -61,12 +61,14 @@ export function FirstRun({
   count = 0,
   as = "h1",
   showDemo,
+  children,
 }: {
   householdId: string;
   title: string;
   count?: number;
   as?: "h1" | "h2";
   showDemo: boolean;
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const Heading = as;
@@ -141,6 +143,7 @@ export function FirstRun({
           {count > 0 ? t("firstRun.goal.cta") : t("firstRun.button")}
         </Link>
       </div>
+      {children}
       <section className="mt-1 sm:mt-3">
         <h2 className="mb-3 text-lg font-extrabold sm:mb-4 sm:text-xl">
           {t("firstRun.shortcuts")}
