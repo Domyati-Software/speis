@@ -1615,6 +1615,11 @@
       "body": "Frag nach eurer gemeinsamen Liste und lass deinen Assistenten ergänzen, was fehlt.",
       "prompt": "Was steht auf unserer Einkaufsliste? Setz Haferflocken drauf, falls sie fehlen."
     },
+    "purchasePhoto": {
+      "title": "Einkauf per Foto eintragen",
+      "body": "Teile ein Foto deines Einkaufs oder Kassenbons in einer KI-App, die Bilder versteht. Bitte sie dann, die Lebensmittel in Speis einzutragen.",
+      "prompt": "Hier ist ein Foto meines Einkaufs. Erkenne die Lebensmittel und füge sie meinem Speis-Vorrat hinzu. Frag mich, wenn du dir bei etwas unsicher bist."
+    },
     "used": {
       "title": "Deinen Vorrat aktuell halten",
       "body": "Sag deinem Assistenten, wenn du etwas verbraucht hast. Er kann es in Speis als verbraucht markieren.",

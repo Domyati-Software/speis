@@ -47,6 +47,13 @@ const SCENARIOS = [
     prompt: "assistantPage.shopping.prompt",
   },
   {
+    id: "purchasePhoto",
+    icon: "camera",
+    title: "assistantPage.purchasePhoto.title",
+    body: "assistantPage.purchasePhoto.body",
+    prompt: "assistantPage.purchasePhoto.prompt",
+  },
+  {
     id: "used",
     icon: "check",
     title: "assistantPage.used.title",

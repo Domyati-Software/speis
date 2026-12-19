@@ -1615,6 +1615,11 @@
       "body": "See what is on your shared list and ask your assistant to add what you need.",
       "prompt": "What is on our shopping list? Add oats if they are missing."
     },
+    "purchasePhoto": {
+      "title": "Add groceries from a photo",
+      "body": "Share a photo of your groceries or receipt in an AI app that can read images, then ask it to add your purchases to Speis.",
+      "prompt": "Here is a photo of my purchase. Identify the groceries and add them to my Speis stock. Ask me about anything you’re unsure of."
+    },
     "used": {
       "title": "Keep your stock up to date",
       "body": "Tell your assistant when you use something so it can mark the item as used in Speis.",
