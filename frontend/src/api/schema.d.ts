@@ -141,6 +141,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/oauth/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** ApproveAuthorization */
+        post: operations["ApiOauthAuthorizeApproveAuthorization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/oauth/clients/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PreviewClient */
+        get: operations["ApiOauthClientsClientIdPreviewClient"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/push-subscriptions": {
         parameters: {
             query?: never;
@@ -1402,6 +1436,32 @@ export interface components {
             /** @constant */
             type: "not_food";
         };
+        /** OAuthApproveRequest */
+        OAuthApproveRequest: {
+            client_id: string;
+            redirect_uri: string;
+            /** Format: uuid */
+            household_id: string;
+            code_challenge: string;
+            /**
+             * @default S256
+             * @constant
+             */
+            code_challenge_method?: "S256";
+            state?: string | null;
+            /** @default mcp */
+            scope?: string;
+        };
+        /** OAuthApproveResponse */
+        OAuthApproveResponse: {
+            redirect_to: string;
+        };
+        /** OAuthClientPreview */
+        OAuthClientPreview: {
+            client_id: string;
+            client_name: string;
+            redirect_uri: string;
+        };
         /** OldSubscription */
         OldSubscription: {
             endpoint: string;
@@ -2132,6 +2192,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HouseholdSummary"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiOauthAuthorizeApproveAuthorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OAuthApproveRequest"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthApproveResponse"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiOauthClientsClientIdPreviewClient: {
+        parameters: {
+            query: {
+                redirect_uri: string;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthClientPreview"];
                 };
             };
             /** @description Bad request syntax or unsupported method */

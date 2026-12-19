@@ -9,6 +9,8 @@ from litestar.di import NamedDependency
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.auth.origin import SKIP_ORIGIN_CHECK
+from speis.config import Settings
+from speis.mcp.oauth import resource_metadata_url
 from speis.mcp.tokens import authenticate_mcp_token
 from speis.mcp.tools import TOOLS, UnknownToolError, call_tool
 
@@ -24,11 +26,12 @@ SERVER_INSTRUCTIONS = (
 )
 
 
-def _unauthorized() -> Response[dict[str, Any]]:
+def _unauthorized(settings: Settings) -> Response[dict[str, Any]]:
+    meta = resource_metadata_url(settings)
     return Response(
         {"error": "unauthorized", "detail": "Valid Bearer token required"},
         status_code=401,
-        headers={"WWW-Authenticate": 'Bearer realm="Speis MCP"'},
+        headers={"WWW-Authenticate": f'Bearer realm="Speis MCP", resource_metadata="{meta}"'},
     )
 
 
@@ -58,11 +61,12 @@ class McpController(Controller):
     async def handle_rpc(
         self,
         request: Request[Any, Any, State],
+        settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
     ) -> Response[Any]:
         principal = await authenticate_mcp_token(db_session, request.headers.get("authorization"))
         if principal is None:
-            return _unauthorized()
+            return _unauthorized(settings)
 
         raw = await request.body()
         try:
@@ -135,10 +139,11 @@ class McpController(Controller):
     async def handle_get(
         self,
         request: Request[Any, Any, State],
+        settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
     ) -> Response[dict[str, Any]]:
         if await authenticate_mcp_token(db_session, request.headers.get("authorization")) is None:
-            return _unauthorized()
+            return _unauthorized(settings)
         return Response(
             {"detail": "Server-initiated SSE streams are not supported; use POST."},
             status_code=405,
@@ -149,10 +154,11 @@ class McpController(Controller):
     async def handle_delete(
         self,
         request: Request[Any, Any, State],
+        settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
     ) -> Response[dict[str, Any]]:
         if await authenticate_mcp_token(db_session, request.headers.get("authorization")) is None:
-            return _unauthorized()
+            return _unauthorized(settings)
         return Response(
             {"detail": "Stateless MCP endpoint has no session to terminate."},
             status_code=405,

@@ -32,6 +32,7 @@ from speis.households.routes import (
     update_me,
 )
 from speis.logs import log_server_error, logging_config
+from speis.mcp.oauth import PrivateOAuthController, PublicOAuthController, well_known_router
 from speis.mcp.routes import McpController
 from speis.mcp.tokens import McpTokensController
 from speis.notifications.push import PushSender, WebPush
@@ -117,6 +118,7 @@ def create_app(
         AuthController,
         inbound_receipts,
         McpController,
+        PublicOAuthController,
         *([dev_login] if settings.dev_login else []),
     ]
     public_api = Router(path="/api", route_handlers=public_handlers)
@@ -146,6 +148,7 @@ def create_app(
             new_household,
             invite_preview,
             accept_invite,
+            PrivateOAuthController,
             PushSubscriptionController,
             *([push_key] if settings.push_on else []),
             household_api,
@@ -153,7 +156,7 @@ def create_app(
         guards=[session_guard(alchemy)],
     )
     return Litestar(
-        route_handlers=[public_api, private_api, frontend_router()],
+        route_handlers=[well_known_router(), public_api, private_api, frontend_router()],
         middleware=[OriginCheck(settings.public_url)],
         logging_config=logging_config(settings.log_format),
         exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: log_server_error},

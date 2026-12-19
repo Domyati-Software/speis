@@ -448,7 +448,7 @@
       "urlLabel": "MCP-Server-URL",
       "copyUrl": "URL kopieren",
       "urlCopied": "MCP-URL kopiert",
-      "authHint": "Authentifizierung über den Header Authorization: Bearer <token> mit einem unten erstellten Token.",
+      "authHint": "Unterstützt OAuth 2.1 mit Dynamic Client Registration (URL einfach in Claude oder ChatGPT einfügen und automatisch anmelden) oder manuell per Header Authorization: Bearer <token>.",
       "createTitle": "Neues Verbindungs-Token",
       "nameLabel": "Name des Tokens",
       "namePlaceholder": "z. B. Claude Desktop",
@@ -1514,5 +1514,23 @@
       "rightsHeading": "7. Deine Rechte",
       "rightsBody": "Du hast nach der DSGVO das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21) sowie ein Beschwerderecht bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO)."
     }
+  },
+  "oauth": {
+    "eyebrow": "Speis-MCP-Verbindung",
+    "title": "{{client}} verbinden?",
+    "subtitle": "Dieser Assistent bittet um Zugriff auf einen deiner Speis-Haushalte.",
+    "permStock": "Vorräte und bald ablaufende Lebensmittel ansehen",
+    "permShopping": "Einkaufsliste lesen und Einträge hinzufügen",
+    "permConsume": "Vorräte als gegessen oder verbraucht markieren",
+    "chooseHousehold": "Haushalt wählen",
+    "allow": "Zugriff erlauben",
+    "connecting": "Verbindet…",
+    "deny": "Abbrechen",
+    "revokeHint": "Du kannst diese Verbindung jederzeit unter Haushalt → KI-Assistent (MCP) widerrufen.",
+    "invalidTitle": "Ungültige Verbindungsanfrage",
+    "invalidBody": "Die Client-Registrierung oder Weiterleitungsadresse fehlt oder ist ungültig. Starte die Verbindung erneut aus deinem KI-Assistenten.",
+    "backHome": "Zurück zu Speis",
+    "failed": "Verbindung konnte gerade nicht erlaubt werden. Versuch es noch einmal.",
+    "loading": "Anfrage wird geprüft…"
   }
 }

@@ -448,7 +448,7 @@
       "urlLabel": "MCP server URL",
       "copyUrl": "Copy URL",
       "urlCopied": "MCP URL copied",
-      "authHint": "Authenticate with an Authorization: Bearer <token> header using a token created below.",
+      "authHint": "Supports OAuth 2.1 with Dynamic Client Registration (paste the URL in Claude or ChatGPT to sign in automatically), or authenticate manually with Authorization: Bearer <token>.",
       "createTitle": "New connection token",
       "nameLabel": "Token name",
       "namePlaceholder": "e.g. Claude Desktop",
@@ -1514,5 +1514,23 @@
       "rightsHeading": "7. Your Rights",
       "rightsBody": "Under the GDPR, you have the right to access (Art. 15), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), data portability (Art. 20), and objection (Art. 21), as well as the right to lodge a complaint with a data protection supervisory authority (Art. 77 GDPR)."
     }
+  },
+  "oauth": {
+    "eyebrow": "Speis MCP connection",
+    "title": "Connect {{client}}?",
+    "subtitle": "This assistant is asking for access to one of your Speis households.",
+    "permStock": "View current stock and expiring items",
+    "permShopping": "Read and add items to the shopping list",
+    "permConsume": "Mark stocked items as eaten or used",
+    "chooseHousehold": "Choose household",
+    "allow": "Allow access",
+    "connecting": "Connecting…",
+    "deny": "Cancel",
+    "revokeHint": "You can revoke this connection anytime in Household → AI Assistant (MCP).",
+    "invalidTitle": "Invalid connection request",
+    "invalidBody": "The client registration or redirect address is missing or invalid. Start the connection again from your AI assistant.",
+    "backHome": "Back to Speis",
+    "failed": "Could not authorize right now. Please try again.",
+    "loading": "Checking request…"
   }
 }

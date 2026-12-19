@@ -1,7 +1,10 @@
 """Tests for household-scoped MCP tokens and Streamable HTTP / JSON-RPC 2.0 MCP endpoint."""
 
+import base64
+import hashlib
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 from litestar.testing import AsyncTestClient
@@ -496,3 +499,235 @@ async def test_mcp_tools_end_to_end(
         assert sources == ["mcp", "mcp"]
     finally:
         await engine.dispose()
+
+
+async def test_mcp_oauth_discovery_dcr_and_pkce_flow(make_user: MakeUser, client: AsyncTestClient):
+    # 1. RFC 9728 Protected Resource Metadata & RFC 8414 Authorization Server Metadata.
+    prm = await client.get("/.well-known/oauth-protected-resource")
+    assert prm.status_code == 200
+    assert prm.json()["resource"] == f"{PUBLIC_URL}/api/mcp"
+    assert prm.json()["authorization_servers"] == [PUBLIC_URL]
+
+    prm_mcp = await client.get("/.well-known/oauth-protected-resource/api/mcp")
+    assert prm_mcp.status_code == 200
+    assert prm_mcp.json() == prm.json()
+
+    asm = await client.get("/.well-known/oauth-authorization-server")
+    assert asm.status_code == 200
+    asm_body = asm.json()
+    assert asm_body["issuer"] == PUBLIC_URL
+    assert asm_body["authorization_endpoint"] == f"{PUBLIC_URL}/oauth/authorize"
+    assert asm_body["token_endpoint"] == f"{PUBLIC_URL}/api/oauth/token"
+    assert asm_body["registration_endpoint"] == f"{PUBLIC_URL}/api/oauth/register"
+    assert "S256" in asm_body["code_challenge_methods_supported"]
+
+    # 401 on /api/mcp advertises resource_metadata for automatic OAuth discovery.
+    unauth = await client.post("/api/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"})
+    assert unauth.status_code == 401
+    assert (
+        f'resource_metadata="{PUBLIC_URL}/.well-known/oauth-protected-resource"'
+        in unauth.headers["www-authenticate"]
+    )
+
+    # 2. RFC 7591 Dynamic Client Registration rejects unsafe redirect URIs.
+    bad_dcr = await client.post(
+        "/api/oauth/register",
+        json={"client_name": "Evil", "redirect_uris": ["http://evil.example/cb"]},
+    )
+    assert bad_dcr.status_code == 400
+    assert bad_dcr.json()["error"] == "invalid_redirect_uri"
+
+    # Public PKCE client registration succeeds (both https and localhost http allowed).
+    redirect_uri = "https://claude.ai/api/mcp/auth_callback"
+    dcr = await client.post(
+        "/api/oauth/register",
+        json={
+            "client_name": "Claude",
+            "redirect_uris": [redirect_uri, "http://127.0.0.1:4321/cb"],
+            "token_endpoint_auth_method": "none",
+        },
+        headers={"Origin": "https://claude.ai"},
+    )
+    assert dcr.status_code == 201, dcr.text
+    reg = dcr.json()
+    client_id = reg["client_id"]
+    assert client_id.startswith("speis_client_")
+    assert reg["client_name"] == "Claude"
+    assert "client_secret" not in reg
+
+    # 3. Signed-in household member previews and approves the authorization request.
+    alice = await make_user("Alice")
+    bob = await make_user("Bob")
+    alice_home = await Home.of(alice)
+    bob_home = await Home.of(bob)
+
+    preview = await alice.get(
+        f"/api/oauth/clients/{client_id}", params={"redirect_uri": redirect_uri}
+    )
+    assert preview.status_code == 200
+    assert preview.json()["client_name"] == "Claude"
+
+    # Unregistered redirect_uri is rejected.
+    assert (
+        await alice.get(
+            f"/api/oauth/clients/{client_id}",
+            params={"redirect_uri": "https://other.example/cb"},
+        )
+    ).status_code == 400
+
+    verifier = "speis-pkce-verifier-with-sufficient-entropy-0123456789"
+    challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest())
+        .rstrip(b"=")
+        .decode("ascii")
+    )
+
+    # Alice cannot authorize access to Bob's household.
+    assert (
+        await alice.post(
+            "/api/oauth/authorize",
+            json={
+                "client_id": client_id,
+                "redirect_uri": redirect_uri,
+                "household_id": bob_home.id,
+                "code_challenge": challenge,
+                "code_challenge_method": "S256",
+            },
+        )
+    ).status_code == 404
+
+    approve = await alice.post(
+        "/api/oauth/authorize",
+        json={
+            "client_id": client_id,
+            "redirect_uri": redirect_uri,
+            "household_id": alice_home.id,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+            "state": "xyz-state",
+        },
+    )
+    assert approve.status_code == 200, approve.text
+    redirect_to = approve.json()["redirect_to"]
+    parsed = urlsplit(redirect_to)
+    assert f"{parsed.scheme}://{parsed.netloc}{parsed.path}" == redirect_uri
+    qs = parse_qs(parsed.query)
+    assert qs["state"] == ["xyz-state"]
+    auth_code = qs["code"][0]
+
+    # 4. Wrong PKCE verifier fails and consumes the single-use code.
+    bad_exchange = await client.post(
+        "/api/oauth/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": auth_code,
+            "client_id": client_id,
+            "redirect_uri": redirect_uri,
+            "code_verifier": "wrong-verifier-value-that-does-not-match-challenge",
+        },
+    )
+    assert bad_exchange.status_code == 400
+    assert bad_exchange.json()["error"] == "invalid_grant"
+
+    # Reusing the same code after failed attempt also fails.
+    replay = await client.post(
+        "/api/oauth/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": auth_code,
+            "client_id": client_id,
+            "redirect_uri": redirect_uri,
+            "code_verifier": verifier,
+        },
+    )
+    assert replay.status_code == 400
+
+    # 5. Fresh authorization code exchanges cleanly for a household-scoped MCP Bearer token.
+    approve2 = await alice.post(
+        "/api/oauth/authorize",
+        json={
+            "client_id": client_id,
+            "redirect_uri": redirect_uri,
+            "household_id": alice_home.id,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        },
+    )
+    auth_code_2 = parse_qs(urlsplit(approve2.json()["redirect_to"]).query)["code"][0]
+
+    token_res = await client.post(
+        "/api/oauth/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": auth_code_2,
+            "client_id": client_id,
+            "redirect_uri": redirect_uri,
+            "code_verifier": verifier,
+        },
+    )
+    assert token_res.status_code == 200, token_res.text
+    token_body = token_res.json()
+    assert token_body["token_type"] == "Bearer"
+    access_token = token_body["access_token"]
+    assert access_token.startswith("speis_mcp_")
+
+    # The minted token works on /api/mcp and appears in Alice's active MCP tokens list.
+    ping_res = await _rpc(client, access_token, {"jsonrpc": "2.0", "id": 1, "method": "ping"})
+    assert ping_res.status_code == 200
+    listed = (await alice.get(f"/api/households/{alice_home.id}/mcp-tokens")).json()["tokens"]
+    assert len(listed) == 1
+    assert listed[0]["name"] == "Claude"
+
+    # Confidential client (client_secret_post) requires matching client_secret.
+    conf_dcr = await client.post(
+        "/api/oauth/register",
+        json={
+            "client_name": "ChatGPT",
+            "redirect_uris": [redirect_uri],
+            "token_endpoint_auth_method": "client_secret_post",
+        },
+    )
+    assert conf_dcr.status_code == 201
+    conf_reg = conf_dcr.json()
+    assert conf_reg["client_secret"].startswith("speis_secret_")
+
+    approve3 = await alice.post(
+        "/api/oauth/authorize",
+        json={
+            "client_id": conf_reg["client_id"],
+            "redirect_uri": redirect_uri,
+            "household_id": alice_home.id,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        },
+    )
+    auth_code_3 = parse_qs(urlsplit(approve3.json()["redirect_to"]).query)["code"][0]
+
+    # Missing secret -> 401 invalid_client.
+    no_secret = await client.post(
+        "/api/oauth/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": auth_code_3,
+            "client_id": conf_reg["client_id"],
+            "redirect_uri": redirect_uri,
+            "code_verifier": verifier,
+        },
+    )
+    assert no_secret.status_code == 401
+    assert no_secret.json()["error"] == "invalid_client"
+
+    # Valid secret -> 200 OK.
+    with_secret = await client.post(
+        "/api/oauth/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": auth_code_3,
+            "client_id": conf_reg["client_id"],
+            "client_secret": conf_reg["client_secret"],
+            "redirect_uri": redirect_uri,
+            "code_verifier": verifier,
+        },
+    )
+    assert with_secret.status_code == 200
+    assert with_secret.json()["access_token"].startswith("speis_mcp_")

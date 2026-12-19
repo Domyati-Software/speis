@@ -695,3 +695,48 @@ class McpToken(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     last_used_at: Mapped[datetime | None]
     revoked_at: Mapped[datetime | None]
+
+
+class McpOAuthClient(Base):
+    """An OAuth 2.1 client registered dynamically via RFC 7591 for MCP connections."""
+
+    __tablename__ = "mcp_oauth_clients"
+    __table_args__ = (
+        CheckConstraint(
+            "token_endpoint_auth_method in ('none', 'client_secret_post')",
+            name="token_endpoint_auth_method",
+        ),
+    )
+
+    client_id: Mapped[str] = mapped_column(primary_key=True)
+    client_secret_hash: Mapped[bytes | None] = mapped_column(LargeBinary())
+    client_name: Mapped[str]
+    redirect_uris: Mapped[list[str]] = mapped_column(ARRAY(Text()))
+    token_endpoint_auth_method: Mapped[str] = mapped_column(Text(), server_default="none")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class McpOAuthCode(Base):
+    """A short-lived, single-use OAuth 2.1 PKCE authorization code bound to one household."""
+
+    __tablename__ = "mcp_oauth_codes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "household_id"],
+            ["memberships.user_id", "memberships.household_id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    code_hash: Mapped[bytes] = mapped_column(LargeBinary(), primary_key=True)
+    client_id: Mapped[str] = mapped_column(
+        ForeignKey("mcp_oauth_clients.client_id", ondelete="CASCADE"), index=True
+    )
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    redirect_uri: Mapped[str]
+    code_challenge: Mapped[str]
+    scope: Mapped[str] = mapped_column(Text(), server_default="mcp")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]

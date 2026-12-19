@@ -514,6 +514,156 @@
                 "deprecated": false
             }
         },
+        "/api/oauth/authorize": {
+            "post": {
+                "summary": "ApproveAuthorization",
+                "operationId": "ApiOauthAuthorizeApproveAuthorization",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OAuthApproveRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OAuthApproveResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/oauth/clients/{client_id}": {
+            "get": {
+                "summary": "PreviewClient",
+                "operationId": "ApiOauthClientsClientIdPreviewClient",
+                "parameters": [
+                    {
+                        "name": "client_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "redirect_uri",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 512,
+                            "minLength": 1
+                        },
+                        "required": true,
+                        "deprecated": false,
+                        "allowEmptyValue": false,
+                        "allowReserved": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OAuthClientPreview"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/me/push-subscriptions": {
             "put": {
                 "summary": "SignUp",
@@ -6625,6 +6775,90 @@
                     "type"
                 ],
                 "title": "NotFood"
+            },
+            "OAuthApproveRequest": {
+                "properties": {
+                    "client_id": {
+                        "type": "string",
+                        "maxLength": 120,
+                        "minLength": 1
+                    },
+                    "redirect_uri": {
+                        "type": "string",
+                        "maxLength": 512,
+                        "minLength": 1
+                    },
+                    "household_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "code_challenge": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 43
+                    },
+                    "code_challenge_method": {
+                        "type": "string",
+                        "const": "S256",
+                        "default": "S256"
+                    },
+                    "state": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 512
+                    },
+                    "scope": {
+                        "type": "string",
+                        "maxLength": 120,
+                        "default": "mcp"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "client_id",
+                    "code_challenge",
+                    "household_id",
+                    "redirect_uri"
+                ],
+                "title": "OAuthApproveRequest"
+            },
+            "OAuthApproveResponse": {
+                "properties": {
+                    "redirect_to": {
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "redirect_to"
+                ],
+                "title": "OAuthApproveResponse"
+            },
+            "OAuthClientPreview": {
+                "properties": {
+                    "client_id": {
+                        "type": "string"
+                    },
+                    "client_name": {
+                        "type": "string"
+                    },
+                    "redirect_uri": {
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "client_id",
+                    "client_name",
+                    "redirect_uri"
+                ],
+                "title": "OAuthClientPreview"
             },
             "OldSubscription": {
                 "properties": {

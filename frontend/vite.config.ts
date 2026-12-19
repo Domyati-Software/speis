@@ -53,6 +53,9 @@ export default defineConfig(({ command }) => ({
   ],
   test: { exclude: [...configDefaults.exclude, "e2e/**"] },
   server: {
-    proxy: { "/api": process.env.SPEIS_API ?? "http://localhost:8000" },
+    proxy: {
+      "/api": process.env.SPEIS_API ?? "http://localhost:8000",
+      "/.well-known": process.env.SPEIS_API ?? "http://localhost:8000",
+    },
   },
 }));

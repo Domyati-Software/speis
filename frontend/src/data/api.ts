@@ -140,6 +140,13 @@ export function createApiData(baseUrl = ""): SpeisData {
         }),
       );
     },
+    previewOAuthClient: (clientId, redirectUri) =>
+      ok(
+        api.GET("/api/oauth/clients/{client_id}", {
+          params: { path: { client_id: clientId }, query: { redirect_uri: redirectUri } },
+        }),
+      ),
+    approveOAuth: (body) => ok(api.POST("/api/oauth/authorize", { body })),
     waitingReceipts: (id) =>
       ok(api.GET("/api/households/{household_id}/receipts/waiting", household(id))),
     openWaitingReceipt: (id, receiptId) =>

@@ -21,6 +21,7 @@ import { Route as EnDatenschutzRouteImport } from './routes/en.datenschutz'
 import { Route as EnImpressumRouteImport } from './routes/en.impressum'
 import { Route as HHouseholdIdRouteRouteImport } from './routes/h/$householdId/route'
 import { Route as InviteCodeRouteImport } from './routes/invite.$code'
+import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 import { Route as HHouseholdIdTabsRouteRouteImport } from './routes/h/$householdId/_tabs/route'
 import { Route as HHouseholdIdAddRouteImport } from './routes/h/$householdId/add'
 import { Route as HHouseholdIdCheckRouteImport } from './routes/h/$householdId/check'
@@ -98,6 +99,11 @@ const HHouseholdIdRouteRoute = HHouseholdIdRouteRouteImport.update({
 const InviteCodeRoute = InviteCodeRouteImport.update({
   id: '/invite/$code',
   path: '/invite/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
+  id: '/oauth/authorize',
+  path: '/oauth/authorize',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HHouseholdIdTabsRouteRoute = HHouseholdIdTabsRouteRouteImport.update({
@@ -211,6 +217,7 @@ export interface FileRoutesByFullPath {
   '/en/datenschutz': typeof EnDatenschutzRoute
   '/en/impressum': typeof EnImpressumRoute
   '/invite/$code': typeof InviteCodeRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/en/': typeof EnIndexRoute
   '/h/$householdId/add': typeof HHouseholdIdAddRoute
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
@@ -242,6 +249,7 @@ export interface FileRoutesByTo {
   '/en/datenschutz': typeof EnDatenschutzRoute
   '/en/impressum': typeof EnImpressumRoute
   '/invite/$code': typeof InviteCodeRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/en': typeof EnIndexRoute
   '/h/$householdId/add': typeof HHouseholdIdAddRoute
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
@@ -273,6 +281,7 @@ export interface FileRoutesById {
   '/en/datenschutz': typeof EnDatenschutzRoute
   '/en/impressum': typeof EnImpressumRoute
   '/invite/$code': typeof InviteCodeRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/en/': typeof EnIndexRoute
   '/h/$householdId/_tabs': typeof HHouseholdIdTabsRouteRouteWithChildren
   '/h/$householdId/add': typeof HHouseholdIdAddRoute
@@ -307,6 +316,7 @@ export interface FileRouteTypes {
     | '/en/datenschutz'
     | '/en/impressum'
     | '/invite/$code'
+    | '/oauth/authorize'
     | '/en/'
     | '/h/$householdId/add'
     | '/h/$householdId/check'
@@ -338,6 +348,7 @@ export interface FileRouteTypes {
     | '/en/datenschutz'
     | '/en/impressum'
     | '/invite/$code'
+    | '/oauth/authorize'
     | '/en'
     | '/h/$householdId/add'
     | '/h/$householdId/check'
@@ -368,6 +379,7 @@ export interface FileRouteTypes {
     | '/en/datenschutz'
     | '/en/impressum'
     | '/invite/$code'
+    | '/oauth/authorize'
     | '/en/'
     | '/h/$householdId/_tabs'
     | '/h/$householdId/add'
@@ -401,6 +413,7 @@ export interface RootRouteChildren {
   EnDatenschutzRoute: typeof EnDatenschutzRoute
   EnImpressumRoute: typeof EnImpressumRoute
   InviteCodeRoute: typeof InviteCodeRoute
+  OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   EnIndexRoute: typeof EnIndexRoute
 }
 
@@ -488,6 +501,13 @@ declare module '@tanstack/react-router' {
       path: '/invite/$code'
       fullPath: '/invite/$code'
       preLoaderRoute: typeof InviteCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/authorize': {
+      id: '/oauth/authorize'
+      path: '/oauth/authorize'
+      fullPath: '/oauth/authorize'
+      preLoaderRoute: typeof OauthAuthorizeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/h/$householdId/_tabs': {
@@ -688,6 +708,7 @@ const rootRouteChildren: RootRouteChildren = {
   EnDatenschutzRoute: EnDatenschutzRoute,
   EnImpressumRoute: EnImpressumRoute,
   InviteCodeRoute: InviteCodeRoute,
+  OauthAuthorizeRoute: OauthAuthorizeRoute,
   EnIndexRoute: EnIndexRoute,
 }
 export const routeTree = rootRouteImport
