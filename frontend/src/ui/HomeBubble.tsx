@@ -10,7 +10,7 @@ import { NameForm } from "./NameForm";
 import { AvatarStack } from "./parts";
 
 const SWIPE_THRESHOLD_PX = 24;
-const BUBBLE_SIZE_PX = 40;
+const BUBBLE_SIZE_PX = 36;
 const TAB_ROUTE = /^\/h\/[^/]+\/(inventory|recipes|shopping|settings)\/?$/;
 
 export function nextHouseholdId(
@@ -206,10 +206,10 @@ export function HomeBubble({ householdId }: { householdId: string }) {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
         onClick={onClick}
-        className="group pressable inline-flex min-h-11 min-w-0 shrink-0 touch-none items-center gap-2 rounded-xl px-1.5 text-ink hover:bg-chip"
+        className="group pressable inline-flex min-h-11 min-w-0 shrink-0 touch-none items-center gap-2 rounded-full bg-chip py-0.5 pr-0.5 pl-3 text-ink ring-1 ring-line transition-colors hover:ring-brand"
       >
         <span className="max-w-28 truncate text-sm font-extrabold">{currentName}</span>
-        <span className="relative size-10 shrink-0 overflow-hidden rounded-full bg-chip ring-1 ring-line transition-shadow group-hover:ring-brand">
+        <span className="relative size-9 shrink-0 overflow-hidden rounded-full bg-card ring-1 ring-line transition-shadow group-hover:ring-brand">
           <img
             src={`/homes/${currentIcon}.webp`}
             alt=""
