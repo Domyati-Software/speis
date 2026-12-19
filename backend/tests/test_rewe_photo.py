@@ -5,7 +5,10 @@ from speis.receipts.rewe import parse_rewe, parse_rewe_photo
 from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
 
 
-@pytest.mark.parametrize(("head", "foot"), [("N A H K A U F", ""), ("Markt", "www.nahkauf.de")])
+@pytest.mark.parametrize(
+    ("head", "foot"),
+    [("N A H K A U F", ""), ("NAHKAUE", ""), ("Markt", "www.nahkauf.de")],
+)
 def test_nahkauf_uses_rewes_layout_and_skips_weight_calculations(head: str, foot: str) -> None:
     receipt = parse_receipt(
         f"{head}\nSteuernummer 123  EUR\nBANANE  1,29 B\n1,000 kg x  1,29 EUR/kg\n"

@@ -82,6 +82,22 @@ def test_stacked_boxes_that_overlap_horizontally_stay_on_separate_lines() -> Non
     ]
 
 
+def test_perpendicular_stacked_column_box_is_dropped_from_tilted_lines() -> None:
+    """On a tilted photo, OCR can read a vertical column of tax letters (`B B B B B`) as a
+    single sideways box (`ggggg`) nearly perpendicular to the receipt's lines."""
+    words = [
+        Word("RD-HACKFLEISCH", x=480, y=800, height=34, width=180, slope=0.41),
+        Word("HA-BRUSTFILET", x=465, y=840, height=34, width=170, slope=0.41),
+        Word("ggggg", x=956, y=1034, height=13, width=67, slope=-2.22),
+        Word("HAEHNCHENBRUST", x=450, y=880, height=34, width=185, slope=0.41),
+    ]
+    assert [text(row) for row in lines(words)] == [
+        "RD-HACKFLEISCH",
+        "HA-BRUSTFILET",
+        "HAEHNCHENBRUST",
+    ]
+
+
 def _rows(*rows: tuple[str, ...]) -> list[list[Word]]:
     return [
         [Word(part, x=100 + 300 * i, y=0, height=30) for i, part in enumerate(row)] for row in rows
