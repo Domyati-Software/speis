@@ -183,7 +183,9 @@ _STORE_EXPANSIONS = {
     },
     "rewe": {
         r"^w[. ]+s(?:ue|ü)(?:ss|ß)(?=[. ]+schoko)": "Vitalis",
-        r"\bha[. -]+brustfil(?:et)?\b": "Hähnchenbrustfilet",
+        # Nahkauf and REWE abbreviate Hähnchenbrustfilet to `HA-BRUSTFILET`; a crease can
+        # also turn `FI` into `T` (`HA-BRUSTTLET`).
+        r"\bha[. -]+brust[a-zäöü-]*\b": "Hähnchenbrustfilet",
         r"\bpasta[. ]+chick(?:en)?[. ]+sal(?:sa)?\b": "Fertiggericht",
     },
 }

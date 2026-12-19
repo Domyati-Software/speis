@@ -44,7 +44,7 @@ _SUMME = r"(?:SUMME|[UI]MME(?=\s+EUR\b))"
 _SUMME_EUR = re.compile(rf"\b{_SUMME}\s+EUR\b(?P<amount>\s+{AMOUNT})?")
 _POSTEN = re.compile(r"\bPosten:\s*\d+")
 _OTHER_STORE = re.compile(
-    r"\b(?:EDEKA|E-?\s*CENTER|PATSCHULL|PENNY|NAHKAUF|KAUFLAND|LIDL|ALDI|DM-DROGERIE)\b",
+    r"\b(?:EDEKA|E-?\s*CENTER|PATSCHULL|PENNY|NAHKAU[FE]|KAUFLAND|LIDL|ALDI|DM-DROGERIE)\b",
     re.IGNORECASE,
 )
 # REWE Lieferservice PDF invoices (`Rechnung`) print a tabular layout instead of the till eBon.
@@ -118,7 +118,10 @@ _PHOTO = _Rules(
     total=re.compile(rf"{_SUMME}\b.*"),
     item=_photo_item,
 )
-_NAHKAUF_PHOTO = re.compile(rf"{_NAHKAUF.store.pattern}|nahkauf\.de", re.IGNORECASE)
+_NAHKAUF_PHOTO = re.compile(
+    rf"\b{' {0,2}'.join('NAHKAU')} {{0,2}}[FE]\b|nahkauf\.de",
+    re.IGNORECASE,
+)
 
 
 def parse_rewe(text: str) -> ParsedReceipt:
