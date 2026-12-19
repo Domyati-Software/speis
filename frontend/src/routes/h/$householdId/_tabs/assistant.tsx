@@ -149,23 +149,6 @@ function AssistantPage() {
           ))}
         </div>
       </section>
-      <section className="flex flex-col gap-3 rounded-2xl bg-brand-soft p-5">
-        <h2 className="m-0 text-lg font-extrabold text-brand-ink">
-          {t("assistantPage.controlTitle")}
-        </h2>
-        <p className="m-0 text-sm font-semibold text-ink">{t("assistantPage.controlBody")}</p>
-        <p className="m-0 text-sm font-semibold text-ink-2">{t("assistantPage.disconnect")}</p>
-        <div className="flex flex-col gap-2 sm:items-start">
-          <SetupLink householdId={householdId} />
-          <Link
-            to="/h/$householdId/settings/$section"
-            params={{ householdId, section: "mcp" }}
-            className="inline-flex min-h-11 items-center text-sm font-bold text-brand-ink underline underline-offset-2"
-          >
-            {t("assistantPage.otherApps")}
-          </Link>
-        </div>
-      </section>
     </div>
   );
 }
