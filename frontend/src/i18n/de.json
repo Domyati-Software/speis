@@ -379,7 +379,10 @@
       "mailOn": "Eingerichtet",
       "mailOff": "Noch nicht eingerichtet",
       "mailWaiting_one": "{{count}} Bestätigung wartet",
-      "mailWaiting_other": "{{count}} Bestätigungen warten"
+      "mailWaiting_other": "{{count}} Bestätigungen warten",
+      "mcpConnected_one": "{{count}} Token aktiv",
+      "mcpConnected_other": "{{count}} Tokens aktiv",
+      "mcpOff": "Nicht verbunden"
     },
     "people_one": "{{count}} Person",
     "people_other": "{{count}} Personen",
@@ -436,7 +439,31 @@
       "last_location": "Ein Ort muss bleiben.",
       "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
       "offline": "Das geht nur mit Internet.",
-      "too_many_mailboxes": "Euer Haushalt hat schon 5 andere Postfächer. Entfernt eins, um ein anderes hinzuzufügen."
+      "too_many_mailboxes": "Euer Haushalt hat schon 5 andere Postfächer. Entfernt eins, um ein anderes hinzuzufügen.",
+      "too_many_mcp_tokens": "Euer Haushalt hat schon 20 aktive KI-Tokens. Widerruf erst eins, um ein neues anzulegen."
+    },
+    "mcp": {
+      "title": "KI-Assistent (MCP)",
+      "intro": "Verbinde diesen Haushalt mit Claude, ChatGPT oder einem anderen MCP-Client, um nach ablaufenden Lebensmitteln zu fragen, Vorräte zu prüfen, die Einkaufsliste zu ergänzen oder Vorräte als gegessen zu markieren.",
+      "urlLabel": "MCP-Server-URL",
+      "copyUrl": "URL kopieren",
+      "urlCopied": "MCP-URL kopiert",
+      "authHint": "Authentifizierung über den Header Authorization: Bearer <token> mit einem unten erstellten Token.",
+      "createTitle": "Neues Verbindungs-Token",
+      "nameLabel": "Name des Tokens",
+      "namePlaceholder": "z. B. Claude Desktop",
+      "defaultName": "KI-Assistent",
+      "createButton": "Token erstellen",
+      "createdTitle": "Token für {{name}} erstellt",
+      "createdOnce": "Kopier dieses Token jetzt. Aus Sicherheitsgründen wird es nicht noch einmal angezeigt.",
+      "copyToken": "Token kopieren",
+      "tokenCopied": "Token kopiert",
+      "tokensTitle": "Aktive Tokens",
+      "empty": "Noch keine Tokens. Erstell eins, um einen KI-Assistenten zu verbinden.",
+      "lastUsed": "Zuletzt genutzt am {{date}}",
+      "neverUsed": "Noch nicht genutzt",
+      "revoke": "Token {{name}} widerrufen",
+      "revoked": "Token „{{name}}“ widerrufen"
     },
     "receiptMail": {
       "title": "Kassenbons per E-Mail",

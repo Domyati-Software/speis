@@ -18,6 +18,7 @@ from speis.db.models import (
     FoodTerm,
     Location,
 )
+from speis.domain import EventSource
 from speis.foods.catalog import built_in_categories, tile_label
 from speis.foods.predict import remember_shelf_lives, resolve, shelf_life_layers
 from speis.foods.terms import insert_terms
@@ -108,7 +109,12 @@ def _resource(command: Command) -> str | None:
 
 
 async def run_commands(
-    db: AsyncSession, household_id: UUID, user_id: UUID, commands: Sequence[Command]
+    db: AsyncSession,
+    household_id: UUID,
+    user_id: UUID,
+    commands: Sequence[Command],
+    *,
+    source: EventSource = "app",
 ) -> list[CommandResult]:
     """Applies commands in order, each once. A command id seen before is a duplicate."""
     resources = {_resource(command) for command in commands}
@@ -127,6 +133,7 @@ async def run_commands(
                 id=command.id,
                 household_id=household_id,
                 user_id=user_id,
+                source=source,
                 kind=command.__struct_config__.tag,
                 payload={},
                 occurred_at=command.occurred_at,

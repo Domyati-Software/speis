@@ -22,6 +22,9 @@ export type Command = Schemas["EventOut"]["command"];
 export type CommandResult = Schemas["CommandResult"];
 export type Role = Schemas["Member"]["role"];
 export type ApiRecipe = Schemas["RecipeOut"];
+export type ApiMcpToken = Schemas["McpTokenOut"];
+export type ApiMcpTokens = Schemas["McpTokensOut"];
+export type ApiMcpTokenCreated = Schemas["McpTokenCreated"];
 
 /**
  * Everything the app reads from and writes to the server, in the API's own shapes.
@@ -52,6 +55,9 @@ export interface SpeisData {
   receiptMailboxes(householdId: string): Promise<string[]>;
   addReceiptMailbox(householdId: string, address: string): Promise<string[]>;
   removeReceiptMailbox(householdId: string, address: string): Promise<string[]>;
+  mcpTokens(householdId: string): Promise<ApiMcpTokens>;
+  createMcpToken(householdId: string, name: string): Promise<ApiMcpTokenCreated>;
+  revokeMcpToken(householdId: string, tokenId: string): Promise<void>;
   waitingReceipts(householdId: string): Promise<ApiWaitingReceipt[]>;
   openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;

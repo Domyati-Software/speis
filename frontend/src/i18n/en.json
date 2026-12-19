@@ -379,7 +379,10 @@
       "mailOn": "Set up",
       "mailOff": "Not set up yet",
       "mailWaiting_one": "{{count}} confirmation waiting",
-      "mailWaiting_other": "{{count}} confirmations waiting"
+      "mailWaiting_other": "{{count}} confirmations waiting",
+      "mcpConnected_one": "{{count}} token active",
+      "mcpConnected_other": "{{count}} tokens active",
+      "mcpOff": "Not connected"
     },
     "people_one": "{{count}} person",
     "people_other": "{{count}} people",
@@ -436,7 +439,31 @@
       "last_location": "One place has to stay.",
       "failed": "That did not work. Please try again.",
       "offline": "This needs an internet connection.",
-      "too_many_mailboxes": "Your household already has 5 other mailboxes. Remove one to add another."
+      "too_many_mailboxes": "Your household already has 5 other mailboxes. Remove one to add another.",
+      "too_many_mcp_tokens": "Your household already has 20 active AI tokens. Revoke one to create another."
+    },
+    "mcp": {
+      "title": "AI Assistant (MCP)",
+      "intro": "Connect this household to Claude, ChatGPT or another MCP client to ask what expires soon, check stock, add to the shopping list, or mark items as eaten.",
+      "urlLabel": "MCP server URL",
+      "copyUrl": "Copy URL",
+      "urlCopied": "MCP URL copied",
+      "authHint": "Authenticate with an Authorization: Bearer <token> header using a token created below.",
+      "createTitle": "New connection token",
+      "nameLabel": "Token name",
+      "namePlaceholder": "e.g. Claude Desktop",
+      "defaultName": "AI Assistant",
+      "createButton": "Create token",
+      "createdTitle": "Token created for {{name}}",
+      "createdOnce": "Copy this token now. For your security it will not be shown again.",
+      "copyToken": "Copy token",
+      "tokenCopied": "Token copied",
+      "tokensTitle": "Active tokens",
+      "empty": "No tokens yet. Create one to connect an AI assistant.",
+      "lastUsed": "Last used {{date}}",
+      "neverUsed": "Never used",
+      "revoke": "Revoke token {{name}}",
+      "revoked": "Revoked token “{{name}}”"
     },
     "receiptMail": {
       "title": "Receipts by email",

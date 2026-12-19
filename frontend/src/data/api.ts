@@ -125,6 +125,21 @@ export function createApiData(baseUrl = ""): SpeisData {
           params: { path: { household_id: id, address } },
         }),
       ),
+    mcpTokens: (id) => ok(api.GET("/api/households/{household_id}/mcp-tokens", household(id))),
+    createMcpToken: (id, name) =>
+      ok(
+        api.POST("/api/households/{household_id}/mcp-tokens", {
+          ...household(id),
+          body: { name },
+        }),
+      ),
+    revokeMcpToken: async (id, tokenId) => {
+      await ok(
+        api.DELETE("/api/households/{household_id}/mcp-tokens/{token_id}", {
+          params: { path: { household_id: id, token_id: tokenId } },
+        }),
+      );
+    },
     waitingReceipts: (id) =>
       ok(api.GET("/api/households/{household_id}/receipts/waiting", household(id))),
     openWaitingReceipt: (id, receiptId) =>

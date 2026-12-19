@@ -1,0 +1,160 @@
+"""Streamable HTTP / JSON-RPC 2.0 MCP endpoint for Speis households."""
+
+import json
+from typing import Any
+
+from litestar import Controller, Request, Response, delete, get, post
+from litestar.datastructures import State
+from litestar.di import NamedDependency
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from speis.auth.origin import SKIP_ORIGIN_CHECK
+from speis.mcp.tokens import authenticate_mcp_token
+from speis.mcp.tools import TOOLS, UnknownToolError, call_tool
+
+SUPPORTED_PROTOCOL_VERSIONS = frozenset({"2025-03-26", "2024-11-05"})
+DEFAULT_PROTOCOL_VERSION = "2025-03-26"
+
+SERVER_INFO = {"name": "speis", "version": "0.1.0"}
+SERVER_INSTRUCTIONS = (
+    "Speis tracks this household's food stock, expiry dates, and shopping list. "
+    "Use list_expiring_soon to see what needs to be eaten soon, search_stock to check whether "
+    "a food is at home, list_shopping_list and add_to_shopping_list for groceries, and "
+    "consume_item when someone ate or used an item."
+)
+
+
+def _unauthorized() -> Response[dict[str, Any]]:
+    return Response(
+        {"error": "unauthorized", "detail": "Valid Bearer token required"},
+        status_code=401,
+        headers={"WWW-Authenticate": 'Bearer realm="Speis MCP"'},
+    )
+
+
+def _rpc_ok(rpc_id: Any, result: dict[str, Any]) -> Response[dict[str, Any]]:
+    return Response(
+        {"jsonrpc": "2.0", "id": rpc_id, "result": result},
+        status_code=200,
+        media_type="application/json",
+    )
+
+
+def _rpc_error(
+    rpc_id: Any, code: int, message: str, *, status_code: int = 200
+) -> Response[dict[str, Any]]:
+    return Response(
+        {"jsonrpc": "2.0", "id": rpc_id, "error": {"code": code, "message": message}},
+        status_code=status_code,
+        media_type="application/json",
+    )
+
+
+class McpController(Controller):
+    path = "/mcp"
+    include_in_schema = False
+
+    @post("", opt={SKIP_ORIGIN_CHECK: True})
+    async def handle_rpc(
+        self,
+        request: Request[Any, Any, State],
+        db_session: NamedDependency[AsyncSession],
+    ) -> Response[Any]:
+        principal = await authenticate_mcp_token(db_session, request.headers.get("authorization"))
+        if principal is None:
+            return _unauthorized()
+
+        raw = await request.body()
+        try:
+            payload = json.loads(raw)
+        except (ValueError, UnicodeDecodeError):
+            return _rpc_error(None, -32700, "Parse error", status_code=400)
+
+        if not isinstance(payload, dict) or payload.get("jsonrpc") != "2.0":
+            return _rpc_error(None, -32600, "Invalid Request", status_code=400)
+
+        method = payload.get("method")
+        if not isinstance(method, str) or not method:
+            return _rpc_error(payload.get("id"), -32600, "Invalid Request", status_code=400)
+
+        # JSON-RPC notification (no id): acknowledge with 202 Accepted per MCP Streamable HTTP.
+        if "id" not in payload:
+            return Response(b"", status_code=202)
+
+        rpc_id = payload["id"]
+        if rpc_id is not None and not isinstance(rpc_id, str | int):
+            return _rpc_error(None, -32600, "Invalid Request", status_code=400)
+
+        params = payload.get("params")
+        if params is None:
+            params = {}
+        elif not isinstance(params, dict):
+            return _rpc_error(rpc_id, -32602, "Invalid params")
+
+        match method:
+            case "initialize":
+                requested = params.get("protocolVersion")
+                version = (
+                    requested
+                    if isinstance(requested, str) and requested in SUPPORTED_PROTOCOL_VERSIONS
+                    else DEFAULT_PROTOCOL_VERSION
+                )
+                return _rpc_ok(
+                    rpc_id,
+                    {
+                        "protocolVersion": version,
+                        "capabilities": {"tools": {"listChanged": False}},
+                        "serverInfo": SERVER_INFO,
+                        "instructions": SERVER_INSTRUCTIONS,
+                    },
+                )
+            case "ping":
+                return _rpc_ok(rpc_id, {})
+            case "tools/list":
+                return _rpc_ok(rpc_id, {"tools": TOOLS})
+            case "tools/call":
+                tool_name = params.get("name")
+                arguments = params.get("arguments", {})
+                if not isinstance(tool_name, str) or not isinstance(arguments, dict):
+                    return _rpc_error(rpc_id, -32602, "Invalid params")
+                try:
+                    result = await call_tool(
+                        db_session,
+                        principal.household_id,
+                        principal.user_id,
+                        tool_name,
+                        arguments,
+                    )
+                except UnknownToolError:
+                    return _rpc_error(rpc_id, -32602, f"Unknown tool: {tool_name}")
+                return _rpc_ok(rpc_id, result)
+            case _:
+                return _rpc_error(rpc_id, -32601, f"Method not found: {method}")
+
+    @get("", opt={SKIP_ORIGIN_CHECK: True})
+    async def handle_get(
+        self,
+        request: Request[Any, Any, State],
+        db_session: NamedDependency[AsyncSession],
+    ) -> Response[dict[str, Any]]:
+        if await authenticate_mcp_token(db_session, request.headers.get("authorization")) is None:
+            return _unauthorized()
+        return Response(
+            {"detail": "Server-initiated SSE streams are not supported; use POST."},
+            status_code=405,
+            headers={"Allow": "POST"},
+        )
+
+    @delete("", status_code=405, opt={SKIP_ORIGIN_CHECK: True})
+    async def handle_delete(
+        self,
+        request: Request[Any, Any, State],
+        db_session: NamedDependency[AsyncSession],
+    ) -> Response[dict[str, Any]]:
+        if await authenticate_mcp_token(db_session, request.headers.get("authorization")) is None:
+            return _unauthorized()
+        return Response(
+            {"detail": "Stateless MCP endpoint has no session to terminate."},
+            status_code=405,
+            headers={"Allow": "POST"},
+        )

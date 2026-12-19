@@ -639,6 +639,33 @@ export function useReceiptMailboxes(householdId: string) {
   return { mailboxes: mailboxes.data ?? [], add, remove };
 }
 
+/** Per-household personal access tokens for connecting external MCP assistants. */
+export function useMcpTokens(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  const key = keys.mcpTokens(householdId);
+  const query = useQuery({
+    queryKey: key,
+    queryFn: () => data.mcpTokens(householdId),
+    refetchOnMount: "always",
+  });
+  const create = useMutation({
+    mutationFn: (name: string) => data.createMcpToken(householdId, name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+  const revoke = useMutation({
+    mutationFn: (tokenId: string) => data.revokeMcpToken(householdId, tokenId),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+  return {
+    mcpUrl: query.data?.mcp_url,
+    tokens: query.data?.tokens ?? [],
+    isLoading: query.isLoading,
+    create,
+    revoke,
+  };
+}
+
 export function useCreateInvite(householdId: string) {
   const data = useData();
   const queryClient = useQueryClient();

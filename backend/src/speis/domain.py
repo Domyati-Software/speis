@@ -4,6 +4,7 @@ from msgspec import Meta, Struct, structs
 
 Locale = Literal["de", "en"]
 Role = Literal["owner", "member"]
+EventSource = Literal["app", "alexa", "mcp"]
 LocationKind = Literal["fridge", "freezer", "pantry", "other"]
 StockKind = Literal["fridge", "freezer", "pantry"]
 Level = Literal["full", "half", "low"]

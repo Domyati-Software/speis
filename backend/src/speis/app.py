@@ -32,6 +32,8 @@ from speis.households.routes import (
     update_me,
 )
 from speis.logs import log_server_error, logging_config
+from speis.mcp.routes import McpController
+from speis.mcp.tokens import McpTokensController
 from speis.notifications.push import PushSender, WebPush
 from speis.notifications.reminders import send_reminders_every_quarter_hour
 from speis.notifications.routes import PushSubscriptionController, push_key
@@ -114,6 +116,7 @@ def create_app(
         health,
         AuthController,
         inbound_receipts,
+        McpController,
         *([dev_login] if settings.dev_login else []),
     ]
     public_api = Router(path="/api", route_handlers=public_handlers)
@@ -129,6 +132,7 @@ def create_app(
             ReceiptAddressController,
             ForwardingConfirmationController,
             ReceiptMailboxController,
+            McpTokensController,
             RecipesController,
         ],
         guards=[membership_guard(alchemy)],

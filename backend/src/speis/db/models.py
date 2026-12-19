@@ -452,7 +452,7 @@ class LotRow(Base):
 class EventRow(Base):
     __tablename__ = "events"
     __table_args__ = (
-        CheckConstraint("source in ('app', 'alexa')", name="source"),
+        CheckConstraint("source in ('app', 'alexa', 'mcp')", name="source"),
         Index("ix_events_household_seq", "household_id", "seq"),
         Index("ix_events_household_food", "household_id", "food_id", "seq"),
         Index("ix_events_household_occurred", "household_id", "occurred_at"),
@@ -669,3 +669,29 @@ class ReceiptMailbox(Base):
     household_id: Mapped[UUID] = mapped_column(primary_key=True)
     user_id: Mapped[UUID] = mapped_column(primary_key=True)
     address: Mapped[str] = mapped_column(primary_key=True)
+
+
+class McpToken(Base):
+    """A revocable per-household personal access token for an external MCP client (such as Claude
+    or ChatGPT). Stored as a SHA-256 hash; leaves with the member who created it."""
+
+    __tablename__ = "mcp_tokens"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["created_by", "household_id"],
+            ["memberships.user_id", "memberships.household_id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), index=True
+    )
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str]
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary(), unique=True)
+    token_prefix: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_used_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
