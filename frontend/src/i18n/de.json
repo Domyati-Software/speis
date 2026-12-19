@@ -1618,7 +1618,7 @@
     "purchasePhoto": {
       "title": "Einkauf per Foto eintragen",
       "body": "Teile ein Foto deines Einkaufs oder Kassenbons in einer KI-App, die Bilder versteht. Bitte sie dann, die Lebensmittel in Speis einzutragen.",
-      "prompt": "Hier ist ein Foto meines Einkaufs. Erkenne die Lebensmittel und füge sie meinem Speis-Vorrat hinzu. Frag mich, wenn du dir bei etwas unsicher bist."
+      "imageAlt": "Beispielfoto eines Einkaufs: Milch, Joghurt, Tomaten, Bananen und Brot auf einer Küchenarbeitsplatte."
     },
     "used": {
       "title": "Deinen Vorrat aktuell halten",

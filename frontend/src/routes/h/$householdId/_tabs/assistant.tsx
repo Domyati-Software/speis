@@ -15,8 +15,7 @@ type Scenario = {
   icon: IconName;
   title: ParseKeys;
   body: ParseKeys;
-  prompt: ParseKeys;
-};
+} & ({ prompt: ParseKeys } | { image: string; imageAlt: ParseKeys });
 const SCENARIOS = [
   {
     id: "eatSoon",
@@ -51,7 +50,8 @@ const SCENARIOS = [
     icon: "camera",
     title: "assistantPage.purchasePhoto.title",
     body: "assistantPage.purchasePhoto.body",
-    prompt: "assistantPage.purchasePhoto.prompt",
+    image: "/assistant-grocery-example.webp",
+    imageAlt: "assistantPage.purchasePhoto.imageAlt",
   },
   {
     id: "used",
@@ -140,18 +140,31 @@ function AssistantPage() {
                 <h3 className="m-0 text-base font-extrabold">{t(scenario.title)}</h3>
               </div>
               <p className="m-0 text-sm font-semibold text-ink-2">{t(scenario.body)}</p>
-              <blockquote className="m-0 mt-auto rounded-xl bg-canvas p-3 text-sm font-bold text-ink">
-                {t(scenario.prompt)}
-              </blockquote>
-              <button
-                type="button"
-                aria-label={t("assistantPage.copyLabel", { title: t(scenario.title) })}
-                onClick={() => void copy(t(scenario.prompt), t("assistantPage.copied"))}
-                className="pressable -my-1 inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg px-2 text-sm font-extrabold text-brand-ink hover:bg-brand-soft"
-              >
-                <Icon name="copy" size={16} />
-                {t("assistantPage.copy")}
-              </button>
+              {"image" in scenario ? (
+                <img
+                  src={scenario.image}
+                  alt={t(scenario.imageAlt)}
+                  width={768}
+                  height={512}
+                  loading="lazy"
+                  className="mt-auto w-full rounded-xl"
+                />
+              ) : (
+                <>
+                  <blockquote className="m-0 mt-auto rounded-xl bg-canvas p-3 text-sm font-bold text-ink">
+                    {t(scenario.prompt)}
+                  </blockquote>
+                  <button
+                    type="button"
+                    aria-label={t("assistantPage.copyLabel", { title: t(scenario.title) })}
+                    onClick={() => void copy(t(scenario.prompt), t("assistantPage.copied"))}
+                    className="pressable -my-1 inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg px-2 text-sm font-extrabold text-brand-ink hover:bg-brand-soft"
+                  >
+                    <Icon name="copy" size={16} />
+                    {t("assistantPage.copy")}
+                  </button>
+                </>
+              )}
             </article>
           ))}
         </div>
