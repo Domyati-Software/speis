@@ -1409,6 +1409,7 @@
       "features": "Funktionen",
       "receipts": "Kassenbons",
       "shopping": "Einkaufsliste",
+      "assistant": "KI-Assistent",
       "signIn": "Anmelden",
       "menu": "Hauptmenü",
       "lightMode": "Hellen Modus aktivieren",
@@ -1474,6 +1475,19 @@
       "mockClaim3": "Gerade ergänzt",
       "mockAtHome": "Noch 1 Hafermilch im Vorrat",
       "mockSaved": "Nicht gekauft · ~1,79 € gespart"
+    },
+    "assistant": {
+      "badge": "Für Claude & ChatGPT (MCP)",
+      "title": "Frag deine KI, was es heute gibt.",
+      "body": "Verbinde Speis in zwei Klicks mit Claude oder ChatGPT. Dein Assistent sieht, was im Kühlschrank liegt, was bald weg muss, und ergänzt deine Einkaufsliste oder hakt Gegessenes für dich ab.",
+      "point1": "Rezeptideen aus dem, was zuerst verbraucht werden muss",
+      "point2": "Von unterwegs fragen: „Haben wir noch Milch?“",
+      "point3": "Einkaufsliste ergänzen und Vorräte direkt im Chat abhaken",
+      "mockClient": "Claude · ChatGPT",
+      "mockConnected": "Speis verbunden",
+      "mockQuestion": "Was kann ich heute kochen, bevor etwas schlecht wird?",
+      "mockAnswer": "Deine Tomaten (heute) und der Babyspinat (2 Tage) sollten weg – wie wäre es mit schneller Tomaten-Spinat-Pasta? Nudeln und Knoblauch habt ihr schon im Vorrat.",
+      "mockAction": "Parmesan auf die Einkaufsliste gesetzt"
     },
     "cta": {
       "title": "Weniger wegwerfen. Weniger tippen.",

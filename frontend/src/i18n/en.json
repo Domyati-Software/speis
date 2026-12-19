@@ -1409,6 +1409,7 @@
       "features": "Features",
       "receipts": "Receipts",
       "shopping": "Shopping list",
+      "assistant": "AI Assistant",
       "signIn": "Sign in",
       "menu": "Main menu",
       "lightMode": "Switch to light mode",
@@ -1474,6 +1475,19 @@
       "mockClaim3": "Just added",
       "mockAtHome": "1 carton of oat milk in the pantry",
       "mockSaved": "Skipped · You saved ~€1.79"
+    },
+    "assistant": {
+      "badge": "Works with Claude & ChatGPT (MCP)",
+      "title": "Ask your AI what’s for dinner.",
+      "body": "Connect Speis to Claude or ChatGPT in two taps. Your assistant sees what’s in your fridge, what needs eating soon, and can update your shopping list or mark items eaten for you.",
+      "point1": "Get meal ideas built around what expires first",
+      "point2": "Ask “Do we have milk?” from anywhere",
+      "point3": "Add groceries to your list or mark them eaten in chat",
+      "mockClient": "Claude · ChatGPT",
+      "mockConnected": "Speis connected",
+      "mockQuestion": "What can I cook tonight before anything goes bad?",
+      "mockAnswer": "Your tomatoes (today) and spinach (2 days) are ready to use — how about a quick tomato-spinach pasta? You already have pasta and garlic in the pantry.",
+      "mockAction": "Added Parmesan to your shopping list"
     },
     "cta": {
       "title": "Waste less food. Spend less time tracking it.",
