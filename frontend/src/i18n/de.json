@@ -125,7 +125,7 @@
     "cta": "Assistent verbinden",
     "dismiss": "Hinweis zum KI-Assistenten ausblenden",
     "home": {
-      "title": "Dein Küchenwissen. Auch in deinem KI-Chat.",
+      "title": "Deine Küche. In deinem KI-Chat.",
       "body": "Speis kennt deinen Vorrat, was bald weg muss und eure Einkaufsliste. Verbinde deinen KI-Assistenten, um dieses Wissen auch dort zu nutzen.",
       "prompt": "Was läuft diese Woche ab?"
     },
@@ -142,9 +142,10 @@
     "exampleLabel": "Frag in deiner KI-App zum Beispiel",
     "knowledge": {
       "stock": "Dein Vorrat",
-      "expiring": "Bald aufbrauchen",
+      "expiring": "Bald essen",
       "shopping": "Einkaufsliste"
-    }
+    },
+    "otherApps": "Und jede App mit MCP"
   },
   "inventory": {
     "title": "Vorrat",
@@ -482,8 +483,8 @@
       "step1Title": "Speis-Link kopieren",
       "copyUrl": "Link kopieren",
       "urlCopied": "Speis-Link kopiert",
-      "step2Title": "In Claude, ChatGPT oder Gemini einfügen",
-      "step2Body": "Leg in Claude, ChatGPT oder Gemini eine neue Verbindung an, füg diesen Link ein und meld dich mit Speis an – ganz ohne Schlüssel.",
+      "step2Title": "In deiner KI-App verbinden",
+      "step2Body": "Füge Speis in einer KI-App, die MCP unterstützt, mit diesem Link als Connector hinzu. Melde dich mit Speis an, wenn du dazu aufgefordert wirst. Fragt deine App nach einem Schlüssel, erstelle unten einen.",
       "tokensTitle": "Verbundene Assistenten",
       "empty": "Noch kein Assistent verbunden.",
       "lastUsed": "Zuletzt genutzt am {{date}}",
@@ -1582,5 +1583,46 @@
     "backHome": "Zurück zu Speis",
     "failed": "Verbindung konnte gerade nicht erlaubt werden. Versuch es noch einmal.",
     "loading": "Anfrage wird geprüft…"
+  },
+  "assistantPage": {
+    "kicker": "Küchenwissen, geteilt",
+    "intro": "Gib deinem Assistenten das Küchenwissen, das ihm fehlt: was du da hast, was bald weg muss und was auf eurer Einkaufsliste steht.",
+    "setup": "Verbindung einrichten",
+    "where": "Du chattest in deiner KI-App. Speis liefert das Küchenwissen.",
+    "examplesTitle": "Was könntest du fragen?",
+    "examplesHint": "Verbinde zuerst deinen Assistenten. Kopiere dann ein Beispiel in deinen KI-Chat.",
+    "copy": "Beispiel kopieren",
+    "copyLabel": "Beispiel kopieren: {{title}}",
+    "copied": "Beispiel kopiert. Füge es in deinen KI-Chat ein.",
+    "eatSoon": {
+      "title": "Bald essen",
+      "body": "Sieh nach, welche Lebensmittel du zuerst aufbrauchen solltest, bevor sie in Vergessenheit geraten.",
+      "prompt": "Was in meiner Küche läuft diese Woche ab? Was sollte ich zuerst verbrauchen?"
+    },
+    "cook": {
+      "title": "Kochen mit dem, was da ist",
+      "body": "Lass dir ein Gericht mit deinen Vorräten vorschlagen. Was bald weg muss, kommt zuerst dran.",
+      "prompt": "Schau in meinen Speis-Vorrat und schlage ein einfaches Abendessen mit dem vor, was bald weg muss."
+    },
+    "stock": {
+      "title": "Vor dem Einkauf nachsehen",
+      "body": "Schau nach einer Zutat und ob sie schon auf eurer Einkaufsliste steht.",
+      "prompt": "Haben wir noch Milch zu Hause und steht sie auf unserer Einkaufsliste?"
+    },
+    "shopping": {
+      "title": "Eure Einkaufsliste ergänzen",
+      "body": "Frag nach eurer gemeinsamen Liste und lass deinen Assistenten ergänzen, was fehlt.",
+      "prompt": "Was steht auf unserer Einkaufsliste? Setz Haferflocken drauf, falls sie fehlen."
+    },
+    "used": {
+      "title": "Deinen Vorrat aktuell halten",
+      "body": "Sag deinem Assistenten, wenn du etwas verbraucht hast. Er kann es in Speis als verbraucht markieren.",
+      "prompt": "Ich habe einen Joghurt verbraucht. Finde ihn in meinem Speis-Vorrat und markiere ihn als verbraucht."
+    },
+    "controlTitle": "Deine Küche. Du entscheidest.",
+    "controlBody": "Nach dem Verbinden kann dein Assistent den Vorrat und die Einkaufsliste eures Haushalts lesen. Wenn du ihn darum bittest, kann er auch Lebensmittel auf die Liste setzen und als verbraucht markieren.",
+    "disconnect": "Du kannst einen Assistenten jederzeit in den Verbindungseinstellungen trennen.",
+    "compatible": "Funktioniert mit jeder KI-App, die MCP unterstützt.",
+    "otherApps": "Eine andere MCP-kompatible App verbinden"
   }
 }

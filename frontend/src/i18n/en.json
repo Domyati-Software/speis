@@ -125,7 +125,7 @@
     "cta": "Connect your assistant",
     "dismiss": "Dismiss AI assistant suggestion",
     "home": {
-      "title": "Your kitchen knowledge, shared.",
+      "title": "Your kitchen. In your AI chat.",
       "body": "Speis knows your stock, what needs eating soon and your shopping list. Share that knowledge with your AI assistant.",
       "prompt": "What expires this week?"
     },
@@ -142,9 +142,10 @@
     "exampleLabel": "Try asking in your AI app",
     "knowledge": {
       "stock": "Your stock",
-      "expiring": "Use soon",
+      "expiring": "Eat soon",
       "shopping": "Shopping list"
-    }
+    },
+    "otherApps": "And any app with MCP"
   },
   "inventory": {
     "title": "Inventory",
@@ -482,8 +483,8 @@
       "step1Title": "Copy your Speis link",
       "copyUrl": "Copy link",
       "urlCopied": "Speis link copied",
-      "step2Title": "Paste it into Claude, ChatGPT or Gemini",
-      "step2Body": "Add a new custom connector in Claude, ChatGPT or Gemini, paste this link, and sign in with Speis. No manual key needed.",
+      "step2Title": "Connect it in your AI app",
+      "step2Body": "In an AI app that supports MCP, add Speis as a connector using this link. Sign in with Speis if prompted. If your app asks for a key, create one below.",
       "tokensTitle": "Connected assistants",
       "empty": "No assistant connected yet.",
       "lastUsed": "Last used {{date}}",
@@ -1582,5 +1583,46 @@
     "backHome": "Back to Speis",
     "failed": "Could not authorize right now. Please try again.",
     "loading": "Checking request…"
+  },
+  "assistantPage": {
+    "kicker": "Kitchen knowledge, shared",
+    "intro": "Give your assistant the kitchen knowledge it is missing: what you have, what needs eating soon and what is on your shopping list.",
+    "setup": "Set up connection",
+    "where": "You chat in your AI app. Speis provides the kitchen knowledge.",
+    "examplesTitle": "What could you ask?",
+    "examplesHint": "Connect first, then copy a prompt into your assistant.",
+    "copy": "Copy prompt",
+    "copyLabel": "Copy prompt: {{title}}",
+    "copied": "Prompt copied. Paste it into your assistant.",
+    "eatSoon": {
+      "title": "Eat soon",
+      "body": "See which foods need using first, so they do not get forgotten.",
+      "prompt": "What in my kitchen expires this week? What should I use first?"
+    },
+    "cook": {
+      "title": "Make dinner with what you have",
+      "body": "Let your assistant suggest a meal using your stock, starting with food that needs eating soon.",
+      "prompt": "Check my Speis stock and suggest a simple dinner using what needs eating soon."
+    },
+    "stock": {
+      "title": "Check before you shop",
+      "body": "Look up an ingredient and see whether it is already on your shopping list.",
+      "prompt": "Do we still have milk at home, and is it on our shopping list?"
+    },
+    "shopping": {
+      "title": "Build your shopping list",
+      "body": "See what is on your shared list and ask your assistant to add what you need.",
+      "prompt": "What is on our shopping list? Add oats if they are missing."
+    },
+    "used": {
+      "title": "Keep your stock up to date",
+      "body": "Tell your assistant when you use something so it can mark the item as used in Speis.",
+      "prompt": "I used one yogurt. Find it in my Speis stock and mark it as used."
+    },
+    "controlTitle": "Your kitchen. You decide.",
+    "controlBody": "Once connected, your assistant can read your household stock and shopping list. When you ask, it can also add groceries and mark food as used.",
+    "disconnect": "You can disconnect an assistant at any time in the connection settings.",
+    "compatible": "Works with any AI app that supports MCP.",
+    "otherApps": "Connect another MCP-compatible app"
   }
 }

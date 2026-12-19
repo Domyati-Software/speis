@@ -111,8 +111,8 @@ function TabsLayout() {
             </span>
             <div className="flex min-w-0 items-center gap-2">
               <Link
-                to="/h/$householdId/settings/$section"
-                params={{ householdId, section: "mcp" }}
+                to="/h/$householdId/assistant"
+                params={{ householdId }}
                 aria-label={t("household.mcp.title")}
                 className="pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-brand-soft px-3 text-[13px] font-extrabold text-brand-ink no-underline ring-brand-ink/25 hover:ring-2 data-[status=active]:ring-2"
               >
