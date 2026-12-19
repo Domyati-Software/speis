@@ -476,7 +476,8 @@
       "examples": {
         "expiring": "What expires this week?",
         "cook": "What can I cook tonight with what’s left?",
-        "shopping": "Add oats to the shopping list"
+        "shopping": "Add oats to the shopping list",
+        "youtubeShort": "In Gemini: What’s in this YouTube Short that I’m missing? Add it to my shopping list"
       },
       "step1Title": "Copy your Speis link",
       "copyUrl": "Copy link",

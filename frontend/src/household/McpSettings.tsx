@@ -13,6 +13,7 @@ const EXAMPLE_KEYS = [
   "household.mcp.examples.expiring",
   "household.mcp.examples.cook",
   "household.mcp.examples.shopping",
+  "household.mcp.examples.youtubeShort",
 ] as const;
 
 function formatDate(iso: string, language: string): string {
