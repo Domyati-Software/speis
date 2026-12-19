@@ -12,7 +12,7 @@ from speis.receipts import pdf, routes
 from speis.receipts.collect import Collector
 from speis.receipts.lines import MAX_SEARCH_KEYS, ReceiptLine
 from speis.receipts.model_read import ModelAnswer
-from speis.receipts.stores import OTHER, UPLOAD_PARSERS, StoreReceipt
+from speis.receipts.stores import OTHER, StoreReceipt
 from speis.receipts.zugferd import parse_zugferd, parse_zugferd_attachments
 from tests.stock_helpers import receipt_pdf
 
@@ -278,25 +278,22 @@ def test_parse_zugferd_returns_none_for_invalid_or_incomplete_xml(xml: bytes) ->
     assert parse_zugferd(xml) is None
 
 
-async def test_zugferd_pdf_with_empty_page_succeeds_via_read_receipt_and_read_pdf_receipt() -> None:
+async def test_zugferd_pdf_with_empty_page_succeeds_via_read_pdf_receipt() -> None:
     xml = _zugferd_2x(
         _line_2x("Hafermilch Barista", qty="2", line_total="3.00", vat="7"),
         seller="dm-drogerie markt",
     )
     scanned_zugferd = _pdf_with_attachments(None, ("factur-x.xml", xml))
 
-    direct = await routes.read_receipt(scanned_zugferd, UPLOAD_PARSERS)
     via_pdf_route, capture_id = await routes.read_pdf_receipt(
         scanned_zugferd, uuid4(), None, kind="pdf"
     )
 
-    expected = StoreReceipt(
+    assert via_pdf_route == StoreReceipt(
         [ReceiptLine("HAFERMILCH BARISTA", "Hafermilch Barista", 2, 161)],
         None,
         store="dm",
     )
-    assert direct == expected
-    assert via_pdf_route == expected
     assert capture_id is None
 
 
@@ -308,8 +305,9 @@ async def test_zugferd_data_wins_over_different_visual_pdf_text() -> None:
     )
     content = _pdf_with_attachments(visual, ("factur-x.xml", xml))
 
-    receipt = await routes.read_receipt(content, UPLOAD_PARSERS)
+    receipt, capture_id = await routes.read_pdf_receipt(content, uuid4(), None, kind="pdf")
 
+    assert capture_id is None
     assert receipt == StoreReceipt(
         [ReceiptLine("ZUGFERD BUTTER", "ZUGFeRD Butter", 1, 214)],
         None,
@@ -367,8 +365,9 @@ async def test_incomplete_zugferd_falls_back_to_visual_text_parsing(
     visual = receipt_pdf("BIO VOLLMILCH  1,29 B")
     content = _pdf_with_attachments(visual, ("factur-x.xml", incomplete_xml))
 
-    receipt = await routes.read_receipt(content, UPLOAD_PARSERS)
+    receipt, capture_id = await routes.read_pdf_receipt(content, uuid4(), None, kind="pdf")
 
+    assert capture_id is None
     assert receipt == StoreReceipt(
         [ReceiptLine("BIO VOLLMILCH", "BIO VOLLMILCH", 1, 129)],
         None,
@@ -384,14 +383,9 @@ async def test_zugferd_pdf_exceeding_search_budget_raises_413() -> None:
     content = _pdf_with_attachments(None, ("factur-x.xml", _zugferd_2x(*items)))
 
     with pytest.raises(ClientException) as err:
-        await routes.read_receipt(content, UPLOAD_PARSERS)
+        await routes.read_pdf_receipt(content, uuid4(), None, kind="pdf")
     assert err.value.status_code == 413
     assert err.value.detail == "receipt_too_large"
-
-    with pytest.raises(ClientException) as err2:
-        await routes.read_pdf_receipt(content, uuid4(), None, kind="pdf")
-    assert err2.value.status_code == 413
-    assert err2.value.detail == "receipt_too_large"
 
 
 def test_pdf_content_caps_xml_attachments_and_skips_non_xml() -> None:

@@ -152,17 +152,6 @@ def _checked_zugferd(extracted: PdfContent) -> StoreReceipt | None:
     return receipt
 
 
-async def read_receipt(content: bytes, parsers: Parsers) -> StoreReceipt:
-    """The store and lines of a receipt PDF, from embedded ZUGFeRD XML when present or the first
-    of `parsers` that reads its text."""
-    extracted = await read_pdf_content(content)
-    if (zugferd := _checked_zugferd(extracted)) is not None:
-        return zugferd
-    if not extracted.text.strip():
-        raise ClientException("scanned_receipt", status_code=422)
-    return parse_text(extracted.text, parsers)
-
-
 async def read_pdf_receipt(
     content: bytes,
     household_id: UUID,

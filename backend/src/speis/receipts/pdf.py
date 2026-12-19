@@ -39,11 +39,7 @@ def _xml_attachments(reader: PdfReader) -> tuple[tuple[str, bytes], ...]:
     return tuple(found)
 
 
-def pdf_content(content: bytes) -> PdfContent:
-    """The text of the first MAX_PAGES pages and any embedded `.xml` attachments. Runs in a
-    worker process, so this module imports only pypdf. pypdf raises many kinds of errors on a
-    damaged file, not only its own, so any error reading the pages means the upload is not a
-    PDF we can read."""
+def _read_pages(content: bytes) -> tuple[PdfReader, str]:
     if not content.startswith(b"%PDF-"):
         raise NotAPdf
     try:
@@ -53,9 +49,18 @@ def pdf_content(content: bytes) -> PdfContent:
         text = "\n".join(page.extract_text() for page in pages).replace("\ufe0f", " ")
     except Exception as error:
         raise NotAPdf from error
+    return reader, text
+
+
+def pdf_content(content: bytes) -> PdfContent:
+    """The text of the first MAX_PAGES pages and any embedded `.xml` attachments. Runs in a
+    worker process, so this module imports only pypdf. pypdf raises many kinds of errors on a
+    damaged file, not only its own, so any error reading the pages means the upload is not a
+    PDF we can read."""
+    reader, text = _read_pages(content)
     return PdfContent(text=text, xml_attachments=_xml_attachments(reader))
 
 
 def pdf_text(content: bytes) -> str:
     """The text of the first MAX_PAGES pages."""
-    return pdf_content(content).text
+    return _read_pages(content)[1]

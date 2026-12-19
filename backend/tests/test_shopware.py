@@ -229,3 +229,33 @@ def test_upload_parsers_reads_shopware_as_other_and_photo_parsers_do_not() -> No
 
     with pytest.raises(NotAReceipt):
         parse_receipt(LAYOUT_A_NET, PHOTO_PARSERS)
+
+
+def test_multipage_shopware_invoice_reads_items_across_pages_without_stale_pending() -> None:
+    text = """\
+Rechnungs-Nr. 6001
+Prod.-Nr. Produkt / Dienst Anzahl USt. Stückpreis
+Inkl. MwSt.
+Gesamt
+Inkl. MwSt.
+SW10001 Bio Hafermilch 2 7 % 1,99 € 3,98 €
+Hinweis zur Lieferung ohne Preis
+SW10002 Dinkelmehl Typ 630 1 7 % 2,49 € 2,49 €
+Seite 1 / 2
+Example Company Geschäftsführer
+Rechnungs-Nr. 6001
+Prod.-Nr. Produkt / Dienst Anzahl USt. Stückpreis
+Inkl. MwSt.
+Gesamt
+Inkl. MwSt.
+SW10003 Olivenöl Extra Vergine 1 7 % 8,99 € 8,99 €
+Gewählte Zahlungsart: Rechnung
+Gesamtsumme: 15,46 €
+"""
+    parsed = parse_shopware(text)
+
+    assert parsed.lines == [
+        ReceiptLine("BIO HAFERMILCH", "Bio Hafermilch", 2, 199),
+        ReceiptLine("DINKELMEHL TYP 630", "Dinkelmehl Typ 630", 1, 249),
+        ReceiptLine("OLIVENÖL EXTRA VERGINE", "Olivenöl Extra Vergine", 1, 899),
+    ]

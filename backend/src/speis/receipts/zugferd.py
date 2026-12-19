@@ -3,13 +3,20 @@
 import re
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
-from typing import Literal
+from decimal import Decimal, InvalidOperation
 
-from speis.receipts.lines import _SKIPPED, ReceiptLine, merged, named, receipt_text, units
+from speis.receipts.lines import (
+    ReceiptLine,
+    bought,
+    gross_unit_cents,
+    merged,
+    named,
+    receipt_text,
+    units,
+)
 from speis.receipts.pdf import MAX_XML_BYTES
 from speis.receipts.stores import OTHER, STORE_NAMES, StoreReceipt
-from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
+from speis.stock.apply import MAX_UNITS
 
 # Standard ZUGFeRD / Factur-X / XRechnung attachment basenames, tried before generic `.xml`.
 _PREFERRED_FILENAMES = ("factur-x.xml", "zugferd-invoice.xml", "xrechnung.xml")
@@ -25,6 +32,10 @@ _NON_PURCHASE_TYPE_CODES = frozenset({"261", "262", "381", "384"})
 _STORE_ORDER = ("nahkauf", "hofer")
 
 
+class _IncompleteLine(Exception):
+    """A line item lacks a valid count or price, so visual PDF parsing should take over."""
+
+
 def _build_store_patterns() -> tuple[tuple[str, re.Pattern[str]], ...]:
     ordered_keys = [
         *[key for key in _STORE_ORDER if key in STORE_NAMES],
@@ -32,8 +43,7 @@ def _build_store_patterns() -> tuple[tuple[str, re.Pattern[str]], ...]:
     ]
     patterns: list[tuple[str, re.Pattern[str]]] = []
     for key in ordered_keys:
-        display = STORE_NAMES[key]
-        terms = {key, display}
+        terms = {key, STORE_NAMES[key]}
         alternatives = "|".join(re.escape(term) for term in sorted(terms, key=len, reverse=True))
         patterns.append((key, re.compile(rf"\b(?:{alternatives})\b", re.IGNORECASE)))
     return tuple(patterns)
@@ -51,19 +61,20 @@ def _children(elem: ET.Element, *names: str) -> list[ET.Element]:
     return [child for child in elem if _local(child.tag) in wanted]
 
 
-def _first_child(elem: ET.Element, *names: str) -> ET.Element | None:
-    wanted = set(names)
-    for child in elem:
-        if _local(child.tag) in wanted:
-            return child
-    return None
+def _find(elem: ET.Element | None, *steps: str | tuple[str, ...]) -> ET.Element | None:
+    current = elem
+    for step in steps:
+        if current is None:
+            return None
+        wanted = {step} if isinstance(step, str) else set(step)
+        current = next((child for child in current if _local(child.tag) in wanted), None)
+    return current
 
 
 def _text(elem: ET.Element | None) -> str | None:
     if elem is None or elem.text is None:
         return None
-    stripped = elem.text.strip()
-    return stripped or None
+    return elem.text.strip() or None
 
 
 def _decimal(elem: ET.Element | None) -> Decimal | None:
@@ -87,103 +98,84 @@ def _detect_store(seller_name: str | None) -> str:
 
 
 def _unit_price_from(agreement: ET.Element | None) -> Decimal | None:
-    if agreement is None:
-        return None
     for price_tag in ("NetPriceProductTradePrice", "GrossPriceProductTradePrice"):
-        price_elem = _first_child(agreement, price_tag)
-        if price_elem is None:
-            continue
-        charge = _decimal(_first_child(price_elem, "ChargeAmount"))
+        price_elem = _find(agreement, price_tag)
+        charge = _decimal(_find(price_elem, "ChargeAmount"))
         if charge is None:
             continue
-        basis_elem = _first_child(price_elem, "BasisQuantity")
-        if basis_elem is not None:
-            basis = _decimal(basis_elem)
-            if basis is None or basis <= 0:
-                continue
-        else:
-            basis = Decimal(1)
-        return charge / basis
+        basis_elem = _find(price_elem, "BasisQuantity")
+        if basis_elem is None:
+            return charge
+        basis = _decimal(basis_elem)
+        if basis is not None and basis > 0:
+            return charge / basis
     return None
 
 
 def _vat_rate_from(settlement: ET.Element | None) -> Decimal | None:
-    if settlement is None:
-        return None
-    tax = _first_child(settlement, "ApplicableTradeTax")
-    if tax is None:
-        return None
-    rate = _decimal(_first_child(tax, "RateApplicablePercent", "ApplicablePercent"))
-    if rate is not None and rate >= 0:
-        return rate
-    return None
+    rate = _decimal(
+        _find(settlement, "ApplicableTradeTax", ("RateApplicablePercent", "ApplicablePercent"))
+    )
+    return rate if rate is not None and rate >= 0 else None
 
 
-def _parse_line(item: ET.Element) -> ReceiptLine | Literal["skip"] | None:
-    """Parse one `IncludedSupplyChainTradeLineItem`.
-
-    Returns:
-        `ReceiptLine` when the line is a bought item.
-        `"skip"` when the line should be skipped (unnamed, refund, deposit, discount).
-        `None` when the line is missing required price or count, signaling fallback to visual PDF.
-    """
-    product = _first_child(item, "SpecifiedTradeProduct")
-    name = _text(_first_child(product, "Name")) if product is not None else None
+def _parse_line(item: ET.Element) -> ReceiptLine | None:
+    """Parse one `IncludedSupplyChainTradeLineItem`. Returns `None` for non-bought lines
+    (unnamed, refund, deposit, discount), or raises `_IncompleteLine` when count or price is
+    missing so visual PDF parsing takes over."""
+    name = _text(_find(item, "SpecifiedTradeProduct", "Name"))
     if not name or not named(name):
-        return "skip"
+        return None
 
-    delivery = _first_child(item, "SpecifiedLineTradeDelivery", "SpecifiedSupplyChainTradeDelivery")
-    qty_elem = _first_child(delivery, "BilledQuantity") if delivery is not None else None
+    qty_elem = _find(
+        item,
+        ("SpecifiedLineTradeDelivery", "SpecifiedSupplyChainTradeDelivery"),
+        "BilledQuantity",
+    )
     qty = _decimal(qty_elem)
     if qty is None:
-        return None
+        raise _IncompleteLine
     if qty <= 0:
-        return "skip"
+        return None
 
     unit_code = (qty_elem.get("unitCode") or "").strip().upper() if qty_elem is not None else ""
     weighed = unit_code in _WEIGHED_UNITS or qty != qty.to_integral_value()
     count = 1 if weighed else units(int(min(qty, MAX_UNITS)))
 
-    agreement = _first_child(
-        item, "SpecifiedLineTradeAgreement", "SpecifiedSupplyChainTradeAgreement"
+    agreement = _find(item, ("SpecifiedLineTradeAgreement", "SpecifiedSupplyChainTradeAgreement"))
+    settlement = _find(
+        item, ("SpecifiedLineTradeSettlement", "SpecifiedSupplyChainTradeSettlement")
     )
-    settlement = _first_child(
-        item, "SpecifiedLineTradeSettlement", "SpecifiedSupplyChainTradeSettlement"
-    )
-    summation = (
-        _first_child(
+    line_total = _decimal(
+        _find(
             settlement,
-            "SpecifiedTradeSettlementLineMonetarySummation",
-            "SpecifiedTradeSettlementMonetarySummation",
+            (
+                "SpecifiedTradeSettlementLineMonetarySummation",
+                "SpecifiedTradeSettlementMonetarySummation",
+            ),
+            "LineTotalAmount",
         )
-        if settlement is not None
-        else None
-    )
-    line_total = (
-        _decimal(_first_child(summation, "LineTotalAmount")) if summation is not None else None
     )
     net_unit = _unit_price_from(agreement)
 
-    if line_total is None and net_unit is None:
-        return None
-    if (line_total is not None and line_total <= 0) or (net_unit is not None and net_unit <= 0):
-        return "skip"
+    if line_total is not None:
+        if line_total <= 0 or (net_unit is not None and net_unit <= 0):
+            return None
+        net = line_total if weighed else line_total / qty
+    elif net_unit is not None:
+        if net_unit <= 0:
+            return None
+        net = net_unit * qty if weighed else net_unit
+    else:
+        raise _IncompleteLine
 
     key = receipt_text(name)
-    if key.startswith(_SKIPPED):
-        return "skip"
-
-    if line_total is not None:
-        net = line_total if weighed else line_total / qty
-    else:
-        assert net_unit is not None
-        net = net_unit * qty if weighed else net_unit
-
-    rate = _vat_rate_from(settlement)
-    gross = net * (Decimal(1) + rate / Decimal(100)) if rate is not None else net
-    price_cents = int((gross * Decimal(100)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-    if not 0 < price_cents <= MAX_UNIT_PRICE_CENTS:
+    if not bought(key, ""):
         return None
+
+    price_cents = gross_unit_cents(net, _vat_rate_from(settlement))
+    if price_cents is None:
+        raise _IncompleteLine
 
     return ReceiptLine(text=key, name=name, units=count, unit_price_cents=price_cents)
 
@@ -191,9 +183,9 @@ def _parse_line(item: ET.Element) -> ReceiptLine | Literal["skip"] | None:
 def parse_zugferd(xml_bytes: bytes) -> StoreReceipt | None:
     """Parse a ZUGFeRD 1.0 / 2.x or Factur-X XML document into a `StoreReceipt`.
 
-    Returns `None` when the XML is unsafe, malformed, not ZUGFeRD/Factur-X, uses a non-EUR
-    currency (to avoid misrepresenting foreign amounts as EUR cents), has no line items (e.g.
-    MINIMUM / BASIC WL), or has a line item missing a valid count or price.
+    Returns `None` when the XML is unsafe, malformed, not ZUGFeRD/Factur-X, a credit note or
+    cancellation, uses a non-EUR currency, has no line items (e.g. MINIMUM / BASIC WL), or has
+    a line item missing a valid count or price.
     """
     if len(xml_bytes) > MAX_XML_BYTES:
         return None
@@ -209,53 +201,46 @@ def parse_zugferd(xml_bytes: bytes) -> StoreReceipt | None:
     if _local(root.tag) not in {"CrossIndustryInvoice", "CrossIndustryDocument"}:
         return None
 
-    doc = _first_child(root, "ExchangedDocument", "HeaderExchangedDocument")
-    if doc is not None:
-        type_code = _text(_first_child(doc, "TypeCode"))
-        if type_code in _NON_PURCHASE_TYPE_CODES:
-            return None
+    type_code = _text(_find(root, ("ExchangedDocument", "HeaderExchangedDocument"), "TypeCode"))
+    if type_code in _NON_PURCHASE_TYPE_CODES:
+        return None
 
-    transaction = _first_child(
-        root, "SupplyChainTradeTransaction", "SpecifiedSupplyChainTradeTransaction"
+    transaction = _find(
+        root, ("SupplyChainTradeTransaction", "SpecifiedSupplyChainTradeTransaction")
     )
     if transaction is None:
         return None
 
-    header_settlement = _first_child(
-        transaction, "ApplicableHeaderTradeSettlement", "ApplicableSupplyChainTradeSettlement"
+    currency = _text(
+        _find(
+            transaction,
+            ("ApplicableHeaderTradeSettlement", "ApplicableSupplyChainTradeSettlement"),
+            "InvoiceCurrencyCode",
+        )
     )
-    if header_settlement is not None:
-        currency = _text(_first_child(header_settlement, "InvoiceCurrencyCode"))
-        if currency is not None and currency.upper() != "EUR":
-            return None
+    if currency is not None and currency.upper() != "EUR":
+        return None
 
-    header_agreement = _first_child(
-        transaction, "ApplicableHeaderTradeAgreement", "ApplicableSupplyChainTradeAgreement"
+    seller_name = _text(
+        _find(
+            transaction,
+            ("ApplicableHeaderTradeAgreement", "ApplicableSupplyChainTradeAgreement"),
+            "SellerTradeParty",
+            "Name",
+        )
     )
-    seller = (
-        _first_child(header_agreement, "SellerTradeParty") if header_agreement is not None else None
-    )
-    seller_name = _text(_first_child(seller, "Name")) if seller is not None else None
-    store = _detect_store(seller_name)
-
     raw_items = _children(transaction, "IncludedSupplyChainTradeLineItem")
     if not raw_items:
         return None
 
-    lines: list[ReceiptLine] = []
     try:
-        for item in raw_items:
-            parsed = _parse_line(item)
-            if parsed is None:
-                return None
-            if isinstance(parsed, ReceiptLine):
-                lines.append(parsed)
-    except (ValueError, InvalidOperation):
+        lines = [line for item in raw_items if (line := _parse_line(item)) is not None]
+    except (_IncompleteLine, ValueError, InvalidOperation):
         return None
 
     if not lines:
         return None
-    return StoreReceipt(merged(lines), None, store=store)
+    return StoreReceipt(merged(lines), None, store=_detect_store(seller_name))
 
 
 def _attachment_priority(name: str) -> int:
