@@ -110,9 +110,9 @@ function TabsLayout() {
               <img src="/logo.svg" width={34} height={34} alt="" />
               <span className="app-display text-[28px]">Speis</span>
             </span>
-            <div className="flex min-w-0 items-center gap-1.5">
-              <SettingsLink householdId={householdId} />
+            <div className="flex min-w-0 items-center gap-1">
               <HomeBubble householdId={householdId} />
+              <SettingsLink householdId={householdId} />
             </div>
           </div>
         </div>

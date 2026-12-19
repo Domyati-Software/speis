@@ -206,26 +206,29 @@ export function HomeBubble({ householdId }: { householdId: string }) {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
         onClick={onClick}
-        className="pressable relative size-10 shrink-0 touch-none overflow-hidden rounded-full bg-chip ring-1 ring-line transition-shadow hover:ring-brand"
+        className="group pressable inline-flex min-h-11 min-w-0 shrink-0 touch-none items-center gap-2 rounded-xl px-1.5 text-ink hover:bg-chip"
       >
-        <img
-          src={`/homes/${currentIcon}.webp`}
-          alt=""
-          draggable={false}
-          style={{ transform: `translateY(${dragY}px)` }}
-          className={`size-full select-none object-cover ${dragY === 0 ? "transition-transform duration-150 ease-out" : ""}`}
-        />
-        {incomingIcon && (
+        <span className="max-w-28 truncate text-sm font-extrabold">{currentName}</span>
+        <span className="relative size-10 shrink-0 overflow-hidden rounded-full bg-chip ring-1 ring-line transition-shadow group-hover:ring-brand">
           <img
-            src={`/homes/${incomingIcon}.webp`}
+            src={`/homes/${currentIcon}.webp`}
             alt=""
             draggable={false}
-            style={{
-              transform: `translateY(${dragY > 0 ? dragY - BUBBLE_SIZE_PX : dragY + BUBBLE_SIZE_PX}px)`,
-            }}
-            className="absolute inset-0 size-full select-none object-cover"
+            style={{ transform: `translateY(${dragY}px)` }}
+            className={`size-full select-none object-cover ${dragY === 0 ? "transition-transform duration-150 ease-out" : ""}`}
           />
-        )}
+          {incomingIcon && (
+            <img
+              src={`/homes/${incomingIcon}.webp`}
+              alt=""
+              draggable={false}
+              style={{
+                transform: `translateY(${dragY > 0 ? dragY - BUBBLE_SIZE_PX : dragY + BUBBLE_SIZE_PX}px)`,
+              }}
+              className="absolute inset-0 size-full select-none object-cover"
+            />
+          )}
+        </span>
       </button>
       {open && <HomeSwitcherSheet householdId={householdId} onClose={() => setOpen(false)} />}
     </>
