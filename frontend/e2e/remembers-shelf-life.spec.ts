@@ -21,7 +21,7 @@ test("Intelligence opens remembered shelf lives for direct editing", async ({ pa
   await expect(shortcut).toBeInViewport();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/home-intelligence.png` });
   await shortcut.click();
-  await page.getByRole("link", { name: /^Was Speis sich merkt/ }).click();
+  await page.getByRole("link", { name: /^Küchenwissen ansehen/ }).click();
   const butter = page.getByRole("button", { name: /^Butter · Kühlschrank/ });
   await butter.click();
   const save = sheet.getByRole("button", { name: "Festlegen" });
@@ -81,7 +81,7 @@ test("a learned shelf life is listed with what Speis remembers, and forgetting i
     .getByRole("main")
     .getByRole("link", { name: /^Speis Intelligence/ })
     .click();
-  await page.getByRole("link", { name: /^Was Speis sich merkt/ }).click();
+  await page.getByRole("link", { name: /^Küchenwissen ansehen/ }).click();
   await page.getByRole("button", { name: /^Haltbarkeiten/ }).click();
   const learned = page.getByRole("region", { name: "Haltbarkeiten" });
   const row = learned.getByRole("button", { name: /^Milch · Kühlschrank/ });
@@ -151,7 +151,7 @@ test("a fixed shelf life is listed as set by you, and forgetting it leaves what 
     .getByRole("main")
     .getByRole("link", { name: /^Speis Intelligence/ })
     .click();
-  await page.getByRole("link", { name: /^Was Speis sich merkt/ }).click();
+  await page.getByRole("link", { name: /^Küchenwissen ansehen/ }).click();
   await page.getByRole("button", { name: /^Haltbarkeiten/ }).click();
   const row = page
     .getByRole("region", { name: "Haltbarkeiten" })

@@ -7,6 +7,14 @@ import { Icon } from "./Icon";
 
 export type AssistantPlacement = "home" | "recipes" | "shopping";
 
+function readDismissed(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+
 /** Prominent, dismissible feature card promoting Speis's Claude/ChatGPT/Gemini connection.
  * Hides automatically once the household connects an assistant or dismisses it. */
 export function AssistantPromo({
@@ -17,19 +25,16 @@ export function AssistantPromo({
   placement: AssistantPlacement;
 }) {
   const { t } = useTranslation();
-  const { tokens, isLoading } = useMcpTokens(householdId);
   const storageKey = `speis:mcpPromoDismissed:${householdId}`;
-  const [dismissed, setDismissed] = useState(() => {
-    try {
-      return localStorage.getItem(storageKey) === "1";
-    } catch {
-      return false;
-    }
-  });
+  const [dismissedForKey, setDismissedForKey] = useState<string | null>(() =>
+    readDismissed(storageKey) ? storageKey : null,
+  );
+  const dismissed = dismissedForKey === storageKey || readDismissed(storageKey);
+  const { tokens, isLoading } = useMcpTokens(householdId, !dismissed);
   if (dismissed || isLoading || tokens.length > 0) return null;
 
   const dismiss = () => {
-    setDismissed(true);
+    setDismissedForKey(storageKey);
     try {
       localStorage.setItem(storageKey, "1");
     } catch {
@@ -38,10 +43,10 @@ export function AssistantPromo({
   };
 
   return (
-    <section className="flex flex-col gap-2.5 rounded-[22px] border border-brand-ink/70 bg-[#faf6e9] p-4 text-brand-ink dark:bg-card">
+    <section className="flex flex-col gap-2.5 rounded-3xl border border-line bg-panel p-4 text-brand-ink dark:bg-card">
       <div className="flex h-7 items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1f4d36] px-2.5 py-1 text-xs font-extrabold text-[#fffdf5]">
-          <Icon name="sparkle" size={14} className="text-[#e4c47f]" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-1 text-xs font-extrabold text-white">
+          <Icon name="sparkle" size={14} className="text-amber-fill" />
           {t("intelligence.title")}
         </span>
         <button
@@ -71,7 +76,7 @@ export function AssistantPromo({
       <Link
         to="/h/$householdId/assistant"
         params={{ householdId }}
-        className="pressable inline-flex min-h-11 items-center justify-center gap-3 rounded-xl bg-[#1f4d36] px-4 text-sm font-extrabold text-[#fffdf5] no-underline sm:self-start"
+        className="pressable inline-flex min-h-11 items-center justify-center gap-3 rounded-xl bg-brand px-4 text-sm font-extrabold text-white no-underline sm:self-start"
       >
         {t("assistantPromo.cta")}
         <Icon name="chevronRight" size={17} />

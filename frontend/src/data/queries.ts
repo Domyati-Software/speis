@@ -640,13 +640,14 @@ export function useReceiptMailboxes(householdId: string) {
 }
 
 /** Per-household personal access tokens for connecting external MCP assistants. */
-export function useMcpTokens(householdId: string) {
+export function useMcpTokens(householdId: string, enabled = true) {
   const data = useData();
   const queryClient = useQueryClient();
   const key = keys.mcpTokens(householdId);
   const query = useQuery({
     queryKey: key,
     queryFn: () => data.mcpTokens(householdId),
+    enabled,
     refetchOnMount: "always",
   });
   const create = useMutation({

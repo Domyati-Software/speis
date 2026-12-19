@@ -93,7 +93,7 @@ test("the household screen sums up each section and opens it on its own page", a
 
   await row("Speis Intelligence").click();
   await expect(page).toHaveURL(`/h/${householdId}/intelligence`);
-  await row("Was Speis sich merkt").click();
+  await row("Küchenwissen ansehen").click();
   await expect(page).toHaveURL(`/h/${householdId}/remembers`);
   await expect(title).toHaveText("Was Speis sich merkt");
   await page.getByRole("button", { name: "Zurück", exact: true }).click();

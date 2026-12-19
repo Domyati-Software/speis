@@ -4,37 +4,53 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
+import re
 import secrets
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast, get_args
 from urllib.parse import parse_qsl, unquote_plus, urlencode, urlsplit, urlunsplit
 from uuid import UUID
 
-from litestar import Controller, Request, Response, Router, get, post
+import anyio
+from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
+from litestar import Controller, Litestar, Request, Response, Router, get, post
 from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotFoundException
 from litestar.params import FromPath, JSONBody, QueryParameter
 from msgspec import Meta, Struct
-from sqlalchemy import func, select, update
+from sqlalchemy import delete as sql_delete
+from sqlalchemy import exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.auth.origin import SKIP_ORIGIN_CHECK
 from speis.auth.sessions import hash_token
 from speis.config import Settings
-from speis.db.models import McpOAuthClient, McpOAuthCode, McpToken, User
+from speis.db.models import McpOAuthClient, McpOAuthCode, User
 from speis.households.service import find_membership
-from speis.mcp.tokens import MAX_TOKENS_PER_HOUSEHOLD, mcp_url, new_mcp_token
+from speis.mcp.tokens import TooManyTokensError, mcp_url, mint_mcp_token
+
+logger = logging.getLogger(__name__)
 
 CLIENT_ID_PREFIX = "speis_client_"
 CLIENT_SECRET_PREFIX = "speis_secret_"
 CODE_LIFETIME = timedelta(minutes=10)
+ABANDONED_CLIENT_LIFETIME = timedelta(hours=24)
+CLEANUP_SECONDS = 3600
 MAX_REDIRECT_URIS = 10
 MAX_URI_LENGTH = 512
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+SUPPORTED_SCOPES = frozenset({"mcp"})
+BASIC_AUTH_HEADER = 'Basic realm="Speis OAuth"'
+
+_PKCE_VERIFIER_RE = re.compile(r"^[A-Za-z0-9\-._~]{43,128}$")
+_PKCE_CHALLENGE_RE = re.compile(r"^[A-Za-z0-9_-]{43}$")
 
 AuthMethod = Literal["none", "client_secret_post", "client_secret_basic"]
-AUTH_METHODS = frozenset({"none", "client_secret_post", "client_secret_basic"})
+AUTH_METHODS: frozenset[str] = frozenset(get_args(AuthMethod))
 
 
 class OAuthClientPreview(Struct):
@@ -51,10 +67,38 @@ class OAuthApproveRequest(Struct):
     code_challenge_method: Literal["S256"] = "S256"
     state: Annotated[str, Meta(max_length=512)] | None = None
     scope: Annotated[str, Meta(max_length=120)] = "mcp"
+    resource: Annotated[str, Meta(max_length=MAX_URI_LENGTH)] | None = None
 
 
 class OAuthApproveResponse(Struct):
     redirect_to: str
+
+
+class _OAuthError(Exception):
+    def __init__(
+        self,
+        error: str,
+        description: str,
+        *,
+        status_code: int = 400,
+        www_authenticate: str | None = None,
+    ) -> None:
+        super().__init__(description)
+        self.error = error
+        self.description = description
+        self.status_code = status_code
+        self.www_authenticate = www_authenticate
+
+    def to_response(self) -> Response[dict[str, str]]:
+        headers = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+        if self.www_authenticate is not None:
+            headers["WWW-Authenticate"] = self.www_authenticate
+        return Response(
+            {"error": self.error, "error_description": self.description},
+            status_code=self.status_code,
+            media_type="application/json",
+            headers=headers,
+        )
 
 
 def _issuer(settings: Settings) -> str:
@@ -65,11 +109,26 @@ def resource_metadata_url(settings: Settings) -> str:
     return f"{_issuer(settings)}/.well-known/oauth-protected-resource"
 
 
+def _has_control_chars(value: str) -> bool:
+    return any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value)
+
+
 def _is_valid_redirect_uri(uri: str) -> bool:
-    if not uri or len(uri) > MAX_URI_LENGTH or any(ch.isspace() for ch in uri):
+    if (
+        not uri
+        or len(uri) > MAX_URI_LENGTH
+        or any(ch.isspace() for ch in uri)
+        or _has_control_chars(uri)
+        or "\\" in uri
+        or "#" in uri
+    ):
         return False
-    parsed = urlsplit(uri)
-    if parsed.fragment:
+    try:
+        parsed = urlsplit(uri)
+        _ = parsed.port
+    except ValueError:
+        return False
+    if parsed.fragment or parsed.username is not None or parsed.password is not None:
         return False
     if parsed.scheme == "https":
         return bool(parsed.netloc and parsed.hostname)
@@ -78,15 +137,21 @@ def _is_valid_redirect_uri(uri: str) -> bool:
     return False
 
 
-def _oauth_error(
-    error: str, description: str, *, status_code: int = 400
-) -> Response[dict[str, str]]:
-    return Response(
-        {"error": error, "error_description": description},
-        status_code=status_code,
-        media_type="application/json",
-        headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
-    )
+def _validate_scope(raw: str) -> str | None:
+    if _has_control_chars(raw):
+        return None
+    tokens = raw.split()
+    if not tokens:
+        return "mcp"
+    if any(token not in SUPPORTED_SCOPES for token in tokens):
+        return None
+    return " ".join(dict.fromkeys(tokens))
+
+
+def _is_valid_resource(resource: str, settings: Settings) -> bool:
+    if _has_control_chars(resource):
+        return False
+    return resource.rstrip("/") == mcp_url(settings).rstrip("/")
 
 
 def _pkce_s256(verifier: str) -> str:
@@ -118,12 +183,122 @@ def _append_query(uri: str, params: dict[str, str]) -> str:
     return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(merged), ""))
 
 
+def _parse_client_registration(raw_body: bytes) -> tuple[str, list[str], AuthMethod]:
+    try:
+        payload = json.loads(raw_body)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise _OAuthError("invalid_client_metadata", "Request body must be valid JSON") from exc
+    if not isinstance(payload, dict):
+        raise _OAuthError("invalid_client_metadata", "Request body must be a JSON object")
+
+    raw_uris = payload.get("redirect_uris")
+    if (
+        not isinstance(raw_uris, list)
+        or not raw_uris
+        or len(raw_uris) > MAX_REDIRECT_URIS
+        or not all(isinstance(u, str) and _is_valid_redirect_uri(u) for u in raw_uris)
+    ):
+        raise _OAuthError(
+            "invalid_redirect_uri",
+            "redirect_uris must be a non-empty list of valid https or localhost http URIs",
+        )
+    redirect_uris = list(dict.fromkeys(raw_uris))
+
+    raw_name = payload.get("client_name", "MCP Client")
+    if not isinstance(raw_name, str) or _has_control_chars(raw_name):
+        raise _OAuthError(
+            "invalid_client_metadata", "client_name must be a valid string without control chars"
+        )
+    client_name = (" ".join(raw_name.split()) or "MCP Client")[:80]
+
+    auth_method = payload.get("token_endpoint_auth_method", "none")
+    if not isinstance(auth_method, str) or auth_method not in AUTH_METHODS:
+        raise _OAuthError(
+            "invalid_client_metadata",
+            "token_endpoint_auth_method must be 'none', 'client_secret_post', "
+            "or 'client_secret_basic'",
+        )
+
+    grant_types = payload.get("grant_types", ["authorization_code"])
+    if not isinstance(grant_types, list) or "authorization_code" not in grant_types:
+        raise _OAuthError(
+            "invalid_client_metadata", "grant_types must include 'authorization_code'"
+        )
+
+    response_types = payload.get("response_types", ["code"])
+    if not isinstance(response_types, list) or "code" not in response_types:
+        raise _OAuthError("invalid_client_metadata", "response_types must include 'code'")
+
+    return client_name, redirect_uris, cast("AuthMethod", auth_method)
+
+
+async def _parse_token_request(request: Request[Any, Any, State]) -> dict[str, str]:
+    content_type = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+    body = await request.body()
+    if content_type == "application/json":
+        try:
+            parsed = json.loads(body)
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise _OAuthError("invalid_request", "Invalid JSON body") from exc
+        if not isinstance(parsed, dict):
+            raise _OAuthError("invalid_request", "Body must be a JSON object")
+        params: dict[str, str] = {}
+        for key, value in parsed.items():
+            if value is None:
+                continue
+            if not isinstance(key, str) or not isinstance(value, str):
+                raise _OAuthError("invalid_request", "All token request parameters must be strings")
+            params[key] = value
+        return params
+    return dict(parse_qsl(body.decode("utf-8", errors="replace"), keep_blank_values=True))
+
+
+async def _authenticate_oauth_client(
+    db: AsyncSession,
+    client_id: str,
+    params: dict[str, str],
+    basic: tuple[str, str] | None,
+) -> McpOAuthClient:
+    if _has_control_chars(client_id):
+        raise _OAuthError("invalid_request", "client_id contains invalid characters")
+    client = await db.get(McpOAuthClient, client_id)
+    if client is None:
+        raise _OAuthError(
+            "invalid_client",
+            "Unknown client_id",
+            status_code=401,
+            www_authenticate=BASIC_AUTH_HEADER if basic is not None else None,
+        )
+    if client.token_endpoint_auth_method == "client_secret_basic":
+        if basic is None or basic[0] != client_id or client.client_secret_hash is None:
+            raise _OAuthError(
+                "invalid_client",
+                "HTTP Basic client authentication required",
+                status_code=401,
+                www_authenticate=BASIC_AUTH_HEADER,
+            )
+        if not hmac.compare_digest(hash_token(basic[1]), client.client_secret_hash):
+            raise _OAuthError(
+                "invalid_client",
+                "Invalid client_secret",
+                status_code=401,
+                www_authenticate=BASIC_AUTH_HEADER,
+            )
+    elif client.token_endpoint_auth_method == "client_secret_post":
+        provided_secret = params.get("client_secret", "")
+        if not provided_secret or client.client_secret_hash is None:
+            raise _OAuthError("invalid_client", "client_secret is required", status_code=401)
+        if not hmac.compare_digest(hash_token(provided_secret), client.client_secret_hash):
+            raise _OAuthError("invalid_client", "Invalid client_secret", status_code=401)
+    return client
+
+
 def _protected_resource(settings: Settings) -> dict[str, Any]:
     return {
         "resource": mcp_url(settings),
         "authorization_servers": [_issuer(settings)],
         "bearer_methods_supported": ["header"],
-        "scopes_supported": ["mcp"],
+        "scopes_supported": list(SUPPORTED_SCOPES),
     }
 
 
@@ -153,13 +328,9 @@ async def authorization_server_metadata(
         "registration_endpoint": f"{issuer}/api/oauth/register",
         "response_types_supported": ["code"],
         "grant_types_supported": ["authorization_code"],
-        "token_endpoint_auth_methods_supported": [
-            "none",
-            "client_secret_post",
-            "client_secret_basic",
-        ],
+        "token_endpoint_auth_methods_supported": list(get_args(AuthMethod)),
         "code_challenge_methods_supported": ["S256"],
-        "scopes_supported": ["mcp"],
+        "scopes_supported": list(SUPPORTED_SCOPES),
     }
 
 
@@ -174,6 +345,47 @@ def well_known_router() -> Router:
     )
 
 
+async def forget_old_oauth(db: AsyncSession, now: datetime | None = None) -> None:
+    """Deletes expired/used OAuth codes and abandoned OAuth clients older than 24 hours."""
+    cutoff_now = now or datetime.now().astimezone()
+    await db.execute(
+        sql_delete(McpOAuthCode).where(
+            or_(McpOAuthCode.expires_at < cutoff_now, McpOAuthCode.used_at.is_not(None))
+        )
+    )
+    has_code = exists(select(1).where(McpOAuthCode.client_id == McpOAuthClient.client_id))
+    await db.execute(
+        sql_delete(McpOAuthClient).where(
+            McpOAuthClient.created_at < cutoff_now - ABANDONED_CLIENT_LIFETIME,
+            ~has_code,
+        )
+    )
+
+
+def forget_old_oauth_hourly(
+    alchemy: SQLAlchemyAsyncConfig,
+) -> Callable[[Litestar], AbstractAsyncContextManager[None]]:
+    """Runs forget_old_oauth at start and every hour while the app runs."""
+
+    async def run() -> None:
+        while True:
+            try:
+                async with alchemy.get_session() as db, db.begin():
+                    await forget_old_oauth(db)
+            except Exception:
+                logger.exception("Forgetting old OAuth rows failed")
+            await anyio.sleep(CLEANUP_SECONDS)
+
+    @asynccontextmanager
+    async def lifespan(_: Litestar) -> AsyncIterator[None]:
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(run)
+            yield
+            tasks.cancel_scope.cancel()
+
+    return lifespan
+
+
 class PublicOAuthController(Controller):
     path = "/oauth"
     include_in_schema = False
@@ -186,47 +398,11 @@ class PublicOAuthController(Controller):
     ) -> Response[dict[str, Any]]:
         """RFC 7591 Dynamic Client Registration for MCP assistants."""
         try:
-            payload = json.loads(await request.body())
-        except (ValueError, UnicodeDecodeError):
-            return _oauth_error("invalid_client_metadata", "Request body must be valid JSON")
-        if not isinstance(payload, dict):
-            return _oauth_error("invalid_client_metadata", "Request body must be a JSON object")
-
-        raw_uris = payload.get("redirect_uris")
-        if (
-            not isinstance(raw_uris, list)
-            or not raw_uris
-            or len(raw_uris) > MAX_REDIRECT_URIS
-            or not all(isinstance(u, str) and _is_valid_redirect_uri(u) for u in raw_uris)
-        ):
-            return _oauth_error(
-                "invalid_redirect_uri",
-                "redirect_uris must be a non-empty list of valid https or localhost http URIs",
+            client_name, redirect_uris, auth_method = _parse_client_registration(
+                await request.body()
             )
-        redirect_uris = list(dict.fromkeys(raw_uris))
-
-        raw_name = payload.get("client_name", "MCP Client")
-        if not isinstance(raw_name, str):
-            return _oauth_error("invalid_client_metadata", "client_name must be a string")
-        client_name = (" ".join(raw_name.split()) or "MCP Client")[:80]
-
-        auth_method = payload.get("token_endpoint_auth_method", "none")
-        if auth_method not in AUTH_METHODS:
-            return _oauth_error(
-                "invalid_client_metadata",
-                "token_endpoint_auth_method must be 'none', 'client_secret_post', "
-                "or 'client_secret_basic'",
-            )
-
-        grant_types = payload.get("grant_types", ["authorization_code"])
-        if not isinstance(grant_types, list) or "authorization_code" not in grant_types:
-            return _oauth_error(
-                "invalid_client_metadata", "grant_types must include 'authorization_code'"
-            )
-
-        response_types = payload.get("response_types", ["code"])
-        if not isinstance(response_types, list) or "code" not in response_types:
-            return _oauth_error("invalid_client_metadata", "response_types must include 'code'")
+        except _OAuthError as err:
+            return err.to_response()
 
         now = datetime.now().astimezone()
         client_id = f"{CLIENT_ID_PREFIX}{secrets.token_urlsafe(18)}"
@@ -272,25 +448,24 @@ class PublicOAuthController(Controller):
     async def exchange_token(
         self,
         request: Request[Any, Any, State],
+        settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
     ) -> Response[dict[str, Any]]:
         """OAuth 2.1 authorization_code + PKCE S256 token endpoint."""
-        content_type = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
-        body = await request.body()
-        params: dict[str, str] = {}
-        if content_type == "application/json":
-            try:
-                parsed = json.loads(body)
-            except (ValueError, UnicodeDecodeError):
-                return _oauth_error("invalid_request", "Invalid JSON body")
-            if not isinstance(parsed, dict):
-                return _oauth_error("invalid_request", "Body must be a JSON object")
-            params = {str(k): str(v) for k, v in parsed.items() if v is not None}
-        else:
-            params = dict(parse_qsl(body.decode("utf-8", errors="replace"), keep_blank_values=True))
+        try:
+            return await self._exchange_token(request, settings, db_session)
+        except _OAuthError as err:
+            return err.to_response()
 
+    async def _exchange_token(
+        self,
+        request: Request[Any, Any, State],
+        settings: Settings,
+        db_session: AsyncSession,
+    ) -> Response[dict[str, Any]]:
+        params = await _parse_token_request(request)
         if params.get("grant_type") != "authorization_code":
-            return _oauth_error(
+            raise _OAuthError(
                 "unsupported_grant_type", "Only grant_type=authorization_code is supported"
             )
 
@@ -298,31 +473,28 @@ class PublicOAuthController(Controller):
         code = params.get("code", "").strip()
         client_id = params.get("client_id", "").strip() or (basic[0] if basic else "")
         redirect_uri = params.get("redirect_uri", "").strip()
-        code_verifier = params.get("code_verifier", "").strip()
+        code_verifier = params.get("code_verifier", "")
         if not code or not client_id or not redirect_uri or not code_verifier:
-            return _oauth_error(
+            raise _OAuthError(
                 "invalid_request",
                 "code, client_id, redirect_uri, and code_verifier are required",
             )
+        if any(_has_control_chars(v) for v in (code, client_id, redirect_uri, code_verifier)):
+            raise _OAuthError("invalid_request", "Parameters must not contain control characters")
+        if not _PKCE_VERIFIER_RE.fullmatch(code_verifier):
+            raise _OAuthError(
+                "invalid_request",
+                "code_verifier must be 43-128 unreserved characters per RFC 7636",
+            )
 
-        client = await db_session.get(McpOAuthClient, client_id)
-        if client is None:
-            return _oauth_error("invalid_client", "Unknown client_id", status_code=401)
-        if client.token_endpoint_auth_method == "client_secret_basic":
-            if basic is None or basic[0] != client_id or client.client_secret_hash is None:
-                return _oauth_error(
-                    "invalid_client",
-                    "HTTP Basic client authentication required",
-                    status_code=401,
-                )
-            if not hmac.compare_digest(hash_token(basic[1]), client.client_secret_hash):
-                return _oauth_error("invalid_client", "Invalid client_secret", status_code=401)
-        elif client.token_endpoint_auth_method == "client_secret_post":
-            provided_secret = params.get("client_secret", "")
-            if not provided_secret or client.client_secret_hash is None:
-                return _oauth_error("invalid_client", "client_secret is required", status_code=401)
-            if not hmac.compare_digest(hash_token(provided_secret), client.client_secret_hash):
-                return _oauth_error("invalid_client", "Invalid client_secret", status_code=401)
+        raw_resource = params.get("resource")
+        if raw_resource and not _is_valid_resource(raw_resource, settings):
+            raise _OAuthError("invalid_target", "resource does not match this MCP server")
+        raw_scope = params.get("scope")
+        if raw_scope and _validate_scope(raw_scope) is None:
+            raise _OAuthError("invalid_scope", "Unsupported scope")
+
+        client = await _authenticate_oauth_client(db_session, client_id, params, basic)
 
         now = datetime.now().astimezone()
         code_row = await db_session.scalar(
@@ -337,40 +509,27 @@ class PublicOAuthController(Controller):
             .returning(McpOAuthCode)
         )
         if code_row is None:
-            return _oauth_error("invalid_grant", "Authorization code is invalid, expired, or used")
+            raise _OAuthError("invalid_grant", "Authorization code is invalid, expired, or used")
         if code_row.redirect_uri != redirect_uri:
-            return _oauth_error("invalid_grant", "redirect_uri does not match")
-
-        try:
-            computed_challenge = _pkce_s256(code_verifier)
-        except UnicodeEncodeError:
-            return _oauth_error("invalid_grant", "code_verifier must be ASCII")
-        if not hmac.compare_digest(computed_challenge, code_row.code_challenge):
-            return _oauth_error("invalid_grant", "PKCE code_verifier mismatch")
+            raise _OAuthError("invalid_grant", "redirect_uri does not match")
+        if not hmac.compare_digest(_pkce_s256(code_verifier), code_row.code_challenge):
+            raise _OAuthError("invalid_grant", "PKCE code_verifier mismatch")
 
         if await find_membership(db_session, code_row.user_id, code_row.household_id) is None:
-            return _oauth_error("invalid_grant", "User is no longer a member of this household")
+            raise _OAuthError("invalid_grant", "User is no longer a member of this household")
 
-        active = await db_session.scalar(
-            select(func.count())
-            .select_from(McpToken)
-            .where(McpToken.household_id == code_row.household_id, McpToken.revoked_at.is_(None))
-        )
-        if active is not None and active >= MAX_TOKENS_PER_HOUSEHOLD:
-            return _oauth_error("invalid_grant", "Household has reached the maximum active tokens")
-
-        plaintext, digest, prefix = new_mcp_token()
-        db_session.add(
-            McpToken(
-                household_id=code_row.household_id,
-                created_by=code_row.user_id,
-                name=client.client_name[:60],
-                token_hash=digest,
-                token_prefix=prefix,
-                created_at=now,
+        try:
+            _, plaintext = await mint_mcp_token(
+                db_session,
+                code_row.household_id,
+                code_row.user_id,
+                client.client_name[:60],
+                now,
             )
-        )
-        await db_session.flush()
+        except TooManyTokensError as exc:
+            raise _OAuthError(
+                "invalid_grant", "Household has reached the maximum active tokens"
+            ) from exc
 
         return Response(
             {
@@ -396,6 +555,10 @@ class PrivateOAuthController(Controller):
         redirect_uri: Annotated[str, QueryParameter(min_length=1, max_length=MAX_URI_LENGTH)],
         db_session: NamedDependency[AsyncSession],
     ) -> OAuthClientPreview:
+        if _has_control_chars(client_id):
+            raise ClientException("invalid_client_id")
+        if _has_control_chars(redirect_uri):
+            raise ClientException("invalid_redirect_uri")
         client = await db_session.get(McpOAuthClient, client_id)
         if client is None:
             raise NotFoundException("unknown_client")
@@ -412,8 +575,23 @@ class PrivateOAuthController(Controller):
         self,
         data: JSONBody[OAuthApproveRequest],
         request: Request[User, Any, State],
+        settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
     ) -> OAuthApproveResponse:
+        if _has_control_chars(data.client_id):
+            raise ClientException("invalid_client_id")
+        if _has_control_chars(data.redirect_uri):
+            raise ClientException("invalid_redirect_uri")
+        if not _PKCE_CHALLENGE_RE.fullmatch(data.code_challenge):
+            raise ClientException("invalid_code_challenge")
+        if data.state is not None and _has_control_chars(data.state):
+            raise ClientException("invalid_state")
+        scope = _validate_scope(data.scope)
+        if scope is None:
+            raise ClientException("invalid_scope")
+        if data.resource and not _is_valid_resource(data.resource, settings):
+            raise ClientException("invalid_target")
+
         client = await db_session.get(McpOAuthClient, data.client_id)
         if client is None:
             raise NotFoundException("unknown_client")
@@ -432,7 +610,7 @@ class PrivateOAuthController(Controller):
                 user_id=request.user.id,
                 redirect_uri=data.redirect_uri,
                 code_challenge=data.code_challenge,
-                scope=data.scope.strip() or "mcp",
+                scope=scope,
                 created_at=now,
                 expires_at=now + CODE_LIFETIME,
             )

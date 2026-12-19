@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.auth.sessions import hash_token
 from speis.config import Settings
 from speis.db.models import McpToken, Membership, User
+from speis.households.service import lock_household
 
 TOKEN_PREFIX = "speis_mcp_"
 TOKEN_DISPLAY_LEN = 16
@@ -62,21 +63,58 @@ class McpTokenCreated(Struct):
     mcp_url: str
 
 
+class TooManyTokensError(Exception):
+    pass
+
+
 def mcp_url(settings: Settings) -> str:
     return f"{settings.public_url.rstrip('/')}/api/mcp"
 
 
 def _clean_name(value: str) -> str:
-    name = " ".join(value.split())
-    if not name or "\x00" in name:
+    if "\x00" in value or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value):
         raise ClientException("invalid_name")
-    return name
+    name = " ".join(value.split())
+    if not name:
+        raise ClientException("invalid_name")
+    return name[:60]
 
 
 def new_mcp_token() -> tuple[str, bytes, str]:
     """Returns `(plaintext_token, sha256_hash, display_prefix)`."""
     token = f"{TOKEN_PREFIX}{secrets.token_urlsafe(32)}"
     return token, hash_token(token), token[:TOKEN_DISPLAY_LEN]
+
+
+async def mint_mcp_token(
+    db: AsyncSession,
+    household_id: UUID,
+    user_id: UUID,
+    name: str,
+    now: datetime,
+) -> tuple[McpToken, str]:
+    """Locks the household token slot, enforces the cap, and inserts a new MCP bearer token."""
+    clean_name = _clean_name(name)
+    await lock_household(db, household_id, resource="mcp_tokens")
+    active = await db.scalar(
+        select(func.count())
+        .select_from(McpToken)
+        .where(McpToken.household_id == household_id, McpToken.revoked_at.is_(None))
+    )
+    if active is not None and active >= MAX_TOKENS_PER_HOUSEHOLD:
+        raise TooManyTokensError()
+    plaintext, digest, prefix = new_mcp_token()
+    row = McpToken(
+        household_id=household_id,
+        created_by=user_id,
+        name=clean_name,
+        token_hash=digest,
+        token_prefix=prefix,
+        created_at=now,
+    )
+    db.add(row)
+    await db.flush()
+    return row, plaintext
 
 
 def _token_out(row: McpToken) -> McpTokenOut:
@@ -146,26 +184,13 @@ class McpTokensController(Controller):
         settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
     ) -> McpTokenCreated:
-        name = _clean_name(data.name)
-        active = await db_session.scalar(
-            select(func.count())
-            .select_from(McpToken)
-            .where(McpToken.household_id == household_id, McpToken.revoked_at.is_(None))
-        )
-        if active is not None and active >= MAX_TOKENS_PER_HOUSEHOLD:
-            raise ClientException("too_many_mcp_tokens")
-        plaintext, digest, prefix = new_mcp_token()
         now = datetime.now().astimezone()
-        row = McpToken(
-            household_id=household_id,
-            created_by=request.user.id,
-            name=name,
-            token_hash=digest,
-            token_prefix=prefix,
-            created_at=now,
-        )
-        db_session.add(row)
-        await db_session.flush()
+        try:
+            row, plaintext = await mint_mcp_token(
+                db_session, household_id, request.user.id, data.name, now
+            )
+        except TooManyTokensError as exc:
+            raise ClientException("too_many_mcp_tokens") from exc
         return McpTokenCreated(
             id=row.id,
             name=row.name,

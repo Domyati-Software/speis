@@ -738,5 +738,5 @@ class McpOAuthCode(Base):
     code_challenge: Mapped[str]
     scope: Mapped[str] = mapped_column(Text(), server_default="mcp")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    expires_at: Mapped[datetime]
+    expires_at: Mapped[datetime] = mapped_column(index=True)
     used_at: Mapped[datetime | None]

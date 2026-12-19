@@ -65,7 +65,7 @@ test("a receipt line added as the wrong food is fixed from the lot, and Speis re
     .getByRole("main")
     .getByRole("link", { name: /^Speis Intelligence/ })
     .click();
-  await page.getByRole("link", { name: /^Was Speis sich merkt/ }).click();
+  await page.getByRole("link", { name: /^Küchenwissen ansehen/ }).click();
   const chosen = page.getByRole("region", { name: "Von euch gewählt" });
   const row = chosen.getByRole("button", { name: /^MEERSALZSCHINKEN/ });
   await expect(row).toContainText(`Schinken · REWE · ${member}, heute`);

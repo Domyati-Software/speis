@@ -32,7 +32,12 @@ from speis.households.routes import (
     update_me,
 )
 from speis.logs import log_server_error, logging_config
-from speis.mcp.oauth import PrivateOAuthController, PublicOAuthController, well_known_router
+from speis.mcp.oauth import (
+    PrivateOAuthController,
+    PublicOAuthController,
+    forget_old_oauth_hourly,
+    well_known_router,
+)
 from speis.mcp.routes import McpController
 from speis.mcp.tokens import McpTokensController
 from speis.notifications.push import PushSender, WebPush
@@ -165,7 +170,12 @@ def create_app(
             refresh_session_cookie,
             log_access,
         ],
-        lifespan=[forget_old_receipts_hourly(alchemy), *reminders, collecting],
+        lifespan=[
+            forget_old_receipts_hourly(alchemy),
+            forget_old_oauth_hourly(alchemy),
+            *reminders,
+            collecting,
+        ],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
         dependencies={
             "settings": Provide(lambda: settings, sync_to_thread=False),

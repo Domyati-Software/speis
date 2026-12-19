@@ -90,9 +90,16 @@ def upgrade() -> None:
         ["client_id"],
         unique=False,
     )
+    op.create_index(
+        op.f("ix_mcp_oauth_codes_expires_at"),
+        "mcp_oauth_codes",
+        ["expires_at"],
+        unique=False,
+    )
 
 
 def downgrade() -> None:
+    op.drop_index(op.f("ix_mcp_oauth_codes_expires_at"), table_name="mcp_oauth_codes")
     op.drop_index(op.f("ix_mcp_oauth_codes_client_id"), table_name="mcp_oauth_codes")
     op.drop_table("mcp_oauth_codes")
     op.drop_table("mcp_oauth_clients")

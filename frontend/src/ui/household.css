@@ -83,6 +83,20 @@
   .food-row {
     @apply rounded-2xl border border-line bg-card transition-colors hover:border-green-line;
   }
+
+  .intelligence-notebook {
+    border-radius: 5px 18px 18px 5px;
+    box-shadow:
+      5px 5px 0 -1px var(--canvas),
+      5px 5px 0 0 var(--line),
+      0 12px 28px rgb(32 59 36 / 6%);
+    transform: rotate(1deg);
+  }
+  @media (min-width: 640px) {
+    .intelligence-notebook {
+      transform: rotate(2deg);
+    }
+  }
 }
 
 /* Keep search and the frequent foods usable above the receipt controls in landscape. */

@@ -179,10 +179,6 @@ function EatSoon() {
         }
       />
 
-      {(stock.isPending || urgent || !starting) && (
-        <AssistantPromo householdId={householdId} placement="home" />
-      )}
-
       {stock.isPending ? (
         <SkeletonList count={5} />
       ) : !urgent && !starting ? (
@@ -197,14 +193,13 @@ function EatSoon() {
               title={t("firstRun.title")}
               count={count}
               showDemo={starting}
-            >
-              <AssistantPromo householdId={householdId} placement="home" />
-            </FirstRun>
+            />
           )}
           {count > 0 && <Groups householdId={householdId} groups={groups} />}
           {urgent && starting && <StarterGoal householdId={householdId} count={count} />}
         </>
       )}
+      {!stock.isPending && <AssistantPromo householdId={householdId} placement="home" />}
       {household?.needsInvite && (
         <Link
           to="/h/$householdId/guide"

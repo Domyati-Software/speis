@@ -11,11 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.auth.origin import SKIP_ORIGIN_CHECK
 from speis.config import Settings
 from speis.mcp.oauth import resource_metadata_url
-from speis.mcp.tokens import authenticate_mcp_token
+from speis.mcp.tokens import McpPrincipal, authenticate_mcp_token
 from speis.mcp.tools import TOOLS, UnknownToolError, call_tool
 
 SUPPORTED_PROTOCOL_VERSIONS = frozenset({"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"})
-DEFAULT_PROTOCOL_VERSION = "2025-03-26"
+DEFAULT_PROTOCOL_VERSION = "2025-11-25"
 
 SERVER_INFO = {"name": "speis", "version": "0.1.0"}
 SERVER_INSTRUCTIONS = (
@@ -61,6 +61,15 @@ def _rpc_error(
     )
 
 
+async def _authenticate(
+    request: Request[Any, Any, State],
+    settings: Settings,
+    db: AsyncSession,
+) -> McpPrincipal | Response[dict[str, Any]]:
+    principal = await authenticate_mcp_token(db, request.headers.get("authorization"))
+    return principal if principal is not None else _unauthorized(settings)
+
+
 class McpController(Controller):
     path = "/mcp"
     include_in_schema = False
@@ -72,9 +81,10 @@ class McpController(Controller):
         settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
     ) -> Response[Any]:
-        principal = await authenticate_mcp_token(db_session, request.headers.get("authorization"))
-        if principal is None:
-            return _unauthorized(settings)
+        auth = await _authenticate(request, settings, db_session)
+        if isinstance(auth, Response):
+            return auth
+        principal = auth
 
         raw = await request.body()
         try:
@@ -94,7 +104,7 @@ class McpController(Controller):
             return Response(b"", status_code=202)
 
         rpc_id = payload["id"]
-        if rpc_id is not None and not isinstance(rpc_id, str | int):
+        if isinstance(rpc_id, bool) or (rpc_id is not None and not isinstance(rpc_id, str | int)):
             return _rpc_error(None, -32600, "Invalid Request", status_code=400)
 
         params = payload.get("params")
@@ -126,7 +136,8 @@ class McpController(Controller):
                 return _rpc_ok(rpc_id, {"tools": TOOLS})
             case "tools/call":
                 tool_name = params.get("name")
-                arguments = params.get("arguments", {})
+                raw_arguments = params.get("arguments")
+                arguments = {} if raw_arguments is None else raw_arguments
                 if not isinstance(tool_name, str) or not isinstance(arguments, dict):
                     return _rpc_error(rpc_id, -32602, "Invalid params")
                 try:
@@ -150,8 +161,9 @@ class McpController(Controller):
         settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
     ) -> Response[dict[str, Any]]:
-        if await authenticate_mcp_token(db_session, request.headers.get("authorization")) is None:
-            return _unauthorized(settings)
+        auth = await _authenticate(request, settings, db_session)
+        if isinstance(auth, Response):
+            return auth
         return Response(
             {"detail": "Server-initiated SSE streams are not supported; use POST."},
             status_code=405,
@@ -165,8 +177,9 @@ class McpController(Controller):
         settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
     ) -> Response[dict[str, Any]]:
-        if await authenticate_mcp_token(db_session, request.headers.get("authorization")) is None:
-            return _unauthorized(settings)
+        auth = await _authenticate(request, settings, db_session)
+        if isinstance(auth, Response):
+            return auth
         return Response(
             {"detail": "Stateless MCP endpoint has no session to terminate."},
             status_code=405,

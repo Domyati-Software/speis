@@ -121,23 +121,16 @@
     }
   },
   "assistantPromo": {
-    "badge": "Claude · ChatGPT · Gemini",
     "cta": "Connect your assistant",
     "dismiss": "Dismiss AI assistant suggestion",
     "home": {
-      "title": "Your kitchen. In your AI chat.",
-      "body": "Speis knows your stock, what needs eating soon and your shopping list. Share that knowledge with your AI assistant.",
-      "prompt": "What expires this week?"
+      "title": "Your kitchen. In your AI chat."
     },
     "recipes": {
-      "title": "Turn expiring food into tonight’s dinner",
-      "body": "Share your kitchen knowledge with your AI assistant for meal ideas using what you already have and what needs eating soon.",
-      "prompt": "What can I cook tonight before anything goes bad?"
+      "title": "Turn expiring food into tonight’s dinner"
     },
     "shopping": {
-      "title": "A shopping list that knows your kitchen.",
-      "body": "Connect your AI assistant to check your Speis stock and add missing ingredients to your shared shopping list.",
-      "prompt": "Add oats to the shopping list"
+      "title": "A shopping list that knows your kitchen."
     },
     "exampleLabel": "Try asking in your AI app",
     "knowledge": {
@@ -406,10 +399,7 @@
       "mailOn": "Set up",
       "mailOff": "Not set up yet",
       "mailWaiting_one": "{{count}} confirmation waiting",
-      "mailWaiting_other": "{{count}} confirmations waiting",
-      "mcpConnected_one": "{{count}} assistant connected",
-      "mcpConnected_other": "{{count}} assistants connected",
-      "mcpOff": "Ask Claude, ChatGPT or Gemini about your kitchen"
+      "mailWaiting_other": "{{count}} confirmations waiting"
     },
     "people_one": "{{count}} person",
     "people_other": "{{count}} people",
@@ -470,16 +460,6 @@
       "too_many_mcp_tokens": "Your household already has 20 active AI tokens. Revoke one to create another."
     },
     "mcp": {
-      "title": "Assistant connections",
-      "heroTitle": "Your kitchen knowledge, shared.",
-      "heroBody": "Speis knows your stock, what needs eating soon and your shopping list. Share that knowledge with your AI assistant.",
-      "examplesLabel": "Example questions",
-      "examples": {
-        "expiring": "What expires this week?",
-        "cook": "What can I cook tonight with what’s left?",
-        "shopping": "Add oats to the shopping list",
-        "youtubeShort": "What’s in this YouTube Short that I’m missing? Add it to my shopping list"
-      },
       "step1Title": "Copy your Speis link",
       "copyUrl": "Copy link",
       "urlCopied": "Speis link copied",
@@ -1387,7 +1367,6 @@
   },
   "remembers": {
     "title": "What Speis remembers",
-    "topics": "Barcodes, receipts and shelf lives",
     "lead": "Speis remembers these barcodes, receipt lines and shelf lives. If one is wrong, tap it.",
     "search": "Receipt line, barcode, food, place",
     "filter": "Show",
@@ -1398,8 +1377,6 @@
     "chosen": "Chosen by you",
     "empty": "Nothing yet. Speis remembers barcodes and receipt lines as soon as you scan something or read a receipt, and shelf lives as soon as you enter a date.",
     "noMatch": "Nothing found.",
-    "summary": "{{count}} remembered",
-    "summaryGuessed": "{{count}} guessed",
     "formerMember": "former member",
     "kind": {
       "barcode": "Barcode",
@@ -1569,6 +1546,7 @@
   "oauth": {
     "eyebrow": "Speis AI Assistant",
     "title": "Connect {{client}}?",
+    "redirectsTo": "Redirects to {{origin}}",
     "subtitle": "This assistant is asking for access to one of your Speis households.",
     "permStock": "View current stock and expiring items",
     "permAdd": "Add groceries from photos, packages or receipts",
@@ -1578,9 +1556,12 @@
     "allow": "Allow access",
     "connecting": "Connecting…",
     "deny": "Cancel",
-    "revokeHint": "You can disconnect anytime in Household → AI Assistant.",
+    "revokeHint": "You can disconnect anytime in Speis Intelligence → Connect your assistant.",
     "invalidTitle": "Invalid connection request",
     "invalidBody": "The client registration or redirect address is missing or invalid. Start the connection again from your AI assistant.",
+    "offlineTitle": "Could not check this request",
+    "offlineBody": "Speis could not reach the server. Check your connection and try again.",
+    "retry": "Try again",
     "backHome": "Back to Speis",
     "failed": "Could not authorize right now. Please try again.",
     "loading": "Checking request…"
@@ -1588,7 +1569,6 @@
   "assistantPage": {
     "kicker": "Kitchen knowledge, shared",
     "intro": "Give your assistant the kitchen knowledge it is missing: what you have, what needs eating soon and what is on your shopping list.",
-    "setup": "Set up connection",
     "where": "You chat in your AI app. Speis provides the kitchen knowledge.",
     "examplesTitle": "What could you ask?",
     "examplesHint": "Connect first, then copy a prompt into your assistant.",
@@ -1625,14 +1605,11 @@
       "body": "Tell your assistant when you use something so it can mark the item as used in Speis.",
       "prompt": "I used one yogurt. Find it in my Speis stock and mark it as used."
     },
-    "controlTitle": "Your kitchen. You decide.",
-    "controlBody": "Once connected, your assistant can read your household stock and shopping list. When you ask, it can also add groceries and mark food as used.",
-    "disconnect": "You can disconnect an assistant at any time in the connection settings.",
-    "compatible": "Works with any AI app that supports MCP.",
-    "otherApps": "Connect another MCP-compatible app"
+    "compatible": "Works with any AI app that supports MCP."
   },
   "intelligence": {
     "title": "Speis Intelligence",
+    "shortTitle": "Intelligence",
     "intro": "A little more kitchen wisdom, shared by everyone at home.",
     "remembersBody": "Every scan and correction helps Speis get to know your kitchen.",
     "remembersCta": "View kitchen knowledge",

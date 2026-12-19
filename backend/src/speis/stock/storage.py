@@ -135,3 +135,21 @@ async def write_entries(
                 )
             )
     return changes
+
+
+async def load_lots(db: AsyncSession, household_id: UUID) -> list[Lot]:
+    rows = await db.execute(
+        select(*(getattr(LotRow, name) for name in LOT_FIELDS))
+        .where(LotRow.household_id == household_id)
+        .order_by(LotRow.expires_on.asc().nulls_last(), LotRow.added_at)
+    )
+    return [Lot(**row._mapping) for row in rows]
+
+
+async def load_shopping(db: AsyncSession, household_id: UUID) -> list[ShoppingEntry]:
+    rows = await db.execute(
+        select(*(getattr(ShoppingEntryRow, name) for name in SHOPPING_FIELDS))
+        .where(ShoppingEntryRow.household_id == household_id)
+        .order_by(ShoppingEntryRow.added_at, ShoppingEntryRow.id)
+    )
+    return [ShoppingEntry(**row._mapping) for row in rows]

@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { AssistantProviders } from "../../../../ui/AssistantProviders";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
-import "../../../../ui/intelligence.css";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/intelligence")({
   component: IntelligencePage,
@@ -16,64 +15,86 @@ const MEMORIES = [
   { key: "shelfLives", icon: "calendar", tile: "butter" },
 ] as const;
 
+const EYEBROW =
+  "mb-3.5 mt-0 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.1em] text-brand-ink";
+
 function IntelligencePage() {
   const { householdId } = Route.useParams();
   const { t } = useTranslation();
   return (
-    <div className="tab-page intelligence-page mx-auto max-w-5xl">
-      <header className="intelligence-heading">
+    <div className="tab-page mx-auto max-w-5xl pb-8">
+      <header className="mb-2 flex items-start gap-2.5 sm:gap-3.5">
         <BackHome householdId={householdId} />
         <div>
-          <h1 className="app-display">{t("intelligence.title")}</h1>
-          <p>{t("intelligence.intro")}</p>
+          <h1 className="app-display mt-0.5 mb-2.5 text-[clamp(1.8rem,3.5vw,2.7rem)]">
+            {t("intelligence.title")}
+          </h1>
+          <p className="m-0 max-w-[600px] text-[13px] leading-relaxed text-ink-2 sm:text-[15px]">
+            {t("intelligence.intro")}
+          </p>
         </div>
       </header>
-      <div className="intelligence-hub">
-        <section className="intelligence-connect" aria-labelledby="connect-title">
+      <div className="overflow-hidden rounded-[28px] border border-line bg-card">
+        <section
+          className="grid grid-cols-1 items-center gap-6 bg-panel px-5.5 pt-6 pb-7 sm:grid-cols-[1.1fr_1fr] sm:gap-9 sm:p-9"
+          aria-labelledby="connect-title"
+        >
           <div>
-            <p className="intelligence-eyebrow">
+            <p className={EYEBROW}>
               <Icon name="sparkle" size={17} />
               {t("intelligence.shareLabel")}
             </p>
-            <h2 id="connect-title" className="app-display">
+            <h2
+              id="connect-title"
+              className="app-display mt-0 mb-3.5 max-w-[340px] text-[32px] text-brand-ink sm:text-[clamp(2rem,3.5vw,2.7rem)]"
+            >
               {t("assistantPromo.cta")}
             </h2>
-            <p className="intelligence-body">{t("intelligence.assistantBody")}</p>
-            <div className="intelligence-providers">
+            <p className="m-0 text-sm leading-relaxed text-ink-2">
+              {t("intelligence.assistantBody")}
+            </p>
+            <div className="my-5 max-w-[330px]">
               <AssistantProviders />
-              <p>{t("assistantPage.compatible")}</p>
+              <p className="mt-2 mb-0 text-xs text-ink-2">{t("assistantPage.compatible")}</p>
             </div>
             <Link
               to="/h/$householdId/assistant"
               params={{ householdId }}
-              className="pressable intelligence-primary"
+              className="pressable inline-flex min-h-[46px] w-full items-center justify-center gap-3 rounded-[13px] bg-brand px-4.5 py-3 text-sm font-extrabold text-white no-underline sm:w-auto"
             >
               {t("intelligence.assistantCta")}
               <Icon name="chevronRight" size={18} />
             </Link>
           </div>
-          <aside className="intelligence-notebook" aria-label={t("assistantPromo.exampleLabel")}>
-            <div className="intelligence-note-top">
-              <span className="intelligence-note-stamp">
+          <aside
+            className="intelligence-notebook relative mx-1 my-0 border border-line bg-card p-4.5 text-ink sm:mx-0 sm:my-2 sm:p-6"
+            aria-label={t("assistantPromo.exampleLabel")}
+          >
+            <div className="flex items-center gap-2.5 border-line border-b border-dashed pb-3 text-xs font-extrabold text-brand-ink sm:pb-4.5">
+              <span className="grid size-[43px] place-items-center rounded-full bg-brand-soft text-brand-ink">
                 <Icon name="pot" size={27} />
               </span>
               <span>{t("intelligence.kitchenNote")}</span>
-              <Icon name="leaf" size={24} />
+              <Icon name="leaf" size={24} className="ml-auto" />
             </div>
-            <p className="intelligence-note-label">{t("assistantPromo.exampleLabel")}</p>
-            <blockquote className="app-display">{t("intelligence.examplePrompt")}</blockquote>
-            <div className="intelligence-note-source">
+            <p className="mt-3.5 mb-2.5 text-[11px] font-bold text-ink-2 sm:mt-5">
+              {t("assistantPromo.exampleLabel")}
+            </p>
+            <blockquote className="app-display mt-0 mb-4 text-[clamp(1.5rem,2.5vw,1.9rem)] text-brand-ink sm:mb-6">
+              {t("intelligence.examplePrompt")}
+            </blockquote>
+            <div className="border-line border-t border-dashed pt-3.5 text-[11px] text-ink-2">
               <span>{t("intelligence.sharedContext")}</span>
-              <ul>
-                <li>
+              <ul className="mt-2 mb-0 flex list-none flex-wrap gap-x-3.5 gap-y-2 p-0 font-extrabold text-ink">
+                <li className="flex items-center gap-1.5">
                   <Icon name="box" size={16} />
                   {t("assistantPromo.knowledge.stock")}
                 </li>
-                <li>
+                <li className="flex items-center gap-1.5">
                   <Icon name="leaf" size={16} />
                   {t("assistantPromo.knowledge.expiring")}
                 </li>
-                <li>
+                <li className="flex items-center gap-1.5">
                   <Icon name="basket" size={16} />
                   {t("assistantPromo.knowledge.shopping")}
                 </li>
@@ -81,41 +102,53 @@ function IntelligencePage() {
             </div>
           </aside>
         </section>
-        <section className="intelligence-memory" aria-labelledby="memory-title">
-          <div className="intelligence-memory-heading">
+        <section className="px-5.5 pt-6 sm:px-9 sm:pt-7.5" aria-labelledby="memory-title">
+          <div className="block sm:flex sm:items-center sm:justify-between sm:gap-4">
             <div>
-              <p className="intelligence-eyebrow">
+              <p className={EYEBROW}>
                 <Icon name="book" size={17} />
                 {t("intelligence.rememberLabel")}
               </p>
-              <h2 id="memory-title" className="app-display">
+              <h2 id="memory-title" className="app-display mt-0 mb-3 text-[27px]">
                 {t("remembers.title")}
               </h2>
             </div>
             <Link
               to="/h/$householdId/remembers"
               params={{ householdId }}
-              className="intelligence-memory-link"
+              className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-extrabold text-brand-ink underline-offset-4 hover:underline"
             >
               {t("intelligence.remembersCta")}
               <Icon name="chevronRight" size={17} />
             </Link>
           </div>
-          <p className="intelligence-body">{t("intelligence.remembersBody")}</p>
-          <ul className="intelligence-memory-list">
+          <p className="m-0 text-sm leading-relaxed text-ink-2">
+            {t("intelligence.remembersBody")}
+          </p>
+          <ul className="my-5.5 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2 sm:gap-3.5 min-[900px]:grid-cols-4">
             {MEMORIES.map(({ key, icon, tile }) => (
-              <li key={key}>
-                <span className="intelligence-memory-icon" data-tile={tile}>
+              <li
+                key={key}
+                className="flex items-start gap-3 rounded-[5px_15px_15px_5px] border border-line bg-canvas p-3.5 sm:block sm:p-4.5"
+              >
+                <span
+                  data-tile={tile}
+                  className="grid size-[43px] shrink-0 place-items-center rounded-xl bg-[var(--tb)] text-[var(--tf)] sm:mb-3.5"
+                >
                   <Icon name={icon} size={25} />
                 </span>
                 <div>
-                  <h3>{t(`intelligence.memories.${key}.title`)}</h3>
-                  <p>{t(`intelligence.memories.${key}.body`)}</p>
+                  <h3 className="mt-0 mb-1 text-[15px] font-extrabold">
+                    {t(`intelligence.memories.${key}.title`)}
+                  </h3>
+                  <p className="m-0 text-xs leading-relaxed text-ink-2">
+                    {t(`intelligence.memories.${key}.body`)}
+                  </p>
                 </div>
               </li>
             ))}
           </ul>
-          <p className="intelligence-together">
+          <p className="m-0 flex items-center justify-center gap-2.5 border-line border-t py-4.5 text-xs font-bold text-ink-2">
             <Icon name="people" size={19} />
             {t("intelligence.together")}
           </p>

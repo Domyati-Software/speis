@@ -1,6 +1,6 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
 import { meQuery, useData, useMe } from "../data/queries";
@@ -16,8 +16,43 @@ type AuthorizeSearch = {
   scope?: string;
 };
 
+type AuthorizeParams = {
+  clientId: string;
+  redirectUri: string;
+  codeChallenge: string;
+  state: string | null;
+  scope: string;
+};
+
 function strParam(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function parseAuthorizeParams(search: AuthorizeSearch): AuthorizeParams | null {
+  if (
+    search.response_type !== "code" ||
+    search.code_challenge_method !== "S256" ||
+    !search.client_id ||
+    !search.redirect_uri ||
+    !search.code_challenge
+  ) {
+    return null;
+  }
+  return {
+    clientId: search.client_id,
+    redirectUri: search.redirect_uri,
+    codeChallenge: search.code_challenge,
+    state: search.state ?? null,
+    scope: search.scope ?? "mcp",
+  };
+}
+
+function redirectOrigin(uri: string): string {
+  try {
+    return new URL(uri).origin;
+  } catch {
+    return uri;
+  }
 }
 
 export const Route = createFileRoute("/oauth/authorize")({
@@ -48,39 +83,32 @@ function OAuthAuthorize() {
   const search = Route.useSearch();
   const data = useData();
   const me = useMe().data;
-  const [householdId, setHouseholdId] = useState<string>("");
+  const [selected, setSelected] = useState<string | null>(null);
+  const householdId = selected ?? me?.mainHouseholdId ?? me?.households[0]?.id ?? "";
 
-  useEffect(() => {
-    if (!householdId && me?.mainHouseholdId) {
-      setHouseholdId(me.mainHouseholdId);
-    }
-  }, [householdId, me?.mainHouseholdId]);
-
-  const validParams =
-    search.response_type === "code" &&
-    Boolean(search.client_id) &&
-    Boolean(search.redirect_uri) &&
-    Boolean(search.code_challenge) &&
-    search.code_challenge_method === "S256";
+  const params = parseAuthorizeParams(search);
 
   const preview = useQuery({
-    queryKey: ["oauth-client", search.client_id, search.redirect_uri],
-    queryFn: () => data.previewOAuthClient(search.client_id ?? "", search.redirect_uri ?? ""),
-    enabled: validParams,
+    queryKey: ["oauth-client", params?.clientId, params?.redirectUri],
+    queryFn: params
+      ? () => data.previewOAuthClient(params.clientId, params.redirectUri)
+      : skipToken,
     retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
   });
 
   const approve = useMutation({
-    mutationFn: () =>
-      data.approveOAuth({
-        client_id: search.client_id ?? "",
-        redirect_uri: search.redirect_uri ?? "",
+    mutationFn: () => {
+      if (!params) throw new Error("Missing OAuth authorization parameters");
+      return data.approveOAuth({
+        client_id: params.clientId,
+        redirect_uri: params.redirectUri,
         household_id: householdId,
-        code_challenge: search.code_challenge ?? "",
+        code_challenge: params.codeChallenge,
         code_challenge_method: "S256",
-        state: search.state ?? null,
-        scope: search.scope ?? "mcp",
-      }),
+        state: params.state,
+        scope: params.scope,
+      });
+    },
     onSuccess: ({ redirect_to }) => {
       window.location.assign(redirect_to);
     },
@@ -88,11 +116,18 @@ function OAuthAuthorize() {
 
   const deny = () => {
     if (!preview.data) return;
-    const url = new URL(preview.data.redirect_uri);
-    url.searchParams.set("error", "access_denied");
-    if (search.state) url.searchParams.set("state", search.state);
-    window.location.assign(url.toString());
+    try {
+      const url = new URL(preview.data.redirect_uri);
+      url.searchParams.set("error", "access_denied");
+      if (params?.state) url.searchParams.set("state", params.state);
+      window.location.assign(url.toString());
+    } catch {
+      // Malformed redirect URI cannot be navigated to.
+    }
   };
+
+  const invalidRequest =
+    !params || (preview.error instanceof ApiError && preview.error.status < 500);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 bg-canvas p-6">
@@ -103,7 +138,7 @@ function OAuthAuthorize() {
         <p className="m-0 text-sm font-bold text-ink-2">{t("oauth.eyebrow")}</p>
       </div>
 
-      {!validParams || preview.isError ? (
+      {invalidRequest ? (
         <div className="flex flex-col gap-3 rounded-2xl bg-card p-5 text-center">
           <h1 className="m-0 text-xl font-extrabold">{t("oauth.invalidTitle")}</h1>
           <p className="m-0 text-sm font-semibold text-ink-2">{t("oauth.invalidBody")}</p>
@@ -114,12 +149,35 @@ function OAuthAuthorize() {
             {t("oauth.backHome")}
           </Link>
         </div>
+      ) : preview.isError ? (
+        <div className="flex flex-col gap-3 rounded-2xl bg-card p-5 text-center">
+          <h1 className="m-0 text-xl font-extrabold">{t("oauth.offlineTitle")}</h1>
+          <p className="m-0 text-sm font-semibold text-ink-2">{t("oauth.offlineBody")}</p>
+          <div className="mt-1 flex flex-wrap justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => void preview.refetch()}
+              className="pressable inline-flex min-h-11 items-center rounded-xl bg-brand px-4 text-sm font-extrabold text-white"
+            >
+              {t("oauth.retry")}
+            </button>
+            <Link
+              to="/"
+              className="pressable inline-flex min-h-11 items-center rounded-xl bg-brand-soft px-4 text-sm font-extrabold text-brand-ink no-underline"
+            >
+              {t("oauth.backHome")}
+            </Link>
+          </div>
+        </div>
       ) : preview.data && me ? (
         <div className="flex flex-col gap-4 rounded-2xl bg-card p-5">
-          <div className="flex flex-col gap-1 text-center">
+          <div className="flex flex-col items-center gap-1.5 text-center">
             <h1 className="m-0 text-2xl font-extrabold leading-tight">
               {t("oauth.title", { client: preview.data.client_name })}
             </h1>
+            <p className="m-0 max-w-full break-all rounded-lg border border-line bg-canvas px-2.5 py-1 font-mono text-xs font-bold text-ink">
+              {t("oauth.redirectsTo", { origin: redirectOrigin(preview.data.redirect_uri) })}
+            </p>
             <p className="m-0 text-sm font-semibold text-ink-2">{t("oauth.subtitle")}</p>
           </div>
 
@@ -160,7 +218,7 @@ function OAuthAuthorize() {
                   name="household"
                   value={h.id}
                   checked={householdId === h.id}
-                  onChange={() => setHouseholdId(h.id)}
+                  onChange={() => setSelected(h.id)}
                   className="accent-brand"
                 />
                 <span className="min-w-0 flex-1 truncate">{h.name}</span>

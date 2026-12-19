@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ParseKeys } from "i18next";
 import type { ComponentType, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useData, useForwardingRequests, useMcpTokens, useMe } from "../data/queries";
+import { useData, useForwardingRequests, useMe } from "../data/queries";
 import { usePush } from "../pwa/push";
 import { Icon, type IconName } from "../ui/Icon";
 import type { Household } from "../ui/model";
@@ -10,7 +10,6 @@ import { Households, Leave } from "./Households";
 import { InstallRow } from "./InstallRow";
 import { JoinWithCode } from "./JoinWithCode";
 import { Locations } from "./Locations";
-import { McpSettings } from "./McpSettings";
 import { Members } from "./Members";
 import { LanguagePicker } from "./parts";
 import { ReceiptMail, useOfferedReceiptMail } from "./ReceiptMail";
@@ -50,13 +49,6 @@ export const SECTIONS = [
     title: "household.receiptMail.title",
     Row: ReceiptMailRow,
     Page: ({ household }) => <ReceiptMail householdId={household.id} />,
-  },
-  {
-    id: "mcp",
-    group: "household",
-    title: "household.mcp.title",
-    Row: McpRow,
-    Page: ({ household }) => <McpSettings householdId={household.id} />,
   },
   {
     id: "reminder",
@@ -171,23 +163,6 @@ function ReceiptMailRow({ household }: Props) {
         ) : (
           t(household.getsReceiptMail ? "household.hub.mailOn" : "household.hub.mailOff")
         )
-      }
-    />
-  );
-}
-
-function McpRow({ household }: Props) {
-  const { t } = useTranslation();
-  const { tokens } = useMcpTokens(household.id);
-  return (
-    <HubLink
-      section="mcp"
-      householdId={household.id}
-      icon="sparkle"
-      summary={
-        tokens.length > 0
-          ? t("household.hub.mcpConnected", { count: tokens.length })
-          : t("household.hub.mcpOff")
       }
     />
   );

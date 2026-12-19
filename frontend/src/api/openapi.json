@@ -6817,6 +6817,17 @@
                         "type": "string",
                         "maxLength": 120,
                         "default": "mcp"
+                    },
+                    "resource": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 512
                     }
                 },
                 "type": "object",

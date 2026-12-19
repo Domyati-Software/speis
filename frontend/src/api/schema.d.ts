@@ -1451,6 +1451,7 @@ export interface components {
             state?: string | null;
             /** @default mcp */
             scope?: string;
+            resource?: string | null;
         };
         /** OAuthApproveResponse */
         OAuthApproveResponse: {
