@@ -62,6 +62,7 @@ import {
   useTrips,
   useWaitingReceipts,
 } from "../../../data/queries";
+import { takeSharedReceiptFiles } from "../../../pwa/sharedReceipt";
 import { Icon } from "../../../ui/Icon";
 import type { Category, DateKind, FoodChoice, IsoDate, ShoppingItem } from "../../../ui/model";
 import { PrimaryButton, useLotName, useName, useToday } from "../../../ui/parts";
@@ -76,8 +77,8 @@ declare module "@tanstack/react-router" {
   }
 }
 
-/** `receipt` opens a receipt that arrived by email; `basket` pre-loads checked shopping items. */
-type AddSearch = { receipt?: string; basket?: boolean };
+/** `receipt` opens a receipt that arrived by email; `basket` pre-loads checked shopping items; `shared` consumes files handed off by the PWA share target. */
+type AddSearch = { receipt?: string; basket?: boolean; shared?: boolean };
 
 export const Route = createFileRoute("/h/$householdId/add")({
   component: AddRoute,
@@ -85,6 +86,9 @@ export const Route = createFileRoute("/h/$householdId/add")({
     ...(typeof search.receipt === "string" ? { receipt: search.receipt } : {}),
     ...(search.basket === true || search.basket === "true" || search.basket === "1"
       ? { basket: true }
+      : {}),
+    ...(search.shared === true || search.shared === "true" || search.shared === "1"
+      ? { shared: true }
       : {}),
   }),
 });
@@ -132,7 +136,7 @@ type Page =
 type Overlay =
   | Page
   | { kind: "review"; review: ReceiptReview; waitingId?: string }
-  | { kind: "scan" }
+  | { kind: "scan"; initialFile?: File }
   | ({ kind: "search" } & Search)
   | { kind: "session" }
   | { kind: "date" }
@@ -141,10 +145,18 @@ type Overlay =
   /** Creating a new food from "Nicht das?" on a remembered scan. */
   | { kind: "fixNew"; id: string; name: string };
 
+function isPdfFile(file: File): boolean {
+  return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+}
+
+function isImageFile(file: File): boolean {
+  return file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(file.name);
+}
+
 function Unpack({ mode }: { mode: AddMode | "default" }) {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
-  const { receipt: receiptToOpen, basket } = Route.useSearch();
+  const { receipt: receiptToOpen, basket, shared } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const router = useRouter();
   const canGoBack = useCanGoBack();
@@ -387,6 +399,34 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     void openFromMail(receiptToOpen);
     void navigate({ search: {}, replace: true });
   }, [receiptToOpen, context, navigate]);
+
+  const handleReceiptFiles = (files: File[]) => {
+    const pdf = files.find(isPdfFile);
+    if (pdf) {
+      void importReceipt({ kind: "pdf", file: pdf });
+      return;
+    }
+    const images = files.filter(isImageFile);
+    if (images.length === 1 && images[0]) {
+      setOverlay({ kind: "scan", initialFile: images[0] });
+      return;
+    }
+    if (images.length > 1) {
+      void importReceipt({ kind: "gallery", files: images });
+      return;
+    }
+    toast({ message: t("add.receipt.errors.not_an_image") });
+  };
+  const openShared = useEffectEvent(handleReceiptFiles);
+  const consumedShared = useRef(false);
+  useEffect(() => {
+    if (!shared || !context || consumedShared.current) return;
+    consumedShared.current = true;
+    void navigate({ search: {}, replace: true });
+    void takeSharedReceiptFiles().then((files) => {
+      if (files.length > 0) openShared(files);
+    });
+  }, [shared, context, navigate]);
 
   const changeReceipt = (event: ReceiptEvent) => {
     if (!context) return;
@@ -817,8 +857,9 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           onCreate={(name) => setOverlay({ kind: "new", barcode: null, name, units: 1 })}
         />
       )}
-      {scanningReceipt && (
+      {overlay?.kind === "scan" && (
         <ReceiptScanner
+          initialFile={overlay.initialFile}
           onPhoto={(photo) => {
             setOverlay(null);
             void importReceipt({ kind: "photo", files: [photo] });

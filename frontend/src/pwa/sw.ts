@@ -9,6 +9,7 @@ import { NavigationRoute, registerRoute } from "workbox-routing";
 
 import { publicLanguage } from "../welcome/publicPaths";
 import { applyAppBadge, type BadgeNavigator } from "./badge";
+import { extractSharedFiles, saveSharedReceiptFiles } from "./sharedReceipt";
 
 declare let self: ServiceWorkerGlobalScope;
 
@@ -26,6 +27,23 @@ precacheAndRoute(self.__WB_MANIFEST, {
 cleanupOutdatedCaches();
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL("/app.html"), { denylist: [/^\/api\//] }),
+);
+registerRoute(
+  ({ sameOrigin, url }) => sameOrigin && url.pathname === "/share-target",
+  async ({ request }) => {
+    try {
+      const formData = await request.formData();
+      const files = extractSharedFiles(formData);
+      if (files.length > 0) {
+        await saveSharedReceiptFiles(files);
+        return Response.redirect("/open/add?shared=1", 303);
+      }
+    } catch {
+      // Always redirect so the OS share sheet never hangs.
+    }
+    return Response.redirect("/open/add", 303);
+  },
+  "POST",
 );
 
 // A new version takes over at once, and `update.ts` reloads the open pages onto it.

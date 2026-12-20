@@ -107,4 +107,25 @@ describe("manifest", () => {
     expect(sizes()).toEqual(expect.arrayContaining(["192x192", "512x512"]));
     expect(sizes("maskable")).toContain("512x512");
   });
+
+  it("declares home-screen shortcuts and a receipt share target", () => {
+    expect(manifest.shortcuts.map((s) => s.url)).toEqual([
+      "/open/add",
+      "/open/shopping",
+      "/open/check",
+    ]);
+    expect(manifest.share_target).toEqual({
+      action: "/share-target",
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: {
+        files: [
+          {
+            name: "files",
+            accept: ["application/pdf", ".pdf", "image/*"],
+          },
+        ],
+      },
+    });
+  });
 });
