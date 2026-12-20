@@ -56,7 +56,8 @@ class FoodOut(Struct):
     name: Names
     short: Names
     icon: str | None
-    """The catalog food's icon name. None for a custom food, whose tile shows its letters."""
+    """The food's resolved icon name (household override, catalog icon, or spice default). None for
+    other custom foods, whose tile shows their letters."""
     aliases: list[str]
     category: Category
     location_kind: LocationKind
@@ -103,7 +104,7 @@ def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location])
         custom=food.key is None,
         name=Names(de=food.name_de, en=food.name_en),
         short=Names(de=food.short_de, en=food.short_en),
-        icon=food_icon(food.key),
+        icon=habit.icon if habit and habit.icon is not None else food_icon(food.key, food.category),
         aliases=food.aliases,
         category=food.category,
         location_kind=food.location_kind,

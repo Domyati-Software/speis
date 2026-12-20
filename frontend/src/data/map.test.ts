@@ -238,6 +238,46 @@ describe("toFoods", () => {
     });
   });
 
+  it("gives pending custom spices the spice icon and applies pending icon changes", () => {
+    const at = "2026-12-04T18:00:00+01:00";
+    const pending = toFoods(catalog, [
+      {
+        type: "create_food",
+        id: "spice-default",
+        occurred_at: at,
+        name: "Za'atar",
+        category: "spices",
+        location_kind: "pantry",
+      },
+      {
+        type: "create_food",
+        id: "spice-custom",
+        occurred_at: at,
+        name: "Rauchsalz",
+        category: "spices",
+        location_kind: "pantry",
+        icon: "salt-shaker",
+      },
+      {
+        type: "set_food_icon",
+        id: "i1",
+        occurred_at: at,
+        food_id: "milk",
+        icon: "jug",
+      },
+      {
+        type: "set_food_icon",
+        id: "i2",
+        occurred_at: at,
+        food_id: "spice-custom",
+        icon: null,
+      },
+    ]);
+    expect(pending.find((f) => f.id === "spice-default")?.icon).toBe("mortar-pestle");
+    expect(pending.find((f) => f.id === "spice-custom")?.icon).toBe("mortar-pestle");
+    expect(pending.find((f) => f.id === "milk")?.icon).toBe("jug");
+  });
+
   it("shows the previous minimum while an undo is waiting to sync", () => {
     const occurred_at = "2026-12-04T18:00:00+01:00";
     const batch = prepareBatch(

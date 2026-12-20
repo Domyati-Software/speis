@@ -214,15 +214,19 @@ export function toCategories(catalog: ApiCatalog, pending: readonly Command[]): 
 /** A custom food that only exists in the outbox so far. Its estimates come from its category. */
 export function toPendingFood(
   command: Extract<Command, { type: "create_food" }>,
-  categories: readonly Pick<CategoryInfo, "key" | "tile" | "shelf_life_days">[] = [],
+  categories: readonly (Pick<CategoryInfo, "key" | "tile" | "shelf_life_days"> & {
+    icon?: FoodIconName | null;
+  })[] = [],
 ): FoodChoice {
   const category = categories.find((c) => c.key === command.category);
+  const defaultIcon: FoodIconName | null =
+    command.category === "spices" ? (category?.icon ?? "mortar-pestle") : null;
   return {
     id: command.id,
     names: { de: command.name, en: command.name },
     aliases: [],
     short: shortNames(command.name),
-    icon: null,
+    icon: foodIcon(command.icon ?? null) ?? defaultIcon,
     category: command.category,
     tile: category?.tile ?? "grey",
     locationKind: command.location_kind,
@@ -294,6 +298,19 @@ function withPending(
     if (command.type === "rename_food" && command.food_id === food.id) {
       const name = command.name.trim();
       next = { ...next, names: { de: name, en: name }, catalogMatchId: null };
+    }
+    if (command.type === "set_food_icon" && command.food_id === food.id) {
+      next = {
+        ...next,
+        icon:
+          command.icon !== null
+            ? foodIcon(command.icon)
+            : next.custom
+              ? next.category === "spices"
+                ? "mortar-pestle"
+                : null
+              : next.icon,
+      };
     }
   }
   return next.names === food.names ? next : { ...next, short: shortNames(next.names.de) };

@@ -10,6 +10,8 @@ import {
 } from "../data/commands";
 import { pendingCategory, toPendingFood } from "../data/map";
 import { useCategories, useFoods } from "../data/queries";
+import { FoodIconPickerSheet } from "../ui/FoodIconPicker";
+import type { FoodIconName } from "../ui/foodIcons.gen";
 import { Icon } from "../ui/Icon";
 import {
   addDays,
@@ -99,6 +101,8 @@ export function NewProduct({
     editedVariant === undefined && !variant ? undefined : normalizeVariant(variant);
   const [text, setText] = useState(initialName);
   const [category, setCategory] = useState<Category | null>(initialCategory ?? null);
+  const [customIcon, setCustomIcon] = useState<FoodIconName | null>(null);
+  const [pickingIcon, setPickingIcon] = useState(false);
   const [locationId, setLocationId] = useState<string | null>(null);
   const [expiry, setExpiry] = useState<DateChoice | null>(null);
   const [dating, setDating] = useState(false);
@@ -109,6 +113,11 @@ export function NewProduct({
   const tooLong = Array.from(text.trim()).length > 60;
   const info = categories.find((c) => c.key === category);
   const selectedCategory = info ? category : null;
+  const defaultIcon: FoodIconName | null =
+    selectedCategory === "spices" ? (info?.icon ?? "mortar-pestle") : null;
+  const resolvedIcon = customIcon ?? defaultIcon;
+  const previewShort = shortNames(text.trim() || "?");
+  const previewTile = info?.tile ?? "grey";
   const location =
     locations.find((l) => l.id === locationId) ??
     locations.find((l) => l.kind === info?.location_kind) ??
@@ -163,6 +172,7 @@ export function NewProduct({
       category: info.key,
       location_kind: location.kind,
       date_kind: dateKind,
+      ...(customIcon ? { icon: customIcon } : {}),
     });
     const createCategory = draftCategories.find((command) => command.id === info.key);
     onAdd({
@@ -207,15 +217,31 @@ export function NewProduct({
       )}
       <div className="flex flex-col gap-1.5">
         <SectionLabel htmlFor="new-product-name">{t("flows.manual.name")}</SectionLabel>
-        <input
-          id="new-product-name"
-          type="text"
-          value={text}
-          aria-invalid={tooLong}
-          autoComplete="off"
-          onChange={(event) => setText(event.target.value)}
-          className="h-[52px] w-full rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-[17px] font-bold text-ink outline-none focus:border-brand"
-        />
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setPickingIcon(true)}
+            aria-label={t("detail.changeIcon")}
+            className="pressable relative shrink-0 rounded-xl"
+          >
+            <Tile short={previewShort} icon={resolvedIcon} tile={previewTile} size="lg" />
+            <span
+              aria-hidden="true"
+              className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-card text-ink-2 ring-1 ring-line"
+            >
+              <Icon name="pencil" size={11} />
+            </span>
+          </button>
+          <input
+            id="new-product-name"
+            type="text"
+            value={text}
+            aria-invalid={tooLong}
+            autoComplete="off"
+            onChange={(event) => setText(event.target.value)}
+            className="h-[52px] min-w-0 flex-1 rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-[17px] font-bold text-ink outline-none focus:border-brand"
+          />
+        </div>
         {tooLong && <p role="alert">{t("flows.manual.nameTooLong")}</p>}
         {suggestions.length > 0 && (
           <fieldset
@@ -320,6 +346,23 @@ export function NewProduct({
           options={locations.map((l) => ({ value: l.id, label: l.name }))}
         />
       </div>
+      {pickingIcon && (
+        <FoodIconPickerSheet
+          value={resolvedIcon}
+          defaultIcon={defaultIcon}
+          short={previewShort}
+          tile={previewTile}
+          category={selectedCategory}
+          categoryIcon={info?.icon}
+          foods={foods}
+          categories={categories}
+          onPick={(next) => {
+            setCustomIcon(next);
+            setPickingIcon(false);
+          }}
+          onClose={() => setPickingIcon(false)}
+        />
+      )}
       {pickingCategory && (
         <CategoryPickerSheet
           categories={categories}
