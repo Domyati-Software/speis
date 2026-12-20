@@ -358,6 +358,7 @@ function Check({
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const keysHint = useId();
+  const laterHint = useId();
   const long = Math.max(width, height);
   const reach = long * 0.06;
   const valid = convex(quad);
@@ -486,34 +487,38 @@ function Check({
             }}
           />
         )}
+        <p id={laterHint} className="m-0 text-center text-xs font-semibold text-[#dfe5df]">
+          {t("add.scan.laterHint")}
+        </p>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={() => (source === "gallery" ? picker.current?.click() : onRetake())}
             disabled={busy !== null}
-            className="pressable flex min-h-[52px] flex-1 items-center justify-center gap-1.5 rounded-[16px] bg-white/15 text-[15px] font-extrabold disabled:opacity-50"
+            className="pressable flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-[16px] bg-white/15 px-3 text-sm font-extrabold disabled:opacity-50"
           >
-            <Icon name={SOURCES[source].icon} size={20} />
+            <Icon name={SOURCES[source].icon} size={18} />
             {t(SOURCES[source].again)}
           </button>
           <button
             type="button"
-            onClick={onUse}
+            onClick={onPark}
             disabled={busy !== null || !valid}
-            className="pressable flex min-h-[52px] flex-[1.4] items-center justify-center gap-1.5 rounded-[16px] bg-white text-[15px] font-extrabold text-[#1f4d36] disabled:opacity-50"
+            aria-describedby={laterHint}
+            className="pressable flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-[16px] border border-white/25 bg-white/15 px-3 text-sm font-extrabold text-white disabled:opacity-50"
           >
-            {busy === "use" ? <Spinner /> : <Icon name="check" size={20} />}
-            {t("add.scan.use")}
+            {busy === "park" ? <Spinner /> : <Icon name="clock" size={18} />}
+            {t("add.scan.later")}
           </button>
         </div>
         <button
           type="button"
-          onClick={onPark}
+          onClick={onUse}
           disabled={busy !== null || !valid}
-          className="pressable flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-[16px] bg-white/15 text-[15px] font-extrabold text-white disabled:opacity-50"
+          className="pressable flex min-h-[58px] w-full items-center justify-center gap-2 rounded-[18px] bg-white text-base font-extrabold text-[#1f4d36] disabled:opacity-50"
         >
-          {busy === "park" ? <Spinner /> : <Icon name="receipt" size={18} />}
-          {t("add.scan.later")}
+          {busy === "use" ? <Spinner /> : <Icon name="check" size={20} />}
+          {t("add.scan.use")}
         </button>
       </div>
     </>

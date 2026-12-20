@@ -613,7 +613,8 @@
       "savingLater": "Saving receipt for later…",
       "empty": "No food found on this receipt.",
       "title": "Receipt",
-      "later": "Later",
+      "later": "Review later",
+      "laterHint": "On the go? “Review later” saves this receipt so you can check it calmly at home.",
       "close": "Close receipt",
       "discard": "Close this receipt?",
       "discardBody": "You’ll lose your changes and none of these items will be added to your inventory.",
@@ -688,7 +689,8 @@
       "retake": "Retake",
       "otherPhoto": "Other photo",
       "use": "Read receipt",
-      "later": "Review later"
+      "later": "Review later",
+      "laterHint": "On the go? “Review later” saves the receipt for home."
     },
     "perPack": "Per pack",
     "waiting": {
