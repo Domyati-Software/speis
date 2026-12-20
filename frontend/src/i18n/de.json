@@ -614,9 +614,14 @@
       "steps": {
         "smooth": "Kassenbon wird glattgestrichen …",
         "decode": "Kryptische Abkürzungen werden entziffert …",
+        "prices": "Preise und Mengen werden zusammengerechnet …",
         "filter": "Pfand und Tragetaschen werden aussortiert …",
+        "brands": "Hausmarken und Sorten werden erkannt …",
         "match": "Lebensmittel werden in den Vorrat einsortiert …",
-        "fresh": "Haltbarkeiten werden geschätzt …"
+        "places": "Kühlschrank, Vorrat und Tiefkühler werden sortiert …",
+        "fresh": "Haltbarkeiten werden geschätzt …",
+        "list": "Einkaufsliste wird abgeglichen …",
+        "almost": "Gleich geschafft, letzte Zeilen werden geprüft …"
       },
       "empty": "Auf diesem Kassenbon steht nichts zu essen.",
       "title": "Kassenbon",
