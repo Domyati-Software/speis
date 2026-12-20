@@ -35,7 +35,8 @@ test("desktop Auspacken shows a side-by-side receipt dropzone and imports a PDF 
   await expect(list.getByText("2 Zeilen")).toBeVisible();
   await expect(list.getByRole("checkbox", { name: "H-Milch · H-MILCH MINUS L" })).toBeChecked();
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
-  await expect(page.getByRole("button", { name: "2 hinzugefügt" })).toBeVisible();
+  await expect(list).toBeHidden();
+  await expect(page.getByText("2 Teile dazu")).toBeVisible();
 });
 
 test("desktop Auspacken imports a receipt PDF dropped onto the page", async ({ page }) => {
