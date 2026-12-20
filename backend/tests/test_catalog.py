@@ -116,6 +116,10 @@ def test_packaging_and_varieties_have_food_specific_artwork() -> None:
     assert icons["onions"] != icons["spring_onions"]
     assert icons["chocolate"] != icons["protein_bar"]
     assert icons["grapes"] != icons["raisins"]
+    assert icons["flammkuchen"] == "flammkuchen"
+    assert icons["flammkuchen"] != icons["frozen_pizza"]
+    assert icons["mozzarella"] == "mozzarella"
+    assert icons["mozzarella"] != icons["gouda"]
     assert icons["flour"] != icons["muesli"]
     assert len({icons[key] for key in ("gouda", "cheese_sliced", "feta")}) == 3
 
