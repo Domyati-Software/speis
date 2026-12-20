@@ -614,7 +614,7 @@
       "steps": {
         "smooth": "Smoothing out the paper receipt…",
         "decode": "Decoding cryptic store abbreviations…",
-        "intelligence": "Asking your Speis Intelligence…",
+        "intelligence": "Your Speis Intelligence is analyzing the receipt…",
         "prices": "Checking prices and pack counts…",
         "filter": "Filtering out deposits and shopping bags…",
         "places": "Sorting fridge, pantry, and freezer spots…",

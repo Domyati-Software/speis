@@ -614,7 +614,7 @@
       "steps": {
         "smooth": "Kassenbon wird glattgestrichen …",
         "decode": "Kryptische Abkürzungen werden entziffert …",
-        "intelligence": "Deine Speis Intelligence wird gefragt …",
+        "intelligence": "Deine Speis Intelligence wertet den Bon aus …",
         "prices": "Preise und Mengen werden zusammengerechnet …",
         "filter": "Pfand und Tragetaschen werden aussortiert …",
         "places": "Kühlschrank, Vorrat und Tiefkühler werden sortiert …",
