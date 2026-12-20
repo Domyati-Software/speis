@@ -4,6 +4,26 @@
 @import "./ui/household.css";
 @import "@fontsource-variable/nunito";
 
+@font-face {
+  font-family: "Fraunces Fallback";
+  src: local("Georgia"), local("Liberation Serif"), local("Times New Roman");
+  font-weight: 100 900;
+  size-adjust: 119.6%;
+  ascent-override: 84%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Nunito Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("DejaVu Sans"), local("Helvetica Neue");
+  font-weight: 100 900;
+  size-adjust: 105.5%;
+  ascent-override: 101%;
+  descent-override: 35%;
+  line-gap-override: 0%;
+}
+
 @custom-variant dark (&:where([data-app-theme="dark"], [data-app-theme="dark"] *));
 @custom-variant pointer-hover {
   @media (hover: hover) and (pointer: fine) {
@@ -14,7 +34,8 @@
 }
 
 @theme inline {
-  --font-sans: "Nunito Variable", system-ui, sans-serif;
+  --font-sans: "Nunito Variable", "Nunito Fallback", system-ui, sans-serif;
+  --font-display: "Fraunces Variable", "Fraunces Fallback", Georgia, serif;
   --color-canvas: var(--canvas);
   --color-card: var(--card);
   --color-panel: var(--panel);
