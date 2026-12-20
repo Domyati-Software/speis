@@ -19,7 +19,7 @@ test("cream kept at four goes on the list for what is missing", async ({ page })
 
   await page.goto(`/h/${householdId}/food/${cream}`);
   await expect(page.getByRole("switch", { name: "Immer im Haus" })).toBeChecked();
-  const keep = page.getByText("Mindestens im Haus").locator("..");
+  const keep = page.getByText("Wie viel soll immer da sein?").locator("..");
   for (const next of ["2", "3", "4"]) {
     await page.getByRole("button", { name: "Eins mehr im Haus" }).click();
     await expect(keep.getByText(next, { exact: true })).toBeVisible();
