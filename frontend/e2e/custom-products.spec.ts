@@ -24,6 +24,7 @@ test("deleting an unused custom product requires confirmation", async ({ page })
   const manage = page.getByRole("link", { name: "Alpencreme verwalten" });
   await expect(manage).toBeVisible();
   await manage.click();
+  await page.getByRole("button", { name: /^Einstellungen/ }).click();
   const remove = page.getByRole("button", { name: "Eigenes Produkt löschen" });
   await expect(remove).toBeVisible();
   await expect(page.getByRole("button", { name: "Zum Katalogprodukt wechseln" })).toBeHidden();
@@ -103,6 +104,7 @@ test("retrying a failed refresh does not delete twice", async ({ page }) => {
     { type: "create_food", id, name: "Alpencreme", category: "dairy", location_kind: "fridge" },
   ]);
   await openWithFreshCatalog(page, `/h/${householdId}/food/${id}`);
+  await page.getByRole("button", { name: /^Einstellungen/ }).click();
   await page.getByRole("button", { name: "Eigenes Produkt löschen" }).click();
   let writes = 0;
   await page.route("**/commands", (route) => {

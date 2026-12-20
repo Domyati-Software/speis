@@ -18,6 +18,7 @@ test("a typed date teaches the estimate, and Speis says what it learned", async 
   ]);
 
   await page.goto(`/h/${householdId}/food/${milk}`);
+  await page.getByRole("button", { name: /^Einstellungen/ }).click();
   const keeps = page.getByText(/^Kühlschrank: hält sich/);
   await expect(keeps).toHaveText(
     "Kühlschrank: hält sich ~ 8 Tage · üblich für Milchprodukte & Eier",
@@ -50,7 +51,7 @@ test("a typed date teaches the estimate, and Speis says what it learned", async 
     page.getByText("Geschätzt · gelernt aus deinem letzten Eintrag · mind. haltbar"),
   ).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/learned-add-sheet.png` });
-  await page.getByRole("button", { name: /Echtes Datum eintragen/ }).click();
+  await page.getByRole("button", { name: /MHD eintragen/ }).click();
   await expect(
     setDate.getByText(/Unsere Schätzung: ~ 1 Woche .*, gelernt aus deinem letzten Eintrag\./),
   ).toBeVisible();
@@ -93,6 +94,7 @@ test("the toast teaches the days to the date saved for part of a lot", async ({ 
   ).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(2);
   await expect(page.getByText("9 Tage", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^Einstellungen/ }).click();
   await expect(page.getByText(/^Kühlschrank: hält sich/)).toContainText("~ 9 Tage");
 });
 
@@ -100,6 +102,7 @@ test("a catalog cached by the build before predictions is thrown away", async ({
   const householdId = await signIn(page);
   const milk = await foodId(page, householdId, "Milch");
   await page.goto(`/h/${householdId}/food/${milk}`);
+  await page.getByRole("button", { name: /^Einstellungen/ }).click();
   const keeps = page.getByText(/^Kühlschrank: hält sich/);
   await expect(keeps).toBeVisible();
 
@@ -131,5 +134,6 @@ test("a catalog cached by the build before predictions is thrown away", async ({
     }
   });
   await page.reload();
+  await page.getByRole("button", { name: /^Einstellungen/ }).click();
   await expect(keeps).toBeVisible();
 });

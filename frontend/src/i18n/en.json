@@ -231,7 +231,11 @@
     "packSize": "Pieces per pack",
     "packFewer": "One fewer per pack",
     "packMore": "One more per pack",
-    "keeps": "Keeps {{duration}} in {{place}} · {{reason}}"
+    "keeps": "Keeps {{duration}} in {{place}} · {{reason}}",
+    "settings": "Settings",
+    "settingsHint": "Shelf life & restocking",
+    "stapleSummary": "Always in stock ({{count}})",
+    "details": "Details"
   },
   "history": {
     "added": "Added",
@@ -602,12 +606,23 @@
       "stores": "Receipts from",
       "hint": "The digital eBon as a PDF, an Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR, or HOFER receipt as a photo, the receipt in the EDEKA app as screenshots, and the receipt from the Lidl Plus app as an image. Other stores' receipts work when Speis can read every price.",
       "reading": "Reading the receipt…",
-      "readingPhotos_one": "Reading the photo… This takes a few seconds.",
-      "readingPhotos_other": "Reading {{count}} images… This takes a few seconds each.",
+      "readingPhotos_one": "Reading the photo…",
+      "readingPhotos_other": "Reading {{count}} images…",
       "savingLater": "Saving receipt for later…",
+      "steps": {
+        "smooth": "Smoothing out the paper receipt…",
+        "decode": "Decoding cryptic store abbreviations…",
+        "intelligence": "Your Speis Intelligence is analyzing the receipt…",
+        "prices": "Checking prices and pack counts…",
+        "filter": "Filtering out deposits and shopping bags…",
+        "places": "Sorting fridge, pantry, and freezer spots…",
+        "fresh": "Estimating how long everything stays fresh…",
+        "list": "Checking against your shopping list…"
+      },
       "empty": "No food found on this receipt.",
       "title": "Receipt",
-      "later": "Later",
+      "later": "Review later",
+      "laterHint": "On the go? “Review later” saves this receipt so you can check it calmly at home.",
       "close": "Close receipt",
       "discard": "Close this receipt?",
       "discardBody": "You’ll lose your changes and none of these items will be added to your inventory.",
@@ -682,7 +697,8 @@
       "retake": "Retake",
       "otherPhoto": "Other photo",
       "use": "Read receipt",
-      "later": "Review later"
+      "later": "Review later",
+      "laterHint": "On the go? “Review later” saves the receipt for home."
     },
     "perPack": "Per pack",
     "waiting": {
@@ -844,7 +860,10 @@
       "nextMonth": "Next month",
       "save": "Save · {{date}}",
       "keep": "Keep the estimate",
-      "setRealDate": "Set real date",
+      "setPackageDate": {
+        "best_before": "Set best-before date",
+        "use_by": "Set use-by date"
+      },
       "setDate": "Set date",
       "saved": "{{name}}: date saved",
       "optional": "optional",
@@ -908,7 +927,10 @@
       "useByBody": "Use by: once it is past, bin it.",
       "checkIt": "{{when}}, check it",
       "binIt": "{{when}}, use by",
-      "setRealDateInstead": "Set real date instead",
+      "setPackageDateInstead": {
+        "best_before": "Set best-before date instead",
+        "use_by": "Set use-by date instead"
+      },
       "createAndUse": "Create & select"
     },
     "homemade": {
@@ -941,7 +963,7 @@
       "stillFine": "Still fine",
       "stillFineHint": "check again in 2 days",
       "stillFineShortHint": "check in 2 days",
-      "realDate": "Real date",
+      "setBestBefore": "Set best-before",
       "realDateHint": "from the package",
       "realDateLongHint": "use the date on the package",
       "changeDate": "Change date",

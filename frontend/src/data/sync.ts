@@ -81,6 +81,7 @@ const LINK_COMMANDS = new Set<Command["type"]>([
   "forget_link",
   "delete_food",
   "set_food",
+  "set_variant",
   "undo",
 ]);
 

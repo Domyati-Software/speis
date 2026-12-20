@@ -60,7 +60,7 @@ export function ShoppingStockSheet({
   const visible = expanded ? lots.length : PREVIEW_LOTS;
 
   function submit(action: ShoppingAction) {
-    const command = shoppingStockCommand(check, drafts, food.minQuantity, action, visible);
+    const command = shoppingStockCommand(check, drafts, action, visible);
     const removed = action === "ranOut" || action === "spoiled" ? total : total - left;
     onClose();
     if (command.purchase?.action === "skip") {
