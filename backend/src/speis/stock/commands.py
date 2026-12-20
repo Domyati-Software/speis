@@ -399,6 +399,8 @@ UNDOABLE: frozenset[str] = frozenset(
         "confirm",
         "set_variant",
         "set_food",
+        "link_barcode",
+        "link_receipt_text",
         "forget_link",
         "forget_shelf_life",
         "set_shelf_life",
