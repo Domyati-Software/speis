@@ -86,32 +86,26 @@ function MinQuantity({ householdId, food }: { householdId: string; food: FoodCho
   const { minQuantity } = food;
   const counted = isCounted(food);
   return (
-    <>
-      <SwitchRow
-        title={t("detail.staple")}
-        line={
-          minQuantity > 0
-            ? t(counted ? "detail.stapleOnPieces" : "detail.stapleOn", { count: minQuantity })
-            : t("detail.stapleOff")
-        }
-        checked={minQuantity > 0}
-        onChange={(on) => send(setMinQuantityCommand(food.id, on ? 1 : 0))}
-      />
-      {minQuantity > 0 && (
-        <div className="-mt-2 flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
-          <span className="text-base font-extrabold">
-            {t(counted ? "detail.keepAtLeastPieces" : "detail.keepAtLeast")}
-          </span>
-          <Stepper
-            value={minQuantity}
-            onChange={(next) => send(setMinQuantityCommand(food.id, next))}
-            fewer={t("detail.keepFewer")}
-            more={t("detail.keepMore")}
-            max={MAX_UNITS}
-          />
+    <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-3">
+      <div className="min-w-0 flex-1">
+        <div className="text-base leading-snug font-extrabold text-balance">
+          {t(counted ? "detail.keepAtLeastPieces" : "detail.keepAtLeast")}
         </div>
-      )}
-    </>
+        <div className="mt-0.5 text-[13px] leading-snug font-semibold text-ink-2">
+          {minQuantity > 0
+            ? t(counted ? "detail.stapleOnPieces" : "detail.stapleOn", { count: minQuantity })
+            : t("detail.stapleOff")}
+        </div>
+      </div>
+      <Stepper
+        value={minQuantity}
+        min={0}
+        onChange={(next) => send(setMinQuantityCommand(food.id, next))}
+        fewer={t("detail.keepFewer")}
+        more={t("detail.keepMore")}
+        max={MAX_UNITS}
+      />
+    </div>
   );
 }
 
