@@ -650,7 +650,9 @@ test("a scanned receipt photo can be saved for later and reviewed from waiting r
 
   const scanner = page.getByRole("dialog", { name: "Kassenbon fotografieren" });
   await expect(scanner.getByRole("heading", { name: "Ecken prüfen" })).toBeVisible();
-  await expect(scanner.getByText("Bon sichern und in Ruhe zuhause prüfen")).toBeVisible();
+  await expect(
+    scanner.getByText("Unterwegs? „Später prüfen“ sichert den Bon für zuhause."),
+  ).toBeVisible();
   await scanner.getByRole("button", { name: "Später prüfen" }).click();
 
   await expect(scanner).toBeHidden();
