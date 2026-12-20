@@ -647,7 +647,10 @@ test("a scanned receipt photo can be saved for later and reviewed from waiting r
 
   const scanner = page.getByRole("dialog", { name: "Kassenbon fotografieren" });
   await expect(scanner.getByRole("heading", { name: "Ecken prüfen" })).toBeVisible();
-  await scanner.getByRole("button", { name: "Später ansehen" }).click();
+  await expect(
+    scanner.getByText("Unterwegs? „Später prüfen“ sichert den Bon für zuhause."),
+  ).toBeVisible();
+  await scanner.getByRole("button", { name: "Später prüfen" }).click();
 
   await expect(scanner).toBeHidden();
   await expect(page.getByText("Kassenbon für später gespeichert")).toBeVisible({ timeout: 30_000 });
@@ -658,7 +661,7 @@ test("a scanned receipt photo can be saved for later and reviewed from waiting r
 
   const list = page.getByRole("region", { name: "Kassenbon", exact: true });
   await expect(list.getByText("33 Zeilen")).toBeVisible();
-  await expect(list.getByRole("button", { name: "Später" })).toBeHidden();
+  await expect(list.getByRole("button", { name: "Später prüfen" })).toBeHidden();
   await list.getByRole("button", { name: /\d+ hinzufügen/ }).click();
   const skip = page.getByRole("dialog", { name: /ohne Lebensmittel/ });
   if (await skip.isVisible()) {
@@ -679,7 +682,12 @@ test("an uploaded receipt can be parked from the header or leave sheet and revie
   await upload(page, "ebon.pdf", MILK_AND_CREAM);
   const list = page.getByRole("region", { name: "Kassenbon", exact: true });
   await expect(list.getByText("2 Zeilen")).toBeVisible();
-  await list.getByRole("button", { name: "Später" }).click();
+  await expect(
+    list.getByText(
+      "Gerade unterwegs? Mit „Später prüfen“ sicherst du den Bon und prüfst ihn in Ruhe zuhause.",
+    ),
+  ).toBeVisible();
+  await list.getByRole("button", { name: "Später prüfen" }).click();
 
   await expect(list).toBeHidden();
   await expect(page.getByText("Kassenbon für später gespeichert")).toBeVisible();
@@ -689,7 +697,12 @@ test("an uploaded receipt can be parked from the header or leave sheet and revie
   await waiting.getByRole("button", { name: "Ansehen" }).click();
 
   await expect(list.getByText("2 Zeilen")).toBeVisible();
-  await expect(list.getByRole("button", { name: "Später" })).toBeHidden();
+  await expect(list.getByRole("button", { name: "Später prüfen" })).toBeHidden();
+  await expect(
+    list.getByText(
+      "Gerade unterwegs? Mit „Später prüfen“ sicherst du den Bon und prüfst ihn in Ruhe zuhause.",
+    ),
+  ).toBeHidden();
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
   await expect(list).toBeHidden();
   await expect(waiting).toBeHidden();

@@ -193,7 +193,7 @@ export function NewProduct({
               className="inline-flex min-h-11 items-center gap-1.5 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink disabled:opacity-45"
             >
               <Icon name="calendar" size={16} />
-              {t("flows.manual.setRealDateInstead")}
+              {t(`flows.manual.setPackageDateInstead.${dateKind}`)}
             </button>
           )}
         </div>

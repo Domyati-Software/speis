@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { Location, StockItem } from "../ui/model";
+import type { FoodChoice, Location, RememberedLink, StockItem } from "../ui/model";
 import {
   createCategoryCommand,
   goneCommand,
   lotEdit,
   moveCommand,
+  relinkCommand,
   shoppingTarget,
   takeOutCommand,
 } from "./commands";
@@ -121,5 +122,64 @@ describe("lot counts", () => {
     for (const remaining of [-1, 0.5, 1003])
       expect(() => lotEdit(item, remaining)).toThrow(RangeError);
     for (const eaten of [0, 0.5, 3]) expect(() => lotEdit(item, 0, { eaten })).toThrow(RangeError);
+  });
+});
+
+describe("relinkCommand", () => {
+  const milkFood: FoodChoice = {
+    id: "milk",
+    short: { de: "Mi", en: "Mi" },
+    icon: "milk",
+    tile: "blue",
+    names: { de: "Milch", en: "Milk" },
+    aliases: [],
+    category: "dairy",
+    locationKind: "fridge",
+    defaultLocationId: null,
+    dateKind: "best_before",
+    kindDays: { fridge: 7 },
+    predictions: {},
+    packSize: null,
+    minQuantity: 1,
+    variants: ["1,5 %", "3,5 %"],
+    needsVariant: false,
+    homemade: false,
+    openedDays: 4,
+    custom: false,
+    addCount: 0,
+  };
+  const receiptLink: RememberedLink = {
+    source: "receipt_line",
+    key: "BIO LEICHTMILCH",
+    name: "BIO LEICHTMILCH",
+    store: "rewe",
+    food: milkFood,
+    variant: "1,5 %",
+    packSize: null,
+    linkedBy: null,
+    linkedAt: "2026-12-05T10:00:00Z",
+    picked: false,
+  };
+
+  it("updates and clears a receipt line's variant while keeping it when omitted", () => {
+    expect(relinkCommand(receiptLink, "milk", " 0,9 % ")).toMatchObject({
+      type: "link_receipt_text",
+      text: "BIO LEICHTMILCH",
+      food_id: "milk",
+      variant: "0,9 %",
+      picked: true,
+    });
+    expect(relinkCommand(receiptLink, "milk", null)).toMatchObject({
+      type: "link_receipt_text",
+      food_id: "milk",
+      variant: null,
+      picked: true,
+    });
+    expect(relinkCommand(receiptLink, "milk")).toMatchObject({
+      type: "link_receipt_text",
+      food_id: "milk",
+      variant: "1,5 %",
+      picked: true,
+    });
   });
 });

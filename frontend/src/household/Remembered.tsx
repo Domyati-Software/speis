@@ -10,8 +10,9 @@ import type { Command } from "../data/speis";
 import { FixSearchSheet, GuessMark, useLinkWords } from "../ui/FixSheet";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, type RememberedLink, relativeDay } from "../ui/model";
-import { Tile, useLanguage, useName, useToday } from "../ui/parts";
+import { Tile, useLanguage, useLotName, useName, useToday } from "../ui/parts";
 import { useUndoable } from "../ui/toast";
+import { VariantForm } from "../ui/VariantSheet";
 
 /** "REWE" for a line, "…1621" for a code. */
 function whereFrom(link: RememberedLink): string | null {
@@ -47,10 +48,12 @@ function LinkTile({ link }: { link: RememberedLink }) {
 /** "Salz · REWE · Anna, heute": what it becomes, where it is from, and who linked it when. */
 export function LinkRow({ link, onOpen }: { link: RememberedLink; onOpen: () => void }) {
   const { t } = useTranslation();
-  const name = useName();
+  const lotName = useLotName();
   const when = useWhen();
   const { label } = useLinkWords(link.name, link.store);
-  const food = link.food ? name(link.food.names) : t("remembers.notFood");
+  const food = link.food
+    ? lotName(link.food, link.variant !== label ? link.variant : null)
+    : t("remembers.notFood");
   const where = whereFrom(link);
   const who = `${link.linkedBy?.name ?? t("remembers.formerMember")}, ${when(link)}`;
   return (
@@ -106,6 +109,12 @@ export function SheetButton({
   );
 }
 
+type SheetMode =
+  | { kind: "menu" }
+  | { kind: "search" }
+  | { kind: "variant" }
+  | { kind: "create"; name: string };
+
 /**
  * A tap on a remembered code or line: what it becomes now, then the fixes. Each one changes the
  * link for the next scan or receipt, never stock already added, and offers undo.
@@ -121,11 +130,11 @@ export function LinkSheet({
 }) {
   const { t } = useTranslation();
   const name = useName();
+  const lotName = useLotName();
   const when = useWhen();
   const undoable = useUndoable(householdId);
   const locations = useHousehold(householdId).data?.locations ?? [];
-  const [searching, setSearching] = useState(false);
-  const [creating, setCreating] = useState<string | null>(null);
+  const [mode, setMode] = useState<SheetMode>({ kind: "menu" });
   const kind = t(`remembers.kind.${link.source}`);
   const { label: what, title } = useLinkWords(link.name, link.store);
 
@@ -145,32 +154,51 @@ export function LinkSheet({
       creationCommands(product),
     );
 
-  if (creating !== null) {
+  if (mode.kind === "create") {
     return (
       <NewProduct
         householdId={householdId}
         barcode={null}
-        initialName={creating}
+        initialName={mode.name}
         locations={locations}
         backLabel={t("common.back")}
         submitLabel={t("flows.manual.createAndUse")}
         showDate={false}
-        onBack={() => setCreating(null)}
+        onBack={() => setMode({ kind: "search" })}
         onPickExisting={relinkTo}
         onAdd={addNew}
       />
     );
   }
 
-  if (searching) {
+  if (mode.kind === "variant" && link.food) {
+    const food = link.food;
+    return (
+      <VariantForm
+        householdId={householdId}
+        foodId={food.id}
+        names={food.names}
+        current={link.variant}
+        onSave={(variant) =>
+          act(
+            relinkCommand(link, food.id, variant),
+            t("remembers.relinked", { name: what, food: lotName(food, variant) }),
+          )
+        }
+        onClose={() => setMode({ kind: "menu" })}
+      />
+    );
+  }
+
+  if (mode.kind === "search") {
     return (
       <FixSearchSheet
         householdId={householdId}
         title={title}
         hint={t(link.source === "barcode" ? "fix.hintCode" : "fix.hintLine")}
         onPick={relinkTo}
-        onCreate={setCreating}
-        onClose={() => setSearching(false)}
+        onCreate={(initialName) => setMode({ kind: "create", name: initialName })}
+        onClose={() => setMode({ kind: "menu" })}
       />
     );
   }
@@ -199,7 +227,7 @@ export function LinkSheet({
               {t("remembers.becomes")}
             </span>
             <span className="block text-xl font-extrabold break-words">
-              {link.food ? name(link.food.names) : t("remembers.notFood")}
+              {link.food ? lotName(link.food, link.variant) : t("remembers.notFood")}
             </span>
           </span>
           {!link.picked && <GuessMark />}
@@ -220,7 +248,20 @@ export function LinkSheet({
               {t("remembers.right")}
             </SheetButton>
           )}
-          <SheetButton icon="search" tone="text-brand-ink" onClick={() => setSearching(true)}>
+          {link.food && (
+            <SheetButton
+              icon="pencil"
+              tone="text-brand-ink"
+              onClick={() => setMode({ kind: "variant" })}
+            >
+              {t("variant.change")}
+            </SheetButton>
+          )}
+          <SheetButton
+            icon="search"
+            tone="text-brand-ink"
+            onClick={() => setMode({ kind: "search" })}
+          >
             {link.food ? t("remembers.other") : t("remembers.isFood")}
           </SheetButton>
           {link.source === "receipt_line" && link.food && (

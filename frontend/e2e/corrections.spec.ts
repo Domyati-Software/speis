@@ -71,3 +71,42 @@ test("a receipt line added as the wrong food is fixed from the lot, and Speis re
   await expect(row).toContainText(`Schinken · REWE · ${member}, heute`);
   await expect(page.getByRole("region", { name: "Geraten, bitte prüfen" })).toBeHidden();
 });
+
+test("a receipt line's variant can be set in Speis Intelligence and is remembered on rescan", async ({
+  page,
+}) => {
+  const member = `Simon ${crypto.randomUUID().slice(0, 6)}`;
+  const householdId = await signIn(page, member);
+  const milkPdf = receiptPdf("BIO LEICHTMILCH     1,29 B");
+
+  const uploadMilk = async () => {
+    await page.goto(`/h/${householdId}/add`);
+    await page.getByLabel("eBon einlesen (PDF)").setInputFiles({
+      name: "ebon.pdf",
+      mimeType: "application/pdf",
+      buffer: milkPdf,
+    });
+    return page.getByRole("region", { name: "Kassenbon" });
+  };
+
+  let list = await uploadMilk();
+  await list.getByRole("button", { name: "1 hinzufügen" }).click();
+  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
+
+  await page.goto(`/h/${householdId}/remembers`);
+  await page.getByRole("button", { name: /^BIO LEICHTMILCH/ }).click();
+  const sheet = page.getByRole("dialog", { name: "BIO LEICHTMILCH" });
+  await sheet.getByRole("button", { name: "Sorte ändern" }).click();
+  const variantDialog = page.getByRole("dialog", { name: "Welche Sorte ist Milch?" });
+  await variantDialog.getByLabel("Sorte", { exact: true }).fill("0,9 %");
+  await variantDialog.getByRole("button", { name: "Sorte speichern" }).click();
+
+  const chosen = page.getByRole("region", { name: "Von euch gewählt" });
+  const remembered = chosen.getByRole("button", { name: /^BIO LEICHTMILCH/ });
+  await expect(remembered).toContainText(`Milch · 0,9 % · REWE · ${member}, heute`);
+
+  list = await uploadMilk();
+  await expect(
+    list.getByRole("checkbox", { name: "Milch · 0,9 % · BIO LEICHTMILCH" }),
+  ).toBeChecked();
+});

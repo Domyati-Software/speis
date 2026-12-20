@@ -2,9 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { type RefObject, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
-import { Spinner } from "../ui/parts";
 import { ReceiptStores } from "./ReceiptStores";
-import { truncateFilename } from "./receiptFiles";
 
 const DOCK_PRIMARY =
   "pressable flex cursor-pointer items-center justify-center gap-2 rounded-[18px] bg-brand font-extrabold text-white has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2";
@@ -103,8 +101,6 @@ export function DesktopReceiptPanel({
   scanning,
   busy,
   dragging,
-  importStatus,
-  importFileName,
   receiptInput,
   onScanning,
   onFiles,
@@ -115,8 +111,6 @@ export function DesktopReceiptPanel({
   scanning: boolean;
   busy: boolean;
   dragging: boolean;
-  importStatus: string | null;
-  importFileName?: string | null;
   receiptInput?: RefObject<HTMLInputElement | null>;
   onScanning: (on: boolean) => void;
   onFiles: (files: File[]) => void;
@@ -170,25 +164,6 @@ export function DesktopReceiptPanel({
           onFiles={onFiles}
           className={`${DOCK_PRIMARY} mt-1 min-h-11 px-5 text-[15px]`}
         />
-        {importStatus && (
-          <div
-            role="status"
-            className="mt-1 flex max-w-full min-w-0 flex-col items-center gap-0.5 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink"
-          >
-            <span className="inline-flex max-w-full items-center gap-2">
-              <Spinner className="shrink-0" />
-              <span className="min-w-0 truncate">{importStatus}</span>
-            </span>
-            {importFileName && (
-              <span
-                title={importFileName}
-                className="max-w-full truncate text-xs font-semibold text-ink-2"
-              >
-                {truncateFilename(importFileName)}
-              </span>
-            )}
-          </div>
-        )}
       </div>
       <div className="flex justify-center py-0.5">
         <ReceiptStores />

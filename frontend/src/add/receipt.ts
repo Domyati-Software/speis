@@ -282,10 +282,17 @@ export function receipt(
       return withRows(sameText(() => ({ kind: "not_food" })));
     case "is_food":
       return withRows(sameText(() => ({ kind: "needs_food" })));
+    case "set_variant":
+      return withRows(
+        sameText((row) =>
+          row.line.kind === "food"
+            ? { ...row.line, suggested: false, draft: editDraft(row.line.draft, event, context) }
+            : row.line,
+        ),
+      );
     case "set_location":
     case "set_expiry":
     case "set_units":
-    case "set_variant":
     case "set_pack_size":
       return withRows(
         onTarget((row) => {

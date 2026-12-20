@@ -33,15 +33,6 @@
   }
 }
 
-.app-display {
-  font-family: "Fraunces Variable", Georgia, serif;
-  font-weight: 650;
-  letter-spacing: -0.035em;
-  line-height: 1.12;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-
 .speis-app :where(button:enabled, a[href]) {
   cursor: pointer;
 }
@@ -58,6 +49,15 @@
 }
 
 @layer components {
+  .app-display {
+    font-family: "Fraunces Variable", Georgia, serif;
+    font-weight: 650;
+    letter-spacing: -0.035em;
+    line-height: 1.12;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
   /* Only the household row moves. The fixed tabs stay outside its transform. */
   .household-bar {
     @apply pointer-events-auto box-content flex min-h-16 items-center justify-between gap-3 border-b border-line bg-card px-5 pt-[env(safe-area-inset-top)] sm:px-8 lg:contents;

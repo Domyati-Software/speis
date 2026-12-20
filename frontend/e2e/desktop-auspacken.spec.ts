@@ -141,13 +141,13 @@ test("desktop Auspacken highlights dropzone on drag-over and middle-truncates lo
     buffer: MILK_AND_CREAM,
   });
 
-  const status = panel.getByRole("status");
+  const status = page.getByRole("status");
   await expect(status.getByText("Kassenbon wird gelesen …")).toBeVisible();
   const truncated = status.locator(`[title="${longName}"]`);
   await expect(truncated).toBeVisible();
   await expect(truncated).toContainText("…");
   await expect(truncated).toContainText(".pdf");
-  const overflow = await panel.evaluate((el) => el.scrollWidth > el.clientWidth);
+  const overflow = await status.evaluate((el) => el.scrollWidth > el.clientWidth);
   expect(overflow).toBe(false);
 
   release();

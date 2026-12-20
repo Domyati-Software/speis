@@ -53,6 +53,7 @@ import type {
   ApiStock,
   ApiWaitingReceipt,
   Command,
+  ReceiptLink,
   Role,
   SpeisData,
 } from "./speis";
@@ -516,6 +517,22 @@ export function useBarcodeLinks(householdId: string): Alias[] {
   return useMemo(
     () => withPendingLinks(aliases ?? [], [], pending, meId).barcodes,
     [aliases, pending, meId],
+  );
+}
+
+/** The household's linked receipt lines, with the ones still in the outbox applied. */
+export function useReceiptLinks(householdId: string): ReceiptLink[] {
+  const speis = useSpeis();
+  const meId = useMe().data?.id ?? null;
+  const lines = useQuery({
+    queryKey: keys.receiptLinks(householdId),
+    queryFn: () => speis.data.receiptLinks(householdId),
+    staleTime: 5 * 60_000,
+  }).data;
+  const pending = usePending(householdId);
+  return useMemo(
+    () => withPendingLinks([], lines ?? [], pending, meId).lines,
+    [lines, pending, meId],
   );
 }
 
