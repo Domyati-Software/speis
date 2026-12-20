@@ -158,10 +158,6 @@ jobs:
     if: needs.scope.outputs.e2e == 'true'
     # Playwright 1.60 ships Chromium dependency lists through Ubuntu 24.04.
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -192,10 +188,10 @@ jobs:
           COMPOSE_FILE: compose.yaml:compose/ci.yaml
         run: docker compose up -d --wait db
 
-      - name: Run receipt gallery imports (shard ${{ matrix.shard }}/2)
+      - name: Run receipt gallery imports
         run: |
           mise run install ::: install:chromium --with-deps
-          mise run e2e receipt-corpus.spec.ts --shard=${{ matrix.shard }}/2 --forbid-only --fail-on-flaky-tests
+          mise run e2e receipt-corpus.spec.ts --forbid-only --fail-on-flaky-tests
 
   check:
     needs: [scope, frontend, backend, ocr, e2e]
