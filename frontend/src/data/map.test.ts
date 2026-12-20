@@ -41,6 +41,7 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
     name: { de, en: `${de} (en)` },
     short: { de: de.slice(0, 2), en: de.slice(0, 2) },
     icon: "milk",
+    default_icon: "milk",
     aliases: [],
     category: "dairy",
     location_kind: "fridge",
@@ -276,6 +277,17 @@ describe("toFoods", () => {
     expect(pending.find((f) => f.id === "spice-default")?.icon).toBe("mortar-pestle");
     expect(pending.find((f) => f.id === "spice-custom")?.icon).toBe("mortar-pestle");
     expect(pending.find((f) => f.id === "milk")?.icon).toBe("jug");
+
+    const catalogWithOverride = {
+      ...catalog,
+      foods: catalog.foods.map((f) =>
+        f.id === "milk" ? { ...f, icon: "jug", default_icon: "milk" } : f,
+      ),
+    };
+    const reset = toFoods(catalogWithOverride, [
+      { type: "set_food_icon", id: "i3", occurred_at: at, food_id: "milk", icon: null },
+    ]);
+    expect(reset.find((f) => f.id === "milk")?.icon).toBe("milk");
   });
 
   it("shows the previous minimum while an undo is waiting to sync", () => {

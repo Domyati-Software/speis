@@ -5143,6 +5143,16 @@
                             }
                         ]
                     },
+                    "default_icon": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "aliases": {
                         "items": {
                             "type": "string"
@@ -5244,6 +5254,7 @@
                     "category",
                     "custom",
                     "date_kind",
+                    "default_icon",
                     "default_location_id",
                     "icon",
                     "id",

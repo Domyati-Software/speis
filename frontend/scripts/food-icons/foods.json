@@ -1,6100 +1,820 @@
 {
   "aioli-outline": [
-    [
-      "path",
-      {
-        "fill": "#62c8bc",
-        "stroke": "#543321",
-        "d": "M8 45Q14 88 50 88Q86 88 92 45Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "none",
-        "d": "M16 50Q26 80 46 81Q30 74 28 50"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "45",
-        "rx": "42",
-        "ry": "16",
-        "fill": "#ffe796",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "#543321",
-        "d": "M19 45C29 32 48 36 53 14Q77 29 80 46Q50 63 19 45Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#dcac59",
-        "d": "M37 43Q57 41 61 33"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "44",
-        "cy": "31",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#3e853f",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "58",
-        "cy": "45",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#3e853f",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "67",
-        "cy": "38",
-        "rx": "2",
-        "ry": "2",
-        "fill": "#3e853f",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"fill": "#62c8bc", "stroke": "#543321", "d": "M8 45Q14 88 50 88Q86 88 92 45Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "none", "d": "M16 50Q26 80 46 81Q30 74 28 50"}],
+    ["ellipse", {"cx": "50", "cy": "45", "rx": "42", "ry": "16", "fill": "#ffe796", "stroke": "#543321"}],
+    ["path", {"fill": "#fff9da", "stroke": "#543321", "d": "M19 45C29 32 48 36 53 14Q77 29 80 46Q50 63 19 45Z"}],
+    ["path", {"fill": "none", "stroke": "#dcac59", "d": "M37 43Q57 41 61 33"}],
+    ["ellipse", {"cx": "44", "cy": "31", "rx": "3", "ry": "3", "fill": "#3e853f", "stroke": "none"}],
+    ["ellipse", {"cx": "58", "cy": "45", "rx": "3", "ry": "3", "fill": "#3e853f", "stroke": "none"}],
+    ["ellipse", {"cx": "67", "cy": "38", "rx": "2", "ry": "2", "fill": "#3e853f", "stroke": "none"}]
   ],
   "allspice": [
-    [
-      "circle",
-      {
-        "cx": "36",
-        "cy": "36",
-        "r": "17",
-        "fill": "#7d3e28",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M30 29Q34 25 39 27",
-        "fill": "none",
-        "stroke": "#c47d58",
-        "strokeWidth": "3"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "66",
-        "cy": "40",
-        "r": "16",
-        "fill": "#6b3320",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M61 33Q65 29 70 31",
-        "fill": "none",
-        "stroke": "#b56e4c",
-        "strokeWidth": "3"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "32",
-        "cy": "68",
-        "r": "17",
-        "fill": "#8f4930",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M26 60Q30 56 35 58",
-        "fill": "none",
-        "stroke": "#d48f68",
-        "strokeWidth": "3"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "62",
-        "cy": "70",
-        "r": "18",
-        "fill": "#7d3e28",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M56 62Q61 58 67 60",
-        "fill": "none",
-        "stroke": "#c47d58",
-        "strokeWidth": "3"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M62 52L59 47L62 49L65 47Z",
-        "fill": "#543321",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M36 19L33 14L36 16L39 14Z",
-        "fill": "#543321",
-        "stroke": "none"
-      }
-    ]
+    ["circle", {"cx": "36", "cy": "36", "r": "17", "fill": "#7d3e28", "stroke": "#543321"}],
+    ["path", {"d": "M30 29Q34 25 39 27", "fill": "none", "stroke": "#c47d58", "strokeWidth": "3"}],
+    ["circle", {"cx": "66", "cy": "40", "r": "16", "fill": "#6b3320", "stroke": "#543321"}],
+    ["path", {"d": "M61 33Q65 29 70 31", "fill": "none", "stroke": "#b56e4c", "strokeWidth": "3"}],
+    ["circle", {"cx": "32", "cy": "68", "r": "17", "fill": "#8f4930", "stroke": "#543321"}],
+    ["path", {"d": "M26 60Q30 56 35 58", "fill": "none", "stroke": "#d48f68", "strokeWidth": "3"}],
+    ["circle", {"cx": "62", "cy": "70", "r": "18", "fill": "#7d3e28", "stroke": "#543321"}],
+    ["path", {"d": "M56 62Q61 58 67 60", "fill": "none", "stroke": "#c47d58", "strokeWidth": "3"}],
+    ["path", {"d": "M62 52L59 47L62 49L65 47Z", "fill": "#543321", "stroke": "none"}],
+    ["path", {"d": "M36 19L33 14L36 16L39 14Z", "fill": "#543321", "stroke": "none"}]
   ],
   "amphora": [
-    [
-      "path",
-      {
-        "fill": "#ff9533",
-        "stroke": "#543321",
-        "d": "M38 26C-4 4 3 55 31 55V44Q9 30 25 29L36 38M62 26C104 4 97 55 69 55V44Q91 30 75 29L64 38"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#d97844",
-        "stroke": "#543321",
-        "d": "M29 10H71L60 28C96 44 79 72 62 81L68 90H32L38 81C21 72 4 44 40 28Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffce50",
-        "stroke": "none",
-        "d": "M21 45H79L77 61H23Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#543321",
-        "d": "M24 49L36 58L48 49L60 58L73 49"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#fff9da",
-        "d": "M39 34L33 39M31 65L37 73"
-      }
-    ]
+    ["path", {"fill": "#ff9533", "stroke": "#543321", "d": "M38 26C-4 4 3 55 31 55V44Q9 30 25 29L36 38M62 26C104 4 97 55 69 55V44Q91 30 75 29L64 38"}],
+    ["path", {"fill": "#d97844", "stroke": "#543321", "d": "M29 10H71L60 28C96 44 79 72 62 81L68 90H32L38 81C21 72 4 44 40 28Z"}],
+    ["path", {"fill": "#ffce50", "stroke": "none", "d": "M21 45H79L77 61H23Z"}],
+    ["path", {"fill": "none", "stroke": "#543321", "d": "M24 49L36 58L48 49L60 58L73 49"}],
+    ["path", {"fill": "none", "stroke": "#fff9da", "d": "M39 34L33 39M31 65L37 73"}]
   ],
   "bacon": [
-    [
-      "path",
-      {
-        "fill": "#dd5545",
-        "stroke": "#543321",
-        "d": "M6 68q12 -10 15 -26t28 -30l21 14q-21 13 -25 30t-17 26Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffcfaa",
-        "stroke": "none",
-        "d": "M11 72q13 -13 15 -26t30 -30l5 4q-22 14 -27 29t-16 28Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#dd5545",
-        "stroke": "#543321",
-        "d": "M23 79q12 -10 15 -26t28 -30l21 14q-21 13 -25 30t-17 26Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffcfaa",
-        "stroke": "none",
-        "d": "M28 83q13 -13 15 -26t30 -30l5 4q-22 14 -27 29t-16 28Z"
-      }
-    ]
+    ["path", {"fill": "#dd5545", "stroke": "#543321", "d": "M6 68q12 -10 15 -26t28 -30l21 14q-21 13 -25 30t-17 26Z"}],
+    ["path", {"fill": "#ffcfaa", "stroke": "none", "d": "M11 72q13 -13 15 -26t30 -30l5 4q-22 14 -27 29t-16 28Z"}],
+    ["path", {"fill": "#dd5545", "stroke": "#543321", "d": "M23 79q12 -10 15 -26t28 -30l21 14q-21 13 -25 30t-17 26Z"}],
+    ["path", {"fill": "#ffcfaa", "stroke": "none", "d": "M28 83q13 -13 15 -26t30 -30l5 4q-22 14 -27 29t-16 28Z"}]
   ],
   "baguette-outline": [
-    [
-      "path",
-      {
-        "fill": "#dd8d37",
-        "stroke": "#543321",
-        "d": "M14 86C-8 66 66 -6 86 13S32 105 14 86Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffcc69",
-        "stroke": "none",
-        "d": "M13 78Q11 56 52 24Q72 10 86 17Q62 14 13 78"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "none",
-        "d": "M22 53Q38 46 42 69Q33 56 22 53M37 37Q53 31 56 53Q46 40 37 37M54 23Q70 19 72 39Q64 27 54 23"
-      }
-    ]
+    ["path", {"fill": "#dd8d37", "stroke": "#543321", "d": "M14 86C-8 66 66 -6 86 13S32 105 14 86Z"}],
+    ["path", {"fill": "#ffcc69", "stroke": "none", "d": "M13 78Q11 56 52 24Q72 10 86 17Q62 14 13 78"}],
+    ["path", {"fill": "#fff9da", "stroke": "none", "d": "M22 53Q38 46 42 69Q33 56 22 53M37 37Q53 31 56 53Q46 40 37 37M54 23Q70 19 72 39Q64 27 54 23"}]
   ],
   "bee": [
-    [
-      "ellipse",
-      {
-        "cx": "39",
-        "cy": "28",
-        "rx": "15",
-        "ry": "20",
-        "fill": "#b9eff0",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "65",
-        "cy": "31",
-        "rx": "16",
-        "ry": "19",
-        "fill": "#ddfffe",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffce50",
-        "stroke": "#543321",
-        "d": "M8 56Q42 2 85 48L95 55L85 62Q49 107 8 56Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#543321",
-        "stroke": "none",
-        "d": "M42 33Q33 56 43 79L54 80Q43 57 53 33M64 37Q56 54 66 74L76 67Q69 57 75 43"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "24",
-        "cy": "53",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#543321",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "26",
-        "cy": "61",
-        "rx": "4",
-        "ry": "2",
-        "fill": "#ffae95",
-        "stroke": "none"
-      }
-    ]
+    ["ellipse", {"cx": "39", "cy": "28", "rx": "15", "ry": "20", "fill": "#b9eff0", "stroke": "#543321"}],
+    ["ellipse", {"cx": "65", "cy": "31", "rx": "16", "ry": "19", "fill": "#ddfffe", "stroke": "#543321"}],
+    ["path", {"fill": "#ffce50", "stroke": "#543321", "d": "M8 56Q42 2 85 48L95 55L85 62Q49 107 8 56Z"}],
+    ["path", {"fill": "#543321", "stroke": "none", "d": "M42 33Q33 56 43 79L54 80Q43 57 53 33M64 37Q56 54 66 74L76 67Q69 57 75 43"}],
+    ["ellipse", {"cx": "24", "cy": "53", "rx": "4", "ry": "4", "fill": "#543321", "stroke": "none"}],
+    ["ellipse", {"cx": "26", "cy": "61", "rx": "4", "ry": "2", "fill": "#ffae95", "stroke": "none"}]
   ],
   "beef": [
-    [
-      "path",
-      {
-        "fill": "#9f332a",
-        "stroke": "#543321",
-        "d": "M9 52Q13 13 51 17Q96 17 91 56Q90 80 62 81Q5 104 9 52Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffc4aa",
-        "stroke": "#543321",
-        "d": "M9 47Q19 8 60 14Q95 20 91 47Q87 69 59 69Q1 97 9 47Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#e55645",
-        "stroke": "none",
-        "d": "M17 46Q30 11 61 23Q85 24 83 46Q78 62 53 63Q11 82 17 46"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "62",
-        "cy": "41",
-        "rx": "12",
-        "ry": "10",
-        "fill": "#fff9da",
-        "stroke": "#9f332a"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#ffae95",
-        "d": "M38 61L46 50L37 41M46 50L52 48"
-      }
-    ]
+    ["path", {"fill": "#9f332a", "stroke": "#543321", "d": "M9 52Q13 13 51 17Q96 17 91 56Q90 80 62 81Q5 104 9 52Z"}],
+    ["path", {"fill": "#ffc4aa", "stroke": "#543321", "d": "M9 47Q19 8 60 14Q95 20 91 47Q87 69 59 69Q1 97 9 47Z"}],
+    ["path", {"fill": "#e55645", "stroke": "none", "d": "M17 46Q30 11 61 23Q85 24 83 46Q78 62 53 63Q11 82 17 46"}],
+    ["ellipse", {"cx": "62", "cy": "41", "rx": "12", "ry": "10", "fill": "#fff9da", "stroke": "#9f332a"}],
+    ["path", {"fill": "none", "stroke": "#ffae95", "d": "M38 61L46 50L37 41M46 50L52 48"}]
   ],
   "beer": [
-    [
-      "path",
-      {
-        "fill": "#ffefb6",
-        "stroke": "#543321",
-        "d": "M62 31H82Q99 32 91 57Q88 71 65 73V63Q83 62 82 42H62Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffce50",
-        "stroke": "#543321",
-        "d": "M13 28H70V83Q45 94 18 84Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ef9221",
-        "stroke": "none",
-        "d": "M47 34H67V80L47 84Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#fff9da",
-        "d": "M28 41V74M40 43V74"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "#543321",
-        "d": "M9 31Q5 15 21 17Q31 1 46 13Q70 5 74 25Q76 39 62 34Q48 31 48 42Q44 59 36 46Q37 30 25 35Q13 39 9 31Z"
-      }
-    ]
+    ["path", {"fill": "#ffefb6", "stroke": "#543321", "d": "M62 31H82Q99 32 91 57Q88 71 65 73V63Q83 62 82 42H62Z"}],
+    ["path", {"fill": "#ffce50", "stroke": "#543321", "d": "M13 28H70V83Q45 94 18 84Z"}],
+    ["path", {"fill": "#ef9221", "stroke": "none", "d": "M47 34H67V80L47 84Z"}],
+    ["path", {"fill": "none", "stroke": "#fff9da", "d": "M28 41V74M40 43V74"}],
+    ["path", {"fill": "#fff9da", "stroke": "#543321", "d": "M9 31Q5 15 21 17Q31 1 46 13Q70 5 74 25Q76 39 62 34Q48 31 48 42Q44 59 36 46Q37 30 25 35Q13 39 9 31Z"}]
   ],
   "bone": [
-    [
-      "path",
-      {
-        "fill": "#ffe7b5",
-        "stroke": "#543321",
-        "d": "M24 57L57 24C47 4 75 0 75 23C99 23 94 54 75 43L43 76C51 98 21 99 23 77C1 77 3 49 24 57Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "none",
-        "d": "M12 69Q11 57 26 62L61 26L65 31L28 69Z"
-      }
-    ]
+    ["path", {"fill": "#ffe7b5", "stroke": "#543321", "d": "M24 57L57 24C47 4 75 0 75 23C99 23 94 54 75 43L43 76C51 98 21 99 23 77C1 77 3 49 24 57Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "none", "d": "M12 69Q11 57 26 62L61 26L65 31L28 69Z"}]
   ],
   "bottle-champagne": [
-    [
-      "path",
-      {
-        "fill": "#326c4b",
-        "stroke": "#543321",
-        "d": "M40 9H60V29Q74 37 74 47V85Q51 97 26 85V47Q26 37 40 29Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ff9533",
-        "stroke": "#543321",
-        "d": "M39 8H61V17H39Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffce50",
-        "stroke": "#543321",
-        "d": "M26 48Q50 55 74 48V74Q50 81 26 74Z"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "62",
-        "rx": "7",
-        "ry": "7",
-        "fill": "#ff9533",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#fff9da",
-        "d": "M33 44L42 34M32 79V82"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffce50",
-        "stroke": "#543321",
-        "d": "M40 18H60L64 32L50 44L36 32Z"
-      }
-    ]
+    ["path", {"fill": "#326c4b", "stroke": "#543321", "d": "M40 9H60V29Q74 37 74 47V85Q51 97 26 85V47Q26 37 40 29Z"}],
+    ["path", {"fill": "#ff9533", "stroke": "#543321", "d": "M39 8H61V17H39Z"}],
+    ["path", {"fill": "#ffce50", "stroke": "#543321", "d": "M26 48Q50 55 74 48V74Q50 81 26 74Z"}],
+    ["ellipse", {"cx": "50", "cy": "62", "rx": "7", "ry": "7", "fill": "#ff9533", "stroke": "#543321"}],
+    ["path", {"fill": "none", "stroke": "#fff9da", "d": "M33 44L42 34M32 79V82"}],
+    ["path", {"fill": "#ffce50", "stroke": "#543321", "d": "M40 18H60L64 32L50 44L36 32Z"}]
   ],
   "bottle-plastic": [
-    [
-      "path",
-      {
-        "fill": "#74d4ec",
-        "stroke": "#543321",
-        "d": "M40 9H60V29Q74 37 74 47V85Q51 97 26 85V47Q26 37 40 29Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#2397cc",
-        "stroke": "#543321",
-        "d": "M39 8H61V17H39Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#2198ca",
-        "stroke": "#543321",
-        "d": "M26 48Q50 55 74 48V74Q50 81 26 74Z"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "62",
-        "rx": "7",
-        "ry": "7",
-        "fill": "#2397cc",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#fff9da",
-        "d": "M33 44L42 34M32 79V82"
-      }
-    ]
+    ["path", {"fill": "#74d4ec", "stroke": "#543321", "d": "M40 9H60V29Q74 37 74 47V85Q51 97 26 85V47Q26 37 40 29Z"}],
+    ["path", {"fill": "#2397cc", "stroke": "#543321", "d": "M39 8H61V17H39Z"}],
+    ["path", {"fill": "#2198ca", "stroke": "#543321", "d": "M26 48Q50 55 74 48V74Q50 81 26 74Z"}],
+    ["ellipse", {"cx": "50", "cy": "62", "rx": "7", "ry": "7", "fill": "#2397cc", "stroke": "#543321"}],
+    ["path", {"fill": "none", "stroke": "#fff9da", "d": "M33 44L42 34M32 79V82"}]
   ],
   "bottle-wine": [
-    [
-      "path",
-      {
-        "fill": "#693445",
-        "stroke": "#543321",
-        "d": "M40 9H60V29Q74 37 74 47V85Q51 97 26 85V47Q26 37 40 29Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#962738",
-        "stroke": "#543321",
-        "d": "M39 8H61V17H39Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "#543321",
-        "d": "M26 48Q50 55 74 48V74Q50 81 26 74Z"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "62",
-        "rx": "7",
-        "ry": "7",
-        "fill": "#962738",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#fff9da",
-        "d": "M33 44L42 34M32 79V82"
-      }
-    ]
+    ["path", {"fill": "#693445", "stroke": "#543321", "d": "M40 9H60V29Q74 37 74 47V85Q51 97 26 85V47Q26 37 40 29Z"}],
+    ["path", {"fill": "#962738", "stroke": "#543321", "d": "M39 8H61V17H39Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "#543321", "d": "M26 48Q50 55 74 48V74Q50 81 26 74Z"}],
+    ["ellipse", {"cx": "50", "cy": "62", "rx": "7", "ry": "7", "fill": "#962738", "stroke": "#543321"}],
+    ["path", {"fill": "none", "stroke": "#fff9da", "d": "M33 44L42 34M32 79V82"}]
   ],
   "bowl-chopsticks": [
-    [
-      "path",
-      {
-        "fill": "#f97751",
-        "stroke": "#543321",
-        "d": "M8 45Q14 88 50 88Q86 88 92 45Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "none",
-        "d": "M16 50Q26 80 46 81Q30 74 28 50"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "45",
-        "rx": "42",
-        "ry": "16",
-        "fill": "#ffda88",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#fff9da",
-        "d": "M20 44Q31 34 46 44T77 43M26 50Q39 43 50 51T69 50"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#543321",
-        "d": "M45 43L80 6M58 44L92 17"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "38",
-        "cy": "40",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#3e853f",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "67",
-        "cy": "49",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#3e853f",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"fill": "#f97751", "stroke": "#543321", "d": "M8 45Q14 88 50 88Q86 88 92 45Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "none", "d": "M16 50Q26 80 46 81Q30 74 28 50"}],
+    ["ellipse", {"cx": "50", "cy": "45", "rx": "42", "ry": "16", "fill": "#ffda88", "stroke": "#543321"}],
+    ["path", {"fill": "none", "stroke": "#fff9da", "d": "M20 44Q31 34 46 44T77 43M26 50Q39 43 50 51T69 50"}],
+    ["path", {"fill": "none", "stroke": "#543321", "d": "M45 43L80 6M58 44L92 17"}],
+    ["ellipse", {"cx": "38", "cy": "40", "rx": "4", "ry": "4", "fill": "#3e853f", "stroke": "none"}],
+    ["ellipse", {"cx": "67", "cy": "49", "rx": "3", "ry": "3", "fill": "#3e853f", "stroke": "none"}]
   ],
   "bread-loaf": [
-    [
-      "path",
-      {
-        "fill": "#c77934",
-        "stroke": "#543321",
-        "d": "M13 37L52 17Q90 5 93 35L88 49V71L51 89Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#ffcd68",
-        "d": "M39 29Q57 16 70 40M56 22Q74 11 84 34"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#edaa50",
-        "stroke": "#543321",
-        "d": "M14 51C-6 10 79 15 57 53V84Q36 92 14 84Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "none",
-        "d": "M20 50C2 22 70 21 51 51V79Q36 85 20 79Z"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "29",
-        "cy": "45",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#efc281",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "43",
-        "cy": "63",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#efc281",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "30",
-        "cy": "70",
-        "rx": "2",
-        "ry": "2",
-        "fill": "#efc281",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"fill": "#c77934", "stroke": "#543321", "d": "M13 37L52 17Q90 5 93 35L88 49V71L51 89Z"}],
+    ["path", {"fill": "none", "stroke": "#ffcd68", "d": "M39 29Q57 16 70 40M56 22Q74 11 84 34"}],
+    ["path", {"fill": "#edaa50", "stroke": "#543321", "d": "M14 51C-6 10 79 15 57 53V84Q36 92 14 84Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "none", "d": "M20 50C2 22 70 21 51 51V79Q36 85 20 79Z"}],
+    ["ellipse", {"cx": "29", "cy": "45", "rx": "3", "ry": "3", "fill": "#efc281", "stroke": "none"}],
+    ["ellipse", {"cx": "43", "cy": "63", "rx": "4", "ry": "4", "fill": "#efc281", "stroke": "none"}],
+    ["ellipse", {"cx": "30", "cy": "70", "rx": "2", "ry": "2", "fill": "#efc281", "stroke": "none"}]
   ],
   "bread-roll": [
-    [
-      "path",
-      {
-        "fill": "#d18938",
-        "stroke": "#543321",
-        "d": "M7 58C3 20 78 1 92 47C103 82 20 104 7 58Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fdbb52",
-        "stroke": "none",
-        "d": "M9 55C9 21 80 7 90 45Q79 67 34 69Q16 68 9 55"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff0ad",
-        "stroke": "none",
-        "d": "M20 58Q29 23 64 25Q34 39 20 58M39 62Q47 38 77 35Q55 47 39 62"
-      }
-    ]
+    ["path", {"fill": "#d18938", "stroke": "#543321", "d": "M7 58C3 20 78 1 92 47C103 82 20 104 7 58Z"}],
+    ["path", {"fill": "#fdbb52", "stroke": "none", "d": "M9 55C9 21 80 7 90 45Q79 67 34 69Q16 68 9 55"}],
+    ["path", {"fill": "#fff0ad", "stroke": "none", "d": "M20 58Q29 23 64 25Q34 39 20 58M39 62Q47 38 77 35Q55 47 39 62"}]
   ],
   "butter-chicken-outline": [
-    [
-      "path",
-      {
-        "fill": "#629eb5",
-        "stroke": "#543321",
-        "d": "M8 45Q14 88 50 88Q86 88 92 45Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "none",
-        "d": "M16 50Q26 80 46 81Q30 74 28 50"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "45",
-        "rx": "42",
-        "ry": "16",
-        "fill": "#e56724",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ff9533",
-        "stroke": "#543321",
-        "d": "M17 37l10 -7 11 6 -4 13 -15 -1Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "none",
-        "d": "M19 37l8 -5 9 4 -11 3Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ff9533",
-        "stroke": "#543321",
-        "d": "M41 30l10 -7 11 6 -4 13 -15 -1Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "none",
-        "d": "M43 30l8 -5 9 4 -11 3Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#da7622",
-        "stroke": "#543321",
-        "d": "M61 38l10 -7 11 6 -4 13 -15 -1Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "none",
-        "d": "M63 38l8 -5 9 4 -11 3Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ff9533",
-        "stroke": "#543321",
-        "d": "M37 46l10 -7 11 6 -4 13 -15 -1Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "none",
-        "d": "M39 46l8 -5 9 4 -11 3Z"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "30",
-        "cy": "49",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#3e853f",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "52",
-        "cy": "38",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#3e853f",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "59",
-        "cy": "48",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#3e853f",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"fill": "#629eb5", "stroke": "#543321", "d": "M8 45Q14 88 50 88Q86 88 92 45Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "none", "d": "M16 50Q26 80 46 81Q30 74 28 50"}],
+    ["ellipse", {"cx": "50", "cy": "45", "rx": "42", "ry": "16", "fill": "#e56724", "stroke": "#543321"}],
+    ["path", {"fill": "#ff9533", "stroke": "#543321", "d": "M17 37l10 -7 11 6 -4 13 -15 -1Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "none", "d": "M19 37l8 -5 9 4 -11 3Z"}],
+    ["path", {"fill": "#ff9533", "stroke": "#543321", "d": "M41 30l10 -7 11 6 -4 13 -15 -1Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "none", "d": "M43 30l8 -5 9 4 -11 3Z"}],
+    ["path", {"fill": "#da7622", "stroke": "#543321", "d": "M61 38l10 -7 11 6 -4 13 -15 -1Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "none", "d": "M63 38l8 -5 9 4 -11 3Z"}],
+    ["path", {"fill": "#ff9533", "stroke": "#543321", "d": "M37 46l10 -7 11 6 -4 13 -15 -1Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "none", "d": "M39 46l8 -5 9 4 -11 3Z"}],
+    ["ellipse", {"cx": "30", "cy": "49", "rx": "4", "ry": "4", "fill": "#3e853f", "stroke": "none"}],
+    ["ellipse", {"cx": "52", "cy": "38", "rx": "3", "ry": "3", "fill": "#3e853f", "stroke": "none"}],
+    ["ellipse", {"cx": "59", "cy": "48", "rx": "3", "ry": "3", "fill": "#3e853f", "stroke": "none"}]
   ],
   "buttered-vegetables-outline": [
-    [
-      "path",
-      {
-        "fill": "#f97458",
-        "stroke": "#543321",
-        "d": "M8 45Q14 88 50 88Q86 88 92 45Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "none",
-        "d": "M16 50Q26 80 46 81Q30 74 28 50"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "45",
-        "rx": "42",
-        "ry": "16",
-        "fill": "#ffce50",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ff9533",
-        "stroke": "#543321",
-        "d": "M17 37l10 -7 11 6 -4 13 -15 -1Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "none",
-        "d": "M19 37l8 -5 9 4 -11 3Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffce50",
-        "stroke": "#543321",
-        "d": "M41 30l10 -7 11 6 -4 13 -15 -1Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "none",
-        "d": "M43 30l8 -5 9 4 -11 3Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#78bc4e",
-        "stroke": "#543321",
-        "d": "M61 38l10 -7 11 6 -4 13 -15 -1Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "none",
-        "d": "M63 38l8 -5 9 4 -11 3Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#78bc4e",
-        "stroke": "#543321",
-        "d": "M37 46l10 -7 11 6 -4 13 -15 -1Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "none",
-        "d": "M39 46l8 -5 9 4 -11 3Z"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "30",
-        "cy": "49",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#3e853f",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "52",
-        "cy": "38",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#3e853f",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "59",
-        "cy": "48",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#3e853f",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"fill": "#f97458", "stroke": "#543321", "d": "M8 45Q14 88 50 88Q86 88 92 45Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "none", "d": "M16 50Q26 80 46 81Q30 74 28 50"}],
+    ["ellipse", {"cx": "50", "cy": "45", "rx": "42", "ry": "16", "fill": "#ffce50", "stroke": "#543321"}],
+    ["path", {"fill": "#ff9533", "stroke": "#543321", "d": "M17 37l10 -7 11 6 -4 13 -15 -1Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "none", "d": "M19 37l8 -5 9 4 -11 3Z"}],
+    ["path", {"fill": "#ffce50", "stroke": "#543321", "d": "M41 30l10 -7 11 6 -4 13 -15 -1Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "none", "d": "M43 30l8 -5 9 4 -11 3Z"}],
+    ["path", {"fill": "#78bc4e", "stroke": "#543321", "d": "M61 38l10 -7 11 6 -4 13 -15 -1Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "none", "d": "M63 38l8 -5 9 4 -11 3Z"}],
+    ["path", {"fill": "#78bc4e", "stroke": "#543321", "d": "M37 46l10 -7 11 6 -4 13 -15 -1Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "none", "d": "M39 46l8 -5 9 4 -11 3Z"}],
+    ["ellipse", {"cx": "30", "cy": "49", "rx": "4", "ry": "4", "fill": "#3e853f", "stroke": "none"}],
+    ["ellipse", {"cx": "52", "cy": "38", "rx": "3", "ry": "3", "fill": "#3e853f", "stroke": "none"}],
+    ["ellipse", {"cx": "59", "cy": "48", "rx": "3", "ry": "3", "fill": "#3e853f", "stroke": "none"}]
   ],
   "cake-slice": [
-    [
-      "path",
-      {
-        "fill": "#eb9849",
-        "stroke": "#543321",
-        "d": "M8 48L68 19Q86 21 92 40V76L8 85Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "#543321",
-        "d": "M8 59L92 51V63L8 73Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffabb5",
-        "stroke": "#543321",
-        "d": "M8 48L68 19Q86 21 92 40Z"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "64",
-        "cy": "26",
-        "rx": "12",
-        "ry": "12",
-        "fill": "#f75342",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#3a5126",
-        "d": "M64 19L72 7"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "60",
-        "cy": "22",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"fill": "#eb9849", "stroke": "#543321", "d": "M8 48L68 19Q86 21 92 40V76L8 85Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "#543321", "d": "M8 59L92 51V63L8 73Z"}],
+    ["path", {"fill": "#ffabb5", "stroke": "#543321", "d": "M8 48L68 19Q86 21 92 40Z"}],
+    ["ellipse", {"cx": "64", "cy": "26", "rx": "12", "ry": "12", "fill": "#f75342", "stroke": "#543321"}],
+    ["path", {"fill": "none", "stroke": "#3a5126", "d": "M64 19L72 7"}],
+    ["ellipse", {"cx": "60", "cy": "22", "rx": "3", "ry": "3", "fill": "#fff9da", "stroke": "none"}]
   ],
   "can-soda": [
-    [
-      "path",
-      {
-        "fill": "#bfd4d8",
-        "stroke": "#543321",
-        "d": "M23 20H77V78Q50 97 23 78Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#f75342",
-        "stroke": "#543321",
-        "d": "M23 29Q50 44 77 29V72Q50 88 23 72Z"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "20",
-        "rx": "27",
-        "ry": "10",
-        "fill": "#e5f2ee",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "20",
-        "rx": "10",
-        "ry": "4",
-        "fill": "#799aa0",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#fff9da",
-        "d": "M31 39V67"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "52",
-        "cy": "55",
-        "rx": "14",
-        "ry": "14",
-        "fill": "#fff9da",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "52",
-        "cy": "55",
-        "rx": "9",
-        "ry": "9",
-        "fill": "#ff9533",
-        "stroke": "#543321"
-      }
-    ]
+    ["path", {"fill": "#bfd4d8", "stroke": "#543321", "d": "M23 20H77V78Q50 97 23 78Z"}],
+    ["path", {"fill": "#f75342", "stroke": "#543321", "d": "M23 29Q50 44 77 29V72Q50 88 23 72Z"}],
+    ["ellipse", {"cx": "50", "cy": "20", "rx": "27", "ry": "10", "fill": "#e5f2ee", "stroke": "#543321"}],
+    ["ellipse", {"cx": "50", "cy": "20", "rx": "10", "ry": "4", "fill": "#799aa0", "stroke": "#543321"}],
+    ["path", {"fill": "none", "stroke": "#fff9da", "d": "M31 39V67"}],
+    ["ellipse", {"cx": "52", "cy": "55", "rx": "14", "ry": "14", "fill": "#fff9da", "stroke": "#543321"}],
+    ["ellipse", {"cx": "52", "cy": "55", "rx": "9", "ry": "9", "fill": "#ff9533", "stroke": "#543321"}]
   ],
   "candy": [
-    [
-      "path",
-      {
-        "fill": "#ffce50",
-        "stroke": "#543321",
-        "d": "M31 48L8 44L14 33L8 22L20 21L24 10L45 31M69 51L92 55L86 67L91 79L79 79L76 89L56 70"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "50",
-        "rx": "26",
-        "ry": "26",
-        "fill": "#fe708c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffecb4",
-        "stroke": "none",
-        "d": "M27 43Q51 55 59 28L68 34Q57 61 27 53M35 69Q62 69 73 43Q75 55 69 61Q60 73 45 74"
-      }
-    ]
+    ["path", {"fill": "#ffce50", "stroke": "#543321", "d": "M31 48L8 44L14 33L8 22L20 21L24 10L45 31M69 51L92 55L86 67L91 79L79 79L76 89L56 70"}],
+    ["ellipse", {"cx": "50", "cy": "50", "rx": "26", "ry": "26", "fill": "#fe708c", "stroke": "#543321"}],
+    ["path", {"fill": "#ffecb4", "stroke": "none", "d": "M27 43Q51 55 59 28L68 34Q57 61 27 53M35 69Q62 69 73 43Q75 55 69 61Q60 73 45 74"}]
   ],
   "cardamom": [
-    [
-      "path",
-      {
-        "d": "M14 68Q12 40 36 30Q54 44 44 72Q28 82 14 68Z",
-        "fill": "#7cb553",
-        "stroke": "#3a5126"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M22 65Q25 46 37 36",
-        "fill": "none",
-        "stroke": "#c9eb8d",
-        "strokeWidth": "3"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M86 64Q88 36 64 26Q46 40 56 68Q72 78 86 64Z",
-        "fill": "#6da147",
-        "stroke": "#3a5126"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M78 61Q75 42 63 32",
-        "fill": "none",
-        "stroke": "#b7e077",
-        "strokeWidth": "3"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M50 14Q72 28 68 62Q50 88 32 62Q28 28 50 14Z",
-        "fill": "#94cc64",
-        "stroke": "#3a5126"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M43 26Q39 48 45 68M57 26Q61 48 55 68",
-        "fill": "none",
-        "stroke": "#d8f59d",
-        "strokeWidth": "3"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "50",
-        "rx": "7",
-        "ry": "14",
-        "fill": "#543321",
-        "stroke": "#3a5126"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "50",
-        "cy": "43",
-        "r": "3",
-        "fill": "#8a5330",
-        "stroke": "none"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "50",
-        "cy": "51",
-        "r": "3",
-        "fill": "#7c4427",
-        "stroke": "none"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "50",
-        "cy": "58",
-        "r": "2.8",
-        "fill": "#8a5330",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"d": "M14 68Q12 40 36 30Q54 44 44 72Q28 82 14 68Z", "fill": "#7cb553", "stroke": "#3a5126"}],
+    ["path", {"d": "M22 65Q25 46 37 36", "fill": "none", "stroke": "#c9eb8d", "strokeWidth": "3"}],
+    ["path", {"d": "M86 64Q88 36 64 26Q46 40 56 68Q72 78 86 64Z", "fill": "#6da147", "stroke": "#3a5126"}],
+    ["path", {"d": "M78 61Q75 42 63 32", "fill": "none", "stroke": "#b7e077", "strokeWidth": "3"}],
+    ["path", {"d": "M50 14Q72 28 68 62Q50 88 32 62Q28 28 50 14Z", "fill": "#94cc64", "stroke": "#3a5126"}],
+    ["path", {"d": "M43 26Q39 48 45 68M57 26Q61 48 55 68", "fill": "none", "stroke": "#d8f59d", "strokeWidth": "3"}],
+    ["ellipse", {"cx": "50", "cy": "50", "rx": "7", "ry": "14", "fill": "#543321", "stroke": "#3a5126"}],
+    ["circle", {"cx": "50", "cy": "43", "r": "3", "fill": "#8a5330", "stroke": "none"}],
+    ["circle", {"cx": "50", "cy": "51", "r": "3", "fill": "#7c4427", "stroke": "none"}],
+    ["circle", {"cx": "50", "cy": "58", "r": "2.8", "fill": "#8a5330", "stroke": "none"}]
   ],
   "carton": [
-    [
-      "path",
-      {
-        "fill": "#ff9533",
-        "stroke": "#543321",
-        "d": "M20 32L32 10H70L82 31V80L61 90L20 83Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffce50",
-        "stroke": "#543321",
-        "d": "M20 32L61 37V90L20 83Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "#543321",
-        "d": "M20 32L32 10H70L61 37Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#543321",
-        "d": "M61 37L82 31"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "41",
-        "cy": "61",
-        "rx": "17",
-        "ry": "17",
-        "fill": "#fff9da",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "41",
-        "cy": "62",
-        "rx": "11",
-        "ry": "11",
-        "fill": "#ff9533",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#3e853f",
-        "stroke": "none",
-        "d": "M41 54Q40 43 53 46Q50 55 41 54"
-      }
-    ]
+    ["path", {"fill": "#ff9533", "stroke": "#543321", "d": "M20 32L32 10H70L82 31V80L61 90L20 83Z"}],
+    ["path", {"fill": "#ffce50", "stroke": "#543321", "d": "M20 32L61 37V90L20 83Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "#543321", "d": "M20 32L32 10H70L61 37Z"}],
+    ["path", {"fill": "none", "stroke": "#543321", "d": "M61 37L82 31"}],
+    ["ellipse", {"cx": "41", "cy": "61", "rx": "17", "ry": "17", "fill": "#fff9da", "stroke": "#543321"}],
+    ["ellipse", {"cx": "41", "cy": "62", "rx": "11", "ry": "11", "fill": "#ff9533", "stroke": "#543321"}],
+    ["path", {"fill": "#3e853f", "stroke": "none", "d": "M41 54Q40 43 53 46Q50 55 41 54"}]
   ],
   "cat": [
-    [
-      "path",
-      {
-        "fill": "#e89d52",
-        "stroke": "#543321",
-        "d": "M14 42L13 10L36 24Q50 20 64 24L87 10L86 42Q104 90 50 89Q-4 90 14 42Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffae95",
-        "stroke": "none",
-        "d": "M19 21L30 28L20 36M81 21L70 28L80 36"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "39",
-        "cy": "68",
-        "rx": "15",
-        "ry": "12",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "61",
-        "cy": "68",
-        "rx": "15",
-        "ry": "12",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "32",
-        "cy": "49",
-        "rx": "4",
-        "ry": "6",
-        "fill": "#543321",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "68",
-        "cy": "49",
-        "rx": "4",
-        "ry": "6",
-        "fill": "#543321",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffae95",
-        "stroke": "#543321",
-        "d": "M44 59H56L50 66Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#543321",
-        "d": "M50 66Q45 74 40 69M50 66Q55 74 60 69M25 62L7 58M25 68L8 73M75 62L93 58M75 68L92 73"
-      }
-    ]
+    ["path", {"fill": "#e89d52", "stroke": "#543321", "d": "M14 42L13 10L36 24Q50 20 64 24L87 10L86 42Q104 90 50 89Q-4 90 14 42Z"}],
+    ["path", {"fill": "#ffae95", "stroke": "none", "d": "M19 21L30 28L20 36M81 21L70 28L80 36"}],
+    ["ellipse", {"cx": "39", "cy": "68", "rx": "15", "ry": "12", "fill": "#fff9da", "stroke": "none"}],
+    ["ellipse", {"cx": "61", "cy": "68", "rx": "15", "ry": "12", "fill": "#fff9da", "stroke": "none"}],
+    ["ellipse", {"cx": "32", "cy": "49", "rx": "4", "ry": "6", "fill": "#543321", "stroke": "none"}],
+    ["ellipse", {"cx": "68", "cy": "49", "rx": "4", "ry": "6", "fill": "#543321", "stroke": "none"}],
+    ["path", {"fill": "#ffae95", "stroke": "#543321", "d": "M44 59H56L50 66Z"}],
+    ["path", {"fill": "none", "stroke": "#543321", "d": "M50 66Q45 74 40 69M50 66Q55 74 60 69M25 62L7 58M25 68L8 73M75 62L93 58M75 68L92 73"}]
   ],
   "cat-big": [
-    [
-      "path",
-      {
-        "fill": "#8297b1",
-        "stroke": "#543321",
-        "d": "M14 42L13 10L36 24Q50 20 64 24L87 10L86 42Q104 90 50 89Q-4 90 14 42Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffae95",
-        "stroke": "none",
-        "d": "M19 21L30 28L20 36M81 21L70 28L80 36"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "39",
-        "cy": "68",
-        "rx": "15",
-        "ry": "12",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "61",
-        "cy": "68",
-        "rx": "15",
-        "ry": "12",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "32",
-        "cy": "49",
-        "rx": "4",
-        "ry": "6",
-        "fill": "#543321",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "68",
-        "cy": "49",
-        "rx": "4",
-        "ry": "6",
-        "fill": "#543321",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffae95",
-        "stroke": "#543321",
-        "d": "M44 59H56L50 66Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#543321",
-        "d": "M50 66Q45 74 40 69M50 66Q55 74 60 69M25 62L7 58M25 68L8 73M75 62L93 58M75 68L92 73"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#543321",
-        "stroke": "none",
-        "d": "M34 27L42 37L41 25L50 40L55 24L60 37L65 26Z"
-      }
-    ]
+    ["path", {"fill": "#8297b1", "stroke": "#543321", "d": "M14 42L13 10L36 24Q50 20 64 24L87 10L86 42Q104 90 50 89Q-4 90 14 42Z"}],
+    ["path", {"fill": "#ffae95", "stroke": "none", "d": "M19 21L30 28L20 36M81 21L70 28L80 36"}],
+    ["ellipse", {"cx": "39", "cy": "68", "rx": "15", "ry": "12", "fill": "#fff9da", "stroke": "none"}],
+    ["ellipse", {"cx": "61", "cy": "68", "rx": "15", "ry": "12", "fill": "#fff9da", "stroke": "none"}],
+    ["ellipse", {"cx": "32", "cy": "49", "rx": "4", "ry": "6", "fill": "#543321", "stroke": "none"}],
+    ["ellipse", {"cx": "68", "cy": "49", "rx": "4", "ry": "6", "fill": "#543321", "stroke": "none"}],
+    ["path", {"fill": "#ffae95", "stroke": "#543321", "d": "M44 59H56L50 66Z"}],
+    ["path", {"fill": "none", "stroke": "#543321", "d": "M50 66Q45 74 40 69M50 66Q55 74 60 69M25 62L7 58M25 68L8 73M75 62L93 58M75 68L92 73"}],
+    ["path", {"fill": "#543321", "stroke": "none", "d": "M34 27L42 37L41 25L50 40L55 24L60 37L65 26Z"}]
   ],
   "cereal-bar": [
-    [
-      "path",
-      {
-        "d": "M7 53L64 10L92 34L34 82L7 68Z",
-        "fill": "#ce8b40",
-        "stroke": "#633821"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M7 53L64 10L92 34L33 68Z",
-        "fill": "#ffda85",
-        "stroke": "#633821"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M33 68L92 34V49L34 82Z",
-        "fill": "#985e2f",
-        "stroke": "#633821"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "29",
-        "cy": "47",
-        "rx": "5",
-        "ry": "3",
-        "fill": "#975434",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "43",
-        "cy": "38",
-        "rx": "4",
-        "ry": "3",
-        "fill": "#975434",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "64",
-        "cy": "22",
-        "rx": "4",
-        "ry": "3",
-        "fill": "#975434",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "51",
-        "cy": "48",
-        "rx": "4",
-        "ry": "3",
-        "fill": "#975434",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "63",
-        "cy": "36",
-        "rx": "6",
-        "ry": "6",
-        "fill": "#d34c40",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "44",
-        "cy": "54",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#d34c40",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M18 54L24 51M46 30L55 24M72 27L78 31",
-        "fill": "none",
-        "stroke": "#fff7cf",
-        "strokeWidth": "4"
-      }
-    ]
+    ["path", {"d": "M7 53L64 10L92 34L34 82L7 68Z", "fill": "#ce8b40", "stroke": "#633821"}],
+    ["path", {"d": "M7 53L64 10L92 34L33 68Z", "fill": "#ffda85", "stroke": "#633821"}],
+    ["path", {"d": "M33 68L92 34V49L34 82Z", "fill": "#985e2f", "stroke": "#633821"}],
+    ["ellipse", {"cx": "29", "cy": "47", "rx": "5", "ry": "3", "fill": "#975434", "stroke": "none"}],
+    ["ellipse", {"cx": "43", "cy": "38", "rx": "4", "ry": "3", "fill": "#975434", "stroke": "none"}],
+    ["ellipse", {"cx": "64", "cy": "22", "rx": "4", "ry": "3", "fill": "#975434", "stroke": "none"}],
+    ["ellipse", {"cx": "51", "cy": "48", "rx": "4", "ry": "3", "fill": "#975434", "stroke": "none"}],
+    ["ellipse", {"cx": "63", "cy": "36", "rx": "6", "ry": "6", "fill": "#d34c40", "stroke": "none"}],
+    ["ellipse", {"cx": "44", "cy": "54", "rx": "4", "ry": "4", "fill": "#d34c40", "stroke": "none"}],
+    ["path", {"d": "M18 54L24 51M46 30L55 24M72 27L78 31", "fill": "none", "stroke": "#fff7cf", "strokeWidth": "4"}]
   ],
   "cheese": [
-    [
-      "path",
-      {
-        "fill": "#ffbf38",
-        "d": "M7 47L92 36V71L7 86Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ea8b22",
-        "stroke": "none",
-        "d": "M9 78L90 64V70L9 84Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffe581",
-        "d": "M7 47L60 13Q85 17 92 36Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#fff9da",
-        "strokeWidth": "3.5",
-        "d": "M24 40L60 18"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "fill": "#e49727",
-        "stroke": "none",
-        "cx": "61",
-        "cy": "29",
-        "rx": "9",
-        "ry": "4"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "fill": "#e49727",
-        "stroke": "none",
-        "cx": "40",
-        "cy": "38",
-        "rx": "4",
-        "ry": "2"
-      }
-    ],
-    [
-      "circle",
-      {
-        "fill": "#c96a1d",
-        "stroke": "none",
-        "cx": "26",
-        "cy": "61",
-        "r": "8"
-      }
-    ],
-    [
-      "circle",
-      {
-        "fill": "#c96a1d",
-        "stroke": "none",
-        "cx": "49",
-        "cy": "67",
-        "r": "4.5"
-      }
-    ],
-    [
-      "circle",
-      {
-        "fill": "#c96a1d",
-        "stroke": "none",
-        "cx": "71",
-        "cy": "53",
-        "r": "10"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#ffe683",
-        "d": "M19 67Q26 74 33 67M62 60Q71 69 80 60"
-      }
-    ]
+    ["path", {"fill": "#ffbf38", "d": "M7 47L92 36V71L7 86Z"}],
+    ["path", {"fill": "#ea8b22", "stroke": "none", "d": "M9 78L90 64V70L9 84Z"}],
+    ["path", {"fill": "#ffe581", "d": "M7 47L60 13Q85 17 92 36Z"}],
+    ["path", {"fill": "none", "stroke": "#fff9da", "strokeWidth": "3.5", "d": "M24 40L60 18"}],
+    ["ellipse", {"fill": "#e49727", "stroke": "none", "cx": "61", "cy": "29", "rx": "9", "ry": "4"}],
+    ["ellipse", {"fill": "#e49727", "stroke": "none", "cx": "40", "cy": "38", "rx": "4", "ry": "2"}],
+    ["circle", {"fill": "#c96a1d", "stroke": "none", "cx": "26", "cy": "61", "r": "8"}],
+    ["circle", {"fill": "#c96a1d", "stroke": "none", "cx": "49", "cy": "67", "r": "4.5"}],
+    ["circle", {"fill": "#c96a1d", "stroke": "none", "cx": "71", "cy": "53", "r": "10"}],
+    ["path", {"fill": "none", "stroke": "#ffe683", "d": "M19 67Q26 74 33 67M62 60Q71 69 80 60"}]
   ],
   "chicken-breast": [
-    [
-      "path",
-      {
-        "d": "M11 73C9 57 21 51 24 31C27 7 60 2 82 24C106 49 73 67 54 74Q9 97 11 73Z",
-        "fill": "#f9a17c",
-        "stroke": "#763a26"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M17 66C36 41 22 17 50 16Q70 12 81 33Q59 14 49 35Q39 60 17 66",
-        "fill": "#ffcfaa",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M16 77Q75 61 85 34Q102 51 55 71Q18 89 16 77",
-        "fill": "#e5795e",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M33 34Q37 17 55 19",
-        "fill": "none",
-        "stroke": "#fff7d7",
-        "strokeWidth": "4"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M34 66Q57 54 63 39",
-        "fill": "none",
-        "stroke": "#d67051"
-      }
-    ]
+    ["path", {"d": "M11 73C9 57 21 51 24 31C27 7 60 2 82 24C106 49 73 67 54 74Q9 97 11 73Z", "fill": "#f9a17c", "stroke": "#763a26"}],
+    ["path", {"d": "M17 66C36 41 22 17 50 16Q70 12 81 33Q59 14 49 35Q39 60 17 66", "fill": "#ffcfaa", "stroke": "none"}],
+    ["path", {"d": "M16 77Q75 61 85 34Q102 51 55 71Q18 89 16 77", "fill": "#e5795e", "stroke": "none"}],
+    ["path", {"d": "M33 34Q37 17 55 19", "fill": "none", "stroke": "#fff7d7", "strokeWidth": "4"}],
+    ["path", {"d": "M34 66Q57 54 63 39", "fill": "none", "stroke": "#d67051"}]
   ],
   "chicken-slices-outline": [
-    [
-      "ellipse",
-      {
-        "cx": "62",
-        "cy": "36",
-        "rx": "28",
-        "ry": "24",
-        "fill": "#eea167",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "62",
-        "cy": "36",
-        "rx": "23",
-        "ry": "19",
-        "fill": "#ffdaaa",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "52",
-        "cy": "30",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#dd9162",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "70",
-        "cy": "43",
-        "rx": "2",
-        "ry": "2",
-        "fill": "#dd9162",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "71",
-        "cy": "33",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#dd9162",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "49",
-        "cy": "52",
-        "rx": "28",
-        "ry": "24",
-        "fill": "#eea167",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "49",
-        "cy": "52",
-        "rx": "23",
-        "ry": "19",
-        "fill": "#ffdaaa",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "39",
-        "cy": "46",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#dd9162",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "57",
-        "cy": "59",
-        "rx": "2",
-        "ry": "2",
-        "fill": "#dd9162",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "58",
-        "cy": "49",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#dd9162",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "36",
-        "cy": "68",
-        "rx": "28",
-        "ry": "24",
-        "fill": "#eea167",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "36",
-        "cy": "68",
-        "rx": "23",
-        "ry": "19",
-        "fill": "#ffdaaa",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "26",
-        "cy": "62",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#dd9162",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "44",
-        "cy": "75",
-        "rx": "2",
-        "ry": "2",
-        "fill": "#dd9162",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "45",
-        "cy": "65",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#dd9162",
-        "stroke": "none"
-      }
-    ]
+    ["ellipse", {"cx": "62", "cy": "36", "rx": "28", "ry": "24", "fill": "#eea167", "stroke": "#543321"}],
+    ["ellipse", {"cx": "62", "cy": "36", "rx": "23", "ry": "19", "fill": "#ffdaaa", "stroke": "none"}],
+    ["ellipse", {"cx": "52", "cy": "30", "rx": "3", "ry": "3", "fill": "#dd9162", "stroke": "none"}],
+    ["ellipse", {"cx": "70", "cy": "43", "rx": "2", "ry": "2", "fill": "#dd9162", "stroke": "none"}],
+    ["ellipse", {"cx": "71", "cy": "33", "rx": "3", "ry": "3", "fill": "#dd9162", "stroke": "none"}],
+    ["ellipse", {"cx": "49", "cy": "52", "rx": "28", "ry": "24", "fill": "#eea167", "stroke": "#543321"}],
+    ["ellipse", {"cx": "49", "cy": "52", "rx": "23", "ry": "19", "fill": "#ffdaaa", "stroke": "none"}],
+    ["ellipse", {"cx": "39", "cy": "46", "rx": "3", "ry": "3", "fill": "#dd9162", "stroke": "none"}],
+    ["ellipse", {"cx": "57", "cy": "59", "rx": "2", "ry": "2", "fill": "#dd9162", "stroke": "none"}],
+    ["ellipse", {"cx": "58", "cy": "49", "rx": "3", "ry": "3", "fill": "#dd9162", "stroke": "none"}],
+    ["ellipse", {"cx": "36", "cy": "68", "rx": "28", "ry": "24", "fill": "#eea167", "stroke": "#543321"}],
+    ["ellipse", {"cx": "36", "cy": "68", "rx": "23", "ry": "19", "fill": "#ffdaaa", "stroke": "none"}],
+    ["ellipse", {"cx": "26", "cy": "62", "rx": "3", "ry": "3", "fill": "#dd9162", "stroke": "none"}],
+    ["ellipse", {"cx": "44", "cy": "75", "rx": "2", "ry": "2", "fill": "#dd9162", "stroke": "none"}],
+    ["ellipse", {"cx": "45", "cy": "65", "rx": "3", "ry": "3", "fill": "#dd9162", "stroke": "none"}]
   ],
   "chips-bag": [
-    [
-      "path",
-      {
-        "fill": "#f75342",
-        "stroke": "#543321",
-        "d": "M13 9H87L82 45L89 92H11L17 46Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#ffbb61",
-        "d": "M16 16H84M16 85H84"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "49",
-        "rx": "31",
-        "ry": "26",
-        "fill": "#fff9da",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffce50",
-        "stroke": "#543321",
-        "d": "M26 55Q37 27 65 34Q63 63 26 55Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#ffce50",
-        "stroke": "#543321",
-        "d": "M36 59Q57 60 73 40Q85 71 36 59Z"
-      }
-    ]
+    ["path", {"fill": "#f75342", "stroke": "#543321", "d": "M13 9H87L82 45L89 92H11L17 46Z"}],
+    ["path", {"fill": "none", "stroke": "#ffbb61", "d": "M16 16H84M16 85H84"}],
+    ["ellipse", {"cx": "50", "cy": "49", "rx": "31", "ry": "26", "fill": "#fff9da", "stroke": "#543321"}],
+    ["path", {"fill": "#ffce50", "stroke": "#543321", "d": "M26 55Q37 27 65 34Q63 63 26 55Z"}],
+    ["path", {"fill": "#ffce50", "stroke": "#543321", "d": "M36 59Q57 60 73 40Q85 71 36 59Z"}]
   ],
   "chocolate-spread-outline": [
-    [
-      "path",
-      {
-        "fill": "#8e5231",
-        "stroke": "#543321",
-        "d": "M24 18H76V28Q85 33 82 80Q80 92 50 91Q19 92 18 80Q15 33 24 28Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#fff9da",
-        "stroke": "#543321",
-        "d": "M19 41Q51 48 81 41V74Q50 83 19 74Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#e3533c",
-        "stroke": "#543321",
-        "d": "M20 10H80V24H20Z"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "46",
-        "cy": "61",
-        "rx": "12",
-        "ry": "12",
-        "fill": "#c17032",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "#3e853f",
-        "stroke": "none",
-        "d": "M47 53Q59 40 69 52Q57 60 47 53"
-      }
-    ],
-    [
-      "path",
-      {
-        "fill": "none",
-        "stroke": "#fff9da",
-        "d": "M26 15H54"
-      }
-    ]
+    ["path", {"fill": "#8e5231", "stroke": "#543321", "d": "M24 18H76V28Q85 33 82 80Q80 92 50 91Q19 92 18 80Q15 33 24 28Z"}],
+    ["path", {"fill": "#fff9da", "stroke": "#543321", "d": "M19 41Q51 48 81 41V74Q50 83 19 74Z"}],
+    ["path", {"fill": "#e3533c", "stroke": "#543321", "d": "M20 10H80V24H20Z"}],
+    ["ellipse", {"cx": "46", "cy": "61", "rx": "12", "ry": "12", "fill": "#c17032", "stroke": "#543321"}],
+    ["path", {"fill": "#3e853f", "stroke": "none", "d": "M47 53Q59 40 69 52Q57 60 47 53"}],
+    ["path", {"fill": "none", "stroke": "#fff9da", "d": "M26 15H54"}]
   ],
   "cinnamon": [
-    [
-      "path",
-      {
-        "d": "M12 68L68 12Q78 14 84 24L28 80Q16 80 12 68Z",
-        "fill": "#b55d2c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "76",
-        "cy": "18",
-        "rx": "8",
-        "ry": "6",
-        "transform": "rotate(45 76 18)",
-        "fill": "#e8a86b",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M26 60L62 24",
-        "fill": "none",
-        "stroke": "#e0955a",
-        "strokeWidth": "3"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M18 22L78 72Q76 84 64 86L10 36Q10 24 18 22Z",
-        "fill": "#9e4d23",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "72",
-        "cy": "79",
-        "rx": "8",
-        "ry": "6",
-        "transform": "rotate(-40 72 79)",
-        "fill": "#e8a86b",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M24 36L60 66",
-        "fill": "none",
-        "stroke": "#d68449",
-        "strokeWidth": "3"
-      }
-    ]
+    ["path", {"d": "M12 68L68 12Q78 14 84 24L28 80Q16 80 12 68Z", "fill": "#b55d2c", "stroke": "#543321"}],
+    ["ellipse", {"cx": "76", "cy": "18", "rx": "8", "ry": "6", "transform": "rotate(45 76 18)", "fill": "#e8a86b", "stroke": "#543321"}],
+    ["path", {"d": "M26 60L62 24", "fill": "none", "stroke": "#e0955a", "strokeWidth": "3"}],
+    ["path", {"d": "M18 22L78 72Q76 84 64 86L10 36Q10 24 18 22Z", "fill": "#9e4d23", "stroke": "#543321"}],
+    ["ellipse", {"cx": "72", "cy": "79", "rx": "8", "ry": "6", "transform": "rotate(-40 72 79)", "fill": "#e8a86b", "stroke": "#543321"}],
+    ["path", {"d": "M24 36L60 66", "fill": "none", "stroke": "#d68449", "strokeWidth": "3"}]
   ],
   "cloves": [
-    [
-      "path",
-      {
-        "d": "M29 84L57 32L65 36L37 88Z",
-        "fill": "#7c4427",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "63",
-        "cy": "28",
-        "r": "9",
-        "fill": "#c9874f",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M52 34Q61 42 71 35L67 29Q60 34 55 29Z",
-        "fill": "#6e3a1f",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M19 41L69 78L63 85L14 48Z",
-        "fill": "#8f4f2c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "20",
-        "cy": "37",
-        "r": "9",
-        "fill": "#c9874f",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M15 47Q25 49 30 39L24 36Q20 42 15 41Z",
-        "fill": "#6e3a1f",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M46 89L47 36L56 36L55 89Z",
-        "fill": "#6e3a1f",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "51",
-        "cy": "25",
-        "r": "10",
-        "fill": "#d4955a",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M39 34Q51 42 63 34L59 27Q51 33 43 27Z",
-        "fill": "#543321",
-        "stroke": "#543321"
-      }
-    ]
+    ["path", {"d": "M29 84L57 32L65 36L37 88Z", "fill": "#7c4427", "stroke": "#543321"}],
+    ["circle", {"cx": "63", "cy": "28", "r": "9", "fill": "#c9874f", "stroke": "#543321"}],
+    ["path", {"d": "M52 34Q61 42 71 35L67 29Q60 34 55 29Z", "fill": "#6e3a1f", "stroke": "#543321"}],
+    ["path", {"d": "M19 41L69 78L63 85L14 48Z", "fill": "#8f4f2c", "stroke": "#543321"}],
+    ["circle", {"cx": "20", "cy": "37", "r": "9", "fill": "#c9874f", "stroke": "#543321"}],
+    ["path", {"d": "M15 47Q25 49 30 39L24 36Q20 42 15 41Z", "fill": "#6e3a1f", "stroke": "#543321"}],
+    ["path", {"d": "M46 89L47 36L56 36L55 89Z", "fill": "#6e3a1f", "stroke": "#543321"}],
+    ["circle", {"cx": "51", "cy": "25", "r": "10", "fill": "#d4955a", "stroke": "#543321"}],
+    ["path", {"d": "M39 34Q51 42 63 34L59 27Q51 33 43 27Z", "fill": "#543321", "stroke": "#543321"}]
   ],
   "coffee": [
-    [
-      "path",
-      {
-        "d": "M63 39Q97 27 91 51Q89 66 66 66",
-        "fill": "none",
-        "stroke": "#274a53",
-        "strokeWidth": "12"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M63 39Q97 27 91 51Q89 66 66 66",
-        "fill": "none",
-        "stroke": "#a6dae1",
-        "strokeWidth": "6"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M10 34H73Q74 83 55 84H30Q11 83 10 34Z",
-        "fill": "#a6dae1",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "42",
-        "cy": "34",
-        "rx": "32",
-        "ry": "11",
-        "fill": "#fff7da",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "42",
-        "cy": "37",
-        "rx": "26",
-        "ry": "6",
-        "fill": "#643927",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M20 51L25 65",
-        "fill": "none",
-        "stroke": "#fffefa",
-        "strokeWidth": "5"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M31 17Q25 12 33 6M49 17Q43 12 51 6",
-        "fill": "none",
-        "stroke": "#dda975",
-        "strokeWidth": "4"
-      }
-    ]
+    ["path", {"d": "M63 39Q97 27 91 51Q89 66 66 66", "fill": "none", "stroke": "#274a53", "strokeWidth": "12"}],
+    ["path", {"d": "M63 39Q97 27 91 51Q89 66 66 66", "fill": "none", "stroke": "#a6dae1", "strokeWidth": "6"}],
+    ["path", {"d": "M10 34H73Q74 83 55 84H30Q11 83 10 34Z", "fill": "#a6dae1", "stroke": "#274a53"}],
+    ["ellipse", {"cx": "42", "cy": "34", "rx": "32", "ry": "11", "fill": "#fff7da", "stroke": "#274a53"}],
+    ["ellipse", {"cx": "42", "cy": "37", "rx": "26", "ry": "6", "fill": "#643927", "stroke": "none"}],
+    ["path", {"d": "M20 51L25 65", "fill": "none", "stroke": "#fffefa", "strokeWidth": "5"}],
+    ["path", {"d": "M31 17Q25 12 33 6M49 17Q43 12 51 6", "fill": "none", "stroke": "#dda975", "strokeWidth": "4"}]
   ],
   "cookie": [
-    [
-      "path",
-      {
-        "d": "M84 32Q67 34 68 18Q55 21 51 8C12 5 -10 64 29 86C65 105 109 64 84 32Z",
-        "fill": "#e8a654"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "33",
-        "cy": "31",
-        "rx": "6",
-        "ry": "6",
-        "fill": "#643927",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "52",
-        "cy": "46",
-        "rx": "7",
-        "ry": "7",
-        "fill": "#643927",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "27",
-        "cy": "61",
-        "rx": "6",
-        "ry": "6",
-        "fill": "#643927",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "58",
-        "cy": "74",
-        "rx": "5",
-        "ry": "5",
-        "fill": "#643927",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "76",
-        "cy": "51",
-        "rx": "5",
-        "ry": "5",
-        "fill": "#643927",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "20",
-        "cy": "45",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#fff7da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "40",
-        "cy": "53",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#fff7da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "48",
-        "cy": "26",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#fff7da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "43",
-        "cy": "72",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#fff7da",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"d": "M84 32Q67 34 68 18Q55 21 51 8C12 5 -10 64 29 86C65 105 109 64 84 32Z", "fill": "#e8a654"}],
+    ["ellipse", {"cx": "33", "cy": "31", "rx": "6", "ry": "6", "fill": "#643927", "stroke": "none"}],
+    ["ellipse", {"cx": "52", "cy": "46", "rx": "7", "ry": "7", "fill": "#643927", "stroke": "none"}],
+    ["ellipse", {"cx": "27", "cy": "61", "rx": "6", "ry": "6", "fill": "#643927", "stroke": "none"}],
+    ["ellipse", {"cx": "58", "cy": "74", "rx": "5", "ry": "5", "fill": "#643927", "stroke": "none"}],
+    ["ellipse", {"cx": "76", "cy": "51", "rx": "5", "ry": "5", "fill": "#643927", "stroke": "none"}],
+    ["ellipse", {"cx": "20", "cy": "45", "rx": "3", "ry": "3", "fill": "#fff7da", "stroke": "none"}],
+    ["ellipse", {"cx": "40", "cy": "53", "rx": "3", "ry": "3", "fill": "#fff7da", "stroke": "none"}],
+    ["ellipse", {"cx": "48", "cy": "26", "rx": "3", "ry": "3", "fill": "#fff7da", "stroke": "none"}],
+    ["ellipse", {"cx": "43", "cy": "72", "rx": "3", "ry": "3", "fill": "#fff7da", "stroke": "none"}]
   ],
   "coriander-spice": [
-    [
-      "path",
-      {
-        "d": "M54 28Q62 8 84 12Q78 32 54 28Z",
-        "fill": "#78bc4e",
-        "stroke": "#3a5126"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "34",
-        "cy": "36",
-        "r": "15",
-        "fill": "#d6a354",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M34 22Q28 36 34 50M34 22Q40 36 34 50",
-        "fill": "none",
-        "stroke": "#9c6829",
-        "strokeWidth": "2.2"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "66",
-        "cy": "42",
-        "r": "15",
-        "fill": "#c99244",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M66 28Q60 42 66 56M66 28Q72 42 66 56",
-        "fill": "none",
-        "stroke": "#8f5d24",
-        "strokeWidth": "2.2"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "28",
-        "cy": "66",
-        "r": "14",
-        "fill": "#e3b86d",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M28 53Q23 66 28 79",
-        "fill": "none",
-        "stroke": "#9c6829",
-        "strokeWidth": "2.2"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "64",
-        "cy": "72",
-        "r": "15",
-        "fill": "#d6a354",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M64 58Q58 72 64 86M64 58Q70 72 64 86",
-        "fill": "none",
-        "stroke": "#9c6829",
-        "strokeWidth": "2.2"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "48",
-        "cy": "56",
-        "r": "14",
-        "fill": "#e6be75",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M48 43Q43 56 48 69M48 43Q53 56 48 69",
-        "fill": "none",
-        "stroke": "#9c6829",
-        "strokeWidth": "2.2"
-      }
-    ]
+    ["path", {"d": "M54 28Q62 8 84 12Q78 32 54 28Z", "fill": "#78bc4e", "stroke": "#3a5126"}],
+    ["circle", {"cx": "34", "cy": "36", "r": "15", "fill": "#d6a354", "stroke": "#543321"}],
+    ["path", {"d": "M34 22Q28 36 34 50M34 22Q40 36 34 50", "fill": "none", "stroke": "#9c6829", "strokeWidth": "2.2"}],
+    ["circle", {"cx": "66", "cy": "42", "r": "15", "fill": "#c99244", "stroke": "#543321"}],
+    ["path", {"d": "M66 28Q60 42 66 56M66 28Q72 42 66 56", "fill": "none", "stroke": "#8f5d24", "strokeWidth": "2.2"}],
+    ["circle", {"cx": "28", "cy": "66", "r": "14", "fill": "#e3b86d", "stroke": "#543321"}],
+    ["path", {"d": "M28 53Q23 66 28 79", "fill": "none", "stroke": "#9c6829", "strokeWidth": "2.2"}],
+    ["circle", {"cx": "64", "cy": "72", "r": "15", "fill": "#d6a354", "stroke": "#543321"}],
+    ["path", {"d": "M64 58Q58 72 64 86M64 58Q70 72 64 86", "fill": "none", "stroke": "#9c6829", "strokeWidth": "2.2"}],
+    ["circle", {"cx": "48", "cy": "56", "r": "14", "fill": "#e6be75", "stroke": "#543321"}],
+    ["path", {"d": "M48 43Q43 56 48 69M48 43Q53 56 48 69", "fill": "none", "stroke": "#9c6829", "strokeWidth": "2.2"}]
   ],
   "crispbread": [
-    [
-      "path",
-      {
-        "d": "M9 23L68 10L91 74L28 91Z",
-        "fill": "#ac5c30"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M10 18L69 6L90 67L30 83Z",
-        "fill": "#f9c571"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "24",
-        "cy": "30",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#ac5c30",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "30",
-        "cy": "47",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#ac5c30",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "36",
-        "cy": "64",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#ac5c30",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "42",
-        "cy": "26",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#ac5c30",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "48",
-        "cy": "43",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#ac5c30",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "54",
-        "cy": "60",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#ac5c30",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "60",
-        "cy": "22",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#ac5c30",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "66",
-        "cy": "39",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#ac5c30",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "72",
-        "cy": "56",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#ac5c30",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M23 21L52 15",
-        "fill": "none",
-        "stroke": "#fff7da",
-        "strokeWidth": "4"
-      }
-    ]
+    ["path", {"d": "M9 23L68 10L91 74L28 91Z", "fill": "#ac5c30"}],
+    ["path", {"d": "M10 18L69 6L90 67L30 83Z", "fill": "#f9c571"}],
+    ["ellipse", {"cx": "24", "cy": "30", "rx": "4", "ry": "4", "fill": "#ac5c30", "stroke": "none"}],
+    ["ellipse", {"cx": "30", "cy": "47", "rx": "4", "ry": "4", "fill": "#ac5c30", "stroke": "none"}],
+    ["ellipse", {"cx": "36", "cy": "64", "rx": "4", "ry": "4", "fill": "#ac5c30", "stroke": "none"}],
+    ["ellipse", {"cx": "42", "cy": "26", "rx": "4", "ry": "4", "fill": "#ac5c30", "stroke": "none"}],
+    ["ellipse", {"cx": "48", "cy": "43", "rx": "4", "ry": "4", "fill": "#ac5c30", "stroke": "none"}],
+    ["ellipse", {"cx": "54", "cy": "60", "rx": "4", "ry": "4", "fill": "#ac5c30", "stroke": "none"}],
+    ["ellipse", {"cx": "60", "cy": "22", "rx": "4", "ry": "4", "fill": "#ac5c30", "stroke": "none"}],
+    ["ellipse", {"cx": "66", "cy": "39", "rx": "4", "ry": "4", "fill": "#ac5c30", "stroke": "none"}],
+    ["ellipse", {"cx": "72", "cy": "56", "rx": "4", "ry": "4", "fill": "#ac5c30", "stroke": "none"}],
+    ["path", {"d": "M23 21L52 15", "fill": "none", "stroke": "#fff7da", "strokeWidth": "4"}]
   ],
   "croissant": [
-    [
-      "path",
-      {
-        "d": "M30 29Q0 41 13 83Q37 64 50 62Q69 65 88 84Q103 43 70 29Z",
-        "fill": "#e8a654"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M28 65L16 38Q21 20 46 23H63Q80 23 85 39L72 65Q48 55 28 65Z",
-        "fill": "#ff9d24"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M38 61L29 21Q50 9 72 21L62 61Z",
-        "fill": "#ffbe50"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M40 27Q49 22 60 26M26 37L28 43M73 40L75 35",
-        "fill": "none",
-        "stroke": "#fff7da",
-        "strokeWidth": "4"
-      }
-    ]
+    ["path", {"d": "M30 29Q0 41 13 83Q37 64 50 62Q69 65 88 84Q103 43 70 29Z", "fill": "#e8a654"}],
+    ["path", {"d": "M28 65L16 38Q21 20 46 23H63Q80 23 85 39L72 65Q48 55 28 65Z", "fill": "#ff9d24"}],
+    ["path", {"d": "M38 61L29 21Q50 9 72 21L62 61Z", "fill": "#ffbe50"}],
+    ["path", {"d": "M40 27Q49 22 60 26M26 37L28 43M73 40L75 35", "fill": "none", "stroke": "#fff7da", "strokeWidth": "4"}]
   ],
   "cube-box": [
-    [
-      "path",
-      {
-        "d": "M8 31L49 48V92L8 75Z",
-        "fill": "#e8a654"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M49 48L92 26V70L49 92Z",
-        "fill": "#ac5c30"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M8 31L51 10L92 26L49 48Z",
-        "fill": "#ffdea4"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M24 23L66 40V61L76 56V35L36 18Z",
-        "fill": "#fff7da"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M19 57L33 63M19 66L29 70",
-        "fill": "none",
-        "stroke": "#643927",
-        "strokeWidth": "4"
-      }
-    ]
+    ["path", {"d": "M8 31L49 48V92L8 75Z", "fill": "#e8a654"}],
+    ["path", {"d": "M49 48L92 26V70L49 92Z", "fill": "#ac5c30"}],
+    ["path", {"d": "M8 31L51 10L92 26L49 48Z", "fill": "#ffdea4"}],
+    ["path", {"d": "M24 23L66 40V61L76 56V35L36 18Z", "fill": "#fff7da"}],
+    ["path", {"d": "M19 57L33 63M19 66L29 70", "fill": "none", "stroke": "#643927", "strokeWidth": "4"}]
   ],
   "cuboid": [
-    [
-      "path",
-      {
-        "d": "M8 44L39 61V85L8 68Z",
-        "fill": "#ffe585"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M39 61L92 39V63L39 85Z",
-        "fill": "#f8c353"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M8 44L61 23L92 39L39 61Z",
-        "fill": "#fff7da"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M18 44L61 27L82 39L40 56Z",
-        "fill": "#fff7c0",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M51 56V74",
-        "fill": "none",
-        "stroke": "#dfad41",
-        "strokeWidth": "4"
-      }
-    ]
+    ["path", {"d": "M8 44L39 61V85L8 68Z", "fill": "#ffe585"}],
+    ["path", {"d": "M39 61L92 39V63L39 85Z", "fill": "#f8c353"}],
+    ["path", {"d": "M8 44L61 23L92 39L39 61Z", "fill": "#fff7da"}],
+    ["path", {"d": "M18 44L61 27L82 39L40 56Z", "fill": "#fff7c0", "stroke": "none"}],
+    ["path", {"d": "M51 56V74", "fill": "none", "stroke": "#dfad41", "strokeWidth": "4"}]
   ],
   "cumin": [
-    [
-      "path",
-      {
-        "d": "M14 42Q26 22 46 28Q36 48 14 42Z",
-        "fill": "#b87c43",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M22 38Q31 30 40 31",
-        "fill": "none",
-        "stroke": "#f2d8a7",
-        "strokeWidth": "2.5"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M54 20Q74 16 86 34Q68 42 54 20Z",
-        "fill": "#c98e52",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M61 24Q71 24 79 31",
-        "fill": "none",
-        "stroke": "#f2d8a7",
-        "strokeWidth": "2.5"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M32 56Q50 40 70 50Q54 68 32 56Z",
-        "fill": "#a36732",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M40 55Q51 48 62 52",
-        "fill": "none",
-        "stroke": "#ebd0a0",
-        "strokeWidth": "2.5"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M16 74Q32 62 48 76Q32 88 16 74Z",
-        "fill": "#c98e52",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M24 74Q33 70 41 75",
-        "fill": "none",
-        "stroke": "#f2d8a7",
-        "strokeWidth": "2.5"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M56 76Q72 60 88 70Q76 88 56 76Z",
-        "fill": "#b87c43",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M64 75Q74 68 81 71",
-        "fill": "none",
-        "stroke": "#f2d8a7",
-        "strokeWidth": "2.5"
-      }
-    ]
+    ["path", {"d": "M14 42Q26 22 46 28Q36 48 14 42Z", "fill": "#b87c43", "stroke": "#543321"}],
+    ["path", {"d": "M22 38Q31 30 40 31", "fill": "none", "stroke": "#f2d8a7", "strokeWidth": "2.5"}],
+    ["path", {"d": "M54 20Q74 16 86 34Q68 42 54 20Z", "fill": "#c98e52", "stroke": "#543321"}],
+    ["path", {"d": "M61 24Q71 24 79 31", "fill": "none", "stroke": "#f2d8a7", "strokeWidth": "2.5"}],
+    ["path", {"d": "M32 56Q50 40 70 50Q54 68 32 56Z", "fill": "#a36732", "stroke": "#543321"}],
+    ["path", {"d": "M40 55Q51 48 62 52", "fill": "none", "stroke": "#ebd0a0", "strokeWidth": "2.5"}],
+    ["path", {"d": "M16 74Q32 62 48 76Q32 88 16 74Z", "fill": "#c98e52", "stroke": "#543321"}],
+    ["path", {"d": "M24 74Q33 70 41 75", "fill": "none", "stroke": "#f2d8a7", "strokeWidth": "2.5"}],
+    ["path", {"d": "M56 76Q72 60 88 70Q76 88 56 76Z", "fill": "#b87c43", "stroke": "#543321"}],
+    ["path", {"d": "M64 75Q74 68 81 71", "fill": "none", "stroke": "#f2d8a7", "strokeWidth": "2.5"}]
   ],
   "cup-saucer": [
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "78",
-        "rx": "44",
-        "ry": "13",
-        "fill": "#a6dae1",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M63 39Q97 27 91 51Q89 66 66 66",
-        "fill": "none",
-        "stroke": "#274a53",
-        "strokeWidth": "12"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M63 39Q97 27 91 51Q89 66 66 66",
-        "fill": "none",
-        "stroke": "#fff2c6",
-        "strokeWidth": "6"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M10 34H73Q74 83 55 84H30Q11 83 10 34Z",
-        "fill": "#fff2c6",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "42",
-        "cy": "34",
-        "rx": "32",
-        "ry": "11",
-        "fill": "#fff7da",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "42",
-        "cy": "37",
-        "rx": "26",
-        "ry": "6",
-        "fill": "#944725",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M20 51L25 65",
-        "fill": "none",
-        "stroke": "#fffefa",
-        "strokeWidth": "5"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "33",
-        "cy": "39",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#fff7da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "41",
-        "cy": "34",
-        "rx": "5",
-        "ry": "5",
-        "fill": "#fff7da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "39",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#fff7da",
-        "stroke": "none"
-      }
-    ]
+    ["ellipse", {"cx": "50", "cy": "78", "rx": "44", "ry": "13", "fill": "#a6dae1", "stroke": "#274a53"}],
+    ["path", {"d": "M63 39Q97 27 91 51Q89 66 66 66", "fill": "none", "stroke": "#274a53", "strokeWidth": "12"}],
+    ["path", {"d": "M63 39Q97 27 91 51Q89 66 66 66", "fill": "none", "stroke": "#fff2c6", "strokeWidth": "6"}],
+    ["path", {"d": "M10 34H73Q74 83 55 84H30Q11 83 10 34Z", "fill": "#fff2c6", "stroke": "#274a53"}],
+    ["ellipse", {"cx": "42", "cy": "34", "rx": "32", "ry": "11", "fill": "#fff7da", "stroke": "#274a53"}],
+    ["ellipse", {"cx": "42", "cy": "37", "rx": "26", "ry": "6", "fill": "#944725", "stroke": "none"}],
+    ["path", {"d": "M20 51L25 65", "fill": "none", "stroke": "#fffefa", "strokeWidth": "5"}],
+    ["ellipse", {"cx": "33", "cy": "39", "rx": "4", "ry": "4", "fill": "#fff7da", "stroke": "none"}],
+    ["ellipse", {"cx": "41", "cy": "34", "rx": "5", "ry": "5", "fill": "#fff7da", "stroke": "none"}],
+    ["ellipse", {"cx": "50", "cy": "39", "rx": "3", "ry": "3", "fill": "#fff7da", "stroke": "none"}]
   ],
   "cup-soda": [
-    [
-      "path",
-      {
-        "d": "M18 30H82L74 87Q50 96 26 87Z",
-        "fill": "#ef5646"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M13 28Q13 24 20 24L24 16H76L80 24Q87 24 87 28V34H13Z",
-        "fill": "#fff7da"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M29 42L33 76",
-        "fill": "none",
-        "stroke": "#fff7da",
-        "strokeWidth": "5"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M53 26L64 7H83",
-        "fill": "none",
-        "stroke": "#274a53",
-        "strokeWidth": "8"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M53 26L64 7H83",
-        "fill": "none",
-        "stroke": "#a6dae1"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "54",
-        "cy": "60",
-        "rx": "14",
-        "ry": "14",
-        "fill": "#ffdc60"
-      }
-    ]
+    ["path", {"d": "M18 30H82L74 87Q50 96 26 87Z", "fill": "#ef5646"}],
+    ["path", {"d": "M13 28Q13 24 20 24L24 16H76L80 24Q87 24 87 28V34H13Z", "fill": "#fff7da"}],
+    ["path", {"d": "M29 42L33 76", "fill": "none", "stroke": "#fff7da", "strokeWidth": "5"}],
+    ["path", {"d": "M53 26L64 7H83", "fill": "none", "stroke": "#274a53", "strokeWidth": "8"}],
+    ["path", {"d": "M53 26L64 7H83", "fill": "none", "stroke": "#a6dae1"}],
+    ["ellipse", {"cx": "54", "cy": "60", "rx": "14", "ry": "14", "fill": "#ffdc60"}]
   ],
   "cup-to-go": [
-    [
-      "path",
-      {
-        "d": "M18 30H82L74 87Q50 96 26 87Z",
-        "fill": "#fff7da"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M13 28Q13 24 20 24L24 16H76L80 24Q87 24 87 28V34H13Z",
-        "fill": "#447887"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M29 42L33 76",
-        "fill": "none",
-        "stroke": "#fff7da",
-        "strokeWidth": "5"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M20 44H80L76 74H24Z",
-        "fill": "#71b545",
-        "stroke": "#345931"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M39 61Q47 42 61 55Q53 74 39 61Z",
-        "fill": "#fff7da",
-        "stroke": "#345931"
-      }
-    ]
+    ["path", {"d": "M18 30H82L74 87Q50 96 26 87Z", "fill": "#fff7da"}],
+    ["path", {"d": "M13 28Q13 24 20 24L24 16H76L80 24Q87 24 87 28V34H13Z", "fill": "#447887"}],
+    ["path", {"d": "M29 42L33 76", "fill": "none", "stroke": "#fff7da", "strokeWidth": "5"}],
+    ["path", {"d": "M20 44H80L76 74H24Z", "fill": "#71b545", "stroke": "#345931"}],
+    ["path", {"d": "M39 61Q47 42 61 55Q53 74 39 61Z", "fill": "#fff7da", "stroke": "#345931"}]
   ],
   "curry-mango-sauce-outline": [
-    [
-      "path",
-      {
-        "d": "M33 26L37 9H63L67 26Z",
-        "fill": "#ef5646"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M32 24H68V34Q80 36 80 54L75 86Q50 96 25 86L20 54Q20 36 32 34Z",
-        "fill": "#ff9d24"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M24 48H76L73 76H27Z",
-        "fill": "#ffdc60",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M36 61Q48 45 63 55Q60 78 36 66Z",
-        "fill": "#ff9d24"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M60 57L67 50",
-        "fill": "none",
-        "stroke": "#345931",
-        "strokeWidth": "4"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M30 44L38 38",
-        "fill": "none",
-        "stroke": "#fff7da",
-        "strokeWidth": "4"
-      }
-    ]
+    ["path", {"d": "M33 26L37 9H63L67 26Z", "fill": "#ef5646"}],
+    ["path", {"d": "M32 24H68V34Q80 36 80 54L75 86Q50 96 25 86L20 54Q20 36 32 34Z", "fill": "#ff9d24"}],
+    ["path", {"d": "M24 48H76L73 76H27Z", "fill": "#ffdc60", "stroke": "none"}],
+    ["path", {"d": "M36 61Q48 45 63 55Q60 78 36 66Z", "fill": "#ff9d24"}],
+    ["path", {"d": "M60 57L67 50", "fill": "none", "stroke": "#345931", "strokeWidth": "4"}],
+    ["path", {"d": "M30 44L38 38", "fill": "none", "stroke": "#fff7da", "strokeWidth": "4"}]
   ],
   "dog": [
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "51",
-        "rx": "34",
-        "ry": "37",
-        "fill": "#e8a654"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M32 20Q6 10 6 55Q16 72 32 20ZM68 20Q94 10 94 55Q84 72 68 20Z",
-        "fill": "#ac5c30"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "71",
-        "rx": "23",
-        "ry": "19",
-        "fill": "#fff7da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "36",
-        "cy": "46",
-        "rx": "5",
-        "ry": "5",
-        "fill": "#643927",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "64",
-        "cy": "46",
-        "rx": "5",
-        "ry": "5",
-        "fill": "#643927",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "62",
-        "rx": "10",
-        "ry": "7",
-        "fill": "#643927"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M50 65V74M40 77Q46 79 50 74Q54 79 60 77",
-        "fill": "none",
-        "stroke": "#643927"
-      }
-    ]
+    ["ellipse", {"cx": "50", "cy": "51", "rx": "34", "ry": "37", "fill": "#e8a654"}],
+    ["path", {"d": "M32 20Q6 10 6 55Q16 72 32 20ZM68 20Q94 10 94 55Q84 72 68 20Z", "fill": "#ac5c30"}],
+    ["ellipse", {"cx": "50", "cy": "71", "rx": "23", "ry": "19", "fill": "#fff7da", "stroke": "none"}],
+    ["ellipse", {"cx": "36", "cy": "46", "rx": "5", "ry": "5", "fill": "#643927", "stroke": "none"}],
+    ["ellipse", {"cx": "64", "cy": "46", "rx": "5", "ry": "5", "fill": "#643927", "stroke": "none"}],
+    ["ellipse", {"cx": "50", "cy": "62", "rx": "10", "ry": "7", "fill": "#643927"}],
+    ["path", {"d": "M50 65V74M40 77Q46 79 50 74Q54 79 60 77", "fill": "none", "stroke": "#643927"}]
   ],
   "donut": [
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "54",
-        "rx": "43",
-        "ry": "37",
-        "fill": "#e8a654"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M8 54C6 0 94 -6 92 49Q85 69 75 58Q65 52 63 68Q57 85 44 66Q34 54 28 66Q17 74 8 54Z",
-        "fill": "#ff89a1"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "42",
-        "rx": "16",
-        "ry": "13",
-        "fill": "#ac5c30"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "46",
-        "rx": "13",
-        "ry": "7",
-        "fill": "#fff7da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M23 37L29 32M66 22L74 27M36 53L40 58",
-        "fill": "none",
-        "stroke": "#fff7da",
-        "strokeWidth": "4"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M44 23L50 20M73 45L80 41",
-        "fill": "none",
-        "stroke": "#447887",
-        "strokeWidth": "4"
-      }
-    ]
+    ["ellipse", {"cx": "50", "cy": "54", "rx": "43", "ry": "37", "fill": "#e8a654"}],
+    ["path", {"d": "M8 54C6 0 94 -6 92 49Q85 69 75 58Q65 52 63 68Q57 85 44 66Q34 54 28 66Q17 74 8 54Z", "fill": "#ff89a1"}],
+    ["ellipse", {"cx": "50", "cy": "42", "rx": "16", "ry": "13", "fill": "#ac5c30"}],
+    ["ellipse", {"cx": "50", "cy": "46", "rx": "13", "ry": "7", "fill": "#fff7da", "stroke": "none"}],
+    ["path", {"d": "M23 37L29 32M66 22L74 27M36 53L40 58", "fill": "none", "stroke": "#fff7da", "strokeWidth": "4"}],
+    ["path", {"d": "M44 23L50 20M73 45L80 41", "fill": "none", "stroke": "#447887", "strokeWidth": "4"}]
   ],
   "droplet": [
-    [
-      "path",
-      {
-        "d": "M50 6C48 17 15 43 17 63C19 103 83 103 83 60Q83 42 50 6Z",
-        "fill": "#ffdc60"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M26 71Q61 94 75 46Q88 82 53 89Q34 90 26 71",
-        "fill": "#ff9d24",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M29 58Q30 49 40 39",
-        "fill": "none",
-        "stroke": "#fff7da",
-        "strokeWidth": "7"
-      }
-    ]
+    ["path", {"d": "M50 6C48 17 15 43 17 63C19 103 83 103 83 60Q83 42 50 6Z", "fill": "#ffdc60"}],
+    ["path", {"d": "M26 71Q61 94 75 46Q88 82 53 89Q34 90 26 71", "fill": "#ff9d24", "stroke": "none"}],
+    ["path", {"d": "M29 58Q30 49 40 39", "fill": "none", "stroke": "#fff7da", "strokeWidth": "7"}]
   ],
   "drumstick": [
-    [
-      "path",
-      {
-        "d": "M34 54L15 71Q2 73 9 82L16 84Q20 99 30 87L31 79L48 65Z",
-        "fill": "#fff7da"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M24 57C30 24 57 -9 83 18Q108 49 47 76Q30 76 24 57Z",
-        "fill": "#da7935"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M32 51Q47 10 72 15Q93 40 54 56Q38 64 32 51",
-        "fill": "#fdaf4a",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M43 37Q50 25 60 23",
-        "fill": "none",
-        "stroke": "#fff7da",
-        "strokeWidth": "6"
-      }
-    ]
+    ["path", {"d": "M34 54L15 71Q2 73 9 82L16 84Q20 99 30 87L31 79L48 65Z", "fill": "#fff7da"}],
+    ["path", {"d": "M24 57C30 24 57 -9 83 18Q108 49 47 76Q30 76 24 57Z", "fill": "#da7935"}],
+    ["path", {"d": "M32 51Q47 10 72 15Q93 40 54 56Q38 64 32 51", "fill": "#fdaf4a", "stroke": "none"}],
+    ["path", {"d": "M43 37Q50 25 60 23", "fill": "none", "stroke": "#fff7da", "strokeWidth": "6"}]
   ],
   "egg": [
-    [
-      "path",
-      {
-        "d": "M48 7C15 9 -5 92 50 92C105 92 84 6 48 7Z",
-        "fill": "#f1c495"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M29 69Q19 37 44 15Q63 7 69 41Q57 83 29 69",
-        "fill": "#fff7da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "52",
-        "cy": "67",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#e8a654",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "66",
-        "cy": "59",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#e8a654",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "67",
-        "cy": "73",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#e8a654",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"d": "M48 7C15 9 -5 92 50 92C105 92 84 6 48 7Z", "fill": "#f1c495"}],
+    ["path", {"d": "M29 69Q19 37 44 15Q63 7 69 41Q57 83 29 69", "fill": "#fff7da", "stroke": "none"}],
+    ["ellipse", {"cx": "52", "cy": "67", "rx": "3", "ry": "3", "fill": "#e8a654", "stroke": "none"}],
+    ["ellipse", {"cx": "66", "cy": "59", "rx": "3", "ry": "3", "fill": "#e8a654", "stroke": "none"}],
+    ["ellipse", {"cx": "67", "cy": "73", "rx": "3", "ry": "3", "fill": "#e8a654", "stroke": "none"}]
   ],
   "entrecote-outline": [
-    [
-      "path",
-      {
-        "d": "M8 49C8 8 74 -11 91 47Q99 101 62 86Q50 72 29 76Q8 76 8 49Z",
-        "fill": "#fd9889"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M16 47C18 17 72 2 84 48Q94 92 66 79Q47 62 26 68Q14 65 16 47Z",
-        "fill": "#ef5646",
-        "stroke": "#fff7da",
-        "strokeWidth": "5"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M36 25Q60 39 42 68M52 51L80 38",
-        "fill": "none",
-        "stroke": "#fff7da",
-        "strokeWidth": "4"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "66",
-        "cy": "59",
-        "rx": "8",
-        "ry": "7",
-        "fill": "#fff7da",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"d": "M8 49C8 8 74 -11 91 47Q99 101 62 86Q50 72 29 76Q8 76 8 49Z", "fill": "#fd9889"}],
+    ["path", {"d": "M16 47C18 17 72 2 84 48Q94 92 66 79Q47 62 26 68Q14 65 16 47Z", "fill": "#ef5646", "stroke": "#fff7da", "strokeWidth": "5"}],
+    ["path", {"d": "M36 25Q60 39 42 68M52 51L80 38", "fill": "none", "stroke": "#fff7da", "strokeWidth": "4"}],
+    ["ellipse", {"cx": "66", "cy": "59", "rx": "8", "ry": "7", "fill": "#fff7da", "stroke": "none"}]
   ],
   "feta": [
-    [
-      "path",
-      {
-        "stroke": "#49341e",
-        "strokeLinecap": "butt",
-        "strokeWidth": "2.4",
-        "fill": "#fffdf1",
-        "d": "M9 35L58 17L92 34L41 55Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "stroke": "#49341e",
-        "strokeLinecap": "butt",
-        "strokeWidth": "2.4",
-        "fill": "#f3cf86",
-        "d": "M41 55L92 34V68L41 89Z"
-      }
-    ],
-    [
-      "path",
-      {
-        "stroke": "#49341e",
-        "strokeLinecap": "butt",
-        "strokeWidth": "2.4",
-        "fill": "#ffe5ae",
-        "d": "M9 35L41 55V89L9 69Z"
-      }
-    ],
-    [
-      "circle",
-      {
-        "stroke": "none",
-        "fill": "#c59b5c",
-        "cx": "54",
-        "cy": "64",
-        "r": "4"
-      }
-    ],
-    [
-      "circle",
-      {
-        "stroke": "none",
-        "fill": "#c59b5c",
-        "cx": "79",
-        "cy": "51",
-        "r": "3"
-      }
-    ],
-    [
-      "circle",
-      {
-        "stroke": "none",
-        "fill": "#c59b5c",
-        "cx": "73",
-        "cy": "68",
-        "r": "2"
-      }
-    ],
-    [
-      "circle",
-      {
-        "stroke": "none",
-        "fill": "#c59b5c",
-        "cx": "30",
-        "cy": "65",
-        "r": "3"
-      }
-    ],
-    [
-      "circle",
-      {
-        "stroke": "none",
-        "fill": "#c59b5c",
-        "cx": "18",
-        "cy": "58",
-        "r": "2"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "stroke": "none",
-        "fill": "#e1c582",
-        "cx": "46",
-        "cy": "40",
-        "rx": "5",
-        "ry": "2"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "stroke": "none",
-        "fill": "#e1c582",
-        "cx": "62",
-        "cy": "30",
-        "rx": "3",
-        "ry": "2"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "stroke": "none",
-        "fill": "#e1c582",
-        "cx": "34",
-        "cy": "33",
-        "rx": "2",
-        "ry": "1.5"
-      }
-    ],
-    [
-      "path",
-      {
-        "stroke": "#283e22",
-        "strokeLinecap": "butt",
-        "strokeLinejoin": "miter",
-        "d": "M50 29Q54 11 72 9Q70 24 50 29M50 29Q43 10 32 14Q33 26 50 29",
-        "fill": "#49824f",
-        "strokeWidth": "1.8"
-      }
-    ]
+    ["path", {"stroke": "#49341e", "strokeLinecap": "butt", "strokeWidth": "2.4", "fill": "#fffdf1", "d": "M9 35L58 17L92 34L41 55Z"}],
+    ["path", {"stroke": "#49341e", "strokeLinecap": "butt", "strokeWidth": "2.4", "fill": "#f3cf86", "d": "M41 55L92 34V68L41 89Z"}],
+    ["path", {"stroke": "#49341e", "strokeLinecap": "butt", "strokeWidth": "2.4", "fill": "#ffe5ae", "d": "M9 35L41 55V89L9 69Z"}],
+    ["circle", {"stroke": "none", "fill": "#c59b5c", "cx": "54", "cy": "64", "r": "4"}],
+    ["circle", {"stroke": "none", "fill": "#c59b5c", "cx": "79", "cy": "51", "r": "3"}],
+    ["circle", {"stroke": "none", "fill": "#c59b5c", "cx": "73", "cy": "68", "r": "2"}],
+    ["circle", {"stroke": "none", "fill": "#c59b5c", "cx": "30", "cy": "65", "r": "3"}],
+    ["circle", {"stroke": "none", "fill": "#c59b5c", "cx": "18", "cy": "58", "r": "2"}],
+    ["ellipse", {"stroke": "none", "fill": "#e1c582", "cx": "46", "cy": "40", "rx": "5", "ry": "2"}],
+    ["ellipse", {"stroke": "none", "fill": "#e1c582", "cx": "62", "cy": "30", "rx": "3", "ry": "2"}],
+    ["ellipse", {"stroke": "none", "fill": "#e1c582", "cx": "34", "cy": "33", "rx": "2", "ry": "1.5"}],
+    ["path", {"stroke": "#283e22", "strokeLinecap": "butt", "strokeLinejoin": "miter", "d": "M50 29Q54 11 72 9Q70 24 50 29M50 29Q43 10 32 14Q33 26 50 29", "fill": "#49824f", "strokeWidth": "1.8"}]
   ],
   "fish": [
-    [
-      "path",
-      {
-        "d": "M45 42L35 17Q59 14 66 42ZM64 52L92 31Q86 52 93 73Z",
-        "fill": "#447887",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M6 52Q34 5 78 52Q33 97 6 52Z",
-        "fill": "#a6dae1",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M32 34Q45 50 32 71",
-        "fill": "none",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "22",
-        "cy": "49",
-        "rx": "7",
-        "ry": "7",
-        "fill": "#fffefa",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "21",
-        "cy": "48",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#274a53",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M44 52L60 43Q61 62 44 52Z",
-        "fill": "#447887",
-        "stroke": "#274a53"
-      }
-    ]
+    ["path", {"d": "M45 42L35 17Q59 14 66 42ZM64 52L92 31Q86 52 93 73Z", "fill": "#447887", "stroke": "#274a53"}],
+    ["path", {"d": "M6 52Q34 5 78 52Q33 97 6 52Z", "fill": "#a6dae1", "stroke": "#274a53"}],
+    ["path", {"d": "M32 34Q45 50 32 71", "fill": "none", "stroke": "#274a53"}],
+    ["ellipse", {"cx": "22", "cy": "49", "rx": "7", "ry": "7", "fill": "#fffefa", "stroke": "#274a53"}],
+    ["ellipse", {"cx": "21", "cy": "48", "rx": "3", "ry": "3", "fill": "#274a53", "stroke": "none"}],
+    ["path", {"d": "M44 52L60 43Q61 62 44 52Z", "fill": "#447887", "stroke": "#274a53"}]
   ],
   "fish-symbol": [
-    [
-      "path",
-      {
-        "d": "M45 42L35 17Q59 14 66 42ZM64 52L92 31Q86 52 93 73Z",
-        "fill": "#ef5646",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M6 52Q34 5 78 52Q33 97 6 52Z",
-        "fill": "#fd9889",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M32 34Q45 50 32 71",
-        "fill": "none",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "22",
-        "cy": "49",
-        "rx": "7",
-        "ry": "7",
-        "fill": "#fffefa",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "21",
-        "cy": "48",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#274a53",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M44 52L60 43Q61 62 44 52Z",
-        "fill": "#ef5646",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M40 38L49 36",
-        "fill": "none",
-        "stroke": "#fff7da",
-        "strokeWidth": "4"
-      }
-    ]
+    ["path", {"d": "M45 42L35 17Q59 14 66 42ZM64 52L92 31Q86 52 93 73Z", "fill": "#ef5646", "stroke": "#274a53"}],
+    ["path", {"d": "M6 52Q34 5 78 52Q33 97 6 52Z", "fill": "#fd9889", "stroke": "#274a53"}],
+    ["path", {"d": "M32 34Q45 50 32 71", "fill": "none", "stroke": "#274a53"}],
+    ["ellipse", {"cx": "22", "cy": "49", "rx": "7", "ry": "7", "fill": "#fffefa", "stroke": "#274a53"}],
+    ["ellipse", {"cx": "21", "cy": "48", "rx": "3", "ry": "3", "fill": "#274a53", "stroke": "none"}],
+    ["path", {"d": "M44 52L60 43Q61 62 44 52Z", "fill": "#ef5646", "stroke": "#274a53"}],
+    ["path", {"d": "M40 38L49 36", "fill": "none", "stroke": "#fff7da", "strokeWidth": "4"}]
   ],
   "food-container": [
-    [
-      "path",
-      {
-        "d": "M11 33H89L82 76Q50 90 18 76Z",
-        "fill": "#a6dae1",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M6 24Q50 8 94 24V40Q50 57 6 40Z",
-        "fill": "#5cb5a4",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "29",
-        "rx": "39",
-        "ry": "9",
-        "fill": "#ade1c9",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M25 52L29 68",
-        "fill": "none",
-        "stroke": "#fffefa",
-        "strokeWidth": "6"
-      }
-    ]
+    ["path", {"d": "M11 33H89L82 76Q50 90 18 76Z", "fill": "#a6dae1", "stroke": "#274a53"}],
+    ["path", {"d": "M6 24Q50 8 94 24V40Q50 57 6 40Z", "fill": "#5cb5a4", "stroke": "#274a53"}],
+    ["ellipse", {"cx": "50", "cy": "29", "rx": "39", "ry": "9", "fill": "#ade1c9", "stroke": "#274a53"}],
+    ["path", {"d": "M25 52L29 68", "fill": "none", "stroke": "#fffefa", "strokeWidth": "6"}]
   ],
   "fries": [
-    [
-      "path",
-      {
-        "d": "M25 60l-17 -41h12l17 41Z",
-        "fill": "#ffdc60"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M62 60l17 -43h12l-17 43Z",
-        "fill": "#ffdc60"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M37 60l-6 -51h12l6 51Z",
-        "fill": "#ffdc60"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M49 60l7 -49h12l-7 49Z",
-        "fill": "#ffdc60"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M39 60l3 -36h12l-3 36Z",
-        "fill": "#ffdc60"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M11 38Q50 65 89 38L78 91H22Z",
-        "fill": "#ef5646"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "70",
-        "rx": "13",
-        "ry": "13",
-        "fill": "#ffdc60"
-      }
-    ]
+    ["path", {"d": "M25 60l-17 -41h12l17 41Z", "fill": "#ffdc60"}],
+    ["path", {"d": "M62 60l17 -43h12l-17 43Z", "fill": "#ffdc60"}],
+    ["path", {"d": "M37 60l-6 -51h12l6 51Z", "fill": "#ffdc60"}],
+    ["path", {"d": "M49 60l7 -49h12l-7 49Z", "fill": "#ffdc60"}],
+    ["path", {"d": "M39 60l3 -36h12l-3 36Z", "fill": "#ffdc60"}],
+    ["path", {"d": "M11 38Q50 65 89 38L78 91H22Z", "fill": "#ef5646"}],
+    ["ellipse", {"cx": "50", "cy": "70", "rx": "13", "ry": "13", "fill": "#ffdc60"}]
   ],
   "frozen-chicken-outline": [
-    [
-      "path",
-      {
-        "d": "M34 54L15 71Q2 73 9 82L16 84Q20 99 30 87L31 79L48 65Z",
-        "fill": "#fff7da"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M24 57C30 24 57 -9 83 18Q108 49 47 76Q30 76 24 57Z",
-        "fill": "#da7935"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M32 51Q47 10 72 15Q93 40 54 56Q38 64 32 51",
-        "fill": "#fdaf4a",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M43 37Q50 25 60 23",
-        "fill": "none",
-        "stroke": "#fff7da",
-        "strokeWidth": "6"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M73 51V93M55 61L91 83M55 83L91 61",
-        "fill": "none",
-        "stroke": "#274a53",
-        "strokeWidth": "10"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M73 51V93M55 61L91 83M55 83L91 61",
-        "fill": "none",
-        "stroke": "#9ceafa",
-        "strokeWidth": "6"
-      }
-    ]
+    ["path", {"d": "M34 54L15 71Q2 73 9 82L16 84Q20 99 30 87L31 79L48 65Z", "fill": "#fff7da"}],
+    ["path", {"d": "M24 57C30 24 57 -9 83 18Q108 49 47 76Q30 76 24 57Z", "fill": "#da7935"}],
+    ["path", {"d": "M32 51Q47 10 72 15Q93 40 54 56Q38 64 32 51", "fill": "#fdaf4a", "stroke": "none"}],
+    ["path", {"d": "M43 37Q50 25 60 23", "fill": "none", "stroke": "#fff7da", "strokeWidth": "6"}],
+    ["path", {"d": "M73 51V93M55 61L91 83M55 83L91 61", "fill": "none", "stroke": "#274a53", "strokeWidth": "10"}],
+    ["path", {"d": "M73 51V93M55 61L91 83M55 83L91 61", "fill": "none", "stroke": "#9ceafa", "strokeWidth": "6"}]
   ],
   "gnocchi-outline": [
-    [
-      "ellipse",
-      {
-        "cx": "36",
-        "cy": "30",
-        "rx": "23",
-        "ry": "16",
-        "transform": "rotate(-32 36 30)",
-        "fill": "#ffdf92",
-        "stroke": "#643927"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M22 25l10 14m-1 -20l10 14m-2 -20l10 14",
-        "fill": "none",
-        "stroke": "#cb8937"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "69",
-        "cy": "54",
-        "rx": "23",
-        "ry": "16",
-        "transform": "rotate(-32 69 54)",
-        "fill": "#ffdf92",
-        "stroke": "#643927"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M55 49l10 14m-1 -20l10 14m-2 -20l10 14",
-        "fill": "none",
-        "stroke": "#cb8937"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "29",
-        "cy": "72",
-        "rx": "23",
-        "ry": "16",
-        "transform": "rotate(-32 29 72)",
-        "fill": "#ffdf92",
-        "stroke": "#643927"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M15 67l10 14m-1 -20l10 14m-2 -20l10 14",
-        "fill": "none",
-        "stroke": "#cb8937"
-      }
-    ]
+    ["ellipse", {"cx": "36", "cy": "30", "rx": "23", "ry": "16", "transform": "rotate(-32 36 30)", "fill": "#ffdf92", "stroke": "#643927"}],
+    ["path", {"d": "M22 25l10 14m-1 -20l10 14m-2 -20l10 14", "fill": "none", "stroke": "#cb8937"}],
+    ["ellipse", {"cx": "69", "cy": "54", "rx": "23", "ry": "16", "transform": "rotate(-32 69 54)", "fill": "#ffdf92", "stroke": "#643927"}],
+    ["path", {"d": "M55 49l10 14m-1 -20l10 14m-2 -20l10 14", "fill": "none", "stroke": "#cb8937"}],
+    ["ellipse", {"cx": "29", "cy": "72", "rx": "23", "ry": "16", "transform": "rotate(-32 29 72)", "fill": "#ffdf92", "stroke": "#643927"}],
+    ["path", {"d": "M15 67l10 14m-1 -20l10 14m-2 -20l10 14", "fill": "none", "stroke": "#cb8937"}]
   ],
   "ham": [
-    [
-      "path",
-      {
-        "stroke": "#5b3026",
-        "strokeLinecap": "butt",
-        "strokeLinejoin": "miter",
-        "d": "M21 39L52 16Q85 6 94 48L62 79Z",
-        "fill": "#b34f3c",
-        "strokeWidth": "3"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "stroke": "#722f24",
-        "cx": "40",
-        "cy": "60",
-        "rx": "34",
-        "ry": "28",
-        "fill": "#ffb5a2",
-        "strokeWidth": "3",
-        "transform": "rotate(32 40 60)"
-      }
-    ],
-    [
-      "path",
-      {
-        "stroke": "none",
-        "d": "M18 45Q48 29 65 67Q46 45 18 45",
-        "fill": "#fff1d2"
-      }
-    ],
-    [
-      "path",
-      {
-        "stroke": "#ffce96",
-        "strokeLinecap": "butt",
-        "strokeLinejoin": "miter",
-        "d": "M46 22Q74 22 82 57M36 29Q62 29 74 66",
-        "fill": "none",
-        "strokeWidth": "3"
-      }
-    ]
+    ["path", {"stroke": "#5b3026", "strokeLinecap": "butt", "strokeLinejoin": "miter", "d": "M21 39L52 16Q85 6 94 48L62 79Z", "fill": "#b34f3c", "strokeWidth": "3"}],
+    ["ellipse", {"stroke": "#722f24", "cx": "40", "cy": "60", "rx": "34", "ry": "28", "fill": "#ffb5a2", "strokeWidth": "3", "transform": "rotate(32 40 60)"}],
+    ["path", {"stroke": "none", "d": "M18 45Q48 29 65 67Q46 45 18 45", "fill": "#fff1d2"}],
+    ["path", {"stroke": "#ffce96", "strokeLinecap": "butt", "strokeLinejoin": "miter", "d": "M46 22Q74 22 82 57M36 29Q62 29 74 66", "fill": "none", "strokeWidth": "3"}]
   ],
   "ice-cream-cone": [
-    [
-      "path",
-      {
-        "d": "M24 43H76L51 95Z",
-        "fill": "#e8a654"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M37 62L59 73M64 60L44 75",
-        "fill": "none",
-        "stroke": "#ac5c30"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M18 37C18 -3 82 -3 82 37Q100 56 75 54Q61 45 59 59Q50 75 42 54Q29 62 24 53Q3 55 18 37Z",
-        "fill": "#ffa9b2"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M29 29Q31 20 41 18",
-        "fill": "none",
-        "stroke": "#fff7da",
-        "strokeWidth": "6"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "57",
-        "cy": "25",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#ef5646",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "67",
-        "cy": "32",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#ef5646",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "44",
-        "cy": "40",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#ef5646",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"d": "M24 43H76L51 95Z", "fill": "#e8a654"}],
+    ["path", {"d": "M37 62L59 73M64 60L44 75", "fill": "none", "stroke": "#ac5c30"}],
+    ["path", {"d": "M18 37C18 -3 82 -3 82 37Q100 56 75 54Q61 45 59 59Q50 75 42 54Q29 62 24 53Q3 55 18 37Z", "fill": "#ffa9b2"}],
+    ["path", {"d": "M29 29Q31 20 41 18", "fill": "none", "stroke": "#fff7da", "strokeWidth": "6"}],
+    ["ellipse", {"cx": "57", "cy": "25", "rx": "4", "ry": "4", "fill": "#ef5646", "stroke": "none"}],
+    ["ellipse", {"cx": "67", "cy": "32", "rx": "3", "ry": "3", "fill": "#ef5646", "stroke": "none"}],
+    ["ellipse", {"cx": "44", "cy": "40", "rx": "4", "ry": "4", "fill": "#ef5646", "stroke": "none"}]
   ],
   "jug": [
-    [
-      "path",
-      {
-        "d": "M61 34Q102 27 88 54Q78 73 64 66",
-        "fill": "none",
-        "stroke": "#274a53",
-        "strokeWidth": "13"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M61 34Q102 27 88 54Q78 73 64 66",
-        "fill": "none",
-        "stroke": "#a6dae1",
-        "strokeWidth": "7"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M8 18Q44 8 68 19Q60 36 73 52Q94 92 44 90Q1 90 18 52Q32 37 8 18Z",
-        "fill": "#fff7da",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M14 69Q46 83 77 68Q78 88 45 88Q18 89 14 69",
-        "fill": "#a6dae1",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M23 23Q44 27 60 22",
-        "fill": "none",
-        "stroke": "#447887",
-        "strokeWidth": "4"
-      }
-    ]
+    ["path", {"d": "M61 34Q102 27 88 54Q78 73 64 66", "fill": "none", "stroke": "#274a53", "strokeWidth": "13"}],
+    ["path", {"d": "M61 34Q102 27 88 54Q78 73 64 66", "fill": "none", "stroke": "#a6dae1", "strokeWidth": "7"}],
+    ["path", {"d": "M8 18Q44 8 68 19Q60 36 73 52Q94 92 44 90Q1 90 18 52Q32 37 8 18Z", "fill": "#fff7da", "stroke": "#274a53"}],
+    ["path", {"d": "M14 69Q46 83 77 68Q78 88 45 88Q18 89 14 69", "fill": "#a6dae1", "stroke": "none"}],
+    ["path", {"d": "M23 23Q44 27 60 22", "fill": "none", "stroke": "#447887", "strokeWidth": "4"}]
   ],
   "microwave": [
-    [
-      "path",
-      {
-        "d": "M6 21H94V80H6Z",
-        "fill": "#a6dae1",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M13 30H66V71H13Z",
-        "fill": "#447887",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M20 54H60L54 64H26Z",
-        "fill": "#ffdc60",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M30 47L33 39M43 47L46 39",
-        "fill": "none",
-        "stroke": "#fff7da",
-        "strokeWidth": "4"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "80",
-        "cy": "40",
-        "rx": "8",
-        "ry": "8",
-        "fill": "#fff7da",
-        "stroke": "#274a53"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "80",
-        "cy": "61",
-        "rx": "6",
-        "ry": "6",
-        "fill": "#ef5646",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"d": "M6 21H94V80H6Z", "fill": "#a6dae1", "stroke": "#274a53"}],
+    ["path", {"d": "M13 30H66V71H13Z", "fill": "#447887", "stroke": "#274a53"}],
+    ["path", {"d": "M20 54H60L54 64H26Z", "fill": "#ffdc60", "stroke": "#274a53"}],
+    ["path", {"d": "M30 47L33 39M43 47L46 39", "fill": "none", "stroke": "#fff7da", "strokeWidth": "4"}],
+    ["ellipse", {"cx": "80", "cy": "40", "rx": "8", "ry": "8", "fill": "#fff7da", "stroke": "#274a53"}],
+    ["ellipse", {"cx": "80", "cy": "61", "rx": "6", "ry": "6", "fill": "#ef5646", "stroke": "none"}]
   ],
   "minced-meat": [
-    [
-      "path",
-      {
-        "d": "M6 67L14 76L79 69L94 57L88 71Q87 76 81 77L23 87Q16 88 13 83Z",
-        "fill": "#9fafb8",
-        "stroke": "#324550"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M6 65L14 33Q15 27 21 25L75 15Q82 14 84 21L94 56Q95 63 88 65L16 76Q4 77 6 65Z",
-        "fill": "#f4f3e7",
-        "stroke": "#324550"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M15 62L20 37Q21 32 27 31L71 22Q77 21 79 27L86 54Q87 59 81 60L21 69Q13 70 15 62Z",
-        "fill": "#d3483e",
-        "stroke": "#943626"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M22 60Q29 57 25 49T30 38Q37 35 35 43T40 60M44 34Q38 41 45 45T49 59M52 32Q47 42 54 46T59 57M65 55Q71 48 64 43T63 29Q69 24 72 33L70 40Q69 44 76 45T79 53",
-        "fill": "none",
-        "stroke": "#ff9e8e",
-        "strokeWidth": "4.2"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M29 27L54 22M23 71L44 68",
-        "fill": "none",
-        "stroke": "#fff7e2"
-      }
-    ]
+    ["path", {"d": "M6 67L14 76L79 69L94 57L88 71Q87 76 81 77L23 87Q16 88 13 83Z", "fill": "#9fafb8", "stroke": "#324550"}],
+    ["path", {"d": "M6 65L14 33Q15 27 21 25L75 15Q82 14 84 21L94 56Q95 63 88 65L16 76Q4 77 6 65Z", "fill": "#f4f3e7", "stroke": "#324550"}],
+    ["path", {"d": "M15 62L20 37Q21 32 27 31L71 22Q77 21 79 27L86 54Q87 59 81 60L21 69Q13 70 15 62Z", "fill": "#d3483e", "stroke": "#943626"}],
+    ["path", {"d": "M22 60Q29 57 25 49T30 38Q37 35 35 43T40 60M44 34Q38 41 45 45T49 59M52 32Q47 42 54 46T59 57M65 55Q71 48 64 43T63 29Q69 24 72 33L70 40Q69 44 76 45T79 53", "fill": "none", "stroke": "#ff9e8e", "strokeWidth": "4.2"}],
+    ["path", {"d": "M29 27L54 22M23 71L44 68", "fill": "none", "stroke": "#fff7e2"}]
   ],
   "mortadella-outline": [
-    [
-      "ellipse",
-      {
-        "cx": "58",
-        "cy": "42",
-        "rx": "35",
-        "ry": "34",
-        "fill": "#ca5a53",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "43",
-        "cy": "56",
-        "rx": "36",
-        "ry": "35",
-        "fill": "#ffaca3",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "43",
-        "cy": "56",
-        "rx": "30",
-        "ry": "29",
-        "fill": "#ed817c",
-        "stroke": "#702b27"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "30",
-        "cy": "45",
-        "rx": "6",
-        "ry": "6",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "55",
-        "cy": "68",
-        "rx": "6",
-        "ry": "6",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "56",
-        "cy": "41",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "29",
-        "cy": "65",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "43",
-        "cy": "53",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "43",
-        "cy": "76",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#7d882b",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "65",
-        "cy": "53",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#7d882b",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "42",
-        "cy": "34",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#7d882b",
-        "stroke": "none"
-      }
-    ]
+    ["ellipse", {"cx": "58", "cy": "42", "rx": "35", "ry": "34", "fill": "#ca5a53", "stroke": "#543321"}],
+    ["ellipse", {"cx": "43", "cy": "56", "rx": "36", "ry": "35", "fill": "#ffaca3", "stroke": "#543321"}],
+    ["ellipse", {"cx": "43", "cy": "56", "rx": "30", "ry": "29", "fill": "#ed817c", "stroke": "#702b27"}],
+    ["ellipse", {"cx": "30", "cy": "45", "rx": "6", "ry": "6", "fill": "#fff9da", "stroke": "none"}],
+    ["ellipse", {"cx": "55", "cy": "68", "rx": "6", "ry": "6", "fill": "#fff9da", "stroke": "none"}],
+    ["ellipse", {"cx": "56", "cy": "41", "rx": "4", "ry": "4", "fill": "#fff9da", "stroke": "none"}],
+    ["ellipse", {"cx": "29", "cy": "65", "rx": "4", "ry": "4", "fill": "#fff9da", "stroke": "none"}],
+    ["ellipse", {"cx": "43", "cy": "53", "rx": "3", "ry": "3", "fill": "#fff9da", "stroke": "none"}],
+    ["ellipse", {"cx": "43", "cy": "76", "rx": "4", "ry": "4", "fill": "#7d882b", "stroke": "none"}],
+    ["ellipse", {"cx": "65", "cy": "53", "rx": "4", "ry": "4", "fill": "#7d882b", "stroke": "none"}],
+    ["ellipse", {"cx": "42", "cy": "34", "rx": "4", "ry": "4", "fill": "#7d882b", "stroke": "none"}]
   ],
   "mortar-pestle": [
-    [
-      "path",
-      {
-        "d": "M35 51L72 10Q85 0 91 17L55 64Z",
-        "fill": "#ffd88b",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M10 43H90Q88 68 67 77L73 88H27L33 77Q12 67 10 43Z",
-        "fill": "#77b9b8",
-        "stroke": "#25495c"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M68 47H87Q83 68 63 76H40Q67 70 68 47",
-        "fill": "#377c86",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M33 77H67",
-        "strokeWidth": "3",
-        "fill": "none",
-        "stroke": "#25495c"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M21 52L29 63",
-        "strokeWidth": "4",
-        "fill": "none",
-        "stroke": "#fff9da"
-      }
-    ]
+    ["path", {"d": "M35 51L72 10Q85 0 91 17L55 64Z", "fill": "#ffd88b", "stroke": "#543321"}],
+    ["path", {"d": "M10 43H90Q88 68 67 77L73 88H27L33 77Q12 67 10 43Z", "fill": "#77b9b8", "stroke": "#25495c"}],
+    ["path", {"d": "M68 47H87Q83 68 63 76H40Q67 70 68 47", "fill": "#377c86", "stroke": "none"}],
+    ["path", {"d": "M33 77H67", "strokeWidth": "3", "fill": "none", "stroke": "#25495c"}],
+    ["path", {"d": "M21 52L29 63", "strokeWidth": "4", "fill": "none", "stroke": "#fff9da"}]
   ],
   "muesli": [
-    [
-      "path",
-      {
-        "d": "M7 45Q14 88 50 88Q86 88 93 45Z",
-        "fill": "#4aacb9",
-        "stroke": "#284857"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M29 79Q69 89 83 48L90 47Q80 98 29 79",
-        "fill": "#22718c",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M18 58Q22 69 31 73",
-        "fill": "none",
-        "stroke": "#bff6ee",
-        "strokeWidth": "5"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "44",
-        "rx": "43",
-        "ry": "17",
-        "fill": "#ffdf98",
-        "stroke": "#284857"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M11 42Q21 29 51 30Q77 30 88 44Q70 36 42 44Q22 41 11 42",
-        "fill": "#ebb653",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M24 23Q44 12 51 29Q54 41 39 49Q24 47 20 33Q18 27 24 23",
-        "fill": "#f85740",
-        "stroke": "#832f28"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M23 24L20 14L31 19L37 10L39 19L49 20L40 25L41 31L32 25L26 30Z",
-        "fill": "#6daf3b",
-        "stroke": "#35552a",
-        "strokeWidth": "2.4"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "26",
-        "cy": "32",
-        "rx": "1.8",
-        "ry": "1.8",
-        "fill": "#fff7b2",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "33",
-        "cy": "38",
-        "rx": "2",
-        "ry": "2",
-        "fill": "#fff7b2",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "39",
-        "cy": "33",
-        "rx": "1.8",
-        "ry": "1.8",
-        "fill": "#fff7b2",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "39",
-        "cy": "43",
-        "rx": "1.7",
-        "ry": "1.7",
-        "fill": "#fff7b2",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "46",
-        "cy": "36",
-        "rx": "1.8",
-        "ry": "1.8",
-        "fill": "#fff7b2",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "58",
-        "cy": "35",
-        "rx": "10",
-        "ry": "10",
-        "fill": "#576abb",
-        "stroke": "#393666",
-        "strokeWidth": "2.6"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "71",
-        "cy": "32",
-        "rx": "8",
-        "ry": "8",
-        "fill": "#8599db",
-        "stroke": "#393666",
-        "strokeWidth": "2.6"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "60",
-        "cy": "32",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#31315e",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "72",
-        "cy": "31",
-        "rx": "2.7",
-        "ry": "2.7",
-        "fill": "#31315e",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M20 46l6 3M43 54l7 -3M58 48l5 4M69 45l7 -1",
-        "fill": "none",
-        "stroke": "#d88a3f",
-        "strokeWidth": "4"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M29 53l4 1M63 44h3M50 46l4 2M77 50l5 -3",
-        "fill": "none",
-        "stroke": "#fff9da"
-      }
-    ]
+    ["path", {"d": "M7 45Q14 88 50 88Q86 88 93 45Z", "fill": "#4aacb9", "stroke": "#284857"}],
+    ["path", {"d": "M29 79Q69 89 83 48L90 47Q80 98 29 79", "fill": "#22718c", "stroke": "none"}],
+    ["path", {"d": "M18 58Q22 69 31 73", "fill": "none", "stroke": "#bff6ee", "strokeWidth": "5"}],
+    ["ellipse", {"cx": "50", "cy": "44", "rx": "43", "ry": "17", "fill": "#ffdf98", "stroke": "#284857"}],
+    ["path", {"d": "M11 42Q21 29 51 30Q77 30 88 44Q70 36 42 44Q22 41 11 42", "fill": "#ebb653", "stroke": "none"}],
+    ["path", {"d": "M24 23Q44 12 51 29Q54 41 39 49Q24 47 20 33Q18 27 24 23", "fill": "#f85740", "stroke": "#832f28"}],
+    ["path", {"d": "M23 24L20 14L31 19L37 10L39 19L49 20L40 25L41 31L32 25L26 30Z", "fill": "#6daf3b", "stroke": "#35552a", "strokeWidth": "2.4"}],
+    ["ellipse", {"cx": "26", "cy": "32", "rx": "1.8", "ry": "1.8", "fill": "#fff7b2", "stroke": "none"}],
+    ["ellipse", {"cx": "33", "cy": "38", "rx": "2", "ry": "2", "fill": "#fff7b2", "stroke": "none"}],
+    ["ellipse", {"cx": "39", "cy": "33", "rx": "1.8", "ry": "1.8", "fill": "#fff7b2", "stroke": "none"}],
+    ["ellipse", {"cx": "39", "cy": "43", "rx": "1.7", "ry": "1.7", "fill": "#fff7b2", "stroke": "none"}],
+    ["ellipse", {"cx": "46", "cy": "36", "rx": "1.8", "ry": "1.8", "fill": "#fff7b2", "stroke": "none"}],
+    ["ellipse", {"cx": "58", "cy": "35", "rx": "10", "ry": "10", "fill": "#576abb", "stroke": "#393666", "strokeWidth": "2.6"}],
+    ["ellipse", {"cx": "71", "cy": "32", "rx": "8", "ry": "8", "fill": "#8599db", "stroke": "#393666", "strokeWidth": "2.6"}],
+    ["ellipse", {"cx": "60", "cy": "32", "rx": "3", "ry": "3", "fill": "#31315e", "stroke": "none"}],
+    ["ellipse", {"cx": "72", "cy": "31", "rx": "2.7", "ry": "2.7", "fill": "#31315e", "stroke": "none"}],
+    ["path", {"d": "M20 46l6 3M43 54l7 -3M58 48l5 4M69 45l7 -1", "fill": "none", "stroke": "#d88a3f", "strokeWidth": "4"}],
+    ["path", {"d": "M29 53l4 1M63 44h3M50 46l4 2M77 50l5 -3", "fill": "none", "stroke": "#fff9da"}]
   ],
   "mug-teabag": [
-    [
-      "ellipse",
-      {
-        "cx": "75",
-        "cy": "48",
-        "rx": "19",
-        "ry": "21",
-        "fill": "#f2b053",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "76",
-        "cy": "48",
-        "rx": "9",
-        "ry": "10",
-        "fill": "#fff6e2",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M11 26H73V65Q73 87 52 87H32Q11 87 11 65Z",
-        "fill": "#ffc84c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "42",
-        "cy": "26",
-        "rx": "31",
-        "ry": "11",
-        "fill": "#fff9da",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "42",
-        "cy": "29",
-        "rx": "25",
-        "ry": "6",
-        "fill": "#a74621",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M22 44V66M51 31L57 54",
-        "strokeWidth": "4",
-        "fill": "none",
-        "stroke": "#fff9da"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M49 58L57 50L66 58V71H49Z",
-        "fill": "#368550",
-        "stroke": "#284b29"
-      }
-    ]
+    ["ellipse", {"cx": "75", "cy": "48", "rx": "19", "ry": "21", "fill": "#f2b053", "stroke": "#543321"}],
+    ["ellipse", {"cx": "76", "cy": "48", "rx": "9", "ry": "10", "fill": "#fff6e2", "stroke": "#543321"}],
+    ["path", {"d": "M11 26H73V65Q73 87 52 87H32Q11 87 11 65Z", "fill": "#ffc84c", "stroke": "#543321"}],
+    ["ellipse", {"cx": "42", "cy": "26", "rx": "31", "ry": "11", "fill": "#fff9da", "stroke": "#543321"}],
+    ["ellipse", {"cx": "42", "cy": "29", "rx": "25", "ry": "6", "fill": "#a74621", "stroke": "none"}],
+    ["path", {"d": "M22 44V66M51 31L57 54", "strokeWidth": "4", "fill": "none", "stroke": "#fff9da"}],
+    ["path", {"d": "M49 58L57 50L66 58V71H49Z", "fill": "#368550", "stroke": "#284b29"}]
   ],
   "nut": [
-    [
-      "path",
-      {
-        "d": "M17 31Q4 77 48 93Q92 77 83 31Z",
-        "fill": "#dc883c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M27 43Q24 68 46 81Q33 62 38 43",
-        "fill": "#ffd88b",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M49 24L58 8",
-        "strokeWidth": "7",
-        "fill": "none",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M10 40Q10 10 51 18Q87 13 90 40Q42 55 10 40Z",
-        "fill": "#996039",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "29",
-        "cy": "31",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#ffd88b",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "44",
-        "cy": "35",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#ffd88b",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "60",
-        "cy": "30",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#ffd88b",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "73",
-        "cy": "34",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#ffd88b",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"d": "M17 31Q4 77 48 93Q92 77 83 31Z", "fill": "#dc883c", "stroke": "#543321"}],
+    ["path", {"d": "M27 43Q24 68 46 81Q33 62 38 43", "fill": "#ffd88b", "stroke": "none"}],
+    ["path", {"d": "M49 24L58 8", "strokeWidth": "7", "fill": "none", "stroke": "#543321"}],
+    ["path", {"d": "M10 40Q10 10 51 18Q87 13 90 40Q42 55 10 40Z", "fill": "#996039", "stroke": "#543321"}],
+    ["ellipse", {"cx": "29", "cy": "31", "rx": "3", "ry": "3", "fill": "#ffd88b", "stroke": "none"}],
+    ["ellipse", {"cx": "44", "cy": "35", "rx": "3", "ry": "3", "fill": "#ffd88b", "stroke": "none"}],
+    ["ellipse", {"cx": "60", "cy": "30", "rx": "3", "ry": "3", "fill": "#ffd88b", "stroke": "none"}],
+    ["ellipse", {"cx": "73", "cy": "34", "rx": "3", "ry": "3", "fill": "#ffd88b", "stroke": "none"}]
   ],
   "nutmeg": [
-    [
-      "ellipse",
-      {
-        "cx": "63",
-        "cy": "45",
-        "rx": "24",
-        "ry": "32",
-        "transform": "rotate(22 63 45)",
-        "fill": "#9e5b32",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M52 24Q64 38 56 54M66 22Q78 39 68 62M75 33Q81 47 73 60",
-        "fill": "none",
-        "stroke": "#d9a570",
-        "strokeWidth": "3"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "36",
-        "cy": "66",
-        "rx": "23",
-        "ry": "24",
-        "fill": "#7c4427",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "36",
-        "cy": "66",
-        "rx": "16",
-        "ry": "17",
-        "fill": "#f7deb0",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M36 53V79M26 61Q36 66 46 61M27 72Q36 66 45 72",
-        "fill": "none",
-        "stroke": "#8a4923",
-        "strokeWidth": "2.8"
-      }
-    ]
+    ["ellipse", {"cx": "63", "cy": "45", "rx": "24", "ry": "32", "transform": "rotate(22 63 45)", "fill": "#9e5b32", "stroke": "#543321"}],
+    ["path", {"d": "M52 24Q64 38 56 54M66 22Q78 39 68 62M75 33Q81 47 73 60", "fill": "none", "stroke": "#d9a570", "strokeWidth": "3"}],
+    ["ellipse", {"cx": "36", "cy": "66", "rx": "23", "ry": "24", "fill": "#7c4427", "stroke": "#543321"}],
+    ["ellipse", {"cx": "36", "cy": "66", "rx": "16", "ry": "17", "fill": "#f7deb0", "stroke": "#543321"}],
+    ["path", {"d": "M36 53V79M26 61Q36 66 46 61M27 72Q36 66 45 72", "fill": "none", "stroke": "#8a4923", "strokeWidth": "2.8"}]
   ],
   "pasta": [
-    [
-      "path",
-      {
-        "d": "M9 23L20 29L31 21L50 44L71 21L82 29L92 23L87 50L92 76L79 70L70 79L50 56L31 79L19 70L9 76L14 50Z",
-        "fill": "#ffc84c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M24 41L44 50L24 60M75 41L55 50L75 60",
-        "strokeWidth": "6",
-        "fill": "none",
-        "stroke": "#dc883c"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "50",
-        "rx": "9",
-        "ry": "14",
-        "fill": "#ffd88b",
-        "stroke": "#543321"
-      }
-    ]
+    ["path", {"d": "M9 23L20 29L31 21L50 44L71 21L82 29L92 23L87 50L92 76L79 70L70 79L50 56L31 79L19 70L9 76L14 50Z", "fill": "#ffc84c", "stroke": "#543321"}],
+    ["path", {"d": "M24 41L44 50L24 60M75 41L55 50L75 60", "strokeWidth": "6", "fill": "none", "stroke": "#dc883c"}],
+    ["ellipse", {"cx": "50", "cy": "50", "rx": "9", "ry": "14", "fill": "#ffd88b", "stroke": "#543321"}]
   ],
   "paw-print": [
-    [
-      "ellipse",
-      {
-        "cx": "16",
-        "cy": "43",
-        "rx": "9",
-        "ry": "13",
-        "fill": "#dc883c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "37",
-        "cy": "23",
-        "rx": "9",
-        "ry": "13",
-        "fill": "#dc883c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "63",
-        "cy": "23",
-        "rx": "9",
-        "ry": "13",
-        "fill": "#dc883c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "84",
-        "cy": "43",
-        "rx": "9",
-        "ry": "13",
-        "fill": "#dc883c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M20 72Q50 12 80 72Q85 99 50 85Q16 99 20 72Z",
-        "fill": "#ffd88b",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "68",
-        "rx": "12",
-        "ry": "10",
-        "fill": "#dc883c",
-        "stroke": "none"
-      }
-    ]
+    ["ellipse", {"cx": "16", "cy": "43", "rx": "9", "ry": "13", "fill": "#dc883c", "stroke": "#543321"}],
+    ["ellipse", {"cx": "37", "cy": "23", "rx": "9", "ry": "13", "fill": "#dc883c", "stroke": "#543321"}],
+    ["ellipse", {"cx": "63", "cy": "23", "rx": "9", "ry": "13", "fill": "#dc883c", "stroke": "#543321"}],
+    ["ellipse", {"cx": "84", "cy": "43", "rx": "9", "ry": "13", "fill": "#dc883c", "stroke": "#543321"}],
+    ["path", {"d": "M20 72Q50 12 80 72Q85 99 50 85Q16 99 20 72Z", "fill": "#ffd88b", "stroke": "#543321"}],
+    ["ellipse", {"cx": "50", "cy": "68", "rx": "12", "ry": "10", "fill": "#dc883c", "stroke": "none"}]
   ],
   "pepper-mill": [
-    [
-      "path",
-      {
-        "d": "M24 76Q50 82 76 76L80 87Q50 95 20 87Z",
-        "fill": "#7c4427",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M31 37H69Q61 55 74 78Q50 84 26 78Q39 55 31 37Z",
-        "fill": "#a85d32",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M39 44Q43 56 36 72",
-        "fill": "none",
-        "stroke": "#dfa06a",
-        "strokeWidth": "4"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M28 35Q28 18 50 18Q72 18 72 35Q50 40 28 35Z",
-        "fill": "#8f4c28",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "13",
-        "rx": "8",
-        "ry": "6",
-        "fill": "#ffce50",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "15",
-        "cy": "86",
-        "r": "3.5",
-        "fill": "#3a2319",
-        "stroke": "none"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "86",
-        "cy": "85",
-        "r": "3.5",
-        "fill": "#3a2319",
-        "stroke": "none"
-      }
-    ],
-    [
-      "circle",
-      {
-        "cx": "80",
-        "cy": "92",
-        "r": "3",
-        "fill": "#543321",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"d": "M24 76Q50 82 76 76L80 87Q50 95 20 87Z", "fill": "#7c4427", "stroke": "#543321"}],
+    ["path", {"d": "M31 37H69Q61 55 74 78Q50 84 26 78Q39 55 31 37Z", "fill": "#a85d32", "stroke": "#543321"}],
+    ["path", {"d": "M39 44Q43 56 36 72", "fill": "none", "stroke": "#dfa06a", "strokeWidth": "4"}],
+    ["path", {"d": "M28 35Q28 18 50 18Q72 18 72 35Q50 40 28 35Z", "fill": "#8f4c28", "stroke": "#543321"}],
+    ["ellipse", {"cx": "50", "cy": "13", "rx": "8", "ry": "6", "fill": "#ffce50", "stroke": "#543321"}],
+    ["circle", {"cx": "15", "cy": "86", "r": "3.5", "fill": "#3a2319", "stroke": "none"}],
+    ["circle", {"cx": "86", "cy": "85", "r": "3.5", "fill": "#3a2319", "stroke": "none"}],
+    ["circle", {"cx": "80", "cy": "92", "r": "3", "fill": "#543321", "stroke": "none"}]
   ],
   "pig-head": [
-    [
-      "path",
-      {
-        "d": "M19 51L6 13Q36 8 44 31H56Q65 8 94 13L81 51Z",
-        "fill": "#eb746d",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "53",
-        "rx": "39",
-        "ry": "35",
-        "fill": "#ffaca3",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "33",
-        "cy": "44",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#543321",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "67",
-        "cy": "44",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#543321",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "65",
-        "rx": "21",
-        "ry": "14",
-        "fill": "#f78483",
-        "stroke": "#702b27"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "42",
-        "cy": "65",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#702b27",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "58",
-        "cy": "65",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#702b27",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"d": "M19 51L6 13Q36 8 44 31H56Q65 8 94 13L81 51Z", "fill": "#eb746d", "stroke": "#543321"}],
+    ["ellipse", {"cx": "50", "cy": "53", "rx": "39", "ry": "35", "fill": "#ffaca3", "stroke": "#543321"}],
+    ["ellipse", {"cx": "33", "cy": "44", "rx": "4", "ry": "4", "fill": "#543321", "stroke": "none"}],
+    ["ellipse", {"cx": "67", "cy": "44", "rx": "4", "ry": "4", "fill": "#543321", "stroke": "none"}],
+    ["ellipse", {"cx": "50", "cy": "65", "rx": "21", "ry": "14", "fill": "#f78483", "stroke": "#702b27"}],
+    ["ellipse", {"cx": "42", "cy": "65", "rx": "4", "ry": "4", "fill": "#702b27", "stroke": "none"}],
+    ["ellipse", {"cx": "58", "cy": "65", "rx": "4", "ry": "4", "fill": "#702b27", "stroke": "none"}]
   ],
   "pizza": [
-    [
-      "path",
-      {
-        "d": "M13 28Q50 6 87 28L50 94Z",
-        "fill": "#ffc84c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M8 28Q12 4 50 8Q92 4 92 28L85 34Q50 17 15 34Z",
-        "fill": "#dc883c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "40",
-        "cy": "41",
-        "rx": "9",
-        "ry": "9",
-        "fill": "#f65140",
-        "stroke": "#702b27"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "53",
-        "cy": "61",
-        "rx": "8",
-        "ry": "8",
-        "fill": "#f65140",
-        "stroke": "#702b27"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "64",
-        "cy": "36",
-        "rx": "6",
-        "ry": "6",
-        "fill": "#f65140",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "58",
-        "cy": "47",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#368550",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "39",
-        "cy": "56",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#368550",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "49",
-        "cy": "31",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#368550",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"d": "M13 28Q50 6 87 28L50 94Z", "fill": "#ffc84c", "stroke": "#543321"}],
+    ["path", {"d": "M8 28Q12 4 50 8Q92 4 92 28L85 34Q50 17 15 34Z", "fill": "#dc883c", "stroke": "#543321"}],
+    ["ellipse", {"cx": "40", "cy": "41", "rx": "9", "ry": "9", "fill": "#f65140", "stroke": "#702b27"}],
+    ["ellipse", {"cx": "53", "cy": "61", "rx": "8", "ry": "8", "fill": "#f65140", "stroke": "#702b27"}],
+    ["ellipse", {"cx": "64", "cy": "36", "rx": "6", "ry": "6", "fill": "#f65140", "stroke": "none"}],
+    ["ellipse", {"cx": "58", "cy": "47", "rx": "3", "ry": "3", "fill": "#368550", "stroke": "none"}],
+    ["ellipse", {"cx": "39", "cy": "56", "rx": "3", "ry": "3", "fill": "#368550", "stroke": "none"}],
+    ["ellipse", {"cx": "49", "cy": "31", "rx": "3", "ry": "3", "fill": "#368550", "stroke": "none"}]
   ],
   "popcorn": [
-    [
-      "ellipse",
-      {
-        "cx": "25",
-        "cy": "32",
-        "rx": "12",
-        "ry": "12",
-        "fill": "#fff9da",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "40",
-        "cy": "20",
-        "rx": "12",
-        "ry": "12",
-        "fill": "#fff9da",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "59",
-        "cy": "19",
-        "rx": "12",
-        "ry": "12",
-        "fill": "#fff9da",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "75",
-        "cy": "30",
-        "rx": "12",
-        "ry": "12",
-        "fill": "#fff9da",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "57",
-        "cy": "35",
-        "rx": "12",
-        "ry": "12",
-        "fill": "#fff9da",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "39",
-        "cy": "35",
-        "rx": "12",
-        "ry": "12",
-        "fill": "#fff9da",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M13 38H87L76 91H24Z",
-        "fill": "#f65140",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M24 40H36L42 89H33ZM48 40H57L56 89H47ZM69 40H79L70 89H63Z",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "62",
-        "rx": "18",
-        "ry": "12",
-        "fill": "#ffc84c",
-        "stroke": "#543321"
-      }
-    ]
+    ["ellipse", {"cx": "25", "cy": "32", "rx": "12", "ry": "12", "fill": "#fff9da", "stroke": "#543321"}],
+    ["ellipse", {"cx": "40", "cy": "20", "rx": "12", "ry": "12", "fill": "#fff9da", "stroke": "#543321"}],
+    ["ellipse", {"cx": "59", "cy": "19", "rx": "12", "ry": "12", "fill": "#fff9da", "stroke": "#543321"}],
+    ["ellipse", {"cx": "75", "cy": "30", "rx": "12", "ry": "12", "fill": "#fff9da", "stroke": "#543321"}],
+    ["ellipse", {"cx": "57", "cy": "35", "rx": "12", "ry": "12", "fill": "#fff9da", "stroke": "#543321"}],
+    ["ellipse", {"cx": "39", "cy": "35", "rx": "12", "ry": "12", "fill": "#fff9da", "stroke": "#543321"}],
+    ["path", {"d": "M13 38H87L76 91H24Z", "fill": "#f65140", "stroke": "#543321"}],
+    ["path", {"d": "M24 40H36L42 89H33ZM48 40H57L56 89H47ZM69 40H79L70 89H63Z", "fill": "#fff9da", "stroke": "none"}],
+    ["ellipse", {"cx": "50", "cy": "62", "rx": "18", "ry": "12", "fill": "#ffc84c", "stroke": "#543321"}]
   ],
   "pretzel": [
-    [
-      "path",
-      {
-        "d": "M29 78C-24 14 53 5 61 43C73 83 27 83 39 43C48 5 124 14 71 78M25 74Q52 49 76 74",
-        "strokeWidth": "17",
-        "fill": "none",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M29 78C-24 14 53 5 61 43C73 83 27 83 39 43C48 5 124 14 71 78M25 74Q52 49 76 74",
-        "strokeWidth": "11",
-        "fill": "none",
-        "stroke": "#dc883c"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "18",
-        "cy": "43",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "30",
-        "cy": "28",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "61",
-        "cy": "48",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "75",
-        "cy": "33",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "83",
-        "cy": "55",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "40",
-        "cy": "61",
-        "rx": "2",
-        "ry": "2",
-        "fill": "#fff9da",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"d": "M29 78C-24 14 53 5 61 43C73 83 27 83 39 43C48 5 124 14 71 78M25 74Q52 49 76 74", "strokeWidth": "17", "fill": "none", "stroke": "#543321"}],
+    ["path", {"d": "M29 78C-24 14 53 5 61 43C73 83 27 83 39 43C48 5 124 14 71 78M25 74Q52 49 76 74", "strokeWidth": "11", "fill": "none", "stroke": "#dc883c"}],
+    ["ellipse", {"cx": "18", "cy": "43", "rx": "3", "ry": "3", "fill": "#fff9da", "stroke": "none"}],
+    ["ellipse", {"cx": "30", "cy": "28", "rx": "3", "ry": "3", "fill": "#fff9da", "stroke": "none"}],
+    ["ellipse", {"cx": "61", "cy": "48", "rx": "3", "ry": "3", "fill": "#fff9da", "stroke": "none"}],
+    ["ellipse", {"cx": "75", "cy": "33", "rx": "3", "ry": "3", "fill": "#fff9da", "stroke": "none"}],
+    ["ellipse", {"cx": "83", "cy": "55", "rx": "3", "ry": "3", "fill": "#fff9da", "stroke": "none"}],
+    ["ellipse", {"cx": "40", "cy": "61", "rx": "2", "ry": "2", "fill": "#fff9da", "stroke": "none"}]
   ],
   "protein-bar": [
-    [
-      "path",
-      {
-        "d": "M27 46L61 12Q65 8 71 11L87 20Q93 24 92 31V39L52 76Z",
-        "fill": "#83513a",
-        "stroke": "#4c2b21"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M39 69L89 26L91 38L52 74Z",
-        "fill": "#502d23",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M60 13Q64 8 70 12L84 19Q90 21 90 26L78 37L52 22Z",
-        "fill": "#ffc079",
-        "stroke": "#603522",
-        "strokeWidth": "2.5"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M64 17L69 21M73 27L78 26M59 22L63 24",
-        "fill": "none",
-        "stroke": "#b07442",
-        "strokeWidth": "3.3"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M52 28Q54 33 67 34M44 36Q48 42 59 42",
-        "fill": "none",
-        "stroke": "#db8a56"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M12 58L9 51L19 51L18 44L28 45L30 37L40 38L46 31L48 39L57 39L60 48L69 50L68 58L40 86L38 94L30 89L23 90L19 82L13 81L13 74L6 71Z",
-        "fill": "#439bda",
-        "stroke": "#223954"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M14 73L23 80L55 52L66 54L39 83L25 88Z",
-        "fill": "#2466a5",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M46 31L48 39L57 39L60 48L69 50L68 58L56 56L53 49L45 48L44 41L37 41Z",
-        "fill": "#fff6e2",
-        "stroke": "#29425e",
-        "strokeWidth": "2.6"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M18 63L31 50L40 56L49 48L39 70L31 63L17 74Z",
-        "fill": "#ffd74a",
-        "stroke": "#29425e",
-        "strokeWidth": "2.4"
-      }
-    ]
+    ["path", {"d": "M27 46L61 12Q65 8 71 11L87 20Q93 24 92 31V39L52 76Z", "fill": "#83513a", "stroke": "#4c2b21"}],
+    ["path", {"d": "M39 69L89 26L91 38L52 74Z", "fill": "#502d23", "stroke": "none"}],
+    ["path", {"d": "M60 13Q64 8 70 12L84 19Q90 21 90 26L78 37L52 22Z", "fill": "#ffc079", "stroke": "#603522", "strokeWidth": "2.5"}],
+    ["path", {"d": "M64 17L69 21M73 27L78 26M59 22L63 24", "fill": "none", "stroke": "#b07442", "strokeWidth": "3.3"}],
+    ["path", {"d": "M52 28Q54 33 67 34M44 36Q48 42 59 42", "fill": "none", "stroke": "#db8a56"}],
+    ["path", {"d": "M12 58L9 51L19 51L18 44L28 45L30 37L40 38L46 31L48 39L57 39L60 48L69 50L68 58L40 86L38 94L30 89L23 90L19 82L13 81L13 74L6 71Z", "fill": "#439bda", "stroke": "#223954"}],
+    ["path", {"d": "M14 73L23 80L55 52L66 54L39 83L25 88Z", "fill": "#2466a5", "stroke": "none"}],
+    ["path", {"d": "M46 31L48 39L57 39L60 48L69 50L68 58L56 56L53 49L45 48L44 41L37 41Z", "fill": "#fff6e2", "stroke": "#29425e", "strokeWidth": "2.6"}],
+    ["path", {"d": "M18 63L31 50L40 56L49 48L39 70L31 63L17 74Z", "fill": "#ffd74a", "stroke": "#29425e", "strokeWidth": "2.4"}]
   ],
   "roesti-outline": [
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "59",
-        "rx": "43",
-        "ry": "26",
-        "fill": "#dc883c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "47",
-        "rx": "43",
-        "ry": "28",
-        "fill": "#ffc84c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M22 43L36 33M43 40L60 32M66 42L76 49M24 54L39 61M46 55L57 47M54 66L70 60",
-        "strokeWidth": "6",
-        "fill": "none",
-        "stroke": "#af5726"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M41 47L29 48M66 29L79 38",
-        "strokeWidth": "4",
-        "fill": "none",
-        "stroke": "#fff9da"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "49",
-        "cy": "27",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#368550",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "46",
-        "cy": "63",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#368550",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "62",
-        "cy": "52",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#368550",
-        "stroke": "none"
-      }
-    ]
+    ["ellipse", {"cx": "50", "cy": "59", "rx": "43", "ry": "26", "fill": "#dc883c", "stroke": "#543321"}],
+    ["ellipse", {"cx": "50", "cy": "47", "rx": "43", "ry": "28", "fill": "#ffc84c", "stroke": "#543321"}],
+    ["path", {"d": "M22 43L36 33M43 40L60 32M66 42L76 49M24 54L39 61M46 55L57 47M54 66L70 60", "strokeWidth": "6", "fill": "none", "stroke": "#af5726"}],
+    ["path", {"d": "M41 47L29 48M66 29L79 38", "strokeWidth": "4", "fill": "none", "stroke": "#fff9da"}],
+    ["ellipse", {"cx": "49", "cy": "27", "rx": "3", "ry": "3", "fill": "#368550", "stroke": "none"}],
+    ["ellipse", {"cx": "46", "cy": "63", "rx": "3", "ry": "3", "fill": "#368550", "stroke": "none"}],
+    ["ellipse", {"cx": "62", "cy": "52", "rx": "3", "ry": "3", "fill": "#368550", "stroke": "none"}]
   ],
   "saffron": [
-    [
-      "path",
-      {
-        "d": "M20 82Q34 52 24 22",
-        "fill": "none",
-        "stroke": "#c92424",
-        "strokeWidth": "6"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M34 86Q46 52 44 16",
-        "fill": "none",
-        "stroke": "#e6392e",
-        "strokeWidth": "6"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M48 86Q56 54 66 20",
-        "fill": "none",
-        "stroke": "#d92b2b",
-        "strokeWidth": "6"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M62 84Q68 56 84 32",
-        "fill": "none",
-        "stroke": "#ef5038",
-        "strokeWidth": "6"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M24 22L18 12L30 14Z",
-        "fill": "#ff9d24",
-        "stroke": "#702820",
-        "strokeWidth": "2.5"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M44 16L38 7L50 9Z",
-        "fill": "#ffae2b",
-        "stroke": "#702820",
-        "strokeWidth": "2.5"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M66 20L63 10L74 14Z",
-        "fill": "#ff9d24",
-        "stroke": "#702820",
-        "strokeWidth": "2.5"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M84 32L84 22L92 28Z",
-        "fill": "#ffae2b",
-        "stroke": "#702820",
-        "strokeWidth": "2.5"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M28 64Q50 70 72 64",
-        "fill": "none",
-        "stroke": "#ffce50",
-        "strokeWidth": "5"
-      }
-    ]
+    ["path", {"d": "M20 82Q34 52 24 22", "fill": "none", "stroke": "#c92424", "strokeWidth": "6"}],
+    ["path", {"d": "M34 86Q46 52 44 16", "fill": "none", "stroke": "#e6392e", "strokeWidth": "6"}],
+    ["path", {"d": "M48 86Q56 54 66 20", "fill": "none", "stroke": "#d92b2b", "strokeWidth": "6"}],
+    ["path", {"d": "M62 84Q68 56 84 32", "fill": "none", "stroke": "#ef5038", "strokeWidth": "6"}],
+    ["path", {"d": "M24 22L18 12L30 14Z", "fill": "#ff9d24", "stroke": "#702820", "strokeWidth": "2.5"}],
+    ["path", {"d": "M44 16L38 7L50 9Z", "fill": "#ffae2b", "stroke": "#702820", "strokeWidth": "2.5"}],
+    ["path", {"d": "M66 20L63 10L74 14Z", "fill": "#ff9d24", "stroke": "#702820", "strokeWidth": "2.5"}],
+    ["path", {"d": "M84 32L84 22L92 28Z", "fill": "#ffae2b", "stroke": "#702820", "strokeWidth": "2.5"}],
+    ["path", {"d": "M28 64Q50 70 72 64", "fill": "none", "stroke": "#ffce50", "strokeWidth": "5"}]
   ],
   "salami": [
-    [
-      "path",
-      {
-        "d": "M16 45L47 14C78 0 106 39 83 63L56 84Z",
-        "fill": "#992f28",
-        "stroke": "#632b25"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M52 14Q87 21 82 62M37 24Q74 28 72 73",
-        "fill": "none",
-        "stroke": "#f49162",
-        "strokeWidth": "4"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "38",
-        "cy": "59",
-        "rx": "32",
-        "ry": "31",
-        "fill": "#ffc896",
-        "stroke": "#572720"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "38",
-        "cy": "59",
-        "rx": "26",
-        "ry": "25",
-        "fill": "#d64839",
-        "stroke": "#9d3729",
-        "strokeWidth": "2"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "25",
-        "cy": "49",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#fff6d8",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "43",
-        "cy": "42",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#fff6d8",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "59",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#fff6d8",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "31",
-        "cy": "71",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#fff6d8",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "39",
-        "cy": "56",
-        "rx": "2",
-        "ry": "2",
-        "fill": "#fff6d8",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "48",
-        "cy": "74",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#fff6d8",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "22",
-        "cy": "60",
-        "rx": "2",
-        "ry": "2",
-        "fill": "#fff6d8",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "57",
-        "cy": "50",
-        "rx": "2",
-        "ry": "2",
-        "fill": "#fff6d8",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"d": "M16 45L47 14C78 0 106 39 83 63L56 84Z", "fill": "#992f28", "stroke": "#632b25"}],
+    ["path", {"d": "M52 14Q87 21 82 62M37 24Q74 28 72 73", "fill": "none", "stroke": "#f49162", "strokeWidth": "4"}],
+    ["ellipse", {"cx": "38", "cy": "59", "rx": "32", "ry": "31", "fill": "#ffc896", "stroke": "#572720"}],
+    ["ellipse", {"cx": "38", "cy": "59", "rx": "26", "ry": "25", "fill": "#d64839", "stroke": "#9d3729", "strokeWidth": "2"}],
+    ["ellipse", {"cx": "25", "cy": "49", "rx": "4", "ry": "4", "fill": "#fff6d8", "stroke": "none"}],
+    ["ellipse", {"cx": "43", "cy": "42", "rx": "3", "ry": "3", "fill": "#fff6d8", "stroke": "none"}],
+    ["ellipse", {"cx": "50", "cy": "59", "rx": "4", "ry": "4", "fill": "#fff6d8", "stroke": "none"}],
+    ["ellipse", {"cx": "31", "cy": "71", "rx": "4", "ry": "4", "fill": "#fff6d8", "stroke": "none"}],
+    ["ellipse", {"cx": "39", "cy": "56", "rx": "2", "ry": "2", "fill": "#fff6d8", "stroke": "none"}],
+    ["ellipse", {"cx": "48", "cy": "74", "rx": "3", "ry": "3", "fill": "#fff6d8", "stroke": "none"}],
+    ["ellipse", {"cx": "22", "cy": "60", "rx": "2", "ry": "2", "fill": "#fff6d8", "stroke": "none"}],
+    ["ellipse", {"cx": "57", "cy": "50", "rx": "2", "ry": "2", "fill": "#fff6d8", "stroke": "none"}]
   ],
   "salt-shaker": [
-    [
-      "path",
-      {
-        "d": "M29 28H71L80 84Q50 97 20 84Z",
-        "fill": "#93d9ef",
-        "stroke": "#25495c"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M31 46L65 56L71 81Q49 87 29 81Z",
-        "fill": "#fffefa",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M27 30V20Q29 7 50 7Q71 7 73 20V30Z",
-        "fill": "#8eabb6",
-        "stroke": "#25495c"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "38",
-        "cy": "21",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#25495c",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "16",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#25495c",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "62",
-        "cy": "21",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#25495c",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M38 38L35 54",
-        "strokeWidth": "4",
-        "fill": "none",
-        "stroke": "#fff9da"
-      }
-    ]
+    ["path", {"d": "M29 28H71L80 84Q50 97 20 84Z", "fill": "#93d9ef", "stroke": "#25495c"}],
+    ["path", {"d": "M31 46L65 56L71 81Q49 87 29 81Z", "fill": "#fffefa", "stroke": "none"}],
+    ["path", {"d": "M27 30V20Q29 7 50 7Q71 7 73 20V30Z", "fill": "#8eabb6", "stroke": "#25495c"}],
+    ["ellipse", {"cx": "38", "cy": "21", "rx": "3", "ry": "3", "fill": "#25495c", "stroke": "none"}],
+    ["ellipse", {"cx": "50", "cy": "16", "rx": "3", "ry": "3", "fill": "#25495c", "stroke": "none"}],
+    ["ellipse", {"cx": "62", "cy": "21", "rx": "3", "ry": "3", "fill": "#25495c", "stroke": "none"}],
+    ["path", {"d": "M38 38L35 54", "strokeWidth": "4", "fill": "none", "stroke": "#fff9da"}]
   ],
   "sausage": [
-    [
-      "path",
-      {
-        "d": "M14 42L8 16L29 28L69 26L91 16L86 42Z",
-        "fill": "#f58a34",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M9 42Q17 16 39 40Q50 51 61 39Q84 16 91 42C104 96 -2 96 9 42Z",
-        "fill": "#c64c30",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M18 45Q30 68 55 64",
-        "strokeWidth": "6",
-        "fill": "none",
-        "stroke": "#ffaca3"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M42 44L33 56M58 44L56 58M71 32L77 46",
-        "strokeWidth": "4",
-        "fill": "none",
-        "stroke": "#543321"
-      }
-    ]
+    ["path", {"d": "M14 42L8 16L29 28L69 26L91 16L86 42Z", "fill": "#f58a34", "stroke": "#543321"}],
+    ["path", {"d": "M9 42Q17 16 39 40Q50 51 61 39Q84 16 91 42C104 96 -2 96 9 42Z", "fill": "#c64c30", "stroke": "#543321"}],
+    ["path", {"d": "M18 45Q30 68 55 64", "strokeWidth": "6", "fill": "none", "stroke": "#ffaca3"}],
+    ["path", {"d": "M42 44L33 56M58 44L56 58M71 32L77 46", "strokeWidth": "4", "fill": "none", "stroke": "#543321"}]
   ],
   "shrimp": [
-    [
-      "path",
-      {
-        "d": "M38 69Q18 89 9 66L20 65L13 50Q28 46 38 69Z",
-        "fill": "#f65140",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M9 34Q45 -8 81 24C118 70 53 106 29 77Q22 64 44 66Q72 64 59 45Q52 36 38 44Q14 53 9 34Z",
-        "fill": "#ff9475",
-        "stroke": "#702b27"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M38 42L31 16M55 41L67 16M62 50L90 43M56 62L77 77M43 67L45 85",
-        "strokeWidth": "3",
-        "fill": "none",
-        "stroke": "#702b27"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "24",
-        "cy": "32",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#543321",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M43 22L52 22",
-        "strokeWidth": "4",
-        "fill": "none",
-        "stroke": "#fff9da"
-      }
-    ]
+    ["path", {"d": "M38 69Q18 89 9 66L20 65L13 50Q28 46 38 69Z", "fill": "#f65140", "stroke": "#543321"}],
+    ["path", {"d": "M9 34Q45 -8 81 24C118 70 53 106 29 77Q22 64 44 66Q72 64 59 45Q52 36 38 44Q14 53 9 34Z", "fill": "#ff9475", "stroke": "#702b27"}],
+    ["path", {"d": "M38 42L31 16M55 41L67 16M62 50L90 43M56 62L77 77M43 67L45 85", "strokeWidth": "3", "fill": "none", "stroke": "#702b27"}],
+    ["ellipse", {"cx": "24", "cy": "32", "rx": "4", "ry": "4", "fill": "#543321", "stroke": "none"}],
+    ["path", {"d": "M43 22L52 22", "strokeWidth": "4", "fill": "none", "stroke": "#fff9da"}]
   ],
   "sliced-cheese": [
-    [
-      "path",
-      {
-        "d": "M9 62L56 38L93 59V65L48 89L9 68Z",
-        "fill": "#eda137",
-        "stroke": "#683e23",
-        "strokeWidth": "2.8"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M9 50L55 27L93 47V53L48 77L9 56Z",
-        "fill": "#ffcb48",
-        "stroke": "#683e23",
-        "strokeWidth": "2.8"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M9 38L55 14L93 35V41L48 65L9 44Z",
-        "fill": "#ffd450",
-        "stroke": "#683e23",
-        "strokeWidth": "2.8"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M9 38L55 14L93 35L48 59Z",
-        "fill": "#ffeb79",
-        "stroke": "#683e23",
-        "strokeWidth": "2.8"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M21 37L53 21",
-        "fill": "none",
-        "stroke": "#fffbd5",
-        "strokeWidth": "3.3"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "42",
-        "cy": "37",
-        "rx": "8",
-        "ry": "4.7",
-        "fill": "#e59428",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "65",
-        "cy": "32",
-        "rx": "5",
-        "ry": "3.2",
-        "fill": "#e59428",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "54",
-        "cy": "46",
-        "rx": "4.5",
-        "ry": "2.5",
-        "fill": "#e59428",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"d": "M9 62L56 38L93 59V65L48 89L9 68Z", "fill": "#eda137", "stroke": "#683e23", "strokeWidth": "2.8"}],
+    ["path", {"d": "M9 50L55 27L93 47V53L48 77L9 56Z", "fill": "#ffcb48", "stroke": "#683e23", "strokeWidth": "2.8"}],
+    ["path", {"d": "M9 38L55 14L93 35V41L48 65L9 44Z", "fill": "#ffd450", "stroke": "#683e23", "strokeWidth": "2.8"}],
+    ["path", {"d": "M9 38L55 14L93 35L48 59Z", "fill": "#ffeb79", "stroke": "#683e23", "strokeWidth": "2.8"}],
+    ["path", {"d": "M21 37L53 21", "fill": "none", "stroke": "#fffbd5", "strokeWidth": "3.3"}],
+    ["ellipse", {"cx": "42", "cy": "37", "rx": "8", "ry": "4.7", "fill": "#e59428", "stroke": "none"}],
+    ["ellipse", {"cx": "65", "cy": "32", "rx": "5", "ry": "3.2", "fill": "#e59428", "stroke": "none"}],
+    ["ellipse", {"cx": "54", "cy": "46", "rx": "4.5", "ry": "2.5", "fill": "#e59428", "stroke": "none"}]
   ],
   "snowflake": [
-    [
-      "path",
-      {
-        "d": "M50 9V91M15 30L85 70M15 70L85 30M37 18L50 30L63 18M37 82L50 70L63 82M15 46L31 39L28 21M85 46L69 39L72 21M15 54L31 61L28 79M85 54L69 61L72 79",
-        "strokeWidth": "10",
-        "fill": "none",
-        "stroke": "#25495c"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M50 9V91M15 30L85 70M15 70L85 30M37 18L50 30L63 18M37 82L50 70L63 82M15 46L31 39L28 21M85 46L69 39L72 21M15 54L31 61L28 79M85 54L69 61L72 79",
-        "strokeWidth": "5",
-        "fill": "none",
-        "stroke": "#93d9ef"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "50",
-        "rx": "9",
-        "ry": "9",
-        "fill": "#fff9da",
-        "stroke": "#25495c"
-      }
-    ]
+    ["path", {"d": "M50 9V91M15 30L85 70M15 70L85 30M37 18L50 30L63 18M37 82L50 70L63 82M15 46L31 39L28 21M85 46L69 39L72 21M15 54L31 61L28 79M85 54L69 61L72 79", "strokeWidth": "10", "fill": "none", "stroke": "#25495c"}],
+    ["path", {"d": "M50 9V91M15 30L85 70M15 70L85 30M37 18L50 30L63 18M37 82L50 70L63 82M15 46L31 39L28 21M85 46L69 39L72 21M15 54L31 61L28 79M85 54L69 61L72 79", "strokeWidth": "5", "fill": "none", "stroke": "#93d9ef"}],
+    ["ellipse", {"cx": "50", "cy": "50", "rx": "9", "ry": "9", "fill": "#fff9da", "stroke": "#25495c"}]
   ],
   "soup": [
-    [
-      "path",
-      {
-        "d": "M39 30Q30 22 39 9M58 30Q48 22 58 9",
-        "strokeWidth": "5",
-        "fill": "none",
-        "stroke": "#97b8ae"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M6 46H94Q88 80 65 84L62 89H38L35 84Q10 80 6 46Z",
-        "fill": "#65bbcd",
-        "stroke": "#25495c"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M42 83Q75 74 77 48H92Q84 88 42 83",
-        "fill": "#2e89a2",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M17 55Q20 65 31 71",
-        "strokeWidth": "5",
-        "fill": "none",
-        "stroke": "#fff9da"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "46",
-        "rx": "44",
-        "ry": "12",
-        "fill": "#fff9da",
-        "stroke": "#25495c"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "47",
-        "rx": "38",
-        "ry": "9",
-        "fill": "#f58a34",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "32",
-        "cy": "46",
-        "rx": "5",
-        "ry": "3",
-        "fill": "#368550",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "60",
-        "cy": "48",
-        "rx": "6",
-        "ry": "3",
-        "fill": "#368550",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "45",
-        "cy": "50",
-        "rx": "5",
-        "ry": "3",
-        "fill": "#ffc84c",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "73",
-        "cy": "45",
-        "rx": "5",
-        "ry": "3",
-        "fill": "#ffc84c",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"d": "M39 30Q30 22 39 9M58 30Q48 22 58 9", "strokeWidth": "5", "fill": "none", "stroke": "#97b8ae"}],
+    ["path", {"d": "M6 46H94Q88 80 65 84L62 89H38L35 84Q10 80 6 46Z", "fill": "#65bbcd", "stroke": "#25495c"}],
+    ["path", {"d": "M42 83Q75 74 77 48H92Q84 88 42 83", "fill": "#2e89a2", "stroke": "none"}],
+    ["path", {"d": "M17 55Q20 65 31 71", "strokeWidth": "5", "fill": "none", "stroke": "#fff9da"}],
+    ["ellipse", {"cx": "50", "cy": "46", "rx": "44", "ry": "12", "fill": "#fff9da", "stroke": "#25495c"}],
+    ["ellipse", {"cx": "50", "cy": "47", "rx": "38", "ry": "9", "fill": "#f58a34", "stroke": "none"}],
+    ["ellipse", {"cx": "32", "cy": "46", "rx": "5", "ry": "3", "fill": "#368550", "stroke": "none"}],
+    ["ellipse", {"cx": "60", "cy": "48", "rx": "6", "ry": "3", "fill": "#368550", "stroke": "none"}],
+    ["ellipse", {"cx": "45", "cy": "50", "rx": "5", "ry": "3", "fill": "#ffc84c", "stroke": "none"}],
+    ["ellipse", {"cx": "73", "cy": "45", "rx": "5", "ry": "3", "fill": "#ffc84c", "stroke": "none"}]
   ],
   "spaghetti-outline": [
-    [
-      "path",
-      {
-        "transform": "rotate(42 50 50)",
-        "d": "M32 12H38V5H44V10H50V3H56V8H62V14H68V94H62V90H56V97H50V89H44V95H38V88H32Z",
-        "fill": "#ffce55",
-        "stroke": "#66401f"
-      }
-    ],
-    [
-      "path",
-      {
-        "transform": "rotate(42 50 50)",
-        "d": "M57 9.5H60.5V88.5H57ZM63 15.5H66.5V92.5H63Z",
-        "fill": "#efa132",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "transform": "rotate(42 50 50)",
-        "d": "M38 12V88M44 10V89M50 10V89M56 8V90M62 14V90",
-        "fill": "none",
-        "stroke": "#b76822",
-        "strokeWidth": "2"
-      }
-    ],
-    [
-      "path",
-      {
-        "transform": "rotate(42 50 50)",
-        "d": "M35 16V81M41 9V65M47 14V42M53 7V78M59 12V30",
-        "fill": "none",
-        "stroke": "#fff1a3",
-        "strokeWidth": "2"
-      }
-    ]
+    ["path", {"transform": "rotate(42 50 50)", "d": "M32 12H38V5H44V10H50V3H56V8H62V14H68V94H62V90H56V97H50V89H44V95H38V88H32Z", "fill": "#ffce55", "stroke": "#66401f"}],
+    ["path", {"transform": "rotate(42 50 50)", "d": "M57 9.5H60.5V88.5H57ZM63 15.5H66.5V92.5H63Z", "fill": "#efa132", "stroke": "none"}],
+    ["path", {"transform": "rotate(42 50 50)", "d": "M38 12V88M44 10V89M50 10V89M56 8V90M62 14V90", "fill": "none", "stroke": "#b76822", "strokeWidth": "2"}],
+    ["path", {"transform": "rotate(42 50 50)", "d": "M35 16V81M41 9V65M47 14V42M53 7V78M59 12V30", "fill": "none", "stroke": "#fff1a3", "strokeWidth": "2"}]
   ],
   "sweet-sour-sauce-outline": [
-    [
-      "path",
-      {
-        "d": "M9 46H91L79 75Q50 91 21 75Z",
-        "fill": "#f57636",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "46",
-        "rx": "41",
-        "ry": "17",
-        "fill": "#fff9da",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "50",
-        "cy": "47",
-        "rx": "36",
-        "ry": "13",
-        "fill": "#d83522",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "34",
-        "cy": "47",
-        "rx": "6",
-        "ry": "4",
-        "fill": "#ffc84c",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "62",
-        "cy": "50",
-        "rx": "7",
-        "ry": "5",
-        "fill": "#ffc84c",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "43",
-        "cy": "40",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#77bd4c",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "68",
-        "cy": "41",
-        "rx": "4",
-        "ry": "4",
-        "fill": "#77bd4c",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M24 64L28 70",
-        "strokeWidth": "4",
-        "fill": "none",
-        "stroke": "#fff9da"
-      }
-    ]
+    ["path", {"d": "M9 46H91L79 75Q50 91 21 75Z", "fill": "#f57636", "stroke": "#543321"}],
+    ["ellipse", {"cx": "50", "cy": "46", "rx": "41", "ry": "17", "fill": "#fff9da", "stroke": "#543321"}],
+    ["ellipse", {"cx": "50", "cy": "47", "rx": "36", "ry": "13", "fill": "#d83522", "stroke": "none"}],
+    ["ellipse", {"cx": "34", "cy": "47", "rx": "6", "ry": "4", "fill": "#ffc84c", "stroke": "none"}],
+    ["ellipse", {"cx": "62", "cy": "50", "rx": "7", "ry": "5", "fill": "#ffc84c", "stroke": "none"}],
+    ["ellipse", {"cx": "43", "cy": "40", "rx": "4", "ry": "4", "fill": "#77bd4c", "stroke": "none"}],
+    ["ellipse", {"cx": "68", "cy": "41", "rx": "4", "ry": "4", "fill": "#77bd4c", "stroke": "none"}],
+    ["path", {"d": "M24 64L28 70", "strokeWidth": "4", "fill": "none", "stroke": "#fff9da"}]
   ],
   "toast": [
-    [
-      "path",
-      {
-        "d": "M18 49C-7 32 17 10 50 10C83 10 107 32 82 49V86H18Z",
-        "fill": "#dc883c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M26 45C4 27 36 18 50 18C64 18 96 27 74 45V78H26Z",
-        "fill": "#ffd88b",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M34 39L58 33L66 54L42 61Z",
-        "fill": "#ffc84c",
-        "stroke": "#bf6a1a"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M41 43L55 39",
-        "strokeWidth": "4",
-        "fill": "none",
-        "stroke": "#fff9da"
-      }
-    ]
+    ["path", {"d": "M18 49C-7 32 17 10 50 10C83 10 107 32 82 49V86H18Z", "fill": "#dc883c", "stroke": "#543321"}],
+    ["path", {"d": "M26 45C4 27 36 18 50 18C64 18 96 27 74 45V78H26Z", "fill": "#ffd88b", "stroke": "none"}],
+    ["path", {"d": "M34 39L58 33L66 54L42 61Z", "fill": "#ffc84c", "stroke": "#bf6a1a"}],
+    ["path", {"d": "M41 43L55 39", "strokeWidth": "4", "fill": "none", "stroke": "#fff9da"}]
   ],
   "vegan": [
-    [
-      "path",
-      {
-        "d": "M19 78Q-5 16 88 9Q91 109 19 78Z",
-        "fill": "#77bd4c",
-        "stroke": "#284b29"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M19 78L88 9Q91 109 19 78Z",
-        "fill": "#acd864",
-        "stroke": "#284b29"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M10 90L72 26M35 61V38M35 61H61",
-        "strokeWidth": "5",
-        "fill": "none",
-        "stroke": "#284b29"
-      }
-    ]
+    ["path", {"d": "M19 78Q-5 16 88 9Q91 109 19 78Z", "fill": "#77bd4c", "stroke": "#284b29"}],
+    ["path", {"d": "M19 78L88 9Q91 109 19 78Z", "fill": "#acd864", "stroke": "#284b29"}],
+    ["path", {"d": "M10 90L72 26M35 61V38M35 61H61", "strokeWidth": "5", "fill": "none", "stroke": "#284b29"}]
   ],
   "wheat": [
-    [
-      "path",
-      {
-        "d": "M18 91L75 18",
-        "strokeWidth": "4",
-        "fill": "none",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M31 75q-19 -5 -11 -28q18 9 11 28Zm1 1q8 -18 29 -6q-8 16 -29 6Z",
-        "fill": "#ffc84c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M45 57q-19 -5 -11 -28q18 9 11 28Zm1 1q8 -18 29 -6q-8 16 -29 6Z",
-        "fill": "#ffc84c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M59 39q-19 -5 -11 -28q18 9 11 28Zm1 1q8 -18 29 -6q-8 16 -29 6Z",
-        "fill": "#ffc84c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M65 32Q63 10 85 7Q84 31 65 32Z",
-        "fill": "#ffd88b",
-        "stroke": "#543321"
-      }
-    ]
+    ["path", {"d": "M18 91L75 18", "strokeWidth": "4", "fill": "none", "stroke": "#543321"}],
+    ["path", {"d": "M31 75q-19 -5 -11 -28q18 9 11 28Zm1 1q8 -18 29 -6q-8 16 -29 6Z", "fill": "#ffc84c", "stroke": "#543321"}],
+    ["path", {"d": "M45 57q-19 -5 -11 -28q18 9 11 28Zm1 1q8 -18 29 -6q-8 16 -29 6Z", "fill": "#ffc84c", "stroke": "#543321"}],
+    ["path", {"d": "M59 39q-19 -5 -11 -28q18 9 11 28Zm1 1q8 -18 29 -6q-8 16 -29 6Z", "fill": "#ffc84c", "stroke": "#543321"}],
+    ["path", {"d": "M65 32Q63 10 85 7Q84 31 65 32Z", "fill": "#ffd88b", "stroke": "#543321"}]
   ],
   "wine": [
-    [
-      "path",
-      {
-        "d": "M50 59V87M29 90H71",
-        "strokeWidth": "6",
-        "fill": "none",
-        "stroke": "#25495c"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M23 10H77Q90 62 50 62Q10 62 23 10Z",
-        "fill": "#cef1f4",
-        "stroke": "#25495c"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M25 30Q48 39 75 30C80 66 20 66 25 30",
-        "fill": "#a62754",
-        "stroke": "none"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M32 20Q27 36 36 45",
-        "strokeWidth": "5",
-        "fill": "none",
-        "stroke": "#fff9da"
-      }
-    ]
+    ["path", {"d": "M50 59V87M29 90H71", "strokeWidth": "6", "fill": "none", "stroke": "#25495c"}],
+    ["path", {"d": "M23 10H77Q90 62 50 62Q10 62 23 10Z", "fill": "#cef1f4", "stroke": "#25495c"}],
+    ["path", {"d": "M25 30Q48 39 75 30C80 66 20 66 25 30", "fill": "#a62754", "stroke": "none"}],
+    ["path", {"d": "M32 20Q27 36 36 45", "strokeWidth": "5", "fill": "none", "stroke": "#fff9da"}]
   ],
   "wrap": [
-    [
-      "path",
-      {
-        "d": "M19 46Q3 19 29 23Q29 5 52 16Q80 0 76 25Q99 21 80 48Z",
-        "fill": "#77bd4c",
-        "stroke": "#284b29"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "40",
-        "cy": "31",
-        "rx": "13",
-        "ry": "13",
-        "fill": "#f65140",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "66",
-        "cy": "34",
-        "rx": "13",
-        "ry": "13",
-        "fill": "#ffc84c",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M12 33L84 41L61 91H36Z",
-        "fill": "#ffd88b",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "path",
-      {
-        "d": "M39 90Q48 54 86 31L62 90Z",
-        "fill": "#fff9da",
-        "stroke": "#543321"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "29",
-        "cy": "46",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#dc883c",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "39",
-        "cy": "59",
-        "rx": "2",
-        "ry": "2",
-        "fill": "#dc883c",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "60",
-        "cy": "67",
-        "rx": "3",
-        "ry": "3",
-        "fill": "#dc883c",
-        "stroke": "none"
-      }
-    ],
-    [
-      "ellipse",
-      {
-        "cx": "54",
-        "cy": "80",
-        "rx": "2",
-        "ry": "2",
-        "fill": "#dc883c",
-        "stroke": "none"
-      }
-    ]
+    ["path", {"d": "M19 46Q3 19 29 23Q29 5 52 16Q80 0 76 25Q99 21 80 48Z", "fill": "#77bd4c", "stroke": "#284b29"}],
+    ["ellipse", {"cx": "40", "cy": "31", "rx": "13", "ry": "13", "fill": "#f65140", "stroke": "#543321"}],
+    ["ellipse", {"cx": "66", "cy": "34", "rx": "13", "ry": "13", "fill": "#ffc84c", "stroke": "#543321"}],
+    ["path", {"d": "M12 33L84 41L61 91H36Z", "fill": "#ffd88b", "stroke": "#543321"}],
+    ["path", {"d": "M39 90Q48 54 86 31L62 90Z", "fill": "#fff9da", "stroke": "#543321"}],
+    ["ellipse", {"cx": "29", "cy": "46", "rx": "3", "ry": "3", "fill": "#dc883c", "stroke": "none"}],
+    ["ellipse", {"cx": "39", "cy": "59", "rx": "2", "ry": "2", "fill": "#dc883c", "stroke": "none"}],
+    ["ellipse", {"cx": "60", "cy": "67", "rx": "3", "ry": "3", "fill": "#dc883c", "stroke": "none"}],
+    ["ellipse", {"cx": "54", "cy": "80", "rx": "2", "ry": "2", "fill": "#dc883c", "stroke": "none"}]
   ]
 }

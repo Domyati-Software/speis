@@ -988,6 +988,7 @@ export interface components {
             name: components["schemas"]["Names"];
             short: components["schemas"]["Names"];
             icon: string | null;
+            default_icon: string | null;
             aliases: string[];
             category: string;
             /** @enum {string} */

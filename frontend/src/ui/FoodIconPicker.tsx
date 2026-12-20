@@ -2,9 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SearchField, Sheet } from "../add/FoodSearch";
 import type { CategoryInfo } from "../data/map";
+import { useCategories, useFoods } from "../data/queries";
 import { FOOD_ICONS, type FoodIconName } from "./foodIcons.gen";
 import { Icon } from "./Icon";
-import type { Category, FoodChoice, Language, Names, TileHue } from "./model";
+import {
+  type Category,
+  type FoodChoice,
+  type Language,
+  matchesQuery,
+  type Names,
+  type TileHue,
+} from "./model";
 import { Tile, useLanguage } from "./parts";
 
 const ALL_FOOD_ICONS = Object.keys(FOOD_ICONS) as FoodIconName[];
@@ -14,13 +22,6 @@ export type IconChoice = {
   label: string;
   searchText: string;
 };
-
-function fold(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/gu, "");
-}
 
 function fallbackLabel(icon: FoodIconName): string {
   const words = icon.replace(/-outline$/u, "").replaceAll("-", " ");
@@ -65,11 +66,10 @@ export function buildIconChoices(
   return ALL_FOOD_ICONS.map((icon) => {
     const label = labels.get(icon) ?? fallbackLabel(icon);
     const keyWords = icon.replace(/-outline$/u, "").replaceAll("-", " ");
-    const allTerms = [label, keyWords, icon, ...(terms.get(icon) ?? [])];
     return {
       icon,
       label,
-      searchText: fold(allTerms.join(" ")),
+      searchText: [label, keyWords, icon, ...(terms.get(icon) ?? [])].join(" "),
     };
   }).sort((a, b) => a.label.localeCompare(b.label, language, { sensitivity: "base" }));
 }
@@ -80,8 +80,10 @@ export function filterIconChoices(
 ): readonly IconChoice[] {
   const trimmed = query.trim();
   if (!trimmed) return choices;
-  const tokens = fold(trimmed).split(/\s+/u);
-  return choices.filter((choice) => tokens.every((token) => choice.searchText.includes(token)));
+  const tokens = trimmed.split(/\s+/u);
+  return choices.filter((choice) =>
+    tokens.every((token) => matchesQuery(choice.searchText, token)),
+  );
 }
 
 export function recommendedIconsForCategory(
@@ -109,6 +111,81 @@ export function recommendedIconsForCategory(
     list.unshift(categoryIcon);
   }
   return list;
+}
+
+/** Pressable food tile with edit badge that opens the household food icon picker sheet. */
+export function EditableFoodTile({
+  householdId,
+  short,
+  icon,
+  defaultIcon,
+  variant,
+  tile,
+  size = "hero",
+  homemade = false,
+  category,
+  onPick,
+}: {
+  householdId: string;
+  short: Names;
+  icon: FoodIconName | null;
+  defaultIcon: FoodIconName | null;
+  variant?: string | null;
+  tile: TileHue;
+  size?: "lg" | "hero";
+  homemade?: boolean;
+  category?: Category | null;
+  onPick: (icon: FoodIconName | null) => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const foods = useFoods(householdId).data ?? [];
+  const categories = useCategories(householdId) ?? [];
+  const categoryIcon = category ? categories.find((c) => c.key === category)?.icon : null;
+  const isHero = size === "hero";
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={t("detail.changeIcon")}
+        className={`pressable relative shrink-0 ${isHero ? "rounded-[18px]" : "rounded-xl"}`}
+      >
+        <Tile
+          short={short}
+          icon={icon}
+          variant={variant}
+          tile={tile}
+          size={size}
+          homemade={homemade}
+        />
+        <span
+          aria-hidden="true"
+          className={`absolute -right-1 -bottom-1 flex items-center justify-center rounded-full bg-card text-ink-2 ring-1 ring-line ${isHero ? "size-6" : "size-5"}`}
+        >
+          <Icon name="pencil" size={isHero ? 12 : 11} />
+        </span>
+      </button>
+      {open && (
+        <FoodIconPickerSheet
+          value={icon}
+          defaultIcon={defaultIcon}
+          short={short}
+          tile={tile}
+          category={category}
+          categoryIcon={categoryIcon}
+          foods={foods}
+          categories={categories}
+          onPick={(next) => {
+            onPick(next);
+            setOpen(false);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
 }
 
 export function FoodIconPickerSheet({
@@ -222,41 +299,23 @@ export function FoodIconPickerSheet({
               )}
             </button>
             {recommended.length > 0 && (
-              <section>
-                <h2 className="mx-1 mt-0 mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-                  {t("detail.suggestedIcons")}
-                </h2>
-                <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
-                  {recommended.map((choice) => (
-                    <IconGridButton
-                      key={choice.icon}
-                      choice={choice}
-                      short={short}
-                      tile={tile}
-                      selected={choice.icon === value}
-                      onPick={() => onPick(choice.icon)}
-                    />
-                  ))}
-                </div>
-              </section>
+              <IconGridSection
+                title={t("detail.suggestedIcons")}
+                choices={recommended}
+                value={value}
+                short={short}
+                tile={tile}
+                onPick={onPick}
+              />
             )}
-            <section>
-              <h2 className="mx-1 mt-0 mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-                {t("detail.allIcons")}
-              </h2>
-              <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
-                {choices.map((choice) => (
-                  <IconGridButton
-                    key={choice.icon}
-                    choice={choice}
-                    short={short}
-                    tile={tile}
-                    selected={choice.icon === value}
-                    onPick={() => onPick(choice.icon)}
-                  />
-                ))}
-              </div>
-            </section>
+            <IconGridSection
+              title={t("detail.allIcons")}
+              choices={choices}
+              value={value}
+              short={short}
+              tile={tile}
+              onPick={onPick}
+            />
           </div>
         )}
       </div>
@@ -264,31 +323,48 @@ export function FoodIconPickerSheet({
   );
 }
 
-function IconGridButton({
-  choice,
+function IconGridSection({
+  title,
+  choices,
+  value,
   short,
   tile,
-  selected,
   onPick,
 }: {
-  choice: IconChoice;
+  title: string;
+  choices: readonly IconChoice[];
+  value: FoodIconName | null;
   short: Names;
   tile: TileHue;
-  selected: boolean;
-  onPick: () => void;
+  onPick: (icon: FoodIconName) => void;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={choice.label}
-      title={choice.label}
-      aria-pressed={selected}
-      onClick={onPick}
-      className={`pressable flex items-center justify-center rounded-2xl p-1.5 transition-colors ${
-        selected ? "bg-brand-soft ring-2 ring-brand" : "bg-card ring-1 ring-line hover:bg-chip"
-      }`}
-    >
-      <Tile short={short} icon={choice.icon} tile={tile} size="lg" />
-    </button>
+    <section>
+      <h2 className="mx-1 mt-0 mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+        {title}
+      </h2>
+      <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
+        {choices.map((choice) => {
+          const selected = choice.icon === value;
+          return (
+            <button
+              key={choice.icon}
+              type="button"
+              aria-label={choice.label}
+              title={choice.label}
+              aria-pressed={selected}
+              onClick={() => onPick(choice.icon)}
+              className={`pressable flex items-center justify-center rounded-2xl p-1.5 transition-colors ${
+                selected
+                  ? "bg-brand-soft ring-2 ring-brand"
+                  : "bg-card ring-1 ring-line hover:bg-chip"
+              }`}
+            >
+              <Tile short={short} icon={choice.icon} tile={tile} size="lg" />
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }

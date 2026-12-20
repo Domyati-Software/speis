@@ -8,9 +8,9 @@ import {
   type FoodCreation,
   normalizeCategoryName,
 } from "../data/commands";
-import { pendingCategory, toPendingFood } from "../data/map";
+import { defaultCustomFoodIcon, pendingCategory, toPendingFood } from "../data/map";
 import { useCategories, useFoods } from "../data/queries";
-import { FoodIconPickerSheet } from "../ui/FoodIconPicker";
+import { EditableFoodTile } from "../ui/FoodIconPicker";
 import type { FoodIconName } from "../ui/foodIcons.gen";
 import { Icon } from "../ui/Icon";
 import {
@@ -102,7 +102,6 @@ export function NewProduct({
   const [text, setText] = useState(initialName);
   const [category, setCategory] = useState<Category | null>(initialCategory ?? null);
   const [customIcon, setCustomIcon] = useState<FoodIconName | null>(null);
-  const [pickingIcon, setPickingIcon] = useState(false);
   const [locationId, setLocationId] = useState<string | null>(null);
   const [expiry, setExpiry] = useState<DateChoice | null>(null);
   const [dating, setDating] = useState(false);
@@ -113,8 +112,7 @@ export function NewProduct({
   const tooLong = Array.from(text.trim()).length > 60;
   const info = categories.find((c) => c.key === category);
   const selectedCategory = info ? category : null;
-  const defaultIcon: FoodIconName | null =
-    selectedCategory === "spices" ? (info?.icon ?? "mortar-pestle") : null;
+  const defaultIcon = defaultCustomFoodIcon(selectedCategory, info?.icon);
   const resolvedIcon = customIcon ?? defaultIcon;
   const previewShort = shortNames(text.trim() || "?");
   const previewTile = info?.tile ?? "grey";
@@ -218,20 +216,16 @@ export function NewProduct({
       <div className="flex flex-col gap-1.5">
         <SectionLabel htmlFor="new-product-name">{t("flows.manual.name")}</SectionLabel>
         <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setPickingIcon(true)}
-            aria-label={t("detail.changeIcon")}
-            className="pressable relative shrink-0 rounded-xl"
-          >
-            <Tile short={previewShort} icon={resolvedIcon} tile={previewTile} size="lg" />
-            <span
-              aria-hidden="true"
-              className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-card text-ink-2 ring-1 ring-line"
-            >
-              <Icon name="pencil" size={11} />
-            </span>
-          </button>
+          <EditableFoodTile
+            householdId={householdId}
+            short={previewShort}
+            icon={resolvedIcon}
+            defaultIcon={defaultIcon}
+            tile={previewTile}
+            size="lg"
+            category={selectedCategory}
+            onPick={setCustomIcon}
+          />
           <input
             id="new-product-name"
             type="text"
@@ -346,23 +340,6 @@ export function NewProduct({
           options={locations.map((l) => ({ value: l.id, label: l.name }))}
         />
       </div>
-      {pickingIcon && (
-        <FoodIconPickerSheet
-          value={resolvedIcon}
-          defaultIcon={defaultIcon}
-          short={previewShort}
-          tile={previewTile}
-          category={selectedCategory}
-          categoryIcon={info?.icon}
-          foods={foods}
-          categories={categories}
-          onPick={(next) => {
-            setCustomIcon(next);
-            setPickingIcon(false);
-          }}
-          onClose={() => setPickingIcon(false)}
-        />
-      )}
       {pickingCategory && (
         <CategoryPickerSheet
           categories={categories}

@@ -11,7 +11,6 @@ import {
 } from "../../../data/commands";
 import { isCounted } from "../../../data/map";
 import {
-  useCategories,
   useCategoryName,
   useCommands,
   useDeleteFood,
@@ -21,7 +20,7 @@ import {
 } from "../../../data/queries";
 import { Batch } from "../../../food/BatchCard";
 import { History, ProductSettings, RecognizedBy } from "../../../food/FoodSections";
-import { FoodIconPickerSheet } from "../../../ui/FoodIconPicker";
+import { EditableFoodTile } from "../../../ui/FoodIconPicker";
 import type { FoodIconName } from "../../../ui/foodIcons.gen";
 import { Icon } from "../../../ui/Icon";
 import { byExpiry, type FoodChoice, type Names, shortNames, type TileHue } from "../../../ui/model";
@@ -267,16 +266,7 @@ function FoodHeader({
   const { t } = useTranslation();
   const name = useName();
   const { send } = useCommands(householdId);
-  const foods = useFoods(householdId).data ?? [];
-  const categories = useCategories(householdId) ?? [];
   const [renaming, setRenaming] = useState(false);
-  const [pickingIcon, setPickingIcon] = useState(false);
-  const categoryInfo = food ? categories.find((c) => c.key === food.category) : undefined;
-  const defaultIcon = food?.custom
-    ? food.category === "spices"
-      ? (categoryInfo?.icon ?? "mortar-pestle")
-      : null
-    : icon;
   if (renaming && food) {
     return (
       <NameForm
@@ -293,75 +283,47 @@ function FoodHeader({
     );
   }
   return (
-    <>
-      <header className="flex items-center gap-3.5">
-        {food ? (
-          <button
-            type="button"
-            onClick={() => setPickingIcon(true)}
-            aria-label={t("detail.changeIcon")}
-            className="pressable relative shrink-0 rounded-[18px]"
-          >
-            <Tile
-              short={short}
-              icon={icon}
-              variant={variant}
-              tile={tile}
-              size="hero"
-              homemade={homemade}
-            />
-            <span
-              aria-hidden="true"
-              className="absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full bg-card text-ink-2 ring-1 ring-line"
-            >
-              <Icon name="pencil" size={12} />
-            </span>
-          </button>
-        ) : (
-          <Tile
-            short={short}
-            icon={icon}
-            variant={variant}
-            tile={tile}
-            size="hero"
-            homemade={homemade}
-          />
-        )}
-        <div className="min-w-0 flex-1">
-          <h1 className="app-display hyphens-auto text-[26px] text-brand-ink sm:text-[32px]">
-            {name(names)}
-          </h1>
-          <div className="text-sm font-semibold text-ink-2">{subtitle}</div>
-        </div>
-        {food?.custom && (
-          <button
-            type="button"
-            onClick={() => setRenaming(true)}
-            aria-label={t("detail.rename")}
-            className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
-          >
-            <Icon name="pencil" size={20} />
-          </button>
-        )}
-      </header>
-      {pickingIcon && food && (
-        <FoodIconPickerSheet
-          value={icon}
-          defaultIcon={defaultIcon}
+    <header className="flex items-center gap-3.5">
+      {food ? (
+        <EditableFoodTile
+          householdId={householdId}
           short={short}
+          icon={icon}
+          defaultIcon={food.defaultIcon ?? null}
+          variant={variant}
           tile={tile}
+          size="hero"
+          homemade={homemade}
           category={food.category}
-          categoryIcon={categoryInfo?.icon}
-          foods={foods}
-          categories={categories}
-          onPick={(next) => {
-            send(setFoodIconCommand(food.id, next));
-            setPickingIcon(false);
-          }}
-          onClose={() => setPickingIcon(false)}
+          onPick={(next) => send(setFoodIconCommand(food.id, next))}
+        />
+      ) : (
+        <Tile
+          short={short}
+          icon={icon}
+          variant={variant}
+          tile={tile}
+          size="hero"
+          homemade={homemade}
         />
       )}
-    </>
+      <div className="min-w-0 flex-1">
+        <h1 className="app-display hyphens-auto text-[26px] text-brand-ink sm:text-[32px]">
+          {name(names)}
+        </h1>
+        <div className="text-sm font-semibold text-ink-2">{subtitle}</div>
+      </div>
+      {food?.custom && (
+        <button
+          type="button"
+          onClick={() => setRenaming(true)}
+          aria-label={t("detail.rename")}
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
+        >
+          <Icon name="pencil" size={20} />
+        </button>
+      )}
+    </header>
   );
 }
 

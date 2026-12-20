@@ -43,6 +43,7 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "name": {"de": "Milch", "en": "Fresh milk"},
         "short": {"de": "Mi", "en": "Fr"},
         "icon": "milk",
+        "default_icon": "milk",
         "aliases": [
             "Milk",
             "Frischmilch",
@@ -471,9 +472,9 @@ async def test_custom_spices_get_a_spice_icon_and_households_can_set_food_icons(
     assert (await anna.send(command("set_food_icon", food_id=MILK, icon="jug")))[0][
         "status"
     ] == "applied"
-    assert (
-        next(f for f in (await catalog(anna.client))["foods"] if f["id"] == MILK)["icon"] == "jug"
-    )
+    anna_milk = next(f for f in (await catalog(anna.client))["foods"] if f["id"] == MILK)
+    assert anna_milk["icon"] == "jug"
+    assert anna_milk["default_icon"] == "milk"
     assert (
         next(f for f in (await catalog(ben.client))["foods"] if f["id"] == MILK)["icon"] == "milk"
     )
