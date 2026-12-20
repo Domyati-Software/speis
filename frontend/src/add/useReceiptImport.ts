@@ -35,7 +35,7 @@ type Reading = { kind: ReceiptUpload["kind"]; count: number; fileName?: string }
 type ReceiptSource = (ReceiptUpload & { fileName?: string }) | { kind: "gallery"; files: File[] };
 
 function sourceFileName(source: ReceiptSource): string | undefined {
-  if (source.kind === "pdf") return source.file.name;
+  if (source.kind === "pdf") return source.file instanceof File ? source.file.name : undefined;
   if (source.kind === "gallery") return source.files[0]?.name;
   if (source.kind === "photo") return source.fileName;
   return undefined;
