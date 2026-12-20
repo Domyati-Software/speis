@@ -192,14 +192,20 @@ export function setShelfLifeCommand({ food, location }: ShelfLife, days: number 
  * Links a remembered code or line to the food a member picked, or a line with `null` to not
  * food. Another food starts without the old one's pack size.
  */
-export function relinkCommand(link: RememberedLink, foodId: string | null): Command {
+export function relinkCommand(
+  link: RememberedLink,
+  foodId: string | null,
+  variant?: string | null,
+): Command {
+  const nextVariant =
+    foodId === null ? null : variant === undefined ? link.variant : normalizeVariant(variant);
   if (link.source === "receipt_line") {
     return {
       type: "link_receipt_text",
       ...stamp(),
       text: link.key,
       food_id: foodId,
-      variant: foodId === null ? null : link.variant,
+      variant: nextVariant,
       picked: true,
     };
   }
@@ -210,7 +216,7 @@ export function relinkCommand(link: RememberedLink, foodId: string | null): Comm
     ...stamp(),
     barcode: link.key,
     food_id: foodId,
-    variant: link.variant,
+    variant: nextVariant,
     ...(same && link.packSize !== null ? { pack_size: link.packSize } : {}),
     picked: true,
   };

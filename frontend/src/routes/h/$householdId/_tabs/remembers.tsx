@@ -33,7 +33,7 @@ function finds(item: Remembered, query: string): boolean {
   const own =
     item.kind === "shelf_life"
       ? [item.shelfLife.location.name]
-      : [item.link.name ?? "", item.link.key];
+      : [item.link.name ?? "", item.link.key, item.link.variant ?? ""];
   const texts = [...own, ...(item.food ? Object.values(item.food.names) : [])];
   return texts.some((text) => matchesQuery(text, query));
 }
