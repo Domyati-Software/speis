@@ -12,14 +12,12 @@ const LINES = [
 const STEP_KEYS = [
   "add.receipt.steps.smooth",
   "add.receipt.steps.decode",
+  "add.receipt.steps.intelligence",
   "add.receipt.steps.prices",
   "add.receipt.steps.filter",
-  "add.receipt.steps.brands",
-  "add.receipt.steps.match",
   "add.receipt.steps.places",
   "add.receipt.steps.fresh",
   "add.receipt.steps.list",
-  "add.receipt.steps.almost",
 ] as const;
 
 const STEP_MS = 1800;

@@ -614,14 +614,12 @@
       "steps": {
         "smooth": "Smoothing out the paper receipt…",
         "decode": "Decoding cryptic store abbreviations…",
+        "intelligence": "Asking your Speis Intelligence…",
         "prices": "Checking prices and pack counts…",
         "filter": "Filtering out deposits and shopping bags…",
-        "brands": "Spotting store brands and flavors…",
-        "match": "Matching groceries to your pantry…",
         "places": "Sorting fridge, pantry, and freezer spots…",
         "fresh": "Estimating how long everything stays fresh…",
-        "list": "Checking against your shopping list…",
-        "almost": "Almost there, double-checking the last lines…"
+        "list": "Checking against your shopping list…"
       },
       "empty": "No food found on this receipt.",
       "title": "Receipt",
