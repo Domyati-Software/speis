@@ -322,7 +322,7 @@ export function ReceiptList({
                       disabled={!!overview || !!nonFood}
                       aria-describedby={highlight && !nonFood ? "receipt-tip" : undefined}
                       onClick={() => openPicker(index)}
-                      className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
+                      className="pressable flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
                     >
                       <span
                         aria-hidden="true"
@@ -426,7 +426,9 @@ export function ReceiptList({
               onClick={() => (needsFood.length > 0 ? setConfirming(true) : onAdd())}
               disabled={count === 0 || parking}
             >
-              {count === 0 ? t("add.receipt.nothingChecked") : ending.label}
+              <span className="tabular-nums">
+                {count === 0 ? t("add.receipt.nothingChecked") : ending.label}
+              </span>
             </PrimaryButton>
           )}
         </div>

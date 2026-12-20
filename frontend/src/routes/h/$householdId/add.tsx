@@ -186,6 +186,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     if (mode === "search") searchInput.current?.focus();
   }, [mode]);
   const stagedBasket = useRef(false);
+  const leavingReceipt = useRef(false);
   const [flash, setFlash] = useState(0);
   const [bump, setBump] = useState(0);
   const listedFoodIds = useMemo(
@@ -324,6 +325,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   };
 
   const saveAndLeave = () => {
+    document.documentElement.style.removeProperty("--toast-offset");
     const open = stateRef.current.sheet;
     if (open.kind === "draft") {
       const committed = commitDraft();
@@ -438,7 +440,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   };
 
   const addReceipt = () => {
-    if (overlay?.kind !== "review" || !context) return;
+    if (overlay?.kind !== "review" || !context || leavingReceipt.current) return;
     const since = stateRef.current.session.length;
     const { entries, send: commands } = commitReceipt(overlay.review, context);
     send(...commands);
@@ -447,8 +449,14 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     if (captureId) reviewCapture(captureId, reviewedLines(overlay.review));
     step({ type: "added", entries });
     setOverlay(null);
+    if (hasStaged()) {
+      toastAdded(t("add.receipt.added", { count: addedCount(entries) }), since);
+      return;
+    }
+    leavingReceipt.current = true;
+    document.documentElement.style.removeProperty("--toast-offset");
     toastAdded(t("add.receipt.added", { count: addedCount(entries) }), since);
-    if (!hasStaged()) saveAndLeave();
+    saveAndLeave();
   };
 
   const parkAndClose = async () => {
