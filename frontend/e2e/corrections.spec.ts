@@ -5,7 +5,7 @@ const HAM_SALT = receiptPdf("MEERSALZSCHINKEN    2,49 B");
 
 async function readReceipt(page: Page, householdId: string) {
   await page.goto(`/h/${householdId}/add`);
-  await page.getByLabel("eBon einlesen (PDF)").setInputFiles({
+  await page.getByLabel("Kassenbon einlesen").setInputFiles({
     name: "ebon.pdf",
     mimeType: "application/pdf",
     buffer: HAM_SALT,

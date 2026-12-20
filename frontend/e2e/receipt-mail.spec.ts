@@ -110,7 +110,7 @@ test("the Add screen stops asking to set up mail once an eBon arrived", async ({
 
   await forward(page, householdId, "H-MILCH MINUS L     1,89 B");
   await page.reload();
-  await expect(page.getByLabel("eBon einlesen (PDF)")).toBeVisible();
+  await expect(page.getByLabel("Kassenbon einlesen")).toBeVisible();
   await expect(setUp).toBeHidden();
 });
 

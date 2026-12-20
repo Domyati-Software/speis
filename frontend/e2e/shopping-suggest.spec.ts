@@ -251,7 +251,7 @@ test("leaving staged items warns before discarding changes, finishing saves with
   await warning.getByRole("button", { name: "Verlassen und Änderungen verwerfen" }).click();
   await expect(entry("Zwiebeln")).toBeChecked();
   await unpack.click();
-  await page.getByLabel("eBon einlesen (PDF)").setInputFiles({
+  await page.getByLabel("Kassenbon einlesen").setInputFiles({
     name: "ebon.pdf",
     mimeType: "application/pdf",
     buffer: receiptPdf("SCHLAGSAHNE         0,99 B"),

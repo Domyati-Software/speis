@@ -182,7 +182,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   // What is typed in the search field on the empty sheet, which searches in place.
   const [searching, setSearching] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
-  const photoButton = useRef<HTMLButtonElement>(null);
+  const receiptInput = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     if (mode === "search") searchInput.current?.focus();
   }, [mode]);
@@ -924,15 +924,14 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           >
             <div className="min-h-0 overflow-hidden">
               <ReceiptDock
-                photoButton={photoButton}
+                receiptInput={receiptInput}
                 householdId={householdId}
                 mailPrompt={household?.getsReceiptMail === false && waiting.length === 0}
                 hasItems={live.length > 0}
                 scanning={scanning}
                 busy={importing}
                 onScanning={setScanning}
-                onPdf={(file) => void importReceipt({ kind: "pdf", file })}
-                onPhoto={() => setOverlay({ kind: "scan" })}
+                onFiles={handleReceiptFiles}
               />
             </div>
           </div>
@@ -973,7 +972,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           }}
           onClose={() => {
             setOverlay(null);
-            photoButton.current?.focus();
+            receiptInput.current?.focus();
           }}
         />
       )}

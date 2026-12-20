@@ -15,7 +15,7 @@ test("desktop Auspacken shows a side-by-side receipt dropzone and imports a PDF 
 }) => {
   await openAdd(page);
 
-  const panel = page.getByRole("complementary", { name: "Kassenbon einlesen" });
+  const panel = page.getByRole("complementary", { name: "Kassenbon" });
   await expect(panel).toBeVisible();
   await expect(panel.getByText("PDF oder Foto hierher ziehen")).toBeVisible();
   await expect(page.getByRole("button", { name: "Kamera zeigen" })).toBeHidden();
@@ -40,7 +40,7 @@ test("desktop Auspacken shows a side-by-side receipt dropzone and imports a PDF 
 
 test("desktop Auspacken imports a receipt PDF dropped onto the page", async ({ page }) => {
   await openAdd(page);
-  await expect(page.getByRole("complementary", { name: "Kassenbon einlesen" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Kassenbon" })).toBeVisible();
 
   const bytes = [...MILK_AND_CREAM];
   await page.evaluate((fileBytes) => {
@@ -79,7 +79,7 @@ test("desktop Auspacken opens a single photo straight to corner check without re
   });
 
   await openAdd(page);
-  const panel = page.getByRole("complementary", { name: "Kassenbon einlesen" });
+  const panel = page.getByRole("complementary", { name: "Kassenbon" });
   await panel.getByLabel("Datei auswählen").setInputFiles({
     name: "aldi.jpg",
     mimeType: "image/jpeg",
@@ -93,7 +93,7 @@ test("desktop Auspacken opens a single photo straight to corner check without re
 
 test("desktop Auspacken rejects unsupported file types with a clear error", async ({ page }) => {
   await openAdd(page);
-  const panel = page.getByRole("complementary", { name: "Kassenbon einlesen" });
+  const panel = page.getByRole("complementary", { name: "Kassenbon" });
   await panel.getByLabel("Datei auswählen").setInputFiles({
     name: "notes.txt",
     mimeType: "text/plain",
