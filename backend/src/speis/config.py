@@ -56,8 +56,11 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     anthropic_api_key: Annotated[str, msgspec.Meta(min_length=1)] | None = None
 
     def __post_init__(self) -> None:
-        if self.dev_login and urlsplit(self.public_url).hostname not in LOCAL_HOSTS:
-            raise ValueError("DEV_LOGIN is only allowed when PUBLIC_URL points at localhost")
+        if self.dev_login and not is_dev_login_url(self.public_url):
+            raise ValueError(
+                "DEV_LOGIN is only allowed when PUBLIC_URL points at localhost "
+                "or a Cloudflare Quick Tunnel"
+            )
         if (self.email_ingest_secret is None) != (self.email_ingest_mail_domain is None):
             raise ValueError("Set EMAIL_INGEST_SECRET and EMAIL_INGEST_MAIL_DOMAIN together")
         if (self.vapid_public_key is None) != (self.vapid_private_key is None):
@@ -98,6 +101,14 @@ def public_key_of(private_key: str) -> str | None:
 
 
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1"})
+
+
+def is_dev_login_url(public_url: str) -> bool:
+    parsed = urlsplit(public_url)
+    host = parsed.hostname
+    if host in LOCAL_HOSTS:
+        return True
+    return parsed.scheme == "https" and host is not None and host.endswith(".trycloudflare.com")
 
 
 def load_settings(env: Mapping[str, str]) -> Settings:
