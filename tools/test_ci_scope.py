@@ -20,7 +20,7 @@ class ScopeTests(unittest.TestCase):
             "backend/uv.lock": {"backend", "generated"},
             "frontend/src/page.tsx": {"frontend"},
             "frontend/src/add/ReceiptStores.tsx": {"backend", "frontend"},
-            "frontend/scripts/food-icons-drawn.json": {"frontend", "generated"},
+            "frontend/scripts/food-icons/foods.json": {"frontend", "generated"},
             "frontend/src/ui/foodIcons.gen.ts": {"frontend", "generated"},
             "frontend/src/api/schema.d.ts": {"frontend", "generated"},
             "frontend/pnpm-lock.yaml": {"frontend", "generated"},
@@ -50,6 +50,20 @@ class ScopeTests(unittest.TestCase):
         git.side_effect = [b"other\nhead\n", b"base\nhead\n", b""]
         self.assertEqual(scope("base"), ALL)
         self.assertEqual(scope("base"), ALL)
+
+    @patch("ci_scope.subprocess.check_output")
+    @patch("ci_scope.subprocess.check_call")
+    def test_merge_group_diff(self, check_call, check_output):
+        check_output.return_value = b"frontend/src/a.tsx\0docs/b.md\0"
+        self.assertEqual(scope("", "mg-base"), {"frontend"})
+        check_call.assert_called_once_with(
+            ["git", "merge-base", "--is-ancestor", "mg-base", "HEAD"]
+        )
+
+    @patch("ci_scope.subprocess.check_call")
+    def test_merge_group_unverified_ancestor(self, check_call):
+        check_call.side_effect = subprocess.CalledProcessError(1, ["git"])
+        self.assertEqual(scope("", "mg-base"), ALL)
 
 
 class LocalTestSelection(unittest.TestCase):

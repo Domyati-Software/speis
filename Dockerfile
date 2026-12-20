@@ -18,8 +18,11 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-ins
 RUN .venv/bin/python -c "from PIL import Image; from rapidocr import RapidOCR; RapidOCR()(Image.new('RGB', (64, 32), 'white'))"
 COPY backend/ ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev
+# uv compiles only the installed packages. The server cannot write to /app, so compile our own
+# code and migrations here, or every start compiles them again.
+RUN .venv/bin/python -m compileall -q src migrations
 COPY --from=web /src/frontend/dist/client ./static
-RUN useradd --system --no-create-home --uid 10001 speis && chown -R speis:speis /app
+RUN useradd --system --no-create-home --uid 10001 speis
 USER speis
 ENV PATH="/app/.venv/bin:$PATH" LITESTAR_APP=speis.app:create_app
 EXPOSE 8000

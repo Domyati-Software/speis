@@ -15,7 +15,7 @@
   --progress-track: #c6d9c2;
 }
 
-@media (prefers-color-scheme: dark) {
+:root[data-app-theme="dark"] {
   .speis-app {
     --canvas: #151a17;
     --ink: #f2f4ee;
@@ -33,15 +33,6 @@
   }
 }
 
-.app-display {
-  font-family: "Fraunces Variable", Georgia, serif;
-  font-weight: 650;
-  letter-spacing: -0.035em;
-  line-height: 1.12;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-
 .speis-app :where(button:enabled, a[href]) {
   cursor: pointer;
 }
@@ -50,18 +41,38 @@
   scroll-margin-block: 6rem;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .speis-app .pressable.bg-brand:enabled:hover,
-  .speis-app a.pressable.bg-brand:hover {
+  .speis-app a.pressable.bg-brand:hover,
+  .speis-app label.pressable.bg-brand:not(:has(> input:disabled)):hover {
     background-color: #205337;
+  }
+
+  .speis-app .hover-row:enabled:hover {
+    background-color: color-mix(in srgb, var(--chip) 60%, transparent);
   }
 }
 
+.speis-app .pressable.bg-brand:enabled:active,
+.speis-app a.pressable.bg-brand:active,
+.speis-app label.pressable.bg-brand:not(:has(> input:disabled)):active {
+  background-color: #205337;
+}
+
 @layer components {
+  .app-display {
+    font-family: var(--font-display);
+    font-weight: 650;
+    letter-spacing: -0.035em;
+    line-height: 1.12;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
   /* Only the household row moves. The fixed tabs stay outside its transform. */
   .household-bar {
-    @apply pointer-events-auto box-content flex min-h-16 items-center justify-between gap-3 border-b border-line bg-card px-5 pt-[env(safe-area-inset-top)] sm:px-8 lg:contents;
-    @apply motion-safe:transition-transform duration-200 ease-out;
+    @apply pointer-events-auto box-content flex min-h-16 items-center justify-between gap-2 border-b border-line bg-card px-3 pt-[env(safe-area-inset-top)] min-[360px]:gap-3 min-[360px]:px-5 sm:px-8 lg:contents;
+    @apply transition-transform duration-200 ease-out;
   }
 
   header[data-collapsed]:not(:has(:focus-visible)) .household-bar {
@@ -83,6 +94,20 @@
   .food-row {
     @apply rounded-2xl border border-line bg-card transition-colors hover:border-green-line;
   }
+
+  .intelligence-notebook {
+    border-radius: 5px 18px 18px 5px;
+    box-shadow:
+      5px 5px 0 -1px var(--canvas),
+      5px 5px 0 0 var(--line),
+      0 12px 28px rgb(32 59 36 / 6%);
+    transform: rotate(1deg);
+  }
+  @media (min-width: 640px) {
+    .intelligence-notebook {
+      transform: rotate(2deg);
+    }
+  }
 }
 
 /* Keep search and the frequent foods usable above the receipt controls in landscape. */
@@ -92,7 +117,7 @@
   }
   .receipt-options {
     display: grid;
-    grid-template-columns: 1.4fr 2fr;
+    grid-template-columns: 1.5fr 1fr;
   }
   .receipt-mail {
     grid-column: 1 / -1;
@@ -100,5 +125,71 @@
   .receipt-options .receipt-pdf {
     font-size: 0.875rem;
     text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .receipt-demo-action > button:enabled {
+    animation: receipt-heartbeat 4s ease-in-out 450ms infinite;
+  }
+}
+
+@keyframes receipt-heartbeat {
+  0%,
+  9%,
+  20%,
+  100% {
+    scale: 1;
+  }
+  5% {
+    scale: 1.038;
+  }
+  14% {
+    scale: 1.023;
+  }
+}
+
+.receipt-beam {
+  animation: receipt-scan 1.2s linear both;
+}
+.receipt-beam::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 32px;
+  background: linear-gradient(transparent, rgb(42 203 123 / 24%));
+  border-bottom: 3px solid #18ac68;
+  box-shadow: 0 6px 8px -6px #16bd72;
+}
+
+@keyframes receipt-scan {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  8%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@keyframes store-scroll {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes show-total {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }

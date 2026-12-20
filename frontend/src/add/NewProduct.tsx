@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { normalizeVariant } from "../data/apply";
 import {
   type CreateCategoryCommand,
   createCategoryCommand,
@@ -7,8 +8,10 @@ import {
   type FoodCreation,
   normalizeCategoryName,
 } from "../data/commands";
-import { pendingCategory, toPendingFood } from "../data/map";
+import { defaultCustomFoodIcon, pendingCategory, toPendingFood } from "../data/map";
 import { useCategories, useFoods } from "../data/queries";
+import { EditableFoodTile } from "../ui/FoodIconPicker";
+import type { FoodIconName } from "../ui/foodIcons.gen";
 import { Icon } from "../ui/Icon";
 import {
   addDays,
@@ -20,20 +23,26 @@ import {
   type Location,
   namedExactly,
   searchFoods,
+  shortNames,
+  UNEXPLAINED,
 } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
 import {
   PrimaryButton,
   SectionLabel,
   Segmented,
+  Tile,
   useLanguage,
   useName,
   useToday,
 } from "../ui/parts";
 import { type DateChoice, SetDateSheet } from "../ui/SetDateSheet";
 import { AddPage, EstimateBox } from "./AddPage";
+import { CategoryPickerSheet } from "./CategoryPicker";
+import { VariantField } from "./DraftForm";
 
 export type NewProductAdd = FoodCreation & {
+  variant?: string | null;
   food: FoodChoice;
   location: Location;
   expiry: DateChoice | null;
@@ -48,6 +57,7 @@ export function NewProduct({
   barcode,
   initialName,
   initialCategory = null,
+  receiptVariant,
   locations,
   backLabel,
   submitLabel,
@@ -61,16 +71,17 @@ export function NewProduct({
   barcode: string | null;
   initialName: string;
   initialCategory?: Category | null;
+  /** A receipt shows the variety field even when the line has no suggestion. */
+  receiptVariant?: string | null;
   locations: readonly Location[];
   /** Where Back leads, when not to the scanner. */
   backLabel?: string;
-  /** Primary button text when not adding & scanning next. */
-  submitLabel?: string;
+  submitLabel: string;
   /** Whether a lot date can be set here (false when only creating a food to link/use). */
   showDate?: boolean;
   pendingCategories?: readonly CreateCategoryCommand[];
   onBack: () => void;
-  onPickExisting: (food: FoodChoice) => void;
+  onPickExisting: (food: FoodChoice, variant?: string | null) => void;
   onAdd: (add: NewProductAdd) => void;
 }) {
   const { t } = useTranslation();
@@ -83,17 +94,28 @@ export function NewProduct({
     useState<readonly CreateCategoryCommand[]>(pendingCategories);
   const allCategories = [...(catalogCategories ?? []), ...draftCategories.map(pendingCategory)];
   const categories = allCategories.filter((c) => c.key !== "leftovers");
+  const [editedVariant, setVariant] = useState<string>();
+  const variant = editedVariant ?? receiptVariant ?? "";
+  // Only an untouched empty field lets the receipt infer a variety from the printed line.
+  const selectedVariant =
+    editedVariant === undefined && !variant ? undefined : normalizeVariant(variant);
   const [text, setText] = useState(initialName);
   const [category, setCategory] = useState<Category | null>(initialCategory ?? null);
+  const [customIcon, setCustomIcon] = useState<FoodIconName | null>(null);
   const [locationId, setLocationId] = useState<string | null>(null);
   const [expiry, setExpiry] = useState<DateChoice | null>(null);
   const [dating, setDating] = useState(false);
+  const [pickingCategory, setPickingCategory] = useState(false);
   const [creatingCategory, setCreatingCategory] = useState(false);
 
   const leftovers = allCategories.find((c) => c.key === "leftovers");
   const tooLong = Array.from(text.trim()).length > 60;
   const info = categories.find((c) => c.key === category);
   const selectedCategory = info ? category : null;
+  const defaultIcon = defaultCustomFoodIcon(selectedCategory, info?.icon);
+  const resolvedIcon = customIcon ?? defaultIcon;
+  const previewShort = shortNames(text.trim() || "?");
+  const previewTile = info?.tile ?? "grey";
   const location =
     locations.find((l) => l.id === locationId) ??
     locations.find((l) => l.kind === info?.location_kind) ??
@@ -148,10 +170,12 @@ export function NewProduct({
       category: info.key,
       location_kind: location.kind,
       date_kind: dateKind,
+      ...(customIcon ? { icon: customIcon } : {}),
     });
     const createCategory = draftCategories.find((command) => command.id === info.key);
     onAdd({
       food: toPendingFood(create, categories),
+      ...(selectedVariant !== undefined ? { variant: selectedVariant } : {}),
       create,
       ...(createCategory ? { createCategory } : {}),
       location,
@@ -162,22 +186,22 @@ export function NewProduct({
   return (
     <AddPage
       title={t("flows.manual.title")}
-      backLabel={backLabel ?? t("flows.manual.back")}
+      backLabel={backLabel ?? t(barcode ? "flows.manual.back" : "common.back")}
       onBack={onBack}
       footer={
         <div className="flex flex-col gap-1 px-4 pb-[max(20px,env(safe-area-inset-bottom))]">
           <PrimaryButton icon="plus" onClick={add} disabled={!ready}>
-            {submitLabel ?? t("flows.manual.addNext")}
+            {submitLabel}
           </PrimaryButton>
           {showDate && (
             <button
               type="button"
               disabled={!info}
               onClick={() => setDating(true)}
-              className="inline-flex min-h-11 items-center gap-1.5 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink disabled:opacity-45"
+              className="pressable inline-flex min-h-11 items-center gap-1.5 self-center rounded-xl px-2 py-2 text-center text-sm font-extrabold leading-snug text-brand-ink disabled:opacity-45"
             >
               <Icon name="calendar" size={16} />
-              {t("flows.manual.setRealDateInstead")}
+              {t(`flows.manual.setPackageDateInstead.${dateKind}`)}
             </button>
           )}
         </div>
@@ -191,15 +215,27 @@ export function NewProduct({
       )}
       <div className="flex flex-col gap-1.5">
         <SectionLabel htmlFor="new-product-name">{t("flows.manual.name")}</SectionLabel>
-        <input
-          id="new-product-name"
-          type="text"
-          value={text}
-          aria-invalid={tooLong}
-          autoComplete="off"
-          onChange={(event) => setText(event.target.value)}
-          className="h-[52px] w-full rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-[17px] font-bold text-ink outline-none focus:border-brand"
-        />
+        <div className="flex items-center gap-2.5">
+          <EditableFoodTile
+            householdId={householdId}
+            short={previewShort}
+            icon={resolvedIcon}
+            defaultIcon={defaultIcon}
+            tile={previewTile}
+            size="lg"
+            category={selectedCategory}
+            onPick={setCustomIcon}
+          />
+          <input
+            id="new-product-name"
+            type="text"
+            value={text}
+            aria-invalid={tooLong}
+            autoComplete="off"
+            onChange={(event) => setText(event.target.value)}
+            className="h-[52px] min-w-0 flex-1 rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-[17px] font-bold text-ink outline-none focus:border-brand"
+          />
+        </div>
         {tooLong && <p role="alert">{t("flows.manual.nameTooLong")}</p>}
         {suggestions.length > 0 && (
           <fieldset
@@ -213,7 +249,7 @@ export function NewProduct({
               <button
                 key={food.id}
                 type="button"
-                onClick={() => onPickExisting(food)}
+                onClick={() => onPickExisting(food, selectedVariant)}
                 className="pressable inline-flex min-h-9 items-center rounded-full border-[1.5px] border-line border-dashed bg-card px-3 text-sm font-bold text-ink"
               >
                 {name(food.names)}
@@ -222,22 +258,36 @@ export function NewProduct({
           </fieldset>
         )}
       </div>
+      {receiptVariant !== undefined && (
+        <VariantField value={variant} chips={[]} onChange={setVariant} />
+      )}
       <div className="flex flex-col gap-1.5">
         <SectionLabel htmlFor="new-product-category">{t("flows.manual.category")}</SectionLabel>
-        <select
+        <button
           id="new-product-category"
-          value={selectedCategory ?? ""}
+          type="button"
+          data-category={selectedCategory ?? ""}
           disabled={!catalogCategories}
-          onChange={(event) => chooseCategory(event.target.value || null)}
-          className="h-[52px] w-full rounded-[14px] border-[1.5px] border-line bg-card px-3 text-base font-bold text-ink focus:border-brand"
+          onClick={() => setPickingCategory(true)}
+          className="pressable flex min-h-[52px] w-full items-center gap-3 rounded-[14px] border-[1.5px] border-line bg-card px-3 py-1.5 text-left text-base font-bold text-ink focus:border-brand disabled:opacity-50"
         >
-          <option value="">{t("flows.manual.chooseCategory")}</option>
-          {categories.map((c) => (
-            <option key={c.key} value={c.key}>
-              {name(c.name)}
-            </option>
-          ))}
-        </select>
+          {info ? (
+            <>
+              <Tile
+                short={shortNames(name(info.name))}
+                icon={info.icon}
+                tile={info.tile}
+                size="sm"
+              />
+              <span className="min-w-0 flex-1 truncate">{name(info.name)}</span>
+            </>
+          ) : (
+            <span className="min-w-0 flex-1 truncate text-ink-2">
+              {t("flows.manual.chooseCategory")}
+            </span>
+          )}
+          <Icon name="chevronRight" size={18} className="shrink-0 text-ink-2" />
+        </button>
         {creatingCategory ? (
           <NameForm
             label={t("flows.manual.categoryName")}
@@ -290,6 +340,22 @@ export function NewProduct({
           options={locations.map((l) => ({ value: l.id, label: l.name }))}
         />
       </div>
+      {pickingCategory && (
+        <CategoryPickerSheet
+          categories={categories}
+          selected={selectedCategory}
+          reserved={leftovers}
+          onPick={(key) => {
+            chooseCategory(key);
+            setPickingCategory(false);
+          }}
+          onCreate={(label) => {
+            void saveCategory(label);
+            setPickingCategory(false);
+          }}
+          onClose={() => setPickingCategory(false)}
+        />
+      )}
       {dating && (
         <SetDateSheet
           name={text.trim() || t("flows.manual.title")}
@@ -297,7 +363,7 @@ export function NewProduct({
             expiresOn: expiry?.expiresOn ?? (days === null ? null : addDays(today, days)),
             dateKind,
           }}
-          estimated={expiry === null}
+          estimate={expiry === null ? UNEXPLAINED : null}
           onSave={(choice) => {
             setExpiry(choice);
             setDating(false);

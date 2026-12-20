@@ -41,3 +41,138 @@ test("desktop homepage supports keyboard navigation in English", async ({ page }
   await page.getByText("Upload a PDF receipt").press("Enter");
   await expect(page.getByText(/Save the digital receipt/)).toBeVisible();
 });
+
+test("the homepage lists BILLA for photos and PDFs only", async ({ page }) => {
+  await page.goto("/");
+  const stores = page.getByRole("list", { name: "Liest Kassenbons von" });
+  const logo = stores.getByRole("img", { name: "BILLA" });
+  await expect(logo).toBeVisible();
+  await expect
+    .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+
+  await page.goto("/en");
+  const supported = page.getByRole("list", { name: "Supported stores" });
+  const billa = supported.getByRole("img", { name: "BILLA" });
+  await expect(billa).toBeVisible();
+  await page.getByText("Upload a PDF receipt").click();
+  await expect(billa).toBeVisible();
+  await page.getByText("Forward by email").click();
+  await expect(supported.getByRole("img", { name: "REWE" })).toBeVisible();
+  await expect(billa).toHaveCount(0);
+});
+
+test("the homepage lists Lidl for photos only", async ({ page }) => {
+  await page.goto("/en");
+  const supported = page.getByRole("list", { name: "Supported stores" });
+  const lidl = supported.getByRole("img", { name: "Lidl" });
+  await expect(lidl).toBeVisible();
+  await expect
+    .poll(() => lidl.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await page.getByText("Upload a PDF receipt").click();
+  await expect(lidl).toHaveCount(0);
+  await page.getByText("Photograph a receipt").click();
+  await expect(lidl).toBeVisible();
+});
+
+test("the homepage lists SPAR for photos only", async ({ page }) => {
+  await page.goto("/en");
+  const logo = (method: string, store: string) =>
+    page
+      .locator("details", { hasText: method })
+      .getByRole("img", { name: store, includeHidden: true });
+  const spar = logo("Photograph a receipt", "SPAR");
+  await expect(spar).toBeVisible();
+  await expect
+    .poll(() => spar.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  for (const method of ["Upload a PDF receipt", "Forward by email"]) {
+    await expect(logo(method, "REWE")).toHaveCount(1);
+    await expect(logo(method, "SPAR")).toHaveCount(0);
+  }
+});
+
+test("the homepage lists HOFER for photos only, in both languages", async ({ page }) => {
+  for (const [path, photo, pdf, email] of [
+    ["/en", "Photograph a receipt", "Upload a PDF receipt", "Forward by email"],
+    ["/", "Kassenbon fotografieren", "eBon als PDF hochladen", "Per E-Mail weiterleiten"],
+  ] as const) {
+    await page.goto(path);
+    const logo = (method: string, store: string) =>
+      page
+        .locator("details", { hasText: method })
+        .getByRole("img", { name: store, includeHidden: true });
+    const hofer = logo(photo, "HOFER");
+    await expect(hofer).toBeVisible();
+    await expect
+      .poll(() => hofer.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+    for (const method of [pdf, email]) {
+      await expect(logo(method, "REWE")).toHaveCount(1);
+      await expect(logo(method, "HOFER")).toHaveCount(0);
+    }
+  }
+});
+
+test("the homepage lists Netto for photos only", async ({ page }) => {
+  await page.goto("/en");
+  const logo = (method: string, store: string) =>
+    page
+      .locator("details", { hasText: method })
+      .getByRole("img", { name: store, includeHidden: true });
+  const netto = logo("Photograph a receipt", "Netto");
+  await expect(netto).toBeVisible();
+  await expect
+    .poll(() => netto.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  for (const method of ["Upload a PDF receipt", "Forward by email"]) {
+    await expect(logo(method, "REWE")).toHaveCount(1);
+    await expect(logo(method, "Netto")).toHaveCount(0);
+  }
+});
+
+test("the homepage lists Nahkauf for photos, PDFs and email", async ({ page }) => {
+  for (const path of ["/", "/en"]) {
+    await page.goto(path);
+    const methods = page.locator("#ereceipts details");
+    await expect(methods.first()).toContainText("Nahkauf");
+    await expect(methods.first().getByRole("img", { name: "Nahkauf" })).toBeVisible();
+    await expect(methods.locator('img[alt="Nahkauf"]')).toHaveCount(3);
+  }
+});
+
+test("the homepage lists Flink for PDFs and email only", async ({ page }) => {
+  await page.goto("/en");
+  const logo = (method: string, store: string) =>
+    page
+      .locator("details", { hasText: method })
+      .getByRole("img", { name: store, includeHidden: true });
+  for (const method of ["Upload a PDF receipt", "Forward by email"]) {
+    await expect(logo(method, "Flink")).toHaveCount(1);
+  }
+  await expect(logo("Photograph a receipt", "REWE")).toHaveCount(1);
+  await expect(logo("Photograph a receipt", "Flink")).toHaveCount(0);
+  const flink = logo("Upload a PDF receipt", "Flink");
+  await expect
+    .poll(() => flink.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+});
+
+for (const store of ["dm", "Rossmann"]) {
+  test(`the homepage lists ${store} for photos and PDFs only`, async ({ page }) => {
+    await page.goto("/en");
+    const logo = (method: string, name: string) =>
+      page.locator("details", { hasText: method }).getByRole("img", { name, includeHidden: true });
+    for (const method of ["Photograph a receipt", "Upload a PDF receipt"]) {
+      await expect(logo(method, store)).toHaveCount(1);
+    }
+    await expect(logo("Forward by email", "REWE")).toHaveCount(1);
+    await expect(logo("Forward by email", store)).toHaveCount(0);
+    const photo = logo("Photograph a receipt", store);
+    await expect(photo).toBeVisible();
+    await expect
+      .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+  });
+}

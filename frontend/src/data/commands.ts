@@ -1,3 +1,4 @@
+import type { FoodIconName } from "../ui/foodIcons.gen";
 import {
   addDays,
   type DateKind,
@@ -8,6 +9,8 @@ import {
   type Location,
   namedExactly,
   type RememberedLink,
+  resolve,
+  type ShelfLife,
   type ShoppingItem,
   type StockItem,
   toIsoDate,
@@ -99,7 +102,7 @@ export function freezeCommand(
   today: IsoDate,
   units?: number,
 ): Command {
-  const days = item.predictedDays[freezer.id];
+  const days = resolve(item.predictions[freezer.id])?.days;
   return {
     type: "freeze",
     ...stamp(),
@@ -136,6 +139,7 @@ export function setExpiryCommand(
     expires_on: expiresOn,
     date_kind: dateKind,
     estimated,
+    confirm_date_kind: estimated && item.dateKind !== dateKind,
     ...partOf(item, units),
   };
 }
@@ -164,17 +168,45 @@ export function forgetLinkCommand(link: LinkKey): Command {
 }
 
 /**
+ * Speis forgets the dates it learned for a food in one place, and estimates as it did at first. A
+ * fixed shelf life stays.
+ */
+export function forgetShelfLifeCommand({ food, location }: ShelfLife): Command {
+  return { type: "forget_shelf_life", ...stamp(), food_id: food.id, location_id: location.id };
+}
+
+/** The most days a household can fix a shelf life to: `SetShelfLife.days` on the server. */
+export const MAX_FIXED_DAYS = 3650;
+
+/** The food keeps `days` in this place, over any estimate; `null` lets Speis estimate again. */
+export function setShelfLifeCommand({ food, location }: ShelfLife, days: number | null): Command {
+  return {
+    type: "set_shelf_life",
+    ...stamp(),
+    food_id: food.id,
+    location_id: location.id,
+    days,
+  };
+}
+
+/**
  * Links a remembered code or line to the food a member picked, or a line with `null` to not
  * food. Another food starts without the old one's pack size.
  */
-export function relinkCommand(link: RememberedLink, foodId: string | null): Command {
+export function relinkCommand(
+  link: RememberedLink,
+  foodId: string | null,
+  variant?: string | null,
+): Command {
+  const nextVariant =
+    foodId === null ? null : variant === undefined ? link.variant : normalizeVariant(variant);
   if (link.source === "receipt_line") {
     return {
       type: "link_receipt_text",
       ...stamp(),
       text: link.key,
       food_id: foodId,
-      variant: foodId === null ? null : link.variant,
+      variant: nextVariant,
       picked: true,
     };
   }
@@ -185,7 +217,7 @@ export function relinkCommand(link: RememberedLink, foodId: string | null): Comm
     ...stamp(),
     barcode: link.key,
     food_id: foodId,
-    variant: link.variant,
+    variant: nextVariant,
     ...(same && link.packSize !== null ? { pack_size: link.packSize } : {}),
     picked: true,
   };
@@ -227,7 +259,7 @@ export function createCategoryCommand(name: string): CreateCategoryCommand {
 
 export function createFoodCommand(
   name: string,
-  kind: Partial<Pick<CreateFoodCommand, "category" | "location_kind" | "date_kind">> = {},
+  kind: Partial<Pick<CreateFoodCommand, "category" | "location_kind" | "date_kind" | "icon">> = {},
 ): CreateFoodCommand {
   return {
     type: "create_food",
@@ -242,6 +274,10 @@ export function createFoodCommand(
 
 export function renameFoodCommand(foodId: string, name: string): Command {
   return { type: "rename_food", ...stamp(), food_id: foodId, name: name.trim() };
+}
+
+export function setFoodIconCommand(foodId: string, icon: FoodIconName | null): Command {
+  return { type: "set_food_icon", ...stamp(), food_id: foodId, icon };
 }
 
 export type DeleteFoodCommand = Extract<Command, { type: "delete_food" }>;
@@ -288,11 +324,15 @@ export function setPackSizeCommand(foodId: string, packSize: number | null): Com
 
 export type ShoppingTarget = { food_id: string; variant?: string | null } | { text: string };
 
-/** A typed name that matches a food exactly goes on the list as that food. */
-export function shoppingTarget(name: string, foods: readonly FoodChoice[]): ShoppingTarget {
+/** Exact names take priority over aliases. Either must identify a single food. */
+export function shoppingTarget(
+  name: string,
+  foods: readonly Pick<FoodChoice, "id" | "names" | "aliases">[],
+): ShoppingTarget {
   const text = name.trim();
-  const food = foods.find((f) => namedExactly(f.names, text));
-  return food ? { food_id: food.id } : { text };
+  const names = foods.filter((food) => namedExactly(food.names, text));
+  const matches = names.length ? names : foods.filter((food) => namedExactly(food.aliases, text));
+  return matches.length === 1 && matches[0] ? { food_id: matches[0].id } : { text };
 }
 
 export function targetOf(item: ShoppingItem): ShoppingTarget {

@@ -21,6 +21,8 @@ And `expected.json`, with one row per line:
 
 `missing` is null, `items_missing` with a `count`, or `amount_missing` with `cents`.
 
+A photo so blurry that OCR spells its names differently from one read to the next ends its name in `-blurry`, such as `dm-blurry`. With its header painted out, its names need only read alike.
+
 ## Adding a receipt
 
 The repository is public. A receipt prints card numbers, terminal IDs and a TSE signature under the items, so:
@@ -36,7 +38,7 @@ uv run python scripts/add_receipt.py edeka-d 1.png 2.png 3.png
 uv run python scripts/add_receipt.py rewe-weekend ~/Downloads/eBon.pdf
 ```
 
-The script writes `expected.json` from what Speis reads today and prints the rows. Check them against the paper. A wrong row is still recorded as it is read, so either fix the rule and run the script again, or say in your commit why the row is wrong.
+The script writes `expected.json` from what Speis reads today and prints the rows. Check each row against the original. If a row is wrong, fix the parser and run the script again. Then [label each purchase and verify its first food suggestion](../README.md).
 
 When a rule changes on purpose, give the name without files to read the folder again and rewrite its `expected.json`. Then check the diff:
 

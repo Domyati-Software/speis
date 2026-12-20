@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeVariant, VARIANT_LENGTH } from "../data/apply";
 import { useCategoryName } from "../data/queries";
@@ -7,14 +7,18 @@ import {
   type DateKind,
   daysBetween,
   durationLabel,
+  estimateReason,
   formatDate,
   type IsoDate,
+  isApproximate,
   type Location,
+  predictionAt,
+  shelfLifeLabel,
 } from "../ui/model";
 import { Choice, SectionLabel, Segmented, Tile, useLanguage, useName, useToday } from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
 import { type Draft, type DraftEdit, variantMissing } from "./unpack";
-import { useVariantChips } from "./variants";
+import { useVariantChips, type VariantChip } from "./variants";
 
 /** "~ 7 days · use by" for an estimate, "Fri 11 Dec" for a typed date. */
 export function useExpiryLine() {
@@ -47,8 +51,8 @@ function EstimateCard({
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
-  const kind = t(draft.dateKind === "use_by" ? "expiry.useBy" : "expiry.bestBefore");
-  const estimated = !draft.expiryTouched;
+  const kind = t(draft.dateKind === "use_by" ? "expiry.useBy" : "expiry.bestBefore").toLowerCase();
+  const estimate = draft.expiryTouched ? null : predictionAt(draft.food, draft.location);
   const days = draft.expiresOn ? Math.max(0, daysBetween(today, draft.expiresOn)) : null;
 
   return (
@@ -56,26 +60,24 @@ function EstimateCard({
       <div className="flex items-center gap-3 p-3.5">
         <span className="min-w-0 flex-1">
           <span className="block text-[22px] font-extrabold leading-tight">
-            {days === null
-              ? t("flows.add.noEstimate")
-              : `${estimated ? "~ " : ""}${durationLabel(days, t)}`}
+            {days === null ? t("flows.add.noEstimate") : shelfLifeLabel(days, estimate, t)}
           </span>
           <span className="mt-0.5 block text-[13px] font-semibold text-ink-2">
             {days === null
               ? t("flows.add.noEstimateLine")
-              : estimated
-                ? t("flows.add.estimateLine", {
-                    category,
-                    kind: kind.toLowerCase(),
+              : estimate
+                ? t(`flows.add.estimateLine.${estimate.source}`, {
+                    reason: estimateReason(estimate, category, t),
+                    kind,
                   })
-                : t("flows.add.exactLine", { kind: kind.toLowerCase() })}
+                : t("flows.add.exactLine", { kind })}
           </span>
         </span>
         {draft.expiresOn && (
           <span
             className={`shrink-0 whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${draft.dateKind === "use_by" ? "border-danger-ink text-danger-ink" : "border-brand text-brand"}`}
           >
-            {estimated ? "~ " : ""}
+            {isApproximate(estimate) ? "~ " : ""}
             {formatDate(draft.expiresOn, language, "short")}
           </span>
         )}
@@ -83,11 +85,15 @@ function EstimateCard({
       <button
         type="button"
         onClick={onSetDate}
-        className="pressable flex min-h-11 w-full items-center gap-2 border-divider border-t px-3.5 text-left text-sm font-extrabold text-brand-ink"
+        className="pressable flex min-h-11 w-full items-center gap-2 border-divider border-t px-3.5 py-2 text-left text-sm font-extrabold text-brand-ink"
       >
         <Icon name="calendar" size={18} />
-        <span className="flex-1">{t("flows.setDate.setRealDate")}</span>
-        <span className="font-semibold text-ink-2">{t("flows.setDate.optional")}</span>
+        <span className="min-w-0 flex-1 leading-snug">
+          {t(`flows.setDate.setPackageDate.${draft.dateKind}`)}
+        </span>
+        <span className="shrink-0 whitespace-nowrap font-semibold text-ink-2">
+          {t("flows.setDate.optional")}
+        </span>
         <Icon name="chevronRight" size={16} className="text-ink-2" />
       </button>
     </div>
@@ -116,13 +122,15 @@ export function VariantField({
   onChange,
 }: {
   value: string;
-  chips: readonly string[];
+  chips: readonly VariantChip[];
   missing?: boolean;
   onChange: (variant: string) => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
   const chosen = normalizeVariant(value);
+  // A typed prefix can match a suggestion in another language. Never translate mid-keystroke.
+  const [typing, setTyping] = useState(false);
   return (
     <div className="flex flex-col gap-1.5">
       <span className="flex items-center justify-between gap-2">
@@ -134,13 +142,16 @@ export function VariantField({
           aria-label={t("variant.chips")}
           className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0"
         >
-          {chips.map((chip) => (
+          {chips.map(({ value: chip, label }) => (
             <Choice
               key={chip}
               on={chip === chosen}
-              onClick={() => onChange(chip === chosen ? "" : chip)}
+              onClick={() => {
+                setTyping(false);
+                onChange(chip === chosen ? "" : chip);
+              }}
             >
-              {chip}
+              {label}
             </Choice>
           ))}
         </fieldset>
@@ -148,12 +159,15 @@ export function VariantField({
       <input
         id={id}
         type="text"
-        value={value}
+        value={typing ? value : (chips.find((chip) => chip.value === value)?.label ?? value)}
         maxLength={VARIANT_LENGTH}
         autoComplete="off"
         enterKeyHint="done"
         placeholder={t(missing ? "variant.ask" : "variant.placeholder")}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          setTyping(true);
+          onChange(event.target.value);
+        }}
         className="h-11 w-full rounded-xl border-[1.5px] border-line bg-card px-3 text-base font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-3 focus:border-brand"
       />
     </div>
@@ -190,7 +204,7 @@ export function DraftForm({
   const language = useLanguage();
   const foodName = name(draft.food.names);
   const category = useCategoryName(householdId)(draft.food.category);
-  const chips = useVariantChips(householdId, draft.food.id, draft.food.variants);
+  const chips = useVariantChips(householdId, draft.food.id, draft.food);
   const meta = [draft.productName ?? hint ?? category];
   if (onList) meta.push(t("flows.add.onYourList"));
 
@@ -200,6 +214,7 @@ export function DraftForm({
         <Tile
           short={draft.food.short}
           icon={draft.food.icon}
+          variant={draft.variant}
           tile={draft.food.tile}
           size="xl"
           homemade={draft.food.homemade}

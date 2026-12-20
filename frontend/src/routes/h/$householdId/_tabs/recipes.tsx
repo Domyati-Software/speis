@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { type RecipeMatch, suggestions } from "../../../../recipes/model";
 import { HomeLine, SoonPills, useRecipeMatches } from "../../../../recipes/parts";
+import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { Icon } from "../../../../ui/Icon";
 import { EmptyState, PageTitle, SectionTitle, SkeletonList } from "../../../../ui/parts";
 
@@ -78,6 +79,7 @@ function Recipes() {
           )}
         </>
       )}
+      <AssistantPromo householdId={householdId} placement="recipes" />
     </div>
   );
 }

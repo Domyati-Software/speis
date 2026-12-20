@@ -1,7 +1,10 @@
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig, SQLAlchemyPlugin
 from litestar import Litestar, Router, get
+from litestar.datastructures import State
 from litestar.di import NamedDependency, Provide
 from litestar.openapi import OpenAPIConfig
 from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
@@ -29,9 +32,18 @@ from speis.households.routes import (
     update_me,
 )
 from speis.logs import log_server_error, logging_config
+from speis.mcp.oauth import (
+    PrivateOAuthController,
+    PublicOAuthController,
+    forget_old_oauth_hourly,
+    well_known_router,
+)
+from speis.mcp.routes import McpController
+from speis.mcp.tokens import McpTokensController
 from speis.notifications.push import PushSender, WebPush
 from speis.notifications.reminders import send_reminders_every_quarter_hour
 from speis.notifications.routes import PushSubscriptionController, push_key
+from speis.receipts.collect import Collector, collector_for
 from speis.receipts.inbound import (
     ForwardingConfirmationController,
     ReceiptAddressController,
@@ -76,8 +88,13 @@ def _security_headers(https: bool) -> BeforeMessageSendHookHandler:
     return apply
 
 
-def create_app(settings: Settings | None = None, push: PushSender | None = None) -> Litestar:
-    """`push` replaces the real push sender, for tests. With push off nothing is sent."""
+def create_app(
+    settings: Settings | None = None,
+    push: PushSender | None = None,
+    collector: Collector | None = None,
+) -> Litestar:
+    """`push` replaces the real push sender and `collector` the receipt collector that the
+    settings ask for, for tests. With push off nothing is sent."""
     settings = settings or load_settings(os.environ)
     alchemy = SQLAlchemyAsyncConfig(
         connection_string=settings.database_url,
@@ -91,10 +108,22 @@ def create_app(settings: Settings | None = None, push: PushSender | None = None)
         sender = push or WebPush(settings.vapid_private_key, settings.public_url)
     sessions = alchemy.create_session_maker()
     reminders = [send_reminders_every_quarter_hour(sessions, sender)] if sender else []
+
+    @asynccontextmanager
+    async def collecting(app: Litestar) -> AsyncIterator[None]:
+        async with collector_for(settings, collector) as active:
+            app.state.collector = active
+            yield
+
+    def provide_collector(state: State) -> Collector | None:
+        return state.collector
+
     public_handlers = [
         health,
         AuthController,
         inbound_receipts,
+        McpController,
+        PublicOAuthController,
         *([dev_login] if settings.dev_login else []),
     ]
     public_api = Router(path="/api", route_handlers=public_handlers)
@@ -110,6 +139,7 @@ def create_app(settings: Settings | None = None, push: PushSender | None = None)
             ReceiptAddressController,
             ForwardingConfirmationController,
             ReceiptMailboxController,
+            McpTokensController,
             RecipesController,
         ],
         guards=[membership_guard(alchemy)],
@@ -123,6 +153,7 @@ def create_app(settings: Settings | None = None, push: PushSender | None = None)
             new_household,
             invite_preview,
             accept_invite,
+            PrivateOAuthController,
             PushSubscriptionController,
             *([push_key] if settings.push_on else []),
             household_api,
@@ -130,7 +161,7 @@ def create_app(settings: Settings | None = None, push: PushSender | None = None)
         guards=[session_guard(alchemy)],
     )
     return Litestar(
-        route_handlers=[public_api, private_api, frontend_router()],
+        route_handlers=[well_known_router(), public_api, private_api, frontend_router()],
         middleware=[OriginCheck(settings.public_url)],
         logging_config=logging_config(settings.log_format),
         exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: log_server_error},
@@ -139,12 +170,18 @@ def create_app(settings: Settings | None = None, push: PushSender | None = None)
             refresh_session_cookie,
             log_access,
         ],
-        lifespan=[forget_old_receipts_hourly(alchemy), *reminders],
+        lifespan=[
+            forget_old_receipts_hourly(alchemy),
+            forget_old_oauth_hourly(alchemy),
+            *reminders,
+            collecting,
+        ],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
         dependencies={
             "settings": Provide(lambda: settings, sync_to_thread=False),
             "db_session": Provide(committing_session(alchemy)),
             "push": Provide(lambda: sender, sync_to_thread=False),
+            "collector": Provide(provide_collector, sync_to_thread=False),
             "sessions": Provide(lambda: sessions, sync_to_thread=False),
         },
         openapi_config=OpenAPIConfig(title="Speis", version="0.1.0", path="/api/schema"),

@@ -1,13 +1,22 @@
-import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFoodMap, useRememberedLinks } from "../../../../data/queries";
+import { useFoodMap, useRemembered } from "../../../../data/queries";
 import { LinkRow, LinkSheet } from "../../../../household/Remembered";
+import { ShelfLifeRow, ShelfLifeSheet } from "../../../../household/ShelfLife";
+import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
-import { matchesQuery, type RememberedLink } from "../../../../ui/model";
-import { SectionTitle, Segmented, SkeletonList, useName } from "../../../../ui/parts";
+import { matchesQuery, type Remembered } from "../../../../ui/model";
+import { Choice, SectionTitle, SkeletonList, useName } from "../../../../ui/parts";
 
-type Kind = "all" | RememberedLink["source"];
+type Kind = "all" | Remembered["kind"];
+
+const KIND_LABEL = {
+  all: "remembers.all",
+  receipt_line: "remembers.lines",
+  barcode: "remembers.codes",
+  shelf_life: "remembers.shelfLives",
+} as const;
 
 export const Route = createFileRoute("/h/$householdId/_tabs/remembers")({
   validateSearch: (search: Record<string, unknown>): { food?: string } =>
@@ -15,56 +24,55 @@ export const Route = createFileRoute("/h/$householdId/_tabs/remembers")({
   component: Remembers,
 });
 
-/** A row matches what is typed by its printed name, its code, or the food's names. */
-function finds(link: RememberedLink, query: string): boolean {
+/**
+ * A row matches what is typed by the food's names, a link also by its line or code, and a shelf
+ * life by its place.
+ */
+function finds(item: Remembered, query: string): boolean {
   if (query.trim() === "") return true;
-  const texts = [link.name ?? "", link.key, ...(link.food ? Object.values(link.food.names) : [])];
+  const own =
+    item.kind === "shelf_life"
+      ? [item.shelfLife.location.name]
+      : [item.link.name ?? "", item.link.key, item.link.variant ?? ""];
+  const texts = [...own, ...(item.food ? Object.values(item.food.names) : [])];
   return texts.some((text) => matchesQuery(text, query));
 }
 
+/** A link Speis guessed and nobody checked. */
+const guessed = (item: Remembered) => item.kind !== "shelf_life" && !item.link.picked;
+
 /**
- * "What Speis remembers": every code and line the household linked. Guesses nobody checked come
- * first, since those are the ones most likely wrong.
+ * "What Speis remembers": every code and line the household linked, and every shelf life it
+ * fixed or Speis learned from their dates. Guesses nobody checked come first, since those are the
+ * ones most likely wrong.
  */
 function Remembers() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
   const { food: foodId } = Route.useSearch();
-  const router = useRouter();
-  const canGoBack = useCanGoBack();
   const name = useName();
-  const links = useRememberedLinks(householdId);
+  const items = useRemembered(householdId);
   const food = useFoodMap(householdId)?.get(foodId ?? "");
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<Kind>("all");
-  const [open, setOpen] = useState<RememberedLink | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
 
-  const forFood = (links ?? []).filter((link) => !foodId || link.food?.id === foodId);
-  const count = (k: Kind) => forFood.filter((link) => k === "all" || link.source === k).length;
+  const forFood = (items ?? []).filter((item) => !foodId || item.food?.id === foodId);
+  const count = (k: Kind) => forFood.filter((item) => k === "all" || item.kind === k).length;
   const shown = forFood.filter(
-    (link) => (kind === "all" || link.source === kind) && finds(link, query),
+    (item) => (kind === "all" || item.kind === kind) && finds(item, query),
   );
-  const guessed = shown.filter((link) => !link.picked);
-  const chosen = shown.filter((link) => link.picked);
-  // The sheet shows the link as it is now, so a fix made elsewhere does not show stale.
-  const current =
-    open && links?.find((link) => link.source === open.source && link.key === open.key);
+  // The sheet shows the row as it is now, so a fix made elsewhere does not show stale.
+  const current = items?.find((item) => item.key === open);
 
   return (
     <div className="tab-page mx-auto max-w-2xl">
       <div className="flex items-center gap-2.5">
-        <button
-          type="button"
-          aria-label={t("remembers.back")}
-          onClick={() =>
-            canGoBack
-              ? router.history.back()
-              : void router.navigate({ to: "/h/$householdId/settings", params: { householdId } })
-          }
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
-        >
-          <Icon name="back" size={22} />
-        </button>
+        <BackHome
+          householdId={householdId}
+          fallback="/h/$householdId/intelligence"
+          label={t("common.back")}
+        />
         <h1 className="m-0 flex-1 text-2xl font-extrabold leading-tight">{t("remembers.title")}</h1>
       </div>
       <p className="mx-1 my-0 text-[15px] font-semibold text-ink-2">{t("remembers.lead")}</p>
@@ -82,26 +90,17 @@ function Remembers() {
         />
       </label>
 
-      <Segmented<Kind>
-        label={t("remembers.filter")}
-        value={kind}
-        onChange={setKind}
-        options={(["all", "receipt_line", "barcode"] as const).map((k) => ({
-          value: k,
-          label: (
-            <>
-              {t(
-                k === "all"
-                  ? "remembers.all"
-                  : k === "barcode"
-                    ? "remembers.codes"
-                    : "remembers.lines",
-              )}
-              <span className="text-xs font-extrabold text-ink-2">{count(k)}</span>
-            </>
-          ),
-        }))}
-      />
+      <fieldset
+        aria-label={t("remembers.filter")}
+        className="m-0 flex flex-wrap gap-1.5 border-0 p-0"
+      >
+        {(["all", "receipt_line", "barcode", "shelf_life"] as const).map((k) => (
+          <Choice key={k} on={kind === k} onClick={() => setKind(k)}>
+            {t(KIND_LABEL[k])}
+            <span className="text-xs font-extrabold opacity-70">{count(k)}</span>
+          </Choice>
+        ))}
+      </fieldset>
 
       {foodId && food && (
         <Link
@@ -117,37 +116,59 @@ function Remembers() {
         </Link>
       )}
 
-      {!links ? (
+      {!items ? (
         <SkeletonList count={4} />
-      ) : links.length === 0 ? (
+      ) : items.length === 0 ? (
         <p className="mx-1 my-2 text-[15px] font-semibold text-ink-2">{t("remembers.empty")}</p>
       ) : shown.length === 0 ? (
         <p className="mx-1 my-2 text-[15px] font-semibold text-ink-2">{t("remembers.noMatch")}</p>
       ) : (
         [
-          { key: "guessed", title: t("remembers.guessed"), rows: guessed },
-          { key: "chosen", title: t("remembers.chosen"), rows: chosen },
+          { key: "guessed", title: t("remembers.guessed"), rows: shown.filter(guessed) },
+          {
+            key: "chosen",
+            title: t("remembers.chosen"),
+            rows: shown.filter((item) => item.kind !== "shelf_life" && !guessed(item)),
+          },
+          {
+            key: "shelf_life",
+            title: t("remembers.shelfLives"),
+            rows: shown.filter((item) => item.kind === "shelf_life"),
+          },
         ].map(
           (section) =>
             section.rows.length > 0 && (
               <section key={section.key} aria-label={section.title} className="flex flex-col gap-2">
                 <SectionTitle aside={section.rows.length}>{section.title}</SectionTitle>
                 <ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0">
-                  {section.rows.map((link) => (
-                    <LinkRow
-                      key={`${link.source}:${link.key}`}
-                      link={link}
-                      onOpen={() => setOpen(link)}
-                    />
-                  ))}
+                  {section.rows.map((item) =>
+                    item.kind === "shelf_life" ? (
+                      <ShelfLifeRow
+                        key={item.key}
+                        householdId={householdId}
+                        shelfLife={item.shelfLife}
+                        onOpen={() => setOpen(item.key)}
+                      />
+                    ) : (
+                      <LinkRow key={item.key} link={item.link} onOpen={() => setOpen(item.key)} />
+                    ),
+                  )}
                 </ul>
               </section>
             ),
         )
       )}
 
-      {current && (
-        <LinkSheet householdId={householdId} link={current} onClose={() => setOpen(null)} />
+      {current?.kind === "shelf_life" ? (
+        <ShelfLifeSheet
+          householdId={householdId}
+          shelfLife={current.shelfLife}
+          onClose={() => setOpen(null)}
+        />
+      ) : (
+        current && (
+          <LinkSheet householdId={householdId} link={current.link} onClose={() => setOpen(null)} />
+        )
       )}
     </div>
   );

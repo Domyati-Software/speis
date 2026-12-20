@@ -260,6 +260,69 @@ describe("findReceipt", () => {
     expectCornersNear(quadOf(found), ANGLED, 12);
   });
 
+  it("keeps every row in view when a hand holds the lower half of the sheet", () => {
+    const image = photo({ sheet: ANGLED, paper: WHITE, table: DARK_TABLE });
+    const toSheet = homography(ANGLED, frame(1, 1));
+    const onSheet = (x: number, y: number) => project(toSheet, { x: x + 0.5, y: y + 0.5 });
+    // The hand covers the sheet below its middle, and a fingertip reaches up into the rows. The
+    // paper's outline runs along the hand, past the rows beside the fingertip.
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const { x: u, y: v } = onSheet(x, y);
+        const held = v > 0.45 && u > -0.3 && u < 1.3;
+        if (held || Math.hypot((u - 0.4) / 2, v - 0.45) < 0.2) {
+          image.data.set([196, 140, 120], (y * image.width + x) * 4);
+        }
+      }
+    }
+
+    const found = quadOf(findReceipt(image));
+
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const { x: u, y: v } = onSheet(x, y);
+        const i = (y * image.width + x) * 4;
+        if (u < 0 || u > 1 || v < 0 || v > 1 || image.data[i] !== 40) continue;
+        expect(inQuad(found, { x: x + 0.5, y: y + 0.5 }), `print at ${x}, ${y}`).toBe(true);
+      }
+    }
+  });
+
+  it("keeps the corners of a sheet seen steeply from its near end", () => {
+    // Its outline covers about 72% of its enclosing rectangle, just above a shadow's wedge.
+    const steep: Quad = [
+      { x: 85, y: 40 },
+      { x: 160, y: 40 },
+      { x: 205, y: 320 },
+      { x: 35, y: 320 },
+    ];
+    const found = findReceipt(photo({ sheet: steep, paper: WHITE, table: DARK_TABLE }));
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), steep, 12);
+  });
+
+  it("keeps the first letters of rows under a diagonal shadow", () => {
+    const sheet: Quad = [
+      { x: 80, y: 40 },
+      { x: 160, y: 40 },
+      { x: 160, y: 310 },
+      { x: 80, y: 310 },
+    ];
+    const image = photo({ sheet, paper: WHITE, table: DARK_TABLE });
+    for (let y = 40; y < 310; y++) {
+      for (let x = 80; x < 160; x++) {
+        if (y < 110 + 2 * (x - 80)) continue;
+        const i = (y * image.width + x) * 4;
+        for (let c = 0; c < 3; c++) image.data[i + c] = (image.data[i + c] as number) * 0.35;
+      }
+    }
+
+    const found = quadOf(findReceipt(image));
+    expect(inQuad(found, { x: 90, y: 180 })).toBe(true);
+    expect(inQuad(found, { x: 150, y: 180 })).toBe(true);
+  });
+
   it("finds the whole sheet when its lower part lies in shade", () => {
     const image = photo({ sheet: ANGLED, paper: WHITE, table: DARK_TABLE });
     // The shade deepens towards the bottom of the frame, to 0.6 of the light.
@@ -300,6 +363,28 @@ describe("findReceipt", () => {
       const start = project(toImage, { x: 0.1, y: v });
       expect(inQuad(found, start), `line at ${v.toFixed(2)}`).toBe(true);
     }
+  });
+
+  it("picks the receipt over a bright tiled floor with dark grout lines", () => {
+    const floor: Rgb = [140, 142, 138];
+    const image = photo({ sheet: ANGLED, paper: WHITE, table: floor, grainy: false });
+    const toSheet = homography(ANGLED, frame(1, 1));
+    // Add dark grout lines across the floor so the floor's ground has more ink cells than the
+    // receipt and forms a competing patch against the frame edge.
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const { x: u, y: v } = project(toSheet, { x: x + 0.5, y: y + 0.5 });
+        if (u >= 0 && u <= 1 && v >= 0 && v <= 1) continue;
+        if (x % 22 < 2 || y % 22 < 2) {
+          image.data.set([65, 65, 62], (y * image.width + x) * 4);
+        }
+      }
+    }
+
+    const found = findReceipt(image);
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), ANGLED, 12);
   });
 
   it("finds nothing without print", () => {

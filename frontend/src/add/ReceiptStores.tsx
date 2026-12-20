@@ -1,53 +1,46 @@
 import { useTranslation } from "react-i18next";
 import type { Language } from "../ui/model";
 
-/** A store as a logo row shows it. Without a logo it shows its name. */
-export type Store = { name: string; logo?: string };
+/** In display order. Each key names a backend parser and a logo in public/stores. */
+export const STORES = [
+  { key: "aldi", name: "Aldi", pdf: false, photo: true, byEmail: false },
+  { key: "lidl", name: "Lidl", pdf: false, photo: true, byEmail: false },
+  { key: "netto", name: "Netto", pdf: false, photo: true, byEmail: false },
+  { key: "kaufland", name: "Kaufland", pdf: true, photo: false, byEmail: false },
+  { key: "rewe", name: "REWE", pdf: true, photo: true, byEmail: true },
+  { key: "nahkauf", name: "Nahkauf", pdf: true, photo: true, byEmail: true },
+  { key: "edeka", name: "EDEKA", pdf: true, photo: true, byEmail: true },
+  { key: "dm", name: "dm", pdf: true, photo: true, byEmail: false },
+  { key: "rossmann", name: "Rossmann", pdf: true, photo: true, byEmail: false },
+  { key: "billa", name: "BILLA", pdf: true, photo: true, byEmail: false },
+  { key: "spar", name: "SPAR", pdf: false, photo: true, byEmail: false },
+  { key: "hofer", name: "HOFER", pdf: false, photo: true, byEmail: false },
+  { key: "wolt", name: "Wolt Market", pdf: true, photo: false, byEmail: true },
+  { key: "flink", name: "Flink", pdf: true, photo: false, byEmail: true },
+] as const;
 
-type ReceiptStore = Store &
-  (
-    | { key: "kaufland"; byEmail: false }
-    | { key: "rewe" | "nahkauf" | "edeka" | "wolt"; byEmail: true }
-  );
+export type Store = (typeof STORES)[number];
+export const RECEIPT_STORES = STORES.filter((store) => store.pdf);
+export const PHOTO_STORES = STORES.filter((store) => store.photo);
+export const EMAIL_STORES = STORES.filter((store) => store.byEmail);
 
-/**
- * The stores whose PDF receipts the backend parses, keyed like `PARSERS` in `receipts/stores.py`.
- * A store without a logo shows its name. `byEmail`: the store mails the eBon, so it can be
- * forwarded to the household's receipt address. Kaufland keeps it in its app. Wolt counts only
- * for Wolt Market orders: the backend drops a restaurant's receipt.
- */
-export const RECEIPT_STORES: readonly ReceiptStore[] = [
-  { key: "kaufland", name: "Kaufland", logo: "/stores/kaufland.svg", byEmail: false },
-  { key: "rewe", name: "REWE", logo: "/stores/rewe.svg", byEmail: true },
-  { key: "nahkauf", name: "Nahkauf", logo: "/stores/nahkauf.svg", byEmail: true },
-  { key: "edeka", name: "EDEKA", logo: "/stores/edeka.svg", byEmail: true },
-  { key: "wolt", name: "Wolt Market", logo: "/stores/wolt.svg", byEmail: true },
-];
+/** Stores without rules of their own yet, whose receipts only a model reads and names. */
+const MODEL_STORES = [
+  { key: "penny", name: "PENNY" },
+  { key: "norma", name: "NORMA" },
+  { key: "globus", name: "Globus" },
+  { key: "tegut", name: "tegut" },
+  { key: "alnatura", name: "Alnatura" },
+  { key: "mueller", name: "Müller" },
+] as const;
 
-/** The stores whose receipts the backend reads from a photo or screenshots, in `PHOTO_PARSERS`
- * order. Aldi is read only from a photo. */
-export const PHOTO_STORES: readonly (Store & { key: string })[] = [
-  { key: "aldi", name: "Aldi", logo: "/stores/aldi.svg" },
-  ...["rewe", "edeka"].map(
-    (key) => RECEIPT_STORES.find((store) => store.key === key) as ReceiptStore,
-  ),
-];
-
-const STORES = [...RECEIPT_STORES, ...PHOTO_STORES];
-
-/** The stores that mail their eBon, each with a forwarding guide on the Household screen. */
-export const EMAIL_STORES = RECEIPT_STORES.filter(
-  (store): store is Extract<ReceiptStore, { byEmail: true }> => store.byEmail,
-);
-
-/** The backend's key for a receipt of a store without rules of its own, whose name it does
- * not know. */
+/** The backend's key for a receipt of a store whose name it does not know. */
 export const OTHER_STORE = "other";
 
-/** "REWE" for the backend's store key `rewe`, "Aldi" for `aldi`, null for `other`. */
+/** "REWE" for the backend's store key `rewe`, "dm" for `dm`, null for `other`. */
 export function storeName(key: string): string | null {
   if (key === OTHER_STORE) return null;
-  return STORES.find((store) => store.key === key)?.name ?? key;
+  return [...STORES, ...MODEL_STORES].find((store) => store.key === key)?.name ?? key;
 }
 
 /** "Kaufland und REWE": the stores as one phrase, for a message. */
@@ -55,19 +48,14 @@ export function storeList(language: Language, stores: readonly string[]) {
   return new Intl.ListFormat(language, { type: "conjunction" }).format(stores);
 }
 
-/** A store's logo, or its name where Speis has no logo. */
-export function StoreLogo({ store }: { store: Store }) {
-  return store.logo ? (
+export function StoreLogo({ store, className }: { store: Store; className?: string }) {
+  return (
     <img
-      src={store.logo}
+      src={`/stores/${store.key}.svg`}
       alt={store.name}
       title={store.name}
-      className="h-5 w-auto rounded-[4px]"
+      className={`block h-5 w-auto shrink-0 rounded-[4px] ${className ?? ""}`}
     />
-  ) : (
-    <span className="flex h-5 items-center rounded-[4px] bg-chip px-1 text-[11px] font-extrabold text-chip-ink">
-      {store.name}
-    </span>
   );
 }
 
@@ -75,19 +63,21 @@ export function StoreLogo({ store }: { store: Store }) {
 export function ReceiptStores({
   stores = RECEIPT_STORES,
   label,
+  compact = false,
 }: {
   stores?: readonly Store[];
   label?: string;
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <ul
       aria-label={label ?? t("add.receipt.stores")}
-      className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0"
+      className={`m-0 flex list-none flex-wrap items-center justify-center gap-1.5 p-0 ${compact ? "max-[360px]:gap-1" : ""}`}
     >
       {stores.map((store) => (
-        <li key={store.name} className="flex">
-          <StoreLogo store={store} />
+        <li key={store.key} className="flex shrink-0">
+          <StoreLogo store={store} className={compact ? "max-[360px]:h-4" : undefined} />
         </li>
       ))}
     </ul>

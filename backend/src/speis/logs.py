@@ -1,4 +1,5 @@
 import logging
+import traceback
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -7,6 +8,8 @@ from litestar import Request, Response
 from litestar.exceptions import HTTPException, InternalServerException
 from litestar.exceptions.responses import create_exception_response
 from litestar.logging import LoggingConfig
+
+from speis.access_log import route_label
 
 LogFormat = Literal["json", "text"]
 
@@ -69,5 +72,15 @@ def log_server_error(request: Request[Any, Any, Any], exc: Exception) -> Respons
     # An HTTPException is an answer the code chose, even Litestar's 500 for a client that left.
     if isinstance(exc, HTTPException):
         return create_exception_response(request, exc)
-    errors.error("%s %s failed", request.method, request.url.path, exc_info=exc)
+    # Preserve stack locations, omitting exception arguments and chained provider responses.
+    errors.error(
+        "%s %s failed (%s)\n%s",
+        request.method,
+        route_label(request.scope),
+        type(exc).__name__,
+        "".join(
+            f"{frame.filename}:{frame.lineno} in {frame.name}\n"
+            for frame in traceback.extract_tb(exc.__traceback__)
+        ),
+    )
     return create_exception_response(request, InternalServerException())

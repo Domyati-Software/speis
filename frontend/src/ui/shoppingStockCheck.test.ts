@@ -20,7 +20,7 @@ const food: FoodChoice = {
   tile: "cream",
   locationKind: "fridge",
   defaultLocationId: null,
-  predictedDays: {},
+  predictions: {},
   kindDays: {},
   openedDays: null,
   dateKind: "best_before",
@@ -68,7 +68,6 @@ it("matches a variety regardless of case, or all varieties, opened first then so
 
 type Decision = ShoppingStockCheck & {
   drafts: Map<string, LotDraft>;
-  nextMinQuantity: number;
   addToList: boolean;
 };
 const request: Decision = {
@@ -78,14 +77,12 @@ const request: Decision = {
   lots: [early],
   drafts: new Map([[early.id, { remaining: 0, outcome: "eaten" }]]),
   addToList: true,
-  nextMinQuantity: 1,
 };
 
 function command(decision: Decision) {
   return shoppingStockCommand(
     decision,
     decision.drafts,
-    decision.nextMinQuantity,
     decision.addToList ? "buy" : "skip",
     decision.lots.length,
   );
@@ -141,7 +138,7 @@ describe("shopping stock decisions", () => {
 
   it("only confirms visible or edited lots", () => {
     const check = { ...request, lots: [early, late, opened] };
-    expect(shoppingStockCommand(check, new Map(), 1, "buy", 1).edits).toEqual([{ lot: early.key }]);
+    expect(shoppingStockCommand(check, new Map(), "buy", 1).edits).toEqual([{ lot: early.key }]);
   });
 
   it("keeps split counts valid and clears a reason when the user restores the lot", () => {
@@ -162,23 +159,6 @@ describe("shopping stock decisions", () => {
     ]);
   });
 
-  it("tops up in packs only once when raising a minimum with some pieces left", () => {
-    expect(
-      shoppingAfter({
-        food: { ...food, packSize: 6 },
-        lots: [late],
-        drafts: new Map([[late.id, { remaining: 2, outcome: "gone" }]]),
-        nextMinQuantity: 10,
-      }),
-    ).toMatchObject([{ quantity: 2 }]);
-  });
-
-  it("drops excess automatic packs when the minimum falls", () => {
-    expect(shoppingAfter({ food: { ...food, minQuantity: 4 }, nextMinQuantity: 0 })).toMatchObject([
-      { quantity: 1 },
-    ]);
-  });
-
   it("reopens a checked item because restocking leaves the basket alone", () => {
     const checked = shoppingAfter().map((entry) => ({
       ...entry,
@@ -196,7 +176,6 @@ describe("shopping stock decisions", () => {
         [late.id, { remaining: 1, outcome: "eaten" }],
       ]),
       addToList: false,
-      nextMinQuantity: 2,
       quantity: 3,
     };
     expect(command(skip)).toMatchObject({
@@ -204,7 +183,6 @@ describe("shopping stock decisions", () => {
         { lot: early.key, eaten: 1 },
         { lot: late.key, eaten: 2 },
       ],
-      minimum: { previous: 1, quantity: 2 },
       purchase: { action: "skip", packs: 3 },
     });
     expect(shoppingAfter(skip)).toEqual([]);
@@ -215,8 +193,8 @@ describe("shopping stock decisions", () => {
     const prior = shoppingAfter();
     const buy = {
       ...request,
+      food: { ...food, minQuantity: 3 },
       variant: "Oat",
-      nextMinQuantity: 3,
     };
     expect(shoppingAfter(buy, prior)).toMatchObject([
       { quantity: 2 },
@@ -228,9 +206,9 @@ describe("shopping stock decisions", () => {
     const prior = shoppingAfter();
     const skip = {
       ...request,
+      food: { ...food, minQuantity: 3 },
       variant: "Oat",
       addToList: false,
-      nextMinQuantity: 3,
     };
     expect(shoppingAfter(skip, prior)).toEqual(prior);
   });

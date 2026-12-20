@@ -1,16 +1,16 @@
 import { expect, type Page, test } from "@playwright/test";
-import { signIn, swipeLeft } from "./support";
+import { signIn, skipDemo, swipeLeft } from "./support";
 
 const FREQUENT = "Häufig";
 
 async function addMilkFromGrid(page: Page) {
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   await page.getByRole("group", { name: FREQUENT }).getByRole("button", { name: "Milch" }).click();
-  await page.getByRole("button", { name: /Echtes Datum eintragen/ }).click();
+  await page.getByRole("button", { name: /MHD eintragen/ }).click();
   const setDate = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
   await setDate.getByRole("button", { name: "+2 Tage" }).click();
   await setDate.getByRole("button", { name: /^Speichern/ }).click();
-  await page.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await expect(
     page.getByRole("button", { name: /^1 (hinzugefügt|von 1 aus deiner Liste)$/ }),
   ).toBeVisible();
@@ -65,14 +65,17 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
 });
 
-test("a signed-out person follows an invite link, signs in and joins", async ({
+test("signed-out people follow one invite link, sign in and all join", async ({
   page,
   browser,
 }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
-  await page.getByRole("button", { name: "Jemanden einladen" }).click();
+  const members = page.getByRole("link", { name: /^Mitglieder/ });
+  await expect(members).toBeVisible();
   const householdName = (await page.getByRole("heading", { level: 1 }).textContent()) ?? "";
+  await members.click();
+  await page.getByRole("button", { name: "Jemanden einladen" }).click();
   const code = (await page.getByText(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/).textContent()) ?? "";
   await page.goto(`/invite/${code}`);
   await expect(page.getByText("Du bist schon dabei.")).toBeVisible();
@@ -85,19 +88,34 @@ test("a signed-out person follows an invite link, signs in and joins", async ({
   await guest.getByRole("button", { name: "Dev-Anmeldung" }).click();
   await expect(guest.getByRole("heading", { name: householdName })).toBeVisible();
   await guest.getByRole("button", { name: "Beitreten" }).click();
-  await guest.getByRole("button", { name: "Tour überspringen" }).click();
-  await expect(guest.getByRole("heading", { name: "Ein Hinweis am Tag, nie mehr" })).toBeVisible();
+  await skipDemo(guest);
+  await expect(guest.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
   await guest.getByRole("button", { name: "Nicht jetzt" }).click();
   await expect(guest).toHaveURL(/\/h\/[0-9a-f-]+$/);
   await guest.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
   await expect(guest.getByRole("heading", { level: 1 })).toHaveText(householdName);
+  await guest.getByRole("link", { name: /^Mitglieder/ }).click();
   await expect(guest.getByText("(du)")).toBeVisible();
   await expect(guest.getByText("Mitglied", { exact: true })).toBeVisible();
   await expect(guest.getByText("Verwaltet den Haushalt", { exact: true })).toBeVisible();
 
   await guest.goto(`/invite/${code}`);
-  await expect(guest.getByText(/abgelaufen oder wurde schon benutzt/)).toBeVisible();
+  await expect(guest.getByText("Du bist schon dabei.")).toBeVisible();
+
+  const second = await browser.newPage({ locale: "de-DE" });
+  await second.goto(`/invite/${code}`);
+  await second.getByLabel("Dein Name").fill(`Gast ${crypto.randomUUID().slice(0, 8)}`);
+  await second.getByRole("button", { name: "Dev-Anmeldung" }).click();
+  await second.getByRole("button", { name: "Beitreten" }).click();
+  await skipDemo(second);
+  await second.getByRole("button", { name: "Nicht jetzt" }).click();
+  await expect(second).toHaveURL(/\/h\/[0-9a-f-]+$/);
+  await second.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
+  await expect(second.getByRole("heading", { level: 1 })).toHaveText(householdName);
+  await second.getByRole("link", { name: /^Mitglieder/ }).click();
+  await expect(second.getByText("Mitglied", { exact: true })).toHaveCount(2);
   await guest.close();
+  await second.close();
 });
 
 test("a full page load after signing in elsewhere opens the welcome steps", async ({ page }) => {
@@ -110,5 +128,101 @@ test("a full page load after signing in elsewhere opens the welcome steps", asyn
   });
   expect(response.ok()).toBe(true);
   await page.goto("/");
-  await expect(page).toHaveURL(/\/welcome\?step=household$/);
+  await expect(page).toHaveURL(/\/welcome\?step=intro$/);
+});
+
+test("signing out clears an already open household in another tab", async ({ page, context }) => {
+  const name = `Member ${crypto.randomUUID().slice(0, 8)}`;
+  const id = await signIn(page, name);
+  const other = await context.newPage();
+  await other.goto(`/h/${id}/settings`);
+  await expect(other.getByText(name).first()).toBeVisible();
+  await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
+  await page.getByRole("button", { name: "Abmelden" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await expect(other).toHaveURL(/\/login/);
+  await expect(other.getByText(name)).toHaveCount(0);
+  expect((await other.request.get("/api/me")).status()).toBe(401);
+});
+
+test("expiry reminders can be disabled independently of shopping trips", async ({ page }) => {
+  const id = await signIn(page);
+  await page.goto(`/h/${id}/settings`);
+  const daily = page.getByRole("switch", { name: /Tägliche Erinnerungen/ });
+  await expect(daily).toBeChecked();
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/membership") && r.request().method() === "PATCH",
+  );
+  await daily.locator("..").click();
+  expect((await saved).ok()).toBe(true);
+  await page.reload();
+  await expect(daily).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: /Wenn jemand einkaufen ist/ })).toBeChecked();
+});
+
+test("cancelling sign-out preserves a pending edit through reload", async ({ page }) => {
+  const id = await signIn(page);
+  await page.route("**/commands", (route) => route.abort());
+  await addMilkFromGrid(page);
+  await expect(page.getByText("1 noch nicht gesendet")).toBeVisible();
+  await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
+  const warning = page.waitForEvent("dialog");
+  const signOut = page.getByRole("button", { name: "Abmelden" }).click();
+  const prompt = await warning;
+  expect(prompt.message()).toContain("noch nicht gesendet");
+  await prompt.dismiss();
+  await signOut;
+  expect((await page.request.get("/api/me")).status()).toBe(200);
+  await page.unroute("**/commands");
+  const sent = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().endsWith("/commands"),
+  );
+  await page.goto(`/h/${id}`);
+  expect((await sent).ok()).toBe(true);
+  await expect(page.getByText("1 noch nicht gesendet")).toHaveCount(0);
+  await expect(page.getByText("Milch", { exact: true })).toBeVisible();
+});
+
+test("two tabs keep both edits until their original account returns", async ({ page, context }) => {
+  const name = `Owner ${crypto.randomUUID().slice(0, 8)}`;
+  const id = await signIn(page, name);
+  const other = await context.newPage();
+  await other.goto(`/h/${id}`);
+  await expect(other.getByRole("link", { name: "Auspacken oder scannen" })).toBeVisible();
+
+  await context.route("**/commands", (route) => route.abort());
+  await Promise.all(
+    [page, other].map(async (tab) => {
+      await addMilkFromGrid(tab);
+      await expect(tab.getByText("1 noch nicht gesendet")).toBeVisible();
+    }),
+  );
+  await other.close();
+
+  const switchTo = async (account: string) => {
+    const response = await page.request.post("/api/auth/dev-login", {
+      headers: { origin: new URL(page.url()).origin },
+      data: { name: account },
+    });
+    expect(response.ok()).toBe(true);
+    await page.goto("/");
+  };
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/commands")) writes.push(request.url());
+  });
+  await switchTo(`Guest ${crypto.randomUUID().slice(0, 8)}`);
+  await expect(page).toHaveURL(/\/welcome\?step=household/);
+  expect(writes).toEqual([]);
+
+  await context.unroute("**/commands");
+  const synced = page.waitForResponse((response) => response.url().endsWith("/commands"));
+  await switchTo(name);
+  const response = await synced;
+  expect(response.url()).toContain(`/households/${id}/commands`);
+  expect((await response.json()).map((r: { status: string }) => r.status)).toEqual([
+    "applied",
+    "applied",
+  ]);
+  await expect(page.getByText("Milch", { exact: true })).toBeVisible();
 });

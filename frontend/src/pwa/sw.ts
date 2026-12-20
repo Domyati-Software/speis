@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { clientsClaim } from "workbox-core";
 import {
+  addPlugins,
   cleanupOutdatedCaches,
   createHandlerBoundToURL,
   precacheAndRoute,
@@ -9,6 +10,7 @@ import { NavigationRoute, registerRoute } from "workbox-routing";
 
 import { publicLanguage } from "../welcome/publicPaths";
 import { applyAppBadge } from "./badge";
+import { refetchFailed } from "./refetch";
 import { extractSharedFiles, saveSharedReceiptFiles } from "./sharedReceipt";
 
 declare let self: ServiceWorkerGlobalScope;
@@ -16,6 +18,7 @@ declare let self: ServiceWorkerGlobalScope;
 /** What the server sends, as `notifications/push.py` `Push`. */
 type Push = { title: string; body: string; url: string; tag: string; badge?: number | null };
 
+addPlugins([{ fetchDidSucceed: refetchFailed }]);
 precacheAndRoute(self.__WB_MANIFEST, {
   // Match Litestar even when a shared public URL has a query string or trailing slash.
   urlManipulation: ({ url }) => {

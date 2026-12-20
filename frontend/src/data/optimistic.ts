@@ -1,20 +1,17 @@
 import { apply, type Lot, type LotCommand, lotId, normalizeVariant } from "./apply";
 import { type Minimum, minimumChange, type StockCheck } from "./commands";
-import { shoppingId } from "./map";
+import { applyFoodCommand, type FoodFacts, shoppingId } from "./map";
 import type { ApiShoppingEntry, ApiStock, Command } from "./speis";
 
 /** The lots and shopping entries a command changed, as they were before it. Undo restores them. */
 export type Snapshot = {
   minimum?: Minimum;
+  trips?: ApiStock["trips"];
   lots: [string, Lot | null][];
   shopping: [string, ApiShoppingEntry | null][];
 };
 
-export type FoodFacts = {
-  minQuantity: number;
-  packSize: number | null;
-  predictedDays: Record<string, number>;
-};
+const NEW_FOOD: FoodFacts = { minQuantity: 1, packSize: null, predictions: {} };
 
 /**
  * The packs to buy to get back to `minQuantity` units with `left` units at home. A unit is a
@@ -94,9 +91,11 @@ function changedRows<T>(
 }
 
 export function snapshot(before: ApiStock, after: ApiStock): Snapshot {
+  const shopping = changedRows(before.shopping, after.shopping, shoppingId);
   return {
     lots: changedRows(before.lots, after.lots, lotId),
-    shopping: changedRows(before.shopping, after.shopping, shoppingId),
+    shopping,
+    trips: shopping.some(([, row]) => row?.claimed_by) ? before.trips : undefined,
   };
 }
 
@@ -106,13 +105,13 @@ function projection(context: OptimisticContext) {
   const current = { ...context, foods };
   function advance(stock: ApiStock, command: Command) {
     const next = applyCommand(stock, command, current);
-    const minimum = minimumChange(command, current.snapshots);
-    const id = command.type === "set_pack_size" ? command.food_id : minimum?.foodId;
+    const id =
+      minimumChange(command, current.snapshots)?.foodId ??
+      ("food_id" in command ? command.food_id : null);
     if (id) {
-      const facts = foods.get(id) ?? { minQuantity: 1, packSize: null, predictedDays: {} };
-      if (minimum) foods.set(id, { ...facts, minQuantity: minimum.quantity });
-      if (command.type === "set_pack_size")
-        foods.set(id, { ...facts, packSize: command.pack_size ?? null });
+      const facts = foods.get(id) ?? NEW_FOOD;
+      const changed = applyFoodCommand(id, facts, command, current.snapshots);
+      if (changed !== facts) foods.set(id, changed);
     }
     return next;
   }
@@ -153,10 +152,21 @@ function restoreRows<T>(
 }
 
 function restore(stock: ApiStock, saved: Snapshot): ApiStock {
+  const shopping = saved.shopping.map(([key, row]): [string, ApiShoppingEntry | null] => {
+    if (!row?.claimed_by) return [key, row];
+    const held = stock.shopping.some(
+      (e) => e.claimed_by === row.claimed_by && shoppingId(e) === key,
+    );
+    const trip = saved.trips?.find((t) => t.user_id === row.claimed_by);
+    const active =
+      trip &&
+      stock.trips?.some((t) => t.user_id === trip.user_id && t.started_at === trip.started_at);
+    return [key, held || active ? row : { ...row, claimed_by: null }];
+  });
   return {
     ...stock,
     lots: restoreRows(stock.lots, saved.lots, lotId),
-    shopping: restoreRows(stock.shopping, saved.shopping, shoppingId),
+    shopping: restoreRows(stock.shopping, shopping, shoppingId),
   };
 }
 
@@ -270,12 +280,21 @@ function shopping(stock: ApiStock, command: Command, actor: string): ApiShopping
       const newId = shoppingId({ food_id: command.food_id, variant: newVariant });
       const existing = stock.shopping.find((entry) => shoppingId(entry) === oldId);
       if (!existing) return stock.shopping;
+      const destination = stock.shopping.find((entry) => shoppingId(entry) === newId);
+      if (
+        destination?.claimed_by &&
+        existing.claimed_by &&
+        destination.claimed_by !== existing.claimed_by
+      )
+        return stock.shopping;
       const withoutOld = stock.shopping.filter((entry) => shoppingId(entry) !== oldId);
       return setEntry(withoutOld, newId, (target) =>
         target
           ? {
               ...target,
               quantity: target.quantity + existing.quantity,
+              auto: target.auto && existing.auto,
+              claimed_by: target.claimed_by ?? existing.claimed_by,
               checked_at:
                 target.checked_at === null || existing.checked_at === null
                   ? null
@@ -426,7 +445,7 @@ export function applyCommand(
   const needsReview =
     command.type === "add" &&
     command.expires_on === null &&
-    context.foods.get(command.food_id)?.predictedDays[command.location_id] === undefined;
+    context.foods.get(command.food_id)?.predictions[command.location_id] === undefined;
   const { stock: lots, units } = apply(stock.lots, command, context.actor, needsReview);
   if (units === 0) return stock;
   const entries = shopping(stock, command, context.actor);

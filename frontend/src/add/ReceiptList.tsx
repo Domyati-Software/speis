@@ -1,16 +1,26 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeVariant, variantFrom } from "../data/apply";
 import { createFoodCommand, creationCategories, type FoodCreation } from "../data/commands";
 import { type CategoryInfo, pendingCategory, toPendingFood } from "../data/map";
 import { useCategories, useFoods } from "../data/queries";
-import { Icon } from "../ui/Icon";
-import type { Category, FoodChoice, Location, Missing } from "../ui/model";
-import { useOverlay } from "../ui/overlay";
+import { FixSearchSheet, NotFoodButton } from "../ui/FixSheet";
+import { Icon, type IconName } from "../ui/Icon";
+import {
+  type Category,
+  type FoodChoice,
+  type Location,
+  type Missing,
+  predictionAt,
+  type ScanResult,
+  UNEXPLAINED,
+} from "../ui/model";
+import { type CloseOverlay, useOverlay } from "../ui/overlay";
 import {
   Checkbox,
   PrimaryButton,
   SectionTitle,
+  Spinner,
   Tile,
   useLanguage,
   useLotKind,
@@ -19,14 +29,33 @@ import {
 } from "../ui/parts";
 import { SetDateSheet } from "../ui/SetDateSheet";
 import { DraftForm, useExpiryLine, VariantMissing } from "./DraftForm";
-import { FoodSearch, Sheet } from "./FoodSearch";
+import { Sheet } from "./FoodSearch";
+import { openingQuery } from "./lineSearch";
 import { NewProduct, type NewProductAdd } from "./NewProduct";
-import { hintedFood, type ReceiptEvent, type ReceiptRow } from "./receipt";
-import { variantMissing } from "./unpack";
+import { ReceiptBarcode } from "./ReceiptBarcode";
+import { canScanPackage, hintedFood, type ReceiptEvent, type ReceiptRow } from "./receipt";
+import { isFrozenProductName, variantMissing } from "./unpack";
 
 type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
 type Placed = { index: number; row: ReceiptRow };
 type FoodPlaced = Placed & { line: FoodLine };
+
+/**
+ * How the review ends: its button, and the button that goes ahead while a line still needs a food.
+ * Without one, the review adds the checked lines to the stock.
+ */
+export type ReceiptFinish = { label: string; anyway: string; icon: IconName };
+
+export type GuidePickerProps = {
+  onPick: (choice: Omit<Extract<ReceiptEvent, { type: "pick" }>, "type" | "index">) => void;
+  onClose: () => void;
+};
+export type GuideStep = { index: number; title: string; action: string } & (
+  | { kind: "exclude" }
+  | { kind: "pick"; foodId: string; prompt?: string; tapHere: string; retry: string }
+  | { kind: "create"; render: (props: GuidePickerProps) => ReactNode }
+);
+const highlightedRow = "relative z-20 rounded-2xl bg-card ring-2 ring-inset ring-amber-line";
 
 /** The rows by section, each with its place in the receipt. */
 function sections(rows: readonly ReceiptRow[]) {
@@ -43,31 +72,52 @@ function sections(rows: readonly ReceiptRow[]) {
 
 /**
  * A receipt as a list in place of the camera: lines that need a food at the top, the foods to
- * add, and the lines that are not food collapsed at the bottom.
+ * add, and the lines that are not food collapsed at the bottom. Adding while a line still needs a
+ * food asks first, since that line is left out.
  */
 export function ReceiptList({
   rows,
   pendingCreates = [],
+  resolveBarcode,
   missing,
   householdId,
   locations,
   onChange,
   onAdd,
   onClose,
+  onPark,
+  parking = false,
+  guide,
+  finish,
 }: {
   rows: readonly ReceiptRow[];
   pendingCreates?: readonly FoodCreation[];
+  resolveBarcode?: (code: string) => Promise<ScanResult>;
   missing: Missing | null;
   householdId: string;
   locations: readonly Location[];
   onChange: (event: ReceiptEvent) => void;
   onAdd: () => void;
-  onClose: () => void;
+  onClose: CloseOverlay;
+  onPark?: () => void;
+  parking?: boolean;
+  /** Highlight unresolved lines and put guesses first in the welcome demo. */
+  guide?: {
+    title: string;
+    body: string;
+    start: string;
+    current: GuideStep | undefined;
+    skip: string;
+  };
+  finish?: ReceiptFinish;
 }) {
   const { t } = useTranslation();
   const name = useName();
   const lotName = useLotName();
-  useOverlay(onClose);
+  const language = useLanguage();
+  const laterHint = useId();
+  const canPark = onPark !== undefined && !guide;
+  useOverlay(() => (parking ? false : onClose()));
   const catalogCategories = useCategories(householdId);
   const categories = [
     ...(catalogCategories ?? []),
@@ -79,7 +129,9 @@ export function ReceiptList({
   ];
   const [editing, setEditing] = useState<number | null>(null);
   const [dating, setDating] = useState(false);
-  const [picking, setPicking] = useState<number | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [picker, setPicker] = useState<{ index: number; kind: "search" | "scan" } | null>(null);
+  const openPicker = (index: number) => setPicker({ index, kind: "search" });
   const [creating, setCreating] = useState<{
     index: number;
     name: string;
@@ -88,18 +140,41 @@ export function ReceiptList({
   } | null>(null);
 
   const { needsFood, foods, notFood } = sections(rows);
+  if (guide) foods.sort((a, b) => Number(b.line.suggested) - Number(a.line.suggested));
+  const [guidePhase, setGuidePhase] = useState<"overview" | "active" | "skipped">("overview");
+  const overview = guidePhase === "overview" && guide;
+  const [retry, setRetry] = useState(false);
+  const target = guidePhase === "active" ? guide?.current : undefined;
+  const nonFood = target?.kind === "exclude";
+  const step = nonFood ? undefined : target;
+  const lookup = step?.kind === "pick" ? step : undefined;
+  const targetIsFood = target && rows[target.index]?.line.kind === "food";
   const count = foods.reduce((sum, { row, line }) => sum + (line.checked ? row.units : 0), 0);
   const edited = foods.find(({ index }) => index === editing);
-  const picked = picking === null ? undefined : rows[picking];
+  const picked = picker && rows[picker.index];
+  const covered = picker !== null || creating !== null || edited !== undefined || confirming;
+  const ending: ReceiptFinish = finish ?? {
+    label: t("add.receipt.add", { count }),
+    anyway: t("add.receipt.addAnyway", { count }),
+    icon: "plus",
+  };
 
-  const pick = (food: FoodChoice) => {
-    if (picking !== null) onChange({ type: "pick", index: picking, food });
-    setPicking(null);
+  const closePicker = () => {
+    setRetry(false);
+    setPicker(null);
+  };
+  const pick: GuidePickerProps["onPick"] = (choice) => {
+    if (lookup && lookup.foodId !== choice.food.id) {
+      setRetry(true);
+      return;
+    }
+    if (picker !== null) onChange({ type: "pick", index: picker.index, ...choice });
+    closePicker();
   };
 
   /** A food named on New product is queued on the receipt and picked for all matching lines. */
-  const create = (index: number, product: NewProductAdd, variant?: string | null) => {
-    onChange({ type: "pick", index, ...product, ...(variant ? { variant } : {}) });
+  const create = (index: number, product: NewProductAdd) => {
+    onChange({ type: "pick", index, ...product });
     setCreating(null);
   };
 
@@ -120,7 +195,10 @@ export function ReceiptList({
       });
       return;
     }
-    const location = locations.find((l) => l.kind === info.location_kind) ?? locations[0];
+    const location =
+      (isFrozenProductName(row.name) ? locations.find((l) => l.kind === "freezer") : undefined) ??
+      locations.find((l) => l.kind === info.location_kind) ??
+      locations[0];
     const cmd = createFoodCommand(foodName, {
       category: info.key,
       location_kind: location?.kind ?? info.location_kind,
@@ -139,12 +217,19 @@ export function ReceiptList({
 
   return (
     <section aria-label={t("add.receipt.title")} className="unpack-page z-50 bg-canvas text-ink">
-      <header className="flex shrink-0 items-center gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-3">
+      {target && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 bg-black/55" />
+      )}
+      <header
+        inert={covered}
+        className="flex shrink-0 items-center gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-3"
+      >
         <button
           type="button"
           onClick={onClose}
+          disabled={parking}
           aria-label={t("add.receipt.close")}
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink"
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink disabled:opacity-50"
         >
           <Icon name="close" size={22} />
         </button>
@@ -154,9 +239,49 @@ export function ReceiptList({
             {t("add.receipt.lines", { count: rows.length })}
           </p>
         </div>
+        {target && guide && (
+          <button
+            type="button"
+            className="pressable relative z-20 ml-auto min-h-11 max-w-[48%] shrink-0 text-balance px-1 text-sm font-extrabold leading-tight text-white"
+            onClick={() => setGuidePhase("skipped")}
+          >
+            {guide.skip}
+          </button>
+        )}
+        {canPark && (
+          <button
+            type="button"
+            onClick={onPark}
+            disabled={parking}
+            aria-describedby={laterHint}
+            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-brand/35 bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+          >
+            {parking ? <Spinner className="size-3.5" /> : <Icon name="clock" size={16} />}
+            {t("add.receipt.later")}
+          </button>
+        )}
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
+      <div
+        inert={covered}
+        key={overview ? "overview" : "review"}
+        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4"
+      >
+        {canPark && (
+          <p
+            id={laterHint}
+            className="m-0 flex items-start gap-2.5 rounded-2xl bg-brand-soft/75 px-3.5 py-2.5 text-[13px] font-semibold leading-snug text-brand-ink"
+          >
+            <Icon name="clock" size={16} className="mt-0.5 shrink-0" />
+            <span>{t("add.receipt.laterHint")}</span>
+          </p>
+        )}
+        {overview && (
+          <div role="status" className="rounded-2xl bg-brand-soft px-4 py-3 text-brand-ink">
+            <h2 className="m-0 font-extrabold">{overview.title}</h2>
+            <p className="mt-1 mb-0 text-sm font-semibold">{overview.body}</p>
+          </div>
+        )}
         {missing && (
           <p
             role="status"
@@ -165,9 +290,15 @@ export function ReceiptList({
             <MissingNotice missing={missing} />
           </p>
         )}
+        {needsFood.length > 0 && !guide && (
+          <p className="m-0 text-sm font-semibold text-ink-2">
+            {t("add.receipt.open", { count: needsFood.length })}
+          </p>
+        )}
         {needsFood.length > 0 && (
-          <Group title={t("add.receipt.needsFood")}>
+          <Group title={t("add.receipt.needsFood")} tip={targetIsFood ? undefined : target}>
             {needsFood.map(({ row, index }) => {
+              const highlight = target?.index === index;
               const hint = row.line.kind === "needs_food" ? row.line : null;
               const suggestedCategoryInfo = hint?.suggestedCategory
                 ? categories.find((c) => c.key === hint.suggestedCategory)
@@ -180,16 +311,22 @@ export function ReceiptList({
                 ? `${quickName} · ${hint.suggestedVariant}`
                 : quickName;
               return (
-                <li key={index} className="flex flex-col py-1 pr-1.5 pl-3.5">
+                <li
+                  key={index}
+                  inert={!!target && !highlight}
+                  className={`flex flex-col py-1 pr-1.5 pl-3.5 ${highlight ? highlightedRow : ""}`}
+                >
                   <div className="flex min-h-14 items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setPicking(index)}
-                      className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
+                      disabled={!!overview || !!nonFood}
+                      aria-describedby={highlight && !nonFood ? "receipt-tip" : undefined}
+                      onClick={() => openPicker(index)}
+                      className="pressable flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
                     >
                       <span
                         aria-hidden="true"
-                        className="flex size-10 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-dashed border-line text-ink-3"
+                        className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${highlight && !nonFood ? "bg-amber-fill text-amber-fill-ink" : "border-[1.5px] border-dashed border-line text-ink-3"}`}
                       >
                         <Icon name="search" size={18} />
                       </span>
@@ -205,8 +342,10 @@ export function ReceiptList({
                     </button>
                     <button
                       type="button"
+                      disabled={!!overview || !!step}
+                      aria-describedby={nonFood && highlight ? "receipt-tip" : undefined}
                       onClick={() => onChange({ type: "not_food", index })}
-                      className="pressable min-h-11 shrink-0 rounded-xl px-2.5 text-sm font-extrabold text-ink-2"
+                      className={`pressable min-h-11 shrink-0 rounded-xl border-[1.5px] px-2.5 text-sm font-extrabold ${nonFood && highlight ? "border-amber-line bg-amber-fill text-amber-fill-ink" : "border-line text-ink-2"}`}
                     >
                       {t("add.receipt.notFood")}
                     </button>
@@ -235,14 +374,17 @@ export function ReceiptList({
         )}
 
         {foods.length > 0 && (
-          <Group title={t("add.receipt.food")}>
+          <Group title={t("add.receipt.food")} tip={targetIsFood ? target : undefined}>
             {foods.map(({ row, line, index }) => (
               <FoodRow
                 key={index}
                 name={row.name}
                 line={line}
+                highlight={target?.index === index}
+                inactive={!!overview || (!!target && target.index !== index)}
                 onToggle={() => onChange({ type: "toggle", index })}
                 onOpen={() => setEditing(index)}
+                onPickOther={() => openPicker(index)}
               />
             ))}
           </Group>
@@ -268,13 +410,67 @@ export function ReceiptList({
         )}
       </div>
 
-      <div className="shrink-0 px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]">
-        <PrimaryButton size="lg" icon="plus" onClick={onAdd} disabled={count === 0}>
-          {count === 0 ? t("add.receipt.nothingChecked") : t("add.receipt.add", { count })}
-        </PrimaryButton>
-      </div>
+      {!target && (
+        <div
+          inert={covered}
+          className="shrink-0 px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]"
+        >
+          {overview ? (
+            <PrimaryButton size="lg" onClick={() => setGuidePhase("active")}>
+              {overview.start}
+            </PrimaryButton>
+          ) : (
+            <PrimaryButton
+              size="lg"
+              icon={ending.icon}
+              onClick={() => (needsFood.length > 0 ? setConfirming(true) : onAdd())}
+              disabled={count === 0 || parking}
+            >
+              <span className="tabular-nums">
+                {count === 0 ? t("add.receipt.nothingChecked") : ending.label}
+              </span>
+            </PrimaryButton>
+          )}
+        </div>
+      )}
 
-      {edited && picking === null && creating === null && (
+      {confirming && (
+        <Sheet
+          label={t("add.receipt.skipTitle", { count: needsFood.length })}
+          onClose={() => setConfirming(false)}
+          surface="card"
+        >
+          <h2 className="m-0 text-lg font-extrabold">
+            {t("add.receipt.skipTitle", { count: needsFood.length })}
+          </h2>
+          <p className="m-0 text-sm font-semibold text-ink-2">
+            {t("add.receipt.skipBody", { count: needsFood.length })}
+          </p>
+          <ul className="m-0 flex list-disc flex-col gap-1 overflow-y-auto pl-5 text-sm font-bold">
+            {needsFood.map(({ row, index }) => (
+              <li key={index} className="break-words">
+                {row.name}
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-col gap-2 pt-1">
+            <PrimaryButton size="lg" onClick={() => setConfirming(false)}>
+              {t("add.receipt.back")}
+            </PrimaryButton>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirming(false);
+                onAdd();
+              }}
+              className="pressable flex min-h-[58px] items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-ink-2"
+            >
+              {ending.anyway}
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {edited && picker === null && creating === null && (
         <Sheet label={edited.row.name} onClose={() => setEditing(null)}>
           <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
             <DraftForm
@@ -283,7 +479,7 @@ export function ReceiptList({
               locations={locations}
               hint={edited.row.name}
               onEdit={(edit) => onChange({ ...edit, index: edited.index })}
-              onNotThis={() => setPicking(edited.index)}
+              onNotThis={() => openPicker(edited.index)}
               onSetDate={() => setDating(true)}
               actions={
                 <div className="flex gap-2">
@@ -306,11 +502,15 @@ export function ReceiptList({
           </div>
         </Sheet>
       )}
-      {dating && edited && picking === null && creating === null && (
+      {dating && edited && picker === null && creating === null && (
         <SetDateSheet
           name={lotName(edited.line.draft.food, normalizeVariant(edited.line.draft.variant))}
           current={edited.line.draft}
-          estimated={!edited.line.draft.expiryTouched}
+          estimate={
+            edited.line.draft.expiryTouched
+              ? null
+              : (predictionAt(edited.line.draft.food, edited.line.draft.location) ?? UNEXPLAINED)
+          }
           onSave={(choice) => {
             onChange({ type: "set_expiry", index: edited.index, ...choice });
             setDating(false);
@@ -318,68 +518,135 @@ export function ReceiptList({
           onClose={() => setDating(false)}
         />
       )}
-      {picking !== null && (
-        <FoodSearch
-          householdId={householdId}
-          initialQuery={picked?.line.kind === "food" ? "" : (picked?.name ?? "")}
-          title={t(
-            picked?.line.kind === "food" ? "add.searchTitle.notThis" : "add.searchTitle.unknown",
-          )}
-          onPick={pick}
-          newName={
-            picked?.line.kind === "food"
-              ? picked.name
-              : picked?.line.kind === "needs_food"
-                ? (picked.line.suggestedName ?? undefined)
-                : undefined
-          }
-          onCreate={(text) => {
-            const line = picked?.line;
-            setCreating({
-              index: picking,
-              name: text,
-              category: line?.kind === "needs_food" ? (line.suggestedCategory ?? null) : null,
-              variant: line?.kind === "needs_food" ? (line.suggestedVariant ?? null) : null,
-            });
-            setPicking(null);
+      {picker?.kind === "scan" && picked && resolveBarcode && (
+        <ReceiptBarcode
+          key={`${householdId}:${picker.index}`}
+          resolve={resolveBarcode}
+          line={picked.name}
+          onClose={() => openPicker(picker.index)}
+          onConfirm={(result) => {
+            onChange({ type: "confirm_scan", index: picker.index, result });
+            closePicker();
           }}
-          onClose={() => setPicking(null)}
         />
       )}
+      {picker?.kind === "search" &&
+        picked &&
+        (step?.kind === "create" ? (
+          step.render({ onPick: pick, onClose: closePicker })
+        ) : (
+          <FixSearchSheet
+            guide={
+              lookup && {
+                foodId: lookup.foodId,
+                label: lookup.tapHere,
+                prompt: lookup.prompt,
+                retry: retry ? lookup.retry : undefined,
+                clearRetry: () => setRetry(false),
+              }
+            }
+            householdId={householdId}
+            title={t(
+              picked.line.kind === "food" ? "add.searchTitle.notThis" : "add.searchTitle.unknown",
+            )}
+            hint={t("add.printedLine", { line: picked.name })}
+            initialQuery={
+              lookup?.prompt
+                ? ""
+                : openingQuery(
+                    choices,
+                    picked.name,
+                    language,
+                    picked.line.kind === "food" ? picked.line.draft.food.id : undefined,
+                  )
+            }
+            // Only a name the server made of the line adds something before anything is typed. The
+            // whole printed line would put a food named like the receipt above the frequent foods.
+            newName={
+              picked.line.kind === "needs_food"
+                ? (picked.line.suggestedName ?? undefined)
+                : undefined
+            }
+            createLast
+            onPick={(food) => pick({ food })}
+            onCreate={(text) => {
+              if (lookup) {
+                setRetry(true);
+                return;
+              }
+              const { line } = picked;
+              setCreating({
+                index: picker.index,
+                name: text,
+                category: line.kind === "needs_food" ? (line.suggestedCategory ?? null) : null,
+                variant: line.kind === "needs_food" ? (line.suggestedVariant ?? null) : null,
+              });
+              closePicker();
+            }}
+            onClose={closePicker}
+          >
+            {resolveBarcode && canScanPackage(picked) && (
+              <button
+                type="button"
+                onClick={() => setPicker({ index: picker.index, kind: "scan" })}
+                className="pressable flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-brand-soft font-extrabold text-brand-ink"
+              >
+                <Icon name="scan" size={20} />
+                {t("add.receipt.scanPackage")}
+              </button>
+            )}
+            {!step && picked.line.kind === "food" && (
+              <NotFoodButton
+                onClick={() => {
+                  onChange({ type: "not_food", index: picker.index });
+                  setPicker(null);
+                  setEditing(null);
+                }}
+              />
+            )}
+          </FixSearchSheet>
+        ))}
       {creating && (
         <NewProduct
           householdId={householdId}
           barcode={null}
           initialName={creating.name}
+          receiptVariant={creating.variant ?? null}
           initialCategory={creating.category ?? null}
           pendingCategories={creationCategories(pendingCreates)}
           locations={locations}
           backLabel={t("add.receipt.back")}
           submitLabel={t("add.receipt.useFood")}
           onBack={() => setCreating(null)}
-          onPickExisting={(food) => {
+          onPickExisting={(food, variant) => {
             onChange({
               type: "pick",
               index: creating.index,
               food,
-              ...(creating.variant ? { variant: creating.variant } : {}),
+              variant,
             });
             setCreating(null);
           }}
-          onAdd={(add) => create(creating.index, add, creating.variant)}
+          onAdd={(add) => create(creating.index, add)}
         />
       )}
     </section>
   );
 }
 
+function revealTip(element: HTMLDivElement | null) {
+  element?.scrollIntoView({ block: "start" });
+}
+
 /** One section of the list. A collapsible one starts closed and opens from its title. */
 function Group({
   title,
+  tip,
   collapsible = false,
   children,
 }: {
   title: string;
+  tip?: Pick<GuideStep, "title" | "action">;
   collapsible?: boolean;
   children: ReactNode;
 }) {
@@ -401,6 +668,18 @@ function Group({
           title
         )}
       </SectionTitle>
+      {tip && (
+        <div
+          key={tip.title}
+          ref={revealTip}
+          id="receipt-tip"
+          role="status"
+          className="relative z-20 rounded-2xl bg-amber-fill px-4 py-3 text-amber-fill-ink shadow-lg"
+        >
+          <p className="m-0 font-extrabold">{tip.title}</p>
+          <p className="mt-1 mb-0 text-sm font-bold">{tip.action}</p>
+        </div>
+      )}
       {open && (
         <ul className="m-0 flex list-none flex-col rounded-2xl bg-card p-0 [&>li+li]:border-divider [&>li+li]:border-t">
           {children}
@@ -410,16 +689,26 @@ function Group({
   );
 }
 
+/**
+ * A line with a food. A food Speis guessed shows the whole printed line, so the line can tell a
+ * wrong guess, and its amber "Geraten" in place of the chevron picks another food.
+ */
 function FoodRow({
   name: printed,
+  highlight,
+  inactive,
   line,
   onToggle,
   onOpen,
+  onPickOther,
 }: {
   name: string;
   line: FoodLine;
+  highlight: boolean;
+  inactive: boolean;
   onToggle: () => void;
   onOpen: () => void;
+  onPickOther: () => void;
 }) {
   const { t } = useTranslation();
   const lotName = useLotName();
@@ -430,55 +719,80 @@ function FoodRow({
   const label = lotName(draft.food, variant);
   // A variety filled in from the line already shows what the receipt printed.
   const hint = variant === variantFrom(printed) ? null : printed;
+  const full = hint ? `${label} · ${hint}` : label;
+  const text = suggested ? "break-words" : "truncate";
+  const dimmed = checked ? "" : "opacity-55";
   return (
-    <li className="flex min-h-16 items-center pr-2">
-      <Checkbox
-        checked={checked}
-        onChange={onToggle}
-        label={hint ? `${label} · ${hint}` : label}
-        className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
-      />
-      <button
-        type="button"
-        onClick={onOpen}
-        className={`flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left ${checked ? "" : "opacity-55"}`}
-      >
-        <Tile
-          short={draft.food.short}
-          icon={draft.food.icon}
-          tile={draft.food.tile}
-          size="md"
-          homemade={draft.food.homemade}
-          count={draft.units}
+    <li
+      inert={inactive}
+      className={`relative flex min-h-16 items-center pr-0.5 ${highlight ? highlightedRow : ""}`}
+    >
+      <div className="contents" inert={highlight}>
+        <Checkbox
+          checked={checked}
+          onChange={onToggle}
+          label={full}
+          className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
         />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5">
-            <span className="min-w-0 truncate font-bold leading-snug">{label}</span>
-            {suggested && (
-              <span
-                role="img"
-                aria-label={t("add.receipt.guessed")}
-                title={t("add.receipt.guessed")}
-                className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-fill text-xs font-extrabold text-amber-fill-ink"
-              >
-                ?
-              </span>
+        <button
+          type="button"
+          onClick={onOpen}
+          className={`flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left ${dimmed}`}
+        >
+          <Tile
+            short={draft.food.short}
+            icon={draft.food.icon}
+            variant={variant}
+            tile={draft.food.tile}
+            size="md"
+            homemade={draft.food.homemade}
+            count={draft.units}
+          />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1.5">
+              <span className={`min-w-0 font-bold leading-snug ${text}`}>{label}</span>
+              {variantMissing(draft.food, variant) && <VariantMissing />}
+            </span>
+            {hint && (
+              <span className={`block text-xs font-semibold text-ink-2 ${text}`}>{hint}</span>
             )}
-            {variantMissing(draft.food, variant) && <VariantMissing />}
+            <span className="block truncate text-xs font-semibold text-ink-2">
+              {[
+                lotKind(draft.food, variant),
+                ...expiryLine({ ...draft, estimated: !draft.expiryTouched }),
+                draft.location.name,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
           </span>
-          {hint && <span className="block truncate text-xs font-semibold text-ink-2">{hint}</span>}
-          <span className="block truncate text-xs font-semibold text-ink-2">
-            {[
-              lotKind(draft.food, variant),
-              ...expiryLine({ ...draft, estimated: !draft.expiryTouched }),
-              draft.location.name,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+          <span
+            className={
+              suggested
+                ? "-ml-1 flex w-20 shrink-0 self-stretch items-end justify-end pb-1"
+                : "shrink-0"
+            }
+          >
+            {!inactive && !highlight && (
+              <Icon name="chevronRight" size={18} className="mr-1 text-ink-3" />
+            )}
           </span>
-        </span>
-        <Icon name="chevronRight" size={18} className="shrink-0 text-ink-3" />
-      </button>
+        </button>
+      </div>
+      {suggested && (
+        <button
+          aria-describedby={highlight ? "receipt-tip" : undefined}
+          type="button"
+          onClick={onPickOther}
+          aria-label={t("add.receipt.guessLabel", { name: full })}
+          className={`pressable absolute top-0 right-0.5 flex min-h-11 w-20 items-center justify-end pt-1.5 ${dimmed}`}
+        >
+          <span className="flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-amber-fill px-1.5 text-[11px] font-extrabold text-amber-fill-ink">
+            <Icon name="pencil" size={13} className="shrink-0" />
+            {t("add.receipt.guess")}
+          </span>
+        </button>
+      )}
     </li>
   );
 }

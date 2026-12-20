@@ -70,12 +70,21 @@ export function useInstall(): InstallState & { install: InstallStore["install"] 
 
 export type Device = { userAgent: string; maxTouchPoints: number; standalone: boolean };
 
+/** The browser that can put Speis on the Home Screen when the current one cannot. */
+export type HomeBrowser = "safari" | "chrome";
+
 /**
  * How the Home Screen step looks on this device: Safari's Share steps on an iPhone, Chrome's own
- * prompt where it offered one, the browser menu on Android without a prompt, or nothing when the
- * app already runs on its own or a desktop browser has nothing to offer.
+ * prompt where it offered one, the browser menu on Android without a prompt, the way out to Safari
+ * or Chrome from an app's own browser, or nothing when the app already runs on its own or a desktop
+ * browser has nothing to offer.
  */
-export type HomeScreenMode = "ios" | "prompt" | "menu" | "skip";
+export type HomeScreenMode =
+  | "ios"
+  | "prompt"
+  | "menu"
+  | "skip"
+  | { kind: "open_in"; browser: HomeBrowser };
 
 export function isIosDevice({ userAgent, maxTouchPoints }: Device): boolean {
   return (
@@ -83,9 +92,48 @@ export function isIosDevice({ userAgent, maxTouchPoints }: Device): boolean {
   );
 }
 
+/** Apps that open links in their own browser, which has no way onto the Home Screen. */
+const IN_APP_MARKERS: readonly RegExp[] = [
+  /WhatsApp/, // WhatsApp
+  /Instagram/, // Instagram
+  /FBAN|FBAV|FB_IAB/, // Facebook and Messenger
+];
+
+/** Other browsers on an iPhone. They keep Safari's token, but only Safari adds to the Home Screen. */
+const IOS_OTHER_BROWSERS: readonly RegExp[] = [
+  /CriOS/, // Chrome
+  /FxiOS/, // Firefox
+  /EdgiOS/, // Edge
+];
+
+/** An app's own browser on Android. Its menu has no install item. */
+const ANDROID_WEBVIEW = /; wv\)/;
+
+const matches = (userAgent: string, markers: readonly RegExp[]) =>
+  markers.some((marker) => marker.test(userAgent));
+
+/** Safari itself: apps' web views leave out the Safari token, other browsers add their own. */
+function isSafari(userAgent: string): boolean {
+  return (
+    userAgent.includes("Safari/") &&
+    !matches(userAgent, IOS_OTHER_BROWSERS) &&
+    !matches(userAgent, IN_APP_MARKERS)
+  );
+}
+
+function isAndroidInApp(userAgent: string): boolean {
+  return (
+    /Android/.test(userAgent) &&
+    (ANDROID_WEBVIEW.test(userAgent) || matches(userAgent, IN_APP_MARKERS))
+  );
+}
+
 export function homeScreenMode(device: Device, canPrompt: boolean): HomeScreenMode {
   if (device.standalone) return "skip";
-  if (isIosDevice(device)) return "ios";
+  if (isIosDevice(device)) {
+    return isSafari(device.userAgent) ? "ios" : { kind: "open_in", browser: "safari" };
+  }
+  if (isAndroidInApp(device.userAgent)) return { kind: "open_in", browser: "chrome" };
   if (canPrompt) return "prompt";
   if (/Android/.test(device.userAgent)) return "menu";
   return "skip";

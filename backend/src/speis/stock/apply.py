@@ -148,6 +148,7 @@ class SetExpiry(Struct, tag="set_expiry", kw_only=True):
     expires_on: date | None
     date_kind: DateKind
     estimated: bool = False
+    confirm_date_kind: bool = False
     units: Units | None = None
 
 
@@ -226,6 +227,31 @@ def touched_keys(command: LotCommand) -> list[LotKey]:
             return [command.lot, structs.replace(command.lot, food_id=command.food_id)]
         case _:
             return [command.lot]
+
+
+def learned_date_kind(command: Add | SetExpiry) -> DateKind | None:
+    """A package label can be confirmed while its calendar date remains an estimate."""
+    if command.expires_on is None:
+        return None
+    if not command.estimated or (isinstance(command, SetExpiry) and command.confirm_date_kind):
+        return command.date_kind
+    return None
+
+
+def learned_shelf_life(command: Add | SetExpiry, lot: Lot | None = None) -> int | None:
+    """The days a typed date teaches its food's estimate in its place, or None. Only a date for
+    a sealed lot teaches, counted from the local day of the add, and never a date before it.
+    `lot` is the set_expiry's lot before the change."""
+    if command.estimated or command.expires_on is None:
+        return None
+    if isinstance(command, Add):
+        added_on = command.occurred_at.date()
+    elif lot is None or lot.opened_on is not None:
+        return None
+    else:
+        added_on = lot.added_at.astimezone(command.occurred_at.tzinfo).date()
+    days = (command.expires_on - added_on).days
+    return days if days >= 0 else None
 
 
 def merge(existing: Lot, incoming: Lot) -> Lot:

@@ -34,12 +34,11 @@ export function resizeOutcome(outcome: RemovalOutcome, removed: number): Removal
 }
 
 export type LotDraft = { remaining: number; outcome: RemovalOutcome };
-export type ShoppingAction = "buy" | "ranOut" | "skip";
+export type ShoppingAction = "buy" | "ranOut" | "spoiled" | "skip";
 
 export function shoppingStockCommand(
   check: ShoppingStockCheck,
   drafts: ReadonlyMap<string, LotDraft>,
-  minimum: number,
   action: ShoppingAction,
   visible: number,
 ) {
@@ -47,19 +46,14 @@ export function shoppingStockCommand(
   const edits = lots.flatMap((lot, i) => {
     const draft = drafts.get(lot.id);
     if (!draft && i >= visible) return [];
-    return [
-      lotEdit(lot, action === "ranOut" ? 0 : (draft?.remaining ?? lot.units), draft?.outcome),
-    ];
+    if (action === "spoiled") return [lotEdit(lot, 0, "discarded")];
+    if (action === "ranOut") return [lotEdit(lot, 0)];
+    return [lotEdit(lot, draft?.remaining ?? lot.units, draft?.outcome)];
   });
   const kept = lots.some((lot) => (drafts.get(lot.id)?.remaining ?? lot.units) > 0);
-  return checkStockCommand(
-    food.id,
-    edits,
-    {
-      variant,
-      packs: quantity,
-      action: action === "skip" ? (kept ? "skip" : "update") : "buy",
-    },
-    minimum === food.minQuantity ? undefined : { previous: food.minQuantity, quantity: minimum },
-  );
+  return checkStockCommand(food.id, edits, {
+    variant,
+    packs: quantity,
+    action: action === "skip" ? (kept ? "skip" : "update") : "buy",
+  });
 }

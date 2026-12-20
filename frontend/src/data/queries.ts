@@ -10,23 +10,25 @@ import { useTranslation } from "react-i18next";
 import { applyAppBadge } from "../pwa/badge";
 import { signOff } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
-import type {
-  Category,
-  FoodChoice,
-  Household,
-  Language,
-  LocationKind,
-  Me,
-  Receipt,
-  ReceiptItem,
-  RememberedLink,
-  ScanResult,
-  ShoppingTrip,
-  WaitingReceipt,
+import {
+  type Category,
+  type FoodChoice,
+  type HomeIcon,
+  type Household,
+  householdShelfLives,
+  type Language,
+  type LocationKind,
+  type Me,
+  type Receipt,
+  type Remembered,
+  type RememberedLink,
+  type ScanResult,
+  type ShoppingTrip,
+  type WaitingReceipt,
 } from "../ui/model";
 import { useLanguage, useName } from "../ui/parts";
 import type { DeleteFoodCommand } from "./commands";
-import type { CategoryInfo } from "./map";
+import type { CategoryInfo, FoodFacts } from "./map";
 import {
   toCategories,
   toFoods,
@@ -42,13 +44,25 @@ import {
   toWaitingReceipt,
   withPendingLinks,
 } from "./map";
-import { applyAll, type FoodFacts, prepareBatch } from "./optimistic";
-import type { Alias, ApiCatalog, ApiHousehold, ApiStock, Command, Role, SpeisData } from "./speis";
+import { applyAll, prepareBatch } from "./optimistic";
+import type {
+  Alias,
+  ApiCatalog,
+  ApiHousehold,
+  ApiParkReceipt,
+  ApiReviewedLine,
+  ApiStock,
+  ApiWaitingReceipt,
+  Command,
+  ReceiptLink,
+  Role,
+  SpeisData,
+} from "./speis";
 import { keys, type Sync } from "./sync";
 
 export { keys };
 
-export type Speis = { data: SpeisData; sync: Sync };
+export type Speis = { data: SpeisData; sync: Sync; close: () => Promise<void> };
 
 export const SpeisContext = createContext<Speis | null>(null);
 
@@ -65,6 +79,8 @@ export function useData(): SpeisData {
 export const meQuery = (data: SpeisData) =>
   queryOptions({
     queryKey: keys.me,
+    refetchOnWindowFocus: "always",
+    refetchInterval: (query) => (query.state.data ? 60_000 : false),
     queryFn: async () => {
       const me = await data.me();
       return me ? toMe(me) : null;
@@ -104,7 +120,19 @@ export function useMe() {
 }
 
 export function useHousehold(householdId: string) {
-  return useQuery(householdQuery(useSpeis(), useQueryClient(), householdId));
+  const language = useLanguage();
+  return useQuery({
+    ...householdQuery(useSpeis(), useQueryClient(), householdId),
+    select: useCallback(
+      (household: Household): Household => ({
+        ...household,
+        locations: household.locations.map((place) =>
+          place.defaultNames ? { ...place, name: place.defaultNames[language] } : place,
+        ),
+      }),
+      [language],
+    ),
+  });
 }
 
 function usePending(householdId: string): Command[] {
@@ -123,13 +151,14 @@ export function usePendingCount(): number {
 
 export function useFoods(householdId: string) {
   const speis = useSpeis();
-  const catalog = useQuery(foodsQuery(speis, householdId)).data;
+  const query = useQuery(foodsQuery(speis, householdId));
+  const catalog = query.data;
   const pending = usePending(householdId);
   const data = useMemo(
     () => (catalog ? toFoods(catalog, pending, speis.sync.snapshots) : undefined),
     [catalog, pending, speis.sync.snapshots],
   );
-  return { data, catalog };
+  return { data, catalog, query };
 }
 
 /** Loads the foods as `useFoods` has them, for a choice that cannot wait for the next render:
@@ -210,7 +239,7 @@ function foodFacts(catalog: ApiCatalog | undefined) {
       {
         minQuantity: f.min_quantity,
         packSize: f.pack_size ?? null,
-        predictedDays: f.predicted_days,
+        predictions: f.predictions,
       },
     ]),
   );
@@ -298,28 +327,51 @@ export function useTrips(householdId: string, { live = false }: { live?: boolean
   return { trips, mine: trips.find((trip) => trip.member.isYou), ...actions };
 }
 
-/** Turns hearing about the household's shopping trips on or off. The switch moves at once. */
-export function useSetNotifyTrips(householdId: string) {
+/** Independent saves can finish in any order. Merge only the fields this response confirms. */
+export function createMembershipSaver(
+  data: Pick<SpeisData, "updateMembership">,
+  client: QueryClient,
+  householdId: string,
+) {
+  let pending = 0;
+  return async (changes: Parameters<SpeisData["updateMembership"]>[1]) => {
+    pending++;
+    try {
+      const me = toMe(await data.updateMembership(householdId, changes));
+      const saved = me.households.find((h) => h.id === householdId);
+      if (!saved) return;
+      client.setQueryData<Me | null>(keys.me, (current) =>
+        current?.id === me.id
+          ? {
+              ...current,
+              households: current.households.map((h) =>
+                h.id === householdId
+                  ? {
+                      ...h,
+                      ...(changes.notify_trips !== undefined
+                        ? { notifyTrips: saved.notifyTrips }
+                        : {}),
+                      ...(changes.notify_expiry !== undefined
+                        ? { notifyExpiry: saved.notifyExpiry }
+                        : {}),
+                      ...(changes.icon !== undefined ? { icon: saved.icon } : {}),
+                    }
+                  : h,
+              ),
+            }
+          : current,
+      );
+    } finally {
+      if (--pending === 0) void client.invalidateQueries({ queryKey: keys.me });
+    }
+  };
+}
+
+export function useUpdateMembership(householdId: string) {
   const data = useData();
   const queryClient = useQueryClient();
-  return useCallback(
-    async (on: boolean) => {
-      const before = queryClient.getQueryData<Me | null>(keys.me);
-      if (before) {
-        queryClient.setQueryData(keys.me, {
-          ...before,
-          households: before.households.map((h) =>
-            h.id === householdId ? { ...h, notifyTrips: on } : h,
-          ),
-        });
-      }
-      try {
-        queryClient.setQueryData(keys.me, toMe(await data.setNotifyTrips(householdId, on)));
-      } catch (error) {
-        queryClient.setQueryData(keys.me, before);
-        throw error;
-      }
-    },
+  return useMemo(
+    () => createMembershipSaver(data, queryClient, householdId),
     [data, queryClient, householdId],
   );
 }
@@ -341,17 +393,12 @@ export function useRecipes(householdId: string) {
 }
 
 export function useHistory(householdId: string, foodId: string) {
-  const speis = useSpeis();
-  const queryClient = useQueryClient();
+  const data = useData();
+  const household = useHousehold(householdId).data;
   return useQuery({
     queryKey: keys.history(householdId, foodId),
-    queryFn: async () => {
-      const [page, household] = await Promise.all([
-        speis.data.events(householdId, foodId),
-        queryClient.ensureQueryData(householdQuery(speis, queryClient, householdId)),
-      ]);
-      return toHistory(page.events, household);
-    },
+    queryFn: () => data.events(householdId, foodId),
+    select: (page) => household && toHistory(page.events, household),
   });
 }
 
@@ -428,6 +475,36 @@ export function useRememberedLinks(householdId: string): RememberedLink[] | unde
   }, [barcodes, lines, pending, me, foods, household]);
 }
 
+/**
+ * What Speis remembers, with the outbox applied: every linked code and receipt line, then every
+ * shelf life the household fixed or Speis learned from its dates.
+ */
+export function useRemembered(householdId: string): Remembered[] | undefined {
+  const links = useRememberedLinks(householdId);
+  const foods = useFoods(householdId).data;
+  const household = useHousehold(householdId).data;
+  return useMemo(
+    () =>
+      links &&
+      foods &&
+      household && [
+        ...links.map((link) => ({
+          kind: link.source,
+          key: `${link.source}:${link.key}`,
+          food: link.food,
+          link,
+        })),
+        ...householdShelfLives(foods, household.locations).map((shelfLife) => ({
+          kind: "shelf_life" as const,
+          key: `shelf_life:${shelfLife.food.id}:${shelfLife.location.id}`,
+          food: shelfLife.food,
+          shelfLife,
+        })),
+      ],
+    [links, foods, household],
+  );
+}
+
 /** The household's linked barcodes, with the ones still in the outbox applied. */
 export function useBarcodeLinks(householdId: string): Alias[] {
   const speis = useSpeis();
@@ -441,6 +518,22 @@ export function useBarcodeLinks(householdId: string): Alias[] {
   return useMemo(
     () => withPendingLinks(aliases ?? [], [], pending, meId).barcodes,
     [aliases, pending, meId],
+  );
+}
+
+/** The household's linked receipt lines, with the ones still in the outbox applied. */
+export function useReceiptLinks(householdId: string): ReceiptLink[] {
+  const speis = useSpeis();
+  const meId = useMe().data?.id ?? null;
+  const lines = useQuery({
+    queryKey: keys.receiptLinks(householdId),
+    queryFn: () => speis.data.receiptLinks(householdId),
+    staleTime: 5 * 60_000,
+  }).data;
+  const pending = usePending(householdId);
+  return useMemo(
+    () => withPendingLinks([], lines ?? [], pending, meId).lines,
+    [lines, pending, meId],
   );
 }
 
@@ -502,22 +595,13 @@ export function useReadReceipt(householdId: string) {
         .map((e) => e.command);
       const map = new Map(toFoods(catalog, pending).map((f) => [f.id, f]));
       const links = pending.flatMap((c) => (c.type === "link_receipt_text" ? [c] : []));
-      const { items, missing, store } = toReceipt(answer, map);
-      const withPending = items.map((item): ReceiptItem => {
-        const linked = links.findLast((link) => link.text === item.text);
-        if (!linked) return item;
-        if (linked.food_id === null) return { ...item, match: { kind: "not_food" } };
-        const food = map.get(linked.food_id);
-        const variant = linked.variant ?? null;
-        return food ? { ...item, match: { kind: "known", food, variant } } : item;
-      });
-      return { items: withPending, missing, store };
+      return toReceipt(answer, map, links);
     },
     [speis, queryClient, householdId],
   );
 }
 
-/** The receipts that arrived by email and wait for review. */
+/** The receipts that arrived by email or were parked and wait for review. */
 export function useWaitingReceipts(householdId: string) {
   const data = useData();
   return useQuery({
@@ -525,6 +609,41 @@ export function useWaitingReceipts(householdId: string) {
     queryFn: async () => (await data.waitingReceipts(householdId)).map(toWaitingReceipt),
     refetchOnMount: "always",
   });
+}
+
+function recordWaitingReceipt(
+  queryClient: QueryClient,
+  householdId: string,
+  summary: ApiWaitingReceipt,
+): WaitingReceipt {
+  const added = toWaitingReceipt(summary);
+  const key = keys.waitingReceipts(householdId);
+  queryClient.setQueryData<WaitingReceipt[]>(key, (list) => [
+    added,
+    ...(list?.filter((r) => r.id !== added.id) ?? []),
+  ]);
+  void queryClient.invalidateQueries({ queryKey: key });
+  return added;
+}
+
+export type ParkTarget =
+  | { kind: "reviewed"; receipt: ApiParkReceipt }
+  | { kind: "photo"; files: Blob[] };
+
+/** Parks an already-read receipt or reads and parks receipt photos for later review. */
+export function useParkReceipt(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (target: ParkTarget): Promise<WaitingReceipt> => {
+      const summary =
+        target.kind === "photo"
+          ? await data.parkReceiptPhoto(householdId, target.files)
+          : await data.parkReceipt(householdId, target.receipt);
+      return recordWaitingReceipt(queryClient, householdId, summary);
+    },
+    [data, queryClient, householdId],
+  );
 }
 
 /** Deletes a waiting receipt for everyone. The card goes at once, and comes back if that fails. */
@@ -548,6 +667,20 @@ export function useThrowAwayReceipt(householdId: string) {
   );
 }
 
+/**
+ * Sends how the member left each line of a collected receipt photo, for training. It goes once,
+ * without waiting: a review that fails to arrive is lost, and nothing the member sees changes.
+ */
+export function useReviewCapture(householdId: string) {
+  const data = useData();
+  return useCallback(
+    (captureId: string, lines: ApiReviewedLine[]) => {
+      void data.reviewCapture(householdId, captureId, lines).catch(() => undefined);
+    },
+    [data, householdId],
+  );
+}
+
 /** The household's receipt address, made on first view. Null while the server has none. */
 export function useReceiptAddress(householdId: string) {
   const data = useData();
@@ -558,7 +691,10 @@ export function useReceiptAddress(householdId: string) {
   });
   const replace = useMutation({
     mutationFn: () => data.newReceiptAddress(householdId),
-    onSuccess: (next) => queryClient.setQueryData(keys.receiptAddress(householdId), next),
+    onSuccess: (next) => {
+      queryClient.setQueryData(keys.receiptAddress(householdId), next);
+      return queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
+    },
   });
   return { address: address.data, replace };
 }
@@ -596,14 +732,54 @@ export function useReceiptMailboxes(householdId: string) {
   });
   const remove = useMutation({
     mutationFn: (address: string) => data.removeReceiptMailbox(householdId, address),
-    onSuccess: update,
+    onSuccess: (next) => {
+      update(next);
+      return queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
+    },
   });
   return { mailboxes: mailboxes.data ?? [], add, remove };
 }
 
+/** Per-household personal access tokens for connecting external MCP assistants. */
+export function useMcpTokens(householdId: string, enabled = true) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  const key = keys.mcpTokens(householdId);
+  const query = useQuery({
+    queryKey: key,
+    queryFn: () => data.mcpTokens(householdId),
+    enabled,
+    refetchOnMount: "always",
+  });
+  const create = useMutation({
+    mutationFn: (name: string) => data.createMcpToken(householdId, name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+  const revoke = useMutation({
+    mutationFn: (tokenId: string) => data.revokeMcpToken(householdId, tokenId),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+  return {
+    mcpUrl: query.data?.mcp_url,
+    tokens: query.data?.tokens ?? [],
+    isLoading: query.isLoading,
+    create,
+    revoke,
+  };
+}
+
 export function useCreateInvite(householdId: string) {
   const data = useData();
-  return useMutation({ mutationFn: () => data.createInvite(householdId) });
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => data.createInvite(householdId),
+    onSuccess: () => {
+      queryClient.setQueryData<Household>(
+        keys.household(householdId),
+        (old) => old && { ...old, needsInvite: false },
+      );
+    },
+  });
 }
 
 /**
@@ -649,6 +825,7 @@ export function useHouseholdAdmin(householdId: string) {
         data.setMemberRole(householdId, userId, role).then(store),
       removeMember: async (userId: string) => {
         await data.removeMember(householdId, userId);
+        await queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
         await queryClient.invalidateQueries({ queryKey: keys.household(householdId) });
       },
       addLocation: (name: string, kind: LocationKind) =>
@@ -666,12 +843,12 @@ export function useHouseholdAdmin(householdId: string) {
 
 /** Your households: create one, choose the main one, leave one. */
 export function useMyHouseholds() {
-  const data = useData();
+  const { data, sync } = useSpeis();
   const queryClient = useQueryClient();
   return useMemo(
     () => ({
-      create: async (name: string) => {
-        const detail = await data.createHousehold(name);
+      create: async (name: string, icon?: HomeIcon) => {
+        const detail = await data.createHousehold(name, icon);
         await queryClient.invalidateQueries({ queryKey: keys.me });
         return detail.id;
       },
@@ -692,11 +869,11 @@ export function useMyHouseholds() {
       },
       leave: async (householdId: string, userId: string) => {
         await data.removeMember(householdId, userId);
-        queryClient.removeQueries({ queryKey: keys.household(householdId) });
+        sync.forget(householdId);
         await queryClient.invalidateQueries({ queryKey: keys.me });
       },
     }),
-    [data, queryClient],
+    [data, queryClient, sync],
   );
 }
 
@@ -707,7 +884,19 @@ export function useUpdateMe() {
   return useCallback(
     async (changes: Parameters<SpeisData["updateMe"]>[0]) => {
       const me = toMe(await data.updateMe(changes));
-      queryClient.setQueryData(keys.me, me);
+      queryClient.setQueryData<Me | null>(keys.me, (current) => {
+        if (!current || current.id !== me.id) return current;
+        // Onboarding also creates, renames or joins a household before this request.
+        if (changes.onboarded != null || changes.main_household_id != null) return me;
+        return {
+          ...current,
+          digestTimes: changes.digest_times == null ? current.digestTimes : me.digestTimes,
+          language: changes.locale == null ? current.language : me.language,
+        };
+      });
+      if (changes.starter_household_name) {
+        await queryClient.invalidateQueries({ queryKey: keys.household(me.mainHouseholdId) });
+      }
       return me;
     },
     [data, queryClient],
@@ -724,14 +913,14 @@ export function useSetLanguage() {
 }
 
 export function useSignOut() {
-  const { data, sync } = useSpeis();
-  const queryClient = useQueryClient();
+  const { data, sync, close } = useSpeis();
+  const { t } = useTranslation();
   return async () => {
+    if ((await sync.hasUnsent()) && !window.confirm(t("household.discardPending"))) return false;
     await signOff(data).catch(() => undefined);
     await applyAppBadge(navigator, 0);
     await data.signOut();
-    await sync.clear();
-    queryClient.clear();
-    queryClient.setQueryData(keys.me, null);
+    await close();
+    return true;
   };
 }

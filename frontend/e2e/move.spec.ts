@@ -21,8 +21,7 @@ test("move part of a lot from the fridge to the pantry, then the rest to the fre
   ]);
   await page.reload();
 
-  await swipeLeft(page, "Milch");
-  await page.getByRole("button", { name: "Umräumen" }).click();
+  await page.getByRole("link", { name: /^Milch / }).click({ button: "right" });
   const sheet = page.getByRole("dialog", { name: "Wohin mit Milch?" });
   await expect(sheet.getByText("Jetzt: Kühlschrank")).toBeVisible();
   await sheet.getByRole("button", { name: "Weniger umräumen" }).click();
@@ -86,6 +85,34 @@ test("a long press on a card opens the move sheet, and so does a right click", a
     .click();
   await expect(page.getByText("Joghurt: jetzt Vorratskammer")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Vorratskammer" })).toBeVisible();
+});
+
+test("slow inventory taps open details, with actions on a separate button", async ({ page }) => {
+  const id = await signIn(page);
+  const food = await foodId(page, id, "Joghurt");
+  const lot = {
+    type: "add",
+    food_id: food,
+    location_id: await fridge(page, id),
+    expires_on: day(2),
+    date_kind: "best_before",
+    units: 1,
+  };
+  await sendCommands(page, id, [lot]);
+  const inventory = `/h/${id}/inventory`;
+  await page.goto(inventory);
+  await page.getByRole("button", { name: "Aktionen für Joghurt" }).click();
+  await page.getByRole("button", { name: "Abbrechen" }).click();
+  await page.getByRole("link", { name: /^Joghurt/ }).click({ delay: 650 });
+  await expect(page).toHaveURL(`/h/${id}/food/${food}`);
+  await sendCommands(page, id, [{ ...lot, expires_on: day(5) }]);
+  await page.goto(inventory);
+  await page.getByRole("button", { name: "Alle Joghurt zeigen" }).click();
+  await page
+    .getByRole("link", { name: /Joghurt.*Kühlschrank/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(`/h/${id}/food/${food}`);
 });
 
 test("closed cards cover their actions next to a two-line food name", async ({ page }) => {

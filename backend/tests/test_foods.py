@@ -40,10 +40,19 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "key": "milk",
         "custom": False,
         "catalog_match_id": None,
-        "name": {"de": "Milch", "en": "Milk"},
-        "short": {"de": "Mi", "en": "Mi"},
+        "name": {"de": "Milch", "en": "Fresh milk"},
+        "short": {"de": "Mi", "en": "Fr"},
         "icon": "milk",
-        "aliases": ["Frischmilch", "Vollmilch", "fettarme Milch", "Kuhmilch", "whole milk"],
+        "default_icon": "milk",
+        "aliases": [
+            "Milk",
+            "Frischmilch",
+            "Vollmilch",
+            "fettarme Milch",
+            "Leichtmilch",
+            "Kuhmilch",
+            "whole milk",
+        ],
         "category": "dairy",
         "location_kind": "fridge",
         "shelf_life_days": {"fridge": 8, "freezer": 90},
@@ -52,8 +61,11 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "add_count": 0,
         "min_quantity": 1,
         "default_location_id": locations["fridge"],
-        "predicted_days": {locations["fridge"]: 8, locations["freezer"]: 90},
-        "variants": [],
+        "predictions": {
+            locations["fridge"]: {"fixed": None, "learned": None, "built_in": 8},
+            locations["freezer"]: {"fixed": None, "learned": None, "built_in": 90},
+        },
+        "variants": ["1,5 %", "3,5 %", "3,8 %"],
         "needs_variant": False,
         "pack_size": None,
     }
@@ -67,6 +79,25 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "date_kind": "best_before",
         "location_kind": "fridge",
     }
+
+
+@pytest.mark.parametrize(
+    ("key", "opened_days"),
+    [
+        ("baby_jar", 1),
+        ("fruit_pouch", 1),
+        ("bottled_formula", 1),
+        ("baby_porridge", 2),
+        ("infant_formula", 21),
+    ],
+)
+async def test_opened_baby_food_keeps_only_as_long_as_its_pack_allows(
+    make_user: MakeUser, key: str, opened_days: int
+) -> None:
+    anna = await make_user("Anna")
+    food = next(food for food in (await catalog(anna))["foods"] if food["key"] == key)
+    assert food["category"] == "baby_food"
+    assert food["opened_days"] == opened_days
 
 
 async def test_custom_categories_are_reusable_and_scoped_to_the_household(
@@ -134,9 +165,9 @@ async def test_new_built_in_categories_provide_shelf_life_estimates_for_custom_f
 
     body = await catalog(anna.client)
     by_id = {food["id"]: food for food in body["foods"]}
-    assert by_id[cake["id"]]["predicted_days"][anna.pantry] == 3
-    assert by_id[cake["id"]]["predicted_days"][anna.fridge] == 4
-    assert by_id[salami["id"]]["predicted_days"][anna.fridge] == 7
+    assert by_id[cake["id"]]["predictions"][anna.pantry]["built_in"] == 3
+    assert by_id[cake["id"]]["predictions"][anna.fridge]["built_in"] == 4
+    assert by_id[salami["id"]]["predictions"][anna.fridge]["built_in"] == 7
 
 
 async def test_the_catalog_suggests_the_types_of_flour(make_user: MakeUser) -> None:
@@ -202,6 +233,9 @@ async def test_a_new_household_sees_the_starter_set(make_user: MakeUser) -> None
         ("Joghurt", "yogurt"),
         ("yoghurt", "yogurt"),
         ("milk", "milk"),
+        ("fresh milk", "milk"),
+        ("long milk", "uht_milk"),
+        ("UHT milk", "uht_milk"),
         ("Milch", "milk"),
         ("mil", "milk"),
         ("kase in scheiben", "cheese_sliced"),
@@ -386,3 +420,68 @@ async def test_retired_built_in_food_is_hidden_unless_household_references_it(
 
     assert retired_id in {f["id"] for f in (await catalog(anna.client))["foods"]}
     assert retired_id not in {f["id"] for f in (await catalog(ben.client))["foods"]}
+
+
+async def test_custom_spices_get_a_spice_icon_and_households_can_set_food_icons(
+    make_user: MakeUser,
+) -> None:
+    anna = await Home.of(await make_user("Anna"))
+    ben = await Home.of(await make_user("Ben"))
+
+    zaatar = command("create_food", name="Za'atar", category="spices", location_kind="pantry")
+    smoked_salt = command(
+        "create_food",
+        name="Rauchsalz",
+        category="spices",
+        location_kind="pantry",
+        icon="salt-shaker",
+    )
+    bad_icon = command(
+        "create_food",
+        name="Unsinn",
+        category="pantry",
+        location_kind="pantry",
+        icon="not-an-icon",
+    )
+    results = await anna.send(zaatar, smoked_salt, bad_icon)
+    assert [r["status"] for r in results] == ["applied", "applied", "rejected"]
+    assert results[2]["reason"] == "invalid_entry"
+
+    by_id = {f["id"]: f for f in (await catalog(anna.client))["foods"]}
+    assert by_id[zaatar["id"]]["icon"] == "mortar-pestle"
+    assert by_id[smoked_salt["id"]]["icon"] == "salt-shaker"
+
+    # Override a custom spice icon, then reset it back to the automatic spice icon.
+    assert [
+        r["status"]
+        for r in await anna.send(
+            command("set_food_icon", food_id=zaatar["id"], icon="hot-chilli-outline"),
+            command("set_food_icon", food_id=zaatar["id"], icon="not-an-icon"),
+        )
+    ] == ["applied", "rejected"]
+    by_id = {f["id"]: f for f in (await catalog(anna.client))["foods"]}
+    assert by_id[zaatar["id"]]["icon"] == "hot-chilli-outline"
+
+    assert (await anna.send(command("set_food_icon", food_id=zaatar["id"], icon=None)))[0][
+        "status"
+    ] == "applied"
+    by_id = {f["id"]: f for f in (await catalog(anna.client))["foods"]}
+    assert by_id[zaatar["id"]]["icon"] == "mortar-pestle"
+
+    # Override a built-in food's icon only for Anna's household, then reset it.
+    assert (await anna.send(command("set_food_icon", food_id=MILK, icon="jug")))[0][
+        "status"
+    ] == "applied"
+    anna_milk = next(f for f in (await catalog(anna.client))["foods"] if f["id"] == MILK)
+    assert anna_milk["icon"] == "jug"
+    assert anna_milk["default_icon"] == "milk"
+    assert (
+        next(f for f in (await catalog(ben.client))["foods"] if f["id"] == MILK)["icon"] == "milk"
+    )
+
+    assert (await anna.send(command("set_food_icon", food_id=MILK, icon=None)))[0][
+        "status"
+    ] == "applied"
+    assert (
+        next(f for f in (await catalog(anna.client))["foods"] if f["id"] == MILK)["icon"] == "milk"
+    )

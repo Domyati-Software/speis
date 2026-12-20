@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import merges from "../../../shared/shopping-merges.json";
 import type { Lot } from "./apply";
+import type { FoodFacts } from "./map";
 import {
   applyAll,
   applyCommand,
-  type FoodFacts,
   type OptimisticContext,
   prepareBatch,
   shortfall,
@@ -31,7 +32,12 @@ const lot: Lot = {
 };
 
 function context(snapshots = new Map(), facts: Partial<FoodFacts> = {}): OptimisticContext {
-  const milk = { minQuantity: 1, packSize: null, predictedDays: { [FRIDGE]: 7 }, ...facts };
+  const milk = {
+    minQuantity: 1,
+    packSize: null,
+    predictions: { [FRIDGE]: { fixed: null, learned: null, built_in: 7 } },
+    ...facts,
+  };
   return { actor: ANNA, foods: new Map([["milk", milk]]), snapshots };
 }
 
@@ -342,6 +348,21 @@ describe("applyCommand", () => {
     expect(after.lots[0]?.needs_review).toBe(true);
   });
 
+  it("needs no review for an add without date where the outbox fixed a shelf life first", () => {
+    const fix: Command = {
+      type: "set_shelf_life",
+      id: "c-fix",
+      occurred_at: at,
+      food_id: "milk",
+      location_id: "loc-pantry",
+      days: 5,
+    };
+    const pantryAdd: Command = { ...add, location_id: "loc-pantry", expires_on: null };
+    const empty: ApiStock = { lots: [], shopping: [], trips: [] };
+
+    expect(applyAll(empty, [fix, pantryAdd], context()).lots[0]?.needs_review).toBe(false);
+  });
+
   describe("shopping_claim", () => {
     const listed: ApiStock = {
       lots: [],
@@ -375,6 +396,28 @@ describe("applyCommand", () => {
       expect(claimed.trips).toEqual(listed.trips);
       expect(applyCommand(claimed, claim(false), context()).shopping).toMatchObject([
         { claimed_by: null },
+      ]);
+    });
+
+    it("keeps claims released after ending a trip and undoing a quantity change", () => {
+      const bens = applyCommand(listed, claim(true), as(BEN));
+      const more = applyCommand(
+        bens,
+        { type: "shopping_set_quantity", id: "q", occurred_at: at, text: "Brot", quantity: 3 },
+        context(),
+      );
+      const saved = new Map([["q", snapshot(bens, more)]]);
+      const ended = {
+        ...more,
+        trips: [],
+        shopping: more.shopping.map((e) => ({ ...e, claimed_by: null })),
+      };
+      const undo: Command = { type: "undo", id: "u", event_id: "q", occurred_at: at };
+      expect(applyCommand(ended, undo, context(saved)).shopping).toMatchObject([
+        { quantity: 1, claimed_by: null },
+      ]);
+      expect(applyCommand(more, undo, context(saved)).shopping).toMatchObject([
+        { quantity: 1, claimed_by: BEN },
       ]);
     });
 
@@ -412,6 +455,63 @@ describe("applyCommand", () => {
   });
 
   describe("shopping variants", () => {
+    it.each(merges)("merges $name", ({ target, source, expected, conflict }) => {
+      const shopper = (who: string | null) => (who === "anna" ? ANNA : who === "ben" ? BEN : null);
+      const addMilk = { type: "shopping_add", occurred_at: at, food_id: "milk" } as const;
+      const two = applyAll(
+        { lots: [], shopping: [], trips: [] },
+        [
+          { ...addMilk, id: "target" },
+          { ...addMilk, id: "source", variant: "Bio" },
+        ],
+        context(),
+      );
+      two.shopping = two.shopping.map((item) => ({
+        ...item,
+        claimed_by: shopper(item.variant ? source : target),
+      }));
+      const merged = applyCommand(
+        two,
+        {
+          type: "shopping_set_variant",
+          id: "merge",
+          occurred_at: at,
+          food_id: "milk",
+          variant: "Bio",
+          new_variant: null,
+        },
+        context(),
+      );
+      if (conflict) expect(merged.shopping).toEqual(two.shopping);
+      else expect(merged.shopping).toMatchObject([{ quantity: 2, claimed_by: shopper(expected) }]);
+    });
+
+    it("keeps a manual request when its variant merges into an automatic entry", () => {
+      const result = applyAll(
+        { lots: [], shopping: [], trips: [] },
+        [
+          { type: "set_min_quantity", id: "1", occurred_at: at, food_id: "milk", min_quantity: 2 },
+          {
+            type: "shopping_add",
+            id: "2",
+            occurred_at: at,
+            food_id: "milk",
+            variant: "Bio",
+            quantity: 3,
+          },
+          {
+            type: "shopping_set_variant",
+            id: "3",
+            occurred_at: at,
+            food_id: "milk",
+            variant: "Bio",
+            new_variant: null,
+          },
+        ],
+        context(),
+      );
+      expect(result.shopping).toMatchObject([{ quantity: 5, auto: false }]);
+    });
     it("keeps different variants separate, merges on set_variant, and restores on undo", () => {
       const empty: ApiStock = { lots: [], shopping: [], trips: [] };
       const two = applyAll(

@@ -1,12 +1,32 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
+import { useSetLanguage } from "../data/queries";
+import type { Language } from "../i18n";
 import { Icon } from "../ui/Icon";
+import { Segmented, useLanguage } from "../ui/parts";
 import { useToast } from "../ui/toast";
 
 export const ROW =
   "flex min-h-14 items-center gap-3 border-divider border-t px-3.5 first:border-t-0";
 export const SMALL_BUTTON =
   "pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink disabled:opacity-50";
+export const HINT_TEXT = "m-0 text-[13px] font-semibold text-ink-2";
+
+/** A numbered setup step inside a rounded settings card. */
+export function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return (
+    <li className="flex gap-3 border-divider border-t px-4 py-3.5 first:border-t-0">
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[13px] font-extrabold text-brand-ink">
+        {n}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className="m-0 text-sm font-extrabold">{title}</p>
+        {children}
+      </div>
+    </li>
+  );
+}
 
 const KNOWN_ERRORS = [
   "last_owner",
@@ -14,6 +34,7 @@ const KNOWN_ERRORS = [
   "location_not_empty",
   "last_location",
   "too_many_mailboxes",
+  "too_many_mcp_tokens",
 ] as const;
 type KnownError = (typeof KNOWN_ERRORS)[number];
 
@@ -30,7 +51,7 @@ export function useCopy() {
       await navigator.clipboard.writeText(text);
       toast({ message: copied });
     } catch {
-      toast({ message: t("household.copyFailed") });
+      toast({ message: t("household.copyFailed"), tone: "error" });
     }
   };
 }
@@ -47,6 +68,7 @@ export function useServerChange() {
       onError?.();
       const detail = error instanceof ApiError ? error.detail : null;
       toast({
+        tone: "error",
         message: isKnown(detail)
           ? t(`household.errors.${detail}`)
           : error instanceof ApiError
@@ -80,5 +102,33 @@ export function IconButton({
     >
       <Icon name={icon} size={20} />
     </button>
+  );
+}
+
+export function LanguagePicker() {
+  const { t, i18n } = useTranslation();
+  const language = useLanguage();
+  const setLanguage = useSetLanguage();
+  const change = useServerChange();
+  const choose = (next: Language) => {
+    if (language === next || setLanguage.isPending) return;
+    void i18n.changeLanguage(next);
+    void change(
+      () => setLanguage.mutateAsync(next),
+      () => void i18n.changeLanguage(language),
+    );
+  };
+  return (
+    <div className="w-44 shrink-0">
+      <Segmented
+        label={t("household.language")}
+        value={language}
+        onChange={choose}
+        options={[
+          { value: "de", label: "Deutsch" },
+          { value: "en", label: "English" },
+        ]}
+      />
+    </div>
   );
 }

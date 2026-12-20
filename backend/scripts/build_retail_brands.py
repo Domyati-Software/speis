@@ -1,4 +1,4 @@
-"""Derive the compact German retail brand catalog (`retail_brands.tsv`) from scraped/OFF snapshots.
+"""Derive the retail brand catalog (`retail_brands.tsv`) from store and OFF snapshots.
 
 Run from the backend directory:
     uv run python scripts/build_retail_brands.py
@@ -19,13 +19,16 @@ import csv
 import gzip
 import json
 import re
+import subprocess
+import sys
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from speis.barcodes.rules import OffFood, match_categories
 from speis.foods.catalog import load_catalog, match_category_tags
-from speis.foods.product_names import is_non_food_title, words
+from speis.foods.product_names import is_non_food_title
+from speis.foods.product_text import words
 
 BACKEND = Path(__file__).resolve().parents[1]
 FOODS = BACKEND / "src/speis/foods"
@@ -96,7 +99,7 @@ GENERIC_STOP = frozenset(
         schweizer franzoesisch italienisch griechisch tuerkisch back baeckerei backstube metzgerei
         molkerei kaeserei brauerei kelterei roesterei manufaktur muehle gutshof landgut kloster
         schloss max afrika europa asien amerika hausmarke marke eigenmarke speise kochen backen
-        danke disney playmobil tonies dc marvel peppa reine
+        danke disney playmobil tonies dc marvel peppa reine delikatess thueringer negroni
     """)
 )
 
@@ -105,7 +108,7 @@ LEGAL_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Major German supermarket, organic, and dairy private labels spanning food aisles (incl. produce).
+# Supermarket, organic, and dairy labels spanning food aisles (including produce).
 STORE_BRANDS = (
     # REWE Group (REWE, Penny, Nahkauf)
     "REWE",
@@ -121,8 +124,34 @@ STORE_BRANDS = (
     "San Fabio",
     "Food for Future",
     "Butcher's",
-    # Schwarz Group (Lidl, Kaufland)
+    # BILLA Austria (https://www.billa.at/sortiment-und-eigenmarken/eigenmarken)
+    "BILLA",
+    "BILLA Bio",
+    "BILLA Free",
+    "BILLA Genusswelt",
+    "BILLA immer gut",
+    "BILLA Simply Good",
+    "clever",
+    "Da komm ich her!",
+    "Ja! Natürlich",
+    "Omis Schmankerl",
+    "Omis Schmankerl von BILLA",
+    "Simply Good",
+    "Vegavita",
+    "Wunderlinge",
+    # SPAR Austria (https://www.spar.at/eigenmarken). The meat labels Tann and maxi.Fleisch and
+    # BILLA's Hofstädter are multi_food in store_brands.tsv: as store_brand, a flavour became the
+    # food ("Chili Käsekrainer" was chili).
+    "SPAR",
+    "SPAR Natur*pur",
+    "SPAR Premium",
+    "S-Budget",
+    # Schwarz Group (Lidl, Kaufland). Lidl's labels carry its GS1 prefix 4056489; most of them
+    # sell one theme (Kania spices, Lord Nelson tea), so only those spanning aisles go here.
     "Lidl",
+    "Bio Organic",
+    "BioOrganic",
+    "Metzgerfrisch",
     "Milbona",
     "Chef select",
     "Freshona",
@@ -152,7 +181,6 @@ STORE_BRANDS = (
     "Milsani",
     "Gut Drei Eichen",
     "Mühlenhof",
-    "Metzgerfrisch",
     "Goldähren",
     "Golden Seafood",
     "King's Crown",
@@ -167,15 +195,19 @@ STORE_BRANDS = (
     "Edeka Herzstücke",
     "Edeka Genussmomente",
     "Gut & Günstig",
+    "G&G",
     "Netto",
     "Netto MD",
     "BioBio",
     "Gutes Land",
     "Kornmühle",
+    # Netto's fruit and vegetables, also on its GS1 prefix 4316268:
+    # https://www.lebensmittelzeitung.net/handel/nachrichten/Neue-Eigenmarke-Netto-launcht-Markttag-131298
+    "Markttag",
+    "Markt Tag",
     # Organic, regional & drugstore food labels
     "Alnatura",
     "dmBio",
-    "enerBiO",
     "Dennree",
     "Demeter",
     "Bioland",
@@ -315,7 +347,7 @@ def brand_key(name: str) -> tuple[str, ...]:
 def build_brand_table(
     barcodes_path: Path,
     rewe_path: Path | None,
-    kaufland_path: Path | None,
+    title_paths: list[Path],
 ) -> list[BrandRow]:
     catalog = load_catalog()
     foods = catalog.foods
@@ -370,8 +402,8 @@ def build_brand_table(
             for source in ("regional", "shop", "flyer"):
                 evidence.titles.extend(info.get(source, []))
 
-    if kaufland_path:
-        for name, titles in json.loads(kaufland_path.read_text(encoding="utf-8")).items():
+    for path in title_paths:
+        for name, titles in json.loads(path.read_text(encoding="utf-8")).items():
             if key := brand_key(name):
                 observed.add(key)
                 brands.setdefault(key, Evidence(name)).titles.extend(titles)
@@ -382,7 +414,7 @@ def build_brand_table(
     for name in EXTRA_NONFOOD_BRANDS:
         entries.setdefault(words(name), (name, "non_food", "", ""))
 
-    store_roots = {"aldi", "lidl", "rewe", "edeka", "penny", "netto", "kaufland", "globus"}
+    store_roots = {"aldi", "billa", "lidl", "rewe", "edeka", "penny", "netto", "kaufland", "globus"}
     for key, evidence in brands.items():
         if key in entries or key in food_names or not store_roots.isdisjoint(key):
             continue
@@ -410,11 +442,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--barcodes", type=Path, default=DEFAULT_BARCODES)
     parser.add_argument("--rewe", type=Path, default=None)
-    parser.add_argument("--kaufland", type=Path, default=None)
+    # A store's product titles by brand, `{"Milbona": ["Joghurt mild", ...]}`, such as a
+    # Kaufland or Lidl snapshot. Repeat for several stores.
+    parser.add_argument("--titles", type=Path, action="append", default=[])
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--report-dir", type=Path, default=BACKEND / "data/product-review/brands")
     args = parser.parse_args()
 
-    rows = build_brand_table(args.barcodes, args.rewe, args.kaufland)
+    rows = build_brand_table(args.barcodes, args.rewe, args.titles)
     with args.output.open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file, delimiter="\t", lineterminator="\n")
         writer.writerow(("brand", "kind", "food", "category"))
@@ -422,6 +457,24 @@ def main() -> None:
 
     counts = Counter(kind for _, kind, _, _ in rows)
     print(f"Wrote {len(rows)} brands to {args.output}: {dict(sorted(counts.items()))}")
+
+    if args.titles or args.rewe:
+        print(f"Auditing with the active brand table at {DEFAULT_OUTPUT}", flush=True)
+        sources = [(path.stem.lower(), path) for path in args.titles]
+        if args.rewe:
+            sources.append(("rewe", args.rewe))
+        command = [
+            sys.executable,
+            "-m",
+            "scripts.catalog_gaps",
+            "--barcodes",
+            str(args.barcodes.resolve()),
+            "--output",
+            str(args.report_dir.resolve()),
+        ]
+        for store, path in sources:
+            command.extend(["--titles", f"{store}={path.resolve()}"])
+        subprocess.run(command, cwd=BACKEND, check=True)
 
 
 if __name__ == "__main__":

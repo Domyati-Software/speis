@@ -53,6 +53,30 @@ def settings(clean_database: str) -> Settings:
     )
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--shard",
+        action="store",
+        default=None,
+        help="Run only shard I of N (1-based, e.g. --shard=1/3).",
+    )
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    shard = config.getoption("--shard")
+    if not shard:
+        return
+    try:
+        index_s, total_s = shard.split("/", 1)
+        index, total = int(index_s), int(total_s)
+    except ValueError as exc:
+        raise pytest.UsageError(f"Invalid --shard {shard!r}; expected I/N (e.g. 1/3).") from exc
+    if not (1 <= index <= total):
+        raise pytest.UsageError(f"Invalid --shard {shard!r}; require 1 <= I <= N.")
+    items[:] = items[index - 1 :: total]
+
+
 @pytest.fixture(scope="session")
 def database_url() -> Iterator[str]:
     # CI supplies separate databases for its two suites. Respect explicit overrides too.

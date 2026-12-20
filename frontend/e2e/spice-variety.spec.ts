@@ -20,7 +20,7 @@ test("a specific spice teaches the barcode and spices filter by category", async
 
   const sheet = page.getByRole("region", { name: "Gescannt" });
   await expect(sheet.getByText("Sorte fehlt")).toBeHidden();
-  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await sheet.getByRole("button", { name: "Hinzufügen & weiter", exact: true }).click();
 
   const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
   await expect(list.getByRole("button", { name: /^Zimt ~ / })).toBeVisible();
@@ -39,13 +39,13 @@ test("a specific spice teaches the barcode and spices filter by category", async
     .getByRole("button", { name: /^Pfeffer/ })
     .first()
     .click();
-  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await sheet.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await page.getByRole("searchbox", { name: "Lebensmittel suchen" }).fill("Milch");
   await page
     .getByRole("button", { name: /^Milch/ })
     .first()
     .click();
-  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await sheet.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await finishAndOpenInventory(page);
   await expect(page.getByRole("link", { name: /^×2 Zimt/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Pfeffer/ })).toBeVisible();

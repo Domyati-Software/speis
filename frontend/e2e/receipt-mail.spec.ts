@@ -85,10 +85,9 @@ test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ pag
   await expect(list.getByText("2 Zeilen")).toBeVisible();
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
 
-  await expect(page.getByRole("button", { name: "2 hinzugefügt" })).toBeVisible();
-  await expect(card).toHaveCount(0);
-  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
   await expect(page).toHaveURL(`/h/${householdId}`);
+  await expect(page.getByText("2 Teile dazu")).toBeVisible();
+  await expect(card).toHaveCount(0);
   // The discarded receipt stays on the server until its undo window closes.
   await expect
     .poll(async () =>
@@ -110,9 +109,16 @@ test("the Add screen stops asking to set up mail once an eBon arrived", async ({
 
   await forward(page, householdId, "H-MILCH MINUS L     1,89 B");
   await page.reload();
-  await expect(page.getByLabel("eBon einlesen (PDF)")).toBeVisible();
+  await expect(page.getByLabel("Kassenbon einlesen")).toBeVisible();
   await expect(setUp).toBeHidden();
 });
+
+/** Opens "Receipts by email" the way a member does: from the household screen's row. */
+async function openReceiptMail(page: Page, householdId: string) {
+  await page.goto(`/h/${householdId}/settings`);
+  await page.getByRole("link", { name: /^Kassenbons per E-Mail/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kassenbons per E-Mail");
+}
 
 /** The signed-in member's real address and the household's receipt address, as the server
  * has them. */
@@ -154,6 +160,10 @@ test("Gmail's forwarding confirmation shows on the Household screen", async ({ p
   await gmailConfirmation(page, email, address, link);
 
   await page.goto(`/h/${householdId}/settings`);
+  await expect(page.getByRole("link", { name: /^Kassenbons per E-Mail/ })).toContainText(
+    "1 Bestätigung wartet",
+  );
+  await openReceiptMail(page, householdId);
   await expect(page.getByText(/^Leite eine eBon-Mail von /)).toBeVisible();
   await expect(page.getByRole("list", { name: "Gmail einrichten" })).toHaveCount(0);
   await expect(
@@ -177,7 +187,7 @@ test("a Gmail member sets up forwarding step by step", async ({ page }) => {
   const gmail = email.replace("@dev.localhost", "@gmail.com");
   const account = `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(gmail)}`;
 
-  await page.goto(`/h/${householdId}/settings`);
+  await openReceiptMail(page, householdId);
   const steps = page.getByRole("list", { name: "Gmail einrichten" });
   const card = page.locator("section").filter({ has: steps });
   await expect(steps.getByRole("listitem")).toHaveText([
@@ -218,7 +228,7 @@ test("an eBon from a member's other mailbox arrives once they add it", async ({ 
   const card = page.getByRole("article", { name: "REWE-Kassenbon" });
   await forwardFrom(page, householdId, "anna@web.de", "H-MILCH MINUS L     1,89 B");
 
-  await page.goto(`/h/${householdId}/settings`);
+  await openReceiptMail(page, householdId);
   await page.getByLabel("Ein anderes Postfach von dir").fill(" Anna@Web.de ");
   await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await expect(page.getByText("anna@web.de", { exact: true })).toBeVisible();
@@ -230,7 +240,7 @@ test("an eBon from a member's other mailbox arrives once they add it", async ({ 
 
   await page.goto(`/h/${householdId}`);
   await expect(card).toHaveCount(1);
-  await page.goto(`/h/${householdId}/settings`);
+  await page.goto(`/h/${householdId}/settings/receipt-mail`);
   await page.getByRole("button", { name: "anna@web.de entfernen" }).click();
   await expect(page.getByText("anna@web.de", { exact: true })).toBeHidden();
 });

@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { HomeBubble } from "../../../../household/HomeSwitcher";
 import { SettingsLink } from "../../../../ui/HomeLinks";
 import { Icon, type IconName } from "../../../../ui/Icon";
 
@@ -35,12 +36,14 @@ function TabLink({ tab, householdId }: { tab: Tab; householdId: string }) {
       to={tab.to}
       params={{ householdId }}
       activeOptions={{ exact: tab.exact ?? false }}
-      className="group flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-bold text-ink-2 transition-colors hover:text-brand-ink data-[status=active]:text-brand-ink lg:min-h-11 lg:flex-none lg:flex-row lg:gap-2 lg:px-3 lg:text-[15px] lg:hover:bg-chip lg:data-[status=active]:bg-brand-soft"
+      className="group flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-bold text-ink-2 transition-colors hover:text-brand-ink data-[status=active]:text-brand-ink lg:min-h-11 lg:flex-none lg:flex-row lg:gap-1.5 lg:px-2.5 lg:text-[14px] lg:hover:bg-chip lg:data-[status=active]:bg-brand-soft xl:gap-2 xl:px-3 xl:text-[15px]"
     >
       <span className="flex h-8 w-13 items-center justify-center rounded-full transition-colors group-data-[status=active]:bg-brand-soft lg:size-auto">
         <Icon name={tab.icon} className="size-6 lg:size-[21px]" />
       </span>
-      <span className="text-center [overflow-wrap:anywhere]">{t(tab.label)}</span>
+      <span className="text-center [overflow-wrap:anywhere] lg:whitespace-nowrap">
+        {t(tab.label)}
+      </span>
     </Link>
   );
 }
@@ -95,21 +98,37 @@ function TabsLayout() {
               to="/h/$householdId/add"
               params={{ householdId }}
               aria-label={t("tabs.add")}
-              className="pressable mx-1 flex size-13 shrink-0 items-center justify-center gap-2 rounded-2xl bg-brand font-extrabold text-white lg:order-last lg:ml-4 lg:h-11 lg:w-auto lg:rounded-xl lg:px-4"
+              className="pressable mx-1 flex size-13 shrink-0 items-center justify-center gap-2 rounded-2xl bg-brand font-extrabold text-white lg:order-last lg:ml-2 lg:h-11 lg:w-auto lg:rounded-xl lg:px-3 xl:ml-4 xl:px-4"
             >
               <Icon name="plus" className="size-7 lg:size-5" />
-              <span className="hidden text-[15px] lg:inline">{t("tabs.unpack")}</span>
+              <span className="hidden whitespace-nowrap text-[15px] lg:inline">
+                {t("tabs.unpack")}
+              </span>
             </Link>
             {RIGHT.map((tab) => (
               <TabLink key={tab.to} tab={tab} householdId={householdId} />
             ))}
           </nav>
           <div className="household-bar">
-            <span className="flex items-center gap-2 text-brand-ink lg:order-first">
-              <img src="/logo.svg" width={34} height={34} alt="" />
-              <span className="app-display text-[28px]">Speis</span>
+            <span className="flex shrink-0 items-center gap-2 text-brand-ink lg:order-first">
+              <img src="/logo.svg" width={28} height={28} alt="" className="shrink-0" />
+              <span className="app-display whitespace-nowrap text-[24px]">Speis</span>
             </span>
-            <SettingsLink householdId={householdId} />
+            <div className="flex min-w-0 items-center gap-1.5">
+              <Link
+                to="/h/$householdId/intelligence"
+                params={{ householdId }}
+                aria-label={t("intelligence.title")}
+                className="pressable inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand-soft px-3 text-[13px] font-extrabold text-brand-ink no-underline ring-brand-ink/25 hover:ring-2 data-[status=active]:ring-2"
+              >
+                <Icon name="sparkle" size={18} className="shrink-0" />
+                <span className="hidden whitespace-nowrap sm:inline lg:hidden xl:inline">
+                  {t("intelligence.shortTitle")}
+                </span>
+              </Link>
+              <HomeBubble householdId={householdId} />
+              <SettingsLink householdId={householdId} />
+            </div>
           </div>
         </div>
       </header>

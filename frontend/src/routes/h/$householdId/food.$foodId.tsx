@@ -2,18 +2,11 @@ import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../../../add/FoodSearch";
-import { MAX_UNITS } from "../../../data/apply";
 import {
-  checkStockCommand,
   type DeleteFoodCommand,
   deleteFoodCommand,
-  lotEdit,
-  type RemovalOutcome,
   renameFoodCommand,
-  setExpiryCommand,
-  setLevelCommand,
-  setMinQuantityCommand,
-  setPackSizeCommand,
+  setFoodIconCommand,
   shoppingAddCommand,
 } from "../../../data/commands";
 import { isCounted } from "../../../data/map";
@@ -22,50 +15,19 @@ import {
   useCommands,
   useDeleteFood,
   useFoods,
-  useHistory,
-  useRememberedLinks,
   useShopping,
   useStock,
 } from "../../../data/queries";
-import { LinkRow, LinkSheet } from "../../../household/Remembered";
-import { FixLotSheet, useSourceLine } from "../../../ui/FixSheet";
+import { Batch } from "../../../food/BatchCard";
+import { History, ProductSettings, RecognizedBy } from "../../../food/FoodSections";
+import { EditableFoodTile } from "../../../ui/FoodIconPicker";
 import type { FoodIconName } from "../../../ui/foodIcons.gen";
-import { Icon, type IconName } from "../../../ui/Icon";
-import { MoveSheet, useCanMove } from "../../../ui/MoveSheet";
-import {
-  byExpiry,
-  type FoodChoice,
-  formatDayMonth,
-  type HistoryKind,
-  type Level,
-  type Names,
-  relativeDay,
-  type StockItem,
-  shortNames,
-  type TileHue,
-} from "../../../ui/model";
+import { Icon } from "../../../ui/Icon";
+import { byExpiry, type FoodChoice, type Names, shortNames, type TileHue } from "../../../ui/model";
 import { NameForm } from "../../../ui/NameForm";
-import {
-  Avatar,
-  ExpiryStack,
-  LevelBars,
-  PrimaryButton,
-  SectionTitle,
-  SkeletonList,
-  SwitchRow,
-  Tile,
-  useLanguage,
-  useLotName,
-  useName,
-  useToday,
-} from "../../../ui/parts";
-import { SetDateSheet } from "../../../ui/SetDateSheet";
-import { SplitQuantities } from "../../../ui/SplitQuantities";
-import { Stepper } from "../../../ui/Stepper";
-import { canOpen, countLabel, partName, type StockAction } from "../../../ui/StockCard";
-import { useTakeOut } from "../../../ui/TakeOutSheet";
+import { SectionTitle, SkeletonList, Tile, useName } from "../../../ui/parts";
+import { countLabel } from "../../../ui/StockCard";
 import { useUndoable } from "../../../ui/toast";
-import { VariantSheet } from "../../../ui/VariantSheet";
 
 export const Route = createFileRoute("/h/$householdId/food/$foodId")({
   component: FoodDetail,
@@ -122,6 +84,7 @@ function FoodDetail() {
             names={names}
             short={food?.short ?? first?.short ?? shortNames(names.de)}
             icon={food?.icon ?? first?.icon ?? null}
+            variant={lots.every((lot) => lot.variant === first?.variant) ? first?.variant : null}
             tile={food?.tile ?? first?.tile ?? "grey"}
             homemade={food?.homemade ?? first?.homemade ?? false}
             subtitle={`${categoryName(food?.category ?? first?.category ?? "pantry")} · ${
@@ -158,32 +121,32 @@ function FoodDetail() {
               </div>
             </div>
           )}
-          {food && <MinQuantity householdId={householdId} food={food} />}
-          {food?.custom && !food.homemade && (
-            <CountedSwitch householdId={householdId} food={food} />
-          )}
-          <OnTheList householdId={householdId} foodId={foodId} name={name(names)} />
 
-          {lots.length > 0 && <SectionTitle>{t("detail.batches")}</SectionTitle>}
+          {lots.length > 1 && <SectionTitle>{t("detail.batches")}</SectionTitle>}
           {lots.map((lot) => (
             <Batch key={lot.id} lot={lot} householdId={householdId} />
           ))}
-          <RecognizedBy householdId={householdId} foodId={foodId} />
-          <History householdId={householdId} foodId={foodId} />
-          {food?.custom && (
-            <button
-              type="button"
-              className="pressable min-h-11 font-extrabold text-danger-ink"
-              onClick={() =>
-                setRemoval({
-                  command: deleteFoodCommand(food.id),
-                  title: t("detail.deleteTitle", { name: name(food.names) }),
-                })
-              }
-            >
-              {t("detail.deleteCustom")}
-            </button>
-          )}
+
+          <OnTheList householdId={householdId} foodId={foodId} name={name(names)} />
+
+          <div className="flex flex-col gap-2">
+            {food && (
+              <ProductSettings
+                householdId={householdId}
+                food={food}
+                lots={lots}
+                onDelete={() =>
+                  setRemoval({
+                    command: deleteFoodCommand(food.id),
+                    title: t("detail.deleteTitle", { name: name(food.names) }),
+                  })
+                }
+              />
+            )}
+
+            <RecognizedBy householdId={householdId} foodId={foodId} />
+            <History householdId={householdId} foodId={foodId} />
+          </div>
         </>
       )}
       {removal && <ConfirmFoodRemoval {...removal} onClose={() => setRemoval(null)} />}
@@ -285,6 +248,7 @@ function FoodHeader({
   names,
   short,
   icon,
+  variant,
   tile,
   homemade,
   subtitle,
@@ -294,6 +258,7 @@ function FoodHeader({
   names: Names;
   short: Names;
   icon: FoodIconName | null;
+  variant?: string | null;
   tile: TileHue;
   homemade: boolean;
   subtitle: string;
@@ -319,7 +284,29 @@ function FoodHeader({
   }
   return (
     <header className="flex items-center gap-3.5">
-      <Tile short={short} icon={icon} tile={tile} size="hero" homemade={homemade} />
+      {food ? (
+        <EditableFoodTile
+          householdId={householdId}
+          short={short}
+          icon={icon}
+          defaultIcon={food.defaultIcon ?? null}
+          variant={variant}
+          tile={tile}
+          size="hero"
+          homemade={homemade}
+          category={food.category}
+          onPick={(next) => send(setFoodIconCommand(food.id, next))}
+        />
+      ) : (
+        <Tile
+          short={short}
+          icon={icon}
+          variant={variant}
+          tile={tile}
+          size="hero"
+          homemade={homemade}
+        />
+      )}
       <div className="min-w-0 flex-1">
         <h1 className="app-display hyphens-auto text-[26px] text-brand-ink sm:text-[32px]">
           {name(names)}
@@ -337,72 +324,6 @@ function FoodHeader({
         </button>
       )}
     </header>
-  );
-}
-
-/** How many the household always wants at home, in pieces for a food counted by the piece. */
-function MinQuantity({ householdId, food }: { householdId: string; food: FoodChoice }) {
-  const { t } = useTranslation();
-  const { send } = useCommands(householdId);
-  const { minQuantity } = food;
-  const counted = isCounted(food);
-  return (
-    <>
-      <SwitchRow
-        title={t("detail.staple")}
-        line={
-          minQuantity > 0
-            ? t(counted ? "detail.stapleOnPieces" : "detail.stapleOn", { count: minQuantity })
-            : t("detail.stapleOff")
-        }
-        checked={minQuantity > 0}
-        onChange={(on) => send(setMinQuantityCommand(food.id, on ? 1 : 0))}
-      />
-      {minQuantity > 0 && (
-        <div className="-mt-2 flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
-          <span className="text-base font-extrabold">
-            {t(counted ? "detail.keepAtLeastPieces" : "detail.keepAtLeast")}
-          </span>
-          <Stepper
-            value={minQuantity}
-            onChange={(next) => send(setMinQuantityCommand(food.id, next))}
-            fewer={t("detail.keepFewer")}
-            more={t("detail.keepMore")}
-            max={MAX_UNITS}
-          />
-        </div>
-      )}
-    </>
-  );
-}
-
-/** A custom food counts by the piece, like eggs, or by its fill level. */
-function CountedSwitch({ householdId, food }: { householdId: string; food: FoodChoice }) {
-  const { t } = useTranslation();
-  const { send } = useCommands(householdId);
-  const { packSize } = food;
-  return (
-    <>
-      <SwitchRow
-        title={t("detail.counted")}
-        line={
-          packSize === null ? t("detail.countedOff") : t("detail.countedOn", { count: packSize })
-        }
-        checked={packSize !== null}
-        onChange={(counted) => send(setPackSizeCommand(food.id, counted ? 1 : null))}
-      />
-      {packSize !== null && (
-        <div className="-mt-2 flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
-          <span className="text-base font-extrabold">{t("detail.packSize")}</span>
-          <Stepper
-            value={packSize}
-            onChange={(next) => send(setPackSizeCommand(food.id, next))}
-            fewer={t("detail.packFewer")}
-            more={t("detail.packMore")}
-          />
-        </div>
-      )}
-    </>
   );
 }
 
@@ -451,469 +372,5 @@ function OnTheList({
       <span className="min-w-0 flex-1">{t("detail.addToList")}</span>
       <Icon name="plus" size={20} />
     </button>
-  );
-}
-
-function QuantitySheet({
-  lot,
-  onClose,
-  householdId,
-}: {
-  lot: StockItem;
-  onClose: () => void;
-  householdId: string;
-}) {
-  const undoable = useUndoable(householdId);
-  const { t } = useTranslation();
-  const name = useLotName()(lot, lot.variant);
-  const [total, setTotal] = useState(lot.units);
-  const change = total - lot.units;
-  const [eaten, setEaten] = useState<number | null>(null);
-  const removed = -change;
-  function save(outcome: RemovalOutcome = "gone") {
-    const command = checkStockCommand(lot.foodId, [lotEdit(lot, total, outcome)]);
-    const message =
-      change > 0
-        ? t("detail.addedMore", { name, count: change })
-        : typeof outcome === "object"
-          ? t("flows.waste.headline", { eaten: outcome.eaten, thrown: removed - outcome.eaten })
-          : t(`actions.done.${outcome}`, { name: removed > 1 ? `${name} ×${removed}` : name });
-    onClose();
-    undoable(command, message);
-  }
-
-  return (
-    <Sheet label={t("detail.quantityTitle")} onClose={onClose}>
-      <div className="flex flex-col gap-3 overflow-y-auto">
-        <div className="flex items-center justify-between gap-2">
-          {eaten !== null && (
-            <button
-              type="button"
-              aria-label={t("common.back")}
-              onClick={() => setEaten(null)}
-              className="pressable flex size-10 shrink-0 items-center justify-center rounded-full bg-track"
-            >
-              <Icon name="back" size={20} />
-            </button>
-          )}
-          <div className="min-w-0">
-            <h2 aria-live="polite" className="m-0 text-[21px] font-extrabold leading-tight">
-              {eaten !== null
-                ? t("detail.splitTitle", { count: removed })
-                : change < 0
-                  ? t("detail.whatHappened")
-                  : t("detail.quantityTitle")}
-            </h2>
-            <p className="mt-1 mb-0 break-words text-sm font-semibold text-ink-2">
-              {name} · {lot.location.name}
-            </p>
-          </div>
-          {eaten === null ? (
-            <ExpiryStack item={lot} />
-          ) : (
-            <span className="shrink-0 text-sm font-bold tabular-nums text-ink-2">
-              {lot.units} → {total}
-            </span>
-          )}
-        </div>
-        {eaten !== null ? (
-          <>
-            <SplitQuantities removed={removed} eaten={eaten} onChange={setEaten} />
-            <PrimaryButton icon="check" onClick={() => save({ eaten })}>
-              {t("common.save")}
-            </PrimaryButton>
-          </>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-3">
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold text-ink-2">
-                  {change < 0 ? t("detail.fewer", { count: -change }) : t("detail.batchTotal")}
-                </span>
-                <span className="text-lg font-extrabold tabular-nums">
-                  {change !== 0 && <span className="text-ink-2">{lot.units} → </span>}
-                  {countLabel(t, { ...lot, units: total }) ?? total}
-                </span>
-              </div>
-              <Stepper
-                value={total}
-                onChange={setTotal}
-                min={0}
-                max={lot.units + MAX_UNITS}
-                fewer={t("add.fewer")}
-                more={t("add.more")}
-              />
-            </div>
-            {change < 0 ? (
-              <div className="flex min-h-14 gap-1.5">
-                <ActionButton
-                  icon="check"
-                  label={t("actions.eaten")}
-                  onClick={() => save("eaten")}
-                />
-                <ActionButton
-                  icon="bin"
-                  label={t("actions.discarded")}
-                  onClick={() => save("discarded")}
-                />
-                {removed >= 2 && (
-                  <ActionButton
-                    icon="split"
-                    label={t("detail.split")}
-                    onClick={() => setEaten(removed - 1)}
-                  />
-                )}
-                <ActionButton
-                  icon="question"
-                  label={t("actions.gone")}
-                  onClick={() => save("gone")}
-                />
-              </div>
-            ) : (
-              <PrimaryButton
-                disabled={change === 0}
-                icon={change ? "plus" : undefined}
-                onClick={() => save()}
-              >
-                {change
-                  ? t("detail.addAmount", {
-                      amount: countLabel(t, { ...lot, units: change }) ?? change,
-                    })
-                  : t("common.save")}
-              </PrimaryButton>
-            )}
-          </>
-        )}
-        <button
-          type="button"
-          onClick={onClose}
-          className="-my-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
-        >
-          {t("common.cancel")}
-        </button>
-      </div>
-    </Sheet>
-  );
-}
-
-const LEVELS: Level[] = ["low", "half", "full"];
-
-function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const today = useToday();
-  const lotName = useLotName();
-  const { send } = useCommands(householdId);
-  const undoable = useUndoable(householdId);
-  const [editing, setEditing] = useState(false);
-  const [adjusting, setAdjusting] = useState(false);
-  const [moving, setMoving] = useState(false);
-  const [naming, setNaming] = useState(false);
-  const [fixing, setFixing] = useState(false);
-  const canMove = useCanMove(householdId);
-  const source = useSourceLine(householdId, lot);
-
-  const takeOut = useTakeOut(householdId);
-  const act = (action: StockAction) => takeOut.act(lot, action);
-
-  return (
-    <article className="flex flex-col gap-3 rounded-[18px] bg-card p-3.5">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-          <h2 className="m-0 min-w-0 text-base font-extrabold max-[360px]:text-sm">
-            <button
-              type="button"
-              onClick={() => setMoving(true)}
-              disabled={!canMove}
-              aria-label={t("detail.moveLabel", { place: lot.location.name })}
-              className="pressable -my-2 -ml-1 inline-flex min-h-11 items-center gap-1 rounded-xl px-1 text-left"
-            >
-              <span className="break-words">{lot.location.name}</span>
-              {canMove && <Icon name="chevronDown" size={16} className="text-ink-2" />}
-            </button>
-          </h2>
-          <button
-            type="button"
-            aria-label={t("detail.adjustQuantity", { name: lotName(lot, lot.variant) })}
-            aria-haspopup="dialog"
-            onClick={() => setAdjusting(true)}
-            className="pressable -my-2 flex min-h-11 items-center rounded-full"
-          >
-            <span className="inline-flex items-center gap-1 rounded-full bg-track py-1 pr-1.5 pl-2.5 text-[13px] font-bold text-ink-2 tabular-nums">
-              {countLabel(t, lot) ?? `×${lot.units}`}
-              <Icon name="plusMinus" size={14} className="text-brand-ink" />
-            </span>
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={() => setEditing(!editing)}
-          aria-expanded={editing}
-          aria-label={t("detail.changeDate")}
-          className="pressable -my-2 flex min-h-11 items-center gap-1 rounded-xl"
-        >
-          <ExpiryStack item={lot} />
-          <Icon name="pencil" size={16} className="text-ink-2" />
-        </button>
-      </div>
-
-      {moving && (
-        <MoveSheet householdId={householdId} item={lot} onClose={() => setMoving(false)} />
-      )}
-      {naming && (
-        <VariantSheet householdId={householdId} item={lot} onClose={() => setNaming(false)} />
-      )}
-      {fixing && lot.source && (
-        <FixLotSheet
-          householdId={householdId}
-          item={{ ...lot, source: lot.source }}
-          onClose={() => setFixing(false)}
-        />
-      )}
-      {takeOut.sheet}
-
-      {adjusting && (
-        <QuantitySheet
-          key={lot.units}
-          lot={lot}
-          onClose={() => setAdjusting(false)}
-          householdId={householdId}
-        />
-      )}
-
-      {!lot.counted && (
-        <fieldset
-          aria-label={t("detail.levelLabel")}
-          className="m-0 min-w-0 border-0 flex gap-1 rounded-[14px] bg-track p-1"
-        >
-          {LEVELS.map((level) => {
-            const on = lot.level === level;
-            return (
-              <button
-                key={level}
-                type="button"
-                aria-pressed={on}
-                onClick={() => send(setLevelCommand(lot, level))}
-                className={`pressable flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[11px] text-sm font-bold ${on ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
-              >
-                <LevelBars level={level} />
-                {t(`levelShort.${level}`)}
-              </button>
-            );
-          })}
-        </fieldset>
-      )}
-
-      {editing && (
-        <SetDateSheet
-          name={`${lotName(lot, lot.variant)} · ${lot.location.name}`}
-          current={lot}
-          estimated={lot.estimated}
-          units={lot.units}
-          onClose={() => setEditing(false)}
-          onSave={(choice) => {
-            setEditing(false);
-            undoable(
-              setExpiryCommand(lot, choice.expiresOn, choice.dateKind, { units: choice.units }),
-              t("flows.setDate.saved", {
-                name: partName(lotName(lot, lot.variant), lot, choice.units),
-              }),
-            );
-          }}
-        />
-      )}
-
-      <div className="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-3">
-        <button
-          type="button"
-          onClick={() => setNaming(true)}
-          aria-label={t("variant.change")}
-          className="-my-1 flex min-h-8 items-center gap-2 self-start rounded-lg text-left"
-        >
-          <Icon name="pencil" size={15} />
-          <span className={lot.variant ? "font-extrabold text-ink" : ""}>
-            {lot.variant ?? t("variant.none")}
-          </span>
-          <span className="font-extrabold text-brand-ink">{t("variant.change")}</span>
-        </button>
-        {lot.source && (
-          <span className="-my-1 flex min-h-8 items-center gap-2">
-            <Icon name={lot.source.source === "barcode" ? "barcode" : "receipt"} size={15} />
-            <span className="min-w-0 flex-1 truncate">{source}</span>
-            <button
-              type="button"
-              onClick={() => setFixing(true)}
-              className="-my-1.5 min-h-11 shrink-0 rounded-lg px-1 font-extrabold text-brand-ink"
-            >
-              {t("fix.notThis", { food: lotName(lot, null) })}
-            </button>
-          </span>
-        )}
-        {lot.counted ? null : lot.openedOn ? (
-          <span className="flex items-center gap-2">
-            <Icon name="opened" size={15} />
-            {t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })}
-          </span>
-        ) : (
-          <span className="flex items-center gap-2">
-            <Icon name="sealed" size={15} />
-            {t("stock.sealed")}
-          </span>
-        )}
-        {lot.estimated && (
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            className="-my-1 flex min-h-8 items-center gap-2 self-start rounded-lg text-left font-extrabold text-brand-ink"
-          >
-            <Icon name="calendar" size={15} />
-            {t("flows.setDate.setRealDate")}
-          </button>
-        )}
-        {lot.confirmedOn !== lot.addedOn && (
-          <span className="flex items-center gap-2">
-            <Icon name="check" size={15} />
-            {t("detail.confirmed", { when: relativeDay(lot.confirmedOn, today, t, language) })}
-          </span>
-        )}
-        <span className="flex items-center gap-2">
-          <Icon name="plus" size={15} />
-          {t("detail.added", { when: formatDayMonth(lot.addedOn, language) })}
-          {lot.addedBy && <Avatar member={lot.addedBy} />}
-        </span>
-      </div>
-
-      <div className="flex gap-1.5">
-        <ActionButton
-          icon="check"
-          label={t("actions.eaten")}
-          primary
-          onClick={() => act("eaten")}
-        />
-        <ActionButton icon="bin" label={t("actions.discarded")} onClick={() => act("discarded")} />
-        <ActionButton
-          icon="box"
-          label={t("actions.move")}
-          disabled={!canMove}
-          onClick={() => setMoving(true)}
-        />
-        <ActionButton
-          icon="opened"
-          label={lot.openedOn ? t("actions.isOpen") : t("actions.open")}
-          disabled={!canOpen(lot)}
-          onClick={() => act("open")}
-        />
-      </div>
-    </article>
-  );
-}
-
-function ActionButton({
-  icon,
-  label,
-  onClick,
-  primary = false,
-  disabled = false,
-  className = "",
-}: {
-  icon: IconName;
-  label: string;
-  onClick: () => void;
-  primary?: boolean;
-  disabled?: boolean;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`pressable flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-[13px] border-[1.5px] text-xs font-bold disabled:border-transparent disabled:bg-track disabled:text-ink-2 ${primary ? "border-brand bg-brand text-white" : `border-line bg-card text-ink ${className}`}`}
-    >
-      <Icon name={icon} size={20} />
-      {label}
-    </button>
-  );
-}
-
-const HISTORY_ICON: Record<HistoryKind, IconName> = {
-  added: "plus",
-  opened: "opened",
-  level_set: "down",
-  used_up: "check",
-  discarded: "bin",
-  gone: "close",
-  frozen: "snow",
-  expiry_set: "calendar",
-  confirmed: "fridgeCheck",
-  moved: "box",
-};
-
-/** The codes and lines that add this food, so someone can find why the salt jar holds ham. */
-function RecognizedBy({ householdId, foodId }: { householdId: string; foodId: string }) {
-  const { t } = useTranslation();
-  const links = useRememberedLinks(householdId)?.filter((link) => link.food?.id === foodId);
-  const [open, setOpen] = useState<{ source: string; key: string } | null>(null);
-  if (!links || links.length === 0) return null;
-  const current = open && links.find((l) => l.source === open.source && l.key === open.key);
-  return (
-    <section aria-label={t("remembers.byFood")} className="mt-1 flex flex-col gap-1.5">
-      <SectionTitle
-        aside={
-          <Link
-            to="/h/$householdId/remembers"
-            params={{ householdId }}
-            search={{ food: foodId }}
-            className="inline-flex min-h-11 items-center text-[13px] font-extrabold text-brand-ink no-underline"
-          >
-            {t("remembers.showAll")}
-          </Link>
-        }
-      >
-        {t("remembers.byFood")}
-      </SectionTitle>
-      <ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0">
-        {links.slice(0, 3).map((link) => (
-          <LinkRow key={`${link.source}:${link.key}`} link={link} onOpen={() => setOpen(link)} />
-        ))}
-      </ul>
-      {current && (
-        <LinkSheet householdId={householdId} link={current} onClose={() => setOpen(null)} />
-      )}
-    </section>
-  );
-}
-
-function History({ householdId, foodId }: { householdId: string; foodId: string }) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const today = useToday();
-  const history = useHistory(householdId, foodId);
-  if (!history.data || history.data.length === 0) return null;
-  return (
-    <section className="mt-1 flex flex-col gap-1.5">
-      <SectionTitle>{t("detail.history")}</SectionTitle>
-      <ol className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0">
-        {history.data.slice(0, 12).map((entry) => (
-          <li
-            key={entry.id}
-            className="flex min-h-12 items-center gap-3 border-divider border-t px-3.5 text-sm font-semibold first:border-t-0"
-          >
-            <span className="flex size-8 items-center justify-center rounded-[10px] bg-chip text-chip-ink">
-              <Icon name={HISTORY_ICON[entry.kind]} size={16} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-bold">
-                {t(`history.${entry.kind}`)}
-                {entry.level && ` · ${t(`levelShort.${entry.level}`)}`}
-              </span>
-              <span className="block text-xs text-ink-2">{entry.location}</span>
-            </span>
-            <span className="text-xs text-ink-2">{relativeDay(entry.on, today, t, language)}</span>
-            {entry.by && <Avatar member={entry.by} />}
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }
