@@ -352,6 +352,16 @@ describe("receipt review list", () => {
     expect(links(review([aldi], [{ type: "pick", index: 0, food: milk }]))).toEqual([
       ["ALDI 665935", "milk", true, "rewe", "SCHMAND LF 24%"],
     ]);
+    expect(
+      links(review([aldi, aldi], [{ type: "set_variant", index: 1, variant: "24 %" }])),
+    ).toEqual([["ALDI 665935", "cream", true, "rewe", "SCHMAND LF 24%"]]);
+    expect(
+      added(review([aldi, aldi], [{ type: "set_variant", index: 1, variant: "24 %" }])),
+    ).toEqual([
+      "add cream×1 fridge 24 %",
+      "add cream×1 fridge 24 %",
+      "link ALDI 665935=cream 24 %",
+    ]);
     expect(links(review([creamLine], [{ type: "not_food", index: 0 }]))).toEqual([
       ["SAHNE", null, true, "rewe", "SAHNE"],
     ]);
