@@ -613,7 +613,8 @@
       "savingLater": "Kassenbon wird für später gespeichert …",
       "empty": "Auf diesem Kassenbon steht nichts zu essen.",
       "title": "Kassenbon",
-      "later": "Später",
+      "later": "Später prüfen",
+      "laterHint": "Gerade unterwegs? Mit „Später prüfen“ sicherst du den Bon und prüfst ihn in Ruhe zuhause.",
       "close": "Kassenbon schließen",
       "discard": "Kassenbon schließen?",
       "discardBody": "Deine Änderungen gehen verloren und die Artikel kommen nicht in den Vorrat.",
@@ -688,7 +689,8 @@
       "retake": "Neues Foto",
       "otherPhoto": "Anderes Foto",
       "use": "Bon lesen",
-      "later": "Später ansehen"
+      "later": "Später prüfen",
+      "laterHint": "Bon sichern und in Ruhe zuhause prüfen"
     },
     "perPack": "Pro Packung",
     "waiting": {

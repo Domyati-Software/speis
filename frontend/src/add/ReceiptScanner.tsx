@@ -358,6 +358,7 @@ function Check({
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const keysHint = useId();
+  const laterHint = useId();
   const long = Math.max(width, height);
   const reach = long * 0.06;
   const valid = convex(quad);
@@ -510,11 +511,15 @@ function Check({
           type="button"
           onClick={onPark}
           disabled={busy !== null || !valid}
-          className="pressable flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-[16px] bg-white/15 text-[15px] font-extrabold text-white disabled:opacity-50"
+          aria-describedby={laterHint}
+          className="pressable flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[16px] border border-white/25 bg-white/15 px-4 text-[15px] font-extrabold text-white disabled:opacity-50"
         >
-          {busy === "park" ? <Spinner /> : <Icon name="receipt" size={18} />}
+          {busy === "park" ? <Spinner /> : <Icon name="clock" size={18} />}
           {t("add.scan.later")}
         </button>
+        <p id={laterHint} className="m-0 text-center text-xs font-semibold text-[#dfe5df]">
+          {t("add.scan.laterHint")}
+        </p>
       </div>
     </>
   );
