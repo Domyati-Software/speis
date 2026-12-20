@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import { applyAppBadge } from "../pwa/badge";
 import { signOff } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
 import type {
@@ -727,6 +728,7 @@ export function useSignOut() {
   const queryClient = useQueryClient();
   return async () => {
     await signOff(data).catch(() => undefined);
+    void applyAppBadge(navigator, 0);
     await data.signOut();
     await sync.clear();
     queryClient.clear();

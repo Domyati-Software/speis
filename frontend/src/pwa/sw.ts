@@ -8,11 +8,12 @@ import {
 import { NavigationRoute, registerRoute } from "workbox-routing";
 
 import { publicLanguage } from "../welcome/publicPaths";
+import { applyAppBadge, type BadgeNavigator } from "./badge";
 
 declare let self: ServiceWorkerGlobalScope;
 
 /** What the server sends, as `notifications/push.py` `Push`. */
-type Push = { title: string; body: string; url: string; tag: string };
+type Push = { title: string; body: string; url: string; tag: string; badge?: number | null };
 
 precacheAndRoute(self.__WB_MANIFEST, {
   // Match Litestar even when a shared public URL has a query string or trailing slash.
@@ -34,7 +35,7 @@ clientsClaim();
 self.addEventListener("push", (event) => {
   const push = event.data?.json() as Push | undefined;
   if (!push) return;
-  event.waitUntil(
+  const tasks: Promise<unknown>[] = [
     self.registration.showNotification(push.title, {
       body: push.body,
       tag: push.tag,
@@ -42,7 +43,11 @@ self.addEventListener("push", (event) => {
       icon: "/pwa-192x192.png",
       badge: "/pwa-192x192.png",
     }),
-  );
+  ];
+  if (typeof push.badge === "number") {
+    tasks.push(applyAppBadge(self.navigator as BadgeNavigator, push.badge));
+  }
+  event.waitUntil(Promise.all(tasks));
 });
 
 /** Opens the notification's screen in a Speis window, the open one if there is one. */
