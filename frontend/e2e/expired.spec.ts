@@ -182,7 +182,11 @@ test("the next purchase remembers the last date kind chosen for that food", asyn
       .getByRole("group", { name: "Häufig" })
       .getByRole("button", { name: "Milch" })
       .click();
-    await page.getByRole("button", { name: /MHD eintragen/ }).click();
+    await page
+      .getByRole("button", {
+        name: expected === "Verbrauchen bis" ? /Verbrauchsdatum eintragen/ : /MHD eintragen/,
+      })
+      .click();
     await expect(picker.getByRole("button", { name: expected, exact: true })).toHaveAttribute(
       "aria-pressed",
       "true",

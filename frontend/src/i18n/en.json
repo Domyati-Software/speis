@@ -853,6 +853,7 @@
       "save": "Save · {{date}}",
       "keep": "Keep the estimate",
       "setRealDate": "Set best-before date",
+      "setUseByDate": "Set use-by date",
       "setDate": "Set date",
       "saved": "{{name}}: date saved",
       "optional": "optional",
@@ -917,6 +918,7 @@
       "checkIt": "{{when}}, check it",
       "binIt": "{{when}}, use by",
       "setRealDateInstead": "Set best-before date instead",
+      "setUseByDateInstead": "Set use-by date instead",
       "createAndUse": "Create & select"
     },
     "homemade": {

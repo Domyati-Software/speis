@@ -785,7 +785,11 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
             className="-my-1 flex min-h-8 items-center gap-2 self-start rounded-lg text-left font-extrabold text-brand-ink"
           >
             <Icon name="calendar" size={15} />
-            {t("flows.setDate.setRealDate")}
+            {t(
+              lot.dateKind === "use_by"
+                ? "flows.setDate.setUseByDate"
+                : "flows.setDate.setRealDate",
+            )}
           </button>
         )}
         {lot.confirmedOn !== lot.addedOn && (

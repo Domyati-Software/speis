@@ -246,7 +246,7 @@ function ExpiredSheet({
             >
               <span className="inline-flex items-center gap-1.5">
                 <Icon name="calendar" size={18} />
-                {t(useBy ? "flows.setDate.setRealDate" : "flows.expired.realDate")}
+                {t(useBy ? "flows.setDate.setUseByDate" : "flows.expired.realDate")}
               </span>
               <span className="text-[12.5px] font-semibold text-ink-2">
                 {t(useBy ? "flows.expired.realDateLongHint" : "flows.expired.realDateHint")}
