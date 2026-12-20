@@ -232,7 +232,11 @@
     "packSize": "Pieces per pack",
     "packFewer": "One fewer per pack",
     "packMore": "One more per pack",
-    "keeps": "Keeps {{duration}} in {{place}} · {{reason}}"
+    "keeps": "Keeps {{duration}} in {{place}} · {{reason}}",
+    "settings": "Settings",
+    "settingsHint": "Shelf life & minimum stock",
+    "stapleSummary": "Always in stock ({{count}})",
+    "details": "Details"
   },
   "history": {
     "added": "Added",

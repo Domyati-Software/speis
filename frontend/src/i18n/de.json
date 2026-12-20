@@ -232,7 +232,11 @@
     "packSize": "Stück pro Packung",
     "packFewer": "Eins weniger pro Packung",
     "packMore": "Eins mehr pro Packung",
-    "keeps": "{{place}}: hält sich {{duration}} · {{reason}}"
+    "keeps": "{{place}}: hält sich {{duration}} · {{reason}}",
+    "settings": "Einstellungen",
+    "settingsHint": "Haltbarkeit & Mindestbestand",
+    "stapleSummary": "Immer im Haus ({{count}})",
+    "details": "Details"
   },
   "history": {
     "added": "Hinzugefügt",
