@@ -537,7 +537,7 @@ export function SwitchRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-card px-3.5 py-3 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[#4f9a73]">
+    <label className="flex cursor-pointer touch-manipulation select-none items-center gap-3 rounded-2xl bg-card px-3.5 py-3 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[#4f9a73]">
       <span className="min-w-0 flex-1">
         <span className="block text-base font-extrabold">{title}</span>
         <span className="block text-[13px] font-semibold text-ink-2">{line}</span>

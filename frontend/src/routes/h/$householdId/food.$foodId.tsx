@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../../../add/FoodSearch";
 import { MAX_UNITS } from "../../../data/apply";
@@ -171,22 +171,24 @@ function FoodDetail() {
 
           <OnTheList householdId={householdId} foodId={foodId} name={name(names)} />
 
-          {food && (
-            <ProductSettings
-              householdId={householdId}
-              food={food}
-              lots={lots}
-              onDelete={() =>
-                setRemoval({
-                  command: deleteFoodCommand(food.id),
-                  title: t("detail.deleteTitle", { name: name(food.names) }),
-                })
-              }
-            />
-          )}
+          <div className="flex flex-col gap-2">
+            {food && (
+              <ProductSettings
+                householdId={householdId}
+                food={food}
+                lots={lots}
+                onDelete={() =>
+                  setRemoval({
+                    command: deleteFoodCommand(food.id),
+                    title: t("detail.deleteTitle", { name: name(food.names) }),
+                  })
+                }
+              />
+            )}
 
-          <RecognizedBy householdId={householdId} foodId={foodId} />
-          <History householdId={householdId} foodId={foodId} />
+            <RecognizedBy householdId={householdId} foodId={foodId} />
+            <History householdId={householdId} foodId={foodId} />
+          </div>
         </>
       )}
       {removal && <ConfirmFoodRemoval {...removal} onClose={() => setRemoval(null)} />}
@@ -352,6 +354,26 @@ function FoodHeader({
   );
 }
 
+function DisclosurePanel({
+  open,
+  className = "",
+  children,
+}: {
+  open: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      aria-hidden={!open}
+      inert={!open || undefined}
+      className={`disclosure-panel ${open ? "is-open" : ""}`}
+    >
+      <div className={`min-h-0 overflow-hidden ${className}`}>{children}</div>
+    </div>
+  );
+}
+
 /** Collapsible group for secondary food settings: shelf life, minimum stock, counting mode, delete. */
 function ProductSettings({
   householdId,
@@ -384,7 +406,7 @@ function ProductSettings({
   const summary = summaryParts.length > 0 ? summaryParts.join(" · ") : t("detail.settingsHint");
 
   return (
-    <section className="flex flex-col gap-2.5">
+    <section className="flex flex-col">
       <button
         type="button"
         aria-expanded={open}
@@ -396,10 +418,13 @@ function ProductSettings({
           <span className="block text-base font-extrabold text-ink">{t("detail.settings")}</span>
           <span className="block truncate text-[13px] font-semibold text-ink-2">{summary}</span>
         </span>
-        <Icon name={open ? "chevronUp" : "chevronDown"} className="text-ink-2" />
+        <Icon
+          name="chevronDown"
+          className={`disclosure-chevron text-ink-2 ${open ? "is-open" : ""}`}
+        />
       </button>
-      {open && (
-        <div className="flex flex-col gap-2.5">
+      <DisclosurePanel open={open}>
+        <div className="flex flex-col gap-2.5 pt-2.5">
           <KeepsFor householdId={householdId} food={food} lots={lots} />
           <MinQuantity householdId={householdId} food={food} />
           {food.custom && !food.homemade && <CountedSwitch householdId={householdId} food={food} />}
@@ -413,7 +438,7 @@ function ProductSettings({
             </button>
           )}
         </div>
-      )}
+      </DisclosurePanel>
     </section>
   );
 }
@@ -665,7 +690,7 @@ function QuantitySheet({
         <button
           type="button"
           onClick={onClose}
-          className="-my-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
+          className="pressable -my-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
         >
           {t("common.cancel")}
         </button>
@@ -814,7 +839,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
               type="button"
               onClick={() => setNaming(true)}
               aria-label={t("variant.change")}
-              className="-my-1 flex min-h-8 items-center gap-1.5 rounded-lg text-left"
+              className="pressable -my-2 flex min-h-11 items-center gap-1.5 rounded-lg text-left"
             >
               <Icon name="pencil" size={14} />
               <span className="font-extrabold text-ink">{lot.variant}</span>
@@ -856,7 +881,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
           type="button"
           aria-expanded={details}
           onClick={() => setDetails((was) => !was)}
-          className="pressable -my-1.5 flex min-h-10 w-full items-center justify-between gap-2 text-[13px] font-semibold text-ink-2"
+          className="pressable -my-2 flex min-h-11 w-full items-center justify-between gap-2 text-[13px] font-semibold text-ink-2"
         >
           <span className="flex min-w-0 items-center gap-1.5 truncate">
             {t("detail.added", { when: formatDayMonth(lot.addedOn, language) })}
@@ -864,17 +889,21 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
           </span>
           <span className="inline-flex shrink-0 items-center gap-1 font-bold text-ink-3">
             {t("detail.details")}
-            <Icon name={details ? "chevronUp" : "chevronDown"} size={15} />
+            <Icon
+              name="chevronDown"
+              size={15}
+              className={`disclosure-chevron ${details ? "is-open" : ""}`}
+            />
           </span>
         </button>
-        {details && (
-          <div className="mt-2 flex flex-col gap-1.5 text-[13px] font-semibold text-ink-3">
+        <DisclosurePanel open={details}>
+          <div className="flex flex-col gap-1.5 pt-2.5 text-[13px] font-semibold text-ink-3">
             {!lot.variant && (
               <button
                 type="button"
                 onClick={() => setNaming(true)}
                 aria-label={t("variant.change")}
-                className="-my-1 flex min-h-8 items-center gap-2 self-start rounded-lg text-left"
+                className="pressable -my-1.5 flex min-h-11 items-center gap-2 self-start rounded-lg text-left"
               >
                 <Icon name="pencil" size={15} />
                 <span>{t("variant.none")}</span>
@@ -888,7 +917,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
                 <button
                   type="button"
                   onClick={() => setFixing(true)}
-                  className="-my-1.5 min-h-11 shrink-0 rounded-lg px-1 font-extrabold text-brand-ink"
+                  className="pressable -my-1.5 min-h-11 shrink-0 rounded-lg px-1 font-extrabold text-brand-ink"
                 >
                   {t("fix.notThis", { food: lotName(lot, null) })}
                 </button>
@@ -904,7 +933,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="-my-1 flex min-h-8 items-center gap-2 self-start rounded-lg text-left font-extrabold text-brand-ink"
+                className="pressable -my-1.5 flex min-h-11 items-center gap-2 self-start rounded-lg text-left font-extrabold text-brand-ink"
               >
                 <Icon name="calendar" size={15} />
                 {t("flows.setDate.setRealDate")}
@@ -917,7 +946,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
               </span>
             )}
           </div>
-        )}
+        </DisclosurePanel>
       </div>
     </article>
   );
@@ -943,7 +972,7 @@ function ActionButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`pressable flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-[13px] border-[1.5px] text-xs font-bold disabled:border-transparent disabled:bg-track disabled:text-ink-2 ${primary ? "border-brand bg-brand text-white" : `border-line bg-card text-ink ${className}`}`}
+      className={`pressable flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-start gap-1 rounded-[13px] border-[1.5px] px-1 pt-2.5 pb-2 text-center text-xs font-bold leading-tight disabled:border-transparent disabled:bg-track disabled:text-ink-2 ${primary ? "border-brand bg-brand text-white" : `border-line bg-card text-ink ${className}`}`}
     >
       <Icon name={icon} size={20} />
       {label}
@@ -985,9 +1014,12 @@ function RecognizedBy({ householdId, foodId }: { householdId: string; foodId: st
           {t("remembers.byFood")}
         </span>
         <span className="text-sm font-bold tabular-nums text-ink-2">{links.length}</span>
-        <Icon name={expanded ? "chevronUp" : "chevronDown"} className="text-ink-2" />
+        <Icon
+          name="chevronDown"
+          className={`disclosure-chevron text-ink-2 ${expanded ? "is-open" : ""}`}
+        />
       </button>
-      {expanded && (
+      <DisclosurePanel open={expanded}>
         <div className="border-divider border-t">
           <ul className="m-0 list-none p-0">
             {links.slice(0, 3).map((link) => (
@@ -1007,7 +1039,7 @@ function RecognizedBy({ householdId, foodId }: { householdId: string; foodId: st
             {t("remembers.showAll")}
           </Link>
         </div>
-      )}
+      </DisclosurePanel>
       {current && (
         <LinkSheet householdId={householdId} link={current} onClose={() => setOpen(null)} />
       )}
@@ -1035,9 +1067,12 @@ function History({ householdId, foodId }: { householdId: string; foodId: string 
           {t("detail.history")}
         </span>
         <span className="text-sm font-bold tabular-nums text-ink-2">{history.data.length}</span>
-        <Icon name={open ? "chevronUp" : "chevronDown"} className="text-ink-2" />
+        <Icon
+          name="chevronDown"
+          className={`disclosure-chevron text-ink-2 ${open ? "is-open" : ""}`}
+        />
       </button>
-      {open && (
+      <DisclosurePanel open={open}>
         <ol className="m-0 list-none border-divider border-t p-0">
           {history.data.slice(0, 12).map((entry) => (
             <li
@@ -1061,7 +1096,7 @@ function History({ householdId, foodId }: { householdId: string; foodId: string 
             </li>
           ))}
         </ol>
-      )}
+      </DisclosurePanel>
     </section>
   );
 }
