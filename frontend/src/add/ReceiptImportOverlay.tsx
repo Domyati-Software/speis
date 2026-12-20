@@ -1,4 +1,3 @@
-import { Spinner } from "../ui/parts";
 import { ReceiptEdge } from "../welcome/ReceiptEdge";
 
 const LINES = [
@@ -46,12 +45,7 @@ export function ReceiptImportOverlay({ status }: { status: string }) {
             <span className="receipt-beam-loop pointer-events-none absolute inset-0" />
           </div>
         </div>
-        <div className="flex flex-col items-center gap-2.5">
-          <p className="m-0 text-balance text-base font-extrabold leading-snug text-ink">
-            {status}
-          </p>
-          <Spinner className="size-5 text-brand-ink" />
-        </div>
+        <p className="m-0 text-balance text-base font-extrabold leading-snug text-ink">{status}</p>
       </div>
     </div>
   );
