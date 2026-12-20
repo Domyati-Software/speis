@@ -24,6 +24,7 @@ test("cream kept at four goes on the list for what is missing", async ({ page })
   await expect(keep.getByText("0", { exact: true })).toBeVisible();
   await expect(page.getByText("Kommt nicht von selbst auf die Einkaufsliste.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Eins weniger im Haus" })).toBeDisabled();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/min-quantity-zero.png` });
   for (const next of ["1", "2", "3", "4"]) {
     await page.getByRole("button", { name: "Eins mehr im Haus" }).click();
     await expect(keep.getByText(next, { exact: true })).toBeVisible();
