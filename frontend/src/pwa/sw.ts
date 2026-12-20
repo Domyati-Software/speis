@@ -9,12 +9,14 @@ import {
 import { NavigationRoute, registerRoute } from "workbox-routing";
 
 import { publicLanguage } from "../welcome/publicPaths";
+import { applyAppBadge } from "./badge";
 import { refetchFailed } from "./refetch";
+import { extractSharedFiles, saveSharedReceiptFiles } from "./sharedReceipt";
 
 declare let self: ServiceWorkerGlobalScope;
 
 /** What the server sends, as `notifications/push.py` `Push`. */
-type Push = { title: string; body: string; url: string; tag: string };
+type Push = { title: string; body: string; url: string; tag: string; badge?: number | null };
 
 addPlugins([{ fetchDidSucceed: refetchFailed }]);
 precacheAndRoute(self.__WB_MANIFEST, {
@@ -29,6 +31,23 @@ cleanupOutdatedCaches();
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL("/app.html"), { denylist: [/^\/api\//] }),
 );
+registerRoute(
+  ({ sameOrigin, url }) => sameOrigin && url.pathname === "/share-target",
+  async ({ request }) => {
+    try {
+      const formData = await request.formData();
+      const files = extractSharedFiles(formData);
+      if (files.length > 0) {
+        await saveSharedReceiptFiles(files);
+        return Response.redirect("/open/add?shared=1", 303);
+      }
+    } catch {
+      // Always redirect so the OS share sheet never hangs.
+    }
+    return Response.redirect("/open/add", 303);
+  },
+  "POST",
+);
 
 // A new version takes over at once, and `update.ts` reloads the open pages onto it.
 void self.skipWaiting();
@@ -37,7 +56,7 @@ clientsClaim();
 self.addEventListener("push", (event) => {
   const push = event.data?.json() as Push | undefined;
   if (!push) return;
-  event.waitUntil(
+  const tasks: Promise<unknown>[] = [
     self.registration.showNotification(push.title, {
       body: push.body,
       tag: push.tag,
@@ -45,7 +64,11 @@ self.addEventListener("push", (event) => {
       icon: "/pwa-192x192.png",
       badge: "/pwa-192x192.png",
     }),
-  );
+  ];
+  if (typeof push.badge === "number") {
+    tasks.push(applyAppBadge(self.navigator, push.badge));
+  }
+  event.waitUntil(Promise.all(tasks));
 });
 
 /** Opens the notification's screen in a Speis window, the open one if there is one. */
