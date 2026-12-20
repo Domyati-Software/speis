@@ -8,7 +8,7 @@ aws-cli = "2"
 
 [env]
 LITESTAR_APP = "speis.app:create_app"
-DATABASE_URL = "postgresql+asyncpg://speis:speis@localhost:54329/speis"
+DATABASE_URL = 'postgresql+asyncpg://speis:speis@localhost:54329/speis_dev_{{ config_root | basename | slugify | replace(from="-", to="_") | truncate(length=50, end="") }}'
 PUBLIC_URL = "http://localhost:5173"
 GOOGLE_CLIENT_ID = "set-in-.env"
 GOOGLE_CLIENT_SECRET = "set-in-.env"
@@ -41,10 +41,25 @@ depends = ["install:backend", "install:frontend"]
 description = "Start the development Postgres (CI starts a disposable container)"
 run = "[ -n \"$CI\" ] || docker compose up -d --no-recreate --wait db"
 
+[tasks."db:prod"]
+description = "Open psql against the production speis-db over the WireGuard VPN (10.8.0.1:5432)"
+run = """
+if [ -n "${PROD_DATABASE_URL:-}" ]; then
+  exec psql "$PROD_DATABASE_URL"
+fi
+host="${PROD_DB_HOST:-10.8.0.1}"
+port="${PROD_DB_PORT:-5432}"
+if ! python3 -c "import socket, sys; socket.create_connection((sys.argv[1], int(sys.argv[2])), timeout=2).close()" "$host" "$port" 2>/dev/null; then
+  echo "Cannot reach $host:$port. Connect to the WireGuard VPN (vpn.jsorial.com) first." >&2
+  exit 1
+fi
+exec psql -h "$host" -p "$port" -U "${PROD_DB_USER:-speis}" -d "${PROD_DB_NAME:-speis}"
+"""
+
 [tasks.migrate]
 dir = "backend"
 depends = ["db", "install"]
-run = "uv run alembic upgrade head && uv run litestar speis sync-foods"
+run = "uv run python ../tools/ensure_dev_db.py && uv run alembic upgrade head && uv run litestar speis sync-foods"
 
 [tasks."captures:pull"]
 description = "Copy new receipt captures from the R2 bucket to a private folder outside the repository"
@@ -58,10 +73,14 @@ run = "uv --directory backend run --quiet python -m scripts.captures pull-eval"
 description = "Start the backend and Vite on available local ports"
 run = "python tools/ports.py DEV mise run dev:backend ::: dev:frontend"
 
+[tasks."dev:phone"]
+description = "Start the dev servers behind a Cloudflare Quick Tunnel for real-device phone testing"
+run = "python tools/ports.py DEV python tools/dev_phone.py"
+
 [tasks."dev:backend"]
 dir = "backend"
 depends = ["migrate"]
-run = 'PUBLIC_URL="http://localhost:${DEV_WEB_PORT:-5173}" uv run litestar run --reload --port "${DEV_API_PORT:-8000}"'
+run = 'PUBLIC_URL="${DEV_PUBLIC_URL:-http://localhost:${DEV_WEB_PORT:-5173}}" uv run litestar run --reload --port "${DEV_API_PORT:-8000}"'
 
 [tasks."dev:frontend"]
 dir = "frontend"
