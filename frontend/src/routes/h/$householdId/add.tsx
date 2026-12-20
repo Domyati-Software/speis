@@ -29,6 +29,7 @@ import {
 import { primeAudio, scanFeedback } from "../../../add/feedback";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
 import { ReceiptDock } from "../../../add/ReceiptDock";
+import { ReceiptImportOverlay } from "../../../add/ReceiptImportOverlay";
 import { ReceiptList } from "../../../add/ReceiptList";
 import { ReceiptScanner } from "../../../add/ReceiptScanner";
 import {
@@ -76,7 +77,7 @@ import {
   type ShoppingItem,
   UNEXPLAINED,
 } from "../../../ui/model";
-import { PrimaryButton, Spinner, useLotName, useName, useToday } from "../../../ui/parts";
+import { PrimaryButton, useLotName, useName, useToday } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { useLearnedMessage, useToast } from "../../../ui/toast";
 
@@ -718,14 +719,6 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           </section>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-            <p role="status" className="mx-0 -my-2 flex flex-col items-end empty:hidden">
-              {importStatus && (
-                <span className="mt-2 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink">
-                  <Spinner />
-                  {importStatus}
-                </span>
-              )}
-            </p>
             {draft ? (
               <DraftForm
                 householdId={householdId}
@@ -850,6 +843,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
         )}
       </section>
 
+      {importStatus && <ReceiptImportOverlay status={importStatus} />}
       {household && newProduct && (
         <NewProduct
           key={newProduct.barcode ?? newProduct.name}

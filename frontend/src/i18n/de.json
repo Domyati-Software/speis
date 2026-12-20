@@ -232,7 +232,11 @@
     "packSize": "Stück pro Packung",
     "packFewer": "Eins weniger pro Packung",
     "packMore": "Eins mehr pro Packung",
-    "keeps": "{{place}}: hält sich {{duration}} · {{reason}}"
+    "keeps": "{{place}}: hält sich {{duration}} · {{reason}}",
+    "settings": "Einstellungen",
+    "settingsHint": "Haltbarkeit & Mindestbestand",
+    "stapleSummary": "Immer im Haus ({{count}})",
+    "details": "Details"
   },
   "history": {
     "added": "Hinzugefügt",
@@ -608,9 +612,19 @@
       "stores": "Kassenbons von",
       "hint": "Den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
       "reading": "Kassenbon wird gelesen …",
-      "readingPhotos_one": "Foto wird gelesen … Das dauert ein paar Sekunden.",
-      "readingPhotos_other": "{{count}} Bilder werden gelesen … Das dauert ein paar Sekunden pro Bild.",
+      "readingPhotos_one": "Foto wird gelesen …",
+      "readingPhotos_other": "{{count}} Bilder werden gelesen …",
       "savingLater": "Kassenbon wird für später gespeichert …",
+      "steps": {
+        "smooth": "Kassenbon wird glattgestrichen …",
+        "decode": "Kryptische Abkürzungen werden entziffert …",
+        "intelligence": "Deine Speis Intelligence wertet den Bon aus …",
+        "prices": "Preise und Mengen werden zusammengerechnet …",
+        "filter": "Pfand und Tragetaschen werden aussortiert …",
+        "places": "Kühlschrank, Vorrat und Tiefkühler werden sortiert …",
+        "fresh": "Haltbarkeiten werden geschätzt …",
+        "list": "Einkaufsliste wird abgeglichen …"
+      },
       "empty": "Auf diesem Kassenbon steht nichts zu essen.",
       "title": "Kassenbon",
       "later": "Später prüfen",

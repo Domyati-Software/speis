@@ -232,7 +232,11 @@
     "packSize": "Pieces per pack",
     "packFewer": "One fewer per pack",
     "packMore": "One more per pack",
-    "keeps": "Keeps {{duration}} in {{place}} · {{reason}}"
+    "keeps": "Keeps {{duration}} in {{place}} · {{reason}}",
+    "settings": "Settings",
+    "settingsHint": "Shelf life & minimum stock",
+    "stapleSummary": "Always in stock ({{count}})",
+    "details": "Details"
   },
   "history": {
     "added": "Added",
@@ -608,9 +612,19 @@
       "stores": "Receipts from",
       "hint": "The digital eBon as a PDF, an Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR, or HOFER receipt as a photo, the receipt in the EDEKA app as screenshots, and the receipt from the Lidl Plus app as an image. Other stores' receipts work when Speis can read every price.",
       "reading": "Reading the receipt…",
-      "readingPhotos_one": "Reading the photo… This takes a few seconds.",
-      "readingPhotos_other": "Reading {{count}} images… This takes a few seconds each.",
+      "readingPhotos_one": "Reading the photo…",
+      "readingPhotos_other": "Reading {{count}} images…",
       "savingLater": "Saving receipt for later…",
+      "steps": {
+        "smooth": "Smoothing out the paper receipt…",
+        "decode": "Decoding cryptic store abbreviations…",
+        "intelligence": "Your Speis Intelligence is analyzing the receipt…",
+        "prices": "Checking prices and pack counts…",
+        "filter": "Filtering out deposits and shopping bags…",
+        "places": "Sorting fridge, pantry, and freezer spots…",
+        "fresh": "Estimating how long everything stays fresh…",
+        "list": "Checking against your shopping list…"
+      },
       "empty": "No food found on this receipt.",
       "title": "Receipt",
       "later": "Review later",

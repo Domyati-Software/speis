@@ -84,7 +84,7 @@ export function TakeOutSheet({
           onClick={() => take(units)}
           className={`pressable flex min-h-14 items-center justify-center gap-2.5 rounded-[18px] text-[17px] font-extrabold text-white ${action === "eaten" ? "bg-act-eaten" : "bg-act-thrown"}`}
         >
-          <Icon name={action === "eaten" ? "check" : "bin"} size={22} />
+          <Icon name={action === "eaten" ? "utensils" : "bin"} size={22} />
           {t(`actions.${action}`)}
         </button>
         <button

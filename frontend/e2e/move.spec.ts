@@ -21,8 +21,7 @@ test("move part of a lot from the fridge to the pantry, then the rest to the fre
   ]);
   await page.reload();
 
-  await swipeLeft(page, "Milch");
-  await page.getByRole("button", { name: "Umräumen" }).click();
+  await page.getByRole("link", { name: /^Milch / }).click({ button: "right" });
   const sheet = page.getByRole("dialog", { name: "Wohin mit Milch?" });
   await expect(sheet.getByText("Jetzt: Kühlschrank")).toBeVisible();
   await sheet.getByRole("button", { name: "Weniger umräumen" }).click();

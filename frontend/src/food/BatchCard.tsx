@@ -1,0 +1,471 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Sheet } from "../add/FoodSearch";
+import { MAX_UNITS } from "../data/apply";
+import {
+  checkStockCommand,
+  lotEdit,
+  type RemovalOutcome,
+  setExpiryCommand,
+  setLevelCommand,
+} from "../data/commands";
+import { useCommands } from "../data/queries";
+import { FixLotSheet, useSourceLine } from "../ui/FixSheet";
+import { Icon, type IconName } from "../ui/Icon";
+import { MoveSheet, useCanMove } from "../ui/MoveSheet";
+import { formatDayMonth, type Level, relativeDay, type StockItem, UNEXPLAINED } from "../ui/model";
+import {
+  Avatar,
+  ExpiryStack,
+  LevelBars,
+  PrimaryButton,
+  useLanguage,
+  useLotName,
+  useToday,
+} from "../ui/parts";
+import { SetDateSheet } from "../ui/SetDateSheet";
+import { SplitQuantities } from "../ui/SplitQuantities";
+import { Stepper } from "../ui/Stepper";
+import { canOpen, countLabel, partName, type StockAction } from "../ui/StockCard";
+import { useTakeOut } from "../ui/TakeOutSheet";
+import { useLearnedMessage, useUndoable } from "../ui/toast";
+import { VariantSheet } from "../ui/VariantSheet";
+import { DisclosurePanel } from "./Disclosure";
+
+const LEVELS: Level[] = ["low", "half", "full"];
+
+export function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const today = useToday();
+  const lotName = useLotName();
+  const { send } = useCommands(householdId);
+  const undoable = useUndoable(householdId);
+  const learned = useLearnedMessage(householdId);
+  const [editing, setEditing] = useState(false);
+  const [adjusting, setAdjusting] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [naming, setNaming] = useState(false);
+  const [fixing, setFixing] = useState(false);
+  const [details, setDetails] = useState(false);
+  const canMove = useCanMove(householdId);
+  const source = useSourceLine(householdId, lot);
+
+  const takeOut = useTakeOut(householdId);
+  const act = (action: StockAction) => takeOut.act(lot, action);
+
+  const hasDetails =
+    !lot.variant ||
+    Boolean(lot.source) ||
+    (!lot.counted && !lot.openedOn) ||
+    lot.estimated ||
+    lot.confirmedOn !== lot.addedOn;
+
+  const addedLabel = (
+    <span className="flex min-w-0 items-center gap-1.5 truncate">
+      {t("detail.added", { when: formatDayMonth(lot.addedOn, language) })}
+      {lot.addedBy && <Avatar member={lot.addedBy} size={18} />}
+    </span>
+  );
+
+  return (
+    <article className="flex flex-col gap-3 rounded-[18px] bg-card p-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+          <h2 className="m-0 min-w-0 text-base font-extrabold max-[360px]:text-sm">
+            <button
+              type="button"
+              onClick={() => setMoving(true)}
+              disabled={!canMove}
+              aria-label={t("detail.moveLabel", { place: lot.location.name })}
+              className="pressable -my-2 -ml-1 inline-flex min-h-11 items-center gap-1 rounded-xl px-1 text-left"
+            >
+              <span className="break-words">{lot.location.name}</span>
+              {canMove && <Icon name="chevronDown" size={16} className="text-ink-2" />}
+            </button>
+          </h2>
+          <button
+            type="button"
+            aria-label={t("detail.adjustQuantity", { name: lotName(lot, lot.variant) })}
+            aria-haspopup="dialog"
+            onClick={() => setAdjusting(true)}
+            className="pressable -my-2 flex min-h-11 items-center rounded-full"
+          >
+            <span className="inline-flex items-center gap-1 rounded-full bg-track py-1 pr-1.5 pl-2.5 text-[13px] font-bold text-ink-2 tabular-nums">
+              {countLabel(t, lot) ?? `×${lot.units}`}
+              <Icon name="plusMinus" size={14} className="text-brand-ink" />
+            </span>
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={() => setEditing(!editing)}
+          aria-expanded={editing}
+          aria-label={t("detail.changeDate")}
+          className="pressable -my-2 flex min-h-11 items-center gap-1 rounded-xl"
+        >
+          <ExpiryStack item={lot} />
+          <Icon name="pencil" size={16} className="text-ink-2" />
+        </button>
+      </div>
+
+      {moving && (
+        <MoveSheet householdId={householdId} item={lot} onClose={() => setMoving(false)} />
+      )}
+      {naming && (
+        <VariantSheet householdId={householdId} item={lot} onClose={() => setNaming(false)} />
+      )}
+      {fixing && lot.source && (
+        <FixLotSheet
+          householdId={householdId}
+          item={{ ...lot, source: lot.source }}
+          onClose={() => setFixing(false)}
+        />
+      )}
+      {takeOut.sheet}
+
+      {adjusting && (
+        <QuantitySheet
+          key={lot.units}
+          lot={lot}
+          onClose={() => setAdjusting(false)}
+          householdId={householdId}
+        />
+      )}
+
+      {!lot.counted && (
+        <fieldset
+          aria-label={t("detail.levelLabel")}
+          className="m-0 min-w-0 border-0 flex gap-1 rounded-[14px] bg-track p-1"
+        >
+          {LEVELS.map((level) => {
+            const on = lot.level === level;
+            return (
+              <button
+                key={level}
+                type="button"
+                aria-pressed={on}
+                onClick={() => send(setLevelCommand(lot, level))}
+                className={`pressable flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[11px] text-sm font-bold ${on ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
+              >
+                <LevelBars level={level} />
+                {t(`levelShort.${level}`)}
+              </button>
+            );
+          })}
+        </fieldset>
+      )}
+
+      {editing && (
+        <SetDateSheet
+          name={`${lotName(lot, lot.variant)} · ${lot.location.name}`}
+          current={lot}
+          estimate={lot.estimated ? UNEXPLAINED : null}
+          units={lot.units}
+          onClose={() => setEditing(false)}
+          onSave={(choice) => {
+            setEditing(false);
+            const command = setExpiryCommand(lot, choice.expiresOn, choice.dateKind, {
+              units: choice.units,
+            });
+            undoable(
+              command,
+              learned(command, lot) ??
+                t("flows.setDate.saved", {
+                  name: partName(lotName(lot, lot.variant), lot, choice.units),
+                }),
+            );
+          }}
+        />
+      )}
+
+      {(lot.variant || (!lot.counted && lot.openedOn)) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold text-ink-3">
+          {lot.variant && (
+            <button
+              type="button"
+              onClick={() => setNaming(true)}
+              aria-label={t("variant.change")}
+              className="pressable -my-2 flex min-h-11 items-center gap-1.5 rounded-lg text-left"
+            >
+              <Icon name="pencil" size={14} />
+              <span className="font-extrabold text-ink">{lot.variant}</span>
+            </button>
+          )}
+          {!lot.counted && lot.openedOn && (
+            <span className="flex items-center gap-1.5">
+              <Icon name="opened" size={14} />
+              {t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })}
+            </span>
+          )}
+        </div>
+      )}
+
+      <div className="flex gap-1.5">
+        <ActionButton icon="utensils" label={t("actions.eaten")} onClick={() => act("eaten")} />
+        <ActionButton icon="bin" label={t("actions.discarded")} onClick={() => act("discarded")} />
+        <ActionButton
+          icon="box"
+          label={t("actions.move")}
+          disabled={!canMove}
+          onClick={() => setMoving(true)}
+        />
+        <ActionButton
+          icon="opened"
+          label={lot.openedOn ? t("actions.isOpen") : t("actions.open")}
+          disabled={!canOpen(lot)}
+          onClick={() => act("open")}
+        />
+      </div>
+
+      <div className="border-divider border-t pt-2.5">
+        {hasDetails ? (
+          <>
+            <button
+              type="button"
+              aria-expanded={details}
+              onClick={() => setDetails((was) => !was)}
+              className="pressable -my-2 flex min-h-11 w-full items-center justify-between gap-2 text-[13px] font-semibold text-ink-2"
+            >
+              {addedLabel}
+              <span className="inline-flex shrink-0 items-center gap-1 font-bold text-ink-3">
+                {t("detail.details")}
+                <Icon
+                  name="chevronDown"
+                  size={15}
+                  className={`disclosure-chevron ${details ? "is-open" : ""}`}
+                />
+              </span>
+            </button>
+            <DisclosurePanel open={details}>
+              <div className="flex flex-col gap-1.5 pt-2.5 text-[13px] font-semibold text-ink-3">
+                {!lot.variant && (
+                  <button
+                    type="button"
+                    onClick={() => setNaming(true)}
+                    aria-label={t("variant.change")}
+                    className="pressable -my-1.5 flex min-h-11 items-center gap-2 self-start rounded-lg text-left"
+                  >
+                    <Icon name="pencil" size={15} />
+                    <span>{t("variant.none")}</span>
+                    <span className="font-extrabold text-brand-ink">{t("variant.change")}</span>
+                  </button>
+                )}
+                {lot.source && (
+                  <span className="-my-1 flex min-h-8 items-center gap-2">
+                    <Icon
+                      name={lot.source.source === "barcode" ? "barcode" : "receipt"}
+                      size={15}
+                    />
+                    <span className="min-w-0 flex-1 truncate">{source}</span>
+                    <button
+                      type="button"
+                      onClick={() => setFixing(true)}
+                      className="pressable -my-1.5 min-h-11 shrink-0 rounded-lg px-1 font-extrabold text-brand-ink"
+                    >
+                      {t("fix.notThis", { food: lotName(lot, null) })}
+                    </button>
+                  </span>
+                )}
+                {!lot.counted && !lot.openedOn && (
+                  <span className="flex items-center gap-2">
+                    <Icon name="sealed" size={15} />
+                    {t("stock.sealed")}
+                  </span>
+                )}
+                {lot.estimated && (
+                  <button
+                    type="button"
+                    onClick={() => setEditing(true)}
+                    className="pressable -my-1.5 flex min-h-11 items-center gap-2 self-start rounded-lg text-left font-extrabold text-brand-ink"
+                  >
+                    <Icon name="calendar" size={15} />
+                    {t(`flows.setDate.setPackageDate.${lot.dateKind}`)}
+                  </button>
+                )}
+                {lot.confirmedOn !== lot.addedOn && (
+                  <span className="flex items-center gap-2">
+                    <Icon name="check" size={15} />
+                    {t("detail.confirmed", {
+                      when: relativeDay(lot.confirmedOn, today, t, language),
+                    })}
+                  </span>
+                )}
+              </div>
+            </DisclosurePanel>
+          </>
+        ) : (
+          <div className="flex items-center text-[13px] font-semibold text-ink-2">{addedLabel}</div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function QuantitySheet({
+  lot,
+  onClose,
+  householdId,
+}: {
+  lot: StockItem;
+  onClose: () => void;
+  householdId: string;
+}) {
+  const undoable = useUndoable(householdId);
+  const { t } = useTranslation();
+  const name = useLotName()(lot, lot.variant);
+  const [total, setTotal] = useState(lot.units);
+  const change = total - lot.units;
+  const [eaten, setEaten] = useState<number | null>(null);
+  const removed = -change;
+  function save(outcome: RemovalOutcome = "gone") {
+    const command = checkStockCommand(lot.foodId, [lotEdit(lot, total, outcome)]);
+    const message =
+      change > 0
+        ? t("detail.addedMore", { name, count: change })
+        : typeof outcome === "object"
+          ? t("flows.waste.headline", { eaten: outcome.eaten, thrown: removed - outcome.eaten })
+          : t(`actions.done.${outcome}`, { name: removed > 1 ? `${name} ×${removed}` : name });
+    onClose();
+    undoable(command, message);
+  }
+
+  return (
+    <Sheet label={t("detail.quantityTitle")} onClose={onClose}>
+      <div className="flex flex-col gap-3 overflow-y-auto">
+        <div className="flex items-center justify-between gap-2">
+          {eaten !== null && (
+            <button
+              type="button"
+              aria-label={t("common.back")}
+              onClick={() => setEaten(null)}
+              className="pressable flex size-10 shrink-0 items-center justify-center rounded-full bg-track"
+            >
+              <Icon name="back" size={20} />
+            </button>
+          )}
+          <div className="min-w-0">
+            <h2 aria-live="polite" className="m-0 text-[21px] font-extrabold leading-tight">
+              {eaten !== null
+                ? t("detail.splitTitle", { count: removed })
+                : change < 0
+                  ? t("detail.whatHappened")
+                  : t("detail.quantityTitle")}
+            </h2>
+            <p className="mt-1 mb-0 break-words text-sm font-semibold text-ink-2">
+              {name} · {lot.location.name}
+            </p>
+          </div>
+          {eaten === null ? (
+            <ExpiryStack item={lot} />
+          ) : (
+            <span className="shrink-0 text-sm font-bold tabular-nums text-ink-2">
+              {lot.units} → {total}
+            </span>
+          )}
+        </div>
+        {eaten !== null ? (
+          <>
+            <SplitQuantities removed={removed} eaten={eaten} onChange={setEaten} />
+            <PrimaryButton icon="check" onClick={() => save({ eaten })}>
+              {t("common.save")}
+            </PrimaryButton>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-3">
+              <div className="flex flex-col gap-1">
+                <span className="text-xs font-bold text-ink-2">
+                  {change < 0 ? t("detail.fewer", { count: -change }) : t("detail.batchTotal")}
+                </span>
+                <span className="text-lg font-extrabold tabular-nums">
+                  {change !== 0 && <span className="text-ink-2">{lot.units} → </span>}
+                  {countLabel(t, { ...lot, units: total }) ?? total}
+                </span>
+              </div>
+              <Stepper
+                value={total}
+                onChange={setTotal}
+                min={0}
+                max={lot.units + MAX_UNITS}
+                fewer={t("add.fewer")}
+                more={t("add.more")}
+              />
+            </div>
+            {change < 0 ? (
+              <div className="flex min-h-14 gap-1.5">
+                <ActionButton
+                  icon="utensils"
+                  label={t("actions.eaten")}
+                  onClick={() => save("eaten")}
+                />
+                <ActionButton
+                  icon="bin"
+                  label={t("actions.discarded")}
+                  onClick={() => save("discarded")}
+                />
+                {removed >= 2 && (
+                  <ActionButton
+                    icon="split"
+                    label={t("detail.split")}
+                    onClick={() => setEaten(removed - 1)}
+                  />
+                )}
+                <ActionButton
+                  icon="question"
+                  label={t("actions.gone")}
+                  onClick={() => save("gone")}
+                />
+              </div>
+            ) : (
+              <PrimaryButton
+                disabled={change === 0}
+                icon={change ? "plus" : undefined}
+                onClick={() => save()}
+              >
+                {change
+                  ? t("detail.addAmount", {
+                      amount: countLabel(t, { ...lot, units: change }) ?? change,
+                    })
+                  : t("common.save")}
+              </PrimaryButton>
+            )}
+          </>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          className="pressable -my-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
+        >
+          {t("common.cancel")}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+function ActionButton({
+  icon,
+  label,
+  onClick,
+  disabled = false,
+  className = "",
+}: {
+  icon: IconName;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`pressable flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-start gap-1 rounded-[13px] border-[1.5px] border-line bg-card px-1 pt-2.5 pb-2 text-center text-xs font-bold leading-tight text-ink enabled:active:bg-chip enabled:pointer-hover:border-ink-2/35 enabled:pointer-hover:bg-chip/60 disabled:border-transparent disabled:bg-track disabled:text-ink-2 ${className}`}
+    >
+      <Icon name={icon} size={20} />
+      {label}
+    </button>
+  );
+}
