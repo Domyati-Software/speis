@@ -560,7 +560,7 @@ function QuantitySheet({
             {change < 0 ? (
               <div className="flex min-h-14 gap-1.5">
                 <ActionButton
-                  icon="check"
+                  icon="utensils"
                   label={t("actions.eaten")}
                   onClick={() => save("eaten")}
                 />
@@ -802,12 +802,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
       </div>
 
       <div className="flex gap-1.5">
-        <ActionButton
-          icon="check"
-          label={t("actions.eaten")}
-          primary
-          onClick={() => act("eaten")}
-        />
+        <ActionButton icon="utensils" label={t("actions.eaten")} onClick={() => act("eaten")} />
         <ActionButton icon="bin" label={t("actions.discarded")} onClick={() => act("discarded")} />
         <ActionButton
           icon="box"
@@ -830,14 +825,12 @@ function ActionButton({
   icon,
   label,
   onClick,
-  primary = false,
   disabled = false,
   className = "",
 }: {
   icon: IconName;
   label: string;
   onClick: () => void;
-  primary?: boolean;
   disabled?: boolean;
   className?: string;
 }) {
@@ -846,7 +839,7 @@ function ActionButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`pressable flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-[13px] border-[1.5px] text-xs font-bold disabled:border-transparent disabled:bg-track disabled:text-ink-2 ${primary ? "border-brand bg-brand text-white" : `border-line bg-card text-ink ${className}`}`}
+      className={`pressable flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-[13px] border-[1.5px] border-line bg-card text-xs font-bold text-ink enabled:active:bg-chip enabled:pointer-hover:border-ink-2/35 enabled:pointer-hover:bg-chip/60 disabled:border-transparent disabled:bg-track disabled:text-ink-2 ${className}`}
     >
       <Icon name={icon} size={20} />
       {label}
