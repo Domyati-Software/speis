@@ -102,9 +102,9 @@ test("the Speis wordmark stays intact on one line across mobile and desktop", as
     });
   }
 
-  await signIn(page, "Simon");
+  const householdId = await signIn(page, "Simon");
   const wordmark = page.locator(".household-bar .app-display");
-  for (const width of [360, 390, 768, 1024, 1280, 1440]) {
+  for (const width of [320, 360, 390, 430, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(wordmark).toHaveText("Speis");
     const metrics = await wordmark.evaluate((el) => {
@@ -125,4 +125,86 @@ test("the Speis wordmark stays intact on one line across mobile and desktop", as
       whiteSpace: "nowrap",
     });
   }
+
+  // Stress-test worst-case household names (schema max 60 chars, unbreakable, empty) and fallback font width.
+  let activeName = "Wohngemeinschaft Aleksandra Wiśniewska-Kowalczyk & Freunde!!";
+  await page.route("**/api/me", async (route) => {
+    const res = await route.fetch();
+    const json = await res.json();
+    if (json?.households) {
+      for (const h of json.households) {
+        if (h.id === householdId) h.name = activeName;
+      }
+    }
+    await route.fulfill({ response: res, body: JSON.stringify(json) });
+  });
+
+  for (const name of [
+    "Wohngemeinschaft Aleksandra Wiśniewska-Kowalczyk & Freunde!!",
+    "Donaudampfschifffahrtsgesellschaftskapitänsfamilienhaushalt1",
+    "",
+  ]) {
+    activeName = name;
+    await page.goto(`/h/${householdId}`);
+    await expect(wordmark).toHaveText("Speis");
+    const bubble = page.getByTestId("home-bubble");
+    if (name) {
+      await expect(bubble).toHaveAttribute("title", name);
+    } else {
+      await expect(bubble).not.toHaveAttribute("title");
+    }
+
+    for (const width of [320, 390, 430, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const check = await page.evaluate((expectEmpty) => {
+        const vw = window.innerWidth;
+        const header = document.querySelector("header") as HTMLElement;
+        const wm = header.querySelector(".household-bar .app-display") as HTMLElement;
+        const logo = header.querySelector('.household-bar img[src="/logo.svg"]') as HTMLElement;
+        const b = header.querySelector('[data-testid="home-bubble"]') as HTMLElement;
+        const range = document.createRange();
+        range.selectNodeContents(wm);
+        const lines = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
+        const topControls = (
+          Array.from(header.querySelectorAll("a, button")) as HTMLElement[]
+        ).filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && r.top < 120;
+        });
+        const offscreen = topControls.some((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left < -1 || r.right > vw + 1;
+        });
+        const logoRect = logo.getBoundingClientRect();
+        return {
+          wordmarkLines: lines.length,
+          wordmarkClipped: wm.scrollWidth > wm.clientWidth + 1,
+          logoIntact: Math.round(logoRect.width) === 28 && Math.round(logoRect.height) === 28,
+          docOverflow: document.documentElement.scrollWidth > vw,
+          headerOverflow: header.scrollWidth > header.clientWidth + 1,
+          offscreen,
+          emptyCompact: expectEmpty ? b.getBoundingClientRect().width <= 48 : true,
+        };
+      }, name === "");
+      expect(check, `name="${name}" at ${width}px`).toEqual({
+        wordmarkLines: 1,
+        wordmarkClipped: false,
+        logoIntact: true,
+        docOverflow: false,
+        headerOverflow: false,
+        offscreen: false,
+        emptyCompact: true,
+      });
+    }
+  }
+
+  // Fallback font metrics should match Fraunces Variable closely enough to prevent a header jump on swap.
+  const fontDelta = await wordmark.evaluate((el) => {
+    const loadedW = el.getBoundingClientRect().width;
+    el.style.fontFamily = '"Fraunces Fallback", Georgia, serif';
+    const fallbackW = el.getBoundingClientRect().width;
+    el.style.fontFamily = "";
+    return Math.abs(loadedW - fallbackW);
+  });
+  expect(fontDelta).toBeLessThan(2);
 });

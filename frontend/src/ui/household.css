@@ -50,7 +50,7 @@
 
 @layer components {
   .app-display {
-    font-family: "Fraunces Variable", Georgia, serif;
+    font-family: "Fraunces Variable", "Fraunces Fallback", Georgia, serif;
     font-weight: 650;
     letter-spacing: -0.035em;
     line-height: 1.12;
@@ -60,7 +60,7 @@
 
   /* Only the household row moves. The fixed tabs stay outside its transform. */
   .household-bar {
-    @apply pointer-events-auto box-content flex min-h-16 items-center justify-between gap-3 border-b border-line bg-card px-5 pt-[env(safe-area-inset-top)] sm:px-8 lg:contents;
+    @apply pointer-events-auto box-content flex min-h-16 items-center justify-between gap-2 border-b border-line bg-card px-3 pt-[env(safe-area-inset-top)] min-[360px]:gap-3 min-[360px]:px-5 sm:px-8 lg:contents;
     @apply transition-transform duration-200 ease-out;
   }
 
