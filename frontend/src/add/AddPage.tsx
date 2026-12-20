@@ -113,6 +113,73 @@ export function AddPage({
   );
 }
 
+export function UnpackHeader({
+  scanning,
+  hasDraft,
+  hasSession,
+  pill,
+  camera,
+  statusText,
+  onClose,
+  onOpenSession,
+}: {
+  scanning: boolean;
+  hasDraft: boolean;
+  hasSession: boolean;
+  pill: string;
+  camera?: ReactNode;
+  statusText?: ReactNode;
+  onClose: () => void;
+  onOpenSession: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div
+      className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${!scanning ? "h-[calc(84px+env(safe-area-inset-top))] lg:h-[72px] lg:border-b lg:border-line lg:bg-card" : hasDraft ? "h-[min(350px,44dvh)]" : "h-[min(290px,38dvh)]"}`}
+    >
+      {camera}
+      <div
+        className={`absolute inset-x-4 top-[max(16px,env(safe-area-inset-top))] flex items-center justify-between gap-2 lg:inset-x-6 ${
+          !scanning ? "lg:top-1/2 lg:-translate-y-1/2" : ""
+        }`}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t("add.close")}
+          className={`pressable flex size-11 items-center justify-center rounded-full ${
+            scanning ? "bg-black/40" : "bg-black/40 lg:bg-chip lg:text-ink"
+          }`}
+        >
+          <Icon name="close" size={22} />
+        </button>
+        {!scanning && (
+          <h1
+            className={`app-display pointer-events-none absolute inset-x-14 text-center text-2xl lg:text-brand-ink ${
+              hasSession ? "hidden lg:block" : ""
+            }`}
+          >
+            {t("tabs.unpack")}
+          </h1>
+        )}
+        <button
+          type="button"
+          onClick={onOpenSession}
+          disabled={!hasSession}
+          aria-live="polite"
+          className={`pressable inline-flex h-9 max-w-[55%] min-w-0 items-center gap-1.5 rounded-full bg-[#e2ece3] px-3.5 text-sm font-extrabold tabular-nums text-[#1f4d36] transition-opacity duration-150 ${!hasSession ? "invisible opacity-0" : "opacity-100"}`}
+        >
+          <Icon name="check" size={16} />
+          <span key={pill} className="min-w-0 truncate animate-[fade-in_180ms_ease-out]">
+            {pill}
+          </span>
+        </button>
+      </div>
+      {statusText}
+    </div>
+  );
+}
+
 export function EstimateBox({
   title,
   body,

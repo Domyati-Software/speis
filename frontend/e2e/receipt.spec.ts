@@ -12,7 +12,7 @@ const TORN_REWE_PHOTO = readFileSync(
 const TORN_REWE_SIZE = { width: 1500, height: 2000 };
 
 function upload(page: Page, name: string, buffer: Buffer) {
-  return page.getByLabel("eBon einlesen (PDF)").setInputFiles({
+  return page.getByLabel("Kassenbon einlesen").setInputFiles({
     name,
     mimeType: "application/pdf",
     buffer,
@@ -87,10 +87,7 @@ test("the add screen names the stores whose receipts it reads", async ({ page })
   ]) {
     await expect(stores.getByRole("img", { name: store })).toBeVisible();
   }
-  await expect(page.getByLabel("eBon einlesen (PDF)")).toHaveAccessibleDescription(
-    "Den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
-  );
-  await expect(page.getByRole("button", { name: "Bon-Foto" })).toHaveAccessibleDescription(
+  await expect(page.getByLabel("Kassenbon einlesen")).toHaveAccessibleDescription(
     "Den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
   );
 });
@@ -355,7 +352,7 @@ test("a receipt read before the foods arrive still finds its foods", async ({ pa
 
   const answered = page.waitForResponse("**/receipts");
   await upload(page, "ebon.pdf", MILK_AND_CREAM);
-  await expect(page.getByLabel("eBon einlesen (PDF)")).toBeDisabled();
+  await expect(page.getByLabel("Kassenbon einlesen")).toBeDisabled();
   await answered;
   release();
 

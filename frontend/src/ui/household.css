@@ -112,7 +112,7 @@
   }
   .receipt-options {
     display: grid;
-    grid-template-columns: 1.4fr 2fr;
+    grid-template-columns: 1.5fr 1fr;
   }
   .receipt-mail {
     grid-column: 1 / -1;

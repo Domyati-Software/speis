@@ -10,7 +10,7 @@ test("a confirmed barcode teaches a receipt line only when added", async ({ page
   const household = await signIn(page);
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   const upload = () =>
-    page.getByLabel("eBon einlesen (PDF)").setInputFiles({
+    page.getByLabel("Kassenbon einlesen").setInputFiles({
       name: "ebon.pdf",
       mimeType: "application/pdf",
       buffer: receiptPdf("XQZJ VWKY           1,00 B"),

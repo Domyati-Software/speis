@@ -6,7 +6,7 @@ const MILK_PDF = receiptPdf("BIO LEICHTMILCH     1,29 B");
 
 async function readReceipt(page: Page, householdId: string, pdf: Buffer = HAM_SALT) {
   await page.goto(`/h/${householdId}/add`);
-  await page.getByLabel("eBon einlesen (PDF)").setInputFiles({
+  await page.getByLabel("Kassenbon einlesen").setInputFiles({
     name: "ebon.pdf",
     mimeType: "application/pdf",
     buffer: pdf,

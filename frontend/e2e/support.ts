@@ -157,12 +157,10 @@ export async function pickCategory(page: Page, product: Locator, label: string) 
   await sheet.getByRole("button", { name: label, exact: true }).click();
 }
 
-/** Picks the JPEG photos from the gallery in the receipt scanner. */
+/** Picks the JPEG photos via the unified receipt file button on the add screen. */
 export async function openGallery(page: Page, ...buffers: Buffer[]) {
-  await page.getByRole("button", { name: "Bon-Foto" }).click();
   await page
-    .getByRole("dialog", { name: "Kassenbon fotografieren" })
-    .getByLabel("Aus der Galerie")
+    .getByLabel("Kassenbon einlesen")
     .setInputFiles(
       buffers.map((buffer, i) => ({ name: `bon-${i + 1}.jpg`, mimeType: "image/jpeg", buffer })),
     );
