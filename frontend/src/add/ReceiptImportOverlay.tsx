@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ReceiptEdge } from "../welcome/ReceiptEdge";
+import "./ReceiptImportOverlay.css";
 
 const LINES = [
   { id: "a", label: "w-14", price: "w-6" },
@@ -42,7 +43,6 @@ export function ReceiptImportOverlay({ status }: { status: string }) {
   return (
     <div
       role="status"
-      aria-live="polite"
       aria-busy="true"
       className="receipt-import-backdrop absolute inset-0 z-40 flex items-center justify-center bg-cam/55 px-6 backdrop-blur-[2px]"
     >
@@ -80,6 +80,7 @@ export function ReceiptImportOverlay({ status }: { status: string }) {
           </p>
           <p
             key={stepKey}
+            aria-hidden="true"
             className="receipt-step-enter m-0 flex min-h-10 items-center justify-center text-balance text-sm font-semibold leading-snug text-ink-2"
           >
             {t(stepKey)}
