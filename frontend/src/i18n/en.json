@@ -600,6 +600,13 @@
     },
     "addedOnClose": "{{name}} added",
     "receipt": {
+      "desktopTitle": "Import receipt",
+      "dropTitle": "Drop a PDF or photo here",
+      "dropActive": "Drop to import",
+      "dropSubtitle": "Digital eBon (PDF), receipt photo, or app screenshots",
+      "chooseFile": "Choose file",
+      "camera": "Camera",
+      "manualTitle": "Add items manually",
       "import": "Import eBon (PDF)",
       "photo": "Receipt photo",
       "importShort": "eBon PDF",
@@ -658,6 +665,7 @@
         "scanned_receipt": "That looks like a scan. Speis reads the digital eBon as a PDF, an Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR, or HOFER receipt as a photo, the receipt in the EDEKA app as screenshots, and the receipt from the Lidl Plus app as an image.",
         "not_a_pdf": "That is not a PDF.",
         "not_an_image": "That is not a photo.",
+        "unsupported_file": "Please choose an eBon PDF or photos of the receipt.",
         "receipt_too_large": "That file is too big for a receipt.",
         "offline": "Reading a receipt needs internet.",
         "failed": "That did not work. Try again."

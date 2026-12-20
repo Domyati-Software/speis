@@ -64,11 +64,13 @@ const SOURCES = {
  * receipt as they are.
  */
 export function ReceiptScanner({
+  initialFile,
   onPhoto,
   onPark,
   onFiles,
   onClose,
 }: {
+  initialFile?: File;
   onPhoto: (photo: Blob) => void;
   onPark: (photo: Blob) => void;
   onFiles: (files: File[]) => void;
@@ -94,7 +96,11 @@ export function ReceiptScanner({
     };
   }, []);
   const video = useRef<HTMLVideoElement>(null);
-  const [phase, setPhase] = useState<Phase>({ kind: "live" });
+  const [phase, setPhase] = useState<Phase>(() =>
+    initialFile
+      ? { kind: "taking", source: { kind: "gallery", file: initialFile } }
+      : { kind: "live" },
+  );
   const source = phase.kind === "taking" ? phase.source : null;
   const camera = useCameraStream(video, phase.kind === "live" || source?.kind === "camera", IDEAL);
   const sendAsIs = useEffectEvent((file: File) => onFiles([file]));
@@ -118,7 +124,7 @@ export function ReceiptScanner({
       if (!taken) {
         if (cancelled) return;
         if (source.kind === "gallery") sendAsIs(source.file);
-        setPhase({ kind: "live" });
+        else setPhase({ kind: "live" });
         return;
       }
       try {

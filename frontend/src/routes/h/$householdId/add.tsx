@@ -28,7 +28,7 @@ import {
 } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
-import { ReceiptDock } from "../../../add/ReceiptDock";
+import { DesktopReceiptPanel, ReceiptDock } from "../../../add/ReceiptDock";
 import { ReceiptList } from "../../../add/ReceiptList";
 import { ReceiptScanner } from "../../../add/ReceiptScanner";
 import {
@@ -39,6 +39,7 @@ import {
   receiptReview,
   reviewedLines,
 } from "../../../add/receipt";
+import { classifyReceiptFiles } from "../../../add/receiptFiles";
 import { ListChips, SessionList, UnpackList } from "../../../add/UnpackLists";
 import {
   addedCount,
@@ -140,7 +141,7 @@ type Overlay =
       shoppingItem?: ShoppingItem;
     }
   | { kind: "review"; review: ReceiptReview; waitingId?: string; confirmingDiscard?: boolean }
-  | { kind: "scan" }
+  | { kind: "scan"; initialFile?: File }
   | ({ kind: "search" } & Search)
   | { kind: "session" }
   | { kind: "date" }
@@ -188,6 +189,8 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const stagedBasket = useRef(false);
   const [flash, setFlash] = useState(0);
   const [bump, setBump] = useState(0);
+  const dragDepth = useRef(0);
+  const [draggingFile, setDraggingFile] = useState(false);
   const listedFoodIds = useMemo(
     () => new Set((shopping ?? []).flatMap((item) => (item.foodId ? [item.foodId] : []))),
     [shopping],
@@ -418,6 +421,59 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     if (context) setOverlay({ kind: "review", review: receiptReview(read, context), waitingId });
   });
 
+  const handleReceiptFiles = useEffectEvent((files: File[]) => {
+    const picked = classifyReceiptFiles(files);
+    if (!picked) return;
+    if (picked.kind === "pdf") {
+      void importReceipt({ kind: "pdf", file: picked.file });
+    } else if (picked.kind === "photo") {
+      setOverlay({ kind: "scan", initialFile: picked.file });
+    } else if (picked.kind === "photos") {
+      void importReceipt({ kind: "gallery", files: picked.files });
+    } else {
+      toast({ tone: "error", message: t("add.receipt.errors.unsupported_file") });
+    }
+  });
+
+  useEffect(() => {
+    const active = () => !modalRef.current && !importing;
+    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
+    const onDragEnter = (event: DragEvent) => {
+      if (!active() || !hasFiles(event)) return;
+      event.preventDefault();
+      dragDepth.current += 1;
+      setDraggingFile(true);
+    };
+    const onDragOver = (event: DragEvent) => {
+      if (!active() || !hasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    };
+    const onDragLeave = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      dragDepth.current = Math.max(0, dragDepth.current - 1);
+      if (dragDepth.current === 0) setDraggingFile(false);
+    };
+    const onDrop = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      dragDepth.current = 0;
+      setDraggingFile(false);
+      if (!active()) return;
+      handleReceiptFiles([...(event.dataTransfer?.files ?? [])]);
+    };
+    window.addEventListener("dragenter", onDragEnter);
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("dragleave", onDragLeave);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("dragenter", onDragEnter);
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("dragleave", onDragLeave);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, [importing]);
+
   const openWaiting = (id: string) => importReceipt({ kind: "waiting", id });
   const openFromMail = useEffectEvent(openWaiting);
   const opened = useRef<string | null>(null);
@@ -611,10 +667,16 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   }
 
   return (
-    <div className="unpack-page overflow-hidden bg-cam text-white">
+    <div
+      className={`unpack-page overflow-hidden lg:max-w-5xl ${
+        scanning
+          ? "bg-cam text-white"
+          : "bg-cam text-white lg:border lg:border-line lg:bg-canvas lg:text-ink"
+      }`}
+    >
       {leaveSheet}
       {waiting.length > 0 && !draft && (
-        <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3">
+        <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 lg:border-b lg:border-line lg:px-6 lg:pt-4">
           <WaitingReceipts
             householdId={householdId}
             onReview={(receipt) => void openWaiting(receipt.id)}
@@ -622,7 +684,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
         </div>
       )}
       <div
-        className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${!scanning ? "h-[calc(84px+env(safe-area-inset-top))]" : draft ? "h-[min(350px,44dvh)]" : "h-[min(290px,38dvh)]"}`}
+        className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${!scanning ? "h-[calc(84px+env(safe-area-inset-top))] lg:h-[72px] lg:border-b lg:border-line lg:bg-card" : draft ? "h-[min(350px,44dvh)]" : "h-[min(290px,38dvh)]"}`}
       >
         {scanning && (
           <CameraView
@@ -634,17 +696,27 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           />
         )}
 
-        <div className="absolute inset-x-4 top-[max(16px,env(safe-area-inset-top))] flex items-center justify-between gap-2">
+        <div
+          className={`absolute inset-x-4 top-[max(16px,env(safe-area-inset-top))] flex items-center justify-between gap-2 lg:inset-x-6 ${
+            !scanning ? "lg:top-1/2 lg:-translate-y-1/2" : ""
+          }`}
+        >
           <button
             type="button"
             onClick={() => (hasStaged() ? navigateAway() : saveAndLeave())}
             aria-label={t("add.close")}
-            className="pressable flex size-11 items-center justify-center rounded-full bg-black/40"
+            className={`pressable flex size-11 items-center justify-center rounded-full ${
+              scanning ? "bg-black/40" : "bg-black/40 lg:bg-chip lg:text-ink"
+            }`}
           >
             <Icon name="close" size={22} />
           </button>
-          {!scanning && state.session.length === 0 && (
-            <h1 className="app-display absolute inset-x-14 text-center text-2xl">
+          {!scanning && (
+            <h1
+              className={`app-display pointer-events-none absolute inset-x-14 text-center text-2xl lg:text-brand-ink ${
+                state.session.length > 0 ? "hidden lg:block" : ""
+              }`}
+            >
               {t("tabs.unpack")}
             </h1>
           )}
@@ -684,13 +756,15 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
 
       <section
         aria-label={draft ? t("add.sheetLabel") : t("flows.add.scanned")}
-        className="relative -mt-2 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-canvas text-ink"
+        className={`relative -mt-2 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-canvas text-ink ${
+          scanning ? "" : "lg:mt-0 lg:rounded-none"
+        }`}
       >
         <SheetHandle scanning={scanning} onScanning={setScanning} />
         {search ? (
           <section
             aria-label={t(`add.searchTitle.${search.title}`)}
-            className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]"
+            className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:mx-auto lg:w-full lg:max-w-xl lg:py-6"
           >
             <FoodSearchPanel
               householdId={householdId}
@@ -710,16 +784,8 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
               onClose={() => setOverlay(null)}
             />
           </section>
-        ) : (
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-            <p role="status" className="mx-0 -my-2 flex flex-col items-end empty:hidden">
-              {importStatus && (
-                <span className="mt-2 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink">
-                  <Spinner />
-                  {importStatus}
-                </span>
-              )}
-            </p>
+        ) : draft || state.sheet.kind === "resolving" ? (
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:mx-auto lg:w-full lg:max-w-xl lg:py-6">
             {draft ? (
               <DraftForm
                 householdId={householdId}
@@ -759,72 +825,101 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
                   </div>
                 }
               />
-            ) : state.sheet.kind === "resolving" ? (
-              <Resolving />
             ) : (
-              <>
-                {live.length === 0 && (
-                  <p className="m-0 text-[15px] font-semibold text-ink-2 [@media(max-height:36rem)]:hidden">
+              <Resolving />
+            )}
+          </div>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(340px,408px)_1fr]">
+            <DesktopReceiptPanel
+              householdId={householdId}
+              mailPrompt={household?.getsReceiptMail === false && waiting.length === 0}
+              scanning={scanning}
+              busy={importing}
+              dragging={draggingFile}
+              importStatus={importStatus}
+              onScanning={setScanning}
+              onFiles={handleReceiptFiles}
+              onPhoto={() => setOverlay({ kind: "scan" })}
+            />
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:p-6">
+              <p
+                role="status"
+                className="mx-0 -my-2 flex flex-col items-end empty:hidden lg:hidden"
+              >
+                {importStatus && (
+                  <span className="mt-2 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink">
+                    <Spinner />
+                    {importStatus}
+                  </span>
+                )}
+              </p>
+              {live.length === 0 && (
+                <>
+                  <p className="m-0 text-[15px] font-semibold text-ink-2 lg:hidden [@media(max-height:36rem)]:hidden">
                     {t("add.emptyHint")}
                   </p>
+                  <h2 className="m-0 hidden text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3 lg:block">
+                    {t("add.receipt.manualTitle")}
+                  </h2>
+                </>
+              )}
+              <InlineFoodSearch
+                householdId={householdId}
+                inputRef={searchInput}
+                onSearching={setSearching}
+                onFocus={() => setScanning(false)}
+                onPick={(food) => step({ type: "pick", food })}
+                onCreate={(text) =>
+                  setOverlay({ kind: "new", barcode: null, name: text, units: 1 })
+                }
+              >
+                {live.length > 0 && (
+                  <UnpackList
+                    entries={state.session}
+                    onEdit={(entry) => step({ type: "edit_entry", entryId: entry.id })}
+                    onNotThis={(entry) => setOverlay({ kind: "notThis", id: entry.id })}
+                    onRemove={removeEntry}
+                  />
                 )}
-                <InlineFoodSearch
-                  householdId={householdId}
-                  inputRef={searchInput}
-                  onSearching={setSearching}
-                  onFocus={() => setScanning(false)}
-                  onPick={(food) => step({ type: "pick", food })}
-                  onCreate={(text) =>
-                    setOverlay({ kind: "new", barcode: null, name: text, units: 1 })
-                  }
-                >
-                  {live.length > 0 && (
-                    <UnpackList
-                      entries={state.session}
-                      onEdit={(entry) => step({ type: "edit_entry", entryId: entry.id })}
-                      onNotThis={(entry) => setOverlay({ kind: "notThis", id: entry.id })}
-                      onRemove={removeEntry}
+                {stillOnList.length > 0 && (
+                  <ListChips
+                    title={t(live.length > 0 ? "flows.add.stillOnList" : "flows.add.yourList")}
+                    items={stillOnList}
+                    onPick={fromList}
+                  />
+                )}
+                <fieldset aria-label={t("add.frequent")} className="m-0 min-w-0 border-0 p-0">
+                  <h2 className="mx-1 mt-0 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+                    {t("add.frequent")}
+                  </h2>
+                  {foods ? (
+                    <FoodGrid
+                      foods={foods}
+                      limit={12}
+                      onPick={(food) => step({ type: "pick", food })}
                     />
+                  ) : (
+                    <FoodGridSkeleton />
                   )}
-                  {stillOnList.length > 0 && (
-                    <ListChips
-                      title={t(live.length > 0 ? "flows.add.stillOnList" : "flows.add.yourList")}
-                      items={stillOnList}
-                      onPick={fromList}
-                    />
-                  )}
-                  <fieldset aria-label={t("add.frequent")} className="m-0 min-w-0 border-0 p-0">
-                    <h2 className="mx-1 mt-0 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-                      {t("add.frequent")}
-                    </h2>
-                    {foods ? (
-                      <FoodGrid
-                        foods={foods}
-                        limit={12}
-                        onPick={(food) => step({ type: "pick", food })}
-                      />
-                    ) : (
-                      <FoodGridSkeleton />
-                    )}
-                  </fieldset>
-                  {(live.length > 0 || checkedNonFood.length > 0) && (
-                    <div className="sticky bottom-0 mt-auto shrink-0">
-                      <PrimaryButton icon="check" onClick={finishUnpack}>
-                        {stagedUnits > 0
-                          ? t("flows.add.addStaged", { count: stagedUnits })
-                          : t("flows.add.doneUnpacking")}
-                      </PrimaryButton>
-                    </div>
-                  )}
-                </InlineFoodSearch>
-              </>
-            )}
+                </fieldset>
+                {(live.length > 0 || checkedNonFood.length > 0) && (
+                  <div className="sticky bottom-0 mt-auto shrink-0">
+                    <PrimaryButton icon="check" onClick={finishUnpack}>
+                      {stagedUnits > 0
+                        ? t("flows.add.addStaged", { count: stagedUnits })
+                        : t("flows.add.doneUnpacking")}
+                    </PrimaryButton>
+                  </div>
+                )}
+              </InlineFoodSearch>
+            </div>
           </div>
         )}
         {!draft && !search && state.sheet.kind !== "resolving" && (
           // Slides down while the search field is in use, so the matches get the room.
           <div
-            className={`grid transition-[grid-template-rows] duration-200 ease-out ${searching ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}
+            className={`grid transition-[grid-template-rows] duration-200 ease-out lg:hidden ${searching ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}
             inert={searching}
           >
             <div className="min-h-0 overflow-hidden">
@@ -863,6 +958,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
       )}
       {scanningReceipt && (
         <ReceiptScanner
+          initialFile={overlay.initialFile}
           onPhoto={(photo) => {
             setOverlay(null);
             void importReceipt({ kind: "photo", files: [photo] });
