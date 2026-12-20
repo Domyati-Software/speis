@@ -41,7 +41,9 @@ function TabLink({ tab, householdId }: { tab: Tab; householdId: string }) {
       <span className="flex h-8 w-13 items-center justify-center rounded-full transition-colors group-data-[status=active]:bg-brand-soft lg:size-auto">
         <Icon name={tab.icon} className="size-6 lg:size-[21px]" />
       </span>
-      <span className="text-center [overflow-wrap:anywhere]">{t(tab.label)}</span>
+      <span className="text-center [overflow-wrap:anywhere] lg:whitespace-nowrap">
+        {t(tab.label)}
+      </span>
     </Link>
   );
 }
@@ -99,7 +101,9 @@ function TabsLayout() {
               className="pressable mx-1 flex size-13 shrink-0 items-center justify-center gap-2 rounded-2xl bg-brand font-extrabold text-white lg:order-last lg:ml-2 lg:h-11 lg:w-auto lg:rounded-xl lg:px-3 xl:ml-4 xl:px-4"
             >
               <Icon name="plus" className="size-7 lg:size-5" />
-              <span className="hidden text-[15px] lg:inline">{t("tabs.unpack")}</span>
+              <span className="hidden whitespace-nowrap text-[15px] lg:inline">
+                {t("tabs.unpack")}
+              </span>
             </Link>
             {RIGHT.map((tab) => (
               <TabLink key={tab.to} tab={tab} householdId={householdId} />
