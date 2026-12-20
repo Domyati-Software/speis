@@ -133,6 +133,8 @@ export type FoodChoice = {
    * adds. Its lots count pieces, and have no fill level.
    */
   packSize: number | null;
+  /** Remembered pack sizes by variant name, e.g. Still -> 6, Sprudel -> 12. */
+  variantPackSizes?: Readonly<Record<string, number>>;
 };
 
 /**
@@ -166,6 +168,15 @@ export function resolve(layers: ShelfLifeLayers | undefined): Prediction | null 
 
 export function isLiquid(item: { category: Category }): boolean {
   return item.category === "drinks" || item.category === "alcohol";
+}
+
+export function variantPackSize(
+  food: Pick<FoodChoice, "packSize" | "variantPackSizes">,
+  variant: string | null | undefined,
+  fallback?: number | null,
+): number | null {
+  if (variant && food.variantPackSizes?.[variant]) return food.variantPackSizes[variant];
+  return fallback !== undefined ? fallback : food.packSize;
 }
 
 /** One lot: all units of one food in one location with one expiry date. */
@@ -297,6 +308,8 @@ export type MatchedScan = FoodMatch & {
   barcode: string;
   productName: string | null;
   packSize: number | null;
+  /** Remembered pack sizes by variant name, e.g. Still -> 6, Sprudel -> 12. */
+  variantPackSizes?: Readonly<Record<string, number>>;
 };
 
 export type ScanResult =

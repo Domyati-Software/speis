@@ -20,6 +20,7 @@ from speis.db.models import (
     Location,
     LotRow,
     pack_size,
+    variant_pack_size,
 )
 from speis.domain import EventSource
 from speis.foods.catalog import built_in_categories, tile_label
@@ -496,11 +497,13 @@ async def _set_pack_size(db: AsyncSession, ctx: Context, command: SetPackSize) -
         after: dict[LotKey, Lot] = {}
         for key, lot in before.items():
             if prev_pack is not None and next_pack is None:
-                after[key] = structs.replace(lot, units=ceil(lot.units / prev_pack))
+                per_pack = variant_pack_size(food, habit, lot.variant, prev_pack) or prev_pack
+                after[key] = structs.replace(lot, units=ceil(lot.units / per_pack))
             elif prev_pack is None and next_pack is not None:
+                per_pack = variant_pack_size(food, habit, lot.variant, next_pack) or next_pack
                 after[key] = structs.replace(
                     lot,
-                    units=min(MAX_UNITS, lot.units * next_pack),
+                    units=min(MAX_UNITS, lot.units * per_pack),
                     level="full",
                     opened_on=None,
                 )
@@ -604,6 +607,9 @@ async def _remember_add(
     recent = habit.recent_shelf_lives if habit else {}
     if (days := learned_shelf_life(command)) is not None:
         recent = _learned(recent, command.location_id, days)
+    variant_packs = dict(habit.variant_pack_sizes) if habit else {}
+    if command.pack_size is not None and command.variant is not None:
+        variant_packs[command.variant] = command.pack_size
     await _upsert_habit(
         db,
         ctx,
@@ -613,6 +619,7 @@ async def _remember_add(
         add_count=(habit.add_count if habit else 0) + 1,
         last_added_at=command.occurred_at,
         pack_size=command.pack_size or (habit.pack_size if habit else None),
+        variant_pack_sizes=variant_packs,
         date_kind=learned_date_kind(command) or (habit.date_kind if habit else None),
     )
 

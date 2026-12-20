@@ -329,7 +329,9 @@ export function SwipeCard({
                 {variety ? food : name}
               </span>
               {showsTimes(item) && (
-                <span className="shrink-0 text-sm text-brand-ink">×{item.units}</span>
+                <span className="inline-flex shrink-0 items-center gap-0.5 text-sm text-brand-ink">
+                  <Icon name="pack" size={13} />×{item.units}
+                </span>
               )}
             </span>
             {variety ? (

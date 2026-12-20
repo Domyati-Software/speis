@@ -11,7 +11,12 @@ export type Snapshot = {
   shopping: [string, ApiShoppingEntry | null][];
 };
 
-const NEW_FOOD: FoodFacts = { minQuantity: 1, packSize: null, predictions: {} };
+const NEW_FOOD: FoodFacts = {
+  minQuantity: 1,
+  packSize: null,
+  variantPackSizes: {},
+  predictions: {},
+};
 
 /**
  * The packs to buy to get back to `minQuantity` units with `left` units at home. A unit is a
@@ -435,19 +440,21 @@ export function applyCommand(
     return saved ? restore(stock, saved) : stock;
   }
   if (command.type === "set_pack_size") {
-    const prevPack = context.foods.get(command.food_id)?.packSize ?? null;
+    const facts = context.foods.get(command.food_id);
+    const prevPack = facts?.packSize ?? null;
     const nextPack = command.pack_size ?? null;
     if ((prevPack === null) === (nextPack === null)) return stock;
     return {
       ...stock,
       lots: stock.lots.map((lot) => {
         if (lot.food_id !== command.food_id) return lot;
+        const remembered = lot.variant ? facts?.variantPackSizes?.[lot.variant] : undefined;
         if (prevPack !== null && nextPack === null) {
-          return { ...lot, units: Math.ceil(lot.units / prevPack) };
+          return { ...lot, units: Math.ceil(lot.units / (remembered ?? prevPack)) };
         }
         return {
           ...lot,
-          units: Math.min(MAX_UNITS, lot.units * (nextPack ?? 1)),
+          units: Math.min(MAX_UNITS, lot.units * (remembered ?? nextPack ?? 1)),
           level: "full",
           opened_on: null,
         };

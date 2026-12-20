@@ -5208,6 +5208,12 @@
                             }
                         ]
                     },
+                    "variant_pack_sizes": {
+                        "additionalProperties": {
+                            "type": "integer"
+                        },
+                        "type": "object"
+                    },
                     "catalog_match_id": {
                         "oneOf": [
                             {

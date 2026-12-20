@@ -1004,6 +1004,9 @@ export interface components {
             variants: string[];
             needs_variant: boolean;
             pack_size: number | null;
+            variant_pack_sizes?: {
+                [key: string]: number;
+            };
             catalog_match_id?: string | null;
         };
         /** ForgetLink */

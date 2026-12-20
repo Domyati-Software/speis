@@ -5,7 +5,7 @@ from uuid import UUID
 from litestar import Controller, get
 from litestar.di import NamedDependency
 from litestar.params import FromPath, QueryParameter
-from msgspec import Struct
+from msgspec import Struct, field
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -75,6 +75,8 @@ class FoodOut(Struct):
     """The variety is what tells two of this food apart, as with spices: the add sheet asks."""
     pack_size: int | None
     """Set for a food counted by the piece: the pieces in the pack the household adds."""
+    variant_pack_sizes: dict[str, int] = field(default_factory=dict)
+    """Remembered pack sizes by variant name, such as Still -> 6 and Sprudel -> 12."""
     catalog_match_id: UUID | None = None
 
 
@@ -117,6 +119,7 @@ def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location])
         variants=food.variants,
         needs_variant=food.needs_variant,
         pack_size=pack_size(food, habit),
+        variant_pack_sizes=dict(habit.variant_pack_sizes) if habit else {},
         catalog_match_id=catalog_match(food.name_de) if food.key is None else None,
     )
 

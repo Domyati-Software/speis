@@ -133,6 +133,7 @@ async def _merge_habits(
     current.recent_shelf_lives = recent
     current.fixed_shelf_lives = {**old.fixed_shelf_lives, **current.fixed_shelf_lives}
     current.pack_size = current.pack_size or old.pack_size
+    current.variant_pack_sizes = {**old.variant_pack_sizes, **current.variant_pack_sizes}
     current.count_by_piece = (
         current.count_by_piece if current.count_by_piece is not None else old.count_by_piece
     )

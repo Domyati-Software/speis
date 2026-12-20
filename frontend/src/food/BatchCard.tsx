@@ -99,6 +99,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
             className="pressable -my-2 flex min-h-11 items-center rounded-full"
           >
             <span className="inline-flex items-center gap-1 rounded-full bg-track py-1 pr-1.5 pl-2.5 text-[13px] font-bold text-ink-2 tabular-nums">
+              {!lot.counted && <Icon name="pack" size={13} />}
               {countLabel(t, lot) ?? `×${lot.units}`}
               <Icon name="plusMinus" size={14} className="text-brand-ink" />
             </span>
@@ -391,8 +392,9 @@ function QuantitySheet({
                 <span className="text-xs font-bold text-ink-2">
                   {change < 0 ? t("detail.fewer", { count: -change }) : t("detail.batchTotal")}
                 </span>
-                <span className="text-lg font-extrabold tabular-nums">
+                <span className="inline-flex items-center gap-1 text-lg font-extrabold tabular-nums">
                   {change !== 0 && <span className="text-ink-2">{lot.units} → </span>}
+                  {!lot.counted && <Icon name="pack" size={16} className="text-ink-2" />}
                   {countLabel(t, { ...lot, units: total }) ?? total}
                 </span>
               </div>

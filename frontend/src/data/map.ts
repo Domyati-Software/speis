@@ -168,6 +168,7 @@ export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): F
     variants: food.variants,
     needsVariant: food.needs_variant,
     packSize: food.pack_size ?? null,
+    variantPackSizes: food.variant_pack_sizes ?? {},
   };
 }
 
@@ -238,11 +239,15 @@ export function toPendingFood(
     variants: [],
     needsVariant: false,
     packSize: null,
+    variantPackSizes: {},
   };
 }
 
 /** What the outbox can change about a food before the server answers. */
-export type FoodFacts = Pick<FoodChoice, "minQuantity" | "packSize" | "predictions">;
+export type FoodFacts = Pick<
+  FoodChoice,
+  "minQuantity" | "packSize" | "variantPackSizes" | "predictions"
+>;
 
 /** The layers with this place's changed. A place where nothing sets a shelf life is left out. */
 function withLayers(
@@ -266,6 +271,13 @@ export function applyFoodCommand<F extends FoodFacts>(
   if (minimum?.foodId === foodId) return { ...facts, minQuantity: minimum.quantity };
   if (!("food_id" in command) || command.food_id !== foodId) return facts;
   switch (command.type) {
+    case "add": {
+      if (!command.pack_size || !command.variant) return facts;
+      return {
+        ...facts,
+        variantPackSizes: { ...facts.variantPackSizes, [command.variant]: command.pack_size },
+      };
+    }
     case "set_pack_size": {
       const prevPack = facts.packSize;
       const nextPack = command.pack_size ?? null;
@@ -368,7 +380,10 @@ export function toStockItems(
         estimated: lot.estimated,
         homemade: food.homemade,
         counted: isCounted(food),
-        packSize: food.packSize,
+        packSize:
+          food.packSize === null
+            ? null
+            : (lot.variant && food.variantPackSizes?.[lot.variant]) || food.packSize,
         predictions: food.predictions,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),

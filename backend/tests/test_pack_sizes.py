@@ -173,3 +173,24 @@ async def test_switching_between_pack_and_bottle_mode_converts_existing_lots(ann
     by_variant = {lot["variant"]: lot["units"] for lot in await anna.lots()}
     assert by_variant == {"Still": 24, "Medium": 12}
     assert (await food(anna, WATER))["min_quantity"] == 12
+
+
+async def test_variants_remember_separate_pack_sizes_and_convert_independently(
+    anna: Home,
+) -> None:
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=6))
+    await anna.send(anna.add(WATER, units=24, pack_size=6, variant="Still"))
+    await anna.send(anna.add(WATER, units=12, pack_size=12, variant="Sprudel"))
+
+    water = await food(anna, WATER)
+    assert water["variant_pack_sizes"] == {"Still": 6, "Sprudel": 12}
+
+    # Switching to whole packs divides Still by 6 (24 -> 4) and Sprudel by 12 (12 -> 1)
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=None))
+    by_variant = {lot["variant"]: lot["units"] for lot in await anna.lots()}
+    assert by_variant == {"Still": 4, "Sprudel": 1}
+
+    # Switching back to single bottles multiplies Still by 6 (4 -> 24) and Sprudel by 12 (1 -> 12)
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=6))
+    by_variant = {lot["variant"]: lot["units"] for lot in await anna.lots()}
+    assert by_variant == {"Still": 24, "Sprudel": 12}

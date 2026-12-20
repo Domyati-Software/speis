@@ -422,6 +422,7 @@ class FoodHabit(Base):
     min_quantity: Mapped[int] = mapped_column(Integer(), server_default="1")
     # The pieces in the pack this household added last, for a food counted by the piece.
     pack_size: Mapped[int | None]
+    variant_pack_sizes: Mapped[dict[str, int]] = mapped_column(JSONB(), server_default="{}")
     count_by_piece: Mapped[bool | None]
     # Household-learned date kind override ("use_by" / "best_before") over the catalog default.
     date_kind: Mapped[DateKind | None] = mapped_column(Text())
@@ -680,6 +681,15 @@ def pack_size(food: Food, habit: FoodHabit | None) -> int | None:
     if food.pack_size is None:
         return None
     return (habit.pack_size if habit else None) or food.pack_size
+
+
+def variant_pack_size(
+    food: Food, habit: FoodHabit | None, variant: str | None, fallback: int | None = None
+) -> int | None:
+    """The pack size for one variant, falling back to `fallback` or the food's pack size."""
+    if variant and habit and (per_variant := habit.variant_pack_sizes.get(variant)):
+        return per_variant
+    return fallback if fallback is not None else pack_size(food, habit)
 
 
 class ReceiptMailbox(Base):
