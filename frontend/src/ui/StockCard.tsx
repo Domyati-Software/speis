@@ -245,6 +245,7 @@ export function SwipeCard({
   };
 
   const down = (event: PointerEvent<HTMLElement>) => {
+    if (gesture.current?.dragging) return;
     if (peekPhase !== "idle") setPeekPhase("idle");
     hold.onPointerDown(event);
     if (event.button !== 0) return;
@@ -352,7 +353,7 @@ export function SwipeCard({
           style={{ width: CLOSE_WIDTH }}
           onKeyDown={handleEscape}
           onClick={() => onOpenChange(!open)}
-          className="flex aspect-square shrink-0 items-center justify-center rounded-xl text-ink-2 hover:bg-chip focus-visible:-outline-offset-4"
+          className="pressable flex aspect-square shrink-0 items-center justify-center rounded-xl text-ink-2 active:bg-chip [@media(hover:hover)_and_(pointer:fine)]:hover:bg-chip focus-visible:-outline-offset-4"
         >
           <Icon name={open ? "close" : "more"} size={20} strokeWidth={open ? 2 : 3} />
         </button>
@@ -372,7 +373,7 @@ export function SwipeCard({
               disabled={disabled}
               onClick={() => onAction(action)}
               onKeyDown={handleEscape}
-              className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-center text-xs font-bold leading-tight text-white transition-opacity duration-150 enabled:hover:opacity-85 focus-visible:-outline-offset-4 focus-visible:outline-white disabled:opacity-45 ${className}`}
+              className={`flex min-w-0 select-none touch-manipulation flex-col items-center justify-center gap-1 px-1 text-center text-xs font-bold leading-tight text-white transition-[filter,opacity] duration-150 ease-out enabled:active:brightness-90 [&>*]:transition-transform [&>*]:duration-150 [&>*]:ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:[&>*]:scale-95 [@media(hover:hover)_and_(pointer:fine)]:enabled:hover:brightness-95 focus-visible:-outline-offset-4 focus-visible:outline-white disabled:opacity-45 ${className}`}
             >
               <Icon name={icon} size={20} />
               <span className="w-full">{t(`actions.${action}`)}</span>
