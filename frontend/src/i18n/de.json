@@ -232,7 +232,11 @@
     "packSize": "Stück pro Packung",
     "packFewer": "Eins weniger pro Packung",
     "packMore": "Eins mehr pro Packung",
-    "keeps": "{{place}}: hält sich {{duration}} · {{reason}}"
+    "keeps": "{{place}}: hält sich {{duration}} · {{reason}}",
+    "settings": "Einstellungen",
+    "settingsHint": "Haltbarkeit & Mindestbestand",
+    "stapleSummary": "Immer im Haus ({{count}})",
+    "details": "Details"
   },
   "history": {
     "added": "Hinzugefügt",
@@ -608,12 +612,23 @@
       "stores": "Kassenbons von",
       "hint": "Den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
       "reading": "Kassenbon wird gelesen …",
-      "readingPhotos_one": "Foto wird gelesen … Das dauert ein paar Sekunden.",
-      "readingPhotos_other": "{{count}} Bilder werden gelesen … Das dauert ein paar Sekunden pro Bild.",
+      "readingPhotos_one": "Foto wird gelesen …",
+      "readingPhotos_other": "{{count}} Bilder werden gelesen …",
       "savingLater": "Kassenbon wird für später gespeichert …",
+      "steps": {
+        "smooth": "Kassenbon wird glattgestrichen …",
+        "decode": "Kryptische Abkürzungen werden entziffert …",
+        "intelligence": "Deine Speis Intelligence wertet den Bon aus …",
+        "prices": "Preise und Mengen werden zusammengerechnet …",
+        "filter": "Pfand und Tragetaschen werden aussortiert …",
+        "places": "Kühlschrank, Vorrat und Tiefkühler werden sortiert …",
+        "fresh": "Haltbarkeiten werden geschätzt …",
+        "list": "Einkaufsliste wird abgeglichen …"
+      },
       "empty": "Auf diesem Kassenbon steht nichts zu essen.",
       "title": "Kassenbon",
-      "later": "Später",
+      "later": "Später prüfen",
+      "laterHint": "Gerade unterwegs? Mit „Später prüfen“ sicherst du den Bon und prüfst ihn in Ruhe zuhause.",
       "close": "Kassenbon schließen",
       "discard": "Kassenbon schließen?",
       "discardBody": "Deine Änderungen gehen verloren und die Artikel kommen nicht in den Vorrat.",
@@ -688,7 +703,8 @@
       "retake": "Neues Foto",
       "otherPhoto": "Anderes Foto",
       "use": "Bon lesen",
-      "later": "Später ansehen"
+      "later": "Später prüfen",
+      "laterHint": "Unterwegs? „Später prüfen“ sichert den Bon für zuhause."
     },
     "perPack": "Pro Packung",
     "waiting": {
@@ -850,7 +866,10 @@
       "nextMonth": "Nächster Monat",
       "save": "Speichern · {{date}}",
       "keep": "Schätzung behalten",
-      "setRealDate": "Echtes Datum eintragen",
+      "setPackageDate": {
+        "best_before": "MHD eintragen",
+        "use_by": "Zu verbrauchen bis"
+      },
       "setDate": "Datum eintragen",
       "saved": "{{name}}: Datum gespeichert",
       "optional": "optional",
@@ -914,7 +933,10 @@
       "useByBody": "Zu verbrauchen bis: Ist es vorbei, wirf es weg.",
       "checkIt": "{{when}}, prüfen",
       "binIt": "{{when}}, zu verbrauchen",
-      "setRealDateInstead": "Lieber echtes Datum eintragen",
+      "setPackageDateInstead": {
+        "best_before": "Lieber MHD eintragen",
+        "use_by": "Lieber zu verbrauchen bis"
+      },
       "createAndUse": "Anlegen & wählen"
     },
     "homemade": {
@@ -947,7 +969,7 @@
       "stillFine": "Noch gut",
       "stillFineHint": "in 2 Tagen nochmal prüfen",
       "stillFineShortHint": "in 2 Tagen prüfen",
-      "realDate": "Echtes Datum",
+      "setBestBefore": "MHD eintragen",
       "realDateHint": "von der Packung",
       "realDateLongHint": "Datum von der Packung übernehmen",
       "changeDate": "Datum ändern",

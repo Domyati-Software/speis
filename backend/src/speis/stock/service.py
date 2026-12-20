@@ -41,6 +41,7 @@ from speis.stock.apply import (
     SetExpiry,
     SetFood,
     SetLevel,
+    SetVariant,
     UseUp,
     apply,
     learned_date_kind,
@@ -305,11 +306,7 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
     )
     if isinstance(command, SetExpiry) and (lot := before.get(command.lot)) is not None:
         await _remember_correction(db, ctx, lot, command)
-    if (
-        isinstance(command, SetFood)
-        and (lot := before.get(command.lot)) is not None
-        and command.food_id != lot.food_id
-    ):
+    if isinstance(command, SetFood | SetVariant) and (lot := before.get(command.lot)) is not None:
         record.links = await relink(db, ctx, lot, command)
     if isinstance(command, Add):
         if command.unit_price_cents is not None:

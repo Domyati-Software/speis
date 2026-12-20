@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeVariant, variantFrom } from "../data/apply";
 import { createFoodCommand, creationCategories, type FoodCreation } from "../data/commands";
@@ -115,6 +115,8 @@ export function ReceiptList({
   const name = useName();
   const lotName = useLotName();
   const language = useLanguage();
+  const laterHint = useId();
+  const canPark = onPark !== undefined && !guide;
   useOverlay(() => (parking ? false : onClose()));
   const catalogCategories = useCategories(householdId);
   const categories = [
@@ -246,14 +248,15 @@ export function ReceiptList({
             {guide.skip}
           </button>
         )}
-        {onPark && !guide && (
+        {canPark && (
           <button
             type="button"
             onClick={onPark}
             disabled={parking}
-            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-chip px-3.5 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+            aria-describedby={laterHint}
+            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-brand/35 bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink disabled:opacity-50"
           >
-            {parking && <Spinner className="size-3.5" />}
+            {parking ? <Spinner className="size-3.5" /> : <Icon name="clock" size={16} />}
             {t("add.receipt.later")}
           </button>
         )}
@@ -264,6 +267,15 @@ export function ReceiptList({
         key={overview ? "overview" : "review"}
         className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4"
       >
+        {canPark && (
+          <p
+            id={laterHint}
+            className="m-0 flex items-start gap-2.5 rounded-2xl bg-brand-soft/75 px-3.5 py-2.5 text-[13px] font-semibold leading-snug text-brand-ink"
+          >
+            <Icon name="clock" size={16} className="mt-0.5 shrink-0" />
+            <span>{t("add.receipt.laterHint")}</span>
+          </p>
+        )}
         {overview && (
           <div role="status" className="rounded-2xl bg-brand-soft px-4 py-3 text-brand-ink">
             <h2 className="m-0 font-extrabold">{overview.title}</h2>
@@ -310,7 +322,7 @@ export function ReceiptList({
                       disabled={!!overview || !!nonFood}
                       aria-describedby={highlight && !nonFood ? "receipt-tip" : undefined}
                       onClick={() => openPicker(index)}
-                      className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
+                      className="pressable flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
                     >
                       <span
                         aria-hidden="true"
@@ -414,7 +426,9 @@ export function ReceiptList({
               onClick={() => (needsFood.length > 0 ? setConfirming(true) : onAdd())}
               disabled={count === 0 || parking}
             >
-              {count === 0 ? t("add.receipt.nothingChecked") : ending.label}
+              <span className="tabular-nums">
+                {count === 0 ? t("add.receipt.nothingChecked") : ending.label}
+              </span>
             </PrimaryButton>
           )}
         </div>
