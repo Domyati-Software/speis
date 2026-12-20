@@ -23,6 +23,7 @@ import {
   useDeleteFood,
   useFoods,
   useHistory,
+  useHousehold,
   useRememberedLinks,
   useShopping,
   useStock,
@@ -42,6 +43,8 @@ import {
   type Names,
   relativeDay,
   type StockItem,
+  shelfLifeLabel,
+  shelfLivesOf,
   shortNames,
   type TileHue,
   UNEXPLAINED,
@@ -161,33 +164,29 @@ function FoodDetail() {
               </div>
             </div>
           )}
-          {food && <KeepsFor householdId={householdId} food={food} lots={lots} />}
-          {food && <MinQuantity householdId={householdId} food={food} />}
-          {food?.custom && !food.homemade && (
-            <CountedSwitch householdId={householdId} food={food} />
-          )}
-          <OnTheList householdId={householdId} foodId={foodId} name={name(names)} />
-
-          {lots.length > 0 && <SectionTitle>{t("detail.batches")}</SectionTitle>}
+          {lots.length > 1 && <SectionTitle>{t("detail.batches")}</SectionTitle>}
           {lots.map((lot) => (
             <Batch key={lot.id} lot={lot} householdId={householdId} />
           ))}
-          <RecognizedBy householdId={householdId} foodId={foodId} />
-          <History householdId={householdId} foodId={foodId} />
-          {food?.custom && (
-            <button
-              type="button"
-              className="pressable min-h-11 font-extrabold text-danger-ink"
-              onClick={() =>
+
+          <OnTheList householdId={householdId} foodId={foodId} name={name(names)} />
+
+          {food && (
+            <ProductSettings
+              householdId={householdId}
+              food={food}
+              lots={lots}
+              onDelete={() =>
                 setRemoval({
                   command: deleteFoodCommand(food.id),
                   title: t("detail.deleteTitle", { name: name(food.names) }),
                 })
               }
-            >
-              {t("detail.deleteCustom")}
-            </button>
+            />
           )}
+
+          <RecognizedBy householdId={householdId} foodId={foodId} />
+          <History householdId={householdId} foodId={foodId} />
         </>
       )}
       {removal && <ConfirmFoodRemoval {...removal} onClose={() => setRemoval(null)} />}
@@ -350,6 +349,72 @@ function FoodHeader({
         </button>
       )}
     </header>
+  );
+}
+
+/** Collapsible group for secondary food settings: shelf life, minimum stock, counting mode, delete. */
+function ProductSettings({
+  householdId,
+  food,
+  lots,
+  onDelete,
+}: {
+  householdId: string;
+  food: FoodChoice;
+  lots: readonly StockItem[];
+  onDelete: () => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const locations = useHousehold(householdId).data?.locations ?? [];
+  const shelfLife = shelfLivesOf(food, locations).find(
+    ({ location }) =>
+      location.id === food.defaultLocationId || lots.some((lot) => lot.location.id === location.id),
+  );
+  const summaryParts: string[] = [];
+  if (food.minQuantity > 0) {
+    summaryParts.push(t("detail.stapleSummary", { count: food.minQuantity }));
+  }
+  if (shelfLife) {
+    summaryParts.push(shelfLifeLabel(shelfLife.prediction.days, shelfLife.prediction, t));
+  }
+  if (food.custom && !food.homemade && food.packSize !== null) {
+    summaryParts.push(t("detail.counted"));
+  }
+  const summary = summaryParts.length > 0 ? summaryParts.join(" · ") : t("detail.settingsHint");
+
+  return (
+    <section className="flex flex-col gap-2.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((was) => !was)}
+        className="pressable flex min-h-14 w-full items-center gap-3 rounded-2xl bg-card px-3.5 py-2.5 text-left"
+      >
+        <Icon name="gear" className="text-ink-3" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-extrabold text-ink">{t("detail.settings")}</span>
+          <span className="block truncate text-[13px] font-semibold text-ink-2">{summary}</span>
+        </span>
+        <Icon name={open ? "chevronUp" : "chevronDown"} className="text-ink-2" />
+      </button>
+      {open && (
+        <div className="flex flex-col gap-2.5">
+          <KeepsFor householdId={householdId} food={food} lots={lots} />
+          <MinQuantity householdId={householdId} food={food} />
+          {food.custom && !food.homemade && <CountedSwitch householdId={householdId} food={food} />}
+          {food.custom && (
+            <button
+              type="button"
+              className="pressable min-h-11 font-extrabold text-danger-ink"
+              onClick={onDelete}
+            >
+              {t("detail.deleteCustom")}
+            </button>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -624,6 +689,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
   const [moving, setMoving] = useState(false);
   const [naming, setNaming] = useState(false);
   const [fixing, setFixing] = useState(false);
+  const [details, setDetails] = useState(false);
   const canMove = useCanMove(householdId);
   const source = useSourceLine(householdId, lot);
 
@@ -741,65 +807,27 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
         />
       )}
 
-      <div className="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-3">
-        <button
-          type="button"
-          onClick={() => setNaming(true)}
-          aria-label={t("variant.change")}
-          className="-my-1 flex min-h-8 items-center gap-2 self-start rounded-lg text-left"
-        >
-          <Icon name="pencil" size={15} />
-          <span className={lot.variant ? "font-extrabold text-ink" : ""}>
-            {lot.variant ?? t("variant.none")}
-          </span>
-          <span className="font-extrabold text-brand-ink">{t("variant.change")}</span>
-        </button>
-        {lot.source && (
-          <span className="-my-1 flex min-h-8 items-center gap-2">
-            <Icon name={lot.source.source === "barcode" ? "barcode" : "receipt"} size={15} />
-            <span className="min-w-0 flex-1 truncate">{source}</span>
+      {(lot.variant || (!lot.counted && lot.openedOn)) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold text-ink-3">
+          {lot.variant && (
             <button
               type="button"
-              onClick={() => setFixing(true)}
-              className="-my-1.5 min-h-11 shrink-0 rounded-lg px-1 font-extrabold text-brand-ink"
+              onClick={() => setNaming(true)}
+              aria-label={t("variant.change")}
+              className="-my-1 flex min-h-8 items-center gap-1.5 rounded-lg text-left"
             >
-              {t("fix.notThis", { food: lotName(lot, null) })}
+              <Icon name="pencil" size={14} />
+              <span className="font-extrabold text-ink">{lot.variant}</span>
             </button>
-          </span>
-        )}
-        {lot.counted ? null : lot.openedOn ? (
-          <span className="flex items-center gap-2">
-            <Icon name="opened" size={15} />
-            {t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })}
-          </span>
-        ) : (
-          <span className="flex items-center gap-2">
-            <Icon name="sealed" size={15} />
-            {t("stock.sealed")}
-          </span>
-        )}
-        {lot.estimated && (
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            className="-my-1 flex min-h-8 items-center gap-2 self-start rounded-lg text-left font-extrabold text-brand-ink"
-          >
-            <Icon name="calendar" size={15} />
-            {t("flows.setDate.setRealDate")}
-          </button>
-        )}
-        {lot.confirmedOn !== lot.addedOn && (
-          <span className="flex items-center gap-2">
-            <Icon name="check" size={15} />
-            {t("detail.confirmed", { when: relativeDay(lot.confirmedOn, today, t, language) })}
-          </span>
-        )}
-        <span className="flex items-center gap-2">
-          <Icon name="plus" size={15} />
-          {t("detail.added", { when: formatDayMonth(lot.addedOn, language) })}
-          {lot.addedBy && <Avatar member={lot.addedBy} />}
-        </span>
-      </div>
+          )}
+          {!lot.counted && lot.openedOn && (
+            <span className="flex items-center gap-1.5">
+              <Icon name="opened" size={14} />
+              {t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })}
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="flex gap-1.5">
         <ActionButton
@@ -821,6 +849,75 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
           disabled={!canOpen(lot)}
           onClick={() => act("open")}
         />
+      </div>
+
+      <div className="border-divider border-t pt-2.5">
+        <button
+          type="button"
+          aria-expanded={details}
+          onClick={() => setDetails((was) => !was)}
+          className="pressable -my-1.5 flex min-h-10 w-full items-center justify-between gap-2 text-[13px] font-semibold text-ink-2"
+        >
+          <span className="flex min-w-0 items-center gap-1.5 truncate">
+            {t("detail.added", { when: formatDayMonth(lot.addedOn, language) })}
+            {lot.addedBy && <Avatar member={lot.addedBy} size={18} />}
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 font-bold text-ink-3">
+            {t("detail.details")}
+            <Icon name={details ? "chevronUp" : "chevronDown"} size={15} />
+          </span>
+        </button>
+        {details && (
+          <div className="mt-2 flex flex-col gap-1.5 text-[13px] font-semibold text-ink-3">
+            {!lot.variant && (
+              <button
+                type="button"
+                onClick={() => setNaming(true)}
+                aria-label={t("variant.change")}
+                className="-my-1 flex min-h-8 items-center gap-2 self-start rounded-lg text-left"
+              >
+                <Icon name="pencil" size={15} />
+                <span>{t("variant.none")}</span>
+                <span className="font-extrabold text-brand-ink">{t("variant.change")}</span>
+              </button>
+            )}
+            {lot.source && (
+              <span className="-my-1 flex min-h-8 items-center gap-2">
+                <Icon name={lot.source.source === "barcode" ? "barcode" : "receipt"} size={15} />
+                <span className="min-w-0 flex-1 truncate">{source}</span>
+                <button
+                  type="button"
+                  onClick={() => setFixing(true)}
+                  className="-my-1.5 min-h-11 shrink-0 rounded-lg px-1 font-extrabold text-brand-ink"
+                >
+                  {t("fix.notThis", { food: lotName(lot, null) })}
+                </button>
+              </span>
+            )}
+            {!lot.counted && !lot.openedOn && (
+              <span className="flex items-center gap-2">
+                <Icon name="sealed" size={15} />
+                {t("stock.sealed")}
+              </span>
+            )}
+            {lot.estimated && (
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="-my-1 flex min-h-8 items-center gap-2 self-start rounded-lg text-left font-extrabold text-brand-ink"
+              >
+                <Icon name="calendar" size={15} />
+                {t("flows.setDate.setRealDate")}
+              </button>
+            )}
+            {lot.confirmedOn !== lot.addedOn && (
+              <span className="flex items-center gap-2">
+                <Icon name="check" size={15} />
+                {t("detail.confirmed", { when: relativeDay(lot.confirmedOn, today, t, language) })}
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </article>
   );
@@ -871,30 +968,46 @@ const HISTORY_ICON: Record<HistoryKind, IconName> = {
 function RecognizedBy({ householdId, foodId }: { householdId: string; foodId: string }) {
   const { t } = useTranslation();
   const links = useRememberedLinks(householdId)?.filter((link) => link.food?.id === foodId);
+  const [expanded, setExpanded] = useState(false);
   const [open, setOpen] = useState<{ source: string; key: string } | null>(null);
   if (!links || links.length === 0) return null;
   const current = open && links.find((l) => l.source === open.source && l.key === open.key);
   return (
-    <section aria-label={t("remembers.byFood")} className="mt-1 flex flex-col gap-1.5">
-      <SectionTitle
-        aside={
+    <section aria-label={t("remembers.byFood")} className="overflow-hidden rounded-2xl bg-card">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((was) => !was)}
+        className="pressable flex min-h-14 w-full items-center gap-3 px-3.5 text-left"
+      >
+        <Icon name="scan" className="text-ink-3" />
+        <span className="min-w-0 flex-1 text-base font-extrabold text-ink">
+          {t("remembers.byFood")}
+        </span>
+        <span className="text-sm font-bold tabular-nums text-ink-2">{links.length}</span>
+        <Icon name={expanded ? "chevronUp" : "chevronDown"} className="text-ink-2" />
+      </button>
+      {expanded && (
+        <div className="border-divider border-t">
+          <ul className="m-0 list-none p-0">
+            {links.slice(0, 3).map((link) => (
+              <LinkRow
+                key={`${link.source}:${link.key}`}
+                link={link}
+                onOpen={() => setOpen(link)}
+              />
+            ))}
+          </ul>
           <Link
             to="/h/$householdId/remembers"
             params={{ householdId }}
             search={{ food: foodId }}
-            className="inline-flex min-h-11 items-center text-[13px] font-extrabold text-brand-ink no-underline"
+            className="pressable flex min-h-11 items-center justify-center border-divider border-t px-3.5 text-[13px] font-extrabold text-brand-ink no-underline"
           >
             {t("remembers.showAll")}
           </Link>
-        }
-      >
-        {t("remembers.byFood")}
-      </SectionTitle>
-      <ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0">
-        {links.slice(0, 3).map((link) => (
-          <LinkRow key={`${link.source}:${link.key}`} link={link} onOpen={() => setOpen(link)} />
-        ))}
-      </ul>
+        </div>
+      )}
       {current && (
         <LinkSheet householdId={householdId} link={current} onClose={() => setOpen(null)} />
       )}
@@ -907,31 +1020,48 @@ function History({ householdId, foodId }: { householdId: string; foodId: string 
   const language = useLanguage();
   const today = useToday();
   const history = useHistory(householdId, foodId);
+  const [open, setOpen] = useState(false);
   if (!history.data || history.data.length === 0) return null;
   return (
-    <section className="mt-1 flex flex-col gap-1.5">
-      <SectionTitle>{t("detail.history")}</SectionTitle>
-      <ol className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0">
-        {history.data.slice(0, 12).map((entry) => (
-          <li
-            key={entry.id}
-            className="flex min-h-12 items-center gap-3 border-divider border-t px-3.5 text-sm font-semibold first:border-t-0"
-          >
-            <span className="flex size-8 items-center justify-center rounded-[10px] bg-chip text-chip-ink">
-              <Icon name={HISTORY_ICON[entry.kind]} size={16} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-bold">
-                {t(`history.${entry.kind}`)}
-                {entry.level && ` · ${t(`levelShort.${entry.level}`)}`}
+    <section className="overflow-hidden rounded-2xl bg-card">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((was) => !was)}
+        className="pressable flex min-h-14 w-full items-center gap-3 px-3.5 text-left"
+      >
+        <Icon name="calendar" className="text-ink-3" />
+        <span className="min-w-0 flex-1 text-base font-extrabold text-ink">
+          {t("detail.history")}
+        </span>
+        <span className="text-sm font-bold tabular-nums text-ink-2">{history.data.length}</span>
+        <Icon name={open ? "chevronUp" : "chevronDown"} className="text-ink-2" />
+      </button>
+      {open && (
+        <ol className="m-0 list-none border-divider border-t p-0">
+          {history.data.slice(0, 12).map((entry) => (
+            <li
+              key={entry.id}
+              className="flex min-h-12 items-center gap-3 border-divider border-t px-3.5 text-sm font-semibold first:border-t-0"
+            >
+              <span className="flex size-8 items-center justify-center rounded-[10px] bg-chip text-chip-ink">
+                <Icon name={HISTORY_ICON[entry.kind]} size={16} />
               </span>
-              <span className="block text-xs text-ink-2">{entry.location}</span>
-            </span>
-            <span className="text-xs text-ink-2">{relativeDay(entry.on, today, t, language)}</span>
-            {entry.by && <Avatar member={entry.by} />}
-          </li>
-        ))}
-      </ol>
+              <span className="min-w-0 flex-1">
+                <span className="block font-bold">
+                  {t(`history.${entry.kind}`)}
+                  {entry.level && ` · ${t(`levelShort.${entry.level}`)}`}
+                </span>
+                <span className="block text-xs text-ink-2">{entry.location}</span>
+              </span>
+              <span className="text-xs text-ink-2">
+                {relativeDay(entry.on, today, t, language)}
+              </span>
+              {entry.by && <Avatar member={entry.by} />}
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }

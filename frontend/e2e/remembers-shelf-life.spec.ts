@@ -7,6 +7,7 @@ test("Intelligence opens remembered shelf lives for direct editing", async ({ pa
   const householdId = await signIn(page);
   const id = await foodId(page, householdId, "Butter");
   await page.goto(`/h/${householdId}/food/${id}`);
+  await page.getByRole("button", { name: /^Einstellungen/ }).click();
   await page.getByText(/^Kühlschrank: hält sich/).click();
   const sheet = page.getByRole("dialog", { name: "Butter · Kühlschrank" });
   const days = sheet.getByRole("textbox", { name: "Haltbarkeit" });
@@ -137,6 +138,7 @@ test("a fixed shelf life is listed as set by you, and forgetting it leaves what 
   ]);
 
   await page.goto(`/h/${householdId}/food/${milk}`);
+  await page.getByRole("button", { name: /^Einstellungen/ }).click();
   await page.getByText(/^Kühlschrank: hält sich/).click();
   const fix = page.getByRole("dialog", { name: "Milch · Kühlschrank" });
   await fix.getByRole("button", { name: "Ein Tag mehr" }).click();
