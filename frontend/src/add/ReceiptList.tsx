@@ -116,6 +116,7 @@ export function ReceiptList({
   const lotName = useLotName();
   const language = useLanguage();
   const laterHint = useId();
+  const canPark = onPark !== undefined && !guide;
   useOverlay(() => (parking ? false : onClose()));
   const catalogCategories = useCategories(householdId);
   const categories = [
@@ -247,7 +248,7 @@ export function ReceiptList({
             {guide.skip}
           </button>
         )}
-        {onPark && !guide && (
+        {canPark && (
           <button
             type="button"
             onClick={onPark}
@@ -266,7 +267,7 @@ export function ReceiptList({
         key={overview ? "overview" : "review"}
         className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4"
       >
-        {onPark && !guide && (
+        {canPark && (
           <p
             id={laterHint}
             className="m-0 flex items-start gap-2.5 rounded-2xl bg-brand-soft/75 px-3.5 py-2.5 text-[13px] font-semibold leading-snug text-brand-ink"

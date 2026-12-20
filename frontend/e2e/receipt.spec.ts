@@ -701,6 +701,11 @@ test("an uploaded receipt can be parked from the header or leave sheet and revie
 
   await expect(list.getByText("2 Zeilen")).toBeVisible();
   await expect(list.getByRole("button", { name: "Später prüfen" })).toBeHidden();
+  await expect(
+    list.getByText(
+      "Gerade unterwegs? Mit „Später prüfen“ sicherst du den Bon und prüfst ihn in Ruhe zuhause.",
+    ),
+  ).toBeHidden();
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
   await expect(list).toBeHidden();
   await expect(waiting).toBeHidden();
