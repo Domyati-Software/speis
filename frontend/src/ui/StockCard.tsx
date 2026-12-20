@@ -2,20 +2,13 @@ import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { moveCommand, openCommand, takeOutCommand } from "../data/commands";
+import { openCommand, takeOutCommand } from "../data/commands";
 import { countedUnits, shortfall } from "../data/optimistic";
-import { useFoods, useHousehold, useShopping, useStock } from "../data/queries";
+import { useFoods, useShopping, useStock } from "../data/queries";
 import type { Command } from "../data/speis";
 import { Icon, type IconName } from "./Icon";
 import { HOLDABLE, SLOP, useLongPress } from "./longPress";
-import {
-  displayVariant,
-  isOnShoppingList,
-  type Location,
-  lotName,
-  relativeDay,
-  type StockItem,
-} from "./model";
+import { displayVariant, isOnShoppingList, lotName, relativeDay, type StockItem } from "./model";
 import {
   Avatar,
   ExpiryStack,
@@ -29,7 +22,7 @@ import {
 } from "./parts";
 import { useUndoable } from "./toast";
 
-export type StockAction = "eaten" | "discarded" | "freeze" | "open";
+export type StockAction = "eaten" | "discarded" | "open";
 
 const ACTIONS: { action: StockAction; icon: IconName; className: string }[] = [
   { action: "eaten", icon: "utensils", className: "bg-act-eaten" },
@@ -57,10 +50,38 @@ function markSwipeHintSeen() {
   }
 }
 
+function useSwipePeek(peek: boolean, interrupted: boolean) {
+  const [peeking, setPeeking] = useState(false);
+
+  useEffect(() => {
+    if (interrupted) {
+      setPeeking(false);
+      return;
+    }
+    if (
+      !peek ||
+      hasSeenSwipeHint() ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    const start = window.setTimeout(() => {
+      markSwipeHintSeen();
+      setPeeking(true);
+    }, 300);
+    const settle = window.setTimeout(() => setPeeking(false), 700);
+    return () => {
+      window.clearTimeout(start);
+      window.clearTimeout(settle);
+    };
+  }, [peek, interrupted]);
+
+  return { peeking, cancel: () => setPeeking(false) };
+}
+
 export function commandFor(
   action: StockAction,
   item: StockItem,
-  freezer: Location | undefined,
   today: string,
   units = 1,
 ): Command | null {
@@ -68,9 +89,6 @@ export function commandFor(
     case "eaten":
     case "discarded":
       return takeOutCommand(item, action, units);
-    case "freeze":
-      if (!freezer || item.location.kind === "freezer") return null;
-      return moveCommand(item, freezer, today);
     case "open":
       return canOpen(item) ? openCommand(item, today) : null;
   }
@@ -110,15 +128,13 @@ export function useStockAction(householdId: string) {
   const { t } = useTranslation();
   const lotName = useLotName();
   const today = useToday();
-  const household = useHousehold(householdId).data;
   const stock = useStock(householdId).data;
   const foods = useFoods(householdId).data;
   const shopping = useShopping(householdId).data;
   const undoable = useUndoable(householdId);
-  const freezer = household?.locations.find((l) => l.kind === "freezer");
 
   return (item: StockItem, action: StockAction, units = 1) => {
-    const command = commandFor(action, item, freezer, today, units);
+    const command = commandFor(action, item, today, units);
     if (!command) return;
     const named = lotName(item, item.variant);
     const label = units > 1 ? `${named} ×${units}` : named;
@@ -190,8 +206,8 @@ export function SwipeCard({
   const variety =
     item.needsVariant || !item.variant ? null : displayVariant(item, item.variant, language);
   const hold = useLongPress(onMove);
-  const [peekPhase, setPeekPhase] = useState<"idle" | "out" | "back">("idle");
   const [dragX, setDragX] = useState<number | null>(null);
+  const swipePeek = useSwipePeek(peek, open || dragX !== null);
   const gesture = useRef<{
     x: number;
     y: number;
@@ -202,24 +218,6 @@ export function SwipeCard({
   const toggle = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!peek || open || dragX !== null) return;
-    if (hasSeenSwipeHint() || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      return;
-    }
-    const start = window.setTimeout(() => {
-      markSwipeHintSeen();
-      setPeekPhase("out");
-    }, 300);
-    const settle = window.setTimeout(() => setPeekPhase("back"), 700);
-    const done = window.setTimeout(() => setPeekPhase("idle"), 900);
-    return () => {
-      window.clearTimeout(start);
-      window.clearTimeout(settle);
-      window.clearTimeout(done);
-    };
-  }, [peek, open, dragX]);
-
-  useEffect(() => {
     if (open) markSwipeHintSeen();
   }, [open]);
 
@@ -228,13 +226,13 @@ export function SwipeCard({
       ? `${dragX}px`
       : open
         ? `calc(${CLOSE_WIDTH}px - 100%)`
-        : peekPhase === "out"
+        : swipePeek.peeking
           ? "-56px"
           : "0px";
   const transitionClass =
     dragX !== null
       ? ""
-      : peekPhase === "out"
+      : swipePeek.peeking
         ? "transition-transform duration-[260ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
         : "transition-transform duration-[200ms] ease-[cubic-bezier(0.32,0.72,0,1)]";
   const handleEscape = (event: React.KeyboardEvent) => {
@@ -246,7 +244,7 @@ export function SwipeCard({
 
   const down = (event: PointerEvent<HTMLElement>) => {
     if (gesture.current?.dragging) return;
-    if (peekPhase !== "idle") setPeekPhase("idle");
+    swipePeek.cancel();
     hold.onPointerDown(event);
     if (event.button !== 0) return;
     const limit = CLOSE_WIDTH - event.currentTarget.clientWidth;
@@ -353,7 +351,7 @@ export function SwipeCard({
           style={{ width: CLOSE_WIDTH }}
           onKeyDown={handleEscape}
           onClick={() => onOpenChange(!open)}
-          className="pressable flex aspect-square shrink-0 items-center justify-center rounded-xl text-ink-2 active:bg-chip [@media(hover:hover)_and_(pointer:fine)]:hover:bg-chip focus-visible:-outline-offset-4"
+          className="pressable flex aspect-square shrink-0 items-center justify-center rounded-xl text-ink-2 active:bg-chip pointer-hover:bg-chip focus-visible:-outline-offset-4"
         >
           <Icon name={open ? "close" : "more"} size={20} strokeWidth={open ? 2 : 3} />
         </button>
@@ -373,7 +371,7 @@ export function SwipeCard({
               disabled={disabled}
               onClick={() => onAction(action)}
               onKeyDown={handleEscape}
-              className={`flex min-w-0 select-none touch-manipulation flex-col items-center justify-center gap-1 px-1 text-center text-xs font-bold leading-tight text-white transition-[filter,opacity] duration-150 ease-out enabled:active:brightness-90 [&>*]:transition-transform [&>*]:duration-150 [&>*]:ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:[&>*]:scale-95 [@media(hover:hover)_and_(pointer:fine)]:enabled:hover:brightness-95 focus-visible:-outline-offset-4 focus-visible:outline-white disabled:opacity-45 ${className}`}
+              className={`flex min-w-0 select-none touch-manipulation flex-col items-center justify-center gap-1 px-1 text-center text-xs font-bold leading-tight text-white transition-[filter,opacity] duration-150 ease-out enabled:active:brightness-90 [&>*]:transition-transform [&>*]:duration-150 [&>*]:ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:[&>*]:scale-95 enabled:pointer-hover:brightness-95 focus-visible:-outline-offset-4 focus-visible:outline-white disabled:opacity-45 ${className}`}
             >
               <Icon name={icon} size={20} />
               <span className="w-full">{t(`actions.${action}`)}</span>

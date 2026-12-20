@@ -839,7 +839,7 @@ function ActionButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`pressable flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-[13px] border-[1.5px] border-line bg-card text-xs font-bold text-ink enabled:active:bg-chip [@media(hover:hover)_and_(pointer:fine)]:enabled:hover:border-ink-2/35 [@media(hover:hover)_and_(pointer:fine)]:enabled:hover:bg-chip/60 disabled:border-transparent disabled:bg-track disabled:text-ink-2 ${className}`}
+      className={`pressable flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-[13px] border-[1.5px] border-line bg-card text-xs font-bold text-ink enabled:active:bg-chip enabled:pointer-hover:border-ink-2/35 enabled:pointer-hover:bg-chip/60 disabled:border-transparent disabled:bg-track disabled:text-ink-2 ${className}`}
     >
       <Icon name={icon} size={20} />
       {label}
