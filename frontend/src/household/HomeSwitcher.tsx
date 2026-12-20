@@ -131,7 +131,7 @@ export function HomeBubble({ householdId }: { householdId: string }) {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
         onClick={onClick}
-        className="group pressable inline-flex min-h-11 min-w-0 shrink-0 touch-none items-center gap-2 rounded-full bg-chip py-0.5 pr-0.5 pl-3 text-ink ring-1 ring-line transition-colors hover:ring-brand"
+        className="group pressable inline-flex min-h-11 min-w-0 touch-none items-center gap-2 rounded-full bg-chip py-0.5 pr-0.5 pl-3 text-ink ring-1 ring-line transition-colors hover:ring-brand"
       >
         <span className="max-w-28 truncate text-sm font-extrabold">{currentName}</span>
         <span className="relative size-9 shrink-0 overflow-hidden rounded-full bg-card ring-1 ring-line transition-shadow group-hover:ring-brand">
