@@ -20,7 +20,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import PushSubscription, User
 from speis.domain import Locale
-from speis.notifications.text import Message, render
+from speis.notifications.digest import Expiring, Unsure
+from speis.notifications.text import (
+    ForwardingRequested,
+    Message,
+    ReceiptArrived,
+    TripStarted,
+    render,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +87,16 @@ class Push(Struct, frozen=True):
     body: str
     url: str
     tag: str
+    badge: int | None = None
+
+
+def message_badge(message: Message) -> int | None:
+    """The app icon badge count this push implies, or None when it leaves the badge alone."""
+    match message:
+        case Expiring(count=count) | ReceiptArrived(count=count):
+            return count
+        case Unsure() | ForwardingRequested() | TripStarted():
+            return None
 
 
 def message_push(message: Message, url: str, tag: str) -> Callable[[Locale], Push]:
@@ -87,7 +104,7 @@ def message_push(message: Message, url: str, tag: str) -> Callable[[Locale], Pus
 
     def push(locale: Locale) -> Push:
         title, body = render(message, locale)
-        return Push(title=title, body=body, url=url, tag=tag)
+        return Push(title=title, body=body, url=url, tag=tag, badge=message_badge(message))
 
     return push
 

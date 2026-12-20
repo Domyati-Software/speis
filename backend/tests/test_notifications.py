@@ -13,9 +13,16 @@ from speis.app import create_app
 from speis.config import Settings
 from speis.domain import DateKind, Locale
 from speis.notifications.digest import Digest, DigestLot, Expiring, Unsure, digest, due_slot
-from speis.notifications.push import Push, Sessions
+from speis.notifications.push import Push, Sessions, message_badge, message_push
 from speis.notifications.reminders import send_due_reminders
-from speis.notifications.text import TEXTS, render
+from speis.notifications.text import (
+    TEXTS,
+    ForwardingRequested,
+    Message,
+    ReceiptArrived,
+    TripStarted,
+    render,
+)
 from tests.conftest import PUBLIC_URL, VAPID_PUBLIC_KEY, FakePush, MakeUser
 from tests.stock_helpers import CREAM, MILK, SALT, Home
 
@@ -157,6 +164,29 @@ def test_renders_the_message_in_the_recipients_language(
     message: Digest, locale: Locale, words: tuple[str, str]
 ) -> None:
     assert render(message, locale) == words
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        (Expiring(count=3, first="Joghurt"), 3),
+        (ReceiptArrived(count=2, store="REWE", items=5), 2),
+        (Unsure(count=4), None),
+        (ForwardingRequested(service="Gmail"), None),
+        (TripStarted(shopper="Anna"), None),
+    ],
+)
+def test_message_badge_counts_only_urgent_messages(message: Message, expected: int | None) -> None:
+    assert message_badge(message) == expected
+
+
+def test_push_serializes_badge_in_json() -> None:
+    push = message_push(Expiring(count=2, first="Milch"), "/h/1", "digest:1")("de")
+    encoded = msgspec.json.decode(msgspec.json.encode(push))
+    assert encoded["badge"] == 2
+
+    quiet = message_push(TripStarted(shopper="Anna"), "/h/1/shopping", "trip:1")("de")
+    assert msgspec.json.decode(msgspec.json.encode(quiet))["badge"] is None
 
 
 ENDPOINT = "https://fcm.googleapis.com/fcm/send/phone-1"
@@ -327,6 +357,7 @@ async def test_a_lot_expiring_tomorrow_brings_one_reminder_that_day(
                 body="Milch läuft bis morgen ab.",
                 url=f"/h/{anna.id}",
                 tag=f"digest:{anna.id}",
+                badge=1,
             ),
         )
     ]
