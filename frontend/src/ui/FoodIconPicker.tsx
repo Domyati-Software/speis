@@ -90,7 +90,20 @@ export function recommendedIconsForCategory(
 ): FoodIconName[] {
   const list: FoodIconName[] = [];
   if (category === "spices") {
-    list.push("mortar-pestle", "salt-shaker", "hot-chilli-outline", "sprout", "garlic-outline");
+    list.push(
+      "mortar-pestle",
+      "seasoning-mix",
+      "dried-herbs",
+      "salt-shaker",
+      "pepper-mill",
+      "paprika-powder",
+      "chili-powder",
+      "curry-powder",
+      "garam-masala",
+      "sumac",
+      "onion-powder",
+      "garlic-powder",
+    );
   }
   if (categoryIcon && !list.includes(categoryIcon)) {
     list.unshift(categoryIcon);

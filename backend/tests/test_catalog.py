@@ -62,7 +62,30 @@ def test_only_a_built_in_food_has_an_icon() -> None:
 def test_every_catalog_spice_has_a_spice_icon() -> None:
     spices = [food for food in load_catalog().foods if food.category == "spices"]
     assert spices
-    assert {food.icon for food in spices} <= {"mortar-pestle", "salt-shaker"}
+    assert "spice-jar" not in {food.icon for food in spices}
+    assert {food.icon for food in spices} <= {
+        "mortar-pestle",
+        "salt-shaker",
+        "pepper-mill",
+        "paprika-powder",
+        "chili-powder",
+        "curry-powder",
+        "garam-masala",
+        "onion-powder",
+        "garlic-powder",
+        "seasoning-mix",
+        "sumac",
+        "dried-herbs",
+        "cloves",
+        "nutmeg",
+        "cardamom",
+        "saffron",
+        "cumin",
+        "coriander-spice",
+        "allspice",
+        "cinnamon",
+        "ginger",
+    }
 
 
 def test_packaging_and_varieties_have_food_specific_artwork() -> None:

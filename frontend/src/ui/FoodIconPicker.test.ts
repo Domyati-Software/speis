@@ -54,10 +54,17 @@ describe("FoodIconPicker helpers", () => {
   it("recommends spice icons for the spices category", () => {
     expect(recommendedIconsForCategory("spices", "mortar-pestle")).toEqual([
       "mortar-pestle",
+      "seasoning-mix",
+      "dried-herbs",
       "salt-shaker",
-      "hot-chilli-outline",
-      "sprout",
-      "garlic-outline",
+      "pepper-mill",
+      "paprika-powder",
+      "chili-powder",
+      "curry-powder",
+      "garam-masala",
+      "sumac",
+      "onion-powder",
+      "garlic-powder",
     ]);
     expect(recommendedIconsForCategory("dairy", "milk")).toEqual(["milk"]);
     expect(recommendedIconsForCategory("custom-1", null)).toEqual([]);
