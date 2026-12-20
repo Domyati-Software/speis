@@ -51,7 +51,7 @@ test("a typed date teaches the estimate, and Speis says what it learned", async 
     page.getByText("Geschätzt · gelernt aus deinem letzten Eintrag · mind. haltbar"),
   ).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/learned-add-sheet.png` });
-  await page.getByRole("button", { name: /Echtes Datum eintragen/ }).click();
+  await page.getByRole("button", { name: /MHD eintragen/ }).click();
   await expect(
     setDate.getByText(/Unsere Schätzung: ~ 1 Woche .*, gelernt aus deinem letzten Eintrag\./),
   ).toBeVisible();

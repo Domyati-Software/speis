@@ -10,7 +10,7 @@ from speis.barcodes.rules import is_valid_barcode
 from speis.db.models import BarcodeAlias, ReceiptAlias
 from speis.receipts.aldi import readable_name
 from speis.receipts.lines import receipt_text
-from speis.stock.apply import Lot, SetFood
+from speis.stock.apply import Lot, SetFood, SetVariant
 from speis.stock.commands import ForgetLink, LinkBarcode, LinkReceiptText, Rejected
 from speis.stock.state import Context, LinkKey, LinkState, Record
 from speis.stock.storage import require_food
@@ -67,13 +67,16 @@ _LINK_TABLES = {
 
 
 async def relink(
-    db: AsyncSession, ctx: Context, lot: Lot, command: SetFood
+    db: AsyncSession, ctx: Context, lot: Lot, command: SetFood | SetVariant
 ) -> list[tuple[LinkKey, LinkState | None]]:
-    """The code and receipt line a lot came from now name the lot's new food, as the member's
-    choice. A code cannot be "not food", so with no food its link is forgotten."""
+    """The code and receipt line a lot came from now name the lot's new food or variety, as the
+    member's choice. A code cannot be "not food", so with no food its link is forgotten."""
+    food_id = command.food_id if isinstance(command, SetFood) else lot.food_id
+    variant = lot.variant if isinstance(command, SetFood) else command.variant
+    if food_id == lot.food_id and variant == lot.variant:
+        return []
     links = []
     if lot.barcode is not None:
-        food_id = command.food_id
         links.append(
             await replace_link(
                 db,
@@ -83,7 +86,7 @@ async def relink(
                 if food_id is None
                 else lambda before: LinkState(
                     food_id=food_id,
-                    variant=lot.variant,
+                    variant=variant,
                     linked_by=ctx.user_id,
                     linked_at=command.occurred_at,
                     picked=True,
@@ -98,8 +101,8 @@ async def relink(
                 ctx,
                 LinkKey("receipt_line", text),
                 lambda before: LinkState(
-                    food_id=command.food_id,
-                    variant=lot.variant if command.food_id else None,
+                    food_id=food_id,
+                    variant=variant if food_id else None,
                     linked_by=ctx.user_id,
                     linked_at=command.occurred_at,
                     picked=True,

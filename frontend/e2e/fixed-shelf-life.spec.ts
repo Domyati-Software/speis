@@ -55,7 +55,7 @@ test("days fixed on the food page date the next add, until they are forgotten", 
     await expect(page.getByText(/festgelegt$/)).toBeHidden({ timeout: 10_000 });
     await page.screenshot({ path: `${SHOTS}/add-sheet-fixed.png` });
   }
-  await page.getByRole("button", { name: /Echtes Datum eintragen/ }).click();
+  await page.getByRole("button", { name: /MHD eintragen/ }).click();
   const setDate = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
   await expect(setDate.getByText(/^Milch\. Von dir festgelegt: 10 Tage \(/)).toBeVisible();
   await setDate.getByRole("button", { name: "Schätzung behalten" }).click();

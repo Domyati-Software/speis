@@ -1,5 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { Icon } from "../ui/Icon";
 import { useOverlay } from "../ui/overlay";
 import { PrimaryButton, Spinner } from "../ui/parts";
 
@@ -54,10 +55,10 @@ export function LeaveSheet({
         <button
           type="button"
           disabled={parking}
-          className="pressable mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-line bg-card font-extrabold text-brand-ink disabled:opacity-50"
+          className="pressable mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-brand/35 bg-brand-soft font-extrabold text-brand-ink disabled:opacity-50"
           onClick={onPark}
         >
-          {parking && <Spinner />}
+          {parking ? <Spinner /> : <Icon name="clock" size={18} />}
           {t("add.receipt.saveForLater")}
         </button>
       )}
