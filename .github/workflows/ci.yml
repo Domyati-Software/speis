@@ -2,7 +2,8 @@ name: CI
 
 on:
   pull_request:
-  # Protected main requires a passing, up-to-date merge result before merging.
+  merge_group:
+  # Protected main requires a passing merge queue result before merging.
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
@@ -19,16 +20,17 @@ jobs:
     # Playwright 1.60 ships Chromium dependency lists through Ubuntu 24.04.
     runs-on: ubuntu-24.04
     steps:
-      # Keep the PR merge commit and its parents for the base-to-merge diff.
+      # Keep the PR merge commit and its parents, or enough merge-group history, for the base-to-HEAD diff.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name == 'merge_group' && 20 || 2 }}
           persist-credentials: false
 
       - name: Select checks
         id: scope
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
         run: |
           python3 -m unittest discover -s tools
           python3 tools/ci_scope.py >> "$GITHUB_OUTPUT"
