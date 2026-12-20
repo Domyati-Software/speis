@@ -227,9 +227,6 @@ function Groups({
   const [openId, setOpenId] = useState<string | null>(null);
   const [moving, setMoving] = useState<StockItem | null>(null);
   const canMove = useCanMove(householdId);
-  const hasFreezer =
-    useHousehold(householdId).data?.locations.some((location) => location.kind === "freezer") ??
-    false;
   const takeOut = useTakeOut(householdId);
   const act = (item: StockItem, action: StockAction) => {
     setOpenId(null);
@@ -275,7 +272,6 @@ function Groups({
               onOpenChange={(open) => setOpenId(open ? item.id : null)}
               onAction={(action) => act(item, action)}
               onMove={opensSheet(canMove, item) ? () => move(item) : null}
-              canFreeze={hasFreezer}
             />
           ))}
         </div>

@@ -31,12 +31,9 @@ import { useUndoable } from "./toast";
 
 export type StockAction = "eaten" | "discarded" | "freeze" | "open";
 
-/** `move` sends no command: it asks where to. */
-const ACTIONS: { action: StockAction | "move"; icon: IconName; className: string }[] = [
+const ACTIONS: { action: StockAction; icon: IconName; className: string }[] = [
   { action: "eaten", icon: "utensils", className: "bg-act-eaten" },
   { action: "discarded", icon: "bin", className: "bg-act-thrown" },
-  { action: "freeze", icon: "snow", className: "bg-act-freeze" },
-  { action: "move", icon: "box", className: "bg-act-move" },
   { action: "open", icon: "opened", className: "bg-act-opened" },
 ];
 
@@ -156,17 +153,14 @@ export function SwipeCard({
   onOpenChange,
   onAction,
   onMove,
-  canFreeze = true,
 }: {
   item: StockItem;
   householdId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAction: (action: StockAction) => void;
-  /** Opens the move sheet, from the Move action or a long press. `null`: nowhere to move to. */
+  /** Opens the move sheet on a long press or right click. `null`: nowhere to move to. */
   onMove: (() => void) | null;
-  /** False when the household has no freezer location to freeze into. */
-  canFreeze?: boolean;
 }) {
   const { t } = useTranslation();
   const food = useName()(item.names);
@@ -312,18 +306,15 @@ export function SwipeCard({
         inert={!open}
       >
         {ACTIONS.map(({ action, icon, className }) => {
-          const disabled =
-            (action === "freeze" && (!canFreeze || item.location.kind === "freezer")) ||
-            (action === "move" && !onMove) ||
-            (action === "open" && !canOpen(item));
+          const disabled = action === "open" && !canOpen(item);
           return (
             <button
               key={action}
               type="button"
               disabled={disabled}
-              onClick={() => (action === "move" ? onMove?.() : onAction(action))}
+              onClick={() => onAction(action)}
               onKeyDown={handleEscape}
-              className={`flex min-w-0 flex-col items-center justify-center gap-1 text-center text-[11px] font-bold leading-tight text-white [overflow-wrap:anywhere] hyphens-auto transition-opacity duration-150 enabled:hover:opacity-85 focus-visible:-outline-offset-4 focus-visible:outline-white disabled:opacity-45 sm:text-xs ${className}`}
+              className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-center text-xs font-bold leading-tight text-white transition-opacity duration-150 enabled:hover:opacity-85 focus-visible:-outline-offset-4 focus-visible:outline-white disabled:opacity-45 ${className}`}
             >
               <Icon name={icon} size={20} />
               <span className="w-full">{t(`actions.${action}`)}</span>
