@@ -454,3 +454,73 @@ describe("parseInviteCode and isOnShoppingList", () => {
     expect(isOnShoppingList(items, "butter")).toBe(false);
   });
 });
+
+describe("Paprika vs Paprikapulver search", () => {
+  const bellPepper = {
+    id: "bell_pepper",
+    names: { de: "Paprika", en: "Bell pepper" },
+    aliases: [
+      "Paprika rot",
+      "Rote Paprika",
+      "Gelbe Paprika",
+      "Grüne Paprika",
+      "Paprika gelb",
+      "Paprika grün",
+      "Spitzpaprika",
+      "Paprika Mix",
+      "Paprika bunt",
+    ],
+  };
+  const paprikaPowder = {
+    id: "paprika_powder",
+    names: { de: "Paprikapulver", en: "Paprika powder" },
+    aliases: [
+      "Paprika Pulver",
+      "Paprika-Pulver",
+      "Paprika edelsüß",
+      "Paprika süß",
+      "Paprika rosenscharf",
+      "Paprika geräuchert",
+      "Gewürzpaprika",
+    ],
+  };
+  const foods = [bellPepper, paprikaPowder];
+
+  it("ranks fresh Paprika first for German 'Paprika' and pepper varieties", () => {
+    expect(searchFoods(foods, "Paprika", "de").map((f) => f.id)).toEqual([
+      "bell_pepper",
+      "paprika_powder",
+    ]);
+    for (const q of ["Paprika rot", "Paprika gelb", "Paprika grün", "Paprika Mix", "Bell pepper"]) {
+      expect(
+        searchFoods(foods, q, "de").map((f) => f.id),
+        q,
+      ).toEqual(["bell_pepper"]);
+    }
+  });
+
+  it("matches only Paprikapulver for powder and spice queries in both languages", () => {
+    for (const q of [
+      "Paprika Pulver",
+      "Paprikapulver",
+      "Paprika-Pulver",
+      "Paprika edelsüß",
+      "Paprika rosenscharf",
+      "Paprika geräuchert",
+      "Paprika powder",
+    ]) {
+      expect(
+        searchFoods(foods, q, "de").map((f) => f.id),
+        `${q} (de)`,
+      ).toEqual(["paprika_powder"]);
+      expect(
+        searchFoods(foods, q, "en").map((f) => f.id),
+        `${q} (en)`,
+      ).toEqual(["paprika_powder"]);
+    }
+  });
+
+  it("ranks Paprikapulver ahead of Paprika for multi-word powder queries", () => {
+    expect(searchFoods(foods, "Paprika Pulver edelsüß", "de")[0]?.id).toBe("paprika_powder");
+  });
+});

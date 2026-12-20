@@ -30,6 +30,33 @@ describe("shoppingTarget", () => {
     expect(shoppingTarget("Milk", [oat, milk, custom])).toEqual({ food_id: "custom" });
     expect(shoppingTarget("Milk", [custom, { ...custom, id: "other" }])).toEqual({ text: "Milk" });
   });
+
+  it("keeps Paprika and Paprikapulver distinct targets", () => {
+    const bellPepper = {
+      id: "bell_pepper",
+      names: { de: "Paprika", en: "Bell pepper" },
+      aliases: ["Paprika rot", "Paprika gelb", "Paprika grün", "Paprika Mix"],
+    };
+    const paprikaPowder = {
+      id: "paprika_powder",
+      names: { de: "Paprikapulver", en: "Paprika powder" },
+      aliases: [
+        "Paprika Pulver",
+        "Paprika-Pulver",
+        "Paprika edelsüß",
+        "Paprika rosenscharf",
+        "Paprika geräuchert",
+      ],
+    };
+    const catalog = [bellPepper, paprikaPowder];
+    expect(shoppingTarget("Paprika", catalog)).toEqual({ food_id: "bell_pepper" });
+    expect(shoppingTarget("Paprika rot", catalog)).toEqual({ food_id: "bell_pepper" });
+    expect(shoppingTarget("Paprikapulver", catalog)).toEqual({ food_id: "paprika_powder" });
+    expect(shoppingTarget("Paprika Pulver", catalog)).toEqual({ food_id: "paprika_powder" });
+    expect(shoppingTarget("Paprika edelsüß", catalog)).toEqual({ food_id: "paprika_powder" });
+    expect(shoppingTarget("Paprika rosenscharf", catalog)).toEqual({ food_id: "paprika_powder" });
+    expect(shoppingTarget("Paprika geräuchert", catalog)).toEqual({ food_id: "paprika_powder" });
+  });
 });
 
 function lot(location: Location, units: number): StockItem {
