@@ -190,7 +190,7 @@ export function NewProduct({
               type="button"
               disabled={!info}
               onClick={() => setDating(true)}
-              className="inline-flex min-h-11 items-center gap-1.5 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink disabled:opacity-45"
+              className="pressable inline-flex min-h-11 items-center gap-1.5 self-center rounded-xl px-2 py-2 text-center text-sm font-extrabold leading-snug text-brand-ink disabled:opacity-45"
             >
               <Icon name="calendar" size={16} />
               {t(`flows.manual.setPackageDateInstead.${dateKind}`)}
