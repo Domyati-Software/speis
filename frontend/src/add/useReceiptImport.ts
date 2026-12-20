@@ -29,10 +29,17 @@ function receiptError(error: unknown, kind: ReceiptUpload["kind"]) {
   return known === "unsupported_receipt" && kind === "photo" ? "unsupported_photo" : known;
 }
 
-type Reading = { kind: ReceiptUpload["kind"]; count: number };
+type Reading = { kind: ReceiptUpload["kind"]; count: number; fileName?: string };
 
 /** Gallery files still need shrinking. A cropped scan is ready for upload. */
-type ReceiptSource = ReceiptUpload | { kind: "gallery"; files: File[] };
+type ReceiptSource = (ReceiptUpload & { fileName?: string }) | { kind: "gallery"; files: File[] };
+
+function sourceFileName(source: ReceiptSource): string | undefined {
+  if (source.kind === "pdf") return source.file.name;
+  if (source.kind === "gallery") return source.files[0]?.name;
+  if (source.kind === "photo") return source.fileName;
+  return undefined;
+}
 
 /** Only the most recent read request may open review or clear its busy indicator. */
 export function useReceiptImport(
@@ -74,7 +81,11 @@ export function useReceiptImport(
     }
     const ticket = ++latestImport.current;
     const kind = source.kind === "gallery" ? "photo" : source.kind;
-    setImporting({ kind, count: "files" in source ? source.files.length : 1 });
+    setImporting({
+      kind,
+      count: "files" in source ? source.files.length : 1,
+      fileName: sourceFileName(source),
+    });
     try {
       const read = await readReceipt(
         source.kind === "gallery"
@@ -136,5 +147,6 @@ export function useReceiptImport(
         ? t("add.receipt.savingLater")
         : null;
 
-  return { busy, status, parking, importReceipt, parkPhoto, parkReview };
+  const fileName = importing?.fileName ?? null;
+  return { busy, status, fileName, parking, importReceipt, parkPhoto, parkReview };
 }

@@ -16,11 +16,11 @@ function isImage(file: File): boolean {
 
 /** Classifies files from a unified file picker or drag-and-drop into the right receipt flow. */
 export function classifyReceiptFiles(files: readonly File[]): ReceiptFiles | null {
-  if (files.length === 0) return null;
+  const [first] = files;
+  if (!first) return null;
   if (files.length === 1) {
-    const file = files[0] as File;
-    if (isPdf(file)) return { kind: "pdf", file };
-    if (isImage(file)) return { kind: "photo", file };
+    if (isPdf(first)) return { kind: "pdf", file: first };
+    if (isImage(first)) return { kind: "photo", file: first };
     return { kind: "invalid" };
   }
   if (files.every(isImage)) return { kind: "photos", files: [...files] };

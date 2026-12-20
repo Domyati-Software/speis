@@ -16,7 +16,7 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { LeaveSheet } from "../../../add/AddPage";
+import { LeaveSheet, UnpackHeader } from "../../../add/AddPage";
 import { CameraView, SheetHandle, statusLine } from "../../../add/BarcodeCamera";
 import { DraftForm } from "../../../add/DraftForm";
 import {
@@ -51,6 +51,7 @@ import {
   unpack,
 } from "../../../add/unpack";
 import { useCamera } from "../../../add/useCamera";
+import { useFileDrop } from "../../../add/useFileDrop";
 import { useReceiptImport } from "../../../add/useReceiptImport";
 import { WaitingReceipts } from "../../../add/WaitingReceipts";
 import { creationCommands, newId, nowIso } from "../../../data/commands";
@@ -183,15 +184,13 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const [searching, setSearching] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   const receiptInput = useRef<HTMLInputElement>(null);
+  const desktopReceiptInput = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     if (mode === "search") searchInput.current?.focus();
   }, [mode]);
   const stagedBasket = useRef(false);
   const [flash, setFlash] = useState(0);
   const [bump, setBump] = useState(0);
-  const dragDepth = useRef(0);
-  const [draggingFile, setDraggingFile] = useState(false);
-  const [importingFile, setImportingFile] = useState<string | null>(null);
   const listedFoodIds = useMemo(
     () => new Set((shopping ?? []).flatMap((item) => (item.foodId ? [item.foodId] : []))),
     [shopping],
@@ -414,6 +413,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const {
     busy: importing,
     status: importStatus,
+    fileName: importingFile,
     parking,
     importReceipt,
     parkPhoto,
@@ -422,61 +422,27 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     if (context) setOverlay({ kind: "review", review: receiptReview(read, context), waitingId });
   });
 
-  const handleReceiptFiles = useEffectEvent((files: File[]) => {
+  const handleReceiptFiles = (files: File[]) => {
     const picked = classifyReceiptFiles(files);
     if (!picked) return;
     if (picked.kind === "pdf") {
-      setImportingFile(picked.file.name);
       void importReceipt({ kind: "pdf", file: picked.file });
     } else if (picked.kind === "photo") {
-      setImportingFile(picked.file.name);
       setOverlay({ kind: "scan", initialFile: picked.file });
     } else if (picked.kind === "photos") {
-      setImportingFile(picked.files[0]?.name ?? null);
       void importReceipt({ kind: "gallery", files: picked.files });
     } else {
       toast({ tone: "error", message: t("add.receipt.errors.unsupported_file") });
     }
-  });
+  };
 
-  useEffect(() => {
-    const active = () => !modalRef.current && !importing;
-    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
-    const onDragEnter = (event: DragEvent) => {
-      if (!active() || !hasFiles(event)) return;
-      event.preventDefault();
-      dragDepth.current += 1;
-      setDraggingFile(true);
-    };
-    const onDragOver = (event: DragEvent) => {
-      if (!active() || !hasFiles(event)) return;
-      event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
-    };
-    const onDragLeave = (event: DragEvent) => {
-      if (!hasFiles(event)) return;
-      dragDepth.current = Math.max(0, dragDepth.current - 1);
-      if (dragDepth.current === 0) setDraggingFile(false);
-    };
-    const onDrop = (event: DragEvent) => {
-      if (!hasFiles(event)) return;
-      event.preventDefault();
-      dragDepth.current = 0;
-      setDraggingFile(false);
-      if (!active()) return;
-      handleReceiptFiles([...(event.dataTransfer?.files ?? [])]);
-    };
-    window.addEventListener("dragenter", onDragEnter);
-    window.addEventListener("dragover", onDragOver);
-    window.addEventListener("dragleave", onDragLeave);
-    window.addEventListener("drop", onDrop);
-    return () => {
-      window.removeEventListener("dragenter", onDragEnter);
-      window.removeEventListener("dragover", onDragOver);
-      window.removeEventListener("dragleave", onDragLeave);
-      window.removeEventListener("drop", onDrop);
-    };
-  }, [importing]);
+  const draggingFile = useFileDrop(!modalOpen && !importing, handleReceiptFiles);
+
+  const focusReceiptInput = () => {
+    const desktop = desktopReceiptInput.current;
+    if (desktop?.closest("aside")?.offsetParent) desktop.focus();
+    else receiptInput.current?.focus();
+  };
 
   const openWaiting = (id: string) => importReceipt({ kind: "waiting", id });
   const openFromMail = useEffectEvent(openWaiting);
@@ -687,76 +653,45 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           />
         </div>
       )}
-      <div
-        className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${!scanning ? "h-[calc(84px+env(safe-area-inset-top))] lg:h-[72px] lg:border-b lg:border-line lg:bg-card" : draft ? "h-[min(350px,44dvh)]" : "h-[min(290px,38dvh)]"}`}
-      >
-        {scanning && (
-          <CameraView
-            videoRef={video}
-            status={camera.status}
-            flash={flash}
-            compact={!draft}
-            onWake={camera.wake}
-          />
-        )}
-
-        <div
-          className={`absolute inset-x-4 top-[max(16px,env(safe-area-inset-top))] flex items-center justify-between gap-2 lg:inset-x-6 ${
-            !scanning ? "lg:top-1/2 lg:-translate-y-1/2" : ""
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => (hasStaged() ? navigateAway() : saveAndLeave())}
-            aria-label={t("add.close")}
-            className={`pressable flex size-11 items-center justify-center rounded-full ${
-              scanning ? "bg-black/40" : "bg-black/40 lg:bg-chip lg:text-ink"
-            }`}
-          >
-            <Icon name="close" size={22} />
-          </button>
-          {!scanning && (
-            <h1
-              className={`app-display pointer-events-none absolute inset-x-14 text-center text-2xl lg:text-brand-ink ${
-                state.session.length > 0 ? "hidden lg:block" : ""
-              }`}
-            >
-              {t("tabs.unpack")}
-            </h1>
-          )}
-          <button
-            type="button"
-            onClick={() => setOverlay({ kind: "session" })}
-            disabled={state.session.length === 0}
-            aria-live="polite"
-            className={`pressable inline-flex h-9 max-w-[55%] min-w-0 items-center gap-1.5 rounded-full bg-[#e2ece3] px-3.5 text-sm font-extrabold tabular-nums text-[#1f4d36] transition-opacity duration-150 ${state.session.length === 0 ? "invisible opacity-0" : "opacity-100"}`}
-          >
-            <Icon name="check" size={16} />
-            <span key={pill} className="min-w-0 truncate animate-[fade-in_180ms_ease-out]">
-              {pill}
-            </span>
-          </button>
-        </div>
-
-        {scanning && (
-          <p className="absolute inset-x-4 bottom-[30px] m-0 text-center text-sm font-semibold text-[#e8ece8]">
-            {camera.struggling ? (
-              <button
-                type="button"
-                onClick={typeIt}
-                className="inline-flex min-h-8 items-center gap-1 rounded-full bg-black/45 px-3 font-bold"
-              >
-                {t("add.struggling")}
-                <Icon name="chevronRight" size={16} />
-              </button>
-            ) : camera.status === "live" && live.length > 0 && !draft ? (
-              t("flows.add.keepScanning")
-            ) : (
-              statusLine(camera.status, t)
-            )}
-          </p>
-        )}
-      </div>
+      <UnpackHeader
+        scanning={scanning}
+        hasDraft={!!draft}
+        hasSession={state.session.length > 0}
+        pill={pill}
+        onClose={() => (hasStaged() ? navigateAway() : saveAndLeave())}
+        onOpenSession={() => setOverlay({ kind: "session" })}
+        camera={
+          scanning && (
+            <CameraView
+              videoRef={video}
+              status={camera.status}
+              flash={flash}
+              compact={!draft}
+              onWake={camera.wake}
+            />
+          )
+        }
+        statusText={
+          scanning && (
+            <p className="absolute inset-x-4 bottom-[30px] m-0 text-center text-sm font-semibold text-[#e8ece8]">
+              {camera.struggling ? (
+                <button
+                  type="button"
+                  onClick={typeIt}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-full bg-black/45 px-3 font-bold"
+                >
+                  {t("add.struggling")}
+                  <Icon name="chevronRight" size={16} />
+                </button>
+              ) : camera.status === "live" && live.length > 0 && !draft ? (
+                t("flows.add.keepScanning")
+              ) : (
+                statusLine(camera.status, t)
+              )}
+            </p>
+          )
+        }
+      />
 
       <section
         aria-label={draft ? t("add.sheetLabel") : t("flows.add.scanned")}
@@ -842,7 +777,8 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
               busy={importing}
               dragging={draggingFile}
               importStatus={importStatus}
-              importFileName={importing ? importingFile : null}
+              importFileName={importingFile}
+              receiptInput={desktopReceiptInput}
               onScanning={setScanning}
               onFiles={handleReceiptFiles}
               onPhoto={() => setOverlay({ kind: "scan" })}
@@ -964,8 +900,9 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
         <ReceiptScanner
           initialFile={overlay.initialFile}
           onPhoto={(photo) => {
+            const fileName = overlay.initialFile?.name;
             setOverlay(null);
-            void importReceipt({ kind: "photo", files: [photo] });
+            void importReceipt({ kind: "photo", files: [photo], fileName });
           }}
           onPark={(photo) => {
             setOverlay(null);
@@ -977,7 +914,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           }}
           onClose={() => {
             setOverlay(null);
-            receiptInput.current?.focus();
+            focusReceiptInput();
           }}
         />
       )}
