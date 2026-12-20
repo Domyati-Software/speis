@@ -19,9 +19,14 @@ test("cream kept at four goes on the list for what is missing", async ({ page })
 
   await page.goto(`/h/${householdId}/food/${cream}`);
   await page.getByRole("button", { name: /^Einstellungen/ }).click();
-  await expect(page.getByRole("switch", { name: "Immer im Haus" })).toBeChecked();
-  const keep = page.getByText("Mindestens im Haus").locator("..");
-  for (const next of ["2", "3", "4"]) {
+  const keep = page.getByText("Wie viel soll immer da sein?").locator("../..");
+  await expect(keep.getByText("1", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Eins weniger im Haus" }).click();
+  await expect(keep.getByText("0", { exact: true })).toBeVisible();
+  await expect(page.getByText("Kommt nicht von selbst auf die Einkaufsliste.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Eins weniger im Haus" })).toBeDisabled();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/min-quantity-zero.png` });
+  for (const next of ["1", "2", "3", "4"]) {
     await page.getByRole("button", { name: "Eins mehr im Haus" }).click();
     await expect(keep.getByText(next, { exact: true })).toBeVisible();
   }

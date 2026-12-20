@@ -387,26 +387,6 @@ test("cancelling leaves the last unit alone, running out restocks once, undo res
   await expect(suggestion).toBeVisible();
 });
 
-test("setting a minimum tops up once and undo turns it off again", async ({ page }) => {
-  const { field, suggestion, dialog } = await withCream(page, [1]);
-  await suggestion.click();
-  await dialog.getByRole("button", { name: "Eins weniger im Haus" }).click();
-  await dialog.getByRole("button", { name: "1 reicht" }).click();
-  await expect(page.getByText(/Geld gespart! Sahne/)).toBeVisible();
-  await field.fill("Sahne");
-  await suggestion.click();
-  const enable = dialog.getByRole("button", { name: /Minimum setzen/ });
-  await enable.click();
-  await dialog.getByRole("button", { name: /Mehr kaufen/ }).click();
-  await expect(quantity(page, "Sahne")).toHaveText("1");
-  await field.fill("Sahne");
-  await expect(page.getByRole("option", { name: /Sahne.*Steht drauf/ })).toBeVisible();
-  await page.getByRole("button", { name: "Rückgängig" }).click();
-  await field.fill("Sahne");
-  await suggestion.click();
-  await expect(enable).toBeVisible();
-});
-
 test("checking dated lots and skipping a purchase updates stock and shows the saving", async ({
   page,
 }) => {
