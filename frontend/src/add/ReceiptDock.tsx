@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
 import { Spinner } from "../ui/parts";
 import { ReceiptStores } from "./ReceiptStores";
+import { truncateFilename } from "./receiptFiles";
 
 const DOCK_PRIMARY =
   "pressable flex cursor-pointer items-center justify-center gap-2 rounded-[18px] bg-brand font-extrabold text-white has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2";
@@ -66,9 +67,12 @@ export function ReceiptDock({
         {t("add.receipt.hint")}
       </p>
       {compact ? (
-        <div className="grid grid-cols-[1fr_1.4fr] gap-2">
-          {barcode(`${DOCK_QUIET} min-h-14 text-[15px]`)}
-          {receiptButton(`${DOCK_PRIMARY} min-h-14 text-[15px]`, t("add.receipt.importShort"))}
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-2">
+          {barcode(`${DOCK_QUIET} min-h-14 min-w-0 px-2.5 text-[15px]`)}
+          {receiptButton(
+            `${DOCK_PRIMARY} min-h-14 min-w-0 px-3 text-[15px]`,
+            t("add.receipt.importShort"),
+          )}
         </div>
       ) : (
         <div className="receipt-options flex flex-col gap-2">
@@ -79,18 +83,23 @@ export function ReceiptDock({
               className="receipt-mail pressable flex min-h-12 items-center gap-2.5 rounded-2xl border border-brand bg-brand-soft px-3.5 text-brand-ink"
             >
               <Icon name="mail" size={20} />
-              <span className="flex-1 text-[15px] font-extrabold">
+              <span className="min-w-0 flex-1 text-[15px] font-extrabold leading-snug">
                 {t("add.receipt.mailTitle")}
               </span>
-              <span className="text-[13px] font-bold">{t("add.receipt.mailSetUp")}</span>
+              <span className="shrink-0 whitespace-nowrap text-[13px] font-bold">
+                {t("add.receipt.mailSetUp")}
+              </span>
               <Icon name="chevronRight" size={16} />
             </Link>
           )}
-          {receiptButton(`${DOCK_PRIMARY} min-h-14 text-[17px]`, t("add.receipt.import"))}
+          {receiptButton(
+            `${DOCK_PRIMARY} min-h-14 px-4 text-center text-[17px]`,
+            t("add.receipt.import"),
+          )}
           <div className="flex justify-center py-1 [@media(max-height:36rem)]:hidden">
             <ReceiptStores />
           </div>
-          {barcode(`${DOCK_QUIET} min-h-14 text-[15px]`)}
+          {barcode(`${DOCK_QUIET} min-h-14 px-4 text-[15px]`)}
         </div>
       )}
     </div>
@@ -108,6 +117,7 @@ export function DesktopReceiptPanel({
   busy,
   dragging,
   importStatus,
+  importFileName,
   onScanning,
   onFiles,
   onPhoto,
@@ -118,6 +128,7 @@ export function DesktopReceiptPanel({
   busy: boolean;
   dragging: boolean;
   importStatus: string | null;
+  importFileName?: string | null;
   onScanning: (on: boolean) => void;
   onFiles: (files: File[]) => void;
   onPhoto: () => void;
@@ -127,7 +138,7 @@ export function DesktopReceiptPanel({
   return (
     <aside
       aria-label={t("add.receipt.title")}
-      className="hidden lg:flex lg:min-h-0 lg:flex-col lg:gap-4 lg:overflow-y-auto lg:border-r lg:border-line lg:bg-card/50 lg:p-6"
+      className="hidden lg:flex lg:min-h-0 lg:min-w-0 lg:flex-col lg:gap-4 lg:overflow-y-auto lg:border-r lg:border-line lg:bg-card/50 lg:p-6"
     >
       <p id={hint} className="sr-only">
         {t("add.receipt.hint")}
@@ -136,14 +147,23 @@ export function DesktopReceiptPanel({
         {t("add.receipt.title")}
       </h2>
       <div
-        className={`flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
-          dragging ? "border-brand bg-brand-soft/60" : "border-line bg-card hover:border-brand/60"
+        data-dragging={dragging ? "true" : undefined}
+        className={`flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center transition-[transform,border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-colors ${
+          dragging
+            ? "scale-[1.01] border-brand bg-brand-soft/60 ring-4 ring-brand/15 motion-reduce:scale-100"
+            : "border-line bg-card [@media(hover:hover)_and_(pointer:fine)]:hover:border-brand/60"
         }`}
       >
-        <span className="flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand-ink">
+        <span
+          className={`flex size-12 shrink-0 items-center justify-center rounded-2xl transition-[transform,background-color,color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-colors ${
+            dragging
+              ? "-translate-y-0.5 scale-105 bg-brand text-white motion-reduce:transform-none"
+              : "bg-brand-soft text-brand-ink"
+          }`}
+        >
           <Icon name="cloudUp" size={24} />
         </span>
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 max-w-full flex-col gap-1">
           <p className="m-0 text-base font-extrabold text-ink">
             {dragging ? t("add.receipt.dropActive") : t("add.receipt.dropTitle")}
           </p>
@@ -170,13 +190,23 @@ export function DesktopReceiptPanel({
           />
         </label>
         {importStatus && (
-          <p
+          <div
             role="status"
-            className="m-0 mt-1 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink"
+            className="mt-1 flex max-w-full min-w-0 flex-col items-center gap-0.5 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink"
           >
-            <Spinner />
-            {importStatus}
-          </p>
+            <span className="inline-flex max-w-full items-center gap-2">
+              <Spinner className="shrink-0" />
+              <span className="min-w-0 truncate">{importStatus}</span>
+            </span>
+            {importFileName && (
+              <span
+                title={importFileName}
+                className="max-w-full truncate text-xs font-semibold text-ink-2"
+              >
+                {truncateFilename(importFileName)}
+              </span>
+            )}
+          </div>
         )}
       </div>
       <div className="flex justify-center py-0.5">
@@ -189,8 +219,12 @@ export function DesktopReceiptPanel({
           className="pressable flex min-h-12 items-center gap-2.5 rounded-2xl border border-brand bg-brand-soft px-3.5 text-brand-ink"
         >
           <Icon name="mail" size={20} />
-          <span className="flex-1 text-[14px] font-extrabold">{t("add.receipt.mailTitle")}</span>
-          <span className="text-[13px] font-bold">{t("add.receipt.mailSetUp")}</span>
+          <span className="min-w-0 flex-1 text-[14px] font-extrabold leading-snug">
+            {t("add.receipt.mailTitle")}
+          </span>
+          <span className="shrink-0 whitespace-nowrap text-[13px] font-bold">
+            {t("add.receipt.mailSetUp")}
+          </span>
           <Icon name="chevronRight" size={16} />
         </Link>
       )}
@@ -199,20 +233,20 @@ export function DesktopReceiptPanel({
           type="button"
           aria-pressed={scanning}
           onClick={() => onScanning(!scanning)}
-          className={`${DOCK_QUIET} min-h-11 border border-line text-[14px]`}
+          className={`${DOCK_QUIET} min-h-11 min-w-0 border border-line px-3 text-[14px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-brand/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-chip/60`}
         >
           <Icon name="scan" size={18} />
-          {t("add.scanBarcode")}
+          <span className="truncate">{t("add.scanBarcode")}</span>
         </button>
         <button
           type="button"
           aria-describedby={hint}
           disabled={busy}
           onClick={onPhoto}
-          className={`${DOCK_QUIET} min-h-11 border border-line text-[14px]`}
+          className={`${DOCK_QUIET} min-h-11 min-w-0 border border-line px-3 text-[14px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-brand/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-chip/60`}
         >
           <Icon name="camera" size={18} />
-          {t("add.receipt.camera")}
+          <span className="truncate">{t("add.receipt.camera")}</span>
         </button>
       </div>
     </aside>

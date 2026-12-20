@@ -191,6 +191,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const [bump, setBump] = useState(0);
   const dragDepth = useRef(0);
   const [draggingFile, setDraggingFile] = useState(false);
+  const [importingFile, setImportingFile] = useState<string | null>(null);
   const listedFoodIds = useMemo(
     () => new Set((shopping ?? []).flatMap((item) => (item.foodId ? [item.foodId] : []))),
     [shopping],
@@ -425,10 +426,13 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     const picked = classifyReceiptFiles(files);
     if (!picked) return;
     if (picked.kind === "pdf") {
+      setImportingFile(picked.file.name);
       void importReceipt({ kind: "pdf", file: picked.file });
     } else if (picked.kind === "photo") {
+      setImportingFile(picked.file.name);
       setOverlay({ kind: "scan", initialFile: picked.file });
     } else if (picked.kind === "photos") {
+      setImportingFile(picked.files[0]?.name ?? null);
       void importReceipt({ kind: "gallery", files: picked.files });
     } else {
       toast({ tone: "error", message: t("add.receipt.errors.unsupported_file") });
@@ -668,7 +672,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
 
   return (
     <div
-      className={`unpack-page overflow-hidden lg:max-w-5xl ${
+      className={`unpack-page overflow-hidden lg:inset-x-4 lg:max-w-5xl ${
         scanning
           ? "bg-cam text-white"
           : "bg-cam text-white lg:border lg:border-line lg:bg-canvas lg:text-ink"
@@ -725,10 +729,10 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
             onClick={() => setOverlay({ kind: "session" })}
             disabled={state.session.length === 0}
             aria-live="polite"
-            className={`pressable inline-flex h-9 items-center gap-1.5 rounded-full bg-[#e2ece3] px-3.5 text-sm font-extrabold text-[#1f4d36] transition-opacity duration-150 ${state.session.length === 0 ? "invisible opacity-0" : "opacity-100"}`}
+            className={`pressable inline-flex h-9 max-w-[55%] min-w-0 items-center gap-1.5 rounded-full bg-[#e2ece3] px-3.5 text-sm font-extrabold tabular-nums text-[#1f4d36] transition-opacity duration-150 ${state.session.length === 0 ? "invisible opacity-0" : "opacity-100"}`}
           >
             <Icon name="check" size={16} />
-            <span key={pill} className="animate-[fade-in_180ms_ease-out]">
+            <span key={pill} className="min-w-0 truncate animate-[fade-in_180ms_ease-out]">
               {pill}
             </span>
           </button>
@@ -830,7 +834,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
             )}
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(340px,408px)_1fr]">
+          <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(320px,388px)_minmax(0,1fr)]">
             <DesktopReceiptPanel
               householdId={householdId}
               mailPrompt={household?.getsReceiptMail === false && waiting.length === 0}
@@ -838,6 +842,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
               busy={importing}
               dragging={draggingFile}
               importStatus={importStatus}
+              importFileName={importing ? importingFile : null}
               onScanning={setScanning}
               onFiles={handleReceiptFiles}
               onPhoto={() => setOverlay({ kind: "scan" })}

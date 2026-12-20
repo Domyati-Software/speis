@@ -104,3 +104,78 @@ test("desktop Auspacken rejects unsupported file types with a clear error", asyn
     page.getByRole("alert").getByText("Bitte wähle ein eBon-PDF oder Fotos vom Kassenbon."),
   ).toBeVisible();
 });
+
+test("desktop Auspacken highlights dropzone on drag-over and middle-truncates long filenames without overflow", async ({
+  page,
+}) => {
+  await openAdd(page);
+  const panel = page.getByRole("complementary", { name: "Kassenbon" });
+  await expect(panel).toBeVisible();
+
+  // Dragging a file over the window highlights the dropzone immediately.
+  await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(["x"], "preview.pdf", { type: "application/pdf" }));
+    window.dispatchEvent(
+      new DragEvent("dragenter", { bubbles: true, cancelable: true, dataTransfer: dt }),
+    );
+  });
+  await expect(panel.getByText("Zum Einlesen loslassen")).toBeVisible();
+  await expect(panel.locator("[data-dragging='true']")).toBeVisible();
+
+  // Hold the receipt response so we can inspect the in-flight long filename state.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/receipts", async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  const longName =
+    "REWE-eBon-Filiale-4012-Darmstadt-Luisenplatz-2026-12-20-Kasse-04-Beleg-984721.pdf";
+  await panel.getByLabel("Datei auswählen").setInputFiles({
+    name: longName,
+    mimeType: "application/pdf",
+    buffer: MILK_AND_CREAM,
+  });
+
+  const status = panel.getByRole("status");
+  await expect(status.getByText("Kassenbon wird gelesen …")).toBeVisible();
+  const truncated = status.locator(`[title="${longName}"]`);
+  await expect(truncated).toBeVisible();
+  await expect(truncated).toContainText("…");
+  await expect(truncated).toContainText(".pdf");
+  const overflow = await panel.evaluate((el) => el.scrollWidth > el.clientWidth);
+  expect(overflow).toBe(false);
+
+  release();
+  await expect(page.getByRole("region", { name: "Kassenbon" }).getByText("2 Zeilen")).toBeVisible();
+});
+
+test("Auspacken holds up without horizontal overflow at 1024px desktop and 320px mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await openAdd(page);
+  const panel = page.getByRole("complementary", { name: "Kassenbon" });
+  await expect(panel).toBeVisible();
+  await expect(page.getByRole("group", { name: "Häufig" })).toBeVisible();
+  if (process.env.DESKTOP_AUSPACKEN_1024_SCREENSHOT) {
+    await page.screenshot({ path: process.env.DESKTOP_AUSPACKEN_1024_SCREENSHOT });
+  }
+  const desktopOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(desktopOverflow).toBe(false);
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(panel).toBeHidden();
+  await expect(page.getByLabel("Kassenbon einlesen")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Barcode", exact: true })).toBeVisible();
+  const mobileOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(mobileOverflow).toBe(false);
+});

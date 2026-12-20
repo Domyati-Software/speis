@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyReceiptFiles } from "./receiptFiles";
+import { classifyReceiptFiles, truncateFilename } from "./receiptFiles";
 
 function fakeFile(name: string, type: string): File {
   return new File(["x"], name, { type });
@@ -45,5 +45,21 @@ describe("classifyReceiptFiles", () => {
     expect(
       classifyReceiptFiles([fakeFile("a.pdf", "application/pdf"), fakeFile("b.jpg", "image/jpeg")]),
     ).toEqual({ kind: "invalid" });
+  });
+});
+
+describe("truncateFilename", () => {
+  it("keeps short filenames unchanged", () => {
+    expect(truncateFilename("rewe-ebon.pdf")).toBe("rewe-ebon.pdf");
+  });
+
+  it("truncates long filenames in the middle while preserving the extension", () => {
+    const long =
+      "REWE-eBon-Filiale-4012-Darmstadt-Luisenplatz-2026-12-20-Kasse-04-Beleg-984721.pdf";
+    const result = truncateFilename(long, 32);
+    expect(Array.from(result).length).toBeLessThanOrEqual(32);
+    expect(result).toContain("…");
+    expect(result.endsWith(".pdf")).toBe(true);
+    expect(result.startsWith("REWE-eBon")).toBe(true);
   });
 });

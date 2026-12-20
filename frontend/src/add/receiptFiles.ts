@@ -26,3 +26,17 @@ export function classifyReceiptFiles(files: readonly File[]): ReceiptFiles | nul
   if (files.every(isImage)) return { kind: "photos", files: [...files] };
   return { kind: "invalid" };
 }
+
+/**
+ * Truncates long filenames in the middle so the extension and trailing distinguisher stay readable
+ * (e.g. `REWE-eBon-Fil…Beleg-9847.pdf`).
+ */
+export function truncateFilename(name: string, max = 32): string {
+  const chars = Array.from(name);
+  if (chars.length <= max) return name;
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 && name.length - dot <= 6 ? Array.from(name.slice(dot)) : [];
+  const tailLen = Math.min(Math.max(ext.length + 6, 8), Math.floor(max / 2));
+  const headLen = Math.max(4, max - tailLen - 1);
+  return `${chars.slice(0, headLen).join("")}…${chars.slice(chars.length - tailLen).join("")}`;
+}
