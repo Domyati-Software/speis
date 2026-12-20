@@ -1,9 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
-import { MAX_UNITS } from "../data/apply";
 import type { RemovalOutcome } from "../data/commands";
-import { isCounted } from "../data/map";
 import { Icon } from "./Icon";
 import { formatMoney } from "./impactFormat";
 import { daysBetween, relativeDay, type StockItem } from "./model";
@@ -42,13 +40,12 @@ export function ShoppingStockSheet({
 }) {
   const { t } = useTranslation();
   const undoable = useUndoable(householdId);
-  const { food, variant, lots, quantity } = check;
+  const { food, variant, lots } = check;
   const language = useLanguage();
   const name = useLotName()(food, variant);
   const [drafts, setDrafts] = useState(new Map<string, LotDraft>());
   const update = (id: string, remaining: number, outcome: RemovalOutcome) =>
     setDrafts((current) => new Map(current).set(id, { remaining, outcome }));
-  const [minimum, setMinimum] = useState(food.minQuantity);
   const [expanded, setExpanded] = useState(false);
   const total = lots.reduce((sum, lot) => sum + lot.units, 0);
   const single = total === 1;
@@ -63,7 +60,7 @@ export function ShoppingStockSheet({
   const visible = expanded ? lots.length : PREVIEW_LOTS;
 
   function submit(action: ShoppingAction) {
-    const command = shoppingStockCommand(check, drafts, minimum, action, visible);
+    const command = shoppingStockCommand(check, drafts, action, visible);
     const removed = action === "ranOut" || action === "spoiled" ? total : total - left;
     onClose();
     if (command.purchase?.action === "skip") {
@@ -201,38 +198,6 @@ export function ShoppingStockSheet({
             </div>
           </>
         )}
-        <div className="flex shrink-0 items-center justify-between gap-2 rounded-2xl border border-line bg-canvas px-3 py-2 text-xs font-extrabold">
-          {minimum === 0 ? (
-            <>
-              <span className="text-ink-2">{t("shopping.stock.off")}</span>
-              <button
-                type="button"
-                className="pressable min-h-9 rounded-full bg-brand-soft px-3 font-extrabold text-brand-ink"
-                onClick={() => setMinimum(Math.min(MAX_UNITS, food.packSize ?? total + quantity))}
-              >
-                {t("shopping.stock.setMin")}
-              </button>
-            </>
-          ) : (
-            <>
-              <div>
-                {t(isCounted(food) ? "shopping.stock.keepPieces" : "shopping.stock.keep")}
-                <div className="text-[11px] font-semibold text-ink-2">
-                  {t("shopping.stock.minHint")}
-                </div>
-              </div>
-              <Stepper
-                size="pill"
-                value={minimum}
-                onChange={setMinimum}
-                min={0}
-                max={MAX_UNITS}
-                fewer={t("detail.keepFewer")}
-                more={t("detail.keepMore")}
-              />
-            </>
-          )}
-        </div>
       </div>
       <div className={`grid shrink-0 gap-2 text-balance ${single ? "grid-cols-2" : "grid-cols-1"}`}>
         <PrimaryButton size="sm" onClick={() => submit(single ? "ranOut" : "buy")}>
