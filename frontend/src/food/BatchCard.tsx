@@ -211,7 +211,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
 
       <div className="flex gap-1.5">
         <ActionButton
-          icon="utensils"
+          icon={isLiquid(lot) ? "drink" : "utensils"}
           label={t(isLiquid(lot) ? "actions.drunk" : "actions.eaten")}
           onClick={() => act("eaten")}
         />
@@ -423,7 +423,7 @@ function QuantitySheet({
             {change < 0 ? (
               <div className="flex min-h-14 gap-1.5">
                 <ActionButton
-                  icon="utensils"
+                  icon={isLiquid(lot) ? "drink" : "utensils"}
                   label={t(isLiquid(lot) ? "actions.drunk" : "actions.eaten")}
                   onClick={() => save("eaten")}
                 />
