@@ -728,7 +728,7 @@ export function useSignOut() {
   const queryClient = useQueryClient();
   return async () => {
     await signOff(data).catch(() => undefined);
-    void applyAppBadge(navigator, 0);
+    await applyAppBadge(navigator, 0);
     await data.signOut();
     await sync.clear();
     queryClient.clear();

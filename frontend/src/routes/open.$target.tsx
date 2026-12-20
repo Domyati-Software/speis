@@ -1,9 +1,24 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { lastHousehold, welcomeStep } from "../data/device";
 import { meQuery } from "../data/queries";
-import { activeHouseholdId, isShortcutTarget } from "../pwa/shortcuts";
+import { activeHouseholdId, isShortcutTarget, type ShortcutTarget } from "../pwa/shortcuts";
 
 type OpenSearch = { shared?: boolean };
+
+function shortcutRedirect(target: ShortcutTarget, householdId: string, shared: boolean) {
+  switch (target) {
+    case "add":
+      return redirect({
+        to: "/h/$householdId/add",
+        params: { householdId },
+        search: shared ? { shared: true } : {},
+      });
+    case "shopping":
+      return redirect({ to: "/h/$householdId/shopping", params: { householdId } });
+    case "check":
+      return redirect({ to: "/h/$householdId/check", params: { householdId } });
+  }
+}
 
 export const Route = createFileRoute("/open/$target")({
   ssr: false,
@@ -26,21 +41,6 @@ export const Route = createFileRoute("/open/$target")({
     if (!isShortcutTarget(params.target)) {
       throw redirect({ to: "/h/$householdId", params: { householdId } });
     }
-    switch (params.target) {
-      case "add":
-        throw redirect({
-          to: "/h/$householdId/add",
-          params: { householdId },
-          search: search.shared ? { shared: true } : {},
-        });
-      case "shopping":
-        throw redirect({ to: "/h/$householdId/shopping", params: { householdId } });
-      case "check":
-        throw redirect({ to: "/h/$householdId/check", params: { householdId } });
-      default: {
-        const _exhaustive: never = params.target;
-        throw redirect({ to: "/h/$householdId", params: { householdId }, hash: _exhaustive });
-      }
-    }
+    throw shortcutRedirect(params.target, householdId, Boolean(search.shared));
   },
 });

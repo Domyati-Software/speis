@@ -62,7 +62,7 @@ import {
   useTrips,
   useWaitingReceipts,
 } from "../../../data/queries";
-import { takeSharedReceiptFiles } from "../../../pwa/sharedReceipt";
+import { classifySharedFiles, takeSharedReceiptFiles } from "../../../pwa/sharedReceipt";
 import { Icon } from "../../../ui/Icon";
 import type { Category, DateKind, FoodChoice, IsoDate, ShoppingItem } from "../../../ui/model";
 import { PrimaryButton, useLotName, useName, useToday } from "../../../ui/parts";
@@ -80,16 +80,14 @@ declare module "@tanstack/react-router" {
 /** `receipt` opens a receipt that arrived by email; `basket` pre-loads checked shopping items; `shared` consumes files handed off by the PWA share target. */
 type AddSearch = { receipt?: string; basket?: boolean; shared?: boolean };
 
+const isFlag = (value: unknown) => value === true || value === "true" || value === "1";
+
 export const Route = createFileRoute("/h/$householdId/add")({
   component: AddRoute,
   validateSearch: (search: Record<string, unknown>): AddSearch => ({
     ...(typeof search.receipt === "string" ? { receipt: search.receipt } : {}),
-    ...(search.basket === true || search.basket === "true" || search.basket === "1"
-      ? { basket: true }
-      : {}),
-    ...(search.shared === true || search.shared === "true" || search.shared === "1"
-      ? { shared: true }
-      : {}),
+    ...(isFlag(search.basket) ? { basket: true } : {}),
+    ...(isFlag(search.shared) ? { shared: true } : {}),
   }),
 });
 
@@ -144,14 +142,6 @@ type Overlay =
   | { kind: "notThis"; id: string }
   /** Creating a new food from "Nicht das?" on a remembered scan. */
   | { kind: "fixNew"; id: string; name: string };
-
-function isPdfFile(file: File): boolean {
-  return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-}
-
-function isImageFile(file: File): boolean {
-  return file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(file.name);
-}
 
 function Unpack({ mode }: { mode: AddMode | "default" }) {
   const { t } = useTranslation();
@@ -400,32 +390,30 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     void navigate({ search: {}, replace: true });
   }, [receiptToOpen, context, navigate]);
 
-  const handleReceiptFiles = (files: File[]) => {
-    const pdf = files.find(isPdfFile);
-    if (pdf) {
-      void importReceipt({ kind: "pdf", file: pdf });
-      return;
+  const openShared = useEffectEvent((files: File[]) => {
+    const action = classifySharedFiles(files);
+    if (!action) return;
+    switch (action.kind) {
+      case "pdf":
+        void importReceipt({ kind: "pdf", file: action.file });
+        return;
+      case "scan":
+        setOverlay({ kind: "scan", initialFile: action.file });
+        return;
+      case "gallery":
+        void importReceipt({ kind: "gallery", files: action.files });
+        return;
+      case "unsupported":
+        toast({ message: t("add.receipt.errors.not_an_image") });
+        return;
     }
-    const images = files.filter(isImageFile);
-    if (images.length === 1 && images[0]) {
-      setOverlay({ kind: "scan", initialFile: images[0] });
-      return;
-    }
-    if (images.length > 1) {
-      void importReceipt({ kind: "gallery", files: images });
-      return;
-    }
-    toast({ message: t("add.receipt.errors.not_an_image") });
-  };
-  const openShared = useEffectEvent(handleReceiptFiles);
+  });
   const consumedShared = useRef(false);
   useEffect(() => {
     if (!shared || !context || consumedShared.current) return;
     consumedShared.current = true;
     void navigate({ search: {}, replace: true });
-    void takeSharedReceiptFiles().then((files) => {
-      if (files.length > 0) openShared(files);
-    });
+    void takeSharedReceiptFiles().then(openShared);
   }, [shared, context, navigate]);
 
   const changeReceipt = (event: ReceiptEvent) => {

@@ -8,7 +8,7 @@ import {
 import { NavigationRoute, registerRoute } from "workbox-routing";
 
 import { publicLanguage } from "../welcome/publicPaths";
-import { applyAppBadge, type BadgeNavigator } from "./badge";
+import { applyAppBadge } from "./badge";
 import { extractSharedFiles, saveSharedReceiptFiles } from "./sharedReceipt";
 
 declare let self: ServiceWorkerGlobalScope;
@@ -63,7 +63,7 @@ self.addEventListener("push", (event) => {
     }),
   ];
   if (typeof push.badge === "number") {
-    tasks.push(applyAppBadge(self.navigator as BadgeNavigator, push.badge));
+    tasks.push(applyAppBadge(self.navigator, push.badge));
   }
   event.waitUntil(Promise.all(tasks));
 });

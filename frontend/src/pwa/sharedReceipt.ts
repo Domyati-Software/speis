@@ -5,6 +5,31 @@ export const SHARED_TTL_MS = 10 * 60 * 1000;
 
 const STORAGE_KEY = "speis.sharedReceipt";
 
+export type SharedReceiptAction =
+  | { kind: "pdf"; file: File }
+  | { kind: "scan"; file: File }
+  | { kind: "gallery"; files: File[] }
+  | { kind: "unsupported" };
+
+function isPdfFile(file: File): boolean {
+  return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+}
+
+function isImageFile(file: File): boolean {
+  return file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(file.name);
+}
+
+/** Routes shared files to the right receipt flow, or `null` when nothing was shared. */
+export function classifySharedFiles(files: readonly File[]): SharedReceiptAction | null {
+  if (files.length === 0) return null;
+  const pdf = files.find(isPdfFile);
+  if (pdf) return { kind: "pdf", file: pdf };
+  const images = files.filter(isImageFile);
+  if (images.length === 1 && images[0]) return { kind: "scan", file: images[0] };
+  if (images.length > 1) return { kind: "gallery", files: images };
+  return { kind: "unsupported" };
+}
+
 type StoredSharedReceipt = {
   files: File[];
   savedAt: number;
@@ -64,6 +89,7 @@ export async function takeSharedReceiptFiles(
 ): Promise<File[]> {
   const store = options.store ?? defaultStore;
   const raw = await store.get(STORAGE_KEY);
+  if (raw === undefined) return [];
   await store.del(STORAGE_KEY);
   if (!isStoredSharedReceipt(raw)) return [];
   const now = options.now ?? Date.now();

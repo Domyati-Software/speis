@@ -55,9 +55,9 @@ function HouseholdLayout() {
     if (language) void i18n.changeLanguage(language);
   }, [language, i18n]);
   useEffect(() => {
-    if (!stock.data) return;
+    if (!stock.data || waiting.isLoading) return;
     void applyAppBadge(navigator, urgentBadgeCount(stock.data, waiting.data?.length ?? 0, today));
-  }, [stock.data, waiting.data?.length, today]);
+  }, [stock.data, waiting.isLoading, waiting.data?.length, today]);
   return (
     <div className="speis-app min-h-dvh bg-canvas text-ink">
       <div className="mx-auto max-w-md">

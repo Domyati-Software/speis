@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  classifySharedFiles,
   extractSharedFiles,
   MAX_SHARED_FILES,
   SHARED_TTL_MS,
@@ -71,5 +72,20 @@ describe("saveSharedReceiptFiles and takeSharedReceiptFiles", () => {
     const store = memoryStore();
 
     expect(await takeSharedReceiptFiles({ now: 1_000, store })).toEqual([]);
+  });
+});
+
+describe("classifySharedFiles", () => {
+  it("routes PDFs, single images, multiple images, and unsupported files", () => {
+    const pdf = new File(["pdf"], "eBon.PDF", { type: "" });
+    const img1 = new File(["a"], "one.jpg", { type: "image/jpeg" });
+    const img2 = new File(["b"], "two.png", { type: "image/png" });
+    const txt = new File(["hello"], "note.txt", { type: "text/plain" });
+
+    expect(classifySharedFiles([])).toBeNull();
+    expect(classifySharedFiles([pdf])).toEqual({ kind: "pdf", file: pdf });
+    expect(classifySharedFiles([img1])).toEqual({ kind: "scan", file: img1 });
+    expect(classifySharedFiles([img1, img2])).toEqual({ kind: "gallery", files: [img1, img2] });
+    expect(classifySharedFiles([txt])).toEqual({ kind: "unsupported" });
   });
 });
