@@ -283,19 +283,13 @@ export function DraftForm({
           {(draft.food.category === "drinks" || draft.food.category === "alcohol") && (
             <div className="flex gap-1.5 pb-1">
               {[6, 12].map((preset) => (
-                <button
+                <Choice
                   key={preset}
-                  type="button"
-                  aria-pressed={draft.packSize === preset}
+                  on={draft.packSize === preset}
                   onClick={() => onEdit({ type: "set_pack_size", packSize: preset })}
-                  className={`pressable min-h-9 rounded-full border-[1.5px] px-3 text-sm font-extrabold tabular-nums ${
-                    draft.packSize === preset
-                      ? "border-brand bg-brand/10 text-brand-ink"
-                      : "border-line bg-card text-ink-2"
-                  }`}
                 >
                   {t("detail.packPreset", { count: preset })}
-                </button>
+                </Choice>
               ))}
             </div>
           )}

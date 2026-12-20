@@ -15,7 +15,7 @@ import {
   type StockItem,
   shelfLifeLabel,
 } from "../ui/model";
-import { Avatar, SwitchRow, useLanguage, useToday } from "../ui/parts";
+import { Avatar, Choice, SwitchRow, useLanguage, useToday } from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
 import { DisclosureCard } from "./Disclosure";
 
@@ -55,7 +55,7 @@ export function ProductSettings({
     summaryParts.push(shelfLifeLabel(shelfLife.prediction.days, shelfLife.prediction, t));
   }
   if (!food.homemade && food.packSize !== null) {
-    summaryParts.push(t("detail.counted"));
+    summaryParts.push(t("detail.countedSummary", { count: food.packSize }));
   }
   const summary = summaryParts.length > 0 ? summaryParts.join(" · ") : t("detail.settingsHint");
 
@@ -111,24 +111,22 @@ function MinQuantity({ householdId, food }: { householdId: string; food: FoodCho
 
 const PACK_PRESETS = [6, 12] as const;
 
-/** A food counts single pieces/bottles (like eggs or water crates) or whole packs with a fill level. */
 function CountedSwitch({ householdId, food }: { householdId: string; food: FoodChoice }) {
   const { t } = useTranslation();
   const { send } = useCommands(householdId);
   const { packSize } = food;
+  const byPack = packSize === null;
   const defaultPackSize = food.category === "drinks" || food.category === "alcohol" ? 6 : 1;
   return (
-    <>
+    <div className="overflow-hidden rounded-2xl bg-card">
       <SwitchRow
         title={t("detail.counted")}
-        line={
-          packSize === null ? t("detail.countedOff") : t("detail.countedOn", { count: packSize })
-        }
-        checked={packSize !== null}
-        onChange={(counted) => send(setPackSizeCommand(food.id, counted ? defaultPackSize : null))}
+        line={byPack ? t("detail.countedOff") : t("detail.countedOn", { count: packSize })}
+        checked={byPack}
+        onChange={(checked) => send(setPackSizeCommand(food.id, checked ? null : defaultPackSize))}
       />
-      {packSize !== null && (
-        <div className="-mt-2 flex flex-col gap-2 rounded-2xl bg-card px-3.5 py-2.5">
+      {!byPack && (
+        <div className="flex flex-col gap-2 border-divider border-t px-3.5 py-2.5">
           <div className="flex items-center justify-between gap-3">
             <span className="text-base font-extrabold">{t("detail.packSize")}</span>
             <Stepper
@@ -140,24 +138,18 @@ function CountedSwitch({ householdId, food }: { householdId: string; food: FoodC
           </div>
           <div className="flex gap-1.5">
             {PACK_PRESETS.map((preset) => (
-              <button
+              <Choice
                 key={preset}
-                type="button"
-                aria-pressed={packSize === preset}
+                on={packSize === preset}
                 onClick={() => send(setPackSizeCommand(food.id, preset))}
-                className={`pressable min-h-9 rounded-full border-[1.5px] px-3 text-sm font-extrabold tabular-nums ${
-                  packSize === preset
-                    ? "border-brand bg-brand/10 text-brand-ink"
-                    : "border-line bg-card text-ink-2"
-                }`}
               >
                 {t("detail.packPreset", { count: preset })}
-              </button>
+              </Choice>
             ))}
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
 

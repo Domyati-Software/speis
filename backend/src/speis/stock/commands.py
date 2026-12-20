@@ -80,8 +80,7 @@ class DeleteFood(Struct, tag="delete_food", kw_only=True):
 
 
 class SetPackSize(Struct, tag="set_pack_size", kw_only=True):
-    """Counts a food by the piece/bottle, with `pack_size` pieces in a pack, or with None
-    tracks whole packs (with a fill level) instead."""
+    """Counts a food by the piece (`pack_size` per pack), or with None by whole packs."""
 
     id: UUID
     occurred_at: datetime

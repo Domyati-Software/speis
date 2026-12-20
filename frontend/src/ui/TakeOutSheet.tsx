@@ -9,8 +9,6 @@ import { type StockAction, useStockAction } from "./StockCard";
 
 export type TakeOut = "eaten" | "discarded";
 
-const BULK_DRINK_PACKS = [6, 12] as const;
-
 function candidatePackSizes(item: Pick<StockItem, "packSize" | "homemade" | "category">): number[] {
   if (item.homemade) return [];
   const sizes = new Set<number>();
@@ -19,22 +17,18 @@ function candidatePackSizes(item: Pick<StockItem, "packSize" | "homemade" | "cat
     if (item.packSize === 6) sizes.add(12);
   }
   if (item.category === "drinks" || item.category === "alcohol") {
-    for (const size of BULK_DRINK_PACKS) sizes.add(size);
+    sizes.add(6);
+    sizes.add(12);
   }
   return [...sizes].sort((a, b) => a - b);
 }
 
-/**
- * Quick pack removal sizes strictly smaller than `item.units` (since `All` already removes the
- * entire lot), e.g. `[6, 12]` for 18 bottles of water.
- */
 export function packRemovalOptions(
   item: Pick<StockItem, "units" | "packSize" | "homemade" | "category">,
 ): number[] {
   return candidatePackSizes(item).filter((size) => size < item.units);
 }
 
-/** Quick pack step sizes that fit within `total` (inclusive), for quantity adjustments. */
 export function quickPackSteps(
   item: Pick<StockItem, "packSize" | "homemade" | "category">,
   total: number,
@@ -42,7 +36,6 @@ export function quickPackSteps(
   return candidatePackSizes(item).filter((size) => size <= total);
 }
 
-/** Eaten or thrown away asks how many when the lot counts pieces/portions or has bulk packs. */
 export function asksHowMany(item: StockItem, action: string): action is TakeOut {
   if (action !== "eaten" && action !== "discarded") return false;
   return (item.counted && item.units > 1) || packRemovalOptions(item).length > 0;
@@ -98,37 +91,39 @@ export function TakeOutSheet({
             {name} · {item.location.name} · {t("takeOut.left", { count: item.units })}
           </p>
         </div>
-        <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
-          <button
-            type="button"
-            onClick={() => take(item.units)}
-            className="pressable min-h-11 rounded-full border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-brand-ink"
-          >
-            {t("takeOut.all", { count: item.units })}
-          </button>
-          <Stepper
-            value={units}
-            onChange={setUnits}
-            max={item.units}
-            fewer={t("add.fewer")}
-            more={t("add.more")}
-          />
-        </div>
-        {packs.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {packs.map((size) => (
-              <button
-                key={size}
-                type="button"
-                aria-label={t("takeOut.packLabel", { count: size })}
-                onClick={() => take(size)}
-                className="pressable min-h-11 flex-1 rounded-2xl border-[1.5px] border-line bg-card px-3.5 text-base font-extrabold text-brand-ink tabular-nums"
-              >
-                {t("takeOut.pack", { count: size })}
-              </button>
-            ))}
+        <div className="flex flex-col gap-2.5 rounded-2xl bg-card px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => take(item.units)}
+              className="pressable min-h-11 rounded-full border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-brand-ink"
+            >
+              {t("takeOut.all", { count: item.units })}
+            </button>
+            <Stepper
+              value={units}
+              onChange={setUnits}
+              max={item.units}
+              fewer={t("add.fewer")}
+              more={t("add.more")}
+            />
           </div>
-        )}
+          {packs.length > 0 && (
+            <div className="flex flex-wrap gap-2 border-divider border-t pt-2.5">
+              {packs.map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  aria-label={t("takeOut.packLabel", { count: size })}
+                  onClick={() => take(size)}
+                  className="pressable min-h-11 flex-1 rounded-full border-[1.5px] border-line bg-card px-3.5 text-base font-extrabold text-brand-ink tabular-nums"
+                >
+                  {t("takeOut.pack", { count: size })}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => take(units)}
