@@ -232,6 +232,43 @@ async def test_forgetting_a_line_asks_again_and_undo_remembers_it(anna: Home) ->
     assert [link["picked"] for link in await receipt_links(anna)] == [False]
 
 
+async def test_undoing_a_relinked_receipt_variant_restores_the_previous_link(anna: Home) -> None:
+    await add_from_receipt_as_salt(anna)
+    relink = command(
+        "link_receipt_text",
+        text=LINE,
+        food_id=SALT,
+        variant="Bio Leichtmilch 0,9 % Fett",
+        picked=True,
+    )
+
+    await anna.send(relink)
+    assert await first_match(anna) == {
+        "type": "known",
+        "food_id": SALT,
+        "variant": "Bio Leichtmilch 0,9 % Fett",
+    }
+
+    [result] = await anna.send(command("undo", event_id=relink["id"]))
+    assert result["status"] == "applied"
+    assert await first_match(anna) == {"type": "known", "food_id": SALT, "variant": LINE}
+    assert [link["picked"] for link in await receipt_links(anna)] == [False]
+
+
+async def test_undoing_a_relinked_barcode_restores_the_previous_link(anna: Home) -> None:
+    await anna.send(command("link_barcode", barcode=CODE, food_id=SALT, variant="Fein"))
+    relink = command("link_barcode", barcode=CODE, food_id=MILK, variant="0,9 %")
+
+    await anna.send(relink)
+    [changed] = await barcode_links(anna)
+    assert (changed["food_id"], changed["variant"]) == (MILK, "0,9 %")
+
+    [result] = await anna.send(command("undo", event_id=relink["id"]))
+    assert result["status"] == "applied"
+    [restored] = await barcode_links(anna)
+    assert (restored["food_id"], restored["variant"]) == (SALT, "Fein")
+
+
 async def test_forgetting_a_code(anna: Home) -> None:
     await anna.send(command("link_barcode", barcode=CODE, food_id=SALT))
 
