@@ -6,7 +6,7 @@ const FREQUENT = "Häufig";
 async function addMilkFromGrid(page: Page) {
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   await page.getByRole("group", { name: FREQUENT }).getByRole("button", { name: "Milch" }).click();
-  await page.getByRole("button", { name: /Echtes Datum eintragen/ }).click();
+  await page.getByRole("button", { name: /MHD eintragen/ }).click();
   const setDate = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
   await setDate.getByRole("button", { name: "+2 Tage" }).click();
   await setDate.getByRole("button", { name: /^Speichern/ }).click();
