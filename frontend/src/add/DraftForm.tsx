@@ -85,11 +85,15 @@ function EstimateCard({
       <button
         type="button"
         onClick={onSetDate}
-        className="pressable flex min-h-11 w-full items-center gap-2 border-divider border-t px-3.5 text-left text-sm font-extrabold text-brand-ink"
+        className="pressable flex min-h-11 w-full items-center gap-2 border-divider border-t px-3.5 py-2 text-left text-sm font-extrabold text-brand-ink"
       >
         <Icon name="calendar" size={18} />
-        <span className="flex-1">{t(`flows.setDate.setPackageDate.${draft.dateKind}`)}</span>
-        <span className="font-semibold text-ink-2">{t("flows.setDate.optional")}</span>
+        <span className="min-w-0 flex-1 leading-snug">
+          {t(`flows.setDate.setPackageDate.${draft.dateKind}`)}
+        </span>
+        <span className="shrink-0 whitespace-nowrap font-semibold text-ink-2">
+          {t("flows.setDate.optional")}
+        </span>
         <Icon name="chevronRight" size={16} className="text-ink-2" />
       </button>
     </div>

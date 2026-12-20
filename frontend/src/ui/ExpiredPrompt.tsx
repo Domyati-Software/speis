@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
 import { goneCommand, setExpiryCommand } from "../data/commands";
 import { useCommands } from "../data/queries";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import {
   abandoned,
   addDays,
@@ -159,6 +159,7 @@ function ExpiredSheet({
 
   const kind = useBy ? "useBy" : "bestBefore";
   const message = estimated ? (`${kind}Estimated` as const) : kind;
+  const paired = estimated && !useBy;
   const editDate = () => setSettingDate(true);
 
   return (
@@ -217,7 +218,7 @@ function ExpiredSheet({
             <button
               type="button"
               onClick={correctKind}
-              className={`pressable mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[12.5px] font-extrabold ${useBy ? "border-line bg-card text-brand-ink" : "border-danger/35 bg-danger/12 text-danger-ink"}`}
+              className={`pressable mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-[12.5px] font-extrabold leading-snug ${useBy ? "border-line bg-card text-brand-ink" : "border-danger/35 bg-danger/12 text-danger-ink"}`}
             >
               <Icon name={useBy ? "eye" : "warn"} size={14} />
               {t(useBy ? "flows.expired.markBestBefore" : "flows.expired.markUseBy")}
@@ -226,7 +227,7 @@ function ExpiredSheet({
         </div>
       </div>
       <div className="flex flex-col gap-2">
-        <PrimaryButton icon="utensils" onClick={() => answer("eaten")}>
+        <PrimaryButton icon="check" onClick={() => answer("eaten")}>
           {t("actions.eaten")}
         </PrimaryButton>
         <button
@@ -237,43 +238,35 @@ function ExpiredSheet({
           <Icon name="bin" size={20} />
           {t("actions.discarded")}
         </button>
-        <div className={estimated && !useBy ? "grid grid-cols-2 gap-2" : "contents"}>
+        <div className={paired ? "grid grid-cols-2 gap-2" : "contents"}>
           {estimated && (
-            <button
-              type="button"
+            <HintButton
+              icon="calendar"
+              label={t(
+                useBy ? "flows.setDate.setPackageDate.use_by" : "flows.expired.setBestBefore",
+              )}
+              hint={t(useBy ? "flows.expired.realDateLongHint" : "flows.expired.realDateHint")}
+              tone="brand"
+              compact={paired}
               onClick={editDate}
-              className="pressable flex min-h-[52px] flex-col items-center justify-center rounded-2xl border border-green-line/45 bg-card px-2 py-2 text-[15px] font-extrabold text-brand-ink"
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <Icon name="calendar" size={18} />
-                {t(useBy ? "flows.setDate.setPackageDate.use_by" : "flows.expired.setBestBefore")}
-              </span>
-              <span className="text-[12.5px] font-semibold text-ink-2">
-                {t(useBy ? "flows.expired.realDateLongHint" : "flows.expired.realDateHint")}
-              </span>
-            </button>
+            />
           )}
           {!useBy && (
-            <button
-              type="button"
+            <HintButton
+              icon="eye"
+              label={t("flows.expired.stillFine")}
+              hint={t(paired ? "flows.expired.stillFineShortHint" : "flows.expired.stillFineHint")}
+              tone="amber"
+              compact={paired}
               onClick={stillFine}
-              className="pressable flex min-h-[52px] flex-col items-center justify-center rounded-2xl border border-amber-line bg-card px-2 py-2 text-[15px] font-extrabold text-amber-ink"
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <Icon name="eye" size={18} />
-                {t("flows.expired.stillFine")}
-              </span>
-              <span className="text-[12.5px] font-semibold">
-                {t(estimated ? "flows.expired.stillFineShortHint" : "flows.expired.stillFineHint")}
-              </span>
-            </button>
+            />
           )}
         </div>
         {!estimated && (
           <button
             type="button"
             onClick={editDate}
-            className="-my-1 inline-flex min-h-10 items-center justify-center gap-1.5 self-center rounded-xl px-2 text-sm font-bold text-ink-3"
+            className="pressable -my-1 inline-flex min-h-10 items-center justify-center gap-1.5 self-center rounded-xl px-2 text-sm font-bold text-ink-3"
           >
             <Icon name="calendar" size={14} />
             {t(useBy ? "flows.expired.correctDate" : "flows.expired.changeDate")}
@@ -287,11 +280,61 @@ function ExpiredSheet({
         <button
           type="button"
           onClick={onLater}
-          className="min-h-11 rounded-xl px-1 text-sm font-extrabold text-brand-ink"
+          className="pressable min-h-11 rounded-xl px-1 text-sm font-extrabold text-brand-ink"
         >
           {t("flows.expired.later")}
         </button>
       </div>
     </Sheet>
+  );
+}
+
+function HintButton({
+  icon,
+  label,
+  hint,
+  tone,
+  compact,
+  onClick,
+}: {
+  icon: IconName;
+  label: string;
+  hint: string;
+  tone: "brand" | "amber";
+  compact: boolean;
+  onClick: () => void;
+}) {
+  const colors =
+    tone === "brand" ? "border-green-line/65 text-brand-ink" : "border-amber-line text-amber-ink";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`pressable flex min-h-[52px] flex-col items-center justify-center rounded-2xl border-[1.5px] bg-card py-2 font-extrabold ${colors} ${
+        compact
+          ? "px-1.5 text-[13.5px] min-[360px]:px-2 min-[360px]:text-[15px]"
+          : "px-3 text-[15px]"
+      }`}
+    >
+      <span
+        className={`inline-flex items-center whitespace-nowrap ${
+          compact ? "gap-1 min-[360px]:gap-1.5" : "gap-1.5"
+        }`}
+      >
+        <Icon
+          name={icon}
+          size={compact ? 16 : 18}
+          className={compact ? "min-[360px]:size-[18px]" : ""}
+        />
+        {label}
+      </span>
+      <span
+        className={`font-semibold ${tone === "brand" ? "text-ink-2" : ""} ${
+          compact ? "text-[12px] min-[360px]:text-[12.5px]" : "text-[12.5px]"
+        }`}
+      >
+        {hint}
+      </span>
+    </button>
   );
 }
