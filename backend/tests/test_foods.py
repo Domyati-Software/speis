@@ -474,3 +474,22 @@ async def test_paprika_and_paprika_powder_stay_distinct_in_catalog_search_and_sh
     await home.send(home.add(pepper["id"], location_id=home.fridge, units=2))
     remaining = {entry["food_id"]: entry["quantity"] for entry in await home.shopping()}
     assert remaining == {powder["id"]: 1}
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("Chili Pulver", "chili_powder"),
+        ("Chili-Pulver", "chili_powder"),
+        ("Knoblauch Pulver", "garlic_powder"),
+        ("Knoblauch Pul", "garlic_powder"),
+        ("Zwiebel Pulver", "onion_powder"),
+        ("Back Pulver", "baking_powder"),
+        ("Curry Pulver", "curry_powder"),
+    ],
+)
+async def test_spaced_compound_queries_match_compound_foods(
+    make_user: MakeUser, query: str, expected: str
+) -> None:
+    anna = await make_user("Anna")
+    assert (await search(anna, query))[0] == expected

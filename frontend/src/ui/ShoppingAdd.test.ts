@@ -41,8 +41,6 @@ const bellPepper = choice(
 );
 
 const paprikaPowder = choice("paprika_powder", { de: "Paprikapulver", en: "Paprika powder" }, [
-  "Paprika Pulver",
-  "Paprika-Pulver",
   "Paprika edelsüß",
   "Paprika rosenscharf",
   "Paprika geräuchert",
@@ -86,5 +84,14 @@ describe("shoppingVariantOptions", () => {
     const suggestions = suggestFoods(foods, "Paprika Pulver", "de");
     const options = shoppingVariantOptions(suggestions, "Paprika Pulver", shownName, chipsFor);
     expect(options).toEqual([]);
+  });
+
+  it("matches spaced compound names like 'Chili Pulver scharf' without manual aliases", () => {
+    const chili = choice("chili", { de: "Chili", en: "Chili" }, []);
+    const chiliPowder = choice("chili_powder", { de: "Chilipulver", en: "Chili powder" }, []);
+    const catalog = [chili, chiliPowder];
+    const suggestions = suggestFoods(catalog, "Chili Pulver scharf", "de");
+    const options = shoppingVariantOptions(suggestions, "Chili Pulver scharf", shownName, chipsFor);
+    expect(options).toEqual([{ kind: "food", food: chiliPowder, variant: "scharf" }]);
   });
 });

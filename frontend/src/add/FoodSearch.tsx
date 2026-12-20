@@ -2,7 +2,7 @@ import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } 
 import { useTranslation } from "react-i18next";
 import { useCategoryName, useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import { type FoodChoice, searchFoods } from "../ui/model";
+import { type FoodChoice, namedCompactly, namedExactly, searchFoods } from "../ui/model";
 import { useOverlay } from "../ui/overlay";
 import { SKELETON_KEYS, Tile, useLanguage, useName } from "../ui/parts";
 
@@ -396,8 +396,8 @@ function FoodMatches({
   const language = useLanguage();
   const text = query.trim();
   const matches = useMemo(() => searchFoods(foods, query, language), [foods, query, language]);
-  const exact = matches.some((food) =>
-    Object.values(food.names).some((n) => n.toLowerCase() === text.toLowerCase()),
+  const exact = matches.some(
+    (food) => namedExactly(food.names, text) || namedCompactly(food.names, text),
   );
   const create = !exact && (
     <CreateRow label={t("add.createFood", { name: text })} onClick={() => onCreate(text)} />

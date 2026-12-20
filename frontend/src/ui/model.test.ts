@@ -475,8 +475,6 @@ describe("Paprika vs Paprikapulver search", () => {
     id: "paprika_powder",
     names: { de: "Paprikapulver", en: "Paprika powder" },
     aliases: [
-      "Paprika Pulver",
-      "Paprika-Pulver",
       "Paprika edelsüß",
       "Paprika süß",
       "Paprika rosenscharf",
@@ -522,5 +520,29 @@ describe("Paprika vs Paprikapulver search", () => {
 
   it("ranks Paprikapulver ahead of Paprika for multi-word powder queries", () => {
     expect(searchFoods(foods, "Paprika Pulver edelsüß", "de")[0]?.id).toBe("paprika_powder");
+  });
+
+  it("matches spaced German compound queries generally without manual aliases", () => {
+    const compoundCatalog = [
+      { id: "chili", names: { de: "Chili", en: "Chili" }, aliases: [] },
+      { id: "chili_powder", names: { de: "Chilipulver", en: "Chili powder" }, aliases: [] },
+      { id: "garlic", names: { de: "Knoblauch", en: "Garlic" }, aliases: [] },
+      { id: "garlic_powder", names: { de: "Knoblauchpulver", en: "Garlic powder" }, aliases: [] },
+      { id: "onions", names: { de: "Zwiebeln", en: "Onions" }, aliases: ["Zwiebel"] },
+      { id: "onion_powder", names: { de: "Zwiebelpulver", en: "Onion powder" }, aliases: [] },
+    ];
+    expect(searchFoods(compoundCatalog, "Chili Pulver", "de").map((f) => f.id)).toEqual([
+      "chili_powder",
+    ]);
+    expect(searchFoods(compoundCatalog, "Chili-Pulver", "de").map((f) => f.id)).toEqual([
+      "chili_powder",
+    ]);
+    expect(searchFoods(compoundCatalog, "Knoblauch Pulver", "de").map((f) => f.id)).toEqual([
+      "garlic_powder",
+    ]);
+    expect(searchFoods(compoundCatalog, "Zwiebel Pulver", "de").map((f) => f.id)).toEqual([
+      "onion_powder",
+    ]);
+    expect(searchFoods(compoundCatalog, "Chili Pulver scharf", "de")[0]?.id).toBe("chili_powder");
   });
 });

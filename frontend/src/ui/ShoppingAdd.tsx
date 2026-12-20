@@ -7,6 +7,7 @@ import { shoppingId } from "../data/map";
 import { useBarcodeLinks, useCommands, useFoods, useLoadFoods, useStock } from "../data/queries";
 import { Icon } from "./Icon";
 import {
+  compactText,
   type FoodChoice,
   lotName,
   matchesQuery,
@@ -27,27 +28,31 @@ const keyOf = (option: Option) =>
   option.kind === "food" ? `${option.food.id}|${option.variant ?? ""}` : "text";
 
 /**
- * Longest name or alias prefix followed by a separator (e.g. "Joghurt Erdbeere" or
- * "Paprika Pulver edelsüß"), so a shorter food name ("Paprika") never hijacks a longer alias
- * ("Paprika Pulver") as a variant.
+ * Longest name or alias prefix followed by a separator (e.g. "Joghurt Erdbeere",
+ * "Paprika Pulver edelsüß", or "Chili Pulver scharf" matching "Chilipulver"), so a shorter food
+ * name ("Paprika", "Chili") never hijacks a longer compound or alias as a variant.
  */
 function variantPrefixMatch(
   food: Pick<FoodChoice, "names" | "aliases">,
   trimmed: string,
   shownName: string,
 ): { length: number; extra: string } | null {
-  const candidates = [shownName, ...Object.values(food.names), ...food.aliases].sort(
-    (a, b) => b.length - a.length,
-  );
-  const lower = trimmed.toLocaleLowerCase();
-  for (const candidate of candidates) {
-    if (trimmed.length > candidate.length && lower.startsWith(candidate.toLocaleLowerCase())) {
-      const rest = trimmed.slice(candidate.length);
-      if (/^[\s·:-]+/.test(rest)) {
-        const extra = normalizeVariant(variantFrom(rest.replace(/^[\s·:-]+/, "")));
-        if (extra) return { length: candidate.length, extra };
-      }
-    }
+  const wordMatches = [...trimmed.matchAll(/[^\s·:-]+/g)];
+  if (wordMatches.length < 2) return null;
+  const candidates = [shownName, ...Object.values(food.names), ...food.aliases];
+  const literalSet = new Set(candidates.map((c) => c.toLocaleLowerCase()));
+  const compactSet = new Set(candidates.map(compactText).filter((c) => c.length >= 4));
+  for (let count = wordMatches.length - 1; count >= 1; count--) {
+    const token = wordMatches[count - 1];
+    if (!token || token.index === undefined) continue;
+    const end = token.index + token[0].length;
+    const prefix = trimmed.slice(0, end);
+    const matched =
+      literalSet.has(prefix.toLocaleLowerCase()) ||
+      (count >= 2 && compactSet.has(compactText(prefix)));
+    if (!matched) continue;
+    const extra = normalizeVariant(variantFrom(trimmed.slice(end).replace(/^[\s·:-]+/, "")));
+    if (extra) return { length: end, extra };
   }
   return null;
 }

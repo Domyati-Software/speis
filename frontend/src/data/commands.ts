@@ -6,6 +6,7 @@ import {
   type Level,
   type LinkKey,
   type Location,
+  namedCompactly,
   namedExactly,
   type RememberedLink,
   resolve,
@@ -319,15 +320,25 @@ export function setPackSizeCommand(foodId: string, packSize: number | null): Com
 
 export type ShoppingTarget = { food_id: string; variant?: string | null } | { text: string };
 
-/** Exact names take priority over aliases. Either must identify a single food. */
+/** Exact names take priority over aliases, then spaced/hyphenated compound matches. Either must identify a single food. */
 export function shoppingTarget(
   name: string,
   foods: readonly Pick<FoodChoice, "id" | "names" | "aliases">[],
 ): ShoppingTarget {
   const text = name.trim();
-  const names = foods.filter((food) => namedExactly(food.names, text));
-  const matches = names.length ? names : foods.filter((food) => namedExactly(food.aliases, text));
-  return matches.length === 1 && matches[0] ? { food_id: matches[0].id } : { text };
+  const matchers: readonly ((food: Pick<FoodChoice, "names" | "aliases">) => boolean)[] = [
+    (food) => namedExactly(food.names, text),
+    (food) => namedExactly(food.aliases, text),
+    (food) => namedCompactly(food.names, text),
+    (food) => namedCompactly(food.aliases, text),
+  ];
+  for (const match of matchers) {
+    const matches = foods.filter(match);
+    if (matches.length) {
+      return matches.length === 1 && matches[0] ? { food_id: matches[0].id } : { text };
+    }
+  }
+  return { text };
 }
 
 export function targetOf(item: ShoppingItem): ShoppingTarget {
