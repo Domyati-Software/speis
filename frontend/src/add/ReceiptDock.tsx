@@ -11,8 +11,9 @@ const DOCK_QUIET =
 
 /**
  * The ways in, in the thumb zone. Until a member's mail has arrived, a row asks to set up eBons
- * by mail, which need no tap at all. Then the eBon PDF, which adds a whole shop at once. Once
- * something is added or the camera is on, the dock shrinks to one row so the list keeps the room.
+ * by mail, which need no tap at all. Then one unified receipt button that accepts an eBon PDF, a
+ * receipt photo, or app screenshots and routes by file type. Once something is added or the camera
+ * is on, the dock shrinks to one row so the list keeps the room.
  */
 export function ReceiptDock({
   householdId,
@@ -21,9 +22,8 @@ export function ReceiptDock({
   scanning,
   busy,
   onScanning,
-  onPdf,
-  photoButton,
-  onPhoto,
+  onFiles,
+  receiptInput,
 }: {
   householdId: string;
   /** Asks to set up eBons by mail, until a member's mail has arrived. */
@@ -32,15 +32,21 @@ export function ReceiptDock({
   scanning: boolean;
   busy: boolean;
   onScanning: (on: boolean) => void;
-  onPdf: (file: File) => void;
-  photoButton: RefObject<HTMLButtonElement | null>;
-  onPhoto: () => void;
+  onFiles: (files: File[]) => void;
+  receiptInput: RefObject<HTMLInputElement | null>;
 }) {
   const { t } = useTranslation();
   const hint = useId();
   const compact = scanning || hasItems;
-  const pdf = (className: string, label: string) => (
-    <PdfInput label={label} hint={hint} disabled={busy} onFile={onPdf} className={className} />
+  const receiptButton = (className: string, label: string) => (
+    <ReceiptFileInput
+      inputRef={receiptInput}
+      label={label}
+      hint={hint}
+      disabled={busy}
+      onFiles={onFiles}
+      className={className}
+    />
   );
   const barcode = (className: string) => (
     <button
@@ -53,93 +59,199 @@ export function ReceiptDock({
       {t("add.scanBarcode")}
     </button>
   );
-  const photo = (className: string) => (
-    <button
-      type="button"
-      aria-describedby={hint}
-      disabled={busy}
-      ref={photoButton}
-      onClick={onPhoto}
-      className={className}
-    >
-      <Icon name="camera" size={20} />
-      {t("add.receipt.photo")}
-    </button>
-  );
   return (
     <div className="shrink-0 border-line border-t bg-canvas px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
       <p id={hint} className="sr-only">
         {t("add.receipt.hint")}
       </p>
       {compact ? (
-        <div className="grid grid-cols-[1fr_1.3fr_1fr] gap-2">
-          {barcode(`${DOCK_QUIET} min-h-14 flex-col gap-0.5 text-[13px]`)}
-          {pdf(
-            `${DOCK_PRIMARY} min-h-14 flex-col gap-0.5 text-[13px]`,
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-2">
+          {barcode(`${DOCK_QUIET} min-h-14 min-w-0 px-2.5 text-[15px]`)}
+          {receiptButton(
+            `${DOCK_PRIMARY} min-h-14 min-w-0 px-3 text-[15px]`,
             t("add.receipt.importShort"),
           )}
-          {photo(`${DOCK_QUIET} min-h-14 flex-col gap-0.5 text-[13px]`)}
         </div>
       ) : (
         <div className="receipt-options flex flex-col gap-2">
           {mailPrompt && (
-            <Link
-              to="/h/$householdId/settings"
-              params={{ householdId }}
-              className="receipt-mail pressable flex min-h-12 items-center gap-2.5 rounded-2xl border border-brand bg-brand-soft px-3.5 text-brand-ink"
-            >
-              <Icon name="mail" size={20} />
-              <span className="flex-1 text-[15px] font-extrabold">
-                {t("add.receipt.mailTitle")}
-              </span>
-              <span className="text-[13px] font-bold">{t("add.receipt.mailSetUp")}</span>
-              <Icon name="chevronRight" size={16} />
-            </Link>
+            <ReceiptMailLink householdId={householdId} className="receipt-mail text-[15px]" />
           )}
-          {pdf(`${DOCK_PRIMARY} min-h-14 text-[17px]`, t("add.receipt.import"))}
+          {receiptButton(
+            `${DOCK_PRIMARY} min-h-14 px-4 text-center text-[17px]`,
+            t("add.receipt.import"),
+          )}
           <div className="flex justify-center py-1 [@media(max-height:36rem)]:hidden">
             <ReceiptStores />
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            {barcode(`${DOCK_QUIET} min-h-14 text-[15px]`)}
-            {photo(`${DOCK_QUIET} min-h-14 text-[15px]`)}
-          </div>
+          {barcode(`${DOCK_QUIET} min-h-14 px-4 text-[15px]`)}
         </div>
       )}
     </div>
   );
 }
 
-/** A button that opens a file picker for a receipt PDF. */
-function PdfInput({
+/**
+ * Desktop receipt upload panel: drag-and-drop card and unified file picker for PDFs or photos,
+ * with email setup and quiet camera/barcode fallbacks.
+ */
+export function DesktopReceiptPanel({
+  householdId,
+  mailPrompt,
+  scanning,
+  busy,
+  dragging,
+  receiptInput,
+  onScanning,
+  onFiles,
+  onPhoto,
+}: {
+  householdId: string;
+  mailPrompt: boolean;
+  scanning: boolean;
+  busy: boolean;
+  dragging: boolean;
+  receiptInput?: RefObject<HTMLInputElement | null>;
+  onScanning: (on: boolean) => void;
+  onFiles: (files: File[]) => void;
+  onPhoto: () => void;
+}) {
+  const { t } = useTranslation();
+  const hint = useId();
+  return (
+    <aside
+      aria-label={t("add.receipt.title")}
+      className="hidden lg:flex lg:min-h-0 lg:min-w-0 lg:flex-col lg:gap-4 lg:overflow-y-auto lg:border-r lg:border-line lg:bg-card/50 lg:p-6"
+    >
+      <p id={hint} className="sr-only">
+        {t("add.receipt.hint")}
+      </p>
+      <h2 className="m-0 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+        {t("add.receipt.title")}
+      </h2>
+      <div
+        data-dragging={dragging ? "true" : undefined}
+        className={`flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center transition-[transform,border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-colors ${
+          dragging
+            ? "scale-[1.01] border-brand bg-brand-soft/60 ring-4 ring-brand/15 motion-reduce:scale-100"
+            : "border-line bg-card [@media(hover:hover)_and_(pointer:fine)]:hover:border-brand/60"
+        }`}
+      >
+        <span
+          className={`flex size-12 shrink-0 items-center justify-center rounded-2xl transition-[transform,background-color,color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-colors ${
+            dragging
+              ? "-translate-y-0.5 scale-105 bg-brand text-white motion-reduce:transform-none"
+              : "bg-brand-soft text-brand-ink"
+          }`}
+        >
+          <Icon name="cloudUp" size={24} />
+        </span>
+        <div className="flex min-w-0 max-w-full flex-col gap-1">
+          <p className="m-0 text-base font-extrabold text-ink">
+            {dragging ? t("add.receipt.dropActive") : t("add.receipt.dropTitle")}
+          </p>
+          <p className="m-0 text-[13px] font-semibold leading-snug text-ink-2">
+            {t("add.receipt.dropSubtitle")}
+          </p>
+        </div>
+        <ReceiptFileInput
+          inputRef={receiptInput}
+          label={t("add.receipt.chooseFile")}
+          ariaLabel={t("add.receipt.chooseFile")}
+          iconSize={18}
+          hint={hint}
+          disabled={busy}
+          onFiles={onFiles}
+          className={`${DOCK_PRIMARY} mt-1 min-h-11 px-5 text-[15px]`}
+        />
+      </div>
+      <div className="flex justify-center py-0.5">
+        <ReceiptStores />
+      </div>
+      {mailPrompt && <ReceiptMailLink householdId={householdId} className="text-[14px]" />}
+      <div className="mt-auto grid grid-cols-2 gap-2 pt-2">
+        <button
+          type="button"
+          aria-pressed={scanning}
+          onClick={() => onScanning(!scanning)}
+          className={`${DOCK_QUIET} min-h-11 min-w-0 border border-line px-3 text-[14px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-brand/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-chip/60`}
+        >
+          <Icon name="scan" size={18} />
+          <span className="truncate">{t("add.scanBarcode")}</span>
+        </button>
+        <button
+          type="button"
+          aria-describedby={hint}
+          disabled={busy}
+          onClick={onPhoto}
+          className={`${DOCK_QUIET} min-h-11 min-w-0 border border-line px-3 text-[14px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-brand/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-chip/60`}
+        >
+          <Icon name="camera" size={18} />
+          <span className="truncate">{t("add.receipt.camera")}</span>
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+function ReceiptMailLink({ householdId, className }: { householdId: string; className: string }) {
+  const { t } = useTranslation();
+  return (
+    <Link
+      to="/h/$householdId/settings"
+      params={{ householdId }}
+      className={`pressable flex min-h-12 items-center gap-2.5 rounded-2xl border border-brand bg-brand-soft px-3.5 text-brand-ink ${className}`}
+    >
+      <Icon name="mail" size={20} />
+      <span className="min-w-0 flex-1 font-extrabold leading-snug">
+        {t("add.receipt.mailTitle")}
+      </span>
+      <span className="shrink-0 whitespace-nowrap text-[13px] font-bold">
+        {t("add.receipt.mailSetUp")}
+      </span>
+      <Icon name="chevronRight" size={16} />
+    </Link>
+  );
+}
+
+/** A button that opens a unified file picker for a receipt PDF or receipt photos/screenshots. */
+function ReceiptFileInput({
+  inputRef,
   label,
+  ariaLabel,
+  iconSize = 20,
   hint,
   disabled,
-  onFile,
+  onFiles,
   className,
 }: {
+  inputRef?: RefObject<HTMLInputElement | null>;
   label: string;
+  ariaLabel?: string;
+  iconSize?: number;
   hint: string;
   disabled: boolean;
-  onFile: (file: File) => void;
+  onFiles: (files: File[]) => void;
   className: string;
 }) {
   const { t } = useTranslation();
   return (
     <label className={`receipt-pdf ${className}`}>
-      <Icon name="receipt" size={20} />
+      <Icon name="receipt" size={iconSize} />
       {label}
       <input
+        ref={inputRef}
         type="file"
-        accept="application/pdf"
-        aria-label={t("add.receipt.import")}
+        accept="application/pdf,image/*"
+        multiple
+        aria-label={ariaLabel ?? t("add.receipt.import")}
         aria-describedby={hint}
         disabled={disabled}
         className="sr-only"
         onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
+          const files = [...(event.currentTarget.files ?? [])];
           event.currentTarget.value = "";
-          if (file) onFile(file);
+          if (files.length > 0) onFiles(files);
         }}
       />
     </label>

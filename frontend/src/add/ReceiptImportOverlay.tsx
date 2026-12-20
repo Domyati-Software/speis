@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ReceiptEdge } from "../welcome/ReceiptEdge";
+import { truncateFilename } from "./receiptFiles";
 import "./ReceiptImportOverlay.css";
 
 const LINES = [
@@ -27,7 +28,13 @@ const STEP_MS = 1800;
  * Centered progress overlay shown while a receipt photo or eBon PDF is being recognized
  * or saved for later, so the user immediately sees work is in progress.
  */
-export function ReceiptImportOverlay({ status }: { status: string }) {
+export function ReceiptImportOverlay({
+  status,
+  fileName,
+}: {
+  status: string;
+  fileName?: string | null;
+}) {
   const { t } = useTranslation();
   const [step, setStep] = useState(0);
 
@@ -74,10 +81,18 @@ export function ReceiptImportOverlay({ status }: { status: string }) {
             <span className="receipt-beam-loop pointer-events-none absolute inset-x-0 inset-y-2" />
           </div>
         </div>
-        <div className="flex flex-col items-center gap-1">
+        <div className="flex max-w-full min-w-0 flex-col items-center gap-1">
           <p className="m-0 text-balance text-base font-extrabold leading-snug text-ink">
             {status}
           </p>
+          {fileName && (
+            <p
+              title={fileName}
+              className="m-0 max-w-full truncate text-xs font-semibold text-ink-2"
+            >
+              {truncateFilename(fileName)}
+            </p>
+          )}
           <p
             key={stepKey}
             aria-hidden="true"
