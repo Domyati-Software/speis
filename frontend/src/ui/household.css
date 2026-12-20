@@ -50,7 +50,7 @@
 
 @layer components {
   .app-display {
-    font-family: "Fraunces Variable", "Fraunces Fallback", Georgia, serif;
+    font-family: var(--font-display);
     font-weight: 650;
     letter-spacing: -0.035em;
     line-height: 1.12;

@@ -32,7 +32,6 @@ html:has(.speis-public[data-theme="dark"]) {
 }
 
 .site-landing {
-  --font-display: "Fraunces Variable", "Fraunces Fallback", Georgia, serif;
   --paper: #fffcf4;
   --forest: #103c2a;
   --accent: #18764a;

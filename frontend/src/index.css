@@ -28,6 +28,7 @@
 
 @theme inline {
   --font-sans: "Nunito Variable", "Nunito Fallback", system-ui, sans-serif;
+  --font-display: "Fraunces Variable", "Fraunces Fallback", Georgia, serif;
   --color-canvas: var(--canvas);
   --color-card: var(--card);
   --color-panel: var(--panel);

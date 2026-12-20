@@ -1,7 +1,45 @@
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { sendCommands, signIn } from "./support";
 
 const bottomEdge = (item: Locator) => item.evaluate((el) => el.getBoundingClientRect().bottom);
+
+const wordmarkMetrics = (item: Locator) =>
+  item.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const lines = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
+    return {
+      lineCount: lines.length,
+      clipped: el.scrollWidth > el.clientWidth + 1,
+      docOverflow: document.documentElement.scrollWidth > window.innerWidth,
+      whiteSpace: getComputedStyle(el).whiteSpace,
+    };
+  });
+
+const headerLayout = (page: Page, expectEmptyBubble: boolean) =>
+  page.evaluate((expectEmpty) => {
+    const vw = window.innerWidth;
+    const header = document.querySelector<HTMLElement>("header");
+    const logo = header?.querySelector<HTMLImageElement>('.household-bar img[src="/logo.svg"]');
+    const bubble = header?.querySelector<HTMLElement>('[data-testid="home-bubble"]');
+    if (!header || !logo || !bubble) return null;
+    const topControls = Array.from(header.querySelectorAll<HTMLElement>("a, button")).filter(
+      (el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.top < 120;
+      },
+    );
+    const logoRect = logo.getBoundingClientRect();
+    return {
+      logoIntact: Math.round(logoRect.width) === 28 && Math.round(logoRect.height) === 28,
+      headerOverflow: header.scrollWidth > header.clientWidth + 1,
+      offscreen: topControls.some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.left < -1 || r.right > vw + 1;
+      }),
+      emptyCompact: expectEmpty ? bubble.getBoundingClientRect().width <= 48 : true,
+    };
+  }, expectEmptyBubble);
 
 test.describe("scrolling header", () => {
   test.beforeEach(async ({ page }) => {
@@ -84,6 +122,13 @@ test.describe("scrolling header", () => {
   });
 });
 
+const INTACT_WORDMARK = {
+  lineCount: 1,
+  clipped: false,
+  docOverflow: false,
+  whiteSpace: "nowrap",
+};
+
 test("the Speis wordmark stays intact on one line across mobile and desktop", async ({ page }) => {
   await page.goto("/");
   const landingBrand = page.locator("#landing-brand");
@@ -102,39 +147,20 @@ test("the Speis wordmark stays intact on one line across mobile and desktop", as
     });
   }
 
-  const householdId = await signIn(page, "Simon");
+  const householdId = await signIn(page);
   const wordmark = page.locator(".household-bar .app-display");
   for (const width of [320, 360, 390, 430, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(wordmark).toHaveText("Speis");
-    const metrics = await wordmark.evaluate((el) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      const lines = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
-      return {
-        lineCount: lines.length,
-        clipped: el.scrollWidth > el.clientWidth + 1,
-        docOverflow: document.documentElement.scrollWidth > window.innerWidth,
-        whiteSpace: getComputedStyle(el).whiteSpace,
-      };
-    });
-    expect(metrics, `viewport width ${width}`).toEqual({
-      lineCount: 1,
-      clipped: false,
-      docOverflow: false,
-      whiteSpace: "nowrap",
-    });
+    expect(await wordmarkMetrics(wordmark), `viewport width ${width}`).toEqual(INTACT_WORDMARK);
   }
 
-  // Stress-test worst-case household names (schema max 60 chars, unbreakable, empty) and fallback font width.
-  let activeName = "Wohngemeinschaft Aleksandra Wiśniewska-Kowalczyk & Freunde!!";
+  let activeName = "";
   await page.route("**/api/me", async (route) => {
     const res = await route.fetch();
     const json = await res.json();
-    if (json?.households) {
-      for (const h of json.households) {
-        if (h.id === householdId) h.name = activeName;
-      }
+    for (const h of json?.households ?? []) {
+      if (h.id === householdId) h.name = activeName;
     }
     await route.fulfill({ response: res, body: JSON.stringify(json) });
   });
@@ -150,47 +176,19 @@ test("the Speis wordmark stays intact on one line across mobile and desktop", as
     const bubble = page.getByTestId("home-bubble");
     if (name) {
       await expect(bubble).toHaveAttribute("title", name);
+      await expect(bubble).toHaveAttribute("aria-label", `Haushalt wechseln: ${name}`);
     } else {
       await expect(bubble).not.toHaveAttribute("title");
+      await expect(bubble).toHaveAttribute("aria-label", "Haushalt wechseln");
     }
 
     for (const width of [320, 390, 430, 1024, 1440]) {
       await page.setViewportSize({ width, height: 800 });
-      const check = await page.evaluate((expectEmpty) => {
-        const vw = window.innerWidth;
-        const header = document.querySelector("header") as HTMLElement;
-        const wm = header.querySelector(".household-bar .app-display") as HTMLElement;
-        const logo = header.querySelector('.household-bar img[src="/logo.svg"]') as HTMLElement;
-        const b = header.querySelector('[data-testid="home-bubble"]') as HTMLElement;
-        const range = document.createRange();
-        range.selectNodeContents(wm);
-        const lines = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
-        const topControls = (
-          Array.from(header.querySelectorAll("a, button")) as HTMLElement[]
-        ).filter((el) => {
-          const r = el.getBoundingClientRect();
-          return r.width > 0 && r.height > 0 && r.top < 120;
-        });
-        const offscreen = topControls.some((el) => {
-          const r = el.getBoundingClientRect();
-          return r.left < -1 || r.right > vw + 1;
-        });
-        const logoRect = logo.getBoundingClientRect();
-        return {
-          wordmarkLines: lines.length,
-          wordmarkClipped: wm.scrollWidth > wm.clientWidth + 1,
-          logoIntact: Math.round(logoRect.width) === 28 && Math.round(logoRect.height) === 28,
-          docOverflow: document.documentElement.scrollWidth > vw,
-          headerOverflow: header.scrollWidth > header.clientWidth + 1,
-          offscreen,
-          emptyCompact: expectEmpty ? b.getBoundingClientRect().width <= 48 : true,
-        };
-      }, name === "");
-      expect(check, `name="${name}" at ${width}px`).toEqual({
-        wordmarkLines: 1,
-        wordmarkClipped: false,
+      expect(await wordmarkMetrics(wordmark), `name="${name}" wordmark at ${width}px`).toEqual(
+        INTACT_WORDMARK,
+      );
+      expect(await headerLayout(page, name === ""), `name="${name}" layout at ${width}px`).toEqual({
         logoIntact: true,
-        docOverflow: false,
         headerOverflow: false,
         offscreen: false,
         emptyCompact: true,
@@ -198,7 +196,6 @@ test("the Speis wordmark stays intact on one line across mobile and desktop", as
     }
   }
 
-  // Fallback font metrics should match Fraunces Variable closely enough to prevent a header jump on swap.
   const fontDelta = await wordmark.evaluate((el) => {
     const loadedW = el.getBoundingClientRect().width;
     el.style.fontFamily = '"Fraunces Fallback", Georgia, serif';

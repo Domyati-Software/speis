@@ -40,7 +40,7 @@ export function LeaveSheet({
       <div className="mx-auto mb-6 h-1 w-10 rounded-full bg-bar-off" />
       <h2
         id="leave-title"
-        className="font-['Fraunces_Variable',Georgia,serif] text-[25px] leading-tight font-semibold tracking-tight text-brand-ink"
+        className="font-display text-[25px] leading-tight font-semibold tracking-tight text-brand-ink"
       >
         {receipt ? t("add.receipt.discard") : t("add.leaveBasket")}
       </h2>

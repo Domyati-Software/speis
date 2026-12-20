@@ -126,7 +126,9 @@ export function HomeBubble({ householdId }: { householdId: string }) {
         type="button"
         data-testid="home-bubble"
         title={currentName || undefined}
-        aria-label={t("household.switchBubble", { name: currentName })}
+        aria-label={
+          currentName ? t("household.switchBubble", { name: currentName }) : t("household.switch")
+        }
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
