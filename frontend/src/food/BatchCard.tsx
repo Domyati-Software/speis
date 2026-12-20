@@ -13,7 +13,14 @@ import { useCommands } from "../data/queries";
 import { FixLotSheet, useSourceLine } from "../ui/FixSheet";
 import { Icon, type IconName } from "../ui/Icon";
 import { MoveSheet, useCanMove } from "../ui/MoveSheet";
-import { formatDayMonth, type Level, relativeDay, type StockItem, UNEXPLAINED } from "../ui/model";
+import {
+  formatDayMonth,
+  isLiquid,
+  type Level,
+  relativeDay,
+  type StockItem,
+  UNEXPLAINED,
+} from "../ui/model";
 import {
   Avatar,
   ExpiryStack,
@@ -202,7 +209,11 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
       )}
 
       <div className="flex gap-1.5">
-        <ActionButton icon="utensils" label={t("actions.eaten")} onClick={() => act("eaten")} />
+        <ActionButton
+          icon="utensils"
+          label={t(isLiquid(lot) ? "actions.drunk" : "actions.eaten")}
+          onClick={() => act("eaten")}
+        />
         <ActionButton icon="bin" label={t("actions.discarded")} onClick={() => act("discarded")} />
         <ActionButton
           icon="box"
@@ -325,7 +336,9 @@ function QuantitySheet({
         ? t("detail.addedMore", { name, count: change })
         : typeof outcome === "object"
           ? t("flows.waste.headline", { eaten: outcome.eaten, thrown: removed - outcome.eaten })
-          : t(`actions.done.${outcome}`, { name: removed > 1 ? `${name} ×${removed}` : name });
+          : t(`actions.done.${outcome === "eaten" && isLiquid(lot) ? "drunk" : outcome}`, {
+              name: removed > 1 ? `${name} ×${removed}` : name,
+            });
     onClose();
     undoable(command, message);
   }
@@ -413,7 +426,7 @@ function QuantitySheet({
               <div className="flex min-h-14 gap-1.5">
                 <ActionButton
                   icon="utensils"
-                  label={t("actions.eaten")}
+                  label={t(isLiquid(lot) ? "actions.drunk" : "actions.eaten")}
                   onClick={() => save("eaten")}
                 />
                 <ActionButton

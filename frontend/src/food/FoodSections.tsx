@@ -11,6 +11,7 @@ import { Icon, type IconName } from "../ui/Icon";
 import {
   type FoodChoice,
   type HistoryKind,
+  isLiquid,
   relativeDay,
   type StockItem,
   shelfLifeLabel,
@@ -116,7 +117,7 @@ function CountedSwitch({ householdId, food }: { householdId: string; food: FoodC
   const { send } = useCommands(householdId);
   const { packSize } = food;
   const byPack = packSize === null;
-  const defaultPackSize = food.category === "drinks" || food.category === "alcohol" ? 6 : 1;
+  const defaultPackSize = isLiquid(food) ? 6 : 1;
   return (
     <div className="overflow-hidden rounded-2xl bg-card">
       <SwitchRow

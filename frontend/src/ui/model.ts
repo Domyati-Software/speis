@@ -164,6 +164,10 @@ export function resolve(layers: ShelfLifeLayers | undefined): Prediction | null 
   return { days: layers.built_in, source: "built_in", learnedFrom: 0 };
 }
 
+export function isLiquid(item: { category: Category }): boolean {
+  return item.category === "drinks" || item.category === "alcohol";
+}
+
 /** One lot: all units of one food in one location with one expiry date. */
 export type StockItem = {
   id: string;

@@ -11,6 +11,7 @@ import {
   formatDate,
   type IsoDate,
   isApproximate,
+  isLiquid,
   type Location,
   predictionAt,
   shelfLifeLabel,
@@ -280,7 +281,7 @@ export function DraftForm({
               more={t("detail.packMore")}
             />
           </div>
-          {(draft.food.category === "drinks" || draft.food.category === "alcohol") && (
+          {isLiquid(draft.food) && (
             <div className="flex gap-1.5 pb-1">
               {[6, 12].map((preset) => (
                 <Choice

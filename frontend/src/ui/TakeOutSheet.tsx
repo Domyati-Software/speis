@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
 import { Icon } from "./Icon";
-import type { StockItem } from "./model";
+import { isLiquid, type StockItem } from "./model";
 import { useLotName } from "./parts";
 import { Stepper } from "./Stepper";
 import { type StockAction, useStockAction } from "./StockCard";
@@ -16,7 +16,7 @@ function candidatePackSizes(item: Pick<StockItem, "packSize" | "homemade" | "cat
     sizes.add(item.packSize);
     if (item.packSize === 6) sizes.add(12);
   }
-  if (item.category === "drinks" || item.category === "alcohol") {
+  if (isLiquid(item)) {
     sizes.add(6);
     sizes.add(12);
   }
@@ -77,16 +77,19 @@ export function TakeOutSheet({
   const name = useLotName()(item, item.variant);
   const [units, setUnits] = useState(1);
   const packs = packRemovalOptions(item);
+  const liquid = action === "eaten" && isLiquid(item);
+  const title = t(liquid ? "takeOut.drunk" : `takeOut.${action}`);
+  const actionLabel = t(liquid ? "actions.drunk" : `actions.${action}`);
   const take = (count: number) => {
     onClose();
     onTake(count);
   };
 
   return (
-    <Sheet label={t(`takeOut.${action}`)} onClose={onClose}>
+    <Sheet label={title} onClose={onClose}>
       <div className="flex flex-col gap-[13px] overflow-y-auto">
         <div>
-          <h2 className="m-0 text-[21px] font-extrabold leading-tight">{t(`takeOut.${action}`)}</h2>
+          <h2 className="m-0 text-[21px] font-extrabold leading-tight">{title}</h2>
           <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">
             {name} · {item.location.name} · {t("takeOut.left", { count: item.units })}
           </p>
@@ -130,7 +133,7 @@ export function TakeOutSheet({
           className={`pressable flex min-h-14 items-center justify-center gap-2.5 rounded-[18px] text-[17px] font-extrabold text-white ${action === "eaten" ? "bg-act-eaten" : "bg-act-thrown"}`}
         >
           <Icon name={action === "eaten" ? "utensils" : "bin"} size={22} />
-          {t(`actions.${action}`)}
+          {actionLabel}
         </button>
         <button
           type="button"

@@ -36,6 +36,7 @@
   "actions": {
     "gone": "Not sure",
     "eaten": "Eaten",
+    "drunk": "Drunk",
     "discarded": "Thrown away",
     "freeze": "Freeze",
     "move": "Move",
@@ -44,6 +45,7 @@
     "more": "Actions for {{name}}",
     "done": {
       "eaten": "{{name}} eaten",
+      "drunk": "{{name}} drunk",
       "discarded": "{{name}} thrown away",
       "gone": "Removed {{name}}",
       "freeze": "{{name}} frozen",
@@ -1396,6 +1398,7 @@
   },
   "takeOut": {
     "eaten": "How many did you eat?",
+    "drunk": "How many did you drink?",
     "discarded": "How many went in the bin?",
     "left": "{{count}} at home",
     "all": "All {{count}}",
