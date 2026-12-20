@@ -33,7 +33,7 @@ export type StockAction = "eaten" | "discarded" | "freeze" | "open";
 
 /** `move` sends no command: it asks where to. */
 const ACTIONS: { action: StockAction | "move"; icon: IconName; className: string }[] = [
-  { action: "eaten", icon: "check", className: "bg-act-eaten" },
+  { action: "eaten", icon: "utensils", className: "bg-act-eaten" },
   { action: "discarded", icon: "bin", className: "bg-act-thrown" },
   { action: "freeze", icon: "snow", className: "bg-act-freeze" },
   { action: "move", icon: "box", className: "bg-act-move" },

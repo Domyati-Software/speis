@@ -226,7 +226,7 @@ function ExpiredSheet({
         </div>
       </div>
       <div className="flex flex-col gap-2">
-        <PrimaryButton icon="check" onClick={() => answer("eaten")}>
+        <PrimaryButton icon="utensils" onClick={() => answer("eaten")}>
           {t("actions.eaten")}
         </PrimaryButton>
         <button
