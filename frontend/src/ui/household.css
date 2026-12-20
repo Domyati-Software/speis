@@ -41,11 +41,18 @@
   scroll-margin-block: 6rem;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .speis-app .pressable.bg-brand:enabled:hover,
-  .speis-app a.pressable.bg-brand:hover {
+  .speis-app a.pressable.bg-brand:hover,
+  .speis-app label.pressable.bg-brand:not(:has(> input:disabled)):hover {
     background-color: #205337;
   }
+}
+
+.speis-app .pressable.bg-brand:enabled:active,
+.speis-app a.pressable.bg-brand:active,
+.speis-app label.pressable.bg-brand:not(:has(> input:disabled)):active {
+  background-color: #205337;
 }
 
 @layer components {

@@ -2,12 +2,12 @@ import { Link } from "@tanstack/react-router";
 import { type RefObject, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
-import { ReceiptStores } from "./ReceiptStores";
+import { ReceiptStores, STORES } from "./ReceiptStores";
 
 const DOCK_PRIMARY =
-  "pressable flex cursor-pointer items-center justify-center gap-2 rounded-[18px] bg-brand font-extrabold text-white has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2";
+  "pressable flex cursor-pointer items-center justify-center gap-2 rounded-[18px] bg-brand py-2 leading-tight font-extrabold text-white has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2";
 const DOCK_QUIET =
-  "pressable flex items-center justify-center gap-2 rounded-2xl bg-card font-extrabold text-ink disabled:opacity-50 aria-pressed:bg-brand-soft aria-pressed:text-brand-ink";
+  "pressable flex items-center justify-center gap-2 rounded-2xl bg-card py-2 text-center leading-tight font-extrabold text-ink disabled:opacity-50 not-disabled:not-aria-pressed:pointer-hover:bg-chip not-disabled:not-aria-pressed:active:bg-chip aria-pressed:bg-brand-soft aria-pressed:text-brand-ink";
 
 /**
  * The ways in, in the thumb zone. Until a member's mail has arrived, a row asks to set up eBons
@@ -81,8 +81,8 @@ export function ReceiptDock({
             `${DOCK_PRIMARY} min-h-14 px-4 text-center text-[17px]`,
             t("add.receipt.import"),
           )}
-          <div className="flex justify-center py-1 [@media(max-height:36rem)]:hidden">
-            <ReceiptStores />
+          <div className="mx-auto flex w-full max-w-[24rem] justify-center py-1 [@media(max-height:36rem)]:hidden">
+            <ReceiptStores stores={STORES} compact />
           </div>
           {barcode(`${DOCK_QUIET} min-h-14 px-4 text-[15px]`)}
         </div>
@@ -134,7 +134,7 @@ export function DesktopReceiptPanel({
         className={`flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center transition-[transform,border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-colors ${
           dragging
             ? "scale-[1.01] border-brand bg-brand-soft/60 ring-4 ring-brand/15 motion-reduce:scale-100"
-            : "border-line bg-card [@media(hover:hover)_and_(pointer:fine)]:hover:border-brand/60"
+            : "border-line bg-card pointer-hover:border-brand/60"
         }`}
       >
         <span
@@ -165,8 +165,8 @@ export function DesktopReceiptPanel({
           className={`${DOCK_PRIMARY} mt-1 min-h-11 px-5 text-[15px]`}
         />
       </div>
-      <div className="flex justify-center py-0.5">
-        <ReceiptStores />
+      <div className="mx-auto flex w-full max-w-[24rem] justify-center py-0.5">
+        <ReceiptStores stores={STORES} />
       </div>
       {mailPrompt && <ReceiptMailLink householdId={householdId} className="text-[14px]" />}
       <div className="mt-auto grid grid-cols-2 gap-2 pt-2">
@@ -174,7 +174,7 @@ export function DesktopReceiptPanel({
           type="button"
           aria-pressed={scanning}
           onClick={() => onScanning(!scanning)}
-          className={`${DOCK_QUIET} min-h-11 min-w-0 border border-line px-3 text-[14px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-brand/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-chip/60`}
+          className={`${DOCK_QUIET} min-h-11 min-w-0 border border-line px-3 text-[14px] pointer-hover:border-brand/40`}
         >
           <Icon name="scan" size={18} />
           <span className="truncate">{t("add.scanBarcode")}</span>
@@ -184,7 +184,7 @@ export function DesktopReceiptPanel({
           aria-describedby={hint}
           disabled={busy}
           onClick={onPhoto}
-          className={`${DOCK_QUIET} min-h-11 min-w-0 border border-line px-3 text-[14px] [@media(hover:hover)_and_(pointer:fine)]:hover:border-brand/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-chip/60`}
+          className={`${DOCK_QUIET} min-h-11 min-w-0 border border-line px-3 text-[14px] pointer-hover:border-brand/40`}
         >
           <Icon name="camera" size={18} />
           <span className="truncate">{t("add.receipt.camera")}</span>
@@ -200,7 +200,7 @@ function ReceiptMailLink({ householdId, className }: { householdId: string; clas
     <Link
       to="/h/$householdId/settings"
       params={{ householdId }}
-      className={`pressable flex min-h-12 items-center gap-2.5 rounded-2xl border border-brand bg-brand-soft px-3.5 text-brand-ink ${className}`}
+      className={`pressable flex min-h-12 items-center gap-2.5 rounded-2xl border border-brand bg-brand-soft px-3.5 py-2 text-brand-ink pointer-hover:bg-panel active:bg-panel ${className}`}
     >
       <Icon name="mail" size={20} />
       <span className="min-w-0 flex-1 font-extrabold leading-snug">
