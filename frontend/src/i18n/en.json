@@ -852,7 +852,7 @@
       "nextMonth": "Next month",
       "save": "Save · {{date}}",
       "keep": "Keep the estimate",
-      "setRealDate": "Set real date",
+      "setRealDate": "Set best-before date",
       "setDate": "Set date",
       "saved": "{{name}}: date saved",
       "optional": "optional",
@@ -916,7 +916,7 @@
       "useByBody": "Use by: once it is past, bin it.",
       "checkIt": "{{when}}, check it",
       "binIt": "{{when}}, use by",
-      "setRealDateInstead": "Set real date instead",
+      "setRealDateInstead": "Set best-before date instead",
       "createAndUse": "Create & select"
     },
     "homemade": {
@@ -949,7 +949,7 @@
       "stillFine": "Still fine",
       "stillFineHint": "check again in 2 days",
       "stillFineShortHint": "check in 2 days",
-      "realDate": "Real date",
+      "realDate": "Set best-before",
       "realDateHint": "from the package",
       "realDateLongHint": "use the date on the package",
       "changeDate": "Change date",

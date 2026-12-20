@@ -852,7 +852,7 @@
       "nextMonth": "Nächster Monat",
       "save": "Speichern · {{date}}",
       "keep": "Schätzung behalten",
-      "setRealDate": "Echtes Datum eintragen",
+      "setRealDate": "MHD eintragen",
       "setDate": "Datum eintragen",
       "saved": "{{name}}: Datum gespeichert",
       "optional": "optional",
@@ -916,7 +916,7 @@
       "useByBody": "Zu verbrauchen bis: Ist es vorbei, wirf es weg.",
       "checkIt": "{{when}}, prüfen",
       "binIt": "{{when}}, zu verbrauchen",
-      "setRealDateInstead": "Lieber echtes Datum eintragen",
+      "setRealDateInstead": "Lieber MHD eintragen",
       "createAndUse": "Anlegen & wählen"
     },
     "homemade": {
@@ -949,7 +949,7 @@
       "stillFine": "Noch gut",
       "stillFineHint": "in 2 Tagen nochmal prüfen",
       "stillFineShortHint": "in 2 Tagen prüfen",
-      "realDate": "Echtes Datum",
+      "realDate": "MHD eintragen",
       "realDateHint": "von der Packung",
       "realDateLongHint": "Datum von der Packung übernehmen",
       "changeDate": "Datum ändern",

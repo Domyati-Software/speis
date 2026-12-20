@@ -73,7 +73,7 @@ test("guessed expiry can be replaced with the real date from the package", async
 
   const sheet = page.getByRole("dialog", { name: "Datum vorbei" });
   await expect(sheet.getByText("~ Geschätztes Datum")).toBeVisible();
-  await sheet.getByRole("button", { name: /Echtes Datum/ }).click();
+  await sheet.getByRole("button", { name: /MHD eintragen/ }).click();
 
   const dateSheet = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
   await expect(dateSheet).toBeVisible();
@@ -182,7 +182,7 @@ test("the next purchase remembers the last date kind chosen for that food", asyn
       .getByRole("group", { name: "Häufig" })
       .getByRole("button", { name: "Milch" })
       .click();
-    await page.getByRole("button", { name: /Echtes Datum eintragen/ }).click();
+    await page.getByRole("button", { name: /MHD eintragen/ }).click();
     await expect(picker.getByRole("button", { name: expected, exact: true })).toHaveAttribute(
       "aria-pressed",
       "true",
