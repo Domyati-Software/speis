@@ -448,6 +448,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     step({ type: "added", entries });
     setOverlay(null);
     toastAdded(t("add.receipt.added", { count: addedCount(entries) }), since);
+    if (!hasStaged()) saveAndLeave();
   };
 
   const parkAndClose = async () => {
