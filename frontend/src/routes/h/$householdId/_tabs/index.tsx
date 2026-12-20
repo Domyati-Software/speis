@@ -237,6 +237,8 @@ function Groups({
     setMoving(item);
   };
 
+  const firstId = URGENCY_GROUPS.map((group) => groups[group][0]?.id).find(Boolean) ?? null;
+
   const sections = URGENCY_GROUPS.map((group) => {
     const items = groups[group];
     if (items.length === 0) return null;
@@ -272,6 +274,7 @@ function Groups({
               onOpenChange={(open) => setOpenId(open ? item.id : null)}
               onAction={(action) => act(item, action)}
               onMove={opensSheet(canMove, item) ? () => move(item) : null}
+              peek={item.id === firstId}
             />
           ))}
         </div>

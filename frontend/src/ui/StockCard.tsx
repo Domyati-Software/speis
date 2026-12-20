@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { type PointerEvent, useRef, useState } from "react";
+import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { moveCommand, openCommand, takeOutCommand } from "../data/commands";
 import { countedUnits, shortfall } from "../data/optimistic";
@@ -39,6 +39,23 @@ const ACTIONS: { action: StockAction; icon: IconName; className: string }[] = [
 
 // Keep a 44px close button visible when the actions slide out.
 const CLOSE_WIDTH = 44;
+const SWIPE_HINT_KEY = "speis.swipeHintSeen";
+
+function hasSeenSwipeHint(): boolean {
+  try {
+    return sessionStorage.getItem(SWIPE_HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markSwipeHintSeen() {
+  try {
+    sessionStorage.setItem(SWIPE_HINT_KEY, "1");
+  } catch {
+    // Storage unavailable; hint simply stays unpersisted.
+  }
+}
 
 export function commandFor(
   action: StockAction,
@@ -153,6 +170,7 @@ export function SwipeCard({
   onOpenChange,
   onAction,
   onMove,
+  peek = false,
 }: {
   item: StockItem;
   householdId: string;
@@ -161,6 +179,8 @@ export function SwipeCard({
   onAction: (action: StockAction) => void;
   /** Opens the move sheet on a long press or right click. `null`: nowhere to move to. */
   onMove: (() => void) | null;
+  /** Plays a one-time subtle nudge on mount to hint that the card can be swiped left. */
+  peek?: boolean;
 }) {
   const { t } = useTranslation();
   const food = useName()(item.names);
@@ -170,6 +190,7 @@ export function SwipeCard({
   const variety =
     item.needsVariant || !item.variant ? null : displayVariant(item, item.variant, language);
   const hold = useLongPress(onMove);
+  const [peekPhase, setPeekPhase] = useState<"idle" | "out" | "back">("idle");
   const [dragX, setDragX] = useState<number | null>(null);
   const gesture = useRef<{
     x: number;
@@ -179,7 +200,43 @@ export function SwipeCard({
     dragging: boolean;
   } | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const x = dragX === null && open ? `calc(${CLOSE_WIDTH}px - 100%)` : `${dragX ?? 0}px`;
+
+  useEffect(() => {
+    if (!peek || open || dragX !== null) return;
+    if (hasSeenSwipeHint() || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    const start = window.setTimeout(() => {
+      markSwipeHintSeen();
+      setPeekPhase("out");
+    }, 300);
+    const settle = window.setTimeout(() => setPeekPhase("back"), 700);
+    const done = window.setTimeout(() => setPeekPhase("idle"), 900);
+    return () => {
+      window.clearTimeout(start);
+      window.clearTimeout(settle);
+      window.clearTimeout(done);
+    };
+  }, [peek, open, dragX]);
+
+  useEffect(() => {
+    if (open) markSwipeHintSeen();
+  }, [open]);
+
+  const x =
+    dragX !== null
+      ? `${dragX}px`
+      : open
+        ? `calc(${CLOSE_WIDTH}px - 100%)`
+        : peekPhase === "out"
+          ? "-56px"
+          : "0px";
+  const transitionClass =
+    dragX !== null
+      ? ""
+      : peekPhase === "out"
+        ? "transition-transform duration-[260ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
+        : "transition-transform duration-[200ms] ease-[cubic-bezier(0.32,0.72,0,1)]";
   const handleEscape = (event: React.KeyboardEvent) => {
     if (open && event.key === "Escape") {
       onOpenChange(false);
@@ -188,6 +245,7 @@ export function SwipeCard({
   };
 
   const down = (event: PointerEvent<HTMLElement>) => {
+    if (peekPhase !== "idle") setPeekPhase("idle");
     hold.onPointerDown(event);
     if (event.button !== 0) return;
     const limit = CLOSE_WIDTH - event.currentTarget.clientWidth;
@@ -234,7 +292,7 @@ export function SwipeCard({
         onPointerUp={up}
         onPointerCancel={up}
         onPointerLeave={hold.onPointerLeave}
-        className={`relative z-10 flex h-full min-h-[72px] touch-pan-y ${HOLDABLE} items-center bg-card ${dragX === null ? "transition-transform duration-[180ms] ease-out" : ""}`}
+        className={`relative z-10 flex h-full min-h-[72px] touch-pan-y ${HOLDABLE} items-center bg-card ${transitionClass}`}
         style={{ transform: `translateX(${x})` }}
       >
         <Link
