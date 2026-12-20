@@ -94,38 +94,34 @@ export function TakeOutSheet({
             {name} · {item.location.name} · {t("takeOut.left", { count: item.units })}
           </p>
         </div>
-        <div className="flex flex-col gap-2.5 rounded-2xl bg-card px-3.5 py-2.5">
-          <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-card px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => take(item.units)}
-              className="pressable min-h-11 rounded-full border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-brand-ink"
+              className="pressable min-h-11 rounded-full border-[1.5px] border-line bg-card px-3.5 text-base font-extrabold text-brand-ink tabular-nums"
             >
               {t("takeOut.all", { count: item.units })}
             </button>
-            <Stepper
-              value={units}
-              onChange={setUnits}
-              max={item.units}
-              fewer={t("add.fewer")}
-              more={t("add.more")}
-            />
+            {packs.map((size) => (
+              <button
+                key={size}
+                type="button"
+                aria-label={t("takeOut.packLabel", { count: size })}
+                onClick={() => take(size)}
+                className="pressable min-h-11 rounded-full border-[1.5px] border-line bg-card px-3.5 text-base font-extrabold text-brand-ink tabular-nums"
+              >
+                {t("takeOut.pack", { count: size })}
+              </button>
+            ))}
           </div>
-          {packs.length > 0 && (
-            <div className="flex flex-wrap gap-2 border-divider border-t pt-2.5">
-              {packs.map((size) => (
-                <button
-                  key={size}
-                  type="button"
-                  aria-label={t("takeOut.packLabel", { count: size })}
-                  onClick={() => take(size)}
-                  className="pressable min-h-11 flex-1 rounded-full border-[1.5px] border-line bg-card px-3.5 text-base font-extrabold text-brand-ink tabular-nums"
-                >
-                  {t("takeOut.pack", { count: size })}
-                </button>
-              ))}
-            </div>
-          )}
+          <Stepper
+            value={units}
+            onChange={setUnits}
+            max={item.units}
+            fewer={t("add.fewer")}
+            more={t("add.more")}
+          />
         </div>
         <button
           type="button"

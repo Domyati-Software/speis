@@ -386,17 +386,28 @@ function QuantitySheet({
           </>
         ) : (
           <>
-            <div className="flex flex-col gap-2.5 rounded-2xl bg-card px-3.5 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-col gap-1">
-                  <span className="text-xs font-bold text-ink-2">
-                    {change < 0 ? t("detail.fewer", { count: -change }) : t("detail.batchTotal")}
-                  </span>
-                  <span className="text-lg font-extrabold tabular-nums">
-                    {change !== 0 && <span className="text-ink-2">{lot.units} → </span>}
-                    {countLabel(t, { ...lot, units: total }) ?? total}
-                  </span>
-                </div>
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-card px-3.5 py-3">
+              <div className="flex flex-col gap-1">
+                <span className="text-xs font-bold text-ink-2">
+                  {change < 0 ? t("detail.fewer", { count: -change }) : t("detail.batchTotal")}
+                </span>
+                <span className="text-lg font-extrabold tabular-nums">
+                  {change !== 0 && <span className="text-ink-2">{lot.units} → </span>}
+                  {countLabel(t, { ...lot, units: total }) ?? total}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {quickPackSteps(lot, total).map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    aria-label={t("takeOut.packLabel", { count: size })}
+                    onClick={() => setTotal((current) => Math.max(0, current - size))}
+                    className="pressable min-h-11 rounded-full border-[1.5px] border-line bg-card px-3.5 text-base font-extrabold text-brand-ink tabular-nums"
+                  >
+                    {t("takeOut.pack", { count: size })}
+                  </button>
+                ))}
                 <Stepper
                   value={total}
                   onChange={setTotal}
@@ -406,21 +417,6 @@ function QuantitySheet({
                   more={t("add.more")}
                 />
               </div>
-              {quickPackSteps(lot, total).length > 0 && (
-                <div className="flex flex-wrap gap-2 border-divider border-t pt-2.5">
-                  {quickPackSteps(lot, total).map((size) => (
-                    <button
-                      key={size}
-                      type="button"
-                      aria-label={t("takeOut.packLabel", { count: size })}
-                      onClick={() => setTotal((current) => Math.max(0, current - size))}
-                      className="pressable min-h-11 flex-1 rounded-full border-[1.5px] border-line bg-card px-3.5 text-base font-extrabold text-brand-ink tabular-nums"
-                    >
-                      {t("takeOut.pack", { count: size })}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
             {change < 0 ? (
               <div className="flex min-h-14 gap-1.5">
