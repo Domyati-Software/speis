@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { normalizeVariant, variantFrom } from "../data/apply";
-import { useBarcodeLinks, useStock } from "../data/queries";
+import { useBarcodeLinks, useReceiptLinks, useStock } from "../data/queries";
 import { type FoodChoice, type Language, namedExactly } from "../ui/model";
 import { useLanguage } from "../ui/parts";
 import { variantLabel } from "../ui/variety";
@@ -118,16 +118,18 @@ export function useVariantChips(
   const language = useLanguage();
   const stock = useStock(householdId).data;
   const links = useBarcodeLinks(householdId);
+  const receiptLinks = useReceiptLinks(householdId);
   return useMemo(
     () =>
       variantChips(
         [
           ...(stock ?? []).filter((item) => item.foodId === foodId).map((item) => item.variant),
           ...links.filter((link) => link.food_id === foodId).map((link) => link.variant),
+          ...receiptLinks.filter((link) => link.food_id === foodId).map((link) => link.variant),
         ],
         food?.variants ?? [],
         language,
       ),
-    [stock, links, foodId, food, language],
+    [stock, links, receiptLinks, foodId, food, language],
   );
 }
