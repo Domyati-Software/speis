@@ -129,6 +129,7 @@ async def _merge_habits(
     current.fixed_shelf_lives = {**old.fixed_shelf_lives, **current.fixed_shelf_lives}
     current.pack_size = current.pack_size or old.pack_size
     current.date_kind = current.date_kind or old.date_kind
+    current.icon = current.icon or old.icon
     return current
 
 

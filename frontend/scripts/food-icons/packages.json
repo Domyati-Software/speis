@@ -142,6 +142,15 @@
       ["path", {"d": "M57 57L62 54", "fill": "none", "stroke": "#fff6d8"}]
     ]
   },
+  "chili-powder": {
+    "base": "spice-jar",
+    "paint": {"contents": {"fill": "#c92c25"}},
+    "mark": [
+      ["path", {"d": "M32 69Q51 67 56 56Q64 49 69 57Q69 72 32 69Z", "fill": "#ef4836", "stroke": "#543321", "strokeWidth": "2.3"}],
+      ["path", {"d": "M64 53L72 49", "fill": "none", "stroke": "#3a7736", "strokeWidth": "3.5"}],
+      ["path", {"d": "M54 62L59 58", "fill": "none", "stroke": "#ffc49c", "strokeWidth": "2.5"}]
+    ]
+  },
   "corn-can": {
     "base": "can",
     "paint": {"band": {"fill": "#348357"}},
@@ -180,6 +189,17 @@
       ["path", {"d": "M42 66L46 65", "fill": "none", "stroke": "#8bc54e", "strokeWidth": "3.5"}]
     ]
   },
+  "curry-powder": {
+    "base": "spice-jar",
+    "paint": {"contents": {"fill": "#e8a21e"}},
+    "mark": [
+      ["path", {"d": "M32 69Q50 50 68 69Q50 75 32 69Z", "fill": "#f2a91d", "stroke": "#543321", "strokeWidth": "2.3"}],
+      ["path", {"d": "M41 66Q50 57 59 66", "fill": "none", "stroke": "#ffe17d", "strokeWidth": "2.5"}],
+      ["circle", {"cx": "38", "cy": "56", "r": "2", "fill": "#c97416", "stroke": "none"}],
+      ["circle", {"cx": "62", "cy": "56", "r": "2", "fill": "#c97416", "stroke": "none"}],
+      ["circle", {"cx": "50", "cy": "52", "r": "2", "fill": "#d94326", "stroke": "none"}]
+    ]
+  },
   "cylinder": [
     ["path", {"d": "M12 25H88L79 82Q50 98 21 82Z", "fill": "#ccecee", "stroke": "#274a53", "data-part": "body"}],
     ["ellipse", {"cx": "50", "cy": "25", "rx": "42", "ry": "15", "fill": "#447887", "stroke": "#274a53"}],
@@ -194,6 +214,31 @@
       ["ellipse", {"cx": "41", "cy": "55", "rx": "7", "ry": "5", "fill": "#8ac343", "stroke": "#543321", "strokeWidth": "2"}],
       ["ellipse", {"cx": "57", "cy": "53", "rx": "8", "ry": "5", "fill": "#8ac343", "stroke": "#543321", "strokeWidth": "2"}],
       ["ellipse", {"cx": "65", "cy": "57", "rx": "4", "ry": "4", "fill": "#3a7736", "stroke": "none"}]
+    ]
+  },
+  "dried-herbs": {
+    "base": "spice-jar",
+    "paint": {"contents": {"fill": "#5f9446"}},
+    "mark": [
+      ["path", {"d": "M50 69Q33 67 33 54Q49 53 50 69Z", "fill": "#78bc4e", "stroke": "#3a5126", "strokeWidth": "2.2"}],
+      ["path", {"d": "M50 69Q51 53 67 54Q67 67 50 69Z", "fill": "#589e40", "stroke": "#3a5126", "strokeWidth": "2.2"}],
+      ["path", {"d": "M50 73V62", "fill": "none", "stroke": "#3a5126", "strokeWidth": "2.5"}]
+    ]
+  },
+  "garam-masala": {
+    "base": "spice-jar",
+    "paint": {"contents": {"fill": "#b8672b"}},
+    "mark": [
+      ["path", {"d": "M50 50L54 58L63 55L57 62L63 69L54 66L50 74L46 66L37 69L43 62L37 55L46 58Z", "fill": "#d98234", "stroke": "#543321", "strokeWidth": "2.2"}],
+      ["circle", {"cx": "50", "cy": "62", "r": "3.5", "fill": "#7c4427", "stroke": "none"}]
+    ]
+  },
+  "garlic-powder": {
+    "base": "spice-jar",
+    "paint": {"contents": {"fill": "#efe0bc"}},
+    "mark": [
+      ["path", {"d": "M47 49H53Q51 55 59 57Q67 64 58 72Q50 74 42 72Q33 64 41 57Q49 55 47 49Z", "fill": "#fcecc8", "stroke": "#543321", "strokeWidth": "2.3"}],
+      ["path", {"d": "M50 55Q45 64 50 72Q55 64 50 55Z", "fill": "#fffaf0", "stroke": "#543321", "strokeWidth": "1.8"}]
     ]
   },
   "horseradish": {
@@ -260,6 +305,25 @@
       ["ellipse", {"cx": "41", "cy": "55", "rx": "7", "ry": "5", "fill": "#fa8569", "stroke": "#543321", "strokeWidth": "2"}],
       ["ellipse", {"cx": "57", "cy": "53", "rx": "8", "ry": "5", "fill": "#fa8569", "stroke": "#543321", "strokeWidth": "2"}],
       ["ellipse", {"cx": "65", "cy": "57", "rx": "4", "ry": "4", "fill": "#3a7736", "stroke": "none"}]
+    ]
+  },
+  "onion-powder": {
+    "base": "spice-jar",
+    "paint": {"contents": {"fill": "#e3bd74"}},
+    "mark": [
+      ["path", {"d": "M50 50Q63 57 62 66Q60 73 50 73Q40 73 38 66Q37 57 50 50Z", "fill": "#d98850", "stroke": "#543321", "strokeWidth": "2.3"}],
+      ["path", {"d": "M50 52Q55 62 50 72M50 52Q45 62 50 72", "fill": "none", "stroke": "#f7d49c", "strokeWidth": "2"}],
+      ["path", {"d": "M50 50V46", "fill": "none", "stroke": "#3a7736", "strokeWidth": "3"}]
+    ]
+  },
+  "paprika-powder": {
+    "base": "spice-jar",
+    "paint": {"contents": {"fill": "#d94326"}},
+    "mark": [
+      ["ellipse", {"cx": "43", "cy": "63", "rx": "8", "ry": "10", "fill": "#d93b26", "stroke": "#543321", "strokeWidth": "2.2"}],
+      ["ellipse", {"cx": "57", "cy": "63", "rx": "8", "ry": "10", "fill": "#ef5435", "stroke": "#543321", "strokeWidth": "2.2"}],
+      ["ellipse", {"cx": "50", "cy": "64", "rx": "7", "ry": "10", "fill": "#ff633b", "stroke": "#543321", "strokeWidth": "2.2"}],
+      ["path", {"d": "M44 54Q50 51 56 54M50 52L53 48", "fill": "none", "stroke": "#3a7736", "strokeWidth": "3"}]
     ]
   },
   "passata": {
@@ -340,6 +404,19 @@
       ["ellipse", {"cx": "40", "cy": "67", "rx": "9", "ry": "5", "fill": "#eef9fe", "stroke": "#365672", "strokeWidth": "2"}]
     ]
   },
+  "seasoning-mix": {
+    "base": "spice-jar",
+    "paint": {"contents": {"fill": "#d48f38"}},
+    "mark": [
+      ["circle", {"cx": "36", "cy": "59", "r": "3.5", "fill": "#d94326", "stroke": "none"}],
+      ["circle", {"cx": "48", "cy": "56", "r": "3", "fill": "#4d8c3f", "stroke": "none"}],
+      ["circle", {"cx": "61", "cy": "59", "r": "3.5", "fill": "#e8a21e", "stroke": "none"}],
+      ["circle", {"cx": "42", "cy": "68", "r": "3", "fill": "#543321", "stroke": "none"}],
+      ["circle", {"cx": "54", "cy": "66", "r": "3.5", "fill": "#d94326", "stroke": "none"}],
+      ["circle", {"cx": "65", "cy": "68", "r": "2.8", "fill": "#4d8c3f", "stroke": "none"}],
+      ["circle", {"cx": "33", "cy": "67", "r": "2.5", "fill": "#e8a21e", "stroke": "none"}]
+    ]
+  },
   "semolina-pudding": {
     "base": "cylinder",
     "paint": {"body": {"fill": "#f8ca62"}},
@@ -363,6 +440,25 @@
     "mark": [
       ["ellipse", {"cx": "50", "cy": "65", "rx": "16", "ry": "9", "fill": "#2981b7", "stroke": "none"}],
       ["path", {"d": "M50 54C36 75 63 75 50 54Z", "fill": "#ffffff", "stroke": "none"}]
+    ]
+  },
+  "spice-jar": [
+    ["path", {"d": "M24 27H76Q82 32 82 44V82Q82 91 50 91Q18 91 18 82V44Q18 32 24 27Z", "fill": "#d48f38", "stroke": "#543321", "data-part": "contents"}],
+    ["path", {"d": "M24 23H76V31Q50 35 24 31Z", "fill": "#d9ecf0", "stroke": "#543321"}],
+    ["path", {"d": "M27 11Q50 6 73 11V24Q50 28 27 24Z", "fill": "#c77934", "stroke": "#543321"}],
+    ["path", {"d": "M18 45Q50 51 82 45V76Q50 82 18 76Z", "fill": "#fff7da", "stroke": "#543321"}],
+    ["path", {"d": "M26 35V42", "fill": "none", "stroke": "#fff9da", "strokeWidth": "3.5"}]
+  ],
+  "sumac": {
+    "base": "spice-jar",
+    "paint": {"contents": {"fill": "#9c2848"}},
+    "mark": [
+      ["path", {"d": "M50 49V55", "fill": "none", "stroke": "#3a7736", "strokeWidth": "3"}],
+      ["circle", {"cx": "44", "cy": "58", "r": "4.5", "fill": "#b82d52", "stroke": "#543321", "strokeWidth": "2"}],
+      ["circle", {"cx": "56", "cy": "58", "r": "4.5", "fill": "#9c2848", "stroke": "#543321", "strokeWidth": "2"}],
+      ["circle", {"cx": "50", "cy": "65", "r": "4.8", "fill": "#c9385d", "stroke": "#543321", "strokeWidth": "2"}],
+      ["circle", {"cx": "41", "cy": "66", "r": "4", "fill": "#871f3b", "stroke": "#543321", "strokeWidth": "2"}],
+      ["circle", {"cx": "59", "cy": "66", "r": "4", "fill": "#b82d52", "stroke": "#543321", "strokeWidth": "2"}]
     ]
   },
   "tomato-paste": {

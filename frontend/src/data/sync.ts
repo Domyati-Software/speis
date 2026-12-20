@@ -92,6 +92,7 @@ const FOOD_COMMANDS = new Set<Command["type"]>([
   "create_category",
   "create_food",
   "rename_food",
+  "set_food_icon",
   "delete_food",
   "set_pack_size",
   "set_min_quantity",

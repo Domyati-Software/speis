@@ -56,7 +56,10 @@ class FoodOut(Struct):
     name: Names
     short: Names
     icon: str | None
-    """The catalog food's icon name. None for a custom food, whose tile shows its letters."""
+    """The food's resolved icon name (household override, catalog icon, or spice default). None for
+    other custom foods, whose tile shows their letters."""
+    default_icon: str | None
+    """The food's built-in or category default icon before any household override."""
     aliases: list[str]
     category: Category
     location_kind: LocationKind
@@ -97,13 +100,15 @@ def default_location(
 def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location]) -> FoodOut:
     layers = {loc.id: shelf_life_layers(food, habit, loc) for loc in locations}
     predictions = {loc: place for loc, place in layers.items() if resolve(place) is not None}
+    default_icon = food_icon(food.key, food.category)
     return FoodOut(
         id=food.id,
         key=food.key,
         custom=food.key is None,
         name=Names(de=food.name_de, en=food.name_en),
         short=Names(de=food.short_de, en=food.short_en),
-        icon=food_icon(food.key),
+        icon=habit.icon if habit and habit.icon is not None else default_icon,
+        default_icon=default_icon,
         aliases=food.aliases,
         category=food.category,
         location_kind=food.location_kind,
