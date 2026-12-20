@@ -86,3 +86,6 @@ if __name__ == "__main__":
     )
     tasks = " ::: ".join(f"check:{name}" for name in sorted(selected))
     print("tasks=" + (tasks or "docs"))
+    for name in ("backend", "frontend", "generated"):
+        print(f"{name}={'true' if name in selected else 'false'}")
+    print(f"e2e={'true' if selected else 'false'}")
