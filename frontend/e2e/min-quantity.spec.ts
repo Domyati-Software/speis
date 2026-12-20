@@ -45,8 +45,9 @@ test("cream kept at four goes on the list for what is missing", async ({ page })
   await expect(page.getByRole("group", { name: "Wie viele Sahne" }).getByRole("status")).toHaveText(
     "2",
   );
-  const stock = await page.request.get(`/api/households/${householdId}/stock`);
-  expect(await stock.json()).toMatchObject({
-    shopping: [{ food_id: cream, quantity: 2, auto: true }],
-  });
+  await expect
+    .poll(async () => (await page.request.get(`/api/households/${householdId}/stock`)).json())
+    .toMatchObject({
+      shopping: [{ food_id: cream, quantity: 2, auto: true }],
+    });
 });

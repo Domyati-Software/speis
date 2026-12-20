@@ -223,6 +223,18 @@ export function ShelfLifeSheet({
   );
 }
 
+/** Shelf lives for the places where a food is currently stocked or usually kept. */
+export function activeShelfLives(
+  food: FoodChoice,
+  lots: readonly StockItem[],
+  locations: Parameters<typeof shelfLivesOf>[1],
+): ShelfLife[] {
+  return shelfLivesOf(food, locations).filter(
+    ({ location }) =>
+      location.id === food.defaultLocationId || lots.some((lot) => lot.location.id === location.id),
+  );
+}
+
 /**
  * How long the food keeps in each place it is stocked or usually kept, and why Speis thinks so. A
  * tap opens the place's shelf life, to fix it.
@@ -240,10 +252,7 @@ export function KeepsFor({
   const categoryName = useCategoryName(householdId);
   const locations = useHousehold(householdId).data?.locations ?? [];
   const [openPlace, setOpenPlace] = useState<string | null>(null);
-  const lines = shelfLivesOf(food, locations).filter(
-    ({ location }) =>
-      location.id === food.defaultLocationId || lots.some((lot) => lot.location.id === location.id),
-  );
+  const lines = activeShelfLives(food, lots, locations);
   const open = lines.find((line) => line.location.id === openPlace);
   if (lines.length === 0) return null;
   return (
