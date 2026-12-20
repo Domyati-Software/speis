@@ -358,6 +358,7 @@ export function toStockItems(
         estimated: lot.estimated,
         homemade: food.homemade,
         counted: isCounted(food),
+        packSize: food.packSize,
         predictions: food.predictions,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),
@@ -575,13 +576,13 @@ function matchedFood(
 }
 
 /**
- * "10 Stück", "10stk", "6er-Pack" or "6 pcs" in a quantity or printed line: how many pieces a pack
- * holds. Weights and volumes say nothing.
+ * "10 Stück", "10stk", "6er-Pack", "6 pcs" or beverage multipacks like "6x1,5L" / "12x0,75l"
+ * in a quantity or printed line: how many pieces a pack holds. Plain weights and volumes say nothing.
  */
 export function piecesIn(text: string | null | undefined): number | null {
   if (!text) return null;
   const pieces =
-    /(?<![\d\p{L}.,])(\d{1,2})\s*(?:stück|stk\.?|st\.(?!\p{L})|st(?![\p{L}\d])|er(?:\s*-?\s*pack)?(?![\p{L}\d])|pcs|pc(?![\p{L}\d])|pieces|eier|eggs|x(?![\p{L}\d]))/iu.exec(
+    /(?<![\d\p{L}.,])(\d{1,2})\s*(?:stück|stk\.?|st\.(?!\p{L})|st(?![\p{L}\d])|er(?:\s*-?\s*pack)?(?![\p{L}\d])|pcs|pc(?![\p{L}\d])|pieces|eier|eggs|x(?![\p{L}\d])|x\s*\d+(?:[.,]\d+)?\s*(?:m?l|cl)(?![\p{L}\d]))/iu.exec(
       text,
     )?.[1];
   return pieces && Number(pieces) > 0 ? Number(pieces) : null;

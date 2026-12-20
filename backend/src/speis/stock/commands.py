@@ -80,8 +80,8 @@ class DeleteFood(Struct, tag="delete_food", kw_only=True):
 
 
 class SetPackSize(Struct, tag="set_pack_size", kw_only=True):
-    """Counts one of the household's custom foods by the piece, with `pack_size` pieces in a
-    pack, or with None by its fill level again. Built-in foods keep the catalog's choice."""
+    """Counts a food by the piece/bottle, with `pack_size` pieces in a pack, or with None
+    tracks whole packs (with a fill level) instead."""
 
     id: UUID
     occurred_at: datetime

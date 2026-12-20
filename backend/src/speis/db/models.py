@@ -422,6 +422,9 @@ class FoodHabit(Base):
     min_quantity: Mapped[int] = mapped_column(Integer(), server_default="1")
     # The pieces in the pack this household added last, for a food counted by the piece.
     pack_size: Mapped[int | None]
+    # Household override: True tracks single pieces/bottles, False tracks whole packs,
+    # None uses the catalog default.
+    count_by_piece: Mapped[bool | None]
     # Household-learned date kind override ("use_by" / "best_before") over the catalog default.
     date_kind: Mapped[DateKind | None] = mapped_column(Text())
 
@@ -672,6 +675,10 @@ class ForwardingConfirmation(Base):
 
 def pack_size(food: Food, habit: FoodHabit | None) -> int | None:
     """The household's own pack size for a food counted by the piece, else the usual one."""
+    if habit is not None and habit.count_by_piece is False:
+        return None
+    if habit is not None and habit.count_by_piece is True:
+        return habit.pack_size or food.pack_size or 1
     if food.pack_size is None:
         return None
     return (habit.pack_size if habit else None) or food.pack_size

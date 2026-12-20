@@ -229,6 +229,7 @@
     "countedOn_other": "{{count}} pieces to a pack. Eaten asks how many.",
     "countedOff": "Has a fill level instead.",
     "packSize": "Pieces per pack",
+    "packPreset": "×{{count}}",
     "packFewer": "One fewer per pack",
     "packMore": "One more per pack",
     "keeps": "Keeps {{duration}} in {{place}} · {{reason}}",
@@ -1396,7 +1397,9 @@
     "eaten": "How many did you eat?",
     "discarded": "How many went in the bin?",
     "left": "{{count}} at home",
-    "all": "All {{count}}"
+    "all": "All {{count}}",
+    "pack": "−{{count}}",
+    "packLabel": "Remove pack of {{count}}"
   },
   "fix": {
     "notThis": "Not {{food}}?",

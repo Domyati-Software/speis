@@ -270,14 +270,35 @@ export function DraftForm({
         onChange={(variant) => onEdit({ type: "set_variant", variant })}
       />
       {draft.packSize !== null && (
-        <div className="flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-1.5">
-          <span className="text-base font-extrabold">{t("add.perPack")}</span>
-          <Stepper
-            value={draft.packSize}
-            onChange={(packSize) => onEdit({ type: "set_pack_size", packSize })}
-            fewer={t("detail.packFewer")}
-            more={t("detail.packMore")}
-          />
+        <div className="flex shrink-0 flex-col gap-1.5 rounded-2xl bg-card px-3.5 py-1.5">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-base font-extrabold">{t("add.perPack")}</span>
+            <Stepper
+              value={draft.packSize}
+              onChange={(packSize) => onEdit({ type: "set_pack_size", packSize })}
+              fewer={t("detail.packFewer")}
+              more={t("detail.packMore")}
+            />
+          </div>
+          {(draft.food.category === "drinks" || draft.food.category === "alcohol") && (
+            <div className="flex gap-1.5 pb-1">
+              {[6, 12].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  aria-pressed={draft.packSize === preset}
+                  onClick={() => onEdit({ type: "set_pack_size", packSize: preset })}
+                  className={`pressable min-h-9 rounded-full border-[1.5px] px-3 text-sm font-extrabold tabular-nums ${
+                    draft.packSize === preset
+                      ? "border-brand bg-brand/10 text-brand-ink"
+                      : "border-line bg-card text-ink-2"
+                  }`}
+                >
+                  {t("detail.packPreset", { count: preset })}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

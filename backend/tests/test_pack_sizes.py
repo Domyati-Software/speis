@@ -10,6 +10,7 @@ from tests.conftest import MakeUser
 from tests.stock_helpers import MILK, Home, command
 
 EGGS = str(built_in_food_id("eggs"))
+WATER = str(built_in_food_id("water"))
 CODE = "4006381333931"
 
 
@@ -69,9 +70,81 @@ async def test_a_custom_food_can_count_by_the_piece(anna: Home) -> None:
     assert (await food(anna, created["id"]))["pack_size"] is None
 
 
-async def test_built_in_foods_keep_the_catalog_choice(anna: Home) -> None:
-    results = await anna.send(command("set_pack_size", food_id=MILK, pack_size=2))
+async def test_built_in_food_can_switch_between_single_bottles_and_whole_packs(
+    anna: Home, make_user: MakeUser
+) -> None:
+    bob = await Home.of(await make_user("Bob"))
+    assert (await food(anna, WATER))["pack_size"] is None
 
-    assert results[0]["status"] == "rejected"
-    assert results[0]["reason"] == "food_not_found"
-    assert (await food(anna, MILK))["pack_size"] is None
+    # Anna switches water to single bottles (6-pack)
+    results = await anna.send(command("set_pack_size", food_id=WATER, pack_size=6))
+    assert results[0]["status"] == "applied"
+    assert (await food(anna, WATER))["pack_size"] == 6
+    # Bob's household still keeps the catalog default
+    assert (await food(bob, WATER))["pack_size"] is None
+
+    # Anna switches to 12-crate
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=12))
+    assert (await food(anna, WATER))["pack_size"] == 12
+
+    # Anna switches back to tracking whole packs
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=None))
+    assert (await food(anna, WATER))["pack_size"] is None
+
+    # Built-in piece-counted food (eggs) can also switch to whole packs per household
+    assert (await food(anna, EGGS))["pack_size"] == 10
+    await anna.send(command("set_pack_size", food_id=EGGS, pack_size=None))
+    assert (await food(anna, EGGS))["pack_size"] is None
+    assert (await food(bob, EGGS))["pack_size"] == 10
+
+
+async def test_water_bulk_pack_removal_and_restock_in_bottle_mode(anna: Home) -> None:
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=6))
+    await anna.send(command("set_min_quantity", food_id=WATER, min_quantity=12))
+
+    # Add three 6-packs (18 bottles)
+    add_cmd = anna.add(WATER, units=18, pack_size=6)
+    await anna.send(add_cmd)
+    [lot] = await anna.lots()
+    assert lot["units"] == 18
+
+    key = {
+        "food_id": WATER,
+        "location_id": lot["location_id"],
+        "expires_on": lot["expires_on"],
+        "variant": lot["variant"],
+    }
+
+    # Remove a whole 6-pack in one action: 12 bottles left, still at minimum
+    await anna.send(command("use_up", lot=key, units=6))
+    [lot] = await anna.lots()
+    assert lot["units"] == 12
+    assert await anna.shopping() == []
+
+    # Remove a whole 12-pack (crate) in one action: 0 left -> restocks 2 packs of 6
+    await anna.send(command("use_up", lot=key, units=12))
+    assert await anna.lots() == []
+    assert [entry["quantity"] for entry in await anna.shopping()] == [2]
+
+
+async def test_water_whole_pack_mode_tracks_crates_directly(anna: Home) -> None:
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=None))
+    await anna.send(command("set_min_quantity", food_id=WATER, min_quantity=2))
+
+    # Add 2 whole packs/crates
+    await anna.send(anna.add(WATER, units=2))
+    [lot] = await anna.lots()
+    assert lot["units"] == 2
+
+    key = {
+        "food_id": WATER,
+        "location_id": lot["location_id"],
+        "expires_on": lot["expires_on"],
+        "variant": lot["variant"],
+    }
+
+    # Remove 1 whole crate -> 1 left, restocks 1 pack
+    await anna.send(command("use_up", lot=key, units=1))
+    [lot] = await anna.lots()
+    assert lot["units"] == 1
+    assert [entry["quantity"] for entry in await anna.shopping()] == [1]

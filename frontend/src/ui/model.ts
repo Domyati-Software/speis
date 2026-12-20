@@ -191,6 +191,8 @@ export type StockItem = {
   homemade: boolean;
   /** Its units are pieces or portions that go one at a time, not packs with a fill level. */
   counted: boolean;
+  /** Pieces per pack when counted by the piece, or null when tracked as whole packs. */
+  packSize?: number | null;
   /** From the food: what sets its shelf life by location id, and after opening. */
   predictions: Predictions;
   openedDays: number | null;

@@ -40,14 +40,19 @@ from speis.stock.storage import (
 )
 
 
-def _unit(food: Food) -> str:
+def _unit(food: Food, habit: FoodHabit | None = None) -> str:
     if food.key is None and food.category == "leftovers":
         return "portion"
-    return "piece" if food.pack_size is not None else "container"
+    return "piece" if pack_size(food, habit) is not None else "container"
 
 
 async def _move_lots(
-    db: AsyncSession, ctx: Context, source: Food, target: Food
+    db: AsyncSession,
+    ctx: Context,
+    source: Food,
+    target: Food,
+    source_habit: FoodHabit | None,
+    target_habit: FoodHabit | None,
 ) -> tuple[set[LotKey], int]:
     rows = await db.execute(
         select(*(getattr(LotRow, name) for name in LOT_FIELDS))
@@ -61,7 +66,7 @@ async def _move_lots(
     for lot in lots:
         if lot.food_id != source.id:
             continue
-        if _unit(source) != _unit(target):
+        if _unit(source, source_habit) != _unit(target, target_habit):
             raise Rejected("incompatible_units")
         moved = structs.replace(lot, food_id=target.id)
         price = await lot_price(db, ctx.household_id, lot.key)
@@ -81,7 +86,7 @@ async def _merge_habits(
 ) -> FoodHabit | None:
     old = await locked_habit(db, ctx, source.id)
     current = await locked_habit(db, ctx, target.id)
-    if _unit(source) != _unit(target):
+    if _unit(source, old) != _unit(target, current):
         return current
     prices = await db.get(FoodPriceHabit, (ctx.household_id, source.id), with_for_update=True)
     if prices:
@@ -128,6 +133,9 @@ async def _merge_habits(
     current.recent_shelf_lives = recent
     current.fixed_shelf_lives = {**old.fixed_shelf_lives, **current.fixed_shelf_lives}
     current.pack_size = current.pack_size or old.pack_size
+    current.count_by_piece = (
+        current.count_by_piece if current.count_by_piece is not None else old.count_by_piece
+    )
     current.date_kind = current.date_kind or old.date_kind
     return current
 
@@ -243,7 +251,9 @@ async def delete_food(db: AsyncSession, ctx: Context, source: Food, target: Food
         )
         if await db.scalar(conflict.limit(1)):
             raise Rejected("recipe_conflict")
-        lots, left = await _move_lots(db, ctx, source, target)
+        source_habit = await locked_habit(db, ctx, source.id)
+        target_habit = await locked_habit(db, ctx, target.id)
+        lots, left = await _move_lots(db, ctx, source, target, source_habit, target_habit)
         habit = await _merge_habits(db, ctx, source, target)
         missing = shortfall(habit.min_quantity if habit else 1, pack_size(target, habit) or 1, left)
         shopping = await _move_shopping(db, ctx, source.id, target.id, missing)

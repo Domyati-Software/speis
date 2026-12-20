@@ -229,6 +229,7 @@
     "countedOn_other": "{{count}} Stück pro Packung. Gegessen fragt, wie viele.",
     "countedOff": "Hat stattdessen einen Füllstand.",
     "packSize": "Stück pro Packung",
+    "packPreset": "×{{count}}",
     "packFewer": "Eins weniger pro Packung",
     "packMore": "Eins mehr pro Packung",
     "keeps": "{{place}}: hält sich {{duration}} · {{reason}}",
@@ -1396,7 +1397,9 @@
     "eaten": "Wie viele gegessen?",
     "discarded": "Wie viele weggeworfen?",
     "left": "{{count}} im Haus",
-    "all": "Alle {{count}}"
+    "all": "Alle {{count}}",
+    "pack": "−{{count}}",
+    "packLabel": "Packung mit {{count}} entfernen"
   },
   "fix": {
     "notThis": "Nicht {{food}}?",

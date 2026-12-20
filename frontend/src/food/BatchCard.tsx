@@ -27,7 +27,7 @@ import { SetDateSheet } from "../ui/SetDateSheet";
 import { SplitQuantities } from "../ui/SplitQuantities";
 import { Stepper } from "../ui/Stepper";
 import { canOpen, countLabel, partName, type StockAction } from "../ui/StockCard";
-import { useTakeOut } from "../ui/TakeOutSheet";
+import { quickPackSteps, useTakeOut } from "../ui/TakeOutSheet";
 import { useLearnedMessage, useUndoable } from "../ui/toast";
 import { VariantSheet } from "../ui/VariantSheet";
 import { DisclosurePanel } from "./Disclosure";
@@ -392,6 +392,21 @@ function QuantitySheet({
                 more={t("add.more")}
               />
             </div>
+            {quickPackSteps(lot, total).length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {quickPackSteps(lot, total).map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    aria-label={t("takeOut.packLabel", { count: size })}
+                    onClick={() => setTotal((current) => Math.max(0, current - size))}
+                    className="pressable min-h-11 flex-1 rounded-2xl border-[1.5px] border-line bg-card px-3.5 text-base font-extrabold text-brand-ink tabular-nums"
+                  >
+                    {t("takeOut.pack", { count: size })}
+                  </button>
+                ))}
+              </div>
+            )}
             {change < 0 ? (
               <div className="flex min-h-14 gap-1.5">
                 <ActionButton

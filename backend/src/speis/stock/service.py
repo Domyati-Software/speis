@@ -190,9 +190,13 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             await delete_food(db, ctx, source, target)
             return Record(food_id=command.replacement_id)
         case SetPackSize():
-            food = await _require_own_food(db, ctx, command.food_id)
-            food.pack_size = command.pack_size
-            await _upsert_habit(db, ctx, food.id, pack_size=command.pack_size)
+            food = await require_food(db, ctx, command.food_id)
+            if food.household_id == ctx.household_id:
+                food.pack_size = command.pack_size
+            values: dict[str, Any] = {"count_by_piece": command.pack_size is not None}
+            if command.pack_size is not None:
+                values["pack_size"] = command.pack_size
+            await _upsert_habit(db, ctx, food.id, **values)
             return Record(food_id=food.id)
         case ForgetShelfLife():
             return await _forget_shelf_life(db, ctx, command)
