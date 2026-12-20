@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ReceiptEdge } from "../welcome/ReceiptEdge";
 
 const LINES = [
@@ -7,11 +9,33 @@ const LINES = [
   { id: "d", label: "w-10", price: "w-5" },
 ] as const;
 
+const STEP_KEYS = [
+  "add.receipt.steps.smooth",
+  "add.receipt.steps.decode",
+  "add.receipt.steps.filter",
+  "add.receipt.steps.match",
+  "add.receipt.steps.fresh",
+] as const;
+
+const STEP_MS = 1800;
+
 /**
  * Centered progress overlay shown while a receipt photo or eBon PDF is being recognized
  * or saved for later, so the user immediately sees work is in progress.
  */
 export function ReceiptImportOverlay({ status }: { status: string }) {
+  const { t } = useTranslation();
+  const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setStep((current) => (current + 1) % STEP_KEYS.length);
+    }, STEP_MS);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const stepKey = STEP_KEYS[step] ?? STEP_KEYS[0];
+
   return (
     <div
       role="status"
@@ -42,10 +66,20 @@ export function ReceiptImportOverlay({ status }: { status: string }) {
               </div>
             </div>
             <ReceiptEdge flip />
-            <span className="receipt-beam-loop pointer-events-none absolute inset-0" />
+            <span className="receipt-beam-loop pointer-events-none absolute inset-x-0 inset-y-2" />
           </div>
         </div>
-        <p className="m-0 text-balance text-base font-extrabold leading-snug text-ink">{status}</p>
+        <div className="flex flex-col items-center gap-1">
+          <p className="m-0 text-balance text-base font-extrabold leading-snug text-ink">
+            {status}
+          </p>
+          <p
+            key={stepKey}
+            className="m-0 flex min-h-10 items-center justify-center text-balance text-sm font-semibold leading-snug text-ink-2 animate-[fade-in_240ms_ease-out]"
+          >
+            {t(stepKey)}
+          </p>
+        </div>
       </div>
     </div>
   );
