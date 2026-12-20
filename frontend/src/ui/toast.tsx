@@ -30,10 +30,10 @@ type Toast = {
 
 /** The dark card a toast sits on, its icon and its action button: also the update banner's. */
 export const TOAST_CARD =
-  "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-[#1e2621] py-1.5 pr-1.5 pl-4 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_ease-out] dark:bg-[#edeae2] dark:text-[#1e2621]";
+  "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-[#1e2621] py-2.5 pr-1.5 pl-4 text-[15px] font-bold leading-snug text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)] dark:bg-[#edeae2] dark:text-[#1e2621]";
 export const TOAST_ICON = "shrink-0 text-[#9fd3b4] dark:text-[#2e6a4c]";
 export const TOAST_ACTION =
-  "pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 font-extrabold text-[#9fd3b4] dark:text-[#1f4d36]";
+  "pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 font-extrabold text-[#9fd3b4] dark:text-[#1f4d36]";
 
 const ToastContext = createContext<(toast: Omit<Toast, "id">) => void>(() => undefined);
 
@@ -48,6 +48,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [toast, setToast] = useState<Toast | null>(null);
   const waiting = useRef<Toast | null>(null);
+  const nextId = useRef(0);
   const settle = useCallback(() => {
     const pending = waiting.current;
     waiting.current = null;
@@ -56,7 +57,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback(
     (next: Omit<Toast, "id">) => {
       settle();
-      const shown = { ...next, id: Date.now() };
+      nextId.current += 1;
+      const shown = { ...next, id: nextId.current };
       waiting.current = shown;
       setToast(shown);
     },
@@ -112,14 +114,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       role={error ? "alert" : "status"}
       className={
         success
-          ? "pointer-events-auto relative flex w-full items-center gap-2 overflow-hidden rounded-2xl bg-brand px-3.5 py-1 text-xs font-bold text-white shadow-lg animate-[toast-in_160ms_ease-out]"
+          ? "pointer-events-auto relative flex w-full items-center gap-2 overflow-hidden rounded-2xl bg-brand px-3.5 py-2 text-xs font-bold leading-snug text-white shadow-lg animate-[toast-in_160ms_var(--ease-out)]"
           : error
-            ? "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-danger py-1.5 pr-1.5 pl-4 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_ease-out]"
+            ? "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-danger py-2.5 pr-1.5 pl-4 text-[15px] font-bold leading-snug text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)]"
             : TOAST_CARD
       }
     >
       {success ? (
-        <span aria-hidden="true">★</span>
+        <span aria-hidden="true" className="shrink-0">
+          ★
+        </span>
       ) : (
         <Icon
           name={error ? "warn" : "check"}
@@ -127,7 +131,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           className={error ? "shrink-0 text-white" : TOAST_ICON}
         />
       )}
-      <span className="min-w-0 flex-1">{toast.message}</span>
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{toast.message}</span>
       {toast.undo && (
         <button
           type="button"
@@ -136,9 +140,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             toast.undo?.();
             setToast(null);
           }}
-          className={success ? "pressable min-h-10 font-extrabold" : TOAST_ACTION}
+          className={
+            success ? "pressable min-h-10 shrink-0 whitespace-nowrap font-extrabold" : TOAST_ACTION
+          }
         >
-          {!success && <Icon name="undo" size={18} />}
+          {!success && <Icon name="undo" size={18} className="shrink-0" />}
           {t("common.undo")}
         </button>
       )}

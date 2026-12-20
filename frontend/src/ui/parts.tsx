@@ -5,6 +5,7 @@ import { resolveIllustration } from "./foodModifiers";
 import { Icon, type IconName } from "./Icon";
 import {
   type DatedItem,
+  displayVariant,
   type ExpiryBadge,
   expiryBadge,
   type IsoDate,
@@ -41,6 +42,16 @@ export function useLotName(): (food: Named, variant: string | null | undefined) 
   const name = useName();
   const language = useLanguage();
   return (food, variant) => lotName(name(food.names), food, variant, language);
+}
+
+/** A lot's variety in the app's language, or "Ohne Sorte" when none is set. */
+export function useVariantLabel(): (
+  food: Pick<Named, "variants"> | null | undefined,
+  variant: string | null | undefined,
+) => string {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  return (food, variant) => (variant ? displayVariant(food, variant, language) : t("variant.none"));
 }
 
 const TILE_SIZE = {

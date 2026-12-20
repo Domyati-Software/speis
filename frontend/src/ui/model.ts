@@ -359,8 +359,12 @@ export function namedByVariant(
   return food.needsVariant && !!variant;
 }
 
-export function displayVariant(food: Pick<Named, "variants">, value: string, language: Language) {
-  return food.variants?.includes(value) ? variantLabel(value, language) : value;
+export function displayVariant(
+  food: Pick<Named, "variants"> | null | undefined,
+  value: string,
+  language: Language,
+) {
+  return food?.variants?.includes(value) ? variantLabel(value, language) : value;
 }
 
 export function lotName(

@@ -48,6 +48,12 @@
   }
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .speis-app .hover-row:enabled:hover {
+    background-color: color-mix(in srgb, var(--chip) 60%, transparent);
+  }
+}
+
 @layer components {
   .app-display {
     font-family: "Fraunces Variable", Georgia, serif;
