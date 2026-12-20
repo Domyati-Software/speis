@@ -66,15 +66,15 @@ describe("quickPackSteps", () => {
 });
 
 describe("asksHowMany", () => {
-  it("asks for piece-counted lots with multiple units and for bulk drink lots", () => {
+  it("asks only for piece-counted lots with multiple units", () => {
     expect(asksHowMany(item({ counted: true, units: 6, packSize: 6 }), "eaten")).toBe(true);
     expect(asksHowMany(item({ counted: true, units: 6, packSize: 6 }), "discarded")).toBe(true);
     expect(asksHowMany(item({ counted: true, units: 6, packSize: 6 }), "open")).toBe(false);
     expect(asksHowMany(item({ counted: true, units: 1, packSize: 6 }), "eaten")).toBe(false);
-    expect(asksHowMany(item({ counted: false, units: 12, packSize: null }), "eaten")).toBe(true);
   });
 
-  it("removes a single whole pack immediately when tracking whole packs with few crates", () => {
+  it("removes one whole pack immediately when counting by pack", () => {
+    expect(asksHowMany(item({ counted: false, units: 12, packSize: null }), "eaten")).toBe(false);
     expect(asksHowMany(item({ counted: false, units: 2, packSize: null }), "eaten")).toBe(false);
     expect(
       asksHowMany(item({ category: "dairy", counted: false, units: 3, packSize: null }), "eaten"),

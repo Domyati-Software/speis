@@ -37,8 +37,7 @@ export function quickPackSteps(
 }
 
 export function asksHowMany(item: StockItem, action: string): action is TakeOut {
-  if (action !== "eaten" && action !== "discarded") return false;
-  return (item.counted && item.units > 1) || packRemovalOptions(item).length > 0;
+  return item.counted && item.units > 1 && (action === "eaten" || action === "discarded");
 }
 
 /**

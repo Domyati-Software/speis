@@ -33,8 +33,8 @@ import {
 import { SetDateSheet } from "../ui/SetDateSheet";
 import { SplitQuantities } from "../ui/SplitQuantities";
 import { Stepper } from "../ui/Stepper";
-import { canOpen, countLabel, partName, type StockAction } from "../ui/StockCard";
-import { quickPackSteps, useTakeOut } from "../ui/TakeOutSheet";
+import { canOpen, countLabel, partName, type StockAction, useStockAction } from "../ui/StockCard";
+import { asksHowMany, packRemovalOptions, quickPackSteps, type TakeOut } from "../ui/TakeOutSheet";
 import { useLearnedMessage, useUndoable } from "../ui/toast";
 import { VariantSheet } from "../ui/VariantSheet";
 import { DisclosurePanel } from "./Disclosure";
@@ -55,11 +55,31 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
   const [naming, setNaming] = useState(false);
   const [fixing, setFixing] = useState(false);
   const [details, setDetails] = useState(false);
+  const [inlineAction, setInlineAction] = useState<TakeOut | null>(null);
+  const [takeUnits, setTakeUnits] = useState(1);
   const canMove = useCanMove(householdId);
   const source = useSourceLine(householdId, lot);
 
-  const takeOut = useTakeOut(householdId);
-  const act = (action: StockAction) => takeOut.act(lot, action);
+  const stockAction = useStockAction(householdId);
+  const act = (action: StockAction) => {
+    if (asksHowMany(lot, action)) {
+      if (inlineAction === action) {
+        setInlineAction(null);
+      } else {
+        setTakeUnits(1);
+        setInlineAction(action);
+      }
+      return;
+    }
+    setInlineAction(null);
+    stockAction(lot, action);
+  };
+  const submitInline = (count: number) => {
+    if (!inlineAction) return;
+    const action = inlineAction;
+    setInlineAction(null);
+    stockAction(lot, action, count);
+  };
 
   const hasDetails =
     !lot.variant ||
@@ -130,7 +150,6 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
           onClose={() => setFixing(false)}
         />
       )}
-      {takeOut.sheet}
 
       {adjusting && (
         <QuantitySheet
@@ -229,6 +248,55 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
           onClick={() => act("open")}
         />
       </div>
+
+      <DisclosurePanel open={inlineAction !== null && lot.counted && lot.units > 1}>
+        {inlineAction && (
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pt-0.5">
+            <Stepper
+              value={Math.min(takeUnits, lot.units)}
+              onChange={setTakeUnits}
+              max={lot.units}
+              fewer={t("add.fewer")}
+              more={t("add.more")}
+            />
+            <button
+              type="button"
+              onClick={() => submitInline(Math.min(takeUnits, lot.units))}
+              className={`pressable flex min-h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 text-sm font-extrabold text-white ${
+                inlineAction === "eaten" ? "bg-act-eaten" : "bg-act-thrown"
+              }`}
+            >
+              <Icon
+                name={inlineAction === "eaten" ? (isLiquid(lot) ? "drink" : "utensils") : "bin"}
+                size={16}
+              />
+              {t(
+                inlineAction === "eaten" && isLiquid(lot)
+                  ? "actions.drunk"
+                  : `actions.${inlineAction}`,
+              )}
+            </button>
+            {packRemovalOptions(lot).map((size) => (
+              <button
+                key={size}
+                type="button"
+                aria-label={t("takeOut.packLabel", { count: size })}
+                onClick={() => submitInline(size)}
+                className="pressable min-h-10 shrink-0 whitespace-nowrap rounded-full border-[1.5px] border-line bg-card px-2.5 text-sm font-extrabold text-brand-ink tabular-nums"
+              >
+                {t("takeOut.pack", { count: size })}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => submitInline(lot.units)}
+              className="pressable min-h-10 shrink-0 whitespace-nowrap rounded-full border-[1.5px] border-line bg-card px-2.5 text-sm font-extrabold text-brand-ink tabular-nums"
+            >
+              {t("takeOut.all", { count: lot.units })}
+            </button>
+          </div>
+        )}
+      </DisclosurePanel>
 
       <div className="border-divider border-t pt-2.5">
         {hasDetails ? (
