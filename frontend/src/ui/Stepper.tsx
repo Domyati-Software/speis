@@ -15,9 +15,9 @@ const styles = {
     icon: 18,
   },
   pill: {
-    container: "shrink-0 rounded-full bg-track p-0.5",
+    container: "rounded-full bg-track p-0.5",
     button: "size-7 rounded-full text-ink-3",
-    count: "min-w-6 text-xs tabular-nums",
+    count: "min-w-6 text-xs",
     icon: 14,
   },
 };
@@ -44,7 +44,7 @@ export function Stepper({
   const { container, button, count, icon } = styles[size];
   const step = `pressable flex items-center justify-center disabled:opacity-40 ${button}`;
   return (
-    <span className={`flex items-center ${container}`}>
+    <span className={`flex shrink-0 items-center ${container}`}>
       <button
         type="button"
         aria-label={fewer}
@@ -55,7 +55,7 @@ export function Stepper({
         <Icon name="minus" size={icon} />
       </button>
       {children ?? (
-        <span aria-live="polite" className={`text-center font-extrabold ${count}`}>
+        <span aria-live="polite" className={`text-center font-extrabold tabular-nums ${count}`}>
           {value}
         </span>
       )}

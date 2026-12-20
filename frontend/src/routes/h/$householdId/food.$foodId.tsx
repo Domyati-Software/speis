@@ -359,26 +359,16 @@ function MinQuantity({ householdId, food }: { householdId: string; food: FoodCho
   const { send } = useCommands(householdId);
   const { minQuantity } = food;
   const counted = isCounted(food);
-  if (minQuantity === 0) {
-    return (
-      <SwitchRow
-        title={t("detail.staple")}
-        line={t("detail.stapleOff")}
-        checked={false}
-        onChange={(on) => {
-          if (on) send(setMinQuantityCommand(food.id, 1));
-        }}
-      />
-    );
-  }
   return (
     <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-3">
       <div className="min-w-0 flex-1">
-        <div className="text-base font-extrabold">
+        <div className="text-base leading-snug font-extrabold text-balance">
           {t(counted ? "detail.keepAtLeastPieces" : "detail.keepAtLeast")}
         </div>
-        <div className="text-[13px] font-semibold text-ink-2">
-          {t(counted ? "detail.stapleOnPieces" : "detail.stapleOn", { count: minQuantity })}
+        <div className="mt-0.5 text-[13px] leading-snug font-semibold text-ink-2">
+          {minQuantity > 0
+            ? t(counted ? "detail.stapleOnPieces" : "detail.stapleOn", { count: minQuantity })
+            : t("detail.stapleOff")}
         </div>
       </div>
       <Stepper

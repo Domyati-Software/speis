@@ -201,13 +201,13 @@ export function ShoppingStockSheet({
             </div>
           </>
         )}
-        <div className="flex shrink-0 items-center justify-between gap-2 rounded-2xl border border-line bg-canvas px-3 py-2 text-xs font-extrabold">
+        <div className="flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-line bg-canvas px-3 py-2.5 text-xs font-extrabold">
           {minimum === 0 ? (
             <>
-              <span className="text-ink-2">{t("shopping.stock.off")}</span>
+              <span className="min-w-0 text-ink-2">{t("shopping.stock.off")}</span>
               <button
                 type="button"
-                className="pressable min-h-9 rounded-full bg-brand-soft px-3 font-extrabold text-brand-ink"
+                className="pressable min-h-9 shrink-0 rounded-full bg-brand-soft px-3 font-extrabold text-brand-ink"
                 onClick={() => setMinimum(Math.min(MAX_UNITS, food.packSize ?? total + quantity))}
               >
                 {t("shopping.stock.setMin")}
@@ -215,9 +215,11 @@ export function ShoppingStockSheet({
             </>
           ) : (
             <>
-              <div>
-                {t(isCounted(food) ? "shopping.stock.keepPieces" : "shopping.stock.keep")}
-                <div className="text-[11px] font-semibold text-ink-2">
+              <div className="min-w-0 flex-1">
+                <div className="leading-snug text-balance">
+                  {t(isCounted(food) ? "shopping.stock.keepPieces" : "shopping.stock.keep")}
+                </div>
+                <div className="mt-0.5 text-[11px] leading-snug font-semibold text-ink-2">
                   {t("shopping.stock.minHint")}
                 </div>
               </div>

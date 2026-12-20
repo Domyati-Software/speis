@@ -208,7 +208,6 @@
     "confirmed": "Last checked {{when}}",
     "added": "Added {{when}}",
     "history": "History",
-    "staple": "Always keep in stock",
     "stapleOn_one": "Goes on the shopping list when less than {{count}} is left.",
     "stapleOn_other": "Goes on the shopping list when fewer than {{count}} are left.",
     "stapleOnPieces_one": "Goes on the shopping list when less than {{count}} piece is left.",

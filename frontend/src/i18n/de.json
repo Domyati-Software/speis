@@ -208,7 +208,6 @@
     "confirmed": "Zuletzt nachgesehen {{when}}",
     "added": "Hinzugefügt am {{when}}",
     "history": "Verlauf",
-    "staple": "Immer im Haus",
     "stapleOn_one": "Kommt auf die Einkaufsliste, wenn weniger als {{count}} da ist.",
     "stapleOn_other": "Kommt auf die Einkaufsliste, wenn weniger als {{count}} da sind.",
     "stapleOnPieces_one": "Kommt auf die Einkaufsliste, wenn weniger als {{count}} Stück da ist.",
