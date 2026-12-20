@@ -37,6 +37,7 @@ test("a confirmed barcode teaches a receipt line only when added", async ({ page
   expect(await codes()).toEqual([]);
   await list.getByRole("button", { name: "1 hinzufügen" }).click();
   await expect.poll(codes).toEqual([CEREAL]);
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   await upload();
   await expect(checked).toBeChecked();
 });

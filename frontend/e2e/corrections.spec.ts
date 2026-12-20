@@ -35,7 +35,7 @@ test("a receipt line added as the wrong food is fixed from the lot, and Speis re
     .click();
   await expect(list.getByRole("checkbox", { name: /^Salz · MEERSALZSCHINKEN/ })).toBeChecked();
   await list.getByRole("button", { name: "1 hinzufügen" }).click();
-  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
+  await expect(page.getByText("1 Teil dazu")).toBeVisible();
 
   // It is ham: a right click on the lot is the long press, and the sheet offers the fix.
   await page.goto(`/h/${householdId}/inventory`);

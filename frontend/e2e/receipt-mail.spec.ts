@@ -85,10 +85,9 @@ test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ pag
   await expect(list.getByText("2 Zeilen")).toBeVisible();
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
 
-  await expect(page.getByRole("button", { name: "2 hinzugefügt" })).toBeVisible();
-  await expect(card).toHaveCount(0);
-  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
   await expect(page).toHaveURL(`/h/${householdId}`);
+  await expect(page.getByText("2 Teile dazu")).toBeVisible();
+  await expect(card).toHaveCount(0);
   // The discarded receipt stays on the server until its undo window closes.
   await expect
     .poll(async () =>
