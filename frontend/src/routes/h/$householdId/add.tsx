@@ -449,14 +449,11 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     if (captureId) reviewCapture(captureId, reviewedLines(overlay.review));
     step({ type: "added", entries });
     setOverlay(null);
-    if (hasStaged()) {
-      toastAdded(t("add.receipt.added", { count: addedCount(entries) }), since);
-      return;
+    if (!hasStaged()) {
+      leavingReceipt.current = true;
+      saveAndLeave();
     }
-    leavingReceipt.current = true;
-    document.documentElement.style.removeProperty("--toast-offset");
     toastAdded(t("add.receipt.added", { count: addedCount(entries) }), since);
-    saveAndLeave();
   };
 
   const parkAndClose = async () => {
