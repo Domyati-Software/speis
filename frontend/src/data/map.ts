@@ -28,7 +28,7 @@ import {
   type UnknownHint,
   type WaitingReceipt,
 } from "../ui/model";
-import { keyOf, type Lot, learnedDateKind, lotId, variantFrom } from "./apply";
+import { keyOf, type Lot, learnedDateKind, lotId, MAX_UNITS, variantFrom } from "./apply";
 import { minimumChange } from "./commands";
 import type { Snapshot } from "./optimistic";
 import type {
@@ -266,8 +266,18 @@ export function applyFoodCommand<F extends FoodFacts>(
   if (minimum?.foodId === foodId) return { ...facts, minQuantity: minimum.quantity };
   if (!("food_id" in command) || command.food_id !== foodId) return facts;
   switch (command.type) {
-    case "set_pack_size":
-      return { ...facts, packSize: command.pack_size ?? null };
+    case "set_pack_size": {
+      const prevPack = facts.packSize;
+      const nextPack = command.pack_size ?? null;
+      let minQuantity = facts.minQuantity;
+      if (minQuantity > 0 && (prevPack === null) !== (nextPack === null)) {
+        minQuantity =
+          prevPack !== null && nextPack === null
+            ? Math.ceil(minQuantity / prevPack)
+            : Math.min(MAX_UNITS, minQuantity * (nextPack ?? 1));
+      }
+      return { ...facts, packSize: nextPack, minQuantity };
+    }
     case "set_shelf_life":
       return {
         ...facts,

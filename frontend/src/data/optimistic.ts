@@ -1,4 +1,4 @@
-import { apply, type Lot, type LotCommand, lotId, normalizeVariant } from "./apply";
+import { apply, type Lot, type LotCommand, lotId, MAX_UNITS, normalizeVariant } from "./apply";
 import { type Minimum, minimumChange, type StockCheck } from "./commands";
 import { applyFoodCommand, type FoodFacts, shoppingId } from "./map";
 import type { ApiShoppingEntry, ApiStock, Command } from "./speis";
@@ -433,6 +433,26 @@ export function applyCommand(
   if (command.type === "undo") {
     const saved = context.snapshots.get(command.event_id);
     return saved ? restore(stock, saved) : stock;
+  }
+  if (command.type === "set_pack_size") {
+    const prevPack = context.foods.get(command.food_id)?.packSize ?? null;
+    const nextPack = command.pack_size ?? null;
+    if ((prevPack === null) === (nextPack === null)) return stock;
+    return {
+      ...stock,
+      lots: stock.lots.map((lot) => {
+        if (lot.food_id !== command.food_id) return lot;
+        if (prevPack !== null && nextPack === null) {
+          return { ...lot, units: Math.ceil(lot.units / prevPack) };
+        }
+        return {
+          ...lot,
+          units: Math.min(MAX_UNITS, lot.units * (nextPack ?? 1)),
+          level: "full",
+          opened_on: null,
+        };
+      }),
+    };
   }
   if (command.type === "set_min_quantity") {
     const packSize = context.foods.get(command.food_id)?.packSize ?? null;

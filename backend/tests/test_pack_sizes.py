@@ -148,3 +148,28 @@ async def test_water_whole_pack_mode_tracks_crates_directly(anna: Home) -> None:
     [lot] = await anna.lots()
     assert lot["units"] == 1
     assert [entry["quantity"] for entry in await anna.shopping()] == [1]
+
+
+async def test_switching_between_pack_and_bottle_mode_converts_existing_lots(anna: Home) -> None:
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=6))
+    await anna.send(command("set_min_quantity", food_id=WATER, min_quantity=12))
+    await anna.send(anna.add(WATER, units=24, pack_size=6, variant="Still"))
+    await anna.send(anna.add(WATER, units=7, pack_size=6, variant="Medium"))
+
+    # Switching to whole-pack mode divides existing bottles and minimum by 6 (rounding up partials)
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=None))
+    by_variant = {lot["variant"]: lot["units"] for lot in await anna.lots()}
+    assert by_variant == {"Still": 4, "Medium": 2}
+    assert (await food(anna, WATER))["min_quantity"] == 2
+
+    # Switching back to single bottles (pack_size=6) multiplies existing packs and minimum by 6
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=6))
+    by_variant = {lot["variant"]: lot["units"] for lot in await anna.lots()}
+    assert by_variant == {"Still": 24, "Medium": 12}
+    assert (await food(anna, WATER))["min_quantity"] == 12
+
+    # Changing pack size while staying in bottle mode (6 -> 12) keeps bottle counts unchanged
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=12))
+    by_variant = {lot["variant"]: lot["units"] for lot in await anna.lots()}
+    assert by_variant == {"Still": 24, "Medium": 12}
+    assert (await food(anna, WATER))["min_quantity"] == 12

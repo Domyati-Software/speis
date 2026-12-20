@@ -18,6 +18,8 @@ from speis.db.models import (
     FoodHabit,
     FoodTerm,
     Location,
+    LotRow,
+    pack_size,
 )
 from speis.domain import EventSource
 from speis.foods.catalog import built_in_categories, tile_label
@@ -79,7 +81,7 @@ from speis.stock.impact import (
 )
 from speis.stock.links import LinkCommand, change_link, link_key, relink, replace_link
 from speis.stock.shopping import fulfil_shopping, replace_entries, restock, shopping
-from speis.stock.state import Context, HabitBefore, Record, StoredState, stored_state
+from speis.stock.state import LOT_FIELDS, Context, HabitBefore, Record, StoredState, stored_state
 from speis.stock.storage import lock_lots, locked_habit, require_food, write_lots
 
 
@@ -190,14 +192,7 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             await delete_food(db, ctx, source, target)
             return Record(food_id=command.replacement_id)
         case SetPackSize():
-            food = await require_food(db, ctx, command.food_id)
-            if food.household_id == ctx.household_id:
-                food.pack_size = command.pack_size
-            values: dict[str, Any] = {"count_by_piece": command.pack_size is not None}
-            if command.pack_size is not None:
-                values["pack_size"] = command.pack_size
-            await _upsert_habit(db, ctx, food.id, **values)
-            return Record(food_id=food.id)
+            return await _set_pack_size(db, ctx, command)
         case ForgetShelfLife():
             return await _forget_shelf_life(db, ctx, command)
         case SetShelfLife():
@@ -476,6 +471,52 @@ async def _count_lot(
     confirm = Confirm(id=uuid4(), occurred_at=parent.occurred_at, lot=lot.key)
     await _effect(db, ctx, parent, record, confirm, lot.units, lot)
     return apply([lot], confirm, ctx.user_id).stock[0]
+
+
+async def _set_pack_size(db: AsyncSession, ctx: Context, command: SetPackSize) -> Record:
+    food = await require_food(db, ctx, command.food_id)
+    habit = await locked_habit(db, ctx, food.id)
+    prev_pack = pack_size(food, habit)
+    next_pack = command.pack_size
+    if food.household_id == ctx.household_id:
+        food.pack_size = next_pack
+
+    values: dict[str, Any] = {"count_by_piece": next_pack is not None}
+    if next_pack is not None:
+        values["pack_size"] = next_pack
+
+    lots_before: list[tuple[LotKey, Lot | None]] = []
+    if (prev_pack is None) != (next_pack is None):
+        rows = await db.execute(
+            select(*(getattr(LotRow, name) for name in LOT_FIELDS))
+            .where(LotRow.household_id == ctx.household_id, LotRow.food_id == food.id)
+            .with_for_update()
+        )
+        before = {lot.key: lot for lot in (Lot(**row._mapping) for row in rows)}
+        after: dict[LotKey, Lot] = {}
+        for key, lot in before.items():
+            if prev_pack is not None and next_pack is None:
+                after[key] = structs.replace(lot, units=ceil(lot.units / prev_pack))
+            elif prev_pack is None and next_pack is not None:
+                after[key] = structs.replace(
+                    lot,
+                    units=min(MAX_UNITS, lot.units * next_pack),
+                    level="full",
+                    opened_on=None,
+                )
+        if before:
+            await write_lots(db, ctx, before, after)
+            lots_before = [(key, lot) for key, lot in before.items()]
+
+        current_min = habit.min_quantity if habit else 1
+        if current_min > 0:
+            if prev_pack is not None and next_pack is None:
+                values["min_quantity"] = ceil(current_min / prev_pack)
+            elif prev_pack is None and next_pack is not None:
+                values["min_quantity"] = min(MAX_UNITS, current_min * next_pack)
+
+    await _upsert_habit(db, ctx, food.id, **values)
+    return Record(food_id=food.id, lots=lots_before)
 
 
 async def _upsert_habit(db: AsyncSession, ctx: Context, food_id: UUID, **values: Any) -> None:
