@@ -853,7 +853,7 @@
       "save": "Speichern · {{date}}",
       "keep": "Schätzung behalten",
       "setRealDate": "MHD eintragen",
-      "setUseByDate": "Verbrauchsdatum eintragen",
+      "setUseByDate": "Zu verbrauchen bis eintragen",
       "setDate": "Datum eintragen",
       "saved": "{{name}}: Datum gespeichert",
       "optional": "optional",
@@ -918,7 +918,7 @@
       "checkIt": "{{when}}, prüfen",
       "binIt": "{{when}}, zu verbrauchen",
       "setRealDateInstead": "Lieber MHD eintragen",
-      "setUseByDateInstead": "Lieber Verbrauchsdatum eintragen",
+      "setUseByDateInstead": "Lieber zu verbrauchen bis eintragen",
       "createAndUse": "Anlegen & wählen"
     },
     "homemade": {

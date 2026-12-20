@@ -184,7 +184,7 @@ test("the next purchase remembers the last date kind chosen for that food", asyn
       .click();
     await page
       .getByRole("button", {
-        name: expected === "Verbrauchen bis" ? /Verbrauchsdatum eintragen/ : /MHD eintragen/,
+        name: expected === "Verbrauchen bis" ? /Zu verbrauchen bis eintragen/ : /MHD eintragen/,
       })
       .click();
     await expect(picker.getByRole("button", { name: expected, exact: true })).toHaveAttribute(
