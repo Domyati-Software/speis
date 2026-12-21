@@ -1,5 +1,6 @@
 """Shared household context, food lookup, and response serializers for MCP tools."""
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -41,12 +42,20 @@ def clean_opt_str(value: str | None) -> str | None:
     return cleaned or None
 
 
+_COMPACT_SEP = re.compile(r"[\s-]+")
+
+
 def is_exact_food_match(food: Food, query: str) -> bool:
     folded = fold_text(query)
     if not folded:
         return False
     candidates = (food.name_de, food.name_en, food.short_de, food.short_en, *food.aliases)
-    return any(fold_text(name) == folded for name in candidates)
+    if any(fold_text(name) == folded for name in candidates):
+        return True
+    compact = _COMPACT_SEP.sub("", folded)
+    return len(compact) >= 4 and any(
+        _COMPACT_SEP.sub("", fold_text(name)) == compact for name in candidates
+    )
 
 
 async def load_household_context(db: AsyncSession, household_id: UUID) -> HouseholdContext:

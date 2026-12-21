@@ -684,33 +684,58 @@ function fold(text: string): string {
     .replace(/gh/g, "g");
 }
 
+function compact(folded: string): string {
+  return folded.replace(/[\s-]+/g, "");
+}
+
+/** Accent-folded text with spaces and hyphens collapsed, for German compound matching. */
+export function compactText(text: string): string {
+  return compact(fold(text.trim()));
+}
+
+/** Whether `text` matches `query` when spaces and hyphens are collapsed (e.g. "Chili Pulver" == "Chilipulver"). */
+export function namedCompactly(names: Names | readonly string[], text: string): boolean {
+  const wanted = compactText(text);
+  if (wanted.length < 4) return false;
+  return Object.values(names).some((name) => compactText(name) === wanted);
+}
+
 /** Whether `text` holds what is typed, ignoring case and accents. */
 export function matchesQuery(text: string, query: string): boolean {
   return fold(text).includes(fold(query.trim()));
 }
 
-function matchStrength(name: string, q: string): number | undefined {
+function matchStrength(name: string, q: string, qc: string): number | undefined {
   const n = fold(name);
-  if (!n.includes(q)) return undefined;
-  if (n === q) return 0;
-  const words = n.split(/[\s\-/]+/);
-  if (words.includes(q)) return 1;
-  if (n.startsWith(q)) return 2;
-  if (words.some((word) => word.startsWith(q))) return 3;
-  return 4;
+  if (n.includes(q)) {
+    if (n === q) return 0;
+    const words = n.split(/[\s\-/]+/);
+    if (words.includes(q)) return 1;
+    if (n.startsWith(q)) return 2;
+    if (words.some((word) => word.startsWith(q))) return 3;
+    return 4;
+  }
+  if (qc !== q && qc.length >= 4) {
+    const nc = compact(n);
+    if (nc === qc) return 0;
+    if (nc.startsWith(qc)) return 2;
+    if (nc.includes(qc)) return 4;
+  }
+  return undefined;
 }
 
 /** Compare sources before match strength. Alias-only matches keep household order. */
-function rankMatch(names: Names, q: string, language: Language) {
-  const shown = matchStrength(names[language] || names.de, q);
+function rankMatch(names: Names, q: string, qc: string, language: Language) {
+  const shown = matchStrength(names[language] || names.de, q, qc);
   if (shown !== undefined) return { source: 0, strength: shown };
-  const other = matchStrength(names[language === "de" ? "en" : "de"], q);
+  const other = matchStrength(names[language === "de" ? "en" : "de"], q, qc);
   if (other !== undefined) return { source: 1, strength: other };
   return { source: 2, strength: 0 };
 }
 
 /**
- * Foods whose name or alias contains the query, ranked with whole names, words and active-language matches
+ * Foods whose name or alias contains the query (including spaced/hyphenated German compounds such
+ * as "Chili Pulver" for "Chilipulver"), ranked with whole names, words and active-language matches
  * first. When none contains the query, falls back to foods whose name or alias is inside the
  * query, longest first, so "Milch vom Bauern" or "Bio-Eier" still offers Milch or Eier.
  */
@@ -720,18 +745,40 @@ export function searchFoods<T extends { names: Names; aliases?: readonly string[
   language: Language = "de",
 ): T[] {
   const q = fold(query.trim());
+  const qc = compact(q);
+  const tryCompact = qc !== q && qc.length >= 4;
   const terms = (food: T) => [...Object.values(food.names), ...(food.aliases ?? [])].map(fold);
-  const direct = foods.filter((food) => terms(food).some((term) => term.includes(q)));
+  const direct = foods.filter((food) =>
+    terms(food).some((term) => term.includes(q) || (tryCompact && compact(term).includes(qc))),
+  );
   if (direct.length > 0) {
     if (q === "") return direct;
     return direct
-      .map((food) => ({ food, ...rankMatch(food.names, q, language) }))
+      .map((food) => ({ food, ...rankMatch(food.names, q, qc, language) }))
       .sort((a, b) => a.source - b.source || a.strength - b.strength)
       .map(({ food }) => food);
   }
+  const qWords = q.split(/[\s-]+/).filter(Boolean);
+  const joinedSpans = new Set<string>();
+  if (qWords.length > 1) {
+    for (let i = 0; i < qWords.length; i++) {
+      let joined = "";
+      for (let j = i; j < qWords.length; j++) {
+        joined += qWords[j];
+        if (j > i && joined.length >= 4) joinedSpans.add(joined);
+      }
+    }
+  }
   const longest = (food: T) =>
     Math.max(
-      ...terms(food).map((term) => (term.length >= 3 && q.includes(term) ? term.length : 0)),
+      ...terms(food).map((term) => {
+        if (term.length >= 3 && q.includes(term)) return term.length;
+        if (joinedSpans.size > 0) {
+          const tc = compact(term);
+          if (tc.length >= 4 && joinedSpans.has(tc)) return tc.length;
+        }
+        return 0;
+      }),
     );
   return foods
     .map((food) => ({ food, score: longest(food) }))

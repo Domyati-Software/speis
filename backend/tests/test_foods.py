@@ -422,6 +422,80 @@ async def test_retired_built_in_food_is_hidden_unless_household_references_it(
     assert retired_id not in {f["id"] for f in (await catalog(ben.client))["foods"]}
 
 
+async def test_paprika_and_paprika_powder_stay_distinct_in_catalog_search_and_shopping(
+    make_user: MakeUser,
+) -> None:
+    home = await Home.of(await make_user("Anna"))
+    body = await catalog(home.client)
+    by_key = {food["key"]: food for food in body["foods"]}
+
+    pepper = by_key["bell_pepper"]
+    powder = by_key["paprika_powder"]
+    assert pepper["id"] != powder["id"]
+    assert pepper["name"] == {"de": "Paprika", "en": "Bell pepper"}
+    assert powder["name"] == {"de": "Paprikapulver", "en": "Paprika powder"}
+    assert pepper["short"]["de"] != powder["short"]["de"]
+    assert pepper["icon"] == "bell-pepper"
+    assert powder["icon"] == "paprika-powder"
+    assert pepper["category"] == "vegetables"
+    assert powder["category"] == "spices"
+    assert pepper["location_kind"] == "fridge"
+    assert powder["location_kind"] == "pantry"
+    assert "paprika" not in {alias.casefold() for alias in powder["aliases"]}
+
+    for fresh_query in (
+        "Paprika",
+        "Paprika rot",
+        "Paprika gelb",
+        "Paprika grün",
+        "Paprika Mix",
+        "Bell pepper",
+    ):
+        assert (await search(home.client, fresh_query))[0] == "bell_pepper", fresh_query
+
+    for spice_query in (
+        "Paprika Pulver",
+        "Paprikapulver",
+        "Paprika-Pulver",
+        "Paprika edelsüß",
+        "Paprika rosenscharf",
+        "Paprika geräuchert",
+        "Paprika powder",
+    ):
+        assert (await search(home.client, spice_query))[0] == "paprika_powder", spice_query
+
+    # Adding both to the shopping list keeps them separate; unpacking one never fulfills the other.
+    await home.send(
+        command("shopping_add", food_id=pepper["id"], quantity=2),
+        command("shopping_add", food_id=powder["id"], quantity=1),
+    )
+    entries = {entry["food_id"]: entry["quantity"] for entry in await home.shopping()}
+    assert entries == {pepper["id"]: 2, powder["id"]: 1}
+
+    await home.send(home.add(pepper["id"], location_id=home.fridge, units=2))
+    remaining = {entry["food_id"]: entry["quantity"] for entry in await home.shopping()}
+    assert remaining == {powder["id"]: 1}
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("Chili Pulver", "chili_powder"),
+        ("Chili-Pulver", "chili_powder"),
+        ("Knoblauch Pulver", "garlic_powder"),
+        ("Knoblauch Pul", "garlic_powder"),
+        ("Zwiebel Pulver", "onion_powder"),
+        ("Back Pulver", "baking_powder"),
+        ("Curry Pulver", "curry_powder"),
+    ],
+)
+async def test_spaced_compound_queries_match_compound_foods(
+    make_user: MakeUser, query: str, expected: str
+) -> None:
+    anna = await make_user("Anna")
+    assert (await search(anna, query))[0] == expected
+
+
 async def test_custom_spices_get_a_spice_icon_and_households_can_set_food_icons(
     make_user: MakeUser,
 ) -> None:
