@@ -42,22 +42,43 @@ function householdOf(key: readonly unknown[]) {
     : undefined;
 }
 
-type SingleTimeProfile = Omit<Me, "digestTimes" | "households"> & {
-  digestTime: string;
-  households: Omit<HouseholdRef, "notifyExpiry" | "notifyCheck">[];
+type CachedHousehold = Omit<HouseholdRef, "notifyExpiry" | "notifyCheck"> & {
+  notifyExpiry?: boolean;
+  notifyCheck?: boolean;
 };
 
-/** Keep the offline profile usable across the schedule upgrade. Revalidate on mount
+type CachedMe =
+  | (Omit<Me, "digestTimes" | "households"> & {
+      digestTime: string;
+      households: CachedHousehold[];
+    })
+  | (Omit<Me, "households"> & { households: CachedHousehold[] });
+
+/** Keep the offline profile usable across schedule and notification upgrades. Revalidate on mount
  * because a reload can beat the last throttled write to IndexedDB. */
 export function restoreCachedMe(client: QueryClient) {
-  const cached = client.getQueryData<Me | SingleTimeProfile | null>(keys.me);
-  if (cached && "digestTime" in cached) {
-    const { digestTime, ...me } = cached;
-    client.setQueryData<Me>(keys.me, {
-      ...me,
-      digestTimes: [digestTime],
-      households: me.households.map((h) => ({ ...h, notifyExpiry: h.isMain, notifyCheck: true })),
-    });
+  const cached = client.getQueryData<CachedMe | null>(keys.me);
+  if (cached) {
+    const needsUpgrade =
+      "digestTime" in cached ||
+      cached.households.some((h) => h.notifyExpiry === undefined || h.notifyCheck === undefined);
+    if (needsUpgrade) {
+      const { digestTime, ...rest } =
+        "digestTime" in cached ? cached : { digestTime: undefined, ...cached };
+      const digestTimes = digestTime !== undefined ? [digestTime] : (rest as Me).digestTimes;
+      client.setQueryData<Me>(keys.me, {
+        ...rest,
+        digestTimes,
+        households: rest.households.map((h) => {
+          const notifyExpiry = h.notifyExpiry ?? h.isMain;
+          return {
+            ...h,
+            notifyExpiry,
+            notifyCheck: h.notifyCheck ?? notifyExpiry,
+          };
+        }),
+      });
+    }
   }
   void client.invalidateQueries({ queryKey: keys.me });
 }

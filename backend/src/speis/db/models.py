@@ -164,6 +164,10 @@ class Membership(Base):
     def expiry_reminders_enabled(cls) -> ColumnElement[bool]:
         return func.coalesce(cls.notify_expiry, cls.is_main())
 
+    @classmethod
+    def reminders_enabled(cls) -> ColumnElement[bool]:
+        return or_(cls.expiry_reminders_enabled(), cls.notify_check)
+
 
 class ShoppingTrip(Base):
     """A member at the store. It runs until `ends_at`, two hours after it started or was last

@@ -8,7 +8,7 @@ from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotFoundException
 from litestar.params import FromPath, JSONBody
-from msgspec import UNSET, Meta, Struct, UnsetType
+from msgspec import UNSET, Meta, Struct, UnsetType, to_builtins
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -500,28 +500,18 @@ class HouseholdController(Controller):
             membership.user_id,
             resource=f"preferences:{membership.user_id}",
         )
-        if (
-            data.notify_trips is UNSET
-            and data.notify_expiry is UNSET
-            and data.notify_check is UNSET
-            and data.icon is UNSET
-        ):
+        values: dict[str, Any] = to_builtins(data)
+        if not values:
             return await build_me(db_session, user)
         statement = update(Membership).where(
             Membership.user_id == user.id,
             Membership.household_id == membership.household_id,
         )
-        if data.notify_trips is not UNSET:
-            statement = statement.values(notify_trips=data.notify_trips)
-        if data.notify_expiry is not UNSET:
+        if "notify_expiry" in values:
             # Choosing the default clears the override, so it follows future moves.
-            statement = statement.where(User.id == Membership.user_id).values(
-                notify_expiry=func.nullif(data.notify_expiry, Membership.is_main())
-            )
-        if data.notify_check is not UNSET:
-            statement = statement.values(notify_check=data.notify_check)
-        if data.icon is not UNSET:
-            statement = statement.values(icon=data.icon)
+            statement = statement.where(User.id == Membership.user_id)
+            values["notify_expiry"] = func.nullif(values["notify_expiry"], Membership.is_main())
+        statement = statement.values(**values)
         if await db_session.scalar(statement.returning(Membership.household_id)) is None:
             raise NotFoundException()
         return await build_me(db_session, user)

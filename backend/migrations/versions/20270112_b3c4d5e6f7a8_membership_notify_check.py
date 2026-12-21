@@ -14,6 +14,15 @@ def upgrade() -> None:
         "memberships",
         sa.Column("notify_check", sa.Boolean(), server_default=sa.true(), nullable=False),
     )
+    op.execute(
+        """
+        UPDATE memberships AS m
+        SET notify_check = false
+        FROM users AS u
+        WHERE u.id = m.user_id
+          AND NOT COALESCE(m.notify_expiry, m.household_id = u.main_household_id)
+        """
+    )
 
 
 def downgrade() -> None:

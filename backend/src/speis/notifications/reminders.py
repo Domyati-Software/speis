@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import anyio
 from litestar import Litestar
-from sqlalchemy import and_, exists, func, or_, select
+from sqlalchemy import and_, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import (
@@ -55,7 +55,7 @@ async def _memberships_due_for_reminders(
         .join(Household, Household.id == Membership.household_id)
         .join(User, User.id == Membership.user_id)
         .where(
-            or_(Membership.expiry_reminders_enabled(), Membership.notify_check),
+            Membership.reminders_enabled(),
             exists().where(PushSubscription.user_id == Membership.user_id),
         )
     )
@@ -77,7 +77,7 @@ async def _claim_due_reminders(
             .where(
                 Membership.user_id == user_id,
                 Membership.household_id == household_id,
-                or_(Membership.expiry_reminders_enabled(), Membership.notify_check),
+                Membership.reminders_enabled(),
             )
             .with_for_update(of=Membership, skip_locked=True, key_share=True)
         )
@@ -153,7 +153,7 @@ async def _claim_due_reminders(
             slot.date(),
             membership.unsure_nudged_on,
             household_checked_on,
-            include_expiry=bool(include_expiry),
+            include_expiry=include_expiry,
             include_check=membership.notify_check,
         )
         if message is None:

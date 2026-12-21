@@ -68,6 +68,7 @@ def digest(
     today: date,
     unsure_nudged_on: date | None,
     household_checked_on: date | None = None,
+    *,
     include_expiry: bool = True,
     include_check: bool = True,
 ) -> Digest | None:

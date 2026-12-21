@@ -210,27 +210,17 @@ function ReminderRow({ household }: Props) {
   const { t } = useTranslation();
   const me = useMe().data;
   const member = me?.households.find((h) => h.id === household.id);
-  const { state } = usePush(useData());
-  const key =
-    state === undefined
-      ? "household.hub.reminderAt"
-      : state === "on"
-        ? "household.hub.reminderOn"
-        : "household.hub.reminderOff";
-  return (
-    <HubLink
-      section="reminder"
-      householdId={household.id}
-      icon="bell"
-      summary={
-        me &&
-        member &&
-        (member.notifyExpiry
-          ? t(key, { time: me.digestTimes.join(", ") })
-          : t("household.hub.expiryOff"))
-      }
-    />
-  );
+  const { state } = usePush(useData(), me?.id);
+  const suffix = state === undefined ? "At" : state === "on" ? "On" : "Off";
+  const summary =
+    me &&
+    member &&
+    (member.notifyExpiry
+      ? t(`household.hub.reminder${suffix}`, { time: me.digestTimes.join(", ") })
+      : member.notifyCheck
+        ? t(`household.hub.check${suffix}`, { time: me.digestTimes.join(", ") })
+        : t("household.hub.remindersOff"));
+  return <HubLink section="reminder" householdId={household.id} icon="bell" summary={summary} />;
 }
 
 function HouseholdsRow({ household }: Props) {
