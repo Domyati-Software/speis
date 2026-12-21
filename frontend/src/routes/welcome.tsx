@@ -1,10 +1,10 @@
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Navigate, redirect, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { WELCOME_STEPS, type WelcomeStep } from "../data/device";
+import { rememberDeviceWelcomed, WELCOME_STEPS, type WelcomeStep } from "../data/device";
 import { meQuery, useHousehold, useMe } from "../data/queries";
 import type { Language } from "../i18n";
-import { currentDevice, homeScreenMode, useInstall } from "../pwa/install";
+import { currentDevice, homeScreenMode, isIosDevice, useInstall } from "../pwa/install";
 import type { Me } from "../ui/model";
 import { PrimaryButton } from "../ui/parts";
 import { CreateOrJoin } from "../welcome/CreateOrJoin";
@@ -40,7 +40,8 @@ function WelcomeSteps({ me }: { me: Me }) {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const { t } = useTranslation();
-  const mode = homeScreenMode(currentDevice(), useInstall().canPrompt);
+  const device = currentDevice();
+  const mode = homeScreenMode(device, useInstall().canPrompt);
   const householdQuery = useHousehold(me.mainHouseholdId);
   const { data: household, isFetching, refetch } = householdQuery;
   const practice = usePractice(me.mainHouseholdId, householdQuery);
@@ -51,10 +52,13 @@ function WelcomeSteps({ me }: { me: Me }) {
     demo: practice.kind !== "omitted",
     household: needsHousehold,
     home: mode !== "skip",
-    notify: true,
+    // An iPhone's Home Screen app was installed for its reminders, so it asks right away.
+    // Everyone else gets Home's reminder card once there is food with a date.
+    notify: isIosDevice(device) && device.standalone,
   };
   const [start] = useState(() => search.step ?? "intro");
-  const { step, next, prev, progress } = welcomePath(start, search.step, offered);
+  const path = welcomePath(start, search.step, offered);
+  const step = path?.step;
   const [settling, setSettling] = useState(false);
   const settleTimer = useRef<number | null>(null);
   const prevStep = useRef(step);
@@ -82,6 +86,9 @@ function WelcomeSteps({ me }: { me: Me }) {
     [],
   );
 
+  if (!path) return <Navigate to="/" replace />;
+  const { next, prev, progress } = path;
+
   const go = (target: WelcomeStep) => {
     lockBriefly();
     void navigate({
@@ -95,7 +102,13 @@ function WelcomeSteps({ me }: { me: Me }) {
     lockBriefly();
     void navigate({ to: "/" });
   };
-  const advance = () => (next ? go(next) : finish());
+  const advance = () => {
+    // Past the Home Screen or reminder step, this browser has its device steps behind it, even
+    // when setup then leaves through an invite.
+    if (step === "home" || step === "notify") rememberDeviceWelcomed();
+    if (next) go(next);
+    else finish();
+  };
 
   const content = (() => {
     if (step === "intro") return <Intro me={me} progress={progress} onDone={advance} />;

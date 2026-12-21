@@ -120,6 +120,16 @@
       "fridgeCheck": "Quick fridge check",
       "fridgeCheckHint": "Takes about a minute",
       "noDates": "Nothing here has a date that presses."
+    },
+    "reminder": {
+      "label": "Reminders",
+      "offer": "Remind me when needed at {{time}}",
+      "first": "{{name}} first on {{date}}",
+      "turnOn": "Turn on reminders",
+      "connecting": "Connecting …",
+      "homeScreen": "On iPhone, reminders only come from the Home Screen app",
+      "done": "Reminders at {{time}} are on",
+      "close": "Close reminder offer"
     }
   },
   "assistantPromo": {
@@ -1290,7 +1300,9 @@
       "homeScreenOnly": "On iPhone, notifications only work from the Home Screen app.",
       "unsupported": "This browser cannot show notifications.",
       "trips": "When someone is shopping",
-      "tripsHint": "A notification when someone from {{household}} goes shopping."
+      "tripsHint": "A notification when someone from {{household}} goes shopping.",
+      "notConnected": "Not connected",
+      "retry": "Retry"
     },
     "install": {
       "title": "Install Speis",

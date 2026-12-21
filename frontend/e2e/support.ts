@@ -16,9 +16,9 @@ export async function skipDemo(page: Page) {
   await page.getByRole("button", { name: "Überspringen" }).click();
 }
 
+/** Reminders are offered on Home once there is food, so the demo leads straight to setup. */
 export async function toHousehold(page: Page) {
   await skipDemo(page);
-  await page.getByRole("button", { name: "Nicht jetzt" }).click();
 }
 
 /** Signs in a new person who went through the welcome steps; returns their household id. */

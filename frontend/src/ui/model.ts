@@ -70,7 +70,13 @@ export type Me = {
   onboarded: boolean;
   /** Sorted HH:MM times in each household’s timezone. */
   digestTimes: string[];
+  /** The browsers that receive this account's pushes. */
+  pushDevices: number;
+  /** The offers they closed, on any device. */
+  closedPrompts: Prompt[];
 };
+
+export type Prompt = "reminder_card";
 
 export type MonthStats = { eaten: number; frozen: number; discarded: number };
 export type MonthImpact = { savedCents: number; currency: string };

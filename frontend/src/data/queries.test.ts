@@ -14,6 +14,8 @@ function response(expiry: boolean, trips: boolean): ApiMe {
     locale: "de",
     onboarded: true,
     digest_times: ["08:00"],
+    push_devices: 0,
+    closed_prompts: [],
     main_household_id: "home",
     households: [
       {

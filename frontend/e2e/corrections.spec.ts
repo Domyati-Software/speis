@@ -131,7 +131,10 @@ test("long receipt-line variants stay legible in LinkSheet and undo toast stays 
   await expect(sheet).toContainText(`Milch · ${longVariant}`);
   await expect(sheet.getByRole("button", { name: /^Sorte ändern/ })).toContainText(longVariant);
 
-  const toast = page.getByRole("status");
+  // The sync chip is a status too while the save is still on its way.
+  const toast = page
+    .getByRole("status")
+    .filter({ has: page.getByRole("button", { name: "Rückgängig" }) });
   await expect(toast).toContainText(`BIO LEICHTMILCH ist jetzt Milch · ${longVariant}`);
   const undoButton = toast.getByRole("button", { name: "Rückgängig" });
   const [toastBox, undoBox, sheetBox] = await Promise.all([

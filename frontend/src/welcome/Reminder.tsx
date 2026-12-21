@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { rememberDeviceWelcomed } from "../data/device";
 import { useData, useUpdateMe } from "../data/queries";
 import { useServerChange } from "../household/parts";
-import { signUp } from "../pwa/push";
+import { register } from "../pwa/push";
 import { Icon } from "../ui/Icon";
 import type { Me } from "../ui/model";
 import { SectionLabel } from "../ui/parts";
+import { NotConnected } from "../ui/ReminderCard";
 import { ReminderTimes } from "../ui/ReminderTimes";
 import { Heading, Page, type Progress, Quiet } from "./WelcomePage";
 
-/** When the daily reminder arrives, then the phone's own permission prompt. */
+/** When the daily reminder arrives, then the phone's own permission prompt. Only the Home Screen
+ * app on an iPhone asks here; a phone that cannot connect says so and can try again. */
 export function Reminder({
   me,
   progress,
@@ -29,27 +30,19 @@ export function Reminder({
   const [times, setTimes] = useState(me.digestTimes);
   const [preview, setPreview] = useState(times[0]);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  const finish = () => {
-    rememberDeviceWelcomed();
-    onDone();
-  };
   const allow = async () => {
     setBusy(true);
-    try {
-      if ("Notification" in window && Notification.permission === "default") {
-        await Notification.requestPermission();
-      }
-      // Signing up waits for the service worker, so the steps go on without it.
-      if ("Notification" in window && Notification.permission === "granted") {
-        void signUp(data, me.id).catch(() => undefined);
-      }
-    } catch {
-      // Permission request failure should still allow saving the reminder preference.
-    }
-    const ok = await change(() => updateMe({ digest_times: times }));
+    // The permission prompt comes first, while the tap still counts as the person's own.
+    const connected = await register(data, me.id).then(
+      () => true,
+      () => false,
+    );
+    const saved = await change(() => updateMe({ digest_times: times }));
     setBusy(false);
-    if (ok) finish();
+    setFailed(!connected);
+    if (saved && connected) onDone();
   };
 
   return (
@@ -58,16 +51,20 @@ export function Reminder({
       onBack={onBack}
       footer={
         <>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void allow()}
-            className="pressable flex min-h-[60px] w-full items-center justify-center gap-2.5 rounded-[18px] bg-brand px-5 text-lg font-extrabold text-white disabled:opacity-50"
-          >
-            <Icon name="bell" size={22} />
-            {t("flows.welcome.notify.allow")}
-          </button>
-          <Quiet onClick={finish}>{t("flows.welcome.notify.notNow")}</Quiet>
+          {failed ? (
+            <NotConnected busy={busy} onRetry={() => void allow()} />
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void allow()}
+              className="pressable flex min-h-[60px] w-full items-center justify-center gap-2.5 rounded-[18px] bg-brand px-5 text-lg font-extrabold text-white disabled:opacity-50"
+            >
+              <Icon name="bell" size={22} />
+              {t("flows.welcome.notify.allow")}
+            </button>
+          )}
+          <Quiet onClick={onDone}>{t("flows.welcome.notify.notNow")}</Quiet>
           <p className="m-0 -mt-1.5 text-center text-xs font-semibold text-ink-2">
             {t("flows.welcome.notify.confirm")}
           </p>

@@ -41,24 +41,35 @@ function householdOf(key: readonly unknown[]) {
     : undefined;
 }
 
-type SingleTimeProfile = Omit<Me, "digestTimes" | "households"> & {
+/** A profile saved before Home could offer reminders. */
+type SavedMe = Omit<Me, "pushDevices" | "closedPrompts"> &
+  Partial<Pick<Me, "pushDevices" | "closedPrompts">>;
+type SingleTimeProfile = Omit<SavedMe, "digestTimes" | "households"> & {
   digestTime: string;
   households: Omit<HouseholdRef, "notifyExpiry">[];
 };
 
-/** Keep the offline profile usable across the schedule upgrade. Revalidate on mount
- * because a reload can beat the last throttled write to IndexedDB. */
+/** Keep the offline profile usable across upgrades. Revalidate on mount because a reload can
+ * beat the last throttled write to IndexedDB. */
 export function restoreCachedMe(client: QueryClient) {
-  const cached = client.getQueryData<Me | SingleTimeProfile | null>(keys.me);
-  if (cached && "digestTime" in cached) {
-    const { digestTime, ...me } = cached;
-    client.setQueryData<Me>(keys.me, {
-      ...me,
-      digestTimes: [digestTime],
-      households: me.households.map((h) => ({ ...h, notifyExpiry: h.isMain })),
-    });
-  }
+  const cached = client.getQueryData<SavedMe | SingleTimeProfile | null>(keys.me);
+  if (cached) client.setQueryData<Me>(keys.me, upgradeProfile(cached));
   void client.invalidateQueries({ queryKey: keys.me });
+}
+
+function upgradeProfile(saved: SavedMe | SingleTimeProfile): Me {
+  const me = "digestTime" in saved ? withSchedule(saved) : saved;
+  // An old profile cannot tell whether the account gets reminders, so Home offers none until the
+  // server answers.
+  return { pushDevices: 0, closedPrompts: ["reminder_card"], ...me };
+}
+
+function withSchedule({ digestTime, ...me }: SingleTimeProfile): SavedMe {
+  return {
+    ...me,
+    digestTimes: [digestTime],
+    households: me.households.map((h) => ({ ...h, notifyExpiry: h.isMain })),
+  };
 }
 
 /** A batch the server will never take: drop it instead of retrying forever. */

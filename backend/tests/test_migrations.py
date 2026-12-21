@@ -28,8 +28,8 @@ async def test_indexed_undo_protects_history_written_before_upgrade(
     make_user: MakeUser, settings: Settings
 ) -> None:
     config = alembic_config(settings)
-    await asyncio.to_thread(command.downgrade, config, "b37c4a71d286")
     home = await Home.of(await make_user("Anna"))
+    await asyncio.to_thread(command.downgrade, config, "b37c4a71d286")
     first = stock_command("shopping_add", text="Soap")
     second = stock_command("shopping_add", text="soap")
     await home.send(first, second)

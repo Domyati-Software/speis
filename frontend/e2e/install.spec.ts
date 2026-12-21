@@ -29,10 +29,10 @@ test("on Android, Chrome's install prompt is the Home Screen step", async ({ bro
   await skipDemo(page);
 
   await expect(page.getByRole("heading", { name: "Speis installieren" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Schritt 3 von 5" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Schritt 3 von 4" })).toBeVisible();
   await page.getByRole("button", { name: "Installieren" }).click();
 
-  await expect(page.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dein Haushalt" })).toBeVisible();
   expect(await prompted(page)).toBe(true);
   await page.context().close();
 });
@@ -46,7 +46,7 @@ test("on Android without a prompt, the steps go through the browser menu", async
   await expect(page.getByText("Öffne das ⋮-Menü")).toBeVisible();
   await expect(page.getByRole("button", { name: "Installieren" })).toBeHidden();
   await page.getByRole("button", { name: "Später, im Browser weiter" }).click();
-  await expect(page.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dein Haushalt" })).toBeVisible();
   await page.context().close();
 });
 
@@ -81,7 +81,7 @@ test("in WhatsApp on an iPhone, the Home Screen step sends people to Safari with
   expect(copied).toBe(new URL("/", page.url()).href);
 
   await page.getByRole("button", { name: "Später, im Browser weiter" }).click();
-  await expect(page.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dein Haushalt" })).toBeVisible();
   await page.context().close();
 });
 

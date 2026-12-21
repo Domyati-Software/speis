@@ -1379,6 +1379,8 @@ export interface components {
              *     ]
              */
             digest_times: string[];
+            push_devices: number;
+            closed_prompts: "reminder_card"[];
         };
         /** MeUpdate */
         MeUpdate: {
@@ -1394,6 +1396,8 @@ export interface components {
              */
             digest_times?: string[] | null;
             onboarded?: boolean | null;
+            /** @enum {null|string} */
+            close_prompt?: "reminder_card" | null;
             starter_household_name?: string | null;
             /** @enum {null|string} */
             starter_household_icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets" | null;

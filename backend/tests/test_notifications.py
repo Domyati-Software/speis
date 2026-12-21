@@ -275,6 +275,30 @@ async def test_a_phone_moves_to_the_person_who_signed_up_last(
     assert await subscriptions(settings) == [("Ben", ENDPOINT, "key-1")]
 
 
+async def test_me_counts_the_phones_that_reach_this_account(make_user: MakeUser) -> None:
+    anna, ben = await make_user("Anna"), await make_user("Ben")
+    await anna.put("/api/me/push-subscriptions", json=subscription())
+    assert (await anna.get("/api/me")).json()["push_devices"] == 1
+
+    await ben.put("/api/me/push-subscriptions", json=subscription())
+
+    assert (await anna.get("/api/me")).json()["push_devices"] == 0
+    assert (await ben.get("/api/me")).json()["push_devices"] == 1
+
+
+async def test_a_closed_reminder_card_stays_closed(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    assert (await anna.get("/api/me")).json()["closed_prompts"] == []
+
+    closed = await anna.put("/api/me", json={"close_prompt": "reminder_card"})
+    again = await anna.put("/api/me", json={"close_prompt": "reminder_card"})
+    unknown = await anna.put("/api/me", json={"close_prompt": "anything"})
+
+    assert closed.json()["closed_prompts"] == ["reminder_card"]
+    assert again.json()["closed_prompts"] == ["reminder_card"]
+    assert unknown.status_code == 400
+
+
 @pytest.mark.parametrize(
     "endpoint",
     [

@@ -34,6 +34,8 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
     main_household_id: HOUSEHOLD,
     onboarded: true,
     digest_times: ["08:00"],
+    push_devices: 0,
+    closed_prompts: [],
     households: homes.map((id) => ({
       id,
       name: id,
@@ -104,6 +106,8 @@ describe("restoring a saved profile", () => {
     client.setQueryData(keys.me, { digestTime: "19:45", households });
     restoreCachedMe(client);
     expect(client.getQueryData(keys.me)).toEqual({
+      pushDevices: 0,
+      closedPrompts: ["reminder_card"],
       digestTimes: ["19:45"],
       households: [
         { ...households[0], notifyExpiry: true },
@@ -118,6 +122,8 @@ describe("restoring a saved profile", () => {
     const profile = {
       digestTimes: ["08:30", "20:00"],
       households: [{ isMain: false, notifyExpiry: true }],
+      pushDevices: 1,
+      closedPrompts: [],
     };
     client.setQueryData(keys.me, profile);
     restoreCachedMe(client);

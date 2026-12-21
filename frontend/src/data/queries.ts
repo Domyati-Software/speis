@@ -894,6 +894,8 @@ export function useUpdateMe() {
           ...current,
           digestTimes: changes.digest_times == null ? current.digestTimes : me.digestTimes,
           language: changes.locale == null ? current.language : me.language,
+          closedPrompts: me.closedPrompts,
+          pushDevices: me.pushDevices,
         };
       });
       if (changes.starter_household_name) {

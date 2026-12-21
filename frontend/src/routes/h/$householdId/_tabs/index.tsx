@@ -32,6 +32,7 @@ import {
   useLotName,
   useToday,
 } from "../../../../ui/parts";
+import { ReminderCard } from "../../../../ui/ReminderCard";
 import { type StockAction, SwipeCard, showsTimes } from "../../../../ui/StockCard";
 import { useTakeOut } from "../../../../ui/TakeOutSheet";
 
@@ -178,6 +179,8 @@ function EatSoon() {
           })
         }
       />
+
+      {stock.data && <ReminderCard stock={stock.data} />}
 
       {stock.isPending ? (
         <SkeletonList count={5} />
