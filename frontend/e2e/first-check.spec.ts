@@ -33,9 +33,9 @@ async function stock(page: Page, householdId: string): Promise<{ skyr: Lot; brea
   return { skyr, bread };
 }
 
-async function newHousehold(page: Page, english = false) {
+async function newHousehold(page: Page, english = false, name?: string) {
   await fakePush(page, "default");
-  const householdId = await signIn(page);
+  const householdId = await signIn(page, name);
   const lots = await stock(page, householdId);
   if (english) {
     await page.request.put("/api/me", {
@@ -49,6 +49,17 @@ async function newHousehold(page: Page, english = false) {
 
 const offer = (page: Page) => page.getByRole("region", { name: "Erinnerungen" });
 
+/** Ticks the check in the reminder card and turns reminders on, which books it. */
+async function bookFromCard(page: Page, householdId: string, name: RegExp | string) {
+  const card = offer(page);
+  await card.getByRole("checkbox", { name }).check();
+  await expect(card.getByText("Gebucht, sobald Erinnerungen an sind.")).toBeVisible();
+  // Nothing is booked before reminders can reach this person.
+  expect((await check(page, householdId)).status).toBe("offered");
+  await card.getByRole("button", { name: "Erinnerungen einschalten" }).click();
+  await expect.poll(async () => (await check(page, householdId)).status).toBe("booked");
+}
+
 test("a new household books one check before its next shop and cancels it on Home", async ({
   page,
 }) => {
@@ -60,9 +71,10 @@ test("a new household books one check before its next shop and cancels it on Hom
   await expect(tick).not.toBeChecked();
   await page.screenshot({ path: test.info().outputPath("offer-de.png") });
 
-  await tick.check();
-
-  await expect.poll(async () => (await check(page, householdId)).status).toBe("booked");
+  await card.getByRole("checkbox", { name: /nach Skyr fragen/ }).check();
+  await page.screenshot({ path: test.info().outputPath("waiting-de.png") });
+  await card.getByRole("checkbox", { name: /nach Skyr fragen/ }).uncheck();
+  await bookFromCard(page, householdId, /nach Skyr fragen/);
   await card.getByRole("group", { name: "Welches Lebensmittel" }).getByText("Brot").click();
   await card.getByRole("group", { name: "Welcher Tag" }).getByText(weekday(5, "de")).click();
   await expect
@@ -74,11 +86,17 @@ test("a new household books one check before its next shop and cancels it on Hom
   await expect(card.getByRole("checkbox", { name: /nach Brot fragen/ })).toBeChecked();
   await page.screenshot({ path: test.info().outputPath("booked-de.png") });
 
+  // Back on Home, reminders are on: the check takes the card's place and can still change.
   await page.reload();
-  await expect(card).toContainText(`Check vor dem Einkauf: Brot, ${weekday(5, "de")}, 8 Uhr`);
-  await card.getByRole("button", { name: "Check absagen" }).click();
+  const home = page.getByRole("region", { name: "Check vor dem Einkauf" });
+  const booked = home.getByRole("checkbox", {
+    name: `Vor dem Einkauf einmal nach Brot fragen? ${weekday(5, "de")}, 8 Uhr`,
+  });
+  await expect(booked).toBeChecked();
+  await booked.uncheck();
   await expect.poll(async () => (await check(page, householdId)).status).toBe("none");
-  await expect(card).not.toContainText("Check");
+  // Unticked on this visit, it stays to tick again.
+  await expect(booked).not.toBeChecked();
   expect(skyr.food_id).not.toBe(bread.food_id);
 });
 
@@ -97,10 +115,8 @@ test("the household's reminder settings show the booking and pause every reminde
   page,
 }) => {
   const { householdId, skyr } = await newHousehold(page);
-  await offer(page)
-    .getByRole("checkbox", { name: /nach Skyr fragen/ })
-    .check();
-  await expect.poll(async () => (await check(page, householdId)).lot).toEqual(skyr);
+  await bookFromCard(page, householdId, /nach Skyr fragen/);
+  expect((await check(page, householdId)).lot).toEqual(skyr);
 
   await page.goto(`/h/${householdId}/settings/reminder`);
   await expect(
@@ -204,4 +220,42 @@ test("the landing speaks English", async ({ page }) => {
   await expect(page.getByText("Skyr is on the list", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("gone-listed-en.png") });
+});
+
+test("unticking before reminders are on books nothing", async ({ page }) => {
+  const { householdId } = await newHousehold(page);
+  const card = offer(page);
+  const tick = card.getByRole("checkbox", { name: /nach Skyr fragen/ });
+  await tick.check();
+  await tick.uncheck();
+  await expect(card.getByText("Gebucht, sobald Erinnerungen an sind.")).toBeHidden();
+
+  await card.getByRole("button", { name: "Erinnerungen einschalten" }).click();
+  await expect(card).toContainText(/Erinnerungen um .* sind an/);
+  expect((await check(page, householdId)).status).toBe("offered");
+});
+
+test("the check's push still opens its lot after signing in again", async ({ page }) => {
+  const name = `E2E ${crypto.randomUUID().slice(0, 8)}`;
+  const { householdId, skyr } = await newHousehold(page, false, name);
+  await page.context().clearCookies();
+
+  const opened = await land(page, householdId, skyr);
+  await expect(page).toHaveURL(/\/login\?redirect=.*nudge%3Dnudge-1/);
+  await page.getByLabel("Dein Name").fill(name);
+  await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
+
+  await expect(page).toHaveURL(`/h/${householdId}/check-one?nudge=nudge-1`);
+  await expect(page.getByRole("heading", { name: "Noch Skyr da?" })).toBeVisible();
+  expect(opened).toEqual(["nudge-1"]);
+});
+
+test("a nearly empty last pack offers still here and gone, not less", async ({ page }) => {
+  const { householdId, skyr } = await newHousehold(page);
+  await sendCommands(page, householdId, [{ type: "set_level", lot: skyr, level: "low" }]);
+  await land(page, householdId, skyr);
+
+  await expect(page.getByRole("button", { name: "Noch da" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Weg" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Weniger" })).toBeHidden();
 });

@@ -173,7 +173,11 @@ async def run_commands(
             )
         )
         await savepoint.commit()
-        results.append(CommandResult(command.id, "applied", None, record.saving))
+        # A stock change that put its food on the list, not a list change or an undo.
+        listed = not isinstance(command, ShoppingCommand | Undo) and any(
+            entry is None for _, entry in record.shopping
+        )
+        results.append(CommandResult(command.id, "applied", None, record.saving, listed))
     return results
 
 

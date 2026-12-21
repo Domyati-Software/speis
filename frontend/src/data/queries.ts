@@ -138,7 +138,7 @@ export function useHousehold(householdId: string) {
 }
 
 /** The commands for this household the server does not have yet. */
-export function usePending(householdId: string): Command[] {
+function usePending(householdId: string): Command[] {
   const { sync } = useSpeis();
   const entries = useSyncExternalStore(sync.subscribe, sync.entries);
   return useMemo(
@@ -367,7 +367,11 @@ export function createMembershipSaver(
           : current,
       );
     } finally {
-      if (--pending === 0) void client.invalidateQueries({ queryKey: keys.me });
+      if (--pending === 0) {
+        void client.invalidateQueries({ queryKey: keys.me });
+        // Muting a household's expiry reminders ends its check offer.
+        void client.invalidateQueries({ queryKey: ["firstCheck"] });
+      }
     }
   };
 }
@@ -905,6 +909,9 @@ export function useUpdateMe() {
       if (changes.starter_household_name) {
         await queryClient.invalidateQueries({ queryKey: keys.household(me.mainHouseholdId) });
       }
+      // Reminder times, a pause, a closed offer or another main household change what the
+      // check offers.
+      void queryClient.invalidateQueries({ queryKey: ["firstCheck"] });
       return me;
     },
     [data, queryClient],
@@ -913,13 +920,17 @@ export function useUpdateMe() {
 
 /**
  * The caller's check before their next shop in this household. It asks the server on every
- * visit, as the food at home decides whether it is offered.
+ * visit, once this device's stock changes reached it, as the food at home decides whether it is
+ * offered.
  */
 export function useFirstCheck(householdId: string) {
-  const data = useData();
+  const { data, sync } = useSpeis();
   return useQuery({
     queryKey: keys.firstCheck(householdId),
-    queryFn: () => data.firstCheck(householdId),
+    queryFn: async () => {
+      await sync.settled();
+      return data.firstCheck(householdId);
+    },
     refetchOnMount: "always",
   });
 }

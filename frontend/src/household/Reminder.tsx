@@ -5,8 +5,8 @@ import { useData, useMe, useStock, useUpdateMe, useUpdateMembership } from "../d
 import { type PushState, usePush } from "../pwa/push";
 import { FirstCheck } from "../ui/FirstCheck";
 import { Icon } from "../ui/Icon";
-import { formatDayMonth } from "../ui/model";
-import { Checkbox, PrimaryButton, SwitchRow, useLanguage } from "../ui/parts";
+import { formatDayMonth, remindersPaused } from "../ui/model";
+import { Checkbox, PrimaryButton, SwitchRow, useLanguage, useToday } from "../ui/parts";
 import { ReminderTimes } from "../ui/ReminderTimes";
 import { useServerChange } from "./parts";
 
@@ -113,6 +113,7 @@ function CheckRow({ householdId }: { householdId: string }) {
 export function Reminder({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const today = useToday();
   const me = useMe().data;
   const updateMe = useUpdateMe();
   const updateMembership = useUpdateMembership(householdId);
@@ -183,7 +184,7 @@ export function Reminder({ householdId }: { householdId: string }) {
       )}
       <CheckRow householdId={householdId} />
       <div className="overflow-hidden rounded-2xl bg-card">
-        {me.remindersPausedUntil ? (
+        {me.remindersPausedUntil && remindersPaused(me.remindersPausedUntil, today) ? (
           <div className="flex min-h-14 items-center gap-3 px-3.5">
             <span className="min-w-0 flex-1">
               <span className="block font-extrabold">

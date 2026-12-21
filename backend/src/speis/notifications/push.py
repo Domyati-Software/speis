@@ -236,10 +236,12 @@ async def push_to_users(
     user_ids: Collection[UUID],
     push: Callable[[Locale], Push],
     sender: PushSender,
-    ttl: int = TTL_SECONDS,
+    ttl: Callable[[], int] = lambda: TTL_SECONDS,
 ) -> None:
     """Sends each user the push in their language, to every phone they signed up. A phone the
-    push service no longer knows is deleted, and a failed send is dropped."""
+    push service no longer knows is deleted, and a failed send is dropped. `ttl` answers the
+    seconds the push service keeps the push when it goes to each phone; a phone it answers none
+    for gets nothing."""
     async with sessionmaker() as db:
         rows = list(
             await db.execute(
@@ -248,7 +250,12 @@ async def push_to_users(
                 .where(PushSubscription.user_id.in_(user_ids))
             )
         )
-    results = {s.id: await sender(s, push(locale), ttl) for s, locale in rows}
+    results = {}
+    for subscription, locale in rows:
+        seconds = ttl()
+        if seconds <= 0:
+            continue
+        results[subscription.id] = await sender(subscription, push(locale), seconds)
     gone = [id for id, result in results.items() if result == "gone"]
     sent = [id for id, result in results.items() if result == "sent"]
     if not gone and not sent:

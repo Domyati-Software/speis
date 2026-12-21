@@ -11,14 +11,23 @@ from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotFoundException
 from litestar.params import FromPath, JSONBody
 from msgspec import Meta, Struct
-from sqlalchemy import or_, select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import ClosedPrompt, Household, Location, LotRow, Membership, Nudge, User
+from speis.db.models import (
+    ClosedPrompt,
+    Household,
+    Location,
+    LotRow,
+    Membership,
+    Nudge,
+    PushSubscription,
+    Rollout,
+    User,
+)
 from speis.households.service import lock_member_household
 from speis.notifications.nudges import (
     check_times,
-    is_new,
     is_paused,
     lots_to_check,
     move,
@@ -27,7 +36,8 @@ from speis.notifications.nudges import (
 )
 from speis.stock.apply import LotKey
 
-# Booking serializes on this, so two members booking at once cannot both get the check.
+# Booking, cancelling and muting serialize on this, so two members booking at once cannot both
+# get the check, and a mute cannot miss a booking that has not committed yet.
 RESOURCE = "first-check"
 Clock = Annotated[str, Meta(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 
@@ -35,7 +45,8 @@ Clock = Annotated[str, Meta(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 class FirstCheck(Struct, frozen=True):
     """What this member sees of the household's check. "offered" lists the lots to pick from,
     the suggestion first, with the days and times it can go out. "booked" is their own booking,
-    "taken" another member's, by `booked_by`. "none" shows nothing."""
+    with the same lists while it can still change, "taken" another member's, by `booked_by`.
+    "none" shows nothing."""
 
     status: Literal["none", "offered", "booked", "taken"]
     lots: list[LotKey]
@@ -76,10 +87,26 @@ def _key(nudge: Nudge) -> LotKey:
     return LotKey(nudge.food_id, nudge.location_id, nudge.expires_on, nudge.variant)
 
 
-def _booked(nudge: Nudge, status: Literal["booked", "taken"], by: str | None) -> FirstCheck:
+def _clocks(times: list[time]) -> list[Clock]:
+    return [clock.strftime("%H:%M") for clock in times]
+
+
+def _booked(
+    nudge: Nudge, status: Literal["booked", "taken"], by: str | None, options: Options | None
+) -> FirstCheck:
     slot = nudge.due_slot
     clock = slot.time().strftime("%H:%M")
-    return FirstCheck(status, [], [], [], _key(nudge), slot.date(), clock, by)
+    if options is None:
+        return FirstCheck(status, [], [], [], _key(nudge), slot.date(), clock, by)
+    lots, days, times = options.lots, options.days, _clocks(options.times)
+    return FirstCheck(status, lots, days, times, _key(nudge), slot.date(), clock, by)
+
+
+async def _since_rollout(db: AsyncSession, household: Household) -> bool:
+    """Whether the household was created after the check shipped. Households from before never
+    get it."""
+    shipped = await db.scalar(select(Rollout.at).where(Rollout.name == "first_check"))
+    return shipped is not None and household.created_at >= shipped
 
 
 async def _options(
@@ -89,13 +116,15 @@ async def _options(
     zone = ZoneInfo(household.timezone)
     today = now.astimezone(zone).date()
     if (
-        not is_new(user.created_at, membership.joined_at)
-        or is_paused(user.reminders_paused_until, today)
+        is_paused(user.reminders_paused_until, today)
         or not reminds_of_expiry(user, membership)
+        or not await _since_rollout(db, household)
     ):
         return None
     days = offer_days(membership.joined_at.astimezone(zone).date(), today)
     times = check_times(user.digest_times)
+    if not days or not times:
+        return None
     rows = await db.execute(
         select(LotRow.food_id, LotRow.location_id, LotRow.expires_on, LotRow.variant, Location.kind)
         .join(Location, Location.id == LotRow.location_id)
@@ -107,8 +136,9 @@ async def _options(
             for food, location, expires, variant, kind in rows
         ],
         today,
+        days[-1],
     )
-    if not days or not times or not lots:
+    if not lots:
         return None
     return Options(lots, days, times)
 
@@ -134,12 +164,12 @@ async def first_check(
 ) -> FirstCheck:
     mine, other = await _nudges(db, user.id, household.id)
     if mine is not None and mine.state == "booked":
-        return _booked(mine, "booked", None)
+        return _booked(mine, "booked", None, await _options(db, user, membership, household, now))
     if other is not None:
         if other.state != "booked":
             return NONE
         by = await db.scalar(select(User.display_name).where(User.id == other.user_id))
-        return _booked(other, "taken", by)
+        return _booked(other, "taken", by, None)
     # Cancelled stays out of sight, and a sent, landed or dropped check is over.
     if mine is not None:
         return NONE
@@ -151,16 +181,18 @@ async def first_check(
     options = None if closed else await _options(db, user, membership, household, now)
     if options is None:
         return NONE
-    clocks = [clock.strftime("%H:%M") for clock in options.times]
-    return FirstCheck("offered", options.lots, options.days, clocks, None, None, None, None)
+    times = _clocks(options.times)
+    return FirstCheck("offered", options.lots, options.days, times, None, None, None, None)
 
 
 async def book(
-    db: AsyncSession, user: User, household_id: UUID, booking: Booking, now: datetime
+    db: AsyncSession, user_id: UUID, household_id: UUID, booking: Booking, now: datetime
 ) -> FirstCheck:
     household, membership = await lock_member_household(
-        db, household_id, user.id, resource=RESOURCE
+        db, household_id, user_id, resource=RESOURCE
     )
+    # Read after the lock, so a mute or pause that committed first counts.
+    user = await db.get_one(User, user_id, populate_existing=True)
     mine, other = await _nudges(db, user.id, household_id, lock=True)
     if other is not None:
         raise ClientException("first_check_taken", status_code=409)
@@ -175,6 +207,9 @@ async def book(
         or clock not in options.times
     ):
         raise ClientException("first_check_unavailable")
+    # Only a booking someone can be reached for holds the household's one check.
+    if not await db.scalar(select(exists().where(PushSubscription.user_id == user.id))):
+        raise ClientException("first_check_no_phone")
     slot = datetime.combine(booking.day, clock)
     lot = booking.lot
     if mine is None:
@@ -195,10 +230,11 @@ async def book(
     return await first_check(db, user, membership, household, now)
 
 
-async def cancel(db: AsyncSession, user: User, household_id: UUID, now: datetime) -> FirstCheck:
+async def cancel(db: AsyncSession, user_id: UUID, household_id: UUID, now: datetime) -> FirstCheck:
     household, membership = await lock_member_household(
-        db, household_id, user.id, resource=RESOURCE
+        db, household_id, user_id, resource=RESOURCE
     )
+    user = await db.get_one(User, user_id, populate_existing=True)
     mine, _ = await _nudges(db, user.id, household_id, lock=True)
     if mine is not None and mine.state == "booked":
         move(mine, "cancelled", now)
@@ -209,7 +245,9 @@ async def cancel(db: AsyncSession, user: User, household_id: UUID, now: datetime
 async def cancel_on_mute(
     db: AsyncSession, user_id: UUID, household_id: UUID, now: datetime
 ) -> None:
-    """Muting expiry reminders for a household cancels the person's check there."""
+    """Muting expiry reminders for a household cancels the person's check there. Waits for a
+    booking in progress, so it sees that booking once it commits."""
+    await lock_member_household(db, household_id, user_id, resource=RESOURCE)
     nudge = await db.scalar(
         select(Nudge)
         .where(
@@ -249,8 +287,10 @@ class FirstCheckController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> FirstCheck:
         """Books the check, or changes the lot or slot of the caller's booking, while the offer
-        is open. 409 `first_check_taken` when another member booked it first."""
-        return await book(db_session, request.user, household_id, data, datetime.now().astimezone())
+        is open. 409 `first_check_taken` when another member booked it first, 400
+        `first_check_no_phone` while no browser receives the caller's pushes."""
+        now = datetime.now().astimezone()
+        return await book(db_session, request.user.id, household_id, data, now)
 
     @delete("", status_code=200)
     async def cancel(
@@ -260,7 +300,8 @@ class FirstCheckController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> FirstCheck:
         """Cancels the caller's booking. Nothing booked is nothing to cancel."""
-        return await cancel(db_session, request.user, household_id, datetime.now().astimezone())
+        now = datetime.now().astimezone()
+        return await cancel(db_session, request.user.id, household_id, now)
 
     @post("/landed", status_code=200)
     async def land(

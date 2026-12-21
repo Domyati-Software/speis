@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useChangeFirstCheck,
@@ -7,14 +7,13 @@ import {
   useMe,
   useUpdateMe,
 } from "../data/queries";
-import type { ApiLotKey } from "../data/speis";
+import type { ApiFirstCheck, ApiLotKey } from "../data/speis";
 import { useServerChange } from "../household/parts";
 import {
   type Booking,
   type CheckView,
   checkView,
   lotOf,
-  type Offered,
   type Place,
   slotLabel,
   weekday,
@@ -45,24 +44,18 @@ export function FirstCheck({
   const updateMe = useUpdateMe();
   const name = useCheckName(householdId, stock);
   const language = useLanguage();
-  // The offer this visit saw stays on screen after unticking, so it can be ticked again.
-  const [offered, setOffered] = useState<Offered | null>(null);
-  if (check?.status === "offered" && offered !== check) setOffered(check as Offered);
+  const pushOn = (me?.pushDevices ?? 0) > 0;
+  // An offer unticked on this visit stays on screen, so it can be ticked again.
+  const [unticked, setUnticked] = useState<ApiFirstCheck | null>(null);
   const [picked, setPicked] = useState<Booking | null>(null);
+  // Ticked before reminders are on: the household's one check is booked once they are.
+  const [waiting, setWaiting] = useState<Booking | null>(null);
   const [closed, setClosed] = useState(false);
   const [busy, setBusy] = useState(false);
   // The box ticks at once, and follows the server's answer when it comes.
   const [ticked, setTicked] = useState<boolean | null>(null);
-  const answer = checkView({
-    check,
-    offered,
-    picked,
-    place,
-    pushOn: (me?.pushDevices ?? 0) > 0,
-    closed,
-  });
+  const answer = checkView({ check, unticked, picked, waiting, place, pushOn, closed });
   const view = answer.kind === "offer" && ticked !== null ? { ...answer, checked: ticked } : answer;
-  if (view.kind === "hidden") return null;
 
   const act = async (tick: boolean, action: () => Promise<unknown>) => {
     setBusy(true);
@@ -76,9 +69,24 @@ export function FirstCheck({
   };
   const book = (booking: Booking) => {
     setPicked(booking);
+    if (!pushOn) return setWaiting(booking);
     void act(true, () => change.book(booking));
   };
+  useEffect(() => {
+    if (!waiting || !pushOn) return;
+    setWaiting(null);
+    void act(true, () => change.book(waiting));
+  });
+  if (view.kind === "hidden") return null;
+
   const cancel = () => void act(false, change.cancel);
+  // Unticked, the choice stays on screen as it was, to tick again.
+  const untick = (offered: ApiFirstCheck, choice: Booking) => {
+    setPicked(choice);
+    if (waiting) return setWaiting(null);
+    setUnticked(offered);
+    cancel();
+  };
   const close = () => {
     setClosed(true);
     void server(() => updateMe({ close_prompt: "first_check" }));
@@ -94,7 +102,7 @@ export function FirstCheck({
             busy={busy}
             name={name}
             label={t("firstCheck.offer", { name: name(view.choice.lot), when: when(view.choice) })}
-            onTick={() => (view.checked ? cancel() : book(view.choice))}
+            onTick={() => (view.checked ? untick(view.offered, view.choice) : book(view.choice))}
             onPick={book}
           />
         );
@@ -168,7 +176,7 @@ function Offer({
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const { offered, choice, checked } = view;
+  const { offered, choice, checked, waiting } = view;
   const same = (a: ApiLotKey, b: ApiLotKey) => JSON.stringify(a) === JSON.stringify(b);
   return (
     <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
@@ -179,6 +187,9 @@ function Offer({
       >
         {label}
       </Checkbox>
+      {waiting && (
+        <p className="m-0 pl-9 text-sm font-semibold text-ink-2">{t("firstCheck.waiting")}</p>
+      )}
       {checked && (
         <div className="flex flex-col gap-1.5 pl-9">
           <Picker label={t("firstCheck.food")}>

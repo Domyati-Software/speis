@@ -47,6 +47,7 @@ async def start_trip(
     the members to notify. Only the first trip of a round notifies, so a second shopper or an
     extension says nothing, and a round starts with no claims left from the last one."""
     household, _ = await lock_member_household(db, household_id, user_id)
+    household.last_trip_at = now
     round_running = await db.scalar(
         select(
             exists().where(ShoppingTrip.household_id == household_id, ShoppingTrip.ends_at > now)
@@ -134,7 +135,8 @@ class ShoppingTripController(Controller):
     ) -> None:
         """Ends the caller's trip. What they said they would get and did not is up for grabs."""
         user_id = request.user.id
-        await lock_member_household(db_session, household_id, user_id)
+        household, _ = await lock_member_household(db_session, household_id, user_id)
+        household.last_trip_at = datetime.now().astimezone()
         await db_session.execute(
             sql_delete(ShoppingTrip).where(
                 ShoppingTrip.household_id == household_id, ShoppingTrip.user_id == user_id

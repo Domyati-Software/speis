@@ -4,15 +4,12 @@ between its states, and when it may go out. Its only push is the one the person 
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 from typing import Literal
-from zoneinfo import ZoneInfo
 
 from speis.db.models import Membership, Nudge, User
 from speis.domain import LocationKind, NudgeState
+from speis.notifications.digest import DigestLot, due
 from speis.stock.apply import LotKey
 
-# Only people and memberships created from the day this shipped on are offered the check, so
-# households that were here before never see it.
-FIRST_CHECK_SINCE = datetime(2026, 12, 21, tzinfo=ZoneInfo("Europe/Berlin"))
 # The joining day is day 1. The offer stays for days 1 to 3, and the check goes out on days 4 to 7.
 OFFER_DAYS = 3
 SLOT_DAYS = range(3, 7)
@@ -22,8 +19,6 @@ LATEST = time(19, 30)
 WINDOW = timedelta(minutes=30)
 # Anyone in the household acting this recently has seen the food: the check stays quiet.
 QUIET = timedelta(hours=48)
-# A lot expiring this soon brings an expiry push anyway, so no check is offered.
-EXPIRY_AHEAD = timedelta(days=7)
 
 # Every legal move. "booked" to "booked" changes the lot or the slot. A cancelled check can be
 # booked again by its own person while the offer is open. Sent, landed and dropped checks are
@@ -57,10 +52,6 @@ def move(nudge: Nudge, to: NudgeState, now: datetime) -> None:
         nudge.landed_at = now
 
 
-def is_new(user_created_at: datetime, joined_at: datetime) -> bool:
-    return user_created_at >= FIRST_CHECK_SINCE and joined_at >= FIRST_CHECK_SINCE
-
-
 def offer_days(joined_on: date, today: date) -> list[date]:
     """The days a check can go out on, or none once the offer has closed."""
     if not joined_on <= today < joined_on + timedelta(days=OFFER_DAYS):
@@ -73,12 +64,18 @@ def check_times(digest_times: Sequence[time]) -> list[time]:
     return [clock for clock in digest_times if EARLIEST <= clock <= LATEST]
 
 
-def lots_to_check(lots: Sequence[tuple[LotKey, LocationKind]], today: date) -> list[LotKey]:
-    """Dated lots outside the freezer, the soonest first. None while a lot expires within a week:
-    its expiry push brings the household back without a check."""
-    if any(
-        key.expires_on is not None and key.expires_on <= today + EXPIRY_AHEAD for key, _ in lots
-    ):
+def named_by_expiry_push(expires_on: date | None, day: date) -> bool:
+    """Whether the expiry reminder names a lot with this date on `day`."""
+    return due(DigestLot("", expires_on, "best_before", day), day) is not None
+
+
+def lots_to_check(
+    lots: Sequence[tuple[LotKey, LocationKind]], today: date, last_day: date
+) -> list[LotKey]:
+    """Dated lots outside the freezer, the soonest first. None while the expiry reminder names a
+    lot on a day from today to `last_day`: that push brings the household back without a check."""
+    days = [today + timedelta(days=n) for n in range((last_day - today).days + 1)]
+    if any(named_by_expiry_push(key.expires_on, day) for key, _ in lots for day in days):
         return []
     dated = [key for key, kind in lots if key.expires_on is not None and kind != "freezer"]
     return sorted(dated, key=lambda key: (key.expires_on, str(key.food_id), key.variant or ""))

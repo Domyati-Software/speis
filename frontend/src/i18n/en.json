@@ -522,7 +522,8 @@
       "offline": "This needs an internet connection.",
       "too_many_mailboxes": "Your household already has 5 other mailboxes. Remove one to add another.",
       "too_many_mcp_tokens": "Your household already has 20 active AI tokens. Revoke one to create another.",
-      "first_check_taken": "Someone else already booked the check."
+      "first_check_taken": "Someone else already booked the check.",
+      "first_check_no_phone": "Turn on reminders first, then book the check."
     },
     "mcp": {
       "step1Title": "Copy your Speis link",
@@ -1804,6 +1805,7 @@
     }
   },
   "firstCheck": {
+    "waiting": "Booked once reminders are on.",
     "label": "Check before shopping",
     "offer": "Check {{name}} once before shopping? {{when}}.",
     "food": "Which food",

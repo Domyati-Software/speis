@@ -20,6 +20,7 @@ import {
   monthGrid,
   parseInviteCode,
   relativeDay,
+  remindersPaused,
   resolve,
   type ShoppingItem,
   type StockItem,
@@ -594,5 +595,13 @@ describe("findDuplicateCustomFood", () => {
         { ...catalogMatched, id: "custom-milk-2" },
       ]),
     ).toBeUndefined();
+  });
+});
+
+describe("remindersPaused", () => {
+  it("runs through the pause's last day and ends after it", () => {
+    expect(remindersPaused("2026-12-21", "2026-12-21")).toBe(true);
+    expect(remindersPaused("2026-12-21", "2026-12-22")).toBe(false);
+    expect(remindersPaused(null, "2026-12-21")).toBe(false);
   });
 });

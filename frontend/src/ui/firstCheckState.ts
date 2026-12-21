@@ -4,29 +4,37 @@ import type { ApiFirstCheck, ApiLotKey, Command } from "../data/speis";
 import type { IsoDate, Language, Level, StockItem } from "./model";
 
 export type Booking = { lot: ApiLotKey; day: IsoDate; time: string };
-export type Offered = ApiFirstCheck & { status: "offered" };
 
 /** Where the check shows: in the reminder card, on Home in its place, or in Settings. */
 export type Place = "card" | "home" | "settings";
 
 /**
- * What to show of the household's check. "offer" is the opt-in with its pickers once `checked`;
- * "booked" the person's own booking from an earlier visit, which they can only cancel; "taken"
- * another member's booking.
+ * What to show of the household's check. "offer" is the opt-in, from the lots, days and times of
+ * `offered`, with its pickers once `checked`; `waiting` while it is ticked and waits for
+ * reminders to come on before it is booked. "booked" is the person's own booking, which they can
+ * only cancel; "taken" another member's booking.
  */
 export type CheckView =
   | { kind: "hidden" }
-  | { kind: "offer"; offered: Offered; choice: Booking; checked: boolean }
+  | {
+      kind: "offer";
+      offered: ApiFirstCheck;
+      choice: Booking;
+      checked: boolean;
+      waiting: boolean;
+    }
   | { kind: "booked"; booking: Booking }
   | { kind: "taken"; booking: Booking; by: string };
 
 export type CheckViewInputs = {
   /** The server's answer, undefined while it loads or offline. */
   check: ApiFirstCheck | undefined;
-  /** The offer this visit saw, so unticking keeps it on screen to tick again. */
-  offered: Offered | null;
+  /** The offer as it was when the person unticked it on this visit, to tick again. */
+  unticked: ApiFirstCheck | null;
   /** What the person picked before ticking the box. */
   picked: Booking | null;
+  /** What the person ticked before reminders were on, to book once they are. */
+  waiting: Booking | null;
   place: Place;
   /** A browser receives this account's pushes. */
   pushOn: boolean;
@@ -42,7 +50,7 @@ export function bookingOf(check: ApiFirstCheck): Booking | null {
     : null;
 }
 
-function suggestion(offered: Offered): Booking | null {
+function suggestion(offered: ApiFirstCheck): Booking | null {
   const [lot] = offered.lots;
   const [day] = offered.days;
   const [time] = offered.times;
@@ -53,13 +61,16 @@ export function checkView(inputs: CheckViewInputs): CheckView {
   const { check, place, closed } = inputs;
   if (!check || closed) return HIDDEN;
   const booking = bookingOf(check);
-  const offered = inputs.offered ?? (check.status === "offered" ? (check as Offered) : null);
+  // The server lists the choices while the offer is open, also for a booking that can change.
+  const offered = check.lots.length > 0 ? check : inputs.unticked;
   // On Home, an offer without reminders on would only ever be dropped.
   const offers = place === "card" || (place === "home" && inputs.pushOn);
   if (offered && offers && check.status !== "taken") {
-    const checked = check.status === "booked";
-    const choice = (checked ? booking : inputs.picked) ?? suggestion(offered);
-    return choice ? { kind: "offer", offered, choice, checked } : HIDDEN;
+    const offer = { kind: "offer", offered, checked: true, waiting: false } as const;
+    if (check.status === "booked" && booking) return { ...offer, choice: booking };
+    if (inputs.waiting) return { ...offer, choice: inputs.waiting, waiting: true };
+    const choice = inputs.picked ?? suggestion(offered);
+    return choice ? { ...offer, choice, checked: false } : HIDDEN;
   }
   if (check.status === "booked" && booking) return { kind: "booked", booking };
   if (check.status === "taken" && booking && place !== "home")
@@ -107,22 +118,12 @@ export function answerCommands(answer: Answer, item: StockItem): Command[] {
   if (answer === "gone") return [goneCommand(item)];
   const lower = item.counted ? null : LOWER[item.level];
   if (lower) return [setLevelCommand(item, lower), confirmCommand(item)];
-  const eaten = takeOutCommand(item, "eaten", 1);
-  return item.units > 1 ? [eaten, confirmCommand(item)] : [eaten];
+  return [takeOutCommand(item, "eaten", 1), confirmCommand(item)];
 }
 
-/**
- * Whether to say that "gone" put the food on the shopping list: only once the server has the
- * answer, and only when the list did not have it before.
- */
-export function wentOnList({
-  listedBefore,
-  listedNow,
-  pending,
-}: {
-  listedBefore: boolean;
-  listedNow: boolean;
-  pending: boolean;
-}): boolean {
-  return !pending && !listedBefore && listedNow;
+/** The answers a lot offers. "Less" would take out the last piece or nearly empty pack, which
+ * is "gone", so it is left out there. */
+export function answersFor(item: StockItem): Answer[] {
+  const lower = item.counted ? null : LOWER[item.level];
+  return lower || item.units > 1 ? ["still", "less", "gone"] : ["still", "gone"];
 }

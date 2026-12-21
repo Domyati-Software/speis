@@ -909,3 +909,8 @@ export function parseInviteCode(raw: string): string {
 export function isUnsure(item: StockItem, today: IsoDate): boolean {
   return daysBetween(item.confirmedOn, today) > UNSURE_AFTER_DAYS;
 }
+
+/** Whether reminders are paused on `today`: a pause runs through its last day. */
+export function remindersPaused(until: IsoDate | null, today: IsoDate): boolean {
+  return until !== null && today <= until;
+}

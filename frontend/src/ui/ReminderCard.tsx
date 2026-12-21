@@ -5,7 +5,7 @@ import { keys, useData, useMe, useUpdateMe } from "../data/queries";
 import { useServerChange } from "../household/parts";
 import { usePush } from "../pwa/push";
 import { Icon } from "./Icon";
-import type { IsoDate, Language, Me, StockItem } from "./model";
+import { type IsoDate, type Language, type Me, remindersPaused, type StockItem } from "./model";
 import { useLanguage, useLotName, useToday } from "./parts";
 import { type Attempt, type ReminderCard as Card, reminderCard } from "./reminderCardState";
 
@@ -71,6 +71,7 @@ function Offer({
     accountDevices: me.pushDevices,
     closed: me.closedPrompts.includes("reminder_card"),
     expiry: me.households.some((h) => h.id === householdId && h.notifyExpiry),
+    paused: remindersPaused(me.remindersPausedUntil, today),
     stock,
     today,
     attempt,

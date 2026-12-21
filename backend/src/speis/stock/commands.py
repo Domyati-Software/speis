@@ -444,3 +444,5 @@ class CommandResult(Struct, omit_defaults=True):
     status: Literal["applied", "duplicate", "rejected"]
     reason: RejectReason | None
     saving: Saving | None = None
+    # This stock change put its food on the shopping list, so undoing it takes it off again.
+    listed: bool = False

@@ -41,6 +41,7 @@ const inputs = (more: Partial<ReminderCardInputs> = {}): ReminderCardInputs => (
   accountDevices: 0,
   closed: false,
   expiry: true,
+  paused: false,
   stock: [lot("rice", null), lot("milk", "2026-12-20"), bread, lot("old", "2026-12-10")],
   today: TODAY,
   attempt: "idle",
@@ -86,6 +87,10 @@ describe("reminderCard", () => {
   it("signs up again in one tap when this browser thinks it is on but the server has no device", () => {
     expect(reminderCard(inputs({ push: "on" }))).toMatchObject({ kind: "offer", prompts: false });
     expect(reminderCard(inputs({ push: "on", accountDevices: 1 })).kind).toBe("hidden");
+  });
+
+  it("promises nothing while reminders are paused", () => {
+    expect(reminderCard(inputs({ push: "ask", paused: true }))).toEqual({ kind: "hidden" });
   });
 
   it("promises nothing for a household that sends this person no expiry reminders", () => {

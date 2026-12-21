@@ -1,18 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  useCommands,
-  useData,
-  useFoodMap,
-  usePending,
-  useShopping,
-  useStock,
-} from "../../../data/queries";
-import { type Answer, answerCommands, lotOf, wentOnList } from "../../../ui/firstCheckState";
+import { useCommands, useData, useFoodMap, useSpeis, useStock } from "../../../data/queries";
+import { type Answer, answerCommands, answersFor, lotOf } from "../../../ui/firstCheckState";
 import { Icon } from "../../../ui/Icon";
-import { isOnShoppingList, type StockItem } from "../../../ui/model";
+import type { StockItem } from "../../../ui/model";
 import { LevelBars, Tile, useLotName } from "../../../ui/parts";
 import { countLabel, showsTimes } from "../../../ui/StockCard";
 
@@ -25,7 +18,7 @@ export const Route = createFileRoute("/h/$householdId/check-one")({
   component: CheckOne,
 });
 
-type Answered = { answer: Answer; item: StockItem; commandIds: string[]; listedBefore: boolean };
+type Answered = { answer: Answer; item: StockItem; commandIds: string[] };
 
 function CheckOne() {
   const { t } = useTranslation();
@@ -41,8 +34,17 @@ function CheckOne() {
     retry: 1,
   });
   const stock = useStock(householdId).data;
-  const shopping = useShopping(householdId).data;
-  const pending = usePending(householdId);
+  const { sync } = useSpeis();
+  // Commands the server answered by putting their food on the shopping list. Undoing one takes
+  // it off again, so only these may say the food went on the list.
+  const [listing, setListing] = useState<ReadonlySet<string>>(new Set());
+  useEffect(
+    () =>
+      sync.onResult((result) => {
+        if (result.listed) setListing((ids) => new Set(ids).add(result.id));
+      }),
+    [sync],
+  );
   const { send, undo } = useCommands(householdId);
   const lotName = useLotName();
   const foods = useFoodMap(householdId);
@@ -58,14 +60,8 @@ function CheckOne() {
   const answer = (kind: Answer) => {
     if (!item) return;
     const commands = answerCommands(kind, item);
-    const listedBefore = isOnShoppingList(shopping, item.foodId);
     send(...commands);
-    setAnswered({
-      answer: kind,
-      item,
-      commandIds: commands.map((command) => command.id),
-      listedBefore,
-    });
+    setAnswered({ answer: kind, item, commandIds: commands.map((command) => command.id) });
   };
   const takeBack = () => {
     if (!answered) return;
@@ -85,14 +81,7 @@ function CheckOne() {
   } else if (!answered) {
     content = <Ask item={item} name={name} onAnswer={answer} onSkip={home} />;
   } else {
-    const pendingNow = answered.commandIds.some((id) => pending.some((c) => c.id === id));
-    const listed =
-      answered.answer === "gone" &&
-      wentOnList({
-        listedBefore: answered.listedBefore,
-        listedNow: isOnShoppingList(shopping, item.foodId),
-        pending: pendingNow,
-      });
+    const listed = answered.commandIds.some((id) => listing.has(id));
     content = (
       <Answered
         text={
@@ -160,11 +149,12 @@ function Ask({
   onSkip: () => void;
 }) {
   const { t } = useTranslation();
-  const answers = [
-    { answer: "still", icon: "check", className: "bg-brand text-white" },
-    { answer: "less", icon: "down", className: "bg-[#fcebcc] text-[#6b4100]" },
-    { answer: "gone", icon: "close", className: "border-bar-off bg-card text-ink-3" },
-  ] as const;
+  const looks = {
+    still: { icon: "check", className: "bg-brand text-white" },
+    less: { icon: "down", className: "bg-[#fcebcc] text-[#6b4100]" },
+    gone: { icon: "close", className: "border-bar-off bg-card text-ink-3" },
+  } as const;
+  const answers = answersFor(item).map((answer) => ({ answer, ...looks[answer] }));
   return (
     <>
       <article className="flex flex-col items-center gap-3 rounded-[28px] bg-card p-6 text-center shadow-[0_8px_24px_rgba(30,38,33,.10)]">

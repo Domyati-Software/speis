@@ -135,7 +135,7 @@ async def clean_database(migrated_database: str, reset_engine: AsyncEngine) -> s
             text(
                 "select tablename from pg_tables"
                 " where schemaname = 'public'"
-                " and tablename not in ('alembic_version', 'retail_barcodes')"
+                " and tablename not in ('alembic_version', 'retail_barcodes', 'rollouts')"
             )
         )
         await connection.execute(text(f"truncate {', '.join(tables)} cascade"))

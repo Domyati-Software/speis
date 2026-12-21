@@ -23,7 +23,13 @@ export const Route = createFileRoute("/h/$householdId")({
     if (me && !me.households.some((h) => h.id === params.householdId)) {
       me = await context.queryClient.fetchQuery({ ...query, staleTime: 0 }).catch(() => me);
     }
-    if (!me) throw redirect({ to: "/login", search: { redirect: location.pathname } });
+    // The search keeps a push's deep link, such as the check's ?nudge=, through signing in.
+    if (!me) {
+      throw redirect({
+        to: "/login",
+        search: { redirect: `${location.pathname}${location.searchStr}` },
+      });
+    }
     const step = welcomeStep(me);
     if (step) throw redirect({ to: "/welcome", search: { step } });
     if (!me.households.some((h) => h.id === params.householdId)) {

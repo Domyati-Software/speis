@@ -223,6 +223,8 @@ export function createSync(
     const links = batch.some((e) => LINK_COMMANDS.has(e.command.type));
     for (const key of [
       keys.household(householdId),
+      // What the check offers depends on the food at home.
+      keys.firstCheck(householdId),
       ...(foods ? [] : [keys.foods(householdId)]),
       ...(links ? [keys.barcodes(householdId), keys.receiptLinks(householdId)] : []),
       ["history", householdId],

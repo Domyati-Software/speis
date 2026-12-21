@@ -41,6 +41,7 @@ from speis.domain import (
     PriceSource,
     Prompt,
     Role,
+    RolloutName,
 )
 
 
@@ -148,6 +149,16 @@ class Nudge(Base):
     landed_at: Mapped[datetime | None]
 
 
+class Rollout(Base):
+    """When a feature shipped, written by its migration, for features that only households
+    created after it get."""
+
+    __tablename__ = "rollouts"
+
+    name: Mapped[RolloutName] = mapped_column(Text(), primary_key=True)
+    at: Mapped[datetime]
+
+
 class PushSubscription(Base):
     """One phone's browser that receives pushes for its user. The last person signed in on that
     browser owns it."""
@@ -175,6 +186,8 @@ class Household(Base):
     receipt_mail_at: Mapped[datetime | None]
     # When the last push about a shopping trip went out, so one goes out at most every 30 minutes.
     trip_pushed_at: Mapped[datetime | None]
+    # When a member last started or ended a shopping trip.
+    last_trip_at: Mapped[datetime | None]
 
 
 class Membership(Base):
