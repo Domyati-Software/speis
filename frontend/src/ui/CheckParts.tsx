@@ -123,12 +123,16 @@ export function CheckDone({
   session,
   scope,
   added,
+  canGoBack,
+  onStepBack,
   onReclassify,
 }: {
   householdId: string;
   session: CheckSession;
   scope: CheckScope;
   added: number;
+  canGoBack: boolean;
+  onStepBack: () => void;
   onReclassify: (lot: GoneLot, outcome: "eaten" | "discarded") => void;
 }) {
   const { t } = useTranslation();
@@ -265,6 +269,16 @@ export function CheckDone({
         >
           {t("flows.check.back")}
         </Link>
+        {canGoBack && (
+          <button
+            type="button"
+            onClick={onStepBack}
+            className="pressable mt-1 flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border border-line bg-card px-3 text-center text-[15px] font-extrabold text-ink-3 shadow-xs pointer-hover:border-green-line"
+          >
+            <Icon name="back" size={18} />
+            {t("check.backToLast")}
+          </button>
+        )}
         {scope !== "all" && <FullCheckLink householdId={householdId} />}
       </div>
     </>

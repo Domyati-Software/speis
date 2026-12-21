@@ -163,6 +163,8 @@
     "still": "Still here",
     "less": "Less",
     "gone": "Gone",
+    "previous": "Back",
+    "backToLast": "Go back to last item",
     "skip": "Skip",
     "doneTitle": "Fridge is up to date",
     "addMissing": "Add something not listed",

@@ -392,12 +392,39 @@ export function skippedLotIds(householdId: string, today: IsoDate): Set<string> 
   return new Set(Object.keys(readActiveSkips(householdId, today)));
 }
 
-/** Snoozes `lotId` locally for 3 days and prunes expired entries on write. */
-export function snoozeLot(householdId: string, lotId: string, today: IsoDate): void {
+/** Snoozes `lotId` locally for 3 days, prunes expired entries on write, and returns any prior snooze date. */
+export function snoozeLot(householdId: string, lotId: string, today: IsoDate): IsoDate | null {
   try {
     const active = readActiveSkips(householdId, today);
+    const previous = active[lotId] ?? null;
     active[lotId] = addDays(today, SKIP_SNOOZE_DAYS);
     globalThis.localStorage?.setItem(skipStorageKey(householdId), JSON.stringify(active));
+    return previous;
+  } catch {
+    // Storage may be unavailable in private browsing or restricted contexts.
+    return null;
+  }
+}
+
+/** Reverses a local skip snooze, restoring `restoreUntil` if it was previously snoozed and still active. */
+export function unsnoozeLot(
+  householdId: string,
+  lotId: string,
+  today: IsoDate,
+  restoreUntil: IsoDate | null = null,
+): void {
+  try {
+    const active = readActiveSkips(householdId, today);
+    if (restoreUntil && ISO_DATE_RE.test(restoreUntil) && restoreUntil > today) {
+      active[lotId] = restoreUntil;
+    } else {
+      delete active[lotId];
+    }
+    if (Object.keys(active).length === 0) {
+      globalThis.localStorage?.removeItem(skipStorageKey(householdId));
+    } else {
+      globalThis.localStorage?.setItem(skipStorageKey(householdId), JSON.stringify(active));
+    }
   } catch {
     // Storage may be unavailable in private browsing or restricted contexts.
   }

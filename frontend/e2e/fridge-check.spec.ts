@@ -265,3 +265,71 @@ test("counted lot with learned cadence opens pre-filled stepper sheet on Less", 
   await expect(page.getByText("Eier — noch 4 Stück")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
 });
+
+test("Back button steps back through Still, Skip, and Gone including from Done", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  const location = await fridge(page, householdId);
+  const add = async (name: string, ago: number) => ({
+    type: "add",
+    occurred_at: daysAgo(ago),
+    food_id: await foodId(page, householdId, name),
+    location_id: location,
+    expires_on: day(20),
+    date_kind: "best_before",
+    units: 1,
+  });
+  await sendCommands(page, householdId, [
+    await add("Paprika", 26),
+    await add("Frischkäse", 25),
+    await add("Butter", 24),
+  ]);
+
+  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Kühlschrank-Check · 3" }).click();
+
+  // Card 1: Paprika — Back is not shown yet; tap Noch da by mistake.
+  await expect(page.getByRole("heading", { name: "Paprika" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zurück", exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "Noch da", exact: true }).click();
+
+  // Card 2: Frischkäse — tap Überspringen by mistake.
+  await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
+  await page.getByRole("button", { name: "Überspringen" }).click();
+
+  // Card 3: Butter — tap Weg by mistake -> lands on Done.
+  await expect(page.getByRole("heading", { name: "Butter" })).toBeVisible();
+  await page.getByRole("button", { name: "Weg", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
+
+  // Step back from Done -> Butter returns (undoes Weg).
+  await page.getByRole("button", { name: "Zurück zur letzten Karte" }).click();
+  await expect(page.getByRole("heading", { name: "Butter" })).toBeVisible();
+  await expect(page.getByText("3/3")).toBeVisible();
+
+  // Step back again -> Frischkäse returns (clears Skip snooze).
+  await page.getByRole("button", { name: "Zurück", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
+  await expect(page.getByText("2/3")).toBeVisible();
+
+  // Step back again -> Paprika returns (undoes Noch da).
+  await page.getByRole("button", { name: "Zurück", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Paprika" })).toBeVisible();
+  await expect(page.getByText("1/3")).toBeVisible();
+
+  // Now answer correctly: Paprika = Weg, Frischkäse = Noch da, Butter = Noch da.
+  await page.getByRole("button", { name: "Weg", exact: true }).click();
+  await page.getByRole("button", { name: "Noch da", exact: true }).click();
+  await page.getByRole("button", { name: "Noch da", exact: true }).click();
+
+  await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Das eine, das weg war" })).toBeVisible();
+  await expect(page.getByText("übersprungen")).toBeHidden();
+
+  // Inventory reflects the corrected answers: Frischkäse & Butter remain, Paprika is gone.
+  await page.goto(`/h/${householdId}/inventory`);
+  await expect(page.getByText("Frischkäse", { exact: true })).toBeVisible();
+  await expect(page.getByText("Butter", { exact: true })).toBeVisible();
+  await expect(page.getByText("Paprika", { exact: true })).toBeHidden();
+});

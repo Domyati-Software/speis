@@ -5,8 +5,10 @@ import {
   isSlotResolvedLive,
   planAnswer,
   planCountedLess,
+  planSkip,
   resolveLessOutcome,
   resolveLiveCursor,
+  stepBack,
   undoSessionAnswer,
 } from "./checkSession";
 import type { DriftAssessment, SmartCheckEntry } from "./drift";
@@ -226,18 +228,72 @@ describe("resolveLessOutcome & Undo scoping", () => {
     );
 
     const first = planCountedLess(session, 0, eggs, 4, 2000);
-    const afterSkip = {
-      ...first.next,
-      transition: first.next.transition + 1,
-      done: 2,
-      skipped: first.next.skipped + 1,
-      finishedAt: 3000,
-    };
+    const afterSkip = planSkip(first.next, 1, milk.id, null, 3000);
 
     const undone = undoSessionAnswer(afterSkip, first.command.id);
     expect(undone.corrected).toBe(0);
     expect(undone.skipped).toBe(1);
     expect(undone.gone).toHaveLength(0);
-    expect(undone.answers).toHaveLength(0);
+    expect(undone.history).toHaveLength(1);
+    expect(undone.history[0]).toMatchObject({ kind: "skip", lotId: "milk-1" });
+  });
+
+  it("steps back sequentially through answers and skips, including from Done", () => {
+    const milk = makeLot("milk-1", "milk", { units: 1 });
+    const cheese = makeLot("cheese-1", "cheese", { units: 1 });
+    const apple = makeLot("apple-1", "apple", { units: 1 });
+    const session = createCheckSession(
+      [makeEntry(milk), makeEntry(cheese), makeEntry(apple)],
+      ["milk-1", "cheese-1", "apple-1"],
+      1000,
+    );
+
+    expect(stepBack(session)).toBeNull();
+
+    const s1 = planAnswer(session, 0, milk, "still", 2000);
+    const s2 = planSkip(s1.next, 1, cheese.id, "2026-12-20", 3000);
+    const s3 = planAnswer(s2, 2, apple, "gone", 4000);
+    expect(s3.next.finishedAt).toBe(4000);
+    expect(s3.next.confirmed).toBe(1);
+    expect(s3.next.skipped).toBe(1);
+    expect(s3.next.gone).toHaveLength(1);
+
+    // Step back from Done -> restores apple (gone)
+    const back1 = stepBack(s3.next);
+    expect(back1?.step).toEqual({
+      kind: "answer",
+      slotIndex: 2,
+      lotId: "apple-1",
+      commandId: s3.command.id,
+      outcome: "gone",
+    });
+    expect(back1?.next.done).toBe(2);
+    expect(back1?.next.finishedAt).toBeNull();
+    expect(back1?.next.gone).toHaveLength(0);
+
+    // Step back again -> restores cheese (skip with prior snooze date)
+    const back2 = back1 ? stepBack(back1.next) : null;
+    expect(back2?.step).toEqual({
+      kind: "skip",
+      slotIndex: 1,
+      lotId: "cheese-1",
+      previousSnoozeUntil: "2026-12-20",
+    });
+    expect(back2?.next.done).toBe(1);
+    expect(back2?.next.skipped).toBe(0);
+
+    // Step back again -> restores milk (still)
+    const back3 = back2 ? stepBack(back2.next) : null;
+    expect(back3?.step).toEqual({
+      kind: "answer",
+      slotIndex: 0,
+      lotId: "milk-1",
+      commandId: s1.command.id,
+      outcome: "confirmed",
+    });
+    expect(back3?.next.done).toBe(0);
+    expect(back3?.next.confirmed).toBe(0);
+    expect(back3?.next.history).toHaveLength(0);
+    expect(back3 ? stepBack(back3.next) : "unexpected").toBeNull();
   });
 });

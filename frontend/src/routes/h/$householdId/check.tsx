@@ -19,7 +19,9 @@ import {
   type GoneLot,
   planAnswer,
   planCountedLess,
+  planSkip,
   resolveLiveCursor,
+  stepBack,
   undoSessionAnswer,
 } from "../../../ui/checkSession";
 import {
@@ -28,6 +30,7 @@ import {
   skippedLotIds,
   smartQueue,
   snoozeLot,
+  unsnoozeLot,
 } from "../../../ui/drift";
 import { Icon } from "../../../ui/Icon";
 import type { FoodChoice, Household, IsoDate, StockItem } from "../../../ui/model";
@@ -152,6 +155,7 @@ function CheckRunner({
 
   const closingRef = useRef(false);
   const mountedRef = useRef(true);
+  const undoneByBackRef = useRef(new Set<string>());
   const sessionRef = useRef(session);
   sessionRef.current = session;
 
@@ -226,15 +230,20 @@ function CheckRunner({
 
   const skip = () => {
     if (!current) return;
-    snoozeLot(householdId, current.item.id, today);
-    const nextDone = done + 1;
-    update({
-      ...session,
-      transition: session.transition + 1,
-      done: nextDone,
-      skipped: session.skipped + 1,
-      finishedAt: nextDone >= session.slots.length ? Date.now() : null,
-    });
+    const previousSnoozeUntil = snoozeLot(householdId, current.item.id, today);
+    update(planSkip(session, done, current.item.id, previousSnoozeUntil));
+  };
+
+  const goBack = () => {
+    const result = stepBack(session);
+    if (!result) return;
+    if (result.step.kind === "answer") {
+      undoneByBackRef.current.add(result.step.commandId);
+      undo(result.step.commandId);
+    } else {
+      unsnoozeLot(householdId, result.step.lotId, today, result.step.previousSnoozeUntil);
+    }
+    update(result.next);
   };
 
   const applyPlan = (
@@ -251,6 +260,7 @@ function CheckRunner({
     toast({
       message: answerToastMessage(t, label, item, effect),
       undo: () => {
+        if (undoneByBackRef.current.has(command.id)) return;
         undo(command.id);
         const active = sessions.get(sessionKey) ?? null;
         if (!mountedRef.current || !active || active.runId !== previous.runId) return;
@@ -297,8 +307,10 @@ function CheckRunner({
       gone: session.gone.map((g) =>
         g.item.id === lot.item.id ? { ...g, commandId: command.id, outcome } : g,
       ),
-      answers: session.answers.map((entry) =>
-        entry.commandId === lot.commandId ? { ...entry, commandId: command.id } : entry,
+      history: session.history.map((entry) =>
+        entry.kind === "answer" && entry.commandId === lot.commandId
+          ? { ...entry, commandId: command.id }
+          : entry,
       ),
     });
   };
@@ -382,6 +394,8 @@ function CheckRunner({
           session={session}
           scope={checkScope}
           added={added}
+          canGoBack={session.history.length > 0}
+          onStepBack={goBack}
           onReclassify={reclassify}
         />
       ) : (
@@ -396,14 +410,26 @@ function CheckRunner({
 
       {current && (
         <div className="flex flex-col items-center gap-1.5">
-          <button
-            type="button"
-            onClick={skip}
-            className="check-answer pressable inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-card pr-4 pl-5 text-[15px] font-extrabold text-ink-3 shadow-xs pointer-hover:border-green-line"
-          >
-            {t("check.skip")}
-            <Icon name="chevronRight" size={18} />
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {session.history.length > 0 && (
+              <button
+                type="button"
+                onClick={goBack}
+                className="check-answer pressable inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-card pr-5 pl-4 text-[15px] font-extrabold text-ink-3 shadow-xs pointer-hover:border-green-line"
+              >
+                <Icon name="back" size={18} />
+                {t("check.previous")}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={skip}
+              className="check-answer pressable inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-card pr-4 pl-5 text-[15px] font-extrabold text-ink-3 shadow-xs pointer-hover:border-green-line"
+            >
+              {t("check.skip")}
+              <Icon name="chevronRight" size={18} />
+            </button>
+          </div>
           <Link
             to="/h/$householdId/add"
             params={{ householdId }}
