@@ -344,3 +344,39 @@ async def test_migration_keeps_a_label_when_the_catalog_food_has_only_estimates(
         command("delete_food", food_id=source, replacement_id=MILK),
     )
     assert (await foods(anna))[MILK]["date_kind"] == "use_by"
+
+
+async def test_duplicate_custom_foods_can_merge_within_household(
+    anna: Home, make_user: MakeUser
+) -> None:
+    ben = await Home.of(await make_user("Ben"))
+    first = await custom(anna, "Hähnchen  Allronder")
+    second = await custom(anna, "hähnchen allronder")
+    unrelated = await custom(anna, "Topping Allrounder")
+    bens_copy = await custom(ben, "Hähnchen Allronder")
+
+    await anna.send(
+        anna.add(first, location_id=anna.pantry, units=1),
+        anna.add(second, location_id=anna.pantry, units=2),
+        command("shopping_add", food_id=first, quantity=1),
+        command("link_barcode", food_id=first, barcode="4006381333931"),
+    )
+
+    rejected = await anna.send(
+        command("delete_food", food_id=first, replacement_id=first),
+        command("delete_food", food_id=first, replacement_id=unrelated),
+        command("delete_food", food_id=first, replacement_id=bens_copy),
+    )
+    assert [r["reason"] for r in rejected] == ["invalid_entry", "invalid_entry", "food_not_found"]
+
+    [merged] = await anna.send(command("delete_food", food_id=first, replacement_id=second))
+    assert merged["status"] == "applied"
+    catalog = await foods(anna)
+    assert first not in catalog
+    assert second in catalog
+    assert [(lot["food_id"], lot["units"]) for lot in await anna.lots()] == [(second, 3)]
+    assert [(entry["food_id"], entry["quantity"]) for entry in await anna.shopping()] == [
+        (second, 1)
+    ]
+    links = (await anna.client.get(f"/api/households/{anna.id}/barcodes")).json()
+    assert [link["food_id"] for link in links] == [second]

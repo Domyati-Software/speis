@@ -676,6 +676,25 @@ export function namedExactly(names: Names | readonly string[], text: string): bo
   return Object.values(names).some((name) => name.trim().toLocaleLowerCase() === wanted);
 }
 
+function normalizedFoodName(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+}
+
+/**
+ * Another custom food in the same household with the same normalized name, when no built-in
+ * catalog match exists.
+ */
+export function findDuplicateCustomFood<
+  T extends Pick<FoodChoice, "id" | "custom" | "catalogMatchId" | "names">,
+>(food: T | undefined, foods: readonly T[] | undefined): T | undefined {
+  if (!food?.custom || food.catalogMatchId || !foods) return undefined;
+  const wanted = normalizedFoodName(food.names.de);
+  return foods.find(
+    (other) =>
+      other.custom && other.id !== food.id && normalizedFoodName(other.names.de) === wanted,
+  );
+}
+
 function fold(text: string): string {
   return text
     .toLowerCase()

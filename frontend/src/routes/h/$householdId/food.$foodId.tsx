@@ -23,7 +23,14 @@ import { History, ProductSettings, RecognizedBy } from "../../../food/FoodSectio
 import { EditableFoodTile } from "../../../ui/FoodIconPicker";
 import type { FoodIconName } from "../../../ui/foodIcons.gen";
 import { Icon } from "../../../ui/Icon";
-import { byExpiry, type FoodChoice, type Names, shortNames, type TileHue } from "../../../ui/model";
+import {
+  byExpiry,
+  type FoodChoice,
+  findDuplicateCustomFood,
+  type Names,
+  shortNames,
+  type TileHue,
+} from "../../../ui/model";
 import { NameForm } from "../../../ui/NameForm";
 import { SectionTitle, SkeletonList, Tile, useName } from "../../../ui/parts";
 import { countLabel } from "../../../ui/StockCard";
@@ -34,7 +41,12 @@ export const Route = createFileRoute("/h/$householdId/food/$foodId")({
   remountDeps: ({ params }) => params,
 });
 
-type Removal = { command: DeleteFoodCommand; title: string };
+type Removal = {
+  command: DeleteFoodCommand;
+  title: string;
+  bodyKey: "detail.deleteBody" | "detail.switchBody" | "detail.mergeBody";
+  confirmKey: "detail.deleteConfirm" | "detail.switchConfirm" | "detail.mergeConfirm";
+};
 
 function FoodDetail() {
   const { t } = useTranslation();
@@ -50,6 +62,8 @@ function FoodDetail() {
   const match = food?.catalogMatchId
     ? foods.data?.find((f) => f.id === food.catalogMatchId)
     : undefined;
+  const duplicate = !match ? findDuplicateCustomFood(food, foods.data) : undefined;
+  const mergeTarget = match ?? duplicate;
   const lots = (stock.data ?? []).filter((item) => item.foodId === foodId).sort(byExpiry);
   const first = lots[0];
   const names = food?.names ?? first?.names;
@@ -99,24 +113,30 @@ function FoodDetail() {
                 : t("detail.noneLeft")
             }`}
           />
-          {food?.custom && match && (
+          {food?.custom && mergeTarget && (
             <div className="flex items-center gap-3 rounded-2xl bg-brand-soft p-3">
-              <Tile short={match.short} icon={match.icon} tile={match.tile} />
+              <Tile short={mergeTarget.short} icon={mergeTarget.icon} tile={mergeTarget.tile} />
               <div className="min-w-0">
                 <p className="text-sm font-bold text-ink">
-                  {t("detail.match", { name: name(match.names) })}
+                  {t(match ? "detail.match" : "detail.duplicateMatch", {
+                    name: name(mergeTarget.names),
+                  })}
                 </p>
                 <button
                   type="button"
                   className="pressable min-h-11 text-left font-extrabold text-brand-ink underline"
                   onClick={() =>
                     setRemoval({
-                      command: deleteFoodCommand(food.id, match.id),
-                      title: t("detail.switchTitle", { name: name(match.names) }),
+                      command: deleteFoodCommand(food.id, mergeTarget.id),
+                      title: t(match ? "detail.switchTitle" : "detail.mergeTitle", {
+                        name: name(mergeTarget.names),
+                      }),
+                      bodyKey: match ? "detail.switchBody" : "detail.mergeBody",
+                      confirmKey: match ? "detail.switchConfirm" : "detail.mergeConfirm",
                     })
                   }
                 >
-                  {t("detail.migrate")}
+                  {t(match ? "detail.migrate" : "detail.mergeDuplicate")}
                 </button>
               </div>
             </div>
@@ -139,6 +159,8 @@ function FoodDetail() {
                   setRemoval({
                     command: deleteFoodCommand(food.id),
                     title: t("detail.deleteTitle", { name: name(food.names) }),
+                    bodyKey: "detail.deleteBody",
+                    confirmKey: "detail.deleteConfirm",
                   })
                 }
               />
@@ -174,7 +196,13 @@ function removalError(reason: ReturnType<typeof useDeleteFood>["data"]) {
   }
 }
 
-function ConfirmFoodRemoval({ command, title, onClose }: Removal & { onClose: () => void }) {
+function ConfirmFoodRemoval({
+  command,
+  title,
+  bodyKey,
+  confirmKey,
+  onClose,
+}: Removal & { onClose: () => void }) {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
   const router = useRouter();
@@ -210,11 +238,7 @@ function ConfirmFoodRemoval({ command, title, onClose }: Removal & { onClose: ()
       }}
     >
       <h2 className="text-lg font-extrabold">{title}</h2>
-      {!refresh && (
-        <p className="text-sm font-semibold text-ink-2">
-          {t(target ? "detail.switchBody" : "detail.deleteBody")}
-        </p>
-      )}
+      {!refresh && <p className="text-sm font-semibold text-ink-2">{t(bodyKey)}</p>}
       {(remove.isError || remove.data) && (
         <p role="alert" className="text-sm font-bold text-danger-ink">
           {t(removalError(remove.data))}
@@ -235,7 +259,7 @@ function ConfirmFoodRemoval({ command, title, onClose }: Removal & { onClose: ()
           onClick={confirm}
           className={`pressable min-h-11 flex-1 rounded-full font-extrabold text-white disabled:opacity-50 ${target || refresh ? "bg-brand" : "bg-danger"}`}
         >
-          {t(refresh ? "detail.refresh" : target ? "detail.switchConfirm" : "detail.deleteConfirm")}
+          {t(refresh ? "detail.refresh" : confirmKey)}
         </button>
       </div>
     </Sheet>
