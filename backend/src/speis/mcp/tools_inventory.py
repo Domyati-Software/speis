@@ -22,8 +22,8 @@ from speis.domain import (
     Variant,
 )
 from speis.foods.catalog import built_in_categories
+from speis.foods.locations import load_category_default_locations, resolve_default_location
 from speis.foods.predict import resolve, shelf_life_layers
-from speis.foods.routes import default_location, load_category_default_locations
 from speis.households.service import lock_household
 from speis.mcp.context import (
     DEFAULT_CATEGORY_KEY,
@@ -466,6 +466,8 @@ async def _add_to_inventory(
                 continue
             matched_food, habit = pair
             food_id = matched_food.id
+            food_category = matched_food.category
+            food_location_kind = matched_food.location_kind
             name_de, name_en = matched_food.name_de, matched_food.name_en
         else:
             assert query is not None
@@ -473,6 +475,8 @@ async def _add_to_inventory(
             if exact is not None:
                 matched_food, habit = foods_and_habits[exact.id]
                 food_id = matched_food.id
+                food_category = matched_food.category
+                food_location_kind = matched_food.location_kind
                 name_de, name_en = matched_food.name_de, matched_food.name_en
             elif item.create_if_missing:
                 inferred_loc: LocationKind = (
@@ -497,14 +501,9 @@ async def _add_to_inventory(
                     )
                 )
                 created_food = True
+                food_category = cat_key
+                food_location_kind = inferred_loc
                 name_de = name_en = query[:80]
-                if chosen_location is None:
-                    inferred_default_id = category_defaults.get((cat_key, inferred_loc))
-                    chosen_location = (
-                        (ctx.locations.get(inferred_default_id) if inferred_default_id else None)
-                        or next((loc for loc in location_list if loc.kind == inferred_loc), None)
-                        or location_list[0]
-                    )
             else:
                 results_by_index[idx] = {
                     "index": idx,
@@ -524,11 +523,16 @@ async def _add_to_inventory(
                 continue
 
         if chosen_location is None:
-            assert matched_food is not None
-            default_id = default_location(matched_food, habit, location_list, category_defaults)
-            chosen_location = ctx.locations.get(default_id) if default_id else location_list[0]
-            if chosen_location is None:
-                chosen_location = location_list[0]
+            default_id = resolve_default_location(
+                food_category,
+                food_location_kind,
+                location_list,
+                habit_location_id=habit.default_location_id if habit is not None else None,
+                category_defaults=category_defaults,
+            )
+            chosen_location = (
+                ctx.locations.get(default_id) if default_id is not None else None
+            ) or location_list[0]
 
         expires_on = item.expires_on
         estimated = False

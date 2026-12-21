@@ -1,4 +1,5 @@
 import asyncio
+from uuid import uuid4
 
 import msgspec
 import pytest
@@ -8,7 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from speis.cli import run_sync_foods
 from speis.config import Settings
+from speis.db.models import Location
 from speis.foods.catalog import built_in_food_id, load_catalog
+from speis.foods.locations import infer_category_default_locations
 from speis.foods.sync import sync_foods
 from tests.conftest import MakeUser, main_household
 from tests.stock_helpers import Home, command
@@ -658,3 +661,38 @@ async def test_category_default_ignores_single_stray_cross_kind_and_different_lo
     await home.send(home.add(cream, location_id=home.pantry, expires_on="2026-12-15", units=1))
     by_id_after = {f["id"]: f for f in (await catalog(home.client))["foods"]}
     assert by_id_after[yogurt]["default_location_id"] == home.pantry
+
+
+def test_infer_category_default_locations_edge_cases() -> None:
+    household_id = uuid4()
+    pantry = Location(
+        id=uuid4(), household_id=household_id, name="Vorrat", kind="pantry", sort_order=0
+    )
+    rack = Location(
+        id=uuid4(), household_id=household_id, name="Gewürzregal", kind="pantry", sort_order=1
+    )
+    cellar = Location(
+        id=uuid4(), household_id=household_id, name="Keller", kind="other", sort_order=2
+    )
+    deleted_loc_id = uuid4()
+
+    f1, f2, f3 = uuid4(), uuid4(), uuid4()
+    inferred = infer_category_default_locations(
+        [pantry, rack, cellar],
+        stock_rows=[
+            # Tie on units for f1 between rack and pantry -> lower sort_order (pantry) wins.
+            (f1, "spices", "pantry", rack.id, 2),
+            (f1, "spices", "pantry", pantry.id, 2),
+            # Deleted location is ignored, so f2 falls back to its habit in rack.
+            (f2, "spices", "pantry", deleted_loc_id, 5),
+            # Single item in an "other"-kind location (Keller) teaches that bucket.
+            (f3, "drinks", "pantry", cellar.id, 1),
+        ],
+        habit_rows=[
+            (f2, "spices", "pantry", rack.id),
+            (uuid4(), "drinks", "pantry", deleted_loc_id),
+        ],
+    )
+    # spices/pantry ties 1-1 between pantry (sort_order=0) and rack (sort_order=1) -> pantry wins.
+    assert inferred[("spices", "pantry")] == pantry.id
+    assert inferred[("drinks", "pantry")] == cellar.id
