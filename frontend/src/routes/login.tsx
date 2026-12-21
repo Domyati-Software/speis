@@ -2,6 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { meQuery } from "../data/queries";
+import { type Language, signInLanguage } from "../i18n";
 import { FoodIcon } from "../ui/parts";
 import { localizedPath } from "../welcome/publicPaths";
 import "./-login.css";
@@ -43,6 +44,9 @@ function Login() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language.startsWith("de") ? "de" : "en";
   const { error, redirect: next = "/" } = Route.useSearch();
+  const locale = signInLanguage();
+  const params = new URLSearchParams({ next });
+  if (locale) params.set("locale", locale);
   const invited = next.startsWith("/invite/");
   return (
     <main className="flex min-h-dvh items-center justify-center bg-linear-to-b from-brand-soft via-canvas to-canvas px-4 py-4 text-center">
@@ -99,7 +103,7 @@ function Login() {
             </p>
           )}
           <a
-            href={`/api/auth/google/start?next=${encodeURIComponent(next)}`}
+            href={`/api/auth/google/start?${params}`}
             className="pressable rounded-2xl bg-brand px-4 py-3.5 text-lg font-extrabold text-white"
           >
             {t("login.signIn")}
@@ -110,7 +114,7 @@ function Login() {
             </p>
           )}
           <IntelligencePreview />
-          {import.meta.env.DEV && <DevLogin next={next} />}
+          {import.meta.env.DEV && <DevLogin next={next} locale={locale} />}
         </div>
         <nav
           aria-label="Legal"
@@ -198,7 +202,7 @@ function IntelligencePreview() {
   );
 }
 
-function DevLogin({ next }: { next: string }) {
+function DevLogin({ next, locale }: { next: string; locale?: Language }) {
   const { t } = useTranslation();
   const [name, setName] = useState("Dev");
   const [failed, setFailed] = useState(false);
@@ -208,7 +212,7 @@ function DevLogin({ next }: { next: string }) {
     const response = await fetch("/api/auth/dev-login", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ name, locale }),
     });
     if (response.ok) window.location.assign(next);
     else setFailed(true);

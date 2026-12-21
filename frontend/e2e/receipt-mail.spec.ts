@@ -100,11 +100,17 @@ test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ pag
   await expect(page.getByRole("link", { name: /^Sahne · SCHLAGSAHNE/ })).toBeVisible();
 });
 
-test("the Add screen stops asking to set up mail once an eBon arrived", async ({ page }) => {
+test("Add links to the receipt address until an eBon arrives", async ({ page }) => {
   const householdId = await signIn(page);
   const setUp = page.getByRole("link", { name: /eBons per Mail bekommen/ });
 
   await page.goto(`/h/${householdId}/add`);
+  await setUp.click();
+  await expect(page).toHaveURL(`/h/${householdId}/settings/receipt-mail`);
+  const { address } = await addresses(page, householdId);
+  await expect(page.getByText(address, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Zurück", exact: true }).click();
+  await expect(page).toHaveURL(`/h/${householdId}/add`);
   await expect(setUp).toBeVisible();
 
   await forward(page, householdId, "H-MILCH MINUS L     1,89 B");

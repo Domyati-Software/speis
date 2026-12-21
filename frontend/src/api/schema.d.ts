@@ -2040,6 +2040,7 @@ export interface operations {
         parameters: {
             query?: {
                 next?: string;
+                locale?: "de" | "en" | null;
             };
             header?: never;
             path?: never;

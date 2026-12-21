@@ -27,7 +27,7 @@ export function OfflineBanner() {
   const count = usePendingCount();
   if (online) return null;
   return (
-    <output className="sticky top-0 z-30 flex min-h-[34px] items-center justify-center gap-2 bg-offline pt-[env(safe-area-inset-top)] text-[13px] font-extrabold text-offline-ink">
+    <output className="sticky top-0 z-30 flex min-h-[calc(34px+env(safe-area-inset-top))] shrink-0 items-center justify-center gap-2 bg-offline px-2 pt-[env(safe-area-inset-top)] text-center text-[13px] font-extrabold text-offline-ink">
       <Icon name="wifiOff" size={16} />
       {count > 0 ? t("flows.offline.pending", { count }) : t("flows.offline.none")}
     </output>

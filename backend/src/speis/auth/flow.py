@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 
 import msgspec
 
+from speis.domain import Locale
+
 FLOW_COOKIE = "__Host-speis_oauth"
 FLOW_TTL_SECONDS = 600
 
@@ -16,6 +18,7 @@ class OAuthFlow(msgspec.Struct, frozen=True):
     code_verifier: str
     next: str
     expires_at: int
+    locale: Locale | None = None
 
 
 def is_local_path(value: str) -> bool:
@@ -28,13 +31,14 @@ def is_local_path(value: str) -> bool:
     return not parts.scheme and not parts.netloc
 
 
-def new_flow(next_path: str, now: int) -> OAuthFlow:
+def new_flow(next_path: str, now: int, locale: Locale | None = None) -> OAuthFlow:
     return OAuthFlow(
         state=secrets.token_urlsafe(32),
         nonce=secrets.token_urlsafe(32),
         code_verifier=secrets.token_urlsafe(48),
         next=next_path,
         expires_at=now + FLOW_TTL_SECONDS,
+        locale=locale,
     )
 
 

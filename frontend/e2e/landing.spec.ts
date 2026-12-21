@@ -42,6 +42,20 @@ test("desktop homepage supports keyboard navigation in English", async ({ page }
   await expect(page.getByText(/Save the digital receipt/)).toBeVisible();
 });
 
+test("the English homepage carries dark mode and language through sign-up", async ({ page }) => {
+  await page.goto("/en");
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await page.getByRole("link", { name: "Get started free" }).click();
+  const signIn = page.getByRole("link", { name: "Sign in with Google" });
+  await expect(signIn).toHaveAttribute("href", /[?&]locale=en\b/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-theme", "dark");
+  await page.getByLabel("Your name").fill(`E2E ${crypto.randomUUID().slice(0, 8)}`);
+  await page.getByRole("button", { name: "Dev sign-in" }).click();
+  await expect(page).toHaveURL(/\/welcome\?step=intro/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.locator("html")).toHaveAttribute("data-app-theme", "dark");
+});
+
 test("the homepage lists BILLA for photos and PDFs only", async ({ page }) => {
   await page.goto("/");
   const stores = page.getByRole("list", { name: "Liest Kassenbons von" });

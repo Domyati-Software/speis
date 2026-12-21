@@ -144,6 +144,25 @@
                         "deprecated": false,
                         "allowEmptyValue": false,
                         "allowReserved": false
+                    },
+                    {
+                        "name": "locale",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "null",
+                                "string"
+                            ],
+                            "enum": [
+                                "de",
+                                "en",
+                                null
+                            ]
+                        },
+                        "required": false,
+                        "deprecated": false,
+                        "allowEmptyValue": false,
+                        "allowReserved": false
                     }
                 ],
                 "responses": {

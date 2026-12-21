@@ -1,4 +1,4 @@
-import { createFileRoute, Navigate, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Navigate, Outlet, redirect, useMatches } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { rememberHousehold, welcomeStep } from "../../../data/device";
@@ -41,6 +41,9 @@ export const Route = createFileRoute("/h/$householdId")({
 
 function HouseholdLayout() {
   const { householdId } = Route.useParams();
+  const unpacking = useMatches({
+    select: (matches) => matches.some(({ routeId }) => routeId === "/h/$householdId/add"),
+  });
   const { i18n } = useTranslation();
   const data = useData();
   const me = useMe().data;
@@ -65,17 +68,21 @@ function HouseholdLayout() {
   }
   return (
     <div className="speis-app min-h-dvh bg-canvas text-ink">
-      <div className="mx-auto max-w-md">
-        <OfflineBanner />
-      </div>
+      {!unpacking && (
+        <div className="mx-auto max-w-md">
+          <OfflineBanner />
+        </div>
+      )}
       <Outlet />
       <MilestoneCelebration householdId={householdId} />
-      <div
-        className="pointer-events-none fixed inset-x-0 z-40 mx-auto flex max-w-md justify-end px-3"
-        style={{ bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }}
-      >
-        <PendingMarker />
-      </div>
+      {!unpacking && (
+        <div
+          className="pointer-events-none fixed inset-x-0 z-40 mx-auto flex max-w-md justify-end px-3"
+          style={{ bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }}
+        >
+          <PendingMarker />
+        </div>
+      )}
     </div>
   );
 }

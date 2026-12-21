@@ -188,6 +188,7 @@ function NewLocation({
         </span>
         <Segmented
           label={t("household.locations.kindLabel")}
+          wrap
           value={kind}
           onChange={setKind}
           options={KINDS.map((k) => ({ value: k, label: t(`household.locations.kind.${k}`) }))}

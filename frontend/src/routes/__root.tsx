@@ -5,17 +5,15 @@ import {
   Outlet,
   Scripts,
   useHydrated,
-  useMatches,
   useRouterState,
 } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
-import { type Speis, SpeisContext } from "../data/queries";
-import { browserLanguage, createI18n } from "../i18n";
+import { meQuery, type Speis, SpeisContext } from "../data/queries";
+import { browserLanguage, createI18n, rememberSignInLanguage, signInLanguage } from "../i18n";
 import styles from "../index.css?url";
 import { ThemeContext, useAppTheme } from "../ui/theme";
 import { ToastProvider } from "../ui/toast";
-import { UpdateBanner } from "../ui/UpdateBanner";
 import { publicLanguage } from "../welcome/publicPaths";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient; speis: Speis }>()({
@@ -55,10 +53,15 @@ function Root() {
       return { isPublic: false, lang: undefined };
     },
   });
-  const i18n = useMemo(
-    () => createI18n(lang ?? (import.meta.env.SSR ? "de" : browserLanguage(navigator.languages))),
-    [lang],
-  );
+  const accountLanguage = queryClient.getQueryData(meQuery(speis.data).queryKey)?.language;
+  useLayoutEffect(() => {
+    if (isPublic && lang && !accountLanguage) rememberSignInLanguage(lang);
+  }, [isPublic, lang, accountLanguage]);
+  const language =
+    lang ??
+    accountLanguage ??
+    (import.meta.env.SSR ? "de" : (signInLanguage() ?? browserLanguage(navigator.languages)));
+  const i18n = useMemo(() => createI18n(language), [language]);
   return (
     <QueryClientProvider client={queryClient}>
       <SpeisContext.Provider value={speis}>
@@ -74,10 +77,6 @@ function Document({ isPublic }: { isPublic: boolean }) {
   const { i18n } = useTranslation();
   const hydrated = useHydrated();
   const theme = useAppTheme();
-  const inGuide = useMatches({
-    select: (matches) =>
-      matches.some(({ routeId }) => routeId === "/welcome" || routeId === "/h/$householdId/guide"),
-  });
   return (
     <html
       data-app-theme={isPublic ? undefined : theme.dark ? "dark" : "light"}
@@ -95,7 +94,6 @@ function Document({ isPublic }: { isPublic: boolean }) {
       <body>
         <ThemeContext value={theme}>
           <ToastProvider>
-            {!inGuide && <UpdateBanner />}
             <Outlet />
           </ToastProvider>
         </ThemeContext>

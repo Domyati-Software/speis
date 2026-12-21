@@ -56,7 +56,7 @@ test("write a recipe, see what is at home, cook it and keep the leftovers", asyn
   await expect(page.getByRole("link", { name: /^Hackfleisch / })).toBeHidden();
   await expect(
     page.getByRole("link", {
-      name: /^Selbst gemacht Bolognese .*1 Portion .*verbrauchen bis 3 Tage/,
+      name: /^Selbst gemacht Bolognese .*1 Portion .*verbrauchen bis ~3 Tage/,
     }),
   ).toBeVisible();
   await expect(page.getByText("Heute kochen")).toBeHidden();

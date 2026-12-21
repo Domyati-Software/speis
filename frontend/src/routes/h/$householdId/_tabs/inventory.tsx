@@ -161,7 +161,7 @@ function Inventory() {
             sections.map(
               (section) =>
                 section.items.length > 0 && (
-                  <section key={section.key} className="flex flex-col gap-2">
+                  <section key={section.key} className="stock-section">
                     <SectionTitle
                       aside={
                         <span className="rounded-full bg-chip px-2.5 py-0.5 text-[13px] font-extrabold tabular-nums">

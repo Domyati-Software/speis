@@ -28,11 +28,10 @@ type Toast = {
   commit?: () => void;
 };
 
-/** The dark card a toast sits on, its icon and its action button: also the update banner's. */
-export const TOAST_CARD =
+const TOAST_CARD =
   "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-[#1e2621] py-2.5 pr-1.5 pl-4 text-[15px] font-bold leading-snug text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)] dark:bg-[#edeae2] dark:text-[#1e2621]";
-export const TOAST_ICON = "shrink-0 text-[#9fd3b4] dark:text-[#2e6a4c]";
-export const TOAST_ACTION =
+const TOAST_ICON = "shrink-0 text-[#9fd3b4] dark:text-[#2e6a4c]";
+const TOAST_ACTION =
   "pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 font-extrabold text-[#9fd3b4] dark:text-[#1f4d36]";
 
 const ToastContext = createContext<(toast: Omit<Toast, "id">) => void>(() => undefined);

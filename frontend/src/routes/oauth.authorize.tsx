@@ -1,6 +1,6 @@
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
 import { meQuery, useData, useMe } from "../data/queries";
@@ -79,10 +79,15 @@ export const Route = createFileRoute("/oauth/authorize")({
 });
 
 function OAuthAuthorize() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const search = Route.useSearch();
   const data = useData();
   const me = useMe().data;
+  const language = me?.language;
+  useEffect(() => {
+    if (language) void i18n.changeLanguage(language);
+  }, [language, i18n]);
+
   const [selected, setSelected] = useState<string | null>(null);
   const householdId = selected ?? me?.mainHouseholdId ?? me?.households[0]?.id ?? "";
 
