@@ -124,7 +124,8 @@ export function DeleteAccount() {
           label={t("household.deleteAccount.confirmTitle")}
           surface="card"
           onClose={() => {
-            if (!pending) setConfirming(false);
+            if (pending) return false;
+            setConfirming(false);
           }}
         >
           <h2 className="m-0 font-display text-xl font-bold">
