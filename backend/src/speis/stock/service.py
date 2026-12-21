@@ -23,7 +23,7 @@ from speis.db.models import (
     variant_pack_size,
 )
 from speis.domain import EventSource
-from speis.foods.catalog import built_in_categories, tile_label
+from speis.foods.catalog import built_in_categories, tile_label, valid_food_icons
 from speis.foods.predict import remember_shelf_lives, resolve, shelf_life_layers
 from speis.foods.terms import insert_terms
 from speis.households.service import lock_member_household
@@ -65,6 +65,7 @@ from speis.stock.commands import (
     LotEdit,
     Rejected,
     RenameFood,
+    SetFoodIcon,
     SetMinQuantity,
     SetPackSize,
     SetShelfLife,
@@ -106,6 +107,7 @@ def _resource(command: Command) -> str | None:
         | AvoidDuplicate
         | ShoppingCommand
         | RenameFood
+        | SetFoodIcon
         | SetMinQuantity
         | SetPackSize,
     ):
@@ -192,6 +194,8 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             return await _create_food(db, ctx, command)
         case RenameFood():
             return await _rename_food(db, ctx, command)
+        case SetFoodIcon():
+            return await _set_food_icon(db, ctx, command)
         case DeleteFood():
             source = await _require_own_food(db, ctx, command.food_id)
             target = (
@@ -805,6 +809,8 @@ async def _create_food(db: AsyncSession, ctx: Context, command: CreateFood) -> R
     # catalog adds, and that food's sync would then fail.
     if not name or "\x00" in name or command.id.version != 4:
         raise Rejected("invalid_entry")
+    if command.icon is not None and command.icon not in valid_food_icons():
+        raise Rejected("invalid_entry")
     category = await _category_key(db, ctx, command.category)
     created = await db.scalar(
         pg_insert(Food)
@@ -829,8 +835,18 @@ async def _create_food(db: AsyncSession, ctx: Context, command: CreateFood) -> R
     )
     if created is None:
         raise Rejected("invalid_entry")
+    if command.icon is not None:
+        await _upsert_habit(db, ctx, command.id, icon=command.icon)
     await insert_terms(db, ctx.household_id, [(command.id, name)])
     return Record(food_id=command.id)
+
+
+async def _set_food_icon(db: AsyncSession, ctx: Context, command: SetFoodIcon) -> Record:
+    if command.icon is not None and command.icon not in valid_food_icons():
+        raise Rejected("invalid_entry")
+    food = await require_food(db, ctx, command.food_id)
+    await _upsert_habit(db, ctx, food.id, icon=command.icon)
+    return Record(food_id=food.id)
 
 
 async def _rename_food(db: AsyncSession, ctx: Context, command: RenameFood) -> Record:

@@ -59,6 +59,16 @@ class CreateFood(Struct, tag="create_food", kw_only=True):
     category: Category
     location_kind: LocationKind
     date_kind: DateKind = "best_before"
+    icon: str | None = None
+
+
+class SetFoodIcon(Struct, tag="set_food_icon", kw_only=True):
+    """Sets or clears the household's icon override for a food. None restores the default."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    icon: str | None
 
 
 class RenameFood(Struct, tag="rename_food", kw_only=True):
@@ -304,6 +314,7 @@ Command = (
     | CreateCategory
     | CreateFood
     | RenameFood
+    | SetFoodIcon
     | DeleteFood
     | SetPackSize
     | SetMinQuantity
@@ -349,6 +360,7 @@ CommandKind = Literal[
     "create_category",
     "create_food",
     "rename_food",
+    "set_food_icon",
     "delete_food",
     "set_pack_size",
     "set_min_quantity",
@@ -404,6 +416,8 @@ UNDOABLE: frozenset[str] = frozenset(
         "confirm",
         "set_variant",
         "set_food",
+        "link_barcode",
+        "link_receipt_text",
         "forget_link",
         "forget_shelf_life",
         "set_shelf_life",

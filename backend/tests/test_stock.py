@@ -129,6 +129,10 @@ async def _rename_food(home: Home) -> dict[str, Any]:
     return command("rename_food", food_id=custom["id"], name="Haferdrink Barista")
 
 
+async def _set_food_icon(home: Home) -> dict[str, Any]:
+    return command("set_food_icon", food_id=MILK, icon="jug")
+
+
 async def _shopping_set_quantity(home: Home) -> dict[str, Any]:
     await home.send(command("shopping_add", text="Zwiebeln"))
     return command("shopping_set_quantity", text="zwiebeln", quantity=3)
@@ -179,6 +183,7 @@ SCENARIOS: dict[str, Scenario] = {
     "set_variant": _set_variant,
     "create_food": _create_food,
     "rename_food": _rename_food,
+    "set_food_icon": _set_food_icon,
     "set_min_quantity": _set_min_quantity,
     "link_barcode": _link_barcode,
     "link_receipt_text": _link_receipt_text,

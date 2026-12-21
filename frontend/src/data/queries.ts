@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import { applyAppBadge } from "../pwa/badge";
 import { signOff } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
 import {
@@ -919,6 +920,7 @@ export function useSignOut() {
   return async () => {
     if ((await sync.hasUnsent()) && !window.confirm(t("household.discardPending"))) return false;
     await signOff(data).catch(() => undefined);
+    await applyAppBadge(navigator, 0);
     await data.signOut();
     await close();
     return true;

@@ -43,6 +43,7 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "name": {"de": "Milch", "en": "Fresh milk"},
         "short": {"de": "Mi", "en": "Fr"},
         "icon": "milk",
+        "default_icon": "milk",
         "aliases": [
             "Milk",
             "Frischmilch",
@@ -419,3 +420,142 @@ async def test_retired_built_in_food_is_hidden_unless_household_references_it(
 
     assert retired_id in {f["id"] for f in (await catalog(anna.client))["foods"]}
     assert retired_id not in {f["id"] for f in (await catalog(ben.client))["foods"]}
+
+
+async def test_paprika_and_paprika_powder_stay_distinct_in_catalog_search_and_shopping(
+    make_user: MakeUser,
+) -> None:
+    home = await Home.of(await make_user("Anna"))
+    body = await catalog(home.client)
+    by_key = {food["key"]: food for food in body["foods"]}
+
+    pepper = by_key["bell_pepper"]
+    powder = by_key["paprika_powder"]
+    assert pepper["id"] != powder["id"]
+    assert pepper["name"] == {"de": "Paprika", "en": "Bell pepper"}
+    assert powder["name"] == {"de": "Paprikapulver", "en": "Paprika powder"}
+    assert pepper["short"]["de"] != powder["short"]["de"]
+    assert pepper["icon"] == "bell-pepper"
+    assert powder["icon"] == "paprika-powder"
+    assert pepper["category"] == "vegetables"
+    assert powder["category"] == "spices"
+    assert pepper["location_kind"] == "fridge"
+    assert powder["location_kind"] == "pantry"
+    assert "paprika" not in {alias.casefold() for alias in powder["aliases"]}
+
+    for fresh_query in (
+        "Paprika",
+        "Paprika rot",
+        "Paprika gelb",
+        "Paprika grün",
+        "Paprika Mix",
+        "Bell pepper",
+    ):
+        assert (await search(home.client, fresh_query))[0] == "bell_pepper", fresh_query
+
+    for spice_query in (
+        "Paprika Pulver",
+        "Paprikapulver",
+        "Paprika-Pulver",
+        "Paprika edelsüß",
+        "Paprika rosenscharf",
+        "Paprika geräuchert",
+        "Paprika powder",
+    ):
+        assert (await search(home.client, spice_query))[0] == "paprika_powder", spice_query
+
+    # Adding both to the shopping list keeps them separate; unpacking one never fulfills the other.
+    await home.send(
+        command("shopping_add", food_id=pepper["id"], quantity=2),
+        command("shopping_add", food_id=powder["id"], quantity=1),
+    )
+    entries = {entry["food_id"]: entry["quantity"] for entry in await home.shopping()}
+    assert entries == {pepper["id"]: 2, powder["id"]: 1}
+
+    await home.send(home.add(pepper["id"], location_id=home.fridge, units=2))
+    remaining = {entry["food_id"]: entry["quantity"] for entry in await home.shopping()}
+    assert remaining == {powder["id"]: 1}
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("Chili Pulver", "chili_powder"),
+        ("Chili-Pulver", "chili_powder"),
+        ("Knoblauch Pulver", "garlic_powder"),
+        ("Knoblauch Pul", "garlic_powder"),
+        ("Zwiebel Pulver", "onion_powder"),
+        ("Back Pulver", "baking_powder"),
+        ("Curry Pulver", "curry_powder"),
+    ],
+)
+async def test_spaced_compound_queries_match_compound_foods(
+    make_user: MakeUser, query: str, expected: str
+) -> None:
+    anna = await make_user("Anna")
+    assert (await search(anna, query))[0] == expected
+
+
+async def test_custom_spices_get_a_spice_icon_and_households_can_set_food_icons(
+    make_user: MakeUser,
+) -> None:
+    anna = await Home.of(await make_user("Anna"))
+    ben = await Home.of(await make_user("Ben"))
+
+    zaatar = command("create_food", name="Za'atar", category="spices", location_kind="pantry")
+    smoked_salt = command(
+        "create_food",
+        name="Rauchsalz",
+        category="spices",
+        location_kind="pantry",
+        icon="salt-shaker",
+    )
+    bad_icon = command(
+        "create_food",
+        name="Unsinn",
+        category="pantry",
+        location_kind="pantry",
+        icon="not-an-icon",
+    )
+    results = await anna.send(zaatar, smoked_salt, bad_icon)
+    assert [r["status"] for r in results] == ["applied", "applied", "rejected"]
+    assert results[2]["reason"] == "invalid_entry"
+
+    by_id = {f["id"]: f for f in (await catalog(anna.client))["foods"]}
+    assert by_id[zaatar["id"]]["icon"] == "mortar-pestle"
+    assert by_id[smoked_salt["id"]]["icon"] == "salt-shaker"
+
+    # Override a custom spice icon, then reset it back to the automatic spice icon.
+    assert [
+        r["status"]
+        for r in await anna.send(
+            command("set_food_icon", food_id=zaatar["id"], icon="hot-chilli-outline"),
+            command("set_food_icon", food_id=zaatar["id"], icon="not-an-icon"),
+        )
+    ] == ["applied", "rejected"]
+    by_id = {f["id"]: f for f in (await catalog(anna.client))["foods"]}
+    assert by_id[zaatar["id"]]["icon"] == "hot-chilli-outline"
+
+    assert (await anna.send(command("set_food_icon", food_id=zaatar["id"], icon=None)))[0][
+        "status"
+    ] == "applied"
+    by_id = {f["id"]: f for f in (await catalog(anna.client))["foods"]}
+    assert by_id[zaatar["id"]]["icon"] == "mortar-pestle"
+
+    # Override a built-in food's icon only for Anna's household, then reset it.
+    assert (await anna.send(command("set_food_icon", food_id=MILK, icon="jug")))[0][
+        "status"
+    ] == "applied"
+    anna_milk = next(f for f in (await catalog(anna.client))["foods"] if f["id"] == MILK)
+    assert anna_milk["icon"] == "jug"
+    assert anna_milk["default_icon"] == "milk"
+    assert (
+        next(f for f in (await catalog(ben.client))["foods"] if f["id"] == MILK)["icon"] == "milk"
+    )
+
+    assert (await anna.send(command("set_food_icon", food_id=MILK, icon=None)))[0][
+        "status"
+    ] == "applied"
+    assert (
+        next(f for f in (await catalog(anna.client))["foods"] if f["id"] == MILK)["icon"] == "milk"
+    )

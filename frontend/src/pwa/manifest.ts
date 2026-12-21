@@ -20,4 +20,40 @@ export const manifest = {
       purpose: "maskable",
     },
   ],
+  shortcuts: [
+    {
+      name: "Auspacken",
+      short_name: "Auspacken",
+      description: "Bon scannen oder Vorrat hinzufügen",
+      url: "/open/add",
+      icons: [{ src: "pwa-192x192.png", sizes: "192x192", type: "image/png" }],
+    },
+    {
+      name: "Einkaufsliste",
+      short_name: "Einkaufen",
+      description: "Geteilte Einkaufsliste öffnen",
+      url: "/open/shopping",
+      icons: [{ src: "pwa-192x192.png", sizes: "192x192", type: "image/png" }],
+    },
+    {
+      name: "Kühlschrank-Check",
+      short_name: "Check",
+      description: "Vorräte kurz prüfen",
+      url: "/open/check",
+      icons: [{ src: "pwa-192x192.png", sizes: "192x192", type: "image/png" }],
+    },
+  ],
+  share_target: {
+    action: "/share-target",
+    method: "POST" as const,
+    enctype: "multipart/form-data" as const,
+    params: {
+      files: [
+        {
+          name: "files",
+          accept: ["application/pdf", ".pdf", "image/*"],
+        },
+      ],
+    },
+  },
 };

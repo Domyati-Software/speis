@@ -2,13 +2,14 @@ import { expect, type Page, test } from "@playwright/test";
 import { receiptPdf, signIn } from "./support";
 
 const HAM_SALT = receiptPdf("MEERSALZSCHINKEN    2,49 B");
+const MILK_PDF = receiptPdf("BIO LEICHTMILCH     1,29 B");
 
-async function readReceipt(page: Page, householdId: string) {
+async function readReceipt(page: Page, householdId: string, pdf: Buffer = HAM_SALT) {
   await page.goto(`/h/${householdId}/add`);
   await page.getByLabel("Kassenbon einlesen").setInputFiles({
     name: "ebon.pdf",
     mimeType: "application/pdf",
-    buffer: HAM_SALT,
+    buffer: pdf,
   });
   return page.getByRole("region", { name: "Kassenbon" });
 }
@@ -77,21 +78,10 @@ test("a receipt line's variant can be set in Speis Intelligence and is remembere
 }) => {
   const member = `Simon ${crypto.randomUUID().slice(0, 6)}`;
   const householdId = await signIn(page, member);
-  const milkPdf = receiptPdf("BIO LEICHTMILCH     1,29 B");
 
-  const uploadMilk = async () => {
-    await page.goto(`/h/${householdId}/add`);
-    await page.getByLabel("eBon einlesen (PDF)").setInputFiles({
-      name: "ebon.pdf",
-      mimeType: "application/pdf",
-      buffer: milkPdf,
-    });
-    return page.getByRole("region", { name: "Kassenbon" });
-  };
-
-  let list = await uploadMilk();
+  let list = await readReceipt(page, householdId, MILK_PDF);
   await list.getByRole("button", { name: "1 hinzufügen" }).click();
-  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
+  await expect(page.getByText("1 Teil dazu")).toBeVisible();
 
   await page.goto(`/h/${householdId}/remembers`);
   await page.getByRole("button", { name: /^BIO LEICHTMILCH/ }).click();
@@ -105,8 +95,62 @@ test("a receipt line's variant can be set in Speis Intelligence and is remembere
   const remembered = chosen.getByRole("button", { name: /^BIO LEICHTMILCH/ });
   await expect(remembered).toContainText(`Milch · 0,9 % · REWE · ${member}, heute`);
 
-  list = await uploadMilk();
+  list = await readReceipt(page, householdId, MILK_PDF);
   await expect(
     list.getByRole("checkbox", { name: "Milch · 0,9 % · BIO LEICHTMILCH" }),
   ).toBeChecked();
+});
+
+test("long receipt-line variants stay legible in LinkSheet and undo toast stays clear of sheet actions", async ({
+  page,
+}) => {
+  const member = `Simon ${crypto.randomUUID().slice(0, 6)}`;
+  const householdId = await signIn(page, member);
+  const longVariant = "Bio Leichtmilch 0,9 % Fett";
+
+  const list = await readReceipt(page, householdId, MILK_PDF);
+  await list.getByRole("button", { name: "1 hinzufügen" }).click();
+  await expect(page.getByText("1 Teil dazu")).toBeVisible();
+
+  await page.goto(`/h/${householdId}/remembers`);
+  await page.getByRole("button", { name: /^BIO LEICHTMILCH/ }).click();
+  let sheet = page.getByRole("dialog", { name: "BIO LEICHTMILCH" });
+  await expect(sheet.getByRole("button", { name: /^Sorte ändern/ })).toContainText(
+    "BIO LEICHTMILCH",
+  );
+  await sheet.getByRole("button", { name: /^Sorte ändern/ }).click();
+
+  const variantDialog = page.getByRole("dialog", { name: "Welche Sorte ist Milch?" });
+  await variantDialog.getByLabel("Sorte", { exact: true }).fill(longVariant);
+  await variantDialog.getByRole("button", { name: "Sorte speichern" }).click();
+
+  // Reopen the sheet while the undo toast is visible: the toast sits above the sheet without
+  // covering actions or overflowing horizontally.
+  await page.getByRole("button", { name: /^BIO LEICHTMILCH/ }).click();
+  sheet = page.getByRole("dialog", { name: "BIO LEICHTMILCH" });
+  await expect(sheet).toContainText(`Milch · ${longVariant}`);
+  await expect(sheet.getByRole("button", { name: /^Sorte ändern/ })).toContainText(longVariant);
+
+  const toast = page.getByRole("status");
+  await expect(toast).toContainText(`BIO LEICHTMILCH ist jetzt Milch · ${longVariant}`);
+  const undoButton = toast.getByRole("button", { name: "Rückgängig" });
+  const [toastBox, undoBox, sheetBox] = await Promise.all([
+    toast.boundingBox(),
+    undoButton.boundingBox(),
+    sheet.boundingBox(),
+  ]);
+  expect(toastBox).not.toBeNull();
+  expect(undoBox).not.toBeNull();
+  expect(sheetBox).not.toBeNull();
+  if (toastBox && undoBox && sheetBox) {
+    expect(undoBox.x + undoBox.width).toBeLessThanOrEqual(toastBox.x + toastBox.width + 1);
+    expect(toastBox.x + toastBox.width).toBeLessThanOrEqual(390);
+    expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(sheetBox.y + 1);
+  }
+
+  // Undoing while the sheet is open reverts the variant live.
+  await undoButton.click();
+  await expect(sheet.getByRole("button", { name: /^Sorte ändern/ })).toContainText(
+    "BIO LEICHTMILCH",
+  );
 });

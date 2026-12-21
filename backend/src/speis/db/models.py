@@ -426,6 +426,8 @@ class FoodHabit(Base):
     count_by_piece: Mapped[bool | None]
     # Household-learned date kind override ("use_by" / "best_before") over the catalog default.
     date_kind: Mapped[DateKind | None] = mapped_column(Text())
+    # Household-chosen icon override over the catalog or category default.
+    icon: Mapped[str | None] = mapped_column(Text())
 
 
 class LotRow(Base):

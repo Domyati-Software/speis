@@ -94,10 +94,26 @@ def _food_icons() -> dict[str, str]:
     return {food.key: food.icon for food in load_catalog().foods}
 
 
-def food_icon(key: str | None) -> str | None:
-    """A built-in food's icon. A custom food, or one the catalog no longer has, has none, and its
-    tile shows its letters."""
-    return _food_icons().get(key) if key is not None else None
+@cache
+def valid_food_icons() -> frozenset[str]:
+    """All icon keys bundled in the catalog (categories and foods)."""
+    catalog = load_catalog()
+    return frozenset(
+        [
+            *(category.icon for category in catalog.categories),
+            *(food.icon for food in catalog.foods),
+        ]
+    )
+
+
+def food_icon(key: str | None, category: Category | None = None) -> str | None:
+    """A food's default icon: the catalog entry's icon, or the spice icon for any food in the
+    spices category. Other custom foods have none and show their letters."""
+    if key is not None and (icon := _food_icons().get(key)) is not None:
+        return icon
+    if category == "spices" and (spices := built_in_categories().get("spices")) is not None:
+        return spices.icon
+    return None
 
 
 @cache
@@ -118,17 +134,22 @@ def active_catalog_keys() -> frozenset[str]:
     return frozenset(food.key for food in load_catalog().foods)
 
 
+def normalized_food_name(name: str) -> str:
+    """Case- and whitespace-normalized food name used for exact catalog and duplicate matching."""
+    return " ".join(name.casefold().split())
+
+
 @cache
 def _catalog_names() -> dict[str, UUID]:
     return {
-        " ".join(name.casefold().split()): food.id
+        normalized_food_name(name): food.id
         for food in load_catalog().foods
         for name in (food.name.de, food.name.en)
     }
 
 
 def catalog_match(name: str) -> UUID | None:
-    return _catalog_names().get(" ".join(name.casefold().split()))
+    return _catalog_names().get(normalized_food_name(name))
 
 
 def match_category_tags(

@@ -815,11 +815,17 @@ async def test_a_waiting_receipt_pushes_every_member_once(
     assert sorted(pushes.sent) == [
         (
             endpoints[0],
-            Push("Neuer Kassenbon", "Ein REWE-Bon ist da, 2 Artikel. Jetzt durchgehen?", url, tag),
+            Push(
+                "Neuer Kassenbon",
+                "Ein REWE-Bon ist da, 2 Artikel. Jetzt durchgehen?",
+                url,
+                tag,
+                badge=1,
+            ),
         ),
         (
             endpoints[1],
-            Push("New receipt", "A REWE receipt is here, 2 items. Review it?", url, tag),
+            Push("New receipt", "A REWE receipt is here, 2 items. Review it?", url, tag, badge=1),
         ),
     ]
 
@@ -832,8 +838,8 @@ async def test_a_mail_with_two_receipts_pushes_once(
 
     await deliver(client, ebons, await receipt_address(anna))
 
-    assert [(e, p.body) for e, p in pushes.sent] == [
-        (endpoint, "2 Kassenbons sind da. Jetzt durchgehen?")
+    assert [(e, p.body, p.badge) for e, p in pushes.sent] == [
+        (endpoint, "2 Kassenbons sind da. Jetzt durchgehen?", 2)
     ]
 
 
@@ -971,6 +977,7 @@ async def test_emailed_unknown_store_pdf_waits_as_other_with_generic_push(
                 "Ein Kassenbon ist da, 2 Artikel. Jetzt durchgehen?",
                 f"/h/{anna.id}/add",
                 f"receipt:{anna.id}",
+                badge=1,
             ),
         )
     ]

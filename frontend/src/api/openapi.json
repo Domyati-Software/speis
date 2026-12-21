@@ -1822,6 +1822,9 @@
                                             "$ref": "#/components/schemas/RenameFood"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/SetFoodIcon"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/DeleteFood"
                                         },
                                         {
@@ -4736,6 +4739,16 @@
                         ],
                         "default": "best_before"
                     },
+                    "icon": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "type": {
                         "type": "string",
                         "const": "create_food"
@@ -4888,6 +4901,7 @@
                             "create_category",
                             "create_food",
                             "rename_food",
+                            "set_food_icon",
                             "delete_food",
                             "set_pack_size",
                             "set_min_quantity",
@@ -4991,6 +5005,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/RenameFood"
+                            },
+                            {
+                                "$ref": "#/components/schemas/SetFoodIcon"
                             },
                             {
                                 "$ref": "#/components/schemas/DeleteFood"
@@ -5158,6 +5175,16 @@
                             }
                         ]
                     },
+                    "default_icon": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "aliases": {
                         "items": {
                             "type": "string"
@@ -5275,6 +5302,7 @@
                     "category",
                     "custom",
                     "date_kind",
+                    "default_icon",
                     "default_location_id",
                     "icon",
                     "id",
@@ -7979,6 +8007,45 @@
                     "type"
                 ],
                 "title": "SetFood"
+            },
+            "SetFoodIcon": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "icon": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "set_food_icon"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "icon",
+                    "id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "SetFoodIcon"
             },
             "SetLevel": {
                 "properties": {

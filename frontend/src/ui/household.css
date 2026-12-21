@@ -47,6 +47,10 @@
   .speis-app label.pressable.bg-brand:not(:has(> input:disabled)):hover {
     background-color: #205337;
   }
+
+  .speis-app .hover-row:enabled:hover {
+    background-color: color-mix(in srgb, var(--chip) 60%, transparent);
+  }
 }
 
 .speis-app .pressable.bg-brand:enabled:active,
