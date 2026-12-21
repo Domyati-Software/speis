@@ -561,21 +561,21 @@ export function CheckActions({
       <div className="flex gap-2 text-[clamp(13px,3.6vw,15px)]">
         <AnswerButton
           icon={liquid ? "drink" : "utensils"}
-          className="check-answer border-green-line/35 bg-brand-soft text-brand-ink"
+          className="check-answer border-act-eaten bg-act-eaten text-white"
           onClick={() => onAnswer("eaten")}
         >
           {t(liquid ? "actions.drunk" : "actions.eaten")}
         </AnswerButton>
         <AnswerButton
           icon="check"
-          className="check-answer border-brand bg-brand text-white"
+          className="check-answer border-line bg-card text-ink"
           onClick={() => onAnswer("still")}
         >
           {t("check.still")}
         </AnswerButton>
         <AnswerButton
           icon="bin"
-          className="check-answer border-danger/30 bg-danger/10 text-danger-ink max-[375px]:flex-[1.15] dark:bg-danger/15"
+          className="check-answer border-act-thrown bg-act-thrown text-white max-[375px]:flex-[1.15]"
           onClick={() => onAnswer("discarded")}
         >
           {t("actions.discarded")}
@@ -585,7 +585,7 @@ export function CheckActions({
         <button
           type="button"
           onClick={() => onAnswer("less")}
-          className={`${secondaryAction} px-2 text-amber-ink`}
+          className={`${secondaryAction} px-2`}
         >
           <Icon name="down" size={17} />
           {t("check.less")}
