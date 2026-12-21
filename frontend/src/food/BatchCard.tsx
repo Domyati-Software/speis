@@ -586,7 +586,7 @@ function QuantitySheet({
         <button
           type="button"
           onClick={change === 0 ? close : onClose}
-          className="pressable -my-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
+          className="pressable min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
         >
           {t(change === 0 ? "common.done" : "common.cancel")}
         </button>

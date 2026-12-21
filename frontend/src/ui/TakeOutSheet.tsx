@@ -133,7 +133,7 @@ export function TakeOutSheet({
         <button
           type="button"
           onClick={onClose}
-          className="-mt-1 -mb-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
+          className="min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
         >
           {t("common.cancel")}
         </button>
