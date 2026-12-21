@@ -5844,6 +5844,9 @@
                     "notify_expiry": {
                         "type": "boolean"
                     },
+                    "notify_check": {
+                        "type": "boolean"
+                    },
                     "notify_trips": {
                         "type": "boolean"
                     },
@@ -5864,6 +5867,7 @@
                     "id",
                     "member_count",
                     "name",
+                    "notify_check",
                     "notify_expiry",
                     "notify_trips",
                     "owner_count",
@@ -7102,6 +7106,13 @@
                         ]
                     },
                     "notify_expiry": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "notify_check": {
                         "oneOf": [
                             {
                                 "type": "boolean"

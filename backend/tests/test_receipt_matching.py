@@ -846,6 +846,36 @@ async def test_nahkauf_till_abbreviations(db: AsyncSession) -> None:
     assert await first_suggestions(db, names, "nahkauf") == names
 
 
+async def test_wholesale_abbreviations_and_confusing_neighbours(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "MEI.MINI WINI WSTK.190G": "sausages",
+        "MEI.W.WUERST.SL.6=250G": "sausages",
+        "MEI.MILCH 1L": "milk",
+        "ZQX BRATWUERST. 300G": "bratwurst",
+        "GERAMONT MINI 3X50G": "camembert",
+        "GERAMONT SCHEIBEN 150G": "cheese_sliced",
+        "GERAMONT FRISCHKAESE 150G": "cream_cheese",
+        "AOS.STICKADO BRIE 70G": "salami",
+        "ZQX BRIE 200G": "camembert",
+        "TEIGTA.PIE BREAKFAST TK BH220G": "ready_meal",
+        "ZQX TEIGTASCHEN GEMUESE": "ready_meal",
+        "ZQX TEIGTASCHERL": "ravioli",
+        "TK TASCHE GROSS": None,
+        "MEHRWEGTASCHE": None,
+        "DUBAI STYLE RIEGEL WEISS LI.40G": "chocolate_bar",
+        "ZQX DUBAI HAFER RIEGEL": "cereal_bars",
+        "ZQX DUBAI PROTEIN RIEGEL": "protein_bar",
+        "LAUGEN-KAESE-STANGE": "pretzels",
+        "LAUGEN-KAESE-SCHINKEN STANGE": "filled_roll",
+        "500G MC BUTTERK.SCHB45%10X10CM": "cheese_sliced",
+        "150G PONNATH SCHINKENPLATTE": "ham",
+        "ZQX KAESEPLATTE 200G": "semi_hard_cheese",
+        "2,5KG MC MEXICO MIX": "frozen_vegetables",
+        "BONDUELLE GOLDMAIS MEXIKO MIX": "corn_can",
+    }
+    assert await first_suggestions(db, names, "other") == names
+
+
 @pytest.mark.parametrize(
     ("store", "printed", "wrong_food"),
     [
@@ -863,6 +893,10 @@ async def test_nahkauf_till_abbreviations(db: AsyncSession) -> None:
         ("rewe", "PASTA CHICKEN SALAT", "ready_meal"),
         ("edeka", "PASTA CHICK SAL", "ready_meal"),
         ("edeka", "CLASSIC PAPRIKA", "crisps"),
+        ("other", "ZQX BUTTERK. ZARTBITTER", "cheese_sliced"),
+        ("other", "ZQX BUTTERK. 200G", "cheese_sliced"),
+        ("other", "MEI.MILCH 1L", "sausages"),
+        ("other", "ZQX MEXICO MIX GEWUERZ", "frozen_vegetables"),
     ],
 )
 def test_short_forms_need_the_right_till_and_product(

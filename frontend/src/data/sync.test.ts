@@ -43,6 +43,7 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       role: "owner",
       notify_trips: true,
       notify_expiry: true,
+      notify_check: true,
       can_personalize: false,
     })),
   };
@@ -96,7 +97,7 @@ async function sentButUnseen() {
 }
 
 describe("restoring a saved profile", () => {
-  it("keeps the previous time offline and defaults to the main household", () => {
+  it("keeps the previous time offline and defaults expiry and check to the main household", () => {
     const client = new QueryClient();
     const households = [
       { isMain: true, notifyTrips: false },
@@ -107,18 +108,36 @@ describe("restoring a saved profile", () => {
     expect(client.getQueryData(keys.me)).toEqual({
       digestTimes: ["19:45"],
       households: [
-        { ...households[0], notifyExpiry: true },
-        { ...households[1], notifyExpiry: false },
+        { ...households[0], notifyExpiry: true, notifyCheck: true },
+        { ...households[1], notifyExpiry: false, notifyCheck: false },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
   });
 
-  it("preserves explicit choices until the server can refresh them", () => {
+  it("backfills missing notifyCheck from notifyExpiry on multi-time profiles", () => {
+    const client = new QueryClient();
+    const households = [
+      { isMain: true, notifyExpiry: false, notifyTrips: true },
+      { isMain: false, notifyExpiry: true, notifyTrips: false },
+    ];
+    client.setQueryData(keys.me, { digestTimes: ["08:30", "20:00"], households });
+    restoreCachedMe(client);
+    expect(client.getQueryData(keys.me)).toEqual({
+      digestTimes: ["08:30", "20:00"],
+      households: [
+        { ...households[0], notifyCheck: false },
+        { ...households[1], notifyCheck: true },
+      ],
+    });
+    expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
+  });
+
+  it("preserves explicit choices including notifyCheck false until the server can refresh them", () => {
     const client = new QueryClient();
     const profile = {
       digestTimes: ["08:30", "20:00"],
-      households: [{ isMain: false, notifyExpiry: true }],
+      households: [{ isMain: false, notifyExpiry: true, notifyCheck: false, notifyTrips: true }],
     };
     client.setQueryData(keys.me, profile);
     restoreCachedMe(client);

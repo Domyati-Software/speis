@@ -83,6 +83,19 @@ def test_expiring_beats_unsure() -> None:
     )
 
 
+def test_digest_respects_include_expiry_and_include_check_independently() -> None:
+    both = [*unsure_lots(3), lot("Milch", expires_in=1)]
+
+    assert digest(both, TODAY, None, include_expiry=False, include_check=True) == Check(
+        count=3, first="Old 0"
+    )
+    assert digest(both, TODAY, None, include_expiry=True, include_check=False) == Expiring(
+        count=1, first="Milch"
+    )
+    assert digest(unsure_lots(3), TODAY, None, include_expiry=True, include_check=False) is None
+    assert digest(both, TODAY, None, include_expiry=False, include_check=False) is None
+
+
 def test_three_unsure_lots_send_a_check_naming_highest_drift() -> None:
     lots = [
         lot("Old 0", seen_days_ago=22),
@@ -731,3 +744,50 @@ async def test_workers_claim_every_due_time_once(
     assert await send_due_reminders(sessions, MORNING.replace(hour=17), pushes) == 1
     assert [endpoint for endpoint, _ in pushes.sent].count(other) == 1
     assert len({push.tag for endpoint, push in pushes.sent if endpoint == ENDPOINT}) == 3
+
+
+async def test_notify_check_and_notify_expiry_control_reminders_independently(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    await anna.send(
+        anna.add(MILK, expires_on="2027-01-01"),
+        anna.add(CREAM, expires_on="2027-01-05"),
+        anna.add(PUDDING, expires_on="2027-01-05"),
+    )
+    four_weeks_on = MORNING + timedelta(days=22)
+
+    # notify_expiry=False, notify_check=True -> still sends Check (not Expiring)
+    res = await anna.client.patch(
+        f"/api/households/{anna.id}/membership", json={"notify_expiry": False, "notify_check": True}
+    )
+    assert res.status_code == 200
+    assert await send_due_reminders(sessions, four_weeks_on, pushes) == 1
+    assert [push.url for _, push in pushes.sent] == [f"/h/{anna.id}/check?unsure=true"]
+
+    # notify_expiry=True, notify_check=False -> suppresses Check when nothing expires soon
+    ben = await subscribed(await Home.of(await make_user("Ben", locale="en")))
+    await ben.send(
+        ben.add(MILK, expires_on="2027-01-10"),
+        ben.add(CREAM, expires_on="2027-01-10"),
+        ben.add(PUDDING, expires_on="2027-01-10"),
+    )
+    res = await ben.client.patch(
+        f"/api/households/{ben.id}/membership", json={"notify_expiry": True, "notify_check": False}
+    )
+    assert res.status_code == 200
+    assert await send_due_reminders(sessions, four_weeks_on, pushes) == 0
+
+    # notify_expiry=False, notify_check=False -> sends neither Expiring nor Check
+    clara = await subscribed(await Home.of(await make_user("Clara", locale="en")))
+    await clara.send(
+        clara.add(MILK, expires_on="2027-01-01"),
+        clara.add(CREAM, expires_on="2027-01-05"),
+        clara.add(PUDDING, expires_on="2027-01-05"),
+    )
+    res = await clara.client.patch(
+        f"/api/households/{clara.id}/membership",
+        json={"notify_expiry": False, "notify_check": False},
+    )
+    assert res.status_code == 200
+    assert await send_due_reminders(sessions, four_weeks_on, pushes) == 0

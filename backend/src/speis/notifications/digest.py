@@ -68,15 +68,22 @@ def digest(
     today: date,
     unsure_nudged_on: date | None,
     household_checked_on: date | None = None,
+    *,
+    include_expiry: bool = True,
+    include_check: bool = True,
 ) -> Digest | None:
     """The most important thing to say today, or None for a day with nothing to say."""
-    tomorrow = today + timedelta(days=1)
-    expiring = sorted(
-        (lot for lot in lots if lot.expires_on is not None and lot.expires_on <= tomorrow),
-        key=_urgency,
-    )
-    if expiring:
-        return Expiring(count=len(expiring), first=expiring[0].name)
+    if include_expiry:
+        tomorrow = today + timedelta(days=1)
+        expiring = sorted(
+            (lot for lot in lots if lot.expires_on is not None and lot.expires_on <= tomorrow),
+            key=_urgency,
+        )
+        if expiring:
+            return Expiring(count=len(expiring), first=expiring[0].name)
+
+    if not include_check:
+        return None
 
     nudged_lately = unsure_nudged_on is not None and today - unsure_nudged_on < UNSURE_EVERY
     checked_lately = (

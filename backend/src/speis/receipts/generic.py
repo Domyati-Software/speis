@@ -1,6 +1,8 @@
 """Receipt rules for a store without rules of its own. Pure: no database, no network."""
 
 import re
+from collections import defaultdict
+from decimal import Decimal
 from itertools import accumulate
 from typing import NamedTuple
 
@@ -15,6 +17,7 @@ from speis.receipts.lines import (
     ParsedReceipt,
     ReceiptLine,
     bought,
+    gross_unit_cents,
     named,
     receipt_text,
     stripped,
@@ -99,12 +102,17 @@ class _Line(NamedTuple):
 
 
 def parse_generic(text: str) -> ParsedReceipt:
-    """The bought items of a receipt from any store. At least two prices must add to its
-    first total, or to a subtotal whose discounts bring it to that total. A tax table or
-    invoice number above the total marks an invoice."""
-    if not _CURRENCY.search(text) or INVOICE.search(text):
+    """The bought items of a receipt from any store. Either a structured net-priced tabular
+    receipt whose rows reconcile per VAT rate and against the gross total, or a till receipt
+    whose at least two prices add to its first total (or to a subtotal whose discounts bring
+    it to that total)."""
+    if not _CURRENCY.search(text):
         raise NotAReceipt
     texts = stripped(text)
+    if (receipt := _parse_net_table(texts)) is not None:
+        return receipt
+    if INVOICE.search(text):
+        raise NotAReceipt
     subtotal: tuple[int, int] | None = None
     for end, total in enumerate(map(_TOTAL.fullmatch, texts)):
         if total is None:
@@ -121,6 +129,203 @@ def parse_generic(text: str) -> ParsedReceipt:
         if (receipt := _paid_items(lines, amount, subtotal)) and receipt.lines:
             return receipt
     raise NotAReceipt
+
+
+# Store-agnostic wholesale net-price tables: a column header naming an article/barcode code,
+# description, packaging, quantity and price; item rows whose quantity times unit/pack net
+# price equals the line net total; and a VAT breakdown reconciling to the gross total.
+_TABLE_HEADER_PARTS = (
+    re.compile(r"\b(?:bezeichnung|artikel)\b", re.I),
+    re.compile(r"\b(?:gtin|ean|art\.?-?nr\.?)\b", re.I),
+    re.compile(r"\b(?:menge|anzahl)\b", re.I),
+    re.compile(r"\b(?:einzel\w*preis|einzel\b.*\bpreis|warenwert|gesamt\w*)\b", re.I),
+    re.compile(r"\b(?:vp|vpe|pack|inhalt)\b", re.I),
+)
+_NET_DEC = r"\d+,\d{2,3}"
+_NET_AMT = r"-?\d+,\d\d"
+_RATE = r"\d+(?:,\d+)?"
+# Trailing columns: qty, content, unit, unit net, line net, VAT rate (`1 1 GL 3,990 3,99 7,0 %`).
+_QTY_PACK_METRICS = re.compile(
+    rf"(?P<qty>\d+)\s+(?P<content>\d+)\s+[A-Z]{{2,3}}(?:\s+[A-Z])?\s+"
+    rf"(?P<unit>{_NET_DEC})\s+(?P<total>{_NET_AMT})\s+(?P<vat>{_RATE})\s*%$"
+)
+# Trailing columns: unit, unit net, content, pack net, qty, line net, tax code, piece net
+# (`PG 0,720 1 0,72 4 2,88 B 0,720`).
+_PACK_PRICE_METRICS = re.compile(
+    rf"[A-Z]{{2,3}}\s+{_NET_DEC}\s+\d+\s+"
+    rf"(?P<pack_price>{_NET_AMT})\s+(?P<qty>\d+)\s+(?P<total>{_NET_AMT})\s+"
+    rf"(?P<tax>[A-D])\s+{_NET_DEC}(?:\s+[A-Z*])?$"
+)
+_ROW_PREFIX = re.compile(
+    r"^(?:(?:\+\s*)?\d{4,8}\.\d\s+(?:\d{6,14}\s+)?|\d{1,3}\s+\d{6,14}\s+)(?=\S)"
+)
+_DIVIDER = re.compile(r"^(?:[-=_*]{3,}.*|\*+\s+\S.*)$")
+# VAT summary rows:
+#   `19,0 % 1,19 0,25 1,44 0,27 1,71`  (rate first, trailing net + vat = gross)
+#   `[LEERGUT:] 3,32 A=19,00% 0,63 3,95` (net, code=rate%, vat, gross)
+_VAT_RATE_ROW = re.compile(
+    rf"^(?P<rate>{_RATE})\s*%\s+(?:{_NET_AMT}\s+)*"
+    rf"(?P<net>{_NET_AMT})\s+(?P<vat>{_NET_AMT})\s+(?P<gross>{_NET_AMT})$"
+)
+_VAT_CODE_ROW = re.compile(
+    rf"^(?:[A-ZÄÖÜa-zäöüß]+:\s+)?(?P<net>{_NET_AMT})\s+"
+    rf"(?P<code>[A-D])\s*=\s*(?P<rate>{_RATE})\s*%\s+"
+    rf"(?P<vat>{_NET_AMT})\s+(?P<gross>{_NET_AMT})$"
+)
+_BARE_TOTAL = re.compile(rf"(?i:eur|€)\s*(?P<amount>{_NUMBER})")
+
+
+class _NetRow(NamedTuple):
+    name: str
+    qty: int
+    total_cents: int
+    tax_key: str
+
+
+class _VatEntry(NamedTuple):
+    tax_key: str
+    rate: Decimal
+    net_cents: int
+    gross_cents: int
+
+
+def _is_table_header(texts: list[str], index: int) -> int:
+    """Number of header lines starting at `index` (1 or 2), or 0 if not a net-table header."""
+    for span in (1, 2):
+        if index + span > len(texts):
+            continue
+        joined = " ".join(texts[index : index + span])
+        if all(part.search(joined) for part in _TABLE_HEADER_PARTS):
+            return span
+    return 0
+
+
+def _strip_row_prefix(text: str) -> tuple[str, bool]:
+    if match := _ROW_PREFIX.match(text):
+        return text[match.end() :].strip(), True
+    return text, False
+
+
+def _norm_rate(raw: str) -> Decimal:
+    return Decimal(raw.replace(",", ".")).normalize()
+
+
+def _parse_net_metrics(line: str) -> tuple[str, int, int, str] | None:
+    """Split a table line into `(label, qty, total_cents, tax_key)` when its trailing columns
+    match a verified net-price row, or None."""
+    if match := _PACK_PRICE_METRICS.search(line):
+        qty = int(match["qty"])
+        pack_cents = _cents(match["pack_price"])
+        total_cents = _cents(match["total"])
+        if qty <= 0 or abs(qty * pack_cents - total_cents) > 1:
+            return None
+        return line[: match.start()].strip(), qty, total_cents, match["tax"]
+    if match := _QTY_PACK_METRICS.search(line):
+        qty = int(match["qty"])
+        content = int(match["content"])
+        unit = Decimal(match["unit"].replace(",", "."))
+        total_cents = _cents(match["total"])
+        per_pack = round(qty * unit * 100)
+        per_piece = round(qty * content * unit * 100)
+        if qty <= 0 or (abs(per_pack - total_cents) > 1 and abs(per_piece - total_cents) > 1):
+            return None
+        return line[: match.start()].strip(), qty, total_cents, str(_norm_rate(match["vat"]))
+    return None
+
+
+def _parse_vat_entry(line: str) -> _VatEntry | None:
+    match = _VAT_RATE_ROW.fullmatch(line) or _VAT_CODE_ROW.fullmatch(line)
+    if match is None:
+        return None
+    net, vat, gross = _cents(match["net"]), _cents(match["vat"]), _cents(match["gross"])
+    if net + vat != gross:
+        return None
+    rate = _norm_rate(match["rate"])
+    key = match["code"] if "code" in match.re.groupindex else str(rate)
+    return _VatEntry(key, rate, net, gross)
+
+
+def _gross_total_cents(line: str) -> int | None:
+    if (match := _TOTAL.fullmatch(line)) and not match["sub"]:
+        return _cents(match["amount"])
+    if match := _BARE_TOTAL.fullmatch(line):
+        return _cents(match["amount"])
+    return None
+
+
+def _reconcile_net_table(rows: list[_NetRow], vat_entries: list[_VatEntry]) -> ParsedReceipt | None:
+    if len(rows) < 2:
+        return None
+    row_nets: dict[str, int] = defaultdict(int)
+    for row in rows:
+        row_nets[row.tax_key] += row.total_cents
+    vat_nets: dict[str, int] = defaultdict(int)
+    rates: dict[str, Decimal] = {}
+    for entry in vat_entries:
+        vat_nets[entry.tax_key] += entry.net_cents
+        rates[entry.tax_key] = entry.rate
+    if row_nets != vat_nets:
+        return None
+    items: list[ReceiptLine] = []
+    for row in rows:
+        if row.total_cents <= 0 or not bought(row.name, ""):
+            continue
+        net_unit = Decimal(row.total_cents) / Decimal(100 * row.qty)
+        price = gross_unit_cents(net_unit, rates[row.tax_key])
+        items.append(ReceiptLine(row.name, row.name, units(row.qty), price))
+    return ParsedReceipt(items) if items else None
+
+
+def _parse_net_table(texts: list[str]) -> ParsedReceipt | None:
+    header_end = next(
+        (i + span for i in range(len(texts)) if (span := _is_table_header(texts, i))),
+        None,
+    )
+    if header_end is None:
+        return None
+
+    rows: list[_NetRow] = []
+    vat_entries: list[_VatEntry] = []
+    pending: list[str] = []
+    idx = header_end
+    while idx < len(texts):
+        line = texts[idx]
+        idx += 1
+        if not line or _DIVIDER.fullmatch(line):
+            pending.clear()
+            continue
+        if span := _is_table_header(texts, idx - 1):
+            pending.clear()
+            idx += span - 1
+            continue
+        if vat_entries and (gross := _gross_total_cents(line)) is not None:
+            if gross == sum(entry.gross_cents for entry in vat_entries):
+                return _reconcile_net_table(rows, vat_entries)
+            continue
+        if entry := _parse_vat_entry(line):
+            pending.clear()
+            vat_entries.append(entry)
+            continue
+        if parsed := _parse_net_metrics(line):
+            raw_label, qty, total_cents, tax_key = parsed
+            if raw_label:
+                pending.clear()
+                label, _ = _strip_row_prefix(raw_label)
+            elif pending:
+                label = " ".join(pending)
+                pending.clear()
+            else:
+                continue
+            name = receipt_text(label)
+            if named(name):
+                rows.append(_NetRow(name, qty, total_cents, tax_key))
+            continue
+        stripped_label, has_prefix = _strip_row_prefix(line)
+        if has_prefix and named(stripped_label):
+            pending = [stripped_label]
+        elif pending and named(line):
+            pending.append(line)
+    return None
 
 
 def _paid_items(
