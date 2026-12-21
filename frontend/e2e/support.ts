@@ -184,3 +184,37 @@ export async function readWithCorners(page: Page, scanner: Locator) {
   await scanner.getByRole("button", { name: "Bon lesen" }).click();
   return answer;
 }
+
+/** Opens a lot's date on its food page: the date opens the lot's sheet, whose date row opens the
+ * date sheet. */
+export async function openLotDate(page: Page, date: Locator): Promise<Locator> {
+  await date.click();
+  await page
+    .getByRole("dialog", { name: "Menge ändern" })
+    .getByRole("button", { name: /^Datum ändern/ })
+    .click();
+  return page.getByRole("dialog", { name: "Was steht auf der Packung?" });
+}
+
+/** Takes the picked date back into the lot's sheet and saves it. */
+export async function saveLotDate(page: Page) {
+  await page
+    .getByRole("dialog", { name: "Was steht auf der Packung?" })
+    .getByRole("button", { name: "Datum übernehmen" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Menge ändern" })
+    .getByRole("button", { name: "Speichern" })
+    .click();
+}
+
+/** Expands a food's settings and waits until the panel stops sliding open: a tap during its
+ * transition can land where a row was a moment ago and miss. */
+export async function openSettings(page: Page) {
+  const toggle = page.getByRole("button", { name: /^Einstellungen/ });
+  await toggle.click();
+  const panel = toggle.locator("xpath=following-sibling::*[1]");
+  await expect
+    .poll(() => panel.evaluate((el) => el.getAnimations({ subtree: true }).length))
+    .toBe(0);
+}

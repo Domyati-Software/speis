@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import {
+  day,
+  foodId,
+  fridge,
+  openLotDate,
+  openSettings,
+  saveLotDate,
+  sendCommands,
+  signIn,
+} from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
 
@@ -7,7 +16,7 @@ test("Intelligence opens remembered shelf lives for direct editing", async ({ pa
   const householdId = await signIn(page);
   const id = await foodId(page, householdId, "Butter");
   await page.goto(`/h/${householdId}/food/${id}`);
-  await page.getByRole("button", { name: /^Einstellungen/ }).click();
+  await openSettings(page);
   await page.getByText(/^Kühlschrank: hält sich/).click();
   const sheet = page.getByRole("dialog", { name: "Butter · Kühlschrank" });
   const days = sheet.getByRole("textbox", { name: "Haltbarkeit" });
@@ -69,10 +78,9 @@ test("a learned shelf life is listed with what Speis remembers, and forgetting i
   ]);
 
   await page.goto(`/h/${householdId}/food/${milk}`);
-  await page.getByRole("button", { name: "Datum ändern" }).click();
-  const setDate = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
+  const setDate = await openLotDate(page, page.getByRole("button", { name: "Datum ändern" }));
   await setDate.getByRole("button", { name: "+1 Woche" }).click();
-  await setDate.getByRole("button", { name: /^Speichern/ }).click();
+  await saveLotDate(page);
   await expect(page.getByText(/^Speis hat dazugelernt/)).toBeVisible();
 
   // In the app, not by reloading: a reload can restore the catalog cached before the save.
@@ -138,7 +146,7 @@ test("a fixed shelf life is listed as set by you, and forgetting it leaves what 
   ]);
 
   await page.goto(`/h/${householdId}/food/${milk}`);
-  await page.getByRole("button", { name: /^Einstellungen/ }).click();
+  await openSettings(page);
   await page.getByText(/^Kühlschrank: hält sich/).click();
   const fix = page.getByRole("dialog", { name: "Milch · Kühlschrank" });
   await fix.getByRole("button", { name: "Ein Tag mehr" }).click();

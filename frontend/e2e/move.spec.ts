@@ -33,7 +33,7 @@ test("move part of a lot from the fridge to the pantry, then the rest to the fre
     has: page.getByRole("button", { name: "Kühlschrank: umräumen" }),
   });
   await expect(page.getByRole("button", { name: /^Vorratskammer: umräumen/ })).toBeVisible();
-  await inFridge.getByRole("button", { name: "Umräumen", exact: true }).click();
+  await inFridge.getByRole("button", { name: "Kühlschrank: umräumen" }).click();
   await page
     .getByRole("dialog", { name: "Wohin mit Milch?" })
     .getByRole("button", { name: "Gefrierfach" })
@@ -219,8 +219,15 @@ test("MHD stays to the left of the duration with or without a variety", async ({
       [/^Joghurt /, "3 Monate"],
     ] as const) {
       const card = page.getByRole("link", { name });
-      const label = await card.getByText("MHD", { exact: true }).boundingBox();
-      const pill = await card.getByText(duration, { exact: true }).boundingBox();
+      // The first card peeks sideways as a swipe hint, so both boxes come from one frame.
+      const [label, pill] = await page.evaluate(
+        (nodes) =>
+          nodes.map((node) => node?.getBoundingClientRect().toJSON() as DOMRect | undefined),
+        [
+          await card.getByText("MHD", { exact: true }).elementHandle(),
+          await card.getByText(duration, { exact: true }).elementHandle(),
+        ],
+      );
       if (!label || !pill) throw new Error("Missing best-before date");
       expect(label.x + label.width).toBeLessThan(pill.x);
       expect(Math.abs(label.y + label.height / 2 - (pill.y + pill.height / 2))).toBeLessThan(2);

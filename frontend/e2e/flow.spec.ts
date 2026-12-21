@@ -41,10 +41,6 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await fromList.getByRole("button", { name: "Milch" }).click();
   await expect(page.getByText("Milch hinzugefügt")).toBeVisible();
   await expect(fromList.getByRole("button", { name: "Milch" })).toBeHidden();
-  // The offline count below needs the undo on the server first, which a busy run can delay.
-  const undone = page.waitForResponse(
-    (r) => r.url().endsWith("/commands") && (r.request().postData() ?? "").includes('"undo"'),
-  );
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect(fromList.getByRole("button", { name: "Milch" })).toBeVisible();
   await page.getByRole("button", { name: "Auspacken beenden" }).click();
@@ -52,7 +48,9 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await expect(page.getByRole("checkbox", { name: /Milch/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Bald essen" }).click();
-  await undone;
+  // The offline count below needs an empty outbox. An undo sends nothing when the server never
+  // got the add (a busy run can hold it back), so wait for the outbox rather than a request.
+  await expect(page.getByText(/noch nicht gesendet$/)).toBeHidden();
   await context.setOffline(true);
   const progress = await addMilkFromGrid(page, { close: false });
   const offline = page.getByText("Offline, 1 Änderung wird synchronisiert");
@@ -159,17 +157,23 @@ test("signing out clears an already open household in another tab", async ({ pag
 
 test("expiry reminders can be disabled independently of shopping trips", async ({ page }) => {
   const id = await signIn(page);
-  await page.goto(`/h/${id}/settings`);
-  const daily = page.getByRole("switch", { name: /Tägliche Erinnerungen/ });
-  await expect(daily).toBeChecked();
+  await page.goto(`/h/${id}/settings/reminder`);
+  const expiry = page.getByRole("switch", { name: /^Ablauferinnerungen/ });
+  const trips = page.getByRole("switch", { name: /^Wenn jemand einkaufen ist/ });
+  await expect(expiry).toBeChecked();
+  await expect(trips).toBeChecked();
   const saved = page.waitForResponse(
     (r) => r.url().endsWith("/membership") && r.request().method() === "PATCH",
   );
-  await daily.locator("..").click();
+  await expiry.locator("..").click();
+  // The main household asks before it goes quiet on every device.
+  const confirm = page.getByRole("dialog", { name: /^Erinnerungen für .* ausschalten\?$/ });
+  await confirm.getByRole("checkbox", { name: "Auf allen meinen Geräten ausschalten" }).check();
+  await confirm.getByRole("button", { name: "Erinnerungen ausschalten" }).click();
   expect((await saved).ok()).toBe(true);
   await page.reload();
-  await expect(daily).not.toBeChecked();
-  await expect(page.getByRole("switch", { name: /Wenn jemand einkaufen ist/ })).toBeChecked();
+  await expect(expiry).not.toBeChecked();
+  await expect(trips).toBeChecked();
 });
 
 test("cancelling sign-out preserves a pending edit through reload", async ({ page }) => {
@@ -224,7 +228,7 @@ test("two tabs keep both edits until their original account returns", async ({ p
     if (request.url().endsWith("/commands")) writes.push(request.url());
   });
   await switchTo(`Guest ${crypto.randomUUID().slice(0, 8)}`);
-  await expect(page).toHaveURL(/\/welcome\?step=household/);
+  await expect(page).toHaveURL(/\/welcome\?step=intro/);
   expect(writes).toEqual([]);
 
   await context.unroute("**/commands");
