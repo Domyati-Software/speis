@@ -121,6 +121,12 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
             <span className="inline-flex items-center gap-1 rounded-full bg-track py-1 pr-1.5 pl-2.5 text-[13px] font-bold text-ink-2 tabular-nums">
               {!lot.counted && <Icon name="pack" size={13} />}
               {countLabel(t, lot) ?? `×${lot.units}`}
+              {lot.packSize != null && lot.packSize > 1 && (
+                <span className="inline-flex items-center gap-0.5 text-ink-3">
+                  ·{lot.counted && <Icon name="pack" size={12} />}
+                  {t("detail.packPreset", { count: lot.packSize })}
+                </span>
+              )}
               <Icon name="plusMinus" size={14} className="text-brand-ink" />
             </span>
           </button>

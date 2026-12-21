@@ -380,10 +380,7 @@ export function toStockItems(
         estimated: lot.estimated,
         homemade: food.homemade,
         counted: isCounted(food),
-        packSize:
-          food.packSize === null
-            ? null
-            : (lot.variant && food.variantPackSizes?.[lot.variant]) || food.packSize,
+        packSize: (lot.variant && food.variantPackSizes?.[lot.variant]) || food.packSize,
         predictions: food.predictions,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),
