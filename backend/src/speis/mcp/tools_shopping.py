@@ -9,7 +9,7 @@ from msgspec import Meta, Struct, structs
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Food
-from speis.domain import NormalizesVariant, Variant
+from speis.domain import NormalizesVariant, Variant, normalize_variant
 from speis.mcp.context import (
     MAX_BATCH_ADD,
     clean_opt_str,
@@ -18,11 +18,20 @@ from speis.mcp.context import (
     foods_by_id,
     is_exact_food_match,
     load_household_context,
+    run_atomic_commands,
     serialize_shopping_entries,
 )
 from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
 from speis.stock.apply import MAX_UNITS
-from speis.stock.commands import Command, ShoppingAdd, ShoppingRemove, ShoppingSetQuantity
+from speis.stock.commands import (
+    Command,
+    ShoppingAdd,
+    ShoppingCheck,
+    ShoppingClaim,
+    ShoppingRemove,
+    ShoppingSetQuantity,
+    ShoppingSetVariant,
+)
 from speis.stock.service import run_commands
 from speis.stock.state import ShoppingEntry
 from speis.stock.storage import load_shopping
@@ -126,6 +135,43 @@ class RemoveFromShoppingListInput(Struct, forbid_unknown_fields=True, kw_only=Tr
             description="Shopping list entries to remove or reduce.",
         ),
     ]
+
+
+class UpdateShoppingItemInput(NormalizesVariant, Struct, forbid_unknown_fields=True, kw_only=True):
+    id: (
+        Annotated[UUID, Meta(description="Exact shopping entry UUID from list_shopping_list.")]
+        | None
+    ) = None
+    food_id: Annotated[UUID, Meta(description="Food UUID if `id` is omitted.")] | None = None
+    item: (
+        Annotated[
+            str,
+            Meta(
+                min_length=1,
+                max_length=80,
+                description="Free-text entry or food name if `id` and `food_id` are omitted.",
+            ),
+        ]
+        | None
+    ) = None
+    variant: Annotated[Variant, Meta(description="Current variety to match.")] | None = None
+    checked: (
+        Annotated[bool, Meta(description="Mark item checked in basket (true) or unchecked.")] | None
+    ) = None
+    claimed: (
+        Annotated[bool, Meta(description="Claim item for a shopping trip (true) or unclaim.")]
+        | None
+    ) = None
+    quantity: (
+        Annotated[int, Meta(ge=1, le=MAX_UNITS, description="Set exact quantity to buy.")] | None
+    ) = None
+    new_variant: (
+        Annotated[Variant, Meta(description="Set a new variety/flavor on a food shopping entry.")]
+        | None
+    ) = None
+    clear_variant: Annotated[
+        bool, Meta(description="Clear the variety/flavor on a food shopping entry.")
+    ] = False
 
 
 def _pick_by_variant(
@@ -367,6 +413,121 @@ async def _remove_from_shopping_list(
     )
 
 
+async def _update_shopping_item(
+    db: AsyncSession, household_id: UUID, user_id: UUID, data: UpdateShoppingItemInput
+) -> dict[str, Any]:
+    item_text = clean_opt_str(data.item)
+    if data.id is None and data.food_id is None and item_text is None:
+        raise ToolInputError("Provide 'id', 'food_id', or 'item'")
+    if data.new_variant is not None and data.clear_variant:
+        raise ToolInputError("Cannot set both 'new_variant' and 'clear_variant'")
+    cleaned_new_variant = normalize_variant(data.new_variant)
+    if data.new_variant is not None and cleaned_new_variant is None:
+        raise ToolInputError("'new_variant' cannot be blank; use 'clear_variant=true'")
+    if (
+        data.checked is None
+        and data.claimed is None
+        and data.quantity is None
+        and data.new_variant is None
+        and not data.clear_variant
+    ):
+        raise ToolInputError(
+            "Provide at least one update: checked, claimed, quantity, new_variant, or clear_variant"
+        )
+
+    shopping = await load_shopping(db, household_id)
+    foods = await foods_by_id(
+        db,
+        household_id,
+        {entry.food_id for entry in shopping if entry.food_id is not None},
+    )
+    matched = _match_shopping_entry(
+        shopping,
+        foods,
+        entry_id=data.id,
+        food_id=data.food_id,
+        item=item_text,
+        variant=data.variant,
+    )
+    if matched is None:
+        return tool_result({"error": "shopping_item_not_found"}, is_error=True)
+
+    if (data.new_variant is not None or data.clear_variant) and matched.food_id is None:
+        raise ToolInputError("Variant can only be changed on catalog food shopping entries")
+
+    now = datetime.now().astimezone()
+    current_variant = matched.variant
+    commands: list[Command] = []
+    actions: list[str] = []
+
+    if data.new_variant is not None or data.clear_variant:
+        assert matched.food_id is not None
+        target_variant = None if data.clear_variant else cleaned_new_variant
+        commands.append(
+            ShoppingSetVariant(
+                id=uuid4(),
+                occurred_at=now,
+                food_id=matched.food_id,
+                variant=current_variant,
+                new_variant=target_variant,
+            )
+        )
+        current_variant = target_variant
+        actions.append("set_variant")
+    if data.quantity is not None:
+        commands.append(
+            ShoppingSetQuantity(
+                id=uuid4(),
+                occurred_at=now,
+                food_id=matched.food_id,
+                variant=current_variant,
+                text=matched.text,
+                quantity=data.quantity,
+            )
+        )
+        actions.append("set_quantity")
+    if data.claimed is not None:
+        commands.append(
+            ShoppingClaim(
+                id=uuid4(),
+                occurred_at=now,
+                food_id=matched.food_id,
+                variant=current_variant,
+                text=matched.text,
+                claimed=data.claimed,
+            )
+        )
+        actions.append("claim" if data.claimed else "unclaim")
+    if data.checked is not None:
+        commands.append(
+            ShoppingCheck(
+                id=uuid4(),
+                occurred_at=now,
+                food_id=matched.food_id,
+                variant=current_variant,
+                text=matched.text,
+                checked=data.checked,
+            )
+        )
+        actions.append("check" if data.checked else "uncheck")
+
+    _, cmd_err = await run_atomic_commands(db, household_id, user_id, commands)
+    if cmd_err is not None:
+        return tool_result(cmd_err, is_error=True)
+
+    return tool_result(
+        {
+            "status": "applied",
+            "actions": actions,
+            "event_ids": [str(cmd.id) for cmd in commands],
+            "id": str(matched.id),
+            "food_id": str(matched.food_id) if matched.food_id else None,
+            "text": matched.text,
+            "variant": current_variant,
+        }
+    )
+
+
 LIST_SHOPPING_LIST_SPEC = ToolSpec(
     name="list_shopping_list",
     description="List items currently on this household's shopping list.",
@@ -396,4 +557,15 @@ REMOVE_FROM_SHOPPING_LIST_SPEC = ToolSpec(
     ),
     input_type=RemoveFromShoppingListInput,
     handler=_remove_from_shopping_list,
+)
+
+UPDATE_SHOPPING_ITEM_SPEC = ToolSpec(
+    name="update_shopping_item",
+    description=(
+        "Update an existing shopping list entry: check/uncheck it in the basket (`checked`), "
+        "claim/unclaim it for a shopping trip (`claimed`), set its `quantity`, or change its "
+        "`new_variant`."
+    ),
+    input_type=UpdateShoppingItemInput,
+    handler=_update_shopping_item,
 )

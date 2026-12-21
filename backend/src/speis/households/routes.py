@@ -24,19 +24,24 @@ from speis.db.models import (
     ShoppingEntryRow,
     User,
 )
-from speis.domain import HomeIcon, Locale, LocationKind, Role
+from speis.domain import HomeIcon, Locale, LocationKind, LocationName, Role
 from speis.foods.catalog import Names
 from speis.households.guards import require_owner
 from speis.households.invites import hash_code, invite_window, new_code, normalize_code
 from speis.households.service import (
     DEFAULT_LOCATIONS,
+    LocationOperationError,
     change_member_role,
     create_household,
+    create_household_location,
+    delete_household_location,
     find_membership,
     lock_household,
     lock_member_household,
     pick_unused_home_icon,
     remove_membership,
+    reorder_household_locations,
+    update_household_location,
 )
 
 HouseholdName = Annotated[str, Meta(min_length=1, max_length=60)]
@@ -137,9 +142,6 @@ class NewHousehold(Struct):
 
 class HouseholdUpdate(Struct):
     name: HouseholdName
-
-
-LocationName = Annotated[str, Meta(min_length=1, max_length=40)]
 
 
 class NewLocation(Struct):
@@ -442,13 +444,10 @@ async def accept_invite(
     return next(s for s in summaries if s.id == invite.household_id)
 
 
-async def _household_location(db: AsyncSession, household_id: UUID, location_id: UUID) -> Location:
-    location = await db.scalar(
-        select(Location).where(Location.id == location_id, Location.household_id == household_id)
-    )
-    if location is None:
-        raise NotFoundException()
-    return location
+def _raise_location_http_error(err: LocationOperationError) -> None:
+    if err.status_code == 404:
+        raise NotFoundException() from err
+    raise ClientException(err.code, status_code=err.status_code) from err
 
 
 class HouseholdController(Controller):
@@ -553,18 +552,9 @@ class HouseholdController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
         _, actor = await lock_member_household(db_session, household_id, membership.user_id)
-        last = await db_session.scalar(
-            select(func.max(Location.sort_order)).where(Location.household_id == household_id)
+        await create_household_location(
+            db_session, household_id, name=_name(data.name), kind=data.kind
         )
-        db_session.add(
-            Location(
-                household_id=household_id,
-                name=_name(data.name),
-                kind=data.kind,
-                sort_order=(last if last is not None else -1) + 1,
-            )
-        )
-        await db_session.flush()
         return await household_detail(db_session, household_id, actor.role)
 
     @patch("/locations/{location_id:uuid}")
@@ -577,20 +567,16 @@ class HouseholdController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
         _, actor = await lock_member_household(db_session, household_id, membership.user_id)
-        location = await _household_location(db_session, household_id, location_id)
-        if data.name is not None:
-            location.name = _name(data.name)
-            location.uses_default_name = False
-        elif data.kind is not None and location.uses_default_name:
-            old = DEFAULT_LOCATIONS.get(location.kind)
-            new = DEFAULT_LOCATIONS.get(data.kind)
-            if old is None or new is None:
-                location.uses_default_name = False
-            else:
-                location.name = new.de if location.name == old.de else new.en
-        if data.kind is not None:
-            location.kind = data.kind
-        await db_session.flush()
+        try:
+            await update_household_location(
+                db_session,
+                household_id,
+                location_id,
+                name=_name(data.name) if data.name is not None else None,
+                kind=data.kind,
+            )
+        except LocationOperationError as err:
+            _raise_location_http_error(err)
         return await household_detail(db_session, household_id, actor.role)
 
     @put("/locations/order")
@@ -602,17 +588,10 @@ class HouseholdController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
         _, actor = await lock_member_household(db_session, household_id, membership.user_id)
-        locations = {
-            loc.id: loc
-            for loc in await db_session.scalars(
-                select(Location).where(Location.household_id == household_id)
-            )
-        }
-        if sorted(data.location_ids) != sorted(locations):
-            raise ClientException("location_order_mismatch")
-        for index, location_id in enumerate(data.location_ids):
-            locations[location_id].sort_order = index
-        await db_session.flush()
+        try:
+            await reorder_household_locations(db_session, household_id, data.location_ids)
+        except LocationOperationError as err:
+            _raise_location_http_error(err)
         return await household_detail(db_session, household_id, actor.role)
 
     @delete("/locations/{location_id:uuid}", status_code=200)
@@ -624,16 +603,10 @@ class HouseholdController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
         _, actor = await lock_member_household(db_session, household_id, membership.user_id)
-        location = await _household_location(db_session, household_id, location_id)
-        if await db_session.scalar(select(LotRow.id).where(LotRow.location_id == location_id)):
-            raise ClientException("location_not_empty", status_code=409)
-        count = await db_session.scalar(
-            select(func.count()).where(Location.household_id == household_id)
-        )
-        if count == 1:
-            raise ClientException("last_location", status_code=409)
-        await db_session.delete(location)
-        await db_session.flush()
+        try:
+            await delete_household_location(db_session, household_id, location_id)
+        except LocationOperationError as err:
+            _raise_location_http_error(err)
         return await household_detail(db_session, household_id, actor.role)
 
     @patch("/members/{user_id:uuid}", guards=[require_owner])

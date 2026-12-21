@@ -1,11 +1,13 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Literal
 from uuid import UUID, uuid4
 
 from litestar.exceptions import ClientException, NotFoundException, PermissionDeniedException
 from sqlalchemy import delete, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Household, Location, Membership, User
+from speis.db.models import Household, Location, LotRow, Membership, User
 from speis.domain import DEFAULT_HOME_ICON, HOME_ICONS, HomeIcon, Locale, LocationKind, Role
 from speis.foods.catalog import Names
 from speis.receipts.authorizations import purge_confirmations
@@ -15,6 +17,104 @@ DEFAULT_LOCATIONS: dict[LocationKind, Names] = {
     "freezer": Names(de="Gefrierfach", en="Freezer"),
     "pantry": Names(de="Vorratskammer", en="Pantry"),
 }
+
+LocationErrorCode = Literal[
+    "location_not_found",
+    "location_order_mismatch",
+    "location_not_empty",
+    "last_location",
+]
+
+
+class LocationOperationError(Exception):
+    def __init__(self, code: LocationErrorCode, *, status_code: int = 400) -> None:
+        super().__init__(code)
+        self.code = code
+        self.status_code = status_code
+
+
+async def _household_location(db: AsyncSession, household_id: UUID, location_id: UUID) -> Location:
+    location = await db.scalar(
+        select(Location).where(Location.id == location_id, Location.household_id == household_id)
+    )
+    if location is None:
+        raise LocationOperationError("location_not_found", status_code=404)
+    return location
+
+
+async def create_household_location(
+    db: AsyncSession, household_id: UUID, *, name: str, kind: LocationKind
+) -> Location:
+    """Create a storage location at the end of the household's sort order. Caller holds lock."""
+    last = await db.scalar(
+        select(func.max(Location.sort_order)).where(Location.household_id == household_id)
+    )
+    location = Location(
+        household_id=household_id,
+        name=name,
+        kind=kind,
+        sort_order=(last if last is not None else -1) + 1,
+    )
+    db.add(location)
+    await db.flush()
+    return location
+
+
+async def update_household_location(
+    db: AsyncSession,
+    household_id: UUID,
+    location_id: UUID,
+    *,
+    name: str | None = None,
+    kind: LocationKind | None = None,
+) -> Location:
+    """Rename a location or change its kind while preserving default-name translation rules."""
+    location = await _household_location(db, household_id, location_id)
+    if name is not None:
+        location.name = name
+        location.uses_default_name = False
+    elif kind is not None and location.uses_default_name:
+        old = DEFAULT_LOCATIONS.get(location.kind)
+        new = DEFAULT_LOCATIONS.get(kind)
+        if old is None or new is None:
+            location.uses_default_name = False
+        else:
+            location.name = new.de if location.name == old.de else new.en
+    if kind is not None:
+        location.kind = kind
+    await db.flush()
+    return location
+
+
+async def reorder_household_locations(
+    db: AsyncSession, household_id: UUID, location_ids: Sequence[UUID]
+) -> list[Location]:
+    """Set the exact display order for every location in the household."""
+    locations = {
+        loc.id: loc
+        for loc in await db.scalars(select(Location).where(Location.household_id == household_id))
+    }
+    if sorted(location_ids) != sorted(locations):
+        raise LocationOperationError("location_order_mismatch", status_code=400)
+    for index, location_id in enumerate(location_ids):
+        locations[location_id].sort_order = index
+    await db.flush()
+    return [locations[location_id] for location_id in location_ids]
+
+
+async def delete_household_location(
+    db: AsyncSession, household_id: UUID, location_id: UUID
+) -> Location:
+    """Delete an empty location if it is not the household's last remaining location."""
+    location = await _household_location(db, household_id, location_id)
+    if await db.scalar(select(LotRow.id).where(LotRow.location_id == location_id)):
+        raise LocationOperationError("location_not_empty", status_code=409)
+    count = await db.scalar(select(func.count()).where(Location.household_id == household_id))
+    if count == 1:
+        raise LocationOperationError("last_location", status_code=409)
+    await db.delete(location)
+    await db.flush()
+    return location
 
 
 async def _insert_household(
