@@ -6,6 +6,7 @@ import {
   type DeleteFoodCommand,
   deleteFoodCommand,
   renameFoodCommand,
+  setFoodIconCommand,
   shoppingAddCommand,
 } from "../../../data/commands";
 import { isCounted } from "../../../data/map";
@@ -19,6 +20,7 @@ import {
 } from "../../../data/queries";
 import { Batch } from "../../../food/BatchCard";
 import { History, ProductSettings, RecognizedBy } from "../../../food/FoodSections";
+import { EditableFoodTile } from "../../../ui/FoodIconPicker";
 import type { FoodIconName } from "../../../ui/foodIcons.gen";
 import { Icon } from "../../../ui/Icon";
 import { byExpiry, type FoodChoice, type Names, shortNames, type TileHue } from "../../../ui/model";
@@ -282,14 +284,29 @@ function FoodHeader({
   }
   return (
     <header className="flex items-center gap-3.5">
-      <Tile
-        short={short}
-        icon={icon}
-        variant={variant}
-        tile={tile}
-        size="hero"
-        homemade={homemade}
-      />
+      {food ? (
+        <EditableFoodTile
+          householdId={householdId}
+          short={short}
+          icon={icon}
+          defaultIcon={food.defaultIcon ?? null}
+          variant={variant}
+          tile={tile}
+          size="hero"
+          homemade={homemade}
+          category={food.category}
+          onPick={(next) => send(setFoodIconCommand(food.id, next))}
+        />
+      ) : (
+        <Tile
+          short={short}
+          icon={icon}
+          variant={variant}
+          tile={tile}
+          size="hero"
+          homemade={homemade}
+        />
+      )}
       <div className="min-w-0 flex-1">
         <h1 className="app-display hyphens-auto text-[26px] text-brand-ink sm:text-[32px]">
           {name(names)}

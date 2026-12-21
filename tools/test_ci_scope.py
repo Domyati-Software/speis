@@ -51,6 +51,20 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(scope("base"), ALL)
         self.assertEqual(scope("base"), ALL)
 
+    @patch("ci_scope.subprocess.check_output")
+    @patch("ci_scope.subprocess.check_call")
+    def test_merge_group_diff(self, check_call, check_output):
+        check_output.return_value = b"frontend/src/a.tsx\0docs/b.md\0"
+        self.assertEqual(scope("", "mg-base"), {"frontend"})
+        check_call.assert_called_once_with(
+            ["git", "merge-base", "--is-ancestor", "mg-base", "HEAD"]
+        )
+
+    @patch("ci_scope.subprocess.check_call")
+    def test_merge_group_unverified_ancestor(self, check_call):
+        check_call.side_effect = subprocess.CalledProcessError(1, ["git"])
+        self.assertEqual(scope("", "mg-base"), ALL)
+
 
 class LocalTestSelection(unittest.TestCase):
     @patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": os.devnull}, clear=True)

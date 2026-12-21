@@ -8,8 +8,10 @@ import {
   type FoodCreation,
   normalizeCategoryName,
 } from "../data/commands";
-import { pendingCategory, toPendingFood } from "../data/map";
+import { defaultCustomFoodIcon, pendingCategory, toPendingFood } from "../data/map";
 import { useCategories, useFoods } from "../data/queries";
+import { EditableFoodTile } from "../ui/FoodIconPicker";
+import type { FoodIconName } from "../ui/foodIcons.gen";
 import { Icon } from "../ui/Icon";
 import {
   addDays,
@@ -99,6 +101,7 @@ export function NewProduct({
     editedVariant === undefined && !variant ? undefined : normalizeVariant(variant);
   const [text, setText] = useState(initialName);
   const [category, setCategory] = useState<Category | null>(initialCategory ?? null);
+  const [customIcon, setCustomIcon] = useState<FoodIconName | null>(null);
   const [locationId, setLocationId] = useState<string | null>(null);
   const [expiry, setExpiry] = useState<DateChoice | null>(null);
   const [dating, setDating] = useState(false);
@@ -109,6 +112,10 @@ export function NewProduct({
   const tooLong = Array.from(text.trim()).length > 60;
   const info = categories.find((c) => c.key === category);
   const selectedCategory = info ? category : null;
+  const defaultIcon = defaultCustomFoodIcon(selectedCategory, info?.icon);
+  const resolvedIcon = customIcon ?? defaultIcon;
+  const previewShort = shortNames(text.trim() || "?");
+  const previewTile = info?.tile ?? "grey";
   const location =
     locations.find((l) => l.id === locationId) ??
     locations.find((l) => l.kind === info?.location_kind) ??
@@ -163,6 +170,7 @@ export function NewProduct({
       category: info.key,
       location_kind: location.kind,
       date_kind: dateKind,
+      ...(customIcon ? { icon: customIcon } : {}),
     });
     const createCategory = draftCategories.find((command) => command.id === info.key);
     onAdd({
@@ -207,15 +215,27 @@ export function NewProduct({
       )}
       <div className="flex flex-col gap-1.5">
         <SectionLabel htmlFor="new-product-name">{t("flows.manual.name")}</SectionLabel>
-        <input
-          id="new-product-name"
-          type="text"
-          value={text}
-          aria-invalid={tooLong}
-          autoComplete="off"
-          onChange={(event) => setText(event.target.value)}
-          className="h-[52px] w-full rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-[17px] font-bold text-ink outline-none focus:border-brand"
-        />
+        <div className="flex items-center gap-2.5">
+          <EditableFoodTile
+            householdId={householdId}
+            short={previewShort}
+            icon={resolvedIcon}
+            defaultIcon={defaultIcon}
+            tile={previewTile}
+            size="lg"
+            category={selectedCategory}
+            onPick={setCustomIcon}
+          />
+          <input
+            id="new-product-name"
+            type="text"
+            value={text}
+            aria-invalid={tooLong}
+            autoComplete="off"
+            onChange={(event) => setText(event.target.value)}
+            className="h-[52px] min-w-0 flex-1 rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-[17px] font-bold text-ink outline-none focus:border-brand"
+          />
+        </div>
         {tooLong && <p role="alert">{t("flows.manual.nameTooLong")}</p>}
         {suggestions.length > 0 && (
           <fieldset

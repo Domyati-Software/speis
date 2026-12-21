@@ -40,9 +40,28 @@ def test_dev_login_is_allowed_on_localhost() -> None:
     assert load_settings(env).dev_login
 
 
-def test_dev_login_is_rejected_on_a_public_url() -> None:
+def test_dev_login_is_allowed_on_https_quick_tunnel() -> None:
+    env = {
+        **VALID_ENV,
+        "PUBLIC_URL": "https://quick-brown-fox.trycloudflare.com",
+        "DEV_LOGIN": "true",
+    }
+
+    assert load_settings(env).dev_login
+
+
+@pytest.mark.parametrize(
+    "public_url",
+    [
+        "https://speis.example",
+        "http://quick-brown-fox.trycloudflare.com",
+        "https://trycloudflare.com",
+        "https://not-trycloudflare.com",
+    ],
+)
+def test_dev_login_is_rejected_on_a_public_url(public_url: str) -> None:
     with pytest.raises(ConfigError, match="DEV_LOGIN"):
-        load_settings({**VALID_ENV, "DEV_LOGIN": "true"})
+        load_settings({**VALID_ENV, "PUBLIC_URL": public_url, "DEV_LOGIN": "true"})
 
 
 @pytest.mark.parametrize(

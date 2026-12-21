@@ -145,6 +145,14 @@ function foodIcon(name: string | null): FoodIconName | null {
   return name !== null && Object.hasOwn(FOOD_ICONS, name) ? (name as FoodIconName) : null;
 }
 
+/** The icon a custom food starts with before any household override. */
+export function defaultCustomFoodIcon(
+  category: Category | null | undefined,
+  categoryIcon?: FoodIconName | null,
+): FoodIconName | null {
+  return category === "spices" ? (categoryIcon ?? "mortar-pestle") : null;
+}
+
 export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): FoodChoice {
   return {
     id: food.id,
@@ -152,6 +160,7 @@ export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): F
     aliases: food.aliases,
     short: food.short,
     icon: foodIcon(food.icon),
+    defaultIcon: foodIcon(food.default_icon ?? null),
     category: food.category,
     tile: tiles?.get(food.category) ?? "grey",
     locationKind: food.location_kind,
@@ -214,15 +223,19 @@ export function toCategories(catalog: ApiCatalog, pending: readonly Command[]): 
 /** A custom food that only exists in the outbox so far. Its estimates come from its category. */
 export function toPendingFood(
   command: Extract<Command, { type: "create_food" }>,
-  categories: readonly Pick<CategoryInfo, "key" | "tile" | "shelf_life_days">[] = [],
+  categories: readonly (Pick<CategoryInfo, "key" | "tile" | "shelf_life_days"> & {
+    icon?: FoodIconName | null;
+  })[] = [],
 ): FoodChoice {
   const category = categories.find((c) => c.key === command.category);
+  const defaultIcon = defaultCustomFoodIcon(command.category, category?.icon);
   return {
     id: command.id,
     names: { de: command.name, en: command.name },
     aliases: [],
     short: shortNames(command.name),
-    icon: null,
+    icon: foodIcon(command.icon ?? null) ?? defaultIcon,
+    defaultIcon,
     category: command.category,
     tile: category?.tile ?? "grey",
     locationKind: command.location_kind,
@@ -294,6 +307,15 @@ function withPending(
     if (command.type === "rename_food" && command.food_id === food.id) {
       const name = command.name.trim();
       next = { ...next, names: { de: name, en: name }, catalogMatchId: null };
+    }
+    if (command.type === "set_food_icon" && command.food_id === food.id) {
+      next = {
+        ...next,
+        icon:
+          command.icon !== null
+            ? foodIcon(command.icon)
+            : (next.defaultIcon ?? defaultCustomFoodIcon(next.category)),
+      };
     }
   }
   return next.names === food.names ? next : { ...next, short: shortNames(next.names.de) };

@@ -1,3 +1,4 @@
+import type { FoodIconName } from "../ui/foodIcons.gen";
 import {
   addDays,
   type DateKind,
@@ -259,7 +260,7 @@ export function createCategoryCommand(name: string): CreateCategoryCommand {
 
 export function createFoodCommand(
   name: string,
-  kind: Partial<Pick<CreateFoodCommand, "category" | "location_kind" | "date_kind">> = {},
+  kind: Partial<Pick<CreateFoodCommand, "category" | "location_kind" | "date_kind" | "icon">> = {},
 ): CreateFoodCommand {
   return {
     type: "create_food",
@@ -274,6 +275,10 @@ export function createFoodCommand(
 
 export function renameFoodCommand(foodId: string, name: string): Command {
   return { type: "rename_food", ...stamp(), food_id: foodId, name: name.trim() };
+}
+
+export function setFoodIconCommand(foodId: string, icon: FoodIconName | null): Command {
+  return { type: "set_food_icon", ...stamp(), food_id: foodId, icon };
 }
 
 export type DeleteFoodCommand = Extract<Command, { type: "delete_food" }>;

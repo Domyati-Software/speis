@@ -22,6 +22,7 @@ import { Route as EnImpressumRouteImport } from './routes/en.impressum'
 import { Route as HHouseholdIdRouteRouteImport } from './routes/h/$householdId/route'
 import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
+import { Route as OpenTargetRouteImport } from './routes/open.$target'
 import { Route as HHouseholdIdTabsRouteRouteImport } from './routes/h/$householdId/_tabs/route'
 import { Route as HHouseholdIdAddRouteImport } from './routes/h/$householdId/add'
 import { Route as HHouseholdIdCheckRouteImport } from './routes/h/$householdId/check'
@@ -106,6 +107,11 @@ const InviteCodeRoute = InviteCodeRouteImport.update({
 const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
   id: '/oauth/authorize',
   path: '/oauth/authorize',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpenTargetRoute = OpenTargetRouteImport.update({
+  id: '/open/$target',
+  path: '/open/$target',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HHouseholdIdTabsRouteRoute = HHouseholdIdTabsRouteRouteImport.update({
@@ -232,6 +238,7 @@ export interface FileRoutesByFullPath {
   '/en/impressum': typeof EnImpressumRoute
   '/invite/$code': typeof InviteCodeRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/open/$target': typeof OpenTargetRoute
   '/en/': typeof EnIndexRoute
   '/h/$householdId/add': typeof HHouseholdIdAddRoute
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
@@ -266,6 +273,7 @@ export interface FileRoutesByTo {
   '/en/impressum': typeof EnImpressumRoute
   '/invite/$code': typeof InviteCodeRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/open/$target': typeof OpenTargetRoute
   '/en': typeof EnIndexRoute
   '/h/$householdId/add': typeof HHouseholdIdAddRoute
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
@@ -300,6 +308,7 @@ export interface FileRoutesById {
   '/en/impressum': typeof EnImpressumRoute
   '/invite/$code': typeof InviteCodeRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/open/$target': typeof OpenTargetRoute
   '/en/': typeof EnIndexRoute
   '/h/$householdId/_tabs': typeof HHouseholdIdTabsRouteRouteWithChildren
   '/h/$householdId/add': typeof HHouseholdIdAddRoute
@@ -337,6 +346,7 @@ export interface FileRouteTypes {
     | '/en/impressum'
     | '/invite/$code'
     | '/oauth/authorize'
+    | '/open/$target'
     | '/en/'
     | '/h/$householdId/add'
     | '/h/$householdId/check'
@@ -371,6 +381,7 @@ export interface FileRouteTypes {
     | '/en/impressum'
     | '/invite/$code'
     | '/oauth/authorize'
+    | '/open/$target'
     | '/en'
     | '/h/$householdId/add'
     | '/h/$householdId/check'
@@ -404,6 +415,7 @@ export interface FileRouteTypes {
     | '/en/impressum'
     | '/invite/$code'
     | '/oauth/authorize'
+    | '/open/$target'
     | '/en/'
     | '/h/$householdId/_tabs'
     | '/h/$householdId/add'
@@ -440,6 +452,7 @@ export interface RootRouteChildren {
   EnImpressumRoute: typeof EnImpressumRoute
   InviteCodeRoute: typeof InviteCodeRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
+  OpenTargetRoute: typeof OpenTargetRoute
   EnIndexRoute: typeof EnIndexRoute
 }
 
@@ -534,6 +547,13 @@ declare module '@tanstack/react-router' {
       path: '/oauth/authorize'
       fullPath: '/oauth/authorize'
       preLoaderRoute: typeof OauthAuthorizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/open/$target': {
+      id: '/open/$target'
+      path: '/open/$target'
+      fullPath: '/open/$target'
+      preLoaderRoute: typeof OpenTargetRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/h/$householdId/_tabs': {
@@ -753,6 +773,7 @@ const rootRouteChildren: RootRouteChildren = {
   EnImpressumRoute: EnImpressumRoute,
   InviteCodeRoute: InviteCodeRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
+  OpenTargetRoute: OpenTargetRoute,
   EnIndexRoute: EnIndexRoute,
 }
 export const routeTree = rootRouteImport

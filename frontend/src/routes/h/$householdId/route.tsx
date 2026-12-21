@@ -2,11 +2,20 @@ import { createFileRoute, Navigate, Outlet, redirect } from "@tanstack/react-rou
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { rememberHousehold, welcomeStep } from "../../../data/device";
-import { householdQuery, meQuery, useData, useMe } from "../../../data/queries";
+import {
+  householdQuery,
+  meQuery,
+  useData,
+  useMe,
+  useStock,
+  useWaitingReceipts,
+} from "../../../data/queries";
+import { applyAppBadge, urgentBadgeCount } from "../../../pwa/badge";
 import { keepSignedUp } from "../../../pwa/push";
 import { MilestoneCelebration } from "../../../ui/MilestoneCelebration";
 import { OfflineBanner } from "../../../ui/OfflineBanner";
 import { PendingMarker } from "../../../ui/PendingMarker";
+import { useToday } from "../../../ui/parts";
 
 export const Route = createFileRoute("/h/$householdId")({
   ssr: false,
@@ -36,6 +45,9 @@ function HouseholdLayout() {
   const data = useData();
   const me = useMe().data;
   const language = me?.language;
+  const stock = useStock(householdId);
+  const waiting = useWaitingReceipts(householdId);
+  const today = useToday();
   useEffect(() => rememberHousehold(householdId), [householdId]);
   useEffect(() => {
     if (me) void keepSignedUp(data, me.id).catch(() => undefined);
@@ -43,6 +55,10 @@ function HouseholdLayout() {
   useEffect(() => {
     if (language) void i18n.changeLanguage(language);
   }, [language, i18n]);
+  useEffect(() => {
+    if (!stock.data || waiting.isLoading) return;
+    void applyAppBadge(navigator, urgentBadgeCount(stock.data, waiting.data?.length ?? 0, today));
+  }, [stock.data, waiting.isLoading, waiting.data?.length, today]);
   if (!me) return null;
   if (!me.households.some((h) => h.id === householdId)) {
     return <Navigate replace to="/h/$householdId" params={{ householdId: me.mainHouseholdId }} />;

@@ -103,6 +103,8 @@ export type FoodChoice = {
   short: Names;
   /** The picture on its tile in place of the letters: a catalog food has one, a custom food none. */
   icon: FoodIconName | null;
+  /** The food's catalog or category default icon before any household override. */
+  defaultIcon?: FoodIconName | null;
   category: Category;
   tile: TileHue;
   locationKind: LocationKind;
@@ -172,6 +174,8 @@ export type StockItem = {
   names: Names;
   short: Names;
   icon: FoodIconName | null;
+  /** The food's catalog or category default icon before any household override. */
+  defaultIcon?: FoodIconName | null;
   variants?: readonly string[];
   /** The flavor or variety, such as "Schoko": part of the lot's key. */
   variant: string | null;
@@ -359,8 +363,12 @@ export function namedByVariant(
   return food.needsVariant && !!variant;
 }
 
-export function displayVariant(food: Pick<Named, "variants">, value: string, language: Language) {
-  return food.variants?.includes(value) ? variantLabel(value, language) : value;
+export function displayVariant(
+  food: Pick<Named, "variants"> | null | undefined,
+  value: string,
+  language: Language,
+) {
+  return food?.variants?.includes(value) ? variantLabel(value, language) : value;
 }
 
 export function lotName(

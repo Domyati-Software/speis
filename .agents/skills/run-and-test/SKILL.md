@@ -37,8 +37,22 @@ verify that the full affected suite ran or run it explicitly.
 ## Run the application and browser tests
 
 Run `mise run dev` and open the printed `DEV WEB` URL for Dev sign-in.
-Vite proxies API requests to the printed `DEV API` URL. The dev task runs
-migrations on the shared development database.
+Vite proxies API requests to the printed `DEV API` URL. The dev task
+auto-creates and migrates this worktree's own `speis_dev_<worktree>` database.
+
+For real-device phone testing (camera scanning, PWA, and `__Host-` auth cookies
+require HTTPS on non-localhost origins), run:
+
+```sh
+mise run dev:phone
+```
+
+Open the printed `PHONE WEB` (`https://<slug>.trycloudflare.com`) URL on the
+phone. It reserves free local API/web ports, starts a Cloudflare Quick Tunnel
+(`cloudflared` must be in `PATH`), and sets `DEV_PUBLIC_URL` and
+`SPEIS_TUNNEL_HOST` so `DEV_LOGIN`, `OriginCheck`, Vite `allowedHosts`, and
+HMR over port 443 all work automatically. Plain LAN HTTP (`http://<LAN-IP>:5173`)
+will fail login and camera access; use `mise run dev:phone` instead.
 
 Run `mise run e2e flow.spec.ts` for one Playwright spec or `mise run e2e` for all.
 Both tasks reserve available ports automatically, even across worktrees.
