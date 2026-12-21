@@ -82,14 +82,14 @@ export function Stepper({
               if (event.key === "Escape") setDraft(null);
             }}
             ref={(el) => el?.focus()}
-            className={`w-12 rounded-lg border-[1.5px] border-brand bg-card px-1 text-center font-extrabold tabular-nums outline-none ${count}`}
+            className={`w-12 rounded-lg border-[1.5px] border-brand bg-card px-1 text-center text-base font-extrabold tabular-nums outline-none ${size === "pill" ? "" : count}`}
           />
         ) : editable ? (
           <button
             type="button"
             onClick={() => setDraft(String(value))}
             aria-live="polite"
-            className={`pressable min-h-9 rounded-lg border border-dashed border-line px-1.5 text-center font-extrabold tabular-nums ${count}`}
+            className={`pressable min-h-9 rounded-lg bg-track/70 px-2 text-center font-extrabold tabular-nums pointer-hover:bg-track ${count}`}
           >
             {value}
           </button>
