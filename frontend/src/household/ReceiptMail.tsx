@@ -217,9 +217,11 @@ function Forwarding({
  * email. Null when it does not, undefined until that is known. */
 export function useOfferedReceiptMail(householdId: string) {
   const me = useMe().data;
-  const { address } = useReceiptAddress(householdId);
-  if (address === undefined || me === undefined) return undefined;
-  return address && me?.email ? { address, email: me.email } : null;
+  const { receiptAddress } = useReceiptAddress(householdId);
+  if (receiptAddress === undefined || me === undefined) return undefined;
+  return receiptAddress?.address && me?.email
+    ? { address: receiptAddress.address, email: me.email }
+    : null;
 }
 
 /** The household's receipt address, and how to forward an eBon there. Leads back to the

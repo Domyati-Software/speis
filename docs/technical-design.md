@@ -1178,6 +1178,16 @@ Mail reaches the server through Cloudflare Email Routing on `EMAIL_INGEST_MAIL_D
 - An hourly loop that starts with the app deletes waiting receipts older than 14 days. It needs no scheduled task, and each worker running it is harmless.
 - Speis never answers a mail, so a forged sender cannot use it to send mail to someone else.
 
+### iPhone shortcut (Apple Intelligence)
+
+The household's iOS shortcut posts structured receipt JSON directly to `POST /api/inbound/{secret}/receipt`.
+
+- **Shared household secret.** `{secret}` is `households.receipt_address`, the same `bon-` plus 12 Crockford base32 characters used by receipts by email. `GET /api/households/{id}/receipt-address` returns `{address, shortcut_url, shortcut_icloud_url}` even when `EMAIL_INGEST_MAIL_DOMAIN` is unset (in that case `address` is null). `POST /api/households/{id}/receipt-address` rotates both at once.
+- **Boundary and limits.** The route is exempt from `OriginCheck` (`SKIP_ORIGIN_CHECK`), caps request bodies at 64 KiB (`MAX_SHORTCUT_BYTES`), and allows at most 30 waiting receipts per household in a rolling 24-hour window (`MAX_DAILY_SHORTCUT_RECEIPTS`). Unknown or malformed secrets return an empty `404` before reading the request body.
+- **Localized responses.** Valid secrets receive JSON responses localized from `Accept-Language` (German when the primary tag starts with `de`, otherwise English): `201` with `{id, store, lines, message}`, `413` (`receipt_too_large`), `422` (`unreadable_receipt`), and `429` (`daily_limit_reached`). The `message` field lets the shortcut display a confirmation or error notification without extra logic.
+- **Pure parsing.** `parse_shortcut_receipt()` in `receipts/shortcut.py` strips optional Markdown code fences, accepts both the readable dictionary format (`is_receipt`, `store`, `lines`, optional `total`) and the compact model format, normalizes store aliases, filters deposits, empties, and negative lines via `bought()`, and delegates store-specific key and name rules to `model_read.answered_receipt()`. When `total` is provided and every line has a valid price, a positive shortfall becomes `AmountMissing`.
+- **Storage and push.** Accepted receipts are inserted into `waiting_receipts` and push household members via `ReceiptArrived` in a `BackgroundTask` after the database transaction commits.
+
 ### Shopping trips
 
 How [the design's Shopping trips](design.md#shopping-trips) are built. The routes live in `stock/trips.py`.
@@ -1206,6 +1216,7 @@ How [the design's Shopping trips](design.md#shopping-trips) are built. The route
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | `uv run vapid --gen && uv run vapid --applicationServerKey` in `backend/` prints the public key; the private key is `private_key.pem` without its first and last line, on one line | Pushes: the daily reminder. Push is on when both are set. The VAPID subject is `PUBLIC_URL` |
 | `EMAIL_INGEST_SECRET` | 32 random bytes, base64 | The Cloudflare Email Worker sends it with each receipt mail |
 | `EMAIL_INGEST_MAIL_DOMAIN` | `bon.speis.jsorial.com` | The domain of the household receipt addresses |
+| `SHORTCUT_ICLOUD_URL` | `https://www.icloud.com/shortcuts/...` | Optional iCloud link for the prebuilt **Bon an Speis** iOS shortcut; shows **Add to Shortcuts** in Household settings when set |
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | `https://<account id>.r2.cloudflarestorage.com`, `speis-belege`, and an R2 API token with write access to that bucket | [Receipt collection](#receipt-collection). Collection is on when all four are set |
 | `RECEIPT_MODELS` | `gemini,haiku` or `haiku,ocr,gemini` (the default is empty) | The models that read each collected photo besides our OCR, in the order their reads answer the member. `ocr` places our OCR, last unless named. A model without its key is left out. Requires the R2 settings |
 | `REDACT_RECEIPTS` | `true` (the default is `false`) | Blank each collected photo and its OCR text below the total before any model reads it or it is stored. Requires the R2 settings |

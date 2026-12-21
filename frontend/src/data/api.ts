@@ -115,10 +115,10 @@ export function createApiData(
       );
       if (response.status === 404) return null;
       if (!data) throw new ApiError(response.status, null);
-      return data.address;
+      return data;
     },
-    newReceiptAddress: async (id) =>
-      (await ok(api.POST("/api/households/{household_id}/receipt-address", household(id)))).address,
+    newReceiptAddress: (id) =>
+      ok(api.POST("/api/households/{household_id}/receipt-address", household(id))),
     forwardingRequests: (id) =>
       ok(api.GET("/api/households/{household_id}/forwarding-confirmations", household(id))),
     forwardingDone: async (id, requestId) => {

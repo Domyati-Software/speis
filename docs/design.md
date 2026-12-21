@@ -468,6 +468,15 @@ REWE sends the eBon as an email; Kaufland keeps it in its app. Today it takes fi
 - **Receipts that were never reviewed go away.** After 14 days a waiting receipt disappears. Two waiting receipts show as two cards, newest first. A card stays until someone reviews it or throws it away: **Review** opens the list, and **Throw away** deletes it for everyone. There is no in-between. A row above the cards says how many receipts wait and folds the cards away on this phone; the row itself stays while any receipt waits, so none is out of sight.
 - **Only receipts get in.** Mail with no PDF the parsers can read, or from anyone but a member, is dropped and leaves no trace in the app. Speis keeps only the receipt lines it read, never the mail or the PDF.
 
+### iPhone shortcut (Apple Intelligence)
+
+An iPhone with Apple Intelligence (iPhone 15 Pro or newer) can read a paper receipt directly on the phone through Apple's Shortcuts app and send only the extracted items to Speis.
+
+- **One secret link per household.** The **iPhone shortcut** page under Household shows the household's personal link, a copyable Apple Intelligence prompt, and four setup steps. When the server configures an iCloud shortcut link, **Add to Shortcuts** installs the ready-made **Bon an Speis** shortcut directly.
+- **No photo leaves the phone.** The shortcut takes or picks a photo, runs Apple Intelligence's **Use Model** action with Dictionary output, and posts only the extracted JSON lines to Speis.
+- **Shared secret with email forwarding.** **New link** rotates the household's receipt secret with the same five-second undo as **New address**. Rotating either one replaces both the shortcut link and the receipt email address.
+- **Same review flow.** Accepted receipts land on Eat soon as waiting receipts for review, send a push notification to household members, and return a localized confirmation message that the shortcut can show as an iOS notification.
+
 ### Shopping trips
 
 "I'm at the store, do we need anything?" is a phone call that happens in every household. Speis can do it without the call.

@@ -683,7 +683,7 @@ export function useReviewCapture(householdId: string) {
   );
 }
 
-/** The household's receipt address, made on first view. Null while the server has none. */
+/** The household's receipt address and shortcut link, made on first view. */
 export function useReceiptAddress(householdId: string) {
   const data = useData();
   const queryClient = useQueryClient();
@@ -698,7 +698,7 @@ export function useReceiptAddress(householdId: string) {
       return queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
     },
   });
-  return { address: address.data, replace };
+  return { receiptAddress: address.data, replace };
 }
 
 /** Mail services that ask a member to confirm forwarding to the receipt address, newest first.

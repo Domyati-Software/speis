@@ -453,7 +453,8 @@
       "mailOn": "Eingerichtet",
       "mailOff": "Noch nicht eingerichtet",
       "mailWaiting_one": "{{count}} Bestätigung wartet",
-      "mailWaiting_other": "{{count}} Bestätigungen warten"
+      "mailWaiting_other": "{{count}} Bestätigungen warten",
+      "shortcutSummary": "iPhone · Apple Intelligence"
     },
     "people_one": "{{count}} Person",
     "people_other": "{{count}} Personen",
@@ -561,7 +562,7 @@
       "address": "Kassenbon-Adresse eures Haushalts",
       "copied": "Adresse kopiert",
       "newAddress": "Neue Adresse",
-      "replaced": "Neue Adresse. Mails an die alte kommen nicht mehr an.",
+      "replaced": "Neue Adresse. Mails an die alte kommen nicht mehr an, und auch der iPhone-Kurzbefehl-Link hat sich geändert.",
       "guide": {
         "rewe": "Schalte in der REWE-App den eBon ein. REWE schickt dir dann jeden Kassenbon per Mail, und du leitest die Mail hierher weiter.",
         "nahkauf": "Nahkauf schickt den eBon über die REWE-App. Schalte ihn dort ein, und leite die Mail hierher weiter.",
@@ -577,6 +578,31 @@
         "add": "Hinzufügen",
         "remove": "{{email}} entfernen",
         "removed": "{{email}} entfernt"
+      }
+    },
+    "receiptShortcut": {
+      "title": "iPhone-Kurzbefehl",
+      "urlLabel": "Kurzbefehl-Link eures Haushalts",
+      "addToShortcuts": "Zu Kurzbefehlen hinzufügen",
+      "copyLink": "Link kopieren",
+      "copied": "Link kopiert",
+      "newLink": "Neuer Link",
+      "replaced": "Neuer Link. Der alte Kurzbefehl-Link geht nicht mehr, und auch die Kassenbon-Adresse hat sich geändert.",
+      "hint": "Auf einem iPhone mit Apple Intelligence (iPhone 15 Pro oder neuer) fotografierst du einen Papierbon und lässt ihn von Apple Intelligence lesen. Nur die erkannten Artikel gehen an Speis und warten unter Bald essen zur Prüfung. Ein neuer Link ersetzt auch die Kassenbon-Adresse eures Haushalts, falls E-Mail-Weiterleitung aktiv ist.",
+      "copyPrompt": "Prompt kopieren",
+      "promptCopied": "Prompt kopiert",
+      "steps": {
+        "title": "iPhone-Kurzbefehl einrichten",
+        "create": "Kurzbefehl „Bon an Speis“ anlegen",
+        "createHow": "Öffne auf deinem iPhone die Kurzbefehle-App von Apple und tippe auf +, um einen neuen Kurzbefehl namens „Bon an Speis“ anzulegen.",
+        "createWithLink": "Tippe oben auf „Zu Kurzbefehlen hinzufügen“ und füge deinen Haushalts-Link ein, wenn du gefragt wirst – oder leg in der Kurzbefehle-App einen neuen Kurzbefehl namens „Bon an Speis“ an.",
+        "photo": "Foto-Aktion hinzufügen",
+        "photoHow": "Füge „Foto aufnehmen“ hinzu (oder „Fotos auswählen“, wenn du ein Foto aus deiner Mediathek nehmen willst).",
+        "model": "Bon mit Apple Intelligence lesen",
+        "modelHow": "Füge „Modell verwenden“ hinzu, wähle „Auf dem Gerät“ oder „Cloud“, übergib das Foto, stelle Ausgabe auf „Wörterbuch“ und füge diesen Prompt ein:",
+        "send": "Artikel an Speis senden",
+        "sendHow": "Füge „Inhalte von URL abrufen“ hinzu, füge oben deinen Haushalts-Link ein, stelle Methode auf „POST“ und Hauptteil der Anfrage auf „Datei“ mit der Modellantwort.",
+        "notifyHint": "Optional: Füge „Wörterbuchwert abrufen“ für „message“ und „Mitteilung anzeigen“ hinzu, damit dein iPhone bestätigt, wie viele Zeilen warten."
       }
     },
     "copyLink": "Link kopieren"
