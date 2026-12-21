@@ -187,31 +187,45 @@ export async function readWithCorners(page: Page, scanner: Locator) {
 
 /**
  * A browser that can receive pushes without a push service: the permission prompt answers
- * `answer`, and subscribing hands out an endpoint on a reserved host that never resolves.
+ * `answer`, and subscribing hands out an endpoint on a reserved host that never resolves. Like a
+ * real browser, it keeps the permission and the subscription across reloads.
  */
 export async function fakePush(page: Page, permission: NotificationPermission, answer = "granted") {
   await page.addInitScript(
     ({ permission, answer }) => {
-      const state = { permission, asked: 0, subscription: null as PushSubscription | null };
+      const kept = sessionStorage.getItem("e2e.push.permission") as NotificationPermission | null;
+      const state = {
+        permission: kept ?? permission,
+        asked: 0,
+        subscription: null as PushSubscription | null,
+      };
       (window as unknown as { pushState: typeof state }).pushState = state;
       Object.defineProperty(Notification, "permission", { get: () => state.permission });
       Notification.requestPermission = async () => {
         state.asked += 1;
         state.permission = answer as NotificationPermission;
+        sessionStorage.setItem("e2e.push.permission", state.permission);
         return state.permission;
       };
-      const endpoint = `https://push.invalid/e2e/${crypto.randomUUID()}`;
+      const subscribed = (endpoint: string) =>
+        ({
+          endpoint,
+          toJSON: () => ({ endpoint, keys: { p256dh: "p256dh", auth: "auth" } }),
+          unsubscribe: async () => {
+            state.subscription = null;
+            sessionStorage.removeItem("e2e.push.endpoint");
+            return true;
+          },
+        }) as unknown as PushSubscription;
+      const saved = sessionStorage.getItem("e2e.push.endpoint");
+      if (saved) state.subscription = subscribed(saved);
       const pushManager = {
         getSubscription: async () => state.subscription,
         subscribe: async () => {
-          state.subscription = {
-            endpoint,
-            toJSON: () => ({ endpoint, keys: { p256dh: "p256dh", auth: "auth" } }),
-            unsubscribe: async () => {
-              state.subscription = null;
-              return true;
-            },
-          } as unknown as PushSubscription;
+          const endpoint =
+            state.subscription?.endpoint ?? `https://push.invalid/e2e/${crypto.randomUUID()}`;
+          sessionStorage.setItem("e2e.push.endpoint", endpoint);
+          state.subscription = subscribed(endpoint);
           return state.subscription;
         },
       };

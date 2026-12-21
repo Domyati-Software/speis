@@ -25,26 +25,34 @@ function dayAndMonth(date: IsoDate, language: Language): string {
  * further offer inside the card while it is shown, and `otherwise` in its place while it is not.
  */
 export function ReminderCard({
+  householdId,
   stock,
   extra,
   otherwise = null,
 }: {
+  householdId: string;
   stock: readonly StockItem[];
   extra?: (card: ShownCard) => ReactNode;
   /** What shows in the card's place while it is hidden. */
   otherwise?: ReactNode;
 }) {
   const me = useMe().data;
-  return me ? <Offer me={me} stock={stock} extra={extra} otherwise={otherwise} /> : otherwise;
+  return me ? (
+    <Offer me={me} householdId={householdId} stock={stock} extra={extra} otherwise={otherwise} />
+  ) : (
+    otherwise
+  );
 }
 
 function Offer({
   me,
+  householdId,
   stock,
   extra,
   otherwise,
 }: {
   me: Me;
+  householdId: string;
   stock: readonly StockItem[];
   extra?: (card: ShownCard) => ReactNode;
   otherwise: ReactNode;
@@ -62,6 +70,7 @@ function Offer({
     push: push.state,
     accountDevices: me.pushDevices,
     closed: me.closedPrompts.includes("reminder_card"),
+    expiry: me.households.some((h) => h.id === householdId && h.notifyExpiry),
     stock,
     today,
     attempt,

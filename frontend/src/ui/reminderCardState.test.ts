@@ -40,6 +40,7 @@ const inputs = (more: Partial<ReminderCardInputs> = {}): ReminderCardInputs => (
   push: "ask",
   accountDevices: 0,
   closed: false,
+  expiry: true,
   stock: [lot("rice", null), lot("milk", "2026-12-20"), bread, lot("old", "2026-12-10")],
   today: TODAY,
   attempt: "idle",
@@ -77,9 +78,18 @@ describe("reminderCard", () => {
   });
 
   it("offers nothing where this browser cannot help or is still being read", () => {
-    for (const push of ["on", "blocked", "unsupported", undefined] as const) {
+    for (const push of ["blocked", "unsupported", undefined] as const) {
       expect(reminderCard(inputs({ push })).kind).toBe("hidden");
     }
+  });
+
+  it("signs up again in one tap when this browser thinks it is on but the server has no device", () => {
+    expect(reminderCard(inputs({ push: "on" }))).toMatchObject({ kind: "offer", prompts: false });
+    expect(reminderCard(inputs({ push: "on", accountDevices: 1 })).kind).toBe("hidden");
+  });
+
+  it("promises nothing for a household that sends this person no expiry reminders", () => {
+    expect(reminderCard(inputs({ expiry: false })).kind).toBe("hidden");
   });
 
   it("shows an iPhone in Safari the way to the Home Screen instead of a dead button", () => {

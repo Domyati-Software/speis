@@ -115,6 +115,7 @@ function MonthlyRecap({
 function Reminders({ householdId, stock }: { householdId: string; stock: readonly StockItem[] }) {
   return (
     <ReminderCard
+      householdId={householdId}
       stock={stock}
       extra={() => <FirstCheck householdId={householdId} stock={stock} place="card" />}
       otherwise={<FirstCheck householdId={householdId} stock={stock} place="home" />}

@@ -80,6 +80,31 @@ test("a phone that allowed reminders for another account signs up again without 
   expect((await me(page)).push_devices).toBe(1);
 });
 
+test("a browser the server lost signs up again in one tap", async ({ page }) => {
+  await fakePush(page, "default");
+  await stockedHousehold(page);
+  await card(page).getByRole("button", { name: "Erinnerungen einschalten" }).click();
+  await expect(card(page)).toContainText("Erinnerungen um 08:00 sind an");
+  const endpoint = await page.evaluate(
+    () =>
+      (window as unknown as { pushState: { subscription: PushSubscription } }).pushState
+        .subscription.endpoint,
+  );
+  // The server forgets the phone, as when the push service answered "gone".
+  await page.request.delete("/api/me/push-subscriptions", {
+    headers: { origin: new URL(page.url()).origin },
+    data: { endpoint },
+  });
+  expect((await me(page)).push_devices).toBe(0);
+
+  await page.reload();
+  await card(page).getByRole("button", { name: "Erinnerungen einschalten" }).click();
+
+  await expect(card(page)).toContainText("Erinnerungen um 08:00 sind an");
+  expect(await asked(page)).toBe(0);
+  expect((await me(page)).push_devices).toBe(1);
+});
+
 test("closing the card closes it for the account", async ({ page }) => {
   await fakePush(page, "default");
   await stockedHousehold(page);
@@ -148,7 +173,7 @@ test("someone new who joins a stocked household is offered reminders on arrival"
   await guest.close();
 });
 
-test("someone with an account who joins a stocked household is offered reminders on arrival", async ({
+test("someone with an account who joins a second household is offered reminders once it sends them some", async ({
   page,
   browser,
 }) => {
@@ -159,7 +184,16 @@ test("someone with an account who joins a stocked household is offered reminders
   await guest.goto(`/invite/${code}`);
   await guest.getByRole("button", { name: "Beitreten" }).click();
 
+  // A second household sends no expiry reminders by default, so signing up would get none.
   await expect(guest).toHaveURL(`/h/${householdId}`);
+  await expect(guest.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(card(guest)).toBeHidden();
+
+  await guest.request.patch(`/api/households/${householdId}/membership`, {
+    headers: { origin: new URL(guest.url()).origin },
+    data: { notify_expiry: true },
+  });
+  await guest.reload();
   await expect(card(guest)).toContainText("Bei Bedarf um 08:00 erinnern");
   await guest.close();
 });
