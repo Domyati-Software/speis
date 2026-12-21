@@ -1,9 +1,9 @@
 import {
   checkStockCommand,
   confirmCommand,
-  goneCommand,
   lotEdit,
   setLevelCommand,
+  takeOutCommand,
 } from "../data/commands";
 import type { Command } from "../data/speis";
 import type { DriftReason, SmartCheckEntry } from "./drift";
@@ -56,7 +56,7 @@ export type LessOutcome =
 export type AnswerEffect =
   | { kind: "still" }
   | { kind: "less"; outcome: LessOutcome }
-  | { kind: "gone" };
+  | { kind: "gone"; outcome: Outcome };
 
 export type AnswerPlan = {
   command: Command;
@@ -163,7 +163,7 @@ export function planAnswer(
   session: CheckSession,
   done: number,
   item: StockItem,
-  kind: "still" | "less" | "gone",
+  kind: "still" | "less" | Outcome,
   now = Date.now(),
 ): AnswerPlan {
   const next: CheckSession = {
@@ -226,13 +226,13 @@ export function planAnswer(
       ];
     }
   } else {
-    command = goneCommand(item);
-    next.gone = [...session.gone, { item, commandId: command.id, outcome: "gone" }];
+    command = takeOutCommand(item, kind, item.units);
+    next.gone = [...session.gone, { item, commandId: command.id, outcome: kind }];
     next.history = [
       ...session.history,
       { kind: "answer", slotIndex: done, lotId: item.id, commandId: command.id, outcome: "gone" },
     ];
-    effect = { kind: "gone" };
+    effect = { kind: "gone", outcome: kind };
   }
 
   if (next.done >= next.slots.length) next.finishedAt = now;

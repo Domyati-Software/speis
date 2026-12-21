@@ -99,9 +99,21 @@ describe("checkSession live resolution", () => {
       edits: [{ gone: 1 }],
     });
 
-    // Answering Gone on a refreshed 1-unit lot requests 1 unit, not the stale 2
+    // Answering Gone / Eaten / Discarded on a refreshed 1-unit lot requests 1 unit, not the stale 2
     const gonePlan = planAnswer(session, cursor.done, cursor.current.item, "gone", 2000);
     expect(gonePlan.command).toMatchObject({ type: "gone", units: 1 });
+    expect(gonePlan.effect).toEqual({ kind: "gone", outcome: "gone" });
+    expect(gonePlan.next.gone[0]?.outcome).toBe("gone");
+
+    const eatenPlan = planAnswer(session, cursor.done, cursor.current.item, "eaten", 2000);
+    expect(eatenPlan.command).toMatchObject({ type: "use_up", units: 1 });
+    expect(eatenPlan.effect).toEqual({ kind: "gone", outcome: "eaten" });
+    expect(eatenPlan.next.gone[0]?.outcome).toBe("eaten");
+
+    const discardedPlan = planAnswer(session, cursor.done, cursor.current.item, "discarded", 2000);
+    expect(discardedPlan.command).toMatchObject({ type: "discard", units: 1 });
+    expect(discardedPlan.effect).toEqual({ kind: "gone", outcome: "discarded" });
+    expect(discardedPlan.next.gone[0]?.outcome).toBe("discarded");
   });
 
   it("detects same-day sightings by timestamp instant (including UTC offsets)", () => {

@@ -17,6 +17,7 @@ import {
   canRestoreUndo,
   createCheckSession,
   type GoneLot,
+  type Outcome,
   planAnswer,
   planCountedLess,
   planSkip,
@@ -33,7 +34,13 @@ import {
   unsnoozeLot,
 } from "../../../ui/drift";
 import { Icon } from "../../../ui/Icon";
-import type { FoodChoice, Household, IsoDate, StockItem } from "../../../ui/model";
+import {
+  type FoodChoice,
+  type Household,
+  type IsoDate,
+  isLiquid,
+  type StockItem,
+} from "../../../ui/model";
 import { EmptyState, useLotName, useToday } from "../../../ui/parts";
 import { SheetToast, useToast } from "../../../ui/toast";
 
@@ -273,7 +280,7 @@ function CheckRunner({
     });
   };
 
-  const answer = (kind: "still" | "less" | "gone") => {
+  const answer = (kind: "still" | "less" | Outcome) => {
     if (!current) return;
     if (
       kind === "less" &&
@@ -366,25 +373,44 @@ function CheckRunner({
             <div className="-mx-4 flex justify-center">
               <SheetToast />
             </div>
-            <div className="flex gap-2.5">
-              <BigButton
-                icon="check"
-                label={t("check.still")}
-                className="border-brand bg-brand text-white"
-                onClick={() => answer("still")}
-              />
-              <BigButton
-                icon="down"
-                label={t("check.less")}
-                className="border-amber-line/35 bg-amber-fill/35 text-amber-ink dark:bg-amber-fill/15"
-                onClick={() => answer("less")}
-              />
-              <BigButton
-                icon="close"
-                label={t("check.gone")}
-                className="border-line bg-card text-ink-3"
-                onClick={() => answer("gone")}
-              />
+            <div className="flex flex-col gap-2">
+              <div className="flex gap-2">
+                <BigButton
+                  icon="check"
+                  label={t("check.still")}
+                  className="border-brand bg-brand text-white"
+                  onClick={() => answer("still")}
+                />
+                <BigButton
+                  icon="down"
+                  label={t("check.less")}
+                  className="border-amber-line/35 bg-amber-fill/35 text-amber-ink dark:bg-amber-fill/15"
+                  onClick={() => answer("less")}
+                />
+              </div>
+              <div className="flex gap-2">
+                <BigButton
+                  compact
+                  icon={isLiquid(current.item) ? "drink" : "utensils"}
+                  label={t(isLiquid(current.item) ? "actions.drunk" : "actions.eaten")}
+                  className="border-green-line/30 bg-brand-soft text-brand-ink"
+                  onClick={() => answer("eaten")}
+                />
+                <BigButton
+                  compact
+                  icon="bin"
+                  label={t("actions.discarded")}
+                  className="border-danger/30 bg-danger/10 text-danger-ink dark:bg-danger/15"
+                  onClick={() => answer("discarded")}
+                />
+                <BigButton
+                  compact
+                  icon="question"
+                  label={t("check.unknown")}
+                  className="border-line bg-card text-ink-3"
+                  onClick={() => answer("gone")}
+                />
+              </div>
             </div>
           </div>
         </>

@@ -10,6 +10,7 @@ import {
   type FoodChoice,
   formatDayMonth,
   type IsoDate,
+  isLiquid,
   type Language,
   relativeDay,
   type StockItem,
@@ -89,7 +90,16 @@ export function answerToastMessage(
   item: StockItem,
   effect: Exclude<AnswerEffect, { kind: "still" }>,
 ): string {
-  if (effect.kind === "gone" || effect.outcome.kind === "gone") {
+  if (effect.kind === "gone") {
+    if (effect.outcome === "eaten") {
+      return t(isLiquid(item) ? "actions.done.drunk" : "actions.done.eaten", { name: label });
+    }
+    if (effect.outcome === "discarded") {
+      return t("actions.done.discarded", { name: label });
+    }
+    return t("check.goneDone", { name: label });
+  }
+  if (effect.outcome.kind === "gone") {
     return t("check.goneDone", { name: label });
   }
   if (effect.outcome.kind === "level") {
@@ -496,19 +506,25 @@ export function BigButton({
   label,
   className,
   onClick,
+  compact = false,
 }: {
   icon: IconName;
   label: string;
   className: string;
   onClick: () => void;
+  compact?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`check-answer pressable flex min-h-[clamp(72px,11dvh,96px)] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[20px] border text-base font-extrabold shadow-xs [overflow-wrap:anywhere] ${className}`}
+      className={
+        compact
+          ? `check-answer pressable flex min-h-[clamp(56px,8dvh,66px)] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[18px] border px-1.5 py-2 text-center text-[13px] font-extrabold leading-tight shadow-xs hyphens-auto [overflow-wrap:anywhere] ${className}`
+          : `check-answer pressable flex min-h-[clamp(54px,7.5dvh,64px)] min-w-0 flex-1 items-center justify-center gap-2 rounded-[18px] border px-3 text-base font-extrabold shadow-xs [overflow-wrap:anywhere] ${className}`
+      }
     >
-      <Icon name={icon} size={28} strokeWidth={2.5} />
+      <Icon name={icon} size={compact ? 20 : 22} strokeWidth={2.5} />
       {label}
     </button>
   );

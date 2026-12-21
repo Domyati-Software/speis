@@ -24,12 +24,17 @@ test("items nobody confirmed for weeks are unsure; a check sorts them out", asyn
   await page.getByRole("link", { name: "Vorrat" }).click();
   await page.getByRole("link", { name: /2 Sachen, bei denen wir unsicher sind/ }).click();
   await expect(page.getByRole("heading", { name: "Paprika" })).toBeVisible();
-  await page.getByRole("button", { name: "Weg", exact: true }).click();
+  await page.getByRole("button", { name: "Unbekannt", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
-  await page.getByRole("button", { name: "Weg", exact: true }).click();
+  await page.getByRole("button", { name: "Gegessen", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Die 2, die weg waren" })).toBeVisible();
+  const frischkaese = page.getByRole("group", { name: "Was ist mit Frischkäse passiert" });
+  await expect(frischkaese.getByRole("button", { name: "Gegessen", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   const paprika = page.getByRole("group", { name: "Was ist mit Paprika passiert" });
   await paprika.getByRole("button", { name: /^Weg.?geworfen$/ }).click();
   await expect(paprika.getByRole("button", { name: /^Weg.?geworfen$/ })).toHaveAttribute(
@@ -298,12 +303,12 @@ test("Back button steps back through Still, Skip, and Gone including from Done",
   await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
   await page.getByRole("button", { name: "Überspringen" }).click();
 
-  // Card 3: Butter — tap Weg by mistake -> lands on Done.
+  // Card 3: Butter — tap Weggeworfen by mistake -> lands on Done.
   await expect(page.getByRole("heading", { name: "Butter" })).toBeVisible();
-  await page.getByRole("button", { name: "Weg", exact: true }).click();
+  await page.getByRole("button", { name: /^Weg.?geworfen$/ }).click();
   await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
 
-  // Step back from Done -> Butter returns (undoes Weg).
+  // Step back from Done -> Butter returns (undoes Weggeworfen).
   await page.getByRole("button", { name: "Zurück zur letzten Karte" }).click();
   await expect(page.getByRole("heading", { name: "Butter" })).toBeVisible();
   await expect(page.getByText("3/3")).toBeVisible();
@@ -318,13 +323,18 @@ test("Back button steps back through Still, Skip, and Gone including from Done",
   await expect(page.getByRole("heading", { name: "Paprika" })).toBeVisible();
   await expect(page.getByText("1/3")).toBeVisible();
 
-  // Now answer correctly: Paprika = Weg, Frischkäse = Noch da, Butter = Noch da.
-  await page.getByRole("button", { name: "Weg", exact: true }).click();
+  // Now answer correctly: Paprika = Gegessen, Frischkäse = Noch da, Butter = Noch da.
+  await page.getByRole("button", { name: "Gegessen", exact: true }).click();
   await page.getByRole("button", { name: "Noch da", exact: true }).click();
   await page.getByRole("button", { name: "Noch da", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Das eine, das weg war" })).toBeVisible();
+  await expect(
+    page
+      .getByRole("group", { name: "Was ist mit Paprika passiert" })
+      .getByRole("button", { name: "Gegessen", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("übersprungen")).toBeHidden();
 
   // Inventory reflects the corrected answers: Frischkäse & Butter remain, Paprika is gone.
