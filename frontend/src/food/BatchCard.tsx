@@ -404,12 +404,19 @@ function QuantitySheet({
   const { t } = useTranslation();
   const name = useLotName()(lot, lot.variant);
   const [total, setTotal] = useState(lot.units);
-  const packSize = lot.packSize ?? (isLiquid(lot) ? 6 : 1);
+  const initialPackSize = lot.packSize ?? (isLiquid(lot) ? 6 : 1);
+  const [packSize, setPackSize] = useState(initialPackSize);
   const canEditPackSize = !lot.homemade && (lot.counted || lot.packSize != null || isLiquid(lot));
+  const packChanged = canEditPackSize && packSize !== initialPackSize;
   const change = total - lot.units;
   const [eaten, setEaten] = useState<number | null>(null);
   const removed = -change;
   function save(outcome: RemovalOutcome = "gone") {
+    if (packChanged) send(setPackSizeCommand(lot.foodId, packSize, lot.variant));
+    if (change === 0) {
+      onClose();
+      return;
+    }
     const command = checkStockCommand(lot.foodId, [lotEdit(lot, total, outcome)]);
     const message =
       change > 0
@@ -506,7 +513,7 @@ function QuantitySheet({
                   <span className="text-sm font-extrabold">{t("detail.packSize")}</span>
                   <Stepper
                     value={packSize}
-                    onChange={(next) => send(setPackSizeCommand(lot.foodId, next, lot.variant))}
+                    onChange={setPackSize}
                     fewer={t("detail.packFewer")}
                     more={t("detail.packMore")}
                     editable
@@ -518,7 +525,7 @@ function QuantitySheet({
                       <Choice
                         key={preset}
                         on={packSize === preset}
-                        onClick={() => send(setPackSizeCommand(lot.foodId, preset, lot.variant))}
+                        onClick={() => setPackSize(preset)}
                       >
                         {t("detail.packPreset", { count: preset })}
                       </Choice>
@@ -554,8 +561,8 @@ function QuantitySheet({
               </div>
             ) : (
               <PrimaryButton
-                disabled={change === 0}
-                icon={change ? "plus" : undefined}
+                disabled={change === 0 && !packChanged}
+                icon={change ? "plus" : packChanged ? "check" : undefined}
                 onClick={() => save()}
               >
                 {change
