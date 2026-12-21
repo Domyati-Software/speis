@@ -477,15 +477,39 @@ async def _count_lot(
 async def _set_pack_size(db: AsyncSession, ctx: Context, command: SetPackSize) -> Record:
     food = await require_food(db, ctx, command.food_id)
     habit = await locked_habit(db, ctx, food.id)
+    prev_pack = pack_size(food, habit)
     if command.variant is not None:
         if command.pack_size is None:
             raise Rejected("invalid_entry")
+        old_size = variant_pack_size(
+            food, habit, command.variant, (habit.pack_size if habit else None) or food.pack_size
+        )
+        lots_before: list[tuple[LotKey, Lot | None]] = []
+        if prev_pack is None and old_size is not None and old_size != command.pack_size:
+            rows = await db.execute(
+                select(*(getattr(LotRow, name) for name in LOT_FIELDS))
+                .where(
+                    LotRow.household_id == ctx.household_id,
+                    LotRow.food_id == food.id,
+                    LotRow.variant == command.variant,
+                )
+                .with_for_update()
+            )
+            before = {lot.key: lot for lot in (Lot(**row._mapping) for row in rows)}
+            after = {
+                key: structs.replace(
+                    lot, units=min(MAX_UNITS, ceil((lot.units * old_size) / command.pack_size))
+                )
+                for key, lot in before.items()
+            }
+            if before:
+                await write_lots(db, ctx, before, after)
+                lots_before = [(key, lot) for key, lot in before.items()]
         variant_packs = dict(habit.variant_pack_sizes) if habit else {}
         variant_packs[command.variant] = command.pack_size
         await _upsert_habit(db, ctx, food.id, variant_pack_sizes=variant_packs)
-        return Record(food_id=food.id)
+        return Record(food_id=food.id, lots=lots_before)
 
-    prev_pack = pack_size(food, habit)
     next_pack = command.pack_size
     if food.household_id == ctx.household_id:
         food.pack_size = next_pack

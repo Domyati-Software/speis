@@ -440,10 +440,21 @@ export function applyCommand(
     return saved ? restore(stock, saved) : stock;
   }
   if (command.type === "set_pack_size") {
-    if (command.variant) return stock;
     const facts = context.foods.get(command.food_id);
     const prevPack = facts?.packSize ?? null;
     const nextPack = command.pack_size ?? null;
+    if (command.variant) {
+      const oldSize = facts?.variantPackSizes?.[command.variant];
+      if (prevPack !== null || !oldSize || !nextPack || oldSize === nextPack) return stock;
+      return {
+        ...stock,
+        lots: stock.lots.map((lot) =>
+          lot.food_id === command.food_id && lot.variant === command.variant
+            ? { ...lot, units: Math.min(MAX_UNITS, Math.ceil((lot.units * oldSize) / nextPack)) }
+            : lot,
+        ),
+      };
+    }
     if ((prevPack === null) === (nextPack === null)) return stock;
     return {
       ...stock,
