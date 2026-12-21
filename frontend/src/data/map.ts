@@ -156,6 +156,7 @@ export function defaultCustomFoodIcon(
 export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): FoodChoice {
   return {
     id: food.id,
+    key: food.key,
     names: food.name,
     aliases: food.aliases,
     short: food.short,
@@ -408,6 +409,7 @@ export function toStockItems(
         id: lotId(lot),
         key: keyOf(lot),
         foodId: lot.food_id,
+        foodKey: food.key ?? null,
         names: food.names,
         short: food.short,
         icon: food.icon,

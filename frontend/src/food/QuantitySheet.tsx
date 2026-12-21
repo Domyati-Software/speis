@@ -12,6 +12,7 @@ import {
 import { useCommands } from "../data/queries";
 import { Icon, type IconName } from "../ui/Icon";
 import { isLiquid, type StockItem, UNEXPLAINED } from "../ui/model";
+import { canEditLotPackSize, consumeIcon, tracksWholePacks } from "../ui/packQuantities";
 import { ExpiryStack, PrimaryButton, useLotName } from "../ui/parts";
 import { type DateChoice, SetDateSheet } from "../ui/SetDateSheet";
 import { SplitQuantities } from "../ui/SplitQuantities";
@@ -36,7 +37,8 @@ export function QuantitySheet({
   const [date, setDate] = useState<DateChoice | null>(null);
   const initialPackSize = lot.packSize ?? 1;
   const [packSize, setPackSize] = useState(initialPackSize);
-  const canEditPackSize = !lot.homemade;
+  const wholePack = tracksWholePacks(lot);
+  const canEditPackSize = canEditLotPackSize(lot);
   const packChanged = canEditPackSize && packSize !== initialPackSize;
   const change = total - lot.units;
   const [eaten, setEaten] = useState<number | null>(null);
@@ -121,8 +123,8 @@ export function QuantitySheet({
                 </span>
                 <span className="inline-flex items-center gap-1 text-lg font-extrabold tabular-nums">
                   {change !== 0 && <span className="text-ink-2">{lot.units} → </span>}
-                  {!lot.counted && <Icon name="pack" size={16} className="text-ink-2" />}
-                  {!lot.counted
+                  {wholePack && <Icon name="pack" size={16} className="text-ink-2" />}
+                  {wholePack
                     ? t("detail.packCount", { count: total })
                     : (countLabel(t, { ...lot, units: total }) ?? total)}
                 </span>
@@ -150,7 +152,7 @@ export function QuantitySheet({
                 />
               </div>
             </div>
-            {packChanged && !lot.counted && (
+            {packChanged && wholePack && (
               <p className="m-0 text-sm text-ink-2">
                 {t("detail.resizeHint", {
                   count: Math.ceil((total * (lot.packSize ?? 1)) / packSize),
@@ -187,15 +189,7 @@ export function QuantitySheet({
             {change < 0 ? (
               <div className="flex min-h-14 gap-1.5">
                 <ActionButton
-                  icon={
-                    isLiquid(lot)
-                      ? lot.counted
-                        ? "drink"
-                        : "drinkPack"
-                      : lot.counted
-                        ? "utensils"
-                        : "pack"
-                  }
+                  icon={consumeIcon(lot)}
                   label={t(isLiquid(lot) ? "actions.drunk" : "actions.eaten")}
                   onClick={() => save("eaten")}
                 />
@@ -246,32 +240,16 @@ function ActionButton({
   icon,
   label,
   onClick,
-  disabled = false,
-  active = false,
-  primary = false,
-  className = "",
 }: {
   icon: IconName;
   label: string;
   onClick: () => void;
-  disabled?: boolean;
-  active?: boolean;
-  primary?: boolean;
-  className?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled}
-      aria-pressed={active || undefined}
-      className={`pressable flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-start gap-1 rounded-[13px] border-[1.5px] px-1 pt-2.5 pb-2 text-center text-xs font-bold leading-tight disabled:border-transparent disabled:bg-track disabled:text-ink-2 ${
-        active
-          ? "border-brand bg-brand-soft text-brand-ink"
-          : primary
-            ? "border-transparent bg-brand-soft text-brand-ink enabled:active:bg-chip"
-            : "border-transparent bg-track text-ink-2 enabled:active:bg-chip enabled:pointer-hover:border-ink-2/35 enabled:pointer-hover:bg-chip/60"
-      } ${className}`}
+      className="pressable flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-start gap-1 rounded-[13px] border-[1.5px] border-transparent bg-track px-1 pt-2.5 pb-2 text-center text-xs font-bold leading-tight text-ink-2 enabled:active:bg-chip enabled:pointer-hover:border-ink-2/35 enabled:pointer-hover:bg-chip/60"
     >
       <Icon name={icon} size={20} />
       {label}

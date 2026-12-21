@@ -6,7 +6,12 @@ import { useCommands } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { MoveSheet, useCanMove } from "../ui/MoveSheet";
 import { formatDayMonth, isLiquid, type Level, relativeDay, type StockItem } from "../ui/model";
-import { individualUnits, tracksWholePacks } from "../ui/packQuantities";
+import {
+  consumeIcon,
+  individualUnits,
+  tracksWholePacks,
+  wholePackLabel,
+} from "../ui/packQuantities";
 import { Avatar, ExpiryStack, LevelBars, useLanguage, useLotName, useToday } from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
 import { canOpen, countLabel, type StockAction, useStockAction } from "../ui/StockCard";
@@ -82,6 +87,16 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
 
   const liquid = isLiquid(lot);
   const hasLevel = lot.openedOn !== null || (!lot.counted && !wholePack);
+  const quantityText = lot.counted
+    ? !lot.homemade && (lot.packSize ?? 1) > 1
+      ? t(liquid ? "detail.bottlePack" : "detail.unitPack", {
+          count: lot.units,
+          size: lot.packSize ?? 1,
+        })
+      : countLabel(t, lot)
+    : wholePack
+      ? wholePackLabel(lot)
+      : `×${lot.units}`;
 
   return (
     <article className="flex flex-col gap-2.5 rounded-[18px] bg-card p-3.5">
@@ -117,25 +132,8 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
           className="pressable -my-1 flex min-h-11 min-w-0 items-center rounded-xl text-left"
         >
           <span className="inline-flex flex-wrap items-center gap-1.5 text-[22px] font-extrabold leading-tight text-ink tabular-nums">
-            {!lot.counted && <Icon name="pack" size={18} />}
-            {lot.counted
-              ? !lot.homemade && (lot.packSize ?? 1) > 1
-                ? t(liquid ? "detail.bottlePack" : "detail.unitPack", {
-                    count: lot.units,
-                    size: lot.packSize ?? 1,
-                  })
-                : countLabel(t, lot)
-              : lot.packSize != null && lot.packSize > 1
-                ? lot.missingBottles
-                  ? `${lot.units - 1 ? `${lot.units - 1} + ` : ""}${lot.packSize - lot.missingBottles}/${lot.packSize}`
-                  : `${lot.units} × ${lot.packSize}`
-                : `×${lot.units}`}
-            {lot.counted && lot.homemade && lot.packSize != null && lot.packSize > 1 && (
-              <span className="inline-flex items-center gap-0.5 text-ink-3">
-                (<Icon name="pack" size={12} />
-                {lot.packSize})
-              </span>
-            )}
+            {wholePack && <Icon name="pack" size={18} />}
+            {quantityText}
             <Icon name="pencil" size={13} className="text-brand-ink" />
           </span>
         </button>
@@ -208,12 +206,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
               onClick={() => act("eaten")}
               className="pressable flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 px-3 text-sm font-extrabold"
             >
-              <Icon
-                name={
-                  liquid ? (lot.counted ? "drink" : "drinkPack") : lot.counted ? "utensils" : "pack"
-                }
-                size={18}
-              />
+              <Icon name={consumeIcon(lot)} size={18} />
               {t(liquid ? "actions.drunk" : "actions.eaten")}
             </button>
             {wholePack && (
