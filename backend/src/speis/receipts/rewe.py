@@ -29,6 +29,7 @@ _HEADER = re.compile("EUR")
 _ITEM = re.compile(rf"(?P<text>.*\S)\s+(?P<amount>{AMOUNT})\s+[A-Z](?:\s+\*)?")
 # The first column of a photo's line: the text up to the first gap between boxes.
 _COLUMN = re.compile(r"\S+(?: \S+)*")
+_TAX_COLUMN = re.compile(r"[AB]{2,}")
 # OCR puts words of about one height on one line. The `EUR` over the prices stands between the
 # last line of the store's head, REWE's `UID Nr.` or Nahkauf's `Steuernummer`, and the first
 # item, so on a flat photo it can join either.
@@ -91,7 +92,12 @@ def _photo_item(line: str) -> tuple[str, str] | None:
     if _WEIGHT.match(line):
         return None
     column = _COLUMN.match(line)
-    if column is None or _HEADER.fullmatch(column[0]) or not named(column[0]):
+    if (
+        column is None
+        or _HEADER.fullmatch(column[0])
+        or _TAX_COLUMN.fullmatch(column[0])
+        or not named(column[0])
+    ):
         return None
     return column[0], ""
 
