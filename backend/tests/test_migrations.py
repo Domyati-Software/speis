@@ -29,10 +29,11 @@ async def test_indexed_undo_protects_history_written_before_upgrade(
 ) -> None:
     config = alembic_config(settings)
     home = await Home.of(await make_user("Anna"))
-    await asyncio.to_thread(command.downgrade, config, "b37c4a71d286")
     first = stock_command("shopping_add", text="Soap")
     second = stock_command("shopping_add", text="soap")
     await home.send(first, second)
+    # The index migration runs again over the history already written.
+    await asyncio.to_thread(command.downgrade, config, "b37c4a71d286")
     await asyncio.to_thread(command.upgrade, config, "head")
 
     [blocked] = await home.send(stock_command("undo", event_id=first["id"]))

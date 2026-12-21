@@ -22,6 +22,7 @@ from speis.cli import SpeisCLIPlugin
 from speis.config import Settings, load_settings
 from speis.db.session import committing_session
 from speis.foods.routes import FoodsController
+from speis.households.first_check import FirstCheckController
 from speis.households.guards import membership_guard, provide_membership
 from speis.households.routes import (
     HouseholdController,
@@ -131,6 +132,7 @@ def create_app(
         path="/households/{household_id:uuid}",
         route_handlers=[
             HouseholdController,
+            FirstCheckController,
             FoodsController,
             StockController,
             ShoppingTripController,

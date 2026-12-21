@@ -1,4 +1,4 @@
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from typing import Annotated, Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -29,6 +29,7 @@ from speis.db.models import (
 )
 from speis.domain import HomeIcon, Locale, LocationKind, LocationName, Prompt, Role
 from speis.foods.catalog import Names
+from speis.households.first_check import cancel_on_mute
 from speis.households.guards import require_owner
 from speis.households.invites import hash_code, invite_window, new_code, normalize_code
 from speis.households.service import (
@@ -47,6 +48,8 @@ from speis.households.service import (
     update_household_location,
 )
 
+# "Pause 2 weeks" keeps reminders off for today and the 13 days after it.
+PAUSE = timedelta(days=14)
 HouseholdName = Annotated[str, Meta(min_length=1, max_length=60)]
 
 
@@ -95,6 +98,8 @@ class Me(Struct):
     """The browsers that receive this account's pushes."""
     closed_prompts: list[Prompt]
     """The offers they closed, on any device."""
+    reminders_paused_until: date | None
+    """The last day without reminders, check or trip pushes, while paused."""
 
 
 class MeUpdate(Struct):
@@ -110,6 +115,8 @@ class MeUpdate(Struct):
     digest_times: DigestTimes | None = None
     onboarded: bool | None = None
     close_prompt: Prompt | None = None
+    pause_reminders: bool | None = None
+    """True pauses reminders for two weeks from today in the main household, false resumes."""
     starter_household_name: HouseholdName | None = None
     starter_household_icon: HomeIcon | None = None
     discard_starter_id: UUID | None = None
@@ -243,6 +250,7 @@ async def build_me(db: AsyncSession, user: User) -> Me:
                 .order_by(ClosedPrompt.prompt)
             )
         ),
+        reminders_paused_until=user.reminders_paused_until,
     )
 
 
@@ -313,6 +321,14 @@ async def _discard_unused_starter(db: AsyncSession, owner: Membership) -> None:
             ~select(EventRow).where(EventRow.household_id == starter).exists(),
         )
     )
+
+
+async def _pause_end(db: AsyncSession, user: User) -> date:
+    timezone = await db.scalar(
+        select(Household.timezone).where(Household.id == user.main_household_id)
+    )
+    today = datetime.now(ZoneInfo(timezone or "Europe/Berlin")).date()
+    return today + PAUSE - timedelta(days=1)
 
 
 @put("/me")
@@ -386,6 +402,10 @@ async def update_me(
         )
     if data.digest_times is not None:
         user.digest_times = sorted({time.fromisoformat(value) for value in data.digest_times})
+    if data.pause_reminders is not None:
+        user.reminders_paused_until = (
+            await _pause_end(db_session, user) if data.pause_reminders else None
+        )
     await db_session.flush()
     return await build_me(db_session, user)
 
@@ -532,6 +552,10 @@ class HouseholdController(Controller):
         )
         if data.notify_trips is not UNSET:
             statement = statement.values(notify_trips=data.notify_trips)
+        if data.notify_expiry is False:
+            await cancel_on_mute(
+                db_session, user.id, membership.household_id, datetime.now().astimezone()
+            )
         if data.notify_expiry is not UNSET:
             # Choosing the default clears the override, so it follows future moves.
             statement = statement.where(User.id == Membership.user_id).values(

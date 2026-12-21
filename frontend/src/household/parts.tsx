@@ -35,6 +35,7 @@ const KNOWN_ERRORS = [
   "last_location",
   "too_many_mailboxes",
   "too_many_mcp_tokens",
+  "first_check_taken",
 ] as const;
 type KnownError = (typeof KNOWN_ERRORS)[number];
 

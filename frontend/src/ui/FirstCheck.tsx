@@ -1,0 +1,239 @@
+import { type ReactNode, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  useChangeFirstCheck,
+  useFirstCheck,
+  useFoodMap,
+  useMe,
+  useUpdateMe,
+} from "../data/queries";
+import type { ApiLotKey } from "../data/speis";
+import { useServerChange } from "../household/parts";
+import {
+  type Booking,
+  type CheckView,
+  checkView,
+  lotOf,
+  type Offered,
+  type Place,
+  slotLabel,
+  weekday,
+} from "./firstCheckState";
+import { Icon } from "./Icon";
+import type { StockItem } from "./model";
+import { Checkbox, Choice, useLanguage, useLotName } from "./parts";
+
+/**
+ * The one check before the next shop: offered, unticked, in the reminder card and, once
+ * reminders are on, in its place on Home; the person's booking with a way to cancel it; or who
+ * else booked it.
+ */
+export function FirstCheck({
+  householdId,
+  stock,
+  place,
+}: {
+  householdId: string;
+  stock: readonly StockItem[];
+  place: Place;
+}) {
+  const { t } = useTranslation();
+  const me = useMe().data;
+  const check = useFirstCheck(householdId).data;
+  const change = useChangeFirstCheck(householdId);
+  const server = useServerChange();
+  const updateMe = useUpdateMe();
+  const name = useCheckName(householdId, stock);
+  const language = useLanguage();
+  // The offer this visit saw stays on screen after unticking, so it can be ticked again.
+  const [offered, setOffered] = useState<Offered | null>(null);
+  if (check?.status === "offered" && offered !== check) setOffered(check as Offered);
+  const [picked, setPicked] = useState<Booking | null>(null);
+  const [closed, setClosed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // The box ticks at once, and follows the server's answer when it comes.
+  const [ticked, setTicked] = useState<boolean | null>(null);
+  const answer = checkView({
+    check,
+    offered,
+    picked,
+    place,
+    pushOn: (me?.pushDevices ?? 0) > 0,
+    closed,
+  });
+  const view = answer.kind === "offer" && ticked !== null ? { ...answer, checked: ticked } : answer;
+  if (view.kind === "hidden") return null;
+
+  const act = async (tick: boolean, action: () => Promise<unknown>) => {
+    setBusy(true);
+    setTicked(tick);
+    try {
+      await server(action);
+    } finally {
+      setBusy(false);
+      setTicked(null);
+    }
+  };
+  const book = (booking: Booking) => {
+    setPicked(booking);
+    void act(true, () => change.book(booking));
+  };
+  const cancel = () => void act(false, change.cancel);
+  const close = () => {
+    setClosed(true);
+    void server(() => updateMe({ close_prompt: "first_check" }));
+  };
+  const when = (booking: Booking) => slotLabel(booking.day, booking.time, language);
+
+  const body = (() => {
+    switch (view.kind) {
+      case "offer":
+        return (
+          <Offer
+            view={view}
+            busy={busy}
+            name={name}
+            label={t("firstCheck.offer", { name: name(view.choice.lot), when: when(view.choice) })}
+            onTick={() => (view.checked ? cancel() : book(view.choice))}
+            onPick={book}
+          />
+        );
+      case "booked":
+        return (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="min-w-0 flex-1 text-sm font-bold">
+              {t("firstCheck.booked", { name: name(view.booking.lot), when: when(view.booking) })}
+            </span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={cancel}
+              className="pressable min-h-11 px-1 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+            >
+              {t("firstCheck.cancel")}
+            </button>
+          </div>
+        );
+      case "taken":
+        return (
+          <p className="m-0 text-sm font-semibold text-ink-2">
+            {t("firstCheck.taken", {
+              by: view.by,
+              name: name(view.booking.lot),
+              when: when(view.booking),
+            })}
+          </p>
+        );
+    }
+  })();
+
+  if (place !== "home") return body;
+  return (
+    <section
+      aria-label={t("firstCheck.label")}
+      className="flex items-start gap-3 rounded-[20px] bg-card p-3.5"
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
+        <Icon name="bell" />
+      </span>
+      <div className="min-w-0 flex-1">{body}</div>
+      {view.kind === "offer" && !view.checked && (
+        <button
+          type="button"
+          aria-label={t("firstCheck.close")}
+          onClick={close}
+          className="pressable -m-2 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2"
+        >
+          <Icon name="close" size={16} />
+        </button>
+      )}
+    </section>
+  );
+}
+
+function Offer({
+  view,
+  busy,
+  name,
+  label,
+  onTick,
+  onPick,
+}: {
+  view: Extract<CheckView, { kind: "offer" }>;
+  busy: boolean;
+  name: (lot: ApiLotKey) => string;
+  label: string;
+  onTick: () => void;
+  onPick: (booking: Booking) => void;
+}) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const { offered, choice, checked } = view;
+  const same = (a: ApiLotKey, b: ApiLotKey) => JSON.stringify(a) === JSON.stringify(b);
+  return (
+    <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+      <Checkbox
+        checked={checked}
+        onChange={onTick}
+        className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl text-sm font-bold has-[:focus-visible]:outline-2"
+      >
+        {label}
+      </Checkbox>
+      {checked && (
+        <div className="flex flex-col gap-1.5 pl-9">
+          <Picker label={t("firstCheck.food")}>
+            {offered.lots.slice(0, 4).map((lot) => (
+              <Choice
+                key={JSON.stringify(lot)}
+                on={same(lot, choice.lot)}
+                onClick={() => onPick({ ...choice, lot })}
+              >
+                {name(lot)}
+              </Choice>
+            ))}
+          </Picker>
+          <Picker label={t("firstCheck.day")}>
+            {offered.days.map((day) => (
+              <Choice key={day} on={day === choice.day} onClick={() => onPick({ ...choice, day })}>
+                {weekday(day, language)}
+              </Choice>
+            ))}
+          </Picker>
+          {offered.times.length > 1 && (
+            <Picker label={t("firstCheck.time")}>
+              {offered.times.map((time) => (
+                <Choice
+                  key={time}
+                  on={time === choice.time}
+                  onClick={() => onPick({ ...choice, time })}
+                >
+                  {time}
+                </Choice>
+              ))}
+            </Picker>
+          )}
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+function Picker({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <fieldset aria-label={label} className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0">
+      {children}
+    </fieldset>
+  );
+}
+
+/** The name of a booked lot, from the stock or, once it is gone, its food. */
+function useCheckName(householdId: string, stock: readonly StockItem[]) {
+  const lotName = useLotName();
+  const foods = useFoodMap(householdId);
+  return (lot: ApiLotKey) => {
+    const item = lotOf(stock, lot);
+    if (item) return lotName(item, item.variant);
+    const food = foods?.get(lot.food_id);
+    return food ? lotName(food, lot.variant) : "";
+  };
+}

@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from litestar import Controller, Request, Response, delete, put
 from litestar.background_tasks import BackgroundTask
@@ -10,7 +11,7 @@ from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.params import FromPath, SkipValidation
 from msgspec import Struct
-from sqlalchemy import case, exists, select, update
+from sqlalchemy import case, exists, or_, select, update
 from sqlalchemy import delete as sql_delete
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -78,12 +79,16 @@ async def start_trip(
     if household.trip_pushed_at is not None and now - household.trip_pushed_at < PUSH_GAP:
         return []
     household.trip_pushed_at = now
+    today = now.astimezone(ZoneInfo(household.timezone)).date()
     return list(
         await db.scalars(
-            select(Membership.user_id).where(
+            select(Membership.user_id)
+            .join(User, User.id == Membership.user_id)
+            .where(
                 Membership.household_id == household_id,
                 Membership.user_id != user_id,
                 Membership.notify_trips,
+                or_(User.reminders_paused_until.is_(None), User.reminders_paused_until < today),
             )
         )
     )

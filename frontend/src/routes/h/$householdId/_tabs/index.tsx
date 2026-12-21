@@ -6,6 +6,7 @@ import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
+import { FirstCheck } from "../../../../ui/FirstCheck";
 import { FirstRun, StarterGoal } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney } from "../../../../ui/impactFormat";
@@ -110,6 +111,17 @@ function MonthlyRecap({
   );
 }
 
+/** The reminder offer, with the check before the next shop inside it or in its place. */
+function Reminders({ householdId, stock }: { householdId: string; stock: readonly StockItem[] }) {
+  return (
+    <ReminderCard
+      stock={stock}
+      extra={() => <FirstCheck householdId={householdId} stock={stock} place="card" />}
+      otherwise={<FirstCheck householdId={householdId} stock={stock} place="home" />}
+    />
+  );
+}
+
 function EatSoon() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
@@ -180,7 +192,7 @@ function EatSoon() {
         }
       />
 
-      {stock.data && <ReminderCard stock={stock.data} />}
+      {stock.data && <Reminders householdId={householdId} stock={stock.data} />}
 
       {stock.isPending ? (
         <SkeletonList count={5} />

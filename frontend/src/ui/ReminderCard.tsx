@@ -22,27 +22,32 @@ function dayAndMonth(date: IsoDate, language: Language): string {
 
 /**
  * Home's one offer to remind this account, named after its first real date. `extra` renders a
- * further offer inside the card while it is shown.
+ * further offer inside the card while it is shown, and `otherwise` in its place while it is not.
  */
 export function ReminderCard({
   stock,
   extra,
+  otherwise = null,
 }: {
   stock: readonly StockItem[];
   extra?: (card: ShownCard) => ReactNode;
+  /** What shows in the card's place while it is hidden. */
+  otherwise?: ReactNode;
 }) {
   const me = useMe().data;
-  return me ? <Offer me={me} stock={stock} extra={extra} /> : null;
+  return me ? <Offer me={me} stock={stock} extra={extra} otherwise={otherwise} /> : otherwise;
 }
 
 function Offer({
   me,
   stock,
   extra,
+  otherwise,
 }: {
   me: Me;
   stock: readonly StockItem[];
   extra?: (card: ShownCard) => ReactNode;
+  otherwise: ReactNode;
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -61,7 +66,7 @@ function Offer({
     today,
     attempt,
   });
-  if (card.kind === "hidden") return null;
+  if (card.kind === "hidden") return otherwise;
 
   const time = me.digestTimes[0] ?? "08:00";
   const first = t("home.reminder.first", {

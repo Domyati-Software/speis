@@ -74,9 +74,11 @@ export type Me = {
   pushDevices: number;
   /** The offers they closed, on any device. */
   closedPrompts: Prompt[];
+  /** The last day without reminders, the check or trip pushes, while they paused them. */
+  remindersPausedUntil: IsoDate | null;
 };
 
-export type Prompt = "reminder_card";
+export type Prompt = "reminder_card" | "first_check";
 
 export type MonthStats = { eaten: number; frozen: number; discarded: number };
 export type MonthImpact = { savedCents: number; currency: string };

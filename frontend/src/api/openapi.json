@@ -1617,6 +1617,302 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/first-check": {
+            "get": {
+                "summary": "Show",
+                "operationId": "ApiHouseholdsHouseholdIdFirstCheckShow",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FirstCheck"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            },
+            "put": {
+                "summary": "Book",
+                "operationId": "ApiHouseholdsHouseholdIdFirstCheckBook",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Booking"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FirstCheck"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            },
+            "delete": {
+                "summary": "Cancel",
+                "operationId": "ApiHouseholdsHouseholdIdFirstCheckCancel",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FirstCheck"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/first-check/landed": {
+            "post": {
+                "summary": "Land",
+                "operationId": "ApiHouseholdsHouseholdIdFirstCheckLandedLand",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Landed"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Landing"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/foods": {
             "get": {
                 "summary": "Catalog",
@@ -4471,6 +4767,28 @@
                 ],
                 "title": "AvoidDuplicate"
             },
+            "Booking": {
+                "properties": {
+                    "lot": {
+                        "$ref": "#/components/schemas/LotKey"
+                    },
+                    "day": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "time": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "day",
+                    "lot",
+                    "time"
+                ],
+                "title": "Booking"
+            },
             "CategoryOut": {
                 "properties": {
                     "key": {
@@ -5128,6 +5446,92 @@
                     "next_before"
                 ],
                 "title": "EventPage"
+            },
+            "FirstCheck": {
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "offered",
+                            "booked",
+                            "taken"
+                        ]
+                    },
+                    "lots": {
+                        "items": {
+                            "$ref": "#/components/schemas/LotKey"
+                        },
+                        "type": "array"
+                    },
+                    "days": {
+                        "items": {
+                            "type": "string",
+                            "format": "date"
+                        },
+                        "type": "array"
+                    },
+                    "times": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    },
+                    "lot": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/LotKey"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "day": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "time": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    },
+                    "booked_by": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "booked_by",
+                    "day",
+                    "days",
+                    "lot",
+                    "lots",
+                    "status",
+                    "time",
+                    "times"
+                ],
+                "title": "FirstCheck"
             },
             "FoodCatalog": {
                 "properties": {
@@ -6084,6 +6488,31 @@
                 ],
                 "title": "Known"
             },
+            "Landed": {
+                "properties": {
+                    "nudge_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "nudge_id"
+                ],
+                "title": "Landed"
+            },
+            "Landing": {
+                "properties": {
+                    "lot": {
+                        "$ref": "#/components/schemas/LotKey"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "lot"
+                ],
+                "title": "Landing"
+            },
             "Learned": {
                 "properties": {
                     "days": {
@@ -6709,9 +7138,23 @@
                     "closed_prompts": {
                         "items": {
                             "type": "string",
-                            "const": "reminder_card"
+                            "enum": [
+                                "reminder_card",
+                                "first_check"
+                            ]
                         },
                         "type": "array"
+                    },
+                    "reminders_paused_until": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -6726,7 +7169,8 @@
                     "locale",
                     "main_household_id",
                     "onboarded",
-                    "push_devices"
+                    "push_devices",
+                    "reminders_paused_until"
                 ],
                 "title": "Me"
             },
@@ -6792,7 +7236,18 @@
                         ],
                         "enum": [
                             "reminder_card",
+                            "first_check",
                             null
+                        ]
+                    },
+                    "pause_reminders": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
                         ]
                     },
                     "starter_household_name": {

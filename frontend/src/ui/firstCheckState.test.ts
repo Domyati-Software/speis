@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+import { lotId } from "../data/apply";
+import type { ApiFirstCheck } from "../data/speis";
+import {
+  answerCommands,
+  type CheckViewInputs,
+  checkView,
+  lotOf,
+  type Offered,
+  slotLabel,
+  wentOnList,
+} from "./firstCheckState";
+import type { StockItem } from "./model";
+
+const skyr = { food_id: "skyr", location_id: "fridge", expires_on: "2027-01-07", variant: null };
+const bread = { food_id: "bread", location_id: "pantry", expires_on: "2027-01-20", variant: null };
+const NONE: ApiFirstCheck = {
+  status: "none",
+  lots: [],
+  days: [],
+  times: [],
+  lot: null,
+  day: null,
+  time: null,
+  booked_by: null,
+};
+const OFFERED: Offered = {
+  ...NONE,
+  status: "offered",
+  lots: [skyr, bread],
+  days: ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"],
+  times: ["12:00", "18:00"],
+};
+const BOOKED: ApiFirstCheck = {
+  ...NONE,
+  status: "booked",
+  lot: bread,
+  day: "2026-12-23",
+  time: "18:00",
+};
+const TAKEN: ApiFirstCheck = { ...BOOKED, status: "taken", booked_by: "Leon" };
+
+const inputs = (more: Partial<CheckViewInputs>): CheckViewInputs => ({
+  check: OFFERED,
+  offered: null,
+  picked: null,
+  place: "card",
+  pushOn: false,
+  closed: false,
+  ...more,
+});
+
+describe("the check's offer", () => {
+  it("starts unticked on the soonest lot, the first day and the first reminder time", () => {
+    expect(checkView(inputs({}))).toEqual({
+      kind: "offer",
+      offered: OFFERED,
+      choice: { lot: skyr, day: "2026-12-21", time: "12:00" },
+      checked: false,
+    });
+  });
+
+  it("shows on Home in the reminder card's place only once reminders are on", () => {
+    expect(checkView(inputs({ place: "home" })).kind).toBe("hidden");
+    expect(checkView(inputs({ place: "home", pushOn: true })).kind).toBe("offer");
+    expect(checkView(inputs({ place: "settings", pushOn: true })).kind).toBe("hidden");
+  });
+
+  it("keeps the pickers ticked while booked on this visit, and unticked after cancelling", () => {
+    const booked = checkView(inputs({ check: BOOKED, offered: OFFERED }));
+    expect(booked).toMatchObject({ kind: "offer", checked: true });
+    expect(booked.kind === "offer" && booked.choice).toEqual({
+      lot: bread,
+      day: "2026-12-23",
+      time: "18:00",
+    });
+
+    const picked = { lot: bread, day: "2026-12-24", time: "12:00" };
+    const cancelled = checkView(inputs({ check: NONE, offered: OFFERED, picked }));
+    expect(cancelled).toEqual({ kind: "offer", offered: OFFERED, choice: picked, checked: false });
+  });
+
+  it("shows a booking from an earlier visit with only a way to cancel it", () => {
+    const booking = { lot: bread, day: "2026-12-23", time: "18:00" };
+    for (const place of ["card", "home", "settings"] as const) {
+      expect(checkView(inputs({ check: BOOKED, place }))).toEqual({ kind: "booked", booking });
+    }
+  });
+
+  it("tells the others who booked it, but not on Home", () => {
+    expect(checkView(inputs({ check: TAKEN, offered: OFFERED }))).toMatchObject({
+      kind: "taken",
+      by: "Leon",
+    });
+    expect(checkView(inputs({ check: TAKEN, place: "settings" })).kind).toBe("taken");
+    expect(checkView(inputs({ check: TAKEN, place: "home", pushOn: true })).kind).toBe("hidden");
+  });
+
+  it("goes away when closed, while loading, and when there is nothing to offer", () => {
+    expect(checkView(inputs({ closed: true })).kind).toBe("hidden");
+    expect(checkView(inputs({ check: undefined })).kind).toBe("hidden");
+    expect(checkView(inputs({ check: NONE })).kind).toBe("hidden");
+  });
+});
+
+describe("the check's slot", () => {
+  it.each([
+    ["2026-12-21", "12:00", "de", "Mo., 12 Uhr"],
+    ["2026-12-21", "08:30", "de", "Mo., 8:30 Uhr"],
+    ["2026-12-21", "12:00", "en", "Mon at noon"],
+    ["2026-12-22", "08:00", "en", "Tue at 8 AM"],
+    ["2026-12-22", "18:30", "en", "Tue at 6:30 PM"],
+  ] as const)("%s %s reads %s %s", (day, time, language, label) => {
+    expect(slotLabel(day, time, language)).toBe(label);
+  });
+});
+
+function item(more: Partial<StockItem> = {}): StockItem {
+  return {
+    id: lotId(skyr),
+    key: skyr,
+    foodId: "skyr",
+    names: { de: "Skyr", en: "Skyr" },
+    short: { de: "SK", en: "SK" },
+    icon: null,
+    variant: null,
+    needsVariant: false,
+    category: "dairy",
+    tile: "blue",
+    location: { id: "fridge", name: "Kühlschrank", kind: "fridge" },
+    level: "full",
+    units: 1,
+    expiresOn: skyr.expires_on,
+    dateKind: "best_before",
+    openedOn: null,
+    needsReview: false,
+    estimated: false,
+    homemade: false,
+    counted: false,
+    predictions: {},
+    openedDays: null,
+    addedOn: "2026-12-18",
+    addedBy: null,
+    confirmedOn: "2026-12-18",
+    source: null,
+    ...more,
+  };
+}
+
+describe("the landing", () => {
+  it("finds the booked lot by its key", () => {
+    expect(lotOf([item()], skyr)?.foodId).toBe("skyr");
+    expect(lotOf([item()], bread)).toBeUndefined();
+  });
+
+  it("answers with the fridge check's commands", () => {
+    const types = (answer: "still" | "less" | "gone", lot: StockItem) =>
+      answerCommands(answer, lot).map((command) => command.type);
+    expect(types("still", item())).toEqual(["confirm"]);
+    expect(types("less", item())).toEqual(["set_level", "confirm"]);
+    expect(types("less", item({ level: "low" }))).toEqual(["use_up"]);
+    expect(types("less", item({ counted: true, units: 6 }))).toEqual(["use_up", "confirm"]);
+    expect(types("gone", item({ units: 2 }))).toEqual(["gone"]);
+  });
+
+  it("says the food went on the list only when the server put it there", () => {
+    expect(wentOnList({ listedBefore: false, listedNow: true, pending: false })).toBe(true);
+    expect(wentOnList({ listedBefore: false, listedNow: true, pending: true })).toBe(false);
+    expect(wentOnList({ listedBefore: true, listedNow: true, pending: false })).toBe(false);
+    expect(wentOnList({ listedBefore: false, listedNow: false, pending: false })).toBe(false);
+  });
+});

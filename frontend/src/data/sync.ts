@@ -29,6 +29,7 @@ const householdKeys = {
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,
   receiptMailboxes: (h: string) => ["receiptMailboxes", h] as const,
   mcpTokens: (h: string) => ["mcpTokens", h] as const,
+  firstCheck: (h: string) => ["firstCheck", h] as const,
 };
 
 export const keys = { me: ["me"] as const, ...householdKeys };
@@ -42,8 +43,8 @@ function householdOf(key: readonly unknown[]) {
 }
 
 /** A profile saved before Home could offer reminders. */
-type SavedMe = Omit<Me, "pushDevices" | "closedPrompts"> &
-  Partial<Pick<Me, "pushDevices" | "closedPrompts">>;
+type SavedMe = Omit<Me, "pushDevices" | "closedPrompts" | "remindersPausedUntil"> &
+  Partial<Pick<Me, "pushDevices" | "closedPrompts" | "remindersPausedUntil">>;
 type SingleTimeProfile = Omit<SavedMe, "digestTimes" | "households"> & {
   digestTime: string;
   households: Omit<HouseholdRef, "notifyExpiry">[];
@@ -61,7 +62,7 @@ function upgradeProfile(saved: SavedMe | SingleTimeProfile): Me {
   const me = "digestTime" in saved ? withSchedule(saved) : saved;
   // An old profile cannot tell whether the account gets reminders, so Home offers none until the
   // server answers.
-  return { pushDevices: 0, closedPrompts: ["reminder_card"], ...me };
+  return { pushDevices: 0, closedPrompts: ["reminder_card"], remindersPausedUntil: null, ...me };
 }
 
 function withSchedule({ digestTime, ...me }: SingleTimeProfile): SavedMe {

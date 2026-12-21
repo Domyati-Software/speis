@@ -36,6 +36,8 @@ from speis.domain import (
     Level,
     Locale,
     LocationKind,
+    NudgeKind,
+    NudgeState,
     PriceSource,
     Prompt,
     Role,
@@ -80,6 +82,8 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     onboarded_at: Mapped[datetime | None]
     digest_times: Mapped[list[time]] = mapped_column(ARRAY(Time()), server_default="{08:00}")
+    # The last day, in household time, without reminders, digests or trip pushes for this person.
+    reminders_paused_until: Mapped[date | None]
 
 
 class UserSession(Base):
@@ -102,6 +106,46 @@ class ClosedPrompt(Base):
     )
     prompt: Mapped[Prompt] = mapped_column(Text(), primary_key=True)
     closed_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Nudge(Base):
+    """A push a person asked for once in a household, about one lot at one slot. `nudges.py`
+    holds the moves between its states. Each person gets a kind at most once per household, and
+    the household has at most one that is not cancelled: the first to book it gets it."""
+
+    __tablename__ = "nudges"
+    __table_args__ = (
+        CheckConstraint("kind in ('first_check')", name="kind"),
+        CheckConstraint(
+            "state in ('booked', 'sent', 'landed', 'cancelled', 'dropped')", name="state"
+        ),
+        CheckConstraint("(sent_at is not null) = (state in ('sent', 'landed'))", name="sent"),
+        CheckConstraint("(landed_at is not null) = (state = 'landed')", name="landed"),
+        UniqueConstraint("user_id", "household_id", "kind", name="uq_nudges_once"),
+        Index(
+            "uq_nudges_household",
+            "household_id",
+            "kind",
+            unique=True,
+            postgresql_where=sql_text("state <> 'cancelled'"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    kind: Mapped[NudgeKind] = mapped_column(Text())
+    # The lot's natural key. A lot that moved, merged or went is no longer the one booked.
+    food_id: Mapped[UUID]
+    location_id: Mapped[UUID]
+    expires_on: Mapped[date | None]
+    variant: Mapped[str | None]
+    # The household-local wall time to send at.
+    due_slot: Mapped[datetime] = mapped_column(DateTime(timezone=False))
+    state: Mapped[NudgeState] = mapped_column(Text())
+    booked_at: Mapped[datetime]
+    sent_at: Mapped[datetime | None]
+    landed_at: Mapped[datetime | None]
 
 
 class PushSubscription(Base):

@@ -218,6 +218,22 @@ export function createApiData(
           body: changes,
         }),
       ),
+    firstCheck: (id) => ok(api.GET("/api/households/{household_id}/first-check", household(id))),
+    bookFirstCheck: (id, booking) =>
+      ok(
+        api.PUT("/api/households/{household_id}/first-check", { ...household(id), body: booking }),
+      ),
+    cancelFirstCheck: (id) =>
+      ok(api.DELETE("/api/households/{household_id}/first-check", household(id))),
+    landFirstCheck: async (id, nudgeId) =>
+      (
+        await ok(
+          api.POST("/api/households/{household_id}/first-check/landed", {
+            ...household(id),
+            body: { nudge_id: nudgeId },
+          }),
+        )
+      ).lot,
     createInvite: (id) => ok(api.POST("/api/households/{household_id}/invites", household(id))),
     previewInvite: (code) => ok(api.GET("/api/invites/{code}", { params: { path: { code } } })),
     acceptInvite: (code) =>

@@ -19,7 +19,12 @@ from joserfc import jwt
 from joserfc.jwk import KeySet, RSAKey
 from litestar.testing import AsyncTestClient
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from speis.app import create_app
 from speis.auth.google import JWKS_URI, TOKEN_ENDPOINT
@@ -27,7 +32,7 @@ from speis.barcodes import off
 from speis.cli import run_sync_foods
 from speis.config import Settings
 from speis.db.models import PushSubscription
-from speis.notifications.push import Push, PushResult
+from speis.notifications.push import TTL_SECONDS, Push, PushResult
 from tests.database import local_database
 
 PUBLIC_URL = "https://speis.test"
@@ -161,11 +166,23 @@ class FakePush:
 
     def __init__(self) -> None:
         self.sent: list[tuple[str, Push]] = []
+        self.ttls: list[int] = []
         self.answers: dict[str, PushResult] = {}
 
-    async def __call__(self, subscription: PushSubscription, push: Push) -> PushResult:
+    async def __call__(
+        self, subscription: PushSubscription, push: Push, ttl: int = TTL_SECONDS
+    ) -> PushResult:
         self.sent.append((subscription.endpoint, push))
+        self.ttls.append(ttl)
         return self.answers.get(subscription.endpoint, "sent")
+
+
+@pytest.fixture
+async def sessions(settings: Settings) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """Database sessions outside a request, as the reminder loop opens them."""
+    engine = create_async_engine(settings.database_url)
+    yield async_sessionmaker(engine)
+    await engine.dispose()
 
 
 type Logged = Callable[[str], list[logging.LogRecord]]

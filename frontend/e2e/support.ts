@@ -184,3 +184,43 @@ export async function readWithCorners(page: Page, scanner: Locator) {
   await scanner.getByRole("button", { name: "Bon lesen" }).click();
   return answer;
 }
+
+/**
+ * A browser that can receive pushes without a push service: the permission prompt answers
+ * `answer`, and subscribing hands out an endpoint on a reserved host that never resolves.
+ */
+export async function fakePush(page: Page, permission: NotificationPermission, answer = "granted") {
+  await page.addInitScript(
+    ({ permission, answer }) => {
+      const state = { permission, asked: 0, subscription: null as PushSubscription | null };
+      (window as unknown as { pushState: typeof state }).pushState = state;
+      Object.defineProperty(Notification, "permission", { get: () => state.permission });
+      Notification.requestPermission = async () => {
+        state.asked += 1;
+        state.permission = answer as NotificationPermission;
+        return state.permission;
+      };
+      const endpoint = `https://push.invalid/e2e/${crypto.randomUUID()}`;
+      const pushManager = {
+        getSubscription: async () => state.subscription,
+        subscribe: async () => {
+          state.subscription = {
+            endpoint,
+            toJSON: () => ({ endpoint, keys: { p256dh: "p256dh", auth: "auth" } }),
+            unsubscribe: async () => {
+              state.subscription = null;
+              return true;
+            },
+          } as unknown as PushSubscription;
+          return state.subscription;
+        },
+      };
+      const registration = { pushManager } as unknown as ServiceWorkerRegistration;
+      Object.defineProperty(navigator.serviceWorker, "ready", {
+        get: () => Promise.resolve(registration),
+      });
+      navigator.serviceWorker.getRegistration = async () => registration;
+    },
+    { permission, answer },
+  );
+}

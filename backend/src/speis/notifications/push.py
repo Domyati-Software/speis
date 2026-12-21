@@ -24,6 +24,7 @@ from speis.db.models import PushSubscription, User
 from speis.domain import Locale
 from speis.notifications.digest import Expiring, Unsure
 from speis.notifications.text import (
+    FirstCheckDue,
     ForwardingRequested,
     Message,
     ReceiptArrived,
@@ -139,7 +140,7 @@ def message_badge(message: Message) -> int | None:
     match message:
         case Expiring(count=count) | ReceiptArrived(count=count):
             return count
-        case Unsure() | ForwardingRequested() | TripStarted():
+        case Unsure() | ForwardingRequested() | TripStarted() | FirstCheckDue():
             return None
 
 
@@ -157,9 +158,12 @@ PushResult = Literal["sent", "gone", "failed"]
 
 
 class PushSender(Protocol):
-    """Delivers one push to one phone. "gone" means the push service no longer knows it."""
+    """Delivers one push to one phone. "gone" means the push service no longer knows it. The push
+    service drops a push the phone could not get within `ttl` seconds."""
 
-    async def __call__(self, subscription: PushSubscription, push: Push) -> PushResult: ...
+    async def __call__(
+        self, subscription: PushSubscription, push: Push, ttl: int = TTL_SECONDS
+    ) -> PushResult: ...
 
 
 class WebPush:
@@ -171,7 +175,9 @@ class WebPush:
         self.vapid.conf = {"no-strict": True}
         self.subject = subject
 
-    async def __call__(self, subscription: PushSubscription, push: Push) -> PushResult:
+    async def __call__(
+        self, subscription: PushSubscription, push: Push, ttl: int = TTL_SECONDS
+    ) -> PushResult:
         host = safe_push_host(subscription.endpoint)
         if host is None:
             logger.warning("Refused push to unsafe endpoint")
@@ -189,7 +195,7 @@ class WebPush:
             data=msgspec.json.encode(push).decode(),
             vapid_private_key=self.vapid,
             vapid_claims={"sub": self.subject},
-            ttl=TTL_SECONDS,
+            ttl=ttl,
             timeout=10,
         )
         try:
@@ -230,6 +236,7 @@ async def push_to_users(
     user_ids: Collection[UUID],
     push: Callable[[Locale], Push],
     sender: PushSender,
+    ttl: int = TTL_SECONDS,
 ) -> None:
     """Sends each user the push in their language, to every phone they signed up. A phone the
     push service no longer knows is deleted, and a failed send is dropped."""
@@ -241,7 +248,7 @@ async def push_to_users(
                 .where(PushSubscription.user_id.in_(user_ids))
             )
         )
-    results = {s.id: await sender(s, push(locale)) for s, locale in rows}
+    results = {s.id: await sender(s, push(locale), ttl) for s, locale in rows}
     gone = [id for id, result in results.items() if result == "gone"]
     sent = [id for id, result in results.items() if result == "sent"]
     if not gone and not sent:

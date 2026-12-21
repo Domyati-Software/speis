@@ -1,5 +1,4 @@
 import asyncio
-from collections.abc import AsyncIterator
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -8,7 +7,7 @@ import msgspec
 import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.app import create_app
 from speis.config import Settings
@@ -357,13 +356,6 @@ async def test_signing_off_removes_only_the_callers_phone(
     )
     assert by_anna.status_code == 204
     assert await subscriptions(settings) == [("Ben", other, "key-1")]
-
-
-@pytest.fixture
-async def sessions(settings: Settings) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    engine = create_async_engine(settings.database_url)
-    yield async_sessionmaker(engine)
-    await engine.dispose()
 
 
 async def subscribed(home: Home, endpoint: str = ENDPOINT) -> Home:

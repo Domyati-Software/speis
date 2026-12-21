@@ -4,17 +4,30 @@ import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import anyio
 from litestar import Litestar
+from msgspec import Struct
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food, Household, LotRow, Membership, PushSubscription, User
+from speis.db.models import (
+    EventRow,
+    Food,
+    Household,
+    LotRow,
+    Membership,
+    Nudge,
+    PushSubscription,
+    User,
+)
 from speis.notifications.digest import Digest, DigestLot, Expiring, Unsure, digest, due_slots
+from speis.notifications.nudges import QUIET, WINDOW, is_paused, move, reminds_of_expiry, window
 from speis.notifications.push import PushSender, Sessions, message_push, push_to_users
+from speis.notifications.text import FirstCheckDue
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +52,7 @@ async def _memberships_due_for_reminders(
             Membership.last_digest_slot,
             Household.timezone,
             User.digest_times,
+            User.reminders_paused_until,
         )
         .join(Household, Household.id == Membership.household_id)
         .join(User, User.id == Membership.user_id)
@@ -47,11 +61,12 @@ async def _memberships_due_for_reminders(
             exists().where(PushSubscription.user_id == Membership.user_id),
         )
     )
-    return [
-        (user_id, household_id)
-        for user_id, household_id, last_slot, timezone, times in rows
-        if due_slots(now.astimezone(ZoneInfo(timezone)), times, last_slot)
-    ]
+    due = []
+    for user_id, household_id, last_slot, timezone, times, paused_until in rows:
+        local = now.astimezone(ZoneInfo(timezone))
+        if not is_paused(paused_until, local.date()) and due_slots(local, times, last_slot):
+            due.append((user_id, household_id))
+    return due
 
 
 async def _claim_due_reminders(
@@ -74,8 +89,9 @@ async def _claim_due_reminders(
         return []
     membership, user, timezone = row
     zone = ZoneInfo(timezone)
-    slots = due_slots(now.astimezone(zone), user.digest_times, membership.last_digest_slot)
-    if not slots:
+    local = now.astimezone(zone)
+    slots = due_slots(local, user.digest_times, membership.last_digest_slot)
+    if not slots or is_paused(user.reminders_paused_until, local.date()):
         return []
     food_name = Food.name_de if user.locale == "de" else Food.name_en
     rows = await db.execute(
@@ -100,6 +116,155 @@ async def _claim_due_reminders(
     return messages
 
 
+DropReason = Literal[
+    "missed",
+    "left",
+    "paused",
+    "muted",
+    "no_phone",
+    "digest",
+    "household_active",
+    "lot_gone",
+    "lot_changed",
+]
+
+
+class DueCheck(Struct, frozen=True):
+    """A check claimed for sending: the push goes out after the claim commits."""
+
+    nudge_id: UUID
+    user_id: UUID
+    household_id: UUID
+    message: FirstCheckDue
+    ttl: int
+
+
+async def _checks_due(db: AsyncSession, now: datetime) -> list[UUID]:
+    """Booked checks whose window opened, including those it already closed on."""
+    rows = await db.execute(
+        select(Nudge.id, Nudge.due_slot, Household.timezone)
+        .join(Household, Household.id == Nudge.household_id)
+        .where(Nudge.state == "booked")
+    )
+    return [
+        nudge_id
+        for nudge_id, slot, timezone in rows
+        if window(slot, now.astimezone(ZoneInfo(timezone))) != "early"
+    ]
+
+
+async def _drop_reason(
+    db: AsyncSession, nudge: Nudge, now: datetime, local: datetime
+) -> DropReason | None:
+    """Why the check must not go out now, if it must not. Checked under the membership lock."""
+    if window(nudge.due_slot, local) == "missed":
+        return "missed"
+    row = (
+        await db.execute(
+            select(Membership, User)
+            .join(User, User.id == Membership.user_id)
+            .where(
+                Membership.user_id == nudge.user_id,
+                Membership.household_id == nudge.household_id,
+            )
+            .with_for_update(of=Membership, key_share=True)
+        )
+    ).one_or_none()
+    if row is None:
+        return "left"
+    membership, user = row
+    if is_paused(user.reminders_paused_until, local.date()):
+        return "paused"
+    if not reminds_of_expiry(user, membership):
+        return "muted"
+    if not await db.scalar(select(exists().where(PushSubscription.user_id == user.id))):
+        return "no_phone"
+    # The ordinary reminder wins a slot both would use.
+    if membership.last_digest_slot == nudge.due_slot:
+        return "digest"
+    household = EventRow.household_id == nudge.household_id
+    if await db.scalar(select(exists().where(household, EventRow.occurred_at > now - QUIET))):
+        return "household_active"
+    lot = await db.scalar(
+        select(
+            exists().where(
+                LotRow.household_id == nudge.household_id,
+                LotRow.food_id == nudge.food_id,
+                LotRow.location_id == nudge.location_id,
+                LotRow.expires_on.is_not_distinct_from(nudge.expires_on),
+                LotRow.variant.is_not_distinct_from(nudge.variant),
+            )
+        )
+    )
+    if not lot:
+        return "lot_gone"
+    changed = exists().where(
+        household, EventRow.food_id == nudge.food_id, EventRow.recorded_at > nudge.booked_at
+    )
+    if await db.scalar(select(changed)):
+        return "lot_changed"
+    return None
+
+
+async def _claim_due_check(db: AsyncSession, nudge_id: UUID, now: datetime) -> DueCheck | None:
+    """Marks a due check sent, or dropped for good when it must not go out. Either way it is
+    never sent again: a crash after the commit loses the push instead of sending it twice."""
+    row = (
+        await db.execute(
+            select(Nudge, Household.timezone)
+            .join(Household, Household.id == Nudge.household_id)
+            .where(Nudge.id == nudge_id, Nudge.state == "booked")
+            .with_for_update(of=Nudge, skip_locked=True)
+        )
+    ).one_or_none()
+    if row is None:
+        return None
+    nudge, timezone = row
+    local = now.astimezone(ZoneInfo(timezone))
+    if window(nudge.due_slot, local) == "early":
+        return None
+    reason = await _drop_reason(db, nudge, now, local)
+    if reason is not None:
+        move(nudge, "dropped", now)
+        logger.info("Dropped a first check (%s)", reason)
+        return None
+    move(nudge, "sent", now)
+    locale = await db.scalar(select(User.locale).where(User.id == nudge.user_id))
+    name = Food.name_de if locale == "de" else Food.name_en
+    food = await db.scalar(select(name).where(Food.id == nudge.food_id))
+    assert food is not None, "a lot that is still there has its food"
+    closes = nudge.due_slot + WINDOW - local.replace(tzinfo=None)
+    return DueCheck(
+        nudge.id,
+        nudge.user_id,
+        nudge.household_id,
+        FirstCheckDue(food),
+        max(60, int(closes.total_seconds())),
+    )
+
+
+def check_url(household_id: UUID, nudge_id: UUID) -> str:
+    return f"/h/{household_id}/check-one?nudge={nudge_id}"
+
+
+async def send_due_checks(sessionmaker: Sessions, now: datetime, push: PushSender) -> int:
+    """Sends every booked check whose window is open, and drops those that must stay quiet.
+    The push lives only until the window closes, and leaves the badge alone."""
+    async with sessionmaker() as db:
+        due = await _checks_due(db, now)
+    sent = 0
+    for nudge_id in due:
+        async with sessionmaker() as db, db.begin():
+            check = await _claim_due_check(db, nudge_id, now)
+        if check is None:
+            continue
+        url = check_url(check.household_id, check.nudge_id)
+        message = message_push(check.message, url, f"check:{check.household_id}")
+        await push_to_users(sessionmaker, [check.user_id], message, push, check.ttl)
+        sent += 1
+    return sent
+
+
 async def send_due_reminders(sessionmaker: Sessions, now: datetime, push: PushSender) -> int:
     """Sends every reminder due at `now` and answers how many. Each slot is marked sent before the
     push goes out, so a crash in between loses a reminder and never sends one twice. A slot with
@@ -115,7 +280,8 @@ async def send_due_reminders(sessionmaker: Sessions, now: datetime, push: PushSe
             tag = f"digest:{household_id}:{slot.isoformat(timespec='minutes')}"
             await push_to_users(sessionmaker, [user_id], message_push(message, url, tag), push)
             sent += 1
-    return sent
+    # Digests go first, so the ordinary reminder wins a slot both would use.
+    return sent + await send_due_checks(sessionmaker, now, push)
 
 
 def send_reminders_every_quarter_hour(
