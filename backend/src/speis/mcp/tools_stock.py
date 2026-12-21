@@ -7,20 +7,23 @@ from uuid import UUID, uuid4
 from msgspec import Meta, Struct
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food, FoodHabit
-from speis.domain import Level, NormalizesVariant, Variant
+from speis.db.models import FoodHabit
+from speis.domain import Category, Level, LocationName, NormalizesVariant, Variant
 from speis.foods.routes import SEARCH_LIMIT
 from speis.households.service import lock_household
 from speis.mcp.context import (
     MAX_BATCH_ADD,
     clean_opt_str,
     find_exact_food,
-    fold_text,
     foods_by_id,
     foods_with_habits_by_id,
     is_exact_food_match,
     load_household_context,
     lot_dict,
+    resolve_category,
+    resolve_food_ref,
+    resolve_location,
+    resolve_target_lot,
 )
 from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
 from speis.notifications.digest import UNSURE_AFTER
@@ -44,6 +47,31 @@ class ListExpiringSoonInput(Struct, forbid_unknown_fields=True, kw_only=True):
         bool,
         Meta(description="Include items whose expiry date has already passed."),
     ] = True
+
+
+class ListStockInput(Struct, forbid_unknown_fields=True, kw_only=True):
+    category: (
+        Annotated[
+            Category,
+            Meta(
+                description=(
+                    "Optional category key or name (German or English, e.g. 'spices', "
+                    "'Gewürze', 'dairy', or a household custom category)."
+                )
+            ),
+        ]
+        | None
+    ) = None
+    location_id: (
+        Annotated[UUID, Meta(description="Optional storage location UUID filter.")] | None
+    ) = None
+    location_name: (
+        Annotated[
+            LocationName,
+            Meta(description="Optional storage location name filter (case-insensitive)."),
+        ]
+        | None
+    ) = None
 
 
 class SearchStockInput(Struct, forbid_unknown_fields=True, kw_only=True):
@@ -193,6 +221,62 @@ async def _list_expiring_soon(
     )
 
 
+async def _list_stock(
+    db: AsyncSession, household_id: UUID, _user_id: UUID, data: ListStockInput
+) -> dict[str, Any]:
+    ctx = await load_household_context(db, household_id)
+    target_loc, loc_err = resolve_location(
+        ctx.locations, location_id=data.location_id, location_name=data.location_name
+    )
+    if loc_err is not None:
+        return tool_result(loc_err, is_error=True)
+
+    resolved_category: str | None = None
+    if data.category is not None:
+        resolved_category, cat_err = await resolve_category(db, household_id, data.category)
+        if cat_err is not None:
+            return tool_result(cat_err, is_error=True)
+
+    lots = [lot for lot in await load_lots(db, household_id) if lot.units > 0]
+    foods = await foods_by_id(db, household_id, {lot.food_id for lot in lots})
+
+    filtered = [
+        lot
+        for lot in lots
+        if (target_loc is None or lot.location_id == target_loc.id)
+        and (
+            resolved_category is None
+            or (lot.food_id in foods and foods[lot.food_id].category == resolved_category)
+        )
+    ]
+    filtered.sort(
+        key=lambda lot: (
+            foods[lot.food_id].name_de if lot.food_id in foods else "",
+            lot.variant or "",
+            lot.expires_on or date.max,
+            str(lot.location_id),
+        )
+    )
+    items = [
+        {
+            **lot_dict(lot, foods.get(lot.food_id), ctx.locations.get(lot.location_id), ctx.today),
+            "category": foods[lot.food_id].category if lot.food_id in foods else None,
+        }
+        for lot in filtered
+    ]
+    return tool_result(
+        {
+            "household": ctx.household.name,
+            "today": ctx.today.isoformat(),
+            "category": resolved_category,
+            "location_id": str(target_loc.id) if target_loc is not None else None,
+            "count": len(items),
+            "total_units": sum(lot.units for lot in filtered),
+            "items": items,
+        }
+    )
+
+
 async def _search_stock(
     db: AsyncSession, household_id: UUID, _user_id: UUID, data: SearchStockInput
 ) -> dict[str, Any]:
@@ -270,78 +354,6 @@ async def _search_stock(
     )
 
 
-def _select_lot(
-    lots: list[Lot],
-    food_id: UUID,
-    *,
-    location_id: UUID | None,
-    expires_on: date | None,
-    variant: str | None,
-) -> Lot | None:
-    candidates = [lot for lot in lots if lot.food_id == food_id and lot.units > 0]
-    if location_id is not None:
-        candidates = [lot for lot in candidates if lot.location_id == location_id]
-    if expires_on is not None:
-        candidates = [lot for lot in candidates if lot.expires_on == expires_on]
-    if variant is not None:
-        exact_var = [lot for lot in candidates if lot.variant == variant]
-        candidates = exact_var or [
-            lot
-            for lot in candidates
-            if lot.variant and fold_text(lot.variant) == fold_text(variant)
-        ]
-    return candidates[0] if candidates else None
-
-
-def _missing_stock_payload(
-    *,
-    error: str,
-    food: Food | None,
-    query: str | None = None,
-) -> dict[str, Any]:
-    label = food.name_en if food is not None else (query or "this item")
-    payload: dict[str, Any] = {
-        "error": error,
-        "counted_by": "piece" if (food is not None and food.pack_size is not None) else "pack",
-        "message": (
-            f"'{label}' is not in Speis inventory. Ask the user if they want to add it to Speis "
-            "and how full it is ('full', 'half', or 'low')."
-        ),
-    }
-    if query is not None:
-        payload["query"] = query
-    if food is not None:
-        payload["food_id"] = str(food.id)
-        payload["name_de"] = food.name_de
-        payload["name_en"] = food.name_en
-    return payload
-
-
-async def _resolve_stocked_food(
-    db: AsyncSession,
-    household_id: UUID,
-    lots: list[Lot],
-    food_id: UUID | None,
-    query: str | None,
-) -> tuple[Food | None, dict[str, Any] | None]:
-    if food_id is not None:
-        target = (await foods_by_id(db, household_id, {food_id})).get(food_id)
-        if target is None:
-            return None, {"error": "food_not_found", "food_id": str(food_id)}
-        return target, None
-    assert query is not None
-    exact, ranked_foods = await find_exact_food(db, household_id, query, limit=SEARCH_LIMIT)
-    in_stock_ids = {lot.food_id for lot in lots if lot.units > 0}
-    rank_index = {food.id: idx for idx, food in enumerate(ranked_foods)}
-    ordered = sorted(
-        (food for food in ranked_foods if food.id in in_stock_ids),
-        key=lambda food: (0 if is_exact_food_match(food, query) else 1, rank_index[food.id]),
-    )
-    if not ordered:
-        return None, _missing_stock_payload(error="not_in_stock", food=exact, query=query)
-    return ordered[0], None
-
-
 async def _shopping_diff_added(
     db: AsyncSession,
     household_id: UUID,
@@ -384,22 +396,18 @@ async def _consume_item(
 
     ctx = await load_household_context(db, household_id)
     lots = await load_lots(db, household_id)
-    target_food, err = await _resolve_stocked_food(db, household_id, lots, data.food_id, query)
-    if err is not None or target_food is None:
-        return tool_result(err or {"error": "not_in_stock"}, is_error=True)
-
-    lot = _select_lot(
+    target_food, lot, err = await resolve_target_lot(
+        db,
+        household_id,
         lots,
-        target_food.id,
+        food_id=data.food_id,
+        query=query,
         location_id=data.location_id,
         expires_on=data.expires_on,
         variant=data.variant,
     )
-    if lot is None:
-        return tool_result(
-            _missing_stock_payload(error="lot_not_found", food=target_food, query=query),
-            is_error=True,
-        )
+    if err is not None or target_food is None or lot is None:
+        return tool_result(err or {"error": "lot_not_found"}, is_error=True)
 
     units_to_use = data.units if data.units is not None else (0 if data.level is not None else 1)
     now = datetime.now().astimezone()
@@ -465,33 +473,18 @@ async def _reduce_inventory(
     for idx, entry in enumerate(data.items):
         query = clean_opt_str(entry.query)
         active_lots = [lot for lot in lots if working_units.get(lot.key, 0) > 0]
-        target_food, err = await _resolve_stocked_food(
-            db, household_id, active_lots, entry.food_id, query
-        )
-        if err is not None or target_food is None:
-            planned.append(({"index": idx, "status": "error", **(err or {})}, []))
-            continue
-
-        lot = _select_lot(
+        target_food, lot, err = await resolve_target_lot(
+            db,
+            household_id,
             active_lots,
-            target_food.id,
+            food_id=entry.food_id,
+            query=query,
             location_id=entry.location_id,
             expires_on=entry.expires_on,
             variant=entry.variant,
         )
-        if lot is None:
-            planned.append(
-                (
-                    {
-                        "index": idx,
-                        "status": "error",
-                        **_missing_stock_payload(
-                            error="lot_not_found", food=target_food, query=query
-                        ),
-                    },
-                    [],
-                )
-            )
+        if err is not None or target_food is None or lot is None:
+            planned.append(({"index": idx, "status": "error", **(err or {})}, []))
             continue
 
         current_units = working_units[lot.key]
@@ -583,35 +576,9 @@ async def _set_min_quantity(
     if data.food_id is None and query is None:
         raise ToolInputError("Provide either 'food_id' or 'query'")
 
-    target_food: Food | None = None
-    if data.food_id is not None:
-        target_food = (await foods_by_id(db, household_id, {data.food_id})).get(data.food_id)
-        if target_food is None:
-            return tool_result(
-                {"error": "food_not_found", "food_id": str(data.food_id)}, is_error=True
-            )
-    else:
-        assert query is not None
-        exact, candidates = await find_exact_food(db, household_id, query, limit=5)
-        if exact is None:
-            return tool_result(
-                {
-                    "status": "needs_match",
-                    "error": "no_exact_match",
-                    "query": query,
-                    "suggestions": [
-                        {
-                            "food_id": str(food.id),
-                            "name_de": food.name_de,
-                            "name_en": food.name_en,
-                            "variants": food.variants,
-                        }
-                        for food in candidates
-                    ],
-                },
-                is_error=True,
-            )
-        target_food = exact
+    target_food, err = await resolve_food_ref(db, household_id, data.food_id, query)
+    if err is not None or target_food is None:
+        return tool_result(err or {"error": "food_not_found"}, is_error=True)
 
     habit_before = await db.get(FoodHabit, (household_id, target_food.id))
     previous_min = habit_before.min_quantity if habit_before is not None else 1
@@ -666,6 +633,18 @@ LIST_EXPIRING_SOON_SPEC = ToolSpec(
     ),
     input_type=ListExpiringSoonInput,
     handler=_list_expiring_soon,
+    read_only=True,
+)
+
+LIST_STOCK_SPEC = ToolSpec(
+    name="list_stock",
+    description=(
+        "List all currently stocked inventory lots for this household, optionally filtered by "
+        "category (key, German, or English name, or a custom category) and/or storage location "
+        "(by location_id or case-insensitive location_name)."
+    ),
+    input_type=ListStockInput,
+    handler=_list_stock,
     read_only=True,
 )
 

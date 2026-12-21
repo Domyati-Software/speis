@@ -11,10 +11,11 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food, FoodHabit, Household, Location
+from speis.db.models import Food, FoodCategory, FoodHabit, Household, Location
+from speis.foods.catalog import built_in_categories
 from speis.foods.product_names import brand_food
 from speis.foods.product_text import fold
-from speis.foods.routes import household_foods, household_locations
+from speis.foods.routes import SEARCH_LIMIT, household_foods, household_locations
 from speis.foods.terms import search_foods
 from speis.stock.apply import Lot
 from speis.stock.state import ShoppingEntry
@@ -95,6 +96,222 @@ async def find_exact_food(
     ordered = [foods[fid] for fid in ranked if fid in foods]
     exact = next((food for food in ordered if is_exact_food_match(food, query)), None)
     return exact, ordered
+
+
+def resolve_location(
+    locations: dict[UUID, Location],
+    *,
+    location_id: UUID | None = None,
+    location_name: str | None = None,
+) -> tuple[Location | None, dict[str, Any] | None]:
+    """Resolves a household location by UUID and/or case-insensitive name."""
+    cleaned_name = clean_opt_str(location_name)
+    if location_id is None and cleaned_name is None:
+        return None, None
+
+    ordered = sorted(locations.values(), key=lambda loc: loc.sort_order)
+    available = [{"id": str(loc.id), "name": loc.name, "kind": loc.kind} for loc in ordered]
+
+    if location_id is not None:
+        by_id = locations.get(location_id)
+        if by_id is None:
+            return None, {
+                "error": "location_not_found",
+                "location_id": str(location_id),
+                "available_locations": available,
+            }
+        if cleaned_name is not None and fold_text(by_id.name) != fold_text(cleaned_name):
+            return None, {
+                "error": "location_not_found",
+                "location_id": str(location_id),
+                "location_name": cleaned_name,
+                "message": "location_id and location_name refer to different locations",
+                "available_locations": available,
+            }
+        return by_id, None
+
+    assert cleaned_name is not None
+    folded = fold_text(cleaned_name)
+    match = next((loc for loc in ordered if fold_text(loc.name) == folded), None)
+    if match is None:
+        return None, {
+            "error": "location_not_found",
+            "location_name": cleaned_name,
+            "available_locations": available,
+        }
+    return match, None
+
+
+async def resolve_category(
+    db: AsyncSession, household_id: UUID, raw_category: str
+) -> tuple[str | None, dict[str, Any] | None]:
+    """Resolves a category filter against built-in and household custom categories."""
+    cleaned = clean_opt_str(raw_category)
+    if cleaned is None:
+        return None, None
+
+    folded = fold_text(cleaned)
+    builtins = built_in_categories()
+    for key, cat in builtins.items():
+        if folded in (fold_text(key), fold_text(cat.name.de), fold_text(cat.name.en)):
+            return key, None
+
+    custom_cats = list(
+        await db.scalars(select(FoodCategory).where(FoodCategory.household_id == household_id))
+    )
+    for cat in custom_cats:
+        if cleaned == cat.key or fold_text(cat.key) == folded or fold_text(cat.name) == folded:
+            return cat.key, None
+
+    available: list[dict[str, str]] = [
+        {"key": key, "name_de": cat.name.de, "name_en": cat.name.en}
+        for key, cat in builtins.items()
+    ]
+    available.extend({"key": cat.key, "name": cat.name} for cat in custom_cats)
+    return None, {
+        "error": "category_not_found",
+        "category": cleaned,
+        "available_categories": available,
+    }
+
+
+def select_lot(
+    lots: Sequence[Lot],
+    food_id: UUID,
+    *,
+    location_id: UUID | None,
+    expires_on: date | None,
+    variant: str | None,
+) -> Lot | None:
+    candidates = [lot for lot in lots if lot.food_id == food_id and lot.units > 0]
+    if location_id is not None:
+        candidates = [lot for lot in candidates if lot.location_id == location_id]
+    if expires_on is not None:
+        candidates = [lot for lot in candidates if lot.expires_on == expires_on]
+    if variant is not None:
+        exact_var = [lot for lot in candidates if lot.variant == variant]
+        candidates = exact_var or [
+            lot
+            for lot in candidates
+            if lot.variant and fold_text(lot.variant) == fold_text(variant)
+        ]
+    return candidates[0] if candidates else None
+
+
+def missing_stock_payload(
+    *,
+    error: str,
+    food: Food | None,
+    query: str | None = None,
+) -> dict[str, Any]:
+    label = food.name_en if food is not None else (query or "this item")
+    payload: dict[str, Any] = {
+        "error": error,
+        "counted_by": "piece" if (food is not None and food.pack_size is not None) else "pack",
+        "message": (
+            f"'{label}' is not in Speis inventory. Ask the user if they want to add it to Speis "
+            "and how full it is ('full', 'half', or 'low')."
+        ),
+    }
+    if query is not None:
+        payload["query"] = query
+    if food is not None:
+        payload["food_id"] = str(food.id)
+        payload["name_de"] = food.name_de
+        payload["name_en"] = food.name_en
+    return payload
+
+
+async def resolve_stocked_food(
+    db: AsyncSession,
+    household_id: UUID,
+    lots: Sequence[Lot],
+    food_id: UUID | None,
+    query: str | None,
+) -> tuple[Food | None, dict[str, Any] | None]:
+    if food_id is not None:
+        target = (await foods_by_id(db, household_id, {food_id})).get(food_id)
+        if target is None:
+            return None, {"error": "food_not_found", "food_id": str(food_id)}
+        return target, None
+    assert query is not None
+    exact, ranked_foods = await find_exact_food(db, household_id, query, limit=SEARCH_LIMIT)
+    in_stock_ids = {lot.food_id for lot in lots if lot.units > 0}
+    rank_index = {food.id: idx for idx, food in enumerate(ranked_foods)}
+    ordered = sorted(
+        (food for food in ranked_foods if food.id in in_stock_ids),
+        key=lambda food: (0 if is_exact_food_match(food, query) else 1, rank_index[food.id]),
+    )
+    if not ordered:
+        return None, missing_stock_payload(error="not_in_stock", food=exact, query=query)
+    return ordered[0], None
+
+
+async def resolve_target_lot(
+    db: AsyncSession,
+    household_id: UUID,
+    lots: Sequence[Lot],
+    *,
+    food_id: UUID | None,
+    query: str | None,
+    location_id: UUID | None = None,
+    expires_on: date | None = None,
+    variant: str | None = None,
+) -> tuple[Food | None, Lot | None, dict[str, Any] | None]:
+    """Resolves a stocked food and selects the matching active lot."""
+    target_food, err = await resolve_stocked_food(db, household_id, lots, food_id, query)
+    if err is not None or target_food is None:
+        return None, None, err or {"error": "not_in_stock"}
+    lot = select_lot(
+        lots,
+        target_food.id,
+        location_id=location_id,
+        expires_on=expires_on,
+        variant=variant,
+    )
+    if lot is None:
+        return (
+            None,
+            None,
+            missing_stock_payload(error="lot_not_found", food=target_food, query=query),
+        )
+    return target_food, lot, None
+
+
+async def resolve_food_ref(
+    db: AsyncSession,
+    household_id: UUID,
+    food_id: UUID | None,
+    query: str | None,
+    *,
+    limit: int = 5,
+    include_variants: bool = True,
+) -> tuple[Food | None, dict[str, Any] | None]:
+    """Resolves a catalog or custom food by UUID or exact name match."""
+    if food_id is not None:
+        food = (await foods_by_id(db, household_id, {food_id})).get(food_id)
+        if food is None:
+            return None, {"error": "food_not_found", "food_id": str(food_id)}
+        return food, None
+    assert query is not None
+    exact, candidates = await find_exact_food(db, household_id, query, limit=limit)
+    if exact is None:
+        suggestions = [
+            {
+                "food_id": str(cand.id),
+                "name_de": cand.name_de,
+                "name_en": cand.name_en,
+                **({"variants": cand.variants} if include_variants else {}),
+            }
+            for cand in candidates
+        ]
+        return None, {
+            "status": "needs_match",
+            "error": "no_exact_match",
+            "query": query,
+            "suggestions": suggestions,
+        }
+    return exact, None
 
 
 def lot_dict(
