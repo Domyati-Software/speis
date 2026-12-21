@@ -91,7 +91,7 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
       throttleTime: 100,
     }),
     maxAge: WEEK_MS,
-    buster: "4",
+    buster: "5",
     dehydrateOptions: {
       shouldDehydrateQuery: (query) =>
         query.state.status === "success" &&

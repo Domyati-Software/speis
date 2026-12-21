@@ -26,6 +26,7 @@ from speis.households.guards import membership_guard, provide_membership
 from speis.households.routes import (
     HouseholdController,
     accept_invite,
+    delete_me,
     invite_preview,
     me,
     new_household,
@@ -154,6 +155,7 @@ def create_app(
         route_handlers=[
             me,
             update_me,
+            delete_me,
             new_household,
             invite_preview,
             accept_invite,

@@ -20,6 +20,7 @@ function response(expiry: boolean, trips: boolean): ApiMe {
         id: "home",
         name: "Home",
         member_count: 2,
+        owner_count: 1,
         role: "owner",
         icon: "cottage",
         notify_expiry: expiry,

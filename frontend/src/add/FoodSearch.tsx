@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useCategoryName, useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, namedCompactly, namedExactly, searchFoods } from "../ui/model";
-import { useOverlay } from "../ui/overlay";
+import { type CloseOverlay, useOverlay } from "../ui/overlay";
 import { SKELETON_KEYS, Tile, useLanguage, useName } from "../ui/parts";
 
 const FOCUSABLE =
@@ -19,7 +19,7 @@ export function Sheet({
   above,
 }: {
   label: string;
-  onClose: () => void;
+  onClose: CloseOverlay;
   children: ReactNode;
   tall?: boolean;
   surface?: "canvas" | "card";
