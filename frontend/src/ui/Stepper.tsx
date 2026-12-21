@@ -10,13 +10,13 @@ const styles = {
   },
   compact: {
     container: "gap-1",
-    button: "h-10 w-9 text-brand-ink",
+    button: "size-10 text-brand-ink",
     count: "w-5 text-lg",
     icon: 18,
   },
   pill: {
     container: "rounded-full bg-track p-0.5",
-    button: "size-7 rounded-full text-ink-3",
+    button: "size-10 rounded-full text-ink-3",
     count: "min-w-6 text-xs",
     icon: 14,
   },

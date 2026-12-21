@@ -151,7 +151,8 @@
     "batches_other": "in {{count}} Teilen",
     "expand": "Alle {{name}} zeigen",
     "collapse": "{{name}} zuklappen",
-    "emptyLocation": "Hier ist nichts."
+    "emptyLocation": "Hier ist nichts.",
+    "clearFilters": "Filter zurücksetzen"
   },
   "check": {
     "title": "Kühlschrank-Check",
@@ -183,6 +184,7 @@
     "mergeBody": "Vorräte, Einkaufsliste, Rezepte, Zuordnungen und Verlauf werden im anderen Produkt zusammengeführt. Speis löscht dieses doppelte Produkt endgültig.",
     "mergeConfirm": "Zusammenführen",
     "gone": "Dieses Produkt gibt es nicht mehr.",
+    "backToInventory": "Zurück zum Vorrat",
     "deleteCustom": "Eigenes Produkt löschen",
     "deleteTitle": "{{name}} löschen?",
     "deleteBody": "Das Produkt und seine gespeicherten Zuordnungen werden für den ganzen Haushalt gelöscht. Das lässt sich nicht rückgängig machen.",

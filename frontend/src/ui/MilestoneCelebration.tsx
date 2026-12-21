@@ -138,7 +138,7 @@ function MilestoneDialog({
             <span className="text-[28px] font-black leading-none tracking-[-0.02em] tabular-nums">
               {formatted}
             </span>
-            <span className="mt-1 inline-flex items-center gap-0.5 text-[11px] font-extrabold uppercase tracking-wider text-brand">
+            <span className="mt-1 inline-flex items-center gap-0.5 text-[11px] font-extrabold uppercase tracking-wider">
               <Icon name="leaf" size={12} strokeWidth={2.4} />
               {t("milestone.badge")}
             </span>

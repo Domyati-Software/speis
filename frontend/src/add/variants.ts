@@ -73,10 +73,29 @@ export function matchCatalogVariant(
   return matches.length === 1 ? (matches[0] ?? null) : null;
 }
 
+const PREFIX_SEP = String.raw`(?:\s+[-–/:,]?\s*|\s*[:/,]\s*)`;
+
+function stripFoodNamePrefix(names: FoodChoice["names"], description: string): string {
+  const candidates = [
+    ...new Set(
+      [names.de, names.en]
+        .map((label) => normalizeVariant(label))
+        .filter((label): label is string => label !== null),
+    ),
+  ].sort((a, b) => b.length - a.length);
+  for (const label of candidates) {
+    const folded = escapeRegex(label).replace(/ß|ss/gi, "(?:ß|ss)");
+    const pattern = new RegExp(`^${folded}${PREFIX_SEP}([^\\s\\-–/:,].*)$`, "iu");
+    const match = pattern.exec(description);
+    if (match?.[1]) return match[1];
+  }
+  return description;
+}
+
 /**
  * The variety a scan or receipt line fills in: empty when the line only repeats the food's name
  * (optionally with a pack size/weight), the canonical catalog variant when one clearly matches,
- * or the printed `description` cut to fit.
+ * or the printed `description` (without repeating a leading food/brand name) cut to fit.
  */
 export function describedVariant(
   food: Pick<FoodChoice, "names" | "variants">,
@@ -87,7 +106,9 @@ export function describedVariant(
   if (namedExactly(food.names, cleaned) || namedExactly(food.names, stripPackSize(cleaned))) {
     return "";
   }
-  return matchCatalogVariant(food.variants, cleaned) ?? variantFrom(cleaned);
+  const matched = matchCatalogVariant(food.variants, cleaned);
+  if (matched) return matched;
+  return variantFrom(stripFoodNamePrefix(food.names, cleaned));
 }
 
 /** Preserve each existing lot key. A translated suggestion may reuse a previous spelling. */
