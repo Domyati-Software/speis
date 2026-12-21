@@ -4,7 +4,7 @@ in the recipient's language."""
 from msgspec import Struct
 
 from speis.domain import Locale
-from speis.notifications.digest import Digest, Expiring, Unsure
+from speis.notifications.digest import Check, Digest, Expiring
 
 
 class ReceiptArrived(Struct, frozen=True, tag=True):
@@ -37,9 +37,9 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "expiring.alone": "{first} expires by tomorrow.",
         "expiring.more_one": "{first} and 1 more expire by tomorrow.",
         "expiring.more_other": "{first} and {more} more expire by tomorrow.",
-        "unsure.title": "Fridge check",
-        "unsure.body_one": "1 item nobody has seen in 3 weeks. Quick check?",
-        "unsure.body_other": "{count} items nobody has seen in 3 weeks. Quick check?",
+        "check.title": "Fridge check",
+        "check.body_one": "Is {first} still there? 1 item to check.",
+        "check.body_other": "Is {first} still there? {count} items to check.",
         "receipt.title": "New receipt",
         "receipt.body_one": "A {store} receipt is here, 1 item. Review it?",
         "receipt.body_other": "A {store} receipt is here, {items} items. Review it?",
@@ -56,9 +56,9 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "expiring.alone": "{first} läuft bis morgen ab.",
         "expiring.more_one": "{first} und noch 1 Sache laufen bis morgen ab.",
         "expiring.more_other": "{first} und noch {more} Sachen laufen bis morgen ab.",
-        "unsure.title": "Kühlschrank-Check",
-        "unsure.body_one": "1 Sache hat seit 3 Wochen niemand gesehen. Kurz nachschauen?",
-        "unsure.body_other": "{count} Sachen hat seit 3 Wochen niemand gesehen. Kurz nachschauen?",
+        "check.title": "Kühlschrank-Check",
+        "check.body_one": "Ist {first} noch da? 1 Sache kurz prüfen.",
+        "check.body_other": "Ist {first} noch da? {count} Sachen kurz prüfen.",
         "receipt.title": "Neuer Kassenbon",
         "receipt.body_one": "Ein {store}-Bon ist da, 1 Artikel. Jetzt durchgehen?",
         "receipt.body_other": "Ein {store}-Bon ist da, {items} Artikel. Jetzt durchgehen?",
@@ -87,9 +87,9 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
             more = count - 1
             body = texts[f"expiring.more_{_plural(more)}"].format(first=first, more=more)
             return texts["expiring.title"], body
-        case Unsure(count=count):
-            body = texts[f"unsure.body_{_plural(count)}"].format(count=count)
-            return texts["unsure.title"], body
+        case Check(count=count, first=first):
+            body = texts[f"check.body_{_plural(count)}"].format(count=count, first=first)
+            return texts["check.title"], body
         case ReceiptArrived(count=1, store=None, items=items):
             body = texts[f"receipt.generic_{_plural(items)}"].format(items=items)
             return texts["receipt.title"], body

@@ -181,6 +181,7 @@
       "list": "Letzte Packung, bevor {{name}} auf die Liste kommt",
       "estimatedExpiry": "Hält geschätzt bis ~{{when}}",
       "needsReview": "Noch kein Datum eingetragen",
+      "pace": "Meist nach ~{{usual}} Tagen leer · zuletzt vor {{seenDays}} Tagen gesehen",
       "stale": "Zuletzt vor {{seenDays}} Tagen gesehen · hält meist ~{{horizon}} Tage"
     }
   },

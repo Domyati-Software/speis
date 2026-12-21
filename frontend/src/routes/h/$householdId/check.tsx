@@ -616,6 +616,10 @@ function whyLine(
       });
     case "needsReview":
       return t("check.why.needsReview");
+    case "pace":
+      return reason.seenDays > 0
+        ? t("check.why.pace", { usual: reason.usual, seenDays: reason.seenDays })
+        : null;
     case "stale":
       return reason.seenDays > 0
         ? t("check.why.stale", { seenDays: reason.seenDays, horizon: reason.horizon })

@@ -181,6 +181,7 @@
       "list": "Last pack before {{name}} goes on the list",
       "estimatedExpiry": "Estimated to keep until ~{{when}}",
       "needsReview": "No date yet",
+      "pace": "Usually gone in ~{{usual}} days · last seen {{seenDays}} days ago",
       "stale": "Last seen {{seenDays}} days ago · usually ~{{horizon}} days"
     }
   },

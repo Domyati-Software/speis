@@ -17,6 +17,7 @@ export type DriftReason =
   | { kind: "list" }
   | { kind: "estimatedExpiry"; on: IsoDate }
   | { kind: "needsReview" }
+  | { kind: "pace"; usual: number; seenDays: number }
   | { kind: "stale"; horizon: number; seenDays: number };
 
 export type DriftAssessment = {
@@ -65,14 +66,49 @@ function variantGroupKey(foodId: string, variant: string | null): string {
   return `${foodId}\0${normalizeVariantKey(variant)}`;
 }
 
+/** Expected pieces remaining for a counted lot with learned household cadence. */
+export function expectedCountedLeft(
+  item: StockItem,
+  food: FoodChoice | undefined,
+  today: IsoDate,
+): number | null {
+  const cadenceDays = food?.cadenceDays ?? null;
+  if (!item.counted || cadenceDays === null || cadenceDays <= 0) return null;
+  const pack = food?.packSize && food.packSize > 0 ? food.packSize : item.units;
+  if (pack <= 0) return null;
+  const seenDays = Math.max(0, daysBetween(item.confirmedOn, today));
+  const rate = pack / cadenceDays;
+  return Math.max(0, Math.round(item.units - rate * seenDays));
+}
+
 function horizonDetails(
   item: StockItem,
   food: FoodChoice | undefined,
-): { horizon: number; openedTerm: number | null; expiryBinding: boolean } {
-  const base =
-    resolve(item.predictions[item.location.id])?.days ??
-    food?.kindDays[item.location.kind] ??
-    DEFAULT_HORIZON_DAYS;
+): {
+  horizon: number;
+  openedTerm: number | null;
+  expiryBinding: boolean;
+  cadenceBinding: boolean;
+} {
+  const cadenceDays = food?.cadenceDays ?? null;
+  let base: number;
+  let cadenceDriven = false;
+  if (cadenceDays !== null && cadenceDays > 0) {
+    if (item.counted) {
+      const pack = food?.packSize && food.packSize > 0 ? food.packSize : item.units;
+      const rate = pack / cadenceDays;
+      base = item.units / rate;
+    } else {
+      base = Math.min(3 * cadenceDays, cadenceDays * (1 + 0.5 * Math.max(0, item.units - 1)));
+    }
+    cadenceDriven = true;
+  } else {
+    base =
+      resolve(item.predictions[item.location.id])?.days ??
+      food?.kindDays[item.location.kind] ??
+      DEFAULT_HORIZON_DAYS;
+  }
+
   const openedTerm =
     item.openedOn !== null ? (item.openedDays ?? Math.max(3, Math.round(base / 2))) : null;
   const toExpiry =
@@ -81,21 +117,26 @@ function horizonDetails(
       : null;
 
   let raw = base;
+  let openedBinding = false;
   let expiryBinding = false;
   if (openedTerm !== null && openedTerm < raw) {
     raw = openedTerm;
+    openedBinding = true;
   }
   if (toExpiry !== null && toExpiry <= raw) {
     raw = toExpiry;
     expiryBinding = true;
+    openedBinding = false;
   }
 
+  const cadenceBinding = cadenceDriven && !openedBinding && !expiryBinding;
   const scaled = item.counted ? raw : raw * LEVEL_FACTOR[item.level];
   const [minDays, maxDays] = HORIZON_BOUNDS[item.location.kind];
   return {
     horizon: clamp(scaled, minDays, maxDays),
     openedTerm,
     expiryBinding,
+    cadenceBinding,
   };
 }
 
@@ -153,7 +194,7 @@ export function assessLot(
   food: FoodChoice | undefined,
   today: IsoDate,
 ): DriftAssessment {
-  const { horizon, openedTerm, expiryBinding } = horizonDetails(item, food);
+  const { horizon, openedTerm, expiryBinding, cadenceBinding } = horizonDetails(item, food);
   const seenDays = Math.max(0, daysBetween(item.confirmedOn, today));
   const baseDrift = seenDays / horizon;
 
@@ -176,6 +217,8 @@ export function assessLot(
     reason = { kind: "needsReview" };
   } else if (listImpact && baseDrift < 1) {
     reason = { kind: "list" };
+  } else if (cadenceBinding) {
+    reason = { kind: "pace", usual: Math.round(horizon), seenDays };
   } else {
     reason = { kind: "stale", horizon: Math.round(horizon), seenDays };
   }

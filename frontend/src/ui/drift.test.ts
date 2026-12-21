@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { assessStock, countQueue, driftOf, skippedLotIds, smartQueue, snoozeLot } from "./drift";
-import type { FoodChoice, Location, StockItem } from "./model";
+import sharedDriftCases from "../../../shared/drift-cases.json";
+import {
+  assessStock,
+  countQueue,
+  driftOf,
+  expectedCountedLeft,
+  skippedLotIds,
+  smartQueue,
+  snoozeLot,
+} from "./drift";
+import type { FoodChoice, Location, LocationKind, StockItem } from "./model";
 
 const today = "2026-12-18";
 
@@ -290,6 +299,107 @@ describe("driftOf & assessStock", () => {
     if (!firstLot) throw new Error("expected at least one lot");
     expect(entries[0]?.assessment).toEqual(driftOf(firstLot, lots, foods, today));
   });
+});
+
+describe("shared/drift-cases.json parity", () => {
+  const byKind: Record<LocationKind, Location> = {
+    fridge,
+    pantry,
+    freezer,
+    other: { id: "loc-other", name: "Sonstiges", kind: "other" },
+  };
+
+  function toTsReason(reason: Record<string, unknown>): Record<string, unknown> {
+    if ("seen_days" in reason) {
+      const { seen_days, ...rest } = reason;
+      return { ...rest, seenDays: seen_days };
+    }
+    return reason;
+  }
+
+  for (const c of sharedDriftCases.cases) {
+    it(c.name, () => {
+      const caseToday = "today" in c && typeof c.today === "string" ? c.today : sharedDriftCases.today;
+      const foods = foodMap(
+        ...(c.foods ?? []).map((raw) => {
+          const f = raw as {
+            id: string;
+            cadence_days?: number | null;
+            pack_size?: number | null;
+            min_quantity?: number;
+            kind_days?: Partial<Record<LocationKind, number | null>>;
+          };
+          return makeFood(f.id, {
+            cadenceDays: f.cadence_days ?? null,
+            packSize: f.pack_size ?? null,
+            minQuantity: f.min_quantity ?? 0,
+            kindDays: f.kind_days ?? {},
+          });
+        }),
+      );
+      const stock = c.stock.map((raw) => {
+        const l = raw as {
+          id: string;
+          food_id: string;
+          location_kind?: LocationKind;
+          level?: "full" | "half" | "low";
+          units?: number;
+          counted?: boolean;
+          expires_on?: string | null;
+          estimated?: boolean;
+          opened_on?: string | null;
+          opened_days?: number | null;
+          needs_review?: boolean;
+          needs_variant?: boolean;
+          variant?: string | null;
+          added_on: string;
+          confirmed_on: string;
+          predicted_days?: number | null;
+        };
+        const location = byKind[l.location_kind ?? "fridge"];
+        return makeLot(l.id, l.food_id, {
+          location,
+          level: l.level ?? "full",
+          units: l.units ?? 1,
+          counted: l.counted ?? false,
+          expiresOn: l.expires_on ?? null,
+          estimated: l.estimated ?? false,
+          openedOn: l.opened_on ?? null,
+          openedDays: l.opened_days ?? null,
+          needsReview: l.needs_review ?? false,
+          needsVariant: l.needs_variant ?? false,
+          variant: l.variant ?? null,
+          addedOn: l.added_on,
+          confirmedOn: l.confirmed_on,
+          predictions:
+            l.predicted_days != null
+              ? { [location.id]: { fixed: null, learned: null, built_in: l.predicted_days } }
+              : {},
+        });
+      });
+
+      const targetId =
+        "target" in c && typeof c.target === "string" ? c.target : (stock[0]?.id ?? "");
+      const entries = new Map(
+        assessStock(stock, foods, caseToday).map((entry) => [entry.item.id, entry]),
+      );
+      const entry = entries.get(targetId);
+      if (!entry) throw new Error(`missing target ${targetId}`);
+
+      expect(entry.assessment.horizon).toBeCloseTo(c.expected.horizon, 4);
+      expect(entry.assessment.seenDays).toBe(c.expected.seen_days);
+      expect(entry.assessment.drift).toBeCloseTo(c.expected.drift, 4);
+      expect(entry.assessment.unsure).toBe(c.expected.unsure);
+      expect(entry.assessment.eligible).toBe(c.expected.eligible);
+      expect(entry.assessment.reason).toEqual(toTsReason(c.expected.reason));
+
+      if ("expected_left" in c.expected) {
+        expect(expectedCountedLeft(entry.item, foods.get(entry.item.foodId), caseToday)).toBe(
+          c.expected.expected_left,
+        );
+      }
+    });
+  }
 });
 
 describe("smartQueue & countQueue", () => {
