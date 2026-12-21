@@ -18,6 +18,7 @@ from speis.mcp.context import (
     foods_by_id,
     is_exact_food_match,
     load_household_context,
+    run_atomic_commands,
     serialize_shopping_entries,
 )
 from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
@@ -420,6 +421,9 @@ async def _update_shopping_item(
         raise ToolInputError("Provide 'id', 'food_id', or 'item'")
     if data.new_variant is not None and data.clear_variant:
         raise ToolInputError("Cannot set both 'new_variant' and 'clear_variant'")
+    cleaned_new_variant = normalize_variant(data.new_variant)
+    if data.new_variant is not None and cleaned_new_variant is None:
+        raise ToolInputError("'new_variant' cannot be blank; use 'clear_variant=true'")
     if (
         data.checked is None
         and data.claimed is None
@@ -458,7 +462,7 @@ async def _update_shopping_item(
 
     if data.new_variant is not None or data.clear_variant:
         assert matched.food_id is not None
-        target_variant = None if data.clear_variant else normalize_variant(data.new_variant)
+        target_variant = None if data.clear_variant else cleaned_new_variant
         commands.append(
             ShoppingSetVariant(
                 id=uuid4(),
@@ -507,10 +511,9 @@ async def _update_shopping_item(
         )
         actions.append("check" if data.checked else "uncheck")
 
-    results = await run_commands(db, household_id, user_id, commands, source="mcp")
-    rejected = next((r for r in results if r.status == "rejected"), None)
-    if rejected is not None:
-        return tool_result({"error": rejected.reason or "rejected"}, is_error=True)
+    _, cmd_err = await run_atomic_commands(db, household_id, user_id, commands)
+    if cmd_err is not None:
+        return tool_result(cmd_err, is_error=True)
 
     return tool_result(
         {

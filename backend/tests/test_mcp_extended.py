@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import uuid4
 
 from litestar.testing import AsyncTestClient
 
@@ -298,3 +299,30 @@ async def test_mcp_api_parity_and_no_intelligence_leak(
     assert "cents" not in report_json
     assert "price" not in report_json
     assert report["stats"]["total_added"] >= 2
+
+    # 7. Multi-command atomicity & blank-string boundary validation:
+    #    update_lot with a valid level change + an unknown new_food_id must roll back the level.
+    bad_multi = await call(
+        "update_lot",
+        {
+            "food_id": SALT,
+            "location_id": home.pantry,
+            "level": "low",
+            "new_food_id": str(uuid4()),
+        },
+    )
+    assert bad_multi["isError"] is True
+    salt_after = (await call("list_stock", {"location_id": home.pantry}))["structuredContent"]
+    salt_lot = next(i for i in salt_after["items"] if i["food_id"] == SALT)
+    assert salt_lot["level"] == "full"
+
+    blank_variant = await call(
+        "update_lot",
+        {"food_id": SALT, "location_id": home.pantry, "new_variant": "   "},
+    )
+    assert blank_variant["isError"] is True
+    assert blank_variant["structuredContent"]["error"] == "invalid_arguments"
+
+    blank_icon = await call("update_food", {"food_id": SALT, "icon": "   "})
+    assert blank_icon["isError"] is True
+    assert blank_icon["structuredContent"]["error"] == "invalid_arguments"

@@ -8,11 +8,12 @@ from msgspec import Meta, Struct
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import FoodHabit
-from speis.domain import Category, Level, LocationName, NormalizesVariant, Variant
+from speis.domain import Category, Level, LocationName
 from speis.foods.routes import SEARCH_LIMIT
 from speis.households.service import lock_household
 from speis.mcp.context import (
     MAX_BATCH_ADD,
+    LotSelectorInput,
     clean_opt_str,
     find_exact_food,
     foods_by_id,
@@ -24,6 +25,7 @@ from speis.mcp.context import (
     resolve_food_ref,
     resolve_location,
     resolve_target_lot,
+    run_atomic_commands,
 )
 from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
 from speis.notifications.digest import UNSURE_AFTER
@@ -85,36 +87,7 @@ class SearchStockInput(Struct, forbid_unknown_fields=True, kw_only=True):
     ]
 
 
-class ConsumeItemInput(NormalizesVariant, Struct, forbid_unknown_fields=True, kw_only=True):
-    food_id: Annotated[UUID, Meta(description="Exact Speis food UUID.")] | None = None
-    query: (
-        Annotated[
-            str,
-            Meta(
-                min_length=1,
-                max_length=60,
-                description="Food name to look up in stock if food_id is omitted.",
-            ),
-        ]
-        | None
-    ) = None
-    location_id: (
-        Annotated[
-            UUID,
-            Meta(description="Optional storage location UUID to narrow which lot to consume."),
-        ]
-        | None
-    ) = None
-    expires_on: (
-        Annotated[
-            date,
-            Meta(description="Optional expiry date (YYYY-MM-DD) to target a specific lot."),
-        ]
-        | None
-    ) = None
-    variant: (
-        Annotated[Variant, Meta(description="Optional variety to target a specific lot.")] | None
-    ) = None
+class ConsumeItemInput(LotSelectorInput, forbid_unknown_fields=True, kw_only=True):
     units: (
         Annotated[
             int,
@@ -420,10 +393,9 @@ async def _consume_item(
         commands.append(SetLevel(id=uuid4(), occurred_at=now, lot=lot.key, level=data.level))
         new_level = data.level
 
-    results = await run_commands(db, household_id, user_id, commands, source="mcp")
-    if any(r.status == "rejected" for r in results):
-        rejected = next(r for r in results if r.status == "rejected")
-        return tool_result({"error": rejected.reason or "rejected"}, is_error=True)
+    results, cmd_err = await run_atomic_commands(db, household_id, user_id, commands)
+    if cmd_err is not None:
+        return tool_result(cmd_err, is_error=True)
 
     shopping_after = await load_shopping(db, household_id)
     on_shopping = any(
@@ -591,10 +563,10 @@ async def _set_min_quantity(
         food_id=target_food.id,
         min_quantity=data.min_quantity,
     )
-    results = await run_commands(db, household_id, user_id, [cmd], source="mcp")
+    results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
+    if cmd_err is not None:
+        return tool_result(cmd_err, is_error=True)
     result = results[0]
-    if result.status == "rejected":
-        return tool_result({"error": result.reason or "rejected"}, is_error=True)
 
     lots = await load_lots(db, household_id)
     in_stock_units = sum(

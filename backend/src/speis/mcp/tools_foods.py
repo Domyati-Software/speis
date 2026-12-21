@@ -16,6 +16,7 @@ from speis.mcp.context import (
     load_household_context,
     resolve_food_ref,
     resolve_location,
+    run_atomic_commands,
 )
 from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
 from speis.stock.apply import MAX_UNITS
@@ -32,7 +33,6 @@ from speis.stock.commands import (
     SetPackSize,
     SetShelfLife,
 )
-from speis.stock.service import run_commands
 
 
 class ListCategoriesInput(Struct, forbid_unknown_fields=True, kw_only=True):
@@ -204,6 +204,9 @@ async def _update_food(
         raise ToolInputError("Cannot set both 'pack_size' and 'clear_pack_size'")
     if data.icon is not None and data.clear_icon:
         raise ToolInputError("Cannot set both 'icon' and 'clear_icon'")
+    cleaned_icon = clean_opt_str(data.icon)
+    if data.icon is not None and cleaned_icon is None:
+        raise ToolInputError("'icon' cannot be blank; use 'clear_icon=true'")
     if data.shelf_life_days is not None and data.clear_shelf_life:
         raise ToolInputError("Cannot set both 'shelf_life_days' and 'clear_shelf_life'")
 
@@ -263,7 +266,7 @@ async def _update_food(
                 id=uuid4(),
                 occurred_at=now,
                 food_id=target_food.id,
-                icon=None if data.clear_icon else clean_opt_str(data.icon),
+                icon=None if data.clear_icon else cleaned_icon,
             )
         )
         actions.append("set_food_icon")
@@ -300,10 +303,9 @@ async def _update_food(
             )
             actions.append("set_shelf_life")
 
-    results = await run_commands(db, household_id, user_id, commands, source="mcp")
-    rejected = next((r for r in results if r.status == "rejected"), None)
-    if rejected is not None:
-        return tool_result({"error": rejected.reason or "rejected"}, is_error=True)
+    _, cmd_err = await run_atomic_commands(db, household_id, user_id, commands)
+    if cmd_err is not None:
+        return tool_result(cmd_err, is_error=True)
 
     refreshed = await db.get_one(Food, target_food.id)
     return tool_result(
@@ -329,13 +331,10 @@ async def _delete_food(
         food_id=data.food_id,
         replacement_id=data.replacement_id,
     )
-    results = await run_commands(db, household_id, user_id, [cmd], source="mcp")
+    results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
+    if cmd_err is not None:
+        return tool_result({**cmd_err, "food_id": str(data.food_id)}, is_error=True)
     result = results[0]
-    if result.status == "rejected":
-        return tool_result(
-            {"error": result.reason or "rejected", "food_id": str(data.food_id)},
-            is_error=True,
-        )
     return tool_result(
         {
             "status": result.status,
@@ -354,10 +353,10 @@ async def _forget_link(
         raise ToolInputError("'key' is required")
     now = datetime.now().astimezone()
     cmd = ForgetLink(id=uuid4(), occurred_at=now, source=data.source, key=key)
-    results = await run_commands(db, household_id, user_id, [cmd], source="mcp")
+    results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
+    if cmd_err is not None:
+        return tool_result(cmd_err, is_error=True)
     result = results[0]
-    if result.status == "rejected":
-        return tool_result({"error": result.reason or "rejected"}, is_error=True)
     return tool_result(
         {
             "status": result.status,

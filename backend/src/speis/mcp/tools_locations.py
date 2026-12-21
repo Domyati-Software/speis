@@ -1,15 +1,15 @@
 """Storage location management and inventory move MCP tools."""
 
-from datetime import date, datetime
+from datetime import datetime
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 
 from msgspec import Meta, Struct
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Location
-from speis.domain import LocationKind, LocationName, NormalizesVariant, Variant
+from speis.db.models import Food, Location
+from speis.domain import LocationKind, LocationName
+from speis.foods.routes import household_locations
 from speis.households.service import (
     LocationOperationError,
     create_household_location,
@@ -20,6 +20,7 @@ from speis.households.service import (
 )
 from speis.mcp.context import (
     MAX_BATCH_ADD,
+    FoodLotTargetInput,
     clean_opt_str,
     fold_text,
     load_household_context,
@@ -27,7 +28,7 @@ from speis.mcp.context import (
     resolve_target_lot,
 )
 from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
-from speis.stock.apply import MAX_UNITS, LotKey, Move
+from speis.stock.apply import MAX_UNITS, Lot, LotKey, Move
 from speis.stock.commands import Command
 from speis.stock.service import run_commands
 from speis.stock.storage import load_lots
@@ -98,35 +99,13 @@ class DeleteLocationInput(Struct, forbid_unknown_fields=True, kw_only=True):
     ) = None
 
 
-class MoveItemInput(NormalizesVariant, Struct, forbid_unknown_fields=True, kw_only=True):
-    food_id: Annotated[UUID, Meta(description="Exact Speis food UUID.")] | None = None
-    query: (
-        Annotated[
-            str,
-            Meta(
-                min_length=1,
-                max_length=60,
-                description="Food name to look up in stock if food_id is omitted.",
-            ),
-        ]
-        | None
-    ) = None
+class MoveItemInput(FoodLotTargetInput, forbid_unknown_fields=True, kw_only=True):
     from_location_id: (
         Annotated[
             UUID,
             Meta(description="Optional source storage location UUID to narrow which lot to move."),
         ]
         | None
-    ) = None
-    expires_on: (
-        Annotated[
-            date,
-            Meta(description="Optional expiry date (YYYY-MM-DD) to target a specific lot."),
-        ]
-        | None
-    ) = None
-    variant: (
-        Annotated[Variant, Meta(description="Optional variety to target a specific lot.")] | None
     ) = None
     units: (
         Annotated[
@@ -236,13 +215,7 @@ async def _create_location(
         raise ToolInputError("'name' is required")
 
     await lock_household(db, household_id)
-    existing = list(
-        await db.scalars(
-            select(Location)
-            .where(Location.household_id == household_id)
-            .order_by(Location.sort_order)
-        )
-    )
+    existing = await household_locations(db, household_id)
     folded = fold_text(name)
     match = next((loc for loc in existing if fold_text(loc.name) == folded), None)
     if match is not None:
@@ -351,6 +324,38 @@ async def _delete_location(
     return tool_result({"status": "deleted", "location": summary})
 
 
+def _move_item_payload(
+    *,
+    index: int,
+    status: str,
+    food: Food,
+    lot: Lot,
+    from_loc: Location | None,
+    target: Location,
+    moved_units: int,
+    remaining_in_source: int,
+    event_id: UUID | None = None,
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "index": index,
+        "status": status,
+        "food_id": str(food.id),
+        "name_de": food.name_de,
+        "name_en": food.name_en,
+        "variant": lot.variant,
+        "from_location_id": str(lot.location_id),
+        "from_location_name": from_loc.name if from_loc else None,
+        "to_location_id": str(target.id),
+        "to_location_name": target.name,
+        "expires_on": lot.expires_on.isoformat() if lot.expires_on else None,
+        "moved_units": moved_units,
+        "remaining_in_source": remaining_in_source,
+    }
+    if event_id is not None:
+        payload["event_id"] = str(event_id)
+    return payload
+
+
 async def _move_inventory(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: MoveInventoryInput
 ) -> dict[str, Any]:
@@ -424,21 +429,16 @@ async def _move_inventory(
         if lot.location_id == target.id:
             planned.append(
                 (
-                    {
-                        "index": idx,
-                        "status": "already_in_location",
-                        "food_id": str(target_food.id),
-                        "name_de": target_food.name_de,
-                        "name_en": target_food.name_en,
-                        "variant": lot.variant,
-                        "from_location_id": str(lot.location_id),
-                        "from_location_name": from_loc.name if from_loc else None,
-                        "to_location_id": str(target.id),
-                        "to_location_name": target.name,
-                        "expires_on": lot.expires_on.isoformat() if lot.expires_on else None,
-                        "moved_units": 0,
-                        "remaining_in_source": current_units,
-                    },
+                    _move_item_payload(
+                        index=idx,
+                        status="already_in_location",
+                        food=target_food,
+                        lot=lot,
+                        from_loc=from_loc,
+                        target=target,
+                        moved_units=0,
+                        remaining_in_source=current_units,
+                    ),
                     None,
                 )
             )
@@ -459,22 +459,17 @@ async def _move_inventory(
         commands.append(move_cmd)
         planned.append(
             (
-                {
-                    "index": idx,
-                    "status": "moved",
-                    "event_id": str(move_cmd.id),
-                    "food_id": str(target_food.id),
-                    "name_de": target_food.name_de,
-                    "name_en": target_food.name_en,
-                    "variant": lot.variant,
-                    "from_location_id": str(lot.location_id),
-                    "from_location_name": from_loc.name if from_loc else None,
-                    "to_location_id": str(target.id),
-                    "to_location_name": target.name,
-                    "expires_on": lot.expires_on.isoformat() if lot.expires_on else None,
-                    "moved_units": moved_units,
-                    "remaining_in_source": remaining,
-                },
+                _move_item_payload(
+                    index=idx,
+                    status="moved",
+                    food=target_food,
+                    lot=lot,
+                    from_loc=from_loc,
+                    target=target,
+                    moved_units=moved_units,
+                    remaining_in_source=remaining,
+                    event_id=move_cmd.id,
+                ),
                 cmd_idx,
             )
         )

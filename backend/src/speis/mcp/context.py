@@ -1,27 +1,84 @@
 """Shared household context, food lookup, and response serializers for MCP tools."""
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from msgspec import Meta, Struct
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Food, FoodCategory, FoodHabit, Household, Location
+from speis.domain import NormalizesVariant, Variant
 from speis.foods.catalog import built_in_categories
 from speis.foods.product_names import brand_food
 from speis.foods.product_text import fold
 from speis.foods.routes import SEARCH_LIMIT, household_foods, household_locations
 from speis.foods.terms import search_foods
 from speis.stock.apply import Lot
+from speis.stock.commands import Command, CommandResult
+from speis.stock.service import run_commands
 from speis.stock.state import ShoppingEntry
 
 MAX_BATCH_ADD = 300
 DEFAULT_CATEGORY_KEY = "pantry"
+
+
+class FoodLotTargetInput(NormalizesVariant, Struct, forbid_unknown_fields=True, kw_only=True):
+    """Shared food + optional lot-narrowing fields for stock mutation tools."""
+
+    food_id: Annotated[UUID, Meta(description="Exact Speis food UUID.")] | None = None
+    query: (
+        Annotated[
+            str,
+            Meta(
+                min_length=1,
+                max_length=60,
+                description="Food name to look up in stock if food_id is omitted.",
+            ),
+        ]
+        | None
+    ) = None
+    expires_on: (
+        Annotated[
+            date,
+            Meta(description="Optional expiry date (YYYY-MM-DD) to target a specific lot."),
+        ]
+        | None
+    ) = None
+    variant: (
+        Annotated[Variant, Meta(description="Optional variety to target a specific lot.")] | None
+    ) = None
+
+
+class LotSelectorInput(FoodLotTargetInput, forbid_unknown_fields=True, kw_only=True):
+    """Shared lot selector including optional storage `location_id`."""
+
+    location_id: (
+        Annotated[UUID, Meta(description="Optional storage location UUID to narrow the lot.")]
+        | None
+    ) = None
+
+
+async def run_atomic_commands(
+    db: AsyncSession,
+    household_id: UUID,
+    user_id: UUID,
+    commands: Sequence[Command],
+) -> tuple[list[CommandResult], dict[str, Any] | None]:
+    """Runs commands in a nested savepoint and rolls all of them back if any is rejected."""
+    savepoint = await db.begin_nested()
+    results = await run_commands(db, household_id, user_id, list(commands), source="mcp")
+    rejected = next((r for r in results if r.status == "rejected"), None)
+    if rejected is not None:
+        await savepoint.rollback()
+        return results, {"error": rejected.reason or "rejected"}
+    await savepoint.commit()
+    return results, None
 
 
 @dataclass(frozen=True)
@@ -286,10 +343,15 @@ async def resolve_food_ref(
     *,
     limit: int = 5,
     include_variants: bool = True,
+    preloaded: Mapping[UUID, Food] | None = None,
 ) -> tuple[Food | None, dict[str, Any] | None]:
     """Resolves a catalog or custom food by UUID or exact name match."""
     if food_id is not None:
-        food = (await foods_by_id(db, household_id, {food_id})).get(food_id)
+        food = (
+            preloaded.get(food_id)
+            if preloaded is not None
+            else (await foods_by_id(db, household_id, {food_id})).get(food_id)
+        )
         if food is None:
             return None, {"error": "food_not_found", "food_id": str(food_id)}
         return food, None

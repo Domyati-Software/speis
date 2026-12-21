@@ -14,11 +14,11 @@ from speis.mcp.context import (
     foods_by_id,
     load_household_context,
     resolve_food_ref,
+    run_atomic_commands,
 )
 from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
 from speis.recipes.commands import Amount, DeleteRecipe, Ingredient, SaveRecipe, Servings, Steps
 from speis.recipes.routes import load_recipes
-from speis.stock.service import run_commands
 from speis.stock.storage import load_lots
 
 
@@ -128,6 +128,9 @@ async def _save_recipe(
         if ing.food_id is None and clean_opt_str(ing.query) is None:
             raise ToolInputError(f"ingredients[{idx}] must provide 'food_id' or 'query'")
 
+    explicit_ids = {ing.food_id for ing in data.ingredients if ing.food_id is not None}
+    known_foods = await foods_by_id(db, household_id, explicit_ids)
+
     resolved: list[Ingredient] = []
     seen_foods: set[UUID] = set()
     for idx, ing in enumerate(data.ingredients):
@@ -137,6 +140,7 @@ async def _save_recipe(
             ing.food_id,
             clean_opt_str(ing.query),
             include_variants=False,
+            preloaded=known_foods,
         )
         if err is not None or food is None:
             return tool_result(
@@ -158,10 +162,10 @@ async def _save_recipe(
         steps=data.steps,
         ingredients=resolved,
     )
-    results = await run_commands(db, household_id, user_id, [cmd], source="mcp")
+    results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
+    if cmd_err is not None:
+        return tool_result(cmd_err, is_error=True)
     result = results[0]
-    if result.status == "rejected":
-        return tool_result({"error": result.reason or "rejected"}, is_error=True)
     return tool_result(
         {
             "status": result.status,
@@ -196,10 +200,10 @@ async def _delete_recipe(
 
     now = datetime.now().astimezone()
     cmd = DeleteRecipe(id=uuid4(), occurred_at=now, recipe_id=recipe_id)
-    results = await run_commands(db, household_id, user_id, [cmd], source="mcp")
+    results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
+    if cmd_err is not None:
+        return tool_result(cmd_err, is_error=True)
     result = results[0]
-    if result.status == "rejected":
-        return tool_result({"error": result.reason or "rejected"}, is_error=True)
     return tool_result(
         {
             "status": result.status,

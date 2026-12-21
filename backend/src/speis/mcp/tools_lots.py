@@ -8,22 +8,18 @@ from msgspec import Meta, Struct, structs
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Food
-from speis.domain import (
-    DateKind,
-    Level,
-    LocationName,
-    NormalizesVariant,
-    Variant,
-    normalize_variant,
-)
+from speis.domain import DateKind, Level, LocationName, Variant, normalize_variant
 from speis.foods.predict import resolve, shelf_life_layers
 from speis.mcp.context import (
+    FoodLotTargetInput,
+    LotSelectorInput,
     clean_opt_str,
     foods_by_id,
     foods_with_habits_by_id,
     load_household_context,
     resolve_location,
     resolve_target_lot,
+    run_atomic_commands,
 )
 from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
 from speis.stock.apply import (
@@ -40,32 +36,10 @@ from speis.stock.apply import (
 )
 from speis.stock.commands import UNDOABLE, Command, Undo
 from speis.stock.routes import ImpactRange, load_events, load_impact, load_stats
-from speis.stock.service import run_commands
 from speis.stock.storage import load_lots, load_shopping
 
 
-class DiscardItemInput(NormalizesVariant, Struct, forbid_unknown_fields=True, kw_only=True):
-    food_id: Annotated[UUID, Meta(description="Exact Speis food UUID.")] | None = None
-    query: (
-        Annotated[
-            str,
-            Meta(
-                min_length=1,
-                max_length=60,
-                description="Food name to look up in stock if food_id is omitted.",
-            ),
-        ]
-        | None
-    ) = None
-    location_id: (
-        Annotated[UUID, Meta(description="Optional storage location UUID to narrow the lot.")]
-        | None
-    ) = None
-    expires_on: (
-        Annotated[date, Meta(description="Optional expiry date (YYYY-MM-DD) to target a lot.")]
-        | None
-    ) = None
-    variant: Annotated[Variant, Meta(description="Optional variety to target a lot.")] | None = None
+class DiscardItemInput(LotSelectorInput, forbid_unknown_fields=True, kw_only=True):
     units: (
         Annotated[
             int,
@@ -92,26 +66,10 @@ class DiscardItemInput(NormalizesVariant, Struct, forbid_unknown_fields=True, kw
     ] = "discard"
 
 
-class FreezeItemInput(NormalizesVariant, Struct, forbid_unknown_fields=True, kw_only=True):
-    food_id: Annotated[UUID, Meta(description="Exact Speis food UUID.")] | None = None
-    query: (
-        Annotated[
-            str,
-            Meta(
-                min_length=1,
-                max_length=60,
-                description="Food name to look up in stock if food_id is omitted.",
-            ),
-        ]
-        | None
-    ) = None
+class FreezeItemInput(FoodLotTargetInput, forbid_unknown_fields=True, kw_only=True):
     from_location_id: (
         Annotated[UUID, Meta(description="Optional source storage location UUID.")] | None
     ) = None
-    expires_on: (
-        Annotated[date, Meta(description="Optional source lot expiry date (YYYY-MM-DD).")] | None
-    ) = None
-    variant: Annotated[Variant, Meta(description="Optional variety to target a lot.")] | None = None
     units: (
         Annotated[
             int,
@@ -151,29 +109,7 @@ class FreezeItemInput(NormalizesVariant, Struct, forbid_unknown_fields=True, kw_
     ) = None
 
 
-class UpdateLotInput(NormalizesVariant, Struct, forbid_unknown_fields=True, kw_only=True):
-    food_id: Annotated[UUID, Meta(description="Exact Speis food UUID.")] | None = None
-    query: (
-        Annotated[
-            str,
-            Meta(
-                min_length=1,
-                max_length=60,
-                description="Food name to look up in stock if food_id is omitted.",
-            ),
-        ]
-        | None
-    ) = None
-    location_id: (
-        Annotated[UUID, Meta(description="Optional storage location UUID to narrow the lot.")]
-        | None
-    ) = None
-    expires_on: (
-        Annotated[date, Meta(description="Optional current expiry date to target the lot.")] | None
-    ) = None
-    variant: Annotated[Variant, Meta(description="Optional current variety to target.")] | None = (
-        None
-    )
+class UpdateLotInput(LotSelectorInput, forbid_unknown_fields=True, kw_only=True):
     open: Annotated[bool, Meta(description="Mark one unit in this lot as opened.")] = False
     opened_expires_on: (
         Annotated[
@@ -298,10 +234,10 @@ async def _discard_item(
         if data.reason == "discard"
         else Gone(id=uuid4(), occurred_at=now, lot=lot.key, units=units_to_remove)
     )
-    results = await run_commands(db, household_id, user_id, [cmd], source="mcp")
+    results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
+    if cmd_err is not None:
+        return tool_result(cmd_err, is_error=True)
     result = results[0]
-    if result.status == "rejected":
-        return tool_result({"error": result.reason or "rejected"}, is_error=True)
 
     shopping_after = await load_shopping(db, household_id)
     on_shopping = any(
@@ -389,10 +325,10 @@ async def _freeze_item(
         expires_on=new_expires_on,
         units=data.units,
     )
-    results = await run_commands(db, household_id, user_id, [cmd], source="mcp")
+    results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
+    if cmd_err is not None:
+        return tool_result(cmd_err, is_error=True)
     result = results[0]
-    if result.status == "rejected":
-        return tool_result({"error": result.reason or "rejected"}, is_error=True)
 
     frozen_units = lot.units if data.units is None else min(lot.units, data.units)
     remaining = lot.units - frozen_units
@@ -426,6 +362,9 @@ async def _update_lot(
         raise ToolInputError("Cannot set both 'new_expires_on' and 'clear_expiry'")
     if data.new_variant is not None and data.clear_variant:
         raise ToolInputError("Cannot set both 'new_variant' and 'clear_variant'")
+    cleaned_new_variant = normalize_variant(data.new_variant)
+    if data.new_variant is not None and cleaned_new_variant is None:
+        raise ToolInputError("'new_variant' cannot be blank; use 'clear_variant=true'")
     if data.new_food_id is not None and data.remove_as_non_food:
         raise ToolInputError("Cannot set both 'new_food_id' and 'remove_as_non_food'")
 
@@ -508,7 +447,7 @@ async def _update_lot(
         if data.expiry_units is None or data.expiry_units >= lot.units:
             current_key = structs.replace(current_key, expires_on=target_expiry)
     if data.new_variant is not None or data.clear_variant:
-        target_variant = None if data.clear_variant else normalize_variant(data.new_variant)
+        target_variant = None if data.clear_variant else cleaned_new_variant
         commands.append(
             SetVariant(id=uuid4(), occurred_at=now, lot=current_key, variant=target_variant)
         )
@@ -523,10 +462,9 @@ async def _update_lot(
         if target_food_id is not None:
             current_key = structs.replace(current_key, food_id=target_food_id)
 
-    results = await run_commands(db, household_id, user_id, commands, source="mcp")
-    rejected = next((r for r in results if r.status == "rejected"), None)
-    if rejected is not None:
-        return tool_result({"error": rejected.reason or "rejected"}, is_error=True)
+    _, cmd_err = await run_atomic_commands(db, household_id, user_id, commands)
+    if cmd_err is not None:
+        return tool_result(cmd_err, is_error=True)
 
     display_food: Food | None = None if data.remove_as_non_food else target_food
     if data.new_food_id is not None and not data.remove_as_non_food:
@@ -557,13 +495,10 @@ async def _undo_event(
 ) -> dict[str, Any]:
     now = datetime.now().astimezone()
     cmd = Undo(id=uuid4(), occurred_at=now, event_id=data.event_id)
-    results = await run_commands(db, household_id, user_id, [cmd], source="mcp")
+    results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
+    if cmd_err is not None:
+        return tool_result({**cmd_err, "event_id": str(data.event_id)}, is_error=True)
     result = results[0]
-    if result.status == "rejected":
-        return tool_result(
-            {"error": result.reason or "rejected", "event_id": str(data.event_id)},
-            is_error=True,
-        )
     return tool_result(
         {
             "status": result.status,
