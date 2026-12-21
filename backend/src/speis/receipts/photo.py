@@ -298,6 +298,7 @@ def load_engine() -> Any:
         options.enable_mem_pattern = False
         options.execution_mode = onnxruntime.ExecutionMode.ORT_SEQUENTIAL
         options.inter_op_num_threads = 1
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         # Two 1x1 Conv nodes in PP-OCRv6_det_small trigger x86 subnormal assists after GELU.
         options.add_session_config_entry("session.set_denormal_as_zero", "1")
         return options
