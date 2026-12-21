@@ -75,9 +75,24 @@ def _session_options(threads: int) -> Any:
 
 def _to_bgr(img_content: Image.Image | np.ndarray) -> np.ndarray:
     if isinstance(img_content, np.ndarray):
+        if img_content.size == 0:
+            return img_content
         if img_content.ndim == 2:
             return cv2.cvtColor(img_content, cv2.COLOR_GRAY2BGR)
-        return img_content
+        if img_content.ndim == 3:
+            channels = img_content.shape[2]
+            if channels == 1:
+                return cv2.cvtColor(img_content, cv2.COLOR_GRAY2BGR)
+            if channels == 2:
+                return cv2.cvtColor(img_content[:, :, 0], cv2.COLOR_GRAY2BGR)
+            if channels == 3:
+                return img_content
+            if channels == 4:
+                return cv2.cvtColor(img_content, cv2.COLOR_BGRA2BGR)
+            raise ValueError(f"Unsupported channel count {channels}")
+        raise ValueError(f"Unsupported array ndim {img_content.ndim}")
+    if img_content.width == 0 or img_content.height == 0:
+        return np.empty((0, 0, 3), dtype=np.uint8)
     if img_content.mode != "RGB":
         img_content = img_content.convert("RGB")
     return cv2.cvtColor(np.asarray(img_content), cv2.COLOR_RGB2BGR)
@@ -91,7 +106,7 @@ def _resize_to_mult32(img: np.ndarray, h_new: int, w_new: int) -> np.ndarray:
     return cv2.resize(img, (rw, rh))
 
 
-def _preprocess_page(ori_bgr: np.ndarray) -> tuple[np.ndarray, float, float, int]:
+def _resize_within_bounds(ori_bgr: np.ndarray) -> tuple[np.ndarray, float, float]:
     h, w = ori_bgr.shape[:2]
     ratio_h = ratio_w = 1.0
     img = ori_bgr
@@ -106,14 +121,19 @@ def _preprocess_page(ori_bgr: np.ndarray) -> tuple[np.ndarray, float, float, int
         img = _resize_to_mult32(img, int(h * scale), int(w * scale))
         ratio_h = h / img.shape[0]
         ratio_w = w / img.shape[1]
+    return img, ratio_h, ratio_w
 
-    pad_top = 0
+
+def _apply_vertical_padding(img: np.ndarray) -> tuple[np.ndarray, int]:
     h, w = img.shape[:2]
     if h <= _MIN_HEIGHT or (w / h > _WIDTH_HEIGHT_RATIO):
         new_h = max(int(w / _WIDTH_HEIGHT_RATIO), _MIN_HEIGHT) * 2
         pad_top = int(abs(new_h - h) / 2)
-        img = cv2.copyMakeBorder(img, pad_top, pad_top, 0, 0, cv2.BORDER_CONSTANT, value=(0, 0, 0))
-    return img, ratio_h, ratio_w, pad_top
+        padded = cv2.copyMakeBorder(
+            img, pad_top, pad_top, 0, 0, cv2.BORDER_CONSTANT, value=(0, 0, 0)
+        )
+        return padded, pad_top
+    return img, 0
 
 
 def _order_rect_points(rect: Any) -> tuple[np.ndarray, float]:
@@ -256,6 +276,7 @@ class FastOCR:
         self._rec_in = ""
         self._rec_outs: list[str] = []
         self._characters: list[str] = []
+        self._sink_start = 0
 
     def _ensure_det(self) -> Any:
         if self._det_sess is None:
@@ -274,7 +295,7 @@ class FastOCR:
             from speis.receipts.onnx_opt import prune_and_fuse_rec_model
 
             raw_bytes = Path(self._rec_path).read_bytes()
-            opt_bytes, chars = prune_and_fuse_rec_model(raw_bytes)
+            opt_bytes, chars, sink_start = prune_and_fuse_rec_model(raw_bytes)
             sess = onnxruntime.InferenceSession(
                 opt_bytes,
                 sess_options=_session_options(self._threads),
@@ -283,6 +304,7 @@ class FastOCR:
             self._rec_in = sess.get_inputs()[0].name
             self._rec_outs = [out.name for out in sess.get_outputs()]
             self._characters = chars
+            self._sink_start = sink_start
             self._rec_sess = sess
         return self._rec_sess
 
@@ -351,7 +373,11 @@ class FastOCR:
                 out.append(("", 0.0))
                 continue
             text = "".join(chars[i] for i in selected_idx)
-            score = round(float(prob_row[sel].mean()), 5)
+            if not text:
+                out.append(("", 0.0))
+                continue
+            eff_probs = np.where(selected_idx < self._sink_start, prob_row[sel], 0.0)
+            score = round(float(eff_probs.mean()), 5)
             out.append((text, score))
         return out
 
@@ -397,8 +423,10 @@ class FastOCR:
         use_cls: bool = False,
     ) -> OcrResult:
         ori_bgr = _to_bgr(img_content)
+        if ori_bgr.size == 0 or ori_bgr.shape[0] == 0 or ori_bgr.shape[1] == 0:
+            return OcrResult()
         ori_h, ori_w = ori_bgr.shape[:2]
-        img, ratio_h, ratio_w, pad_top = _preprocess_page(ori_bgr)
+        img, ratio_h, ratio_w = _resize_within_bounds(ori_bgr)
 
         if not use_det:
             decoded = self.recognize_crops([img])
@@ -407,6 +435,7 @@ class FastOCR:
                 return OcrResult()
             return OcrResult(boxes=None, txts=(text,), scores=(score,))
 
+        img, pad_top = _apply_vertical_padding(img)
         det_boxes, _ = self.detect(img)
         if det_boxes is None:
             return OcrResult()

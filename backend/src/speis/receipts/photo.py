@@ -277,7 +277,6 @@ def get_engine() -> Any:
 
 
 def ocr(image: Image.Image) -> Read:
-    # RapidOCR keeps the previous call's flags on the worker's cached engine.
     result = get_engine()(image, use_det=True, use_cls=False)
     if result.boxes is None:
         return Read([], 0)

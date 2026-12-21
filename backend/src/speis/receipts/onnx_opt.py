@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 
 _SINK_COUNT = 64
-_KEEP_SYMBOLS = frozenset("×÷µ€™®©°·•–—…„“”‚‘’")  # noqa: RUF001
+_KEEP_SYMBOLS = frozenset("×÷µ€™®©°·•–—…„“”‚‘’Ωαβγμ✓✔✗✘")  # noqa: RUF001
 
 
 def _read_varint(buf: bytes, i: int) -> tuple[int, int]:
@@ -214,8 +214,12 @@ def prune_and_fuse_rec_model(
     model_bytes: bytes,
     *,
     sink_count: int = _SINK_COUNT,
-) -> tuple[bytes, list[str]]:
-    """Prune unused non-Latin classes from `linear_8` and fuse ArgMax + ReduceMax outputs."""
+) -> tuple[bytes, list[str], int]:
+    """Prune unused non-Latin classes from `linear_8` and fuse ArgMax + ReduceMax outputs.
+
+    Returns `(model_bytes, kept_chars, sink_start)` where token indices `>= sink_start` are
+    non-Latin softmax sink columns mapped to empty strings.
+    """
     raw_chars = _read_metadata_chars(model_bytes)
     full_chars = ["blank", *raw_chars, " "]
     total_classes = len(full_chars)
@@ -226,13 +230,29 @@ def prune_and_fuse_rec_model(
         if _is_receipt_char(full_chars[idx]):
             real_keep.append(idx)
     real_keep.append(total_classes - 1)
+    sink_start = len(real_keep)
     kept_chars = [full_chars[i] for i in real_keep]
 
     out_model = bytearray()
+    found_graph = False
     for fno, wire, val, span in _iter_fields(model_bytes):
         if fno != 7 or wire != 2:
             out_model += span
             continue
+        found_graph = True
+
+        declared_outputs: list[str] = []
+        for gfno, gwire, gval, _ in _iter_fields(val):
+            if gfno == 12 and gwire == 2:
+                for vfno, _, vval, _ in _iter_fields(gval):
+                    if vfno == 1:
+                        declared_outputs.append(vval.decode("utf-8"))
+                        break
+        if len(declared_outputs) != 1:
+            raise ValueError(
+                f"Expected exactly 1 graph output in rec model, found {len(declared_outputs)}"
+            )
+        graph_out = declared_outputs[0]
 
         keep_indices = real_keep
         if sink_count > 0:
@@ -240,7 +260,12 @@ def prune_and_fuse_rec_model(
             for gfno, gwire, gval, _ in _iter_fields(val):
                 if gfno == 5 and gwire == 2:
                     tname, tdims, tdt, traw = _parse_tensor(gval)
-                    if tname == "linear_8.w_0" and tdt == 1 and tdims[1] == total_classes:
+                    if tname == "linear_8.w_0":
+                        if tdt != 1 or len(tdims) != 2 or tdims[1] != total_classes:
+                            raise ValueError(
+                                f"Unexpected linear_8.w_0 shape {tdims} "
+                                f"(expected [*, {total_classes}])"
+                            )
                         w_arr = np.frombuffer(traw, dtype=np.float32).reshape(tdims)
                         break
             if w_arr is not None:
@@ -269,19 +294,27 @@ def prune_and_fuse_rec_model(
                         outs.append(nval.decode("utf-8"))
                     elif nfno == 4:
                         op = nval.decode("utf-8")
-                if op == "Softmax" and outs:
-                    softmax_out = outs[0]
+                if op == "Softmax" and graph_out in outs:
+                    softmax_out = graph_out
                 out_graph += gspan
             elif gfno == 5 and gwire == 2:
                 tname, tdims, tdt, traw = _parse_tensor(gval)
-                if tname == "linear_8.w_0" and tdt == 1 and len(tdims) == 2:
+                if tname == "linear_8.w_0":
+                    if tdt != 1 or len(tdims) != 2 or tdims[1] != total_classes:
+                        raise ValueError(
+                            f"Unexpected linear_8.w_0 shape {tdims} (expected [*, {total_classes}])"
+                        )
                     mat = np.frombuffer(traw, dtype=np.float32).reshape(tdims)
                     sliced = np.ascontiguousarray(mat[:, idx_arr])
                     out_graph += _encode_field_bytes(
                         5, _rewrite_tensor(gval, [tdims[0], len(idx_arr)], sliced.tobytes())
                     )
                     found_w = True
-                elif tname == "linear_8.b_0" and tdt == 1 and len(tdims) == 1:
+                elif tname == "linear_8.b_0":
+                    if tdt != 1 or len(tdims) != 1 or tdims[0] != total_classes:
+                        raise ValueError(
+                            f"Unexpected linear_8.b_0 shape {tdims} (expected [{total_classes}])"
+                        )
                     vec = np.frombuffer(traw, dtype=np.float32).reshape(tdims)
                     sliced = np.ascontiguousarray(vec[idx_arr])
                     out_graph += _encode_field_bytes(
@@ -296,7 +329,9 @@ def prune_and_fuse_rec_model(
                 out_graph += gspan
 
         if not (softmax_out and found_w and found_b):
-            raise ValueError("Unexpected PP-OCRv6 rec graph layout (missing Softmax/linear_8)")
+            raise ValueError(
+                "Unexpected PP-OCRv6 rec graph layout (missing output Softmax or linear_8)"
+            )
 
         out_graph += _encode_field_bytes(
             1,
@@ -323,4 +358,6 @@ def prune_and_fuse_rec_model(
         out_graph += _encode_field_bytes(12, _make_value_info("opt_prob", 1))
         out_model += _encode_field_bytes(7, bytes(out_graph))
 
-    return bytes(out_model), kept_chars
+    if not found_graph:
+        raise ValueError("ONNX model missing GraphProto")
+    return bytes(out_model), kept_chars, sink_start
