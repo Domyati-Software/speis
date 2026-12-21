@@ -238,6 +238,7 @@ function foodFacts(catalog: ApiCatalog | undefined) {
       {
         minQuantity: f.min_quantity,
         packSize: f.pack_size ?? null,
+        defaultPackSize: f.default_pack_size ?? f.pack_size ?? null,
         variantPackSizes: f.variant_pack_sizes ?? {},
         predictions: f.predictions,
       },

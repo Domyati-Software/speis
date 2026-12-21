@@ -168,6 +168,7 @@ export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): F
     variants: food.variants,
     needsVariant: food.needs_variant,
     packSize: food.pack_size ?? null,
+    defaultPackSize: food.default_pack_size ?? food.pack_size ?? null,
     variantPackSizes: food.variant_pack_sizes ?? {},
   };
 }
@@ -239,6 +240,7 @@ export function toPendingFood(
     variants: [],
     needsVariant: false,
     packSize: null,
+    defaultPackSize: null,
     variantPackSizes: {},
   };
 }
@@ -246,7 +248,7 @@ export function toPendingFood(
 /** What the outbox can change about a food before the server answers. */
 export type FoodFacts = Pick<
   FoodChoice,
-  "minQuantity" | "packSize" | "variantPackSizes" | "predictions"
+  "minQuantity" | "packSize" | "defaultPackSize" | "variantPackSizes" | "predictions"
 >;
 
 /** The layers with this place's changed. A place where nothing sets a shelf life is left out. */
@@ -286,6 +288,14 @@ export function applyFoodCommand<F extends FoodFacts>(
           variantPackSizes: { ...facts.variantPackSizes, [command.variant]: command.pack_size },
         };
       }
+      if (command.keep_mode) {
+        if (!command.pack_size) return facts;
+        return {
+          ...facts,
+          defaultPackSize: command.pack_size,
+          ...(facts.packSize !== null ? { packSize: command.pack_size } : {}),
+        };
+      }
       const prevPack = facts.packSize;
       const nextPack = command.pack_size ?? null;
       let minQuantity = facts.minQuantity;
@@ -295,7 +305,12 @@ export function applyFoodCommand<F extends FoodFacts>(
             ? Math.ceil(minQuantity / prevPack)
             : Math.min(MAX_UNITS, minQuantity * (nextPack ?? 1));
       }
-      return { ...facts, packSize: nextPack, minQuantity };
+      return {
+        ...facts,
+        packSize: nextPack,
+        defaultPackSize: nextPack ?? facts.defaultPackSize ?? prevPack,
+        minQuantity,
+      };
     }
     case "set_shelf_life":
       return {
@@ -387,7 +402,11 @@ export function toStockItems(
         estimated: lot.estimated,
         homemade: food.homemade,
         counted: isCounted(food),
-        packSize: (lot.variant && food.variantPackSizes?.[lot.variant]) || food.packSize,
+        packSize:
+          (lot.variant && food.variantPackSizes?.[lot.variant]) ||
+          food.packSize ||
+          food.defaultPackSize ||
+          null,
         predictions: food.predictions,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),

@@ -229,7 +229,15 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
 
       <div className="flex gap-1.5">
         <ActionButton
-          icon={isLiquid(lot) ? (lot.counted ? "drink" : "drinkPack") : "utensils"}
+          icon={
+            isLiquid(lot)
+              ? lot.counted
+                ? "drink"
+                : "drinkPack"
+              : lot.counted
+                ? "utensils"
+                : "pack"
+          }
           label={t(isLiquid(lot) ? "actions.drunk" : "actions.eaten")}
           onClick={() => act("eaten")}
         />
@@ -404,17 +412,20 @@ function QuantitySheet({
   const [editingDate, setEditingDate] = useState(false);
   const initialPackSize = lot.packSize ?? (isLiquid(lot) ? 6 : 1);
   const [packSize, setPackSize] = useState(initialPackSize);
-  const canEditPackSize = !lot.homemade && (lot.counted || lot.packSize != null || isLiquid(lot));
+  const canEditPackSize = !lot.homemade;
   const packChanged = canEditPackSize && packSize !== initialPackSize;
   const change = total - lot.units;
   const [eaten, setEaten] = useState<number | null>(null);
   const removed = -change;
+  const commitPackSize = () => {
+    if (packChanged) send(setPackSizeCommand(lot.foodId, packSize, lot.variant, true));
+  };
   function close() {
-    if (packChanged) send(setPackSizeCommand(lot.foodId, packSize, lot.variant));
+    commitPackSize();
     onClose();
   }
   function save(outcome: RemovalOutcome = "gone") {
-    if (packChanged) send(setPackSizeCommand(lot.foodId, packSize, lot.variant));
+    commitPackSize();
     const command = checkStockCommand(lot.foodId, [lotEdit(lot, total, outcome)]);
     const message =
       change > 0
@@ -438,7 +449,7 @@ function QuantitySheet({
         onClose={() => setEditingDate(false)}
         onSave={(choice) => {
           setEditingDate(false);
-          if (packChanged) send(setPackSizeCommand(lot.foodId, packSize, lot.variant));
+          commitPackSize();
           onClose();
           onSaveDate(choice);
         }}
@@ -552,7 +563,15 @@ function QuantitySheet({
             {change < 0 ? (
               <div className="flex min-h-14 gap-1.5">
                 <ActionButton
-                  icon={isLiquid(lot) ? (lot.counted ? "drink" : "drinkPack") : "utensils"}
+                  icon={
+                    isLiquid(lot)
+                      ? lot.counted
+                        ? "drink"
+                        : "drinkPack"
+                      : lot.counted
+                        ? "utensils"
+                        : "pack"
+                  }
                   label={t(isLiquid(lot) ? "actions.drunk" : "actions.eaten")}
                   onClick={() => save("eaten")}
                 />

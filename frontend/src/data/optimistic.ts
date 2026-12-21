@@ -14,6 +14,7 @@ export type Snapshot = {
 const NEW_FOOD: FoodFacts = {
   minQuantity: 1,
   packSize: null,
+  defaultPackSize: null,
   variantPackSizes: {},
   predictions: {},
 };
@@ -443,13 +444,17 @@ export function applyCommand(
     const facts = context.foods.get(command.food_id);
     const prevPack = facts?.packSize ?? null;
     const nextPack = command.pack_size ?? null;
-    if (command.variant) {
-      const oldSize = facts?.variantPackSizes?.[command.variant];
+    if (command.variant || command.keep_mode) {
+      const oldSize =
+        (command.variant ? facts?.variantPackSizes?.[command.variant] : undefined) ??
+        facts?.defaultPackSize ??
+        prevPack;
       if (prevPack !== null || !oldSize || !nextPack || oldSize === nextPack) return stock;
       return {
         ...stock,
         lots: stock.lots.map((lot) =>
-          lot.food_id === command.food_id && lot.variant === command.variant
+          lot.food_id === command.food_id &&
+          (command.variant ? lot.variant === command.variant : true)
             ? { ...lot, units: Math.min(MAX_UNITS, Math.ceil((lot.units * oldSize) / nextPack)) }
             : lot,
         ),

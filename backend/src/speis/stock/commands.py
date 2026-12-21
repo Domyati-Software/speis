@@ -81,13 +81,15 @@ class DeleteFood(Struct, tag="delete_food", kw_only=True):
 
 class SetPackSize(NormalizesVariant, Struct, tag="set_pack_size", kw_only=True):
     """Counts a food by the piece (`pack_size` per pack), or with None by whole packs.
-    With `variant` set, updates only that variant's remembered pack size."""
+    With `variant` set or `keep_mode=True`, updates only the remembered pack size without
+    switching tracking mode (converting pack counts to preserve total units in pack mode)."""
 
     id: UUID
     occurred_at: datetime
     food_id: UUID
     pack_size: Units | None
     variant: Variant | None = None
+    keep_mode: bool = False
 
 
 class SetMinQuantity(Struct, tag="set_min_quantity", kw_only=True):

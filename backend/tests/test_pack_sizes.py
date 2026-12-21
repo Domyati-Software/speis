@@ -214,3 +214,26 @@ async def test_variants_remember_separate_pack_sizes_and_convert_independently(
         "Still": 2,
         "Sprudel": 3,
     }
+
+
+async def test_eggs_pack_mode_preserves_default_pack_size_and_resizes_consistently(
+    anna: Home,
+) -> None:
+    await anna.send(anna.add(EGGS, units=20, pack_size=10))
+    await anna.send(command("set_pack_size", food_id=EGGS, pack_size=None))
+
+    eggs = await food(anna, EGGS)
+    assert eggs["pack_size"] is None
+    assert eggs["default_pack_size"] == 10
+    assert [lot["units"] for lot in await anna.lots()] == [2]
+
+    # Resizing 10-packs to 5-packs in pack mode keeps 20 eggs (4 packs) and stays in pack mode
+    await anna.send(command("set_pack_size", food_id=EGGS, pack_size=5, keep_mode=True))
+    eggs = await food(anna, EGGS)
+    assert eggs["pack_size"] is None
+    assert eggs["default_pack_size"] == 5
+    assert [lot["units"] for lot in await anna.lots()] == [4]
+
+    # Switching back to single eggs multiplies 4 packs by 5 -> 20 eggs
+    await anna.send(command("set_pack_size", food_id=EGGS, pack_size=5))
+    assert [lot["units"] for lot in await anna.lots()] == [20]

@@ -75,6 +75,8 @@ class FoodOut(Struct):
     """The variety is what tells two of this food apart, as with spices: the add sheet asks."""
     pack_size: int | None
     """Set for a food counted by the piece: the pieces in the pack the household adds."""
+    default_pack_size: int | None = None
+    """Remembered or catalog pack size, even while tracking whole packs."""
     variant_pack_sizes: dict[str, int] = field(default_factory=dict)
     """Remembered pack sizes by variant name, such as Still -> 6 and Sprudel -> 12."""
     catalog_match_id: UUID | None = None
@@ -119,6 +121,7 @@ def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location])
         variants=food.variants,
         needs_variant=food.needs_variant,
         pack_size=pack_size(food, habit),
+        default_pack_size=(habit.pack_size if habit else None) or food.pack_size,
         variant_pack_sizes=dict(habit.variant_pack_sizes) if habit else {},
         catalog_match_id=catalog_match(food.name_de) if food.key is None else None,
     )

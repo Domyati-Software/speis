@@ -385,10 +385,14 @@ export function SwipeCard({
             >
               <Icon
                 name={
-                  action === "eaten" && isLiquid(item)
-                    ? item.counted
-                      ? "drink"
-                      : "drinkPack"
+                  action === "eaten"
+                    ? isLiquid(item)
+                      ? item.counted
+                        ? "drink"
+                        : "drinkPack"
+                      : item.counted
+                        ? "utensils"
+                        : "pack"
                     : icon
                 }
                 size={20}

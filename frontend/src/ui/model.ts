@@ -133,6 +133,8 @@ export type FoodChoice = {
    * adds. Its lots count pieces, and have no fill level.
    */
   packSize: number | null;
+  /** Remembered or catalog pack size, even while tracking whole packs. */
+  defaultPackSize?: number | null;
   /** Remembered pack sizes by variant name, e.g. Still -> 6, Sprudel -> 12. */
   variantPackSizes?: Readonly<Record<string, number>>;
 };
@@ -308,6 +310,8 @@ export type MatchedScan = FoodMatch & {
   barcode: string;
   productName: string | null;
   packSize: number | null;
+  /** Remembered or catalog pack size, even while tracking whole packs. */
+  defaultPackSize?: number | null;
   /** Remembered pack sizes by variant name, e.g. Still -> 6, Sprudel -> 12. */
   variantPackSizes?: Readonly<Record<string, number>>;
 };

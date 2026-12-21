@@ -1004,6 +1004,7 @@ export interface components {
             variants: string[];
             needs_variant: boolean;
             pack_size: number | null;
+            default_pack_size?: number | null;
             variant_pack_sizes?: {
                 [key: string]: number;
             };
@@ -1704,6 +1705,8 @@ export interface components {
             food_id: string;
             pack_size: number | null;
             variant?: string | null;
+            /** @default false */
+            keep_mode?: boolean;
             /** @constant */
             type: "set_pack_size";
         };

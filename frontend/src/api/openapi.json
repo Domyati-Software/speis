@@ -5208,6 +5208,16 @@
                             }
                         ]
                     },
+                    "default_pack_size": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "variant_pack_sizes": {
                         "additionalProperties": {
                             "type": "integer"
@@ -8036,6 +8046,10 @@
                             }
                         ],
                         "maxLength": 40
+                    },
+                    "keep_mode": {
+                        "type": "boolean",
+                        "default": false
                     },
                     "type": {
                         "type": "string",

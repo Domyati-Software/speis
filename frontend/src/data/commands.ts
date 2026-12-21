@@ -317,6 +317,7 @@ export function setPackSizeCommand(
   foodId: string,
   packSize: number | null,
   variant?: string | null,
+  keepMode = false,
 ): Command {
   return {
     type: "set_pack_size",
@@ -324,6 +325,7 @@ export function setPackSizeCommand(
     food_id: foodId,
     pack_size: packSize,
     ...(variant ? { variant } : {}),
+    ...(keepMode ? { keep_mode: true } : {}),
   };
 }
 

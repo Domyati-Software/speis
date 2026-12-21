@@ -478,7 +478,7 @@ async def _set_pack_size(db: AsyncSession, ctx: Context, command: SetPackSize) -
     food = await require_food(db, ctx, command.food_id)
     habit = await locked_habit(db, ctx, food.id)
     prev_pack = pack_size(food, habit)
-    if command.variant is not None:
+    if command.variant is not None or command.keep_mode:
         if command.pack_size is None:
             raise Rejected("invalid_entry")
         old_size = variant_pack_size(
@@ -486,15 +486,13 @@ async def _set_pack_size(db: AsyncSession, ctx: Context, command: SetPackSize) -
         )
         lots_before: list[tuple[LotKey, Lot | None]] = []
         if prev_pack is None and old_size is not None and old_size != command.pack_size:
-            rows = await db.execute(
-                select(*(getattr(LotRow, name) for name in LOT_FIELDS))
-                .where(
-                    LotRow.household_id == ctx.household_id,
-                    LotRow.food_id == food.id,
-                    LotRow.variant == command.variant,
-                )
-                .with_for_update()
+            stmt = select(*(getattr(LotRow, name) for name in LOT_FIELDS)).where(
+                LotRow.household_id == ctx.household_id,
+                LotRow.food_id == food.id,
             )
+            if command.variant is not None:
+                stmt = stmt.where(LotRow.variant == command.variant)
+            rows = await db.execute(stmt.with_for_update())
             before = {lot.key: lot for lot in (Lot(**row._mapping) for row in rows)}
             after = {
                 key: structs.replace(
@@ -505,9 +503,16 @@ async def _set_pack_size(db: AsyncSession, ctx: Context, command: SetPackSize) -
             if before:
                 await write_lots(db, ctx, before, after)
                 lots_before = [(key, lot) for key, lot in before.items()]
-        variant_packs = dict(habit.variant_pack_sizes) if habit else {}
-        variant_packs[command.variant] = command.pack_size
-        await _upsert_habit(db, ctx, food.id, variant_pack_sizes=variant_packs)
+        values: dict[str, Any] = {}
+        if command.variant is not None:
+            variant_packs = dict(habit.variant_pack_sizes) if habit else {}
+            variant_packs[command.variant] = command.pack_size
+            values["variant_pack_sizes"] = variant_packs
+        else:
+            values["pack_size"] = command.pack_size
+            if food.household_id == ctx.household_id and prev_pack is not None:
+                food.pack_size = command.pack_size
+        await _upsert_habit(db, ctx, food.id, **values)
         return Record(food_id=food.id, lots=lots_before)
 
     next_pack = command.pack_size

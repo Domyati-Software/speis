@@ -115,7 +115,7 @@ function CountedSwitch({ householdId, food }: { householdId: string; food: FoodC
   const { send } = useCommands(householdId);
   const { packSize } = food;
   const byPack = packSize === null;
-  const defaultPackSize = isLiquid(food) ? 6 : 1;
+  const defaultPackSize = food.defaultPackSize ?? (isLiquid(food) ? 6 : 1);
   return (
     <SwitchRow
       title={t("detail.counted")}
