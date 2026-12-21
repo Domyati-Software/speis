@@ -12,7 +12,8 @@ export type Place = "card" | "home" | "settings";
  * What to show of the household's check. "offer" is the opt-in, from the lots, days and times of
  * `offered`, with its pickers once `checked`; `waiting` while it is ticked and waits for
  * reminders to come on before it is booked. "booked" is the person's own booking, which they can
- * only cancel; "taken" another member's booking.
+ * only cancel; "taken" another member's booking. `stale` marks a booking at a time that is no
+ * longer one of the person's reminder times: it goes out only once they book another time.
  */
 export type CheckView =
   | { kind: "hidden" }
@@ -22,8 +23,9 @@ export type CheckView =
       choice: Booking;
       checked: boolean;
       waiting: boolean;
+      stale: boolean;
     }
-  | { kind: "booked"; booking: Booking }
+  | { kind: "booked"; booking: Booking; stale: boolean }
   | { kind: "taken"; booking: Booking; by: string };
 
 export type CheckViewInputs = {
@@ -61,18 +63,19 @@ export function checkView(inputs: CheckViewInputs): CheckView {
   const { check, place, closed } = inputs;
   if (!check || closed) return HIDDEN;
   const booking = bookingOf(check);
+  const stale = check.status === "booked" && !!check.stale;
   // The server lists the choices while the offer is open, also for a booking that can change.
   const offered = check.lots.length > 0 ? check : inputs.unticked;
   // On Home, an offer without reminders on would only ever be dropped.
   const offers = place === "card" || (place === "home" && inputs.pushOn);
   if (offered && offers && check.status !== "taken") {
-    const offer = { kind: "offer", offered, checked: true, waiting: false } as const;
-    if (check.status === "booked" && booking) return { ...offer, choice: booking };
+    const offer = { kind: "offer", offered, checked: true, waiting: false, stale: false } as const;
+    if (check.status === "booked" && booking) return { ...offer, choice: booking, stale };
     if (inputs.waiting) return { ...offer, choice: inputs.waiting, waiting: true };
     const choice = inputs.picked ?? suggestion(offered);
     return choice ? { ...offer, choice, checked: false } : HIDDEN;
   }
-  if (check.status === "booked" && booking) return { kind: "booked", booking };
+  if (check.status === "booked" && booking) return { kind: "booked", booking, stale };
   if (check.status === "taken" && booking && place !== "home")
     return { kind: "taken", booking, by: check.booked_by ?? "" };
   return HIDDEN;
@@ -119,6 +122,18 @@ export function answerCommands(answer: Answer, item: StockItem): Command[] {
   const lower = item.counted ? null : LOWER[item.level];
   if (lower) return [setLevelCommand(item, lower), confirmCommand(item)];
   return [takeOutCommand(item, "eaten", 1), confirmCommand(item)];
+}
+
+/**
+ * Whether the landing says the answer put the food on the list: only for "gone", and only when
+ * the server says its own command did, so Undo takes it off again.
+ */
+export function saysListed(
+  answer: Answer,
+  commandIds: readonly string[],
+  listing: ReadonlySet<string>,
+): boolean {
+  return answer === "gone" && commandIds.some((id) => listing.has(id));
 }
 
 /** The answers a lot offers. "Less" would take out the last piece or nearly empty pack, which

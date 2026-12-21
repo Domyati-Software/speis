@@ -47,6 +47,14 @@ export function firstDated(stock: readonly StockItem[], today: IsoDate): Preview
   return preview;
 }
 
+/**
+ * Whether the card may offer the check: only where reminders can come on from it. In Safari
+ * outside the Home Screen they cannot, and the installed app would not know what was ticked.
+ */
+export function offersCheck(card: ReminderCard): boolean {
+  return card.kind !== "hidden" && card.kind !== "ios-home-screen";
+}
+
 export function reminderCard(inputs: ReminderCardInputs): ReminderCard {
   const { attempt } = inputs;
   if (attempt === "closed") return HIDDEN;

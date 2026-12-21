@@ -46,7 +46,8 @@ class FirstCheck(Struct, frozen=True):
     """What this member sees of the household's check. "offered" lists the lots to pick from,
     the suggestion first, with the days and times it can go out. "booked" is their own booking,
     with the same lists while it can still change, "taken" another member's, by `booked_by`.
-    "none" shows nothing."""
+    "none" shows nothing. `stale` marks their booking at a time that is no longer one of their
+    reminder times: it would not go out until they book another time."""
 
     status: Literal["none", "offered", "booked", "taken"]
     lots: list[LotKey]
@@ -56,6 +57,7 @@ class FirstCheck(Struct, frozen=True):
     day: date | None
     time: Clock | None
     booked_by: str | None
+    stale: bool = False
 
 
 NONE = FirstCheck("none", [], [], [], None, None, None, None)
@@ -92,14 +94,19 @@ def _clocks(times: list[time]) -> list[Clock]:
 
 
 def _booked(
-    nudge: Nudge, status: Literal["booked", "taken"], by: str | None, options: Options | None
+    nudge: Nudge,
+    status: Literal["booked", "taken"],
+    by: str | None,
+    options: Options | None,
+    *,
+    stale: bool = False,
 ) -> FirstCheck:
     slot = nudge.due_slot
     clock = slot.time().strftime("%H:%M")
-    if options is None:
-        return FirstCheck(status, [], [], [], _key(nudge), slot.date(), clock, by)
-    lots, days, times = options.lots, options.days, _clocks(options.times)
-    return FirstCheck(status, lots, days, times, _key(nudge), slot.date(), clock, by)
+    lots, days, times = (
+        ([], [], []) if options is None else (options.lots, options.days, _clocks(options.times))
+    )
+    return FirstCheck(status, lots, days, times, _key(nudge), slot.date(), clock, by, stale)
 
 
 async def _since_rollout(db: AsyncSession, household: Household) -> bool:
@@ -164,7 +171,9 @@ async def first_check(
 ) -> FirstCheck:
     mine, other = await _nudges(db, user.id, household.id)
     if mine is not None and mine.state == "booked":
-        return _booked(mine, "booked", None, await _options(db, user, membership, household, now))
+        options = await _options(db, user, membership, household, now)
+        stale = mine.due_slot.time() not in check_times(user.digest_times)
+        return _booked(mine, "booked", None, options, stale=stale)
     if other is not None:
         if other.state != "booked":
             return NONE

@@ -46,6 +46,7 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       notify_trips: true,
       notify_expiry: true,
       can_personalize: false,
+      timezone: "Europe/Berlin",
     })),
   };
 }
@@ -111,9 +112,10 @@ describe("restoring a saved profile", () => {
       closedPrompts: ["reminder_card"],
       remindersPausedUntil: null,
       digestTimes: ["19:45"],
+      // Saved before households told their timezone, which counts a pause's days.
       households: [
-        { ...households[0], notifyExpiry: true },
-        { ...households[1], notifyExpiry: false },
+        { ...households[0], notifyExpiry: true, timezone: "Europe/Berlin" },
+        { ...households[1], notifyExpiry: false, timezone: "Europe/Berlin" },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
@@ -123,7 +125,7 @@ describe("restoring a saved profile", () => {
     const client = new QueryClient();
     const profile = {
       digestTimes: ["08:30", "20:00"],
-      households: [{ isMain: false, notifyExpiry: true }],
+      households: [{ isMain: false, notifyExpiry: true, timezone: "Asia/Tokyo" }],
       pushDevices: 1,
       closedPrompts: [],
       remindersPausedUntil: null,

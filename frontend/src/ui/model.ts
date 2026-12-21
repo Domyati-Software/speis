@@ -57,6 +57,8 @@ export type HouseholdRef = {
   members: number;
   notifyTrips: boolean;
   notifyExpiry: boolean;
+  /** The household's timezone, which sets its days. */
+  timezone: string;
 };
 
 export type Me = {
@@ -910,7 +912,24 @@ export function isUnsure(item: StockItem, today: IsoDate): boolean {
   return daysBetween(item.confirmedOn, today) > UNSURE_AFTER_DAYS;
 }
 
-/** Whether reminders are paused on `today`: a pause runs through its last day. */
-export function remindersPaused(until: IsoDate | null, today: IsoDate): boolean {
-  return until !== null && today <= until;
+/** The day it is now in `timeZone`. */
+export function todayIn(timeZone: string, now: Date = new Date()): IsoDate {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+/**
+ * Whether the person's reminders are paused now. A pause runs through its last day in their
+ * main household, where the server counted it, whatever the phone's own timezone.
+ */
+export function remindersPaused(me: Me, now: Date = new Date()): boolean {
+  const main = me.households.find((h) => h.id === me.mainHouseholdId);
+  const until = me.remindersPausedUntil;
+  return until !== null && todayIn(main?.timezone ?? "Europe/Berlin", now) <= until;
 }

@@ -71,6 +71,7 @@ export function toMe(me: ApiMe): Me {
       members: h.member_count,
       notifyTrips: h.notify_trips,
       notifyExpiry: h.notify_expiry,
+      timezone: h.timezone,
     })),
     onboarded: me.onboarded,
     digestTimes: me.digest_times,

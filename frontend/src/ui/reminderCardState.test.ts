@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StockItem } from "./model";
-import { type ReminderCardInputs, reminderCard } from "./reminderCardState";
+import { offersCheck, type ReminderCardInputs, reminderCard } from "./reminderCardState";
 
 const TODAY = "2026-12-14";
 
@@ -109,5 +109,16 @@ describe("reminderCard", () => {
         on: "2026-12-18",
       });
     }
+  });
+});
+
+describe("the check inside the card", () => {
+  it("is offered only where reminders can come on from the card", () => {
+    const shown = (push: ReminderCardInputs["push"]) => reminderCard(inputs({ push }));
+    expect(offersCheck(shown("ask"))).toBe(true);
+    expect(offersCheck(shown("not-signed-up"))).toBe(true);
+    expect(offersCheck(reminderCard(inputs({ attempt: "failed" })))).toBe(true);
+    // Safari outside the Home Screen: signing up has to happen in the installed app.
+    expect(offersCheck(shown("home-screen-only"))).toBe(false);
   });
 });

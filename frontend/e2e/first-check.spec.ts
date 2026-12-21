@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { day, fakePush, foodId, fridge, sendCommands, signIn } from "./support";
+import { devices, expect, type Page, test } from "@playwright/test";
+import { day, fakePush, foodId, fridge, sendCommands, signIn, signUp, skipDemo } from "./support";
 
 const WEEKDAYS = {
   de: ["So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."],
@@ -258,4 +258,43 @@ test("a nearly empty last pack offers still here and gone, not less", async ({ p
   await expect(page.getByRole("button", { name: "Noch da" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Weg" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Weniger" })).toBeHidden();
+});
+
+test("Safari on an iPhone offers no check where reminders cannot come on", async ({ browser }) => {
+  const phone = await browser.newContext({ ...devices["iPhone 13"], locale: "de-DE" });
+  const page = await phone.newPage();
+  await signUp(page);
+  await skipDemo(page);
+  await page.getByRole("button", { name: "Später, im Browser weiter" }).click();
+  await page.getByRole("button", { name: "Haushalt erstellen" }).click();
+  await page.getByRole("button", { name: "Überspringen" }).click();
+  await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
+  const householdId = new URL(page.url()).pathname.split("/")[2] as string;
+  await stock(page, householdId);
+  await page.reload();
+
+  await expect(offer(page)).toContainText("nur vom Home-Bildschirm");
+  // The server offers it, but a tick here could never be booked.
+  expect((await check(page, householdId)).status).toBe("offered");
+  await expect(offer(page).getByRole("checkbox")).toHaveCount(0);
+  await phone.close();
+});
+
+test("a booking whose time left the reminder times asks for a new one", async ({ page }) => {
+  const { householdId } = await newHousehold(page);
+  await bookFromCard(page, householdId, /nach Skyr fragen/);
+  await page.request.put("/api/me", {
+    headers: { origin: new URL(page.url()).origin },
+    data: { digest_times: ["12:00"] },
+  });
+  await page.reload();
+
+  const home = page.getByRole("region", { name: "Check vor dem Einkauf" });
+  await expect(home).toContainText("Um 08:00 gibt es keine Erinnerung mehr.");
+  await page.screenshot({ path: test.info().outputPath("stale-de.png") });
+  await home.getByRole("group", { name: "Welche Uhrzeit" }).getByText("12:00").click();
+
+  await expect.poll(async () => (await check(page, householdId)).time).toBe("12:00");
+  await expect(home).not.toContainText("keine Erinnerung mehr");
+  await expect(home.getByRole("checkbox", { name: /nach Skyr fragen\? .*, 12 Uhr/ })).toBeChecked();
 });

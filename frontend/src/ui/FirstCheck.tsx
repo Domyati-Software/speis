@@ -111,6 +111,11 @@ export function FirstCheck({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="min-w-0 flex-1 text-sm font-bold">
               {t("firstCheck.booked", { name: name(view.booking.lot), when: when(view.booking) })}
+              {view.stale && (
+                <span className="block font-semibold text-danger-ink">
+                  {t("firstCheck.staleBooked", { time: view.booking.time })}
+                </span>
+              )}
             </span>
             <button
               type="button"
@@ -176,7 +181,7 @@ function Offer({
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const { offered, choice, checked, waiting } = view;
+  const { offered, choice, checked, waiting, stale } = view;
   const same = (a: ApiLotKey, b: ApiLotKey) => JSON.stringify(a) === JSON.stringify(b);
   return (
     <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
@@ -190,7 +195,22 @@ function Offer({
       {waiting && (
         <p className="m-0 pl-9 text-sm font-semibold text-ink-2">{t("firstCheck.waiting")}</p>
       )}
-      {checked && (
+      {stale && (
+        <div className="flex flex-col gap-1.5 pl-9">
+          <p className="m-0 text-sm font-semibold text-danger-ink">
+            {t("firstCheck.stale", { time: choice.time })}
+          </p>
+          {/* Its time is gone: booking again means choosing one of the times there are now. */}
+          <Picker label={t("firstCheck.time")}>
+            {offered.times.map((time) => (
+              <Choice key={time} on={false} onClick={() => onPick({ ...choice, time })}>
+                {time}
+              </Choice>
+            ))}
+          </Picker>
+        </div>
+      )}
+      {checked && !stale && (
         <div className="flex flex-col gap-1.5 pl-9">
           <Picker label={t("firstCheck.food")}>
             {offered.lots.slice(0, 4).map((lot) => (

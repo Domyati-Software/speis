@@ -3,7 +3,13 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCommands, useData, useFoodMap, useSpeis, useStock } from "../../../data/queries";
-import { type Answer, answerCommands, answersFor, lotOf } from "../../../ui/firstCheckState";
+import {
+  type Answer,
+  answerCommands,
+  answersFor,
+  lotOf,
+  saysListed,
+} from "../../../ui/firstCheckState";
 import { Icon } from "../../../ui/Icon";
 import type { StockItem } from "../../../ui/model";
 import { LevelBars, Tile, useLotName } from "../../../ui/parts";
@@ -81,7 +87,7 @@ function CheckOne() {
   } else if (!answered) {
     content = <Ask item={item} name={name} onAnswer={answer} onSkip={home} />;
   } else {
-    const listed = answered.commandIds.some((id) => listing.has(id));
+    const listed = saysListed(answered.answer, answered.commandIds, listing);
     content = (
       <Answered
         text={

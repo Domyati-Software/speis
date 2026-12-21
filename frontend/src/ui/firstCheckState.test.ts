@@ -7,6 +7,7 @@ import {
   type CheckViewInputs,
   checkView,
   lotOf,
+  saysListed,
   slotLabel,
 } from "./firstCheckState";
 import type { StockItem } from "./model";
@@ -60,6 +61,7 @@ describe("the check's offer", () => {
       choice: { lot: skyr, day: "2026-12-21", time: "12:00" },
       checked: false,
       waiting: false,
+      stale: false,
     });
   });
 
@@ -86,6 +88,7 @@ describe("the check's offer", () => {
       choice: picked,
       checked: false,
       waiting: false,
+      stale: false,
     });
   });
 
@@ -102,13 +105,18 @@ describe("the check's offer", () => {
       choice: waiting,
       checked: true,
       waiting: true,
+      stale: false,
     });
   });
 
   it("shows a booking without choices left with only a way to cancel it", () => {
     const booking = { lot: bread, day: "2026-12-23", time: "18:00" };
     for (const place of ["card", "home", "settings"] as const) {
-      expect(checkView(inputs({ check: BOOKED, place }))).toEqual({ kind: "booked", booking });
+      expect(checkView(inputs({ check: BOOKED, place }))).toEqual({
+        kind: "booked",
+        booking,
+        stale: false,
+      });
     }
     expect(checkView(inputs({ check: CHANGEABLE, place: "settings" })).kind).toBe("booked");
   });
@@ -120,6 +128,22 @@ describe("the check's offer", () => {
     });
     expect(checkView(inputs({ check: TAKEN, place: "settings" })).kind).toBe("taken");
     expect(checkView(inputs({ check: TAKEN, place: "home", pushOn: true })).kind).toBe("hidden");
+  });
+
+  it("flags a booking whose time is no longer a reminder time", () => {
+    // The person replaced 18:00 with noon: the booking stays, and asks for a new time.
+    const moved = { ...CHANGEABLE, times: ["12:00"], stale: true };
+    expect(checkView(inputs({ check: moved }))).toMatchObject({
+      kind: "offer",
+      checked: true,
+      stale: true,
+      choice: { time: "18:00" },
+    });
+    expect(checkView(inputs({ check: { ...BOOKED, stale: true }, place: "settings" }))).toEqual({
+      kind: "booked",
+      booking: { lot: bread, day: "2026-12-23", time: "18:00" },
+      stale: true,
+    });
   });
 
   it("goes away when closed, while loading, and when there is nothing to offer", () => {
@@ -187,6 +211,14 @@ describe("the landing", () => {
     expect(types("less", item({ level: "low", units: 2 }))).toEqual(["use_up", "confirm"]);
     expect(types("less", item({ counted: true, units: 6 }))).toEqual(["use_up", "confirm"]);
     expect(types("gone", item({ units: 2 }))).toEqual(["gone"]);
+  });
+
+  it("says the food went on the list only for gone, and only from its own command", () => {
+    const listing = new Set(["gone-1", "less-1"]);
+    expect(saysListed("gone", ["gone-1"], listing)).toBe(true);
+    // Less from half to low can restock too, but only gone shows the list and its Undo.
+    expect(saysListed("less", ["less-1", "confirm-1"], listing)).toBe(false);
+    expect(saysListed("gone", ["gone-2"], listing)).toBe(false);
   });
 
   it("offers less only when some would be left", () => {

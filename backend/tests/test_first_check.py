@@ -94,6 +94,13 @@ def key(expires_in: int | None, food: str = "skyr") -> LotKey:
     return LotKey(built_in_food_id(food), uuid4(), expires_on)
 
 
+def test_the_check_never_suggests_food_already_past_its_date() -> None:
+    overdue, skyr = key(-3, "broccoli"), key(17)
+    lots: list[tuple[LotKey, LocationKind]] = [(overdue, "fridge"), (skyr, "fridge")]
+
+    assert lots_to_check(lots, DAY, DAY + timedelta(days=6)) == [skyr]
+
+
 def test_the_check_suggests_the_soonest_dated_lot_outside_the_freezer() -> None:
     skyr, rice, broccoli, bread = key(17), key(None, "rice"), key(9, "broccoli"), key(30, "bread")
     lots: list[tuple[LotKey, LocationKind]] = [
@@ -234,6 +241,7 @@ async def test_a_new_household_is_offered_its_soonest_fridge_lot_at_its_reminder
         "day": None,
         "time": None,
         "booked_by": None,
+        "stale": False,
     }
 
 
@@ -313,6 +321,7 @@ async def test_the_first_member_to_book_gets_the_check(anna: Home, make_user: Ma
         "day": iso(today() + timedelta(days=4)),
         "time": "08:00",
         "booked_by": None,
+        "stale": False,
     }
     taken = await first_check(ben)
     assert (taken["status"], taken["booked_by"], taken["lot"]) == ("taken", "Anna", skyr)
@@ -420,6 +429,8 @@ async def test_the_check_goes_out_once_within_thirty_minutes_of_its_slot(
                 url=f"/h/{anna.id}/check-one?nudge={nudge_id}",
                 tag=f"check:{anna.id}",
                 badge=None,
+                # The service worker drops it if it arrives after the window.
+                deadline=slot_time(3, minutes=30),
             ),
         )
     ]
@@ -781,3 +792,54 @@ async def test_a_command_says_when_it_put_its_food_on_the_shopping_list(
 
     assert (first["status"], first.get("listed")) == ("applied", True)
     assert (late["status"], late.get("listed", False)) == ("applied", False)
+
+
+async def test_a_check_leaves_a_later_empty_slot_to_its_own_reminder(
+    anna: Home, sessions: Sessions, pushes: FakePush
+) -> None:
+    await anna.client.put("/api/me", json={"digest_times": ["08:00", "08:10"]})
+    await ready(anna)
+    # At 08:12 both slots are empty: the check goes out for 08:00.
+    assert await send_due_reminders(sessions, slot_time(3, minutes=12), pushes) == 1
+    await anna.send(milk_due_after(anna, 3, quiet_since=slot_time(3)))
+
+    # Milk added at 08:15 still gets the 08:10 reminder.
+    assert await send_due_reminders(sessions, slot_time(3, minutes=27), pushes) == 1
+
+    assert tags(pushes) == ["check", "digest"]
+
+
+async def test_a_booking_whose_time_left_the_reminder_times_asks_for_a_new_one(
+    anna: Home,
+) -> None:
+    skyr = lot(anna)
+    await stocked(anna, skyr)
+    await booked(anna, skyr)
+
+    await anna.client.put("/api/me", json={"digest_times": ["12:00"]})
+    moved = await first_check(anna)
+    assert (moved["status"], moved["time"], moved["times"], moved["stale"]) == (
+        "booked",
+        "08:00",
+        ["12:00"],
+        True,
+    )
+    # Changing only the day keeps the old time, which is no longer offered.
+    other_day = await book(anna, skyr, day=4, clock="08:00")
+    assert other_day.json()["detail"] == "first_check_unavailable"
+
+    await booked(anna, skyr, clock="12:00")
+    assert (await first_check(anna))["stale"] is False
+
+
+async def test_a_retried_command_hears_that_it_put_its_food_on_the_list(anna: Home) -> None:
+    skyr = lot(anna)
+    await stocked(anna, skyr)
+    gone = command("gone", lot=skyr)
+
+    [first] = await anna.send(gone)
+    # The answer got lost, and the outbox sends the same command again.
+    [again] = await anna.send(gone)
+
+    assert (first["status"], first.get("listed")) == ("applied", True)
+    assert (again["status"], again.get("listed")) == ("duplicate", True)

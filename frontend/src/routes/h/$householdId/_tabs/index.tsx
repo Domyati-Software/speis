@@ -34,6 +34,7 @@ import {
   useToday,
 } from "../../../../ui/parts";
 import { ReminderCard } from "../../../../ui/ReminderCard";
+import { offersCheck } from "../../../../ui/reminderCardState";
 import { type StockAction, SwipeCard, showsTimes } from "../../../../ui/StockCard";
 import { useTakeOut } from "../../../../ui/TakeOutSheet";
 
@@ -117,7 +118,9 @@ function Reminders({ householdId, stock }: { householdId: string; stock: readonl
     <ReminderCard
       householdId={householdId}
       stock={stock}
-      extra={() => <FirstCheck householdId={householdId} stock={stock} place="card" />}
+      extra={(card) =>
+        offersCheck(card) && <FirstCheck householdId={householdId} stock={stock} place="card" />
+      }
       otherwise={<FirstCheck householdId={householdId} stock={stock} place="home" />}
     />
   );

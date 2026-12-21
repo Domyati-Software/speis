@@ -244,9 +244,9 @@ async def _claim_slot(
     )
     if await db.scalar(select(changed)):
         return "lot_changed"
-    # The check's push covers its slot and every empty one due with it, so a reminder that later
-    # finds something to say for them does not follow it.
-    membership.last_digest_slot = max([nudge.due_slot, *slots])
+    # The check's push covers its slot, so a reminder that later finds something to say for it
+    # does not follow. A later empty slot stays open for its own reminder.
+    membership.last_digest_slot = nudge.due_slot
     return None
 
 
@@ -298,7 +298,8 @@ async def send_due_checks(sessionmaker: Sessions, clock: Clock, push: PushSender
         if check is None:
             continue
         url = check_url(check.household_id, check.nudge_id)
-        message = message_push(check.message, url, f"check:{check.household_id}")
+        tag = f"check:{check.household_id}"
+        message = message_push(check.message, url, tag, deadline=check.closes)
 
         def remaining(closes: datetime = check.closes) -> int:
             return int((closes - clock()).total_seconds())

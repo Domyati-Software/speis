@@ -69,6 +69,8 @@ class HouseholdSummary(Struct):
     notify_trips: bool
     member_count: int
     can_personalize: bool
+    timezone: str
+    """The household's timezone, which sets its days, such as the last day of a pause."""
 
 
 ClockTime = Annotated[
@@ -217,6 +219,7 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             Membership.notify_trips,
             member_count,
             Membership.can_personalize(),
+            Household.timezone,
         )
         .join(Membership, Membership.household_id == Household.id)
         .join(User, User.id == Membership.user_id)

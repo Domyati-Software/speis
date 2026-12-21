@@ -1032,6 +1032,8 @@ export interface components {
             day: string | null;
             time: string | null;
             booked_by: string | null;
+            /** @default false */
+            stale?: boolean;
         };
         /** FoodCatalog */
         FoodCatalog: {
@@ -1164,6 +1166,7 @@ export interface components {
             notify_trips: boolean;
             member_count: number;
             can_personalize: boolean;
+            timezone: string;
         };
         /** HouseholdUpdate */
         HouseholdUpdate: {

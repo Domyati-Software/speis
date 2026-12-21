@@ -28,6 +28,7 @@ function response(expiry: boolean, trips: boolean): ApiMe {
         notify_expiry: expiry,
         notify_trips: trips,
         can_personalize: false,
+        timezone: "Europe/Berlin",
       },
     ],
   };

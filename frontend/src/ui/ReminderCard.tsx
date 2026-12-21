@@ -71,7 +71,7 @@ function Offer({
     accountDevices: me.pushDevices,
     closed: me.closedPrompts.includes("reminder_card"),
     expiry: me.households.some((h) => h.id === householdId && h.notifyExpiry),
-    paused: remindersPaused(me.remindersPausedUntil, today),
+    paused: remindersPaused(me),
     stock,
     today,
     attempt,

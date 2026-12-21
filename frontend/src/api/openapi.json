@@ -5522,6 +5522,10 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "stale": {
+                        "type": "boolean",
+                        "default": false
                     }
                 },
                 "type": "object",
@@ -6061,6 +6065,9 @@
                     },
                     "can_personalize": {
                         "type": "boolean"
+                    },
+                    "timezone": {
+                        "type": "string"
                     }
                 },
                 "type": "object",
@@ -6072,7 +6079,8 @@
                     "name",
                     "notify_expiry",
                     "notify_trips",
-                    "role"
+                    "role",
+                    "timezone"
                 ],
                 "title": "HouseholdSummary"
             },

@@ -43,11 +43,14 @@ function householdOf(key: readonly unknown[]) {
 }
 
 /** A profile saved before Home could offer reminders. */
-type SavedMe = Omit<Me, "pushDevices" | "closedPrompts" | "remindersPausedUntil"> &
-  Partial<Pick<Me, "pushDevices" | "closedPrompts" | "remindersPausedUntil">>;
+type SavedHousehold = Omit<HouseholdRef, "timezone"> & Partial<Pick<HouseholdRef, "timezone">>;
+type SavedMe = Omit<Me, "pushDevices" | "closedPrompts" | "remindersPausedUntil" | "households"> &
+  Partial<Pick<Me, "pushDevices" | "closedPrompts" | "remindersPausedUntil">> & {
+    households: SavedHousehold[];
+  };
 type SingleTimeProfile = Omit<SavedMe, "digestTimes" | "households"> & {
   digestTime: string;
-  households: Omit<HouseholdRef, "notifyExpiry">[];
+  households: Omit<SavedHousehold, "notifyExpiry">[];
 };
 
 /** Keep the offline profile usable across upgrades. Revalidate on mount because a reload can
@@ -62,7 +65,13 @@ function upgradeProfile(saved: SavedMe | SingleTimeProfile): Me {
   const me = "digestTime" in saved ? withSchedule(saved) : saved;
   // An old profile cannot tell whether the account gets reminders, so Home offers none until the
   // server answers.
-  return { pushDevices: 0, closedPrompts: ["reminder_card"], remindersPausedUntil: null, ...me };
+  return {
+    pushDevices: 0,
+    closedPrompts: ["reminder_card"],
+    remindersPausedUntil: null,
+    ...me,
+    households: me.households.map((h) => ({ timezone: "Europe/Berlin", ...h })),
+  };
 }
 
 function withSchedule({ digestTime, ...me }: SingleTimeProfile): SavedMe {

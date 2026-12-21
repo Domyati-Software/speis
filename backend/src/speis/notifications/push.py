@@ -4,7 +4,7 @@ import ipaddress
 import logging
 import socket
 from collections.abc import Callable, Collection
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import partial
 from typing import Any, Literal, Protocol
 from urllib.parse import urlsplit
@@ -133,6 +133,9 @@ class Push(Struct, frozen=True):
     url: str
     tag: str
     badge: int | None = None
+    # When the push stops being worth showing. It goes out with no more time than is left, and
+    # the service worker drops it if it arrives later.
+    deadline: datetime | None = None
 
 
 def message_badge(message: Message) -> int | None:
@@ -144,17 +147,29 @@ def message_badge(message: Message) -> int | None:
             return None
 
 
-def message_push(message: Message, url: str, tag: str) -> Callable[[Locale], Push]:
+def message_push(
+    message: Message, url: str, tag: str, deadline: datetime | None = None
+) -> Callable[[Locale], Push]:
     """The push that says `message` in a recipient's language."""
 
     def push(locale: Locale) -> Push:
         title, body = render(message, locale)
-        return Push(title=title, body=body, url=url, tag=tag, badge=message_badge(message))
+        badge = message_badge(message)
+        return Push(title=title, body=body, url=url, tag=tag, badge=badge, deadline=deadline)
 
     return push
 
 
-PushResult = Literal["sent", "gone", "failed"]
+# "expired": the push's deadline passed before it could go out.
+PushResult = Literal["sent", "gone", "failed", "expired"]
+
+
+def seconds_left(push: Push, ttl: int) -> int:
+    """How long the push service may keep the push: `ttl`, or less when the deadline is
+    sooner."""
+    if push.deadline is None:
+        return ttl
+    return min(ttl, int((push.deadline - datetime.now(UTC)).total_seconds()))
 
 
 class PushSender(Protocol):
@@ -195,12 +210,22 @@ class WebPush:
             data=msgspec.json.encode(push).decode(),
             vapid_private_key=self.vapid,
             vapid_claims={"sub": self.subject},
-            ttl=ttl,
             timeout=10,
         )
+
+        def deliver(session: _PushSession) -> bool:
+            # Right before the request, after the address lookup and the wait for a thread.
+            seconds = seconds_left(push, ttl)
+            if seconds <= 0:
+                return False
+            send(ttl=seconds, requests_session=session)
+            return True
+
         try:
             with _PushSession(host, address) as session:
-                await anyio.to_thread.run_sync(partial(send, requests_session=session))
+                if not await anyio.to_thread.run_sync(deliver, session):
+                    logger.info("Dropped a push whose deadline passed")
+                    return "expired"
         except WebPushException as error:
             if error.status_code in GONE:
                 return "gone"

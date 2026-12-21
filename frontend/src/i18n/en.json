@@ -1805,6 +1805,8 @@
     }
   },
   "firstCheck": {
+    "stale": "There is no reminder at {{time}} any more. Choose a new time:",
+    "staleBooked": "There is no reminder at {{time}} any more, so the check will not go out.",
     "waiting": "Booked once reminders are on.",
     "label": "Check before shopping",
     "offer": "Check {{name}} once before shopping? {{when}}.",

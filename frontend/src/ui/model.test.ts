@@ -17,6 +17,7 @@ import {
   isStartingStock,
   type Language,
   lotName,
+  type Me,
   monthGrid,
   parseInviteCode,
   relativeDay,
@@ -29,6 +30,7 @@ import {
   shortLabel,
   splitQuantity,
   suggestFoods,
+  todayIn,
 } from "./model";
 
 function translator(language: Language) {
@@ -599,9 +601,43 @@ describe("findDuplicateCustomFood", () => {
 });
 
 describe("remindersPaused", () => {
-  it("runs through the pause's last day and ends after it", () => {
-    expect(remindersPaused("2026-12-21", "2026-12-21")).toBe(true);
-    expect(remindersPaused("2026-12-21", "2026-12-22")).toBe(false);
-    expect(remindersPaused(null, "2026-12-21")).toBe(false);
+  const me = (until: string | null, timezone: string): Me => ({
+    id: "anna",
+    name: "Anna",
+    language: "de",
+    email: "anna@example.com",
+    mainHouseholdId: "home",
+    households: [
+      {
+        id: "home",
+        name: "Zuhause",
+        icon: "cottage",
+        isMain: true,
+        canPersonalize: false,
+        members: 1,
+        notifyTrips: true,
+        notifyExpiry: true,
+        timezone,
+      },
+    ],
+    onboarded: true,
+    digestTimes: ["08:00"],
+    pushDevices: 1,
+    closedPrompts: [],
+    remindersPausedUntil: until,
+  });
+  // 17:00 in Berlin on the 21st is already 01:00 on the 22nd in Tokyo.
+  const now = new Date("2026-12-21T16:00:00Z");
+
+  it("runs through the pause's last day in the main household and ends after it", () => {
+    expect(remindersPaused(me("2026-12-21", "Europe/Berlin"), now)).toBe(true);
+    expect(remindersPaused(me("2026-12-20", "Europe/Berlin"), now)).toBe(false);
+    expect(remindersPaused(me(null, "Europe/Berlin"), now)).toBe(false);
+  });
+
+  it("counts the household's day, not the phone's", () => {
+    expect(remindersPaused(me("2026-12-21", "Asia/Tokyo"), now)).toBe(false);
+    expect(todayIn("Asia/Tokyo", now)).toBe("2026-12-22");
+    expect(todayIn("Europe/Berlin", now)).toBe("2026-12-21");
   });
 });

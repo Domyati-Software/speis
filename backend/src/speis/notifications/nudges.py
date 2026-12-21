@@ -72,12 +72,17 @@ def named_by_expiry_push(expires_on: date | None, day: date) -> bool:
 def lots_to_check(
     lots: Sequence[tuple[LotKey, LocationKind]], today: date, last_day: date
 ) -> list[LotKey]:
-    """Dated lots outside the freezer, the soonest first. None while the expiry reminder names a
-    lot on a day from today to `last_day`: that push brings the household back without a check."""
+    """Lots dated today or later outside the freezer, the soonest first: food already past its
+    date is not worth a check. None while the expiry reminder names a lot on a day from today to
+    `last_day`: that push brings the household back without a check."""
     days = [today + timedelta(days=n) for n in range((last_day - today).days + 1)]
     if any(named_by_expiry_push(key.expires_on, day) for key, _ in lots for day in days):
         return []
-    dated = [key for key, kind in lots if key.expires_on is not None and kind != "freezer"]
+    dated = [
+        key
+        for key, kind in lots
+        if key.expires_on is not None and key.expires_on >= today and kind != "freezer"
+    ]
     return sorted(dated, key=lambda key: (key.expires_on, str(key.food_id), key.variant or ""))
 
 

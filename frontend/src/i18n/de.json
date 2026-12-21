@@ -1805,6 +1805,8 @@
     }
   },
   "firstCheck": {
+    "stale": "Um {{time}} gibt es keine Erinnerung mehr. Wähle eine neue Uhrzeit:",
+    "staleBooked": "Um {{time}} gibt es keine Erinnerung mehr, so entfällt der Check.",
     "waiting": "Gebucht, sobald Erinnerungen an sind.",
     "label": "Check vor dem Einkauf",
     "offer": "Vor dem Einkauf einmal nach {{name}} fragen? {{when}}",

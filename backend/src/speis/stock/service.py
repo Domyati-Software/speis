@@ -85,6 +85,8 @@ from speis.stock.state import (
     Context,
     HabitBefore,
     Record,
+    ShoppingEntry,
+    ShoppingKey,
     StoredState,
     stored_state,
 )
@@ -154,7 +156,14 @@ async def run_commands(
         )
         if inserted is None:
             await savepoint.commit()
-            results.append(CommandResult(command.id, "duplicate", None))
+            # A retry whose first answer got lost hears what the first one did to the list.
+            payload = await db.scalar(
+                select(EventRow.payload).where(
+                    EventRow.household_id == household_id, EventRow.id == command.id
+                )
+            )
+            listed = payload is not None and _listed(command, stored_state(payload).shopping)
+            results.append(CommandResult(command.id, "duplicate", None, listed=listed))
             continue
         try:
             record = await _handle(db, ctx, command)
@@ -173,12 +182,16 @@ async def run_commands(
             )
         )
         await savepoint.commit()
-        # A stock change that put its food on the list, not a list change or an undo.
-        listed = not isinstance(command, ShoppingCommand | Undo) and any(
-            entry is None for _, entry in record.shopping
-        )
+        listed = _listed(command, record.shopping)
         results.append(CommandResult(command.id, "applied", None, record.saving, listed))
     return results
+
+
+def _listed(command: Command, shopping: Sequence[tuple[ShoppingKey, ShoppingEntry | None]]) -> bool:
+    """Whether a stock change put its food on the list. A list change or an undo does not count."""
+    return not isinstance(command, ShoppingCommand | Undo) and any(
+        before is None for _, before in shopping
+    )
 
 
 async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
