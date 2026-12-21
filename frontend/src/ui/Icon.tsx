@@ -14,7 +14,8 @@ const PATHS = {
   check: "M5 12l5 5 9-10",
   utensils: "M5.5 3v5.5a2.5 2.5 0 0 0 5 0V3M8 3v18M18.5 3v18M18.5 3c-2.5 0-3.5 2.2-3.5 6v4h3.5",
   drink: "M6 4h12l-1.5 15.2a2 2 0 0 1-2 1.8h-5a2 2 0 0 1-2-1.8L6 4zM7 10h10",
-  drinkPack: "M4 12h16v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7zM7 12V8l1-3h2l1 3v4M13 12V8l1-3h2l1 3v4",
+  drinkPack:
+    "M3 12h18v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7zM9 16.5h6M6 12V7.5L7 5V3M12 12V7.5L12 3M18 12V7.5L17 5V3M6 3h2M11 3h2M16 3h2",
   bin: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   snow: "M12 2v20M4 6l16 12M20 6L4 18",
   opened: "M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18zM12 3v18",
