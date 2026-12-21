@@ -20,6 +20,13 @@ type Scenario = {
 } & ({ prompt: ParseKeys } | { illustration: "purchasePhoto" });
 const SCENARIOS = [
   {
+    id: "purchasePhoto",
+    icon: "camera",
+    title: "assistantPage.purchasePhoto.title",
+    body: "assistantPage.purchasePhoto.body",
+    illustration: "purchasePhoto",
+  },
+  {
     id: "eatSoon",
     icon: "leaf",
     title: "assistantPage.eatSoon.title",
@@ -46,13 +53,6 @@ const SCENARIOS = [
     title: "assistantPage.shopping.title",
     body: "assistantPage.shopping.body",
     prompt: "assistantPage.shopping.prompt",
-  },
-  {
-    id: "purchasePhoto",
-    icon: "camera",
-    title: "assistantPage.purchasePhoto.title",
-    body: "assistantPage.purchasePhoto.body",
-    illustration: "purchasePhoto",
   },
   {
     id: "used",

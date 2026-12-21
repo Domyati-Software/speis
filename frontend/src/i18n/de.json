@@ -140,7 +140,7 @@
       "expiring": "Bald essen",
       "shopping": "Einkaufsliste"
     },
-    "otherApps": "Und jede App mit MCP"
+    "otherApps": "Und weitere KI-Apps"
   },
   "inventory": {
     "title": "Vorrat",
@@ -1572,9 +1572,9 @@
       "mockSaved": "Nicht gekauft · ~1,79 € gespart"
     },
     "assistant": {
-      "badge": "Für Claude, ChatGPT & Gemini (MCP)",
+      "badge": "Für Claude, ChatGPT & Gemini",
       "title": "Frag deine KI, was es heute gibt.",
-      "body": "Verbinde Speis in zwei Klicks mit Claude, ChatGPT oder Gemini. Dein Assistent sieht, was im Kühlschrank liegt, was bald weg muss, und ergänzt deine Einkaufsliste oder hakt Gegessenes für dich ab.",
+      "body": "Verbinde Speis mit Claude, ChatGPT oder Gemini. Dein Assistent sieht, was im Kühlschrank liegt, was bald weg muss, und ergänzt deine Einkaufsliste oder hakt Gegessenes für dich ab.",
       "point1": "Rezeptideen aus dem, was zuerst verbraucht werden muss",
       "point2": "Von unterwegs fragen: „Haben wir noch Milch?“",
       "point3": "Einkaufsliste ergänzen und Vorräte direkt im Chat abhaken",
@@ -1651,6 +1651,66 @@
     "failed": "Verbindung konnte gerade nicht erlaubt werden. Versuch es noch einmal.",
     "loading": "Anfrage wird geprüft…"
   },
+  "assistantGuide": {
+    "desktop": "Für die Einrichtung brauchst du einen Computer.",
+    "desktopHint": "Öffne Speis auf einem PC, Mac oder Laptop im Browser. Lass diese Anleitung in einem eigenen Tab offen.",
+    "other": "Eine andere App verbinden",
+    "allow": "Haushalt auswählen und Zugriff prüfen",
+    "try": "Deine erste Frage stellen",
+    "copy": "Frage kopieren"
+  },
+  "claudeGuide": {
+    "title": "Claude Code verbinden",
+    "intro": "Lass Claude nachsehen, was bald abläuft, und dir ein passendes Rezept vorschlagen.",
+    "open": "Speis in Claude hinzufügen",
+    "openLink": "Plugins in Claude öffnen",
+    "navigation": "Wähle links „Plugins“, dann oben rechts „Add“ und „Add custom connector“. Ist Speis schon verbunden? Dann geht’s direkt mit Schritt 5 weiter.",
+    "missing": "Dein Menü sieht anders aus?",
+    "alternative": "Schau unter „Customize“ → „Connectors“ → „Add“ → „Custom“ → „Web“ nach. Im kostenlosen Tarif ist eine eigene Verbindung möglich. Bei einem Teamkonto brauchst du eventuell eine Freigabe.",
+    "help": "Hilfe von Claude öffnen",
+    "paste": "Speis-Link einfügen",
+    "field": "Füge den Link aus Schritt 1 in „Server URL“ ein. Falls Claude nach einem Namen fragt, gib „Speis“ ein. Lies den Hinweis und wähle „Continue“, wenn du einverstanden bist.",
+    "access": "Wähle „Sign in now“, falls Claude danach fragt. Klicke auf „Add“ und gegebenenfalls auf „Connect“. Melde dich bei Speis an und wähle deinen Haushalt. Claude kann eure Vorräte und die Einkaufsliste lesen und ändern. Wenn du einverstanden bist, wähle „Zugriff erlauben“. Unter „Verbundene Assistenten“ kannst du die Verbindung später trennen.",
+    "chat": "Öffne einen neuen Chat in Claude. Füge die Frage ein und sende sie ab. Falls Claude Speis nicht findet, prüfe unter „+“ → „Connectors“, ob Speis aktiviert ist.",
+    "prompt": "Welche Lebensmittel in Speis sollte ich in den nächsten drei Tagen aufbrauchen? Was kann ich damit heute Abend kochen?",
+    "newChat": "Neuer Chat in Claude",
+    "result": "Vergleiche die Antwort mit „Bald essen“ in Speis. Läuft gerade nichts ab? Frag Claude, was du mit deinen übrigen Vorräten kochen kannst."
+  },
+  "chatgptGuide": {
+    "title": "ChatGPT verbinden",
+    "intro": "Lass ChatGPT mit deinen Vorräten das Abendessen planen. Ob du Speis verbinden kannst, hängt von deinem Tarif und deinen Berechtigungen ab.",
+    "open": "Prüfen, ob du Speis hinzufügen kannst",
+    "openLink": "Plugins in ChatGPT öffnen",
+    "navigation": "Wähle links „Plugins“ und dann oben rechts „Add“. Klicke auf „Add custom MCP server“. Wechsle für Schritt 2 zurück zu Speis. Ist Speis schon installiert? Springe zu Schritt 5.",
+    "missing": "Die Option fehlt?",
+    "alternative": "OpenAI nennt Business, Enterprise und Edu für den vollen Zugriff. Wenn du ein Teamkonto nutzt, frag die Person, die es verwaltet. Du kannst die Rezeptidee auch ohne Verbindung ausprobieren. Schreibe einfach deine Zutaten in den Chat und frage „Was kann ich damit kochen?“ ChatGPT hat dann keinen Zugriff auf Speis.",
+    "help": "Verfügbarkeit bei OpenAI prüfen",
+    "paste": "Zurück in ChatGPT die Felder ausfüllen",
+    "url": "Link aus Schritt 2 einfügen",
+    "field": "Mit „OAuth“ meldest du dich direkt bei Speis an. Lies den Warnhinweis. Wenn du dem Link vertraust und einverstanden bist, setze das Häkchen und wähle „Create as a plugin“.",
+    "access": "Prüfe, was ChatGPT mit Speis tun darf. Es kann eure Vorräte und die Einkaufsliste lesen und ändern. Installiere Speis, wenn du einverstanden bist. Sobald sich Speis öffnet, melde dich an, wähle deinen Haushalt und bestätige mit „Zugriff erlauben“. Du kannst die Verbindung unten unter „Verbundene Assistenten“ trennen.",
+    "chat": "Öffne einen neuen Chat. Tippe @ und wähle Speis aus der Liste. Füge dann die Frage ein und sende sie ab.",
+    "newChat": "Neuer Chat in ChatGPT",
+    "result": "Vergleiche die Zutaten mit deinem Vorrat in Speis. Ist er noch leer? Trage zuerst ein paar Lebensmittel in Speis ein und frag noch einmal.",
+    "prompt": "Welche Zutaten habe ich laut Speis zu Hause? Was kann ich damit heute Abend kochen?"
+  },
+  "geminiGuide": {
+    "title": "Gemini verbinden",
+    "intro": "Du hast auf YouTube ein Rezept entdeckt? Gemini kann die Zutaten mit deinem Vorrat in Speis vergleichen.",
+    "open": "Speis in Gemini hinzufügen",
+    "navigation": "Öffne Gemini in einem neuen Tab. Wähle links „Customise“, oben „Connectors“ und dann rechts „+ Custom“. Ist Speis schon verbunden? Dann geht’s direkt mit Schritt 5 weiter.",
+    "openLink": "Gemini öffnen",
+    "missing": "Du siehst „+ Custom“ nicht?",
+    "alternative": "Schau unter „Settings“ → „Connected Apps“ → „Custom apps“ nach. Prüfe, ob du mit deinem privaten Google-Konto angemeldet bist. Fehlt die Option auch dort, ist sie für dein Konto möglicherweise noch nicht verfügbar.",
+    "help": "Voraussetzungen bei Google prüfen",
+    "paste": "Speis-Link einfügen",
+    "field": "Klicke in das Feld „MCP server URL“. Hier gehört der Link aus Schritt 1 hinein. Füge ihn per Rechtsklick → „Einfügen“ ein und wähle „Next“. Du brauchst keinen Schlüssel.",
+    "access": "Melde dich bei Speis an, falls du dazu aufgefordert wirst. Wähle deinen Haushalt. Gemini kann eure Vorräte und die Einkaufsliste lesen und ändern. Wenn du einverstanden bist, wähle „Zugriff erlauben“ oder „Allow access“. Unter „Verbundene Assistenten“ kannst du die Verbindung später trennen.",
+    "chat": "Öffne einen neuen Chat in Gemini. Tippe @Speis und wähle Speis unter „Connectors“. Füge dann die Frage ein und sende sie ab.",
+    "newChat": "Neuer Gemini-Chat",
+    "prompt": "Was brauche ich, um das Gericht aus diesem YouTube-Video nachzukochen? Vergleiche die Zutaten mit meinem Vorrat in Speis. Was habe ich schon und was muss ich noch einkaufen?\nhttps://www.youtube.com/shorts/cXJ_b1STUcI",
+    "result": "Du kannst den Link durch ein anderes Rezeptvideo ersetzen. Falls Gemini das Video nicht lesen kann, füge die Zutaten aus der Beschreibung ein."
+  },
   "assistantPage": {
     "kicker": "Küchenwissen, geteilt",
     "intro": "Gib deinem Assistenten das Küchenwissen, das ihm fehlt: was du da hast, was bald weg muss und was auf eurer Einkaufsliste steht.",
@@ -1690,7 +1750,7 @@
       "body": "Sag deinem Assistenten, wenn du etwas verbraucht hast. Er kann es in Speis als verbraucht markieren.",
       "prompt": "Ich habe einen Joghurt verbraucht. Finde ihn in meinem Speis-Vorrat und markiere ihn als verbraucht."
     },
-    "compatible": "Funktioniert mit jeder KI-App, die MCP unterstützt."
+    "compatible": "Für Gemini, ChatGPT und Claude gibt es Anleitungen."
   },
   "intelligence": {
     "title": "Speis Intelligence",
@@ -1699,7 +1759,7 @@
     "remembersBody": "Mit jedem Scan und jeder Korrektur lernt Speis eure Küche besser kennen.",
     "remembersCta": "Küchenwissen ansehen",
     "assistantBody": "Nimm eure Vorräte, bald fälligen Lebensmittel und die Einkaufsliste mit in die KI-App, die du schon nutzt.",
-    "assistantCta": "Entdecken & verbinden",
+    "assistantCta": "Zur Anleitung",
     "settingsSummary": "Küchenwissen und KI-Verbindungen",
     "shareLabel": "Küchenwissen, das weiterhilft",
     "rememberLabel": "Ein Gedächtnis für euren Haushalt",
