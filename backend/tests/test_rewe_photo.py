@@ -47,6 +47,23 @@ def test_a_rewe_photo_ignores_prices_that_ocr_garbled() -> None:
     ]
 
 
+def test_a_rewe_photo_skips_lone_vertical_tax_letter_columns() -> None:
+    text = """
+    REWE
+    EUR
+    VOLLMILCH  1,29 B
+    BBB
+    HAFERFLOCKEN  0,89 B
+    BBBB
+    SUMME  EUR  2,18
+    """
+
+    assert parse_rewe_photo(text).lines == [
+        ReceiptLine("VOLLMILCH", "VOLLMILCH", 1),
+        ReceiptLine("HAFERFLOCKEN", "HAFERFLOCKEN", 1),
+    ]
+
+
 def test_a_rewe_photo_reads_a_count_line_whose_gap_ocr_took_for_an_underscore() -> None:
     text = """
     REWE Markt GmbH

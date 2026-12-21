@@ -452,6 +452,10 @@ async def first_suggestions(
         ("rewe", "PROTEINPUDDPULVER", None),
         ("rewe", "HA. BRUSTFILET 500G", "chicken_breast"),
         ("nahkauf", "HA-BRUSTFIL. BIO", "chicken_breast"),
+        ("rewe", "CLASSIC PAPRIKA", "crisps"),
+        ("nahkauf", "CLASSIC PAPRIKA", "crisps"),
+        ("nahkauf", "ESPR.COLOMBIA", "espresso"),
+        ("rewe", "ESPR. INTENSO", "espresso"),
         ("lidl", "HA-BRUSTFILET", None),
         ("lidl", "GRANA P GER", None),
         ("kaufland", "BIO CHAMPIG. 250G", "mushrooms"),
@@ -825,12 +829,19 @@ async def test_dm_glued_protein_bar_abbreviations(db: AsyncSession) -> None:
     assert await first_suggestions(db, dm_names, "dm") == dm_names
 
 
-async def test_nahkauf_creased_chicken_breast_abbreviation(db: AsyncSession) -> None:
+async def test_nahkauf_till_abbreviations(db: AsyncSession) -> None:
     names: dict[str, str | None] = {
         "HA-BRUSTFILET": "chicken_breast",
         "HA-BRUSTTLET": "chicken_breast",
         "HA-BRUST-TLET": "chicken_breast",
         "PUTENBRUSTFILET": "turkey_breast",
+        "CLASSIC PAPRIKA": "crisps",
+        "ESPR.COLOMBIA": "espresso",
+        "ESPR. INTENSO": "espresso",
+        "PAPRIKA ROT": "bell_pepper",
+        "ZQX ESPRIT": None,
+        "ZQX ZESPRI KIWI": "kiwi",
+        "K-CLASSIC PAPRIKA SALAMI": "salami",
     }
     assert await first_suggestions(db, names, "nahkauf") == names
 
@@ -881,6 +892,7 @@ async def test_wholesale_abbreviations_and_confusing_neighbours(db: AsyncSession
         ("rewe", "SAUCE HOLLANDAISE", "dessert_sauce"),
         ("rewe", "PASTA CHICKEN SALAT", "ready_meal"),
         ("edeka", "PASTA CHICK SAL", "ready_meal"),
+        ("edeka", "CLASSIC PAPRIKA", "crisps"),
         ("other", "ZQX BUTTERK. ZARTBITTER", "cheese_sliced"),
         ("other", "ZQX BUTTERK. 200G", "cheese_sliced"),
         ("other", "MEI.MILCH 1L", "sausages"),
