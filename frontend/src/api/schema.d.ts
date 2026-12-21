@@ -867,6 +867,7 @@ export interface components {
             purchase?: components["schemas"]["Purchase"] | null;
             expiry?: components["schemas"]["SetExpiry"] | null;
             pack?: components["schemas"]["SetPackSize"] | null;
+            after_undo?: string | null;
             /** @constant */
             type: "check_stock";
         };
@@ -952,6 +953,7 @@ export interface components {
             /** @default 1 */
             units?: number;
             bottle_pack_size?: number | null;
+            after_undo?: string | null;
             /** @constant */
             type: "discard";
         };
@@ -1075,6 +1077,7 @@ export interface components {
             lot: components["schemas"]["LotKey"];
             /** @default 1 */
             units?: number;
+            after_undo?: string | null;
             /** @constant */
             type: "gone";
         };
@@ -1940,6 +1943,7 @@ export interface components {
             /** @default 1 */
             units?: number;
             bottle_pack_size?: number | null;
+            after_undo?: string | null;
             /** @constant */
             type: "use_up";
         };

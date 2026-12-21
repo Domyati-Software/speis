@@ -84,6 +84,7 @@ class UseUp(Struct, tag="use_up", kw_only=True):
     lot: LotKey
     units: Units = 1
     bottle_pack_size: Units | None = None
+    after_undo: UUID | None = None
 
 
 class Discard(Struct, tag="discard", kw_only=True):
@@ -94,6 +95,7 @@ class Discard(Struct, tag="discard", kw_only=True):
     lot: LotKey
     units: Units = 1
     bottle_pack_size: Units | None = None
+    after_undo: UUID | None = None
 
 
 class Gone(Struct, tag="gone", kw_only=True):
@@ -103,6 +105,7 @@ class Gone(Struct, tag="gone", kw_only=True):
     occurred_at: datetime
     lot: LotKey
     units: Units = 1
+    after_undo: UUID | None = None
 
 
 class SetLevel(Struct, tag="set_level", kw_only=True):

@@ -4597,6 +4597,17 @@
                             }
                         ]
                     },
+                    "after_undo": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "type": {
                         "type": "string",
                         "const": "check_stock"
@@ -4881,6 +4892,17 @@
                         ],
                         "maximum": 999,
                         "minimum": 1
+                    },
+                    "after_undo": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "type": {
                         "type": "string",
@@ -5534,6 +5556,17 @@
                         "maximum": 999.0,
                         "minimum": 1.0,
                         "default": 1
+                    },
+                    "after_undo": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "type": {
                         "type": "string",
@@ -9106,6 +9139,17 @@
                         ],
                         "maximum": 999,
                         "minimum": 1
+                    },
+                    "after_undo": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "type": {
                         "type": "string",
