@@ -1,5 +1,5 @@
 /// <reference lib="esnext.temporal" />
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
 
 /** Signs in a new person and leaves them on the first welcome step. */
 export async function signUp(page: Page, name = `E2E ${crypto.randomUUID().slice(0, 8)}`) {
@@ -183,4 +183,21 @@ export async function readWithCorners(page: Page, scanner: Locator) {
   const answer = page.waitForResponse("**/receipts/photo", { timeout: 60_000 });
   await scanner.getByRole("button", { name: "Bon lesen" }).click();
   return answer;
+}
+
+/**
+ * Handles the first request to `url` and passes the rest on. The route stays in place: a route
+ * with `times: 1` removes itself, and a request the app sends at that moment can get no answer.
+ */
+export async function routeOnce(
+  page: Page,
+  url: string,
+  handler: (route: Route) => Promise<void> | void,
+) {
+  let handled = false;
+  await page.route(url, async (route) => {
+    if (handled) return route.fallback();
+    handled = true;
+    await handler(route);
+  });
 }
