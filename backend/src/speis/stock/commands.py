@@ -150,6 +150,7 @@ class CheckStock(Struct, tag="check_stock", kw_only=True):
     purchase: Purchase | None = None
     expiry: SetExpiry | None = None
     pack: SetPackSize | None = None
+    after_undo: UUID | None = None
 
 
 class AvoidDuplicate(NormalizesVariant, Struct, tag="avoid_duplicate", kw_only=True):

@@ -937,3 +937,35 @@ async def test_undo_respects_later_shopping_edits_in_a_batch(anna: Home) -> None
     )
     assert results[-1]["reason"] == "stock_changed"
     assert [item["quantity"] for item in await anna.shopping()] == [2]
+
+
+async def test_after_undo_blocks_replacement_when_undo_is_rejected_by_new_stock(
+    anna: Home, make_user: MakeUser
+) -> None:
+    ben = await join(anna, await make_user("Ben"))
+    lot = {"food_id": MILK, "location_id": anna.fridge, "expires_on": "2026-12-10"}
+    await anna.send(anna.add(MILK, expires_on="2026-12-10", units=1))
+    eaten = command("use_up", lot=lot, units=1)
+    await anna.send(eaten)
+    assert not await anna.lots()
+
+    # Another member restocks the exact same lot key before Anna reclassifies.
+    await ben.send(ben.add(MILK, expires_on="2026-12-10", units=1))
+    assert [row["units"] for row in await anna.lots()] == [1]
+
+    undo_cmd = command("undo", event_id=eaten["id"])
+    reclassify = command("discard", lot=lot, units=1, after_undo=undo_cmd["id"])
+    results = await anna.send(undo_cmd, reclassify)
+    assert [r["status"] for r in results] == ["rejected", "rejected"]
+    assert [r["reason"] for r in results] == ["stock_changed", "stock_changed"]
+    # Ben's newly added unit survives untouched.
+    assert [row["units"] for row in await anna.lots()] == [1]
+
+    # When no conflicting writer exists, the conditional reclassification succeeds atomically.
+    eaten_ben = command("use_up", lot=lot, units=1)
+    await anna.send(eaten_ben)
+    undo_ok = command("undo", event_id=eaten_ben["id"])
+    discard_ok = command("discard", lot=lot, units=1, after_undo=undo_ok["id"])
+    ok_results = await anna.send(undo_ok, discard_ok)
+    assert [r["status"] for r in ok_results] == ["applied", "applied"]
+    assert not await anna.lots()

@@ -83,20 +83,42 @@ export function checkStockCommand(
   edits: LotEdit[],
   purchase?: StockCheck["purchase"],
   minimum?: StockCheck["minimum"],
+  afterUndo?: string,
 ): StockCheck {
-  return { type: "check_stock", ...stamp(), food_id: foodId, edits, purchase, minimum };
+  return {
+    type: "check_stock",
+    ...stamp(),
+    food_id: foodId,
+    edits,
+    purchase,
+    minimum,
+    ...(afterUndo ? { after_undo: afterUndo } : {}),
+  };
 }
 
 export function takeOutCommand(
   item: StockItem,
   how: "eaten" | "discarded" | "gone",
   units = 1,
+  afterUndo?: string,
 ): Command {
   // A merged lot can be larger than one use_up, discard or gone event.
   if (units > MAX_UNITS)
-    return checkStockCommand(item.foodId, [lotEdit(item, Math.max(0, item.units - units), how)]);
+    return checkStockCommand(
+      item.foodId,
+      [lotEdit(item, Math.max(0, item.units - units), how)],
+      undefined,
+      undefined,
+      afterUndo,
+    );
   const type = { eaten: "use_up", discarded: "discard", gone: "gone" } as const;
-  return { type: type[how], ...stamp(), lot: item.key, units };
+  return {
+    type: type[how],
+    ...stamp(),
+    lot: item.key,
+    units,
+    ...(afterUndo ? { after_undo: afterUndo } : {}),
+  };
 }
 
 /** Per-bottle removal commands for a whole-pack lot, chunked to `MAX_UNITS`. */

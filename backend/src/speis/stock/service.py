@@ -164,6 +164,19 @@ async def run_commands(
             results.append(CommandResult(command.id, "duplicate", None))
             continue
         try:
+            after_undo: UUID | None = getattr(command, "after_undo", None)
+            if after_undo is not None:
+                undo_applied = await db.scalar(
+                    select(
+                        exists().where(
+                            EventRow.id == after_undo,
+                            EventRow.household_id == household_id,
+                            EventRow.kind == "undo",
+                        )
+                    )
+                )
+                if not undo_applied:
+                    raise Rejected("stock_changed")
             record = await _handle(db, ctx, command)
         except Rejected as rejection:
             await savepoint.rollback()

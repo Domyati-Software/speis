@@ -1,15 +1,22 @@
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
-import type { AnswerEffect, CheckSession, GoneLot } from "./checkSession";
+import {
+  type AnswerChoice,
+  type AnswerEffect,
+  type CheckSession,
+  type GoneLot,
+  recap,
+} from "./checkSession";
 import { type CheckScope, countedRatePerDay, type DriftReason } from "./drift";
 import { Icon, type IconName } from "./Icon";
 import {
   type FoodChoice,
   formatDayMonth,
   type IsoDate,
+  isLiquid,
   type Language,
   relativeDay,
   type StockItem,
@@ -89,7 +96,16 @@ export function answerToastMessage(
   item: StockItem,
   effect: Exclude<AnswerEffect, { kind: "still" }>,
 ): string {
-  if (effect.kind === "gone" || effect.outcome.kind === "gone") {
+  if (effect.kind === "gone") {
+    if (effect.outcome === "eaten") {
+      return t(isLiquid(item) ? "actions.done.drunk" : "actions.done.eaten", { name: label });
+    }
+    if (effect.outcome === "discarded") {
+      return t("actions.done.discarded", { name: label });
+    }
+    return t("check.goneDone", { name: label });
+  }
+  if (effect.outcome.kind === "gone") {
     return t("check.goneDone", { name: label });
   }
   if (effect.outcome.kind === "level") {
@@ -103,17 +119,27 @@ export function answerToastMessage(
   return t("check.lessCounted", { name: label, left });
 }
 
-export function FullCheckLink({ householdId }: { householdId: string }) {
+export function FullCheckLink({
+  householdId,
+  compact = false,
+}: {
+  householdId: string;
+  compact?: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <Link
       to="/h/$householdId/check"
       params={{ householdId }}
       search={{ scope: "all" }}
-      className="pressable mt-1 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand-soft px-3 text-center text-[15px] font-extrabold text-brand-ink no-underline pointer-hover:bg-brand-soft/70"
+      className={
+        compact
+          ? secondaryAction
+          : "pressable mt-1 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand-soft px-3 text-center text-[15px] font-extrabold text-brand-ink no-underline pointer-hover:bg-brand-soft/70"
+      }
     >
-      <Icon name="fridgeCheck" size={20} />
-      {t("check.checkAll")}
+      <Icon name="fridgeCheck" size={18} />
+      {t(compact ? "check.checkAllShort" : "check.checkAll")}
     </Link>
   );
 }
@@ -123,16 +149,19 @@ export function CheckDone({
   session,
   scope,
   added,
+  onStepBack,
   onReclassify,
 }: {
   householdId: string;
   session: CheckSession;
   scope: CheckScope;
   added: number;
+  onStepBack?: () => void;
   onReclassify: (lot: GoneLot, outcome: "eaten" | "discarded") => void;
 }) {
   const { t } = useTranslation();
   const lotName = useLotName();
+  const totals = useMemo(() => recap(session.history), [session.history]);
   const seconds = Math.max(
     1,
     Math.round(((session.finishedAt ?? Date.now()) - session.startedAt) / 1000),
@@ -144,32 +173,32 @@ export function CheckDone({
   const stats = [
     {
       label: t("flows.check.confirmed"),
-      count: session.confirmed,
+      count: totals.confirmed,
       className: "bg-brand-soft text-brand-ink",
     },
     {
       label: t("flows.check.corrected"),
-      count: session.corrected,
+      count: totals.corrected,
       className: "bg-amber-fill/30 text-amber-ink dark:bg-amber-fill/20",
-      hide: !session.corrected,
+      hide: !totals.corrected,
     },
     {
       label: t("flows.check.gone"),
-      count: session.gone.length,
+      count: totals.gone.length,
       className: "bg-track text-ink-3",
     },
     {
       label: t("flows.check.skipped"),
-      count: session.skipped,
+      count: totals.skipped,
       className: "border border-line bg-card text-ink-2",
-      hide: !session.skipped,
+      hide: !totals.skipped,
     },
     {
       label: t("flows.check.added"),
       count: added,
       tile: "blue" as const,
       className: "bg-[var(--tb)] text-[var(--tf)]",
-      hide: !added && (session.corrected > 0 || session.skipped > 0),
+      hide: !added && (totals.corrected > 0 || totals.skipped > 0),
     },
   ].filter((stat) => !stat.hide);
 
@@ -205,13 +234,13 @@ export function CheckDone({
       <div className="-mx-4 flex justify-center has-[>div:empty]:hidden">
         <SheetToast />
       </div>
-      {session.gone.length > 0 && (
+      {totals.gone.length > 0 && (
         <section className="mt-2 flex flex-col gap-2">
           <h3 className="mx-1 text-base font-extrabold text-ink">
-            {t("flows.check.goneTitle", { count: session.gone.length })}
+            {t("flows.check.goneTitle", { count: totals.gone.length })}
           </h3>
           <div className="overflow-hidden rounded-2xl border border-line bg-card shadow-xs">
-            {session.gone.map((lot) => {
+            {totals.gone.map((lot) => {
               const label = lotName(lot.item, lot.item.variant);
               return (
                 <div
@@ -243,7 +272,11 @@ export function CheckDone({
                         onClick={() => onReclassify(lot, outcome)}
                         className={`pressable min-h-11 min-w-11 grow rounded-[10px] px-2 text-[13px] font-extrabold ${lot.outcome === outcome ? "bg-brand text-white shadow-sm" : "text-ink-3"}`}
                       >
-                        {t(`actions.${outcome}`)}
+                        {t(
+                          outcome === "eaten" && isLiquid(lot.item)
+                            ? "actions.drunk"
+                            : `actions.${outcome}`,
+                        )}
                       </button>
                     ))}
                   </fieldset>
@@ -251,9 +284,11 @@ export function CheckDone({
               );
             })}
           </div>
-          <p className="mx-1 text-pretty text-sm font-semibold text-ink-2">
-            {t("flows.check.optional")}
-          </p>
+          {totals.gone.some((lot) => lot.outcome === "gone") && (
+            <p className="mx-1 text-pretty text-sm font-semibold text-ink-2">
+              {t("flows.check.optional")}
+            </p>
+          )}
         </section>
       )}
       <div className="mt-auto flex flex-col gap-1.5">
@@ -265,7 +300,21 @@ export function CheckDone({
         >
           {t("flows.check.back")}
         </Link>
-        {scope !== "all" && <FullCheckLink householdId={householdId} />}
+        {(onStepBack || scope !== "all") && (
+          <div
+            className={
+              onStepBack && scope !== "all" ? "flex justify-between gap-2" : "flex justify-center"
+            }
+          >
+            {onStepBack && (
+              <button type="button" onClick={onStepBack} className={secondaryAction}>
+                <Icon name="back" size={18} />
+                {t("check.backToLast")}
+              </button>
+            )}
+            {scope !== "all" && <FullCheckLink householdId={householdId} compact />}
+          </div>
+        )}
       </div>
     </>
   );
@@ -349,7 +398,7 @@ export function CheckCard({
           homemade={item.homemade}
           count={showsTimes(item) ? item.units : undefined}
         />
-        <h2 className="app-display min-w-0 text-[clamp(26px,8vw,32px)] text-ink hyphens-auto">
+        <h2 className="app-display min-w-0 text-[clamp(26px,8vw,32px)] text-ink hyphens-auto [overflow-wrap:anywhere]">
           {name}
         </h2>
         {why && (
@@ -477,25 +526,112 @@ export function CountedLessSheet({
   );
 }
 
-export function BigButton({
+const secondaryAction =
+  "pressable inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl px-1 text-center text-sm font-extrabold text-ink-3 no-underline [overflow-wrap:anywhere] pointer-hover:bg-brand-soft";
+
+function AnswerButton({
   icon,
-  label,
   className,
   onClick,
+  children,
 }: {
   icon: IconName;
-  label: string;
   className: string;
   onClick: () => void;
+  children: ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`check-answer pressable flex min-h-[clamp(72px,11dvh,96px)] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[20px] border text-base font-extrabold shadow-xs [overflow-wrap:anywhere] ${className}`}
+      className={`check-answer pressable flex min-h-[clamp(64px,9dvh,76px)] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[18px] border px-1 py-2 text-center font-extrabold leading-tight shadow-xs text-balance [overflow-wrap:anywhere] pointer-hover:border-green-line ${className}`}
     >
-      <Icon name={icon} size={28} strokeWidth={2.5} />
-      {label}
+      <Icon name={icon} size={22} strokeWidth={2.5} />
+      {children}
     </button>
+  );
+}
+
+export function CheckActions({
+  householdId,
+  item,
+  onAnswer,
+  onStepBack,
+  onSkip,
+}: {
+  householdId: string;
+  item: StockItem;
+  onAnswer: (kind: AnswerChoice) => void;
+  onStepBack?: () => void;
+  onSkip: () => void;
+}) {
+  const { t } = useTranslation();
+  const liquid = isLiquid(item);
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex gap-2 text-[clamp(13px,3.6vw,15px)]">
+        <AnswerButton
+          icon={liquid ? "drink" : "utensils"}
+          className="border-green-line/35 bg-brand-soft text-brand-ink"
+          onClick={() => onAnswer("eaten")}
+        >
+          {t(liquid ? "actions.drunk" : "actions.eaten")}
+        </AnswerButton>
+        <AnswerButton
+          icon="check"
+          className="border-brand bg-brand text-white"
+          onClick={() => onAnswer("still")}
+        >
+          {t("check.still")}
+        </AnswerButton>
+        <AnswerButton
+          icon="bin"
+          className="border-act-thrown bg-act-thrown text-white max-[375px]:flex-[1.15]"
+          onClick={() => onAnswer("discarded")}
+        >
+          {t("actions.discarded")}
+        </AnswerButton>
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-0.5">
+        <button
+          type="button"
+          onClick={() => onAnswer("less")}
+          className={`${secondaryAction} px-2`}
+        >
+          <Icon name="down" size={17} />
+          {t("check.less")}
+        </button>
+        <button
+          type="button"
+          onClick={() => onAnswer("gone")}
+          className={`${secondaryAction} px-2`}
+        >
+          <Icon name="question" size={17} />
+          {t("check.unknown")}
+        </button>
+      </div>
+      <div className="flex flex-wrap justify-between gap-1">
+        {onStepBack && (
+          <button type="button" onClick={onStepBack} className={secondaryAction}>
+            <Icon name="back" size={18} className="max-[360px]:hidden" />
+            {t("check.previous")}
+          </button>
+        )}
+        <Link
+          to="/h/$householdId/add"
+          params={{ householdId }}
+          aria-label={t("check.addMissing")}
+          className={secondaryAction}
+        >
+          <Icon name="plus" size={18} />
+          {t("check.addMissingShort")}
+        </Link>
+        <button type="button" onClick={onSkip} className={secondaryAction}>
+          {t("check.skip")}
+          <Icon name="chevronRight" size={18} className="max-[360px]:hidden" />
+        </button>
+      </div>
+    </div>
   );
 }

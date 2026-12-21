@@ -1,11 +1,11 @@
-import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { takeOutCommand, undoCommand } from "../../../data/commands";
 import { useCommands, useFoodMap, useHousehold, useStock } from "../../../data/queries";
 import {
   answerToastMessage,
-  BigButton,
+  CheckActions,
   CheckCard,
   CheckDone,
   CheckShell,
@@ -13,13 +13,17 @@ import {
   FullCheckLink,
 } from "../../../ui/CheckParts";
 import {
+  type AnswerChoice,
   type CheckSession,
-  canRestoreUndo,
   createCheckSession,
   type GoneLot,
+  hasSessionAnswer,
   planAnswer,
   planCountedLess,
+  planSkip,
+  reclassifySessionAnswer,
   resolveLiveCursor,
+  stepBack,
   undoSessionAnswer,
 } from "../../../ui/checkSession";
 import {
@@ -28,11 +32,11 @@ import {
   skippedLotIds,
   smartQueue,
   snoozeLot,
+  unsnoozeLot,
 } from "../../../ui/drift";
-import { Icon } from "../../../ui/Icon";
 import type { FoodChoice, Household, IsoDate, StockItem } from "../../../ui/model";
 import { EmptyState, useLotName, useToday } from "../../../ui/parts";
-import { SheetToast, useToast } from "../../../ui/toast";
+import { SheetToast, useDismissToast, useToast } from "../../../ui/toast";
 
 type CheckSearch = { unsure?: boolean; scope?: "all" };
 
@@ -43,6 +47,11 @@ type CountedSheetBasis = {
   confirmedAt: string;
 };
 
+type RunRecord = {
+  session: CheckSession;
+  pendingReversal: boolean;
+};
+
 export const Route = createFileRoute("/h/$householdId/check")({
   validateSearch: (search: Record<string, unknown>): CheckSearch => ({
     ...(search.unsure === true || search.unsure === "true" ? { unsure: true } : {}),
@@ -51,11 +60,40 @@ export const Route = createFileRoute("/h/$householdId/check")({
   component: FridgeCheck,
 });
 
-const sessions = new Map<string, CheckSession>();
+const runStore = new Map<string, RunRecord>();
+const runListeners = new Map<string, Set<() => void>>();
 
-/** Exposed for route tests to isolate in-memory resumable sessions between runs. */
-export function clearCheckSessions(): void {
-  sessions.clear();
+function notifyRun(sessionKey: string) {
+  const listeners = runListeners.get(sessionKey);
+  if (!listeners) return;
+  for (const listener of listeners) listener();
+}
+
+function subscribeRun(sessionKey: string, listener: () => void): () => void {
+  let listeners = runListeners.get(sessionKey);
+  if (!listeners) {
+    listeners = new Set();
+    runListeners.set(sessionKey, listeners);
+  }
+  listeners.add(listener);
+  return () => {
+    listeners?.delete(listener);
+    if (listeners?.size === 0) runListeners.delete(sessionKey);
+  };
+}
+
+function getRun(sessionKey: string): RunRecord | undefined {
+  return runStore.get(sessionKey);
+}
+
+function setRun(sessionKey: string, record: RunRecord) {
+  runStore.set(sessionKey, record);
+  notifyRun(sessionKey);
+}
+
+function deleteRun(sessionKey: string) {
+  if (!runStore.delete(sessionKey)) return;
+  notifyRun(sessionKey);
 }
 
 function FridgeCheck() {
@@ -127,37 +165,48 @@ function CheckRunner({
   const { t } = useTranslation();
   const { send, undo } = useCommands(householdId);
   const toast = useToast();
+  const dismissToast = useDismissToast();
   const lotName = useLotName();
 
-  const [session, setSession] = useState<CheckSession>(() => {
-    const saved = sessions.get(sessionKey);
-    if (saved && saved.finishedAt === null && saved.slots.length > 0) return saved;
-    const queue = smartQueue(
-      stock,
-      foods,
-      household.locations,
-      today,
-      checkScope,
-      skippedLotIds(householdId, today),
-    );
-    const created = createCheckSession(
-      queue,
-      stock.map((item) => item.id),
-    );
-    sessions.set(sessionKey, created);
-    return created;
-  });
+  const initialRef = useRef<RunRecord | null>(null);
+  if (!initialRef.current) {
+    const saved = getRun(sessionKey);
+    if (saved && saved.session.finishedAt === null && saved.session.slots.length > 0) {
+      initialRef.current = saved;
+    } else {
+      const queue = smartQueue(
+        stock,
+        foods,
+        household.locations,
+        today,
+        checkScope,
+        skippedLotIds(householdId, today),
+      );
+      const created: RunRecord = {
+        session: createCheckSession(
+          queue,
+          stock.map((item) => item.id),
+        ),
+        pendingReversal: false,
+      };
+      runStore.set(sessionKey, created);
+      initialRef.current = created;
+    }
+  }
+
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeRun(sessionKey, listener),
+    [sessionKey],
+  );
+  const snapshot = useCallback(() => getRun(sessionKey), [sessionKey]);
+  const record = useSyncExternalStore(subscribe, snapshot) ?? initialRef.current;
+  const { session, pendingReversal } = record;
 
   const [countedSheet, setCountedSheet] = useState<CountedSheetBasis | null>(null);
-
   const closingRef = useRef(false);
-  const mountedRef = useRef(true);
-  const sessionRef = useRef(session);
-  sessionRef.current = session;
 
-  const update = (next: CheckSession) => {
-    sessions.set(sessionKey, next);
-    setSession(next);
+  const updateSession = (next: CheckSession) => {
+    setRun(sessionKey, { session: next, pendingReversal: false });
   };
 
   const liveStock = useMemo(() => new Map(stock.map((item) => [item.id, item])), [stock]);
@@ -169,26 +218,29 @@ function CheckRunner({
     [session.finishedAt, session.slots, session.done, liveStock],
   );
 
-  // Live multi-member skip: persist cursor advancement past lots removed or confirmed externally.
+  // Live multi-member skip: persist cursor advancement past lots removed or confirmed externally,
+  // but never while an async local undo/cancellation is still settling.
   useEffect(() => {
-    if (session.finishedAt !== null || cursor.done === session.done) return;
+    if (pendingReversal || session.finishedAt !== null || cursor.done === session.done) return;
     const next: CheckSession = {
       ...session,
       done: cursor.done,
       finishedAt: cursor.done >= session.slots.length ? Date.now() : null,
     };
-    sessions.set(sessionKey, next);
-    setSession(next);
-  }, [session, cursor.done, sessionKey]);
+    setRun(sessionKey, { session: next, pendingReversal: false });
+  }, [pendingReversal, session, cursor.done, sessionKey]);
 
   // Clear finished, empty, or closed runs on unmount so re-entering starts fresh.
   useEffect(() => {
-    mountedRef.current = true;
     return () => {
-      mountedRef.current = false;
-      const active = sessionRef.current;
-      if (closingRef.current || active.finishedAt !== null || active.slots.length === 0) {
-        sessions.delete(sessionKey);
+      const active = getRun(sessionKey);
+      if (!active) return;
+      if (
+        closingRef.current ||
+        (!active.pendingReversal &&
+          (active.session.finishedAt !== null || active.session.slots.length === 0))
+      ) {
+        deleteRun(sessionKey);
       }
     };
   }, [sessionKey]);
@@ -220,51 +272,74 @@ function CheckRunner({
 
   const close = () => {
     closingRef.current = true;
-    sessions.delete(sessionKey);
+    deleteRun(sessionKey);
     onNavigateBack();
   };
 
   const skip = () => {
-    if (!current) return;
-    snoozeLot(householdId, current.item.id, today);
-    const nextDone = done + 1;
-    update({
-      ...session,
-      transition: session.transition + 1,
-      done: nextDone,
-      skipped: session.skipped + 1,
-      finishedAt: nextDone >= session.slots.length ? Date.now() : null,
+    if (pendingReversal || !current) return;
+    const snooze = snoozeLot(householdId, current.item.id, today);
+    updateSession(planSkip(session, done, snooze));
+  };
+
+  const reverseAnswer = async (key: string, runId: string, commandId: string) => {
+    const active = getRun(key);
+    if (!active || active.session.runId !== runId) {
+      // Closed run or replaced by another scope: undo stock without touching the new run.
+      void undo(commandId).catch(() => undefined);
+      return;
+    }
+    if (active.pendingReversal || !hasSessionAnswer(active.session, commandId)) return;
+    setRun(key, { ...active, pendingReversal: true });
+    try {
+      await undo(commandId);
+    } catch {
+      const latest = getRun(key);
+      if (latest && latest.session.runId === runId) {
+        setRun(key, { ...latest, pendingReversal: false });
+      }
+      return;
+    }
+    const latest = getRun(key);
+    if (!latest || latest.session.runId !== runId) return;
+    setRun(key, {
+      session: undoSessionAnswer(latest.session, commandId),
+      pendingReversal: false,
     });
   };
 
-  const applyPlan = (
-    previous: CheckSession,
-    item: StockItem,
-    plan: ReturnType<typeof planAnswer>,
-  ) => {
+  const goBack = () => {
+    if (pendingReversal) return;
+    const result = stepBack(session);
+    if (!result) return;
+    if (result.step.kind === "skip") {
+      unsnoozeLot(householdId, result.step.snooze, today);
+      updateSession(result.next);
+      return;
+    }
+    dismissToast(result.step.commandId);
+    void reverseAnswer(sessionKey, session.runId, result.step.commandId);
+  };
+
+  const applyPlan = (item: StockItem, plan: ReturnType<typeof planAnswer>) => {
     const { command, next, effect } = plan;
+    const runId = next.runId;
     send(command);
-    update(next);
+    updateSession(next);
     if (effect.kind === "still") return;
 
     const label = lotName(item, item.variant);
     toast({
+      commandId: command.id,
       message: answerToastMessage(t, label, item, effect),
       undo: () => {
-        undo(command.id);
-        const active = sessions.get(sessionKey) ?? null;
-        if (!mountedRef.current || !active || active.runId !== previous.runId) return;
-        if (canRestoreUndo(active, previous.runId, next.transition)) {
-          update({ ...previous, done, finishedAt: null });
-        } else {
-          update(undoSessionAnswer(active, command.id));
-        }
+        void reverseAnswer(sessionKey, runId, command.id);
       },
     });
   };
 
-  const answer = (kind: "still" | "less" | "gone") => {
-    if (!current) return;
+  const answer = (kind: AnswerChoice) => {
+    if (pendingReversal || !current) return;
     if (
       kind === "less" &&
       current.item.counted &&
@@ -279,33 +354,35 @@ function CheckRunner({
       });
       return;
     }
-    applyPlan(session, current.item, planAnswer(session, done, current.item, kind));
+    applyPlan(current.item, planAnswer(session, done, current.item, kind));
   };
 
   const submitCountedLess = (remaining: number) => {
-    if (!current || !countedSheetOpen) return;
+    if (pendingReversal || !current || !countedSheetOpen) return;
     setCountedSheet(null);
-    applyPlan(session, current.item, planCountedLess(session, done, current.item, remaining));
+    applyPlan(current.item, planCountedLess(session, done, current.item, remaining));
   };
 
   const reclassify = (lot: GoneLot, outcome: "eaten" | "discarded") => {
-    if (lot.outcome === outcome) return;
-    const command = takeOutCommand(lot.item, outcome, lot.item.units);
-    send(undoCommand(lot.commandId), command);
-    update({
-      ...session,
-      gone: session.gone.map((g) =>
-        g.item.id === lot.item.id ? { ...g, commandId: command.id, outcome } : g,
-      ),
-      answers: session.answers.map((entry) =>
-        entry.commandId === lot.commandId ? { ...entry, commandId: command.id } : entry,
-      ),
-    });
+    if (pendingReversal || lot.outcome === outcome) return;
+    dismissToast(lot.commandId);
+    const undoCmd = undoCommand(lot.commandId);
+    const command = takeOutCommand(lot.item, outcome, lot.item.units, undoCmd.id);
+    send(undoCmd, command);
+    updateSession(reclassifySessionAnswer(session, lot.commandId, command.id, outcome));
   };
 
   const added = stock.filter(
     (item) => !session.before.has(item.id) && item.addedOn === today && item.openedOn === null,
   ).length;
+
+  const announcement = current
+    ? `${lotName(current.item, current.item.variant)}, ${done + 1} / ${total}`
+    : total > 0
+      ? t("check.doneTitle")
+      : "";
+
+  const onStepBack = session.history.length > 0 ? goBack : undefined;
 
   const countedOverlay =
     countedSheetOpen && current && currentFood && currentExpectedLeft !== null ? (
@@ -329,6 +406,9 @@ function CheckRunner({
       inert={countedSheetOpen}
       overlay={countedOverlay}
     >
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </p>
       {current ? (
         <>
           <div className="relative mb-4 flex grow flex-col">
@@ -354,26 +434,13 @@ function CheckRunner({
             <div className="-mx-4 flex justify-center">
               <SheetToast />
             </div>
-            <div className="flex gap-2.5">
-              <BigButton
-                icon="check"
-                label={t("check.still")}
-                className="border-brand bg-brand text-white"
-                onClick={() => answer("still")}
-              />
-              <BigButton
-                icon="down"
-                label={t("check.less")}
-                className="border-amber-line/35 bg-amber-fill/35 text-amber-ink dark:bg-amber-fill/15"
-                onClick={() => answer("less")}
-              />
-              <BigButton
-                icon="close"
-                label={t("check.gone")}
-                className="border-line bg-card text-ink-3"
-                onClick={() => answer("gone")}
-              />
-            </div>
+            <CheckActions
+              householdId={householdId}
+              item={current.item}
+              onAnswer={answer}
+              onStepBack={onStepBack}
+              onSkip={skip}
+            />
           </div>
         </>
       ) : total > 0 ? (
@@ -382,6 +449,7 @@ function CheckRunner({
           session={session}
           scope={checkScope}
           added={added}
+          onStepBack={onStepBack}
           onReclassify={reclassify}
         />
       ) : (
@@ -392,27 +460,6 @@ function CheckRunner({
         >
           {checkScope !== "all" && <FullCheckLink householdId={householdId} />}
         </EmptyState>
-      )}
-
-      {current && (
-        <div className="flex flex-col items-center gap-1.5">
-          <button
-            type="button"
-            onClick={skip}
-            className="check-answer pressable inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-card pr-4 pl-5 text-[15px] font-extrabold text-ink-3 shadow-xs pointer-hover:border-green-line"
-          >
-            {t("check.skip")}
-            <Icon name="chevronRight" size={18} />
-          </button>
-          <Link
-            to="/h/$householdId/add"
-            params={{ householdId }}
-            className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-[15px] font-extrabold text-brand-ink no-underline pointer-hover:bg-brand-soft"
-          >
-            <Icon name="plus" size={18} />
-            {t("check.addMissing")}
-          </Link>
-        </div>
       )}
     </CheckShell>
   );
