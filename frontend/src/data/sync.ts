@@ -120,7 +120,7 @@ export function createSync(
   const flushing = new Map<string, Promise<void>>();
   const revisions = new Map<string, number>();
   let session = 0;
-  const cancelling = new Set<OutboxEntry>();
+  const cancelling = new Map<OutboxEntry, { promise: Promise<void>; settle: () => void }>();
   const notify = () => {
     for (const listener of listeners) listener();
   };
@@ -400,30 +400,44 @@ export function createSync(
       void flush();
     },
 
-    /** A command the server has not seen yet is simply dropped. Otherwise the server undoes it. */
-    undo(householdId: string, commandId: string) {
+    /** A command the server has not seen yet is simply dropped. Otherwise the server undoes it.
+     * Resolves once the local cancellation or compensation is reflected in `entries()`. */
+    undo(householdId: string, commandId: string): Promise<void> {
       const entry = entries.find(
         (e) => e.householdId === householdId && e.command.id === commandId,
       );
       if (entry && !entry.sent && !inFlight.has(entry)) {
-        if (cancelling.has(entry)) return;
-        cancelling.add(entry);
+        const active = cancelling.get(entry);
+        if (active) return active.promise;
         const undo = { householdId, command: undoCommand(commandId) };
         const account = session;
-        outbox.cancel(entry, undo, (compensate) => {
-          cancelling.delete(entry);
-          if (account !== session || revoked.has(householdId)) return;
-          if (compensate) {
-            change([...entries, undo]);
-            void flush();
-          } else {
-            snapshots.delete(commandId);
-            change(entries.filter((e) => e !== entry));
-          }
+        let settle!: () => void;
+        const promise = new Promise<void>((resolve) => {
+          settle = resolve;
+          outbox.cancel(entry, undo, (compensate) => {
+            cancelling.delete(entry);
+            if (account !== session || revoked.has(householdId)) {
+              resolve();
+              return;
+            }
+            if (compensate) {
+              change([...entries, undo]);
+              void flush();
+            } else {
+              snapshots.delete(commandId);
+              change(entries.filter((e) => e !== entry));
+            }
+            resolve();
+          });
         });
-        return;
+        // A synchronous `outbox.cancel` (e.g. without a userId) settles before we reach here.
+        if (entries.includes(entry)) {
+          cancelling.set(entry, { promise, settle });
+        }
+        return promise;
       }
       this.enqueue(householdId, [{ command: undoCommand(commandId) }]);
+      return Promise.resolve();
     },
 
     flush,
@@ -469,6 +483,7 @@ export function createSync(
       revisions.clear();
       revoked.clear();
       checking = undefined;
+      for (const pending of cancelling.values()) pending.settle();
       cancelling.clear();
       entries = [];
       snapshots.clear();

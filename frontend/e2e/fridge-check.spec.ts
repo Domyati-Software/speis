@@ -24,7 +24,7 @@ test("items nobody confirmed for weeks are unsure; a check sorts them out", asyn
   await page.getByRole("link", { name: "Vorrat" }).click();
   await page.getByRole("link", { name: /2 Sachen, bei denen wir unsicher sind/ }).click();
   await expect(page.getByRole("heading", { name: "Paprika" })).toBeVisible();
-  await page.getByRole("button", { name: "Unbekannt", exact: true }).click();
+  await page.getByRole("button", { name: "Weg (unbekannt)", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
   await page.getByRole("button", { name: "Gegessen", exact: true }).click();
 
@@ -364,12 +364,117 @@ test("drinks show Getrunken directly and Back restores from Done", async ({ page
   await expect(page.getByRole("button", { name: "Noch da", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Weg.?geworfen$/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Weniger", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Unbekannt", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Weg (unbekannt)", exact: true })).toBeVisible();
 
   await drunk.click();
   await expect(page.getByText("Wasser getrunken")).toBeVisible();
   await expect(drunk).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Letzte Karte" }).click();
   await expect(page.getByRole("heading", { name: "Wasser" })).toBeVisible();
+  await expect(page.getByText("Wasser getrunken")).toBeHidden();
   await expect(drunk).toBeVisible();
+});
+
+test("reclassification dismisses stale toast and keeps edits when undoing another card", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  const location = await fridge(page, householdId);
+  const add = async (name: string, ago: number) => ({
+    type: "add",
+    occurred_at: daysAgo(ago),
+    food_id: await foodId(page, householdId, name),
+    location_id: location,
+    expires_on: day(20),
+    date_kind: "best_before",
+    units: 1,
+  });
+  await sendCommands(page, householdId, [await add("Paprika", 25), await add("Frischkäse", 24)]);
+
+  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Kühlschrank-Check · 2" }).click();
+
+  await expect(page.getByRole("heading", { name: "Paprika" })).toBeVisible();
+  await page.getByRole("button", { name: "Gegessen", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
+  await page.getByRole("button", { name: "Gegessen", exact: true }).click();
+
+  await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
+  await expect(page.getByText("Frischkäse gegessen")).toBeVisible();
+
+  // Reclassify Paprika while Frischkäse's toast is still active: Frischkäse's toast survives.
+  const paprika = page.getByRole("group", { name: "Was ist mit Paprika passiert" });
+  await paprika.getByRole("button", { name: /^Weg.?geworfen$/ }).click();
+  await expect(paprika.getByRole("button", { name: /^Weg.?geworfen$/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  // Undoing Frischkäse via its toast reopens Frischkäse without losing Paprika's reclassification.
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
+  await page.getByRole("button", { name: "Noch da", exact: true }).click();
+
+  await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
+  await expect(paprika.getByRole("button", { name: /^Weg.?geworfen$/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  // Reclassifying the toasted row itself dismisses its stale toast immediately.
+  await page.getByRole("button", { name: "Letzte Karte" }).click();
+  await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
+  await page.getByRole("button", { name: "Gegessen", exact: true }).click();
+  await expect(page.getByText("Frischkäse gegessen")).toBeVisible();
+  const frischkaese = page.getByRole("group", { name: "Was ist mit Frischkäse passiert" });
+  await frischkaese.getByRole("button", { name: /^Weg.?geworfen$/ }).click();
+  await expect(page.getByText("Frischkäse gegessen")).toBeHidden();
+});
+
+test("detached toast Undo updates saved run and offline Back restores the card", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  const location = await fridge(page, householdId);
+  const add = async (name: string, ago: number) => ({
+    type: "add",
+    occurred_at: daysAgo(ago),
+    food_id: await foodId(page, householdId, name),
+    location_id: location,
+    expires_on: day(20),
+    date_kind: "best_before",
+    units: 1,
+  });
+  await sendCommands(page, householdId, [await add("Paprika", 25), await add("Frischkäse", 24)]);
+
+  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Kühlschrank-Check · 2" }).click();
+
+  // Answer Paprika, detour to Add, click Undo while detached, then return to Check.
+  await expect(page.getByRole("heading", { name: "Paprika" })).toBeVisible();
+  await page.getByRole("button", { name: "Gegessen", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
+  await page.getByRole("link", { name: "Etwas Fehlendes hinzufügen" }).click();
+  await expect(page).toHaveURL(`/h/${householdId}/add`);
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await page.goBack();
+
+  // Resumed run shows Paprika again (not stale Frischkäse / not stale recap).
+  await expect(page.getByRole("heading", { name: "Paprika" })).toBeVisible();
+  await expect(page.getByText("1/2")).toBeVisible();
+
+  // Keyboard focus stays on Noch da across cards instead of dropping to BODY.
+  const still = page.getByRole("button", { name: "Noch da", exact: true });
+  await still.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
+  await expect(still).toBeFocused();
+
+  // Offline Back: abort command delivery, answer Frischkäse, then click Letzte Karte.
+  await page.route(`**/api/households/${householdId}/commands`, (route) => route.abort());
+  await page.getByRole("button", { name: "Gegessen", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
+  await page.getByRole("button", { name: "Letzte Karte" }).click();
+  await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
+  await expect(page.getByText("2/2")).toBeVisible();
 });

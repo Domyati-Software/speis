@@ -392,38 +392,57 @@ export function skippedLotIds(householdId: string, today: IsoDate): Set<string> 
   return new Set(Object.keys(readActiveSkips(householdId, today)));
 }
 
-/** Snoozes `lotId` locally for 3 days, prunes expired entries on write, and returns any prior snooze date. */
-export function snoozeLot(householdId: string, lotId: string, today: IsoDate): IsoDate | null {
+export type SnoozeChange = {
+  lotId: string;
+  previous: IsoDate | null;
+  written: IsoDate;
+};
+
+/**
+ * Snoozes `lotId` locally for 3 days, prunes expired entries on write, and returns a reversible
+ * change record only when the write actually succeeds and changes the lot's stored date.
+ */
+export function snoozeLot(householdId: string, lotId: string, today: IsoDate): SnoozeChange | null {
   try {
+    const storage = globalThis.localStorage;
+    if (!storage) return null;
     const active = readActiveSkips(householdId, today);
     const previous = active[lotId] ?? null;
-    active[lotId] = addDays(today, SKIP_SNOOZE_DAYS);
-    globalThis.localStorage?.setItem(skipStorageKey(householdId), JSON.stringify(active));
-    return previous;
+    const written = addDays(today, SKIP_SNOOZE_DAYS);
+    active[lotId] = written;
+    storage.setItem(skipStorageKey(householdId), JSON.stringify(active));
+    if (previous === written) return null;
+    return { lotId, previous, written };
   } catch {
     // Storage may be unavailable in private browsing or restricted contexts.
     return null;
   }
 }
 
-/** Reverses a local skip snooze, restoring `restoreUntil` if it was previously snoozed and still active. */
+/**
+ * Reverses a specific skip snooze write only while the stored date still matches `change.written`,
+ * restoring an unexpired `change.previous` or removing the entry without clobbering newer writes.
+ */
 export function unsnoozeLot(
   householdId: string,
-  lotId: string,
+  change: SnoozeChange | null,
   today: IsoDate,
-  restoreUntil: IsoDate | null = null,
 ): void {
+  if (!change) return;
   try {
+    const storage = globalThis.localStorage;
+    if (!storage) return;
     const active = readActiveSkips(householdId, today);
-    if (restoreUntil && ISO_DATE_RE.test(restoreUntil) && restoreUntil > today) {
-      active[lotId] = restoreUntil;
+    if (active[change.lotId] !== change.written) return;
+    if (change.previous && ISO_DATE_RE.test(change.previous) && change.previous > today) {
+      active[change.lotId] = change.previous;
     } else {
-      delete active[lotId];
+      delete active[change.lotId];
     }
     if (Object.keys(active).length === 0) {
-      globalThis.localStorage?.removeItem(skipStorageKey(householdId));
+      storage.removeItem(skipStorageKey(householdId));
     } else {
-      globalThis.localStorage?.setItem(skipStorageKey(householdId), JSON.stringify(active));
+      storage.setItem(skipStorageKey(householdId), JSON.stringify(active));
     }
   } catch {
     // Storage may be unavailable in private browsing or restricted contexts.
