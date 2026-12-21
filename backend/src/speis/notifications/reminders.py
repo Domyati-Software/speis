@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import anyio
 from litestar import Litestar
-from sqlalchemy import and_, exists, func, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import (
@@ -55,7 +55,7 @@ async def _memberships_due_for_reminders(
         .join(Household, Household.id == Membership.household_id)
         .join(User, User.id == Membership.user_id)
         .where(
-            Membership.expiry_reminders_enabled(),
+            or_(Membership.expiry_reminders_enabled(), Membership.notify_check),
             exists().where(PushSubscription.user_id == Membership.user_id),
         )
     )
@@ -71,20 +71,20 @@ async def _claim_due_reminders(
 ) -> list[tuple[datetime, Digest]]:
     row = (
         await db.execute(
-            select(Membership, User, Household.timezone)
+            select(Membership, User, Household.timezone, Membership.expiry_reminders_enabled())
             .join(User, User.id == Membership.user_id)
             .join(Household, Household.id == Membership.household_id)
             .where(
                 Membership.user_id == user_id,
                 Membership.household_id == household_id,
-                Membership.expiry_reminders_enabled(),
+                or_(Membership.expiry_reminders_enabled(), Membership.notify_check),
             )
             .with_for_update(of=Membership, skip_locked=True, key_share=True)
         )
     ).one_or_none()
     if row is None:
         return []
-    membership, user, timezone = row
+    membership, user, timezone, include_expiry = row
     zone = ZoneInfo(timezone)
     slots = due_slots(now.astimezone(zone), user.digest_times, membership.last_digest_slot)
     if not slots:
@@ -148,7 +148,14 @@ async def _claim_due_reminders(
     )
     messages = []
     for slot in slots:
-        message = digest(lots, slot.date(), membership.unsure_nudged_on, household_checked_on)
+        message = digest(
+            lots,
+            slot.date(),
+            membership.unsure_nudged_on,
+            household_checked_on,
+            include_expiry=bool(include_expiry),
+            include_check=membership.notify_check,
+        )
         if message is None:
             continue
         membership.last_digest_slot = slot

@@ -57,6 +57,7 @@ export type HouseholdRef = {
   members: number;
   notifyTrips: boolean;
   notifyExpiry: boolean;
+  notifyCheck: boolean;
 };
 
 export type Me = {

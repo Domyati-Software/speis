@@ -42,6 +42,7 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       role: "owner",
       notify_trips: true,
       notify_expiry: true,
+      notify_check: true,
       can_personalize: false,
     })),
   };
@@ -106,8 +107,8 @@ describe("restoring a saved profile", () => {
     expect(client.getQueryData(keys.me)).toEqual({
       digestTimes: ["19:45"],
       households: [
-        { ...households[0], notifyExpiry: true },
-        { ...households[1], notifyExpiry: false },
+        { ...households[0], notifyExpiry: true, notifyCheck: true },
+        { ...households[1], notifyExpiry: false, notifyCheck: true },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);

@@ -1123,6 +1123,7 @@ export interface components {
             /** @enum {string} */
             role: "owner" | "member";
             notify_expiry: boolean;
+            notify_check: boolean;
             notify_trips: boolean;
             member_count: number;
             can_personalize: boolean;
@@ -1439,6 +1440,7 @@ export interface components {
         MembershipUpdate: {
             notify_trips?: boolean;
             notify_expiry?: boolean;
+            notify_check?: boolean;
             icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets";
         };
         /** MinimumChange */

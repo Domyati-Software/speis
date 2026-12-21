@@ -60,6 +60,7 @@ class HouseholdSummary(Struct):
     icon: HomeIcon
     role: Role
     notify_expiry: bool
+    notify_check: bool
     notify_trips: bool
     member_count: int
     can_personalize: bool
@@ -163,6 +164,7 @@ class MembershipUpdate(Struct):
 
     notify_trips: bool | UnsetType = UNSET
     notify_expiry: bool | UnsetType = UNSET
+    notify_check: bool | UnsetType = UNSET
     icon: HomeIcon | UnsetType = UNSET
 
 
@@ -199,6 +201,7 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             Membership.icon,
             Membership.role,
             Membership.expiry_reminders_enabled(),
+            Membership.notify_check,
             Membership.notify_trips,
             member_count,
             Membership.can_personalize(),
@@ -497,7 +500,12 @@ class HouseholdController(Controller):
             membership.user_id,
             resource=f"preferences:{membership.user_id}",
         )
-        if data.notify_trips is UNSET and data.notify_expiry is UNSET and data.icon is UNSET:
+        if (
+            data.notify_trips is UNSET
+            and data.notify_expiry is UNSET
+            and data.notify_check is UNSET
+            and data.icon is UNSET
+        ):
             return await build_me(db_session, user)
         statement = update(Membership).where(
             Membership.user_id == user.id,
@@ -510,6 +518,8 @@ class HouseholdController(Controller):
             statement = statement.where(User.id == Membership.user_id).values(
                 notify_expiry=func.nullif(data.notify_expiry, Membership.is_main())
             )
+        if data.notify_check is not UNSET:
+            statement = statement.values(notify_check=data.notify_check)
         if data.icon is not UNSET:
             statement = statement.values(icon=data.icon)
         if await db_session.scalar(statement.returning(Membership.household_id)) is None:

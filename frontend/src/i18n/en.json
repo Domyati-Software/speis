@@ -1334,7 +1334,7 @@
       "main": "On by default for {{name}}, your main household.",
       "secondary": "Off by default for {{name}}.",
       "muteTitle": "Turn off expiry reminders for {{name}}?",
-      "muteBody": "This is your main household. You’ll no longer get expiry reminders or fridge checks for it at any of your scheduled times.",
+      "muteBody": "This is your main household. You’ll no longer get expiry reminders for it at any of your scheduled times.",
       "confirmMute": "Turn them off on all my devices",
       "keep": "Keep reminders on",
       "mute": "Turn off reminders",
@@ -1352,6 +1352,8 @@
       "blockedHow": "To allow them, turn notifications on for Speis: in the browser's site settings, or on iPhone under Settings › Notifications › Speis.",
       "homeScreenOnly": "On iPhone, notifications only work from the Home Screen app.",
       "unsupported": "This browser cannot show notifications.",
+      "check": "Fridge check",
+      "checkHint": "Reminds you at most once a week to check older items in {{household}}.",
       "trips": "When someone is shopping",
       "tripsHint": "A notification when someone from {{household}} goes shopping."
     },

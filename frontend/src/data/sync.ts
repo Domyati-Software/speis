@@ -44,7 +44,7 @@ function householdOf(key: readonly unknown[]) {
 
 type SingleTimeProfile = Omit<Me, "digestTimes" | "households"> & {
   digestTime: string;
-  households: Omit<HouseholdRef, "notifyExpiry">[];
+  households: Omit<HouseholdRef, "notifyExpiry" | "notifyCheck">[];
 };
 
 /** Keep the offline profile usable across the schedule upgrade. Revalidate on mount
@@ -56,7 +56,7 @@ export function restoreCachedMe(client: QueryClient) {
     client.setQueryData<Me>(keys.me, {
       ...me,
       digestTimes: [digestTime],
-      households: me.households.map((h) => ({ ...h, notifyExpiry: h.isMain })),
+      households: me.households.map((h) => ({ ...h, notifyExpiry: h.isMain, notifyCheck: true })),
     });
   }
   void client.invalidateQueries({ queryKey: keys.me });
