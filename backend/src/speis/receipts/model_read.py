@@ -66,6 +66,7 @@ class AnswerLine(Struct):
     name: str
     units: int
     unit_price_cents: int | None
+    search_name: str | None = None
 
 
 class Answer(Struct):
@@ -149,8 +150,14 @@ def answered_receipt(answer: Answer) -> StoreReceipt:
         price = line.unit_price_cents
         if price is not None and not 1 <= price <= MAX_UNIT_PRICE_CENTS:
             price = None
+        displayed_name = name[:RECEIPT_TEXT_LENGTH].rstrip()
+        search_name = (
+            line.search_name.strip()[:RECEIPT_TEXT_LENGTH].rstrip() if line.search_name else None
+        ) or None
+        if search_name is not None and search_name.casefold() == displayed_name.casefold():
+            search_name = None
         lines.append(
-            ReceiptLine(key, name[:RECEIPT_TEXT_LENGTH].rstrip(), units(line.units), price)
+            ReceiptLine(key, displayed_name, units(line.units), price, search_name=search_name)
         )
     return StoreReceipt(merged(lines), store=store)
 

@@ -236,6 +236,27 @@ def _parse_int_cents(raw: object) -> int | None:
     return None
 
 
+def _parse_search_name(entry: dict[str, object], printed: str) -> str | None:
+    candidate: str | None = None
+    for key in ("english", "search_name", "translation"):
+        raw = entry.get(key)
+        if isinstance(raw, str) and raw.strip():
+            candidate = raw.strip()
+            break
+    if candidate is None:
+        raw_text, raw_name = entry.get("text"), entry.get("name")
+        if (
+            isinstance(raw_text, str)
+            and raw_text.strip()
+            and isinstance(raw_name, str)
+            and raw_name.strip()
+        ):
+            candidate = raw_name.strip()
+    if candidate is None or candidate.casefold() == printed.casefold():
+        return None
+    return candidate
+
+
 def _unwrap_fence(text: str) -> str:
     if not text.startswith("```"):
         return text
@@ -320,7 +341,14 @@ def parse_shortcut_receipt(raw: bytes) -> StoreReceipt:
             all_priced = False
 
         if bought(receipt_text(name), "-1,00" if is_negative else "1,00"):
-            answer_lines.append(AnswerLine(name=name, units=qty, unit_price_cents=price_cents))
+            answer_lines.append(
+                AnswerLine(
+                    name=name,
+                    units=qty,
+                    unit_price_cents=price_cents,
+                    search_name=_parse_search_name(entry, name),
+                )
+            )
 
     parsed = answered_receipt(Answer(store=store, lines=answer_lines, is_receipt=True))
 

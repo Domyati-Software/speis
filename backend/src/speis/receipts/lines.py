@@ -28,14 +28,16 @@ class NotAReceipt(Exception):
 
 class ReceiptLine(Struct, frozen=True):
     """`text` is the alias key that `link_receipt_text` stores. `name` is the printed name, to
-    show and to search foods with. They differ where the store prints an article number. A line
-    that names no product, such as EDEKA's counter goods by category, has no key: it is never
-    linked, so no food it once was comes back for the next receipt."""
+    show and to search foods with. `search_name` is an optional fallback search name (such as an
+    English translation) used only when `name` matches nothing. They differ where the store prints
+    an article number. A line that names no product, such as EDEKA's counter goods by category,
+    has no key: it is never linked, so no food it once was comes back for the next receipt."""
 
     text: str | None
     name: str
     units: int
     unit_price_cents: int | None = None
+    search_name: str | None = None
 
 
 class ItemsMissing(Struct, frozen=True, tag="items_missing"):
@@ -128,7 +130,12 @@ def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:
                 )
             elif price is None:
                 price = line.unit_price_cents
-            found[at[line.text]] = replace(first, units=combined, unit_price_cents=price)
+            found[at[line.text]] = replace(
+                first,
+                units=combined,
+                unit_price_cents=price,
+                search_name=first.search_name or line.search_name,
+            )
             continue
         if line.text is not None:
             at[line.text] = len(found)

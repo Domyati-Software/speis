@@ -10,8 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from speis.app import create_app
 from speis.config import Settings
+from speis.foods.catalog import built_in_food_id
 from speis.notifications.push import Push
-from speis.receipts.lines import MAX_SEARCH_KEYS, AmountMissing, NotAReceipt, ReceiptLine
+from speis.receipts.lines import MAX_SEARCH_KEYS, AmountMissing, NotAReceipt, ReceiptLine, merged
 from speis.receipts.shortcut import (
     MAX_DAILY_SHORTCUT_RECEIPTS,
     MAX_RAW_LINES,
@@ -311,6 +312,53 @@ def test_parse_shortcut_receipt_rejects_receipts_over_search_or_raw_budget() -> 
         parse_shortcut_receipt(too_many_raw)
 
 
+def test_parse_shortcut_receipt_preserves_optional_search_name_and_aliases() -> None:
+    payload = {
+        "store": "Mercadona",
+        "lines": [
+            {"text": "NARANJA MALLA 2KG", "english": "Oranges", "amount": 2.49},
+            {"text": "LECHE ENTERA 1L", "search_name": "Whole milk", "amount": 0.95},
+            {"text": "PAN DE MOLDE", "translation": "Sliced bread", "amount": 1.35},
+            {"text": "QUESO MANCHEGO", "name": "Manchego cheese", "amount": 3.5},
+            {"text": "Oranges", "english": "  oranges  ", "amount": 2.0},
+            {"text": "YOGUR NATURAL", "english": "   ", "amount": 1.1},
+        ],
+    }
+
+    receipt = parse_shortcut_receipt(json.dumps(payload).encode())
+
+    assert receipt.store == OTHER
+    assert receipt.lines == [
+        ReceiptLine("NARANJA MALLA 2KG", "NARANJA MALLA 2KG", 1, 249, search_name="Oranges"),
+        ReceiptLine("LECHE ENTERA 1L", "LECHE ENTERA 1L", 1, 95, search_name="Whole milk"),
+        ReceiptLine("PAN DE MOLDE", "PAN DE MOLDE", 1, 135, search_name="Sliced bread"),
+        ReceiptLine("QUESO MANCHEGO", "QUESO MANCHEGO", 1, 350, search_name="Manchego cheese"),
+        ReceiptLine("ORANGES", "Oranges", 1, 200, search_name=None),
+        ReceiptLine("YOGUR NATURAL", "YOGUR NATURAL", 1, 110, search_name=None),
+    ]
+
+
+def test_merged_preserves_search_name_from_either_duplicate_line() -> None:
+    first_has = merged(
+        [
+            ReceiptLine("NARANJA MALLA 2KG", "NARANJA MALLA 2KG", 1, 249, search_name="Oranges"),
+            ReceiptLine("NARANJA MALLA 2KG", "NARANJA MALLA 2KG", 1, 249),
+        ]
+    )
+    second_has = merged(
+        [
+            ReceiptLine("NARANJA MALLA 2KG", "NARANJA MALLA 2KG", 1, 249),
+            ReceiptLine("NARANJA MALLA 2KG", "NARANJA MALLA 2KG", 1, 249, search_name="Oranges"),
+        ]
+    )
+
+    expected = [
+        ReceiptLine("NARANJA MALLA 2KG", "NARANJA MALLA 2KG", 2, 249, search_name="Oranges")
+    ]
+    assert first_has == expected
+    assert second_has == expected
+
+
 # --- HTTP integration tests ---
 
 
@@ -557,3 +605,72 @@ async def test_shortcut_post_enforces_daily_limit(
 
     allowed = await client.post(path, json=payload, headers={"accept-language": "en"})
     assert allowed.status_code == 201
+
+
+async def test_shortcut_post_uses_english_translation_as_catalog_fallback(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    path = shortcut_path(await receipt_address_info(anna))
+
+    response = await client.post(
+        path,
+        json={
+            "store": "Mercadona",
+            "lines": [
+                {
+                    "text": "NARANJA MALLA 2KG",
+                    "english": "Oranges",
+                    "units": 1,
+                    "amount": 2.49,
+                }
+            ],
+        },
+    )
+    assert response.status_code == 201
+    receipt_id = response.json()["id"]
+
+    opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{receipt_id}")
+    assert opened.status_code == 200
+    matched = opened.json()
+    assert matched["store"] == OTHER
+    assert len(matched["items"]) == 1
+    item = matched["items"][0]
+    assert item["text"] == "NARANJA MALLA 2KG"
+    assert item["name"] == "NARANJA MALLA 2KG"
+    assert item["match"]["type"] == "suggested"
+    assert str(built_in_food_id("oranges")) in item["match"]["food_ids"]
+
+
+async def test_shortcut_alias_and_custom_food_take_precedence_over_english_fallback(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    path = shortcut_path(await receipt_address_info(anna))
+    create_naranja = command(
+        "create_food", name="Naranja", category="fruit", location_kind="pantry"
+    )
+    await anna.send(
+        command("link_receipt_text", text="NARANJA MALLA 2KG", food_id=MILK),
+        create_naranja,
+    )
+    custom_food_id = create_naranja["id"]
+
+    response = await client.post(
+        path,
+        json={
+            "store": "Mercadona",
+            "lines": [
+                {"text": "NARANJA MALLA 2KG", "english": "Oranges", "units": 1, "amount": 2.49},
+                {"text": "NARANJA ZUMO 3KG", "english": "Oranges", "units": 1, "amount": 3.29},
+            ],
+        },
+    )
+    assert response.status_code == 201
+    receipt_id = response.json()["id"]
+
+    opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{receipt_id}")
+    assert opened.status_code == 200
+    items = opened.json()["items"]
+    assert items[0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
+    assert items[1]["match"]["type"] == "suggested"
+    assert custom_food_id in items[1]["match"]["food_ids"]
+    assert str(built_in_food_id("oranges")) not in items[1]["match"]["food_ids"]

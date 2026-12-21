@@ -483,11 +483,42 @@ def _counter_match(store: str, name: str) -> Suggested | Unknown:
     return Unknown(product=None)
 
 
+async def _match_name(db: AsyncSession, household_id: UUID, name: str, store: str) -> Resolution:
+    hints = receipt_match(name, store)
+    if hints is None:
+        return Unknown(product=None)
+    if hints.suggested_category is not None and hints.preferred is None and hints.suggested_name:
+        return Unknown(
+            product=None,
+            suggested_category=hints.suggested_category,
+            suggested_name=hints.suggested_name,
+            suggested_variant=hints.suggested_variant,
+        )
+    ids = await search_foods(
+        db, household_id, name, SUGGESTIONS, preferred=hints.preferred, excluded=hints.excluded
+    )
+    if ids:
+        return Suggested(food_ids=ids, product=None)
+    if hints.suggested_category is not None:
+        return Unknown(
+            product=None,
+            suggested_category=hints.suggested_category,
+            suggested_name=hints.suggested_name or name,
+            suggested_variant=hints.suggested_variant,
+        )
+    return Unknown(product=None)
+
+
 async def match_receipt(
     db: AsyncSession, household_id: UUID, parsed: ParsedReceipt, store: str
 ) -> Receipt:
     """The receipt's items, each with the food its alias links or a search on its name finds."""
     names = {line.text: line.name for line in parsed.lines if line.text is not None}
+    search_names = {
+        line.text: line.search_name
+        for line in parsed.lines
+        if line.text is not None and line.search_name
+    }
     rows = await db.execute(
         select(ReceiptAlias.text, ReceiptAlias.food_id, ReceiptAlias.variant).where(
             ReceiptAlias.household_id == household_id,
@@ -501,36 +532,17 @@ async def match_receipt(
     for text, name in names.items():
         if text in aliases:
             continue
-        hints = receipt_match(name, store)
-        if hints is None:
-            matches[text] = Unknown(product=None)
-            continue
+        match = await _match_name(db, household_id, name, store)
         if (
-            hints.suggested_category is not None
-            and hints.preferred is None
-            and hints.suggested_name
+            isinstance(match, Unknown)
+            and match.suggested_category is None
+            and (alt := search_names.get(text))
+            and alt.casefold() != name.casefold()
         ):
-            matches[text] = Unknown(
-                product=None,
-                suggested_category=hints.suggested_category,
-                suggested_name=hints.suggested_name,
-                suggested_variant=hints.suggested_variant,
-            )
-            continue
-        ids = await search_foods(
-            db, household_id, name, SUGGESTIONS, preferred=hints.preferred, excluded=hints.excluded
-        )
-        if ids:
-            matches[text] = Suggested(food_ids=ids, product=None)
-        elif hints.suggested_category is not None:
-            matches[text] = Unknown(
-                product=None,
-                suggested_category=hints.suggested_category,
-                suggested_name=hints.suggested_name or name,
-                suggested_variant=hints.suggested_variant,
-            )
-        else:
-            matches[text] = Unknown(product=None)
+            alt_match = await _match_name(db, household_id, alt, store)
+            if not isinstance(alt_match, Unknown) or alt_match.suggested_category is not None:
+                match = alt_match
+        matches[text] = match
     return Receipt(
         items=[
             ReceiptItem(
