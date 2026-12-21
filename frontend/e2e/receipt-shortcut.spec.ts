@@ -135,3 +135,55 @@ test("the Apple Intelligence shortcut card appears on Speis Intelligence only on
     await iphoneContext.close();
   }
 });
+
+test("the narrow setup guide copies the prompt and household link and offers both tips", async ({
+  page,
+  context,
+}) => {
+  const householdId = await signIn(page);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  const iCloudUrl = "https://www.icloud.com/shortcuts/abcd";
+  const shortcutUrl =
+    "https://kueche.familienhaushalt.example.com/api/inbound/bon-abcdef12345/receipt";
+  await page.route("**/receipt-address", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        shortcut_url: shortcutUrl,
+        shortcut_icloud_url: iCloudUrl,
+      },
+    });
+  });
+  await page.goto(`/h/${householdId}/settings/receipt-shortcut`);
+  const add = page.getByRole("link", { name: "Zu Kurzbefehlen hinzufügen" });
+  await expect(add).toHaveAttribute("href", iCloudUrl);
+  await expect(add).toHaveAttribute("target", "_blank");
+  await expect(add).toHaveAttribute("rel", "noreferrer");
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  await page.getByRole("button", { name: "Link kopieren" }).click();
+  await expect.poll(clipboard).toBe(shortcutUrl);
+  await expect(page.getByText("Link kopiert", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Neuer Link" }).click();
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(page.getByRole("button", { name: "Link kopieren" })).toBeEnabled();
+
+  const share = page.getByText(/„Im Share-Sheet anzeigen“/);
+  await expect(share).toBeHidden();
+  await page.getByText("Direkt aus Fotos teilen").click();
+  await expect(share).toBeVisible();
+  const prompt = page.getByRole("region", { name: "Prompt" });
+  expect(await prompt.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await page.getByRole("button", { name: "Prompt kopieren" }).click();
+  await expect.poll(clipboard).toBe(await prompt.textContent());
+  await expect(page.getByText("Prompt kopiert", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "URL kopieren" }).click();
+  await expect.poll(clipboard).toBe(shortcutUrl);
+  await page.getByText("Bestätigung erhalten").click();
+  await expect(page.getByText(/„Wörterbuchwert abrufen“.*„message“/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
