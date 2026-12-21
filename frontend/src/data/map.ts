@@ -279,6 +279,13 @@ export function applyFoodCommand<F extends FoodFacts>(
       };
     }
     case "set_pack_size": {
+      if (command.variant) {
+        if (!command.pack_size) return facts;
+        return {
+          ...facts,
+          variantPackSizes: { ...facts.variantPackSizes, [command.variant]: command.pack_size },
+        };
+      }
       const prevPack = facts.packSize;
       const nextPack = command.pack_size ?? null;
       let minQuantity = facts.minQuantity;

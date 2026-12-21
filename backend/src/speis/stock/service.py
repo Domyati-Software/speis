@@ -477,6 +477,14 @@ async def _count_lot(
 async def _set_pack_size(db: AsyncSession, ctx: Context, command: SetPackSize) -> Record:
     food = await require_food(db, ctx, command.food_id)
     habit = await locked_habit(db, ctx, food.id)
+    if command.variant is not None:
+        if command.pack_size is None:
+            raise Rejected("invalid_entry")
+        variant_packs = dict(habit.variant_pack_sizes) if habit else {}
+        variant_packs[command.variant] = command.pack_size
+        await _upsert_habit(db, ctx, food.id, variant_pack_sizes=variant_packs)
+        return Record(food_id=food.id)
+
     prev_pack = pack_size(food, habit)
     next_pack = command.pack_size
     if food.household_id == ctx.household_id:

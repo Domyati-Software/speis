@@ -8,6 +8,7 @@ import {
   type RemovalOutcome,
   setExpiryCommand,
   setLevelCommand,
+  setPackSizeCommand,
 } from "../data/commands";
 import { useCommands } from "../data/queries";
 import { FixLotSheet, useSourceLine } from "../ui/FixSheet";
@@ -23,6 +24,7 @@ import {
 } from "../ui/model";
 import {
   Avatar,
+  Choice,
   ExpiryStack,
   LevelBars,
   PrimaryButton,
@@ -397,10 +399,13 @@ function QuantitySheet({
   onClose: () => void;
   householdId: string;
 }) {
+  const { send } = useCommands(householdId);
   const undoable = useUndoable(householdId);
   const { t } = useTranslation();
   const name = useLotName()(lot, lot.variant);
   const [total, setTotal] = useState(lot.units);
+  const packSize = lot.packSize ?? (isLiquid(lot) ? 6 : 1);
+  const canEditPackSize = !lot.homemade && (lot.counted || lot.packSize != null || isLiquid(lot));
   const change = total - lot.units;
   const [eaten, setEaten] = useState<number | null>(null);
   const removed = -change;
@@ -494,6 +499,32 @@ function QuantitySheet({
                 />
               </div>
             </div>
+            {canEditPackSize && (
+              <div className="flex flex-col gap-2 rounded-2xl bg-card px-3.5 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm font-extrabold">{t("detail.packSize")}</span>
+                  <Stepper
+                    value={packSize}
+                    onChange={(next) => send(setPackSizeCommand(lot.foodId, next, lot.variant))}
+                    fewer={t("detail.packFewer")}
+                    more={t("detail.packMore")}
+                  />
+                </div>
+                {isLiquid(lot) && (
+                  <div className="flex gap-1.5">
+                    {[6, 12].map((preset) => (
+                      <Choice
+                        key={preset}
+                        on={packSize === preset}
+                        onClick={() => send(setPackSizeCommand(lot.foodId, preset, lot.variant))}
+                      >
+                        {t("detail.packPreset", { count: preset })}
+                      </Choice>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {change < 0 ? (
               <div className="flex min-h-14 gap-1.5">
                 <ActionButton

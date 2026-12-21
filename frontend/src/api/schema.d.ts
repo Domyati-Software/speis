@@ -1703,6 +1703,7 @@ export interface components {
             /** Format: uuid */
             food_id: string;
             pack_size: number | null;
+            variant?: string | null;
             /** @constant */
             type: "set_pack_size";
         };

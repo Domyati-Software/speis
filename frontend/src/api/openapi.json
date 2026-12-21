@@ -8026,6 +8026,17 @@
                         "maximum": 999,
                         "minimum": 1
                     },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
                     "type": {
                         "type": "string",
                         "const": "set_pack_size"

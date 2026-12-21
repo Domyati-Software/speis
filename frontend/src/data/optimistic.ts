@@ -440,6 +440,7 @@ export function applyCommand(
     return saved ? restore(stock, saved) : stock;
   }
   if (command.type === "set_pack_size") {
+    if (command.variant) return stock;
     const facts = context.foods.get(command.food_id);
     const prevPack = facts?.packSize ?? null;
     const nextPack = command.pack_size ?? null;

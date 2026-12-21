@@ -313,8 +313,18 @@ export function linkBarcodeCommand(barcode: string, foodId: string): Command {
 }
 
 /** Counts a custom food by the piece, `packSize` to a pack, or with `null` by its fill level. */
-export function setPackSizeCommand(foodId: string, packSize: number | null): Command {
-  return { type: "set_pack_size", ...stamp(), food_id: foodId, pack_size: packSize };
+export function setPackSizeCommand(
+  foodId: string,
+  packSize: number | null,
+  variant?: string | null,
+): Command {
+  return {
+    type: "set_pack_size",
+    ...stamp(),
+    food_id: foodId,
+    pack_size: packSize,
+    ...(variant ? { variant } : {}),
+  };
 }
 
 export type ShoppingTarget = { food_id: string; variant?: string | null } | { text: string };

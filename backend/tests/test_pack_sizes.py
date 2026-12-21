@@ -194,3 +194,11 @@ async def test_variants_remember_separate_pack_sizes_and_convert_independently(
     await anna.send(command("set_pack_size", food_id=WATER, pack_size=6))
     by_variant = {lot["variant"]: lot["units"] for lot in await anna.lots()}
     assert by_variant == {"Still": 24, "Sprudel": 12}
+
+    # Correcting one variant's pack size updates only that variant without changing lots
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=12, variant="Still"))
+    assert (await food(anna, WATER))["variant_pack_sizes"] == {"Still": 12, "Sprudel": 12}
+    assert {lot["variant"]: lot["units"] for lot in await anna.lots()} == {
+        "Still": 24,
+        "Sprudel": 12,
+    }

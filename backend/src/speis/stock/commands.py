@@ -79,13 +79,15 @@ class DeleteFood(Struct, tag="delete_food", kw_only=True):
     replacement_id: UUID | None = None
 
 
-class SetPackSize(Struct, tag="set_pack_size", kw_only=True):
-    """Counts a food by the piece (`pack_size` per pack), or with None by whole packs."""
+class SetPackSize(NormalizesVariant, Struct, tag="set_pack_size", kw_only=True):
+    """Counts a food by the piece (`pack_size` per pack), or with None by whole packs.
+    With `variant` set, updates only that variant's remembered pack size."""
 
     id: UUID
     occurred_at: datetime
     food_id: UUID
     pack_size: Units | None
+    variant: Variant | None = None
 
 
 class SetMinQuantity(Struct, tag="set_min_quantity", kw_only=True):
