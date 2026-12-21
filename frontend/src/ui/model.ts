@@ -52,9 +52,11 @@ export type HouseholdRef = {
   id: string;
   name: string;
   icon: HomeIcon;
+  role: "owner" | "member";
   isMain: boolean;
   canPersonalize: boolean;
   members: number;
+  owners: number;
   notifyTrips: boolean;
   notifyExpiry: boolean;
   notifyCheck: boolean;

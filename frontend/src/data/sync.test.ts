@@ -39,6 +39,7 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       name: id,
       icon: "cottage",
       member_count: 1,
+      owner_count: 1,
       role: "owner",
       notify_trips: true,
       notify_expiry: true,
@@ -655,11 +656,51 @@ it("continues sending the rest of a batch cancelled while waiting for a Web Lock
     const send = vi.fn(api.send);
     const sync = tab({ ...api, send });
     sync.enqueue(HOUSEHOLD, [{ command: add }, { command: { ...add, id: "cancelled" } }]);
-    sync.undo(HOUSEHOLD, "cancelled");
+    await sync.undo(HOUSEHOLD, "cancelled");
     await sync.settled();
     expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add]);
     expect(saved).toEqual([]);
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("resolves sync.undo only after local offline cancellation updates entries and notifies subscribers", async () => {
+  const sync = tab({
+    ...api,
+    send: async () => {
+      throw new TypeError("offline");
+    },
+  });
+  sync.enqueue(HOUSEHOLD, [{ command: add }]);
+  await sync.settled();
+  expect(sync.entries()).toHaveLength(1);
+
+  const gate = deferred<void>();
+  const origImpl = vi.mocked(update).getMockImplementation();
+  vi.mocked(update).mockImplementationOnce(async (key, updater) => {
+    await gate.promise;
+    return origImpl ? origImpl(key, updater) : undefined;
+  });
+
+  let notifiedEmpty = false;
+  let resolved = false;
+  sync.subscribe(() => {
+    if (sync.entries().length === 0) notifiedEmpty = true;
+  });
+
+  const undoPromise = sync.undo(HOUSEHOLD, add.id).then(() => {
+    resolved = true;
+  });
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(resolved).toBe(false);
+  expect(sync.entries()).toHaveLength(1);
+
+  gate.resolve();
+  await undoPromise;
+  expect(resolved).toBe(true);
+  expect(notifiedEmpty).toBe(true);
+  expect(sync.entries()).toEqual([]);
+  expect(saved).toEqual([]);
 });

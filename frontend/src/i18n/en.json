@@ -162,13 +162,17 @@
     "progress": "Progress",
     "still": "Still here",
     "less": "Less",
-    "gone": "Gone",
+    "unknown": "Gone (unknown)",
+    "previous": "Back",
+    "backToLast": "Last item",
     "skip": "Skip",
     "doneTitle": "Fridge is up to date",
-    "addMissing": "Add something not listed",
+    "addMissing": "Add missing item",
+    "addMissingShort": "Add missing",
     "addedBy": "added by",
     "nothingTitle": "Nothing needs a check",
     "nothingBody": "Everything in stock looks up to date. You can still go through the whole fridge if you like.",
+    "checkAllShort": "Check all",
     "checkAll": "Check the whole fridge",
     "goneDone": "{{name}} is gone",
     "lessDone": "{{name}}: now {{level}}",
@@ -643,7 +647,27 @@
         "send": "Get Contents of URL"
       }
     },
-    "copyLink": "Copy link"
+    "copyLink": "Copy link",
+    "deleteAccount": {
+      "title": "Delete account",
+      "summary": "Permanently remove account and data",
+      "signedInAs": "Signed in as",
+      "willDeleteTitle": "What will be permanently deleted",
+      "willDeleteAccount": "Your account, all active sessions, reminders, mailboxes, and connected assistants will be permanently removed.",
+      "deletedHouseholdsTitle_one": "This household and all its food will be deleted:",
+      "deletedHouseholdsTitle_other": "These households and all their food will be deleted:",
+      "transferredHouseholdsTitle_one": "Management will be handed over",
+      "transferredHouseholdsTitle_other": "Management will be handed over",
+      "transferredHouseholdsBody": "Another member will automatically take over managing this household. The household, its food, and the shopping list stay intact.",
+      "keptHouseholdsTitle_one": "This shared household stays for others",
+      "keptHouseholdsTitle_other": "These shared households stay for others",
+      "keptHouseholdsBody": "The other members keep the household, its food, and the shopping list.",
+      "button": "Delete account",
+      "confirmTitle": "Delete account permanently?",
+      "confirmBody": "Your account ({{email}}) and its data will be deleted immediately. This cannot be undone.",
+      "confirmButton": "Delete account permanently",
+      "cancel": "Cancel"
+    }
   },
   "add": {
     "close": "Close unpack mode",

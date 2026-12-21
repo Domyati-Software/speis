@@ -8,6 +8,7 @@ import {
   skippedLotIds,
   smartQueue,
   snoozeLot,
+  unsnoozeLot,
 } from "./drift";
 import type { FoodChoice, Location, LocationKind, StockItem } from "./model";
 
@@ -526,8 +527,76 @@ describe("3-day skip snooze", () => {
     expect(removeItem).not.toHaveBeenCalled();
 
     // Next snoozeLot prunes the expired and malformed entries on write
-    snoozeLot("hh-1", "lot-b", "2026-12-21");
+    const changeB = snoozeLot("hh-1", "lot-b", "2026-12-21");
+    expect(changeB).toEqual({ lotId: "lot-b", previous: null, written: "2026-12-24" });
     expect(JSON.parse(storage.get("speis.check.skip.hh-1") ?? "{}")).toEqual({
+      "lot-b": "2026-12-24",
+    });
+  });
+
+  it("reverses snooze writes safely across fresh, active prior, expired prior, newer write, and failed write", () => {
+    const storage = new Map<string, string>();
+    let failWrite = false;
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => storage.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          if (failWrite) throw new Error("quota");
+          storage.set(key, value);
+        },
+        removeItem: (key: string) => storage.delete(key),
+        clear: () => storage.clear(),
+      },
+    });
+    const key = "speis.check.skip.hh-1";
+
+    // 1. Fresh write & reversal deletes the storage key cleanly.
+    const fresh = snoozeLot("hh-1", "lot-a", "2026-12-20");
+    expect(fresh).toEqual({ lotId: "lot-a", previous: null, written: "2026-12-23" });
+    unsnoozeLot("hh-1", fresh, "2026-12-20");
+    expect(storage.has(key)).toBe(false);
+
+    // 2. Same-day unchanged write returns null and unsnoozeLot(null) is a no-op.
+    const first = snoozeLot("hh-1", "lot-a", "2026-12-20");
+    expect(snoozeLot("hh-1", "lot-a", "2026-12-20")).toBeNull();
+    unsnoozeLot("hh-1", null, "2026-12-20");
+    expect(JSON.parse(storage.get(key) ?? "{}")).toEqual({ "lot-a": "2026-12-23" });
+
+    // 3. Active prior snooze is restored on reversal while keeping other lots intact.
+    const second = snoozeLot("hh-1", "lot-a", "2026-12-21");
+    expect(second).toEqual({ lotId: "lot-a", previous: "2026-12-23", written: "2026-12-24" });
+    snoozeLot("hh-1", "lot-b", "2026-12-21");
+    unsnoozeLot("hh-1", second, "2026-12-21");
+    expect(JSON.parse(storage.get(key) ?? "{}")).toEqual({
+      "lot-a": "2026-12-23",
+      "lot-b": "2026-12-24",
+    });
+
+    // 4. Reversing when the prior snooze has expired deletes lot-a instead of restoring an expired date.
+    const third = snoozeLot("hh-1", "lot-a", "2026-12-21");
+    unsnoozeLot("hh-1", third, "2026-12-23");
+    expect(JSON.parse(storage.get(key) ?? "{}")).toEqual({ "lot-b": "2026-12-24" });
+
+    // 5. Reversing an older change must NOT clobber a newer write for the same lot.
+    const older = snoozeLot("hh-1", "lot-a", "2026-12-20");
+    const newer = snoozeLot("hh-1", "lot-a", "2026-12-21");
+    expect(newer?.written).toBe("2026-12-24");
+    unsnoozeLot("hh-1", older, "2026-12-21");
+    expect(JSON.parse(storage.get(key) ?? "{}")).toEqual({
+      "lot-a": "2026-12-24",
+      "lot-b": "2026-12-24",
+    });
+    expect(first).toEqual({ lotId: "lot-a", previous: null, written: "2026-12-23" });
+
+    // 6. A failed write returns null and reversing it never deletes an existing prior snooze.
+    failWrite = true;
+    const failed = snoozeLot("hh-1", "lot-a", "2026-12-22");
+    failWrite = false;
+    expect(failed).toBeNull();
+    unsnoozeLot("hh-1", failed, "2026-12-22");
+    expect(JSON.parse(storage.get(key) ?? "{}")).toEqual({
+      "lot-a": "2026-12-24",
       "lot-b": "2026-12-24",
     });
   });

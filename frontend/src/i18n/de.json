@@ -162,13 +162,17 @@
     "progress": "Fortschritt",
     "still": "Noch da",
     "less": "Weniger",
-    "gone": "Weg",
+    "unknown": "Weg (unbekannt)",
+    "previous": "Zurück",
+    "backToLast": "Letzte Karte",
     "skip": "Überspringen",
     "doneTitle": "Kühlschrank ist aktuell",
     "addMissing": "Etwas Fehlendes hinzufügen",
+    "addMissingShort": "Fehlendes",
     "addedBy": "hinzugefügt von",
     "nothingTitle": "Gerade nichts zu prüfen",
     "nothingBody": "Alles im Vorrat wirkt aktuell. Wenn du willst, kannst du trotzdem den ganzen Kühlschrank durchgehen.",
+    "checkAllShort": "Alle prüfen",
     "checkAll": "Ganzen Kühlschrank prüfen",
     "goneDone": "{{name}} ist weg",
     "lessDone": "{{name}}: jetzt {{level}}",
@@ -643,7 +647,27 @@
         "send": "Inhalte von URL abrufen"
       }
     },
-    "copyLink": "Link kopieren"
+    "copyLink": "Link kopieren",
+    "deleteAccount": {
+      "title": "Konto löschen",
+      "summary": "Konto und Daten dauerhaft entfernen",
+      "signedInAs": "Angemeldet als",
+      "willDeleteTitle": "Was dauerhaft gelöscht wird",
+      "willDeleteAccount": "Dein Konto, alle aktiven Sitzungen, Mitteilungen, Postfächer und verbundenen Assistenten werden dauerhaft entfernt.",
+      "deletedHouseholdsTitle_one": "Dieser Haushalt wird mit allen Vorräten gelöscht:",
+      "deletedHouseholdsTitle_other": "Diese Haushalte werden mit allen Vorräten gelöscht:",
+      "transferredHouseholdsTitle_one": "Verwaltung wird übergeben",
+      "transferredHouseholdsTitle_other": "Verwaltung wird übergeben",
+      "transferredHouseholdsBody": "Ein anderes Mitglied übernimmt automatisch die Verwaltung. Der Haushalt, die Vorräte und die Einkaufsliste bleiben erhalten.",
+      "keptHouseholdsTitle_one": "Dieser gemeinsame Haushalt bleibt erhalten",
+      "keptHouseholdsTitle_other": "Diese gemeinsamen Haushalte bleiben erhalten",
+      "keptHouseholdsBody": "Die anderen Mitglieder behalten den Haushalt, die Vorräte und die Einkaufsliste.",
+      "button": "Konto löschen",
+      "confirmTitle": "Konto endgültig löschen?",
+      "confirmBody": "Dein Konto ({{email}}) und alle dazugehörigen Daten werden sofort und unwiderruflich gelöscht. Das lässt sich nicht rückgängig machen.",
+      "confirmButton": "Konto dauerhaft löschen",
+      "cancel": "Abbrechen"
+    }
   },
   "add": {
     "close": "Auspacken beenden",

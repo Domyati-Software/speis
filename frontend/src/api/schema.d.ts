@@ -84,7 +84,8 @@ export interface paths {
         /** UpdateMe */
         put: operations["ApiMeUpdateMe"];
         post?: never;
-        delete?: never;
+        /** DeleteMe */
+        delete: operations["ApiMeDeleteMe"];
         options?: never;
         head?: never;
         patch?: never;
@@ -885,6 +886,7 @@ export interface components {
             purchase?: components["schemas"]["Purchase"] | null;
             expiry?: components["schemas"]["SetExpiry"] | null;
             pack?: components["schemas"]["SetPackSize"] | null;
+            after_undo?: string | null;
             /** @constant */
             type: "check_stock";
         };
@@ -970,6 +972,7 @@ export interface components {
             /** @default 1 */
             units?: number;
             bottle_pack_size?: number | null;
+            after_undo?: string | null;
             /** @constant */
             type: "discard";
         };
@@ -1093,6 +1096,7 @@ export interface components {
             lot: components["schemas"]["LotKey"];
             /** @default 1 */
             units?: number;
+            after_undo?: string | null;
             /** @constant */
             type: "gone";
         };
@@ -1126,6 +1130,7 @@ export interface components {
             notify_check: boolean;
             notify_trips: boolean;
             member_count: number;
+            owner_count: number;
             can_personalize: boolean;
         };
         /** HouseholdUpdate */
@@ -1965,6 +1970,7 @@ export interface components {
             /** @default 1 */
             units?: number;
             bottle_pack_size?: number | null;
+            after_undo?: string | null;
             /** @constant */
             type: "use_up";
         };
@@ -2191,6 +2197,26 @@ export interface operations {
                             [key: string]: unknown;
                         } | unknown[];
                     };
+                };
+            };
+        };
+    };
+    ApiMeDeleteMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": null;
                 };
             };
         };

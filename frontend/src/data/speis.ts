@@ -98,4 +98,5 @@ export interface SpeisData {
   signUpForPush(subscription: Schemas["NewSubscription"]): Promise<void>;
   signOffPush(endpoint: string): Promise<void>;
   signOut(): Promise<void>;
+  deleteAccount(): Promise<void>;
 }

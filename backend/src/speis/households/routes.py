@@ -13,6 +13,7 @@ from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.auth.sessions import clear_session_cookie
 from speis.config import Settings
 from speis.db.models import (
     EventRow,
@@ -35,6 +36,7 @@ from speis.households.service import (
     create_household,
     create_household_location,
     delete_household_location,
+    delete_user,
     find_membership,
     lock_household,
     lock_member_household,
@@ -63,6 +65,7 @@ class HouseholdSummary(Struct):
     notify_check: bool
     notify_trips: bool
     member_count: int
+    owner_count: int
     can_personalize: bool
 
 
@@ -194,6 +197,12 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
         .correlate(Household)
         .scalar_subquery()
     )
+    owner_count = (
+        select(func.count())
+        .where(Membership.household_id == Household.id, Membership.role == "owner")
+        .correlate(Household)
+        .scalar_subquery()
+    )
     rows = await db.execute(
         select(
             Household.id,
@@ -204,6 +213,7 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             Membership.notify_check,
             Membership.notify_trips,
             member_count,
+            owner_count,
             Membership.can_personalize(),
         )
         .join(Membership, Membership.household_id == Household.id)
@@ -364,6 +374,15 @@ async def update_me(
         user.digest_times = sorted({time.fromisoformat(value) for value in data.digest_times})
     await db_session.flush()
     return await build_me(db_session, user)
+
+
+@delete("/me", status_code=204)
+async def delete_me(
+    request: Request[User, Any, State],
+    db_session: NamedDependency[AsyncSession],
+) -> Response[None]:
+    await delete_user(db_session, request.user.id)
+    return Response(None, status_code=204, cookies=[clear_session_cookie(request)])
 
 
 @post("/households")
