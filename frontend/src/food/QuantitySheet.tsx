@@ -23,7 +23,8 @@ import { ExpiryStack, PrimaryButton, useLotName } from "../ui/parts";
 import { type DateChoice, SetDateSheet } from "../ui/SetDateSheet";
 import { SplitQuantities } from "../ui/SplitQuantities";
 import { Stepper } from "../ui/Stepper";
-import { countLabel } from "../ui/StockCard";
+import { countLabel, partName } from "../ui/StockCard";
+import { useLearnedMessage, useUndoable } from "../ui/toast";
 
 export function QuantitySheet({
   lot,
@@ -35,6 +36,8 @@ export function QuantitySheet({
   householdId: string;
 }) {
   const { send } = useCommands(householdId);
+  const undoable = useUndoable(householdId);
+  const learned = useLearnedMessage(householdId);
   const { t } = useTranslation();
   const name = useLotName()(lot, lot.variant);
   const [total, setTotal] = useState(lot.units);
@@ -50,17 +53,32 @@ export function QuantitySheet({
   const removed = -change;
   const dirty = change !== 0 || packChanged || date !== null;
   function save(outcome: RemovalOutcome = "gone") {
-    send({
+    const expiry =
+      date && total > 0
+        ? setExpiryCommand(lot, date.expiresOn, date.dateKind, {
+            units: Math.min(date.units ?? total, total),
+          })
+        : null;
+    const command = {
       ...checkStockCommand(lot.foodId, [lotEdit(lot, total, outcome)]),
-      expiry:
-        date && total > 0
-          ? setExpiryCommand(lot, date.expiresOn, date.dateKind, {
-              units: Math.min(date.units ?? total, total),
-            })
-          : null,
+      expiry,
       pack: packChanged ? setPackSizeCommand(lot.foodId, packSize, lot.variant, true) : null,
-    });
+    };
+    // One command carries the count, the date and the pack size, so one undo takes all back.
+    const message =
+      change > 0
+        ? t("detail.addedMore", { name, count: change })
+        : change < 0
+          ? typeof outcome === "object"
+            ? t("flows.waste.headline", { eaten: outcome.eaten, thrown: removed - outcome.eaten })
+            : t(`actions.done.${outcome}`, { name: removed > 1 ? `${name} ×${removed}` : name })
+          : expiry
+            ? (learned(expiry, lot) ??
+              t("flows.setDate.saved", { name: partName(name, lot, expiry.units ?? undefined) }))
+            : null;
     onClose();
+    if (message) undoable(command, message);
+    else send(command);
   }
 
   if (editingDate) {
