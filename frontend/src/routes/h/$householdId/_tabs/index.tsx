@@ -180,7 +180,7 @@ function EatSoon() {
         }
       />
 
-      {stock.data && <ReminderCard stock={stock.data} />}
+      {stock.data && <ReminderCard householdId={householdId} stock={stock.data} />}
 
       {stock.isPending ? (
         <SkeletonList count={5} />

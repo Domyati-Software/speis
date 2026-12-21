@@ -11,6 +11,8 @@ export type ReminderCardInputs = {
   accountDevices: number;
   /** The person closed the card for their account. */
   closed: boolean;
+  /** This household sends this person expiry reminders, so signing up gets them some. */
+  expiry: boolean;
   stock: readonly StockItem[];
   today: IsoDate;
   attempt: Attempt;
@@ -50,16 +52,18 @@ export function reminderCard(inputs: ReminderCardInputs): ReminderCard {
   if (!preview) return HIDDEN;
   // What the person started on this visit stays on screen until they close it.
   if (attempt !== "idle") return { kind: attempt, ...preview };
-  if (inputs.closed || inputs.accountDevices > 0) return HIDDEN;
+  if (inputs.closed || !inputs.expiry || inputs.accountDevices > 0) return HIDDEN;
   switch (inputs.push) {
     case "ask":
       return { kind: "offer", prompts: true, ...preview };
+    // "on" with no device on the server: the server lost this browser, so one tap signs it up
+    // again.
     case "not-signed-up":
+    case "on":
       return { kind: "offer", prompts: false, ...preview };
     case "home-screen-only":
       return { kind: "ios-home-screen", ...preview };
     case undefined:
-    case "on":
     case "blocked":
     case "unsupported":
       return HIDDEN;

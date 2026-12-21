@@ -3,31 +3,45 @@ import { day, foodId, fridge, sendCommands, signIn, signUp, skipDemo } from "./s
 
 /**
  * A browser that can receive pushes without a push service: the permission prompt answers
- * `answer`, and subscribing hands out an endpoint on a reserved host that never resolves.
+ * `answer`, and subscribing hands out an endpoint on a reserved host that never resolves. Like a
+ * real browser, it keeps the permission and the subscription across reloads.
  */
 async function fakePush(page: Page, permission: NotificationPermission, answer = "granted") {
   await page.addInitScript(
     ({ permission, answer }) => {
-      const state = { permission, asked: 0, subscription: null as PushSubscription | null };
+      const kept = sessionStorage.getItem("e2e.push.permission") as NotificationPermission | null;
+      const state = {
+        permission: kept ?? permission,
+        asked: 0,
+        subscription: null as PushSubscription | null,
+      };
       (window as unknown as { pushState: typeof state }).pushState = state;
       Object.defineProperty(Notification, "permission", { get: () => state.permission });
       Notification.requestPermission = async () => {
         state.asked += 1;
         state.permission = answer as NotificationPermission;
+        sessionStorage.setItem("e2e.push.permission", state.permission);
         return state.permission;
       };
-      const endpoint = `https://push.invalid/e2e/${crypto.randomUUID()}`;
+      const subscribed = (endpoint: string) =>
+        ({
+          endpoint,
+          toJSON: () => ({ endpoint, keys: { p256dh: "p256dh", auth: "auth" } }),
+          unsubscribe: async () => {
+            state.subscription = null;
+            sessionStorage.removeItem("e2e.push.endpoint");
+            return true;
+          },
+        }) as unknown as PushSubscription;
+      const saved = sessionStorage.getItem("e2e.push.endpoint");
+      if (saved) state.subscription = subscribed(saved);
       const pushManager = {
         getSubscription: async () => state.subscription,
         subscribe: async () => {
-          state.subscription = {
-            endpoint,
-            toJSON: () => ({ endpoint, keys: { p256dh: "p256dh", auth: "auth" } }),
-            unsubscribe: async () => {
-              state.subscription = null;
-              return true;
-            },
-          } as unknown as PushSubscription;
+          const endpoint =
+            state.subscription?.endpoint ?? `https://push.invalid/e2e/${crypto.randomUUID()}`;
+          sessionStorage.setItem("e2e.push.endpoint", endpoint);
+          state.subscription = subscribed(endpoint);
           return state.subscription;
         },
       };
@@ -120,6 +134,31 @@ test("a phone that allowed reminders for another account signs up again without 
   expect((await me(page)).push_devices).toBe(1);
 });
 
+test("a browser the server lost signs up again in one tap", async ({ page }) => {
+  await fakePush(page, "default");
+  await stockedHousehold(page);
+  await card(page).getByRole("button", { name: "Erinnerungen einschalten" }).click();
+  await expect(card(page)).toContainText("Erinnerungen um 08:00 sind an");
+  const endpoint = await page.evaluate(
+    () =>
+      (window as unknown as { pushState: { subscription: PushSubscription } }).pushState
+        .subscription.endpoint,
+  );
+  // The server forgets the phone, as when the push service answered "gone".
+  await page.request.delete("/api/me/push-subscriptions", {
+    headers: { origin: new URL(page.url()).origin },
+    data: { endpoint },
+  });
+  expect((await me(page)).push_devices).toBe(0);
+
+  await page.reload();
+  await card(page).getByRole("button", { name: "Erinnerungen einschalten" }).click();
+
+  await expect(card(page)).toContainText("Erinnerungen um 08:00 sind an");
+  expect(await asked(page)).toBe(0);
+  expect((await me(page)).push_devices).toBe(1);
+});
+
 test("closing the card closes it for the account", async ({ page }) => {
   await fakePush(page, "default");
   await stockedHousehold(page);
@@ -188,7 +227,7 @@ test("someone new who joins a stocked household is offered reminders on arrival"
   await guest.close();
 });
 
-test("someone with an account who joins a stocked household is offered reminders on arrival", async ({
+test("someone with an account who joins a second household is offered reminders once it sends them some", async ({
   page,
   browser,
 }) => {
@@ -199,7 +238,16 @@ test("someone with an account who joins a stocked household is offered reminders
   await guest.goto(`/invite/${code}`);
   await guest.getByRole("button", { name: "Beitreten" }).click();
 
+  // A second household sends no expiry reminders by default, so signing up would get none.
   await expect(guest).toHaveURL(`/h/${householdId}`);
+  await expect(guest.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(card(guest)).toBeHidden();
+
+  await guest.request.patch(`/api/households/${householdId}/membership`, {
+    headers: { origin: new URL(guest.url()).origin },
+    data: { notify_expiry: true },
+  });
+  await guest.reload();
   await expect(card(guest)).toContainText("Bei Bedarf um 08:00 erinnern");
   await guest.close();
 });
