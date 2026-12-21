@@ -279,6 +279,7 @@ export function DraftForm({
               onChange={(packSize) => onEdit({ type: "set_pack_size", packSize })}
               fewer={t("detail.packFewer")}
               more={t("detail.packMore")}
+              editable
             />
           </div>
           {isLiquid(draft.food) && (

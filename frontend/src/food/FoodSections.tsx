@@ -135,6 +135,7 @@ function CountedSwitch({ householdId, food }: { householdId: string; food: FoodC
               onChange={(next) => send(setPackSizeCommand(food.id, next))}
               fewer={t("detail.packFewer")}
               more={t("detail.packMore")}
+              editable
             />
           </div>
           <div className="flex gap-1.5">

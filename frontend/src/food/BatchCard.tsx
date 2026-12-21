@@ -496,6 +496,7 @@ function QuantitySheet({
                   max={lot.units + MAX_UNITS}
                   fewer={t("add.fewer")}
                   more={t("add.more")}
+                  editable
                 />
               </div>
             </div>
@@ -508,6 +509,7 @@ function QuantitySheet({
                     onChange={(next) => send(setPackSizeCommand(lot.foodId, next, lot.variant))}
                     fewer={t("detail.packFewer")}
                     more={t("detail.packMore")}
+                    editable
                   />
                 </div>
                 {isLiquid(lot) && (
