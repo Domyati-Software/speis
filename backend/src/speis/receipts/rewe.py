@@ -34,7 +34,7 @@ _TAX_COLUMN = re.compile(r"[AB]{2,}")
 # last line of the store's head, REWE's `UID Nr.` or Nahkauf's `Steuernummer`, and the first
 # item, so on a flat photo it can join either.
 _JOINED = re.compile(r"(?P<line>.*\S)\s+EUR")
-_HEAD_END = re.compile(r"UID\b|Steuernu")
+_HEAD_END = re.compile(r"UID\b|Steuernu|\**\s*B\s*O\s*N\s*K\s*O\s*P\s*I\s*E\b", re.IGNORECASE)
 _AMOUNT = re.compile(AMOUNT)
 _WEIGHT = re.compile(
     r"(?:\d+\s*[.,]\s*\d+\s*kg\b(?:\s*$|\s*[x\u00d7(]|\s+\d)|Handeingabe\b)",
@@ -48,7 +48,7 @@ _SUMME = r"(?:SUMME|[UI]MME(?=\s+EUR\b))"
 _SUMME_EUR = re.compile(rf"\b{_SUMME}\s+EUR\b(?P<amount>\s+{AMOUNT})?")
 _POSTEN = re.compile(r"\bPosten:\s*\d+")
 _OTHER_STORE = re.compile(
-    r"\b(?:EDEKA|E-?\s*CENTER|PATSCHULL|PENNY|NAHKAU[FE]|KAUFLAND|LIDL|ALDI|DM-DROGERIE)\b",
+    r"\b(?:EDEKA|E-?\s*CENTER|PATSCHULL|PENNY|[NH]AHKAU[FE]|KAUFLAND|LIDL|ALDI|DM-DROGERIE)\b",
     re.IGNORECASE,
 )
 # REWE Lieferservice PDF invoices (`Rechnung`) print a tabular layout instead of the till eBon.
@@ -128,7 +128,7 @@ _PHOTO = _Rules(
     item=_photo_item,
 )
 _NAHKAUF_PHOTO = re.compile(
-    rf"\b{' {0,2}'.join('NAHKAU')} {{0,2}}[FE]\b|nahkauf\.de",
+    rf"\b[NH] {{0,2}}{' {0,2}'.join('AHKAU')} {{0,2}}[FE]\b|nahkauf\.de",
     re.IGNORECASE,
 )
 
