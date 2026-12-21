@@ -1,4 +1,5 @@
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
 from typing import Annotated
 from uuid import UUID
 
@@ -91,17 +92,124 @@ class FoodCatalog(Struct):
     frequent: list[UUID]
 
 
+def infer_category_default_locations(
+    locations: Sequence[Location],
+    stock_rows: Sequence[tuple[UUID, str, str, UUID, int]],
+    habit_rows: Sequence[tuple[UUID, str, str, UUID]],
+) -> dict[tuple[str, str], UUID]:
+    locations_by_id = {loc.id: loc for loc in locations}
+    if not locations_by_id:
+        return {}
+
+    stock_by_food: dict[UUID, tuple[str, str, dict[UUID, int]]] = {}
+    for food_id, category, location_kind, location_id, total_units in stock_rows:
+        if location_id not in locations_by_id or total_units <= 0:
+            continue
+        entry = stock_by_food.get(food_id)
+        if entry is None:
+            stock_by_food[food_id] = (category, location_kind, {location_id: total_units})
+        else:
+            entry[2][location_id] = entry[2].get(location_id, 0) + total_units
+
+    observed: dict[UUID, tuple[str, str, UUID]] = {}
+    for food_id, (category, location_kind, by_loc) in stock_by_food.items():
+        winner_loc, _ = min(
+            by_loc.items(),
+            key=lambda item: (-item[1], locations_by_id[item[0]].sort_order),
+        )
+        observed[food_id] = (category, location_kind, winner_loc)
+
+    for food_id, category, location_kind, default_location_id in habit_rows:
+        if food_id in observed or default_location_id not in locations_by_id:
+            continue
+        observed[food_id] = (category, location_kind, default_location_id)
+
+    votes_by_bucket: dict[tuple[str, str], dict[UUID, int]] = defaultdict(dict)
+    for category, location_kind, location_id in observed.values():
+        bucket = votes_by_bucket[(category, location_kind)]
+        bucket[location_id] = bucket.get(location_id, 0) + 1
+
+    inferred: dict[tuple[str, str], UUID] = {}
+    for (category, location_kind), votes in votes_by_bucket.items():
+        winner, vote_count = min(
+            votes.items(),
+            key=lambda item: (-item[1], locations_by_id[item[0]].sort_order),
+        )
+        if locations_by_id[winner].kind in (location_kind, "other") or vote_count >= 2:
+            inferred[(category, location_kind)] = winner
+    return inferred
+
+
+async def load_category_default_locations(
+    db: AsyncSession, household_id: UUID, locations: Sequence[Location]
+) -> dict[tuple[str, str], UUID]:
+    if not locations:
+        return {}
+    stock_result = await db.execute(
+        select(
+            LotRow.food_id,
+            Food.category,
+            Food.location_kind,
+            LotRow.location_id,
+            func.sum(LotRow.units),
+        )
+        .join(Food, Food.id == LotRow.food_id)
+        .where(LotRow.household_id == household_id, LotRow.units > 0)
+        .group_by(LotRow.food_id, Food.category, Food.location_kind, LotRow.location_id)
+    )
+    stock_rows = [
+        (food_id, category, location_kind, location_id, int(total_units))
+        for food_id, category, location_kind, location_id, total_units in stock_result.all()
+    ]
+    habit_result = await db.execute(
+        select(
+            FoodHabit.food_id,
+            Food.category,
+            Food.location_kind,
+            FoodHabit.default_location_id,
+        )
+        .join(Food, Food.id == FoodHabit.food_id)
+        .where(
+            FoodHabit.household_id == household_id,
+            FoodHabit.default_location_id.is_not(None),
+        )
+    )
+    habit_rows = [
+        (food_id, category, location_kind, default_location_id)
+        for food_id, category, location_kind, default_location_id in habit_result.all()
+        if default_location_id is not None
+    ]
+    return infer_category_default_locations(locations, stock_rows, habit_rows)
+
+
 def default_location(
-    food: Food, habit: FoodHabit | None, locations: Sequence[Location]
+    food: Food,
+    habit: FoodHabit | None,
+    locations: Sequence[Location],
+    category_defaults: Mapping[tuple[str, str], UUID] | None = None,
 ) -> UUID | None:
-    if habit is not None and habit.default_location_id is not None:
+    location_ids = {loc.id for loc in locations}
+    if (
+        habit is not None
+        and habit.default_location_id is not None
+        and habit.default_location_id in location_ids
+    ):
         return habit.default_location_id
+    if category_defaults is not None:
+        inferred = category_defaults.get((food.category, food.location_kind))
+        if inferred is not None and inferred in location_ids:
+            return inferred
     same_kind = [loc for loc in locations if loc.kind == food.location_kind]
     chosen = same_kind or list(locations)
     return chosen[0].id if chosen else None
 
 
-def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location]) -> FoodOut:
+def food_out(
+    food: Food,
+    habit: FoodHabit | None,
+    locations: Sequence[Location],
+    category_defaults: Mapping[tuple[str, str], UUID] | None = None,
+) -> FoodOut:
     layers = {loc.id: shelf_life_layers(food, habit, loc) for loc in locations}
     predictions = {loc: place for loc, place in layers.items() if resolve(place) is not None}
     default_icon = food_icon(food.key, food.category)
@@ -121,7 +229,7 @@ def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location])
         date_kind=habit.date_kind if habit and habit.date_kind is not None else food.date_kind,
         add_count=habit.add_count if habit else 0,
         min_quantity=habit.min_quantity if habit else 1,
-        default_location_id=default_location(food, habit, locations),
+        default_location_id=default_location(food, habit, locations, category_defaults),
         predictions=predictions,
         variants=food.variants,
         needs_variant=food.needs_variant,
@@ -200,6 +308,9 @@ class FoodsController(Controller):
         self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
     ) -> FoodCatalog:
         locations = await household_locations(db_session, household_id)
+        category_defaults = await load_category_default_locations(
+            db_session, household_id, locations
+        )
         rows = await household_foods(db_session, household_id)
         custom_categories = await db_session.scalars(
             select(FoodCategory)
@@ -231,7 +342,7 @@ class FoodsController(Controller):
                 )
                 for c in custom_categories
             ],
-            foods=[food_out(food, habit, locations) for food, habit in rows],
+            foods=[food_out(food, habit, locations, category_defaults) for food, habit in rows],
             frequent=frequent_foods(rows),
         )
 
@@ -249,8 +360,11 @@ class FoodsController(Controller):
         if not ranked:
             return []
         locations = await household_locations(db_session, household_id)
+        category_defaults = await load_category_default_locations(
+            db_session, household_id, locations
+        )
         by_id = {
-            food.id: food_out(food, habit, locations)
+            food.id: food_out(food, habit, locations, category_defaults)
             for food, habit in await household_foods(db_session, household_id, ranked)
         }
         return [by_id[food_id] for food_id in ranked]

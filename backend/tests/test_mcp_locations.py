@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.config import Settings
 from speis.db.models import EventRow
+from speis.foods.catalog import built_in_food_id
 from tests.conftest import MakeUser
 from tests.mcp_helpers import OATS, create_mcp_token, mcp_rpc
 from tests.stock_helpers import CINNAMON, MILK, SALT, Home, command
@@ -533,3 +534,104 @@ async def test_mcp_locations_list_stock_and_move_inventory(
     ).json()["result"]
     assert bob_cross_tenant["isError"] is True
     assert bob_cross_tenant["structuredContent"]["error"] == "location_not_found"
+
+
+async def test_mcp_add_to_inventory_uses_inferred_category_default_location(
+    make_user: MakeUser, client: AsyncTestClient
+):
+    alice = await make_user("Alice")
+    home = await Home.of(alice)
+    token = (await create_mcp_token(alice, home.id, "Claude"))["token"]
+    paprika_powder = str(built_in_food_id("paprika_powder"))
+    curry_powder = str(built_in_food_id("curry_powder"))
+
+    created_rack = (
+        await mcp_rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {
+                    "name": "create_location",
+                    "arguments": {"name": "Gewürzregal"},
+                },
+            },
+        )
+    ).json()["result"]["structuredContent"]
+    rack_id = created_rack["location"]["id"]
+
+    await home.send(home.add(CINNAMON, location_id=home.pantry, expires_on=None, units=1))
+    move_res = (
+        await mcp_rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {
+                    "name": "move_inventory",
+                    "arguments": {
+                        "to_location_id": rack_id,
+                        "items": [{"food_id": CINNAMON}],
+                    },
+                },
+            },
+        )
+    ).json()["result"]
+    assert move_res["isError"] is False
+
+    # New spice with no FoodHabit defaults to Gewürzregal via active lot in Gewürzregal.
+    add_first = (
+        await mcp_rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {
+                    "name": "add_to_inventory",
+                    "arguments": {"items": [{"food_id": paprika_powder}]},
+                },
+            },
+        )
+    ).json()["result"]
+    assert add_first["isError"] is False
+    assert add_first["structuredContent"]["results"][0]["location_id"] == rack_id
+
+    # Consume all active spice lots; FoodHabit still teaches Gewürzregal for another new spice.
+    for lot in await home.lots():
+        await home.send(
+            command(
+                "use_up",
+                lot=home.key(
+                    lot["food_id"],
+                    location_id=lot["location_id"],
+                    expires_on=lot["expires_on"],
+                    variant=lot["variant"],
+                ),
+                units=lot["units"],
+            )
+        )
+    assert await home.lots() == []
+
+    add_second = (
+        await mcp_rpc(
+            client,
+            token,
+            {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {
+                    "name": "add_to_inventory",
+                    "arguments": {"items": [{"food_id": curry_powder}]},
+                },
+            },
+        )
+    ).json()["result"]
+    assert add_second["isError"] is False
+    assert add_second["structuredContent"]["results"][0]["location_id"] == rack_id

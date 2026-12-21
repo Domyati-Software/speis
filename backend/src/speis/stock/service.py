@@ -325,6 +325,10 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
         await _remember_correction(db, ctx, lot, command)
     if isinstance(command, SetFood | SetVariant) and (lot := before.get(command.lot)) is not None:
         record.links = await relink(db, ctx, lot, command)
+    if isinstance(command, Move) and outcome.units > 0:
+        await _upsert_habit(
+            db, ctx, command.lot.food_id, default_location_id=command.to_location_id
+        )
     if isinstance(command, Add):
         if command.unit_price_cents is not None:
             _, currency = await household_locale_settings(db, ctx.household_id)

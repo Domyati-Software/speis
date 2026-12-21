@@ -23,7 +23,7 @@ from speis.domain import (
 )
 from speis.foods.catalog import built_in_categories
 from speis.foods.predict import resolve, shelf_life_layers
-from speis.foods.routes import default_location
+from speis.foods.routes import default_location, load_category_default_locations
 from speis.households.service import lock_household
 from speis.mcp.context import (
     DEFAULT_CATEGORY_KEY,
@@ -399,6 +399,8 @@ async def _add_to_inventory(
     if not location_list:
         return tool_result({"error": "no_locations"}, is_error=True)
 
+    category_defaults = await load_category_default_locations(db, household_id, location_list)
+
     shopping_before = await load_shopping(db, household_id)
     existing_cats = list(
         await db.scalars(select(FoodCategory).where(FoodCategory.household_id == household_id))
@@ -497,8 +499,10 @@ async def _add_to_inventory(
                 created_food = True
                 name_de = name_en = query[:80]
                 if chosen_location is None:
+                    inferred_default_id = category_defaults.get((cat_key, inferred_loc))
                     chosen_location = (
-                        next((loc for loc in location_list if loc.kind == inferred_loc), None)
+                        (ctx.locations.get(inferred_default_id) if inferred_default_id else None)
+                        or next((loc for loc in location_list if loc.kind == inferred_loc), None)
                         or location_list[0]
                     )
             else:
@@ -521,7 +525,7 @@ async def _add_to_inventory(
 
         if chosen_location is None:
             assert matched_food is not None
-            default_id = default_location(matched_food, habit, location_list)
+            default_id = default_location(matched_food, habit, location_list, category_defaults)
             chosen_location = ctx.locations.get(default_id) if default_id else location_list[0]
             if chosen_location is None:
                 chosen_location = location_list[0]
