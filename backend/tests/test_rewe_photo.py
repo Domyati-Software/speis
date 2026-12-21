@@ -7,7 +7,7 @@ from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
 
 @pytest.mark.parametrize(
     ("head", "foot"),
-    [("N A H K A U F", ""), ("NAHKAUE", ""), ("Markt", "www.nahkauf.de")],
+    [("N A H K A U F", ""), ("NAHKAUE", ""), ("HAHKAUF", ""), ("Markt", "www.nahkauf.de")],
 )
 def test_nahkauf_uses_rewes_layout_and_skips_weight_calculations(head: str, foot: str) -> None:
     receipt = parse_receipt(
@@ -18,6 +18,22 @@ def test_nahkauf_uses_rewes_layout_and_skips_weight_calculations(head: str, foot
 
     assert receipt.store == "nahkauf"
     assert receipt.lines == [ReceiptLine("BANANE", "BANANE", 1), ReceiptLine("APFEL", "APFEL", 1)]
+
+
+@pytest.mark.parametrize(
+    "bonkopie",
+    ["BONKOPIE*  EUR", "*** B O N K O P I E ***"],
+    ids=["joined-eur", "without-eur"],
+)
+def test_nahkauf_bonkopie_header_is_never_emitted_as_an_item(bonkopie: str) -> None:
+    receipt = parse_receipt(
+        f"NAHKAUF\nSteuernummer 04033460088\n{bonkopie}\n"
+        "ZUCCHINI GRUEN  0,90 B\nSUMME  EUR  0,90\n",
+        PHOTO_PARSERS,
+    )
+
+    assert receipt.store == "nahkauf"
+    assert receipt.lines == [ReceiptLine("ZUCCHINI GRUEN", "ZUCCHINI GRUEN", 1)]
 
 
 def test_a_rewe_photo_ignores_prices_that_ocr_garbled() -> None:
