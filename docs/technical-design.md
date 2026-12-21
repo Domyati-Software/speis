@@ -1070,6 +1070,34 @@ What these runs show:
 - **Long receipts gain the most.** On `gemini-4-helium` (`medium`), `edeka-a` (37 rows) fell from `17.9 s` (`5,417` out+think tokens) to `8.3 s` (`2,232`), and `edeka-c` (33 rows) from `18.4 s` (`6,145`) to `9.5 s` (`2,676`). On `claude-haiku-5-5`, `edeka-a` fell from `14.7 s` to `7.7 s` and `edeka-c` from `13.2 s` to `8.1 s`.
 - **Production uses Compact JSON schema with constrained decoding.** `receipts/model_read.py`, `receipts/gemini.py`, `receipts/haiku.py` and `scripts/cli_receipts.py` enforce `SCHEMA` (`r`, `s`, `l`) natively and convert back to `Answer` / `StoreReceipt` in `parse_answer()`, with no runtime DSPy dependency.
 
+#### Gemini 3.5 Flash-Lite and 3.8 Flash
+
+Measured on 2026-12-21 with the production compact JSON schema (`high` media resolution, `scripts/gemini_cost.py`). Prices are `$0.30 / $2.50` per million input/output tokens for `gemini-3.5-flash-lite` and `$0.75 / $3.75` for `gemini-3.8-flash` (promotional rate through 2026-12-31; `$1.50 / $7.50` standard). Thinking tokens bill as output.
+
+Over all 32 photo receipts in the public corpus (`282` expected rows):
+
+| Model and thinking | Receipts | Rows read | Right units | Median USD | USD per 1000 | Max USD | Median seconds |
+| --- | ---: | --- | --- | ---: | ---: | ---: | ---: |
+| `gemini-3.5-flash-lite` (`medium`) | 32 | 282/282 | 274/282 | 0.00191 | 2.66 | 0.00938 | 2.4 |
+
+On the same 17-receipt subset that `claude-haiku-5-5` ran on above, `gemini-3.5-flash-lite` (`medium`) costs `$0.00219` median and `$3.29` per 1000 receipts, compared with Haiku's `$0.0016` median and `$2.30` per 1000 (before Haiku's ~14.6% compact-JSON saving). Flash-Lite is roughly twice as fast (`2.4 s` vs. `4.7 s` median) and reads 100% of rows by name, but costs slightly more per receipt than Haiku 5.5 and makes more unit-count mistakes (`274/282` vs. Haiku's `212/213`).
+
+The 8 unit mismatches came from 4 receipts (`billa-ybbs`, `dm-blurry`, `edeka-a`, `rewe-sideways`). Re-running those 4 receipts with `gemini-3.5-flash-lite` (`high`) and `gemini-3.8-flash` (`medium`):
+
+| Receipt (rows) | `3.5-flash-lite` (`medium`) | `3.5-flash-lite` (`high`) | `3.8-flash` (`medium`) |
+| --- | --- | --- | --- |
+| `billa-ybbs` (6) | 6/6, 4 units, $0.00066, 3.2 s | 6/6, 5 units, $0.00244, 3.9 s | 6/6, 6 units, $0.00337, 8.7 s |
+| `dm-blurry` (3) | 3/3, 1 unit, $0.00378, 4.8 s | 3/3, 3 units, $0.00530, 5.7 s | 3/3, 3 units, $0.01247, 16.9 s |
+| `edeka-a` (37) | 37/37, 36 units, $0.00938, 6.3 s | 37/37, 36 units, $0.01270, 8.6 s | 37/37, 37 units, $0.01970, 22.5 s |
+| `rewe-sideways` (18) | 18/18, 15 units, $0.00541, 4.7 s | 15/18, 11 units, $0.01432, 11.3 s | 18/18, 18 units, $0.00639, 9.5 s |
+| **Total (64)** | **64/64 rows, 56/64 units** | **61/64 rows, 55/64 units** | **64/64 rows, 64/64 units** |
+
+What these runs show:
+
+- **Higher thinking hurts Flash-Lite on rotated receipts.** `gemini-3.5-flash-lite` (`high`) fixed `dm-blurry` (`3/3`) and improved `billa-ybbs` (`5/6`), but spent `5,282` thinking tokens on `rewe-sideways` and regressed to `15/18` rows and `11/18` units at 2.6× the cost.
+- **`gemini-3.8-flash` (`medium`) clears all 4 hard receipts cleanly (`64/64` rows, `64/64` units)**, including `billa-ybbs`, at roughly 4× the latency (`8.7` to `22.5 s`) and 4–8× the cost of Flash-Lite (`$0.75/$3.75` promo; double at `$1.50/$7.50` standard).
+- **Tiered fallback is viable:** running `gemini-3.5-flash-lite` (`medium`) first (`2.4 s`, `$2.66/1k`, 28/32 receipts exact) and escalating to `gemini-3.8-flash` only when line totals disagree with the printed receipt total combines Flash-Lite's speed and cost with 3.8 Flash's unit accuracy.
+
 ### Review list
 
 The phone shows the answer as a review list, kept in its own reducer in `add/receipt.ts`, apart from the unpack reducer. Each line is one row, and its state is a union, so a checked row always has a food:
