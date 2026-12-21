@@ -41,6 +41,23 @@ export const Route = createFileRoute("/h/$householdId/food/$foodId")({
   remountDeps: ({ params }) => params,
 });
 
+const MERGE_COPY = {
+  catalog: {
+    banner: "detail.match",
+    action: "detail.migrate",
+    title: "detail.switchTitle",
+    body: "detail.switchBody",
+    confirm: "detail.switchConfirm",
+  },
+  duplicate: {
+    banner: "detail.duplicateMatch",
+    action: "detail.mergeDuplicate",
+    title: "detail.mergeTitle",
+    body: "detail.mergeBody",
+    confirm: "detail.mergeConfirm",
+  },
+} as const;
+
 type Removal = {
   command: DeleteFoodCommand;
   title: string;
@@ -64,6 +81,7 @@ function FoodDetail() {
     : undefined;
   const duplicate = !match ? findDuplicateCustomFood(food, foods.data) : undefined;
   const mergeTarget = match ?? duplicate;
+  const mergeCopy = MERGE_COPY[match ? "catalog" : "duplicate"];
   const lots = (stock.data ?? []).filter((item) => item.foodId === foodId).sort(byExpiry);
   const first = lots[0];
   const names = food?.names ?? first?.names;
@@ -118,9 +136,7 @@ function FoodDetail() {
               <Tile short={mergeTarget.short} icon={mergeTarget.icon} tile={mergeTarget.tile} />
               <div className="min-w-0">
                 <p className="text-sm font-bold text-ink">
-                  {t(match ? "detail.match" : "detail.duplicateMatch", {
-                    name: name(mergeTarget.names),
-                  })}
+                  {t(mergeCopy.banner, { name: name(mergeTarget.names) })}
                 </p>
                 <button
                   type="button"
@@ -128,15 +144,13 @@ function FoodDetail() {
                   onClick={() =>
                     setRemoval({
                       command: deleteFoodCommand(food.id, mergeTarget.id),
-                      title: t(match ? "detail.switchTitle" : "detail.mergeTitle", {
-                        name: name(mergeTarget.names),
-                      }),
-                      bodyKey: match ? "detail.switchBody" : "detail.mergeBody",
-                      confirmKey: match ? "detail.switchConfirm" : "detail.mergeConfirm",
+                      title: t(mergeCopy.title, { name: name(mergeTarget.names) }),
+                      bodyKey: mergeCopy.body,
+                      confirmKey: mergeCopy.confirm,
                     })
                   }
                 >
-                  {t(match ? "detail.migrate" : "detail.mergeDuplicate")}
+                  {t(mergeCopy.action)}
                 </button>
               </div>
             </div>

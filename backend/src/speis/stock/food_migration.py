@@ -19,7 +19,7 @@ from speis.db.models import (
     ShoppingEntryRow,
     pack_size,
 )
-from speis.foods.catalog import catalog_match
+from speis.foods.catalog import catalog_match, normalized_food_name
 from speis.foods.predict import REMEMBERED_SHELF_LIVES
 from speis.stock.apply import Lot, LotKey, merge
 from speis.stock.commands import UNDOABLE, Rejected
@@ -220,10 +220,6 @@ async def _protect_snapshots(
             event.payload = {**event.payload, "merged_snapshot": True}
 
 
-def _normalized_name(name: str) -> str:
-    return " ".join(name.casefold().split())
-
-
 def _valid_replacement(ctx: Context, source: Food, target: Food) -> bool:
     if target.id == source.id:
         return False
@@ -233,7 +229,7 @@ def _valid_replacement(ctx: Context, source: Food, target: Food) -> bool:
     return (
         matched_catalog is None
         and target.household_id == ctx.household_id
-        and _normalized_name(source.name_de) == _normalized_name(target.name_de)
+        and normalized_food_name(source.name_de) == normalized_food_name(target.name_de)
     )
 
 

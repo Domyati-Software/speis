@@ -134,17 +134,22 @@ def active_catalog_keys() -> frozenset[str]:
     return frozenset(food.key for food in load_catalog().foods)
 
 
+def normalized_food_name(name: str) -> str:
+    """Case- and whitespace-normalized food name used for exact catalog and duplicate matching."""
+    return " ".join(name.casefold().split())
+
+
 @cache
 def _catalog_names() -> dict[str, UUID]:
     return {
-        " ".join(name.casefold().split()): food.id
+        normalized_food_name(name): food.id
         for food in load_catalog().foods
         for name in (food.name.de, food.name.en)
     }
 
 
 def catalog_match(name: str) -> UUID | None:
-    return _catalog_names().get(" ".join(name.casefold().split()))
+    return _catalog_names().get(normalized_food_name(name))
 
 
 def match_category_tags(
