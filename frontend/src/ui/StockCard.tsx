@@ -383,7 +383,16 @@ export function SwipeCard({
               onKeyDown={handleEscape}
               className={`flex min-w-0 select-none touch-manipulation flex-col items-center justify-center gap-1 px-1 text-center text-xs font-bold leading-tight text-white transition-[filter,opacity] duration-150 ease-out enabled:active:brightness-90 [&>*]:transition-transform [&>*]:duration-150 [&>*]:ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:[&>*]:scale-95 enabled:pointer-hover:brightness-95 focus-visible:-outline-offset-4 focus-visible:outline-white disabled:opacity-45 ${className}`}
             >
-              <Icon name={action === "eaten" && isLiquid(item) ? "drink" : icon} size={20} />
+              <Icon
+                name={
+                  action === "eaten" && isLiquid(item)
+                    ? item.counted
+                      ? "drink"
+                      : "drinkPack"
+                    : icon
+                }
+                size={20}
+              />
               <span className="w-full">
                 {t(action === "eaten" && isLiquid(item) ? "actions.drunk" : `actions.${action}`)}
               </span>
