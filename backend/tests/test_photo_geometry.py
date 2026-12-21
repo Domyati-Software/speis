@@ -280,6 +280,24 @@ def test_separate_numeric_columns_keep_their_boundary() -> None:
     assert text(row) == "5,  38  2,49"
 
 
+def test_close_word_boxes_join_with_one_space_but_keep_column_boundaries() -> None:
+    """Two adjacent product-name boxes within half a line height join with a single space, while
+    a distant price column or a close `EUR` marker keeps the `  ` column boundary."""
+    row = [
+        Word("VANILLEPUDD.", x=120, y=80, height=24, width=140),
+        Word(".KARAM", x=228, y=80, height=24, width=64),
+        Word("1,49 B", x=420, y=80, height=24, width=70),
+    ]
+    assert text(row) == "VANILLEPUDD. .KARAM  1,49 B"
+
+    overlapping = [
+        Word("SCHOKOPUDD.", x=120, y=80, height=24, width=140),
+        Word("KARAM", x=216, y=80, height=24, width=64),
+        Word("EUR", x=275, y=80, height=24, width=44),
+    ]
+    assert text(overlapping) == "SCHOKOPUDD. KARAM  EUR"
+
+
 def item_rows() -> list[list[Word]]:
     return [
         [Word("EUR", 30, 20, 20)],

@@ -45,6 +45,7 @@ _STORE_PRODUCTS = {
         ("salted", "caramel"): "Eis",
         ("bourbon", "vanille"): "Eis",
         ("triple", "choc"): "Eis",
+        ("classic", "paprika"): "Chips",
     },
     # HOFER's `Asia Curry 400g` is a curry with rice, `Mon Dessert` Milsani's pudding with cream.
     "aldi": {("asia", "curry"): "Fertiggericht", ("mon", "dessert"): "Pudding"},
@@ -202,6 +203,7 @@ _TILL_WORDS = {
     "caccia": "Cacciatore",
     "edelsal": "Edelsalami",
     "erdn": "Erdnuss",
+    "espr": "Espresso",
     "frankfurt": "Frankfurter",
     # Whole words only: a Nussknacker is no sausage and Traubenkernöl no pumpkin seed oil.
     "knacker": "Knackwurst",

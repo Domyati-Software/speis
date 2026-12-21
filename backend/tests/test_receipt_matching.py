@@ -452,6 +452,10 @@ async def first_suggestions(
         ("rewe", "PROTEINPUDDPULVER", None),
         ("rewe", "HA. BRUSTFILET 500G", "chicken_breast"),
         ("nahkauf", "HA-BRUSTFIL. BIO", "chicken_breast"),
+        ("rewe", "CLASSIC PAPRIKA", "crisps"),
+        ("nahkauf", "CLASSIC PAPRIKA", "crisps"),
+        ("nahkauf", "ESPR.COLOMBIA", "espresso"),
+        ("rewe", "ESPR. INTENSO", "espresso"),
         ("lidl", "HA-BRUSTFILET", None),
         ("lidl", "GRANA P GER", None),
         ("kaufland", "BIO CHAMPIG. 250G", "mushrooms"),
@@ -831,6 +835,13 @@ async def test_nahkauf_creased_chicken_breast_abbreviation(db: AsyncSession) -> 
         "HA-BRUSTTLET": "chicken_breast",
         "HA-BRUST-TLET": "chicken_breast",
         "PUTENBRUSTFILET": "turkey_breast",
+        "CLASSIC PAPRIKA": "crisps",
+        "ESPR.COLOMBIA": "espresso",
+        "ESPR. INTENSO": "espresso",
+        "PAPRIKA ROT": "bell_pepper",
+        "ZQX ESPRIT": None,
+        "ZQX ZESPRI KIWI": "kiwi",
+        "K-CLASSIC PAPRIKA SALAMI": "salami",
     }
     assert await first_suggestions(db, names, "nahkauf") == names
 
@@ -851,6 +862,7 @@ async def test_nahkauf_creased_chicken_breast_abbreviation(db: AsyncSession) -> 
         ("rewe", "SAUCE HOLLANDAISE", "dessert_sauce"),
         ("rewe", "PASTA CHICKEN SALAT", "ready_meal"),
         ("edeka", "PASTA CHICK SAL", "ready_meal"),
+        ("edeka", "CLASSIC PAPRIKA", "crisps"),
     ],
 )
 def test_short_forms_need_the_right_till_and_product(

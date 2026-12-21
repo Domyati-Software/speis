@@ -17,7 +17,7 @@ from msgspec import Struct
 from PIL import Image, ImageOps
 
 from speis.receipts.generic import parse_generic
-from speis.receipts.lines import NotAReceipt, cents
+from speis.receipts.lines import NotAReceipt, cents, named
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 # A 48 MP phone photo is 8000 x 6000. More than that is no photo of a receipt.
@@ -445,15 +445,17 @@ def _weighted_median(values: Iterable[tuple[float, float]]) -> float:
 
 _DECIMAL_HEAD = re.compile(r"-?\d+[,.]")
 _DECIMAL_TAIL = re.compile(r"\d{2}(?:\s*[A-Z€])?")
+_COLUMN_MARKER = re.compile(r"^(?:-?\d+[.,]\d{2}|-?\d+[.,]|[AB8]{1,5}\*?|EUR|€)$")
 
 
 def text(line: list[Word]) -> str:
-    """Keep box boundaries except where two touching boxes form one decimal amount."""
+    """Keep box boundaries except where touching boxes form one decimal amount or close name
+    boxes belong to the same product column."""
     parts = []
     for i, word in enumerate(line):
-        if i and _DECIMAL_TAIL.fullmatch(word.text):
+        if i:
             prev = line[i - 1]
-            if _DECIMAL_HEAD.fullmatch(prev.text) and prev.width > 0 and word.width > 0:
+            if prev.width > 0 and word.width > 0:
                 # Project the centers along the upright row. Widths are the x
                 # components of the box edges, so compare in the same units.
                 slope = (prev.slope + word.slope) / 2
@@ -461,9 +463,23 @@ def text(line: list[Word]) -> str:
                 advance = (dx + slope * dy) / (1 + slope * slope)
                 gap = advance - (prev.width + word.width) / 2
                 height = min(prev.height, word.height)
-                if abs(gap) <= height / 4 and abs(dy - slope * dx) <= height / 2:
-                    parts[-1] += word.text
-                    continue
+                if abs(dy - slope * dx) <= height / 2:
+                    if (
+                        _DECIMAL_HEAD.fullmatch(prev.text)
+                        and _DECIMAL_TAIL.fullmatch(word.text)
+                        and abs(gap) <= height / 4
+                    ):
+                        parts[-1] += word.text
+                        continue
+                    if (
+                        -height <= gap <= height * 0.5
+                        and named(prev.text)
+                        and named(word.text)
+                        and not _COLUMN_MARKER.fullmatch(prev.text)
+                        and not _COLUMN_MARKER.fullmatch(word.text)
+                    ):
+                        parts[-1] += " " + word.text
+                        continue
         parts.append(word.text)
     return "  ".join(parts)
 
