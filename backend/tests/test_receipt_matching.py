@@ -829,7 +829,7 @@ async def test_dm_glued_protein_bar_abbreviations(db: AsyncSession) -> None:
     assert await first_suggestions(db, dm_names, "dm") == dm_names
 
 
-async def test_nahkauf_creased_chicken_breast_abbreviation(db: AsyncSession) -> None:
+async def test_nahkauf_till_abbreviations(db: AsyncSession) -> None:
     names: dict[str, str | None] = {
         "HA-BRUSTFILET": "chicken_breast",
         "HA-BRUSTTLET": "chicken_breast",

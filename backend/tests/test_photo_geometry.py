@@ -281,8 +281,6 @@ def test_separate_numeric_columns_keep_their_boundary() -> None:
 
 
 def test_close_word_boxes_join_with_one_space_but_keep_column_boundaries() -> None:
-    """Two adjacent product-name boxes within half a line height join with a single space, while
-    a distant price column or a close `EUR` marker keeps the `  ` column boundary."""
     row = [
         Word("VANILLEPUDD.", x=120, y=80, height=24, width=140),
         Word(".KARAM", x=228, y=80, height=24, width=64),
