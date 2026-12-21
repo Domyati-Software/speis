@@ -115,7 +115,7 @@ export function ShoppingStockSheet({
             type="button"
             aria-label={t("common.cancel")}
             onClick={onClose}
-            className="pressable absolute top-0 right-1 flex size-8 items-center justify-center rounded-full text-ink-2"
+            className="pressable absolute top-0 right-0 flex size-10 items-center justify-center rounded-full text-ink-2"
           >
             <Icon name="close" size={15} />
           </button>
@@ -263,7 +263,7 @@ function RemovalPicker({
               onClick={() => {
                 if (!selected) onChange(reason === "split" ? { eaten: removed - 1 } : reason);
               }}
-              className={`min-h-8 flex-auto rounded-[9px] px-1 text-xs font-bold leading-tight ${selected ? "bg-card text-brand-ink shadow-xs" : "text-ink-3"}`}
+              className={`min-h-10 flex-auto rounded-[9px] px-1 text-xs font-bold leading-tight ${selected ? "bg-card text-brand-ink shadow-xs" : "text-ink-3"}`}
             >
               {reason === "split" ? t("detail.split") : t(`actions.${reason}`)}
             </button>
@@ -389,7 +389,7 @@ function LotRow({
               type="button"
               aria-pressed={remaining === value}
               onClick={() => onChange(value)}
-              className={`rounded-[9px] px-2 py-1 text-xs font-extrabold ${remaining === value ? "bg-card text-brand-ink shadow-xs" : "text-ink-3"}`}
+              className={`min-h-10 rounded-[9px] px-2.5 py-1 text-xs font-extrabold ${remaining === value ? "bg-card text-brand-ink shadow-xs" : "text-ink-3"}`}
             >
               {t(value ? "shopping.stock.still" : "shopping.stock.gone")}
             </button>

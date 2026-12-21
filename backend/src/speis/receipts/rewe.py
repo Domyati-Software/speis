@@ -35,7 +35,10 @@ _COLUMN = re.compile(r"\S+(?: \S+)*")
 _JOINED = re.compile(r"(?P<line>.*\S)\s+EUR")
 _HEAD_END = re.compile(r"UID\b|Steuernu")
 _AMOUNT = re.compile(AMOUNT)
-_WEIGHT = re.compile(r"\d+[.,]\d+\s*kg\s*[x\u00d7]", re.IGNORECASE)
+_WEIGHT = re.compile(
+    r"(?:\d+\s*[.,]\s*\d+\s*kg\b(?:\s*$|\s*[x\u00d7(]|\s+\d)|Handeingabe\b)",
+    re.IGNORECASE,
+)
 # Signs that identify a REWE photo when the header and store name are painted out.
 _PAYMENT = re.compile(rf"\bGeg\.?\s+\S+.*?(?:\bEUR\b|{AMOUNT})")
 _CARD = re.compile(r"\b(?:Mastercard|VISA|Girocard)\b", re.IGNORECASE)
@@ -83,8 +86,8 @@ def _pdf_item(line: str) -> tuple[str, str] | None:
 
 def _photo_item(line: str) -> tuple[str, str] | None:
     """No amount, so `bought` drops deposits and empties by name. A first column that is only
-    `EUR` is the currency of the total, which OCR may put on a line of its own. The line under a
-    weighed item, `1,614 kg x 1,29 EUR/kg`, is no item either."""
+    `EUR` is the currency of the total, which OCR may put on a line of its own. Weight lines
+    (`1,614 kg x 1,29 EUR/kg`, `0,850 kg`, `Handeingabe E-Bon`) are no items either."""
     if _WEIGHT.match(line):
         return None
     column = _COLUMN.match(line)
@@ -171,7 +174,10 @@ def _header_apart(text: str) -> str:
             break
         if (joined := _JOINED.fullmatch(line)) and not _AMOUNT.search(joined["line"]):
             other = joined["line"]
-            lines[i : i + 1] = [other, "EUR"] if _HEAD_END.match(other) else ["EUR", other]
+            is_head = bool(_HEAD_END.match(other)) or sum(map(str.islower, other)) > sum(
+                map(str.isupper, other)
+            )
+            lines[i : i + 1] = [other, "EUR"] if is_head else ["EUR", other]
             return "\n".join(lines)
         if _AMOUNT.search(line):
             priced += 1

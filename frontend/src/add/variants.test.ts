@@ -148,4 +148,17 @@ describe("describedVariant", () => {
     const salad = { names: { de: "Bio Feldsalat", en: "Bio Feldsalat" }, variants: [] };
     expect(describedVariant(salad, "XQZJ VWKY")).toBe("XQZJ VWKY");
   });
+
+  it("strips a repeated leading brand or food name from the variant", () => {
+    const duplo = { names: { de: "Duplo", en: "Duplo" }, variants: [] };
+    const haribo = { names: { de: "Haribo", en: "Haribo" }, variants: [] };
+    const milk = { names: { de: "Milch", en: "Fresh milk" }, variants: [] };
+    const whiteBread = { names: { de: "Weißbrot", en: "White bread" }, variants: [] };
+    expect(describedVariant(duplo, "DUPLO BIG PACK")).toBe("BIG PACK");
+    expect(describedVariant(haribo, "Haribo - Goldbären 200g")).toBe("Goldbären 200g");
+    expect(describedVariant(haribo, "Haribo - -")).toBe("Haribo - -");
+    expect(describedVariant(milk, "Milchschnitte")).toBe("Milchschnitte");
+    expect(describedVariant(milk, "Milch-Schnitte")).toBe("Milch-Schnitte");
+    expect(describedVariant(whiteBread, "WEISSBROT GESCHNITTEN")).toBe("GESCHNITTEN");
+  });
 });
