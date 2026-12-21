@@ -148,7 +148,10 @@ export function merge(existing: Lot, incoming: Lot): Lot {
 class Stock {
   private readonly lots: Lot[];
 
-  constructor(lots: readonly Lot[]) {
+  constructor(
+    lots: readonly Lot[],
+    private readonly capacity?: (key: LotKey) => number | undefined,
+  ) {
     this.lots = [...lots];
   }
 
@@ -164,7 +167,11 @@ class Stock {
   }
 
   get(key: LotKey): Lot | undefined {
-    return this.lots[this.index(key)];
+    const lot = this.lots[this.index(key)];
+    const size = this.capacity?.(key);
+    return lot && size && (lot.bottle_pack_size ?? 1) === 1
+      ? { ...lot, bottle_pack_size: size }
+      : lot;
   }
 
   set(lot: Lot) {
@@ -179,6 +186,9 @@ class Stock {
   }
 
   put(lot: Lot) {
+    const size = this.capacity?.(lot);
+    if (size)
+      lot = repack(lot, (lot.bottle_pack_size ?? 1) > 1 ? (lot.bottle_pack_size ?? 1) : size, size);
     const existing = this.get(lot);
     this.set(existing ? merge(existing, lot) : lot);
   }
@@ -218,8 +228,9 @@ export function apply(
   command: LotCommand,
   actor: string,
   needsReview = false,
+  capacity?: (key: LotKey) => number | undefined,
 ): Outcome {
-  const stock = new Stock(lots);
+  const stock = new Stock(lots, capacity);
   const today = dayOf(command.occurred_at);
 
   if (command.type === "add") {

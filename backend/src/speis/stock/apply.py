@@ -1,7 +1,7 @@
 """The stock rules. Pure: no database, no framework. `frontend/src/data/apply.ts` mirrors
 this file, and `shared/stock-cases.json` keeps the two equal."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
@@ -306,8 +306,15 @@ def merge(existing: Lot, incoming: Lot) -> Lot:
     )
 
 
-def _put(stock: dict[LotKey, Lot], lot: Lot) -> None:
+def _put(stock: dict[LotKey, Lot], lot: Lot, capacities: Mapping[LotKey, int]) -> None:
+    size = capacities.get(lot.key)
+    if size:
+        lot = repack(lot, lot.bottle_pack_size if lot.bottle_pack_size > 1 else size, size)
     existing = stock.get(lot.key)
+    if existing is not None and size:
+        existing = repack(
+            existing, existing.bottle_pack_size if existing.bottle_pack_size > 1 else size, size
+        )
     stock[lot.key] = lot if existing is None else merge(existing, lot)
 
 
@@ -327,12 +334,21 @@ def _some(lot: Lot, units: int | None) -> int:
 
 
 def apply(
-    lots: Sequence[Lot], command: LotCommand, actor: UUID, *, needs_review: bool = False
+    lots: Sequence[Lot],
+    command: LotCommand,
+    actor: UUID,
+    *,
+    needs_review: bool = False,
+    capacities: Mapping[LotKey, int] | None = None,
 ) -> Outcome:
     """The stock after `command`. Commands written against an older stock are clamped, never
     refused, so phones that sync in any order end with the same stock."""
+    capacities = capacities or {}
     stock = {lot.key: lot for lot in lots}
     today = command.occurred_at.date()
+    for key, size in capacities.items():
+        if key in stock and stock[key].bottle_pack_size == 1:
+            stock[key] = structs.replace(stock[key], bottle_pack_size=size)
 
     if isinstance(command, Add):
         _put(
@@ -355,6 +371,7 @@ def apply(
                 barcode=command.barcode,
                 receipt_text=command.receipt_text,
             ),
+            capacities,
         )
         return Outcome(list(stock.values()), command.units)
 
@@ -409,6 +426,7 @@ def apply(
                 structs.replace(
                     lot, units=1, expires_on=new_date, opened_on=opened, estimated=True
                 ),
+                capacities,
             )
             return Outcome(list(stock.values()), 1)
         case Move() | Freeze():
@@ -421,7 +439,7 @@ def apply(
                 taken = structs.replace(
                     taken, expires_on=command.expires_on, date_kind="best_before", estimated=True
                 )
-            _put(stock, structs.replace(taken, location_id=command.to_location_id))
+            _put(stock, structs.replace(taken, location_id=command.to_location_id), capacities)
             return Outcome(list(stock.values()), units)
         case SetExpiry():
             # The same date only changes the kind or makes it exact, and that is true of every unit.
@@ -436,6 +454,7 @@ def apply(
                     needs_review=False,
                     estimated=command.estimated,
                 ),
+                capacities,
             )
             return Outcome(list(stock.values()), units)
         case Confirm():
@@ -447,12 +466,12 @@ def apply(
             if command.variant == lot.variant:
                 return Outcome(list(stock.values()), 0)
             del stock[lot.key]
-            _put(stock, structs.replace(lot, variant=command.variant))
+            _put(stock, structs.replace(lot, variant=command.variant), capacities)
             return Outcome(list(stock.values()), lot.units)
         case SetFood():
             if command.food_id == lot.food_id:
                 return Outcome(list(stock.values()), 0)
             del stock[lot.key]
             if command.food_id is not None:
-                _put(stock, structs.replace(lot, food_id=command.food_id))
+                _put(stock, structs.replace(lot, food_id=command.food_id), capacities)
             return Outcome(list(stock.values()), lot.units)

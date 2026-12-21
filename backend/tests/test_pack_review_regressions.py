@@ -67,3 +67,16 @@ async def test_batch_edit_is_one_undoable_change(anna: Home) -> None:
     await anna.send(command("undo", event_id=edit["id"]))
     assert await anna.lots() == before
     assert (await food(anna, WATER))["default_pack_size"] == 6
+
+
+async def test_variant_merge_resolves_full_pack_capacity_before_merging(anna: Home) -> None:
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=6, variant="Still"))
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=12, variant="Sprudel"))
+    await anna.send(anna.add(WATER, units=1, variant="Still"))
+    await anna.send(anna.add(WATER, units=1, variant="Sprudel"))
+    await anna.send(
+        command("use_up", lot=anna.key(WATER, variant="Still"), units=3, bottle_pack_size=6)
+    )
+    await anna.send(command("set_variant", lot=anna.key(WATER, variant="Still"), variant="Sprudel"))
+    [lot] = await anna.lots()
+    assert (lot["units"], lot["bottle_pack_size"], lot["missing_bottles"]) == (2, 12, 9)

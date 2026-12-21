@@ -311,7 +311,26 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
             raise Rejected("incompatible_units")
     keys = list(dict.fromkeys(touched_keys(command)))
     before = await lock_lots(db, ctx, keys)
-    outcome = apply(list(before.values()), command, ctx.user_id, needs_review=needs_review)
+    capacities: dict[LotKey, int] = {}
+    for key in keys:
+        item = await require_food(db, ctx, key.food_id)
+        item_habit = await locked_habit(db, ctx, key.food_id)
+        if pack_size(item, item_habit) is None:
+            capacity = variant_pack_size(
+                item,
+                item_habit,
+                key.variant,
+                (item_habit.pack_size if item_habit else None) or item.pack_size,
+            )
+            if capacity and capacity > 1:
+                capacities[key] = capacity
+    outcome = apply(
+        list(before.values()),
+        command,
+        ctx.user_id,
+        needs_review=needs_review,
+        capacities=capacities,
+    )
     if not isinstance(command, Add) and command.lot not in before:
         # Even a no-op event references a food. Reject stale custom IDs before the FK write.
         await require_food(db, ctx, command.lot.food_id)
