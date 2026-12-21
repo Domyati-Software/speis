@@ -95,6 +95,8 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
     </span>
   );
 
+  const hasLevel = !lot.counted && !(lot.packSize != null && lot.packSize > 1);
+
   return (
     <article className="flex flex-col gap-3 rounded-[18px] bg-card p-3.5">
       <div className="flex items-center justify-between gap-2">
@@ -111,6 +113,19 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
               {canMove && <Icon name="chevronDown" size={16} className="text-ink-2" />}
             </button>
           </h2>
+          {lot.variant && (
+            <button
+              type="button"
+              onClick={() => setNaming(true)}
+              aria-label={t("variant.change")}
+              className="pressable -my-2 flex min-h-11 items-center rounded-full"
+            >
+              <span className="inline-flex items-center gap-1 rounded-full bg-chip px-2.5 py-1 text-[13px] font-extrabold text-chip-ink">
+                {lot.variant}
+                <Icon name="pencil" size={12} className="text-ink-2" />
+              </span>
+            </button>
+          )}
           <button
             type="button"
             aria-label={t("detail.adjustQuantity", { name: lotName(lot, lot.variant) })}
@@ -182,7 +197,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
         />
       )}
 
-      {!lot.counted && (
+      {hasLevel && (
         <fieldset
           aria-label={t("detail.levelLabel")}
           className="m-0 min-w-0 border-0 flex gap-1 rounded-[14px] bg-track p-1"
@@ -205,25 +220,10 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
         </fieldset>
       )}
 
-      {(lot.variant || (!lot.counted && lot.openedOn)) && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold text-ink-3">
-          {lot.variant && (
-            <button
-              type="button"
-              onClick={() => setNaming(true)}
-              aria-label={t("variant.change")}
-              className="pressable -my-2 flex min-h-11 items-center gap-1.5 rounded-lg text-left"
-            >
-              <Icon name="pencil" size={14} />
-              <span className="font-extrabold text-ink">{lot.variant}</span>
-            </button>
-          )}
-          {!lot.counted && lot.openedOn && (
-            <span className="flex items-center gap-1.5">
-              <Icon name="opened" size={14} />
-              {t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })}
-            </span>
-          )}
+      {!lot.counted && lot.openedOn && (
+        <div className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-3">
+          <Icon name="opened" size={14} />
+          {t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })}
         </div>
       )}
 
