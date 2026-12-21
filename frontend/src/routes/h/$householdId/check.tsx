@@ -124,18 +124,20 @@ function CheckShell({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-3 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(16px+env(safe-area-inset-bottom))]">
+    <div className="check-shell mx-auto flex min-h-dvh max-w-xl flex-col gap-3 bg-canvas pt-[max(16px,env(safe-area-inset-top))] pr-[max(16px,env(safe-area-inset-right))] pb-[calc(16px+env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))] [@media(max-height:42rem)]:gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           aria-label={t("check.close")}
           onClick={onClose}
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink-3 hover:border-green-line"
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink-3 pointer-hover:border-green-line"
         >
           <Icon name="close" size={22} />
         </button>
-        <h1 className="app-display text-center text-xl text-brand-ink sm:text-[26px]">{title}</h1>
-        <span className="min-w-11 text-right text-[15px] font-extrabold text-brand-ink tabular-nums">
+        <h1 className="app-display text-center text-[clamp(18px,5.25vw,20px)] text-brand-ink sm:text-[26px]">
+          {title}
+        </h1>
+        <span className="min-w-11 shrink-0 text-right text-[15px] font-extrabold text-brand-ink tabular-nums">
           {progressLabel}
         </span>
       </div>
@@ -149,8 +151,8 @@ function CheckShell({
           className="h-1.5 overflow-hidden rounded-full bg-line"
         >
           <div
-            className="h-full rounded-full bg-bar-on motion-safe:transition-[width] duration-200"
-            style={{ width: `${(done / total) * 100}%` }}
+            className="check-progress h-full rounded-full bg-bar-on"
+            style={{ transform: `translateX(${(done / total - 1) * 100}%)` }}
           />
         </div>
       )}
@@ -330,7 +332,6 @@ function CheckRunner({
               />
             )}
             <CheckCard
-              key={current.item.id}
               item={current.item}
               reason={current.reason}
               locationRemaining={locationRemaining}
@@ -356,7 +357,7 @@ function CheckRunner({
               <BigButton
                 icon="close"
                 label={t("check.gone")}
-                className="border-bar-off bg-card text-ink-3"
+                className="border-line bg-card text-ink-3"
                 onClick={() => answer("gone")}
               />
             </div>
@@ -385,7 +386,7 @@ function CheckRunner({
           <button
             type="button"
             onClick={skip}
-            className="pressable inline-flex min-h-11 items-center gap-2 rounded-full border border-bar-off bg-card px-6 text-[15px] font-extrabold text-ink-3 shadow-xs hover:border-green-line"
+            className="check-answer pressable inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-card pr-4 pl-5 text-[15px] font-extrabold text-ink-3 shadow-xs pointer-hover:border-green-line"
           >
             {t("check.skip")}
             <Icon name="chevronRight" size={18} />
@@ -393,7 +394,7 @@ function CheckRunner({
           <Link
             to="/h/$householdId/add"
             params={{ householdId }}
-            className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-[15px] font-extrabold text-brand-ink no-underline hover:bg-brand-soft"
+            className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-[15px] font-extrabold text-brand-ink no-underline pointer-hover:bg-brand-soft"
           >
             <Icon name="plus" size={18} />
             {t("check.addMissing")}
@@ -431,7 +432,7 @@ function FullCheckLink({ householdId }: { householdId: string }) {
       to="/h/$householdId/check"
       params={{ householdId }}
       search={{ scope: "all" }}
-      className="pressable mt-1 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand-soft px-3 text-center text-[15px] font-extrabold text-brand-ink no-underline hover:bg-brand-soft/70"
+      className="pressable mt-1 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand-soft px-3 text-center text-[15px] font-extrabold text-brand-ink no-underline pointer-hover:bg-brand-soft/70"
     >
       <Icon name="fridgeCheck" size={20} />
       {t("check.checkAll")}
@@ -471,7 +472,7 @@ function CheckDone({
     {
       label: t("flows.check.corrected"),
       count: session.corrected,
-      className: "bg-amber-fill/30 text-amber-ink",
+      className: "bg-amber-fill/30 text-amber-ink dark:bg-amber-fill/20",
       hide: !session.corrected,
     },
     {
@@ -504,19 +505,19 @@ function CheckDone({
           <Icon name="check" size={36} strokeWidth={2.5} />
         </span>
         <h2 className="app-display text-[28px] text-brand-ink">{t("check.doneTitle")}</h2>
-        <p className="flex items-center gap-1.5 text-sm font-bold text-ink-2">
+        <p className="flex items-center gap-1.5 text-sm font-bold text-ink-2 tabular-nums">
           <Icon name="clock" size={16} />
           {took}
         </p>
       </div>
       <dl
-        className={`grid gap-2 ${stats.length === 4 ? "grid-cols-2" : stats.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}
+        className={`grid auto-rows-fr gap-2 ${stats.length === 4 || stats.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}
       >
         {stats.map((stat) => (
           <div
             key={stat.label}
             data-tile={stat.tile}
-            className={`flex flex-col-reverse items-center justify-center gap-0.5 rounded-2xl px-2 py-3 ${stat.className}`}
+            className={`flex flex-col-reverse items-center justify-center gap-0.5 rounded-2xl px-1 py-3 text-center hyphens-auto [overflow-wrap:anywhere] ${stat.className}`}
           >
             <dt className="text-sm font-extrabold">{stat.label}</dt>
             <dd className="app-display text-[28px] leading-tight tabular-nums">{stat.count}</dd>
@@ -531,7 +532,7 @@ function CheckDone({
           <h3 className="mx-1 text-base font-extrabold text-ink">
             {t("flows.check.goneTitle", { count: session.gone.length })}
           </h3>
-          <div className="overflow-hidden rounded-2xl border border-line bg-card">
+          <div className="overflow-hidden rounded-2xl border border-line bg-card shadow-xs">
             {session.gone.map((lot) => {
               const label = lotName(lot.item, lot.item.variant);
               return (
@@ -539,20 +540,22 @@ function CheckDone({
                   key={lot.item.id}
                   className="flex flex-wrap items-center gap-2 border-divider border-t px-2.5 py-2.5 first:border-t-0"
                 >
-                  <Tile
-                    short={lot.item.short}
-                    icon={lot.item.icon}
-                    variant={lot.item.variant}
-                    tile={lot.item.tile}
-                    size="sm"
-                    homemade={lot.item.homemade}
-                  />
-                  <span className="min-w-0 flex-1 basis-20 text-[15px] font-extrabold leading-snug hyphens-auto [overflow-wrap:anywhere]">
-                    {label}
-                  </span>
+                  <div className="flex min-w-0 flex-auto items-center gap-2">
+                    <Tile
+                      short={lot.item.short}
+                      icon={lot.item.icon}
+                      variant={lot.item.variant}
+                      tile={lot.item.tile}
+                      size="sm"
+                      homemade={lot.item.homemade}
+                    />
+                    <span className="min-w-0 text-[15px] font-extrabold leading-snug hyphens-auto [overflow-wrap:anywhere]">
+                      {label}
+                    </span>
+                  </div>
                   <fieldset
                     aria-label={t("flows.check.whatHappened", { name: label })}
-                    className="flex min-w-0 grow gap-1 rounded-[14px] bg-chip p-1 min-[370px]:grow-0"
+                    className="flex min-w-0 grow gap-1 rounded-[14px] bg-chip p-1"
                   >
                     {(["eaten", "discarded"] as const).map((outcome) => (
                       <button
@@ -560,7 +563,7 @@ function CheckDone({
                         type="button"
                         aria-pressed={lot.outcome === outcome}
                         onClick={() => onReclassify(lot, outcome)}
-                        className={`pressable min-h-11 grow rounded-[10px] px-2 text-[13px] font-extrabold ${lot.outcome === outcome ? "bg-brand text-white shadow-sm" : "text-ink-3"}`}
+                        className={`pressable min-h-11 min-w-11 grow rounded-[10px] px-2 text-[13px] font-extrabold ${lot.outcome === outcome ? "bg-brand text-white shadow-sm" : "text-ink-3"}`}
                       >
                         {t(`actions.${outcome}`)}
                       </button>
@@ -570,7 +573,9 @@ function CheckDone({
               );
             })}
           </div>
-          <p className="mx-1 text-sm font-semibold text-ink-2">{t("flows.check.optional")}</p>
+          <p className="mx-1 text-pretty text-sm font-semibold text-ink-2">
+            {t("flows.check.optional")}
+          </p>
         </section>
       )}
       <div className="mt-auto flex flex-col gap-1.5">
@@ -578,7 +583,7 @@ function CheckDone({
           to="/h/$householdId"
           params={{ householdId }}
           replace
-          className="pressable flex min-h-14 items-center justify-center rounded-[18px] bg-brand text-[17px] font-extrabold text-white no-underline"
+          className="pressable flex min-h-14 items-center justify-center rounded-2xl bg-brand text-[17px] font-extrabold text-white no-underline"
         >
           {t("flows.check.back")}
         </Link>
@@ -647,12 +652,12 @@ function CheckCard({
       : badge.label;
   const why = whyLine(reason, name, today, t, language);
   return (
-    <article className="relative flex grow flex-col items-center justify-evenly gap-3 rounded-[28px] [@media(max-height:47rem)]:gap-1.5 [@media(max-height:47rem)]:py-2 border border-line bg-card px-4 py-4 text-center shadow-[0_5px_16px_rgba(30,55,38,.07)] motion-safe:animate-[toast-in_180ms_var(--ease-out)]">
+    <article className="relative flex grow flex-col items-center justify-evenly gap-3 rounded-[28px] [@media(max-height:47rem)]:gap-1.5 [@media(max-height:47rem)]:py-2 border border-line bg-card px-4 py-4 text-center shadow-[0_2px_4px_rgb(30_55_38/0.04),0_8px_20px_rgb(30_55_38/0.05)]">
       <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1.5 text-[13px] font-extrabold text-brand-ink tabular-nums [overflow-wrap:anywhere]">
         <Icon name="fridgeCheck" size={16} />
         {item.location.name} · {locationRemaining}
       </span>
-      <div className="flex w-full flex-col items-center gap-3 [@media(max-height:47rem)]:grid [@media(max-height:47rem)]:grid-cols-[auto_1fr] [@media(max-height:47rem)]:gap-2">
+      <div className="check-product flex w-full flex-col items-center gap-3">
         <Tile
           short={item.short}
           icon={item.icon}
@@ -662,13 +667,13 @@ function CheckCard({
           homemade={item.homemade}
           count={showsTimes(item) ? item.units : undefined}
         />
-        <h2 className="app-display text-[32px] text-ink [@media(max-height:47rem)]:text-[26px]">
+        <h2 className="app-display min-w-0 text-[clamp(26px,8vw,32px)] text-ink hyphens-auto">
           {name}
         </h2>
         {why && (
           <p
             data-tile="amber"
-            className="col-span-full inline-flex max-w-full items-center gap-1.5 justify-self-center rounded-2xl bg-[var(--tb)] px-3 py-1.5 text-sm font-extrabold leading-snug text-balance text-[var(--tf)] [overflow-wrap:anywhere]"
+            className="col-span-full max-w-full justify-self-center rounded-2xl bg-[var(--tb)] px-3 py-1.5 text-sm font-extrabold leading-snug text-balance text-[var(--tf)] tabular-nums [overflow-wrap:anywhere]"
           >
             <Icon
               name={
@@ -679,12 +684,13 @@ function CheckCard({
                     : "clock"
               }
               size={16}
+              className="mr-1.5 inline-block align-[-3px]"
             />
             {why}
           </p>
         )}
       </div>
-      <div className="flex w-full flex-col items-center gap-2 border-divider border-t pt-3 [@media(max-height:47rem)]:gap-1 [@media(max-height:47rem)]:pt-1.5">
+      <div className="flex w-full flex-col items-center gap-2 border-divider border-t pt-3 tabular-nums [@media(max-height:47rem)]:gap-1 [@media(max-height:47rem)]:pt-1.5">
         <span className="inline-flex items-center gap-2 text-base font-extrabold text-ink">
           {item.counted ? (
             countLabel(t, item)
@@ -723,7 +729,7 @@ function BigButton({
     <button
       type="button"
       onClick={onClick}
-      className={`pressable flex min-h-[clamp(72px,11dvh,96px)] flex-1 flex-col items-center justify-center gap-1 rounded-[20px] border text-base font-extrabold shadow-sm ${className}`}
+      className={`check-answer pressable flex min-h-[clamp(72px,11dvh,96px)] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[20px] border text-base font-extrabold shadow-xs [overflow-wrap:anywhere] ${className}`}
     >
       <Icon name={icon} size={28} strokeWidth={2.5} />
       {label}

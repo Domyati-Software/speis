@@ -109,7 +109,7 @@ function Inventory() {
           <Link
             to="/h/$householdId/inventory/have"
             params={{ householdId }}
-            className="pressable flex h-13 items-center gap-2.5 rounded-[14px] border border-line bg-card hover:border-green-line px-3.5 text-base font-semibold text-ink-2 no-underline"
+            className="pressable flex min-h-13 items-center gap-2.5 rounded-2xl border border-line bg-card pointer-hover:border-green-line px-3.5 text-base font-semibold text-ink-2 no-underline"
           >
             <Icon name="search" />
             {t("recipes.have.placeholder")}
@@ -230,13 +230,13 @@ function UnsureCard({ householdId, count }: { householdId: string; count: number
       to="/h/$householdId/check"
       params={{ householdId }}
       search={{ unsure: true }}
-      className="pressable flex items-center gap-3 rounded-2xl border border-green-line/20 bg-brand-soft px-3.5 py-3 text-brand-ink no-underline hover:border-green-line"
+      className="pressable flex items-center gap-3 rounded-2xl border border-green-line/20 bg-brand-soft px-3.5 py-3 text-brand-ink no-underline pointer-hover:border-green-line"
     >
       <span className="min-w-0 flex-1">
-        <span className="block text-balance text-[15px] font-extrabold leading-snug">
+        <span className="block text-balance text-[15px] font-extrabold leading-snug tabular-nums">
           {t("flows.unsure.title", { count })}
         </span>
-        <span className="mt-1 block text-balance text-[13px] font-semibold text-ink-3">
+        <span className="mt-1 block text-balance text-[13px] font-semibold leading-snug text-ink-3 tabular-nums">
           {t("flows.unsure.body")}
         </span>
       </span>
@@ -262,7 +262,7 @@ function FilterChip({
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`pressable shrink-0 min-h-11 rounded-full border px-4 max-w-full break-words text-sm font-bold focus-visible:-outline-offset-4 ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink hover:border-green-line"}`}
+      className={`pressable min-h-11 max-w-full shrink-0 rounded-full border px-3.5 text-sm font-bold tabular-nums [overflow-wrap:anywhere] focus-visible:-outline-offset-4 ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink pointer-hover:border-green-line"}`}
     >
       {children}
     </button>
@@ -325,7 +325,7 @@ function FoodCard({
   if (unsure) {
     return (
       <div
-        className={`${HOLDABLE} flex min-h-[54px] items-center rounded-2xl border border-dashed border-ink-2/50 bg-card/60 text-ink hover:border-green-line`}
+        className={`${HOLDABLE} flex min-h-[54px] items-center rounded-2xl border border-dashed border-ink-2/50 bg-card/60 text-ink pointer-hover:border-green-line`}
       >
         <Link
           {...link}
@@ -342,7 +342,7 @@ function FoodCard({
           />
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
+              <span className="line-clamp-2 hyphens-auto [overflow-wrap:anywhere] text-base font-extrabold leading-snug">
                 {label}
               </span>
               <span className="inline-flex items-center gap-[3px] text-xs font-extrabold text-amber-ink">
@@ -356,7 +356,7 @@ function FoodCard({
               })}
             </span>
           </span>
-          <span className="text-[13px] font-extrabold text-brand-ink">
+          <span className="shrink-0 text-[13px] font-extrabold text-brand-ink">
             {t("inventory.stillThere")}
           </span>
         </Link>
@@ -383,7 +383,7 @@ function FoodCard({
             count={showsTimes(first) ? units : undefined}
           />
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
+            <span className="line-clamp-2 hyphens-auto [overflow-wrap:anywhere] text-base font-extrabold leading-snug">
               {label}
             </span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-ink-2">
@@ -410,7 +410,7 @@ function FoodCard({
       <div className="flex items-center">
         <Link
           {...link}
-          className="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-[14px] py-2 pr-2 pl-3 text-ink no-underline"
+          className="pressable flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-[14px] py-2 pr-2 pl-3 text-ink no-underline"
         >
           <Tile
             short={first.short}
@@ -422,7 +422,7 @@ function FoodCard({
             count={!first.counted ? units : undefined}
           />
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
+            <span className="line-clamp-2 hyphens-auto [overflow-wrap:anywhere] text-base font-extrabold leading-snug">
               {label}
             </span>
             <span className="mt-0.5 block text-xs font-semibold text-ink-2">
@@ -442,7 +442,7 @@ function FoodCard({
           aria-expanded={expanded}
           aria-label={t(expanded ? "inventory.collapse" : "inventory.expand", { name: label })}
           onClick={() => setExpanded(!expanded)}
-          className="flex size-11 shrink-0 items-center justify-center text-ink-2"
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-2"
         >
           <Icon name={expanded ? "chevronUp" : "chevronDown"} size={18} />
         </button>
@@ -487,7 +487,7 @@ function BatchRow({
       >
         <span className="sr-only">{lotName(lot, lot.variant)}</span>
         {!lot.counted && <LevelBars level={lot.level} />}
-        <span className="min-w-0 flex-1 py-1 leading-snug">
+        <span className="min-w-0 flex-1 py-1 leading-snug tabular-nums [overflow-wrap:anywhere]">
           {lot.counted ? countLabel(t, lot) : lot.units > 1 ? `${lot.units} × ${state}` : state}
           {" · "}
           {lot.location.name}

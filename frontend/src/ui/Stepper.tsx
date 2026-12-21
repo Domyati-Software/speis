@@ -16,7 +16,7 @@ const styles = {
   },
   pill: {
     container: "rounded-full bg-track p-0.5",
-    button: "size-10 rounded-full text-ink-3",
+    button: "size-11 rounded-full text-ink-3",
     count: "min-w-6 text-xs",
     icon: 14,
   },
