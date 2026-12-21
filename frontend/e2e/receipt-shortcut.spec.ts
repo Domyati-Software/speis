@@ -101,3 +101,37 @@ test("rotating the shortcut link replaces it and rejects the old link", async ({
   });
   expect(newResponse.status()).toBe(201);
 });
+
+const IPHONE_UA =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+
+test("the Apple Intelligence shortcut card appears on Speis Intelligence only on Apple devices", async ({
+  page,
+  browser,
+}) => {
+  const householdId = await signIn(page);
+
+  await page.goto(`/h/${householdId}/intelligence`);
+  await expect(
+    page.getByRole("heading", { name: "Kassenbons direkt aus Fotos scannen" }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "iPhone-Kurzbefehl einrichten" })).toHaveCount(0);
+
+  const storageState = await page.context().storageState();
+  const iphoneContext = await browser.newContext({
+    userAgent: IPHONE_UA,
+    storageState,
+  });
+  try {
+    const iphonePage = await iphoneContext.newPage();
+    await iphonePage.goto(`/h/${householdId}/intelligence`);
+    await expect(
+      iphonePage.getByRole("heading", { name: "Kassenbons direkt aus Fotos scannen" }),
+    ).toBeVisible();
+    await iphonePage.getByRole("link", { name: "iPhone-Kurzbefehl einrichten" }).click();
+    await expect(iphonePage).toHaveURL(`/h/${householdId}/settings/receipt-shortcut`);
+    await expect(iphonePage.getByRole("heading", { level: 1 })).toHaveText("iPhone-Kurzbefehl");
+  } finally {
+    await iphoneContext.close();
+  }
+});

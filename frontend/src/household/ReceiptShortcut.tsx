@@ -98,6 +98,7 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
           </Step>
           <Step n={2} title={t("household.receiptShortcut.steps.photo")}>
             <p className={HINT_TEXT}>{t("household.receiptShortcut.steps.photoHow")}</p>
+            <p className={HINT_TEXT}>{t("household.receiptShortcut.steps.shareSheetHint")}</p>
           </Step>
           <Step n={3} title={t("household.receiptShortcut.steps.model")}>
             <p className={HINT_TEXT}>{t("household.receiptShortcut.steps.modelHow")}</p>

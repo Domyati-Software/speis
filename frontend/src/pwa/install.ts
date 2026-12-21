@@ -92,6 +92,12 @@ export function isIosDevice({ userAgent, maxTouchPoints }: Device): boolean {
   );
 }
 
+export function isAppleDevice(device: Pick<Device, "userAgent" | "maxTouchPoints">): boolean {
+  return (
+    isIosDevice({ ...device, standalone: false }) || /Macintosh|Mac OS X/.test(device.userAgent)
+  );
+}
+
 /** Apps that open links in their own browser, which has no way onto the Home Screen. */
 const IN_APP_MARKERS: readonly RegExp[] = [
   /WhatsApp/, // WhatsApp

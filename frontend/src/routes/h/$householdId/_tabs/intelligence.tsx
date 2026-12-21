@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { currentDevice, isAppleDevice } from "../../../../pwa/install";
 import { AssistantProviders } from "../../../../ui/AssistantProviders";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
@@ -21,6 +22,7 @@ const EYEBROW =
 function IntelligencePage() {
   const { householdId } = Route.useParams();
   const { t } = useTranslation();
+  const showAppleShortcut = typeof navigator !== "undefined" && isAppleDevice(currentDevice());
   return (
     <div className="tab-page mx-auto max-w-5xl pb-8">
       <header className="mb-2 flex items-start gap-2.5 sm:gap-3.5">
@@ -102,6 +104,31 @@ function IntelligencePage() {
             </div>
           </aside>
         </section>
+        {showAppleShortcut && (
+          <section
+            className="border-line border-y px-5.5 py-6 sm:px-9 sm:py-7.5"
+            aria-labelledby="apple-shortcut-title"
+          >
+            <p className={EYEBROW}>
+              <Icon name="camera" size={17} />
+              {t("intelligence.appleShortcut.label")}
+            </p>
+            <h2 id="apple-shortcut-title" className="app-display mt-0 mb-2.5 text-[27px]">
+              {t("intelligence.appleShortcut.title")}
+            </h2>
+            <p className="m-0 max-w-[600px] text-sm leading-relaxed text-ink-2">
+              {t("intelligence.appleShortcut.body")}
+            </p>
+            <Link
+              to="/h/$householdId/settings/$section"
+              params={{ householdId, section: "receipt-shortcut" }}
+              className="pressable mt-5 inline-flex min-h-[46px] w-full items-center justify-center gap-3 rounded-[13px] bg-brand-soft px-4.5 py-3 text-sm font-extrabold text-brand-ink no-underline sm:w-auto"
+            >
+              {t("intelligence.appleShortcut.cta")}
+              <Icon name="chevronRight" size={18} />
+            </Link>
+          </section>
+        )}
         <section className="px-5.5 pt-6 sm:px-9 sm:pt-7.5" aria-labelledby="memory-title">
           <div className="block sm:flex sm:items-center sm:justify-between sm:gap-4">
             <div>

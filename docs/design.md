@@ -472,7 +472,7 @@ REWE sends the eBon as an email; Kaufland keeps it in its app. Today it takes fi
 
 An iPhone with Apple Intelligence (iPhone 15 Pro or newer) can read a paper receipt directly on the phone through Apple's Shortcuts app and send only the extracted items to Speis.
 
-- **One secret link per household.** The **iPhone shortcut** page under Household shows the household's personal link, a copyable Apple Intelligence prompt, and four setup steps. When the server configures an iCloud shortcut link, **Add to Shortcuts** installs the ready-made **Bon an Speis** shortcut directly.
+- **One secret link per household.** The **iPhone shortcut** page under Household shows the household's personal link, a copyable Apple Intelligence prompt, and four setup steps (including a tip for enabling the iOS Photos Share Sheet trigger). When the server configures an iCloud shortcut link, **Add to Shortcuts** installs the ready-made **Bon an Speis** shortcut directly. On Apple devices (iPhone, iPad, Mac), **Speis Intelligence** also shows an Apple Intelligence card linking straight to the setup page.
 - **No photo leaves the phone.** The shortcut takes or picks a photo, runs Apple Intelligence's **Use Model** action with Text output, and posts only the extracted JSON lines to Speis.
 - **Shared secret with email forwarding.** **New link** rotates the household's receipt secret with the same five-second undo as **New address**. Rotating either one replaces both the shortcut link and the receipt email address.
 - **Same review flow.** Accepted receipts land on Eat soon as waiting receipts for review, send a push notification to household members, and return a localized confirmation message that the shortcut can show as an iOS notification.

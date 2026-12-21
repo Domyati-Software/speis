@@ -598,6 +598,7 @@
         "createWithLink": "Tap “Add to Shortcuts” above and paste your household link when asked, or create a new shortcut named “Bon an Speis” in Apple's Shortcuts app.",
         "photo": "Add a photo action",
         "photoHow": "Add “Take Photo” (or “Select Photos” if you want to pick a photo from your library).",
+        "shareSheetHint": "Tip: to run it straight from your Photos gallery, tap (i) at the bottom of the shortcut, turn on “Show in Share Sheet” for “Images”, set “If there’s no input” to “Ask for Photos”, and pass “Shortcut Input” to “Use Model”.",
         "model": "Read the receipt with Apple Intelligence",
         "modelHow": "Add “Use Model”, choose “On-Device” or “Cloud”, pass the photo, set Output to “Text”, and paste this prompt:",
         "send": "Send the items to Speis",
@@ -1793,6 +1794,12 @@
     "examplePrompt": "“What can we cook with what needs eating first?”",
     "sharedContext": "Your assistant can use",
     "together": "One person teaches Speis. The whole household benefits.",
+    "appleShortcut": {
+      "label": "Apple Intelligence",
+      "title": "Scan receipts straight from Photos",
+      "body": "On an iPhone with Apple Intelligence, share any receipt photo to the “Bon an Speis” shortcut. Apple reads the items on your device and sends them to Speis for review.",
+      "cta": "Set up iPhone shortcut"
+    },
     "memories": {
       "barcodes": {
         "title": "Barcodes",
