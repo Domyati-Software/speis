@@ -15,11 +15,11 @@ export type ApiShoppingEntry = Schemas["ShoppingEntry"];
 export type ApiTrip = Schemas["Trip"];
 export type Alias = Schemas["Alias"];
 export type ReceiptLink = Schemas["ReceiptLink"];
+export type ApiReceiptShortcutLink = Schemas["ReceiptShortcutLink"];
 export type ApiReceipt = Schemas["Receipt"];
 export type ApiReviewedLine = Schemas["ReviewedLine"];
 export type ApiWaitingReceipt = Schemas["WaitingReceiptSummary"];
 export type ApiParkReceipt = Schemas["ParkReceipt"];
-export type ApiReceiptAddress = Schemas["ReceiptAddress"];
 export type Resolution = Schemas["Known"] | Schemas["Suggested"] | Schemas["Unknown"];
 export type Command = Schemas["EventOut"]["command"];
 export type CommandResult = Schemas["CommandResult"];
@@ -52,9 +52,11 @@ export interface SpeisData {
   resolveBarcode(householdId: string, barcode: string): Promise<Resolution>;
   readReceipt(householdId: string, pdf: Blob): Promise<ApiReceipt>;
   readReceiptPhoto(householdId: string, images: Blob[]): Promise<ApiReceipt>;
-  /** The household's receipt email address (if configured) and shortcut link. */
-  receiptAddress(householdId: string): Promise<ApiReceiptAddress | null>;
-  newReceiptAddress(householdId: string): Promise<ApiReceiptAddress>;
+  /** Null while receipts by email is not set up on this server. */
+  receiptAddress(householdId: string): Promise<string | null>;
+  newReceiptAddress(householdId: string): Promise<string>;
+  receiptShortcut(householdId: string): Promise<ApiReceiptShortcutLink>;
+  newReceiptShortcut(householdId: string): Promise<ApiReceiptShortcutLink>;
   forwardingRequests(householdId: string): Promise<ApiForwardingRequest[]>;
   forwardingDone(householdId: string, requestId: string): Promise<void>;
   /** The caller's other mailboxes whose mail counts as theirs at the receipt address. */

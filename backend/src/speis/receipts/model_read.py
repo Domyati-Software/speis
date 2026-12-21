@@ -1,6 +1,7 @@
 """What every language model that reads a receipt is asked, and how its answer becomes the same
 `StoreReceipt` the parsers give. Pure: no network."""
 
+import math
 import re
 from typing import Any
 
@@ -91,13 +92,14 @@ def _parse_price_cents(raw: str) -> int | None:
     if "," in text or "." in text:
         cleaned = re.sub(r"[^0-9,.-]", "", text).replace(",", ".")
         try:
-            return round(float(cleaned) * 100)
-        except ValueError:
+            price = float(cleaned) * 100
+            return round(price) if math.isfinite(price) else None
+        except (ValueError, OverflowError):
             return None
     cleaned = re.sub(r"[^0-9-]", "", text)
     try:
-        return int(cleaned)
-    except ValueError:
+        return int(cleaned) if len(cleaned) <= 15 else None
+    except (ValueError, OverflowError):
         return None
 
 
@@ -112,7 +114,7 @@ def _parse_pipe_row(row: str) -> AnswerLine | None:
     if price is not None and price < 0:
         return None
     digits = re.sub(r"[^0-9]", "", parts[1])
-    count = int(digits) if digits and int(digits) > 0 else 1
+    count = max(1, int(digits)) if 0 < len(digits) <= 6 else 1
     return AnswerLine(name, count, price)
 
 
@@ -157,7 +159,13 @@ def answered_receipt(answer: Answer) -> StoreReceipt:
         if search_name is not None and search_name.casefold() == displayed_name.casefold():
             search_name = None
         lines.append(
-            ReceiptLine(key, displayed_name, units(line.units), price, search_name=search_name)
+            ReceiptLine(
+                key,
+                displayed_name,
+                units(line.units),
+                price,
+                search_name=search_name if search_name is not None else msgspec.UNSET,
+            )
         )
     return StoreReceipt(merged(lines), store=store)
 

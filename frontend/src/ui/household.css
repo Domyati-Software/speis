@@ -107,10 +107,6 @@
     @apply rounded-2xl border border-line bg-card transition-colors hover:border-green-line;
   }
 
-  .tab-page:has(.receipt-shortcut) h1 {
-    overflow-wrap: anywhere;
-  }
-
   .intelligence-notebook {
     border-radius: 5px 18px 18px 5px;
     box-shadow:

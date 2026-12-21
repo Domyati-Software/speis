@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal, assert_never
 from uuid import UUID
 
 import anyio
@@ -15,7 +15,7 @@ from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 from litestar import Controller, Litestar, Request, Response, delete, get, post
 from litestar.background_tasks import BackgroundTask
 from litestar.di import NamedDependency
-from litestar.exceptions import ClientException, NotAuthorizedException
+from litestar.exceptions import ClientException, NotAuthorizedException, NotFoundException
 from litestar.params import FromPath, HeaderParameter, JSONBody, SkipValidation
 from msgspec import Meta, Struct
 from sqlalchemy import ColumnElement, Select, func, select
@@ -32,7 +32,7 @@ from speis.db.models import (
     ReceiptMailbox,
     WaitingReceipt,
 )
-from speis.households.service import lock_member_household
+from speis.households.service import checked_actor, lock_member_household
 from speis.notifications.push import Notice, PushSender, Sessions, push_quietly
 from speis.notifications.text import ForwardingRequested, ReceiptArrived
 from speis.receipts import collect
@@ -49,22 +49,18 @@ from speis.receipts.mail import (
     recipient_local_part,
     verified_senders,
 )
-from speis.receipts.routes import MAX_BYTES, read_pdf_receipt, waiting_receipt
+from speis.receipts.routes import MAX_BYTES, read_pdf_receipt, save_waiting, waiting_receipt
 from speis.receipts.shortcut import (
-    MAX_DAILY_SHORTCUT_RECEIPTS,
     MAX_SHORTCUT_BYTES,
     SECRET_PATTERN,
-    ShortcutError,
-    ShortcutReceiptResult,
-    accepted_message,
-    error_message,
-    is_german,
+    new_shortcut_token,
     parse_shortcut_receipt,
 )
 from speis.receipts.stores import STORE_NAMES, ReceiptTooLarge, StoreReceipt
 
 # The mail worker rejects bigger mail before it gets here.
 MAX_MAIL_BYTES = 5 * 1024 * 1024
+MAX_DAILY_SHORTCUT_RECEIPTS = 30
 KEEP_WAITING = timedelta(days=14)
 CLEANUP_SECONDS = 60 * 60
 
@@ -72,23 +68,18 @@ logger = logging.getLogger(__name__)
 
 
 class ReceiptAddress(Struct):
-    address: str | None
-    shortcut_url: str
-    shortcut_icloud_url: str | None = None
+    address: str
 
 
 def _receipt_address(settings: Settings, local_part: str) -> ReceiptAddress:
-    email_address = (
-        f"{local_part}@{settings.email_ingest_mail_domain}"
-        if settings.email_ingest_mail_domain is not None
-        else None
-    )
-    shortcut_url = f"{settings.public_url}/api/inbound/{local_part}/receipt"
-    return ReceiptAddress(email_address, shortcut_url, settings.shortcut_icloud_url)
+    if settings.email_ingest_mail_domain is None:
+        raise NotFoundException()
+    return ReceiptAddress(f"{local_part}@{settings.email_ingest_mail_domain}")
 
 
 class ReceiptAddressController(Controller):
-    """The household's secret receipt address for forwarded eBons and the iOS shortcut."""
+    """The address that receives the household's receipt mail. 404 while receipts by email is
+    not configured."""
 
     path = "/receipt-address"
 
@@ -125,6 +116,56 @@ class ReceiptAddressController(Controller):
             )
         )
         return _receipt_address(settings, address)
+
+
+class ReceiptShortcutLink(Struct):
+    url: str
+    icloud_url: str | None
+
+
+async def _shortcut_link(
+    db: AsyncSession, membership: Membership, settings: Settings, *, rotate: bool
+) -> ReceiptShortcutLink:
+    if rotate or membership.shortcut_token is None:
+        # Refresh after locking so simultaneous first views share the same token.
+        membership = checked_actor(
+            await db.get(
+                Membership,
+                (membership.user_id, membership.household_id),
+                with_for_update=True,
+                populate_existing=True,
+            )
+        )
+        if rotate or membership.shortcut_token is None:
+            membership.shortcut_token = new_shortcut_token()
+    return ReceiptShortcutLink(
+        f"{settings.public_url}/api/inbound/{membership.shortcut_token}/receipt",
+        settings.shortcut_icloud_url,
+    )
+
+
+class ReceiptShortcutController(Controller):
+    """The caller's personal receipt shortcut in this household."""
+
+    path = "/receipt-shortcut"
+
+    @get("")
+    async def show(
+        self,
+        settings: NamedDependency[Settings],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> ReceiptShortcutLink:
+        return await _shortcut_link(db_session, membership, settings, rotate=False)
+
+    @post("", status_code=200)
+    async def replace(
+        self,
+        settings: NamedDependency[Settings],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> ReceiptShortcutLink:
+        return await _shortcut_link(db_session, membership, settings, rotate=True)
 
 
 class ForwardingRequest(Struct):
@@ -311,7 +352,9 @@ async def inbound_receipts(
     given = request.headers.get("authorization", "").encode()
     if settings.email_ingest_secret is None or not hmac.compare_digest(expected, given):
         raise NotAuthorizedException()
-    outcome = await _take_mail(request, recipient, envelope_from, settings, db_session, collector)
+    outcome = await _take_mail(
+        request, recipient, envelope_from, settings, db_session, collector, push
+    )
     # The 204 is the same whatever happened, so this line is the only trace of a mail.
     logger.info("%s", outcome.summary, extra=outcome.fields)
     notice = outcome.notice
@@ -319,6 +362,76 @@ async def inbound_receipts(
         return Response(None, status_code=204)
     return Response(
         None, status_code=204, background=BackgroundTask(push_quietly, sessions, notice, push)
+    )
+
+
+class ShortcutReceiptResult(Struct):
+    id: UUID
+    store: str
+    lines: int
+    message: str
+
+
+type ShortcutErrorCode = Literal["unreadable_receipt", "receipt_too_large", "daily_limit_reached"]
+
+
+class ShortcutError(Struct):
+    detail: ShortcutErrorCode
+    message: str
+
+
+def _shortcut_error(code: ShortcutErrorCode, *, german: bool) -> Response[ShortcutError]:
+    match code:
+        case "unreadable_receipt":
+            status = 422
+            en = "Couldn't read this receipt, try a sharper photo."
+            de = "Der Kassenbon konnte nicht gelesen werden. Versuch ein schärferes Foto."
+        case "receipt_too_large":
+            status = 413
+            en = "This receipt is too large."
+            de = "Dieser Kassenbon ist zu groß."
+        case "daily_limit_reached":
+            status = 429
+            en = "Daily receipt limit reached. Try again tomorrow."
+            de = "Tageslimit für Kassenbons erreicht. Versuch es morgen wieder."
+        case _:
+            assert_never(code)
+    return Response(ShortcutError(code, de if german else en), status_code=status)
+
+
+def is_german(accept_language: str | None) -> bool:
+    """True when the primary language tag in `Accept-Language` starts with `de`."""
+    if not accept_language:
+        return False
+    primary = accept_language.split(",", 1)[0].split(";", 1)[0].strip().lower()
+    return primary == "de" or primary.startswith(("de-", "de_"))
+
+
+def accepted_message(lines: int, *, german: bool) -> str:
+    if german:
+        if lines == 1:
+            return "1 Zeile wartet in Speis zur Prüfung."
+        return f"{lines} Zeilen warten in Speis zur Prüfung."
+    if lines == 1:
+        return "1 line is waiting in Speis for review."
+    return f"{lines} lines are waiting in Speis for review."
+
+
+async def _receipt_notice(
+    db: AsyncSession, household_id: UUID, first: StoreReceipt, count: int, push: PushSender | None
+) -> Notice | None:
+    if push is None:
+        return None
+    everyone = await db.scalars(
+        select(Membership.user_id).where(Membership.household_id == household_id)
+    )
+    return Notice(
+        user_ids=list(everyone),
+        message=ReceiptArrived(
+            count=count, store=STORE_NAMES.get(first.store), items=len(first.lines)
+        ),
+        url=f"/h/{household_id}/add",
+        tag=f"receipt:{household_id}",
     )
 
 
@@ -335,35 +448,38 @@ async def inbound_shortcut_receipt(
     db_session: NamedDependency[AsyncSession],
     push: NamedDependency[SkipValidation[PushSender | None]],
     sessions: NamedDependency[SkipValidation[Sessions]],
-) -> Response[ShortcutReceiptResult | ShortcutError | bytes]:
-    """Structured receipt JSON posted by the household's iOS shortcut. Unknown or malformed
-    secrets answer with an empty 404 before reading the body."""
-    local_part = secret.strip().lower()
-    if not SECRET_PATTERN.fullmatch(local_part):
+) -> Response[ShortcutReceiptResult] | Response[ShortcutError] | Response[bytes]:
+    """Authenticate the member before reading the body, then recheck before saving."""
+    if not SECRET_PATTERN.fullmatch(secret):
         return Response(b"", status_code=404)
-    household_id = await db_session.scalar(
-        select(Household.id).where(Household.receipt_address == local_part)
+    destination = select(Membership.household_id, Membership.user_id).where(
+        Membership.shortcut_token == secret
     )
-    if household_id is None:
+    member = (await db_session.execute(destination)).one_or_none()
+    if member is None:
         return Response(b"", status_code=404)
+    household_id, user_id = member
     german = is_german(request.headers.get("accept-language"))
-    raw = await request.body()
     try:
+        raw = await request.body()
         receipt = parse_shortcut_receipt(raw)
+    except ClientException as error:
+        if error.status_code != 413:
+            raise
+        return _shortcut_error("receipt_too_large", german=german)
     except ReceiptTooLarge:
-        return Response(
-            ShortcutError("receipt_too_large", error_message("receipt_too_large", german=german)),
-            status_code=413,
-        )
+        return _shortcut_error("receipt_too_large", german=german)
     except NotAReceipt:
-        return Response(
-            ShortcutError("unreadable_receipt", error_message("unreadable_receipt", german=german)),
-            status_code=422,
-        )
+        return _shortcut_error("unreadable_receipt", german=german)
+
+    # Serialize the quota with other arrivals, then hold the member lock against rotation.
     household = await db_session.scalar(
-        select(Household).where(Household.id == household_id).with_for_update()
+        select(Household.id).where(Household.id == household_id).with_for_update()
     )
-    if household is None or household.receipt_address != local_part:
+    current = destination.where(
+        Membership.household_id == household_id, Membership.user_id == user_id
+    ).with_for_update()
+    if household is None or await db_session.scalar(current) is None:
         return Response(b"", status_code=404)
     recent = await db_session.scalar(
         select(func.count())
@@ -374,41 +490,19 @@ async def inbound_shortcut_receipt(
         )
     )
     if (recent or 0) >= MAX_DAILY_SHORTCUT_RECEIPTS:
-        return Response(
-            ShortcutError(
-                "daily_limit_reached", error_message("daily_limit_reached", german=german)
-            ),
-            status_code=429,
-        )
-    row = waiting_receipt(household_id, receipt)
-    db_session.add(row)
-    await db_session.flush()
-    everyone = await db_session.scalars(
-        select(Membership.user_id).where(Membership.household_id == household_id)
-    )
-    notice = Notice(
-        user_ids=list(everyone),
-        message=ReceiptArrived(
-            count=1,
-            store=STORE_NAMES.get(receipt.store),
-            items=len(receipt.lines),
-        ),
-        url=f"/h/{household_id}/add",
-        tag=f"receipt:{household_id}",
-    )
+        return _shortcut_error("daily_limit_reached", german=german)
+    saved = await save_waiting(db_session, household_id, receipt)
+    notice = await _receipt_notice(db_session, household_id, receipt, 1, push)
     logger.info(
         "Kept shortcut receipt: %s (%d lines)",
-        receipt.store,
-        len(receipt.lines),
+        saved.store,
+        saved.lines,
         extra={"household_id": household_id},
     )
     result = ShortcutReceiptResult(
-        row.id,
-        receipt.store,
-        len(receipt.lines),
-        accepted_message(len(receipt.lines), german=german),
+        saved.id, saved.store, saved.lines, accepted_message(saved.lines, german=german)
     )
-    if push is None:
+    if notice is None or push is None:
         return Response(result, status_code=201)
     return Response(
         result,
@@ -439,7 +533,8 @@ async def _take_mail(
     envelope_from: str,
     settings: Settings,
     db_session: AsyncSession,
-    collector: Collector | None = None,
+    collector: Collector | None,
+    push: PushSender | None,
 ) -> _Outcome:
     local_part = recipient_local_part(recipient, settings.email_ingest_mail_domain or "")
     if local_part is None:
@@ -489,7 +584,6 @@ async def _take_mail(
             notice,
         )
     pdfs = receipt_pdfs(message)
-    receipts: list[StoreReceipt] = []
     parsed: list[tuple[StoreReceipt, UUID | None]] = []
     # Why each PDF was not kept, in order, such as `unsupported_receipt` for a store layout no
     # parser knows.
@@ -517,29 +611,15 @@ async def _take_mail(
             parts=sorted({part.get_content_type() for part in message.walk()}),
         )
     for receipt, capture_id in parsed:
-        receipts.append(receipt)
         db_session.add(waiting_receipt(household_id, receipt, capture_id))
-    if not receipts:
+    if not parsed:
         return _dropped(
             f"no PDF is a readable receipt: {', '.join(refused)}",
             household_id=household_id,
             refused=refused,
         )
-    first = receipts[0]
-    everyone = await db_session.scalars(
-        select(Membership.user_id).where(Membership.household_id == household_id)
-    )
-    notice = Notice(
-        user_ids=list(everyone),
-        message=ReceiptArrived(
-            count=len(receipts),
-            store=STORE_NAMES.get(first.store),
-            items=len(first.lines),
-        ),
-        url=f"/h/{household_id}/add",
-        tag=f"receipt:{household_id}",
-    )
-    kept = ", ".join(f"{receipt.store} ({len(receipt.lines)} lines)" for receipt in receipts)
+    notice = await _receipt_notice(db_session, household_id, parsed[0][0], len(parsed), push)
+    kept = ", ".join(f"{receipt.store} ({len(receipt.lines)} lines)" for receipt, _ in parsed)
     refused_part = f"; not kept: {', '.join(refused)}" if refused else ""
     return _Outcome(
         f"Kept receipt mail: {kept}{refused_part}",

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useReceiptAddress } from "../data/queries";
+import { useReceiptShortcut } from "../data/queries";
 import { Icon } from "../ui/Icon";
+import { SkeletonList } from "../ui/parts";
 import { useToast } from "../ui/toast";
-import { HINT_TEXT, Step, useServerChange } from "./parts";
+import { HINT_TEXT, Step, useCopy, useServerChange } from "./parts";
 import { ShortcutPreview } from "./ShortcutPreview";
 
 export const APPLE_INTELLIGENCE_PROMPT = `Extract the purchased items from this supermarket receipt photo as a JSON dictionary with keys:
@@ -16,31 +17,30 @@ export const APPLE_INTELLIGENCE_PROMPT = `Extract the purchased items from this 
   - amount: printed line total in EUR as a number (e.g. 2.18), or null if unreadable
 Skip deposits (Pfand), empties (Leergut), coupons, discounts (Rabatt), and negative lines. Return only valid JSON.`;
 
-/** The household's iPhone shortcut link and setup guide for Apple Intelligence receipt reading. */
+/** The member's iPhone shortcut link and setup guide for Apple Intelligence receipt reading. */
 export function ReceiptShortcut({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const change = useServerChange();
-  const { receiptAddress, replace } = useReceiptAddress(householdId);
-  const [replacing, setReplacing] = useState(false);
+  const { shortcut, replace, pending } = useReceiptShortcut(householdId);
 
-  if (!receiptAddress) return null;
-  const { shortcut_url: shortcutUrl, shortcut_icloud_url: iCloudUrl } = receiptAddress;
+  if (shortcut.isPending) return <SkeletonList />;
+  if (!shortcut.data) return <p role="alert">{t("household.errors.failed")}</p>;
+  const { url: shortcutUrl, icloud_url: iCloudUrl } = shortcut.data;
 
   const renew = () => {
-    setReplacing(true);
-    toast({
-      message: t("household.receiptShortcut.replaced"),
-      undo: () => setReplacing(false),
-      commit: () => {
-        void change(() => replace.mutateAsync()).finally(() => setReplacing(false));
-      },
+    const confirmed = new Promise<boolean>((resolve) => {
+      toast({
+        message: t("household.receiptShortcut.replaced"),
+        undo: () => resolve(false),
+        commit: () => resolve(true),
+      });
     });
+    void change(() => replace.mutateAsync(confirmed));
   };
 
-  const pending = replacing || replace.isPending;
   return (
-    <div className="receipt-shortcut grid min-w-0 grid-cols-1 gap-5 [overflow-wrap:anywhere]">
+    <div className="grid min-w-0 grid-cols-1 gap-5 [overflow-wrap:anywhere]">
       <section className="grid grid-cols-1 gap-3 rounded-2xl border border-line bg-card p-4 sm:p-5">
         <h2 className="m-0 flex items-center gap-2 text-base font-extrabold">
           <Icon name="home" size={19} className="shrink-0 text-brand-ink" />
@@ -187,23 +187,16 @@ function CopyButton({
   primary?: boolean;
   disabled: boolean;
 }) {
-  const toast = useToast();
-  const { t } = useTranslation();
+  const copyText = useCopy();
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setCopied(false), 1800);
-      toast({ message });
-    } catch {
-      setCopied(false);
-      toast({ message: t("household.copyFailed"), tone: "error" });
-    }
+    const success = await copyText(text, message);
+    setCopied(success);
+    window.clearTimeout(timer.current);
+    if (success) timer.current = window.setTimeout(() => setCopied(false), 1800);
   };
 
   return (

@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ShortcutPreview } from "../../../../household/ShortcutPreview";
-import { currentDevice, isAppleDevice } from "../../../../pwa/install";
+import { isAppleDevice } from "../../../../pwa/install";
 import { AssistantProviders } from "../../../../ui/AssistantProviders";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
@@ -23,7 +23,7 @@ const EYEBROW =
 function IntelligencePage() {
   const { householdId } = Route.useParams();
   const { t } = useTranslation();
-  const showAppleShortcut = typeof navigator !== "undefined" && isAppleDevice(currentDevice());
+  const showAppleShortcut = typeof navigator !== "undefined" && isAppleDevice(navigator);
   return (
     <div className="tab-page mx-auto max-w-5xl pb-8">
       <header className="mb-2 flex items-start gap-2.5 sm:gap-3.5">

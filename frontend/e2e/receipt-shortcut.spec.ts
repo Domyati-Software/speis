@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { ApiReceiptShortcutLink } from "../src/data/speis";
 import { signIn } from "./support";
 
 const SAMPLE_SHORTCUT_RECEIPT = {
@@ -20,10 +21,9 @@ test("the iPhone shortcut page shows the link and a posted receipt waits for rev
   await expect(page).toHaveURL(`/h/${householdId}/settings/receipt-shortcut`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("iPhone-Kurzbefehl");
 
-  const info = await (
-    await page.request.get(`/api/households/${householdId}/receipt-address`)
+  const { url: shortcutUrl }: ApiReceiptShortcutLink = await (
+    await page.request.get(`/api/households/${householdId}/receipt-shortcut`)
   ).json();
-  const shortcutUrl = info.shortcut_url as string;
   const shortcutPath = new URL(shortcutUrl).pathname;
 
   await expect(page.getByText(shortcutUrl, { exact: true })).toBeVisible();
@@ -67,31 +67,31 @@ test("rotating the shortcut link replaces it and rejects the old link", async ({
   const householdId = await signIn(page);
   await page.goto(`/h/${householdId}/settings/receipt-shortcut`);
 
-  const before = await (
-    await page.request.get(`/api/households/${householdId}/receipt-address`)
-  ).json();
-  const oldUrl = before.shortcut_url as string;
+  const endpoint = `/api/households/${householdId}/receipt-shortcut`;
+  const { url: oldUrl }: ApiReceiptShortcutLink = await (await page.request.get(endpoint)).json();
   const oldPath = new URL(oldUrl).pathname;
   await expect(page.getByText(oldUrl, { exact: true })).toBeVisible();
 
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const rotation = page.waitForResponse(
+    (response) => response.url().endsWith(endpoint) && response.request().method() === "POST",
+  );
   await page.getByRole("button", { name: "Neuer Link" }).click();
   await expect(page.getByText(/^Neuer Link\./)).toBeVisible();
 
-  let newUrl = oldUrl;
-  await expect
-    .poll(
-      async () => {
-        const current = await (
-          await page.request.get(`/api/households/${householdId}/receipt-address`)
-        ).json();
-        newUrl = current.shortcut_url as string;
-        return newUrl !== oldUrl;
-      },
-      { timeout: 10_000 },
-    )
-    .toBe(true);
+  await page.getByRole("button", { name: "Zurück zum Haushalt" }).click();
+  await page.getByRole("link", { name: /^iPhone-Kurzbefehl/ }).click();
+  const copy = page.getByRole("button", { name: "Link kopieren" });
+  await expect(copy).toBeDisabled();
 
+  const response = await rotation;
+  expect(response.status()).toBe(200);
+  const { url: newUrl }: ApiReceiptShortcutLink = await response.json();
+  expect(newUrl).not.toBe(oldUrl);
   await expect(page.getByText(newUrl, { exact: true })).toBeVisible();
+
+  await copy.click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(newUrl);
 
   const oldResponse = await page.request.post(oldPath, { data: SAMPLE_SHORTCUT_RECEIPT });
   expect(oldResponse.status()).toBe(404);
@@ -136,7 +136,7 @@ test("the Apple Intelligence shortcut card appears on Speis Intelligence only on
   }
 });
 
-test("the narrow setup guide copies the prompt and household link and offers both tips", async ({
+test("the narrow setup guide copies the prompt and personal link and offers both tips", async ({
   page,
   context,
 }) => {
@@ -146,18 +146,11 @@ test("the narrow setup guide copies the prompt and household link and offers bot
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   const iCloudUrl = "https://www.icloud.com/shortcuts/abcd";
   const shortcutUrl =
-    "https://kueche.familienhaushalt.example.com/api/inbound/bon-abcdef12345/receipt";
-  await page.route("**/receipt-address", async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({
-      response,
-      json: {
-        ...(await response.json()),
-        shortcut_url: shortcutUrl,
-        shortcut_icloud_url: iCloudUrl,
-      },
-    });
-  });
+    "https://kueche.familienhaushalt.example.com/api/inbound/sh-0123456789abcdefghjkmnpqrs/receipt";
+  const link: ApiReceiptShortcutLink = { url: shortcutUrl, icloud_url: iCloudUrl };
+  await page.route(`**/api/households/${householdId}/receipt-shortcut`, (route) =>
+    route.fulfill({ json: link }),
+  );
   await page.goto(`/h/${householdId}/settings/receipt-shortcut`);
   const add = page.getByRole("link", { name: "Zu Kurzbefehlen hinzufügen" });
   await expect(add).toHaveAttribute("href", iCloudUrl);

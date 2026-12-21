@@ -1,6 +1,7 @@
 import {
   type QueryClient,
   queryOptions,
+  useIsMutating,
   useMutation,
   useQuery,
   useQueryClient,
@@ -683,7 +684,7 @@ export function useReviewCapture(householdId: string) {
   );
 }
 
-/** The household's receipt address and shortcut link, made on first view. */
+/** The household's receipt address, made on first view. Null while the server has none. */
 export function useReceiptAddress(householdId: string) {
   const data = useData();
   const queryClient = useQueryClient();
@@ -698,7 +699,32 @@ export function useReceiptAddress(householdId: string) {
       return queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
     },
   });
-  return { receiptAddress: address.data, replace };
+  return { address: address.data, replace };
+}
+
+/** The signed-in member's personal link for this household. */
+export function useReceiptShortcut(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  const key = keys.receiptShortcut(householdId);
+  const shortcut = useQuery({
+    queryKey: key,
+    queryFn: () => data.receiptShortcut(householdId),
+  });
+  // The undo toast survives navigation. Keep copying disabled if the member comes back.
+  const pending = useIsMutating({ mutationKey: key }) > 0;
+  const replace = useMutation({
+    mutationKey: key,
+    networkMode: "always",
+    mutationFn: async (confirmed: Promise<boolean>) =>
+      (await confirmed) ? data.newReceiptShortcut(householdId) : undefined,
+    onSuccess: async (next) => {
+      if (!next) return;
+      await queryClient.cancelQueries({ queryKey: key });
+      queryClient.setQueryData(key, next);
+    },
+  });
+  return { shortcut, replace, pending };
 }
 
 /** Mail services that ask a member to confirm forwarding to the receipt address, newest first.

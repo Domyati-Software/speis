@@ -470,11 +470,11 @@ REWE sends the eBon as an email; Kaufland keeps it in its app. Today it takes fi
 
 ### iPhone shortcut (Apple Intelligence)
 
-An iPhone with Apple Intelligence (iPhone 15 Pro or newer) can read a paper receipt directly on the phone through Apple's Shortcuts app and send only the extracted items to Speis.
+An iPhone with Apple Intelligence can read a paper receipt through Apple’s Shortcuts app.
 
-- **One secret link per household.** The **iPhone shortcut** page under Household shows the household's personal link, a copyable Apple Intelligence prompt, and four setup steps (including a tip for enabling the iOS Photos Share Sheet trigger). When the server configures an iCloud shortcut link, **Add to Shortcuts** installs the ready-made **Bon an Speis** shortcut directly. On Apple devices (iPhone, iPad, Mac), **Speis Intelligence** also shows an Apple Intelligence card linking straight to the setup page.
-- **No photo leaves the phone.** The shortcut takes or picks a photo, runs Apple Intelligence's **Use Model** action with Text output, and posts only the extracted JSON lines to Speis.
-- **Shared secret with email forwarding.** **New link** rotates the household's receipt secret with the same five-second undo as **New address**. Rotating either one replaces both the shortcut link and the receipt email address.
+- **Personal link.** Each member gets a private link for this household. The **iPhone shortcut** page under Household shows the link, a copyable prompt and four setup steps. When an iCloud link is configured, **Add to Shortcuts** installs **Bon an Speis**. On Apple devices, **Speis Intelligence** also links to the setup page.
+- **Photo privacy.** Speis receives only the extracted receipt data. Choose **On-Device** in the **Use Model** action to keep the photo on your phone. Choosing **Cloud** allows Apple to process it remotely.
+- **Replacing a link.** **New link** gives you five seconds to undo the change. Only your previous link stops working. Other members’ links and the household receipt email address stay the same. Leaving the household revokes your link.
 - **Same review flow.** Accepted receipts land on Eat soon as waiting receipts for review, send a push notification to household members, and return a localized confirmation message that the shortcut can show as an iOS notification.
 
 ### Shopping trips
