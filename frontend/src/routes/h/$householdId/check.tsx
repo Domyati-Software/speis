@@ -32,6 +32,7 @@ import {
 } from "../../../ui/model";
 import {
   Avatar,
+  EmptyState,
   LevelBars,
   Tile,
   useBadge,
@@ -40,7 +41,7 @@ import {
   useToday,
 } from "../../../ui/parts";
 import { countLabel, showsTimes } from "../../../ui/StockCard";
-import { useToast } from "../../../ui/toast";
+import { SheetToast, useToast } from "../../../ui/toast";
 
 type CheckSearch = { unsure?: boolean; scope?: "all" };
 
@@ -123,34 +124,36 @@ function CheckShell({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-4 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
-      <div className="flex items-center justify-between">
+    <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-3 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(16px+env(safe-area-inset-bottom))]">
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           aria-label={t("check.close")}
           onClick={onClose}
-          className="pressable flex size-11 items-center justify-center rounded-full bg-track text-ink-3"
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink-3 hover:border-green-line"
         >
           <Icon name="close" size={22} />
         </button>
         <h1 className="app-display text-center text-xl text-brand-ink sm:text-[26px]">{title}</h1>
-        <span className="min-w-11 text-right text-[15px] font-extrabold text-brand-ink">
+        <span className="min-w-11 text-right text-[15px] font-extrabold text-brand-ink tabular-nums">
           {progressLabel}
         </span>
       </div>
-      <div
-        role="progressbar"
-        aria-label={t("check.progress")}
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={done}
-        className="h-2 overflow-hidden rounded bg-line"
-      >
+      {total > 0 && (
         <div
-          className="h-full rounded bg-brand transition-[width] duration-200"
-          style={{ width: `${total ? (done / total) * 100 : 0}%` }}
-        />
-      </div>
+          role="progressbar"
+          aria-label={t("check.progress")}
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={done}
+          className="h-1.5 overflow-hidden rounded-full bg-line"
+        >
+          <div
+            className="h-full rounded-full bg-bar-on motion-safe:transition-[width] duration-200"
+            style={{ width: `${(done / total) * 100}%` }}
+          />
+        </div>
+      )}
       {children}
     </div>
   );
@@ -313,41 +316,50 @@ function CheckRunner({
     >
       {current ? (
         <>
-          <div className="flex justify-center">
-            <span className="inline-flex items-center rounded-full bg-chip px-3 py-1 text-xs font-extrabold text-chip-ink">
-              {current.item.location.name} · {locationRemaining}
-            </span>
+          <div className="relative mb-4 flex grow flex-col">
+            {total - done > 2 && (
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-7 top-6 -bottom-3.5 rounded-[26px] border border-line bg-brand-soft"
+              />
+            )}
+            {total - done > 1 && (
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-3.5 top-3 -bottom-2 rounded-[26px] border border-line bg-card shadow-sm"
+              />
+            )}
+            <CheckCard
+              key={current.item.id}
+              item={current.item}
+              reason={current.reason}
+              locationRemaining={locationRemaining}
+            />
           </div>
-          <div className="relative h-[min(440px,52dvh)]">
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-6 top-6 -bottom-4 rounded-[28px] bg-line"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-3 top-3 -bottom-2 rounded-[28px] bg-track"
-            />
-            <CheckCard key={current.item.id} item={current.item} reason={current.reason} />
-          </div>
-          <div className="mt-2 flex gap-2.5">
-            <BigButton
-              icon="check"
-              label={t("check.still")}
-              className="bg-brand text-white"
-              onClick={() => answer("still")}
-            />
-            <BigButton
-              icon="down"
-              label={t("check.less")}
-              className="bg-[#fcebcc] text-[#6b4100]"
-              onClick={() => answer("less")}
-            />
-            <BigButton
-              icon="close"
-              label={t("check.gone")}
-              className="border-bar-off bg-card text-ink-3"
-              onClick={() => answer("gone")}
-            />
+          <div>
+            <div className="-mx-4 flex justify-center">
+              <SheetToast />
+            </div>
+            <div className="flex gap-2.5">
+              <BigButton
+                icon="check"
+                label={t("check.still")}
+                className="border-brand bg-brand text-white"
+                onClick={() => answer("still")}
+              />
+              <BigButton
+                icon="down"
+                label={t("check.less")}
+                className="border-amber-line/35 bg-amber-fill/35 text-amber-ink dark:bg-amber-fill/15"
+                onClick={() => answer("less")}
+              />
+              <BigButton
+                icon="close"
+                label={t("check.gone")}
+                className="border-bar-off bg-card text-ink-3"
+                onClick={() => answer("gone")}
+              />
+            </div>
           </div>
         </>
       ) : total > 0 ? (
@@ -359,27 +371,21 @@ function CheckRunner({
           onReclassify={reclassify}
         />
       ) : (
-        <div className="flex h-[min(440px,52dvh)] flex-col items-center justify-center gap-3 rounded-[28px] bg-card p-6 text-center">
-          <span className="flex size-[88px] items-center justify-center rounded-full bg-brand-soft text-brand-ink">
-            <Icon name="check" size={44} />
-          </span>
-          <h2 className="m-0 text-[26px] font-extrabold">{t("check.nothingTitle")}</h2>
-          <p className="m-0 max-w-[320px] text-[15px] text-ink-2">{t("check.nothingBody")}</p>
-          {checkScope !== "all" && (
-            <FullCheckLink
-              householdId={householdId}
-              className="pressable mt-2 inline-flex min-h-11 items-center rounded-full bg-brand-soft px-4 text-sm font-extrabold text-brand-ink no-underline"
-            />
-          )}
-        </div>
+        <EmptyState
+          icon="fridgeCheck"
+          title={t("check.nothingTitle")}
+          body={t("check.nothingBody")}
+        >
+          {checkScope !== "all" && <FullCheckLink householdId={householdId} />}
+        </EmptyState>
       )}
 
       {current && (
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-1.5">
           <button
             type="button"
             onClick={skip}
-            className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-line bg-card px-5 text-[15px] font-extrabold text-ink-3 shadow-[0_1px_2px_rgba(30,38,33,.06)]"
+            className="pressable inline-flex min-h-11 items-center gap-2 rounded-full border border-bar-off bg-card px-6 text-[15px] font-extrabold text-ink-3 shadow-xs hover:border-green-line"
           >
             {t("check.skip")}
             <Icon name="chevronRight" size={18} />
@@ -387,7 +393,7 @@ function CheckRunner({
           <Link
             to="/h/$householdId/add"
             params={{ householdId }}
-            className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-[15px] font-extrabold text-brand-ink no-underline"
+            className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-[15px] font-extrabold text-brand-ink no-underline hover:bg-brand-soft"
           >
             <Icon name="plus" size={18} />
             {t("check.addMissing")}
@@ -418,15 +424,16 @@ function answerToastMessage(
   return t("check.lessCounted", { name: label, left });
 }
 
-function FullCheckLink({ householdId, className }: { householdId: string; className: string }) {
+function FullCheckLink({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   return (
     <Link
       to="/h/$householdId/check"
       params={{ householdId }}
       search={{ scope: "all" }}
-      className={className}
+      className="pressable mt-1 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand-soft px-3 text-center text-[15px] font-extrabold text-brand-ink no-underline hover:bg-brand-soft/70"
     >
+      <Icon name="fridgeCheck" size={20} />
       {t("check.checkAll")}
     </Link>
   );
@@ -456,89 +463,84 @@ function CheckDone({
       ? t("flows.check.tookSeconds", { count: seconds })
       : t("flows.check.tookMinutes", { count: Math.round(seconds / 60) });
   const stats = [
-    {
-      label: t("flows.check.confirmed"),
-      count: session.confirmed,
-      className: "bg-brand-soft text-brand-ink",
-      show: true,
-    },
+    { label: t("flows.check.confirmed"), count: session.confirmed, color: "text-brand-ink" },
     {
       label: t("flows.check.corrected"),
       count: session.corrected,
-      className: "bg-[#fcebcc] text-[#6b4100]",
-      show: session.corrected > 0,
+      color: "text-amber-ink",
+      hide: !session.corrected,
     },
-    {
-      label: t("flows.check.gone"),
-      count: session.gone.length,
-      className: "bg-track text-ink-3",
-      show: true,
-    },
+    { label: t("flows.check.gone"), count: session.gone.length, color: "text-ink" },
     {
       label: t("flows.check.skipped"),
       count: session.skipped,
-      className: "bg-chip text-chip-ink",
-      show: session.skipped > 0,
+      color: "text-ink-2",
+      hide: !session.skipped,
     },
     {
       label: t("flows.check.added"),
       count: added,
-      className: "bg-[var(--tb)] text-[var(--tf)]",
-      show: added > 0 || (session.corrected === 0 && session.skipped === 0),
+      color: "text-freeze-ink",
+      hide: !added && (session.corrected > 0 || session.skipped > 0),
     },
-  ].filter((stat) => stat.show);
+  ].filter((stat) => !stat.hide);
 
   return (
     <>
-      <div className="flex flex-col items-center gap-2.5 px-3 pt-3.5 text-center">
+      <div className="flex flex-col items-center gap-2 py-3 text-center">
         <span
           aria-hidden="true"
-          className="flex size-24 items-center justify-center rounded-full bg-brand-soft text-brand-ink"
+          className="mb-1 flex size-16 items-center justify-center rounded-full bg-brand-soft text-brand-ink"
         >
-          <Icon name="check" size={48} />
+          <Icon name="check" size={36} strokeWidth={2.5} />
         </span>
         <h2 className="app-display text-[28px] text-brand-ink">{t("check.doneTitle")}</h2>
-        <p className="m-0 max-w-[300px] text-[15px] text-ink-2">{took}</p>
+        <p className="flex items-center gap-1.5 text-sm font-bold text-ink-2">
+          <Icon name="clock" size={16} />
+          {took}
+        </p>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <dl className="flex flex-wrap gap-px overflow-hidden rounded-[20px] border border-line bg-divider">
         {stats.map((stat) => (
           <div
             key={stat.label}
-            data-tile="blue"
-            className={`flex min-w-[84px] flex-1 flex-col items-center gap-0.5 rounded-2xl px-1.5 py-3 ${stat.className}`}
+            className={`flex flex-auto flex-col-reverse items-center justify-center gap-0.5 bg-card px-1 py-3 ${stats.length === 4 ? "basis-2/5" : "basis-1/4"}`}
           >
-            <span className="text-[28px] font-extrabold leading-tight">{stat.count}</span>
-            <span className="text-[13px] font-extrabold">{stat.label}</span>
+            <dt className="text-sm font-bold text-ink-2">{stat.label}</dt>
+            <dd className={`app-display text-[28px] tabular-nums ${stat.color}`}>{stat.count}</dd>
           </div>
         ))}
+      </dl>
+      <div className="-mx-4 flex justify-center has-[>div:empty]:hidden">
+        <SheetToast />
       </div>
       {session.gone.length > 0 && (
-        <section className="flex flex-col gap-1.5">
-          <h3 className="mx-1 my-0 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+        <section className="mt-2 flex flex-col gap-2">
+          <h3 className="mx-1 text-base font-extrabold text-ink">
             {t("flows.check.goneTitle", { count: session.gone.length })}
           </h3>
-          <div className="overflow-hidden rounded-2xl bg-card">
+          <div className="overflow-hidden rounded-2xl border border-line bg-card">
             {session.gone.map((lot) => {
               const label = lotName(lot.item, lot.item.variant);
               return (
                 <div
                   key={lot.item.id}
-                  className="flex min-h-16 items-center gap-3 border-divider border-t px-3.5 first:border-t-0"
+                  className="flex flex-wrap items-center gap-2 border-divider border-t px-2.5 py-2.5 first:border-t-0"
                 >
                   <Tile
                     short={lot.item.short}
                     icon={lot.item.icon}
                     variant={lot.item.variant}
                     tile={lot.item.tile}
-                    size="md"
+                    size="sm"
                     homemade={lot.item.homemade}
                   />
-                  <span className="min-w-0 flex-1 line-clamp-2 break-words font-bold leading-snug hyphens-auto">
+                  <span className="min-w-0 flex-1 basis-20 text-[15px] font-extrabold leading-snug hyphens-auto [overflow-wrap:anywhere]">
                     {label}
                   </span>
                   <fieldset
                     aria-label={t("flows.check.whatHappened", { name: label })}
-                    className="m-0 flex shrink-0 gap-[3px] rounded-xl border-0 bg-track p-[3px]"
+                    className="flex min-w-0 grow gap-1 rounded-[14px] bg-chip p-1 min-[370px]:grow-0"
                   >
                     {(["eaten", "discarded"] as const).map((outcome) => (
                       <button
@@ -546,7 +548,7 @@ function CheckDone({
                         type="button"
                         aria-pressed={lot.outcome === outcome}
                         onClick={() => onReclassify(lot, outcome)}
-                        className={`min-h-9 rounded-[9px] px-2.5 text-[13px] font-extrabold ${lot.outcome === outcome ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
+                        className={`pressable min-h-11 grow rounded-[10px] px-2 text-[13px] font-extrabold ${lot.outcome === outcome ? "bg-brand text-white shadow-sm" : "text-ink-3"}`}
                       >
                         {t(`actions.${outcome}`)}
                       </button>
@@ -556,12 +558,10 @@ function CheckDone({
               );
             })}
           </div>
-          <p className="mx-1 my-0 text-[13px] font-semibold text-ink-2">
-            {t("flows.check.optional")}
-          </p>
+          <p className="mx-1 text-sm font-semibold text-ink-2">{t("flows.check.optional")}</p>
         </section>
       )}
-      <div className="mt-auto flex flex-col gap-2">
+      <div className="mt-auto flex flex-col gap-1.5">
         <Link
           to="/h/$householdId"
           params={{ householdId }}
@@ -570,12 +570,7 @@ function CheckDone({
         >
           {t("flows.check.back")}
         </Link>
-        {scope !== "all" && (
-          <FullCheckLink
-            householdId={householdId}
-            className="pressable flex min-h-11 items-center justify-center rounded-xl text-[15px] font-extrabold text-brand-ink no-underline"
-          />
-        )}
+        {scope !== "all" && <FullCheckLink householdId={householdId} />}
       </div>
     </>
   );
@@ -615,7 +610,15 @@ function whyLine(
   }
 }
 
-function CheckCard({ item, reason }: { item: StockItem; reason: DriftReason }) {
+function CheckCard({
+  item,
+  reason,
+  locationRemaining,
+}: {
+  item: StockItem;
+  reason: DriftReason;
+  locationRemaining: number;
+}) {
   const { t } = useTranslation();
   const name = useLotName()(item, item.variant);
   const badge = useBadge()(item);
@@ -632,40 +635,63 @@ function CheckCard({ item, reason }: { item: StockItem; reason: DriftReason }) {
       : badge.label;
   const why = whyLine(reason, name, today, t, language);
   return (
-    <article className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 rounded-[28px] bg-card p-6 text-center shadow-[0_8px_24px_rgba(30,38,33,.10)] animate-[toast-in_180ms_ease-out]">
-      <Tile
-        short={item.short}
-        icon={item.icon}
-        variant={item.variant}
-        tile={item.tile}
-        size="card"
-        homemade={item.homemade}
-        count={showsTimes(item) ? item.units : undefined}
-      />
-      <h2 className="m-0 text-[28px] font-extrabold">{name}</h2>
-      {why && (
-        <p className="m-0 max-w-[300px] rounded-full bg-brand-soft px-3 py-1 text-[13px] font-bold text-brand-ink">
-          {why}
-        </p>
-      )}
-      <span className="inline-flex items-center gap-2.5 text-[15px] font-bold text-ink-3">
-        {item.counted ? (
-          countLabel(t, item)
-        ) : (
-          <>
-            <LevelBars level={item.level} large />
-            {t(`level.${item.level}`)}
-          </>
+    <article className="relative flex grow flex-col items-center justify-evenly gap-3 rounded-[28px] [@media(max-height:47rem)]:gap-1.5 [@media(max-height:47rem)]:py-2 border border-line bg-card px-4 py-4 text-center shadow-[0_5px_16px_rgba(30,55,38,.07)] motion-safe:animate-[toast-in_180ms_var(--ease-out)]">
+      <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1.5 text-[13px] font-extrabold text-brand-ink tabular-nums [overflow-wrap:anywhere]">
+        <Icon name="fridgeCheck" size={16} />
+        {item.location.name} · {locationRemaining}
+      </span>
+      <div className="flex w-full flex-col items-center gap-3 [@media(max-height:47rem)]:grid [@media(max-height:47rem)]:grid-cols-[auto_1fr] [@media(max-height:47rem)]:gap-2">
+        <Tile
+          short={item.short}
+          icon={item.icon}
+          variant={item.variant}
+          tile={item.tile}
+          size="card"
+          homemade={item.homemade}
+          count={showsTimes(item) ? item.units : undefined}
+        />
+        <h2 className="app-display text-[32px] text-ink [@media(max-height:47rem)]:text-[26px]">
+          {name}
+        </h2>
+        {why && (
+          <p
+            data-tile="amber"
+            className="col-span-full inline-flex max-w-full items-center gap-1.5 justify-self-center rounded-2xl bg-[var(--tb)] px-3 py-1.5 text-sm font-extrabold leading-snug text-balance text-[var(--tf)] [overflow-wrap:anywhere]"
+          >
+            <Icon
+              name={
+                reason.kind === "list" || reason.kind === "rebought"
+                  ? "basket"
+                  : reason.kind === "needsReview"
+                    ? "question"
+                    : "clock"
+              }
+              size={16}
+            />
+            {why}
+          </p>
         )}
-      </span>
-      <span className="text-sm font-semibold text-ink-2">
-        {[item.location.name, state, expiry].filter(Boolean).join(" · ")}
-      </span>
-      {item.addedBy && (
-        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-2">
-          {t("check.addedBy")} <Avatar member={item.addedBy} size={22} />
+      </div>
+      <div className="flex w-full flex-col items-center gap-2 border-divider border-t pt-3 [@media(max-height:47rem)]:gap-1 [@media(max-height:47rem)]:pt-1.5">
+        <span className="inline-flex items-center gap-2 text-base font-extrabold text-ink">
+          {item.counted ? (
+            countLabel(t, item)
+          ) : (
+            <>
+              <LevelBars level={item.level} large />
+              {t(`level.${item.level}`)}
+            </>
+          )}
         </span>
-      )}
+        <span className="text-balance text-sm font-semibold text-ink-2">
+          {[state, expiry].filter(Boolean).join(" · ")}
+        </span>
+        {item.addedBy && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-chip py-1 pr-1 pl-3 text-xs font-bold text-chip-ink">
+            {t("check.addedBy")} <Avatar member={item.addedBy} size={22} />
+          </span>
+        )}
+      </div>
     </article>
   );
 }
@@ -685,9 +711,9 @@ function BigButton({
     <button
       type="button"
       onClick={onClick}
-      className={`pressable flex min-h-[88px] flex-1 flex-col items-center justify-center gap-1.5 rounded-[20px] border-2 border-transparent text-base font-extrabold ${className}`}
+      className={`pressable flex min-h-[clamp(72px,11dvh,96px)] flex-1 flex-col items-center justify-center gap-1 rounded-[20px] border text-base font-extrabold shadow-sm ${className}`}
     >
-      <Icon name={icon} size={26} />
+      <Icon name={icon} size={28} strokeWidth={2.5} />
       {label}
     </button>
   );

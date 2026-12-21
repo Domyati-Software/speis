@@ -1041,10 +1041,10 @@
       "lastConfirmed": "last confirmed {{when}}"
     },
     "check": {
-      "tookSeconds_one": "That took {{count}} second. Eat soon is trustworthy again for the week.",
-      "tookSeconds_other": "That took {{count}} seconds. Eat soon is trustworthy again for the week.",
-      "tookMinutes_one": "That took {{count}} minute. Eat soon is trustworthy again for the week.",
-      "tookMinutes_other": "That took {{count}} minutes. Eat soon is trustworthy again for the week.",
+      "tookSeconds_one": "That took {{count}} second.",
+      "tookSeconds_other": "That took {{count}} seconds.",
+      "tookMinutes_one": "That took {{count}} minute.",
+      "tookMinutes_other": "That took {{count}} minutes.",
       "confirmed": "confirmed",
       "corrected": "updated",
       "gone": "gone",

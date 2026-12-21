@@ -1041,10 +1041,10 @@
       "lastConfirmed": "zuletzt bestätigt {{when}}"
     },
     "check": {
-      "tookSeconds_one": "Das hat {{count}} Sekunde gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
-      "tookSeconds_other": "Das hat {{count}} Sekunden gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
-      "tookMinutes_one": "Das hat {{count}} Minute gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
-      "tookMinutes_other": "Das hat {{count}} Minuten gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
+      "tookSeconds_one": "Das hat {{count}} Sekunde gedauert.",
+      "tookSeconds_other": "Das hat {{count}} Sekunden gedauert.",
+      "tookMinutes_one": "Das hat {{count}} Minute gedauert.",
+      "tookMinutes_other": "Das hat {{count}} Minuten gedauert.",
       "confirmed": "bestätigt",
       "corrected": "angepasst",
       "gone": "weg",

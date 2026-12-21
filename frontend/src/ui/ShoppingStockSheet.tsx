@@ -304,6 +304,16 @@ function LotState({ lot }: { lot: StockItem }) {
     : t("stock.sealed");
 }
 
+function LastSeen({ days }: { days: number }) {
+  const { t } = useTranslation();
+  return (
+    <span className="mt-0.5 flex w-full items-center gap-1 text-xs font-bold text-amber-ink">
+      <Icon name="clock" size={14} />
+      {t("shopping.stock.lastSeen", { count: days })}
+    </span>
+  );
+}
+
 function LastUnit({
   lot,
   showVariant,
@@ -313,7 +323,6 @@ function LastUnit({
   showVariant: boolean;
   lastSeenDays: number | null;
 }) {
-  const { t } = useTranslation();
   const badge = useBadge()(lot);
   return (
     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-ink-2">
@@ -326,11 +335,7 @@ function LastUnit({
         {!lot.counted && <LevelBars level={lot.level} />}
       </span>
       <Pill badge={badge} />
-      {lastSeenDays !== null && (
-        <span className="w-full text-[11px] font-semibold text-ink-2">
-          {t("shopping.stock.lastSeen", { count: lastSeenDays })}
-        </span>
-      )}
+      {lastSeenDays !== null && <LastSeen days={lastSeenDays} />}
     </div>
   );
 }
@@ -405,11 +410,7 @@ function LotRow({
             </div>
           </>
         )}
-        {lastSeenDays !== null && (
-          <div className="mt-0.5 text-[11px] font-semibold text-ink-2">
-            {t("shopping.stock.lastSeen", { count: lastSeenDays })}
-          </div>
-        )}
+        {lastSeenDays !== null && <LastSeen days={lastSeenDays} />}
       </div>
       {lot.units === 1 ? (
         <fieldset

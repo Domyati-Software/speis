@@ -230,19 +230,19 @@ function UnsureCard({ householdId, count }: { householdId: string; count: number
       to="/h/$householdId/check"
       params={{ householdId }}
       search={{ unsure: true }}
-      className="pressable flex items-center gap-3 rounded-2xl bg-brand-soft px-3.5 py-3 text-ink no-underline"
+      className="pressable flex items-center gap-3 rounded-2xl border border-green-line/20 bg-brand-soft px-3.5 py-3 text-brand-ink no-underline hover:border-green-line"
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-card text-brand-ink">
-        <Icon name="fridgeCheck" />
-      </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-extrabold">
+        <span className="block text-balance text-[15px] font-extrabold leading-snug">
           {t("flows.unsure.title", { count })}
         </span>
-        <span className="block text-[13px] font-semibold text-ink-3">{t("flows.unsure.body")}</span>
+        <span className="mt-1 block text-balance text-[13px] font-semibold text-ink-3">
+          {t("flows.unsure.body")}
+        </span>
       </span>
-      <span className="inline-flex min-h-10 items-center rounded-xl bg-brand px-3.5 text-sm font-extrabold text-white">
+      <span className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-brand pr-2.5 pl-4 text-sm font-extrabold text-white">
         {t("flows.unsure.start")}
+        <Icon name="chevronRight" size={16} />
       </span>
     </Link>
   );
@@ -325,7 +325,7 @@ function FoodCard({
   if (unsure) {
     return (
       <div
-        className={`${HOLDABLE} flex min-h-[54px] items-center rounded-[14px] border-[1.5px] border-dashed border-bar-off text-ink`}
+        className={`${HOLDABLE} flex min-h-[54px] items-center rounded-2xl border border-dashed border-ink-2/50 bg-card/60 text-ink hover:border-green-line`}
       >
         <Link
           {...link}
@@ -336,19 +336,21 @@ function FoodCard({
             short={first.short}
             icon={first.icon}
             variant={first.variant}
-            tile="grey"
+            tile={first.tile}
             size="lg"
             homemade={first.homemade}
           />
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug text-ink-2">
-              {label}
-            </span>
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-ink-2">
-              <span className="inline-flex items-center gap-[3px] font-extrabold text-ink-3">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
+                {label}
+              </span>
+              <span className="inline-flex items-center gap-[3px] text-xs font-extrabold text-amber-ink">
                 <Icon name="question" size={13} />
                 {t("inventory.unsure")}
               </span>
+            </span>
+            <span className="mt-0.5 block text-pretty text-xs font-semibold text-ink-2">
               {t("flows.unsure.lastConfirmed", {
                 when: agoLabel(first.confirmedOn, today, t, language),
               })}

@@ -30,10 +30,16 @@ export function FridgeCheckLink({
     <Link
       to="/h/$householdId/check"
       params={{ householdId }}
-      className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink no-underline"
+      aria-label={count > 0 ? `${t("check.title")} · ${count}` : t("check.title")}
+      className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-full border border-transparent bg-brand-soft px-3 hover:border-green-line text-sm font-extrabold text-brand-ink no-underline"
     >
       <Icon name="fridgeCheck" size={18} />
-      {count > 0 ? `${t("check.title")} · ${count}` : t("check.title")}
+      {t("check.title")}
+      {count > 0 && (
+        <span className="-mr-1 ml-0.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-[13px] text-white tabular-nums">
+          {count}
+        </span>
+      )}
     </Link>
   );
 }
