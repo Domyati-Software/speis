@@ -31,6 +31,7 @@ async def test_first_sign_in_creates_a_main_household(make_user: MakeUser) -> No
             "notify_trips": True,
             "member_count": 1,
             "can_personalize": True,
+            "timezone": "Europe/Berlin",
         }
     ]
     assert [(loc["name"], loc["kind"]) for loc in household["locations"]] == [
