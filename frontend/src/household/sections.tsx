@@ -15,6 +15,7 @@ import { Locations } from "./Locations";
 import { Members } from "./Members";
 import { LanguagePicker } from "./parts";
 import { ReceiptMail, useOfferedReceiptMail } from "./ReceiptMail";
+import { ReceiptShortcut } from "./ReceiptShortcut";
 import { Reminder } from "./Reminder";
 
 export const GROUPS = ["household", "device", "account"] as const;
@@ -51,6 +52,13 @@ export const SECTIONS = [
     title: "household.receiptMail.title",
     Row: ReceiptMailRow,
     Page: ({ household }) => <ReceiptMail householdId={household.id} />,
+  },
+  {
+    id: "receipt-shortcut",
+    group: "household",
+    title: "household.receiptShortcut.title",
+    Row: ReceiptShortcutRow,
+    Page: ({ household }) => <ReceiptShortcut householdId={household.id} />,
   },
   {
     id: "reminder",
@@ -168,6 +176,18 @@ function ReceiptMailRow({ household }: Props) {
           t(household.getsReceiptMail ? "household.hub.mailOn" : "household.hub.mailOff")
         )
       }
+    />
+  );
+}
+
+function ReceiptShortcutRow({ household }: Props) {
+  const { t } = useTranslation();
+  return (
+    <HubLink
+      section="receipt-shortcut"
+      householdId={household.id}
+      icon="camera"
+      summary={t("household.hub.shortcutSummary")}
     />
   );
 }

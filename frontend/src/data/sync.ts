@@ -24,6 +24,7 @@ const householdKeys = {
   history: (h: string, foodId: string) => ["history", h, foodId, "events"] as const,
   waste: (h: string, month: string) => ["waste", h, month] as const,
   impact: (h: string, range: "month" | "3m" | "year") => ["impact", h, range] as const,
+  receiptShortcut: (h: string) => ["receiptShortcut", h] as const,
   receiptAddress: (h: string) => ["receiptAddress", h] as const,
   waitingReceipts: (h: string) => ["waitingReceipts", h] as const,
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,

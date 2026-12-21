@@ -468,6 +468,15 @@ REWE sends the eBon as an email; Kaufland keeps it in its app. Today it takes fi
 - **Receipts that were never reviewed go away.** After 14 days a waiting receipt disappears. Two waiting receipts show as two cards, newest first. A card stays until someone reviews it or throws it away: **Review** opens the list, and **Throw away** deletes it for everyone. There is no in-between. A row above the cards says how many receipts wait and folds the cards away on this phone; the row itself stays while any receipt waits, so none is out of sight.
 - **Only receipts get in.** Mail with no PDF the parsers can read, or from anyone but a member, is dropped and leaves no trace in the app. Speis keeps only the receipt lines it read, never the mail or the PDF.
 
+### iPhone shortcut (Apple Intelligence)
+
+An iPhone with Apple Intelligence can read a paper receipt through Apple’s Shortcuts app.
+
+- **Personal link.** Each member gets a private link for this household. The **iPhone shortcut** page under Household shows the link, a copyable prompt and four setup steps. When an iCloud link is configured, **Add to Shortcuts** installs **Bon an Speis**. On Apple devices, **Speis Intelligence** also links to the setup page.
+- **Photo privacy.** Speis receives only the extracted receipt data. Choose **On-Device** in the **Use Model** action to keep the photo on your phone. Choosing **Cloud** allows Apple to process it remotely.
+- **Replacing a link.** **New link** gives you five seconds to undo the change. Only your previous link stops working. Other members’ links and the household receipt email address stay the same. Leaving the household revokes your link.
+- **Same review flow.** Accepted receipts land on Eat soon as waiting receipts for review, send a push notification to household members, and return a localized confirmation message that the shortcut can show as an iOS notification.
+
 ### Shopping trips
 
 "I'm at the store, do we need anything?" is a phone call that happens in every household. Speis can do it without the call.

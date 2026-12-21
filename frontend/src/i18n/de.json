@@ -476,7 +476,8 @@
       "mailOn": "Eingerichtet",
       "mailOff": "Noch nicht eingerichtet",
       "mailWaiting_one": "{{count}} Bestätigung wartet",
-      "mailWaiting_other": "{{count}} Bestätigungen warten"
+      "mailWaiting_other": "{{count}} Bestätigungen warten",
+      "shortcutSummary": "iPhone · Apple Intelligence"
     },
     "people_one": "{{count}} Person",
     "people_other": "{{count}} Personen",
@@ -600,6 +601,43 @@
         "add": "Hinzufügen",
         "remove": "{{email}} entfernen",
         "removed": "{{email}} entfernt"
+      }
+    },
+    "receiptShortcut": {
+      "name": "Bon an Speis",
+      "title": "iPhone-Kurzbefehl",
+      "urlLabel": "Dein persönlicher Link",
+      "addToShortcuts": "Zu Kurzbefehlen hinzufügen",
+      "copyLink": "Link kopieren",
+      "copied": "Link kopiert",
+      "newLink": "Neuer Link",
+      "replaced": "Neuer Link. Dein bisheriger Link wird ungültig.",
+      "hint": "Halte diesen Link geheim. Er gilt für dich in diesem Haushalt. Ein neuer Link ersetzt nur deinen bisherigen Link. Die Links der anderen und eure Kassenbon-Adresse bleiben gleich.",
+      "copyPrompt": "Prompt kopieren",
+      "promptCopied": "Prompt kopiert",
+      "steps": {
+        "title": "iPhone-Kurzbefehl einrichten",
+        "create": "Kurzbefehl anlegen",
+        "createHow": "Öffne auf deinem iPhone die App „Kurzbefehle“, tippe auf + und nenne den Kurzbefehl „Bon an Speis“.",
+        "createWithLink": "Tippe oben auf „Zu Kurzbefehlen hinzufügen“ und füge deinen persönlichen Link ein, wenn du gefragt wirst. Für die manuelle Einrichtung tippe in „Kurzbefehle“ auf + und nenne den Kurzbefehl „Bon an Speis“.",
+        "photo": "Bon fotografieren",
+        "photoHow": "Füge „Foto aufnehmen“ hinzu. Für ein Bild aus deiner Mediathek wähle stattdessen „Fotos auswählen“.",
+        "shareSheetHint": "Tippe unten im Kurzbefehl auf (i). Aktiviere „Im Share-Sheet anzeigen“ nur für „Bilder“. Stelle „Falls keine Eingabe“ auf „Nach Fotos fragen“ und übergib „Kurzbefehleingabe“ an „Modell verwenden“.",
+        "model": "Bon auslesen",
+        "modelHow": "Füge „Modell verwenden“ hinzu und wähle „Auf dem Gerät“ oder „Cloud“. Übergib das Foto, stelle die Ausgabe auf „Text“ und füge den Prompt ein.",
+        "send": "Artikel an Speis senden",
+        "sendHow": "Füge „Inhalte von URL abrufen“ hinzu und setze deinen persönlichen Link als URL ein. Stelle die Methode auf „POST“ und „Haupttext anfordern“ auf „Datei“. Wähle die Modellantwort als Datei.",
+        "notifyHint": "Füge „Wörterbuchwert abrufen“ mit dem Schlüssel „message“ hinzu. Übergib den Wert an „Mitteilung anzeigen“, um zu sehen, wie viele Zeilen auf deine Prüfung warten.",
+        "shareSheet": "Direkt aus Fotos teilen",
+        "notify": "Bestätigung erhalten"
+      },
+      "copyUrl": "URL kopieren",
+      "prompt": "Prompt",
+      "intro": "Du brauchst ein iPhone mit Apple Intelligence. Speis erhält nur die erkannten Daten. Die Artikel prüfst du unter „Bald essen“.",
+      "actions": {
+        "photo": "Foto aufnehmen",
+        "model": "Modell verwenden",
+        "send": "Inhalte von URL abrufen"
       }
     },
     "copyLink": "Link kopieren"
@@ -1792,6 +1830,12 @@
     "examplePrompt": "„Was können wir kochen mit dem, was weg muss?“",
     "sharedContext": "Deine KI-Assistenten können nutzen",
     "together": "Eine Person zeigt es Speis. Der ganze Haushalt hat etwas davon.",
+    "appleShortcut": {
+      "label": "Apple Intelligence",
+      "title": "Kassenbons direkt aus Fotos scannen",
+      "body": "Teile ein Bonfoto auf deinem iPhone mit „Bon an Speis“. Apple Intelligence liest den Bon. Die Artikel prüfst du in Speis, bevor sie in den Vorrat kommen.",
+      "cta": "iPhone-Kurzbefehl einrichten"
+    },
     "memories": {
       "barcodes": {
         "title": "Barcodes",

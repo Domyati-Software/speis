@@ -476,7 +476,8 @@
       "mailOn": "Set up",
       "mailOff": "Not set up yet",
       "mailWaiting_one": "{{count}} confirmation waiting",
-      "mailWaiting_other": "{{count}} confirmations waiting"
+      "mailWaiting_other": "{{count}} confirmations waiting",
+      "shortcutSummary": "iPhone · Apple Intelligence"
     },
     "people_one": "{{count}} person",
     "people_other": "{{count}} people",
@@ -600,6 +601,43 @@
         "add": "Add",
         "remove": "Remove {{email}}",
         "removed": "{{email}} removed"
+      }
+    },
+    "receiptShortcut": {
+      "name": "Bon an Speis",
+      "title": "iPhone shortcut",
+      "urlLabel": "Your personal shortcut link",
+      "addToShortcuts": "Add to Shortcuts",
+      "copyLink": "Copy link",
+      "copied": "Link copied",
+      "newLink": "New link",
+      "replaced": "New link. Your old link will stop working.",
+      "hint": "Keep this link private. It’s yours for this household. A new link replaces only your old one. Other members’ links and the household receipt email address stay the same.",
+      "copyPrompt": "Copy prompt",
+      "promptCopied": "Prompt copied",
+      "steps": {
+        "title": "Set up the iPhone shortcut",
+        "create": "Create the shortcut",
+        "createHow": "Open Shortcuts on your iPhone, tap + and name the shortcut “Bon an Speis”.",
+        "createWithLink": "Tap “Add to Shortcuts” above and paste your personal link when asked. For manual setup, tap + in Shortcuts and name the shortcut “Bon an Speis”.",
+        "photo": "Take a receipt photo",
+        "photoHow": "Add “Take Photo”. To use a picture from your library instead, choose “Select Photos”.",
+        "shareSheetHint": "Tap (i) at the bottom of the shortcut. Turn on “Show in Share Sheet” for “Images” only. Set “If there’s no input” to “Ask for Photos” and pass “Shortcut Input” to “Use Model”.",
+        "model": "Read the receipt",
+        "modelHow": "Add “Use Model” and choose “On-Device” or “Cloud”. Pass in the photo, set Output to “Text” and paste the prompt.",
+        "send": "Send the items to Speis",
+        "sendHow": "Add “Get Contents of URL” and paste your personal link into the URL field. Set Method to “POST” and Request Body to “File”. Choose the model response as the file.",
+        "notifyHint": "Add “Get Dictionary Value” with the key “message”. Pass the result to “Show Notification” to see how many lines are waiting for review.",
+        "shareSheet": "Share directly from Photos",
+        "notify": "Get a confirmation"
+      },
+      "copyUrl": "Copy URL",
+      "prompt": "Prompt",
+      "intro": "You’ll need an iPhone with Apple Intelligence. Speis receives only the extracted data. Review the items in Eat soon.",
+      "actions": {
+        "photo": "Take Photo",
+        "model": "Use Model",
+        "send": "Get Contents of URL"
       }
     },
     "copyLink": "Copy link"
@@ -1792,6 +1830,12 @@
     "examplePrompt": "“What can we cook with what needs eating first?”",
     "sharedContext": "Your assistant can use",
     "together": "One person teaches Speis. The whole household benefits.",
+    "appleShortcut": {
+      "label": "Apple Intelligence",
+      "title": "Scan receipts straight from Photos",
+      "body": "Share a receipt photo with “Bon an Speis” on your iPhone. Apple Intelligence reads the receipt. Review the items in Speis before adding them to your stock.",
+      "cta": "Set up iPhone shortcut"
+    },
     "memories": {
       "barcodes": {
         "title": "Barcodes",

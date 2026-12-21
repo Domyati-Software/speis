@@ -15,6 +15,7 @@ export type ApiShoppingEntry = Schemas["ShoppingEntry"];
 export type ApiTrip = Schemas["Trip"];
 export type Alias = Schemas["Alias"];
 export type ReceiptLink = Schemas["ReceiptLink"];
+export type ApiReceiptShortcutLink = Schemas["ReceiptShortcutLink"];
 export type ApiReceipt = Schemas["Receipt"];
 export type ApiReviewedLine = Schemas["ReviewedLine"];
 export type ApiWaitingReceipt = Schemas["WaitingReceiptSummary"];
@@ -54,6 +55,8 @@ export interface SpeisData {
   /** Null while receipts by email is not set up on this server. */
   receiptAddress(householdId: string): Promise<string | null>;
   newReceiptAddress(householdId: string): Promise<string>;
+  receiptShortcut(householdId: string): Promise<ApiReceiptShortcutLink>;
+  newReceiptShortcut(householdId: string): Promise<ApiReceiptShortcutLink>;
   forwardingRequests(householdId: string): Promise<ApiForwardingRequest[]>;
   forwardingDone(householdId: string, requestId: string): Promise<void>;
   /** The caller's other mailboxes whose mail counts as theirs at the receipt address. */

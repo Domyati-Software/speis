@@ -29,11 +29,12 @@ async def test_indexed_undo_protects_history_written_before_upgrade(
     make_user: MakeUser, settings: Settings
 ) -> None:
     config = alembic_config(settings)
-    await asyncio.to_thread(command.downgrade, config, "b37c4a71d286")
     home = await Home.of(await make_user("Anna"))
     first = stock_command("shopping_add", text="Soap")
     second = stock_command("shopping_add", text="soap")
     await home.send(first, second)
+    # Seed with the current API before downgrading removes memberships.shortcut_token.
+    await asyncio.to_thread(command.downgrade, config, "b37c4a71d286")
     await asyncio.to_thread(command.upgrade, config, "head")
 
     [blocked] = await home.send(stock_command("undo", event_id=first["id"]))

@@ -119,6 +119,10 @@ export function createApiData(
     },
     newReceiptAddress: async (id) =>
       (await ok(api.POST("/api/households/{household_id}/receipt-address", household(id)))).address,
+    receiptShortcut: (id) =>
+      ok(api.GET("/api/households/{household_id}/receipt-shortcut", household(id))),
+    newReceiptShortcut: (id) =>
+      ok(api.POST("/api/households/{household_id}/receipt-shortcut", household(id))),
     forwardingRequests: (id) =>
       ok(api.GET("/api/households/{household_id}/forwarding-confirmations", household(id))),
     forwardingDone: async (id, requestId) => {
