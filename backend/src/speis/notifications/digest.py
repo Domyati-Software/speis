@@ -40,11 +40,13 @@ def due(lot: DigestLot, today: date) -> Due | None:
 
 
 class Expiring(Struct, frozen=True, tag=True):
-    """Lots the reminder names today. `first` is the most urgent and `first_due` its day."""
+    """Lots the reminder names today. `first` is the most urgent, `first_due` its day and
+    `first_kind` the kind of its date."""
 
     count: int
     first: str
     first_due: Due
+    first_kind: DateKind
 
 
 class Unsure(Struct, frozen=True, tag=True):
@@ -67,7 +69,7 @@ def digest(lots: Sequence[DigestLot], today: date, unsure_nudged_on: date | None
     ]
     if named:
         first_due, first = min(named, key=lambda pair: _urgency(pair[1]))
-        return Expiring(count=len(named), first=first.name, first_due=first_due)
+        return Expiring(len(named), first.name, first_due, first.date_kind)
     unsure = sum(1 for lot in lots if today - lot.confirmed_on > UNSURE_AFTER)
     nudged_lately = unsure_nudged_on is not None and today - unsure_nudged_on < UNSURE_EVERY
     if unsure >= MIN_UNSURE and not nudged_lately:

@@ -53,10 +53,18 @@ def unsure_lots(count: int) -> list[DigestLot]:
 @pytest.mark.parametrize(
     ("lots", "expected"),
     [
-        pytest.param([lot("Brot", expires_in=1)], Expiring(1, "Brot", "tomorrow"), id="day-before"),
-        pytest.param([lot("Brot", expires_in=0)], Expiring(1, "Brot", "today"), id="day-of"),
         pytest.param(
-            [lot("Brot", expires_in=-1)], Expiring(1, "Brot", "yesterday"), id="day-after"
+            [lot("Brot", expires_in=1)],
+            Expiring(1, "Brot", "tomorrow", "best_before"),
+            id="day-before",
+        ),
+        pytest.param(
+            [lot("Brot", expires_in=0)], Expiring(1, "Brot", "today", "best_before"), id="day-of"
+        ),
+        pytest.param(
+            [lot("Brot", expires_in=-1)],
+            Expiring(1, "Brot", "yesterday", "best_before"),
+            id="day-after",
         ),
         pytest.param([lot("Brot", expires_in=-2)], None, id="two-days-overdue-is-silent"),
         pytest.param([lot("Brot", expires_in=-30)], None, id="long-overdue-is-silent"),
@@ -70,12 +78,12 @@ def unsure_lots(count: int) -> list[DigestLot]:
                 lot("Morgen", expires_in=1),
                 lot("Später", expires_in=2),
             ],
-            Expiring(3, "Gestern", "yesterday"),
+            Expiring(3, "Gestern", "yesterday", "best_before"),
             id="overdue-and-due-count-only-the-window",
         ),
         pytest.param(
             [lot("Alt", expires_in=-2), lot("Milch", expires_in=1)],
-            Expiring(1, "Milch", "tomorrow"),
+            Expiring(1, "Milch", "tomorrow", "best_before"),
             id="old-overdue-never-takes-first",
         ),
         pytest.param(
@@ -84,18 +92,23 @@ def unsure_lots(count: int) -> list[DigestLot]:
                 lot("Hähnchen", expires_in=1, kind="use_by"),
                 lot("Hack", expires_in=0, kind="use_by"),
             ],
-            Expiring(3, "Hack", "today"),
+            Expiring(3, "Hack", "today", "use_by"),
             id="use-by-first-then-earlier-date",
         ),
         pytest.param(
             [lot("Joghurt", expires_in=-1), lot("Hähnchen", expires_in=1, kind="use_by")],
-            Expiring(2, "Hähnchen", "tomorrow"),
+            Expiring(2, "Hähnchen", "tomorrow", "use_by"),
             id="use-by-tomorrow-beats-best-before-yesterday",
         ),
         pytest.param(
             [lot("Hack", expires_in=-2, kind="use_by"), lot("Joghurt", expires_in=0)],
-            Expiring(1, "Joghurt", "today"),
+            Expiring(1, "Joghurt", "today", "best_before"),
             id="old-overdue-use-by-is-silent-too",
+        ),
+        pytest.param(
+            [lot("Joghurt", expires_in=0), lot("Hack", expires_in=-1, kind="use_by")],
+            Expiring(2, "Hack", "yesterday", "use_by"),
+            id="use-by-yesterday-comes-first-and-keeps-its-kind",
         ),
     ],
 )
@@ -122,7 +135,7 @@ def test_an_old_overdue_lot_leaves_room_for_the_unsure_nudge() -> None:
 
 def test_expiring_beats_unsure() -> None:
     assert digest([*unsure_lots(4), lot("Milch", expires_in=1)], TODAY, None) == Expiring(
-        count=1, first="Milch", first_due="tomorrow"
+        1, "Milch", "tomorrow", "best_before"
     )
 
 
@@ -187,40 +200,88 @@ def test_both_languages_have_the_same_texts() -> None:
 @pytest.mark.parametrize(
     ("message", "locale", "words"),
     [
-        (Expiring(1, "Milk", "tomorrow"), "en", ("Eat soon", "Milk expires tomorrow.")),
-        (Expiring(1, "Milk", "today"), "en", ("Eat soon", "Milk expires today.")),
         (
-            Expiring(1, "Bread", "yesterday"),
+            Expiring(1, "Milk", "tomorrow", "best_before"),
+            "en",
+            ("Eat soon", "Milk expires tomorrow."),
+        ),
+        (Expiring(1, "Milk", "today", "best_before"), "en", ("Eat soon", "Milk expires today.")),
+        (
+            Expiring(1, "Bread", "yesterday", "best_before"),
             "en",
             ("Eat soon", "Bread passed its date yesterday. Still good or toss it?"),
         ),
         (
-            Expiring(2, "Joghurt", "today"),
+            Expiring(2, "Joghurt", "today", "best_before"),
             "en",
             ("Eat soon", "Joghurt expires today. Plus 1 more."),
         ),
         (
-            Expiring(3, "Bread", "yesterday"),
+            Expiring(3, "Bread", "yesterday", "best_before"),
             "en",
             ("Eat soon", "Bread passed its date yesterday. Still good or toss it? Plus 2 more."),
         ),
-        (Expiring(1, "Milch", "tomorrow"), "de", ("Bald essen", "Milch läuft morgen ab.")),
-        (Expiring(1, "Milch", "today"), "de", ("Bald essen", "Milch läuft heute ab.")),
         (
-            Expiring(1, "Brot", "yesterday"),
+            Expiring(1, "Milch", "tomorrow", "best_before"),
+            "de",
+            ("Bald essen", "Milch läuft morgen ab."),
+        ),
+        (
+            Expiring(1, "Milch", "today", "best_before"),
+            "de",
+            ("Bald essen", "Milch läuft heute ab."),
+        ),
+        (
+            Expiring(1, "Brot", "yesterday", "best_before"),
             "de",
             ("Bald essen", "Brot ist seit gestern drüber. Noch gut oder weg?"),
         ),
         (
-            Expiring(2, "Joghurt", "tomorrow"),
+            Expiring(2, "Joghurt", "tomorrow", "best_before"),
             "de",
             ("Bald essen", "Joghurt läuft morgen ab. Dazu noch 1 Sache."),
         ),
         (
-            Expiring(3, "Brot", "yesterday"),
+            Expiring(3, "Brot", "yesterday", "best_before"),
             "de",
             ("Bald essen", "Brot ist seit gestern drüber. Noch gut oder weg? Dazu noch 2 Sachen."),
         ),
+        (
+            Expiring(1, "Mince", "yesterday", "use_by"),
+            "en",
+            (
+                "Past its date",
+                "Mince passed its use-by date yesterday. Please do not eat it anymore.",
+            ),
+        ),
+        (
+            Expiring(2, "Mince", "yesterday", "use_by"),
+            "en",
+            (
+                "Past its date",
+                "Mince passed its use-by date yesterday. Please do not eat it anymore."
+                " Plus 1 more.",
+            ),
+        ),
+        (Expiring(1, "Mince", "today", "use_by"), "en", ("Eat soon", "Mince expires today.")),
+        (
+            Expiring(1, "Hack", "yesterday", "use_by"),
+            "de",
+            (
+                "Abgelaufen",
+                "Hack ist seit gestern über dem Verbrauchsdatum. Bitte nicht mehr essen.",
+            ),
+        ),
+        (
+            Expiring(3, "Hack", "yesterday", "use_by"),
+            "de",
+            (
+                "Abgelaufen",
+                "Hack ist seit gestern über dem Verbrauchsdatum. Bitte nicht mehr essen."
+                " Dazu noch 2 Sachen.",
+            ),
+        ),
+        (Expiring(1, "Hack", "tomorrow", "use_by"), "de", ("Bald essen", "Hack läuft morgen ab.")),
         (
             ReceiptArrived(count=1, store=None, items=1),
             "en",
@@ -262,7 +323,7 @@ def test_renders_the_message_in_the_recipients_language(
 @pytest.mark.parametrize(
     ("message", "expected"),
     [
-        (Expiring(3, "Joghurt", "today"), 3),
+        (Expiring(3, "Joghurt", "today", "best_before"), 3),
         (ReceiptArrived(count=2, store="REWE", items=5), 2),
         (Unsure(count=4), None),
         (ForwardingRequested(service="Gmail"), None),
@@ -274,7 +335,7 @@ def test_message_badge_counts_only_urgent_messages(message: Message, expected: i
 
 
 def test_push_serializes_badge_in_json() -> None:
-    push = message_push(Expiring(2, "Milch", "today"), "/h/1", "digest:1")("de")
+    push = message_push(Expiring(2, "Milch", "today", "best_before"), "/h/1", "digest:1")("de")
     encoded = msgspec.json.decode(msgspec.json.encode(push))
     assert encoded["badge"] == 2
 
