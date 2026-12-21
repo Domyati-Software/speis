@@ -20,7 +20,7 @@ from speis.db.models import (
     pack_size,
 )
 from speis.foods.catalog import catalog_match, normalized_food_name
-from speis.foods.predict import REMEMBERED_SHELF_LIVES
+from speis.foods.predict import REMEMBERED_SHELF_LIVES, remember_add_days
 from speis.stock.apply import Lot, LotKey, merge
 from speis.stock.commands import UNDOABLE, Rejected
 from speis.stock.impact import MAX_RECENT_PRICES, lot_price, set_lot_price
@@ -131,6 +131,7 @@ async def _merge_habits(
     for location, samples in old.recent_shelf_lives.items():
         recent[location] = (samples + recent.get(location, []))[-REMEMBERED_SHELF_LIVES:]
     current.recent_shelf_lives = recent
+    current.recent_add_days = remember_add_days(old.recent_add_days, current.recent_add_days)
     current.fixed_shelf_lives = {**old.fixed_shelf_lives, **current.fixed_shelf_lives}
     current.pack_size = current.pack_size or old.pack_size
     current.variant_pack_sizes = {**old.variant_pack_sizes, **current.variant_pack_sizes}

@@ -140,6 +140,8 @@ export type FoodChoice = {
   defaultPackSize?: number | null;
   /** Remembered pack sizes by variant name, e.g. Still -> 6, Sprudel -> 12. */
   variantPackSizes?: Readonly<Record<string, number>>;
+  /** Median days between distinct adds once the household has added this food on 4+ days. */
+  cadenceDays?: number | null;
 };
 
 /**
@@ -322,6 +324,8 @@ export type MatchedScan = FoodMatch & {
   defaultPackSize?: number | null;
   /** Remembered pack sizes by variant name, e.g. Still -> 6, Sprudel -> 12. */
   variantPackSizes?: Readonly<Record<string, number>>;
+  /** Median days between distinct adds once the household has added this food on 4+ days. */
+  cadenceDays?: number | null;
 };
 
 export type ScanResult =

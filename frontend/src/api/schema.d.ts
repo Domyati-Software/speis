@@ -1014,6 +1014,7 @@ export interface components {
                 [key: string]: number;
             };
             catalog_match_id?: string | null;
+            cadence_days?: number | null;
         };
         /** ForgetLink */
         ForgetLink: {

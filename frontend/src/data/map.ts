@@ -180,6 +180,7 @@ export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): F
     packSize: food.pack_size ?? null,
     defaultPackSize: food.default_pack_size ?? food.pack_size ?? null,
     variantPackSizes: food.variant_pack_sizes ?? {},
+    cadenceDays: food.cadence_days ?? null,
   };
 }
 
@@ -256,6 +257,7 @@ export function toPendingFood(
     packSize: null,
     defaultPackSize: null,
     variantPackSizes: {},
+    cadenceDays: null,
   };
 }
 

@@ -2,6 +2,7 @@ from collections.abc import Mapping, Sequence
 from math import ceil
 from typing import Any
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 import msgspec
 from msgspec import structs
@@ -17,11 +18,12 @@ from speis.db.models import (
     FoodCategory,
     FoodHabit,
     FoodTerm,
+    Household,
     Location,
 )
 from speis.domain import EventSource
 from speis.foods.catalog import built_in_categories, tile_label, valid_food_icons
-from speis.foods.predict import remember_shelf_lives, resolve, shelf_life_layers
+from speis.foods.predict import remember_add_days, remember_shelf_lives, resolve, shelf_life_layers
 from speis.foods.terms import insert_terms
 from speis.households.service import lock_member_household
 from speis.receipts.lines import receipt_text
@@ -607,6 +609,28 @@ async def _restore_habit(
     await _upsert_habit(db, ctx, food_id, **values)
 
 
+async def _household_zone(db: AsyncSession, household_id: UUID) -> ZoneInfo:
+    timezone = await db.scalar(select(Household.timezone).where(Household.id == household_id))
+    return ZoneInfo(timezone or "Europe/Berlin")
+
+
+async def _rebuild_recent_add_days(db: AsyncSession, ctx: Context, food_id: UUID) -> None:
+    habit = await locked_habit(db, ctx, food_id)
+    if habit is None:
+        return
+    zone = await _household_zone(db, ctx.household_id)
+    occurred = await db.scalars(
+        select(EventRow.occurred_at).where(
+            EventRow.household_id == ctx.household_id,
+            EventRow.food_id == food_id,
+            EventRow.kind == "add",
+            EventRow.undone_by.is_(None),
+        )
+    )
+    days = [stamp.astimezone(zone).date().isoformat() for stamp in occurred]
+    habit.recent_add_days = remember_add_days(days)
+
+
 async def _remember_add(
     db: AsyncSession, ctx: Context, command: Add, habit: FoodHabit | None
 ) -> None:
@@ -616,12 +640,16 @@ async def _remember_add(
     variant_packs = dict(habit.variant_pack_sizes) if habit else {}
     if command.pack_size is not None and command.variant is not None:
         variant_packs[command.variant] = command.pack_size
+    zone = await _household_zone(db, ctx.household_id)
+    added_day = command.occurred_at.astimezone(zone).date().isoformat()
+    recent_days = remember_add_days(habit.recent_add_days if habit else [], [added_day])
     await _upsert_habit(
         db,
         ctx,
         command.food_id,
         default_location_id=command.location_id,
         recent_shelf_lives=recent,
+        recent_add_days=recent_days,
         add_count=(habit.add_count if habit else 0) + 1,
         last_added_at=command.occurred_at,
         pack_size=command.pack_size or (habit.pack_size if habit else None),
@@ -832,4 +860,7 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
             .values(undone_by=command.id)
         )
     event.undone_by = command.id
+    if event.kind == "add" and event.food_id is not None:
+        await db.flush()
+        await _rebuild_recent_add_days(db, ctx, event.food_id)
     return Record(food_id=event.food_id, lots=lots, shopping=shopping, links=links)
