@@ -11,6 +11,7 @@ import { Icon, type IconName } from "../ui/Icon";
 import {
   type FoodChoice,
   type HistoryKind,
+  isLiquid,
   relativeDay,
   type StockItem,
   shelfLifeLabel,
@@ -54,8 +55,8 @@ export function ProductSettings({
   if (shelfLife) {
     summaryParts.push(shelfLifeLabel(shelfLife.prediction.days, shelfLife.prediction, t));
   }
-  if (food.custom && !food.homemade && food.packSize !== null) {
-    summaryParts.push(t("detail.counted"));
+  if (!food.homemade && food.packSize !== null) {
+    summaryParts.push(t("detail.countedSummary", { count: food.packSize }));
   }
   const summary = summaryParts.length > 0 ? summaryParts.join(" · ") : t("detail.settingsHint");
 
@@ -64,7 +65,7 @@ export function ProductSettings({
       <div className="flex flex-col gap-2.5 pt-2.5">
         <KeepsFor householdId={householdId} food={food} lots={lots} />
         <MinQuantity householdId={householdId} food={food} />
-        {food.custom && !food.homemade && <CountedSwitch householdId={householdId} food={food} />}
+        {!food.homemade && <CountedSwitch householdId={householdId} food={food} />}
         {food.custom && (
           <button
             type="button"
@@ -109,33 +110,19 @@ function MinQuantity({ householdId, food }: { householdId: string; food: FoodCho
   );
 }
 
-/** A custom food counts by the piece, like eggs, or by its fill level. */
 function CountedSwitch({ householdId, food }: { householdId: string; food: FoodChoice }) {
   const { t } = useTranslation();
   const { send } = useCommands(householdId);
   const { packSize } = food;
+  const byPack = packSize === null;
+  const defaultPackSize = food.defaultPackSize ?? (isLiquid(food) ? 6 : 1);
   return (
-    <>
-      <SwitchRow
-        title={t("detail.counted")}
-        line={
-          packSize === null ? t("detail.countedOff") : t("detail.countedOn", { count: packSize })
-        }
-        checked={packSize !== null}
-        onChange={(counted) => send(setPackSizeCommand(food.id, counted ? 1 : null))}
-      />
-      {packSize !== null && (
-        <div className="-mt-2 flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
-          <span className="text-base font-extrabold">{t("detail.packSize")}</span>
-          <Stepper
-            value={packSize}
-            onChange={(next) => send(setPackSizeCommand(food.id, next))}
-            fewer={t("detail.packFewer")}
-            more={t("detail.packMore")}
-          />
-        </div>
-      )}
-    </>
+    <SwitchRow
+      title={t("detail.counted")}
+      line={byPack ? t("detail.countedOff") : t("detail.countedOn", { count: packSize })}
+      checked={byPack}
+      onChange={(checked) => send(setPackSizeCommand(food.id, checked ? null : defaultPackSize))}
+    />
   );
 }
 

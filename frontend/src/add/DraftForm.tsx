@@ -75,7 +75,7 @@ function EstimateCard({
         </span>
         {draft.expiresOn && (
           <span
-            className={`shrink-0 whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${draft.dateKind === "use_by" ? "border-danger-ink text-danger-ink" : "border-brand-ink text-brand-ink"}`}
+            className={`shrink-0 whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${draft.dateKind === "use_by" ? "border-danger-ink text-danger-ink" : "border-green-line text-brand-ink"}`}
           >
             {isApproximate(estimate) ? "~ " : ""}
             {formatDate(draft.expiresOn, language, "short")}
@@ -232,7 +232,7 @@ export function DraftForm({
             <button
               type="button"
               onClick={onNotThis}
-              className="-ml-1 min-h-8 rounded-lg px-1 text-sm font-extrabold text-brand-ink"
+              className="-ml-1 min-h-10 rounded-lg px-1 text-sm font-extrabold text-brand-ink"
             >
               {t("add.notThis")}
             </button>
@@ -278,6 +278,7 @@ export function DraftForm({
               onChange={(packSize) => onEdit({ type: "set_pack_size", packSize })}
               fewer={t("detail.packFewer")}
               more={t("detail.packMore")}
+              editable
             />
           </div>
         )}

@@ -46,7 +46,7 @@ function ReceiptDemoLink({ householdId }: { householdId: string }) {
       to="/h/$householdId/guide"
       params={{ householdId }}
       search={{ topic: "receipt" }}
-      className="pressable inline-flex min-h-8 w-fit items-center gap-1.5 self-center text-xs font-bold text-brand-ink hover:underline"
+      className="pressable inline-flex min-h-11 w-fit items-center gap-1.5 self-center px-2 text-xs font-bold text-brand-ink hover:underline"
     >
       <Icon name="play" size={13} />
       {t("home.replayReceipt")}

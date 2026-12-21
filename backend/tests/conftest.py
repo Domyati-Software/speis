@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 import pytest_asyncio
 import respx
+from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 from alembic import command
 from alembic.config import Config
 from anyio.from_thread import BlockingPortal
@@ -136,6 +137,18 @@ async def clean_database(migrated_database: str, reset_engine: AsyncEngine) -> s
         await connection.execute(text("insert into foods select * from snapshot.foods"))
         await connection.execute(text("insert into food_terms select * from snapshot.food_terms"))
     return migrated_database
+
+
+@pytest.fixture(autouse=True)
+def isolated_alchemy_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    # These process-wide registries outlive disposed test apps. Keep names unique
+    # within each test without accumulating thousands of names across the suite.
+    for name in (
+        "_SESSION_SCOPE_KEY_REGISTRY",
+        "_ENGINE_APP_STATE_KEY_REGISTRY",
+        "_SESSIONMAKER_APP_STATE_KEY_REGISTRY",
+    ):
+        monkeypatch.setattr(SQLAlchemyAsyncConfig, name, set())
 
 
 @pytest.fixture(autouse=True)

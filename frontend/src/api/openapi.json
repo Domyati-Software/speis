@@ -4577,6 +4577,26 @@
                             }
                         ]
                     },
+                    "expiry": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/SetExpiry"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "pack": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/SetPackSize"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "type": {
                         "type": "string",
                         "const": "check_stock"
@@ -4849,6 +4869,18 @@
                         "maximum": 999.0,
                         "minimum": 1.0,
                         "default": 1
+                    },
+                    "bottle_pack_size": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 999,
+                        "minimum": 1
                     },
                     "type": {
                         "type": "string",
@@ -5253,6 +5285,22 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "default_pack_size": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "variant_pack_sizes": {
+                        "additionalProperties": {
+                            "type": "integer"
+                        },
+                        "type": "object"
                     },
                     "catalog_match_id": {
                         "oneOf": [
@@ -6396,6 +6444,14 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "missing_bottles": {
+                        "type": "integer",
+                        "default": 0
+                    },
+                    "bottle_pack_size": {
+                        "type": "integer",
+                        "default": 1
                     }
                 },
                 "type": "object",
@@ -8106,6 +8162,21 @@
                         "maximum": 999,
                         "minimum": 1
                     },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
+                    "keep_mode": {
+                        "type": "boolean",
+                        "default": false
+                    },
                     "type": {
                         "type": "string",
                         "const": "set_pack_size"
@@ -9002,6 +9073,18 @@
                         "maximum": 999.0,
                         "minimum": 1.0,
                         "default": 1
+                    },
+                    "bottle_pack_size": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 999,
+                        "minimum": 1
                     },
                     "type": {
                         "type": "string",

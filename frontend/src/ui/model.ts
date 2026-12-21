@@ -135,6 +135,10 @@ export type FoodChoice = {
    * adds. Its lots count pieces, and have no fill level.
    */
   packSize: number | null;
+  /** Remembered or catalog pack size, even while tracking whole packs. */
+  defaultPackSize?: number | null;
+  /** Remembered pack sizes by variant name, e.g. Still -> 6, Sprudel -> 12. */
+  variantPackSizes?: Readonly<Record<string, number>>;
 };
 
 /**
@@ -166,6 +170,19 @@ export function resolve(layers: ShelfLifeLayers | undefined): Prediction | null 
   return { days: layers.built_in, source: "built_in", learnedFrom: 0 };
 }
 
+export function isLiquid(item: { category: Category }): boolean {
+  return item.category === "drinks" || item.category === "alcohol";
+}
+
+export function variantPackSize(
+  food: Pick<FoodChoice, "packSize" | "variantPackSizes">,
+  variant: string | null | undefined,
+  fallback?: number | null,
+): number | null {
+  if (variant && food.variantPackSizes?.[variant]) return food.variantPackSizes[variant];
+  return fallback !== undefined ? fallback : food.packSize;
+}
+
 /** One lot: all units of one food in one location with one expiry date. */
 export type StockItem = {
   id: string;
@@ -195,6 +212,9 @@ export type StockItem = {
   homemade: boolean;
   /** Its units are pieces or portions that go one at a time, not packs with a fill level. */
   counted: boolean;
+  /** Pieces per pack when counted by the piece, or null when tracked as whole packs. */
+  packSize?: number | null;
+  missingBottles?: number;
   /** From the food: what sets its shelf life by location id, and after opening. */
   predictions: Predictions;
   openedDays: number | null;
@@ -295,6 +315,10 @@ export type MatchedScan = FoodMatch & {
   barcode: string;
   productName: string | null;
   packSize: number | null;
+  /** Remembered or catalog pack size, even while tracking whole packs. */
+  defaultPackSize?: number | null;
+  /** Remembered pack sizes by variant name, e.g. Still -> 6, Sprudel -> 12. */
+  variantPackSizes?: Readonly<Record<string, number>>;
 };
 
 export type ScanResult =

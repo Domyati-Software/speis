@@ -679,6 +679,43 @@ describe("receipt review list", () => {
     ]);
   });
 
+  it("unpacks bulk water multipacks (6x1,5L / 12x0,75L) according to tracking mode", () => {
+    const waterBottles = { ...food("water", "pantry"), category: "drinks", packSize: 6 };
+    const waterPacks = { ...food("water", "pantry"), category: "drinks", packSize: null };
+    const sixPack: ReceiptItem = {
+      text: "MINERALWASSER 6X1,5L",
+      name: "Mineralwasser 6x1,5L",
+      units: 2,
+      offered: { kind: "suggested", foodId: waterBottles.id, variant: null, units: 2 },
+      match: { kind: "suggested", food: waterBottles, variant: null },
+    };
+    const crate12: ReceiptItem = {
+      text: "GEROLSTEINER 12X0,75L",
+      name: "Gerolsteiner 12x0,75L",
+      units: 1,
+      offered: { kind: "suggested", foodId: waterBottles.id, variant: null, units: 1 },
+      match: { kind: "suggested", food: waterBottles, variant: null },
+    };
+
+    const bottleState = review([sixPack, crate12]);
+    const bottleAdds = commitReceipt(bottleState, context()).send.filter((c) => c.type === "add");
+    expect(bottleAdds).toMatchObject([
+      { food_id: "water", units: 12, pack_size: 6 },
+      { food_id: "water", units: 12, pack_size: 12 },
+    ]);
+
+    const packState = review([
+      { ...sixPack, match: { kind: "suggested", food: waterPacks, variant: null } },
+      { ...crate12, match: { kind: "suggested", food: waterPacks, variant: null } },
+    ]);
+    const packAdds = commitReceipt(packState, context()).send.filter((c) => c.type === "add");
+    expect(packAdds).toMatchObject([
+      { food_id: "water", units: 2 },
+      { food_id: "water", units: 1 },
+    ]);
+    expect(packAdds[0]).not.toHaveProperty("pack_size");
+  });
+
   it("defaults frozen receipt lines to the freezer with freezer shelf life", () => {
     const withFreezer: Location[] = [
       ...locations,

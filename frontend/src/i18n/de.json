@@ -36,6 +36,7 @@
   "actions": {
     "gone": "Weiß nicht",
     "eaten": "Gegessen",
+    "drunk": "Getrunken",
     "discarded": "Weg­geworfen",
     "freeze": "Einfrieren",
     "move": "Umräumen",
@@ -44,6 +45,7 @@
     "more": "Aktionen für {{name}}",
     "done": {
       "eaten": "{{name}} gegessen",
+      "drunk": "{{name}} getrunken",
       "discarded": "{{name}} weggeworfen",
       "gone": "{{name}} entfernt",
       "freeze": "{{name}} eingefroren",
@@ -151,7 +153,8 @@
     "batches_other": "in {{count}} Teilen",
     "expand": "Alle {{name}} zeigen",
     "collapse": "{{name}} zuklappen",
-    "emptyLocation": "Hier ist nichts."
+    "emptyLocation": "Hier ist nichts.",
+    "clearFilters": "Filter zurücksetzen"
   },
   "check": {
     "title": "Kühlschrank-Check",
@@ -183,6 +186,7 @@
     "mergeBody": "Vorräte, Einkaufsliste, Rezepte, Zuordnungen und Verlauf werden im anderen Produkt zusammengeführt. Speis löscht dieses doppelte Produkt endgültig.",
     "mergeConfirm": "Zusammenführen",
     "gone": "Dieses Produkt gibt es nicht mehr.",
+    "backToInventory": "Zurück zum Vorrat",
     "deleteCustom": "Eigenes Produkt löschen",
     "deleteTitle": "{{name}} löschen?",
     "deleteBody": "Das Produkt und seine gespeicherten Zuordnungen werden für den ganzen Haushalt gelöscht. Das lässt sich nicht rückgängig machen.",
@@ -236,18 +240,36 @@
     "onList": "Steht auf der Einkaufsliste",
     "addToList": "Auf die Einkaufsliste",
     "putOnList": "{{name}} steht auf der Einkaufsliste",
-    "counted": "Stückweise zählen",
-    "countedOn_one": "{{count}} Stück pro Packung. Gegessen fragt, wie viele.",
-    "countedOn_other": "{{count}} Stück pro Packung. Gegessen fragt, wie viele.",
-    "countedOff": "Hat stattdessen einen Füllstand.",
+    "counted": "Pro Packung zählen",
+    "countedSummary": "Einzeln (×{{count}})",
+    "countedOn_one": "Zählt einzeln ({{count}} pro Packung).",
+    "countedOn_other": "Zählt einzeln ({{count}} pro Packung).",
+    "countedOff": "Eine Packung oder Kiste zählt als 1.",
     "packSize": "Stück pro Packung",
+    "packPreset": "×{{count}}",
     "packFewer": "Eins weniger pro Packung",
     "packMore": "Eins mehr pro Packung",
     "keeps": "{{place}}: hält sich {{duration}} · {{reason}}",
     "settings": "Einstellungen",
     "settingsHint": "Haltbarkeit & Nachkauf",
     "stapleSummary": "Immer im Haus ({{count}})",
-    "details": "Details"
+    "details": "Details",
+    "packCount_one": "{{count}} Packung",
+    "packCount_other": "{{count}} Packungen",
+    "resizeHint": "Nach der Änderung: {{count}} Packungen. Mengenänderungen verwenden die bisherige Packungsgröße.",
+    "useDate": "Datum übernehmen",
+    "bottlePack": "{{count}} / {{size}} Flaschen",
+    "trackBottles": "Flaschen zählen",
+    "openBottle": "Offene Flasche",
+    "bottles": "Flaschen",
+    "bottlesRemoved": "{{count}} Flaschen entnommen",
+    "removeBottles": "Einzelne Flaschen entnehmen",
+    "units": "Stück",
+    "removeUnits": "Einzelne Stücke entnehmen",
+    "unitsRemoved": "{{count}} Stück entnommen",
+    "unitPack": "{{count}} / {{size}} Stück",
+    "openAction": "Öffnen",
+    "markOpened": "Ein Stück als geöffnet markieren"
   },
   "history": {
     "added": "Hinzugefügt",
@@ -1412,9 +1434,12 @@
   },
   "takeOut": {
     "eaten": "Wie viele gegessen?",
+    "drunk": "Wie viele getrunken?",
     "discarded": "Wie viele weggeworfen?",
     "left": "{{count}} im Haus",
-    "all": "Alle {{count}}"
+    "all": "Alle {{count}}",
+    "pack": "−{{count}}",
+    "packLabel": "Packung mit {{count}} entfernen"
   },
   "fix": {
     "notThis": "Nicht {{food}}?",

@@ -118,7 +118,7 @@ function ImpactPage() {
               type="button"
               aria-pressed={range === key}
               onClick={() => setRange(key)}
-              className={`min-h-8 rounded-[9px] px-2 text-xs font-extrabold ${range === key ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
+              className={`min-h-10 rounded-[9px] px-2.5 text-xs font-extrabold ${range === key ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
             >
               {label}
             </button>

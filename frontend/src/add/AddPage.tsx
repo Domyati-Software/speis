@@ -199,7 +199,7 @@ export function EstimateBox({
       </span>
       {badge && (
         <span
-          className={`shrink-0 self-start whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${urgent ? "border-transparent bg-amber-fill text-amber-fill-ink" : "border-brand-ink text-brand-ink"}`}
+          className={`shrink-0 self-start whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${urgent ? "border-transparent bg-amber-fill text-amber-fill-ink" : "border-green-line text-brand-ink"}`}
         >
           {badge}
         </span>

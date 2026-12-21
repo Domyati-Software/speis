@@ -35,6 +35,7 @@ export function SetDateSheet({
   units: total = 1,
   onSave,
   onClose,
+  saveLabel,
 }: {
   name: string;
   current: { expiresOn: IsoDate | null; dateKind: DateKind };
@@ -43,6 +44,7 @@ export function SetDateSheet({
   units?: number;
   onSave: (choice: DateChoice) => void;
   onClose: () => void;
+  saveLabel?: string;
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -228,12 +230,12 @@ export function SetDateSheet({
           }
           onClick={() => onSave({ expiresOn: picked, dateKind, units })}
         >
-          {t("flows.setDate.save", { date: formatDate(picked, language, "short") })}
+          {saveLabel ?? t("flows.setDate.save", { date: formatDate(picked, language, "short") })}
         </PrimaryButton>
         <button
           type="button"
           onClick={onClose}
-          className="-mt-2 -mb-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
+          className="-mt-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
         >
           {estimate ? t("flows.setDate.keep") : t("common.cancel")}
         </button>

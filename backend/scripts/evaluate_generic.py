@@ -137,16 +137,18 @@ class Score:
 def main(directory: Path | None) -> None:
     pdf, images = Score(), Score()
     times: list[float] = []
+    per_page_ms: list[float] = []
     upright = scanner.upright
+    page_lines = scanner.page_lines
+    retry_photo = scanner.retry_photo
+    ocr = scanner.ocr
 
     def timed(content: bytes) -> tuple[list[scanner.Word], Image.Image]:
         start = perf_counter()
         page = upright(content)
         times.append((perf_counter() - start) * 1000)
+        per_page_ms.append(0.0)
         return page
-
-    per_page_ms: list[float] = []
-    page_lines = scanner.page_lines
 
     def timed_lines(
         words: list[scanner.Word],
@@ -158,8 +160,20 @@ def main(directory: Path | None) -> None:
     ) -> list[str]:
         start = perf_counter()
         lines = page_lines(words, height, cut_top=cut_top, cut_bottom=cut_bottom, image=image)
-        per_page_ms.append((perf_counter() - start) * 1000)
+        per_page_ms[-1] += (perf_counter() - start) * 1000
         return lines
+
+    def timed_retry_ocr(image: Image.Image) -> scanner.Read:
+        start = perf_counter()
+        result = ocr(image)
+        times[-1] += (perf_counter() - start) * 1000
+        return result
+
+    def timed_retry(
+        image: Image.Image, words: list[scanner.Word], transcript: list[str]
+    ) -> list[str]:
+        with patch.object(scanner, "ocr", timed_retry_ocr):
+            return retry_photo(image, words, transcript)
 
     if directory:
         directory.mkdir(parents=True, exist_ok=True)
@@ -181,6 +195,7 @@ def main(directory: Path | None) -> None:
             with (
                 patch.object(scanner, "upright", timed),
                 patch.object(scanner, "page_lines", timed_lines),
+                patch.object(scanner, "retry_photo", timed_retry),
             ):
                 raw = scanner.photo_text(pages)
             if directory:

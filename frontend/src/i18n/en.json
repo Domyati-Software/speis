@@ -36,6 +36,7 @@
   "actions": {
     "gone": "Not sure",
     "eaten": "Eaten",
+    "drunk": "Drunk",
     "discarded": "Thrown away",
     "freeze": "Freeze",
     "move": "Move",
@@ -44,6 +45,7 @@
     "more": "Actions for {{name}}",
     "done": {
       "eaten": "{{name}} eaten",
+      "drunk": "{{name}} drunk",
       "discarded": "{{name}} thrown away",
       "gone": "Removed {{name}}",
       "freeze": "{{name}} frozen",
@@ -151,7 +153,8 @@
     "batches_other": "in {{count}} parts",
     "expand": "Show all {{name}}",
     "collapse": "Collapse {{name}}",
-    "emptyLocation": "Nothing here."
+    "emptyLocation": "Nothing here.",
+    "clearFilters": "Clear filters"
   },
   "check": {
     "title": "Fridge check",
@@ -183,6 +186,7 @@
     "mergeBody": "Move stock, shopping entries, recipes, saved links and history into the other product. Speis will permanently delete this duplicate product.",
     "mergeConfirm": "Merge",
     "gone": "This product is no longer available.",
+    "backToInventory": "Back to inventory",
     "deleteCustom": "Delete custom product",
     "deleteTitle": "Delete {{name}}?",
     "deleteBody": "This removes the product and its saved links for everyone in your household. You cannot undo this.",
@@ -236,18 +240,36 @@
     "onList": "On the shopping list",
     "addToList": "Put on the shopping list",
     "putOnList": "{{name}} is on the shopping list",
-    "counted": "Count by the piece",
-    "countedOn_one": "{{count}} piece to a pack. Eaten asks how many.",
-    "countedOn_other": "{{count}} pieces to a pack. Eaten asks how many.",
-    "countedOff": "Has a fill level instead.",
+    "counted": "Count by pack",
+    "countedSummary": "Single (×{{count}})",
+    "countedOn_one": "Counts single units ({{count}} per pack).",
+    "countedOn_other": "Counts single units ({{count}} per pack).",
+    "countedOff": "One pack or crate counts as 1.",
     "packSize": "Pieces per pack",
+    "packPreset": "×{{count}}",
     "packFewer": "One fewer per pack",
     "packMore": "One more per pack",
     "keeps": "Keeps {{duration}} in {{place}} · {{reason}}",
     "settings": "Settings",
     "settingsHint": "Shelf life & restocking",
     "stapleSummary": "Always in stock ({{count}})",
-    "details": "Details"
+    "details": "Details",
+    "packCount_one": "{{count}} pack",
+    "packCount_other": "{{count}} packs",
+    "resizeHint": "After resizing: {{count}} packs. Quantity changes use the current pack size.",
+    "useDate": "Use this date",
+    "bottlePack": "{{count}} / {{size}} bottles",
+    "trackBottles": "Track bottles",
+    "openBottle": "Open bottle",
+    "bottles": "Bottles",
+    "bottlesRemoved": "Removed {{count}} bottles",
+    "removeBottles": "Remove individual bottles",
+    "units": "Pieces",
+    "removeUnits": "Remove individual pieces",
+    "unitsRemoved": "Removed {{count}} pieces",
+    "unitPack": "{{count}} / {{size}} pieces",
+    "openAction": "Open",
+    "markOpened": "Mark one item as opened"
   },
   "history": {
     "added": "Added",
@@ -1412,9 +1434,12 @@
   },
   "takeOut": {
     "eaten": "How many did you eat?",
+    "drunk": "How many did you drink?",
     "discarded": "How many went in the bin?",
     "left": "{{count}} at home",
-    "all": "All {{count}}"
+    "all": "All {{count}}",
+    "pack": "−{{count}}",
+    "packLabel": "Remove pack of {{count}}"
   },
   "fix": {
     "notThis": "Not {{food}}?",
