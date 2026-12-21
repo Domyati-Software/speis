@@ -14,8 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from speis.app import create_app
 from speis.config import Settings
 from speis.notifications.push import Push
+from speis.receipts.collect import Collector
 from speis.receipts.inbound import forget_old_receipts
-from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, STORE_NAMES
+from speis.receipts.lines import ReceiptLine
+from speis.receipts.model_read import ModelAnswer
+from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, STORE_NAMES, StoreReceipt
 from tests.conftest import EMAIL_INGEST_SECRET, PUBLIC_URL, FakePush, Logged, MakeUser
 from tests.stock_helpers import (
     MILK,
@@ -28,6 +31,7 @@ from tests.stock_helpers import (
     signed_up,
     text_pdf,
 )
+from tests.test_collect import FakeBucket
 
 
 @pytest.fixture
@@ -306,7 +310,7 @@ async def test_only_readable_pdfs_wait_and_at_most_three(
     unreadable = receipt_mail(
         ("broken.pdf", b"%PDF-1.4 broken"),
         ("scan.pdf", text_pdf()),
-        ("lidl.pdf", lidl_pdf()),
+        ("invoice.pdf", text_pdf("Rechnung", "Beratung  100,00")),
         others=[("image", "png", b"\x89PNG"), ("text", "plain", b"EUR\nMILCH 1,19 B")],
     )
     four = receipt_mail(*[(f"{n}.pdf", receipt_pdf(f"MILCH{n}  1,19 B")) for n in range(4)])
@@ -352,6 +356,8 @@ async def test_each_mail_logs_one_line_that_says_what_became_of_it(
         "Dropped receipt mail: no PDF is a readable receipt: unsupported_receipt",
         "Kept receipt mail: rewe (18 lines); not kept: unsupported_receipt",
     ]
+    assert "eve@example.com" not in str(vars(records[2]))
+    assert "Authentication-Results" not in str(vars(records[2]))
     assert records[1].__dict__["recipient_domain"] == "x.test"
     assert records[4].__dict__["refused"] == ["unsupported_receipt"]
 
@@ -809,11 +815,17 @@ async def test_a_waiting_receipt_pushes_every_member_once(
     assert sorted(pushes.sent) == [
         (
             endpoints[0],
-            Push("Neuer Kassenbon", "Ein REWE-Bon ist da, 2 Artikel. Jetzt durchgehen?", url, tag),
+            Push(
+                "Neuer Kassenbon",
+                "Ein REWE-Bon ist da, 2 Artikel. Jetzt durchgehen?",
+                url,
+                tag,
+                badge=1,
+            ),
         ),
         (
             endpoints[1],
-            Push("New receipt", "A REWE receipt is here, 2 items. Review it?", url, tag),
+            Push("New receipt", "A REWE receipt is here, 2 items. Review it?", url, tag, badge=1),
         ),
     ]
 
@@ -826,8 +838,8 @@ async def test_a_mail_with_two_receipts_pushes_once(
 
     await deliver(client, ebons, await receipt_address(anna))
 
-    assert [(e, p.body) for e, p in pushes.sent] == [
-        (endpoint, "2 Kassenbons sind da. Jetzt durchgehen?")
+    assert [(e, p.body, p.badge) for e, p in pushes.sent] == [
+        (endpoint, "2 Kassenbons sind da. Jetzt durchgehen?", 2)
     ]
 
 
@@ -898,3 +910,153 @@ def test_the_stores_have_the_names_the_frontend_shows() -> None:
     assert shown
     assert shown == STORE_NAMES
     assert set(PARSERS) | set(PHOTO_PARSERS) <= set(STORE_NAMES) | {OTHER}
+
+
+@pytest.mark.parametrize("event", ["leave", "rotate", "remove"])
+async def test_forwarding_needs_current_authorization(
+    anna: Home, client: AsyncTestClient, make_user: MakeUser, event: str
+) -> None:
+    ben = await join(anna, await make_user("Ben"))
+    mailbox = "family@web.example"
+    await add_mailbox(ben, mailbox)
+    await add_mailbox(anna, mailbox)
+    address = await receipt_address(anna)
+    raw = gmail_confirmation(requester=mailbox)
+    await deliver(client, raw, address)
+    base = f"/api/households/{anna.id}"
+    await anna.client.delete(f"{base}/receipt-mailboxes/{mailbox}")
+    assert len(await forwarding_requests(anna)) == 1
+    if event == "leave":
+        user = (await ben.client.get("/api/me")).json()["id"]
+        await ben.client.delete(f"{base}/members/{user}")
+    elif event == "remove":
+        await ben.client.delete(f"{base}/receipt-mailboxes/{mailbox}")
+        await add_mailbox(ben, mailbox)
+    else:
+        await anna.client.post(f"{base}/receipt-address")
+        await deliver(client, raw, address)
+    assert await forwarding_requests(anna) == []
+
+
+async def test_rotating_address_during_pdf_processing_discards_mail(
+    anna: Home, client: AsyncTestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from speis.receipts import inbound
+
+    address = await receipt_address(anna)
+    parse = inbound.read_pdf_receipt
+
+    async def rotate_then_parse(*args: Any, **kwargs: Any) -> Any:
+        response = await anna.client.post(f"/api/households/{anna.id}/receipt-address")
+        assert response.status_code == 200
+        return await parse(*args, **kwargs)
+
+    monkeypatch.setattr(inbound, "read_pdf_receipt", rotate_then_parse)
+    await deliver(client, receipt_mail(("eBon.pdf", TWO_ITEMS)), address)
+    assert await receipt_address(anna) != address
+    assert await waiting(anna) == []
+    assert await household_mail_at(anna) is None
+
+
+async def test_emailed_unknown_store_pdf_waits_as_other_with_generic_push(
+    anna: Home, client: AsyncTestClient, pushes: FakePush
+) -> None:
+    address = await receipt_address(anna)
+    endpoint = await signed_up(anna)
+
+    await deliver(client, receipt_mail(("lidl.pdf", lidl_pdf())), address)
+
+    [item] = await waiting(anna)
+    assert item["store"] == "other"
+    assert item["lines"] == 2
+    assert pushes.sent == [
+        (
+            endpoint,
+            Push(
+                "Neuer Kassenbon",
+                "Ein Kassenbon ist da, 2 Artikel. Jetzt durchgehen?",
+                f"/h/{anna.id}/add",
+                f"receipt:{anna.id}",
+                badge=1,
+            ),
+        )
+    ]
+
+
+async def test_emailed_pdf_uses_collector_stores_capture_and_returns_capture_id(
+    anna: Home, settings: Settings
+) -> None:
+    """With collection on, emailed PDFs fall back to models, store `receipt.pdf` + `record.json`
+    with `kind='email'`, save `capture_id` on `WaitingReceipt`, and skip non-PDF attachments."""
+    address = await receipt_address(anna)
+    bucket = FakeBucket()
+    scanned = text_pdf()
+    seen: list[bytes] = []
+
+    async def read_pdf_model(content: bytes) -> ModelAnswer:
+        seen.append(content)
+        return ModelAnswer(
+            StoreReceipt([ReceiptLine("BANANEN", "Bananen", 1, 129)], store="penny"),
+            {"input_tokens": 300},
+        )
+
+    collector = Collector(bucket, pdf_readers={"gemini-4-helium": read_pdf_model})
+    raw = receipt_mail(("broken.pdf", b"not-a-pdf"), ("scan.pdf", scanned))
+
+    async with AsyncTestClient(
+        app=create_app(settings, collector=collector), base_url=PUBLIC_URL
+    ) as mail_worker:
+        response = await deliver(mail_worker, raw, address)
+        assert response.status_code == 204
+        record = await bucket.record()
+
+    assert seen == [scanned]
+    [item] = await waiting(anna)
+    assert item["store"] == "penny"
+    assert item["lines"] == 1
+
+    opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{item['id']}")
+    assert opened.status_code == 200
+    body = opened.json()
+    assert body["store"] == "penny"
+    assert body["capture_id"] == record["id"]
+    folder = f"receipts/{anna.id}/{record['id']}"
+    assert bucket.objects[f"{folder}/receipt.pdf"] == scanned
+    assert record["kind"] == "email"
+    assert record["images"] == 0
+    assert record["answered_by"] == "gemini-4-helium"
+
+
+async def test_emailed_pdf_with_redact_receipts_uses_local_parser_without_models_or_r2(
+    anna: Home, settings: Settings
+) -> None:
+    address = await receipt_address(anna)
+    bucket = FakeBucket()
+    called = False
+
+    async def pdf_model(content: bytes) -> ModelAnswer:
+        nonlocal called
+        called = True
+        return ModelAnswer(
+            StoreReceipt([ReceiptLine("BANANEN", "Bananen", 1, 129)], store="penny"), {}
+        )
+
+    async def redact(images: list[Any]) -> list[Any] | None:
+        return images
+
+    collector = Collector(bucket, redact=redact, pdf_readers={"model-a": pdf_model})
+    raw = receipt_mail(("eBon.pdf", TWO_ITEMS), ("scan.pdf", text_pdf()))
+
+    async with AsyncTestClient(
+        app=create_app(settings, collector=collector), base_url=PUBLIC_URL
+    ) as mail_worker:
+        response = await deliver(mail_worker, raw, address)
+
+    assert response.status_code == 204
+    assert not called
+    assert bucket.objects == {}
+    [item] = await waiting(anna)
+    assert item["store"] == "rewe"
+    opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{item['id']}")
+    assert opened.status_code == 200
+    assert opened.json()["capture_id"] is None

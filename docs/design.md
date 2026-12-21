@@ -116,7 +116,7 @@ Adding has no date step. The app estimates the date from the household's history
 
 **Waste log.** The household screen links to **Waste log** (**Weggeworfen**). It shows this month so far, "18 eaten, 2 thrown away", with a bar for eaten, frozen, and thrown away, and a toggle for last month. A line compares with the month before: "3 fewer than November. Nice work.", and counts the months in a row that got better. **Thrown away most** names the three foods thrown away most in the last three months, each with what the throws had in common: "Opened, then forgotten" or "Usually 6 days after buying". Below it, every item thrown away this month, with the day and who did it. Food logged as gone does not appear: nobody knows what happened to it.
 
-**Undo and offline.** Every stock change shows a dark message at the bottom with a check mark, **Undo**, and a bar that runs down over the five seconds undo is possible. Without a connection, a strip on top says "Offline, 2 changes will sync"; changes wait in the outbox and go out on their own.
+**Undo and offline.** Every stock change shows a dark message at the bottom with a check mark, **Undo**, and a bar that runs down over the five seconds undo is possible. A message that something failed, such as a receipt no store's rules read or a household change the server refused, is red with a warning sign instead, so it never looks like a success. Without a connection, a strip on top says "Offline, 2 changes will sync"; changes wait in the outbox and go out on their own.
 
 The tab bar has **Eat soon**, **Inventory**, the round **+** in the middle, **Recipes**, and **Shopping**.
 

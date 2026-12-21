@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeVariant, variantFrom } from "../data/apply";
 import { createFoodCommand, creationCategories, type FoodCreation } from "../data/commands";
@@ -20,6 +20,7 @@ import {
   Checkbox,
   PrimaryButton,
   SectionTitle,
+  Spinner,
   Tile,
   useLanguage,
   useLotKind,
@@ -33,7 +34,7 @@ import { openingQuery } from "./lineSearch";
 import { NewProduct, type NewProductAdd } from "./NewProduct";
 import { ReceiptBarcode } from "./ReceiptBarcode";
 import { canScanPackage, hintedFood, type ReceiptEvent, type ReceiptRow } from "./receipt";
-import { variantMissing } from "./unpack";
+import { isFrozenProductName, variantMissing } from "./unpack";
 
 type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
 type Placed = { index: number; row: ReceiptRow };
@@ -84,6 +85,8 @@ export function ReceiptList({
   onChange,
   onAdd,
   onClose,
+  onPark,
+  parking = false,
   guide,
   finish,
 }: {
@@ -96,6 +99,8 @@ export function ReceiptList({
   onChange: (event: ReceiptEvent) => void;
   onAdd: () => void;
   onClose: CloseOverlay;
+  onPark?: () => void;
+  parking?: boolean;
   /** Highlight unresolved lines and put guesses first in the welcome demo. */
   guide?: {
     title: string;
@@ -110,7 +115,9 @@ export function ReceiptList({
   const name = useName();
   const lotName = useLotName();
   const language = useLanguage();
-  useOverlay(onClose);
+  const laterHint = useId();
+  const canPark = onPark !== undefined && !guide;
+  useOverlay(() => (parking ? false : onClose()));
   const catalogCategories = useCategories(householdId);
   const categories = [
     ...(catalogCategories ?? []),
@@ -188,7 +195,10 @@ export function ReceiptList({
       });
       return;
     }
-    const location = locations.find((l) => l.kind === info.location_kind) ?? locations[0];
+    const location =
+      (isFrozenProductName(row.name) ? locations.find((l) => l.kind === "freezer") : undefined) ??
+      locations.find((l) => l.kind === info.location_kind) ??
+      locations[0];
     const cmd = createFoodCommand(foodName, {
       category: info.key,
       location_kind: location?.kind ?? info.location_kind,
@@ -217,8 +227,9 @@ export function ReceiptList({
         <button
           type="button"
           onClick={onClose}
+          disabled={parking}
           aria-label={t("add.receipt.close")}
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink"
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink disabled:opacity-50"
         >
           <Icon name="close" size={22} />
         </button>
@@ -237,6 +248,18 @@ export function ReceiptList({
             {guide.skip}
           </button>
         )}
+        {canPark && (
+          <button
+            type="button"
+            onClick={onPark}
+            disabled={parking}
+            aria-describedby={laterHint}
+            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-brand/35 bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+          >
+            {parking ? <Spinner className="size-3.5" /> : <Icon name="clock" size={16} />}
+            {t("add.receipt.later")}
+          </button>
+        )}
       </header>
 
       <div
@@ -244,6 +267,15 @@ export function ReceiptList({
         key={overview ? "overview" : "review"}
         className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4"
       >
+        {canPark && (
+          <p
+            id={laterHint}
+            className="m-0 flex items-start gap-2.5 rounded-2xl bg-brand-soft/75 px-3.5 py-2.5 text-[13px] font-semibold leading-snug text-brand-ink"
+          >
+            <Icon name="clock" size={16} className="mt-0.5 shrink-0" />
+            <span>{t("add.receipt.laterHint")}</span>
+          </p>
+        )}
         {overview && (
           <div role="status" className="rounded-2xl bg-brand-soft px-4 py-3 text-brand-ink">
             <h2 className="m-0 font-extrabold">{overview.title}</h2>
@@ -290,7 +322,7 @@ export function ReceiptList({
                       disabled={!!overview || !!nonFood}
                       aria-describedby={highlight && !nonFood ? "receipt-tip" : undefined}
                       onClick={() => openPicker(index)}
-                      className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
+                      className="pressable flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
                     >
                       <span
                         aria-hidden="true"
@@ -392,9 +424,11 @@ export function ReceiptList({
               size="lg"
               icon={ending.icon}
               onClick={() => (needsFood.length > 0 ? setConfirming(true) : onAdd())}
-              disabled={count === 0}
+              disabled={count === 0 || parking}
             >
-              {count === 0 ? t("add.receipt.nothingChecked") : ending.label}
+              <span className="tabular-nums">
+                {count === 0 ? t("add.receipt.nothingChecked") : ending.label}
+              </span>
             </PrimaryButton>
           )}
         </div>

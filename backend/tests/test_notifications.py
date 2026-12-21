@@ -14,9 +14,16 @@ from speis.app import create_app
 from speis.config import Settings
 from speis.domain import DateKind, Locale
 from speis.notifications.digest import Digest, DigestLot, Expiring, Unsure, digest, due_slots
-from speis.notifications.push import Push, Sessions
+from speis.notifications.push import Push, Sessions, message_badge, message_push
 from speis.notifications.reminders import send_due_reminders
-from speis.notifications.text import TEXTS, render
+from speis.notifications.text import (
+    TEXTS,
+    ForwardingRequested,
+    Message,
+    ReceiptArrived,
+    TripStarted,
+    render,
+)
 from tests.conftest import PUBLIC_URL, VAPID_PUBLIC_KEY, FakePush, MakeUser
 from tests.stock_helpers import CREAM, MILK, SALT, Home, join
 
@@ -138,6 +145,26 @@ def test_both_languages_have_the_same_texts() -> None:
             "en",
             ("Eat soon", "Joghurt and 1 more expire by tomorrow."),
         ),
+        (
+            ReceiptArrived(count=1, store=None, items=1),
+            "en",
+            ("New receipt", "A receipt is here, 1 item. Review it?"),
+        ),
+        (
+            ReceiptArrived(count=1, store=None, items=4),
+            "en",
+            ("New receipt", "A receipt is here, 4 items. Review it?"),
+        ),
+        (
+            ReceiptArrived(count=1, store=None, items=1),
+            "de",
+            ("Neuer Kassenbon", "Ein Kassenbon ist da, 1 Artikel. Jetzt durchgehen?"),
+        ),
+        (
+            ReceiptArrived(count=1, store=None, items=4),
+            "de",
+            ("Neuer Kassenbon", "Ein Kassenbon ist da, 4 Artikel. Jetzt durchgehen?"),
+        ),
         (Expiring(count=1, first="Milk"), "en", ("Eat soon", "Milk expires by tomorrow.")),
         (
             Unsure(count=4),
@@ -161,6 +188,29 @@ def test_renders_the_message_in_the_recipients_language(
     message: Digest, locale: Locale, words: tuple[str, str]
 ) -> None:
     assert render(message, locale) == words
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        (Expiring(count=3, first="Joghurt"), 3),
+        (ReceiptArrived(count=2, store="REWE", items=5), 2),
+        (Unsure(count=4), None),
+        (ForwardingRequested(service="Gmail"), None),
+        (TripStarted(shopper="Anna"), None),
+    ],
+)
+def test_message_badge_counts_only_urgent_messages(message: Message, expected: int | None) -> None:
+    assert message_badge(message) == expected
+
+
+def test_push_serializes_badge_in_json() -> None:
+    push = message_push(Expiring(count=2, first="Milch"), "/h/1", "digest:1")("de")
+    encoded = msgspec.json.decode(msgspec.json.encode(push))
+    assert encoded["badge"] == 2
+
+    quiet = message_push(TripStarted(shopper="Anna"), "/h/1/shopping", "trip:1")("de")
+    assert msgspec.json.decode(msgspec.json.encode(quiet))["badge"] is None
 
 
 ENDPOINT = "https://fcm.googleapis.com/fcm/send/phone-1"
@@ -331,6 +381,7 @@ async def test_a_lot_expiring_tomorrow_brings_one_reminder_that_day(
                 body="Milch läuft bis morgen ab.",
                 url=f"/h/{anna.id}",
                 tag=f"digest:{anna.id}:2026-12-09T08:00",
+                badge=1,
             ),
         )
     ]
@@ -410,6 +461,52 @@ async def test_a_member_without_a_phone_signed_up_gets_nothing(
 
     assert await send_due_reminders(sessions, MORNING, pushes) == 0
     assert await digest_history(settings) == [(None, None)]
+
+
+@pytest.mark.parametrize(("status", "expected"), [(201, "sent"), (302, "failed"), (410, "gone")])
+async def test_push_contacts_only_the_validated_address(
+    monkeypatch: pytest.MonkeyPatch, status: int, expected: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    from unittest.mock import MagicMock
+
+    from speis.db.models import PushSubscription
+    from speis.notifications import push
+    from tests.conftest import VAPID_PRIVATE_KEY
+
+    resolver = MagicMock(return_value=[(2, 1, 6, "", ("8.8.8.8", 443))])
+    monkeypatch.setattr(push.socket, "getaddrinfo", resolver)
+    pool = MagicMock()
+    monkeypatch.setattr(push.urllib3, "HTTPSConnectionPool", pool)
+    post = pool.return_value.__enter__.return_value.urlopen
+    post.return_value.status = status
+
+    post.return_value.data = b"private-response"
+    sender = push.WebPush(VAPID_PRIVATE_KEY, PUBLIC_URL)
+    device = PushSubscription(
+        endpoint=ENDPOINT, auth="YWFhYWFhYWFhYWFhYWFhYQ", p256dh=VAPID_PUBLIC_KEY
+    )
+    result = await sender(device, Push("Title", "Text", "/", "notice"))
+    assert result == expected
+    assert resolver.call_count == post.call_count == 1
+    assert pool.call_args.args == ("8.8.8.8",)
+    assert pool.call_args.kwargs["server_hostname"] == "fcm.googleapis.com"
+    assert pool.call_args.kwargs["assert_hostname"] == "fcm.googleapis.com"
+    assert post.call_args.kwargs["redirect"] is False
+    assert isinstance(post.call_args.kwargs["body"], bytes)
+    assert b"Title" not in post.call_args.kwargs["body"]
+    assert post.call_args.kwargs["headers"]["Host"] == "fcm.googleapis.com"
+    assert "private-response" not in caplog.text and "phone-1" not in caplog.text
+
+
+def test_push_refuses_mixed_dns_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    from speis.notifications import push
+
+    monkeypatch.setattr(
+        push.socket,
+        "getaddrinfo",
+        lambda *a, **k: [(2, 1, 6, "", ("8.8.8.8", 443)), (2, 1, 6, "", ("127.0.0.1", 443))],
+    )
+    assert push._public_address("push.example") is None
 
 
 async def test_reminders_follow_the_main_household_after_joining_another(

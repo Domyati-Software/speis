@@ -6,12 +6,14 @@ import socket
 from collections.abc import Callable, Collection
 from datetime import datetime
 from functools import partial
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 from urllib.parse import urlsplit
 from uuid import UUID
 
 import anyio.to_thread
 import msgspec
+import requests
+import urllib3
 from msgspec import Struct
 from py_vapid import Vapid02
 from pywebpush import WebPushException, webpush
@@ -20,7 +22,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import PushSubscription, User
 from speis.domain import Locale
-from speis.notifications.text import Message, render
+from speis.notifications.digest import Expiring, Unsure
+from speis.notifications.text import (
+    ForwardingRequested,
+    Message,
+    ReceiptArrived,
+    TripStarted,
+    render,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +54,13 @@ def safe_push_host(endpoint: str) -> str | None:
     if port not in (None, 443):
         return None
     host = (parsed.hostname or "").rstrip(".").lower()
-    if not host or "." not in host or host.endswith(_BLOCKED_HOST_SUFFIXES):
+    if (
+        not host
+        or "." not in host
+        or host.endswith(_BLOCKED_HOST_SUFFIXES)
+        or not host.isascii()
+        or any(not (c.isalnum() or c in ".-") for c in host)
+    ):
         return None
     try:
         ipaddress.ip_address(host)
@@ -54,23 +69,59 @@ def safe_push_host(endpoint: str) -> str | None:
     return None
 
 
-def _resolves_to_public_ips(host: str, port: int = 443) -> bool:
-    """True when `host` resolves and every address is globally routable (not loopback, private,
-    link-local, multicast, or reserved)."""
+def _public_address(host: str) -> str | None:
     try:
-        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except OSError:
-        return False
-    if not infos:
-        return False
-    for info in infos:
-        try:
-            ip = ipaddress.ip_address(info[4][0])
-        except ValueError:
-            return False
-        if not ip.is_global:
-            return False
-    return True
+        addresses = [
+            ipaddress.ip_address(info[4][0])
+            for info in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+        ]
+    except (OSError, ValueError):
+        return None
+    if not addresses or any(not ip.is_global or ip.is_multicast for ip in addresses):
+        return None
+    return str(addresses[0])
+
+
+class _PushSession(requests.Session):
+    """Connect only to the checked IP, keeping the service name for TLS and Host."""
+
+    def __init__(self, host: str, address: str) -> None:
+        super().__init__()
+        self.host = host
+        self.address = address
+        self.trust_env = False
+
+    def send(self, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        if not request.url or safe_push_host(request.url) != self.host:
+            raise ValueError("Unexpected push destination")
+        if not isinstance(request.body, bytes):
+            raise ValueError("Expected an encrypted push body")
+        headers = {
+            k: v.decode("latin-1") if isinstance(v, bytes) else v
+            for k, v in request.headers.items()
+        }
+        with urllib3.HTTPSConnectionPool(
+            self.address,
+            port=443,
+            server_hostname=self.host,
+            assert_hostname=self.host,
+            cert_reqs="CERT_REQUIRED",
+        ) as pool:
+            result = pool.urlopen(
+                "POST",
+                request.path_url,
+                body=request.body,
+                headers={**headers, "Host": self.host},
+                timeout=kwargs["timeout"],
+                redirect=False,
+                retries=False,
+                preload_content=False,
+            )
+            # pywebpush only needs the status. Never retain or log provider response bodies.
+            response = requests.Response()
+            response.status_code = result.status
+            result.close()
+            return response
 
 
 class Push(Struct, frozen=True):
@@ -80,6 +131,16 @@ class Push(Struct, frozen=True):
     body: str
     url: str
     tag: str
+    badge: int | None = None
+
+
+def message_badge(message: Message) -> int | None:
+    """The app icon badge count this push implies, or None when it leaves the badge alone."""
+    match message:
+        case Expiring(count=count) | ReceiptArrived(count=count):
+            return count
+        case Unsure() | ForwardingRequested() | TripStarted():
+            return None
 
 
 def message_push(message: Message, url: str, tag: str) -> Callable[[Locale], Push]:
@@ -87,7 +148,7 @@ def message_push(message: Message, url: str, tag: str) -> Callable[[Locale], Pus
 
     def push(locale: Locale) -> Push:
         title, body = render(message, locale)
-        return Push(title=title, body=body, url=url, tag=tag)
+        return Push(title=title, body=body, url=url, tag=tag, badge=message_badge(message))
 
     return push
 
@@ -113,10 +174,11 @@ class WebPush:
     async def __call__(self, subscription: PushSubscription, push: Push) -> PushResult:
         host = safe_push_host(subscription.endpoint)
         if host is None:
-            logger.warning("Refused push to unsafe endpoint %s", subscription.endpoint)
+            logger.warning("Refused push to unsafe endpoint")
             return "failed"
-        if not await anyio.to_thread.run_sync(_resolves_to_public_ips, host):
-            logger.warning("Refused push to non-public host %s", host)
+        address = await anyio.to_thread.run_sync(_public_address, host)
+        if address is None:
+            logger.warning("Refused push to non-public host")
             return "failed"
         send = partial(
             webpush,
@@ -131,14 +193,15 @@ class WebPush:
             timeout=10,
         )
         try:
-            await anyio.to_thread.run_sync(send)
+            with _PushSession(host, address) as session:
+                await anyio.to_thread.run_sync(partial(send, requests_session=session))
         except WebPushException as error:
             if error.status_code in GONE:
                 return "gone"
-            logger.warning("Push to %s failed: %s", subscription.endpoint, error)
+            logger.warning("Push failed with status %s", error.status_code)
             return "failed"
-        except Exception:
-            logger.exception("Push to %s failed", subscription.endpoint)
+        except Exception as error:
+            logger.warning("Push failed (%s)", type(error).__name__)
             return "failed"
         return "sent"
 
@@ -158,8 +221,8 @@ async def push_quietly(sessions: Sessions, notice: Notice, sender: PushSender) -
         await push_to_users(
             sessions, notice.user_ids, message_push(notice.message, notice.url, notice.tag), sender
         )
-    except Exception:
-        logger.exception("Pushing %s failed", notice.tag)
+    except Exception as error:
+        logger.error("Sending a push failed (%s)", type(error).__name__)
 
 
 async def push_to_users(

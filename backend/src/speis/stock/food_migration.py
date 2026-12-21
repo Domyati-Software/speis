@@ -19,12 +19,12 @@ from speis.db.models import (
     ShoppingEntryRow,
     pack_size,
 )
-from speis.foods.catalog import catalog_match
+from speis.foods.catalog import catalog_match, normalized_food_name
 from speis.foods.predict import REMEMBERED_SHELF_LIVES
 from speis.stock.apply import Lot, LotKey, merge
 from speis.stock.commands import UNDOABLE, Rejected
 from speis.stock.impact import MAX_RECENT_PRICES, lot_price, set_lot_price
-from speis.stock.shopping import counted_units, shortfall
+from speis.stock.shopping import counted_units, merge_entries, shortfall
 from speis.stock.state import (
     LOT_FIELDS,
     SHOPPING_FIELDS,
@@ -40,14 +40,19 @@ from speis.stock.storage import (
 )
 
 
-def _unit(food: Food) -> str:
+def _unit(food: Food, habit: FoodHabit | None = None) -> str:
     if food.key is None and food.category == "leftovers":
         return "portion"
-    return "piece" if food.pack_size is not None else "container"
+    return "piece" if pack_size(food, habit) is not None else "container"
 
 
 async def _move_lots(
-    db: AsyncSession, ctx: Context, source: Food, target: Food
+    db: AsyncSession,
+    ctx: Context,
+    source: Food,
+    target: Food,
+    source_habit: FoodHabit | None,
+    target_habit: FoodHabit | None,
 ) -> tuple[set[LotKey], int]:
     rows = await db.execute(
         select(*(getattr(LotRow, name) for name in LOT_FIELDS))
@@ -61,7 +66,7 @@ async def _move_lots(
     for lot in lots:
         if lot.food_id != source.id:
             continue
-        if _unit(source) != _unit(target):
+        if _unit(source, source_habit) != _unit(target, target_habit):
             raise Rejected("incompatible_units")
         moved = structs.replace(lot, food_id=target.id)
         price = await lot_price(db, ctx.household_id, lot.key)
@@ -81,7 +86,7 @@ async def _merge_habits(
 ) -> FoodHabit | None:
     old = await locked_habit(db, ctx, source.id)
     current = await locked_habit(db, ctx, target.id)
-    if _unit(source) != _unit(target):
+    if _unit(source, old) != _unit(target, current):
         return current
     prices = await db.get(FoodPriceHabit, (ctx.household_id, source.id), with_for_update=True)
     if prices:
@@ -128,20 +133,20 @@ async def _merge_habits(
     current.recent_shelf_lives = recent
     current.fixed_shelf_lives = {**old.fixed_shelf_lives, **current.fixed_shelf_lives}
     current.pack_size = current.pack_size or old.pack_size
+    current.variant_pack_sizes = {**old.variant_pack_sizes, **current.variant_pack_sizes}
+    current.count_by_piece = (
+        current.count_by_piece if current.count_by_piece is not None else old.count_by_piece
+    )
+    current.date_kind = current.date_kind or old.date_kind
+    current.icon = current.icon or old.icon
     return current
 
 
 def _combine_entries(a: ShoppingEntry, b: ShoppingEntry) -> ShoppingEntry:
-    if (a.checked_at is None) != (b.checked_at is None) or (
-        a.claimed_by and b.claimed_by and a.claimed_by != b.claimed_by
-    ):
+    # Product replacement may not move part of a basket back onto the list.
+    if (a.checked_at is None) != (b.checked_at is None):
         raise Rejected("shopping_conflict")
-    return structs.replace(
-        a,
-        quantity=a.quantity + b.quantity,
-        auto=a.auto and b.auto,
-        claimed_by=a.claimed_by or b.claimed_by,
-    )
+    return merge_entries(a, b)
 
 
 async def _move_shopping(
@@ -180,6 +185,9 @@ async def _move_shopping(
             after[key] = structs.replace(automatic, food_id=target, quantity=missing)
         elif requested.checked_at is None and requested.claimed_by is None:
             after[key] = structs.replace(requested, quantity=max(requested.quantity, missing))
+        elif requested.quantity < missing:
+            # Recalculating demand must not silently change a claimed item or a basket.
+            raise Rejected("shopping_conflict")
     await write_entries(db, ctx, before, after)
     return {
         k
@@ -221,6 +229,19 @@ async def _protect_snapshots(
             event.payload = {**event.payload, "merged_snapshot": True}
 
 
+def _valid_replacement(ctx: Context, source: Food, target: Food) -> bool:
+    if target.id == source.id:
+        return False
+    matched_catalog = catalog_match(source.name_de)
+    if target.key is not None:
+        return matched_catalog == target.id
+    return (
+        matched_catalog is None
+        and target.household_id == ctx.household_id
+        and normalized_food_name(source.name_de) == normalized_food_name(target.name_de)
+    )
+
+
 async def delete_food(db: AsyncSession, ctx: Context, source: Food, target: Food | None) -> None:
     if target is None:
         for model in (LotRow, ShoppingEntryRow, RecipeIngredient):
@@ -232,7 +253,7 @@ async def delete_food(db: AsyncSession, ctx: Context, source: Food, target: Food
                 raise Rejected("food_in_use")
         await _protect_snapshots(db, ctx, source.id, set(), set())
     else:
-        if target.key is None or catalog_match(source.name_de) != target.id:
+        if not _valid_replacement(ctx, source, target):
             raise Rejected("invalid_entry")
         conflict = (
             select(RecipeIngredient.recipe_id)
@@ -245,7 +266,9 @@ async def delete_food(db: AsyncSession, ctx: Context, source: Food, target: Food
         )
         if await db.scalar(conflict.limit(1)):
             raise Rejected("recipe_conflict")
-        lots, left = await _move_lots(db, ctx, source, target)
+        source_habit = await locked_habit(db, ctx, source.id)
+        target_habit = await locked_habit(db, ctx, target.id)
+        lots, left = await _move_lots(db, ctx, source, target, source_habit, target_habit)
         habit = await _merge_habits(db, ctx, source, target)
         missing = shortfall(habit.min_quantity if habit else 1, pack_size(target, habit) or 1, left)
         shopping = await _move_shopping(db, ctx, source.id, target.id, missing)

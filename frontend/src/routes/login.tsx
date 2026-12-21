@@ -1,9 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { meQuery, useData } from "../data/queries";
-import { FoodIcon } from "../ui/parts";
+import { meQuery } from "../data/queries";
+import type { Language } from "../i18n";
+import { FoodIcon, useLanguage } from "../ui/parts";
 import { localizedPath } from "../welcome/publicPaths";
 import "./-login.css";
 
@@ -41,9 +41,10 @@ export const Route = createFileRoute("/login")({
 });
 
 function Login() {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language.startsWith("de") ? "de" : "en";
+  const { t } = useTranslation();
+  const lang = useLanguage();
   const { error, redirect: next = "/" } = Route.useSearch();
+  const params = new URLSearchParams({ next, locale: lang });
   const invited = next.startsWith("/invite/");
   return (
     <main className="flex min-h-dvh items-center justify-center bg-linear-to-b from-brand-soft via-canvas to-canvas px-4 py-4 text-center">
@@ -100,7 +101,7 @@ function Login() {
             </p>
           )}
           <a
-            href={`/api/auth/google/start?next=${encodeURIComponent(next)}`}
+            href={`/api/auth/google/start?${params}`}
             className="pressable rounded-2xl bg-brand px-4 py-3.5 text-lg font-extrabold text-white"
           >
             {t("login.signIn")}
@@ -111,7 +112,7 @@ function Login() {
             </p>
           )}
           <IntelligencePreview />
-          {import.meta.env.DEV && <DevLogin next={next} />}
+          {import.meta.env.DEV && <DevLogin next={next} locale={lang} />}
         </div>
         <nav
           aria-label="Legal"
@@ -199,26 +200,20 @@ function IntelligencePreview() {
   );
 }
 
-function DevLogin({ next }: { next: string }) {
+function DevLogin({ next, locale }: { next: string; locale: Language }) {
   const { t } = useTranslation();
   const [name, setName] = useState("Dev");
   const [failed, setFailed] = useState(false);
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const data = useData();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const response = await fetch("/api/auth/dev-login", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ name, locale }),
     });
-    const me = response.ok
-      ? await queryClient.fetchQuery({ ...meQuery(data), staleTime: 0 })
-      : null;
-    setFailed(!me);
-    if (me) await navigate({ href: next });
+    if (response.ok) window.location.assign(next);
+    else setFailed(true);
   }
 
   return (

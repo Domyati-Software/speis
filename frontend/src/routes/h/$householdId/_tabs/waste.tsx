@@ -84,22 +84,24 @@ function ImpactPage() {
   const activeMonth = impact?.months[selectedMonthIdx] ?? impact?.months.at(-1);
   return (
     <div className="tab-page mx-auto max-w-2xl">
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          aria-label={t("flows.waste.back")}
-          onClick={() =>
-            canGoBack
-              ? router.history.back()
-              : void router.navigate({ to: "/h/$householdId/settings", params: { householdId } })
-          }
-          className="pressable flex size-10 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
-        >
-          <Icon name="back" size={20} />
-        </button>
-        <h1 className="m-0 min-w-0 flex-1 truncate text-[20px] font-extrabold leading-tight">
-          {t("flows.impact.title")}
-        </h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            aria-label={t("flows.waste.back")}
+            onClick={() =>
+              canGoBack
+                ? router.history.back()
+                : void router.navigate({ to: "/h/$householdId/settings", params: { householdId } })
+            }
+            className="pressable flex size-10 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
+          >
+            <Icon name="back" size={20} />
+          </button>
+          <h1 className="m-0 min-w-0 text-[20px] font-extrabold leading-tight">
+            {t("flows.impact.title")}
+          </h1>
+        </div>
         <fieldset
           aria-label={t("flows.impact.rangeLabel")}
           className="m-0 flex shrink-0 gap-[2px] rounded-xl border-0 bg-track p-[3px]"
@@ -116,7 +118,7 @@ function ImpactPage() {
               type="button"
               aria-pressed={range === key}
               onClick={() => setRange(key)}
-              className={`min-h-8 rounded-[9px] px-2 text-xs font-extrabold ${range === key ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
+              className={`min-h-10 rounded-[9px] px-2.5 text-xs font-extrabold ${range === key ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
             >
               {label}
             </button>
@@ -220,9 +222,9 @@ function ImpactPage() {
 
           {impact.months.some((m) => m.saved_cents > 0 || m.wasted_cents > 0) && (
             <section className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <SectionTitle>{t("flows.impact.trendTitle")}</SectionTitle>
-                <div className="flex items-center gap-3 text-xs font-bold text-ink-2">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-ink-2">
                   <span className="inline-flex items-center gap-1">
                     <span className="size-2 rounded-full bg-brand" />
                     {t("flows.impact.trendSaved")}

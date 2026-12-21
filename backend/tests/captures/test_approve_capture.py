@@ -10,7 +10,16 @@ import pytest
 
 from scripts import approve_capture
 from scripts.approve_capture import run_extended_tests
-from scripts.captures import Ledger, Refused, Roots, read_ledger, write_ledger
+from scripts.captures import (
+    Entry,
+    Ledger,
+    Promotion,
+    Refused,
+    Roots,
+    read_ledger,
+    sha256,
+    write_ledger,
+)
 from scripts.extended_receipt import manifest_of
 from tests.captures.build import (
     HOUSEHOLD,
@@ -23,7 +32,7 @@ from tests.captures.build import (
     drafted,
     key_of,
 )
-from tests.corpus import corpus_receipt
+from tests.corpus import corpus_receipt, receipt
 
 
 def test_an_approved_draft_is_uploaded_and_verified(roots: Roots) -> None:
@@ -345,3 +354,38 @@ def test_a_replaced_approved_receipt_is_not_uploaded(
         approved(bucket, roots, target)
 
     assert bucket.objects[TRAINING] == {}
+
+
+def test_a_text_draft_approves_and_supports_masked_1(roots: Roots) -> None:
+    bucket = FakeBucket()
+    draft_text = "Kaufland\nKunde Max Mustermann\nPreis EUR\nSALAMI 1,99 B\nSumme 1,99\n"
+    folder = roots.captures / f"{HOUSEHOLD}/00000000-0000-0000-0000-000000000001"
+    folder.mkdir(parents=True)
+    name = "kaufland-abcdef012345"
+    ledger = read_ledger(roots.captures)
+    ledger.captures[key_of(folder)] = Entry(
+        Promotion(name, str(roots.eval_set.resolve()), [sha256(draft_text.encode())])
+    )
+    write_ledger(roots.captures, ledger)
+    draft = receipt(roots.drafts / name, text=draft_text)
+
+    redacted_text = draft_text.replace("Max Mustermann", "XXXXXXXXXXXXXX")
+    (draft / "receipt.txt").write_text(redacted_text)
+    with pytest.raises(Refused, match="pass --masked 1"):
+        approved(bucket, roots, draft)
+
+    (draft / "1.jpg").write_bytes(b"jpeg")
+    with pytest.raises(Refused, match=r"both receipt\.txt and images"):
+        approved(bucket, roots, draft, masked={1})
+    (draft / "1.jpg").unlink()
+
+    target = approved(bucket, roots, draft, masked={1})
+
+    assert target == roots.approved / name
+    assert sorted(bucket.objects[TRAINING]) == [
+        f"{name}/expected.json",
+        f"{name}/labels.tsv",
+        f"{name}/manifest.json",
+        f"{name}/receipt.txt",
+    ]
+    assert bucket.objects[TRAINING][f"{name}/receipt.txt"] == redacted_text.encode()

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import { day, foodId, fridge, pickCategory, sendCommands, signIn } from "./support";
 
 async function addIngredient(page: Page, food: string, amount = "", staple = false) {
   await page.getByLabel("Neue Zutat").fill(food);
@@ -56,7 +56,7 @@ test("write a recipe, see what is at home, cook it and keep the leftovers", asyn
   await expect(page.getByRole("link", { name: /^Hackfleisch / })).toBeHidden();
   await expect(
     page.getByRole("link", {
-      name: /^Selbst gemacht Bolognese .*1 Portion .*verbrauchen bis 3 Tage/,
+      name: /^Selbst gemacht Bolognese .*1 Portion .*verbrauchen bis ~3 Tage/,
     }),
   ).toBeVisible();
   await expect(page.getByText("Heute kochen")).toBeHidden();
@@ -131,12 +131,13 @@ test("two draft ingredients share one category and are saved with their recipe",
   await product.getByRole("button", { name: "Kategorie hinzufügen" }).click();
   await product.getByLabel("Name der Kategorie").fill("Reiseproviant");
   await product.getByRole("button", { name: "Speichern" }).click();
-  const key = await categories.inputValue();
+  const key = await categories.getAttribute("data-category");
+  expect(key).toBeTruthy();
   await product.getByRole("button", { name: "Anlegen & wählen" }).click();
   await ingredient.fill("Xqz Reisebrot");
   await page.getByRole("option", { name: /^Neu: / }).click();
-  await categories.selectOption({ label: "Reiseproviant" });
-  await expect(categories).toHaveValue(key);
+  await pickCategory(page, product, "Reiseproviant");
+  await expect(categories).toHaveAttribute("data-category", key ?? "");
   await product.getByRole("button", { name: "Anlegen & wählen" }).click();
   const catalog = async () => (await page.request.get(`/api/households/${id}/foods`)).json();
   expect((await catalog()).categories).not.toContainEqual(expect.objectContaining({ key }));

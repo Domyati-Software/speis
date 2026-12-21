@@ -10,10 +10,11 @@ from speis.receipts.flink import parse_flink
 from speis.receipts.generic import parse_generic
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lidl import parse_lidl
-from speis.receipts.lines import NotAReceipt, ParsedReceipt, merged
+from speis.receipts.lines import NotAReceipt, ParsedReceipt, fits_search_budget, merged
 from speis.receipts.netto import parse_netto
 from speis.receipts.rewe import parse_nahkauf, parse_nahkauf_photo, parse_rewe, parse_rewe_photo
 from speis.receipts.rossmann import parse_rossmann
+from speis.receipts.shopware import parse_shopware
 from speis.receipts.spar import parse_spar
 from speis.receipts.wolt import parse_wolt
 
@@ -34,12 +35,21 @@ PARSERS: Parsers = {
     "dm": parse_dm,
     "rossmann": parse_rossmann,
 }
-# A receipt the user uploads may be from any store: after every store's own rules, the rules
-# for a store without any read it as `other`. They take an exact sum of the amounts, so a photo
-# whose prices OCR misread is refused rather than read wrong. Mail stays with the stores whose
-# rules Speis has: any PDF of a forwarded mail is tried, and an invoice there is no receipt.
+# A receipt uploaded or emailed as a PDF may be from any store: after every store's own rules,
+# the rules for a store without any read it as `other`. They take an exact sum of the amounts,
+# so a photo whose prices OCR misread or an invoice without receipt totals is refused rather
+# than read wrong.
 OTHER = "other"
-UPLOAD_PARSERS: Parsers = {**PARSERS, OTHER: parse_generic}
+
+
+def _parse_other_upload(text: str) -> ParsedReceipt:
+    try:
+        return parse_shopware(text)
+    except NotAReceipt:
+        return parse_generic(text)
+
+
+UPLOAD_PARSERS: Parsers = {**PARSERS, OTHER: _parse_other_upload}
 PHOTO_PARSERS: Parsers = {
     "hofer": parse_hofer,
     "aldi": parse_aldi,
@@ -98,3 +108,17 @@ def parse_receipt(text: str, parsers: Parsers) -> StoreReceipt:
         if parsed.lines:
             return StoreReceipt(merged(parsed.lines), parsed.missing, store=store)
     raise NotAReceipt
+
+
+class ReceiptTooLarge(Exception):
+    pass
+
+
+def parse_text(text: str, parsers: Parsers) -> StoreReceipt:
+    """Bound the extracted text and the number of item lookups it can trigger."""
+    if len(text) > 256_000 or len(text.splitlines()) > 4_000:
+        raise ReceiptTooLarge
+    parsed = parse_receipt(text, parsers)
+    if not fits_search_budget(parsed):
+        raise ReceiptTooLarge
+    return parsed

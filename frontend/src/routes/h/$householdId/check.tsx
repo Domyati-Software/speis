@@ -493,7 +493,7 @@ function CheckDone({
       <div className="flex flex-col items-center gap-2.5 px-3 pt-3.5 text-center">
         <span
           aria-hidden="true"
-          className="flex size-24 items-center justify-center rounded-full bg-brand-soft text-brand"
+          className="flex size-24 items-center justify-center rounded-full bg-brand-soft text-brand-ink"
         >
           <Icon name="check" size={48} />
         </span>

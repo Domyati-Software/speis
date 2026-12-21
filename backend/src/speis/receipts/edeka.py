@@ -57,6 +57,16 @@ _KASSENBON_STORE = re.compile(r"EDEKA\b.*")
 _KASSENBON = re.compile(r"\W*KASSENBON\W*")
 _KASSE = re.compile(r"KASSE\s*\d.*")
 _PHOTO_AMOUNT = r"-?\d+[.,]\d\d"
+_PHOTO_COUNT = rf"(?P<price>{_PHOTO_AMOUNT})\s*€\s*[xX×]\s*(?P<count>\d*)"  # noqa: RUF001
+_PHOTO_TAIL = rf"(?P<amount>{_PHOTO_AMOUNT})\s*\*?[A-Z8]{{0,2}}"
+_PRINT_PHOTO_TOTAL = re.compile(rf"(?i:summe)\s*(?:€\s*)?(?P<amount>{_PHOTO_AMOUNT})")
+_PRINT_PHOTO_ITEM = re.compile(rf"(?:(?P<name>.*?\S)\s*)??(?:{_PHOTO_COUNT}\s*)?{_PHOTO_TAIL}")
+_PRINT_PHOTO_WEIGHT = re.compile(
+    rf"\d+[.,]\d+\s*(?i:kg)\s*[xX×]\s*{_PHOTO_AMOUNT}\s*€?/(?i:kg)(?:\s+{_PHOTO_TAIL}$)?",  # noqa: RUF001
+)
+_PRINT_PHOTO_COUNT = re.compile(rf"(?P<name>.*\S)\s+{_PHOTO_COUNT}")
+_PRINT_COUPON = re.compile(r"Coupon\s*:", re.IGNORECASE)
+_DETACHED_COUNT = re.compile(r"\s{2,}\d+$")
 _SUBTOTAL = re.compile(rf"(?i:zwischensum+e)\b\s*(?P<amount>{_PHOTO_AMOUNT})?")
 _KASSENBON_ITEM = re.compile(rf"(?:(?P<name>.*?\S)\s+)?(?P<amount>{_PHOTO_AMOUNT})")
 # A brand alone on its line, whose product the till wraps onto the next: `SENSODYNE`.
@@ -70,7 +80,7 @@ def parse_edeka(text: str) -> ParsedReceipt:
     Each item line ends in an amount and `€`, and a line without one, such as the store's
     address, is skipped."""
     lines = after(text, _HEADER)
-    end, total = _app_total(lines)
+    end, total = _first_total(lines, _TOTAL)
     return _items(lines[:end], _ITEM, total, _line)
 
 
@@ -79,7 +89,7 @@ def parse_edeka_photo(text: str) -> ParsedReceipt:
     header, or by their layout when the header is painted out or cut off."""
     parsers = (
         parse_edeka,
-        parse_edeka_print,
+        _parse_print_photo,
         _app_without_header,
         _print_without_header,
         parse_edeka_kassenbon,
@@ -99,6 +109,25 @@ def parse_edeka_print(text: str) -> ParsedReceipt:
     lines = after(text, _PRINT_HEADER)
     end, total = _print_total(lines)
     return _items(lines[:end], _PRINT_ITEM, total, _print_line)
+
+
+def _parse_print_photo(text: str) -> ParsedReceipt:
+    """A photo of the printed receipt: between `EUR` and `Posten:` (or `SUMME` when `EDEKA`
+    stands in the head and OCR lost `Posten:`). OCR on tilted paper may read `.` for `,`, `8`
+    for `B`, or shift the right-hand amount column up or down a line."""
+    all_lines = stripped(text)
+    header_at = next((i for i, line in enumerate(all_lines) if _PRINT_HEADER.fullmatch(line)), None)
+    if header_at is None:
+        raise NotAReceipt
+    head = all_lines[:header_at]
+    lines = all_lines[header_at + 1 :]
+    try:
+        end, total = _print_total(lines, _PRINT_PHOTO_TOTAL)
+    except NotAReceipt:
+        if not any(_KASSENBON_STORE.search(line) for line in head):
+            raise
+        end, total = _first_total(lines, _PRINT_PHOTO_TOTAL)
+    return _photo_print_items(lines[:end], total)
 
 
 def parse_edeka_kassenbon(text: str) -> ParsedReceipt:
@@ -155,7 +184,7 @@ def _app_without_header(text: str) -> ParsedReceipt:
     if INVOICE.search(text):
         raise NotAReceipt
     lines = stripped(text)
-    end, total = _app_total(lines)
+    end, total = _first_total(lines, _TOTAL)
     names = [item["name"] for line in lines[:end] if (item := _APP_ITEM.fullmatch(line))]
     names = [name for name in names if named(name)]
     footer = "\n".join(lines[end + 1 :])
@@ -171,30 +200,70 @@ def _print_without_header(text: str) -> ParsedReceipt:
     if INVOICE.search(text):
         raise NotAReceipt
     lines = stripped(text)
-    end, total = _print_total(lines)
-    parsed = _items(lines[:end], _PRINT_ITEM, total, _print_line)
+    end, total = _print_total(lines, _PRINT_PHOTO_TOTAL)
+    parsed = _photo_print_items(lines[:end], total)
     if not parsed.lines:
         raise NotAReceipt
     return parsed
 
 
-def _app_total(lines: list[str]) -> tuple[int, str]:
-    """Where the app's first `Summe` stands, and its amount."""
+def _first_total(lines: list[str], total_pattern: re.Pattern[str]) -> tuple[int, str]:
+    """Where the first total line matching `total_pattern` stands, and its amount."""
     for i, line in enumerate(lines):
-        if total := _TOTAL.fullmatch(line):
+        if total := total_pattern.fullmatch(line):
             return i, total["amount"]
     raise NotAReceipt
 
 
-def _print_total(lines: list[str]) -> tuple[int, str]:
+def _print_total(
+    lines: list[str], total_pattern: re.Pattern[str] = _PRINT_TOTAL
+) -> tuple[int, str]:
     """Where the paper's `Posten:` count stands, and the amount of the `Summe` under it."""
     end = next((i for i, line in enumerate(lines) if _PRINT_END.fullmatch(line)), None)
     if end is None:
         raise NotAReceipt
-    total = next(filter(None, map(_PRINT_TOTAL.fullmatch, lines[end + 1 :])), None)
+    total = next(filter(None, map(total_pattern.fullmatch, lines[end + 1 :])), None)
     if total is None:
         raise NotAReceipt
     return end, total["amount"]
+
+
+def _photo_print_items(lines: list[str], total: str) -> ParsedReceipt:
+    """Items of a paper EDEKA photo. When OCR shifts the amount column up or down a line on
+    tilted paper, as many amounts as names pair in order, as `parse_edeka_kassenbon` does."""
+    entries: list[tuple[str, str | None, str | None, str]] = []
+    amounts: list[str] = []
+    for line in lines:
+        if weight := _PRINT_PHOTO_WEIGHT.match(line):
+            if weight["amount"]:
+                amounts.append(weight["amount"])
+            continue
+        if _PRINT_COUPON.match(line):
+            continue
+        if match := _PRINT_PHOTO_ITEM.fullmatch(line):
+            amount = match["amount"]
+            amounts.append(amount)
+            name, price, count = match["name"], match["price"], match["count"]
+            if name and named(name):
+                entries.append((receipt_text(name), price, count, amount))
+            elif not name and price and entries and entries[-1][1] is None:
+                prev_name, _, _, prev_amount = entries[-1]
+                entries[-1] = (prev_name, price, count, prev_amount)
+            continue
+        if count_only := _PRINT_PHOTO_COUNT.fullmatch(line):
+            name = count_only["name"]
+            if named(name):
+                entries.append((receipt_text(name), count_only["price"], count_only["count"], ""))
+            continue
+        cleaned = _DETACHED_COUNT.sub("", line).strip()
+        if named(cleaned):
+            entries.append((receipt_text(cleaned), None, None, ""))
+    if len(amounts) == len(entries):
+        entries = [
+            (name, price, count, amount)
+            for (name, price, count, _), amount in zip(entries, amounts, strict=True)
+        ]
+    return _build_receipt(entries, amounts, total, _print_line)
 
 
 def _line(name: str) -> ReceiptLine:
@@ -214,6 +283,29 @@ def _print_line(name: str) -> ReceiptLine:
     return _line(name)
 
 
+def _build_receipt(
+    entries: list[tuple[str, str | None, str | None, str]],
+    amounts: list[str],
+    total: str,
+    line: Callable[[str], ReceiptLine],
+) -> ParsedReceipt:
+    """Turn `(name, price, count, amount)` entries into a receipt, cancelling negative lines
+    named like an earlier item and reporting any shortfall against `total`."""
+    found: list[ReceiptLine] = []
+    for name, price, count, amount in entries:
+        if bought(name, amount):
+            qty = (stated_count(amount, price, count) if amount or count else None) or 1
+            found.append(replace(line(name), units=qty, unit_price_cents=unit_cents(amount, qty)))
+        elif amount.startswith("-"):
+            cancelled = next(
+                (i for i in reversed(range(len(found))) if found[i].name == name), None
+            )
+            if cancelled is not None:
+                del found[cancelled]
+    short = cents(total) - sum(cents(a) for a in amounts)
+    return ParsedReceipt(found, AmountMissing(short) if short > 0 else None)
+
+
 def _items(
     lines: list[str],
     item: re.Pattern[str],
@@ -226,18 +318,13 @@ def _items(
     and prints the real item. Every amount counts towards the total, so an amount missing from
     it is a line that was not read."""
     printed = [found for found in map(item.fullmatch, lines) if found]
-    found: list[ReceiptLine] = []
-    for match in printed:
-        name, amount = receipt_text(match["name"]), match["amount"]
-        if bought(name, amount):
-            groups = match.groupdict()
-            qty = stated_count(amount, groups.get("price"), groups.get("count")) or 1
-            found.append(replace(line(name), units=qty, unit_price_cents=unit_cents(amount, qty)))
-        elif amount.startswith("-"):
-            cancelled = next(
-                (i for i in reversed(range(len(found))) if found[i].name == name), None
-            )
-            if cancelled is not None:
-                del found[cancelled]
-    short = cents(total) - sum(cents(match["amount"]) for match in printed)
-    return ParsedReceipt(found, AmountMissing(short) if short > 0 else None)
+    entries = [
+        (
+            receipt_text(match["name"]),
+            match.groupdict().get("price"),
+            match.groupdict().get("count"),
+            match["amount"],
+        )
+        for match in printed
+    ]
+    return _build_receipt(entries, [match["amount"] for match in printed], total, line)

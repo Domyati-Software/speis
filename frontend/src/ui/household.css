@@ -33,15 +33,6 @@
   }
 }
 
-.app-display {
-  font-family: "Fraunces Variable", Georgia, serif;
-  font-weight: 650;
-  letter-spacing: -0.035em;
-  line-height: 1.12;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-
 .speis-app :where(button:enabled, a[href]) {
   cursor: pointer;
 }
@@ -50,17 +41,37 @@
   scroll-margin-block: 6rem;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .speis-app .pressable.bg-brand:enabled:hover,
-  .speis-app a.pressable.bg-brand:hover {
+  .speis-app a.pressable.bg-brand:hover,
+  .speis-app label.pressable.bg-brand:not(:has(> input:disabled)):hover {
     background-color: #205337;
+  }
+
+  .speis-app .hover-row:enabled:hover {
+    background-color: color-mix(in srgb, var(--chip) 60%, transparent);
   }
 }
 
+.speis-app .pressable.bg-brand:enabled:active,
+.speis-app a.pressable.bg-brand:active,
+.speis-app label.pressable.bg-brand:not(:has(> input:disabled)):active {
+  background-color: #205337;
+}
+
 @layer components {
+  .app-display {
+    font-family: var(--font-display);
+    font-weight: 650;
+    letter-spacing: -0.035em;
+    line-height: 1.12;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
   /* Only the household row moves. The fixed tabs stay outside its transform. */
   .household-bar {
-    @apply pointer-events-auto box-content flex min-h-16 items-center justify-between gap-3 border-b border-line bg-card px-5 pt-[env(safe-area-inset-top)] sm:px-8 lg:contents;
+    @apply pointer-events-auto box-content flex min-h-16 items-center justify-between gap-2 border-b border-line bg-card px-3 pt-[env(safe-area-inset-top)] min-[360px]:gap-3 min-[360px]:px-5 sm:px-8 lg:contents;
     @apply transition-transform duration-200 ease-out;
   }
 
@@ -80,8 +91,34 @@
     @apply grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3;
   }
 
+  .stock-section {
+    @apply flex flex-col gap-2;
+  }
+
+  .stock-section > .food-grid > :only-child {
+    @apply md:col-span-full;
+  }
+
+  .stock-section:has(> .food-grid > :only-child) > :first-child {
+    @apply md:self-start;
+  }
+
   .food-row {
     @apply rounded-2xl border border-line bg-card transition-colors hover:border-green-line;
+  }
+
+  .intelligence-notebook {
+    border-radius: 5px 18px 18px 5px;
+    box-shadow:
+      5px 5px 0 -1px var(--canvas),
+      5px 5px 0 0 var(--line),
+      0 12px 28px rgb(32 59 36 / 6%);
+    transform: rotate(1deg);
+  }
+  @media (min-width: 640px) {
+    .intelligence-notebook {
+      transform: rotate(2deg);
+    }
   }
 }
 
@@ -92,7 +129,7 @@
   }
   .receipt-options {
     display: grid;
-    grid-template-columns: 1.4fr 2fr;
+    grid-template-columns: 1.5fr 1fr;
   }
   .receipt-mail {
     grid-column: 1 / -1;

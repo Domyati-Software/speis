@@ -48,13 +48,13 @@ export function storeList(language: Language, stores: readonly string[]) {
   return new Intl.ListFormat(language, { type: "conjunction" }).format(stores);
 }
 
-export function StoreLogo({ store }: { store: Store }) {
+export function StoreLogo({ store, className }: { store: Store; className?: string }) {
   return (
     <img
       src={`/stores/${store.key}.svg`}
       alt={store.name}
       title={store.name}
-      className="h-5 w-auto rounded-[4px]"
+      className={`block h-5 w-auto shrink-0 rounded-[4px] ${className ?? ""}`}
     />
   );
 }
@@ -63,19 +63,21 @@ export function StoreLogo({ store }: { store: Store }) {
 export function ReceiptStores({
   stores = RECEIPT_STORES,
   label,
+  compact = false,
 }: {
   stores?: readonly Store[];
   label?: string;
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <ul
       aria-label={label ?? t("add.receipt.stores")}
-      className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0"
+      className={`m-0 flex list-none flex-wrap items-center justify-center gap-1.5 p-0 ${compact ? "max-[360px]:gap-1" : ""}`}
     >
       {stores.map((store) => (
-        <li key={store.key} className="flex">
-          <StoreLogo store={store} />
+        <li key={store.key} className="flex shrink-0">
+          <StoreLogo store={store} className={compact ? "max-[360px]:h-4" : undefined} />
         </li>
       ))}
     </ul>

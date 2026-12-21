@@ -63,6 +63,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from scripts.add_receipt import images_of
 from scripts.captures import (
+    PDF_FILE,
     AwsCli,
     Bucket,
     Ledger,
@@ -82,17 +83,40 @@ from scripts.captures import (
     write_private,
 )
 from scripts.chains import chain_of
-from scripts.extended_receipt import LABELS, Expected, check_receipt, checked_draft, expected_rows
+from scripts.extended_receipt import (
+    LABELS,
+    TEXT,
+    Expected,
+    check_receipt,
+    checked_draft,
+    expected_rows,
+)
 from scripts.extended_receipt import labels as checked_labels
 from scripts.receipt_benchmark import score
 from speis.barcodes.resolution import Suggested, Unknown
 from speis.cli import run_sync_foods
 from speis.foods.catalog import load_catalog
-from speis.receipts.collect import Capture, ModelRead, OcrRead, Review, ReviewedLine, ocr_read
+from speis.receipts.collect import (
+    Capture,
+    CaptureKind,
+    ModelRead,
+    OcrRead,
+    Review,
+    ReviewedLine,
+    ocr_read,
+    pdf_read,
+)
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
 from speis.receipts.photo import photo_text
 from speis.receipts.routes import match_receipt
-from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, StoreReceipt
+from speis.receipts.stores import (
+    OTHER,
+    PARSERS,
+    PHOTO_PARSERS,
+    UPLOAD_PARSERS,
+    Parsers,
+    StoreReceipt,
+)
 from tests.database import local_database
 
 # Matching as a new household sees it: no saved links.
@@ -183,19 +207,28 @@ def store_of(capture: Pulled) -> str:
     return today.receipt.store if today.receipt else OTHER
 
 
-def miss_kind(store: str) -> Kind:
+def parsers_for(kind: CaptureKind) -> Parsers:
+    return PHOTO_PARSERS if kind == "photo" else UPLOAD_PARSERS
+
+
+def miss_kind(store: str, *, kind: CaptureKind = "photo") -> Kind:
     """Who should have read a receipt of `store`: a parser to write, a photo parser to write,
-    the generic parser, or the store's photo parser."""
-    if store not in PHOTO_PARSERS:
-        return "photo_parser_missing" if store in PARSERS else "new_chain"
-    return "generic_miss" if store == OTHER else "rows_missed"
+    the generic parser, or the store's parser."""
+    if store == OTHER:
+        return "generic_miss"
+    if store in parsers_for(kind):
+        return "rows_missed"
+    return "photo_parser_missing" if store in PARSERS else "new_chain"
 
 
 def read_finding(capture: Pulled, store: str) -> Problem | None:
-    """What today's parsers get wrong against the reference model's read. A store no photo parser
-    reads is wrong even without a model read: the OCR text named it."""
-    today, model, kind = capture.today, capture.model, miss_kind(store)
-    if store not in PHOTO_PARSERS:
+    """What today's parsers get wrong against the reference model's read. A store no parser
+    reads is wrong even without a model read: the text named it."""
+    today, model = capture.today, capture.model
+    capture_kind = capture.capture.kind
+    parsers = parsers_for(capture_kind)
+    kind = miss_kind(store, kind=capture_kind)
+    if store not in parsers:
         if model and model.receipt:
             return Problem(kind, f"{model.model} read {len(model.receipt.lines)} rows")
         read = len(today.receipt.lines) if today.receipt else 0
@@ -220,14 +253,15 @@ def read_finding(capture: Pulled, store: str) -> Problem | None:
 
 class Truth(Struct, frozen=True):
     """A capture's checked draft or approved receipt: what a person found it says, and today's
-    read of its own pages. Promotion read the rows from those redacted pages, and painting out
-    personal data can change what OCR makes of the rest, so the capture's photos are no
-    measure."""
+    read of its own pages or text. Promotion read the rows from those redacted pages, and
+    painting out personal data can change what OCR makes of the rest, so the capture's photos
+    are no measure."""
 
     store: str
     rows: Expected
     labels: dict[str, str]
     today: OcrRead
+    kind: CaptureKind = "photo"
 
 
 def promoted(ledger: Ledger, roots: Roots) -> tuple[dict[str, Truth], dict[str, dict[str, str]]]:
@@ -262,17 +296,22 @@ def checked_truth(approved: Path, draft: Path) -> Truth:
         raise Refused(f"{draft.name} is neither approved nor drafted")
     rows = expected_rows(folder)
     labels = checked_labels(folder, rows, catalog=False)
-    today = ocr_read(photo_text([page.read_bytes() for page in images_of(folder)]))
-    return Truth(folder.name.split("-", 1)[0], rows, labels, today)
+    if (folder / TEXT).exists():
+        today = pdf_read((folder / TEXT).read_text())
+        kind: CaptureKind = "pdf"
+    else:
+        today = ocr_read(photo_text([page.read_bytes() for page in images_of(folder)]))
+        kind = "photo"
+    return Truth(folder.name.split("-", 1)[0], rows, labels, today, kind)
 
 
 def truth_finding(truth: Truth) -> Problem | None:
-    """What today's parsers get wrong on the pages of the capture's checked receipt, as the
-    extended tests compare them: every row's text, name and units, in order, and `missing`."""
+    """What today's parsers get wrong on the pages or text of the capture's checked receipt, as
+    the extended tests compare them: every row's text, name and units, in order, and `missing`."""
     today = truth.today
     rows = [(row.text, row.name, row.units) for row in truth.rows.rows]
-    kind = miss_kind(truth.store)
-    if truth.store not in PHOTO_PARSERS:
+    kind = miss_kind(truth.store, kind=truth.kind)
+    if truth.store not in parsers_for(truth.kind):
         return Problem(kind, f"its receipt has {len(rows)} rows")
     if today.receipt is None:
         return Problem(kind, f"OCR {today.error}, its receipt has {len(rows)} rows")
@@ -406,7 +445,7 @@ async def problems(db: AsyncSession, capture: Pulled, store: str, run: TriageRun
         found.append(read)
     if capture.review:
         # The member's matching ran with `other` for a store no parser reads.
-        matched = store if store in PHOTO_PARSERS else OTHER
+        matched = store if store in parsers_for(capture.capture.kind) else OTHER
         labels = run.labels.get(capture.name, {})
         found += await review_findings(
             db, capture.review, capture.today.receipt, matched, run.foods, labels
@@ -434,13 +473,19 @@ def read_captures(folders: dict[str, Path], *, ocr: bool) -> list[Pulled]:
     for name, path in folders.items():
         capture = msgspec.json.decode((path / "record.json").read_bytes(), type=Capture)
         review = read_review(path)
-        paths = images_of(path)
-        images = [p.read_bytes() for p in paths]
-        text = photo_text(images) if ocr else capture.ocr.text
-        complete = [p.name for p in paths] == page_names(capture.images)
-        digest = hashlib.sha256(b"".join(hashlib.sha256(image).digest() for image in images))
-        sha = digest.hexdigest() if complete else None
-        pulled.append(Pulled(name, capture, review, ocr_read(text), reference(capture), sha))
+        if capture.kind == "photo":
+            paths = images_of(path)
+            images = [p.read_bytes() for p in paths]
+            text = photo_text(images) if ocr else capture.ocr.text
+            complete = [p.name for p in paths] == page_names(capture.images)
+            digest = hashlib.sha256(b"".join(hashlib.sha256(image).digest() for image in images))
+            sha = digest.hexdigest() if complete else None
+            today = ocr_read(text)
+        else:
+            pdf_path = path / PDF_FILE
+            sha = hashlib.sha256(pdf_path.read_bytes()).hexdigest() if pdf_path.is_file() else None
+            today = pdf_read(capture.ocr.text)
+        pulled.append(Pulled(name, capture, review, today, reference(capture), sha))
     return pulled
 
 

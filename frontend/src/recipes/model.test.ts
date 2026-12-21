@@ -259,6 +259,7 @@ describe("cooking", () => {
       location_id: "fridge",
       expires_on: "2026-12-07",
       date_kind: "use_by",
+      estimated: true,
       units: 2,
     });
 

@@ -36,6 +36,7 @@
   "actions": {
     "gone": "Weiß nicht",
     "eaten": "Gegessen",
+    "drunk": "Getrunken",
     "discarded": "Weg­geworfen",
     "freeze": "Einfrieren",
     "move": "Umräumen",
@@ -44,6 +45,7 @@
     "more": "Aktionen für {{name}}",
     "done": {
       "eaten": "{{name}} gegessen",
+      "drunk": "{{name}} getrunken",
       "discarded": "{{name}} weggeworfen",
       "gone": "{{name}} entfernt",
       "freeze": "{{name}} eingefroren",
@@ -120,6 +122,26 @@
       "noDates": "Nichts davon hat ein Datum, das drängt."
     }
   },
+  "assistantPromo": {
+    "cta": "KI-Assistenten verbinden",
+    "dismiss": "Hinweis zum KI-Assistenten ausblenden",
+    "home": {
+      "title": "Deine Küche. In deinem KI-Chat."
+    },
+    "recipes": {
+      "title": "Mach aus deinen Vorräten das Abendessen"
+    },
+    "shopping": {
+      "title": "Deine Einkaufsliste weiß mit."
+    },
+    "exampleLabel": "Frag in deiner KI-App zum Beispiel",
+    "knowledge": {
+      "stock": "Dein Vorrat",
+      "expiring": "Bald essen",
+      "shopping": "Einkaufsliste"
+    },
+    "otherApps": "Und weitere KI-Apps"
+  },
   "inventory": {
     "title": "Vorrat",
     "filterLabel": "Ort",
@@ -131,7 +153,8 @@
     "batches_other": "in {{count}} Teilen",
     "expand": "Alle {{name}} zeigen",
     "collapse": "{{name}} zuklappen",
-    "emptyLocation": "Hier ist nichts."
+    "emptyLocation": "Hier ist nichts.",
+    "clearFilters": "Filter zurücksetzen"
   },
   "check": {
     "title": "Kühlschrank-Check",
@@ -166,9 +189,15 @@
     "match": "{{name}} gibt es jetzt im Speis-Katalog.",
     "migrate": "Zum Katalogprodukt wechseln",
     "switchTitle": "Zu {{name}} wechseln?",
-    "switchBody": "Vorräte, Einkaufsliste, Rezepte, Zuordnungen und Verlauf wechseln zum Katalogprodukt. Wenn du dort einen Mindestbestand festgelegt hast, gilt dieser. Sonst bleibt dein bisheriger Mindestbestand bei gleicher Einheit erhalten. Speis löscht das eigene Produkt endgültig.",
+    "switchBody": "Vorräte, Einkaufsliste, Rezepte, Zuordnungen und Verlauf wechseln zum Katalogprodukt. Wenn du dort schon festgelegt hast, wie viel immer da sein soll, gilt diese Menge. Sonst bleibt deine bisherige Menge bei gleicher Einheit erhalten. Speis löscht das eigene Produkt endgültig.",
     "switchConfirm": "Wechseln",
+    "duplicateMatch": "Es gibt noch ein eigenes Produkt namens {{name}}.",
+    "mergeDuplicate": "Zusammenführen",
+    "mergeTitle": "Mit dem anderen {{name}} zusammenführen?",
+    "mergeBody": "Vorräte, Einkaufsliste, Rezepte, Zuordnungen und Verlauf werden im anderen Produkt zusammengeführt. Speis löscht dieses doppelte Produkt endgültig.",
+    "mergeConfirm": "Zusammenführen",
     "gone": "Dieses Produkt gibt es nicht mehr.",
+    "backToInventory": "Zurück zum Vorrat",
     "deleteCustom": "Eigenes Produkt löschen",
     "deleteTitle": "{{name}} löschen?",
     "deleteBody": "Das Produkt und seine gespeicherten Zuordnungen werden für den ganzen Haushalt gelöscht. Das lässt sich nicht rückgängig machen.",
@@ -199,31 +228,59 @@
     "confirmed": "Zuletzt nachgesehen {{when}}",
     "added": "Hinzugefügt am {{when}}",
     "history": "Verlauf",
-    "staple": "Immer im Haus",
     "stapleOn_one": "Kommt auf die Einkaufsliste, wenn weniger als {{count}} da ist.",
     "stapleOn_other": "Kommt auf die Einkaufsliste, wenn weniger als {{count}} da sind.",
     "stapleOnPieces_one": "Kommt auf die Einkaufsliste, wenn weniger als {{count}} Stück da ist.",
     "stapleOnPieces_other": "Kommt auf die Einkaufsliste, wenn weniger als {{count}} Stück da sind.",
     "stapleOff": "Kommt nicht von selbst auf die Einkaufsliste.",
-    "keepAtLeast": "Mindestens im Haus",
-    "keepAtLeastPieces": "Mindestens (Stück)",
+    "keepAtLeast": "Wie viel soll immer da sein?",
+    "keepAtLeastPieces": "Wie viele Stück sollen immer da sein?",
     "keepFewer": "Eins weniger im Haus",
     "keepMore": "Eins mehr im Haus",
     "rename": "Namen ändern",
+    "changeIcon": "Symbol ändern",
+    "pickIcon": "Symbol auswählen",
+    "searchIcon": "Symbol suchen…",
+    "defaultIcon": "Standard",
+    "suggestedIcons": "Passend",
+    "allIcons": "Alle Symbole",
+    "noIconsFound": "Kein passendes Symbol",
     "nameLabel": "Name des Lebensmittels",
     "moveLabel": "{{place}}: umräumen",
     "batches": "Was da ist",
     "onList": "Steht auf der Einkaufsliste",
     "addToList": "Auf die Einkaufsliste",
     "putOnList": "{{name}} steht auf der Einkaufsliste",
-    "counted": "Stückweise zählen",
-    "countedOn_one": "{{count}} Stück pro Packung. Gegessen fragt, wie viele.",
-    "countedOn_other": "{{count}} Stück pro Packung. Gegessen fragt, wie viele.",
-    "countedOff": "Hat stattdessen einen Füllstand.",
+    "counted": "Pro Packung zählen",
+    "countedSummary": "Einzeln (×{{count}})",
+    "countedOn_one": "Zählt einzeln ({{count}} pro Packung).",
+    "countedOn_other": "Zählt einzeln ({{count}} pro Packung).",
+    "countedOff": "Eine Packung oder Kiste zählt als 1.",
     "packSize": "Stück pro Packung",
+    "packPreset": "×{{count}}",
     "packFewer": "Eins weniger pro Packung",
     "packMore": "Eins mehr pro Packung",
-    "keeps": "{{place}}: hält sich {{duration}} · {{reason}}"
+    "keeps": "{{place}}: hält sich {{duration}} · {{reason}}",
+    "settings": "Einstellungen",
+    "settingsHint": "Haltbarkeit & Nachkauf",
+    "stapleSummary": "Immer im Haus ({{count}})",
+    "details": "Details",
+    "packCount_one": "{{count}} Packung",
+    "packCount_other": "{{count}} Packungen",
+    "resizeHint": "Nach der Änderung: {{count}} Packungen. Mengenänderungen verwenden die bisherige Packungsgröße.",
+    "useDate": "Datum übernehmen",
+    "bottlePack": "{{count}} / {{size}} Flaschen",
+    "trackBottles": "Flaschen zählen",
+    "openBottle": "Offene Flasche",
+    "bottles": "Flaschen",
+    "bottlesRemoved": "{{count}} Flaschen entnommen",
+    "removeBottles": "Einzelne Flaschen entnehmen",
+    "units": "Stück",
+    "removeUnits": "Einzelne Stücke entnehmen",
+    "unitsRemoved": "{{count}} Stück entnommen",
+    "unitPack": "{{count}} / {{size}} Stück",
+    "openAction": "Öffnen",
+    "markOpened": "Ein Stück als geöffnet markieren"
   },
   "history": {
     "added": "Hinzugefügt",
@@ -304,7 +361,6 @@
       "open": "Offen",
       "days": "{{count}} T.",
       "inDays": "In {{count}} T.",
-      "minHint": "Kommt darunter automatisch auf die Liste",
       "lots": "{{count}} Posten",
       "allGone": "Alle leer",
       "still": "Noch da",
@@ -312,10 +368,6 @@
       "more_one": "Einen weiteren Posten anzeigen",
       "more_other": "{{count}} weitere Posten anzeigen",
       "fewer": "Weniger anzeigen",
-      "off": "Nachkaufen aus",
-      "setMin": "+ Minimum setzen",
-      "keep": "Immer mindestens",
-      "keepPieces": "Immer mindestens (Stück)",
       "ranOut": "Ja, ist alle",
       "spoiled": "Verdorben",
       "replace": "Nachkaufen",
@@ -373,8 +425,30 @@
     "copyFailed": "Kopieren ging nicht",
     "shareText": "📣 Heute beginnt die Kühlschrankrevolution!\n\nSchluss mit vergessenen Karotten! 🥕 Es lebe die gemeinsame Einkaufsliste!\n\nKomm in unseren Speis-Haushalt 👇",
     "switch": "Haushalt wechseln",
+    "switchBubble": "Haushalt wechseln: {{name}}",
+    "swipeTip": "Tipp: Wische auf dem Symbol hoch oder runter zum schnellen Wechseln.",
+    "changeIcon": "Symbol ändern",
+    "pickIcon": "Symbol wählen",
+    "openSettings": "Haushaltseinstellungen",
+    "icons": {
+      "cottage": "Haus",
+      "apartment": "Wohnung",
+      "cabin": "Hütte",
+      "beach": "Strandhaus",
+      "camper": "Camper",
+      "garden": "Garten",
+      "office": "Büro",
+      "farmhouse": "Bauernhof",
+      "cats": "Katzen",
+      "dogs": "Hunde",
+      "pets": "Haustiere"
+    },
     "main": "Haupthaushalt",
     "language": "Sprache",
+    "theme": "Design",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "discardPending": "Einige Änderungen sind noch nicht gesendet. Abmelden und diese Änderungen auf diesem Gerät verwerfen?",
     "signOut": "Abmelden",
     "invite": "Jemanden einladen",
     "inviteFailed": "Code ließ sich nicht erstellen. Bist du online?",
@@ -408,7 +482,7 @@
     "makeOwner": "Darf auch verwalten",
     "makeMember": "Nicht mehr verwalten",
     "remove": "Aus dem Haushalt nehmen",
-    "removed": "{{name}} ist nicht mehr dabei",
+    "removed": "{{name}} wird aus dem Haushalt genommen",
     "leave": {
       "button": "„{{name}}“ verlassen",
       "only": "Das ist dein einziger Haushalt. Leg erst einen neuen an oder tritt einem bei.",
@@ -449,7 +523,31 @@
       "last_location": "Ein Ort muss bleiben.",
       "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
       "offline": "Das geht nur mit Internet.",
-      "too_many_mailboxes": "Euer Haushalt hat schon 5 andere Postfächer. Entfernt eins, um ein anderes hinzuzufügen."
+      "too_many_mailboxes": "Euer Haushalt hat schon 5 andere Postfächer. Entfernt eins, um ein anderes hinzuzufügen.",
+      "too_many_mcp_tokens": "Euer Haushalt hat schon 20 aktive KI-Tokens. Widerruf erst eins, um ein neues anzulegen."
+    },
+    "mcp": {
+      "step1Title": "Speis-Link kopieren",
+      "copyUrl": "Link kopieren",
+      "urlCopied": "Speis-Link kopiert",
+      "step2Title": "In deiner KI-App verbinden",
+      "step2Body": "Füge Speis in einer KI-App, die MCP unterstützt, mit diesem Link als Connector hinzu. Melde dich mit Speis an, wenn du dazu aufgefordert wirst. Fragt deine App nach einem Schlüssel, erstelle unten einen.",
+      "tokensTitle": "Verbundene Assistenten",
+      "empty": "Noch kein Assistent verbunden.",
+      "lastUsed": "Zuletzt genutzt am {{date}}",
+      "neverUsed": "Verbunden · noch nicht genutzt",
+      "revoke": "{{name}} trennen",
+      "revoked": "„{{name}}“ getrennt",
+      "manualTitle": "Andere App? Mit Schlüssel verbinden",
+      "manualHint": "Für Apps, die statt automatischer Anmeldung einen persönlichen Schlüssel verlangen.",
+      "nameLabel": "Name des Assistenten",
+      "namePlaceholder": "z. B. Claude Desktop",
+      "defaultName": "KI-Assistent",
+      "createButton": "Schlüssel erstellen",
+      "createdTitle": "Schlüssel für {{name}} erstellt",
+      "createdOnce": "Kopier diesen Schlüssel jetzt – aus Sicherheitsgründen wird er nicht noch einmal angezeigt.",
+      "copyToken": "Schlüssel kopieren",
+      "tokenCopied": "Schlüssel kopiert"
     },
     "receiptMail": {
       "title": "Kassenbons per E-Mail",
@@ -550,22 +648,41 @@
     },
     "addedOnClose": "{{name}} hinzugefügt",
     "receipt": {
-      "import": "eBon einlesen (PDF)",
-      "photo": "Bon-Foto",
-      "importShort": "eBon-PDF",
+      "dropTitle": "PDF oder Foto hierher ziehen",
+      "dropActive": "Zum Einlesen loslassen",
+      "dropSubtitle": "Digitaler eBon (PDF), Kassenbon-Foto oder App-Screenshots",
+      "chooseFile": "Datei auswählen",
+      "camera": "Kamera",
+      "manualTitle": "Einzeln hinzufügen",
+      "import": "Kassenbon einlesen",
+      "importShort": "Kassenbon",
       "mailTitle": "eBons per Mail bekommen",
       "mailSetUp": "Einrichten",
       "stores": "Kassenbons von",
       "hint": "Den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
       "reading": "Kassenbon wird gelesen …",
-      "readingPhotos_one": "Foto wird gelesen … Das dauert ein paar Sekunden.",
-      "readingPhotos_other": "{{count}} Bilder werden gelesen … Das dauert ein paar Sekunden pro Bild.",
+      "readingPhotos_one": "Foto wird gelesen …",
+      "readingPhotos_other": "{{count}} Bilder werden gelesen …",
+      "savingLater": "Kassenbon wird für später gespeichert …",
+      "steps": {
+        "smooth": "Kassenbon wird glattgestrichen …",
+        "decode": "Kryptische Abkürzungen werden entziffert …",
+        "intelligence": "Deine Speis Intelligence wertet den Bon aus …",
+        "prices": "Preise und Mengen werden zusammengerechnet …",
+        "filter": "Pfand und Tragetaschen werden aussortiert …",
+        "places": "Kühlschrank, Vorrat und Tiefkühler werden sortiert …",
+        "fresh": "Haltbarkeiten werden geschätzt …",
+        "list": "Einkaufsliste wird abgeglichen …"
+      },
       "empty": "Auf diesem Kassenbon steht nichts zu essen.",
       "title": "Kassenbon",
+      "later": "Später prüfen",
+      "laterHint": "Gerade unterwegs? Mit „Später prüfen“ sicherst du den Bon und prüfst ihn in Ruhe zuhause.",
       "close": "Kassenbon schließen",
       "discard": "Kassenbon schließen?",
       "discardBody": "Deine Änderungen gehen verloren und die Artikel kommen nicht in den Vorrat.",
       "keep": "Weiter prüfen",
+      "saveForLater": "Für später speichern",
       "back": "Zurück zum Kassenbon",
       "lines_one": "{{count}} Zeile",
       "lines_other": "{{count}} Zeilen",
@@ -605,6 +722,7 @@
         "scanned_receipt": "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild.",
         "not_a_pdf": "Das ist kein PDF.",
         "not_an_image": "Das ist kein Foto.",
+        "unsupported_file": "Bitte wähle ein eBon-PDF oder Fotos vom Kassenbon.",
         "receipt_too_large": "Die Datei ist zu groß für einen Kassenbon.",
         "offline": "Einen Kassenbon einlesen geht nur mit Internet.",
         "failed": "Das hat nicht geklappt. Versuch es noch einmal."
@@ -634,7 +752,9 @@
       },
       "retake": "Neues Foto",
       "otherPhoto": "Anderes Foto",
-      "use": "Bon lesen"
+      "use": "Bon lesen",
+      "later": "Später prüfen",
+      "laterHint": "Unterwegs? „Später prüfen“ sichert den Bon für zuhause."
     },
     "perPack": "Pro Packung",
     "waiting": {
@@ -644,12 +764,14 @@
       "fold": "Einklappen",
       "unfold": "Aufklappen",
       "title": "{{store}}-Kassenbon",
+      "titleOther": "Kassenbon",
       "arrived": "{{when}} angekommen",
       "items_one": "{{count}} Artikel",
       "items_other": "{{count}} Artikel",
       "review": "Ansehen",
       "throwAway": "Wegwerfen",
       "thrownAway": "Kassenbon weggeworfen",
+      "saved": "Kassenbon für später gespeichert",
       "gone": "Dieser Kassenbon ist nicht mehr da. Jemand anderes hat ihn schon erledigt."
     },
     "scanBarcode": "Barcode",
@@ -708,6 +830,7 @@
     "best_before": "mind. haltbar bis"
   },
   "sync": {
+    "storageFailed": "Nicht gespeichert. Tab offen lassen.",
     "changed": "Der Vorrat oder die Liste hat sich geändert. Bitte prüfe den aktuellen Stand.",
     "rejected": "Die Änderung konnte nicht gespeichert werden.",
     "waiting_one": "{{count}} noch nicht gesendet",
@@ -772,7 +895,8 @@
   "flows": {
     "update": {
       "ready": "Neue Version verfügbar.",
-      "refresh": "Neu laden"
+      "refresh": "Neu laden",
+      "dismiss": "Update-Hinweis ausblenden"
     },
     "estimated": "geschätzt",
     "setDate": {
@@ -793,13 +917,18 @@
       "nextMonth": "Nächster Monat",
       "save": "Speichern · {{date}}",
       "keep": "Schätzung behalten",
-      "setRealDate": "Echtes Datum eintragen",
+      "setPackageDate": {
+        "best_before": "MHD eintragen",
+        "use_by": "Zu verbrauchen bis"
+      },
       "setDate": "Datum eintragen",
       "saved": "{{name}}: Datum gespeichert",
       "optional": "optional",
       "howMany": "Wie viele?",
       "fewer": "Eins weniger",
       "more": "Eins mehr",
+      "bestBeforeInfo": "MHD ist kein Verfallsdatum – danach einfach schauen, riechen, probieren.",
+      "useByInfo": "Gesundheitsrisiko nach Ablauf – gefährliche Keime sieht und riecht man nicht.",
       "learned": "Speis hat dazugelernt: {{name}} hält sich ~ {{duration}} ({{place}})"
     },
     "add": {
@@ -834,6 +963,18 @@
       "isItOneOf": "Oder ist es eins davon?",
       "category": "Kategorie",
       "chooseCategory": "Kategorie auswählen",
+      "searchCategory": "Kategorie suchen…",
+      "createCategory": "Kategorie „{{name}}“ anlegen",
+      "noCategoryMatch": "Keine passende Kategorie",
+      "categoryGroups": {
+        "custom": "Eigene Kategorien",
+        "fresh": "Frisch & Gekühlt",
+        "bakery": "Brot & Gebäck",
+        "frozen": "Tiefkühl & Fertig",
+        "pantry": "Vorrat & Kochen",
+        "snacks": "Snacks & Getränke",
+        "other": "Sonstiges"
+      },
       "addCategory": "Kategorie hinzufügen",
       "nameTooLong": "Bitte kürze den Namen auf höchstens 60 Zeichen.",
       "reservedCategory": "Diese Kategorie ist für selbst gekochte Reste reserviert. Wähle einen anderen Namen.",
@@ -843,7 +984,10 @@
       "useByBody": "Zu verbrauchen bis: Ist es vorbei, wirf es weg.",
       "checkIt": "{{when}}, prüfen",
       "binIt": "{{when}}, zu verbrauchen",
-      "setRealDateInstead": "Lieber echtes Datum eintragen",
+      "setPackageDateInstead": {
+        "best_before": "Lieber MHD eintragen",
+        "use_by": "Lieber zu verbrauchen bis"
+      },
       "createAndUse": "Anlegen & wählen"
     },
     "homemade": {
@@ -854,12 +998,32 @@
     "expired": {
       "label": "Datum vorbei",
       "title": "Was ist aus {{name}} geworden?",
-      "bestBefore": "Mindestens haltbar bis {{when}}. Oft noch gut: schauen, riechen, probieren.",
-      "useBy": "Zu verbrauchen bis {{when}}. Danach nicht mehr essen.",
+      "estimatedTag": "~ Geschätztes Datum",
+      "manualTag": "Dein Datum",
+      "bestBefore": "Mindestens haltbar bis {{when}}.",
+      "bestBeforeEstimated": "Unsere Schätzung war {{when}}.",
+      "useBy": "Zu verbrauchen bis {{when}}.",
+      "useByEstimated": "Unsere Schätzung war {{when}}. Prüfe das Verbrauchsdatum auf der Packung.",
+      "bestBeforeExplainTitle": "Mindestens haltbar (MHD)",
+      "bestBeforeExplain": "Kein Verfallsdatum: Oft noch Tage länger gut — einfach schauen, riechen, probieren.",
+      "bestBeforeEstimatedExplainTitle": "Vermutlich MHD — Packung prüfen",
+      "bestBeforeEstimatedExplain": "Bei MHD gilt: schauen, riechen, probieren. Steht auf der Packung aber „zu verbrauchen bis“, nach Ablauf nicht mehr essen — Keime sieht und riecht man nicht.",
+      "correctDate": "Datum laut Packung korrigieren",
+      "markBestBefore": "Auf der Packung steht „mindestens haltbar bis“",
+      "markedBestBefore": "Gemerkt: {{name}} hat ein MHD",
+      "markUseBy": "Auf der Packung steht „zu verbrauchen bis“",
+      "markedUseBy": "Gemerkt: {{name}} ist „zu verbrauchen bis“",
+      "useByExplainTitle": "Gesundheitsrisiko — nicht mehr essen",
+      "useByExplain": "Bei „zu verbrauchen bis“ können sich unsichtbare Keime bilden, auch wenn es normal aussieht und riecht.",
+      "useByEstimatedExplainTitle": "Verbrauchsdatum prüfen",
+      "useByEstimatedExplain": "Steht auf der Packung ein abgelaufenes „zu verbrauchen bis“, bitte wegwerfen — gefährliche Keime sieht und riecht man nicht.",
       "stillFine": "Noch gut",
       "stillFineHint": "in 2 Tagen nochmal prüfen",
-      "frozen": "Rechtzeitig eingefroren",
-      "frozenHint": "es kam vor dem Datum ins Gefrierfach",
+      "stillFineShortHint": "in 2 Tagen prüfen",
+      "setBestBefore": "MHD eintragen",
+      "realDateHint": "von der Packung",
+      "realDateLongHint": "Datum von der Packung übernehmen",
+      "changeDate": "Datum ändern",
       "position": "{{position}} von {{count}} zu klären",
       "later": "Später fragen",
       "checkAgain": "{{name}}: wir fragen in 2 Tagen nochmal"
@@ -1156,7 +1320,8 @@
     "all": "Alle Rezepte",
     "portions_one": "{{count}} Portion",
     "portions_other": "{{count}} Portionen",
-    "allHome": "Alle {{count}} zu Hause",
+    "allHome_one": "1 von 1 zu Hause",
+    "allHome_other": "Alle {{count}} zu Hause",
     "partHome": "{{have}} von {{count}}, es fehlt: {{missing}}",
     "when": {
       "overdue": "abgelaufen",
@@ -1208,12 +1373,13 @@
       "opened": "offen",
       "nothing": "Aus dem Vorrat wird nichts verbraucht.",
       "leftovers": "Reste aufheben",
-      "leftoversWhere": "{{name}} · {{place}} · ~ {{days}}, zu verbrauchen bis",
+      "leftoversWhere": "{{place}} · verbrauchen bis ca. {{date}}",
       "portionsLeft": "Portionen übrig",
       "fewer": "Eine Portion weniger",
       "more": "Eine Portion mehr",
       "done": "Fertig gekocht",
       "cooked": "{{name}} gekocht",
+      "cookedShort": "Rezept gekocht",
       "close": "Schließen"
     },
     "edit": {
@@ -1283,9 +1449,12 @@
   },
   "takeOut": {
     "eaten": "Wie viele gegessen?",
+    "drunk": "Wie viele getrunken?",
     "discarded": "Wie viele weggeworfen?",
     "left": "{{count}} im Haus",
-    "all": "Alle {{count}}"
+    "all": "Alle {{count}}",
+    "pack": "−{{count}}",
+    "packLabel": "Packung mit {{count}} entfernen"
   },
   "fix": {
     "notThis": "Nicht {{food}}?",
@@ -1303,7 +1472,6 @@
   },
   "remembers": {
     "title": "Was Speis sich merkt",
-    "topics": "Barcodes, Bonzeilen und Haltbarkeiten",
     "lead": "Diese Barcodes, Bonzeilen und Haltbarkeiten hat sich Speis gemerkt. Stimmt etwas nicht, tipp drauf.",
     "search": "Bonzeile, Barcode, Lebensmittel, Ort",
     "filter": "Zeigen",
@@ -1314,8 +1482,6 @@
     "chosen": "Von euch gewählt",
     "empty": "Noch nichts. Speis merkt sich Barcodes und Bonzeilen, sobald ihr etwas scannt oder einen Bon einlest, und Haltbarkeiten, sobald ihr ein Datum eintragt.",
     "noMatch": "Nichts gefunden.",
-    "summary": "{{count}} gemerkt",
-    "summaryGuessed": "{{count}} geraten",
     "formerMember": "frühere Person",
     "kind": {
       "barcode": "Barcode",
@@ -1353,6 +1519,7 @@
       "features": "Funktionen",
       "receipts": "Kassenbons",
       "shopping": "Einkaufsliste",
+      "assistant": "KI-Assistent",
       "signIn": "Anmelden",
       "menu": "Hauptmenü",
       "lightMode": "Hellen Modus aktivieren",
@@ -1404,7 +1571,7 @@
     },
     "shopping": {
       "title": "Eine Einkaufsliste, die euren Vorrat kennt.",
-      "body": "Ihr setzt Hafermilch auf die Liste? Speis prüft zuerst Kühlschrank und Vorrat. Ist die letzte Packung leer, streicht ihr sie mit einem Tipp aus dem Vorrat. Ist noch eine da, spart ihr euch den Kauf. Legt einen Mindestbestand fest und Speis setzt Nachschub automatisch auf die Liste.",
+      "body": "Ihr setzt Hafermilch auf die Liste? Speis prüft zuerst Kühlschrank und Vorrat. Ist die letzte Packung leer, streicht ihr sie mit einem Tipp aus dem Vorrat. Ist noch eine da, spart ihr euch den Kauf. Legt fest, wie viel immer da sein soll, und Speis setzt Nachschub automatisch auf die Liste.",
       "liveTitle": "Schon im Laden?",
       "liveBody": "Tippe auf „Ich bin einkaufen“. Alle zu Hause können noch etwas ergänzen. Mit „Hol ich“ teilt ihr die Liste auf und vermeidet doppelte Einkäufe.",
       "demo": "Probier’s aus und hake etwas ab.",
@@ -1418,6 +1585,19 @@
       "mockClaim3": "Gerade ergänzt",
       "mockAtHome": "Noch 1 Hafermilch im Vorrat",
       "mockSaved": "Nicht gekauft · ~1,79 € gespart"
+    },
+    "assistant": {
+      "badge": "Für Claude, ChatGPT & Gemini",
+      "title": "Frag deine KI, was es heute gibt.",
+      "body": "Verbinde Speis mit Claude, ChatGPT oder Gemini. Dein Assistent sieht, was im Kühlschrank liegt, was bald weg muss, und ergänzt deine Einkaufsliste oder hakt Gegessenes für dich ab.",
+      "point1": "Rezeptideen aus dem, was zuerst verbraucht werden muss",
+      "point2": "Von unterwegs fragen: „Haben wir noch Milch?“",
+      "point3": "Einkaufsliste ergänzen und Vorräte direkt im Chat abhaken",
+      "mockClient": "Claude · ChatGPT · Gemini",
+      "mockConnected": "Speis verbunden",
+      "mockQuestion": "Was kann ich heute kochen, bevor etwas schlecht wird?",
+      "mockAnswer": "Deine Tomaten (heute) und der Babyspinat (2 Tage) sollten weg – wie wäre es mit schneller Tomaten-Spinat-Pasta? Nudeln und Knoblauch habt ihr schon im Vorrat.",
+      "mockAction": "Parmesan auf die Einkaufsliste gesetzt"
     },
     "cta": {
       "title": "Weniger wegwerfen. Weniger tippen.",
@@ -1434,16 +1614,12 @@
   "legal": {
     "backHome": "Zurück zu Speis",
     "lastUpdated": "Stand: Dezember 2026",
+    "developmentNotice": "Speis ist noch in Entwicklung. Name und Anschrift des Anbieters stehen noch nicht fest.",
     "impressum": {
       "metaTitle": "Impressum — Speis",
-      "metaDescription": "Anbieter, Kontakt und redaktionelle Verantwortung für Speis sowie Informationen zur Verbraucherstreitbeilegung.",
+      "metaDescription": "Kontakt zu Speis und Informationen zur Verbraucherstreitbeilegung.",
       "title": "Impressum",
-      "ddgHeading": "Angaben gemäß § 5 DDG",
-      "providerPlaceholder": "Max Mustermann\nc/o Impressum-Service\nMusterstraße 12\n10115 Berlin\nDeutschland",
       "contactHeading": "Kontakt",
-      "contactPlaceholder": "E-Mail: kontakt@speis.app",
-      "editorialHeading": "Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV",
-      "editorialPlaceholder": "Max Mustermann, Anschrift wie oben",
       "disputeHeading": "Verbraucherstreitbeilegung (§ 36 VSBG)",
       "disputeBody": "Wir sind nicht bereit oder verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen."
     },
@@ -1452,8 +1628,7 @@
       "metaDescription": "Wie Speis deine Daten bei Anmeldung, Vorratsverwaltung und Bon-Import verarbeitet und welche Datenschutzrechte du hast.",
       "title": "Datenschutzerklärung",
       "intro": "Diese Datenschutzerklärung informiert dich darüber, wie Speis personenbezogene Daten bei der Nutzung unserer Website und Web-App gemäß DSGVO und TDDDG verarbeitet.",
-      "controllerHeading": "1. Verantwortlicher",
-      "controllerBody": "Max Mustermann\nc/o Impressum-Service, Musterstraße 12, 10115 Berlin, Deutschland\nE-Mail: datenschutz@speis.app",
+      "contactHeading": "1. Kontakt bei Datenschutzfragen",
       "hostingHeading": "2. Server-Logfiles & Hosting",
       "hostingBody": "Beim Aufruf dieser Website erfasst der Server automatisch technische Zugriffsdaten (IP-Adresse, Zeitstempel, aufgerufener Pfad, HTTP-Status und Browser-Kennung), um Betrieb und Sicherheit zu gewährleisten (Art. 6 Abs. 1 lit. f DSGVO).",
       "authHeading": "3. Anmeldung über Google",
@@ -1466,6 +1641,164 @@
       "cookiesBody": "Speis verwendet ausschließlich ein technisch notwendiges Session-Cookie für die Anmeldung (§ 25 Abs. 2 TDDDG) und setzt keine Werbe- oder Tracking-Cookies ein. Im lokalen Browserspeicher (IndexedDB) werden Haushaltsdaten für die Offline-Nutzung zwischengespeichert. Optionale tägliche Erinnerungen per Web-Push erfolgen nur mit deiner ausdrücklichen Einwilligung (Art. 6 Abs. 1 lit. a DSGVO) und können jederzeit in den Einstellungen deaktiviert werden.",
       "rightsHeading": "7. Deine Rechte",
       "rightsBody": "Du hast nach der DSGVO das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21) sowie ein Beschwerderecht bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO)."
+    }
+  },
+  "oauth": {
+    "eyebrow": "Speis KI-Assistent",
+    "title": "{{client}} verbinden?",
+    "redirectsTo": "Leitet weiter an {{origin}}",
+    "subtitle": "Dieser Assistent bittet um Zugriff auf einen deiner Speis-Haushalte.",
+    "permStock": "Vorräte und bald ablaufende Lebensmittel ansehen",
+    "permAdd": "Einkäufe aus Fotos, Packungen oder Kassenbons hinzufügen",
+    "permShopping": "Einkaufsliste lesen sowie Einträge hinzufügen und entfernen",
+    "permConsume": "Vorräte als gegessen oder verbraucht markieren",
+    "chooseHousehold": "Haushalt wählen",
+    "allow": "Zugriff erlauben",
+    "connecting": "Verbindet…",
+    "deny": "Abbrechen",
+    "revokeHint": "Du kannst die Verbindung jederzeit unter Speis Intelligence → Assistent verbinden trennen.",
+    "invalidTitle": "Ungültige Verbindungsanfrage",
+    "invalidBody": "Die Client-Registrierung oder Weiterleitungsadresse fehlt oder ist ungültig. Starte die Verbindung erneut aus deinem KI-Assistenten.",
+    "offlineTitle": "Anfrage konnte nicht geprüft werden",
+    "offlineBody": "Speis konnte den Server nicht erreichen. Prüfe deine Verbindung und versuch es noch einmal.",
+    "retry": "Nochmal versuchen",
+    "backHome": "Zurück zu Speis",
+    "failed": "Verbindung konnte gerade nicht erlaubt werden. Versuch es noch einmal.",
+    "loading": "Anfrage wird geprüft…"
+  },
+  "assistantGuide": {
+    "desktop": "Für die Einrichtung brauchst du einen Computer.",
+    "desktopHint": "Öffne Speis auf einem PC, Mac oder Laptop im Browser. Lass diese Anleitung in einem eigenen Tab offen.",
+    "other": "Eine andere App verbinden",
+    "allow": "Haushalt auswählen und Zugriff prüfen",
+    "try": "Deine erste Frage stellen",
+    "copy": "Frage kopieren"
+  },
+  "claudeGuide": {
+    "title": "Claude Code verbinden",
+    "intro": "Lass Claude nachsehen, was bald abläuft, und dir ein passendes Rezept vorschlagen.",
+    "open": "Speis in Claude hinzufügen",
+    "openLink": "Plugins in Claude öffnen",
+    "navigation": "Wähle links „Plugins“, dann oben rechts „Add“ und „Add custom connector“. Ist Speis schon verbunden? Dann geht’s direkt mit Schritt 5 weiter.",
+    "missing": "Dein Menü sieht anders aus?",
+    "alternative": "Schau unter „Customize“ → „Connectors“ → „Add“ → „Custom“ → „Web“ nach. Im kostenlosen Tarif ist eine eigene Verbindung möglich. Bei einem Teamkonto brauchst du eventuell eine Freigabe.",
+    "help": "Hilfe von Claude öffnen",
+    "paste": "Speis-Link einfügen",
+    "field": "Füge den Link aus Schritt 1 in „Server URL“ ein. Falls Claude nach einem Namen fragt, gib „Speis“ ein. Lies den Hinweis und wähle „Continue“, wenn du einverstanden bist.",
+    "access": "Wähle „Sign in now“, falls Claude danach fragt. Klicke auf „Add“ und gegebenenfalls auf „Connect“. Melde dich bei Speis an und wähle deinen Haushalt. Claude kann eure Vorräte und die Einkaufsliste lesen und ändern. Wenn du einverstanden bist, wähle „Zugriff erlauben“. Unter „Verbundene Assistenten“ kannst du die Verbindung später trennen.",
+    "chat": "Öffne einen neuen Chat in Claude. Füge die Frage ein und sende sie ab. Falls Claude Speis nicht findet, prüfe unter „+“ → „Connectors“, ob Speis aktiviert ist.",
+    "prompt": "Welche Lebensmittel in Speis sollte ich in den nächsten drei Tagen aufbrauchen? Was kann ich damit heute Abend kochen?",
+    "newChat": "Neuer Chat in Claude",
+    "result": "Vergleiche die Antwort mit „Bald essen“ in Speis. Läuft gerade nichts ab? Frag Claude, was du mit deinen übrigen Vorräten kochen kannst."
+  },
+  "chatgptGuide": {
+    "title": "ChatGPT verbinden",
+    "intro": "Lass ChatGPT mit deinen Vorräten das Abendessen planen. Ob du Speis verbinden kannst, hängt von deinem Tarif und deinen Berechtigungen ab.",
+    "open": "Prüfen, ob du Speis hinzufügen kannst",
+    "openLink": "Plugins in ChatGPT öffnen",
+    "navigation": "Wähle links „Plugins“ und dann oben rechts „Add“. Klicke auf „Add custom MCP server“. Wechsle für Schritt 2 zurück zu Speis. Ist Speis schon installiert? Springe zu Schritt 5.",
+    "missing": "Die Option fehlt?",
+    "alternative": "OpenAI nennt Business, Enterprise und Edu für den vollen Zugriff. Wenn du ein Teamkonto nutzt, frag die Person, die es verwaltet. Du kannst die Rezeptidee auch ohne Verbindung ausprobieren. Schreibe einfach deine Zutaten in den Chat und frage „Was kann ich damit kochen?“ ChatGPT hat dann keinen Zugriff auf Speis.",
+    "help": "Verfügbarkeit bei OpenAI prüfen",
+    "paste": "Zurück in ChatGPT die Felder ausfüllen",
+    "url": "Link aus Schritt 2 einfügen",
+    "field": "Mit „OAuth“ meldest du dich direkt bei Speis an. Lies den Warnhinweis. Wenn du dem Link vertraust und einverstanden bist, setze das Häkchen und wähle „Create as a plugin“.",
+    "access": "Prüfe, was ChatGPT mit Speis tun darf. Es kann eure Vorräte und die Einkaufsliste lesen und ändern. Installiere Speis, wenn du einverstanden bist. Sobald sich Speis öffnet, melde dich an, wähle deinen Haushalt und bestätige mit „Zugriff erlauben“. Du kannst die Verbindung unten unter „Verbundene Assistenten“ trennen.",
+    "chat": "Öffne einen neuen Chat. Tippe @ und wähle Speis aus der Liste. Füge dann die Frage ein und sende sie ab.",
+    "newChat": "Neuer Chat in ChatGPT",
+    "result": "Vergleiche die Zutaten mit deinem Vorrat in Speis. Ist er noch leer? Trage zuerst ein paar Lebensmittel in Speis ein und frag noch einmal.",
+    "prompt": "Welche Zutaten habe ich laut Speis zu Hause? Was kann ich damit heute Abend kochen?"
+  },
+  "geminiGuide": {
+    "title": "Gemini verbinden",
+    "intro": "Du hast auf YouTube ein Rezept entdeckt? Gemini kann die Zutaten mit deinem Vorrat in Speis vergleichen.",
+    "open": "Speis in Gemini hinzufügen",
+    "navigation": "Öffne Gemini in einem neuen Tab. Wähle links „Customise“, oben „Connectors“ und dann rechts „+ Custom“. Ist Speis schon verbunden? Dann geht’s direkt mit Schritt 5 weiter.",
+    "openLink": "Gemini öffnen",
+    "missing": "Du siehst „+ Custom“ nicht?",
+    "alternative": "Schau unter „Settings“ → „Connected Apps“ → „Custom apps“ nach. Prüfe, ob du mit deinem privaten Google-Konto angemeldet bist. Fehlt die Option auch dort, ist sie für dein Konto möglicherweise noch nicht verfügbar.",
+    "help": "Voraussetzungen bei Google prüfen",
+    "paste": "Speis-Link einfügen",
+    "field": "Klicke in das Feld „MCP server URL“. Hier gehört der Link aus Schritt 1 hinein. Füge ihn per Rechtsklick → „Einfügen“ ein und wähle „Next“. Du brauchst keinen Schlüssel.",
+    "access": "Melde dich bei Speis an, falls du dazu aufgefordert wirst. Wähle deinen Haushalt. Gemini kann eure Vorräte und die Einkaufsliste lesen und ändern. Wenn du einverstanden bist, wähle „Zugriff erlauben“ oder „Allow access“. Unter „Verbundene Assistenten“ kannst du die Verbindung später trennen.",
+    "chat": "Öffne einen neuen Chat in Gemini. Tippe @Speis und wähle Speis unter „Connectors“. Füge dann die Frage ein und sende sie ab.",
+    "newChat": "Neuer Gemini-Chat",
+    "prompt": "Was brauche ich, um das Gericht aus diesem YouTube-Video nachzukochen? Vergleiche die Zutaten mit meinem Vorrat in Speis. Was habe ich schon und was muss ich noch einkaufen?\nhttps://www.youtube.com/shorts/cXJ_b1STUcI",
+    "result": "Du kannst den Link durch ein anderes Rezeptvideo ersetzen. Falls Gemini das Video nicht lesen kann, füge die Zutaten aus der Beschreibung ein."
+  },
+  "assistantPage": {
+    "kicker": "Küchenwissen, geteilt",
+    "intro": "Gib deinem Assistenten das Küchenwissen, das ihm fehlt: was du da hast, was bald weg muss und was auf eurer Einkaufsliste steht.",
+    "where": "Du chattest in deiner KI-App. Speis liefert das Küchenwissen.",
+    "examplesTitle": "Was könntest du fragen?",
+    "examplesHint": "Verbinde zuerst deinen Assistenten. Kopiere dann ein Beispiel in deinen KI-Chat.",
+    "copy": "Beispiel kopieren",
+    "copyLabel": "Beispiel kopieren: {{title}}",
+    "copied": "Beispiel kopiert. Füge es in deinen KI-Chat ein.",
+    "eatSoon": {
+      "title": "Bald essen",
+      "body": "Sieh nach, welche Lebensmittel du zuerst aufbrauchen solltest, bevor sie in Vergessenheit geraten.",
+      "prompt": "Was in meiner Küche läuft diese Woche ab? Was sollte ich zuerst verbrauchen?"
+    },
+    "cook": {
+      "title": "Kochen mit dem, was da ist",
+      "body": "Lass dir ein Gericht mit deinen Vorräten vorschlagen. Was bald weg muss, kommt zuerst dran.",
+      "prompt": "Schau in meinen Speis-Vorrat und schlage ein einfaches Abendessen mit dem vor, was bald weg muss."
+    },
+    "stock": {
+      "title": "Vor dem Einkauf nachsehen",
+      "body": "Schau nach einer Zutat und ob sie schon auf eurer Einkaufsliste steht.",
+      "prompt": "Haben wir noch Milch zu Hause und steht sie auf unserer Einkaufsliste?"
+    },
+    "shopping": {
+      "title": "Eure Einkaufsliste ergänzen",
+      "body": "Frag nach eurer gemeinsamen Liste und lass deinen Assistenten ergänzen, was fehlt.",
+      "prompt": "Was steht auf unserer Einkaufsliste? Setz Haferflocken drauf, falls sie fehlen."
+    },
+    "purchasePhoto": {
+      "title": "Einkauf per Foto eintragen",
+      "body": "Teile ein Foto deines Einkaufs oder Kassenbons in einer KI-App, die Bilder versteht. Bitte sie dann, die Lebensmittel in Speis einzutragen.",
+      "illustrationLabel": "Ein Korb mit Milch, Joghurt, Brot, Bananen, einer Tomate und einem Apfel, dargestellt mit Speis-Lebensmittel-Icons."
+    },
+    "used": {
+      "title": "Deinen Vorrat aktuell halten",
+      "body": "Sag deinem Assistenten, wenn du etwas verbraucht hast. Er kann es in Speis als verbraucht markieren.",
+      "prompt": "Ich habe einen Joghurt verbraucht. Finde ihn in meinem Speis-Vorrat und markiere ihn als verbraucht."
+    },
+    "compatible": "Für Gemini, ChatGPT und Claude gibt es Anleitungen."
+  },
+  "intelligence": {
+    "title": "Speis Intelligence",
+    "shortTitle": "Intelligence",
+    "intro": "Ein bisschen mehr Küchenwissen. Für alle, die hier zu Hause sind.",
+    "remembersBody": "Mit jedem Scan und jeder Korrektur lernt Speis eure Küche besser kennen.",
+    "remembersCta": "Küchenwissen ansehen",
+    "assistantBody": "Nimm eure Vorräte, bald fälligen Lebensmittel und die Einkaufsliste mit in die KI-App, die du schon nutzt.",
+    "assistantCta": "Zur Anleitung",
+    "settingsSummary": "Küchenwissen und KI-Verbindungen",
+    "shareLabel": "Küchenwissen, das weiterhilft",
+    "rememberLabel": "Ein Gedächtnis für euren Haushalt",
+    "kitchenNote": "Aus eurer Küche",
+    "examplePrompt": "„Was können wir kochen mit dem, was weg muss?“",
+    "sharedContext": "Deine KI-Assistenten können nutzen",
+    "together": "Eine Person zeigt es Speis. Der ganze Haushalt hat etwas davon.",
+    "memories": {
+      "barcodes": {
+        "title": "Barcodes",
+        "body": "Ein vertrautes Produkt, beim nächsten Scan wiedererkannt."
+      },
+      "receipts": {
+        "title": "Bon-Zeilen",
+        "body": "Ein Kürzel auf dem Kassenbon, dem richtigen Lebensmittel zugeordnet."
+      },
+      "places": {
+        "title": "Wo was hingehört",
+        "body": "Kühlschrank, Gefrierfach oder Vorratskammer — wo ihr eure Lebensmittel aufbewahrt."
+      },
+      "shelfLives": {
+        "title": "Gelernte Haltbarkeiten",
+        "body": "Eingetragene Daten helfen, künftige Schätzungen zu verbessern."
+      }
     }
   }
 }

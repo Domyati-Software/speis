@@ -75,13 +75,114 @@
 }
 
 .receipt-scene,
-.shopping-scene {
+.shopping-scene,
+.assistant-scene {
   display: grid;
   place-items: center;
   min-height: 450px;
   border-radius: 32px;
   padding: 46px 24px;
   color: #1b3d2c;
+}
+.assistant-scene {
+  background:
+    var(--assistant-backdrop) radial-gradient(#244f6626 1px, transparent 1px) 0 0 / 16px 16px;
+}
+.assistant-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(100%, 370px);
+  padding: 22px;
+  background: #fffef9;
+  border: 1px solid #163f252b;
+  border-radius: 24px;
+  box-shadow: 0 12px 30px #2132161f;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #19392a;
+}
+.assistant-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #163f2518;
+  font-size: 14px;
+}
+.assistant-chat-head strong {
+  font-weight: 850;
+}
+.assistant-pill {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e1f1e3;
+  color: #14532d;
+  font-size: 12px;
+  font-weight: 800;
+}
+.assistant-bubble {
+  padding: 11px 14px;
+  border-radius: 16px;
+  font-weight: 680;
+}
+.assistant-user {
+  align-self: flex-end;
+  max-width: 88%;
+  background: #11633f;
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+.assistant-reply {
+  align-self: flex-start;
+  background: #eff5e8;
+  color: #143726;
+  border-bottom-left-radius: 4px;
+}
+.assistant-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #e1f1e3;
+  color: #14532d;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.assistant-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--wash);
+  border: 1px solid var(--rule);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 850;
+}
+.assistant-points {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.assistant-points li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 760;
+  color: var(--forest);
+}
+.assistant-points svg {
+  color: var(--accent);
 }
 .receipt-scene {
   background:

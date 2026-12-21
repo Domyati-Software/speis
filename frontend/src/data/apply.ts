@@ -3,6 +3,7 @@
  * `shared/stock-cases.json` keeps the two equal.
  */
 import type { components } from "../api/schema";
+import type { Command } from "./speis";
 
 type Schemas = components["schemas"];
 export type Lot = Schemas["Lot"];
@@ -59,6 +60,16 @@ export function keyOf(lot: LotKey): LotKey {
   };
 }
 
+/** Mirrors learned_date_kind. A reminder alone cannot teach a package label. */
+export function learnedDateKind(command: Command) {
+  if (command.type !== "add" && command.type !== "set_expiry") return null;
+  if (!command.expires_on) return null;
+  if (command.estimated && !(command.type === "set_expiry" && command.confirm_date_kind))
+    return null;
+  const foodId = command.type === "add" ? command.food_id : command.lot.food_id;
+  return { foodId, dateKind: command.date_kind };
+}
+
 /** The calendar date of an ISO timestamp in the offset it was written with. */
 export function dayOf(occurredAt: string): string {
   return occurredAt.slice(0, 10);
@@ -92,14 +103,45 @@ export function sighted(lot: Lot, occurredAt: string, actor: string): Lot {
   return { ...lot, last_confirmed_at: occurredAt, last_confirmed_by: actor };
 }
 
+export function totalUnits(lot: Pick<Lot, "units" | "missing_bottles">, size: number): number {
+  return lot.units * size - (lot.missing_bottles ?? 0);
+}
+
+export function packUnits(total: number, size: number): { units: number; missing: number } {
+  return {
+    units: Math.ceil(total / size),
+    missing: (size - (total % size)) % size,
+  };
+}
+
+export function repack(lot: Lot, oldSize: number, newSize: number): Lot {
+  const { units, missing } = packUnits(totalUnits(lot, oldSize), newSize);
+  return {
+    ...lot,
+    units,
+    missing_bottles: missing,
+    bottle_pack_size: newSize,
+  };
+}
+
 export function merge(existing: Lot, incoming: Lot): Lot {
   const first = before(incoming.added_at, existing.added_at) ? incoming : existing;
   const second = first === incoming ? existing : incoming;
   const last = before(existing.last_confirmed_at, incoming.last_confirmed_at) ? incoming : existing;
   const opened = [existing.opened_on, incoming.opened_on].filter((d): d is string => d != null);
+  const size =
+    (existing.bottle_pack_size ?? 1) > 1
+      ? (existing.bottle_pack_size ?? 1)
+      : (incoming.bottle_pack_size ?? 1);
+  const sourceSize = (incoming.bottle_pack_size ?? 1) > 1 ? (incoming.bottle_pack_size ?? 1) : size;
+  const { units, missing } = packUnits(
+    totalUnits(existing, size) + totalUnits(incoming, sourceSize),
+    size,
+  );
   return {
     ...existing,
-    units: existing.units + incoming.units,
+    ...(size > 1 || missing > 0 ? { missing_bottles: missing, bottle_pack_size: size } : {}),
+    units,
     level:
       LEVEL_ORDER[incoming.level] < LEVEL_ORDER[existing.level] ? incoming.level : existing.level,
     date_kind: [existing.date_kind, incoming.date_kind].includes("use_by")
@@ -120,7 +162,10 @@ export function merge(existing: Lot, incoming: Lot): Lot {
 class Stock {
   private readonly lots: Lot[];
 
-  constructor(lots: readonly Lot[]) {
+  constructor(
+    lots: readonly Lot[],
+    private readonly capacity?: (key: LotKey) => number | undefined,
+  ) {
     this.lots = [...lots];
   }
 
@@ -136,7 +181,11 @@ class Stock {
   }
 
   get(key: LotKey): Lot | undefined {
-    return this.lots[this.index(key)];
+    const lot = this.lots[this.index(key)];
+    const size = this.capacity?.(key);
+    return lot && size && (lot.bottle_pack_size ?? 1) === 1
+      ? { ...lot, bottle_pack_size: size }
+      : lot;
   }
 
   set(lot: Lot) {
@@ -151,6 +200,9 @@ class Stock {
   }
 
   put(lot: Lot) {
+    const size = this.capacity?.(lot);
+    if (size)
+      lot = repack(lot, (lot.bottle_pack_size ?? 1) > 1 ? (lot.bottle_pack_size ?? 1) : size, size);
     const existing = this.get(lot);
     this.set(existing ? merge(existing, lot) : lot);
   }
@@ -162,7 +214,13 @@ class Stock {
       return lot;
     }
     this.set({ ...lot, units: lot.units - units });
-    return { ...lot, units, level: "full", opened_on: null };
+    return {
+      ...lot,
+      units,
+      level: "full",
+      opened_on: null,
+      ...(lot.missing_bottles ? { missing_bottles: 0 } : {}),
+    };
   }
 
   done(units: number): Outcome {
@@ -184,8 +242,9 @@ export function apply(
   command: LotCommand,
   actor: string,
   needsReview = false,
+  capacity?: (key: LotKey) => number | undefined,
 ): Outcome {
-  const stock = new Stock(lots);
+  const stock = new Stock(lots, capacity);
   const today = dayOf(command.occurred_at);
 
   if (command.type === "add") {
@@ -218,12 +277,43 @@ export function apply(
     case "use_up":
     case "discard":
     case "gone": {
+      if (command.type !== "gone" && command.bottle_pack_size != null) {
+        const size = command.bottle_pack_size;
+        const available = totalUnits(lot, size);
+        const removed = Math.min(command.units ?? 1, available);
+        const remaining = available - removed;
+        if (!remaining) stock.delete(lot);
+        else {
+          const { units, missing } = packUnits(remaining, size);
+          stock.set(
+            sighted(
+              {
+                ...lot,
+                units,
+                missing_bottles: missing,
+                bottle_pack_size: size,
+                level: "full",
+                opened_on: null,
+              },
+              command.occurred_at,
+              actor,
+            ),
+          );
+        }
+        return stock.done(removed);
+      }
       const removed = Math.min(command.units ?? 1, lot.units);
       if (removed === lot.units) stock.delete(lot);
       else
         stock.set(
           sighted(
-            { ...lot, units: lot.units - removed, level: "full", opened_on: null },
+            {
+              ...lot,
+              units: lot.units - removed,
+              level: "full",
+              opened_on: null,
+              ...(lot.missing_bottles ? { missing_bottles: 0 } : {}),
+            },
             command.occurred_at,
             actor,
           ),
@@ -247,7 +337,13 @@ export function apply(
       const opened = seen.opened_on ?? today;
       stock.delete(seen);
       if (seen.units > 1) {
-        stock.set({ ...seen, units: seen.units - 1, level: "full", opened_on: null });
+        stock.set({
+          ...seen,
+          units: seen.units - 1,
+          level: "full",
+          opened_on: null,
+          ...(seen.missing_bottles ? { missing_bottles: 0 } : {}),
+        });
       }
       stock.put({ ...seen, units: 1, expires_on: newDate, opened_on: opened, estimated: true });
       return stock.done(1);

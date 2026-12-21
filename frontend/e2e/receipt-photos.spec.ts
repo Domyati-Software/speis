@@ -23,7 +23,7 @@ type Whole = { rows: readonly Row[] };
  * that more were bought than it read. */
 type Readable = { readable: readonly Row[] };
 
-type Photo = { file: string; store: "aldi" | "rewe" | "other"; wrong?: string } & (
+type Photo = { file: string; store: "aldi" | "dm" | "rewe" | "other"; wrong?: string } & (
   | Whole
   | Readable
 );
@@ -115,7 +115,7 @@ const PHOTOS: Photo[] = [
     file: "dm-darmstadt-2025-12-18.jpg",
     /* dm prints names in mixed case; Speis reads every name in capitals. The last column is
      * the VAT rate, not a count. */
-    store: "other",
+    store: "dm",
     rows: [
       ["DENKMIT SPÜLMASC.-DEO", 2],
       ["DR.BECKMANNWASCHM.HYGREIN250ML"],
@@ -127,8 +127,7 @@ const PHOTOS: Photo[] = [
       ["REXONA MAX.PROT.DEO STICK B.B."],
       ["SAGROTAN SCHAUM KIRSCHBL 250ML"],
     ],
-    wrong:
-      "The `2x 0,95` count stays in the first name, which reads ×1, and OCR reads both 250ml as 250M1.",
+    wrong: "OCR reads 250ml as 250M1.",
   },
   {
     file: "rewe-mainz-2022-10-05.jpg",
@@ -155,14 +154,11 @@ const PHOTOS: Photo[] = [
       ["FRITZ-LIMO ORANG"],
       ["POWER.MOUNTAIN B"],
     ],
-    wrong:
-      "The greeting's SCHÖNEN TAG and the three `Handeingabe E-Bon` weight lines read as items.",
   },
   {
     file: "rewe-darmstadt-2024-11-13.jpg",
     store: "rewe",
     rows: [["LAMM-FILET"], ["WH.TIGER GARNELE"]],
-    wrong: "The `Handeingabe E-Bon  0,536 kg` weight line reads as an item, HANDEINGABE E-BON.",
   },
   {
     file: "rewe-darmstadt-2026-11.jpg",
@@ -187,14 +183,13 @@ const PHOTOS: Photo[] = [
     store: "rewe",
     rows: REWE_DARMSTADT_7828,
     wrong:
-      "The receipt is narrow in this shot, so its small print reads badly: weight lines read as items, KNUS. JOGH. and HP PUD. CHOC are lost, HP PUD. VAN.+TOP. is cut short and H-MILCH counts ×2.",
+      "The receipt is narrow in this shot, so its small print reads badly: KNUS. JOGH. and HP PUD. CHOC are lost, HP PUD. VAN.+TOP. is cut short and H-MILCH counts ×2.",
   },
   {
     file: "rewe-darmstadt-2026-02-06-2.jpg",
     store: "rewe",
     rows: REWE_DARMSTADT_7828,
-    wrong:
-      "The weight lines `0,850 kg x` and `Handeingabe E-Bon` read as items, and OCR drops a period (SCHLEFI BORDEL) and reads MO as HO.",
+    wrong: "OCR drops a period (SCHLEFI BORDEL) and reads MO as HO.",
   },
   {
     file: "rewe-darmstadt-2019-03-27.jpg",

@@ -56,12 +56,14 @@ test("the household screen sums up each section and opens it on its own page", a
 
   const hub = `/h/${householdId}/settings`;
   await page.goto(hub);
-  const row = (name: string) => page.getByRole("link", { name: new RegExp(`^${name}`) });
+  const row = (name: string) =>
+    page.getByRole("main").getByRole("link", { name: new RegExp(`^${name}`) });
   const title = page.getByRole("heading", { level: 1 });
   await expect(row("Mitglieder")).toContainText(`Anna ${suffix}, Ben ${suffix}, Cleo ${suffix}`);
   await expect(row("Orte")).toContainText("Keller");
   await expect(row("Kassenbons per E-Mail")).toContainText("Noch nicht eingerichtet");
-  await expect(row("Was Speis sich merkt")).toBeInViewport();
+  await expect(row("Speis Intelligence")).toBeInViewport();
+  await expect(page.getByText("Was Speis sich merkt", { exact: true })).toHaveCount(0);
   await expect(row("Mitteilungen")).toContainText("Täglich um 08:00");
   const householdName = (await title.textContent()) ?? "";
   await expect(row("Deine Haushalte")).toContainText(householdName);
@@ -89,9 +91,14 @@ test("the household screen sums up each section and opens it on its own page", a
     await expect(title).toHaveText(householdName);
   }
 
-  await row("Was Speis sich merkt").click();
+  await row("Speis Intelligence").click();
+  await expect(page).toHaveURL(`/h/${householdId}/intelligence`);
+  await row("Küchenwissen ansehen").click();
   await expect(page).toHaveURL(`/h/${householdId}/remembers`);
+  await expect(title).toHaveText("Was Speis sich merkt");
   await page.getByRole("button", { name: "Zurück", exact: true }).click();
+  await expect(page).toHaveURL(`/h/${householdId}/intelligence`);
+  await page.getByRole("button", { name: "Zurück zu Bald essen", exact: true }).click();
   await expect(page).toHaveURL(hub);
 
   // A section opened from a link, with nothing to go back to, still leads to the hub.
@@ -123,4 +130,31 @@ test("without receipts by email on this server, its row is gone and its page lea
   await expect(page).toHaveURL(hub);
   await expect(page.getByRole("link", { name: /^Mitglieder/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Kassenbons per E-Mail/ })).toBeHidden();
+});
+
+test("narrow settings and Unpack keep their choices legible", async ({ page }) => {
+  const id = await signIn(page);
+  await addLocation(page, id, "Keller");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(`/h/${id}/settings`);
+  for (const name of ["Sprache", "Design"]) {
+    const label = page.getByText(name, { exact: true });
+    const picker = page.getByRole("group", { name, exact: true });
+    await expect(picker).toBeVisible();
+    const bottom = await label.evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(await picker.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(
+      bottom,
+    );
+  }
+  await page.goto(`/h/${id}/add`);
+  await page.getByRole("button", { name: "Eier", exact: true }).first().click();
+  const choices = page.getByRole("group", { name: "Wo", exact: true }).getByRole("button");
+  await expect(choices).toHaveCount(4);
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 640 });
+    const overflow = await choices.evaluateAll((buttons) =>
+      buttons.filter((button) => button.scrollWidth > button.clientWidth).map((b) => b.textContent),
+    );
+    expect(overflow).toEqual([]);
+  }
 });

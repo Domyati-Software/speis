@@ -342,6 +342,17 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
     words = list(words)
     if not words:
         return []
+    # OCR can merge a vertical column of tax letters (such as `B B B B B`) on a tilted photo
+    # into one box rotated ~90 degrees from the receipt's lines (`ggggg`, `88888`). Drop wide
+    # boxes whose angle differs by more than 45 degrees from the receipt's median slant.
+    wide_slopes = [w.slope for w in words if w.width >= 2 * w.height]
+    if len(wide_slopes) >= 3:
+        slant = median(wide_slopes)
+        words = [
+            w
+            for w in words
+            if w.width < 2 * w.height or abs(w.slope - slant) <= abs(1 + w.slope * slant)
+        ]
     slope = median(word.slope for word in words)
     middle = median(word.x for word in words)
     baseline = [word.y - slope * (word.x - middle) for word in words]
@@ -377,12 +388,26 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
     first_level = 0.0
     for level, word in sorted(zip(levels, words, strict=True), key=lambda pair: pair[0]):
         first = found[-1][0] if found else None
-        if first and level - first_level < min(word.height, first.height) / 2:
+        if (
+            first
+            and level - first_level < min(word.height, first.height) / 2
+            and not any(_overlaps_x(word, other) for other in found[-1])
+        ):
             found[-1].append(word)
         else:
             found.append([word])
             first_level = level
     return [sorted(line, key=lambda word: word.x) for line in found]
+
+
+def _overlaps_x(a: Word, b: Word) -> bool:
+    """True when `a` and `b` share more than half of the narrower box's horizontal span, so one
+    sits directly above the other on a separate row rather than beside it on the same line."""
+    narrow = min(a.width, b.width)
+    if narrow <= 0:
+        return False
+    overlap = min(a.x + a.width / 2, b.x + b.width / 2) - max(a.x - a.width / 2, b.x - b.width / 2)
+    return overlap > narrow / 2
 
 
 def _turn(words: list[Word], middle: float) -> float:

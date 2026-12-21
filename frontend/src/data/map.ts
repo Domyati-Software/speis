@@ -28,7 +28,7 @@ import {
   type UnknownHint,
   type WaitingReceipt,
 } from "../ui/model";
-import { keyOf, type Lot, lotId, variantFrom } from "./apply";
+import { keyOf, type Lot, learnedDateKind, lotId, MAX_UNITS, variantFrom } from "./apply";
 import { minimumChange } from "./commands";
 import type { Snapshot } from "./optimistic";
 import type {
@@ -65,11 +65,12 @@ export function toMe(me: ApiMe): Me {
     households: me.households.map((h) => ({
       id: h.id,
       name: h.name,
+      icon: h.icon,
       isMain: h.id === me.main_household_id,
       canPersonalize: h.can_personalize,
       members: h.member_count,
-      notifyExpiry: h.notify_expiry,
       notifyTrips: h.notify_trips,
+      notifyExpiry: h.notify_expiry,
     })),
     onboarded: me.onboarded,
     digestTimes: me.digest_times,
@@ -144,13 +145,23 @@ function foodIcon(name: string | null): FoodIconName | null {
   return name !== null && Object.hasOwn(FOOD_ICONS, name) ? (name as FoodIconName) : null;
 }
 
+/** The icon a custom food starts with before any household override. */
+export function defaultCustomFoodIcon(
+  category: Category | null | undefined,
+  categoryIcon?: FoodIconName | null,
+): FoodIconName | null {
+  return category === "spices" ? (categoryIcon ?? "mortar-pestle") : null;
+}
+
 export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): FoodChoice {
   return {
     id: food.id,
+    key: food.key,
     names: food.name,
     aliases: food.aliases,
     short: food.short,
     icon: foodIcon(food.icon),
+    defaultIcon: foodIcon(food.default_icon ?? null),
     category: food.category,
     tile: tiles?.get(food.category) ?? "grey",
     locationKind: food.location_kind,
@@ -167,6 +178,8 @@ export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): F
     variants: food.variants,
     needsVariant: food.needs_variant,
     packSize: food.pack_size ?? null,
+    defaultPackSize: food.default_pack_size ?? food.pack_size ?? null,
+    variantPackSizes: food.variant_pack_sizes ?? {},
   };
 }
 
@@ -213,15 +226,19 @@ export function toCategories(catalog: ApiCatalog, pending: readonly Command[]): 
 /** A custom food that only exists in the outbox so far. Its estimates come from its category. */
 export function toPendingFood(
   command: Extract<Command, { type: "create_food" }>,
-  categories: readonly Pick<CategoryInfo, "key" | "tile" | "shelf_life_days">[] = [],
+  categories: readonly (Pick<CategoryInfo, "key" | "tile" | "shelf_life_days"> & {
+    icon?: FoodIconName | null;
+  })[] = [],
 ): FoodChoice {
   const category = categories.find((c) => c.key === command.category);
+  const defaultIcon = defaultCustomFoodIcon(command.category, category?.icon);
   return {
     id: command.id,
     names: { de: command.name, en: command.name },
     aliases: [],
     short: shortNames(command.name),
-    icon: null,
+    icon: foodIcon(command.icon ?? null) ?? defaultIcon,
+    defaultIcon,
     category: command.category,
     tile: category?.tile ?? "grey",
     locationKind: command.location_kind,
@@ -237,11 +254,16 @@ export function toPendingFood(
     variants: [],
     needsVariant: false,
     packSize: null,
+    defaultPackSize: null,
+    variantPackSizes: {},
   };
 }
 
 /** What the outbox can change about a food before the server answers. */
-export type FoodFacts = Pick<FoodChoice, "minQuantity" | "packSize" | "predictions">;
+export type FoodFacts = Pick<
+  FoodChoice,
+  "minQuantity" | "packSize" | "defaultPackSize" | "variantPackSizes" | "predictions"
+>;
 
 /** The layers with this place's changed. A place where nothing sets a shelf life is left out. */
 function withLayers(
@@ -265,8 +287,47 @@ export function applyFoodCommand<F extends FoodFacts>(
   if (minimum?.foodId === foodId) return { ...facts, minQuantity: minimum.quantity };
   if (!("food_id" in command) || command.food_id !== foodId) return facts;
   switch (command.type) {
-    case "set_pack_size":
-      return { ...facts, packSize: command.pack_size ?? null };
+    case "check_stock":
+      return command.pack ? applyFoodCommand(foodId, facts, command.pack, snapshots) : facts;
+    case "add": {
+      if (!command.pack_size || !command.variant) return facts;
+      return {
+        ...facts,
+        variantPackSizes: { ...facts.variantPackSizes, [command.variant]: command.pack_size },
+      };
+    }
+    case "set_pack_size": {
+      if (command.variant) {
+        if (!command.pack_size) return facts;
+        return {
+          ...facts,
+          variantPackSizes: { ...facts.variantPackSizes, [command.variant]: command.pack_size },
+        };
+      }
+      if (command.keep_mode) {
+        if (!command.pack_size) return facts;
+        return {
+          ...facts,
+          defaultPackSize: command.pack_size,
+          ...(facts.packSize !== null ? { packSize: command.pack_size } : {}),
+        };
+      }
+      const prevPack = facts.packSize;
+      const nextPack = command.pack_size ?? null;
+      let minQuantity = facts.minQuantity;
+      if (minQuantity > 0 && (prevPack === null) !== (nextPack === null)) {
+        minQuantity =
+          prevPack !== null && nextPack === null
+            ? Math.ceil(minQuantity / prevPack)
+            : Math.min(MAX_UNITS, minQuantity * (nextPack ?? 1));
+      }
+      return {
+        ...facts,
+        packSize: nextPack,
+        defaultPackSize: nextPack ?? facts.defaultPackSize ?? prevPack,
+        minQuantity,
+      };
+    }
     case "set_shelf_life":
       return {
         ...facts,
@@ -288,9 +349,20 @@ function withPending(
   let next = food;
   for (const command of pending) {
     next = applyFoodCommand(food.id, next, command, snapshots);
+    const label = learnedDateKind(command);
+    if (label?.foodId === food.id) next = { ...next, dateKind: label.dateKind };
     if (command.type === "rename_food" && command.food_id === food.id) {
       const name = command.name.trim();
       next = { ...next, names: { de: name, en: name }, catalogMatchId: null };
+    }
+    if (command.type === "set_food_icon" && command.food_id === food.id) {
+      next = {
+        ...next,
+        icon:
+          command.icon !== null
+            ? foodIcon(command.icon)
+            : (next.defaultIcon ?? defaultCustomFoodIcon(next.category)),
+      };
     }
   }
   return next.names === food.names ? next : { ...next, short: shortNames(next.names.de) };
@@ -337,6 +409,7 @@ export function toStockItems(
         id: lotId(lot),
         key: keyOf(lot),
         foodId: lot.food_id,
+        foodKey: food.key ?? null,
         names: food.names,
         short: food.short,
         icon: food.icon,
@@ -355,6 +428,12 @@ export function toStockItems(
         estimated: lot.estimated,
         homemade: food.homemade,
         counted: isCounted(food),
+        missingBottles: lot.missing_bottles ?? 0,
+        packSize:
+          (lot.variant && food.variantPackSizes?.[lot.variant]) ||
+          food.packSize ||
+          food.defaultPackSize ||
+          null,
         predictions: food.predictions,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),
@@ -572,11 +651,16 @@ function matchedFood(
   };
 }
 
-/** "10 Stück" or "6 pcs" on a package: how many pieces it holds. Weights and volumes say nothing. */
-export function piecesIn(quantity: string | null | undefined): number | null {
-  const pieces = /^\s*(\d{1,3})\s*(?:stück|stk|st\b|pcs|pc\b|pieces|x\b|eier|eggs)/i.exec(
-    quantity ?? "",
-  )?.[1];
+/**
+ * "10 Stück", "10stk", "6er-Pack", "6 pcs" or beverage multipacks like "6x1,5L" / "12x0,75l"
+ * in a quantity or printed line: how many pieces a pack holds. Plain weights and volumes say nothing.
+ */
+export function piecesIn(text: string | null | undefined): number | null {
+  if (!text) return null;
+  const pieces =
+    /(?<![\d\p{L}.,])(\d{1,2})\s*(?:stück|stk\.?|st\.(?!\p{L})|st(?![\p{L}\d])|er(?:\s*-?\s*pack)?(?![\p{L}\d])|pcs|pc(?![\p{L}\d])|pieces|eier|eggs|x(?![\p{L}\d])|x\s*\d+(?:[.,]\d+)?\s*(?:m?l|cl)(?![\p{L}\d]))/iu.exec(
+      text,
+    )?.[1];
   return pieces && Number(pieces) > 0 ? Number(pieces) : null;
 }
 
@@ -602,7 +686,7 @@ export function toScanResult(
   const packSize =
     resolution.type === "known"
       ? (resolution.pack_size ?? null)
-      : piecesIn(resolution.product?.quantity);
+      : (piecesIn(resolution.product?.quantity) ?? piecesIn(resolution.product?.name));
   return { ...match, barcode, productName, packSize };
 }
 

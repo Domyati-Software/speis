@@ -1,0 +1,7 @@
+[
+  {"name": "unclaimed", "target": null, "source": null, "expected": null, "conflict": false},
+  {"name": "target claimed", "target": "anna", "source": null, "expected": "anna", "conflict": false},
+  {"name": "source claimed", "target": null, "source": "ben", "expected": "ben", "conflict": false},
+  {"name": "same claimant", "target": "anna", "source": "anna", "expected": "anna", "conflict": false},
+  {"name": "competing claims", "target": "anna", "source": "ben", "expected": null, "conflict": true}
+]

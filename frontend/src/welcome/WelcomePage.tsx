@@ -1,7 +1,10 @@
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { useTranslation } from "react-i18next";
 
 export type Progress = { step: number; of: number };
+
+export const STEP_SETTLE_MS = 220;
+export const WelcomeSettlingContext = createContext(false);
 
 export function Page({
   children,
@@ -17,6 +20,8 @@ export function Page({
   onBack?: () => void;
 }) {
   const { t } = useTranslation();
+  const settling = useContext(WelcomeSettlingContext);
+
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-canvas px-5 pt-[max(36px,env(safe-area-inset-top))] pb-[max(34px,env(safe-area-inset-bottom))] text-ink">
       {(onBack || headerAction) && (
@@ -33,9 +38,11 @@ export function Page({
           {headerAction}
         </div>
       )}
-      {children}
+      <div className="welcome-step flex flex-1 flex-col gap-4">{children}</div>
       <div className="mt-auto flex flex-col gap-2.5 pt-2">
-        {footer}
+        <div className="flex flex-col gap-2.5" inert={settling || undefined}>
+          {footer}
+        </div>
         {progress.of > 1 && (
           <div
             role="img"

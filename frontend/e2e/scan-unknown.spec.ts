@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { fakeCamera } from "./camera";
-import { finishAndOpenInventory, signIn } from "./support";
+import { finishAndOpenInventory, pickCategory, signIn } from "./support";
 
 const UNKNOWN = "4001234567891";
 
@@ -44,7 +44,7 @@ test("a new product gets a name and a category, and its estimate comes from the 
 
   const product = page.getByRole("region", { name: "Neues Produkt" });
   await product.getByLabel("Name").fill("Bio Feldsalat", { timeout: 20_000 });
-  await product.getByLabel("Kategorie", { exact: true }).selectOption("vegetables");
+  await pickCategory(page, product, "Gemüse");
   await expect(product.getByText("~ 4 Tage, prüfen")).toBeVisible();
   await product.getByRole("button", { name: "Hinzufügen & weiter", exact: true }).click();
 

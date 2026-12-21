@@ -32,6 +32,14 @@ from speis.households.routes import (
     update_me,
 )
 from speis.logs import log_server_error, logging_config
+from speis.mcp.oauth import (
+    PrivateOAuthController,
+    PublicOAuthController,
+    forget_old_oauth_hourly,
+    well_known_router,
+)
+from speis.mcp.routes import McpController
+from speis.mcp.tokens import McpTokensController
 from speis.notifications.push import PushSender, WebPush
 from speis.notifications.reminders import send_reminders_every_quarter_hour
 from speis.notifications.routes import PushSubscriptionController, push_key
@@ -114,6 +122,8 @@ def create_app(
         health,
         AuthController,
         inbound_receipts,
+        McpController,
+        PublicOAuthController,
         *([dev_login] if settings.dev_login else []),
     ]
     public_api = Router(path="/api", route_handlers=public_handlers)
@@ -129,6 +139,7 @@ def create_app(
             ReceiptAddressController,
             ForwardingConfirmationController,
             ReceiptMailboxController,
+            McpTokensController,
             RecipesController,
         ],
         guards=[membership_guard(alchemy)],
@@ -142,6 +153,7 @@ def create_app(
             new_household,
             invite_preview,
             accept_invite,
+            PrivateOAuthController,
             PushSubscriptionController,
             *([push_key] if settings.push_on else []),
             household_api,
@@ -149,7 +161,7 @@ def create_app(
         guards=[session_guard(alchemy)],
     )
     return Litestar(
-        route_handlers=[public_api, private_api, frontend_router()],
+        route_handlers=[well_known_router(), public_api, private_api, frontend_router()],
         middleware=[OriginCheck(settings.public_url)],
         logging_config=logging_config(settings.log_format),
         exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: log_server_error},
@@ -158,7 +170,12 @@ def create_app(
             refresh_session_cookie,
             log_access,
         ],
-        lifespan=[forget_old_receipts_hourly(alchemy), *reminders, collecting],
+        lifespan=[
+            forget_old_receipts_hourly(alchemy),
+            forget_old_oauth_hourly(alchemy),
+            *reminders,
+            collecting,
+        ],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
         dependencies={
             "settings": Provide(lambda: settings, sync_to_thread=False),

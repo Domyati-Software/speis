@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import type { ParseKeys } from "i18next";
-import type { ComponentType, ReactNode } from "react";
+import { type ComponentType, type ReactNode, useContext } from "react";
 import { useTranslation } from "react-i18next";
-import { useData, useForwardingRequests, useMe, useRemembered } from "../data/queries";
+import { useData, useForwardingRequests, useMe } from "../data/queries";
 import { usePush } from "../pwa/push";
-import { GuessMark } from "../ui/FixSheet";
 import { Icon, type IconName } from "../ui/Icon";
 import type { Household } from "../ui/model";
+import { Segmented } from "../ui/parts";
+import { ThemeContext } from "../ui/theme";
 import { Households, Leave } from "./Households";
 import { InstallRow } from "./InstallRow";
 import { JoinWithCode } from "./JoinWithCode";
@@ -29,7 +30,7 @@ type Section = { id: string; group: Group; Row: ComponentType<Props> } & (
 
 /** Every settings section in hub order. The hub and the section route read only this table. */
 export const SECTIONS = [
-  { id: "remembers", group: "household", Row: RemembersRow },
+  { id: "intelligence", group: "household", Row: IntelligenceRow },
   {
     id: "members",
     group: "household",
@@ -59,6 +60,7 @@ export const SECTIONS = [
     Page: ({ household }) => <Reminder householdId={household.id} />,
   },
   { id: "language", group: "device", Row: LanguageRow },
+  { id: "theme", group: "device", Row: ThemeRow },
   { id: "install", group: "device", Row: InstallRow },
   {
     id: "households",
@@ -81,7 +83,8 @@ export function isPageSection(id: string): id is PageSectionId {
   return Object.hasOwn(PAGES, id);
 }
 
-const ROW = "pressable flex min-h-[64px] items-center gap-3 px-3.5 py-2 text-ink no-underline";
+const ROW =
+  "pressable flex min-h-[64px] items-center gap-3 px-3.5 py-2 text-ink no-underline @max-xs:gap-1.5 @max-xs:px-2";
 
 /** A section's icon, title and current state on the hub, opening its page under settings or
  * the page of its own elsewhere in the app. */
@@ -92,14 +95,14 @@ function HubLink({
   ...target
 }: { householdId: string; icon: IconName; summary: ReactNode } & (
   | { section: PageSectionId }
-  | { to: "/h/$householdId/remembers"; title: ParseKeys }
+  | { to: "/h/$householdId/intelligence"; title: ParseKeys }
 )) {
   const { t } = useTranslation();
   const body = (title: ParseKeys) => (
     <>
       <SectionIcon name={icon} />
       <span className="min-w-0 flex-1">
-        <span className="block text-base font-extrabold">{t(title)}</span>
+        <span className="block text-base font-extrabold [overflow-wrap:anywhere]">{t(title)}</span>
         {summary && (
           <span className="block truncate text-[13px] font-semibold text-ink-2">{summary}</span>
         )}
@@ -169,38 +172,15 @@ function ReceiptMailRow({ household }: Props) {
   );
 }
 
-/** How many links and learned shelf lives Speis remembers, and how many links are its unchecked
- * guesses. */
-function RemembersRow({ household }: Props) {
+function IntelligenceRow({ household }: Props) {
   const { t } = useTranslation();
-  const items = useRemembered(household.id);
-  const remembered = items?.length ?? 0;
-  const guessed =
-    items?.filter((item) => item.kind !== "shelf_life" && !item.link.picked).length ?? 0;
   return (
     <HubLink
-      to="/h/$householdId/remembers"
-      title="remembers.title"
+      to="/h/$householdId/intelligence"
+      title="intelligence.title"
       householdId={household.id}
-      icon="leaf"
-      summary={
-        remembered > 0 ? (
-          <span className="inline-flex items-center gap-1.5 align-bottom">
-            {t("remembers.summary", { count: remembered })}
-            {guessed > 0 && (
-              <>
-                {" · "}
-                <GuessMark />
-                <span className="font-extrabold text-amber-ink">
-                  {t("remembers.summaryGuessed", { count: guessed })}
-                </span>
-              </>
-            )}
-          </span>
-        ) : (
-          t("remembers.topics")
-        )
-      }
+      icon="sparkle"
+      summary={t("intelligence.settingsSummary")}
     />
   );
 }
@@ -255,21 +235,58 @@ function HouseholdsPage({ household }: Props) {
   );
 }
 
-/** Deutsch or English, switched in place: a page for two buttons would only add a tap. */
+function DeviceSetting({
+  icon,
+  label,
+  children,
+}: {
+  icon: IconName;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-[64px] flex-wrap items-center gap-3 px-3.5 py-2">
+      <SectionIcon name={icon} />
+      <span className="flex-auto text-base font-extrabold">{label}</span>
+      <div className="w-44 @max-[22rem]:w-full">{children}</div>
+    </div>
+  );
+}
+
 function LanguageRow() {
   const { t } = useTranslation();
   return (
-    <div className="flex min-h-[64px] items-center gap-3 px-3.5 py-2">
-      <SectionIcon name="globe" />
-      <span className="min-w-0 flex-1 text-base font-extrabold">{t("household.language")}</span>
+    <DeviceSetting icon="globe" label={t("household.language")}>
       <LanguagePicker />
-    </div>
+    </DeviceSetting>
+  );
+}
+
+function ThemeRow() {
+  const { t } = useTranslation();
+  const theme = useContext(ThemeContext);
+  if (!theme) return null;
+  const value = theme.dark ? "dark" : "light";
+  return (
+    <DeviceSetting icon={theme.dark ? "moon" : "sun"} label={t("household.theme")}>
+      <Segmented
+        label={t("household.theme")}
+        value={value}
+        onChange={(next) => {
+          if (value !== next) theme.toggle();
+        }}
+        options={[
+          { value: "light", label: t("household.light") },
+          { value: "dark", label: t("household.dark") },
+        ]}
+      />
+    </DeviceSetting>
   );
 }
 
 function SectionIcon({ name }: { name: IconName }) {
   return (
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink @max-[15rem]:hidden">
       <Icon name={name} />
     </span>
   );

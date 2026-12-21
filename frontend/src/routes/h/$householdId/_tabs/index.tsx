@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
+import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstRun, StarterGoal } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
@@ -130,14 +131,6 @@ function EatSoon() {
               <span className="sm:hidden">{formatDate(today, language, "short")}</span>
               <span className="hidden sm:inline">{formatDate(today, language, "long")}</span>
             </time>
-            <Link
-              to="/h/$householdId/remembers"
-              params={{ householdId }}
-              className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-soft px-3 text-sm font-extrabold text-brand-ink"
-            >
-              <Icon name="leaf" size={18} />
-              {t("remembers.title")}
-            </Link>
           </div>
           {stock.isPending ? (
             <span className="my-1 h-8 w-64 animate-skeleton rounded-lg bg-chip" />
@@ -206,6 +199,7 @@ function EatSoon() {
           {urgent && starting && <StarterGoal householdId={householdId} count={count} />}
         </>
       )}
+      {!stock.isPending && <AssistantPromo householdId={householdId} placement="home" />}
       {household?.needsInvite && (
         <Link
           to="/h/$householdId/guide"
@@ -233,9 +227,6 @@ function Groups({
   const [openId, setOpenId] = useState<string | null>(null);
   const [moving, setMoving] = useState<StockItem | null>(null);
   const canMove = useCanMove(householdId);
-  const hasFreezer =
-    useHousehold(householdId).data?.locations.some((location) => location.kind === "freezer") ??
-    false;
   const takeOut = useTakeOut(householdId);
   const act = (item: StockItem, action: StockAction) => {
     setOpenId(null);
@@ -246,12 +237,14 @@ function Groups({
     setMoving(item);
   };
 
+  const firstId = URGENCY_GROUPS.map((group) => groups[group][0]?.id).find(Boolean) ?? null;
+
   const sections = URGENCY_GROUPS.map((group) => {
     const items = groups[group];
     if (items.length === 0) return null;
     const hidden = items.length - SHOWN[group];
     return (
-      <section key={group} className="flex flex-col gap-2">
+      <section key={group} className="stock-section">
         <SectionTitle
           aside={
             hidden > 0 ? (
@@ -281,7 +274,7 @@ function Groups({
               onOpenChange={(open) => setOpenId(open ? item.id : null)}
               onAction={(action) => act(item, action)}
               onMove={opensSheet(canMove, item) ? () => move(item) : null}
-              canFreeze={hasFreezer}
+              peek={item.id === firstId}
             />
           ))}
         </div>

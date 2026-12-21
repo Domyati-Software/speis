@@ -3,10 +3,10 @@ import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
 import { useCommands, useFoods, useHousehold } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import { durationLabel, relativeDay, shortNames } from "../ui/model";
+import { addDays, formatDayMonth, relativeDay, shortNames } from "../ui/model";
 import { Tile, useLanguage, useToday } from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
-import { useToast } from "../ui/toast";
+import { SheetToast, useToast } from "../ui/toast";
 import {
   type CookChoice,
   cookCommands,
@@ -19,6 +19,8 @@ import {
 import { useIngredientName } from "./parts";
 
 const CHOICES: readonly CookChoice[] = ["used_up", "some_left", "not_used"];
+// Leave room for Undo beside the confirmation on narrow screens.
+const MAX_TOAST_NAME_LENGTH = 12;
 
 /** "What did you use?": one row per ingredient at home, and the leftovers for the fridge. */
 export function CookSheet({
@@ -34,6 +36,7 @@ export function CookSheet({
 }) {
   const { t } = useTranslation();
   const today = useToday();
+  const language = useLanguage();
   const household = useHousehold(householdId).data;
   const foods = useFoods(householdId).data ?? [];
   const { send, undo } = useCommands(householdId);
@@ -56,7 +59,10 @@ export function CookSheet({
     send(...commands);
     const undoable = commands.filter((c) => c.type !== "create_food").reverse();
     toast({
-      message: t("recipes.cook.cooked", { name: match.recipe.name }),
+      message:
+        match.recipe.name.length <= MAX_TOAST_NAME_LENGTH
+          ? t("recipes.cook.cooked", { name: match.recipe.name })
+          : t("recipes.cook.cookedShort"),
       undo:
         undoable.length > 0
           ? () => {
@@ -68,7 +74,7 @@ export function CookSheet({
   };
 
   return (
-    <Sheet label={t("recipes.cook.title")} onClose={onClose}>
+    <Sheet label={t("recipes.cook.title")} onClose={onClose} above={<SheetToast />}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="m-0 text-[21px] font-extrabold leading-[1.2]">
@@ -93,7 +99,7 @@ export function CookSheet({
         {rows.length === 0 ? (
           <p className="m-0 text-[15px] font-semibold text-ink-2">{t("recipes.cook.nothing")}</p>
         ) : (
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-3 sm:gap-1">
             {rows.map((m) => (
               <ChoiceRow
                 key={m.ingredient.foodId}
@@ -107,8 +113,8 @@ export function CookSheet({
           </div>
         )}
         {fridge && (
-          <div className="overflow-hidden rounded-2xl bg-card">
-            <label className="flex cursor-pointer items-center gap-3 px-3.5 py-2.5">
+          <div className="shrink-0 overflow-hidden rounded-2xl bg-card">
+            <label className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5">
               <Tile
                 short={shortNames(match.recipe.name)}
                 icon={null}
@@ -121,11 +127,7 @@ export function CookSheet({
                   {t("recipes.cook.leftovers")}
                 </span>
                 <span className="block truncate text-[13px] font-semibold text-ink-2">
-                  {t("recipes.cook.leftoversWhere", {
-                    name: match.recipe.name,
-                    place: fridge.name,
-                    days: durationLabel(leftoverDays({ food: existing, fridge }), t),
-                  })}
+                  {match.recipe.name}
                 </span>
               </span>
               <input
@@ -141,6 +143,15 @@ export function CookSheet({
                 className="relative h-8 w-[52px] shrink-0 rounded-2xl bg-bar-off transition-colors peer-checked:bg-brand peer-focus-visible:outline-2 peer-focus-visible:outline-brand [&>span]:left-[3px] peer-checked:[&>span]:left-[23px]"
               >
                 <span className="absolute top-[3px] size-[26px] rounded-full bg-white transition-[left]" />
+              </span>
+              <span className="w-full text-[13px] font-semibold text-ink-2 [overflow-wrap:anywhere]">
+                {t("recipes.cook.leftoversWhere", {
+                  place: fridge.name,
+                  date: formatDayMonth(
+                    addDays(today, leftoverDays({ food: existing, fridge })),
+                    language,
+                  ),
+                })}
               </span>
             </label>
             {keep && (
@@ -188,23 +199,22 @@ function ChoiceRow({
   const name = ingredientName(match);
   const meta = [
     match.ingredient.amount,
-    lot && match.soon && lot.expiresOn
+    lot?.location.name,
+    lot?.expiresOn
       ? `${t(`dateKind.${lot.dateKind}`)} ${relativeDay(lot.expiresOn, today, t, language)}`
-      : lot?.location.name,
+      : "",
     lot?.openedOn ? t("recipes.cook.opened") : "",
   ].filter(Boolean);
 
   return (
-    <div className="flex min-h-[50px] items-center gap-2">
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-bold">{name}</span>
-        <span className="mt-0.5 block truncate text-xs font-semibold text-ink-2">
-          {meta.join(" · ")}
-        </span>
+    <div className="flex flex-col gap-1.5 sm:min-h-[50px] sm:flex-row sm:items-center sm:gap-2">
+      <span className="[overflow-wrap:anywhere] sm:flex-1">
+        <span className="block text-[15px] font-bold">{name}</span>
+        <span className="mt-0.5 block text-xs font-semibold text-ink-2">{meta.join(" · ")}</span>
       </span>
       <fieldset
         aria-label={name}
-        className="m-0 inline-flex shrink-0 gap-0.5 rounded-xl border-0 bg-track p-[3px]"
+        className="m-0 flex min-w-0 shrink-0 gap-0.5 rounded-xl border-0 bg-track p-[3px]"
       >
         {CHOICES.map((choice) => (
           <button
@@ -212,7 +222,7 @@ function ChoiceRow({
             type="button"
             aria-pressed={value === choice}
             onClick={() => onChange(choice)}
-            className={`min-h-[38px] whitespace-nowrap rounded-[9px] px-2 text-xs font-bold ${value === choice ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
+            className={`min-h-[38px] flex-1 rounded-[9px] px-2 text-xs font-bold sm:flex-none ${value === choice ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
           >
             {t(`recipes.cook.${choice}`)}
           </button>

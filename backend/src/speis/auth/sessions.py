@@ -109,6 +109,10 @@ def session_guard(alchemy: SQLAlchemyAsyncConfig) -> Guard:
         if row is None:
             raise NotAuthorizedException()
         session, user = row
+        # A tab can outlive its login. Never apply its queued edits as a different user.
+        expected = connection.headers.get("x-speis-user")
+        if expected is not None and expected != str(user.id):
+            raise NotAuthorizedException()
         if now - session.last_seen_at > SESSION_REFRESH_AFTER:
             session.last_seen_at = now
             session.expires_at = now + SESSION_LIFETIME

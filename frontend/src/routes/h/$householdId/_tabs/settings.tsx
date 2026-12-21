@@ -1,13 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useHousehold, useHouseholdAdmin, useSignOut } from "../../../../data/queries";
+import { useHousehold, useHouseholdAdmin, useMe, useSignOut } from "../../../../data/queries";
+import { EditableHomeIcon } from "../../../../household/EditableHomeIcon";
 import { useServerChange } from "../../../../household/parts";
 import { GROUPS, type Group, SECTIONS } from "../../../../household/sections";
 import { ThisMonth } from "../../../../household/ThisMonth";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
-import type { Household } from "../../../../ui/model";
+import { DEFAULT_HOME_ICON, type Household } from "../../../../ui/model";
 import { NameForm } from "../../../../ui/NameForm";
 import { PageTitle, SectionTitle, SkeletonList } from "../../../../ui/parts";
 
@@ -24,13 +25,12 @@ function HouseholdSettings() {
   const navigate = useNavigate();
 
   const signOut = async () => {
-    await signOutAndForget();
-    await navigate({ to: "/login" });
+    if (await signOutAndForget()) await navigate({ to: "/login" });
   };
 
   return (
-    <div className="tab-page mx-auto max-w-2xl">
-      <div className="flex items-center gap-2.5">
+    <div className="tab-page @container mx-auto max-w-2xl">
+      <div className="flex items-center gap-2.5 @max-xs:flex-wrap @max-xs:justify-between @max-xs:gap-x-1 @max-xs:[&_h1]:order-last @max-xs:[&_h1]:w-full @max-xs:[&_form]:basis-full @max-xs:[&_form>div]:flex-col">
         <BackHome householdId={householdId} />
         {household ? (
           <Title household={household} />
@@ -81,9 +81,11 @@ function HubGroup({ group, household }: { group: Group; household: Household }) 
 
 function Title({ household }: { household: Household }) {
   const { t } = useTranslation();
+  const me = useMe().data;
   const admin = useHouseholdAdmin(household.id);
   const change = useServerChange();
   const [renaming, setRenaming] = useState(false);
+  const icon = me?.households.find((h) => h.id === household.id)?.icon ?? DEFAULT_HOME_ICON;
   if (renaming) {
     return (
       <NameForm
@@ -98,7 +100,13 @@ function Title({ household }: { household: Household }) {
     );
   }
   return (
-    <div className="mx-1 flex items-center gap-2">
+    <div className="mx-1 flex min-w-0 items-center gap-2.5 @max-xs:contents">
+      <EditableHomeIcon
+        householdId={household.id}
+        icon={icon}
+        sheetTitle={t("household.pickIcon")}
+        active
+      />
       <PageTitle>{household.name}</PageTitle>
       {household.role === "owner" && (
         <button

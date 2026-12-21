@@ -68,6 +68,36 @@ def test_long_name_boxes_set_the_slant_of_a_row_over_short_price_boxes() -> None
     ]
 
 
+def test_stacked_boxes_that_overlap_horizontally_stay_on_separate_lines() -> None:
+    """Two tightly spaced rows on a slanted crease can fall within half a box height of each
+    other, but their horizontal spans overlap, so they belong on separate lines."""
+    words = [
+        Word("PASTA CHICK SAL", x=628.0, y=384.2, height=56.5, width=181.0, slope=0.199),
+        Word("CAESARSALAT", x=606.5, y=403.2, height=48.5, width=129.0, slope=0.171),
+        Word("2,99", x=926.5, y=425.0, height=28.0, width=55.0, slope=0.0),
+    ]
+    assert [text(row) for row in lines(words)] == [
+        "PASTA CHICK SAL  2,99",
+        "CAESARSALAT",
+    ]
+
+
+def test_perpendicular_stacked_column_box_is_dropped_from_tilted_lines() -> None:
+    """On a tilted photo, OCR can read a vertical column of tax letters (`B B B B B`) as a
+    single sideways box (`ggggg`) nearly perpendicular to the receipt's lines."""
+    words = [
+        Word("RD-HACKFLEISCH", x=480, y=800, height=34, width=180, slope=0.41),
+        Word("HA-BRUSTFILET", x=465, y=840, height=34, width=170, slope=0.41),
+        Word("ggggg", x=956, y=1034, height=13, width=67, slope=-2.22),
+        Word("HAEHNCHENBRUST", x=450, y=880, height=34, width=185, slope=0.41),
+    ]
+    assert [text(row) for row in lines(words)] == [
+        "RD-HACKFLEISCH",
+        "HA-BRUSTFILET",
+        "HAEHNCHENBRUST",
+    ]
+
+
 def _rows(*rows: tuple[str, ...]) -> list[list[Word]]:
     return [
         [Word(part, x=100 + 300 * i, y=0, height=30) for i, part in enumerate(row)] for row in rows

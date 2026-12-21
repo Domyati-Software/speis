@@ -97,14 +97,13 @@ function ConfirmMute({
     </Sheet>
   );
 }
-
 export function Reminder({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const me = useMe().data;
   const updateMe = useUpdateMe();
   const updateMembership = useUpdateMembership(householdId);
   const change = useServerChange();
-  const push = usePush(useData());
+  const push = usePush(useData(), me?.id);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const household = me?.households.find((h) => h.id === householdId);

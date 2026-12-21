@@ -377,7 +377,7 @@ SALAMI RUSTICO	salami
 SALAT HERZEN 4 ST.	romaine_lettuce
 SALATCUP 300G	mixed_salad
 SALATGURKE	cucumber
-SAUCY NOODLES	ready_meal|pasta
+SAUCY NOODLES	ready_meal|pasta|instant_noodles
 SCH.RÄUCHERL.300G	smoked_salmon
 SCHLAGSAH. LF 32%	cream
 SCHMAND LF 24%	schmand
@@ -556,7 +556,7 @@ ZQX MARILLEN 500G	apricots
 ZQX MARILLENMARMELADE	jam
 ZQX ZWETSCHKEN	plums
 ZQX RIBISEL ROT	red_currants
-ZQX WEICHSELN IM GLAS	cherries
+ZQX WEICHSELN IM GLAS	canned_cherries
 ZQX PARADEISER RISPEN	tomatoes
 ZQX PARADEISMARK	tomato_paste
 ZQX ROTE RUEBEN	beetroot
@@ -718,3 +718,65 @@ BARILLA NAPOLETANA	pasta_sauce
 KLC.RAPSÖL	rapeseed_oil
 BROCCOLI 500G ST.	broccoli
 BANANEN FAIRTRADE	bananas
+SCHUESSEL SET	none
+BACONWUERFEL	bacon
+WIENER WUERSTCH.	sausages
+HAEHNCHENBR GEBR	chicken_breast
+BIO MOZZARELLA	mozzarella
+OLIVEN KALAMATA	olives
+WEINBLAETTER M.	mixed_antipasti
+SCHAFKAESEWUERFE	feta
+SOCKEYE WILDLACH	smoked_salmon
+ISL.RAEUCHERLA	smoked_salmon
+ROTEBETE WUERFEL	beetroot
+KART. FESTK.	potatoes
+KAROTTE BIO	carrots
+LAK SKYR NATUR	skyr
+LAK.SAHNE 33%	cream
+VOLLMILCH JOGH.	yogurt
+TK KUERBIS BIO	pumpkin
+SALTED CARAMEL	ice_cream
+BOURBON VANILLE	ice_cream
+TRIPLE CHOC	ice_cream
+HENDL GEWUERZ	seasoning_mix
+SAUCE PESTO	pesto
+PESTO ROSSO	pesto
+PESTO CALABRESE	pesto
+EIS WUNDER	dessert_sauce
+SAUCE SCHOKOLADE	dessert_sauce
+CRUNCHIPS PAPRIK	crisps
+BIO KESSELCHIPS	crisps
+MANDEL ERDN.MIX	trail_mix
+TASCHENTUECHER	none
+PASTA CHICK SAL	ready_meal
+CAESARSALAT	mixed_salad
+ja! Komfort Toilettenpapier 3-lagig 10x220 Blatt	none
+Katjes Glücksgefühle vegan 210g	gummy_bears
+Funny-frisch Chipsfrisch ungarisch 150g	crisps
+REWE Beste Wahl Schoko Tröpfchen Zartbitter 100g	chocolate
+REWE Bio Weizenmehl Type 550 1kg	flour
+Treets ChoViva Peanuts vegan 200g	chocolate
+ja! Geriffelte Chips gesalzen 200g	crisps
+Pepsi Cola Zero Zucker 6x1,25l	pepsi
+REWE Bio Sauerkirschen 195g	canned_cherries
+REWE Bio Weizenmehl Type 405 1kg	flour
+Haribo Crazy Crunchies 160g	gummy_bears
+Kinkartz Domino Star Zartbitter 250g	chocolate
+REWE Bio pflanzlich Eiersatz 15g	egg_replacer
+Alpro Skyr-Alternative Ohne Zucker vegan 400g	plant_yogurt
+ja! Küchentücher 4x128 Blatt	none
+REWE Bio Reinweinstein Backpulver vegan 4x16g	baking_powder
+REWE Bio Bourbon Vanille Zucker 8g	vanilla_sugar
+ja! Zartbitter-Schokolade 100g	chocolate
+ja! Broccoli Röschen tiefgefroren 1kg	broccoli
+REWE Bio Kichererbsen 215g	chickpeas
+REWE Bio Passata passierte Tomaten 700g	passata
+KART.FESTKOCHEND	potatoes
+BERGBAUERN MILD	semi_hard_cheese
+GURKE MINI	cucumber
+GURKE MINT	cucumber
+PROTEINPUDD.VAN	protein_pudding
+LAYS RED PAPRIKA	crisps
+RD-HACKIEISCH	minced_meat
+HA-BRUSTTLET	chicken_breast
+DURKE MINI	cucumber

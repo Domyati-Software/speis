@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import { day, foodId, fridge, pickCategory, sendCommands, signIn } from "./support";
 
 test("closing without a staged basket saves the open draft once", async ({ page }) => {
   const id = await signIn(page);
@@ -24,7 +24,7 @@ test("the wrong suggestion can become a new food of its own", async ({ page }) =
   await other.getByRole("button", { name: "„Semmelknödel“ als neues Lebensmittel" }).click();
   const product = page.getByRole("region", { name: "Neues Produkt" });
   await product.getByLabel("Name").fill("Semmelknödel");
-  await product.getByLabel("Kategorie", { exact: true }).selectOption("pantry");
+  await pickCategory(page, product, "Vorrat");
   await product.getByRole("button", { name: "Hinzufügen", exact: true }).click();
 
   const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
@@ -65,7 +65,7 @@ test("searching puts the camera away and slides the dock down", async ({ page })
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   const video = page.locator("video");
   const scan = page.getByRole("button", { name: "Barcode", exact: true });
-  const dock = page.getByRole("button", { name: "Bon-Foto" });
+  const dock = page.getByLabel("Kassenbon einlesen");
   await scan.click();
   await expect(video).toHaveCount(1);
 
@@ -116,8 +116,7 @@ test("a household category can be created, reused, and browsed in the inventory"
 
   const product = page.getByRole("region", { name: "Neues Produkt" });
   const categories = product.getByLabel("Kategorie", { exact: true });
-  await expect(categories.getByRole("option", { name: "Kuchen & süßes Gebäck" })).toHaveCount(1);
-  await categories.selectOption("meat");
+  await pickCategory(page, product, "Fleisch");
   const add = product.getByRole("button", { name: "Hinzufügen", exact: true });
   const productName = product.getByLabel("Name", { exact: true });
   await productName.fill("a".repeat(61));
@@ -133,14 +132,14 @@ test("a household category can be created, reused, and browsed in the inventory"
   await expect(add).toBeDisabled();
   await product.getByLabel("Name der Kategorie").fill("Reiseproviant");
   await product.getByRole("button", { name: "Speichern" }).click();
-  const customOption = categories.getByRole("option", { name: "Reiseproviant" });
-  const key = await customOption.getAttribute("value");
+  const key = await categories.getAttribute("data-category");
   expect(key).toBeTruthy();
-  await expect(categories).toHaveValue(key ?? "");
+  await expect(categories).toContainText("Reiseproviant");
   await expect(product.getByText("Keine Schätzung")).toBeVisible();
 
-  await categories.selectOption("cake");
-  await categories.selectOption({ label: "Reiseproviant" });
+  await pickCategory(page, product, "Kuchen & süßes Gebäck");
+  await pickCategory(page, product, "Reiseproviant");
+  await expect(categories).toHaveAttribute("data-category", key ?? "");
   await product.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
 
@@ -265,7 +264,7 @@ test("starter shortcuts open the selected tool and leave normal unpacking camera
   await expect(scanner.locator(":focus")).toHaveCount(1);
   await page.goBack();
   await expect(scanner).toBeHidden();
-  await expect(page.getByRole("button", { name: "Bon-Foto" })).toBeFocused();
+  await expect(page.getByLabel("Kassenbon einlesen")).toBeFocused();
   await page.goForward();
   await expect(scanner).toBeHidden();
   await expect(page.locator("video")).toHaveCount(0);
@@ -282,7 +281,7 @@ test("starter shortcuts open the selected tool and leave normal unpacking camera
   expect(await cameraRequests()).toBe(requests);
 });
 
-test("the receipt scanner stays above updates and returns focus to the photo button", async ({
+test("Unpack defers updates and the scanner returns focus to the receipt button", async ({
   page,
 }) => {
   await page.route("/version.json", (route) => route.fulfill({ json: { id: "newer" } }));
@@ -293,18 +292,24 @@ test("the receipt scanner stays above updates and returns focus to the photo but
   const close = page.getByRole("button", { name: "Kamera für den Kassenbon schließen" });
   await expect(close).toBeFocused();
   await page.keyboard.press("Shift+Tab");
-  await expect(refresh).not.toBeFocused();
+  await expect(refresh).toBeHidden();
   await close.click();
-  const dock = page.getByRole("button", { name: "Bon-Foto" });
+  const dock = page.getByLabel("Kassenbon einlesen");
   await expect(dock).toBeFocused();
-  await dock.press("Enter");
+  await expect(refresh).toBeHidden();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  await expect(refresh).toBeVisible();
+  await page.getByRole("link", { name: /^Bon fotografieren/ }).click();
   await expect(close).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dock).toBeFocused();
-  await dock.click();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  await page.getByRole("link", { name: /^Bon fotografieren/ }).click();
   const scanner = page.getByRole("dialog", { name: "Kassenbon fotografieren" });
   await scanner.evaluate((dialog: HTMLDialogElement) => dialog.requestClose());
   await expect(scanner).toBeHidden();
   await expect(dock).toBeFocused();
+  await expect(refresh).toBeHidden();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
   await expect(refresh).toBeVisible();
 });

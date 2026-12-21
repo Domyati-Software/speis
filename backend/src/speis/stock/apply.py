@@ -1,7 +1,7 @@
 """The stock rules. Pure: no database, no framework. `frontend/src/data/apply.ts` mirrors
 this file, and `shared/stock-cases.json` keeps the two equal."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
@@ -48,6 +48,8 @@ class Lot(Struct, frozen=True, kw_only=True):
     last_confirmed_by: UUID | None
     barcode: str | None = None
     receipt_text: str | None = None
+    missing_bottles: int = 0
+    bottle_pack_size: int = 1
 
     @property
     def key(self) -> LotKey:
@@ -81,6 +83,7 @@ class UseUp(Struct, tag="use_up", kw_only=True):
     occurred_at: datetime
     lot: LotKey
     units: Units = 1
+    bottle_pack_size: Units | None = None
 
 
 class Discard(Struct, tag="discard", kw_only=True):
@@ -90,6 +93,7 @@ class Discard(Struct, tag="discard", kw_only=True):
     occurred_at: datetime
     lot: LotKey
     units: Units = 1
+    bottle_pack_size: Units | None = None
 
 
 class Gone(Struct, tag="gone", kw_only=True):
@@ -148,6 +152,7 @@ class SetExpiry(Struct, tag="set_expiry", kw_only=True):
     expires_on: date | None
     date_kind: DateKind
     estimated: bool = False
+    confirm_date_kind: bool = False
     units: Units | None = None
 
 
@@ -228,6 +233,15 @@ def touched_keys(command: LotCommand) -> list[LotKey]:
             return [command.lot]
 
 
+def learned_date_kind(command: Add | SetExpiry) -> DateKind | None:
+    """A package label can be confirmed while its calendar date remains an estimate."""
+    if command.expires_on is None:
+        return None
+    if not command.estimated or (isinstance(command, SetExpiry) and command.confirm_date_kind):
+        return command.date_kind
+    return None
+
+
 def learned_shelf_life(command: Add | SetExpiry, lot: Lot | None = None) -> int | None:
     """The days a typed date teaches its food's estimate in its place, or None. Only a date for
     a sealed lot teaches, counted from the local day of the add, and never a date before it.
@@ -244,6 +258,27 @@ def learned_shelf_life(command: Add | SetExpiry, lot: Lot | None = None) -> int 
     return days if days >= 0 else None
 
 
+def total_units(lot: Lot, size: int) -> int:
+    """Physical units represented by `lot` when each pack holds `size` units."""
+    return lot.units * size - lot.missing_bottles
+
+
+def pack_units(total: int, size: int) -> tuple[int, int]:
+    """Pack count and missing-bottle remainder representing `total` physical units."""
+    return (total + size - 1) // size, (-total) % size
+
+
+def repack(lot: Lot, old_size: int, new_size: int) -> Lot:
+    """Change representation without changing the physical quantity."""
+    units, missing = pack_units(total_units(lot, old_size), new_size)
+    return structs.replace(
+        lot,
+        units=units,
+        missing_bottles=missing,
+        bottle_pack_size=new_size,
+    )
+
+
 def merge(existing: Lot, incoming: Lot) -> Lot:
     """Two lots with one key become one: the sum of units, the emptier opened unit, the stricter
     date kind, a typed date over an estimate, the first add, and the latest confirmation. The
@@ -252,9 +287,16 @@ def merge(existing: Lot, incoming: Lot) -> Lot:
     second = existing if first is incoming else incoming
     last = incoming if incoming.last_confirmed_at > existing.last_confirmed_at else existing
     opened = [day for day in (existing.opened_on, incoming.opened_on) if day is not None]
+    size = existing.bottle_pack_size if existing.bottle_pack_size > 1 else incoming.bottle_pack_size
+    source_size = incoming.bottle_pack_size if incoming.bottle_pack_size > 1 else size
+    units, missing = pack_units(
+        total_units(existing, size) + total_units(incoming, source_size), size
+    )
     return structs.replace(
         existing,
-        units=existing.units + incoming.units,
+        units=units,
+        missing_bottles=missing,
+        bottle_pack_size=size,
         level=min(existing.level, incoming.level, key=LEVEL_ORDER.__getitem__),
         date_kind="use_by"
         if "use_by" in (existing.date_kind, incoming.date_kind)
@@ -278,8 +320,15 @@ def sighted(lot: Lot, occurred_at: datetime, actor: UUID) -> Lot:
     return structs.replace(lot, last_confirmed_at=occurred_at, last_confirmed_by=actor)
 
 
-def _put(stock: dict[LotKey, Lot], lot: Lot) -> None:
+def _put(stock: dict[LotKey, Lot], lot: Lot, capacities: Mapping[LotKey, int]) -> None:
+    size = capacities.get(lot.key)
+    if size:
+        lot = repack(lot, lot.bottle_pack_size if lot.bottle_pack_size > 1 else size, size)
     existing = stock.get(lot.key)
+    if existing is not None and size:
+        existing = repack(
+            existing, existing.bottle_pack_size if existing.bottle_pack_size > 1 else size, size
+        )
     stock[lot.key] = lot if existing is None else merge(existing, lot)
 
 
@@ -290,7 +339,7 @@ def _take(stock: dict[LotKey, Lot], lot: Lot, units: int) -> Lot:
         del stock[lot.key]
         return lot
     stock[lot.key] = structs.replace(lot, units=lot.units - units)
-    return structs.replace(lot, units=units, level="full", opened_on=None)
+    return structs.replace(lot, units=units, level="full", opened_on=None, missing_bottles=0)
 
 
 def _some(lot: Lot, units: int | None) -> int:
@@ -299,12 +348,21 @@ def _some(lot: Lot, units: int | None) -> int:
 
 
 def apply(
-    lots: Sequence[Lot], command: LotCommand, actor: UUID, *, needs_review: bool = False
+    lots: Sequence[Lot],
+    command: LotCommand,
+    actor: UUID,
+    *,
+    needs_review: bool = False,
+    capacities: Mapping[LotKey, int] | None = None,
 ) -> Outcome:
     """The stock after `command`. Commands written against an older stock are clamped, never
     refused, so phones that sync in any order end with the same stock."""
+    capacities = capacities or {}
     stock = {lot.key: lot for lot in lots}
     today = command.occurred_at.date()
+    for key, size in capacities.items():
+        if key in stock and stock[key].bottle_pack_size == 1:
+            stock[key] = structs.replace(stock[key], bottle_pack_size=size)
 
     if isinstance(command, Add):
         _put(
@@ -327,6 +385,7 @@ def apply(
                 barcode=command.barcode,
                 receipt_text=command.receipt_text,
             ),
+            capacities,
         )
         return Outcome(list(stock.values()), command.units)
 
@@ -336,12 +395,40 @@ def apply(
 
     match command:
         case UseUp() | Discard() | Gone():
+            if isinstance(command, UseUp | Discard) and command.bottle_pack_size is not None:
+                size = command.bottle_pack_size
+                available = total_units(lot, size)
+                removed = min(command.units, available)
+                remaining = available - removed
+                if remaining == 0:
+                    del stock[lot.key]
+                else:
+                    units, missing = pack_units(remaining, size)
+                    stock[lot.key] = sighted(
+                        structs.replace(
+                            lot,
+                            units=units,
+                            missing_bottles=missing,
+                            bottle_pack_size=size,
+                            level="full",
+                            opened_on=None,
+                        ),
+                        command.occurred_at,
+                        actor,
+                    )
+                return Outcome(list(stock.values()), removed)
             removed = min(command.units, lot.units)
             if removed == lot.units:
                 del stock[lot.key]
             else:
                 stock[lot.key] = sighted(
-                    structs.replace(lot, units=lot.units - removed, level="full", opened_on=None),
+                    structs.replace(
+                        lot,
+                        units=lot.units - removed,
+                        level="full",
+                        opened_on=None,
+                        missing_bottles=0,
+                    ),
                     command.occurred_at,
                     actor,
                 )
@@ -364,13 +451,18 @@ def apply(
             del stock[seen.key]
             if seen.units > 1:
                 stock[seen.key] = structs.replace(
-                    seen, units=seen.units - 1, level="full", opened_on=None
+                    seen,
+                    units=seen.units - 1,
+                    level="full",
+                    opened_on=None,
+                    missing_bottles=0,
                 )
             _put(
                 stock,
                 structs.replace(
                     seen, units=1, expires_on=new_date, opened_on=opened, estimated=True
                 ),
+                capacities,
             )
             return Outcome(list(stock.values()), 1)
         case Move() | Freeze():
@@ -383,7 +475,7 @@ def apply(
                 taken = structs.replace(
                     taken, expires_on=command.expires_on, date_kind="best_before", estimated=True
                 )
-            _put(stock, structs.replace(taken, location_id=command.to_location_id))
+            _put(stock, structs.replace(taken, location_id=command.to_location_id), capacities)
             return Outcome(list(stock.values()), units)
         case SetExpiry():
             # The same date only changes the kind or makes it exact, and that is true of every unit.
@@ -398,6 +490,7 @@ def apply(
                     needs_review=False,
                     estimated=command.estimated,
                 ),
+                capacities,
             )
             return Outcome(list(stock.values()), units)
         case Confirm():
@@ -407,12 +500,12 @@ def apply(
             if command.variant == lot.variant:
                 return Outcome(list(stock.values()), 0)
             del stock[lot.key]
-            _put(stock, structs.replace(lot, variant=command.variant))
+            _put(stock, structs.replace(lot, variant=command.variant), capacities)
             return Outcome(list(stock.values()), lot.units)
         case SetFood():
             if command.food_id == lot.food_id:
                 return Outcome(list(stock.values()), 0)
             del stock[lot.key]
             if command.food_id is not None:
-                _put(stock, structs.replace(lot, food_id=command.food_id))
+                _put(stock, structs.replace(lot, food_id=command.food_id), capacities)
             return Outcome(list(stock.values()), lot.units)

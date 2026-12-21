@@ -1,9 +1,25 @@
-from typing import TYPE_CHECKING, Annotated, Literal, cast
+from typing import TYPE_CHECKING, Annotated, Literal, cast, get_args
 
 from msgspec import Meta, Struct, structs
 
 Locale = Literal["de", "en"]
 Role = Literal["owner", "member"]
+EventSource = Literal["app", "alexa", "mcp"]
+HomeIcon = Literal[
+    "cottage",
+    "apartment",
+    "cabin",
+    "beach",
+    "camper",
+    "garden",
+    "office",
+    "farmhouse",
+    "cats",
+    "dogs",
+    "pets",
+]
+HOME_ICONS: tuple[HomeIcon, ...] = get_args(HomeIcon)
+DEFAULT_HOME_ICON: HomeIcon = HOME_ICONS[0]
 LocationKind = Literal["fridge", "freezer", "pantry", "other"]
 StockKind = Literal["fridge", "freezer", "pantry"]
 Level = Literal["full", "half", "low"]
@@ -24,6 +40,7 @@ TileHue = Literal[
 # Cooking creates a food with the recipe's full name.
 FoodName = Annotated[str, Meta(min_length=1, max_length=80)]
 Category = Annotated[str, Meta(min_length=1, max_length=60)]
+LocationName = Annotated[str, Meta(min_length=1, max_length=40)]
 
 VARIANT_LENGTH = 40
 Variant = Annotated[str, Meta(max_length=VARIANT_LENGTH)]

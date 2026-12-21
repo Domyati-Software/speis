@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { Location, StockItem } from "../ui/model";
+import type { FoodChoice, Location, RememberedLink, StockItem } from "../ui/model";
+import { canOpen, commandFor } from "../ui/StockCard";
 import {
   createCategoryCommand,
   goneCommand,
   lotEdit,
   moveCommand,
+  relinkCommand,
   shoppingTarget,
   takeOutCommand,
 } from "./commands";
@@ -28,6 +30,39 @@ describe("shoppingTarget", () => {
     const custom = { id: "custom", names: { de: "Milk", en: "Milk" }, aliases: [] };
     expect(shoppingTarget("Milk", [oat, milk, custom])).toEqual({ food_id: "custom" });
     expect(shoppingTarget("Milk", [custom, { ...custom, id: "other" }])).toEqual({ text: "Milk" });
+  });
+
+  it("keeps Paprika and Paprikapulver distinct targets", () => {
+    const bellPepper = {
+      id: "bell_pepper",
+      names: { de: "Paprika", en: "Bell pepper" },
+      aliases: ["Paprika rot", "Paprika gelb", "Paprika grün", "Paprika Mix"],
+    };
+    const paprikaPowder = {
+      id: "paprika_powder",
+      names: { de: "Paprikapulver", en: "Paprika powder" },
+      aliases: ["Paprika edelsüß", "Paprika rosenscharf", "Paprika geräuchert"],
+    };
+    const catalog = [bellPepper, paprikaPowder];
+    expect(shoppingTarget("Paprika", catalog)).toEqual({ food_id: "bell_pepper" });
+    expect(shoppingTarget("Paprika rot", catalog)).toEqual({ food_id: "bell_pepper" });
+    expect(shoppingTarget("Paprikapulver", catalog)).toEqual({ food_id: "paprika_powder" });
+    expect(shoppingTarget("Paprika Pulver", catalog)).toEqual({ food_id: "paprika_powder" });
+    expect(shoppingTarget("Paprika edelsüß", catalog)).toEqual({ food_id: "paprika_powder" });
+    expect(shoppingTarget("Paprika rosenscharf", catalog)).toEqual({ food_id: "paprika_powder" });
+    expect(shoppingTarget("Paprika geräuchert", catalog)).toEqual({ food_id: "paprika_powder" });
+  });
+
+  it("matches spaced compound names without needing manual aliases", () => {
+    const catalog = [
+      { id: "chili", names: { de: "Chili", en: "Chili" }, aliases: [] },
+      { id: "chili_powder", names: { de: "Chilipulver", en: "Chili powder" }, aliases: [] },
+      { id: "garlic_powder", names: { de: "Knoblauchpulver", en: "Garlic powder" }, aliases: [] },
+      { id: "onion_powder", names: { de: "Zwiebelpulver", en: "Onion powder" }, aliases: [] },
+    ];
+    expect(shoppingTarget("Chili Pulver", catalog)).toEqual({ food_id: "chili_powder" });
+    expect(shoppingTarget("Knoblauch-Pulver", catalog)).toEqual({ food_id: "garlic_powder" });
+    expect(shoppingTarget("Zwiebel Pulver", catalog)).toEqual({ food_id: "onion_powder" });
   });
 });
 
@@ -122,5 +157,83 @@ describe("lot counts", () => {
     for (const remaining of [-1, 0.5, 1003])
       expect(() => lotEdit(item, remaining)).toThrow(RangeError);
     for (const eaten of [0, 0.5, 3]) expect(() => lotEdit(item, 0, { eaten })).toThrow(RangeError);
+  });
+});
+
+describe("relinkCommand", () => {
+  const milkFood: FoodChoice = {
+    id: "milk",
+    short: { de: "Mi", en: "Mi" },
+    icon: "milk",
+    tile: "blue",
+    names: { de: "Milch", en: "Milk" },
+    aliases: [],
+    category: "dairy",
+    locationKind: "fridge",
+    defaultLocationId: null,
+    dateKind: "best_before",
+    kindDays: { fridge: 7 },
+    predictions: {},
+    packSize: null,
+    minQuantity: 1,
+    variants: ["1,5 %", "3,5 %"],
+    needsVariant: false,
+    homemade: false,
+    openedDays: 4,
+    custom: false,
+    addCount: 0,
+  };
+  const receiptLink: RememberedLink = {
+    source: "receipt_line",
+    key: "BIO LEICHTMILCH",
+    name: "BIO LEICHTMILCH",
+    store: "rewe",
+    food: milkFood,
+    variant: "1,5 %",
+    packSize: null,
+    linkedBy: null,
+    linkedAt: "2026-12-05T10:00:00Z",
+    picked: false,
+  };
+
+  it("updates and clears a receipt line's variant while keeping it when omitted", () => {
+    expect(relinkCommand(receiptLink, "milk", " 0,9 % ")).toMatchObject({
+      type: "link_receipt_text",
+      text: "BIO LEICHTMILCH",
+      food_id: "milk",
+      variant: "0,9 %",
+      picked: true,
+    });
+    expect(relinkCommand(receiptLink, "milk", null)).toMatchObject({
+      type: "link_receipt_text",
+      food_id: "milk",
+      variant: null,
+      picked: true,
+    });
+    expect(relinkCommand(receiptLink, "milk")).toMatchObject({
+      type: "link_receipt_text",
+      food_id: "milk",
+      variant: "1,5 %",
+      picked: true,
+    });
+  });
+});
+
+describe("counted bottles", () => {
+  it("opens individual units of counted foods", () => {
+    const water: StockItem = { ...lot(pantry, 6), category: "drinks", counted: true, packSize: 6 };
+    expect(canOpen(water)).toBe(true);
+    expect(commandFor("open", water, today)).toMatchObject({ type: "open" });
+    expect(canOpen({ ...water, openedOn: today })).toBe(false);
+    expect(canOpen({ ...water, category: "dairy" })).toBe(true);
+    expect(canOpen({ ...water, homemade: true })).toBe(false);
+  });
+
+  it("drinks a single bottle from a six-pack", () => {
+    const water: StockItem = { ...lot(pantry, 6), category: "drinks", counted: true, packSize: 6 };
+    expect(commandFor("eaten", water, today)).toMatchObject({
+      type: "use_up",
+      units: 1,
+    });
   });
 });

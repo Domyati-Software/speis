@@ -2,7 +2,7 @@ import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } 
 import { useTranslation } from "react-i18next";
 import { useCategoryName, useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import { type FoodChoice, searchFoods } from "../ui/model";
+import { type FoodChoice, namedCompactly, namedExactly, searchFoods } from "../ui/model";
 import { useOverlay } from "../ui/overlay";
 import { SKELETON_KEYS, Tile, useLanguage, useName } from "../ui/parts";
 
@@ -13,12 +13,14 @@ export function Sheet({
   children,
   tall = false,
   surface = "canvas",
+  above,
 }: {
   label: string;
   onClose: () => void;
   children: ReactNode;
   tall?: boolean;
   surface?: "canvas" | "card";
+  above?: ReactNode;
 }) {
   useOverlay(onClose);
   return (
@@ -30,11 +32,12 @@ export function Sheet({
         onClick={onClose}
         className={`absolute inset-0 animate-[fade-in_150ms_ease-out] ${surface === "card" ? "bg-black/40" : "bg-black/45"}`}
       />
+      {above}
       <section
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={`relative flex w-full max-w-xl flex-col gap-3 rounded-t-[28px] px-4 text-ink sm:rounded-3xl sm:p-6 animate-[toast-in_180ms_ease-out] ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
+        className={`relative flex ${above ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-[28px] px-4 text-ink sm:rounded-3xl sm:p-6 animate-[toast-in_180ms_ease-out] ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
       >
         <span
           aria-hidden="true"
@@ -300,9 +303,10 @@ export function InlineFoodSearch({
   );
 }
 
-function SearchField({
+export function SearchField({
   inputRef,
   label,
+  placeholder,
   describedBy,
   query,
   onQuery,
@@ -313,6 +317,7 @@ function SearchField({
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
   label: string;
+  placeholder?: string;
   describedBy?: string;
   query: string;
   onQuery: (query: string) => void;
@@ -341,7 +346,7 @@ function SearchField({
           }
         }}
         aria-describedby={describedBy}
-        placeholder={t("add.searchPlaceholder")}
+        placeholder={placeholder ?? t("add.searchPlaceholder")}
         enterKeyHint="go"
         autoComplete="off"
         className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
@@ -391,8 +396,8 @@ function FoodMatches({
   const language = useLanguage();
   const text = query.trim();
   const matches = useMemo(() => searchFoods(foods, query, language), [foods, query, language]);
-  const exact = matches.some((food) =>
-    Object.values(food.names).some((n) => n.toLowerCase() === text.toLowerCase()),
+  const exact = matches.some(
+    (food) => namedExactly(food.names, text) || namedCompactly(food.names, text),
   );
   const create = !exact && (
     <CreateRow label={t("add.createFood", { name: text })} onClick={() => onCreate(text)} />

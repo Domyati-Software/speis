@@ -9,10 +9,10 @@ from speis.notifications.digest import Digest, Expiring, Unsure
 
 class ReceiptArrived(Struct, frozen=True, tag=True):
     """A mail brought `count` receipts to wait for review. `store` and `items` describe the
-    first: the store's display name and its item lines."""
+    first: the store's display name (or None when unknown) and its item lines."""
 
     count: int
-    store: str
+    store: str | None
     items: int
 
 
@@ -43,6 +43,8 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "receipt.title": "New receipt",
         "receipt.body_one": "A {store} receipt is here, 1 item. Review it?",
         "receipt.body_other": "A {store} receipt is here, {items} items. Review it?",
+        "receipt.generic_one": "A receipt is here, 1 item. Review it?",
+        "receipt.generic_other": "A receipt is here, {items} items. Review it?",
         "receipts.body": "{count} receipts are here. Review them?",
         "forwarding.title": "Confirm forwarding",
         "forwarding.body": "{service} wants you to confirm forwarding to Speis.",
@@ -60,6 +62,8 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "receipt.title": "Neuer Kassenbon",
         "receipt.body_one": "Ein {store}-Bon ist da, 1 Artikel. Jetzt durchgehen?",
         "receipt.body_other": "Ein {store}-Bon ist da, {items} Artikel. Jetzt durchgehen?",
+        "receipt.generic_one": "Ein Kassenbon ist da, 1 Artikel. Jetzt durchgehen?",
+        "receipt.generic_other": "Ein Kassenbon ist da, {items} Artikel. Jetzt durchgehen?",
         "receipts.body": "{count} Kassenbons sind da. Jetzt durchgehen?",
         "forwarding.title": "Weiterleitung bestätigen",
         "forwarding.body": "{service} möchte, dass du die Weiterleitung an Speis bestätigst.",
@@ -86,6 +90,9 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
         case Unsure(count=count):
             body = texts[f"unsure.body_{_plural(count)}"].format(count=count)
             return texts["unsure.title"], body
+        case ReceiptArrived(count=1, store=None, items=items):
+            body = texts[f"receipt.generic_{_plural(items)}"].format(items=items)
+            return texts["receipt.title"], body
         case ReceiptArrived(count=1, store=store, items=items):
             body = texts[f"receipt.body_{_plural(items)}"].format(store=store, items=items)
             return texts["receipt.title"], body

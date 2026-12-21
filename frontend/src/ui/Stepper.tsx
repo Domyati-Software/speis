@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Icon } from "./Icon";
 
 const styles = {
@@ -10,14 +10,14 @@ const styles = {
   },
   compact: {
     container: "gap-1",
-    button: "h-10 w-9 text-brand-ink",
+    button: "size-10 text-brand-ink",
     count: "w-5 text-lg",
     icon: 18,
   },
   pill: {
-    container: "shrink-0 rounded-full bg-track p-0.5",
-    button: "size-7 rounded-full text-ink-3",
-    count: "min-w-6 text-xs tabular-nums",
+    container: "rounded-full bg-track p-0.5",
+    button: "size-10 rounded-full text-ink-3",
+    count: "min-w-6 text-xs",
     icon: 14,
   },
 };
@@ -31,6 +31,7 @@ export function Stepper({
   min = 1,
   max = 99,
   size = "default",
+  editable = false,
 }: {
   children?: ReactNode;
   value: number;
@@ -40,11 +41,24 @@ export function Stepper({
   min?: number;
   max?: number;
   size?: "default" | "compact" | "pill";
+  editable?: boolean;
 }) {
   const { container, button, count, icon } = styles[size];
   const step = `pressable flex items-center justify-center disabled:opacity-40 ${button}`;
+  const [draft, setDraft] = useState<string | null>(null);
+
+  const commit = () => {
+    if (draft === null) return;
+    const parsed = Number.parseInt(draft, 10);
+    setDraft(null);
+    if (!Number.isNaN(parsed)) {
+      const clamped = Math.min(max, Math.max(min, parsed));
+      if (clamped !== value) onChange(clamped);
+    }
+  };
+
   return (
-    <span className={`flex items-center ${container}`}>
+    <span className={`flex shrink-0 items-center ${container}`}>
       <button
         type="button"
         aria-label={fewer}
@@ -54,11 +68,36 @@ export function Stepper({
       >
         <Icon name="minus" size={icon} />
       </button>
-      {children ?? (
-        <span aria-live="polite" className={`text-center font-extrabold ${count}`}>
-          {value}
-        </span>
-      )}
+      {children ??
+        (editable && draft !== null ? (
+          <input
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value.replace(/\D/g, ""))}
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") commit();
+              if (event.key === "Escape") setDraft(null);
+            }}
+            ref={(el) => el?.focus()}
+            className={`w-12 rounded-lg border-[1.5px] border-brand bg-card px-1 text-center text-base font-extrabold tabular-nums outline-none ${size === "pill" ? "" : count}`}
+          />
+        ) : editable ? (
+          <button
+            type="button"
+            onClick={() => setDraft(String(value))}
+            aria-live="polite"
+            className={`pressable min-h-9 rounded-lg bg-track/70 px-2 text-center font-extrabold tabular-nums pointer-hover:bg-track ${count}`}
+          >
+            {value}
+          </button>
+        ) : (
+          <span aria-live="polite" className={`text-center font-extrabold tabular-nums ${count}`}>
+            {value}
+          </span>
+        ))}
       <button
         type="button"
         aria-label={more}

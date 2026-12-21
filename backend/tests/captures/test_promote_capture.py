@@ -34,6 +34,7 @@ from tests.captures.build import (
     rows,
 )
 from tests.corpus import CORPUS
+from tests.stock_helpers import kaufland_pdf, text_pdf
 
 
 def promoting(folder: Path, store: str, roots: Roots, bucket: FakeBucket | None = None) -> Path:
@@ -233,3 +234,73 @@ def test_a_capture_is_promoted_again_only_where_it_was_promoted(
     assert entry.promotion
     assert entry.promotion.eval_set == str(roots.eval_set.resolve())
     assert not (tmp_path / "elsewhere" / "drafts").exists()
+
+
+def test_a_pdf_capture_is_promoted_to_a_redacted_text_draft(roots: Roots) -> None:
+    pdf = text_pdf(
+        "Kaufland",
+        "Preis EUR",
+        "SALAMI 1,99 B",
+        "Summe 1,99",
+        "EC-Karte 1234-5678",
+    )
+    review = [reviewed("SALAMI", food="salami")]
+    name = capture(
+        roots.captures,
+        "Kaufland\nPreis EUR\nSALAMI 1,99 B\nSumme 1,99\n",
+        [],
+        review=review,
+        kind="email",
+        pdf=pdf,
+    )
+
+    target = promoting(roots.captures / name, "kaufland", roots)
+
+    assert re.fullmatch(r"kaufland-[0-9a-f]{12}", target.name)
+    assert sorted(path.name for path in target.iterdir()) == [
+        "expected.json",
+        "labels.tsv",
+        "receipt.txt",
+    ]
+    draft_text = (target / "receipt.txt").read_text()
+    assert "SALAMI 1,99 B" in draft_text
+    assert "Summe 1,99" in draft_text
+    assert "EC-Karte" not in draft_text
+    assert json.loads((target / "expected.json").read_text()) == {
+        "rows": [{"text": "SALAMI", "name": "SALAMI", "units": 1}],
+        "missing": None,
+    }
+    assert (target / "labels.tsv").read_text() == "SALAMI\tsalami\n"
+    assert read_ledger(roots.captures).captures == {
+        name: Entry(
+            Promotion(target.name, str(roots.eval_set.resolve()), [sha256(draft_text.encode())])
+        )
+    }
+
+
+def test_a_scanned_or_totalless_pdf_capture_is_refused(roots: Roots) -> None:
+    scanned = capture(roots.captures, "", [], answered_by=None, kind="pdf", pdf=text_pdf())
+    with pytest.raises(Refused, match="no text layer"):
+        promoting(roots.captures / scanned, "rewe", roots)
+
+    no_total = capture(
+        roots.captures,
+        "",
+        [],
+        answered_by=None,
+        kind="pdf",
+        pdf=text_pdf("Kaufland", "SALAMI 1,99 B"),
+    )
+    with pytest.raises(Refused, match="no total line"):
+        promoting(roots.captures / no_total, "kaufland", roots)
+
+
+def test_a_pdf_capture_with_modified_remote_pdf_is_refused(roots: Roots) -> None:
+    pdf = kaufland_pdf("SALAMI 1,99 B")
+    name = capture(roots.captures, "", [], answered_by=None, kind="pdf", pdf=pdf)
+    folder = roots.captures / name
+    bucket = pulled(FakeBucket(), folder)
+    bucket.objects[RECEIPTS][f"receipts/{name}/receipt.pdf"] = b"%PDF-1.4 other"
+
+    with pytest.raises(Refused, match="s3://"):
+        promoting(folder, "kaufland", roots, bucket)

@@ -259,7 +259,7 @@ AUSTRIAN_NAMES: dict[str, str | None] = {
     "ZQX MARILLENMARMELADE": "jam",
     "ZQX ZWETSCHKEN": "plums",
     "ZQX RIBISEL ROT": "red_currants",
-    "ZQX WEICHSELN IM GLAS": "cherries",
+    "ZQX WEICHSELN IM GLAS": "canned_cherries",
     "ZQX PARADEISER RISPEN": "tomatoes",
     "ZQX PARADEISMARK": "tomato_paste",
     "ZQX ROTE RUEBEN": "beetroot",
@@ -415,7 +415,7 @@ GERMAN_NAMES: dict[str, str | None] = {
     "THUNFISCHFILETS IN OLIVENOEL": "tuna_can",
     "ZQX EDELSTAHL NUSSKNACKER": None,
     "ZQX SPINATSTRUDEL": "spinach",
-    "ZQX TRAUBENKERNOEL": "grapes",
+    "ZQX TRAUBENKERNOEL": "frying_oil",
     "ZQX MOHNSTRUDEL": "cake",
 }
 
@@ -563,7 +563,7 @@ async def test_a_meat_free_schnitzel_or_nugget_is_its_plant_food(db: AsyncSessio
         "ZQX NUGGETS": None,
         "ZQX FISCH NUGGETS": None,
         "ZQX SCHWEINE CORDON BLEU": None,
-        "ZQX HUEHNER GESCHNETZELTES": None,
+        "ZQX HUEHNER GESCHNETZELTES": "chicken_breast",
     }
     assert await first_suggestions(db, names, "spar") == names
 
@@ -668,6 +668,7 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         "Coca-Cola Zero",
         "Pepsi Max",
         "Bizzl Orange",
+        "Vivil Classic",
         "Ricola Kräuter",
         "Tic Tac",
         "Fisherman's Friend",
@@ -692,19 +693,20 @@ async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
         ("Flying Goose Sriracha", "hot_sauce"),
         ("Alpro Mandeldrink", "almond_milk"),
         ("Pizzagewürz", "seasoning_mix"),
+        ("Ricola Kräuter", "cough_drops"),
+        ("Tic Tac", "mints"),
+        ("Fisherman's Friend", "mints"),
+        ("Snickers", "chocolate_bar"),
+        ("Twix", "chocolate_bar"),
+        ("Duplo", "chocolate_bar"),
+        ("Ostmann Sumach", "sumac"),
     ]:
         match = by_name[item_name]
         assert isinstance(match, Suggested), (item_name, match)
         assert keys[match.food_ids[0]] == expected_key
 
     for item_name, cat, sug_name, sug_var in [
-        ("Ricola Kräuter", "sweets", "Ricola", "Kräuter"),
-        ("Tic Tac", "sweets", "Tic Tac", None),
-        ("Fisherman's Friend", "sweets", "Fisherman's Friend", None),
-        ("Snickers", "sweets", "Snickers", None),
-        ("Twix", "sweets", "Twix", None),
-        ("Duplo", "sweets", "Duplo", None),
-        ("Ostmann Sumach", "spices", "Sumach", None),
+        ("Vivil Classic", "sweets", "VIVIL", "Classic"),
     ]:
         assert by_name[item_name] == Unknown(
             product=None,
@@ -746,6 +748,93 @@ async def test_kaufland_abbreviations_keep_the_product_context(db: AsyncSession)
     assert (await first_suggestions(db, {cheese: None}, "kaufland"))[cheese] != "chicken_nuggets"
 
 
+async def test_rewe_abbreviations_and_confusing_neighbours(db: AsyncSession) -> None:
+    rewe_names: dict[str, str | None] = {
+        "SCHUESSEL SET": None,
+        "BACONWUERFEL": "bacon",
+        "HAEHNCHENBR GEBR": "chicken_breast",
+        "WEINBLAETTER M.": "mixed_antipasti",
+        "SCHAFKAESEWUERFE": "feta",
+        "SOCKEYE WILDLACH": "smoked_salmon",
+        "ISL.RAEUCHERLA": "smoked_salmon",
+        "ROTEBETE WUERFEL": "beetroot",
+        "ROTEBETE SAFT": "beetroot_juice",
+        "KART. FESTK.": "potatoes",
+        "KART. VORW. FESTK.": "potatoes",
+        "KART. MEHLIGK.": "potatoes",
+        "SALTED CARAMEL": "ice_cream",
+        "BOURBON VANILLE": "ice_cream",
+        "TRIPLE CHOC": "ice_cream",
+        "SCHOKOLADE SALTED CARAMEL": "chocolate",
+        "EIS WUNDER": "dessert_sauce",
+        "SAUCE SCHOKOLADE": "dessert_sauce",
+        "SAUCE HOLLANDAISE": "sauce",
+        "MANDEL ERDN.MIX": "trail_mix",
+        "PASTA CHICK SAL": "ready_meal",
+        "PASTA CHICKEN SALSA": "ready_meal",
+        "CAESARSALAT": "mixed_salad",
+        "Treets ChoViva Peanuts vegan 200g": "chocolate",
+        "Treets Erdnussbutter": "peanut_butter",
+        "Ültje Erdnüsse geröstet": "peanuts",
+        "Alpro Skyr-Alternative Ohne Zucker vegan 400g": "plant_yogurt",
+        "Arla Skyr Natur": "skyr",
+        "Kinkartz Domino Star Zartbitter 250g": "chocolate",
+        "Kinkartz Spekulatius": "biscuits",
+        "REWE Bio pflanzlich Eiersatz 15g": "egg_replacer",
+        "REWE Bio Eier": "eggs",
+        "REWE Bio Sauerkirschen 195g": "canned_cherries",
+        "ja! Schattenmorellen entsteint 350g": "canned_cherries",
+        "Schattenmorellen 680g": "canned_cherries",
+        "Kirschen im Glas": "canned_cherries",
+        "Süßkirschen im Glas": "canned_cherries",
+        "KIRSCHEN KG": "cherries",
+        "Kirschen": "cherries",
+        "Süßkirschen 500g": "cherries",
+    }
+    assert await first_suggestions(db, rewe_names, "rewe") == rewe_names
+    assert await first_suggestions(db, {"WILDLACH": "salmon"}, "edeka") == {"WILDLACH": "salmon"}
+
+
+async def test_edeka_till_abbreviations_and_confusing_neighbours(db: AsyncSession) -> None:
+    edeka_names: dict[str, str | None] = {
+        "ZQX LFR H-MI 3,5%": "uht_milk",
+        "ZQX BECHERGL DUNKEL": "chocolate",
+        "ZQX VANI11.ZUCKER": "vanilla_sugar",
+        "ZQX VANILL.ZUCKER": "vanilla_sugar",
+        "ZQX FEINER ZUCKER": "sugar",
+        "ZQX KATZENMILCH 200ML": "cat_treats",
+        "ZQX KATZANMILCH": "cat_treats",
+        "ZQX VOLLMILCH": "milk",
+        "MEGGLE FEIN.B 250G": "butter",
+        "MEGGLE BAGUETTE": "baguette",
+        "HEINZ SPICY CHICK.": "sauce",
+        "HEINZ BAKED BEANZ": "baked_beans",
+        "SHEBA RAGOUT": "cat_wet_food",
+        "ZQX BITTERM.AROMA": "baking_aroma",
+        "ZQX RUM-AROMA": "baking_aroma",
+    }
+    assert await first_suggestions(db, edeka_names, "edeka") == edeka_names
+
+
+async def test_dm_glued_protein_bar_abbreviations(db: AsyncSession) -> None:
+    dm_names: dict[str, str | None] = {
+        "ZQX 24% PROTRGLS": "protein_bar",
+        "ZQX PROTRGL": "protein_bar",
+        "ZQX DEOSPRAY EXTRA DRY": None,
+    }
+    assert await first_suggestions(db, dm_names, "dm") == dm_names
+
+
+async def test_nahkauf_creased_chicken_breast_abbreviation(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "HA-BRUSTFILET": "chicken_breast",
+        "HA-BRUSTTLET": "chicken_breast",
+        "HA-BRUST-TLET": "chicken_breast",
+        "PUTENBRUSTFILET": "turkey_breast",
+    }
+    assert await first_suggestions(db, names, "nahkauf") == names
+
+
 @pytest.mark.parametrize(
     ("store", "printed", "wrong_food"),
     [
@@ -753,6 +842,15 @@ async def test_kaufland_abbreviations_keep_the_product_context(db: AsyncSession)
         ("kaufland", "GUTF.ROAST TURKEY", "turkey_slices"),
         ("kaufland", "KPUR.P.BRUSTFILET", "chicken_breast"),
         ("edeka", "OETK.VAN.PUDD.", "muesli"),
+        ("edeka", "SALTED CARAMEL", "ice_cream"),
+        ("edeka", "BOURBON VANILLE", "ice_cream"),
+        ("edeka", "TRIPLE CHOC", "ice_cream"),
+        ("rewe", "SCHOKOLADE SALTED CARAMEL", "ice_cream"),
+        ("rewe", "MA.GAT KART.CREME", "potatoes"),
+        ("edeka", "SOCKEYE WILDLACH", "smoked_salmon"),
+        ("rewe", "SAUCE HOLLANDAISE", "dessert_sauce"),
+        ("rewe", "PASTA CHICKEN SALAT", "ready_meal"),
+        ("edeka", "PASTA CHICK SAL", "ready_meal"),
     ],
 )
 def test_short_forms_need_the_right_till_and_product(

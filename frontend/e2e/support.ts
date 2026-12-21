@@ -149,12 +149,18 @@ export async function finishAndOpenInventory(page: Page) {
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
 }
 
-/** Picks the JPEG photos from the gallery in the receipt scanner. */
+/** Picks a category from the searchable category sheet on the New product form. */
+export async function pickCategory(page: Page, product: Locator, label: string) {
+  await product.getByLabel("Kategorie", { exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Kategorie auswählen" });
+  await sheet.getByRole("searchbox").fill(label);
+  await sheet.getByRole("button", { name: label, exact: true }).click();
+}
+
+/** Picks the JPEG photos via the unified receipt file button on the add screen. */
 export async function openGallery(page: Page, ...buffers: Buffer[]) {
-  await page.getByRole("button", { name: "Bon-Foto" }).click();
   await page
-    .getByRole("dialog", { name: "Kassenbon fotografieren" })
-    .getByLabel("Aus der Galerie")
+    .getByLabel("Kassenbon einlesen")
     .setInputFiles(
       buffers.map((buffer, i) => ({ name: `bon-${i + 1}.jpg`, mimeType: "image/jpeg", buffer })),
     );

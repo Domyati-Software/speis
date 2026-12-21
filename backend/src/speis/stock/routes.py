@@ -1,5 +1,6 @@
 import hashlib
 from collections import defaultdict
+from collections.abc import Collection
 from datetime import date, datetime, time, timedelta
 from statistics import median_low
 from typing import Annotated, Any, Literal, cast, get_args
@@ -16,18 +17,13 @@ from sqlalchemy import Date, Select, and_, func, select
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import EventImpact, EventRow, Household, LotRow, ShoppingEntryRow, User
+from speis.db.models import EventImpact, EventRow, Household, User
 from speis.stock.apply import Discard, Freeze, Lot, UseUp
 from speis.stock.commands import AvoidDuplicate, Command, CommandKind, CommandResult
 from speis.stock.impact import RESCUE_WINDOW_DAYS, household_locale_settings
 from speis.stock.service import run_commands
-from speis.stock.state import (
-    LOT_FIELDS,
-    SHOPPING_FIELDS,
-    ShoppingEntry,
-    StoredState,
-    stored_state,
-)
+from speis.stock.state import ShoppingEntry, StoredState, stored_state
+from speis.stock.storage import load_lots, load_shopping
 from speis.stock.trips import Trip, running_trips
 
 MAX_COMMANDS = 500
@@ -175,19 +171,9 @@ class ImpactReport(Struct):
 
 
 async def load_stock(db: AsyncSession, household_id: UUID) -> Stock:
-    lots = await db.execute(
-        select(*(getattr(LotRow, name) for name in LOT_FIELDS))
-        .where(LotRow.household_id == household_id)
-        .order_by(LotRow.expires_on.asc().nulls_last(), LotRow.added_at)
-    )
-    entries = await db.execute(
-        select(*(getattr(ShoppingEntryRow, name) for name in SHOPPING_FIELDS))
-        .where(ShoppingEntryRow.household_id == household_id)
-        .order_by(ShoppingEntryRow.added_at, ShoppingEntryRow.id)
-    )
     return Stock(
-        lots=[Lot(**row._mapping) for row in lots],
-        shopping=[ShoppingEntry(**row._mapping) for row in entries],
+        lots=await load_lots(db, household_id),
+        shopping=await load_shopping(db, household_id),
         trips=await running_trips(db, household_id, datetime.now().astimezone()),
     )
 
@@ -236,6 +222,319 @@ def _waste_tip(rows: list[tuple[datetime, StoredState]]) -> tuple[Literal["opene
     return ("opened" if before and opened * 2 >= len(before) else "days"), usual
 
 
+async def load_events(
+    db: AsyncSession,
+    household_id: UUID,
+    *,
+    food_id: UUID | None = None,
+    before: UUID | None = None,
+    limit: int = 50,
+    exclude_kinds: Collection[str] | None = None,
+) -> EventPage:
+    statement = select(EventRow).where(EventRow.household_id == household_id)
+    if food_id is not None:
+        statement = statement.where(EventRow.food_id == food_id)
+    if exclude_kinds:
+        statement = statement.where(EventRow.kind.notin_(exclude_kinds))
+    if before is not None:
+        cursor = (
+            select(EventRow.seq)
+            .where(EventRow.id == before, EventRow.household_id == household_id)
+            .scalar_subquery()
+        )
+        statement = statement.where(EventRow.seq < cursor)
+    rows = list(await db.scalars(statement.order_by(EventRow.seq.desc()).limit(limit)))
+    return EventPage(
+        events=[
+            EventOut(
+                id=row.id,
+                kind=row.kind,  # type: ignore[arg-type]
+                user_id=row.user_id,
+                occurred_at=row.occurred_at,
+                recorded_at=row.recorded_at,
+                food_id=row.food_id,
+                units=row.units,
+                undone=row.undone_by is not None,
+                command=msgspec.convert(row.payload["command"], Command),  # type: ignore[arg-type]
+            )
+            for row in rows
+        ],
+        next_before=rows[-1].id if len(rows) == limit else None,
+    )
+
+
+async def load_impact(
+    db: AsyncSession,
+    household_id: UUID,
+    *,
+    period: ImpactRange = "month",
+    month: date | None = None,
+) -> ImpactReport:
+    """Household food value analytics for month, 3m, or year."""
+    household = await db.get_one(Household, household_id)
+    _, currency = await household_locale_settings(db, household_id)
+    zone = ZoneInfo(household.timezone)
+    shown = _month_start(month or datetime.now(zone).date())
+
+    def at(day: date) -> datetime:
+        return datetime.combine(day, time(), zone)
+
+    span_months = {"month": 1, "3m": 3, "year": 12}[period]
+    range_start = _add_months(shown, 1 - span_months)
+    range_end = _add_months(shown, 1)
+
+    trend_months = [_add_months(shown, offset) for offset in range(1 - WASTE_TREND_MONTHS, 1)]
+    local_month = sql_cast(
+        func.date_trunc("month", func.timezone(household.timezone, EventRow.occurred_at)), Date
+    )
+
+    per_month = await db.execute(
+        _outcomes(household_id, at(trend_months[0]), at(range_end))
+        .add_columns(local_month)
+        .group_by(local_month)
+    )
+    tally_by_month: dict[date, dict[str, int]] = defaultdict(dict)
+    for kind, total, start in per_month.all():
+        tally_by_month[start][kind] = int(total)
+
+    impact_by_month_rows = await db.execute(
+        select(
+            local_month,
+            EventRow.kind,
+            EventImpact.rescued,
+            func.coalesce(func.sum(EventImpact.value_cents), 0),
+        )
+        .join(
+            EventImpact,
+            and_(
+                EventImpact.household_id == EventRow.household_id,
+                EventImpact.event_id == EventRow.id,
+            ),
+        )
+        .where(
+            EventRow.household_id == household_id,
+            EventRow.undone_by.is_(None),
+            EventRow.kind.in_((*SAVE_KINDS, "discard")),
+            EventRow.occurred_at >= at(trend_months[0]),
+            EventRow.occurred_at < at(range_end),
+        )
+        .group_by(local_month, EventRow.kind, EventImpact.rescued)
+    )
+    saved_cents_m: dict[date, int] = defaultdict(int)
+    wasted_cents_m: dict[date, int] = defaultdict(int)
+    for m_date, kind, is_rescued, val_cents in impact_by_month_rows.all():
+        if kind == "discard":
+            wasted_cents_m[m_date] += int(val_cents)
+        elif is_rescued:
+            saved_cents_m[m_date] += int(val_cents)
+
+    months = [
+        ImpactMonth(
+            month=m,
+            tally=_as_tally(tally_by_month[m]),
+            saved_cents=saved_cents_m[m],
+            wasted_cents=wasted_cents_m[m],
+        )
+        for m in trend_months
+    ]
+
+    range_tally = await _tally(db, household_id, at(range_start), at(range_end))
+
+    event_impact_rows = (
+        await db.execute(
+            select(EventRow, EventImpact)
+            .outerjoin(
+                EventImpact,
+                and_(
+                    EventImpact.household_id == EventRow.household_id,
+                    EventImpact.event_id == EventRow.id,
+                ),
+            )
+            .where(
+                EventRow.household_id == household_id,
+                EventRow.undone_by.is_(None),
+                EventRow.kind.in_((*SAVE_KINDS, "discard")),
+                EventRow.units > 0,
+                EventRow.occurred_at >= at(range_start),
+                EventRow.occurred_at < at(range_end),
+            )
+            .order_by(EventRow.occurred_at.desc(), EventRow.seq.desc())
+        )
+    ).all()
+
+    rescued_cents = 0
+    wasted_cents = 0
+    rescued_items = 0
+    exact_count = 0
+    estimated_count = 0
+    saves: list[ImpactSave] = []
+    discards_by_food: dict[UUID, list[tuple[datetime, StoredState, int, bool]]] = defaultdict(list)
+    waste_entries: list[ImpactWasteEntry] = []
+
+    for row, imp in event_impact_rows:
+        val_cents = imp.value_cents if imp is not None else 0
+        is_exact = imp.value_exact if imp is not None else False
+        is_rescued = imp.rescued if imp is not None else False
+
+        if row.kind == "discard":
+            wasted_cents += val_cents
+            variant = msgspec.convert(row.payload["command"], Discard).lot.variant
+            if row.food_id is not None:
+                discards_by_food[row.food_id].append(
+                    (
+                        row.occurred_at,
+                        stored_state(row.payload),
+                        val_cents,
+                        is_exact,
+                    )
+                )
+            waste_entries.append(
+                ImpactWasteEntry(
+                    id=row.id,
+                    food_id=row.food_id,
+                    variant=variant,
+                    user_id=row.user_id,
+                    occurred_at=row.occurred_at,
+                    units=row.units,
+                    wasted_cents=val_cents,
+                    exact=is_exact,
+                )
+            )
+        elif is_rescued and row.kind in SAVE_KINDS:
+            rescued_cents += val_cents
+            rescued_items += row.units
+            if is_exact:
+                exact_count += row.units
+            else:
+                estimated_count += row.units
+            if row.kind == "avoid_duplicate":
+                variant = msgspec.convert(row.payload["command"], AvoidDuplicate).variant
+            else:
+                cmd_type = UseUp if row.kind == "use_up" else Freeze
+                variant = msgspec.convert(row.payload["command"], cmd_type).lot.variant
+            saves.append(
+                ImpactSave(
+                    id=row.id,
+                    food_id=row.food_id,
+                    variant=variant,
+                    kind=cast(SaveKind, row.kind),
+                    units=row.units,
+                    value_cents=val_cents,
+                    exact=is_exact,
+                    occurred_at=row.occurred_at,
+                )
+            )
+
+    biggest_saves = sorted(saves, key=lambda s: (-s.value_cents, s.occurred_at))[:IMPACT_TOP_SAVES]
+
+    ranked_wasted = sorted(
+        discards_by_food.items(),
+        key=lambda item: (-len(item[1]), -sum(x[2] for x in item[1]), str(item[0])),
+    )
+    top_wasted: list[ImpactWastedFood] = []
+    for fid, frows in ranked_wasted[:WASTE_TOP_FOODS]:
+        tip, days = _waste_tip([(at_dt, st) for at_dt, st, _, _ in frows])
+        top_wasted.append(
+            ImpactWastedFood(
+                food_id=fid,
+                times=len(frows),
+                tip=tip,
+                days=days,
+                wasted_cents=sum(x[2] for x in frows),
+                exact=bool(frows) and all(x[3] for x in frows),
+            )
+        )
+
+    return ImpactReport(
+        range=period,
+        month=shown,
+        currency=currency,
+        rescued_cents=rescued_cents,
+        wasted_cents=wasted_cents,
+        rescued_items=rescued_items,
+        exact_count=exact_count,
+        estimated_count=estimated_count,
+        tally=range_tally,
+        months=months,
+        biggest_saves=biggest_saves,
+        top_wasted=top_wasted,
+        entries=waste_entries[:50],
+    )
+
+
+async def load_stats(db: AsyncSession, household_id: UUID) -> Stats:
+    household = await db.get_one(Household, household_id)
+    _, currency = await household_locale_settings(db, household_id)
+    zone = ZoneInfo(household.timezone)
+    today = datetime.now(zone).date()
+    week_start = today - timedelta(days=today.weekday())
+
+    def at(day: date) -> datetime:
+        return datetime.combine(day, time(), zone)
+
+    local_day = sql_cast(func.timezone(household.timezone, EventRow.occurred_at), Date)
+    rescued = await db.scalar(
+        select(func.coalesce(func.sum(EventRow.units), 0)).where(
+            and_(
+                EventRow.household_id == household_id,
+                EventRow.kind == "use_up",
+                EventRow.undone_by.is_(None),
+                EventRow.occurred_at >= at(week_start),
+                EventRow.lot_expires_on.is_not(None),
+                EventRow.lot_expires_on - local_day <= RESCUE_WINDOW_DAYS,
+            )
+        )
+    )
+    total_added = await db.scalar(
+        select(func.count(EventRow.id)).where(
+            and_(
+                EventRow.household_id == household_id,
+                EventRow.kind == "add",
+                EventRow.undone_by.is_(None),
+            )
+        )
+    )
+    this_month = _month_start(today)
+    last_month = _month_start(this_month - timedelta(days=1))
+
+    async def _saved_totals(start: datetime, end: datetime) -> int:
+        row = (
+            await db.execute(
+                select(
+                    func.coalesce(func.sum(EventImpact.value_cents), 0),
+                )
+                .join(
+                    EventRow,
+                    and_(
+                        EventImpact.household_id == EventRow.household_id,
+                        EventImpact.event_id == EventRow.id,
+                    ),
+                )
+                .where(
+                    EventRow.household_id == household_id,
+                    EventRow.undone_by.is_(None),
+                    EventRow.kind.in_(SAVE_KINDS),
+                    EventImpact.rescued.is_(True),
+                    EventRow.occurred_at >= start,
+                    EventRow.occurred_at < end,
+                )
+            )
+        ).scalar_one()
+        return int(row)
+
+    saved_this_cents = await _saved_totals(at(this_month), at(today) + timedelta(days=1))
+    saved_last_cents = await _saved_totals(at(last_month), at(this_month))
+    return Stats(
+        rescued_this_week=int(rescued or 0),
+        total_added=int(total_added or 0),
+        this_month=await _tally(db, household_id, at(this_month), at(today) + timedelta(days=1)),
+        last_month=await _tally(db, household_id, at(last_month), at(this_month)),
+        currency=currency,
+        rescued_cents_this_month=saved_this_cents,
+        rescued_cents_last_month=saved_last_cents,
+    )
+
+
 class StockController(Controller):
     path = ""
 
@@ -274,33 +573,8 @@ class StockController(Controller):
         before: Annotated[UUID | None, QueryParameter()] = None,
         limit: Annotated[int, QueryParameter(ge=1, le=200)] = 50,
     ) -> EventPage:
-        statement = select(EventRow).where(EventRow.household_id == household_id)
-        if food_id is not None:
-            statement = statement.where(EventRow.food_id == food_id)
-        if before is not None:
-            cursor = (
-                select(EventRow.seq)
-                .where(EventRow.id == before, EventRow.household_id == household_id)
-                .scalar_subquery()
-            )
-            statement = statement.where(EventRow.seq < cursor)
-        rows = list(await db_session.scalars(statement.order_by(EventRow.seq.desc()).limit(limit)))
-        return EventPage(
-            events=[
-                EventOut(
-                    id=row.id,
-                    kind=row.kind,  # type: ignore[arg-type]
-                    user_id=row.user_id,
-                    occurred_at=row.occurred_at,
-                    recorded_at=row.recorded_at,
-                    food_id=row.food_id,
-                    units=row.units,
-                    undone=row.undone_by is not None,
-                    command=msgspec.convert(row.payload["command"], Command),  # type: ignore[arg-type]
-                )
-                for row in rows
-            ],
-            next_before=rows[-1].id if len(rows) == limit else None,
+        return await load_events(
+            db_session, household_id, food_id=food_id, before=before, limit=limit
         )
 
     @get("/waste")
@@ -383,276 +657,10 @@ class StockController(Controller):
         month: Annotated[date | None, QueryParameter()] = None,
     ) -> ImpactReport:
         """Household food value analytics for month, 3m, or year."""
-        household = await db_session.get_one(Household, household_id)
-        _, currency = await household_locale_settings(db_session, household_id)
-        zone = ZoneInfo(household.timezone)
-        shown = _month_start(month or datetime.now(zone).date())
-
-        def at(day: date) -> datetime:
-            return datetime.combine(day, time(), zone)
-
-        span_months = {"month": 1, "3m": 3, "year": 12}[period]
-        range_start = _add_months(shown, 1 - span_months)
-        range_end = _add_months(shown, 1)
-
-        trend_months = [_add_months(shown, offset) for offset in range(1 - WASTE_TREND_MONTHS, 1)]
-        local_month = sql_cast(
-            func.date_trunc("month", func.timezone(household.timezone, EventRow.occurred_at)), Date
-        )
-
-        # 6-month tallies
-        per_month = await db_session.execute(
-            _outcomes(household_id, at(trend_months[0]), at(range_end))
-            .add_columns(local_month)
-            .group_by(local_month)
-        )
-        tally_by_month: dict[date, dict[str, int]] = defaultdict(dict)
-        for kind, total, start in per_month.all():
-            tally_by_month[start][kind] = int(total)
-
-        # 6-month money trend
-        impact_by_month_rows = await db_session.execute(
-            select(
-                local_month,
-                EventRow.kind,
-                EventImpact.rescued,
-                func.coalesce(func.sum(EventImpact.value_cents), 0),
-            )
-            .join(
-                EventImpact,
-                and_(
-                    EventImpact.household_id == EventRow.household_id,
-                    EventImpact.event_id == EventRow.id,
-                ),
-            )
-            .where(
-                EventRow.household_id == household_id,
-                EventRow.undone_by.is_(None),
-                EventRow.kind.in_((*SAVE_KINDS, "discard")),
-                EventRow.occurred_at >= at(trend_months[0]),
-                EventRow.occurred_at < at(range_end),
-            )
-            .group_by(local_month, EventRow.kind, EventImpact.rescued)
-        )
-        saved_cents_m: dict[date, int] = defaultdict(int)
-        wasted_cents_m: dict[date, int] = defaultdict(int)
-        for m_date, kind, is_rescued, val_cents in impact_by_month_rows.all():
-            if kind == "discard":
-                wasted_cents_m[m_date] += int(val_cents)
-            elif is_rescued:
-                saved_cents_m[m_date] += int(val_cents)
-
-        months = [
-            ImpactMonth(
-                month=m,
-                tally=_as_tally(tally_by_month[m]),
-                saved_cents=saved_cents_m[m],
-                wasted_cents=wasted_cents_m[m],
-            )
-            for m in trend_months
-        ]
-
-        # Selected range tallies + detailed impact rows
-        range_tally = await _tally(db_session, household_id, at(range_start), at(range_end))
-
-        event_impact_rows = (
-            await db_session.execute(
-                select(EventRow, EventImpact)
-                .outerjoin(
-                    EventImpact,
-                    and_(
-                        EventImpact.household_id == EventRow.household_id,
-                        EventImpact.event_id == EventRow.id,
-                    ),
-                )
-                .where(
-                    EventRow.household_id == household_id,
-                    EventRow.undone_by.is_(None),
-                    EventRow.kind.in_((*SAVE_KINDS, "discard")),
-                    EventRow.units > 0,
-                    EventRow.occurred_at >= at(range_start),
-                    EventRow.occurred_at < at(range_end),
-                )
-                .order_by(EventRow.occurred_at.desc(), EventRow.seq.desc())
-            )
-        ).all()
-
-        rescued_cents = 0
-        wasted_cents = 0
-        rescued_items = 0
-        exact_count = 0
-        estimated_count = 0
-        saves: list[ImpactSave] = []
-        discards_by_food: dict[UUID, list[tuple[datetime, StoredState, int, bool]]] = defaultdict(
-            list
-        )
-        waste_entries: list[ImpactWasteEntry] = []
-
-        for row, imp in event_impact_rows:
-            val_cents = imp.value_cents if imp is not None else 0
-            is_exact = imp.value_exact if imp is not None else False
-            is_rescued = imp.rescued if imp is not None else False
-
-            if row.kind == "discard":
-                wasted_cents += val_cents
-                variant = msgspec.convert(row.payload["command"], Discard).lot.variant
-                if row.food_id is not None:
-                    discards_by_food[row.food_id].append(
-                        (
-                            row.occurred_at,
-                            stored_state(row.payload),
-                            val_cents,
-                            is_exact,
-                        )
-                    )
-                waste_entries.append(
-                    ImpactWasteEntry(
-                        id=row.id,
-                        food_id=row.food_id,
-                        variant=variant,
-                        user_id=row.user_id,
-                        occurred_at=row.occurred_at,
-                        units=row.units,
-                        wasted_cents=val_cents,
-                        exact=is_exact,
-                    )
-                )
-            elif is_rescued and row.kind in SAVE_KINDS:
-                rescued_cents += val_cents
-                rescued_items += row.units
-                if is_exact:
-                    exact_count += row.units
-                else:
-                    estimated_count += row.units
-                if row.kind == "avoid_duplicate":
-                    variant = msgspec.convert(row.payload["command"], AvoidDuplicate).variant
-                else:
-                    cmd_type = UseUp if row.kind == "use_up" else Freeze
-                    variant = msgspec.convert(row.payload["command"], cmd_type).lot.variant
-                saves.append(
-                    ImpactSave(
-                        id=row.id,
-                        food_id=row.food_id,
-                        variant=variant,
-                        kind=cast(SaveKind, row.kind),
-                        units=row.units,
-                        value_cents=val_cents,
-                        exact=is_exact,
-                        occurred_at=row.occurred_at,
-                    )
-                )
-
-        biggest_saves = sorted(saves, key=lambda s: (-s.value_cents, s.occurred_at))[
-            :IMPACT_TOP_SAVES
-        ]
-
-        ranked_wasted = sorted(
-            discards_by_food.items(),
-            key=lambda item: (-len(item[1]), -sum(x[2] for x in item[1]), str(item[0])),
-        )
-        top_wasted: list[ImpactWastedFood] = []
-        for fid, frows in ranked_wasted[:WASTE_TOP_FOODS]:
-            tip, days = _waste_tip([(at_dt, st) for at_dt, st, _, _ in frows])
-            top_wasted.append(
-                ImpactWastedFood(
-                    food_id=fid,
-                    times=len(frows),
-                    tip=tip,
-                    days=days,
-                    wasted_cents=sum(x[2] for x in frows),
-                    exact=bool(frows) and all(x[3] for x in frows),
-                )
-            )
-
-        return ImpactReport(
-            range=period,
-            month=shown,
-            currency=currency,
-            rescued_cents=rescued_cents,
-            wasted_cents=wasted_cents,
-            rescued_items=rescued_items,
-            exact_count=exact_count,
-            estimated_count=estimated_count,
-            tally=range_tally,
-            months=months,
-            biggest_saves=biggest_saves,
-            top_wasted=top_wasted,
-            entries=waste_entries[:50],
-        )
+        return await load_impact(db_session, household_id, period=period, month=month)
 
     @get("/stats")
     async def stats(
         self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
     ) -> Stats:
-        household = await db_session.get_one(Household, household_id)
-        _, currency = await household_locale_settings(db_session, household_id)
-        zone = ZoneInfo(household.timezone)
-        today = datetime.now(zone).date()
-        week_start = today - timedelta(days=today.weekday())
-
-        def at(day: date) -> datetime:
-            return datetime.combine(day, time(), zone)
-
-        local_day = sql_cast(func.timezone(household.timezone, EventRow.occurred_at), Date)
-        rescued = await db_session.scalar(
-            select(func.coalesce(func.sum(EventRow.units), 0)).where(
-                and_(
-                    EventRow.household_id == household_id,
-                    EventRow.kind == "use_up",
-                    EventRow.undone_by.is_(None),
-                    EventRow.occurred_at >= at(week_start),
-                    EventRow.lot_expires_on.is_not(None),
-                    EventRow.lot_expires_on - local_day <= RESCUE_WINDOW_DAYS,
-                )
-            )
-        )
-        total_added = await db_session.scalar(
-            select(func.count(EventRow.id)).where(
-                and_(
-                    EventRow.household_id == household_id,
-                    EventRow.kind == "add",
-                    EventRow.undone_by.is_(None),
-                )
-            )
-        )
-        this_month = _month_start(today)
-        last_month = _month_start(this_month - timedelta(days=1))
-
-        async def _saved_totals(start: datetime, end: datetime) -> int:
-            row = (
-                await db_session.execute(
-                    select(
-                        func.coalesce(func.sum(EventImpact.value_cents), 0),
-                    )
-                    .join(
-                        EventRow,
-                        and_(
-                            EventImpact.household_id == EventRow.household_id,
-                            EventImpact.event_id == EventRow.id,
-                        ),
-                    )
-                    .where(
-                        EventRow.household_id == household_id,
-                        EventRow.undone_by.is_(None),
-                        EventRow.kind.in_(SAVE_KINDS),
-                        EventImpact.rescued.is_(True),
-                        EventRow.occurred_at >= start,
-                        EventRow.occurred_at < end,
-                    )
-                )
-            ).scalar_one()
-            return int(row)
-
-        saved_this_cents = await _saved_totals(at(this_month), at(today) + timedelta(days=1))
-        saved_last_cents = await _saved_totals(at(last_month), at(this_month))
-        return Stats(
-            rescued_this_week=int(rescued or 0),
-            total_added=int(total_added or 0),
-            this_month=await _tally(
-                db_session, household_id, at(this_month), at(today) + timedelta(days=1)
-            ),
-            last_month=await _tally(db_session, household_id, at(last_month), at(this_month)),
-            currency=currency,
-            rescued_cents_this_month=saved_this_cents,
-            rescued_cents_last_month=saved_last_cents,
-        )
+        return await load_stats(db_session, household_id)
