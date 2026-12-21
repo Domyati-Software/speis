@@ -285,6 +285,7 @@ def ocr(image: Image.Image) -> Read:
 
 
 def load_engine() -> Any:
+    import onnxruntime
     from rapidocr import RapidOCR
     from rapidocr.inference_engine.onnxruntime.main import OrtInferSession
 
@@ -292,12 +293,16 @@ def load_engine() -> Any:
     # of a sideways photo. RapidOCR has no setting for it.
     session_options = OrtInferSession._init_sess_opts
 
-    def without_memory_pattern(cfg: Any) -> Any:
+    def tuned_session_options(cfg: Any) -> Any:
         options = session_options(cfg)
         options.enable_mem_pattern = False
+        options.execution_mode = onnxruntime.ExecutionMode.ORT_SEQUENTIAL
+        options.inter_op_num_threads = 1
+        # Two 1x1 Conv nodes in PP-OCRv6_det_small trigger x86 subnormal assists after GELU.
+        options.add_session_config_entry("session.set_denormal_as_zero", "1")
         return options
 
-    OrtInferSession._init_sess_opts = staticmethod(without_memory_pattern)
+    OrtInferSession._init_sess_opts = staticmethod(tuned_session_options)
     # ONNX scales to about 4 threads on a receipt. Left to take every core, its threads
     # contend: on 22 cores a photo read about 20% slower than on 4.
     return RapidOCR(
