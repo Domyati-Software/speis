@@ -411,12 +411,12 @@ function QuantitySheet({
   const change = total - lot.units;
   const [eaten, setEaten] = useState<number | null>(null);
   const removed = -change;
+  function close() {
+    if (packChanged) send(setPackSizeCommand(lot.foodId, packSize, lot.variant));
+    onClose();
+  }
   function save(outcome: RemovalOutcome = "gone") {
     if (packChanged) send(setPackSizeCommand(lot.foodId, packSize, lot.variant));
-    if (change === 0) {
-      onClose();
-      return;
-    }
     const command = checkStockCommand(lot.foodId, [lotEdit(lot, total, outcome)]);
     const message =
       change > 0
@@ -431,7 +431,7 @@ function QuantitySheet({
   }
 
   return (
-    <Sheet label={t("detail.quantityTitle")} onClose={onClose}>
+    <Sheet label={t("detail.quantityTitle")} onClose={close}>
       <div className="flex flex-col gap-3 overflow-y-auto">
         <div className="flex items-center justify-between gap-2">
           {eaten !== null && (
@@ -559,27 +559,21 @@ function QuantitySheet({
                   onClick={() => save("gone")}
                 />
               </div>
-            ) : (
-              <PrimaryButton
-                disabled={change === 0 && !packChanged}
-                icon={change ? "plus" : packChanged ? "check" : undefined}
-                onClick={() => save()}
-              >
-                {change
-                  ? t("detail.addAmount", {
-                      amount: countLabel(t, { ...lot, units: change }) ?? change,
-                    })
-                  : t("common.save")}
+            ) : change > 0 ? (
+              <PrimaryButton icon="plus" onClick={() => save()}>
+                {t("detail.addAmount", {
+                  amount: countLabel(t, { ...lot, units: change }) ?? change,
+                })}
               </PrimaryButton>
-            )}
+            ) : null}
           </>
         )}
         <button
           type="button"
-          onClick={onClose}
+          onClick={change === 0 ? close : onClose}
           className="pressable -my-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
         >
-          {t("common.cancel")}
+          {t(change === 0 ? "common.done" : "common.cancel")}
         </button>
       </div>
     </Sheet>
