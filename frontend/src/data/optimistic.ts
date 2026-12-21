@@ -6,6 +6,7 @@ import {
   normalizeVariant,
   packUnits,
   repack,
+  sighted,
   totalUnits,
 } from "./apply";
 import { type Minimum, minimumChange, type StockCheck } from "./commands";
@@ -376,24 +377,34 @@ function applyCheck(stock: ApiStock, command: StockCheck, context: OptimisticCon
     const id = lotId(edit.lot);
     const lot = byId.get(id);
     const used = (edit.eaten ?? 0) + (edit.discarded ?? 0) + (edit.gone ?? 0);
-    if (!lot || used > lot.units) return stock;
+    if (
+      !lot ||
+      used > lot.units ||
+      (edit.expected_units != null && lot.units !== edit.expected_units)
+    )
+      return stock;
     removed ||= used > 0;
     const units = lot.units - used + (edit.increase ?? 0);
     if (!units) byId.delete(id);
     else
-      byId.set(id, {
-        ...lot,
-        units,
-        ...(used
-          ? {
-              level: "full" as const,
-              opened_on: null,
-              ...(lot.missing_bottles ? { missing_bottles: 0 } : {}),
-            }
-          : {}),
-        last_confirmed_at: command.occurred_at,
-        last_confirmed_by: context.actor,
-      });
+      byId.set(
+        id,
+        sighted(
+          {
+            ...lot,
+            units,
+            ...(used
+              ? {
+                  level: "full" as const,
+                  opened_on: null,
+                  ...(lot.missing_bottles ? { missing_bottles: 0 } : {}),
+                }
+              : {}),
+          },
+          command.occurred_at,
+          context.actor,
+        ),
+      );
   }
   const lots = [...byId.values()];
   if (purchase && purchase.action !== "buy") return { ...stock, lots };
@@ -502,7 +513,11 @@ export function applyCommand(
     if (
       command.edits.some((edit) => {
         const lot = stock.lots.find((lot) => lotId(lot) === lotId(edit.lot));
-        return !lot || (edit.eaten ?? 0) + (edit.discarded ?? 0) + (edit.gone ?? 0) > lot.units;
+        return (
+          !lot ||
+          (edit.eaten ?? 0) + (edit.discarded ?? 0) + (edit.gone ?? 0) > lot.units ||
+          (edit.expected_units != null && lot.units !== edit.expected_units)
+        );
       })
     )
       return stock;

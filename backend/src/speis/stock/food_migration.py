@@ -35,6 +35,7 @@ from speis.stock.state import (
 )
 from speis.stock.storage import (
     locked_habit,
+    rebuild_recent_add_days,
     write_entries,
     write_lots,
 )
@@ -280,4 +281,5 @@ async def delete_food(db: AsyncSession, ctx: Context, source: Food, target: Food
             if model is BarcodeAlias and _unit(source) != _unit(target):
                 statement = statement.values(pack_size=None)
             await db.execute(statement.values(food_id=target.id))
+        await rebuild_recent_add_days(db, ctx, target.id, create_if_missing=True)
     await db.delete(source)

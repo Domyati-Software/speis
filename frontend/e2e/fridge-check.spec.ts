@@ -44,3 +44,224 @@ test("items nobody confirmed for weeks are unsure; a check sorts them out", asyn
   await expect(page.getByText("Paprika", { exact: true })).toBeHidden();
   await expect(page.getByText(/unsicher sind/)).toBeHidden();
 });
+
+test("smart check shows why, snoozes skipped items, and offers full fridge check", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  const location = await fridge(page, householdId);
+  const milkId = await foodId(page, householdId, "Milch");
+  const cheeseId = await foodId(page, householdId, "Frischkäse");
+  const milkExpiry = day(14);
+  await sendCommands(page, householdId, [
+    {
+      type: "add",
+      occurred_at: daysAgo(10),
+      food_id: milkId,
+      location_id: location,
+      expires_on: milkExpiry,
+      date_kind: "best_before",
+      units: 1,
+    },
+    {
+      type: "open",
+      occurred_at: daysAgo(8),
+      lot: { food_id: milkId, location_id: location, expires_on: milkExpiry },
+    },
+    {
+      type: "add",
+      occurred_at: daysAgo(0),
+      food_id: cheeseId,
+      location_id: location,
+      expires_on: day(20),
+      date_kind: "best_before",
+      units: 1,
+    },
+  ]);
+
+  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Kühlschrank-Check · 1" }).click();
+  await expect(page.getByText("Kühlschrank · 1")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Milch" })).toBeVisible();
+  await expect(page.getByText("Vor 8 Tagen geöffnet")).toBeVisible();
+
+  await page.getByRole("button", { name: "Überspringen" }).click();
+  await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
+  await expect(page.getByText("übersprungen")).toBeVisible();
+
+  // Re-entering smart check keeps the snoozed item out and offers full fridge check.
+  await page.goto(`/h/${householdId}/check`);
+  await expect(page.getByRole("heading", { name: "Gerade nichts zu prüfen" })).toBeVisible();
+  await page.getByRole("link", { name: "Ganzen Kühlschrank prüfen" }).click();
+  await expect(page).toHaveURL(`/h/${householdId}/check?scope=all`);
+  await expect(page.getByRole("heading", { name: "Milch" })).toBeVisible();
+
+  // Closing the full check returns to smart check cleanly (never stranded on a loading skeleton).
+  await page.getByRole("button", { name: "Check schließen" }).click();
+  await expect(page).toHaveURL(`/h/${householdId}/check`);
+  await expect(page.getByRole("heading", { name: "Gerade nichts zu prüfen" })).toBeVisible();
+
+  // Inventory hides the Unsure Start banner once the only unsure lot is snoozed.
+  await page.goto(`/h/${householdId}/inventory`);
+  await expect(page.getByText(/unsicher sind/)).toBeHidden();
+});
+
+test("low multi-container Less shows remaining count and cross-scope Undo leaves full check intact", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  const location = await fridge(page, householdId);
+  const milkId = await foodId(page, householdId, "Milch");
+  const appleId = await foodId(page, householdId, "Äpfel");
+  const milkExpiry = day(14);
+  await sendCommands(page, householdId, [
+    {
+      type: "add",
+      occurred_at: daysAgo(12),
+      food_id: milkId,
+      location_id: location,
+      expires_on: milkExpiry,
+      date_kind: "best_before",
+      units: 2,
+    },
+    {
+      type: "set_level",
+      occurred_at: daysAgo(10),
+      lot: { food_id: milkId, location_id: location, expires_on: milkExpiry },
+      level: "low",
+    },
+    {
+      type: "add",
+      occurred_at: daysAgo(0),
+      food_id: appleId,
+      location_id: location,
+      expires_on: day(14),
+      date_kind: "best_before",
+      units: 1,
+    },
+  ]);
+
+  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Kühlschrank-Check · 1" }).click();
+  await expect(page.getByRole("heading", { name: "Milch" })).toBeVisible();
+  await page.getByRole("button", { name: "Weniger", exact: true }).click();
+
+  // Toast shows "Milch — noch 1" (never "Milch — noch ")
+  await expect(page.getByText("Milch — noch 1")).toBeVisible();
+
+  // Switch to full fridge check while the toast is still active, then press Undo.
+  await page.getByRole("link", { name: "Ganzen Kühlschrank prüfen" }).click();
+  await expect(page).toHaveURL(`/h/${householdId}/check?scope=all`);
+  await expect(page.getByText("1/2")).toBeVisible();
+
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  // Full check keeps both items in its queue (1/2, not overwritten by the previous smart session).
+  await expect(page.getByText("1/2")).toBeVisible();
+});
+
+test("counted lot with learned cadence opens pre-filled stepper sheet on Less", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  const location = await fridge(page, householdId);
+  const eggsId = await foodId(page, householdId, "Eier");
+
+  // 4 distinct add days 10 days apart -> cadence_days = 10, pack_size = 10 (~1/day).
+  const oldExpiries = [day(-20), day(-10), day(-2)];
+  await sendCommands(page, householdId, [
+    {
+      type: "add",
+      occurred_at: daysAgo(36),
+      food_id: eggsId,
+      location_id: location,
+      expires_on: oldExpiries[0],
+      date_kind: "best_before",
+      units: 10,
+      pack_size: 10,
+    },
+    {
+      type: "use_up",
+      occurred_at: daysAgo(27),
+      lot: { food_id: eggsId, location_id: location, expires_on: oldExpiries[0] },
+      units: 10,
+    },
+    {
+      type: "add",
+      occurred_at: daysAgo(26),
+      food_id: eggsId,
+      location_id: location,
+      expires_on: oldExpiries[1],
+      date_kind: "best_before",
+      units: 10,
+      pack_size: 10,
+    },
+    {
+      type: "use_up",
+      occurred_at: daysAgo(17),
+      lot: { food_id: eggsId, location_id: location, expires_on: oldExpiries[1] },
+      units: 10,
+    },
+    {
+      type: "add",
+      occurred_at: daysAgo(16),
+      food_id: eggsId,
+      location_id: location,
+      expires_on: oldExpiries[2],
+      date_kind: "best_before",
+      units: 10,
+      pack_size: 10,
+    },
+    {
+      type: "use_up",
+      occurred_at: daysAgo(7),
+      lot: { food_id: eggsId, location_id: location, expires_on: oldExpiries[2] },
+      units: 10,
+    },
+    {
+      type: "add",
+      occurred_at: daysAgo(6),
+      food_id: eggsId,
+      location_id: location,
+      expires_on: day(14),
+      date_kind: "best_before",
+      units: 10,
+      pack_size: 10,
+    },
+  ]);
+
+  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.reload();
+  await page.getByRole("link", { name: "Kühlschrank-Check · 1" }).click();
+  await expect(page.getByRole("heading", { name: "Eier" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Weniger", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Wie viele Eier sind noch da?" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("Meist ~1/Tag · ~4 übrig?")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "4", exact: true })).toBeVisible();
+
+  // Keyboard Tab + Enter while the counted sheet is open must stay inside the dialog and never activate Weg behind it.
+  await expect
+    .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))))
+    .toBe(true);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  await expect(page.getByText("Eier ist weg")).toBeHidden();
+  await expect
+    .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))))
+    .toBe(true);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  // Focus returns to the Weniger button and stock was not marked gone.
+  await expect(page.getByRole("heading", { name: "Eier" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Weniger", exact: true })).toBeFocused();
+
+  await page.getByRole("button", { name: "Weniger", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Bestätigen" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Eier — noch 4 Stück")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
+});

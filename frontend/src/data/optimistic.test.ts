@@ -74,6 +74,72 @@ describe("applyCommand", () => {
     expect(applyAll(home, [raise, check], context()).shopping).toMatchObject([{ quantity: 3 }]);
   });
 
+  it("preserves a newer sighting on check_stock while still applying quantity edits", () => {
+    const newer: Lot = {
+      ...lot,
+      units: 2,
+      last_confirmed_at: "2026-12-06T12:00:00+01:00",
+      last_confirmed_by: BEN,
+    };
+    const base = { lots: [newer], shopping: [], trips: [] };
+    const earlier = "2026-12-04T18:30:00+01:00";
+
+    const partialRemoval = applyCommand(
+      base,
+      {
+        type: "check_stock",
+        id: "c-remove",
+        occurred_at: earlier,
+        food_id: key.food_id,
+        edits: [{ lot: key, gone: 1 }],
+      },
+      context(),
+    );
+    expect(partialRemoval.lots).toEqual([{ ...newer, units: 1 }]);
+
+    const recount = applyCommand(
+      base,
+      {
+        type: "check_stock",
+        id: "c-recount",
+        occurred_at: earlier,
+        food_id: key.food_id,
+        edits: [{ lot: key }],
+      },
+      context(),
+    );
+    expect(recount.lots).toEqual([newer]);
+
+    const increase = applyCommand(
+      base,
+      {
+        type: "check_stock",
+        id: "c-inc",
+        occurred_at: earlier,
+        food_id: key.food_id,
+        edits: [{ lot: key, increase: 1 }],
+      },
+      context(),
+    );
+    expect(increase.lots).toEqual([{ ...newer, units: 3 }]);
+
+    const later = "2026-12-07T09:00:00+01:00";
+    const newerCheck = applyCommand(
+      base,
+      {
+        type: "check_stock",
+        id: "c-newer",
+        occurred_at: later,
+        food_id: key.food_id,
+        edits: [{ lot: key, gone: 1 }],
+      },
+      context(),
+    );
+    expect(newerCheck.lots).toEqual([
+      { ...newer, units: 1, last_confirmed_at: later, last_confirmed_by: ANNA },
+    ]);
+  });
+
   it("takes minimum snapshots after earlier sends and earlier commands in the same batch", () => {
     const home = { lots: [lot], shopping: [], trips: [] };
     const pending: Command = {
@@ -589,6 +655,29 @@ describe("applyCommand", () => {
       expect(afterOat.shopping.filter((e) => e.food_id === "milk")).toMatchObject([
         { variant: null, quantity: 2 },
       ]);
+    });
+
+    it("rejects optimistic check_stock recount when expected_units does not match live stock", () => {
+      // 10 units originally; 2 moved away concurrently so 8 remain in fridge.
+      const movedAway: ApiStock = { lots: [{ ...lot, units: 8 }], shopping: [], trips: [] };
+      const staleRecount: Command = {
+        type: "check_stock",
+        id: "stale-recount",
+        occurred_at: at,
+        food_id: "milk",
+        edits: [{ lot: key, gone: 6, expected_units: 10 }],
+      };
+      expect(applyCommand(movedAway, staleRecount, context())).toBe(movedAway);
+
+      const freshRecount: Command = {
+        type: "check_stock",
+        id: "fresh-recount",
+        occurred_at: at,
+        food_id: "milk",
+        edits: [{ lot: key, gone: 4, expected_units: 8 }],
+      };
+      const applied = applyCommand(movedAway, freshRecount, context());
+      expect(applied.lots).toMatchObject([{ units: 4 }]);
     });
   });
 });

@@ -5450,6 +5450,16 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "cadence_days": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -6635,6 +6645,17 @@
                         "maximum": 999.0,
                         "minimum": 0.0,
                         "default": 0
+                    },
+                    "expected_units": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 999
                     }
                 },
                 "type": "object",

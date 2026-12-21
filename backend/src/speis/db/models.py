@@ -418,6 +418,7 @@ class FoodHabit(Base):
     fixed_shelf_lives: Mapped[dict[str, int]] = mapped_column(JSONB(), server_default="{}")
     add_count: Mapped[int] = mapped_column(Integer(), server_default="0")
     last_added_at: Mapped[datetime | None]
+    recent_add_days: Mapped[list[str]] = mapped_column(JSONB(), server_default="[]")
     # The units always wanted at home: pieces for a food counted by the piece, else containers.
     # Below it, the food goes on the shopping list.
     min_quantity: Mapped[int] = mapped_column(Integer(), server_default="1")

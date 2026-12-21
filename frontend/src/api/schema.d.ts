@@ -1032,6 +1032,7 @@ export interface components {
                 [key: string]: number;
             };
             catalog_match_id?: string | null;
+            cadence_days?: number | null;
         };
         /** ForgetLink */
         ForgetLink: {
@@ -1336,6 +1337,7 @@ export interface components {
             gone?: number;
             /** @default 0 */
             increase?: number;
+            expected_units?: number | null;
         };
         /** LotKey */
         LotKey: {

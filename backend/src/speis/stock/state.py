@@ -126,3 +126,4 @@ class Record(StoredState, kw_only=True):
 class Context(Struct, frozen=True):
     household_id: UUID
     user_id: UUID
+    timezone: str = "Europe/Berlin"
