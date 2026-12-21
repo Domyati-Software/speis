@@ -19,7 +19,7 @@ from speis.db.models import (
     ShoppingEntryRow,
     pack_size,
 )
-from speis.foods.catalog import catalog_match
+from speis.foods.catalog import catalog_match, normalized_food_name
 from speis.foods.predict import REMEMBERED_SHELF_LIVES
 from speis.stock.apply import Lot, LotKey, merge
 from speis.stock.commands import UNDOABLE, Rejected
@@ -220,6 +220,19 @@ async def _protect_snapshots(
             event.payload = {**event.payload, "merged_snapshot": True}
 
 
+def _valid_replacement(ctx: Context, source: Food, target: Food) -> bool:
+    if target.id == source.id:
+        return False
+    matched_catalog = catalog_match(source.name_de)
+    if target.key is not None:
+        return matched_catalog == target.id
+    return (
+        matched_catalog is None
+        and target.household_id == ctx.household_id
+        and normalized_food_name(source.name_de) == normalized_food_name(target.name_de)
+    )
+
+
 async def delete_food(db: AsyncSession, ctx: Context, source: Food, target: Food | None) -> None:
     if target is None:
         for model in (LotRow, ShoppingEntryRow, RecipeIngredient):
@@ -231,7 +244,7 @@ async def delete_food(db: AsyncSession, ctx: Context, source: Food, target: Food
                 raise Rejected("food_in_use")
         await _protect_snapshots(db, ctx, source.id, set(), set())
     else:
-        if target.key is None or catalog_match(source.name_de) != target.id:
+        if not _valid_replacement(ctx, source, target):
             raise Rejected("invalid_entry")
         conflict = (
             select(RecipeIngredient.recipe_id)

@@ -11,6 +11,7 @@ import {
   estimateReason,
   expiredItems,
   expiryBadge,
+  findDuplicateCustomFood,
   groupByUrgency,
   isOnShoppingList,
   isStartingStock,
@@ -544,5 +545,54 @@ describe("Paprika vs Paprikapulver search", () => {
       "onion_powder",
     ]);
     expect(searchFoods(compoundCatalog, "Chili Pulver scharf", "de")[0]?.id).toBe("chili_powder");
+  });
+});
+
+describe("findDuplicateCustomFood", () => {
+  const first = {
+    id: "custom-1",
+    custom: true,
+    catalogMatchId: null,
+    names: { de: "Hähnchen Allronder", en: "Hähnchen Allronder" },
+  };
+  const second = {
+    id: "custom-2",
+    custom: true,
+    catalogMatchId: null,
+    names: { de: "  hähnchen   allronder ", en: "  hähnchen   allronder " },
+  };
+  const other = {
+    id: "custom-3",
+    custom: true,
+    catalogMatchId: null,
+    names: { de: "Topping Allrounder", en: "Topping Allrounder" },
+  };
+  const builtIn = {
+    id: "milk",
+    custom: false,
+    catalogMatchId: null,
+    names: { de: "Milch", en: "Fresh milk" },
+  };
+  const catalogMatched = {
+    id: "custom-milk",
+    custom: true,
+    catalogMatchId: "milk",
+    names: { de: "Milch", en: "Milch" },
+  };
+
+  it("finds another custom food with the same normalized name", () => {
+    expect(findDuplicateCustomFood(first, [first, other, second])?.id).toBe("custom-2");
+    expect(findDuplicateCustomFood(second, [first, other, second])?.id).toBe("custom-1");
+    expect(findDuplicateCustomFood(other, [first, other, second])).toBeUndefined();
+  });
+
+  it("ignores built-in foods and custom foods that already match the catalog", () => {
+    expect(findDuplicateCustomFood(builtIn, [builtIn, catalogMatched])).toBeUndefined();
+    expect(
+      findDuplicateCustomFood(catalogMatched, [
+        catalogMatched,
+        { ...catalogMatched, id: "custom-milk-2" },
+      ]),
+    ).toBeUndefined();
   });
 });
