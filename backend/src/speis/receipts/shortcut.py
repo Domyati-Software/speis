@@ -34,7 +34,21 @@ MAX_RAW_LINES = 4_000
 MAX_TOTAL_CENTS = MAX_UNIT_PRICE_CENTS * MAX_UNITS
 SECRET_PATTERN = re.compile(rf"^{ADDRESS_PREFIX}[0-9a-hjkmnp-tv-z]{{{ADDRESS_LENGTH}}}$")
 
-_FENCE = re.compile(r"^```(?:[A-Za-z0-9_-]*)?\s*\n(.*?)\n?```$", re.DOTALL)
+_FENCE = re.compile(r"```(?:[A-Za-z0-9_-]*)?\s*\n(.*?)\n?```", re.DOTALL)
+_RTF_SKIP_DESTINATIONS = frozenset(
+    {
+        "fonttbl",
+        "colortbl",
+        "stylesheet",
+        "info",
+        "pict",
+        "object",
+        "header",
+        "footer",
+        "listtable",
+        "listoverridetable",
+    }
+)
 _CURRENCY = re.compile(r"(?i:\beur\b|€)")
 _INT_STRING = re.compile(r"^[+-]?\d+$")
 _DE_THOUSANDS_DEC = re.compile(r"^\d{1,3}(?:\.\d{3})+,\d+$")
@@ -257,19 +271,120 @@ def _parse_search_name(entry: dict[str, object], printed: str) -> str | None:
     return candidate
 
 
-def _unwrap_fence(text: str) -> str:
-    if not text.startswith("```"):
+def _unwrap_rtf(text: str) -> str:
+    """Extract plain text from RTF (such as Apple Shortcuts' `text/rtf` output of Use Model)."""
+    if not text.startswith("{\\rtf"):
         return text
-    match = _FENCE.fullmatch(text)
+    out: list[str] = []
+    stack: list[tuple[int, bool]] = []
+    uc = 1
+    skip = False
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "{":
+            stack.append((uc, skip))
+            i += 1
+            if i + 1 < n and text[i : i + 2] == "\\*":
+                skip = True
+                i += 2
+        elif ch == "}":
+            if stack:
+                uc, skip = stack.pop()
+            i += 1
+        elif ch == "\\":
+            i += 1
+            if i >= n:
+                break
+            nxt = text[i]
+            if nxt in "{}\\":
+                if not skip:
+                    out.append(nxt)
+                i += 1
+            elif nxt in "\r\n":
+                if not skip:
+                    out.append("\n")
+                i += 2 if nxt == "\r" and i + 1 < n and text[i + 1] == "\n" else 1
+            elif nxt == "'" and i + 2 < n:
+                hex_part = text[i + 1 : i + 3]
+                try:
+                    byte_val = int(hex_part, 16)
+                except ValueError:
+                    i += 1
+                else:
+                    if not skip:
+                        out.append(bytes([byte_val]).decode("cp1252", errors="replace"))
+                    i += 3
+            elif nxt == "~":
+                if not skip:
+                    out.append(" ")
+                i += 1
+            elif nxt == "_":
+                if not skip:
+                    out.append("-")
+                i += 1
+            elif nxt.isalpha():
+                start = i
+                while i < n and text[i].isalpha():
+                    i += 1
+                word = text[start:i]
+                param_start = i
+                if i < n and text[i] in "+-":
+                    i += 1
+                while i < n and text[i].isdigit():
+                    i += 1
+                param = (
+                    text[param_start:i]
+                    if i > param_start and text[param_start:i] not in "+-"
+                    else None
+                )
+                if i < n and text[i] == " ":
+                    i += 1
+                if word in _RTF_SKIP_DESTINATIONS:
+                    skip = True
+                elif word == "uc" and param is not None:
+                    uc = max(0, int(param))
+                elif word == "u" and param is not None:
+                    code = int(param)
+                    if code < 0:
+                        code += 65536
+                    if not skip and 0 <= code <= 0x10FFFF:
+                        out.append(chr(code))
+                    for _ in range(uc):
+                        if i >= n or text[i] in "{}":
+                            break
+                        if text[i : i + 2] == "\\'" and i + 3 < n:
+                            i += 4
+                        else:
+                            i += 1
+                elif word in ("par", "line") and not skip:
+                    out.append("\n")
+                elif word == "tab" and not skip:
+                    out.append("\t")
+            else:
+                i += 1
+        elif ch in "\r\n":
+            i += 1
+        else:
+            if not skip:
+                out.append(ch)
+            i += 1
+    return "".join(out).strip()
+
+
+def _unwrap_fence(text: str) -> str:
+    match = _FENCE.search(text)
     return match.group(1).strip() if match else text
 
 
 def parse_shortcut_receipt(raw: bytes) -> StoreReceipt:
     """Parse structured receipt JSON posted by the iOS shortcut into a `StoreReceipt`."""
     try:
-        text = _unwrap_fence(raw.decode("utf-8-sig").strip())
+        decoded = raw.decode("utf-8-sig").strip()
     except UnicodeDecodeError as error:
         raise NotAReceipt from error
+    text = _unwrap_fence(_unwrap_rtf(decoded))
     try:
         payload = msgspec.json.decode(text)
     except (msgspec.DecodeError, ValueError) as error:

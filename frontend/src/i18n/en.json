@@ -599,7 +599,7 @@
         "photo": "Add a photo action",
         "photoHow": "Add “Take Photo” (or “Select Photos” if you want to pick a photo from your library).",
         "model": "Read the receipt with Apple Intelligence",
-        "modelHow": "Add “Use Model”, choose “On-Device” or “Cloud”, pass the photo, set Output to “Dictionary”, and paste this prompt:",
+        "modelHow": "Add “Use Model”, choose “On-Device” or “Cloud”, pass the photo, set Output to “Text”, and paste this prompt:",
         "send": "Send the items to Speis",
         "sendHow": "Add “Get Contents of URL”, paste your household link above, set Method to “POST”, and set Request Body to “File” using the model response.",
         "notifyHint": "Optional: add “Get Dictionary Value” for “message” and “Show Notification” so your iPhone confirms how many lines are waiting."

@@ -674,3 +674,59 @@ async def test_shortcut_alias_and_custom_food_take_precedence_over_english_fallb
     assert items[1]["match"]["type"] == "suggested"
     assert custom_food_id in items[1]["match"]["food_ids"]
     assert str(built_in_food_id("oranges")) not in items[1]["match"]["food_ids"]
+
+
+def test_parse_shortcut_receipt_unwraps_apple_shortcuts_rtf_and_escapes() -> None:
+    rtf = (
+        b"{\\rtf1\\ansi\\ansicpg1252\\cocoartf2908\n"
+        b"\\cocoatextscaling1\\cocoaplatform1{\\fonttbl\\f0\\fswiss\\fcharset0 Helvetica;}\n"
+        b"{\\colortbl;\\red255\\green255\\blue255;}\n"
+        b"{\\*\\expandedcolortbl;;}\n"
+        b"\\pard\\tx560\\pardirnatural\\partightenfactor0\n\n"
+        b'\\f0\\fs24 \\cf0 \\{"is_receipt": true, "store": "nahkauf", "lines": ['
+        b'\\{"text": "M\\\'fcller Milch", "english": "Milk", "units": 1, "amount": 1.29\\}, '
+        b'\\{"text": "PI\\u209?A", "english": "Pineapple", "units": 2, "amount": 4.98\\}]\\}}'
+    )
+
+    receipt = parse_shortcut_receipt(rtf)
+
+    assert receipt.store == "nahkauf"
+    assert receipt.lines == [
+        ReceiptLine("MÜLLER MILCH", "Müller Milch", 1, 129, search_name="Milk"),
+        ReceiptLine("PIÑA", "PIÑA", 2, 249, search_name="Pineapple"),
+    ]
+
+
+def test_parse_shortcut_receipt_unwraps_fenced_json_with_leading_prose() -> None:
+    raw = (
+        b"Here is the receipt:\n"
+        b'```json\n{"store": "Lidl", "lines": [{"text": "Milch", "amount": 1.19}]}\n```'
+    )
+
+    receipt = parse_shortcut_receipt(raw)
+
+    assert receipt.store == "lidl"
+    assert receipt.lines == [ReceiptLine("MILCH", "Milch", 1, 119)]
+
+
+async def test_shortcut_post_accepts_rtf_body_from_apple_shortcuts(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    path = shortcut_path(await receipt_address_info(anna))
+    rtf = (
+        b"{\\rtf1\\ansi\\ansicpg1252\\cocoartf2908\n"
+        b"{\\fonttbl\\f0\\fswiss Helvetica;}\n"
+        b'\\f0\\fs24 \\{"is_receipt": true, "store": "nahkauf", '
+        b'"lines": [\\{"text": "TOMATE MINIRISPE", "units": 1, "amount": 2.19\\}]\\}}'
+    )
+
+    response = await client.post(
+        path,
+        content=rtf,
+        headers={"content-type": "text/rtf", "accept-language": "de-DE"},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["store"] == "nahkauf"
+    assert response.json()["lines"] == 1
+    assert response.json()["message"] == "1 Zeile wartet in Speis zur Prüfung."

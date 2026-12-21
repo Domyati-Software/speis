@@ -10,7 +10,7 @@ export const APPLE_INTELLIGENCE_PROMPT = `Extract the purchased items from this 
 - store: store name (e.g. rewe, aldi, edeka, kaufland, lidl, dm, rossmann, billa, hofer, spar, netto, penny, nahkauf, or other)
 - lines: array of objects, each with:
   - text: exact printed product text (keep abbreviations and article numbers)
-  - english: short English food name when the receipt is not in German or English (e.g. "Oranges" for "NARANJA MALLA 2KG"), otherwise null
+  - english: short English generic food name for every item (e.g. "Oranges", "Whole Milk", "Eggs", "Chicken Breast", "Butter")
   - units: integer item count (e.g. 2 for "2 Stk x 1,89", default 1, weighed items are 1)
   - amount: printed line total in EUR as a number (e.g. 2.18), or null if unreadable
 Skip deposits (Pfand), empties (Leergut), coupons, discounts (Rabatt), and negative lines. Return only valid JSON.`;

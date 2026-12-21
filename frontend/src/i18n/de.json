@@ -599,9 +599,9 @@
         "photo": "Foto-Aktion hinzufügen",
         "photoHow": "Füge „Foto aufnehmen“ hinzu (oder „Fotos auswählen“, wenn du ein Foto aus deiner Mediathek nehmen willst).",
         "model": "Bon mit Apple Intelligence lesen",
-        "modelHow": "Füge „Modell verwenden“ hinzu, wähle „Auf dem Gerät“ oder „Cloud“, übergib das Foto, stelle Ausgabe auf „Wörterbuch“ und füge diesen Prompt ein:",
+        "modelHow": "Füge „Modell verwenden“ hinzu, wähle „Auf dem Gerät“ oder „Cloud“, übergib das Foto, stelle Ausgabe auf „Text“ und füge diesen Prompt ein:",
         "send": "Artikel an Speis senden",
-        "sendHow": "Füge „Inhalte von URL abrufen“ hinzu, füge oben deinen Haushalts-Link ein, stelle Methode auf „POST“ und Hauptteil der Anfrage auf „Datei“ mit der Modellantwort.",
+        "sendHow": "Füge „Inhalte von URL abrufen“ hinzu, füge oben deinen Haushalts-Link ein, stelle Methode auf „POST“ und Haupttext anfordern auf „Datei“ mit der Modellantwort.",
         "notifyHint": "Optional: Füge „Wörterbuchwert abrufen“ für „message“ und „Mitteilung anzeigen“ hinzu, damit dein iPhone bestätigt, wie viele Zeilen warten."
       }
     },
