@@ -11,12 +11,11 @@ import { Icon, type IconName } from "../ui/Icon";
 import {
   type FoodChoice,
   type HistoryKind,
-  isLiquid,
   relativeDay,
   type StockItem,
   shelfLifeLabel,
 } from "../ui/model";
-import { hasKnownBulkPack } from "../ui/packQuantities";
+import { defaultBulkPackSize, hasKnownBulkPack } from "../ui/packQuantities";
 import { Avatar, SwitchRow, useLanguage, useToday } from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
 import { DisclosureCard } from "./Disclosure";
@@ -117,7 +116,7 @@ function CountedSwitch({ householdId, food }: { householdId: string; food: FoodC
   const { send } = useCommands(householdId);
   const { packSize } = food;
   const byPack = packSize === null;
-  const defaultPackSize = food.defaultPackSize ?? (isLiquid(food) ? 6 : 1);
+  const defaultPackSize = defaultBulkPackSize(food);
   return (
     <SwitchRow
       title={t("detail.counted")}

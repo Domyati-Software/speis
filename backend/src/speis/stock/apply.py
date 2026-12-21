@@ -258,13 +258,23 @@ def learned_shelf_life(command: Add | SetExpiry, lot: Lot | None = None) -> int 
     return days if days >= 0 else None
 
 
+def total_units(lot: Lot, size: int) -> int:
+    """Physical units represented by `lot` when each pack holds `size` units."""
+    return lot.units * size - lot.missing_bottles
+
+
+def pack_units(total: int, size: int) -> tuple[int, int]:
+    """Pack count and missing-bottle remainder representing `total` physical units."""
+    return (total + size - 1) // size, (-total) % size
+
+
 def repack(lot: Lot, old_size: int, new_size: int) -> Lot:
     """Change representation without changing the physical quantity."""
-    total = lot.units * old_size - lot.missing_bottles
+    units, missing = pack_units(total_units(lot, old_size), new_size)
     return structs.replace(
         lot,
-        units=(total + new_size - 1) // new_size,
-        missing_bottles=(-total) % new_size,
+        units=units,
+        missing_bottles=missing,
         bottle_pack_size=new_size,
     )
 
@@ -279,16 +289,13 @@ def merge(existing: Lot, incoming: Lot) -> Lot:
     opened = [day for day in (existing.opened_on, incoming.opened_on) if day is not None]
     size = existing.bottle_pack_size if existing.bottle_pack_size > 1 else incoming.bottle_pack_size
     source_size = incoming.bottle_pack_size if incoming.bottle_pack_size > 1 else size
-    total = (
-        existing.units * size
-        - existing.missing_bottles
-        + incoming.units * source_size
-        - incoming.missing_bottles
+    units, missing = pack_units(
+        total_units(existing, size) + total_units(incoming, source_size), size
     )
     return structs.replace(
         existing,
-        units=(total + size - 1) // size,
-        missing_bottles=(-total) % size,
+        units=units,
+        missing_bottles=missing,
         bottle_pack_size=size,
         level=min(existing.level, incoming.level, key=LEVEL_ORDER.__getitem__),
         date_kind="use_by"
@@ -383,16 +390,17 @@ def apply(
         case UseUp() | Discard() | Gone():
             if isinstance(command, UseUp | Discard) and command.bottle_pack_size is not None:
                 size = command.bottle_pack_size
-                available = lot.units * size - lot.missing_bottles
+                available = total_units(lot, size)
                 removed = min(command.units, available)
                 remaining = available - removed
                 if remaining == 0:
                     del stock[lot.key]
                 else:
+                    units, missing = pack_units(remaining, size)
                     stock[lot.key] = structs.replace(
                         lot,
-                        units=(remaining + size - 1) // size,
-                        missing_bottles=(-remaining) % size,
+                        units=units,
+                        missing_bottles=missing,
                         bottle_pack_size=size,
                         level="full",
                         opened_on=None,

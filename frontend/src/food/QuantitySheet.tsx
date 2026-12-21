@@ -12,13 +12,18 @@ import {
 import { useCommands } from "../data/queries";
 import { Icon, type IconName } from "../ui/Icon";
 import { isLiquid, type StockItem, UNEXPLAINED } from "../ui/model";
-import { canEditLotPackSize, consumeIcon, tracksWholePacks } from "../ui/packQuantities";
+import {
+  canEditLotPackSize,
+  consumeIcon,
+  individualUnits,
+  quickPackSteps,
+  tracksWholePacks,
+} from "../ui/packQuantities";
 import { ExpiryStack, PrimaryButton, useLotName } from "../ui/parts";
 import { type DateChoice, SetDateSheet } from "../ui/SetDateSheet";
 import { SplitQuantities } from "../ui/SplitQuantities";
 import { Stepper } from "../ui/Stepper";
 import { countLabel } from "../ui/StockCard";
-import { quickPackSteps } from "../ui/TakeOutSheet";
 
 export function QuantitySheet({
   lot,
@@ -155,7 +160,9 @@ export function QuantitySheet({
             {packChanged && wholePack && (
               <p className="m-0 text-sm text-ink-2">
                 {t("detail.resizeHint", {
-                  count: Math.ceil((total * (lot.packSize ?? 1)) / packSize),
+                  count: Math.ceil(
+                    (change === 0 ? individualUnits(lot) : total * initialPackSize) / packSize,
+                  ),
                 })}
               </p>
             )}

@@ -1,21 +1,21 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MAX_UNITS } from "../data/apply";
-import { setLevelCommand, takeOutCommand } from "../data/commands";
+import { setLevelCommand, takeOutBottleCommands } from "../data/commands";
 import { useCommands } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { MoveSheet, useCanMove } from "../ui/MoveSheet";
 import { formatDayMonth, isLiquid, type Level, relativeDay, type StockItem } from "../ui/model";
 import {
+  batchQuantityLabel,
   consumeIcon,
   individualUnits,
+  packRemovalOptions,
   tracksWholePacks,
-  wholePackLabel,
 } from "../ui/packQuantities";
 import { Avatar, ExpiryStack, LevelBars, useLanguage, useLotName, useToday } from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
 import { canOpen, countLabel, type StockAction, useStockAction } from "../ui/StockCard";
-import { asksHowMany, packRemovalOptions, type TakeOut } from "../ui/TakeOutSheet";
+import { asksHowMany, type TakeOut } from "../ui/TakeOutSheet";
 
 import { useUndoable } from "../ui/toast";
 import { VariantSheet } from "../ui/VariantSheet";
@@ -62,13 +62,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
     const action = inlineAction;
     setInlineAction(null);
     if (wholePack) {
-      const commands = [];
-      for (let remaining = count; remaining > 0; remaining -= MAX_UNITS) {
-        const command = takeOutCommand(lot, action, Math.min(remaining, MAX_UNITS));
-        if (command.type === "use_up" || command.type === "discard") {
-          commands.push({ ...command, bottle_pack_size: lot.packSize });
-        }
-      }
+      const commands = takeOutBottleCommands(lot, action, count);
       if (commands.length === 1 && commands[0]) {
         undoable(
           commands[0],
@@ -87,16 +81,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
 
   const liquid = isLiquid(lot);
   const hasLevel = lot.openedOn !== null || (!lot.counted && !wholePack);
-  const quantityText = lot.counted
-    ? !lot.homemade && (lot.packSize ?? 1) > 1
-      ? t(liquid ? "detail.bottlePack" : "detail.unitPack", {
-          count: lot.units,
-          size: lot.packSize ?? 1,
-        })
-      : countLabel(t, lot)
-    : wholePack
-      ? wholePackLabel(lot)
-      : `×${lot.units}`;
+  const quantityText = batchQuantityLabel(lot, t, countLabel(t, lot));
 
   return (
     <article className="flex flex-col gap-2.5 rounded-[18px] bg-card p-3.5">
