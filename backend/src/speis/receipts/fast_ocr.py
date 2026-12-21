@@ -254,7 +254,7 @@ class FastOCR:
         self._det_out = ""
         self._rec_sess: Any = None
         self._rec_in = ""
-        self._rec_out = ""
+        self._rec_outs: list[str] = []
         self._characters: list[str] = []
 
     def _ensure_det(self) -> Any:
@@ -271,17 +271,17 @@ class FastOCR:
 
     def _ensure_rec(self) -> Any:
         if self._rec_sess is None:
+            from speis.receipts.onnx_opt import prune_and_fuse_rec_model
+
+            raw_bytes = Path(self._rec_path).read_bytes()
+            opt_bytes, chars = prune_and_fuse_rec_model(raw_bytes)
             sess = onnxruntime.InferenceSession(
-                self._rec_path,
+                opt_bytes,
                 sess_options=_session_options(self._threads),
                 providers=["CPUExecutionProvider"],
             )
             self._rec_in = sess.get_inputs()[0].name
-            self._rec_out = sess.get_outputs()[0].name
-            meta = sess.get_modelmeta().custom_metadata_map
-            chars = meta["character"].splitlines()
-            chars.append(" ")
-            chars.insert(0, "blank")
+            self._rec_outs = [out.name for out in sess.get_outputs()]
             self._characters = chars
             self._rec_sess = sess
         return self._rec_sess
@@ -336,9 +336,9 @@ class FastOCR:
             return None, []
         return _sorted_boxes(np.asarray(boxes, dtype=np.float32)), scores
 
-    def _decode_batch(self, preds: np.ndarray) -> list[tuple[str, float]]:
-        preds_idx = preds.argmax(axis=2)
-        preds_prob = np.take_along_axis(preds, preds_idx[:, :, np.newaxis], axis=2)[:, :, 0]
+    def _decode_batch(
+        self, preds_idx: np.ndarray, preds_prob: np.ndarray
+    ) -> list[tuple[str, float]]:
         chars = self._characters
         out: list[tuple[str, float]] = []
         for idx_row, prob_row in zip(preds_idx, preds_prob, strict=True):
@@ -385,8 +385,8 @@ class FastOCR:
                 resized_w = min(target_w, math.ceil(_REC_IMG_H * (cw / float(ch))))
                 resized = cv2.resize(crop, (resized_w, _REC_IMG_H))
                 batch[bi, :, :, :resized_w] = _normalize_nchw(resized)
-            preds = sess.run([self._rec_out], {self._rec_in: batch})[0]
-            for bi, item in enumerate(self._decode_batch(preds)):
+            preds_idx, preds_prob = sess.run(self._rec_outs, {self._rec_in: batch})
+            for bi, item in enumerate(self._decode_batch(preds_idx, preds_prob)):
                 results[order[beg + bi]] = item
         return results
 
