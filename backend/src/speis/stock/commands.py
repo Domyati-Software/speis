@@ -121,6 +121,7 @@ class LotEdit(Struct, kw_only=True):
     discarded: Annotated[int, Meta(ge=0)] = 0
     gone: Annotated[int, Meta(ge=0)] = 0
     increase: Annotated[int, Meta(ge=0, le=MAX_UNITS)] = 0
+    expected_units: Annotated[int, Meta(ge=0, le=MAX_UNITS)] | None = None
 
     @property
     def removed(self) -> int:

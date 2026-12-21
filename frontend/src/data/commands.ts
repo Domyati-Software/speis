@@ -62,17 +62,20 @@ export function lotEdit(
   item: StockItem,
   remaining: number,
   outcome: RemovalOutcome = "gone",
+  options?: { expectedUnits?: number },
 ): LotEdit {
   const lot = item.key;
   if (!Number.isInteger(remaining) || remaining < 0 || remaining > item.units + MAX_UNITS)
     throw new RangeError("Invalid stock count");
+  const guard =
+    options?.expectedUnits !== undefined ? { expected_units: options.expectedUnits } : {};
   const removed = item.units - remaining;
-  if (removed < 0) return { lot, increase: -removed };
-  if (!removed) return { lot };
-  if (typeof outcome === "string") return { lot, [outcome]: removed };
+  if (removed < 0) return { lot, increase: -removed, ...guard };
+  if (!removed) return { lot, ...guard };
+  if (typeof outcome === "string") return { lot, [outcome]: removed, ...guard };
   if (!Number.isInteger(outcome.eaten) || outcome.eaten < 1 || outcome.eaten >= removed)
     throw new RangeError("Invalid split");
-  return { lot, eaten: outcome.eaten, discarded: removed - outcome.eaten };
+  return { lot, eaten: outcome.eaten, discarded: removed - outcome.eaten, ...guard };
 }
 
 export function checkStockCommand(

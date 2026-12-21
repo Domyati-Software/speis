@@ -1,5 +1,6 @@
 import asyncio
 import importlib
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -1014,4 +1015,79 @@ async def test_existing_default_location_names(settings: Settings) -> None:
             {"h": household},
         )
         assert list(flags) == [True, True, False, False, False, False]
+    await engine.dispose()
+
+
+async def test_recent_add_days_migration_backfills_last_nine_local_days(
+    settings: Settings,
+) -> None:
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.downgrade, config, "f8a1c3e5b709")
+    engine = create_async_engine(settings.database_url)
+    household = uuid4()
+    milk = built_in_food_id("milk")
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "insert into households (id, name, timezone)"
+                " values (:h, 'Cadence', 'Europe/Berlin')"
+            ),
+            {"h": household},
+        )
+        await connection.execute(
+            text("insert into food_habits (household_id, food_id) values (:h, :f)"),
+            {"h": household, "f": milk},
+        )
+        # 11 distinct local days in Europe/Berlin (Dec 1 at 23:30Z is Dec 2 local),
+        # plus a same-day duplicate and an undone add that must be ignored.
+        stamps = [
+            ("2026-11-20T10:00:00Z", None),
+            ("2026-11-22T10:00:00Z", None),
+            ("2026-11-24T10:00:00Z", None),
+            ("2026-11-26T10:00:00Z", None),
+            ("2026-11-28T10:00:00Z", None),
+            ("2026-11-30T10:00:00Z", None),
+            ("2026-12-01T23:30:00Z", None),  # 2026-12-02 in Europe/Berlin
+            ("2026-12-02T12:00:00Z", None),  # same local day duplicate
+            ("2026-12-04T10:00:00Z", None),
+            ("2026-12-06T10:00:00Z", None),
+            ("2026-12-08T10:00:00Z", None),
+            ("2026-12-10T10:00:00Z", None),
+            ("2026-12-12T10:00:00Z", uuid4()),  # undone add: ignored
+        ]
+        for occurred_at, undone_by in stamps:
+            await connection.execute(
+                text(
+                    "insert into events (id, household_id, kind, payload, occurred_at, food_id,"
+                    " undone_by) values (gen_random_uuid(), :h, 'add', '{}'::jsonb,"
+                    " :at, :f, :undone)"
+                ),
+                {
+                    "h": household,
+                    "f": milk,
+                    "at": datetime.fromisoformat(occurred_at),
+                    "undone": undone_by,
+                },
+            )
+    await asyncio.to_thread(command.upgrade, config, "head")
+    async with engine.connect() as connection:
+        days = await connection.scalar(
+            text(
+                "select recent_add_days from food_habits where household_id = :h and food_id = :f"
+            ),
+            {"h": household, "f": milk},
+        )
+        assert days == [
+            "2026-11-24",
+            "2026-11-26",
+            "2026-11-28",
+            "2026-11-30",
+            "2026-12-02",
+            "2026-12-04",
+            "2026-12-06",
+            "2026-12-08",
+            "2026-12-10",
+        ]
+    await asyncio.to_thread(command.downgrade, config, "f8a1c3e5b709")
+    await asyncio.to_thread(command.upgrade, config, "head")
     await engine.dispose()

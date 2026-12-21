@@ -163,15 +163,36 @@
     "still": "Still here",
     "less": "Less",
     "gone": "Gone",
+    "skip": "Skip",
     "doneTitle": "Fridge is up to date",
     "addMissing": "Add something not listed",
     "addedBy": "added by",
-    "nothingTitle": "Nothing to check yet",
-    "nothingBody": "Once something is stocked, you go through it here in a minute.",
+    "nothingTitle": "Nothing needs a check",
+    "nothingBody": "Everything in stock looks up to date. You can still go through the whole fridge if you like.",
+    "checkAll": "Check the whole fridge",
     "goneDone": "{{name}} is gone",
     "lessDone": "{{name}}: now {{level}}",
     "unsureTitle": "Check unsure items",
-    "lessCounted": "{{name}} — {{left}} left"
+    "lessCounted": "{{name}} — {{left}} left",
+    "why": {
+      "opened_one": "Opened {{count}} day ago",
+      "opened_other": "Opened {{count}} days ago",
+      "rebought": "Bought {{name}} again {{when}}",
+      "list": "Last pack before {{name}} goes on the list",
+      "estimatedExpiry": "Estimated to keep until ~{{when}}",
+      "needsReview": "No date yet",
+      "pace": "Usually gone in ~{{usual}} days · last seen {{seenDays}} days ago",
+      "stale": "Last seen {{seenDays}} days ago · usually ~{{horizon}} days"
+    },
+    "countedLess": {
+      "title": "How many {{name}} left?",
+      "hint": "Usually ~{{perDay}}/day · ~{{expected}} left?",
+      "recorded": "{{count}} recorded",
+      "fewer": "Fewer remaining",
+      "more": "More remaining",
+      "confirm": "Confirm",
+      "noneLeft": "None left (Gone)"
+    }
   },
   "detail": {
     "manage": "Manage {{name}}",
@@ -367,7 +388,9 @@
       "savedAmount": "Nice save! {{price}} saved — skipped {{name}}",
       "skipped": "Skipped {{name}}",
       "updated": "Updated stock for {{name}}",
-      "removed": "{{count}} {{name}} removed from stock, added to list"
+      "removed": "{{count}} {{name}} removed from stock, added to list",
+      "lastSeen_one": "Last seen {{count}} day ago",
+      "lastSeen_other": "Last seen {{count}} days ago"
     },
     "trip": {
       "start": "I'm shopping",
@@ -1028,12 +1051,14 @@
       "lastConfirmed": "last confirmed {{when}}"
     },
     "check": {
-      "tookSeconds_one": "That took {{count}} second. Eat soon is trustworthy again for the week.",
-      "tookSeconds_other": "That took {{count}} seconds. Eat soon is trustworthy again for the week.",
-      "tookMinutes_one": "That took {{count}} minute. Eat soon is trustworthy again for the week.",
-      "tookMinutes_other": "That took {{count}} minutes. Eat soon is trustworthy again for the week.",
+      "tookSeconds_one": "That took {{count}} second.",
+      "tookSeconds_other": "That took {{count}} seconds.",
+      "tookMinutes_one": "That took {{count}} minute.",
+      "tookMinutes_other": "That took {{count}} minutes.",
       "confirmed": "confirmed",
+      "corrected": "updated",
       "gone": "gone",
+      "skipped": "skipped",
       "added": "added",
       "goneTitle_one": "The one that was gone",
       "goneTitle_other": "The {{count}} that were gone",

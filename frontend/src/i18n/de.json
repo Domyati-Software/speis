@@ -163,15 +163,36 @@
     "still": "Noch da",
     "less": "Weniger",
     "gone": "Weg",
+    "skip": "Überspringen",
     "doneTitle": "Kühlschrank ist aktuell",
     "addMissing": "Etwas Fehlendes hinzufügen",
     "addedBy": "hinzugefügt von",
-    "nothingTitle": "Noch nichts zu prüfen",
-    "nothingBody": "Sobald etwas im Vorrat ist, gehst du es hier in einer Minute durch.",
+    "nothingTitle": "Gerade nichts zu prüfen",
+    "nothingBody": "Alles im Vorrat wirkt aktuell. Wenn du willst, kannst du trotzdem den ganzen Kühlschrank durchgehen.",
+    "checkAll": "Ganzen Kühlschrank prüfen",
     "goneDone": "{{name}} ist weg",
     "lessDone": "{{name}}: jetzt {{level}}",
     "unsureTitle": "Unsichere prüfen",
-    "lessCounted": "{{name}} — noch {{left}}"
+    "lessCounted": "{{name}} — noch {{left}}",
+    "why": {
+      "opened_one": "Vor {{count}} Tag geöffnet",
+      "opened_other": "Vor {{count}} Tagen geöffnet",
+      "rebought": "{{name}} {{when}} nachgekauft",
+      "list": "Letzte Packung, bevor {{name}} auf die Liste kommt",
+      "estimatedExpiry": "Hält geschätzt bis ~{{when}}",
+      "needsReview": "Noch kein Datum eingetragen",
+      "pace": "Meist nach ~{{usual}} Tagen leer · zuletzt vor {{seenDays}} Tagen gesehen",
+      "stale": "Zuletzt vor {{seenDays}} Tagen gesehen · hält meist ~{{horizon}} Tage"
+    },
+    "countedLess": {
+      "title": "Wie viele {{name}} sind noch da?",
+      "hint": "Meist ~{{perDay}}/Tag · ~{{expected}} übrig?",
+      "recorded": "{{count}} erfasst",
+      "fewer": "Weniger übrig",
+      "more": "Mehr übrig",
+      "confirm": "Bestätigen",
+      "noneLeft": "Keine mehr (Weg)"
+    }
   },
   "detail": {
     "manage": "{{name}} verwalten",
@@ -367,7 +388,9 @@
       "savedAmount": "Geld gespart! {{name}} übersprungen · {{price}}",
       "skipped": "{{name}} übersprungen",
       "updated": "Vorrat für {{name}} aktualisiert",
-      "removed": "{{count}} {{name}} aus dem Vorrat entfernt, auf die Liste gesetzt"
+      "removed": "{{count}} {{name}} aus dem Vorrat entfernt, auf die Liste gesetzt",
+      "lastSeen_one": "Zuletzt vor {{count}} Tag gesehen",
+      "lastSeen_other": "Zuletzt vor {{count}} Tagen gesehen"
     },
     "trip": {
       "start": "Ich bin einkaufen",
@@ -1028,12 +1051,14 @@
       "lastConfirmed": "zuletzt bestätigt {{when}}"
     },
     "check": {
-      "tookSeconds_one": "Das hat {{count}} Sekunde gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
-      "tookSeconds_other": "Das hat {{count}} Sekunden gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
-      "tookMinutes_one": "Das hat {{count}} Minute gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
-      "tookMinutes_other": "Das hat {{count}} Minuten gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
+      "tookSeconds_one": "Das hat {{count}} Sekunde gedauert.",
+      "tookSeconds_other": "Das hat {{count}} Sekunden gedauert.",
+      "tookMinutes_one": "Das hat {{count}} Minute gedauert.",
+      "tookMinutes_other": "Das hat {{count}} Minuten gedauert.",
       "confirmed": "bestätigt",
+      "corrected": "angepasst",
       "gone": "weg",
+      "skipped": "übersprungen",
       "added": "dazu",
       "goneTitle_one": "Das eine, das weg war",
       "goneTitle_other": "Die {{count}}, die weg waren",
