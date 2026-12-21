@@ -269,6 +269,7 @@ memberships (
   household_id uuid references households on delete cascade,
   role text not null check (role in ('owner', 'member')),
   notify_expiry boolean,                -- null follows the main household
+  notify_check boolean not null default true,   -- fridge check reminders for unsure items
   notify_trips boolean not null default true,   -- hears when another member goes shopping
   last_digest_slot timestamp,             -- latest scheduled reminder claimed in household time
   unsure_nudged_on date,                -- last fridge check reminder in household time
@@ -578,7 +579,7 @@ PATCH /api/households/{id}                           rename, owner only
 GET  /api/households/{id}/stock                      all lots, shopping entries and running trips, with an ETag
 PUT  /api/households/{id}/shopping/trip              start your shopping trip, or extend it to two hours from now
 DELETE /api/households/{id}/shopping/trip            end your shopping trip
-PATCH /api/households/{id}/membership                your own settings for the household: notify_trips, notify_expiry
+PATCH /api/households/{id}/membership                your own settings for the household: notify_trips, notify_expiry, notify_check, icon
 GET  /api/households/{id}/foods                      categories, foods with habits and predictions, the add grid
 GET  /api/households/{id}/foods/search?q=            trigram search over food_terms
 GET  /api/households/{id}/barcodes                   all aliases, for the offline cache
@@ -1198,8 +1199,12 @@ How [the design's Shopping trips](design.md#shopping-trips) are built. The route
 - `shopping_claim` goes through the outbox, the optimistic layer (`claimed()` in `optimistic.ts`, the server's `_claimed()` in `stock/shopping.py`) and `run_commands`, like the other shopping commands. `ShoppingEntry.claimed_by` defaults to null so events stored before it still undo.
 - The phone shows claims only while a trip runs. `useTrips(householdId, { live: true })` on the Shopping tab refetches `/stock` every 15 seconds while a trip runs and the tab is visible, and on focus, and refetches the household on mount so a member who just joined has a name. That polling stands in for live updates (#20).
 - "Ask once" is `asksAboutTrip()` in `data/trip.ts`: checking an entry asks when the caller has no trip, the phone is online, the household has another member, and this phone has not said **Nein** for the household in two hours. The **Nein** is a timestamp in `localStorage` under `speis.tripAsk.{household_id}`, read and written in `try`/`catch`.
-- `GET /me` returns the effective `notify_expiry` and `notify_trips` flags for each household. `PATCH /households/{id}/membership` updates either flag independently and returns the updated `Me`.
-- Expiry reminders follow the main household unless the member changes the switch. Returning the switch to its default clears the override. The same schedule applies in each enabled household's time zone. The sender claims each scheduled time under a row lock before it sends the push.
+### Notification preferences
+
+- **Deactivatability policy:** Every new server-initiated push category in Speis must ship with a persisted preference for each recipient, a settings UI switch under Household settings, and a test verifying delivery stops when disabled. Device-level OS push permission is separate. Expiry reminders (`notify_expiry`), fridge checks (`notify_check`), and shopping trips (`notify_trips`) have these controls today. Receipt arrivals (`ReceiptArrived`) and forwarding confirmations (`ForwardingRequested`) still need individual recipient controls as follow-up work.
+- `GET /me` returns the effective `notify_expiry`, `notify_check`, and `notify_trips` flags for each household. `PATCH /households/{id}/membership` updates any of those flags (and `icon`) independently and returns the updated `Me`.
+- Expiry reminders (`notify_expiry`) follow the main household unless the member changes the switch; returning the switch to its default clears the override. Fridge check reminders (`notify_check`) default to `true` for new memberships (while existing rows at migration preserved their prior effective expiry opt-in) and are toggled independently of `notify_expiry`.
+- Both scheduled reminder types share `users.digest_times` in each household's time zone, and the sender claims each scheduled time under a row lock before sending the push. When both are enabled, expiry takes priority over a fridge check for that slot; turning off `notify_expiry` while keeping `notify_check` on still delivers fridge check pushes on the user's schedule, and turning off `notify_check` suppresses fridge checks without affecting expiry pushes.
 
 ## Configuration
 

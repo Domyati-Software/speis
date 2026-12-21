@@ -73,6 +73,7 @@ export function toMe(me: ApiMe): Me {
       owners: h.owner_count,
       notifyTrips: h.notify_trips,
       notifyExpiry: h.notify_expiry,
+      notifyCheck: h.notify_check,
     })),
     onboarded: me.onboarded,
     digestTimes: me.digest_times,

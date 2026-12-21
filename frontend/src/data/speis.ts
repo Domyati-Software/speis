@@ -2,7 +2,6 @@ import type { components } from "../api/schema";
 import type { HomeIcon, Language, LocationKind } from "../ui/model";
 
 type Schemas = components["schemas"];
-export type NotificationSetting = "notifyExpiry" | "notifyTrips";
 export type ApiMe = Schemas["Me"];
 export type ApiForwardingRequest = Schemas["ForwardingRequest"];
 export type ApiHousehold = Schemas["HouseholdDetail"];
