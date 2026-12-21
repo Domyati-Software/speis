@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { type ComponentProps, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
 import type { AnswerEffect, CheckSession, GoneLot, Outcome } from "./checkSession";
@@ -540,7 +540,6 @@ function AnswerButton({
   );
 }
 
-/** Scoped to the live lot so a cursor change always returns to the primary choices. */
 export function CheckActions({
   householdId,
   item,
@@ -555,108 +554,72 @@ export function CheckActions({
   onSkip: () => void;
 }) {
   const { t } = useTranslation();
-  const [picking, setPicking] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const firstOutcome = useRef<HTMLButtonElement>(null);
-  const wasPicking = useRef(false);
-
-  useLayoutEffect(() => {
-    if (picking) firstOutcome.current?.focus({ preventScroll: true });
-    else if (wasPicking.current) trigger.current?.focus({ preventScroll: true });
-    wasPicking.current = picking;
-  }, [picking]);
+  const liquid = isLiquid(item);
 
   return (
-    <div className="grid">
-      <div inert={picking} className="check-options">
-        <div className="flex gap-2 text-[clamp(13px,3.9vw,15px)]">
-          <AnswerButton
-            icon="check"
-            className="check-answer border-brand bg-brand text-white"
-            onClick={() => onAnswer("still")}
-          >
-            {t("check.still")}
-          </AnswerButton>
-          <AnswerButton
-            icon="down"
-            className="check-answer border-amber-line/35 bg-amber-fill/35 text-amber-ink dark:bg-amber-fill/15"
-            onClick={() => onAnswer("less")}
-          >
-            {t("check.less")}
-          </AnswerButton>
-          <AnswerButton
-            ref={trigger}
-            icon="more"
-            aria-expanded={picking}
-            aria-description={t("detail.whatHappened")}
-            className="border-line bg-card text-ink-3 max-[375px]:flex-[1.15]"
-            onClick={() => setPicking(true)}
-          >
-            {t("check.gone")}
-          </AnswerButton>
-        </div>
-        <div className="flex flex-wrap justify-between gap-1">
-          {onStepBack && (
-            <button type="button" onClick={onStepBack} className={secondaryAction}>
-              <Icon name="back" size={18} className="max-[360px]:hidden" />
-              {t("check.previous")}
-            </button>
-          )}
-          <Link
-            to="/h/$householdId/add"
-            params={{ householdId }}
-            aria-label={t("check.addMissing")}
-            className={secondaryAction}
-          >
-            <Icon name="plus" size={18} />
-            {t("check.addMissingShort")}
-          </Link>
-          <button type="button" onClick={onSkip} className={secondaryAction}>
-            {t("check.skip")}
-            <Icon name="chevronRight" size={18} className="max-[360px]:hidden" />
-          </button>
-        </div>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex gap-2 text-[clamp(13px,3.6vw,15px)]">
+        <AnswerButton
+          icon={liquid ? "drink" : "utensils"}
+          className="check-answer border-green-line/35 bg-brand-soft text-brand-ink"
+          onClick={() => onAnswer("eaten")}
+        >
+          {t(liquid ? "actions.drunk" : "actions.eaten")}
+        </AnswerButton>
+        <AnswerButton
+          icon="check"
+          className="check-answer border-brand bg-brand text-white"
+          onClick={() => onAnswer("still")}
+        >
+          {t("check.still")}
+        </AnswerButton>
+        <AnswerButton
+          icon="bin"
+          className="check-answer border-danger/30 bg-danger/10 text-danger-ink max-[375px]:flex-[1.15] dark:bg-danger/15"
+          onClick={() => onAnswer("discarded")}
+        >
+          {t("actions.discarded")}
+        </AnswerButton>
       </div>
-      <fieldset
-        inert={!picking}
-        aria-label={t("detail.whatHappened")}
-        className="check-options min-w-0"
-        onKeyDown={(event) => {
-          if (event.key === "Escape") setPicking(false);
-        }}
-      >
-        <div className="flex gap-2 text-[clamp(13px,3.6vw,14px)]">
-          <AnswerButton
-            ref={firstOutcome}
-            icon={isLiquid(item) ? "drink" : "utensils"}
-            className="check-answer border-brand bg-brand text-white"
-            onClick={() => onAnswer("eaten")}
-          >
-            {t(isLiquid(item) ? "actions.drunk" : "actions.eaten")}
-          </AnswerButton>
-          <AnswerButton
-            icon="bin"
-            className="check-answer border-danger/30 bg-danger/10 text-danger-ink max-[375px]:flex-[1.15] dark:bg-danger/15"
-            onClick={() => onAnswer("discarded")}
-          >
-            {t("actions.discarded")}
-          </AnswerButton>
-          <AnswerButton
-            icon="question"
-            className="check-answer border-line bg-card text-ink-3"
-            onClick={() => onAnswer("gone")}
-          >
-            {t("check.unknown")}
-          </AnswerButton>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="pl-1 text-sm font-bold text-ink-2">{t("detail.whatHappened")}</span>
-          <button type="button" onClick={() => setPicking(false)} className={secondaryAction}>
-            <Icon name="close" size={18} />
-            {t("common.cancel")}
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-0.5">
+        <button
+          type="button"
+          onClick={() => onAnswer("less")}
+          className={`${secondaryAction} px-2 text-amber-ink`}
+        >
+          <Icon name="down" size={17} />
+          {t("check.less")}
+        </button>
+        <button
+          type="button"
+          onClick={() => onAnswer("gone")}
+          className={`${secondaryAction} px-2`}
+        >
+          <Icon name="question" size={17} />
+          {t("check.unknown")}
+        </button>
+      </div>
+      <div className="flex flex-wrap justify-between gap-1">
+        {onStepBack && (
+          <button type="button" onClick={onStepBack} className={secondaryAction}>
+            <Icon name="back" size={18} className="max-[360px]:hidden" />
+            {t("check.previous")}
           </button>
-        </div>
-      </fieldset>
+        )}
+        <Link
+          to="/h/$householdId/add"
+          params={{ householdId }}
+          aria-label={t("check.addMissing")}
+          className={secondaryAction}
+        >
+          <Icon name="plus" size={18} />
+          {t("check.addMissingShort")}
+        </Link>
+        <button type="button" onClick={onSkip} className={secondaryAction}>
+          {t("check.skip")}
+          <Icon name="chevronRight" size={18} className="max-[360px]:hidden" />
+        </button>
+      </div>
     </div>
   );
 }

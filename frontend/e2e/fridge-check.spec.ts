@@ -24,10 +24,8 @@ test("items nobody confirmed for weeks are unsure; a check sorts them out", asyn
   await page.getByRole("link", { name: "Vorrat" }).click();
   await page.getByRole("link", { name: /2 Sachen, bei denen wir unsicher sind/ }).click();
   await expect(page.getByRole("heading", { name: "Paprika" })).toBeVisible();
-  await page.getByRole("button", { name: "Nicht mehr da" }).click();
   await page.getByRole("button", { name: "Unbekannt", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
-  await page.getByRole("button", { name: "Nicht mehr da" }).click();
   await page.getByRole("button", { name: "Gegessen", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
@@ -307,7 +305,6 @@ test("Back button steps back through Still, Skip, and Gone including from Done",
 
   // Card 3: Butter — tap Weggeworfen by mistake -> lands on Done.
   await expect(page.getByRole("heading", { name: "Butter" })).toBeVisible();
-  await page.getByRole("button", { name: "Nicht mehr da" }).click();
   await page.getByRole("button", { name: /^Weg.?geworfen$/ }).click();
   await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
 
@@ -327,7 +324,6 @@ test("Back button steps back through Still, Skip, and Gone including from Done",
   await expect(page.getByText("1/3")).toBeVisible();
 
   // Now answer correctly: Paprika = Gegessen, Frischkäse = Noch da, Butter = Noch da.
-  await page.getByRole("button", { name: "Nicht mehr da" }).click();
   await page.getByRole("button", { name: "Gegessen", exact: true }).click();
   await page.getByRole("button", { name: "Noch da", exact: true }).click();
   await page.getByRole("button", { name: "Noch da", exact: true }).click();
@@ -348,7 +344,7 @@ test("Back button steps back through Still, Skip, and Gone including from Done",
   await expect(page.getByText("Paprika", { exact: true })).toBeHidden();
 });
 
-test("gone picker cancels without advancing and records drinks immediately", async ({ page }) => {
+test("drinks show Getrunken directly and Back restores from Done", async ({ page }) => {
   const householdId = await signIn(page);
   await sendCommands(page, householdId, [
     {
@@ -363,25 +359,17 @@ test("gone picker cancels without advancing and records drinks immediately", asy
   ]);
   await page.getByRole("link", { name: "Vorrat" }).click();
   await page.getByRole("link", { name: "Kühlschrank-Check · 1" }).click();
-  const gone = page.getByRole("button", { name: "Nicht mehr da" });
-  const drunk = page.getByRole("button", { name: "Getrunken" });
-  await expect(gone).toBeVisible();
-  await expect(drunk).toBeHidden();
-  await gone.press("Enter");
-  await expect(drunk).toBeFocused();
-  await expect(page.getByRole("button", { name: "Noch da" })).toBeHidden();
-  await page.keyboard.press("Escape");
-  await expect(gone).toBeFocused();
+  const drunk = page.getByRole("button", { name: "Getrunken", exact: true });
+  await expect(drunk).toBeVisible();
+  await expect(page.getByRole("button", { name: "Noch da", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Weg.?geworfen$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Weniger", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Unbekannt", exact: true })).toBeVisible();
 
-  await gone.tap();
-  await page.getByRole("button", { name: "Abbrechen" }).tap();
-  await expect(page.getByText("1/1")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Zurück", exact: true })).toBeHidden();
-  await gone.tap();
-  await drunk.tap();
+  await drunk.click();
   await expect(page.getByText("Wasser getrunken")).toBeVisible();
   await expect(drunk).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Letzte Karte" }).click();
-  await expect(gone).toBeVisible();
-  await expect(drunk).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Wasser" })).toBeVisible();
+  await expect(drunk).toBeVisible();
 });
