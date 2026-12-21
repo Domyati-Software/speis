@@ -463,24 +463,33 @@ function CheckDone({
       ? t("flows.check.tookSeconds", { count: seconds })
       : t("flows.check.tookMinutes", { count: Math.round(seconds / 60) });
   const stats = [
-    { label: t("flows.check.confirmed"), count: session.confirmed, color: "text-brand-ink" },
+    {
+      label: t("flows.check.confirmed"),
+      count: session.confirmed,
+      className: "bg-brand-soft text-brand-ink",
+    },
     {
       label: t("flows.check.corrected"),
       count: session.corrected,
-      color: "text-amber-ink",
+      className: "bg-amber-fill/30 text-amber-ink",
       hide: !session.corrected,
     },
-    { label: t("flows.check.gone"), count: session.gone.length, color: "text-ink" },
+    {
+      label: t("flows.check.gone"),
+      count: session.gone.length,
+      className: "bg-track text-ink-3",
+    },
     {
       label: t("flows.check.skipped"),
       count: session.skipped,
-      color: "text-ink-2",
+      className: "border border-line bg-card text-ink-2",
       hide: !session.skipped,
     },
     {
       label: t("flows.check.added"),
       count: added,
-      color: "text-freeze-ink",
+      tile: "blue" as const,
+      className: "bg-[var(--tb)] text-[var(--tf)]",
       hide: !added && (session.corrected > 0 || session.skipped > 0),
     },
   ].filter((stat) => !stat.hide);
@@ -500,14 +509,17 @@ function CheckDone({
           {took}
         </p>
       </div>
-      <dl className="flex flex-wrap gap-px overflow-hidden rounded-[20px] border border-line bg-divider">
+      <dl
+        className={`grid gap-2 ${stats.length === 4 ? "grid-cols-2" : stats.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}
+      >
         {stats.map((stat) => (
           <div
             key={stat.label}
-            className={`flex flex-auto flex-col-reverse items-center justify-center gap-0.5 bg-card px-1 py-3 ${stats.length === 4 ? "basis-2/5" : "basis-1/4"}`}
+            data-tile={stat.tile}
+            className={`flex flex-col-reverse items-center justify-center gap-0.5 rounded-2xl px-2 py-3 ${stat.className}`}
           >
-            <dt className="text-sm font-bold text-ink-2">{stat.label}</dt>
-            <dd className={`app-display text-[28px] tabular-nums ${stat.color}`}>{stat.count}</dd>
+            <dt className="text-sm font-extrabold">{stat.label}</dt>
+            <dd className="app-display text-[28px] leading-tight tabular-nums">{stat.count}</dd>
           </div>
         ))}
       </dl>
