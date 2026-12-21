@@ -840,24 +840,16 @@
     "go": "Continue"
   },
   "firstRun": {
-    "shortcuts": "More ways to add food",
-    "title": "Your first 10 items",
-    "body": "Add a few things from your fridge or pantry. Speis will show you what to use first.",
-    "photoTitle": "Scan a receipt",
-    "photoBody": "Add groceries from a photo or screenshot.",
-    "scanTitle": "Scan a barcode",
-    "scanBody": "Point your camera at the barcode on a package.",
-    "typeTitle": "Find a food",
-    "typeBody": "Search by name for fruit, bread or other foods.",
-    "button": "Add food",
-    "goal": {
-      "label": "Kitchen starter",
-      "title": "Make “Do I have?” work for you",
-      "almostTitle": "Almost ready for “Do I have?”",
-      "body_one": "1 more item — then you can check what's already home right from the store.",
-      "body_other": "{{count}} more items — then you can check what's already home right from the store.",
-      "cta": "Add more"
-    }
+    "title": "What might you buy twice?",
+    "body": "Add one thing you have at home. In the store, you’ll see whether it’s still there.",
+    "addOne": "Add one item",
+    "photo": "Scan a receipt",
+    "scan": "Scan a barcode"
+  },
+  "account": {
+    "signedInAs": "Signed in as {{email}}",
+    "missing": "Stock missing?",
+    "switch": "Switch account"
   },
   "milestone": {
     "badge": "items",
@@ -940,7 +932,8 @@
       "noEstimateLine": "Set a date if the package has one.",
       "onYourList": "on your list",
       "removeEntry": "Remove {{name}}",
-      "removed": "{{name}} removed"
+      "removed": "{{name}} removed",
+      "storageQuestion": "{{food}} · {{fridge}} or {{freezer}}?"
     },
     "manual": {
       "title": "New product",

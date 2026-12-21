@@ -3,7 +3,7 @@ import { type MouseEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCategories, useHousehold, useStock } from "../../../../data/queries";
 import { groupByCategory } from "../../../../have/browse";
-import { FirstRun, StarterGoal } from "../../../../ui/FirstRun";
+import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import { HOLDABLE } from "../../../../ui/longPress";
@@ -13,7 +13,6 @@ import {
   byFood,
   type Category,
   type FoodGroup,
-  isStartingStock,
   isUnsure,
   relativeDay,
   type StockItem,
@@ -53,7 +52,6 @@ function Inventory() {
   const [moving, setMoving] = useState<StockItem | null>(null);
 
   const items = stock.data ?? [];
-  const starting = isStartingStock(items.length, household?.totalAdded);
   // Each row of chips counts what the other row lets through.
   const inLocation = items.filter((i) => !locationId || i.location.id === locationId);
   const inCategory = items.filter((i) => !category || i.category === category);
@@ -88,12 +86,7 @@ function Inventory() {
         <FridgeCheckLink householdId={householdId} />
       </header>
       {stock.data?.length === 0 ? (
-        <FirstRun
-          householdId={householdId}
-          title={t("firstRun.title")}
-          as="h2"
-          showDemo={starting}
-        />
+        <FirstRun householdId={householdId} as="h2" />
       ) : (
         <>
           <Link
@@ -104,9 +97,6 @@ function Inventory() {
             <Icon name="search" />
             {t("recipes.have.placeholder")}
           </Link>
-          {items.length > 0 && starting && (
-            <StarterGoal householdId={householdId} count={items.length} />
-          )}
           <fieldset
             aria-label={t("inventory.filterLabel")}
             className="m-0 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:items-center md:px-0"
