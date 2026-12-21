@@ -16,7 +16,7 @@ import {
   type StockItem,
   shelfLifeLabel,
 } from "../ui/model";
-import { Avatar, Choice, SwitchRow, useLanguage, useToday } from "../ui/parts";
+import { Avatar, SwitchRow, useLanguage, useToday } from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
 import { DisclosureCard } from "./Disclosure";
 
@@ -110,8 +110,6 @@ function MinQuantity({ householdId, food }: { householdId: string; food: FoodCho
   );
 }
 
-const PACK_PRESETS = [6, 12] as const;
-
 function CountedSwitch({ householdId, food }: { householdId: string; food: FoodChoice }) {
   const { t } = useTranslation();
   const { send } = useCommands(householdId);
@@ -127,28 +125,15 @@ function CountedSwitch({ householdId, food }: { householdId: string; food: FoodC
         onChange={(checked) => send(setPackSizeCommand(food.id, checked ? null : defaultPackSize))}
       />
       {!byPack && (
-        <div className="flex flex-col gap-2 border-divider border-t px-3.5 py-2.5">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-base font-extrabold">{t("detail.packSize")}</span>
-            <Stepper
-              value={packSize}
-              onChange={(next) => send(setPackSizeCommand(food.id, next))}
-              fewer={t("detail.packFewer")}
-              more={t("detail.packMore")}
-              editable
-            />
-          </div>
-          <div className="flex gap-1.5">
-            {PACK_PRESETS.map((preset) => (
-              <Choice
-                key={preset}
-                on={packSize === preset}
-                onClick={() => send(setPackSizeCommand(food.id, preset))}
-              >
-                {t("detail.packPreset", { count: preset })}
-              </Choice>
-            ))}
-          </div>
+        <div className="flex items-center justify-between gap-3 border-divider border-t px-3.5 py-2.5">
+          <span className="text-base font-extrabold">{t("detail.packSize")}</span>
+          <Stepper
+            value={packSize}
+            onChange={(next) => send(setPackSizeCommand(food.id, next))}
+            fewer={t("detail.packFewer")}
+            more={t("detail.packMore")}
+            editable
+          />
         </div>
       )}
     </div>

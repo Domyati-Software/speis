@@ -11,7 +11,6 @@ import {
   formatDate,
   type IsoDate,
   isApproximate,
-  isLiquid,
   type Location,
   predictionAt,
   shelfLifeLabel,
@@ -271,30 +270,15 @@ export function DraftForm({
         onChange={(variant) => onEdit({ type: "set_variant", variant })}
       />
       {draft.packSize !== null && (
-        <div className="flex shrink-0 flex-col gap-1.5 rounded-2xl bg-card px-3.5 py-1.5">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-base font-extrabold">{t("add.perPack")}</span>
-            <Stepper
-              value={draft.packSize}
-              onChange={(packSize) => onEdit({ type: "set_pack_size", packSize })}
-              fewer={t("detail.packFewer")}
-              more={t("detail.packMore")}
-              editable
-            />
-          </div>
-          {isLiquid(draft.food) && (
-            <div className="flex gap-1.5 pb-1">
-              {[6, 12].map((preset) => (
-                <Choice
-                  key={preset}
-                  on={draft.packSize === preset}
-                  onClick={() => onEdit({ type: "set_pack_size", packSize: preset })}
-                >
-                  {t("detail.packPreset", { count: preset })}
-                </Choice>
-              ))}
-            </div>
-          )}
+        <div className="flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-1.5">
+          <span className="text-base font-extrabold">{t("add.perPack")}</span>
+          <Stepper
+            value={draft.packSize}
+            onChange={(packSize) => onEdit({ type: "set_pack_size", packSize })}
+            fewer={t("detail.packFewer")}
+            more={t("detail.packMore")}
+            editable
+          />
         </div>
       )}
 
