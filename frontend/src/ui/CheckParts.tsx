@@ -561,14 +561,14 @@ export function CheckActions({
       <div className="flex gap-2 text-[clamp(13px,3.6vw,15px)]">
         <AnswerButton
           icon={liquid ? "drink" : "utensils"}
-          className="check-answer border-act-eaten bg-act-eaten text-white"
+          className="check-answer border-green-line/35 bg-brand-soft text-brand-ink"
           onClick={() => onAnswer("eaten")}
         >
           {t(liquid ? "actions.drunk" : "actions.eaten")}
         </AnswerButton>
         <AnswerButton
           icon="check"
-          className="check-answer border-line bg-card text-ink"
+          className="check-answer border-brand bg-brand text-white"
           onClick={() => onAnswer("still")}
         >
           {t("check.still")}
