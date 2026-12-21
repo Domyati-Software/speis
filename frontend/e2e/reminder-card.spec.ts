@@ -1,5 +1,15 @@
 import { type Browser, devices, expect, type Page, test } from "@playwright/test";
-import { day, fakePush, foodId, fridge, sendCommands, signIn, signUp, skipDemo } from "./support";
+import {
+  day,
+  fakePush,
+  foodId,
+  fridge,
+  routeOnce,
+  sendCommands,
+  signIn,
+  signUp,
+  skipDemo,
+} from "./support";
 
 const asked = (page: Page) =>
   page.evaluate(() => (window as unknown as { pushState: { asked: number } }).pushState.asked);
@@ -67,7 +77,7 @@ test("a phone that allowed reminders for another account signs up again without 
   await fakePush(page, "granted");
   await stockedHousehold(page);
   const subscriptions = "**/api/me/push-subscriptions";
-  await page.route(subscriptions, (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await routeOnce(page, subscriptions, (route) => route.fulfill({ status: 503 }));
 
   await card(page).getByRole("button", { name: "Erinnerungen einschalten" }).click();
 
@@ -133,9 +143,7 @@ test("the card speaks English to an English account", async ({ page }) => {
   );
   await expect(offer).toContainText(`Bread first on ${english}`);
   await page.screenshot({ path: test.info().outputPath("offer-en.png") });
-  await page.route("**/api/me/push-subscriptions", (route) => route.fulfill({ status: 503 }), {
-    times: 1,
-  });
+  await routeOnce(page, "**/api/me/push-subscriptions", (route) => route.fulfill({ status: 503 }));
   await offer.getByRole("button", { name: "Turn on reminders" }).click();
   await expect(offer.getByRole("alert")).toHaveText("Not connected");
   await expect(offer.getByRole("button", { name: "Retry" })).toBeVisible();
@@ -230,9 +238,7 @@ test("an iPhone's Home Screen app asks during welcome and says when it could not
   await signUp(page);
   await skipDemo(page);
   await expect(page.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
-  await page.route("**/api/me/push-subscriptions", (route) => route.fulfill({ status: 503 }), {
-    times: 1,
-  });
+  await routeOnce(page, "**/api/me/push-subscriptions", (route) => route.fulfill({ status: 503 }));
   await page.getByRole("button", { name: "Mitteilungen erlauben" }).click();
 
   await expect(page.getByRole("alert")).toHaveText("Nicht verbunden");
