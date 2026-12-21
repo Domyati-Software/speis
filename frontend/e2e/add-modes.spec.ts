@@ -155,7 +155,10 @@ test("a household category can be created, reused, and browsed in the inventory"
   await page.reload();
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await page.getByRole("link", { name: "Hab ich noch …?" }).click();
+  // Until the search page is there, the inventory's own Reiseproviantmix row matches too.
+  await expect(page).toHaveURL(`/h/${householdId}/inventory/have`);
   await page.getByRole("link", { name: /^Reiseproviant/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/h/${householdId}/inventory/have/[^/]+$`));
   await expect(page.getByRole("heading", { name: "Reiseproviant" })).toBeVisible();
   await expect(page.getByText("Reiseproviantmix", { exact: true })).toBeVisible();
 });
