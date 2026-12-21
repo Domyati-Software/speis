@@ -327,12 +327,14 @@ describe("shared/drift-cases.json parity", () => {
             id: string;
             cadence_days?: number | null;
             pack_size?: number | null;
+            variant_pack_sizes?: Record<string, number>;
             min_quantity?: number;
             kind_days?: Partial<Record<LocationKind, number | null>>;
           };
           return makeFood(f.id, {
             cadenceDays: f.cadence_days ?? null,
             packSize: f.pack_size ?? null,
+            variantPackSizes: f.variant_pack_sizes,
             minQuantity: f.min_quantity ?? 0,
             kindDays: f.kind_days ?? {},
           });

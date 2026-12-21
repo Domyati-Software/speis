@@ -28,6 +28,7 @@ export function Stepper({
   onChange,
   fewer,
   more,
+  label,
   min = 1,
   max = 99,
   size = "default",
@@ -38,6 +39,7 @@ export function Stepper({
   onChange: (value: number) => void;
   fewer: string;
   more: string;
+  label?: string;
   min?: number;
   max?: number;
   size?: "default" | "compact" | "pill";
@@ -58,7 +60,7 @@ export function Stepper({
   };
 
   return (
-    <span className={`flex shrink-0 items-center ${container}`}>
+    <fieldset aria-label={label} className={`flex shrink-0 items-center ${container}`}>
       <button
         type="button"
         aria-label={fewer}
@@ -74,12 +76,16 @@ export function Stepper({
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
+            aria-label={label}
             value={draft}
             onChange={(event) => setDraft(event.target.value.replace(/\D/g, ""))}
             onBlur={commit}
             onKeyDown={(event) => {
               if (event.key === "Enter") commit();
-              if (event.key === "Escape") setDraft(null);
+              if (event.key === "Escape") {
+                event.preventDefault();
+                setDraft(null);
+              }
             }}
             ref={(el) => el?.focus()}
             className={`w-12 rounded-lg border-[1.5px] border-brand bg-card px-1 text-center text-base font-extrabold tabular-nums outline-none ${size === "pill" ? "" : count}`}
@@ -107,6 +113,6 @@ export function Stepper({
       >
         <Icon name="plus" size={icon} />
       </button>
-    </span>
+    </fieldset>
   );
 }

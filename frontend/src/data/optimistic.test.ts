@@ -656,5 +656,28 @@ describe("applyCommand", () => {
         { variant: null, quantity: 2 },
       ]);
     });
+
+    it("rejects optimistic check_stock recount when expected_units does not match live stock", () => {
+      // 10 units originally; 2 moved away concurrently so 8 remain in fridge.
+      const movedAway: ApiStock = { lots: [{ ...lot, units: 8 }], shopping: [], trips: [] };
+      const staleRecount: Command = {
+        type: "check_stock",
+        id: "stale-recount",
+        occurred_at: at,
+        food_id: "milk",
+        edits: [{ lot: key, gone: 6, expected_units: 10 }],
+      };
+      expect(applyCommand(movedAway, staleRecount, context())).toBe(movedAway);
+
+      const freshRecount: Command = {
+        type: "check_stock",
+        id: "fresh-recount",
+        occurred_at: at,
+        food_id: "milk",
+        edits: [{ lot: key, gone: 4, expected_units: 8 }],
+      };
+      const applied = applyCommand(movedAway, freshRecount, context());
+      expect(applied.lots).toMatchObject([{ units: 4 }]);
+    });
   });
 });

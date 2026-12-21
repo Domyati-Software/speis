@@ -7,6 +7,7 @@ import {
   planCountedLess,
   resolveLessOutcome,
   resolveLiveCursor,
+  undoSessionAnswer,
 } from "./checkSession";
 import type { DriftAssessment, SmartCheckEntry } from "./drift";
 import type { Location, StockItem } from "./model";
@@ -189,7 +190,7 @@ describe("resolveLessOutcome & Undo scoping", () => {
     expect(partial.command).toMatchObject({
       type: "check_stock",
       food_id: "eggs",
-      edits: [{ gone: 6 }],
+      edits: [{ gone: 6, expected_units: 10 }],
     });
     expect(partial.effect).toEqual({ kind: "less", outcome: { kind: "remaining", left: 4 } });
     expect(partial.next.corrected).toBe(1);
@@ -199,10 +200,44 @@ describe("resolveLessOutcome & Undo scoping", () => {
     expect(noneLeft.command).toMatchObject({
       type: "check_stock",
       food_id: "eggs",
-      edits: [{ gone: 10 }],
+      edits: [{ gone: 10, expected_units: 10 }],
     });
     expect(noneLeft.effect).toEqual({ kind: "less", outcome: { kind: "gone" } });
     expect(noneLeft.next.corrected).toBe(0);
     expect(noneLeft.next.gone).toHaveLength(1);
+  });
+
+  it("rejects out-of-range counted remaining values instead of silently converting to gone", () => {
+    const oneEgg = makeLot("eggs-1", "eggs", { counted: true, units: 1 });
+    const session = createCheckSession([makeEntry(oneEgg)], ["eggs-1"], 1000);
+
+    expect(() => planCountedLess(session, 0, oneEgg, 4, 2000)).toThrow(RangeError);
+    expect(() => planCountedLess(session, 0, oneEgg, 1, 2000)).toThrow(RangeError);
+    expect(() => planCountedLess(session, 0, oneEgg, -1, 2000)).toThrow(RangeError);
+  });
+
+  it("undoes an earlier answer by commandId without losing later skips", () => {
+    const eggs = makeLot("eggs-1", "eggs", { counted: true, units: 10 });
+    const milk = makeLot("milk-1", "milk", { units: 1 });
+    const session = createCheckSession(
+      [makeEntry(eggs), makeEntry(milk)],
+      ["eggs-1", "milk-1"],
+      1000,
+    );
+
+    const first = planCountedLess(session, 0, eggs, 4, 2000);
+    const afterSkip = {
+      ...first.next,
+      transition: first.next.transition + 1,
+      done: 2,
+      skipped: first.next.skipped + 1,
+      finishedAt: 3000,
+    };
+
+    const undone = undoSessionAnswer(afterSkip, first.command.id);
+    expect(undone.corrected).toBe(0);
+    expect(undone.skipped).toBe(1);
+    expect(undone.gone).toHaveLength(0);
+    expect(undone.answers).toHaveLength(0);
   });
 });

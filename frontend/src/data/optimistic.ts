@@ -377,7 +377,12 @@ function applyCheck(stock: ApiStock, command: StockCheck, context: OptimisticCon
     const id = lotId(edit.lot);
     const lot = byId.get(id);
     const used = (edit.eaten ?? 0) + (edit.discarded ?? 0) + (edit.gone ?? 0);
-    if (!lot || used > lot.units) return stock;
+    if (
+      !lot ||
+      used > lot.units ||
+      (edit.expected_units != null && lot.units !== edit.expected_units)
+    )
+      return stock;
     removed ||= used > 0;
     const units = lot.units - used + (edit.increase ?? 0);
     if (!units) byId.delete(id);
@@ -508,7 +513,11 @@ export function applyCommand(
     if (
       command.edits.some((edit) => {
         const lot = stock.lots.find((lot) => lotId(lot) === lotId(edit.lot));
-        return !lot || (edit.eaten ?? 0) + (edit.discarded ?? 0) + (edit.gone ?? 0) > lot.units;
+        return (
+          !lot ||
+          (edit.eaten ?? 0) + (edit.discarded ?? 0) + (edit.gone ?? 0) > lot.units ||
+          (edit.expected_units != null && lot.units !== edit.expected_units)
+        );
       })
     )
       return stock;

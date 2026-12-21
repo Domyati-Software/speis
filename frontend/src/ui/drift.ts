@@ -66,18 +66,32 @@ function variantGroupKey(foodId: string, variant: string | null): string {
   return `${foodId}\0${normalizeVariantKey(variant)}`;
 }
 
+/** Effective pack size for a counted lot: variant pack, then food pack, then lot units. */
+export function countedPackSize(item: StockItem, food: FoodChoice | undefined): number {
+  const variantPack = item.variant !== null ? food?.variantPackSizes?.[item.variant] : undefined;
+  if (variantPack && variantPack > 0) return variantPack;
+  if (food?.packSize && food.packSize > 0) return food.packSize;
+  if (item.packSize && item.packSize > 0) return item.packSize;
+  return item.units;
+}
+
+/** Expected daily consumption rate for a counted lot with learned household cadence. */
+export function countedRatePerDay(item: StockItem, food: FoodChoice | undefined): number | null {
+  const cadenceDays = food?.cadenceDays ?? null;
+  if (!item.counted || cadenceDays === null || cadenceDays <= 0) return null;
+  const pack = countedPackSize(item, food);
+  return pack > 0 ? pack / cadenceDays : null;
+}
+
 /** Expected pieces remaining for a counted lot with learned household cadence. */
 export function expectedCountedLeft(
   item: StockItem,
   food: FoodChoice | undefined,
   today: IsoDate,
 ): number | null {
-  const cadenceDays = food?.cadenceDays ?? null;
-  if (!item.counted || cadenceDays === null || cadenceDays <= 0) return null;
-  const pack = food?.packSize && food.packSize > 0 ? food.packSize : item.units;
-  if (pack <= 0) return null;
+  const rate = countedRatePerDay(item, food);
+  if (rate === null) return null;
   const seenDays = Math.max(0, daysBetween(item.confirmedOn, today));
-  const rate = pack / cadenceDays;
   return Math.max(0, Math.round(item.units - rate * seenDays));
 }
 
@@ -95,8 +109,7 @@ function horizonDetails(
   let cadenceDriven = false;
   if (cadenceDays !== null && cadenceDays > 0) {
     if (item.counted) {
-      const pack = food?.packSize && food.packSize > 0 ? food.packSize : item.units;
-      const rate = pack / cadenceDays;
+      const rate = countedRatePerDay(item, food) ?? item.units / cadenceDays;
       base = item.units / rate;
     } else {
       base = Math.min(3 * cadenceDays, cadenceDays * (1 + 0.5 * Math.max(0, item.units - 1)));

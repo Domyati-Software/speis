@@ -11,6 +11,10 @@ import type { Level, StockItem } from "./model";
 
 export type Outcome = "gone" | "eaten" | "discarded";
 export type GoneLot = { item: StockItem; commandId: string; outcome: Outcome };
+export type SessionAnswer = {
+  commandId: string;
+  kind: "confirmed" | "corrected" | "gone";
+};
 
 export type CheckQueueSlot = {
   id: string;
@@ -29,6 +33,7 @@ export type CheckSession = {
   corrected: number;
   skipped: number;
   gone: GoneLot[];
+  answers: readonly SessionAnswer[];
   startedAt: number;
   finishedAt: number | null;
 };
@@ -84,6 +89,7 @@ export function createCheckSession(
     corrected: 0,
     skipped: 0,
     gone: [],
+    answers: [],
     startedAt: now,
     finishedAt: slots.length === 0 ? now : null,
   };
@@ -161,6 +167,7 @@ export function planAnswer(
   if (kind === "still") {
     command = confirmCommand(item);
     next.confirmed += 1;
+    next.answers = [...session.answers, { commandId: command.id, kind: "confirmed" }];
     effect = { kind: "still" };
   } else if (kind === "less") {
     const outcome = resolveLessOutcome(item);
@@ -168,16 +175,20 @@ export function planAnswer(
     if (outcome.kind === "level") {
       command = setLevelCommand(item, outcome.next);
       next.corrected += 1;
+      next.answers = [...session.answers, { commandId: command.id, kind: "corrected" }];
     } else if (outcome.kind === "remaining") {
       command = checkStockCommand(item.foodId, [lotEdit(item, outcome.left)]);
       next.corrected += 1;
+      next.answers = [...session.answers, { commandId: command.id, kind: "corrected" }];
     } else {
       command = checkStockCommand(item.foodId, [lotEdit(item, 0)]);
       next.gone = [...session.gone, { item, commandId: command.id, outcome: "gone" }];
+      next.answers = [...session.answers, { commandId: command.id, kind: "gone" }];
     }
   } else {
     command = goneCommand(item);
     next.gone = [...session.gone, { item, commandId: command.id, outcome: "gone" }];
+    next.answers = [...session.answers, { commandId: command.id, kind: "gone" }];
     effect = { kind: "gone" };
   }
 
@@ -192,23 +203,44 @@ export function planCountedLess(
   remaining: number,
   now = Date.now(),
 ): AnswerPlan {
-  const clamped = Math.min(Math.max(0, item.units - 1), Math.max(0, remaining));
+  if (!Number.isInteger(remaining) || remaining < 0 || remaining >= item.units) {
+    throw new RangeError(`Invalid remaining count ${remaining} for lot with ${item.units} units`);
+  }
   const next: CheckSession = {
     ...session,
     transition: session.transition + 1,
     done: done + 1,
   };
-  const command = checkStockCommand(item.foodId, [lotEdit(item, clamped)]);
+  const command = checkStockCommand(item.foodId, [
+    lotEdit(item, remaining, "gone", { expectedUnits: item.units }),
+  ]);
   let effect: AnswerEffect;
-  if (clamped <= 0) {
+  if (remaining === 0) {
     next.gone = [...session.gone, { item, commandId: command.id, outcome: "gone" }];
+    next.answers = [...session.answers, { commandId: command.id, kind: "gone" }];
     effect = { kind: "less", outcome: { kind: "gone" } };
   } else {
     next.corrected += 1;
-    effect = { kind: "less", outcome: { kind: "remaining", left: clamped } };
+    next.answers = [...session.answers, { commandId: command.id, kind: "corrected" }];
+    effect = { kind: "less", outcome: { kind: "remaining", left: remaining } };
   }
   if (next.done >= next.slots.length) next.finishedAt = now;
   return { command, next, effect };
+}
+
+/** Removes a single recorded answer by commandId without disturbing later skips or other answers. */
+export function undoSessionAnswer(session: CheckSession, commandId: string): CheckSession {
+  const match = session.answers.find((entry) => entry.commandId === commandId);
+  if (!match) return session;
+  const answers = session.answers.filter((entry) => entry.commandId !== commandId);
+  return {
+    ...session,
+    answers,
+    confirmed: match.kind === "confirmed" ? Math.max(0, session.confirmed - 1) : session.confirmed,
+    corrected: match.kind === "corrected" ? Math.max(0, session.corrected - 1) : session.corrected,
+    gone:
+      match.kind === "gone" ? session.gone.filter((g) => g.commandId !== commandId) : session.gone,
+  };
 }
 
 export function canRestoreUndo(
