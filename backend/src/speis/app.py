@@ -50,6 +50,7 @@ from speis.receipts.inbound import (
     ReceiptMailboxController,
     forget_old_receipts_hourly,
     inbound_receipts,
+    inbound_shortcut_receipt,
 )
 from speis.receipts.routes import ReceiptsController
 from speis.recipes.routes import RecipesController
@@ -122,6 +123,7 @@ def create_app(
         health,
         AuthController,
         inbound_receipts,
+        inbound_shortcut_receipt,
         McpController,
         PublicOAuthController,
         *([dev_login] if settings.dev_login else []),

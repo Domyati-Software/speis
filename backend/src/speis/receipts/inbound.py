@@ -15,7 +15,7 @@ from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 from litestar import Controller, Litestar, Request, Response, delete, get, post
 from litestar.background_tasks import BackgroundTask
 from litestar.di import NamedDependency
-from litestar.exceptions import ClientException, NotAuthorizedException, NotFoundException
+from litestar.exceptions import ClientException, NotAuthorizedException
 from litestar.params import FromPath, HeaderParameter, JSONBody, SkipValidation
 from msgspec import Meta, Struct
 from sqlalchemy import ColumnElement, Select, func, select
@@ -38,6 +38,7 @@ from speis.notifications.text import ForwardingRequested, ReceiptArrived
 from speis.receipts import collect
 from speis.receipts.authorizations import authorized_senders, purge_confirmations, sender_ids
 from speis.receipts.collect import Collector
+from speis.receipts.lines import NotAReceipt
 from speis.receipts.mail import (
     ADDRESS_PATTERN,
     SERVICE_LABELS,
@@ -49,7 +50,18 @@ from speis.receipts.mail import (
     verified_senders,
 )
 from speis.receipts.routes import MAX_BYTES, read_pdf_receipt, waiting_receipt
-from speis.receipts.stores import STORE_NAMES, StoreReceipt
+from speis.receipts.shortcut import (
+    MAX_DAILY_SHORTCUT_RECEIPTS,
+    MAX_SHORTCUT_BYTES,
+    SECRET_PATTERN,
+    ShortcutError,
+    ShortcutReceiptResult,
+    accepted_message,
+    error_message,
+    is_german,
+    parse_shortcut_receipt,
+)
+from speis.receipts.stores import STORE_NAMES, ReceiptTooLarge, StoreReceipt
 
 # The mail worker rejects bigger mail before it gets here.
 MAX_MAIL_BYTES = 5 * 1024 * 1024
@@ -60,18 +72,23 @@ logger = logging.getLogger(__name__)
 
 
 class ReceiptAddress(Struct):
-    address: str
+    address: str | None
+    shortcut_url: str
+    shortcut_icloud_url: str | None = None
 
 
 def _receipt_address(settings: Settings, local_part: str) -> ReceiptAddress:
-    if settings.email_ingest_mail_domain is None:
-        raise NotFoundException()
-    return ReceiptAddress(f"{local_part}@{settings.email_ingest_mail_domain}")
+    email_address = (
+        f"{local_part}@{settings.email_ingest_mail_domain}"
+        if settings.email_ingest_mail_domain is not None
+        else None
+    )
+    shortcut_url = f"{settings.public_url}/api/inbound/{local_part}/receipt"
+    return ReceiptAddress(email_address, shortcut_url, settings.shortcut_icloud_url)
 
 
 class ReceiptAddressController(Controller):
-    """The address that receives the household's receipt mail. 404 while receipts by email is
-    not configured."""
+    """The household's secret receipt address for forwarded eBons and the iOS shortcut."""
 
     path = "/receipt-address"
 
@@ -302,6 +319,101 @@ async def inbound_receipts(
         return Response(None, status_code=204)
     return Response(
         None, status_code=204, background=BackgroundTask(push_quietly, sessions, notice, push)
+    )
+
+
+@post(
+    "/inbound/{secret:str}/receipt",
+    status_code=201,
+    request_max_body_size=MAX_SHORTCUT_BYTES,
+    include_in_schema=False,
+    opt={SKIP_ORIGIN_CHECK: True},
+)
+async def inbound_shortcut_receipt(
+    request: Request,
+    secret: FromPath[str],
+    db_session: NamedDependency[AsyncSession],
+    push: NamedDependency[SkipValidation[PushSender | None]],
+    sessions: NamedDependency[SkipValidation[Sessions]],
+) -> Response[ShortcutReceiptResult | ShortcutError | bytes]:
+    """Structured receipt JSON posted by the household's iOS shortcut. Unknown or malformed
+    secrets answer with an empty 404 before reading the body."""
+    local_part = secret.strip().lower()
+    if not SECRET_PATTERN.fullmatch(local_part):
+        return Response(b"", status_code=404)
+    household_id = await db_session.scalar(
+        select(Household.id).where(Household.receipt_address == local_part)
+    )
+    if household_id is None:
+        return Response(b"", status_code=404)
+    german = is_german(request.headers.get("accept-language"))
+    raw = await request.body()
+    try:
+        receipt = parse_shortcut_receipt(raw)
+    except ReceiptTooLarge:
+        return Response(
+            ShortcutError("receipt_too_large", error_message("receipt_too_large", german=german)),
+            status_code=413,
+        )
+    except NotAReceipt:
+        return Response(
+            ShortcutError("unreadable_receipt", error_message("unreadable_receipt", german=german)),
+            status_code=422,
+        )
+    household = await db_session.scalar(
+        select(Household).where(Household.id == household_id).with_for_update()
+    )
+    if household is None or household.receipt_address != local_part:
+        return Response(b"", status_code=404)
+    recent = await db_session.scalar(
+        select(func.count())
+        .select_from(WaitingReceipt)
+        .where(
+            WaitingReceipt.household_id == household_id,
+            WaitingReceipt.received_at > func.now() - timedelta(days=1),
+        )
+    )
+    if (recent or 0) >= MAX_DAILY_SHORTCUT_RECEIPTS:
+        return Response(
+            ShortcutError(
+                "daily_limit_reached", error_message("daily_limit_reached", german=german)
+            ),
+            status_code=429,
+        )
+    row = waiting_receipt(household_id, receipt)
+    db_session.add(row)
+    await db_session.flush()
+    everyone = await db_session.scalars(
+        select(Membership.user_id).where(Membership.household_id == household_id)
+    )
+    notice = Notice(
+        user_ids=list(everyone),
+        message=ReceiptArrived(
+            count=1,
+            store=STORE_NAMES.get(receipt.store),
+            items=len(receipt.lines),
+        ),
+        url=f"/h/{household_id}/add",
+        tag=f"receipt:{household_id}",
+    )
+    logger.info(
+        "Kept shortcut receipt: %s (%d lines)",
+        receipt.store,
+        len(receipt.lines),
+        extra={"household_id": household_id},
+    )
+    result = ShortcutReceiptResult(
+        row.id,
+        receipt.store,
+        len(receipt.lines),
+        accepted_message(len(receipt.lines), german=german),
+    )
+    if push is None:
+        return Response(result, status_code=201)
+    return Response(
+        result,
+        status_code=201,
+        background=BackgroundTask(push_quietly, sessions, notice, push),
     )
 
 

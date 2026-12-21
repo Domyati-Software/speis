@@ -7493,12 +7493,33 @@
             "ReceiptAddress": {
                 "properties": {
                     "address": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "shortcut_url": {
                         "type": "string"
+                    },
+                    "shortcut_icloud_url": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
                 "required": [
-                    "address"
+                    "address",
+                    "shortcut_url"
                 ],
                 "title": "ReceiptAddress"
             },

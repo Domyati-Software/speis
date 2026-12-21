@@ -1559,7 +1559,9 @@ export interface components {
         };
         /** ReceiptAddress */
         ReceiptAddress: {
-            address: string;
+            address: string | null;
+            shortcut_url: string;
+            shortcut_icloud_url?: string | null;
         };
         /** ReceiptItem */
         ReceiptItem: {
