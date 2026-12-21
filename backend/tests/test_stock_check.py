@@ -217,3 +217,33 @@ async def test_positive_correction_preserves_the_receipt_price(home: Home) -> No
     assert skip["saving"] == {"value_cents": 159, "currency": "EUR", "exact": True}
     [again] = await home.send(check(home, "skip"))
     assert "saving" not in again
+
+
+async def test_counted_recount_with_stale_expected_units_rejects_without_partial_write(
+    home: Home,
+) -> None:
+    await home.send(home.add(units=10))
+    # Another member moves 2 units before the stale recount (observed 10 -> confirm 4) arrives.
+    await home.send(
+        command("move", lot=home.key(), to_location_id=home.pantry, units=2),
+    )
+    before = await home.stock()
+    stale_recount = command(
+        "check_stock",
+        food_id=MILK,
+        edits=[{"lot": home.key(), "gone": 6, "expected_units": 10}],
+    )
+    [rejected] = await home.send(stale_recount)
+    assert rejected == {"id": stale_recount["id"], "status": "rejected", "reason": "stock_changed"}
+    assert await home.stock() == before
+
+    # Re-confirming against the live 8 units succeeds.
+    fresh_recount = command(
+        "check_stock",
+        food_id=MILK,
+        edits=[{"lot": home.key(), "gone": 4, "expected_units": 8}],
+    )
+    [applied] = await home.send(fresh_recount)
+    assert applied["status"] == "applied"
+    fridge_lot = next(lot for lot in await home.lots() if lot["location_id"] == home.fridge)
+    assert fridge_lot["units"] == 4

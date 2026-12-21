@@ -38,7 +38,7 @@ def reminder_url(message: Digest, household_id: UUID) -> str:
         case Expiring():
             return f"/h/{household_id}"
         case Check():
-            return f"/h/{household_id}/check"
+            return f"/h/{household_id}/check?unsure=true"
 
 
 async def _memberships_due_for_reminders(
@@ -130,6 +130,7 @@ async def _claim_due_reminders(
                 predicted_days=prediction.days if prediction is not None else None,
                 cadence_days=cadence_days(habit.recent_add_days) if habit is not None else None,
                 pack_size=p_size,
+                variant_pack_sizes=habit.variant_pack_sizes if habit is not None else {},
                 min_quantity=habit.min_quantity if habit is not None else 1,
             )
         )
@@ -137,6 +138,8 @@ async def _claim_due_reminders(
         select(func.max(EventRow.occurred_at)).where(
             EventRow.household_id == household_id,
             EventRow.kind == "confirm",
+            EventRow.units > 0,
+            EventRow.occurred_at <= now,
             EventRow.undone_by.is_(None),
         )
     )

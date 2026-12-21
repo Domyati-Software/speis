@@ -21,6 +21,7 @@ def _build_food(raw: dict[str, Any]) -> DriftFood:
         id=raw["id"],
         cadence_days=raw.get("cadence_days"),
         pack_size=raw.get("pack_size"),
+        variant_pack_sizes=raw.get("variant_pack_sizes", {}),
         min_quantity=raw.get("min_quantity", 0),
         kind_days=raw.get("kind_days", {}),
     )

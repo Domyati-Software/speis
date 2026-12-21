@@ -111,7 +111,9 @@ def test_unsure_nudges_wait_a_week(nudged_days_ago: int, sends: bool) -> None:
     assert (digest(unsure_lots(3), TODAY, nudged_on) is not None) is sends
 
 
-@pytest.mark.parametrize(("checked_days_ago", "sends"), [(0, False), (1, False), (2, True)])
+@pytest.mark.parametrize(
+    ("checked_days_ago", "sends"), [(-1, True), (0, False), (1, False), (2, True)]
+)
 def test_household_check_cooldown_waits_two_days(checked_days_ago: int, sends: bool) -> None:
     checked_on = TODAY - timedelta(days=checked_days_ago)
 
@@ -454,7 +456,7 @@ async def test_lots_nobody_has_seen_open_the_fridge_check_at_most_weekly(
             Push(
                 title="Fridge check",
                 body="Is Fresh milk still there? 3 items to check.",
-                url=f"/h/{anna.id}/check",
+                url=f"/h/{anna.id}/check?unsure=true",
                 tag=f"digest:{anna.id}:2026-12-31T08:00",
             ),
         )
@@ -490,7 +492,63 @@ async def test_recent_confirm_by_another_member_cools_down_check_digest(
     # Two days after Ben's confirm, the cooldown expires and Anna gets the check reminder.
     assert await send_due_reminders(sessions, four_weeks_on + timedelta(days=1), pushes) == 1
     assert len(pushes.sent) == 1
-    assert pushes.sent[0][1].url == f"/h/{anna.id}/check"
+    assert pushes.sent[0][1].url == f"/h/{anna.id}/check?unsure=true"
+
+
+async def test_freezer_only_unsure_household_links_to_unsure_check(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    await anna.send(
+        anna.add(
+            MILK, location_id=anna.freezer, expires_on=None, occurred_at="2025-12-01T10:00:00Z"
+        ),
+        anna.add(
+            CREAM, location_id=anna.freezer, expires_on=None, occurred_at="2025-12-01T10:00:00Z"
+        ),
+        anna.add(
+            PUDDING, location_id=anna.freezer, expires_on=None, occurred_at="2025-12-01T10:00:00Z"
+        ),
+    )
+    four_weeks_on = MORNING + timedelta(days=22)
+
+    assert await send_due_reminders(sessions, four_weeks_on, pushes) == 1
+    assert len(pushes.sent) == 1
+    assert pushes.sent[0][1].url == f"/h/{anna.id}/check?unsure=true"
+
+
+async def test_ineffective_and_future_confirms_do_not_cool_down_check_digest(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    later = "2027-01-05"
+    await anna.send(
+        anna.add(MILK, expires_on="2027-01-03"),
+        anna.add(CREAM, expires_on=later),
+        anna.add(PUDDING, expires_on=later),
+        anna.add(SALT, expires_on="2027-03-01"),
+    )
+    four_weeks_on = MORNING + timedelta(days=22)
+    yesterday = (four_weeks_on - timedelta(days=1)).isoformat()
+    future = (four_weeks_on + timedelta(days=30)).isoformat()
+    await anna.send(
+        # No-op confirm on a missing lot (units == 0)
+        stock_command(
+            "confirm",
+            occurred_at=yesterday,
+            lot={"food_id": SALT, "location_id": anna.pantry, "expires_on": "2027-03-01"},
+        ),
+        # Future-dated confirm on an existing lot (occurred_at > now)
+        stock_command(
+            "confirm",
+            occurred_at=future,
+            lot={"food_id": SALT, "location_id": anna.fridge, "expires_on": "2027-03-01"},
+        ),
+    )
+
+    assert await send_due_reminders(sessions, four_weeks_on, pushes) == 1
+    assert len(pushes.sent) == 1
+    assert pushes.sent[0][1].url == f"/h/{anna.id}/check?unsure=true"
 
 
 async def test_outside_the_three_hours_after_the_time_nothing_is_sent(

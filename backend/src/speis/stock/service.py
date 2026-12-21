@@ -18,7 +18,6 @@ from speis.db.models import (
     FoodCategory,
     FoodHabit,
     FoodTerm,
-    Household,
     Location,
 )
 from speis.domain import EventSource
@@ -90,7 +89,13 @@ from speis.stock.state import (
     StoredState,
     stored_state,
 )
-from speis.stock.storage import lock_lots, locked_habit, require_food, write_lots
+from speis.stock.storage import (
+    lock_lots,
+    locked_habit,
+    rebuild_recent_add_days,
+    require_food,
+    write_lots,
+)
 
 
 def _resource(command: Command) -> str | None:
@@ -132,8 +137,8 @@ async def run_commands(
     """Applies commands in order, each once. A command id seen before is a duplicate."""
     resources = {_resource(command) for command in commands}
     resource = resources.pop() if len(resources) == 1 else None
-    await lock_member_household(db, household_id, user_id, resource=resource)
-    ctx = Context(household_id, user_id)
+    household, _ = await lock_member_household(db, household_id, user_id, resource=resource)
+    ctx = Context(household_id, user_id, household.timezone or "Europe/Berlin")
     results: list[CommandResult] = []
     for command in commands:
         if command.occurred_at.tzinfo is None:
@@ -391,7 +396,11 @@ async def _check_stock(db: AsyncSession, ctx: Context, command: CheckStock) -> R
         raise Rejected("invalid_entry")
     before = await lock_lots(db, ctx, keys)
     for edit in command.edits:
-        if edit.lot not in before or edit.removed > before[edit.lot].units:
+        if (
+            edit.lot not in before
+            or edit.removed > before[edit.lot].units
+            or (edit.expected_units is not None and before[edit.lot].units != edit.expected_units)
+        ):
             raise Rejected("stock_changed")
         if (edit.increase and edit.removed) or (edit.gone and (edit.eaten or edit.discarded)):
             raise Rejected("invalid_entry")
@@ -609,28 +618,6 @@ async def _restore_habit(
     await _upsert_habit(db, ctx, food_id, **values)
 
 
-async def _household_zone(db: AsyncSession, household_id: UUID) -> ZoneInfo:
-    timezone = await db.scalar(select(Household.timezone).where(Household.id == household_id))
-    return ZoneInfo(timezone or "Europe/Berlin")
-
-
-async def _rebuild_recent_add_days(db: AsyncSession, ctx: Context, food_id: UUID) -> None:
-    habit = await locked_habit(db, ctx, food_id)
-    if habit is None:
-        return
-    zone = await _household_zone(db, ctx.household_id)
-    occurred = await db.scalars(
-        select(EventRow.occurred_at).where(
-            EventRow.household_id == ctx.household_id,
-            EventRow.food_id == food_id,
-            EventRow.kind == "add",
-            EventRow.undone_by.is_(None),
-        )
-    )
-    days = [stamp.astimezone(zone).date().isoformat() for stamp in occurred]
-    habit.recent_add_days = remember_add_days(days)
-
-
 async def _remember_add(
     db: AsyncSession, ctx: Context, command: Add, habit: FoodHabit | None
 ) -> None:
@@ -640,7 +627,7 @@ async def _remember_add(
     variant_packs = dict(habit.variant_pack_sizes) if habit else {}
     if command.pack_size is not None and command.variant is not None:
         variant_packs[command.variant] = command.pack_size
-    zone = await _household_zone(db, ctx.household_id)
+    zone = ZoneInfo(ctx.timezone)
     added_day = command.occurred_at.astimezone(zone).date().isoformat()
     recent_days = remember_add_days(habit.recent_add_days if habit else [], [added_day])
     await _upsert_habit(
@@ -862,5 +849,5 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
     event.undone_by = command.id
     if event.kind == "add" and event.food_id is not None:
         await db.flush()
-        await _rebuild_recent_add_days(db, ctx, event.food_id)
+        await rebuild_recent_add_days(db, ctx, event.food_id)
     return Record(food_id=event.food_id, lots=lots, shopping=shopping, links=links)

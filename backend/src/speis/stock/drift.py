@@ -3,7 +3,6 @@
 from collections.abc import Mapping, Sequence
 from datetime import date
 from math import floor
-from typing import Literal
 
 from msgspec import Struct
 
@@ -49,6 +48,7 @@ class DriftFood(Struct, frozen=True):
     id: str
     cadence_days: int | None = None
     pack_size: int | None = None
+    variant_pack_sizes: Mapping[str, int] = {}
     min_quantity: int = 0
     kind_days: Mapping[LocationKind, int | None] = {}
 
@@ -129,11 +129,25 @@ def _variant_group_key(food_id: str, variant: str | None) -> str:
     return f"{food_id}\0{(variant or '').strip().lower()}"
 
 
+def counted_pack_size(lot: DriftLot, food: DriftFood | None) -> int:
+    """Effective pack size for a counted lot: variant pack, then food pack, then lot units."""
+    if food is not None:
+        if (
+            lot.variant
+            and (per_variant := food.variant_pack_sizes.get(lot.variant))
+            and per_variant > 0
+        ):
+            return per_variant
+        if food.pack_size is not None and food.pack_size > 0:
+            return food.pack_size
+    return lot.units
+
+
 def expected_counted_left(lot: DriftLot, food: DriftFood | None, today: date) -> int | None:
     """Expected pieces remaining for a counted lot with learned household cadence."""
     if not lot.counted or food is None or food.cadence_days is None or food.cadence_days <= 0:
         return None
-    pack = food.pack_size if food.pack_size is not None and food.pack_size > 0 else lot.units
+    pack = counted_pack_size(lot, food)
     if pack <= 0:
         return None
     seen_days = max(0, (today - lot.confirmed_on).days)
@@ -150,11 +164,7 @@ def _horizon_details(lot: DriftLot, food: DriftFood | None) -> tuple[float, int 
     cadence_driven = False
     if cadence is not None:
         if lot.counted:
-            pack = (
-                food.pack_size
-                if food is not None and food.pack_size and food.pack_size > 0
-                else lot.units
-            )
+            pack = counted_pack_size(lot, food)
             rate = pack / cadence
             base = lot.units / rate
         else:
@@ -312,8 +322,3 @@ def assess_stock(
         )
         for lot in stock
     ]
-
-
-ReasonKind = Literal[
-    "opened", "rebought", "list", "estimatedExpiry", "needsReview", "pace", "stale"
-]

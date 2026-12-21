@@ -20,7 +20,7 @@ from speis.db.models import (
     pack_size,
 )
 from speis.foods.catalog import catalog_match, normalized_food_name
-from speis.foods.predict import REMEMBERED_SHELF_LIVES, remember_add_days
+from speis.foods.predict import REMEMBERED_SHELF_LIVES
 from speis.stock.apply import Lot, LotKey, merge
 from speis.stock.commands import UNDOABLE, Rejected
 from speis.stock.impact import MAX_RECENT_PRICES, lot_price, set_lot_price
@@ -35,6 +35,7 @@ from speis.stock.state import (
 )
 from speis.stock.storage import (
     locked_habit,
+    rebuild_recent_add_days,
     write_entries,
     write_lots,
 )
@@ -131,7 +132,6 @@ async def _merge_habits(
     for location, samples in old.recent_shelf_lives.items():
         recent[location] = (samples + recent.get(location, []))[-REMEMBERED_SHELF_LIVES:]
     current.recent_shelf_lives = recent
-    current.recent_add_days = remember_add_days(old.recent_add_days, current.recent_add_days)
     current.fixed_shelf_lives = {**old.fixed_shelf_lives, **current.fixed_shelf_lives}
     current.pack_size = current.pack_size or old.pack_size
     current.variant_pack_sizes = {**old.variant_pack_sizes, **current.variant_pack_sizes}
@@ -281,4 +281,5 @@ async def delete_food(db: AsyncSession, ctx: Context, source: Food, target: Food
             if model is BarcodeAlias and _unit(source) != _unit(target):
                 statement = statement.values(pack_size=None)
             await db.execute(statement.values(food_id=target.id))
+        await rebuild_recent_add_days(db, ctx, target.id, create_if_missing=True)
     await db.delete(source)

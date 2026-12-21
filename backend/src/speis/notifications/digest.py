@@ -1,6 +1,6 @@
 """What the daily reminder says, decided from a household's lots alone."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime, time, timedelta
 
 from msgspec import Struct
@@ -38,6 +38,7 @@ class DigestLot(Struct, frozen=True):
     predicted_days: int | None = None
     cadence_days: int | None = None
     pack_size: int | None = None
+    variant_pack_sizes: Mapping[str, int] = {}
     min_quantity: int = 0
 
 
@@ -79,7 +80,8 @@ def digest(
 
     nudged_lately = unsure_nudged_on is not None and today - unsure_nudged_on < UNSURE_EVERY
     checked_lately = (
-        household_checked_on is not None and today - household_checked_on < HOUSEHOLD_CHECK_COOLDOWN
+        household_checked_on is not None
+        and timedelta(0) <= today - household_checked_on < HOUSEHOLD_CHECK_COOLDOWN
     )
     if nudged_lately or checked_lately:
         return None
@@ -116,6 +118,7 @@ def digest(
                 id=food_id,
                 cadence_days=lot.cadence_days,
                 pack_size=lot.pack_size,
+                variant_pack_sizes=lot.variant_pack_sizes,
                 min_quantity=lot.min_quantity,
             )
 

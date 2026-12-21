@@ -1319,6 +1319,7 @@ export interface components {
             gone?: number;
             /** @default 0 */
             increase?: number;
+            expected_units?: number | null;
         };
         /** LotKey */
         LotKey: {

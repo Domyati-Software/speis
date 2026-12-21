@@ -540,6 +540,38 @@
         "eligible": true,
         "reason": { "kind": "stale", "horizon": 8, "seen_days": 8 }
       }
+    },
+    {
+      "name": "counted lot uses variant pack size over food-wide pack size for rate and estimate",
+      "foods": [
+        {
+          "id": "eggs",
+          "cadence_days": 6,
+          "pack_size": 12,
+          "variant_pack_sizes": { "Bio": 6 }
+        }
+      ],
+      "stock": [
+        {
+          "id": "eggs-bio",
+          "food_id": "eggs",
+          "location_kind": "fridge",
+          "units": 6,
+          "counted": true,
+          "variant": "Bio",
+          "added_on": "2026-12-15",
+          "confirmed_on": "2026-12-15"
+        }
+      ],
+      "expected": {
+        "horizon": 6.0,
+        "seen_days": 3,
+        "drift": 0.5,
+        "unsure": false,
+        "eligible": false,
+        "reason": { "kind": "pace", "usual": 6, "seen_days": 3 },
+        "expected_left": 3
+      }
     }
   ]
 }

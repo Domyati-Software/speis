@@ -73,3 +73,39 @@ async def test_catalog_exposes_learned_cadence_days_and_handles_same_day_and_und
     [undone] = await home.send(command("undo", event_id=fourth["id"]))
     assert undone["status"] == "applied"
     assert await milk_cadence() is None
+
+
+async def test_cross_unit_food_merge_keeps_cadence_consistent_before_and_after_undo(
+    make_user: MakeUser,
+) -> None:
+    home = await Home.of(await make_user("Anna"))
+
+    async def food_map() -> dict[str, dict[str, object]]:
+        response = await home.client.get(f"/api/households/{home.id}/foods")
+        assert response.status_code == 200
+        return {food["id"]: food for food in response.json()["foods"]}
+
+    create = command("create_food", name="Eggs", category="dairy", location_kind="fridge")
+    [created] = await home.send(create)
+    assert created["status"] == "applied"
+    src = create["id"]
+    target = str((await food_map())[src]["catalog_match_id"])
+
+    await home.send(
+        *(home.add(src, occurred_at=f"2026-11-{day:02d}T12:00:00Z") for day in (1, 6, 11, 16))
+    )
+    await home.send(command("gone", lot=home.key(src), units=4))
+    [merged] = await home.send(command("delete_food", food_id=src, replacement_id=target))
+    assert merged["status"] == "applied"
+
+    # Reassigned add history immediately teaches the target's cadence.
+    assert (await food_map())[target]["cadence_days"] == 5
+
+    # Adding and undoing on the target keeps the same cadence instead of toggling it.
+    added = home.add(target, units=10, pack_size=10, occurred_at="2026-11-21T12:00:00Z")
+    await home.send(added)
+    assert (await food_map())[target]["cadence_days"] == 5
+
+    [undone] = await home.send(command("undo", event_id=added["id"]))
+    assert undone["status"] == "applied"
+    assert (await food_map())[target]["cadence_days"] == 5
