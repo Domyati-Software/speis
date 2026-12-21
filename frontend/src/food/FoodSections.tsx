@@ -117,26 +117,12 @@ function CountedSwitch({ householdId, food }: { householdId: string; food: FoodC
   const byPack = packSize === null;
   const defaultPackSize = isLiquid(food) ? 6 : 1;
   return (
-    <div className="overflow-hidden rounded-2xl bg-card">
-      <SwitchRow
-        title={t("detail.counted")}
-        line={byPack ? t("detail.countedOff") : t("detail.countedOn", { count: packSize })}
-        checked={byPack}
-        onChange={(checked) => send(setPackSizeCommand(food.id, checked ? null : defaultPackSize))}
-      />
-      {!byPack && (
-        <div className="flex items-center justify-between gap-3 border-divider border-t px-3.5 py-2.5">
-          <span className="text-base font-extrabold">{t("detail.packSize")}</span>
-          <Stepper
-            value={packSize}
-            onChange={(next) => send(setPackSizeCommand(food.id, next))}
-            fewer={t("detail.packFewer")}
-            more={t("detail.packMore")}
-            editable
-          />
-        </div>
-      )}
-    </div>
+    <SwitchRow
+      title={t("detail.counted")}
+      line={byPack ? t("detail.countedOff") : t("detail.countedOn", { count: packSize })}
+      checked={byPack}
+      onChange={(checked) => send(setPackSizeCommand(food.id, checked ? null : defaultPackSize))}
+    />
   );
 }
 
