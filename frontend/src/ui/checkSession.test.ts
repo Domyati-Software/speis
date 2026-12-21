@@ -4,6 +4,7 @@ import {
   createCheckSession,
   isSlotResolvedLive,
   planAnswer,
+  planCountedLess,
   resolveLessOutcome,
   resolveLiveCursor,
 } from "./checkSession";
@@ -178,5 +179,30 @@ describe("resolveLessOutcome & Undo scoping", () => {
     expect(canRestoreUndo(run2, run1.runId, next.transition)).toBe(false);
     // Closed / deleted run -> must not resurrect
     expect(canRestoreUndo(null, run1.runId, next.transition)).toBe(false);
+  });
+
+  it("plans counted-lot remaining edits with honest recap for partial and zero remaining", () => {
+    const eggs = makeLot("eggs-1", "eggs", { counted: true, units: 10 });
+    const session = createCheckSession([makeEntry(eggs)], ["eggs-1"], 1000);
+
+    const partial = planCountedLess(session, 0, eggs, 4, 2000);
+    expect(partial.command).toMatchObject({
+      type: "check_stock",
+      food_id: "eggs",
+      edits: [{ gone: 6 }],
+    });
+    expect(partial.effect).toEqual({ kind: "less", outcome: { kind: "remaining", left: 4 } });
+    expect(partial.next.corrected).toBe(1);
+    expect(partial.next.gone).toHaveLength(0);
+
+    const noneLeft = planCountedLess(session, 0, eggs, 0, 2000);
+    expect(noneLeft.command).toMatchObject({
+      type: "check_stock",
+      food_id: "eggs",
+      edits: [{ gone: 10 }],
+    });
+    expect(noneLeft.effect).toEqual({ kind: "less", outcome: { kind: "gone" } });
+    expect(noneLeft.next.corrected).toBe(0);
+    expect(noneLeft.next.gone).toHaveLength(1);
   });
 });

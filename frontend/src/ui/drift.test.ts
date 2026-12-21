@@ -319,7 +319,8 @@ describe("shared/drift-cases.json parity", () => {
 
   for (const c of sharedDriftCases.cases) {
     it(c.name, () => {
-      const caseToday = "today" in c && typeof c.today === "string" ? c.today : sharedDriftCases.today;
+      const caseToday =
+        "today" in c && typeof c.today === "string" ? c.today : sharedDriftCases.today;
       const foods = foodMap(
         ...(c.foods ?? []).map((raw) => {
           const f = raw as {

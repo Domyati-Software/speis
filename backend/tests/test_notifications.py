@@ -48,9 +48,7 @@ def lot(
         expires_on=None if expires_in is None else TODAY + timedelta(days=expires_in),
         date_kind=kind,
         confirmed_on=TODAY - timedelta(days=seen_days_ago),
-        opened_on=None
-        if opened_days_ago is None
-        else TODAY - timedelta(days=opened_days_ago),
+        opened_on=None if opened_days_ago is None else TODAY - timedelta(days=opened_days_ago),
         opened_days=opened_days,
         predicted_days=predicted_days,
         cadence_days=cadence_days,

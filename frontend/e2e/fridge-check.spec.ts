@@ -158,3 +158,90 @@ test("low multi-container Less shows remaining count and cross-scope Undo leaves
   // Full check keeps both items in its queue (1/2, not overwritten by the previous smart session).
   await expect(page.getByText("1/2")).toBeVisible();
 });
+
+test("counted lot with learned cadence opens pre-filled stepper sheet on Less", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  const location = await fridge(page, householdId);
+  const eggsId = await foodId(page, householdId, "Eier");
+
+  // 4 distinct add days 10 days apart -> cadence_days = 10, pack_size = 10 (~1/day).
+  const oldExpiries = [day(-20), day(-10), day(-2)];
+  await sendCommands(page, householdId, [
+    {
+      type: "add",
+      occurred_at: daysAgo(36),
+      food_id: eggsId,
+      location_id: location,
+      expires_on: oldExpiries[0],
+      date_kind: "best_before",
+      units: 10,
+      pack_size: 10,
+    },
+    {
+      type: "use_up",
+      occurred_at: daysAgo(27),
+      lot: { food_id: eggsId, location_id: location, expires_on: oldExpiries[0] },
+      units: 10,
+    },
+    {
+      type: "add",
+      occurred_at: daysAgo(26),
+      food_id: eggsId,
+      location_id: location,
+      expires_on: oldExpiries[1],
+      date_kind: "best_before",
+      units: 10,
+      pack_size: 10,
+    },
+    {
+      type: "use_up",
+      occurred_at: daysAgo(17),
+      lot: { food_id: eggsId, location_id: location, expires_on: oldExpiries[1] },
+      units: 10,
+    },
+    {
+      type: "add",
+      occurred_at: daysAgo(16),
+      food_id: eggsId,
+      location_id: location,
+      expires_on: oldExpiries[2],
+      date_kind: "best_before",
+      units: 10,
+      pack_size: 10,
+    },
+    {
+      type: "use_up",
+      occurred_at: daysAgo(7),
+      lot: { food_id: eggsId, location_id: location, expires_on: oldExpiries[2] },
+      units: 10,
+    },
+    {
+      type: "add",
+      occurred_at: daysAgo(6),
+      food_id: eggsId,
+      location_id: location,
+      expires_on: day(14),
+      date_kind: "best_before",
+      units: 10,
+      pack_size: 10,
+    },
+  ]);
+
+  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.reload();
+  await page.getByRole("link", { name: "Kühlschrank-Check · 1" }).click();
+  await expect(page.getByRole("heading", { name: "Eier" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Weniger", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Wie viele Eier sind noch da?" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("Meist ~1/Tag · ~4 übrig?")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "4", exact: true })).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Bestätigen" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Eier — noch 4 Stück")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
+});

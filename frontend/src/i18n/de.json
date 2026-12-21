@@ -183,6 +183,15 @@
       "needsReview": "Noch kein Datum eingetragen",
       "pace": "Meist nach ~{{usual}} Tagen leer · zuletzt vor {{seenDays}} Tagen gesehen",
       "stale": "Zuletzt vor {{seenDays}} Tagen gesehen · hält meist ~{{horizon}} Tage"
+    },
+    "countedLess": {
+      "title": "Wie viele {{name}} sind noch da?",
+      "hint": "Meist ~{{perDay}}/Tag · ~{{expected}} übrig?",
+      "recorded": "{{count}} erfasst",
+      "fewer": "Weniger übrig",
+      "more": "Mehr übrig",
+      "confirm": "Bestätigen",
+      "noneLeft": "Keine mehr (Weg)"
     }
   },
   "detail": {

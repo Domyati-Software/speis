@@ -2,6 +2,7 @@ import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-
 import type { TFunction } from "i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Sheet } from "../../../add/FoodSearch";
 import { takeOutCommand, undoCommand } from "../../../data/commands";
 import { useCommands, useFoodMap, useHousehold, useStock } from "../../../data/queries";
 import {
@@ -11,11 +12,13 @@ import {
   createCheckSession,
   type GoneLot,
   planAnswer,
+  planCountedLess,
   resolveLiveCursor,
 } from "../../../ui/checkSession";
 import {
   type CheckScope,
   type DriftReason,
+  expectedCountedLeft,
   skippedLotIds,
   smartQueue,
   snoozeLot,
@@ -40,6 +43,7 @@ import {
   useLotName,
   useToday,
 } from "../../../ui/parts";
+import { Stepper } from "../../../ui/Stepper";
 import { countLabel, showsTimes } from "../../../ui/StockCard";
 import { SheetToast, useToast } from "../../../ui/toast";
 
@@ -204,6 +208,8 @@ function CheckRunner({
     return created;
   });
 
+  const [countedSheetLotId, setCountedSheetLotId] = useState<string | null>(null);
+
   const closingRef = useRef(false);
   const mountedRef = useRef(true);
   const sessionRef = useRef(session);
@@ -269,17 +275,19 @@ function CheckRunner({
     });
   };
 
-  const answer = (kind: "still" | "less" | "gone") => {
-    if (!current) return;
-    const previous = session;
-    const { command, next, effect } = planAnswer(previous, done, current.item, kind);
+  const applyPlan = (
+    previous: CheckSession,
+    item: StockItem,
+    plan: ReturnType<typeof planAnswer>,
+  ) => {
+    const { command, next, effect } = plan;
     send(command);
     update(next);
     if (effect.kind === "still") return;
 
-    const label = lotName(current.item, current.item.variant);
+    const label = lotName(item, item.variant);
     toast({
-      message: answerToastMessage(t, label, current.item, effect),
+      message: answerToastMessage(t, label, item, effect),
       undo: () => {
         undo(command.id);
         if (
@@ -290,6 +298,31 @@ function CheckRunner({
         }
       },
     });
+  };
+
+  const currentFood = current ? foods.get(current.item.foodId) : undefined;
+  const currentExpectedLeft = current
+    ? expectedCountedLeft(current.item, currentFood, today)
+    : null;
+
+  const answer = (kind: "still" | "less" | "gone") => {
+    if (!current) return;
+    if (
+      kind === "less" &&
+      current.item.counted &&
+      current.item.units > 1 &&
+      currentExpectedLeft !== null
+    ) {
+      setCountedSheetLotId(current.item.id);
+      return;
+    }
+    applyPlan(session, current.item, planAnswer(session, done, current.item, kind));
+  };
+
+  const submitCountedLess = (remaining: number) => {
+    if (!current) return;
+    setCountedSheetLotId(null);
+    applyPlan(session, current.item, planCountedLess(session, done, current.item, remaining));
   };
 
   const reclassify = (lot: GoneLot, outcome: "eaten" | "discarded") => {
@@ -401,6 +434,19 @@ function CheckRunner({
           </Link>
         </div>
       )}
+      {current &&
+        countedSheetLotId === current.item.id &&
+        currentExpectedLeft !== null &&
+        currentFood?.cadenceDays != null && (
+          <CountedLessSheet
+            key={current.item.id}
+            item={current.item}
+            food={currentFood}
+            expectedLeft={currentExpectedLeft}
+            onConfirm={submitCountedLess}
+            onClose={() => setCountedSheetLotId(null)}
+          />
+        )}
     </CheckShell>
   );
 }
@@ -715,6 +761,88 @@ function CheckCard({
         )}
       </div>
     </article>
+  );
+}
+
+function CountedLessSheet({
+  item,
+  food,
+  expectedLeft,
+  onConfirm,
+  onClose,
+}: {
+  item: StockItem;
+  food: FoodChoice;
+  expectedLeft: number;
+  onConfirm: (remaining: number) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const name = useLotName()(item, item.variant);
+  const maxRemaining = Math.max(0, item.units - 1);
+  const preset = Math.min(maxRemaining, Math.max(0, expectedLeft));
+  const [remaining, setRemaining] = useState(preset);
+
+  const pack = food.packSize && food.packSize > 0 ? food.packSize : item.units;
+  const cadenceDays = food.cadenceDays ?? 1;
+  const perDay = (pack / cadenceDays).toLocaleString(language, {
+    maximumFractionDigits: 1,
+  });
+
+  return (
+    <Sheet label={t("check.countedLess.title", { name })} onClose={onClose} surface="card">
+      <div className="flex items-center gap-3 pt-1">
+        <Tile
+          short={item.short}
+          icon={item.icon}
+          variant={item.variant}
+          tile={item.tile}
+          size="md"
+          homemade={item.homemade}
+        />
+        <div className="min-w-0 flex-1">
+          <h2 className="app-display text-[22px] leading-tight text-ink">
+            {t("check.countedLess.title", { name })}
+          </h2>
+          <p className="mt-0.5 text-sm font-bold text-ink-2 tabular-nums">
+            {t("check.countedLess.hint", { perDay, expected: expectedLeft })}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between rounded-2xl border border-line bg-canvas px-4 py-3">
+        <span className="text-sm font-bold text-ink-2 tabular-nums">
+          {t("check.countedLess.recorded", { count: countLabel(t, item) ?? String(item.units) })}
+        </span>
+        <Stepper
+          value={remaining}
+          onChange={setRemaining}
+          min={0}
+          max={maxRemaining}
+          editable
+          fewer={t("check.countedLess.fewer")}
+          more={t("check.countedLess.more")}
+        />
+      </div>
+
+      <div className="flex flex-col gap-2 pt-1">
+        <button
+          type="button"
+          onClick={() => onConfirm(remaining)}
+          className="pressable flex min-h-14 items-center justify-center rounded-2xl bg-brand text-[17px] font-extrabold text-white"
+        >
+          {t("check.countedLess.confirm")}
+        </button>
+        <button
+          type="button"
+          onClick={() => onConfirm(0)}
+          className="pressable flex min-h-12 items-center justify-center rounded-2xl border border-line bg-canvas text-[15px] font-extrabold text-ink-3 pointer-hover:border-green-line"
+        >
+          {t("check.countedLess.noneLeft")}
+        </button>
+      </div>
+    </Sheet>
   );
 }
 

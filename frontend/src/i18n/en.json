@@ -183,6 +183,15 @@
       "needsReview": "No date yet",
       "pace": "Usually gone in ~{{usual}} days · last seen {{seenDays}} days ago",
       "stale": "Last seen {{seenDays}} days ago · usually ~{{horizon}} days"
+    },
+    "countedLess": {
+      "title": "How many {{name}} left?",
+      "hint": "Usually ~{{perDay}}/day · ~{{expected}} left?",
+      "recorded": "{{count}} recorded",
+      "fewer": "Fewer remaining",
+      "more": "More remaining",
+      "confirm": "Confirm",
+      "noneLeft": "None left (Gone)"
     }
   },
   "detail": {

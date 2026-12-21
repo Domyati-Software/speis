@@ -185,6 +185,32 @@ export function planAnswer(
   return { command, next, effect };
 }
 
+export function planCountedLess(
+  session: CheckSession,
+  done: number,
+  item: StockItem,
+  remaining: number,
+  now = Date.now(),
+): AnswerPlan {
+  const clamped = Math.min(Math.max(0, item.units - 1), Math.max(0, remaining));
+  const next: CheckSession = {
+    ...session,
+    transition: session.transition + 1,
+    done: done + 1,
+  };
+  const command = checkStockCommand(item.foodId, [lotEdit(item, clamped)]);
+  let effect: AnswerEffect;
+  if (clamped <= 0) {
+    next.gone = [...session.gone, { item, commandId: command.id, outcome: "gone" }];
+    effect = { kind: "less", outcome: { kind: "gone" } };
+  } else {
+    next.corrected += 1;
+    effect = { kind: "less", outcome: { kind: "remaining", left: clamped } };
+  }
+  if (next.done >= next.slots.length) next.finishedAt = now;
+  return { command, next, effect };
+}
+
 export function canRestoreUndo(
   active: CheckSession | null,
   runId: string,

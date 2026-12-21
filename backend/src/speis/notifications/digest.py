@@ -79,8 +79,7 @@ def digest(
 
     nudged_lately = unsure_nudged_on is not None and today - unsure_nudged_on < UNSURE_EVERY
     checked_lately = (
-        household_checked_on is not None
-        and today - household_checked_on < HOUSEHOLD_CHECK_COOLDOWN
+        household_checked_on is not None and today - household_checked_on < HOUSEHOLD_CHECK_COOLDOWN
     )
     if nudged_lately or checked_lately:
         return None

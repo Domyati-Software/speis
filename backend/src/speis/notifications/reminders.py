@@ -140,7 +140,9 @@ async def _claim_due_reminders(
             EventRow.undone_by.is_(None),
         )
     )
-    household_checked_on = last_confirm.astimezone(zone).date() if last_confirm is not None else None
+    household_checked_on = (
+        last_confirm.astimezone(zone).date() if last_confirm is not None else None
+    )
     messages = []
     for slot in slots:
         message = digest(lots, slot.date(), membership.unsure_nudged_on, household_checked_on)

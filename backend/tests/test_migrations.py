@@ -1028,7 +1028,10 @@ async def test_recent_add_days_migration_backfills_last_nine_local_days(
     milk = built_in_food_id("milk")
     async with engine.begin() as connection:
         await connection.execute(
-            text("insert into households (id, name, timezone) values (:h, 'Cadence', 'Europe/Berlin')"),
+            text(
+                "insert into households (id, name, timezone)"
+                " values (:h, 'Cadence', 'Europe/Berlin')"
+            ),
             {"h": household},
         )
         await connection.execute(
@@ -1059,14 +1062,18 @@ async def test_recent_add_days_migration_backfills_last_nine_local_days(
                     " undone_by) values (gen_random_uuid(), :h, 'add', '{}'::jsonb,"
                     " :at, :f, :undone)"
                 ),
-                {"h": household, "f": milk, "at": datetime.fromisoformat(occurred_at), "undone": undone_by},
+                {
+                    "h": household,
+                    "f": milk,
+                    "at": datetime.fromisoformat(occurred_at),
+                    "undone": undone_by,
+                },
             )
     await asyncio.to_thread(command.upgrade, config, "head")
     async with engine.connect() as connection:
         days = await connection.scalar(
             text(
-                "select recent_add_days from food_habits"
-                " where household_id = :h and food_id = :f"
+                "select recent_add_days from food_habits where household_id = :h and food_id = :f"
             ),
             {"h": household, "f": milk},
         )

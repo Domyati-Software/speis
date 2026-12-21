@@ -141,14 +141,20 @@ def expected_counted_left(lot: DriftLot, food: DriftFood | None, today: date) ->
     return max(0, _round_half_up(lot.units - rate * seen_days))
 
 
-def _horizon_details(
-    lot: DriftLot, food: DriftFood | None
-) -> tuple[float, int | None, bool, bool]:
-    cadence = food.cadence_days if food is not None and food.cadence_days and food.cadence_days > 0 else None
+def _horizon_details(lot: DriftLot, food: DriftFood | None) -> tuple[float, int | None, bool, bool]:
+    cadence = (
+        food.cadence_days
+        if food is not None and food.cadence_days and food.cadence_days > 0
+        else None
+    )
     cadence_driven = False
     if cadence is not None:
         if lot.counted:
-            pack = food.pack_size if food is not None and food.pack_size and food.pack_size > 0 else lot.units
+            pack = (
+                food.pack_size
+                if food is not None and food.pack_size and food.pack_size > 0
+                else lot.units
+            )
             rate = pack / cadence
             base = lot.units / rate
         else:
@@ -165,8 +171,10 @@ def _horizon_details(
         )
 
     opened_term: int | None = (
-        lot.opened_days if lot.opened_days is not None else max(3, _round_half_up(base / 2))
-    ) if lot.opened_on is not None else None
+        (lot.opened_days if lot.opened_days is not None else max(3, _round_half_up(base / 2)))
+        if lot.opened_on is not None
+        else None
+    )
 
     to_expiry: int | None = (
         max(1, (lot.expires_on - lot.confirmed_on).days + 2)
@@ -217,7 +225,9 @@ def build_drift_index(stock: Sequence[DriftLot]) -> DriftIndex:
 
 
 def _rebought_on(lot: DriftLot, index: DriftIndex) -> date | None:
-    vulnerable = lot.opened_on is not None or lot.level != "full" or (lot.counted and lot.units <= 2)
+    vulnerable = (
+        lot.opened_on is not None or lot.level != "full" or (lot.counted and lot.units <= 2)
+    )
     if not vulnerable:
         return None
     latest = (
