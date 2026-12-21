@@ -51,7 +51,6 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
   const undoable = useUndoable(householdId);
   const learned = useLearnedMessage(householdId);
   const [editing, setEditing] = useState(false);
-  const [adjusting, setAdjusting] = useState(false);
   const [moving, setMoving] = useState(false);
   const [naming, setNaming] = useState(false);
   const [fixing, setFixing] = useState(false);
@@ -116,7 +115,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
             type="button"
             aria-label={t("detail.adjustQuantity", { name: lotName(lot, lot.variant) })}
             aria-haspopup="dialog"
-            onClick={() => setAdjusting(true)}
+            onClick={() => setEditing(true)}
             className="pressable -my-2 flex min-h-11 items-center rounded-full"
           >
             <span className="inline-flex items-center gap-1 rounded-full bg-track py-1 pr-1.5 pl-2.5 text-[13px] font-bold text-ink-2 tabular-nums">
@@ -138,8 +137,8 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
         </div>
         <button
           type="button"
-          onClick={() => setEditing(!editing)}
-          aria-expanded={editing}
+          onClick={() => setEditing(true)}
+          aria-haspopup="dialog"
           aria-label={t("detail.changeDate")}
           className="pressable -my-2 flex min-h-11 items-center gap-1 rounded-xl"
         >
@@ -162,12 +161,24 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
         />
       )}
 
-      {adjusting && (
+      {editing && (
         <QuantitySheet
           key={lot.units}
           lot={lot}
-          onClose={() => setAdjusting(false)}
+          onClose={() => setEditing(false)}
           householdId={householdId}
+          onSaveDate={(choice) => {
+            const command = setExpiryCommand(lot, choice.expiresOn, choice.dateKind, {
+              units: choice.units,
+            });
+            undoable(
+              command,
+              learned(command, lot) ??
+                t("flows.setDate.saved", {
+                  name: partName(lotName(lot, lot.variant), lot, choice.units),
+                }),
+            );
+          }}
         />
       )}
 
@@ -192,29 +203,6 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
             );
           })}
         </fieldset>
-      )}
-
-      {editing && (
-        <SetDateSheet
-          name={`${lotName(lot, lot.variant)} · ${lot.location.name}`}
-          current={lot}
-          estimate={lot.estimated ? UNEXPLAINED : null}
-          units={lot.units}
-          onClose={() => setEditing(false)}
-          onSave={(choice) => {
-            setEditing(false);
-            const command = setExpiryCommand(lot, choice.expiresOn, choice.dateKind, {
-              units: choice.units,
-            });
-            undoable(
-              command,
-              learned(command, lot) ??
-                t("flows.setDate.saved", {
-                  name: partName(lotName(lot, lot.variant), lot, choice.units),
-                }),
-            );
-          }}
-        />
       )}
 
       {(lot.variant || (!lot.counted && lot.openedOn)) && (
@@ -397,16 +385,23 @@ function QuantitySheet({
   lot,
   onClose,
   householdId,
+  onSaveDate,
 }: {
   lot: StockItem;
   onClose: () => void;
   householdId: string;
+  onSaveDate: (choice: {
+    expiresOn: StockItem["expiresOn"];
+    dateKind: StockItem["dateKind"];
+    units?: number;
+  }) => void;
 }) {
   const { send } = useCommands(householdId);
   const undoable = useUndoable(householdId);
   const { t } = useTranslation();
   const name = useLotName()(lot, lot.variant);
   const [total, setTotal] = useState(lot.units);
+  const [editingDate, setEditingDate] = useState(false);
   const initialPackSize = lot.packSize ?? (isLiquid(lot) ? 6 : 1);
   const [packSize, setPackSize] = useState(initialPackSize);
   const canEditPackSize = !lot.homemade && (lot.counted || lot.packSize != null || isLiquid(lot));
@@ -431,6 +426,24 @@ function QuantitySheet({
             });
     onClose();
     undoable(command, message);
+  }
+
+  if (editingDate) {
+    return (
+      <SetDateSheet
+        name={`${name} · ${lot.location.name}`}
+        current={lot}
+        estimate={lot.estimated ? UNEXPLAINED : null}
+        units={lot.units}
+        onClose={() => setEditingDate(false)}
+        onSave={(choice) => {
+          setEditingDate(false);
+          if (packChanged) send(setPackSizeCommand(lot.foodId, packSize, lot.variant));
+          onClose();
+          onSaveDate(choice);
+        }}
+      />
+    );
   }
 
   return (
@@ -522,6 +535,20 @@ function QuantitySheet({
                 />
               </div>
             )}
+            <button
+              type="button"
+              onClick={() => setEditingDate(true)}
+              className="pressable flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5 text-left"
+            >
+              <span className="inline-flex items-center gap-2 text-sm font-extrabold">
+                <Icon name="calendar" size={16} className="text-ink-2" />
+                {t("detail.changeDate")}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <ExpiryStack item={lot} />
+                <Icon name="chevronRight" size={16} className="text-ink-2" />
+              </span>
+            </button>
             {change < 0 ? (
               <div className="flex min-h-14 gap-1.5">
                 <ActionButton
