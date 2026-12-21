@@ -210,99 +210,99 @@ export function DraftForm({
 
   return (
     <>
-      <div className="flex items-center gap-3.5">
-        <Tile
-          short={draft.food.short}
-          icon={draft.food.icon}
-          variant={draft.variant}
-          tile={draft.food.tile}
-          size="xl"
-          homemade={draft.food.homemade}
-          count={draft.units}
-          bump={bump}
-        />
-        <span className="min-w-0 flex-1">
-          <span className="block line-clamp-2 break-words hyphens-auto text-xl font-extrabold leading-tight">
-            {foodName}
+      <div className="-mx-4 flex min-h-0 flex-auto flex-col gap-4 overflow-y-auto px-4 pb-1">
+        <div className="flex items-center gap-3.5">
+          <Tile
+            short={draft.food.short}
+            icon={draft.food.icon}
+            variant={draft.variant}
+            tile={draft.food.tile}
+            size="xl"
+            homemade={draft.food.homemade}
+            count={draft.units}
+            bump={bump}
+          />
+          <span className="min-w-0 flex-1">
+            <span className="block line-clamp-2 break-words hyphens-auto text-xl font-extrabold leading-tight">
+              {foodName}
+            </span>
+            <span className="block truncate text-[13px] font-semibold text-ink-2">
+              {meta.join(" · ")}
+            </span>
+            <button
+              type="button"
+              onClick={onNotThis}
+              className="-ml-1 min-h-10 rounded-lg px-1 text-sm font-extrabold text-brand-ink"
+            >
+              {t("add.notThis")}
+            </button>
           </span>
-          <span className="block truncate text-[13px] font-semibold text-ink-2">
-            {meta.join(" · ")}
-          </span>
-          <button
-            type="button"
-            onClick={onNotThis}
-            className="-ml-1 min-h-10 rounded-lg px-1 text-sm font-extrabold text-brand-ink"
+          <fieldset
+            aria-label={t("add.units")}
+            className="m-0 flex min-w-0 items-center rounded-full border-0 bg-track p-0.5"
           >
-            {t("add.notThis")}
-          </button>
-        </span>
-        <fieldset
-          aria-label={t("add.units")}
-          className="m-0 flex min-w-0 items-center rounded-full border-0 bg-track p-0.5"
-        >
-          <button
-            type="button"
-            aria-label={t("add.fewer")}
-            disabled={draft.units <= 1}
-            onClick={() => onEdit({ type: "set_units", units: draft.units - 1 })}
-            className="flex size-11 items-center justify-center rounded-full text-ink-3 disabled:opacity-40"
-          >
-            <Icon name="minus" size={18} />
-          </button>
-          <output className="w-5 text-center text-base font-extrabold" aria-live="polite">
-            {draft.units}
-          </output>
-          <button
-            type="button"
-            aria-label={t("add.more")}
-            onClick={() => onEdit({ type: "set_units", units: draft.units + 1 })}
-            className="flex size-11 items-center justify-center rounded-full text-ink-3"
-          >
-            <Icon name="plus" size={18} />
-          </button>
-        </fieldset>
-      </div>
+            <button
+              type="button"
+              aria-label={t("add.fewer")}
+              disabled={draft.units <= 1}
+              onClick={() => onEdit({ type: "set_units", units: draft.units - 1 })}
+              className="flex size-11 items-center justify-center rounded-full text-ink-3 disabled:opacity-40"
+            >
+              <Icon name="minus" size={18} />
+            </button>
+            <output className="w-5 text-center text-base font-extrabold" aria-live="polite">
+              {draft.units}
+            </output>
+            <button
+              type="button"
+              aria-label={t("add.more")}
+              onClick={() => onEdit({ type: "set_units", units: draft.units + 1 })}
+              className="flex size-11 items-center justify-center rounded-full text-ink-3"
+            >
+              <Icon name="plus" size={18} />
+            </button>
+          </fieldset>
+        </div>
 
-      <VariantField
-        value={draft.variant}
-        chips={chips}
-        missing={variantMissing(draft.food, draft.variant)}
-        onChange={(variant) => onEdit({ type: "set_variant", variant })}
-      />
-      {draft.packSize !== null && (
-        <div className="flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-1.5">
-          <span className="text-base font-extrabold">{t("add.perPack")}</span>
-          <Stepper
-            value={draft.packSize}
-            onChange={(packSize) => onEdit({ type: "set_pack_size", packSize })}
-            fewer={t("detail.packFewer")}
-            more={t("detail.packMore")}
-            editable
+        <VariantField
+          value={draft.variant}
+          chips={chips}
+          missing={variantMissing(draft.food, draft.variant)}
+          onChange={(variant) => onEdit({ type: "set_variant", variant })}
+        />
+        {draft.packSize !== null && (
+          <div className="flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-1.5">
+            <span className="text-base font-extrabold">{t("add.perPack")}</span>
+            <Stepper
+              value={draft.packSize}
+              onChange={(packSize) => onEdit({ type: "set_pack_size", packSize })}
+              fewer={t("detail.packFewer")}
+              more={t("detail.packMore")}
+              editable
+            />
+          </div>
+        )}
+
+        <EstimateCard draft={draft} category={category} onSetDate={onSetDate} />
+
+        <div>
+          <div className="mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+            {t("add.where")}
+          </div>
+          <Segmented
+            label={t("add.where")}
+            size="lg"
+            wrap
+            value={draft.location.id}
+            onChange={(id) => {
+              const location = locations.find((l) => l.id === id);
+              if (location) onEdit({ type: "set_location", location });
+            }}
+            options={locations.map((l) => ({ value: l.id, label: l.name }))}
           />
         </div>
-      )}
-
-      <EstimateCard draft={draft} category={category} onSetDate={onSetDate} />
-
-      <div>
-        <div className="mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-          {t("add.where")}
-        </div>
-        <Segmented
-          label={t("add.where")}
-          size="lg"
-          value={draft.location.id}
-          onChange={(id) => {
-            const location = locations.find((l) => l.id === id);
-            if (location) onEdit({ type: "set_location", location });
-          }}
-          options={locations.map((l) => ({ value: l.id, label: l.name }))}
-        />
       </div>
-
-      <div className="sticky bottom-0 -mx-4 mt-auto flex flex-col gap-2 bg-canvas px-4 pt-1">
-        {actions}
-      </div>
+      <div className="shrink-0 bg-canvas">{actions}</div>
       <span className="sr-only" aria-live="polite">
         {draft.expiresOn ? formatDate(draft.expiresOn, language, "short") : ""}
       </span>

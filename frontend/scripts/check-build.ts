@@ -26,6 +26,9 @@ test("the deployed files contain six localized public documents and a private SP
     const heading = html.match(/<h1[^>]*>(.*?)<\/h1>/s)?.[1];
     assert.ok(heading?.replace(/<[^>]+>/g, "").trim(), path);
     assert.doesNotMatch(html, /noindex/);
+    if (path.endsWith("/impressum") || path.endsWith("/datenschutz")) {
+      assert.doesNotMatch(html, /Max Mustermann|Musterstra(?:ß|ss)e 12|Impressum-Service/i, path);
+    }
     assert.ok(html.includes(`rel="canonical" href="${origin}${path}"`), path);
     assert.ok(html.includes(`property="og:url" content="${origin}${path}"`), path);
     assert.equal(html.match(/rel="alternate"/g)?.length, 3);

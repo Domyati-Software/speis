@@ -1,9 +1,21 @@
-import { createFileRoute, redirect, useCanGoBack, useRouter } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  redirect,
+  useCanGoBack,
+  useLocation,
+  useRouter,
+} from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useHousehold } from "../../../../data/queries";
 import { isPageSection, PAGES } from "../../../../household/sections";
 import { Icon } from "../../../../ui/Icon";
 import { SkeletonList } from "../../../../ui/parts";
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    fromUnpack?: boolean;
+  }
+}
 
 export const Route = createFileRoute("/h/$householdId/_tabs/settings_/$section")({
   params: {
@@ -30,6 +42,7 @@ function SettingsSection() {
   const { householdId, section } = Route.useParams();
   const router = useRouter();
   const canGoBack = useCanGoBack();
+  const fromUnpack = useLocation({ select: (location) => location.state.fromUnpack });
   const household = useHousehold(householdId).data;
   const { title, Page } = PAGES[section];
 
@@ -38,7 +51,7 @@ function SettingsSection() {
       <div className="flex items-center gap-2.5">
         <button
           type="button"
-          aria-label={t("household.hub.back")}
+          aria-label={t(canGoBack && fromUnpack ? "common.back" : "household.hub.back")}
           onClick={() =>
             canGoBack
               ? router.history.back()

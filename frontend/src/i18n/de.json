@@ -432,6 +432,9 @@
     },
     "main": "Haupthaushalt",
     "language": "Sprache",
+    "theme": "Design",
+    "light": "Hell",
+    "dark": "Dunkel",
     "discardPending": "Einige Änderungen sind noch nicht gesendet. Abmelden und diese Änderungen auf diesem Gerät verwerfen?",
     "signOut": "Abmelden",
     "invite": "Jemanden einladen",
@@ -879,7 +882,8 @@
   "flows": {
     "update": {
       "ready": "Neue Version verfügbar.",
-      "refresh": "Neu laden"
+      "refresh": "Neu laden",
+      "dismiss": "Update-Hinweis ausblenden"
     },
     "estimated": "geschätzt",
     "setDate": {
@@ -1301,7 +1305,8 @@
     "all": "Alle Rezepte",
     "portions_one": "{{count}} Portion",
     "portions_other": "{{count}} Portionen",
-    "allHome": "Alle {{count}} zu Hause",
+    "allHome_one": "1 von 1 zu Hause",
+    "allHome_other": "Alle {{count}} zu Hause",
     "partHome": "{{have}} von {{count}}, es fehlt: {{missing}}",
     "when": {
       "overdue": "abgelaufen",
@@ -1353,12 +1358,13 @@
       "opened": "offen",
       "nothing": "Aus dem Vorrat wird nichts verbraucht.",
       "leftovers": "Reste aufheben",
-      "leftoversWhere": "{{name}} · {{place}} · ~ {{days}}, zu verbrauchen bis",
+      "leftoversWhere": "{{place}} · verbrauchen bis ca. {{date}}",
       "portionsLeft": "Portionen übrig",
       "fewer": "Eine Portion weniger",
       "more": "Eine Portion mehr",
       "done": "Fertig gekocht",
       "cooked": "{{name}} gekocht",
+      "cookedShort": "Rezept gekocht",
       "close": "Schließen"
     },
     "edit": {
@@ -1593,16 +1599,12 @@
   "legal": {
     "backHome": "Zurück zu Speis",
     "lastUpdated": "Stand: Dezember 2026",
+    "developmentNotice": "Speis ist noch in Entwicklung. Name und Anschrift des Anbieters stehen noch nicht fest.",
     "impressum": {
       "metaTitle": "Impressum — Speis",
-      "metaDescription": "Anbieter, Kontakt und redaktionelle Verantwortung für Speis sowie Informationen zur Verbraucherstreitbeilegung.",
+      "metaDescription": "Kontakt zu Speis und Informationen zur Verbraucherstreitbeilegung.",
       "title": "Impressum",
-      "ddgHeading": "Angaben gemäß § 5 DDG",
-      "providerPlaceholder": "Max Mustermann\nc/o Impressum-Service\nMusterstraße 12\n10115 Berlin\nDeutschland",
       "contactHeading": "Kontakt",
-      "contactPlaceholder": "E-Mail: kontakt@speis.app",
-      "editorialHeading": "Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV",
-      "editorialPlaceholder": "Max Mustermann, Anschrift wie oben",
       "disputeHeading": "Verbraucherstreitbeilegung (§ 36 VSBG)",
       "disputeBody": "Wir sind nicht bereit oder verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen."
     },
@@ -1611,8 +1613,7 @@
       "metaDescription": "Wie Speis deine Daten bei Anmeldung, Vorratsverwaltung und Bon-Import verarbeitet und welche Datenschutzrechte du hast.",
       "title": "Datenschutzerklärung",
       "intro": "Diese Datenschutzerklärung informiert dich darüber, wie Speis personenbezogene Daten bei der Nutzung unserer Website und Web-App gemäß DSGVO und TDDDG verarbeitet.",
-      "controllerHeading": "1. Verantwortlicher",
-      "controllerBody": "Max Mustermann\nc/o Impressum-Service, Musterstraße 12, 10115 Berlin, Deutschland\nE-Mail: datenschutz@speis.app",
+      "contactHeading": "1. Kontakt bei Datenschutzfragen",
       "hostingHeading": "2. Server-Logfiles & Hosting",
       "hostingBody": "Beim Aufruf dieser Website erfasst der Server automatisch technische Zugriffsdaten (IP-Adresse, Zeitstempel, aufgerufener Pfad, HTTP-Status und Browser-Kennung), um Betrieb und Sicherheit zu gewährleisten (Art. 6 Abs. 1 lit. f DSGVO).",
       "authHeading": "3. Anmeldung über Google",

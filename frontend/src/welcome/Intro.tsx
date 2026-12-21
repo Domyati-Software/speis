@@ -153,7 +153,9 @@ export function Intro({
             Speis
           </span>
           <div className="[&>div]:w-[clamp(136px,40vw,168px)] [&_button]:px-1 [&_button]:text-[13px]">
-            <LanguagePicker />
+            <div className="w-44 shrink-0">
+              <LanguagePicker />
+            </div>
           </div>
           {theme && (
             <button

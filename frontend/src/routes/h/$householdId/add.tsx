@@ -50,6 +50,7 @@ import {
   type UnpackContext,
   type UnpackEvent,
   unpack,
+  unpackProgress,
 } from "../../../add/unpack";
 import { useCamera } from "../../../add/useCamera";
 import { useFileDrop } from "../../../add/useFileDrop";
@@ -82,6 +83,7 @@ import {
 } from "../../../ui/model";
 import { PrimaryButton, useLotName, useName, useToday } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
+import { SyncStatus } from "../../../ui/SyncStatus";
 import { useLearnedMessage, useToast } from "../../../ui/toast";
 
 // Keep camera shortcuts in navigation state so opening a shared URL never requests the camera.
@@ -360,12 +362,11 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     navigateAway({ ignoreBlocker: true });
   };
 
+  const { live, committedSession, stagedUnits, checkedNonFood, fromYourList, stillOnList } =
+    unpackProgress(state.session, shopping ?? [], basket);
   const finishUnpack = () => {
-    const checkedNonFoodItems = basket
-      ? (shopping ?? []).filter((item) => item.checked && item.foodId === null)
-      : [];
-    if (hasStaged() || checkedNonFoodItems.length > 0) {
-      step({ type: "commit_staged", clearItems: checkedNonFoodItems });
+    if (hasStaged() || checkedNonFood.length > 0) {
+      step({ type: "commit_staged", clearItems: checkedNonFood });
     }
     saveAndLeave();
   };
@@ -540,32 +541,13 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     setOverlay(null);
   };
 
-  const live = state.session.filter((e) => !e.undone);
-  const committedSession = state.session.filter((e) => !e.staged);
-  const stagedUnits = live.reduce((sum, e) => sum + (e.staged ? e.units : 0), 0);
-  const checkedNonFood = basket
-    ? (shopping ?? []).filter((item) => item.checked && item.foodId === null)
-    : [];
-  const count = addedCount(state.session);
-  const fromYourList = live.filter((e) => e.fromList).length;
-  const stillOnList = (shopping ?? []).filter(
-    (item) =>
-      !(basket && item.checked && item.foodId === null) &&
-      !live.some(
-        (e) =>
-          e.shoppingItems?.some((listed) => listed.id === item.id) ||
-          (item.foodId !== null &&
-            e.food.id === item.foodId &&
-            (e.variant ?? null) === (item.variant ?? null)),
-      ),
-  );
   const pill =
     fromYourList > 0
       ? t("flows.add.fromList", {
           count: fromYourList,
           total: fromYourList + stillOnList.length,
         })
-      : t("add.added", { count });
+      : t("add.added", { count: addedCount(state.session) });
   const draft = state.sheet.kind === "draft" ? state.sheet.draft : null;
   const editing = state.sheet.kind === "draft" ? (state.sheet.editing ?? null) : null;
   const dated = dating && draft ? { ...draft, estimated: !draft.expiryTouched } : null;
@@ -665,6 +647,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
       }`}
     >
       {leaveSheet}
+      <SyncStatus inline />
       {waiting.length > 0 && !draft && (
         <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 lg:border-b lg:border-line lg:px-6 lg:pt-4">
           <WaitingReceipts
@@ -744,7 +727,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
             />
           </section>
         ) : draft || state.sheet.kind === "resolving" ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:mx-auto lg:w-full lg:max-w-xl lg:py-6">
+          <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pt-3 lg:mx-auto lg:w-full lg:max-w-xl lg:pt-6">
             {draft ? (
               <DraftForm
                 householdId={householdId}
@@ -756,7 +739,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
                 onNotThis={() => setOverlay({ kind: "search", query: "", title: "notThis" })}
                 onSetDate={() => setOverlay({ kind: "date" })}
                 actions={
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 pb-[max(16px,env(safe-area-inset-bottom))] lg:pb-[max(24px,env(safe-area-inset-bottom))]">
                     <button
                       type="button"
                       aria-label={editing ? t("common.cancel") : t("add.discard")}
@@ -801,66 +784,68 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
               onFiles={handleReceiptFiles}
               onPhoto={() => setOverlay({ kind: "scan" })}
             />
-            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:p-6">
-              {live.length === 0 && (
-                <>
-                  <p className="m-0 text-[15px] font-semibold text-ink-2 lg:hidden [@media(max-height:36rem)]:hidden">
-                    {t("add.emptyHint")}
-                  </p>
-                  <h2 className="m-0 hidden text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3 lg:block">
-                    {t("add.receipt.manualTitle")}
-                  </h2>
-                </>
-              )}
-              <InlineFoodSearch
-                householdId={householdId}
-                inputRef={searchInput}
-                onSearching={setSearching}
-                onFocus={() => setScanning(false)}
-                onPick={(food) => step({ type: "pick", food })}
-                onCreate={(text) =>
-                  setOverlay({ kind: "new", barcode: null, name: text, units: 1 })
-                }
-              >
-                {live.length > 0 && (
-                  <UnpackList
-                    entries={state.session}
-                    onEdit={(entry) => step({ type: "edit_entry", entryId: entry.id })}
-                    onNotThis={(entry) => setOverlay({ kind: "notThis", id: entry.id })}
-                    onRemove={removeEntry}
-                  />
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:p-6">
+                {live.length === 0 && (
+                  <>
+                    <p className="m-0 text-[15px] font-semibold text-ink-2 lg:hidden [@media(max-height:36rem)]:hidden">
+                      {t("add.emptyHint")}
+                    </p>
+                    <h2 className="m-0 hidden text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3 lg:block">
+                      {t("add.receipt.manualTitle")}
+                    </h2>
+                  </>
                 )}
-                {stillOnList.length > 0 && (
-                  <ListChips
-                    title={t(live.length > 0 ? "flows.add.stillOnList" : "flows.add.yourList")}
-                    items={stillOnList}
-                    onPick={fromList}
-                  />
-                )}
-                <fieldset aria-label={t("add.frequent")} className="m-0 min-w-0 border-0 p-0">
-                  <h2 className="mx-1 mt-0 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-                    {t("add.frequent")}
-                  </h2>
-                  {foods ? (
-                    <FoodGrid
-                      foods={foods}
-                      limit={12}
-                      onPick={(food) => step({ type: "pick", food })}
+                <InlineFoodSearch
+                  householdId={householdId}
+                  inputRef={searchInput}
+                  onSearching={setSearching}
+                  onFocus={() => setScanning(false)}
+                  onPick={(food) => step({ type: "pick", food })}
+                  onCreate={(text) =>
+                    setOverlay({ kind: "new", barcode: null, name: text, units: 1 })
+                  }
+                >
+                  {live.length > 0 && (
+                    <UnpackList
+                      entries={state.session}
+                      onEdit={(entry) => step({ type: "edit_entry", entryId: entry.id })}
+                      onNotThis={(entry) => setOverlay({ kind: "notThis", id: entry.id })}
+                      onRemove={removeEntry}
                     />
-                  ) : (
-                    <FoodGridSkeleton />
                   )}
-                </fieldset>
-                {(live.length > 0 || checkedNonFood.length > 0) && (
-                  <div className="sticky bottom-0 mt-auto shrink-0">
-                    <PrimaryButton icon="check" onClick={finishUnpack}>
-                      {stagedUnits > 0
-                        ? t("flows.add.addStaged", { count: stagedUnits })
-                        : t("flows.add.doneUnpacking")}
-                    </PrimaryButton>
-                  </div>
-                )}
-              </InlineFoodSearch>
+                  {stillOnList.length > 0 && (
+                    <ListChips
+                      title={t(live.length > 0 ? "flows.add.stillOnList" : "flows.add.yourList")}
+                      items={stillOnList}
+                      onPick={fromList}
+                    />
+                  )}
+                  <fieldset aria-label={t("add.frequent")} className="m-0 min-w-0 border-0 p-0">
+                    <h2 className="mx-1 mt-0 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+                      {t("add.frequent")}
+                    </h2>
+                    {foods ? (
+                      <FoodGrid
+                        foods={foods}
+                        limit={12}
+                        onPick={(food) => step({ type: "pick", food })}
+                      />
+                    ) : (
+                      <FoodGridSkeleton />
+                    )}
+                  </fieldset>
+                </InlineFoodSearch>
+              </div>
+              {!searching && (live.length > 0 || checkedNonFood.length > 0) && (
+                <div className="shrink-0 bg-canvas px-4 py-3 lg:px-6 lg:pb-[max(24px,env(safe-area-inset-bottom))]">
+                  <PrimaryButton icon="check" onClick={finishUnpack}>
+                    {stagedUnits > 0
+                      ? t("flows.add.addStaged", { count: stagedUnits })
+                      : t("flows.add.doneUnpacking")}
+                  </PrimaryButton>
+                </div>
+              )}
             </div>
           </div>
         )}

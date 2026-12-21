@@ -6,7 +6,8 @@ const AWAY_MS = 10 * 60_000;
 /** Asks the server for its build at most this often, however often the app comes back. */
 const ASK_EVERY_MS = 60_000;
 
-let newer = false;
+let newer: string | undefined;
+let dismissed: string | undefined;
 const listeners = new Set<() => void>();
 
 /** Whether the server has a newer build than the one running. A server that answers anything
@@ -15,8 +16,8 @@ async function askServer() {
   try {
     const response = await fetch("/version.json", { cache: "no-store" });
     const { id } = (await response.json()) as { id?: unknown };
-    if (typeof id !== "string" || id === __BUILD_ID__ || newer) return;
-    newer = true;
+    if (typeof id !== "string" || id === __BUILD_ID__ || id === newer) return;
+    newer = id;
     for (const listener of listeners) listener();
   } catch {
     // Offline, or no build id to compare: nothing to offer.
@@ -49,14 +50,20 @@ export function keepUpdated() {
   back();
 }
 
-/** True once the server has a newer build than the one running. */
+/** Keep a dismissal across route changes, until a different build is available. */
+export function dismissNewVersion() {
+  dismissed = newer;
+  for (const listener of listeners) listener();
+}
+
+/** Whether to offer a newer build. */
 export function useNewVersion(): boolean {
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    () => newer,
+    () => newer !== dismissed,
     () => false,
   );
 }

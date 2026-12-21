@@ -33,7 +33,9 @@ test("desktop Auspacken shows a side-by-side receipt dropzone and imports a PDF 
 
   const list = page.getByRole("region", { name: "Kassenbon" });
   await expect(list.getByText("2 Zeilen")).toBeVisible();
-  await expect(list.getByRole("checkbox", { name: "H-Milch · H-MILCH MINUS L" })).toBeChecked();
+  await expect(
+    list.getByRole("checkbox", { name: "H-Milch · MINUS L · H-MILCH MINUS L" }),
+  ).toBeChecked();
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
   await expect(list).toBeHidden();
   await expect(page.getByText("2 Teile dazu")).toBeVisible();

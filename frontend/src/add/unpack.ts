@@ -690,3 +690,30 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
 export function addedCount(session: readonly SessionEntry[]): number {
   return session.reduce((sum, entry) => sum + (entry.undone ? 0 : entry.units), 0);
 }
+
+/** The progress pill, remaining shopping chips and Finish must agree on what is in the basket. */
+export function unpackProgress(
+  session: readonly SessionEntry[],
+  shopping: readonly ShoppingItem[],
+  basket = false,
+) {
+  const live = session.filter((e) => !e.undone);
+  const committedSession = session.filter((e) => !e.staged);
+  const stagedUnits = live.reduce((sum, e) => sum + (e.staged ? e.units : 0), 0);
+  const checkedNonFood = basket
+    ? shopping.filter((item) => item.checked && item.foodId === null)
+    : [];
+  const fromYourList = live.filter((e) => e.fromList).length;
+  const stillOnList = shopping.filter(
+    (item) =>
+      !checkedNonFood.includes(item) &&
+      !live.some(
+        (e) =>
+          e.shoppingItems?.some((listed) => listed.id === item.id) ||
+          (item.foodId !== null &&
+            e.food.id === item.foodId &&
+            (e.variant ?? null) === (item.variant ?? null)),
+      ),
+  );
+  return { live, committedSession, stagedUnits, checkedNonFood, fromYourList, stillOnList };
+}

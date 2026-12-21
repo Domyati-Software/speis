@@ -244,7 +244,7 @@ function Groups({
     if (items.length === 0) return null;
     const hidden = items.length - SHOWN[group];
     return (
-      <section key={group} className="flex flex-col gap-2">
+      <section key={group} className="stock-section">
         <SectionTitle
           aside={
             hidden > 0 ? (

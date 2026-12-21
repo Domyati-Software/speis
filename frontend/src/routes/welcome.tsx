@@ -39,10 +39,7 @@ function Welcome() {
 function WelcomeSteps({ me }: { me: Me }) {
   const navigate = useNavigate();
   const search = Route.useSearch();
-  const { t, i18n } = useTranslation();
-  useEffect(() => {
-    if (!import.meta.env.DEV || !search.lang) void i18n.changeLanguage(me.language);
-  }, [i18n, me.language, search.lang]);
+  const { t } = useTranslation();
   const mode = homeScreenMode(currentDevice(), useInstall().canPrompt);
   const householdQuery = useHousehold(me.mainHouseholdId);
   const { data: household, isFetching, refetch } = householdQuery;

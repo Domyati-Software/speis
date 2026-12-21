@@ -29,8 +29,8 @@ function HouseholdSettings() {
   };
 
   return (
-    <div className="tab-page mx-auto max-w-2xl">
-      <div className="flex items-center gap-2.5">
+    <div className="tab-page @container mx-auto max-w-2xl">
+      <div className="flex items-center gap-2.5 @max-xs:flex-wrap @max-xs:justify-between @max-xs:gap-x-1 @max-xs:[&_h1]:order-last @max-xs:[&_h1]:w-full @max-xs:[&_form]:basis-full @max-xs:[&_form>div]:flex-col">
         <BackHome householdId={householdId} />
         {household ? (
           <Title household={household} />
@@ -100,7 +100,7 @@ function Title({ household }: { household: Household }) {
     );
   }
   return (
-    <div className="mx-1 flex items-center gap-2.5">
+    <div className="mx-1 flex min-w-0 items-center gap-2.5 @max-xs:contents">
       <EditableHomeIcon
         householdId={household.id}
         icon={icon}
