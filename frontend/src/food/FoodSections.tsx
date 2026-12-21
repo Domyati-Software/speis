@@ -16,6 +16,7 @@ import {
   type StockItem,
   shelfLifeLabel,
 } from "../ui/model";
+import { hasKnownBulkPack } from "../ui/packQuantities";
 import { Avatar, SwitchRow, useLanguage, useToday } from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
 import { DisclosureCard } from "./Disclosure";
@@ -55,7 +56,8 @@ export function ProductSettings({
   if (shelfLife) {
     summaryParts.push(shelfLifeLabel(shelfLife.prediction.days, shelfLife.prediction, t));
   }
-  if (!food.homemade && food.packSize !== null) {
+  const hasBulkPack = hasKnownBulkPack(food);
+  if (hasBulkPack && food.packSize !== null) {
     summaryParts.push(t("detail.countedSummary", { count: food.packSize }));
   }
   const summary = summaryParts.length > 0 ? summaryParts.join(" · ") : t("detail.settingsHint");
@@ -65,7 +67,7 @@ export function ProductSettings({
       <div className="flex flex-col gap-2.5 pt-2.5">
         <KeepsFor householdId={householdId} food={food} lots={lots} />
         <MinQuantity householdId={householdId} food={food} />
-        {!food.homemade && <CountedSwitch householdId={householdId} food={food} />}
+        {hasBulkPack && <CountedSwitch householdId={householdId} food={food} />}
         {food.custom && (
           <button
             type="button"

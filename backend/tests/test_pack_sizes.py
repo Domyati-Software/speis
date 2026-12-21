@@ -25,8 +25,31 @@ async def food(home: Home, food_id: str) -> dict[str, Any]:
 
 
 async def test_eggs_count_by_the_piece_and_milk_does_not(anna: Home) -> None:
-    assert (await food(anna, EGGS))["pack_size"] == 10
-    assert (await food(anna, MILK))["pack_size"] is None
+    eggs = await food(anna, EGGS)
+    milk = await food(anna, MILK)
+    orange_juice = await food(anna, str(built_in_food_id("orange_juice")))
+    water = await food(anna, WATER)
+
+    assert (eggs["pack_size"], eggs["default_pack_size"], eggs["variant_pack_sizes"]) == (
+        10,
+        10,
+        {},
+    )
+    assert (milk["pack_size"], milk["default_pack_size"], milk["variant_pack_sizes"]) == (
+        None,
+        None,
+        {},
+    )
+    assert (
+        orange_juice["pack_size"],
+        orange_juice["default_pack_size"],
+        orange_juice["variant_pack_sizes"],
+    ) == (None, None, {})
+    assert (water["pack_size"], water["default_pack_size"], water["variant_pack_sizes"]) == (
+        None,
+        None,
+        {},
+    )
 
 
 async def test_the_household_remembers_the_pack_it_added(anna: Home) -> None:

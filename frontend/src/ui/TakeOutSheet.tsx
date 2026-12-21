@@ -9,19 +9,19 @@ import { type StockAction, useStockAction } from "./StockCard";
 
 export type TakeOut = "eaten" | "discarded";
 
-function candidatePackSizes(item: Pick<StockItem, "packSize" | "homemade" | "category">): number[] {
+function candidatePackSizes(item: Pick<StockItem, "packSize" | "homemade">): number[] {
   if (item.homemade) return [];
   return item.packSize != null && item.packSize > 1 ? [item.packSize] : [];
 }
 
 export function packRemovalOptions(
-  item: Pick<StockItem, "units" | "packSize" | "homemade" | "category">,
+  item: Pick<StockItem, "units" | "packSize" | "homemade">,
 ): number[] {
   return candidatePackSizes(item).filter((size) => size < item.units);
 }
 
 export function quickPackSteps(
-  item: Pick<StockItem, "packSize" | "homemade" | "category">,
+  item: Pick<StockItem, "packSize" | "homemade">,
   total: number,
 ): number[] {
   return candidatePackSizes(item).filter((size) => size <= total);

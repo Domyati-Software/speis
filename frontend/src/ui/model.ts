@@ -96,6 +96,7 @@ export type Household = {
 /** A generic food the user can add: from the frequent grid, search, a scan, or the shopping list. */
 export type FoodChoice = {
   id: string;
+  key?: string | null;
   names: Names;
   /** Other names and common spellings, such as "Mozarella", that search finds it by. */
   aliases: readonly string[];
@@ -188,6 +189,7 @@ export type StockItem = {
   id: string;
   key: LotKey;
   foodId: string;
+  foodKey?: string | null;
   names: Names;
   short: Names;
   icon: FoodIconName | null;

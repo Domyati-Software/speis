@@ -16,6 +16,7 @@ import {
   relativeDay,
   type StockItem,
 } from "./model";
+import { consumeIcon, tracksWholePacks } from "./packQuantities";
 import {
   Avatar,
   ExpiryStack,
@@ -330,7 +331,7 @@ export function SwipeCard({
               </span>
               {showsTimes(item) && (
                 <span className="inline-flex shrink-0 items-center gap-0.5 text-sm text-brand-ink">
-                  <Icon name="pack" size={13} />×{item.units}
+                  {tracksWholePacks(item) && <Icon name="pack" size={13} />}×{item.units}
                 </span>
               )}
             </span>
@@ -383,20 +384,7 @@ export function SwipeCard({
               onKeyDown={handleEscape}
               className={`flex min-w-0 select-none touch-manipulation flex-col items-center justify-center gap-1 px-1 text-center text-xs font-bold leading-tight text-white transition-[filter,opacity] duration-150 ease-out enabled:active:brightness-90 [&>*]:transition-transform [&>*]:duration-150 [&>*]:ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:[&>*]:scale-95 enabled:pointer-hover:brightness-95 focus-visible:-outline-offset-4 focus-visible:outline-white disabled:opacity-45 ${className}`}
             >
-              <Icon
-                name={
-                  action === "eaten"
-                    ? isLiquid(item)
-                      ? item.counted
-                        ? "drink"
-                        : "drinkPack"
-                      : item.counted
-                        ? "utensils"
-                        : "pack"
-                    : icon
-                }
-                size={20}
-              />
+              <Icon name={action === "eaten" ? consumeIcon(item) : icon} size={20} />
               <span className="w-full">
                 {t(action === "eaten" && isLiquid(item) ? "actions.drunk" : `actions.${action}`)}
               </span>
