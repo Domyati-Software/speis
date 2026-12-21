@@ -233,7 +233,7 @@ export function SetDateSheet({
         <button
           type="button"
           onClick={onClose}
-          className="-mt-2 -mb-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
+          className="-mt-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
         >
           {estimate ? t("flows.setDate.keep") : t("common.cancel")}
         </button>
