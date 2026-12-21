@@ -1,4 +1,4 @@
-import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
   createRootRouteWithContext,
   HeadContent,
@@ -10,7 +10,13 @@ import {
 import { useLayoutEffect, useMemo } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { meQuery, type Speis, SpeisContext } from "../data/queries";
-import { browserLanguage, createI18n, rememberSignInLanguage, signInLanguage } from "../i18n";
+import {
+  browserLanguage,
+  createI18n,
+  type Language,
+  rememberSignInLanguage,
+  signInLanguage,
+} from "../i18n";
 import styles from "../index.css?url";
 import { ThemeContext, useAppTheme } from "../ui/theme";
 import { ToastProvider } from "../ui/toast";
@@ -41,19 +47,23 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient; spei
 function Root() {
   const { queryClient, speis } = Route.useRouteContext();
   const { isPublic, lang } = useRouterState({
-    select: (state) => {
+    select: (state): { isPublic: boolean; lang?: Language } => {
       const fromPath = publicLanguage(state.location.pathname);
       if (fromPath) return { isPublic: true, lang: fromPath };
       if (import.meta.env.DEV) {
         const param = new URLSearchParams(state.location.searchStr).get("lang");
         if (param === "de" || param === "en") {
-          return { isPublic: false, lang: param as "de" | "en" };
+          return { isPublic: false, lang: param };
         }
       }
       return { isPublic: false, lang: undefined };
     },
   });
-  const accountLanguage = queryClient.getQueryData(meQuery(speis.data).queryKey)?.language;
+  // Observe the account loaded by private routes without fetching it on public pages.
+  const { data: accountLanguage } = useQuery(
+    { ...meQuery(speis.data), enabled: false, select: (me) => me?.language },
+    queryClient,
+  );
   useLayoutEffect(() => {
     if (isPublic && lang && !accountLanguage) rememberSignInLanguage(lang);
   }, [isPublic, lang, accountLanguage]);

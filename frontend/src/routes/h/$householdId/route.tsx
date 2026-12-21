@@ -1,6 +1,5 @@
-import { createFileRoute, Navigate, Outlet, redirect, useMatches } from "@tanstack/react-router";
+import { createFileRoute, Navigate, Outlet, redirect, useMatch } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { useTranslation } from "react-i18next";
 import { rememberHousehold, welcomeStep } from "../../../data/device";
 import {
   householdQuery,
@@ -13,9 +12,8 @@ import {
 import { applyAppBadge, urgentBadgeCount } from "../../../pwa/badge";
 import { keepSignedUp } from "../../../pwa/push";
 import { MilestoneCelebration } from "../../../ui/MilestoneCelebration";
-import { OfflineBanner } from "../../../ui/OfflineBanner";
-import { PendingMarker } from "../../../ui/PendingMarker";
 import { useToday } from "../../../ui/parts";
+import { SyncStatus } from "../../../ui/SyncStatus";
 
 export const Route = createFileRoute("/h/$householdId")({
   ssr: false,
@@ -41,13 +39,13 @@ export const Route = createFileRoute("/h/$householdId")({
 
 function HouseholdLayout() {
   const { householdId } = Route.useParams();
-  const unpacking = useMatches({
-    select: (matches) => matches.some(({ routeId }) => routeId === "/h/$householdId/add"),
+  const unpacking = useMatch({
+    from: "/h/$householdId/add",
+    shouldThrow: false,
+    select: () => true,
   });
-  const { i18n } = useTranslation();
   const data = useData();
   const me = useMe().data;
-  const language = me?.language;
   const stock = useStock(householdId);
   const waiting = useWaitingReceipts(householdId);
   const today = useToday();
@@ -55,9 +53,6 @@ function HouseholdLayout() {
   useEffect(() => {
     if (me) void keepSignedUp(data, me.id).catch(() => undefined);
   }, [data, me]);
-  useEffect(() => {
-    if (language) void i18n.changeLanguage(language);
-  }, [language, i18n]);
   useEffect(() => {
     if (!stock.data || waiting.isLoading) return;
     void applyAppBadge(navigator, urgentBadgeCount(stock.data, waiting.data?.length ?? 0, today));
@@ -68,21 +63,9 @@ function HouseholdLayout() {
   }
   return (
     <div className="speis-app min-h-dvh bg-canvas text-ink">
-      {!unpacking && (
-        <div className="mx-auto max-w-md">
-          <OfflineBanner />
-        </div>
-      )}
+      {!unpacking && <SyncStatus />}
       <Outlet />
       <MilestoneCelebration householdId={householdId} />
-      {!unpacking && (
-        <div
-          className="pointer-events-none fixed inset-x-0 z-40 mx-auto flex max-w-md justify-end px-3"
-          style={{ bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }}
-        >
-          <PendingMarker />
-        </div>
-      )}
     </div>
   );
 }

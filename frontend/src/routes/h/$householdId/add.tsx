@@ -50,6 +50,7 @@ import {
   type UnpackContext,
   type UnpackEvent,
   unpack,
+  unpackProgress,
 } from "../../../add/unpack";
 import { useCamera } from "../../../add/useCamera";
 import { useFileDrop } from "../../../add/useFileDrop";
@@ -80,10 +81,9 @@ import {
   type ShoppingItem,
   UNEXPLAINED,
 } from "../../../ui/model";
-import { OfflineBanner } from "../../../ui/OfflineBanner";
-import { PendingMarker } from "../../../ui/PendingMarker";
 import { PrimaryButton, useLotName, useName, useToday } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
+import { SyncStatus } from "../../../ui/SyncStatus";
 import { useLearnedMessage, useToast } from "../../../ui/toast";
 
 // Keep camera shortcuts in navigation state so opening a shared URL never requests the camera.
@@ -362,12 +362,11 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     navigateAway({ ignoreBlocker: true });
   };
 
+  const { live, committedSession, stagedUnits, checkedNonFood, fromYourList, stillOnList } =
+    unpackProgress(state.session, shopping ?? [], basket);
   const finishUnpack = () => {
-    const checkedNonFoodItems = basket
-      ? (shopping ?? []).filter((item) => item.checked && item.foodId === null)
-      : [];
-    if (hasStaged() || checkedNonFoodItems.length > 0) {
-      step({ type: "commit_staged", clearItems: checkedNonFoodItems });
+    if (hasStaged() || checkedNonFood.length > 0) {
+      step({ type: "commit_staged", clearItems: checkedNonFood });
     }
     saveAndLeave();
   };
@@ -542,32 +541,13 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     setOverlay(null);
   };
 
-  const live = state.session.filter((e) => !e.undone);
-  const committedSession = state.session.filter((e) => !e.staged);
-  const stagedUnits = live.reduce((sum, e) => sum + (e.staged ? e.units : 0), 0);
-  const checkedNonFood = basket
-    ? (shopping ?? []).filter((item) => item.checked && item.foodId === null)
-    : [];
-  const count = addedCount(state.session);
-  const fromYourList = live.filter((e) => e.fromList).length;
-  const stillOnList = (shopping ?? []).filter(
-    (item) =>
-      !(basket && item.checked && item.foodId === null) &&
-      !live.some(
-        (e) =>
-          e.shoppingItems?.some((listed) => listed.id === item.id) ||
-          (item.foodId !== null &&
-            e.food.id === item.foodId &&
-            (e.variant ?? null) === (item.variant ?? null)),
-      ),
-  );
   const pill =
     fromYourList > 0
       ? t("flows.add.fromList", {
           count: fromYourList,
           total: fromYourList + stillOnList.length,
         })
-      : t("add.added", { count });
+      : t("add.added", { count: addedCount(state.session) });
   const draft = state.sheet.kind === "draft" ? state.sheet.draft : null;
   const editing = state.sheet.kind === "draft" ? (state.sheet.editing ?? null) : null;
   const dated = dating && draft ? { ...draft, estimated: !draft.expiryTouched } : null;
@@ -667,11 +647,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
       }`}
     >
       {leaveSheet}
-      <OfflineBanner />
-      <PendingMarker
-        unpacking
-        className="shrink-0 self-center first:mt-[env(safe-area-inset-top)]"
-      />
+      <SyncStatus inline />
       {waiting.length > 0 && !draft && (
         <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 lg:border-b lg:border-line lg:px-6 lg:pt-4">
           <WaitingReceipts

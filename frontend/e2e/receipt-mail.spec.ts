@@ -96,7 +96,7 @@ test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ pag
     .toEqual([]);
   await expect(card).toHaveCount(0);
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
-  await expect(page.getByRole("link", { name: /^H-Milch · H-MILCH MINUS L/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^H-Milch · MINUS L/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Sahne · SCHLAGSAHNE/ })).toBeVisible();
 });
 

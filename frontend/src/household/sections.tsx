@@ -235,15 +235,30 @@ function HouseholdsPage({ household }: Props) {
   );
 }
 
-/** Deutsch or English, switched in place: a page for two buttons would only add a tap. */
+function DeviceSetting({
+  icon,
+  label,
+  children,
+}: {
+  icon: IconName;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-[64px] flex-wrap items-center gap-3 px-3.5 py-2">
+      <SectionIcon name={icon} />
+      <span className="flex-auto text-base font-extrabold">{label}</span>
+      <div className="w-44 @max-[22rem]:w-full">{children}</div>
+    </div>
+  );
+}
+
 function LanguageRow() {
   const { t } = useTranslation();
   return (
-    <div className="flex min-h-[64px] flex-wrap items-center gap-3 px-3.5 py-2 @max-[22rem]:[&>div]:w-full">
-      <SectionIcon name="globe" />
-      <span className="flex-auto text-base font-extrabold">{t("household.language")}</span>
+    <DeviceSetting icon="globe" label={t("household.language")}>
       <LanguagePicker />
-    </div>
+    </DeviceSetting>
   );
 }
 
@@ -253,23 +268,19 @@ function ThemeRow() {
   if (!theme) return null;
   const value = theme.dark ? "dark" : "light";
   return (
-    <div className="flex min-h-[64px] flex-wrap items-center gap-3 px-3.5 py-2 @max-[22rem]:[&>div]:w-full">
-      <SectionIcon name={theme.dark ? "moon" : "sun"} />
-      <span className="flex-auto text-base font-extrabold">{t("household.theme")}</span>
-      <div className="w-44">
-        <Segmented
-          label={t("household.theme")}
-          value={value}
-          onChange={(next) => {
-            if (value !== next) theme.toggle();
-          }}
-          options={[
-            { value: "light", label: t("household.light") },
-            { value: "dark", label: t("household.dark") },
-          ]}
-        />
-      </div>
-    </div>
+    <DeviceSetting icon={theme.dark ? "moon" : "sun"} label={t("household.theme")}>
+      <Segmented
+        label={t("household.theme")}
+        value={value}
+        onChange={(next) => {
+          if (value !== next) theme.toggle();
+        }}
+        options={[
+          { value: "light", label: t("household.light") },
+          { value: "dark", label: t("household.dark") },
+        ]}
+      />
+    </DeviceSetting>
   );
 }
 

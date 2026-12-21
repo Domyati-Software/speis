@@ -119,16 +119,14 @@ export function LanguagePicker() {
     );
   };
   return (
-    <div className="w-44 shrink-0">
-      <Segmented
-        label={t("household.language")}
-        value={language}
-        onChange={choose}
-        options={[
-          { value: "de", label: "Deutsch" },
-          { value: "en", label: "English" },
-        ]}
-      />
-    </div>
+    <Segmented
+      label={t("household.language")}
+      value={language}
+      onChange={choose}
+      options={[
+        { value: "de", label: "Deutsch" },
+        { value: "en", label: "English" },
+      ]}
+    />
   );
 }

@@ -2,8 +2,8 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { meQuery } from "../data/queries";
-import { type Language, signInLanguage } from "../i18n";
-import { FoodIcon } from "../ui/parts";
+import type { Language } from "../i18n";
+import { FoodIcon, useLanguage } from "../ui/parts";
 import { localizedPath } from "../welcome/publicPaths";
 import "./-login.css";
 
@@ -41,12 +41,10 @@ export const Route = createFileRoute("/login")({
 });
 
 function Login() {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language.startsWith("de") ? "de" : "en";
+  const { t } = useTranslation();
+  const lang = useLanguage();
   const { error, redirect: next = "/" } = Route.useSearch();
-  const locale = signInLanguage();
-  const params = new URLSearchParams({ next });
-  if (locale) params.set("locale", locale);
+  const params = new URLSearchParams({ next, locale: lang });
   const invited = next.startsWith("/invite/");
   return (
     <main className="flex min-h-dvh items-center justify-center bg-linear-to-b from-brand-soft via-canvas to-canvas px-4 py-4 text-center">
@@ -114,7 +112,7 @@ function Login() {
             </p>
           )}
           <IntelligencePreview />
-          {import.meta.env.DEV && <DevLogin next={next} locale={locale} />}
+          {import.meta.env.DEV && <DevLogin next={next} locale={lang} />}
         </div>
         <nav
           aria-label="Legal"
@@ -202,7 +200,7 @@ function IntelligencePreview() {
   );
 }
 
-function DevLogin({ next, locale }: { next: string; locale?: Language }) {
+function DevLogin({ next, locale }: { next: string; locale: Language }) {
   const { t } = useTranslation();
   const [name, setName] = useState("Dev");
   const [failed, setFailed] = useState(false);
