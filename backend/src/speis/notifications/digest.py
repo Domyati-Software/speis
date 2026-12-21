@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
+from typing import Literal
 
 from msgspec import Struct
 
@@ -24,11 +25,28 @@ class DigestLot(Struct, frozen=True):
     confirmed_on: date
 
 
+# Where a lot stands on the three days the reminder names it: the day before its date, the date
+# itself, and the day after. Earlier and later days are silent, so the reminder for a lot ends; an
+# older overdue lot is left to the in-app ExpiredPrompt.
+Due = Literal["yesterday", "today", "tomorrow"]
+_DUE_IN_DAYS: dict[int, Due] = {-1: "yesterday", 0: "today", 1: "tomorrow"}
+
+
+def due(lot: DigestLot, today: date) -> Due | None:
+    """When the lot's date is or was, if the reminder names it today."""
+    if lot.expires_on is None:
+        return None
+    return _DUE_IN_DAYS.get((lot.expires_on - today).days)
+
+
 class Expiring(Struct, frozen=True, tag=True):
-    """Lots that are overdue or expire today or tomorrow. `first` is the most urgent."""
+    """Lots the reminder names today. `first` is the most urgent, `first_due` its day and
+    `first_kind` the kind of its date."""
 
     count: int
     first: str
+    first_due: Due
+    first_kind: DateKind
 
 
 class Unsure(Struct, frozen=True, tag=True):
@@ -46,13 +64,12 @@ def _urgency(lot: DigestLot) -> tuple[bool, date | None]:
 
 def digest(lots: Sequence[DigestLot], today: date, unsure_nudged_on: date | None) -> Digest | None:
     """The most important thing to say today, or None for a day with nothing to say."""
-    tomorrow = today + timedelta(days=1)
-    expiring = sorted(
-        (lot for lot in lots if lot.expires_on is not None and lot.expires_on <= tomorrow),
-        key=_urgency,
-    )
-    if expiring:
-        return Expiring(count=len(expiring), first=expiring[0].name)
+    named: list[tuple[Due, DigestLot]] = [
+        (when, lot) for lot in lots if (when := due(lot, today)) is not None
+    ]
+    if named:
+        first_due, first = min(named, key=lambda pair: _urgency(pair[1]))
+        return Expiring(len(named), first.name, first_due, first.date_kind)
     unsure = sum(1 for lot in lots if today - lot.confirmed_on > UNSURE_AFTER)
     nudged_lately = unsure_nudged_on is not None and today - unsure_nudged_on < UNSURE_EVERY
     if unsure >= MIN_UNSURE and not nudged_lately:
