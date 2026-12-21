@@ -34,9 +34,11 @@ Message = Digest | ReceiptArrived | ForwardingRequested | TripStarted
 TEXTS: dict[Locale, dict[str, str]] = {
     "en": {
         "expiring.title": "Eat soon",
-        "expiring.alone": "{first} expires by tomorrow.",
-        "expiring.more_one": "{first} and 1 more expire by tomorrow.",
-        "expiring.more_other": "{first} and {more} more expire by tomorrow.",
+        "expiring.yesterday": "{first} passed its date yesterday. Still good or toss it?",
+        "expiring.today": "{first} expires today.",
+        "expiring.tomorrow": "{first} expires tomorrow.",
+        "expiring.more_one": "Plus 1 more.",
+        "expiring.more_other": "Plus {more} more.",
         "unsure.title": "Fridge check",
         "unsure.body_one": "1 item nobody has seen in 3 weeks. Quick check?",
         "unsure.body_other": "{count} items nobody has seen in 3 weeks. Quick check?",
@@ -53,9 +55,11 @@ TEXTS: dict[Locale, dict[str, str]] = {
     },
     "de": {
         "expiring.title": "Bald essen",
-        "expiring.alone": "{first} läuft bis morgen ab.",
-        "expiring.more_one": "{first} und noch 1 Sache laufen bis morgen ab.",
-        "expiring.more_other": "{first} und noch {more} Sachen laufen bis morgen ab.",
+        "expiring.yesterday": "{first} ist seit gestern drüber. Noch gut oder weg?",
+        "expiring.today": "{first} läuft heute ab.",
+        "expiring.tomorrow": "{first} läuft morgen ab.",
+        "expiring.more_one": "Dazu noch 1 Sache.",
+        "expiring.more_other": "Dazu noch {more} Sachen.",
         "unsure.title": "Kühlschrank-Check",
         "unsure.body_one": "1 Sache hat seit 3 Wochen niemand gesehen. Kurz nachschauen?",
         "unsure.body_other": "{count} Sachen hat seit 3 Wochen niemand gesehen. Kurz nachschauen?",
@@ -81,11 +85,10 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
     """The title and body of a push."""
     texts = TEXTS[locale]
     match message:
-        case Expiring(count=1, first=first):
-            return texts["expiring.title"], texts["expiring.alone"].format(first=first)
-        case Expiring(count=count, first=first):
-            more = count - 1
-            body = texts[f"expiring.more_{_plural(more)}"].format(first=first, more=more)
+        case Expiring(count=count, first=first, first_due=first_due):
+            body = texts[f"expiring.{first_due}"].format(first=first)
+            if more := count - 1:
+                body += " " + texts[f"expiring.more_{_plural(more)}"].format(more=more)
             return texts["expiring.title"], body
         case Unsure(count=count):
             body = texts[f"unsure.body_{_plural(count)}"].format(count=count)
