@@ -240,6 +240,26 @@ test("counted lot with learned cadence opens pre-filled stepper sheet on Less", 
   await expect(dialog.getByText("Meist ~1/Tag · ~4 übrig?")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "4", exact: true })).toBeVisible();
 
+  // Keyboard Tab + Enter while the counted sheet is open must stay inside the dialog and never activate Weg behind it.
+  await expect
+    .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))))
+    .toBe(true);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  await expect(page.getByText("Eier ist weg")).toBeHidden();
+  await expect
+    .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))))
+    .toBe(true);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  // Focus returns to the Weniger button and stock was not marked gone.
+  await expect(page.getByRole("heading", { name: "Eier" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Weniger", exact: true })).toBeFocused();
+
+  await page.getByRole("button", { name: "Weniger", exact: true }).click();
+  await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Bestätigen" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Eier — noch 4 Stück")).toBeVisible();
