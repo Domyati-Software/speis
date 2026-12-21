@@ -3,12 +3,15 @@ import type { FoodChoice, StockItem } from "./model";
 import {
   canEditLotPackSize,
   consumeIcon,
+  defaultBulkPackSize,
   hasKnownBulkPack,
   individualUnits,
+  packRemovalOptions,
+  quickPackSteps,
   tracksWholePacks,
   wholePackLabel,
 } from "./packQuantities";
-import { asksHowMany, packRemovalOptions, quickPackSteps } from "./TakeOutSheet";
+import { asksHowMany } from "./TakeOutSheet";
 
 function item(overrides: Partial<StockItem> = {}): StockItem {
   return {
@@ -195,5 +198,11 @@ describe("shared pack quantities", () => {
     expect(wholePackLabel({ units: 2, packSize: 6, missingBottles: 0 })).toBe("2 × 6");
     expect(wholePackLabel({ units: 2, packSize: 6, missingBottles: 1 })).toBe("1 + 5/6");
     expect(wholePackLabel({ units: 1, packSize: 6, missingBottles: 2 })).toBe("4/6");
+  });
+
+  it("picks default bulk pack size from remembered default or liquid fallback", () => {
+    expect(defaultBulkPackSize({ defaultPackSize: 12, category: "drinks" })).toBe(12);
+    expect(defaultBulkPackSize({ defaultPackSize: null, category: "drinks" })).toBe(6);
+    expect(defaultBulkPackSize({ defaultPackSize: null, category: "dairy" })).toBe(1);
   });
 });

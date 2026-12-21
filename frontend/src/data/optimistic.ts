@@ -1,4 +1,13 @@
-import { apply, type Lot, type LotCommand, lotId, normalizeVariant, repack } from "./apply";
+import {
+  apply,
+  type Lot,
+  type LotCommand,
+  lotId,
+  normalizeVariant,
+  packUnits,
+  repack,
+  totalUnits,
+} from "./apply";
 import { type Minimum, minimumChange, type StockCheck } from "./commands";
 import { applyFoodCommand, type FoodFacts, shoppingId } from "./map";
 import type { ApiShoppingEntry, ApiStock, Command } from "./speis";
@@ -434,6 +443,55 @@ function applyCheck(stock: ApiStock, command: StockCheck, context: OptimisticCon
   };
 }
 
+function applySetPackSize(
+  stock: ApiStock,
+  command: Extract<Command, { type: "set_pack_size" }>,
+  context: OptimisticContext,
+): ApiStock {
+  const facts = context.foods.get(command.food_id);
+  const prevPack = facts?.packSize ?? null;
+  const nextPack = command.pack_size ?? null;
+  if (command.variant || command.keep_mode) {
+    const oldSize =
+      (command.variant ? facts?.variantPackSizes?.[command.variant] : undefined) ??
+      facts?.defaultPackSize ??
+      prevPack;
+    if (prevPack !== null || !oldSize || !nextPack || oldSize === nextPack) return stock;
+    return {
+      ...stock,
+      lots: stock.lots.map((lot) =>
+        lot.food_id === command.food_id &&
+        (command.variant
+          ? lot.variant === command.variant
+          : !facts?.variantPackSizes?.[lot.variant ?? ""])
+          ? repack(lot, oldSize, nextPack)
+          : lot,
+      ),
+    };
+  }
+  if ((prevPack === null) === (nextPack === null)) return stock;
+  return {
+    ...stock,
+    lots: stock.lots.map((lot) => {
+      if (lot.food_id !== command.food_id) return lot;
+      const remembered = lot.variant ? facts?.variantPackSizes?.[lot.variant] : undefined;
+      if (prevPack !== null && nextPack === null) {
+        const size = remembered ?? prevPack;
+        const { units, missing } = packUnits(lot.units, size);
+        return { ...lot, units, missing_bottles: missing, bottle_pack_size: size };
+      }
+      return {
+        ...lot,
+        units: totalUnits(lot, remembered ?? nextPack ?? 1),
+        missing_bottles: 0,
+        bottle_pack_size: 1,
+        level: "full",
+        opened_on: null,
+      };
+    }),
+  };
+}
+
 /** The server's effects of one command, applied on the phone before the server has seen it. */
 export function applyCommand(
   stock: ApiStock,
@@ -458,54 +516,7 @@ export function applyCommand(
     const saved = context.snapshots.get(command.event_id);
     return saved ? restore(stock, saved) : stock;
   }
-  if (command.type === "set_pack_size") {
-    const facts = context.foods.get(command.food_id);
-    const prevPack = facts?.packSize ?? null;
-    const nextPack = command.pack_size ?? null;
-    if (command.variant || command.keep_mode) {
-      const oldSize =
-        (command.variant ? facts?.variantPackSizes?.[command.variant] : undefined) ??
-        facts?.defaultPackSize ??
-        prevPack;
-      if (prevPack !== null || !oldSize || !nextPack || oldSize === nextPack) return stock;
-      return {
-        ...stock,
-        lots: stock.lots.map((lot) =>
-          lot.food_id === command.food_id &&
-          (command.variant
-            ? lot.variant === command.variant
-            : !facts?.variantPackSizes?.[lot.variant ?? ""])
-            ? repack(lot, oldSize, nextPack)
-            : lot,
-        ),
-      };
-    }
-    if ((prevPack === null) === (nextPack === null)) return stock;
-    return {
-      ...stock,
-      lots: stock.lots.map((lot) => {
-        if (lot.food_id !== command.food_id) return lot;
-        const remembered = lot.variant ? facts?.variantPackSizes?.[lot.variant] : undefined;
-        if (prevPack !== null && nextPack === null) {
-          const size = remembered ?? prevPack;
-          return {
-            ...lot,
-            units: Math.ceil(lot.units / size),
-            missing_bottles: (size - (lot.units % size)) % size,
-            bottle_pack_size: size,
-          };
-        }
-        return {
-          ...lot,
-          units: lot.units * (remembered ?? nextPack ?? 1) - (lot.missing_bottles ?? 0),
-          missing_bottles: 0,
-          bottle_pack_size: 1,
-          level: "full",
-          opened_on: null,
-        };
-      }),
-    };
-  }
+  if (command.type === "set_pack_size") return applySetPackSize(stock, command, context);
   if (command.type === "set_min_quantity") {
     const packSize = context.foods.get(command.food_id)?.packSize ?? null;
     const missing = foodShortfall(stock.lots, command.food_id, command.min_quantity, packSize);

@@ -96,6 +96,26 @@ export function takeOutCommand(
   return { type: type[how], ...stamp(), lot: item.key, units };
 }
 
+/** Per-bottle removal commands for a whole-pack lot, chunked to `MAX_UNITS`. */
+export function takeOutBottleCommands(
+  item: StockItem,
+  how: "eaten" | "discarded",
+  count: number,
+): Command[] {
+  const type = how === "eaten" ? "use_up" : "discard";
+  const commands: Command[] = [];
+  for (let remaining = count; remaining > 0; remaining -= MAX_UNITS) {
+    commands.push({
+      type,
+      ...stamp(),
+      lot: item.key,
+      units: Math.min(remaining, MAX_UNITS),
+      bottle_pack_size: item.packSize,
+    });
+  }
+  return commands;
+}
+
 /** The freezer date comes from the food's expected shelf life there, so a replay gives the same lot. */
 export function freezeCommand(
   item: StockItem,

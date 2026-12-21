@@ -3,29 +3,12 @@ import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
 import { Icon } from "./Icon";
 import { isLiquid, type StockItem } from "./model";
+import { packRemovalOptions } from "./packQuantities";
 import { useLotName } from "./parts";
 import { Stepper } from "./Stepper";
 import { type StockAction, useStockAction } from "./StockCard";
 
 export type TakeOut = "eaten" | "discarded";
-
-function candidatePackSizes(item: Pick<StockItem, "packSize" | "homemade">): number[] {
-  if (item.homemade) return [];
-  return item.packSize != null && item.packSize > 1 ? [item.packSize] : [];
-}
-
-export function packRemovalOptions(
-  item: Pick<StockItem, "units" | "packSize" | "homemade">,
-): number[] {
-  return candidatePackSizes(item).filter((size) => size < item.units);
-}
-
-export function quickPackSteps(
-  item: Pick<StockItem, "packSize" | "homemade">,
-  total: number,
-): number[] {
-  return candidatePackSizes(item).filter((size) => size <= total);
-}
 
 export function asksHowMany(item: StockItem, action: string): action is TakeOut {
   return item.counted && item.units > 1 && (action === "eaten" || action === "discarded");

@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { type FoodChoice, isLiquid, type StockItem } from "./model";
 
 type PackStock = Pick<StockItem, "units" | "packSize" | "counted" | "homemade" | "missingBottles">;
@@ -25,11 +26,36 @@ export function hasKnownBulkPack(food: PackFood): boolean {
   return isKnownBulkPackKey(food.key);
 }
 
+/** Default pack size used when switching a bulk-pack food from whole packs to single pieces. */
+export function defaultBulkPackSize(
+  food: Pick<FoodChoice, "defaultPackSize" | "category">,
+): number {
+  return food.defaultPackSize ?? (isLiquid(food) ? 6 : 1);
+}
+
 /** Whether a lot's quantity sheet should expose the pieces-per-pack editor. */
 export function canEditLotPackSize(
   item: Pick<StockItem, "homemade" | "packSize" | "foodKey">,
 ): boolean {
   return !item.homemade && ((item.packSize ?? 0) > 1 || isKnownBulkPackKey(item.foodKey));
+}
+
+function candidatePackSizes(item: Pick<StockItem, "packSize" | "homemade">): number[] {
+  if (item.homemade) return [];
+  return item.packSize != null && item.packSize > 1 ? [item.packSize] : [];
+}
+
+export function packRemovalOptions(
+  item: Pick<StockItem, "units" | "packSize" | "homemade">,
+): number[] {
+  return candidatePackSizes(item).filter((size) => size < item.units);
+}
+
+export function quickPackSteps(
+  item: Pick<StockItem, "packSize" | "homemade">,
+  total: number,
+): number[] {
+  return candidatePackSizes(item).filter((size) => size <= total);
 }
 
 /** Pack behavior is independent of food category; category only supplies labels and icons. */
@@ -46,6 +72,24 @@ export function wholePackLabel(
   if (!missing) return `${item.units} × ${size}`;
   const fullPacks = item.units - 1;
   return `${fullPacks > 0 ? `${fullPacks} + ` : ""}${size - missing}/${size}`;
+}
+
+/** Quantity headline for a batch card across counted, whole-pack, and regular lots. */
+export function batchQuantityLabel(
+  lot: PackStock & Pick<StockItem, "category">,
+  t: TFunction,
+  countedText: string | null,
+): string {
+  if (lot.counted) {
+    if (!lot.homemade && (lot.packSize ?? 1) > 1) {
+      return t(isLiquid(lot) ? "detail.bottlePack" : "detail.unitPack", {
+        count: lot.units,
+        size: lot.packSize ?? 1,
+      });
+    }
+    return countedText ?? `${lot.units}`;
+  }
+  return tracksWholePacks(lot) ? wholePackLabel(lot) : `×${lot.units}`;
 }
 
 /** Icon for the primary consume action (eaten / drunk): pack icons only in whole-pack mode. */

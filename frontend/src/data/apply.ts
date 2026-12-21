@@ -98,12 +98,23 @@ function before(a: string, b: string): boolean {
   return Date.parse(a) < Date.parse(b);
 }
 
+export function totalUnits(lot: Pick<Lot, "units" | "missing_bottles">, size: number): number {
+  return lot.units * size - (lot.missing_bottles ?? 0);
+}
+
+export function packUnits(total: number, size: number): { units: number; missing: number } {
+  return {
+    units: Math.ceil(total / size),
+    missing: (size - (total % size)) % size,
+  };
+}
+
 export function repack(lot: Lot, oldSize: number, newSize: number): Lot {
-  const total = lot.units * oldSize - (lot.missing_bottles ?? 0);
+  const { units, missing } = packUnits(totalUnits(lot, oldSize), newSize);
   return {
     ...lot,
-    units: Math.ceil(total / newSize),
-    missing_bottles: (newSize - (total % newSize)) % newSize,
+    units,
+    missing_bottles: missing,
     bottle_pack_size: newSize,
   };
 }
@@ -118,16 +129,14 @@ export function merge(existing: Lot, incoming: Lot): Lot {
       ? (existing.bottle_pack_size ?? 1)
       : (incoming.bottle_pack_size ?? 1);
   const sourceSize = (incoming.bottle_pack_size ?? 1) > 1 ? (incoming.bottle_pack_size ?? 1) : size;
-  const total =
-    existing.units * size -
-    (existing.missing_bottles ?? 0) +
-    incoming.units * sourceSize -
-    (incoming.missing_bottles ?? 0);
-  const missing = (size - (total % size)) % size;
+  const { units, missing } = packUnits(
+    totalUnits(existing, size) + totalUnits(incoming, sourceSize),
+    size,
+  );
   return {
     ...existing,
-    ...(size > 1 || missing > 0 ? { missing_bottles: missing % size, bottle_pack_size: size } : {}),
-    units: Math.ceil(total / size),
+    ...(size > 1 || missing > 0 ? { missing_bottles: missing, bottle_pack_size: size } : {}),
+    units,
     level:
       LEVEL_ORDER[incoming.level] < LEVEL_ORDER[existing.level] ? incoming.level : existing.level,
     date_kind: [existing.date_kind, incoming.date_kind].includes("use_by")
@@ -265,19 +274,21 @@ export function apply(
     case "gone": {
       if (command.type !== "gone" && command.bottle_pack_size != null) {
         const size = command.bottle_pack_size;
-        const available = lot.units * size - (lot.missing_bottles ?? 0);
+        const available = totalUnits(lot, size);
         const removed = Math.min(command.units ?? 1, available);
         const remaining = available - removed;
         if (!remaining) stock.delete(lot);
-        else
+        else {
+          const { units, missing } = packUnits(remaining, size);
           stock.set({
             ...lot,
-            units: Math.ceil(remaining / size),
-            missing_bottles: (size - (remaining % size)) % size,
+            units,
+            missing_bottles: missing,
             bottle_pack_size: size,
             level: "full",
             opened_on: null,
           });
+        }
         return stock.done(removed);
       }
       const removed = Math.min(command.units ?? 1, lot.units);
