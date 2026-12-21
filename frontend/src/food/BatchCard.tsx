@@ -56,6 +56,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
   const [fixing, setFixing] = useState(false);
   const [details, setDetails] = useState(false);
   const [inlineAction, setInlineAction] = useState<TakeOut | null>(null);
+  const [shownInlineAction, setShownInlineAction] = useState<TakeOut>("eaten");
   const [takeUnits, setTakeUnits] = useState(1);
   const canMove = useCanMove(householdId);
   const source = useSourceLine(householdId, lot);
@@ -67,6 +68,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
         setInlineAction(null);
       } else {
         setTakeUnits(1);
+        setShownInlineAction(action);
         setInlineAction(action);
       }
       return;
@@ -120,9 +122,8 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
               aria-label={t("variant.change")}
               className="pressable -my-2 flex min-h-11 items-center rounded-full"
             >
-              <span className="inline-flex items-center gap-1 rounded-full bg-chip px-2.5 py-1 text-[13px] font-extrabold text-chip-ink">
+              <span className="inline-flex items-center rounded-full bg-chip px-2.5 py-1 text-[13px] font-extrabold text-chip-ink">
                 {lot.variant}
-                <Icon name="pencil" size={12} className="text-ink-2" />
               </span>
             </button>
           )}
@@ -239,9 +240,15 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
                 : "pack"
           }
           label={t(isLiquid(lot) ? "actions.drunk" : "actions.eaten")}
+          active={inlineAction === "eaten"}
           onClick={() => act("eaten")}
         />
-        <ActionButton icon="bin" label={t("actions.discarded")} onClick={() => act("discarded")} />
+        <ActionButton
+          icon="bin"
+          label={t("actions.discarded")}
+          active={inlineAction === "discarded"}
+          onClick={() => act("discarded")}
+        />
         <ActionButton
           icon="box"
           label={t("actions.move")}
@@ -257,39 +264,23 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
       </div>
 
       <DisclosurePanel open={inlineAction !== null && lot.counted && lot.units > 1}>
-        {inlineAction && (
-          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pt-0.5">
-            <Stepper
-              value={Math.min(takeUnits, lot.units)}
-              onChange={setTakeUnits}
-              max={lot.units}
-              fewer={t("add.fewer")}
-              more={t("add.more")}
-            />
-            <button
-              type="button"
-              onClick={() => submitInline(Math.min(takeUnits, lot.units))}
-              className={`pressable flex min-h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 text-sm font-extrabold text-white ${
-                inlineAction === "eaten" ? "bg-act-eaten" : "bg-act-thrown"
-              }`}
-            >
-              <Icon
-                name={inlineAction === "eaten" ? (isLiquid(lot) ? "drink" : "utensils") : "bin"}
-                size={16}
-              />
-              {t(
-                inlineAction === "eaten" && isLiquid(lot)
-                  ? "actions.drunk"
-                  : `actions.${inlineAction}`,
-              )}
-            </button>
+        <div className="flex flex-nowrap items-center justify-between gap-1.5 rounded-[14px] bg-track p-1.5">
+          <Stepper
+            size="compact"
+            value={Math.min(takeUnits, lot.units)}
+            onChange={setTakeUnits}
+            max={lot.units}
+            fewer={t("add.fewer")}
+            more={t("add.more")}
+          />
+          <div className="flex flex-nowrap items-center gap-1">
             {packRemovalOptions(lot).map((size) => (
               <button
                 key={size}
                 type="button"
                 aria-label={t("takeOut.packLabel", { count: size })}
                 onClick={() => submitInline(size)}
-                className="pressable min-h-10 shrink-0 whitespace-nowrap rounded-full border-[1.5px] border-line bg-card px-2.5 text-sm font-extrabold text-brand-ink tabular-nums"
+                className="pressable h-10 shrink-0 whitespace-nowrap rounded-[11px] bg-card px-2.5 text-sm font-extrabold text-brand-ink tabular-nums"
               >
                 {t("takeOut.pack", { count: size })}
               </button>
@@ -297,12 +288,26 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
             <button
               type="button"
               onClick={() => submitInline(lot.units)}
-              className="pressable min-h-10 shrink-0 whitespace-nowrap rounded-full border-[1.5px] border-line bg-card px-2.5 text-sm font-extrabold text-brand-ink tabular-nums"
+              className="pressable h-10 shrink-0 whitespace-nowrap rounded-[11px] bg-card px-2.5 text-sm font-extrabold text-brand-ink tabular-nums"
             >
               {t("takeOut.all", { count: lot.units })}
             </button>
+            <button
+              type="button"
+              aria-label={t(
+                shownInlineAction === "eaten" && isLiquid(lot)
+                  ? "actions.drunk"
+                  : `actions.${shownInlineAction}`,
+              )}
+              onClick={() => submitInline(Math.min(takeUnits, lot.units))}
+              className={`pressable flex h-10 shrink-0 items-center justify-center rounded-[11px] px-3 text-sm font-extrabold text-white ${
+                shownInlineAction === "eaten" ? "bg-act-eaten" : "bg-act-thrown"
+              }`}
+            >
+              <Icon name="check" size={18} />
+            </button>
           </div>
-        )}
+        </div>
       </DisclosurePanel>
 
       <div className="border-divider border-t pt-2.5">
@@ -483,9 +488,7 @@ function QuantitySheet({
               {name} · {lot.location.name}
             </p>
           </div>
-          {eaten === null ? (
-            <ExpiryStack item={lot} />
-          ) : (
+          {eaten !== null && (
             <span className="shrink-0 text-sm font-bold tabular-nums text-ink-2">
               {lot.units} → {total}
             </span>
@@ -619,12 +622,14 @@ function ActionButton({
   label,
   onClick,
   disabled = false,
+  active = false,
   className = "",
 }: {
   icon: IconName;
   label: string;
   onClick: () => void;
   disabled?: boolean;
+  active?: boolean;
   className?: string;
 }) {
   return (
@@ -632,7 +637,12 @@ function ActionButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`pressable flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-start gap-1 rounded-[13px] border-[1.5px] border-line bg-card px-1 pt-2.5 pb-2 text-center text-xs font-bold leading-tight text-ink enabled:active:bg-chip enabled:pointer-hover:border-ink-2/35 enabled:pointer-hover:bg-chip/60 disabled:border-transparent disabled:bg-track disabled:text-ink-2 ${className}`}
+      aria-pressed={active || undefined}
+      className={`pressable flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-start gap-1 rounded-[13px] border-[1.5px] px-1 pt-2.5 pb-2 text-center text-xs font-bold leading-tight disabled:border-transparent disabled:bg-track disabled:text-ink-2 ${
+        active
+          ? "border-brand bg-brand-soft text-brand-ink"
+          : "border-line bg-card text-ink enabled:active:bg-chip enabled:pointer-hover:border-ink-2/35 enabled:pointer-hover:bg-chip/60"
+      } ${className}`}
     >
       <Icon name={icon} size={20} />
       {label}
