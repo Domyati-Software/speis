@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StockItem } from "./model";
+import { individualUnits, tracksWholePacks } from "./packQuantities";
 import { asksHowMany, packRemovalOptions, quickPackSteps } from "./TakeOutSheet";
 
 function item(overrides: Partial<StockItem> = {}): StockItem {
@@ -36,9 +37,9 @@ function item(overrides: Partial<StockItem> = {}): StockItem {
 }
 
 describe("packRemovalOptions", () => {
-  it("offers x6 and x12 for bulk water lots strictly larger than each pack", () => {
-    expect(packRemovalOptions(item({ units: 18, packSize: 6 }))).toEqual([6, 12]);
-    expect(packRemovalOptions(item({ units: 24, packSize: 12 }))).toEqual([6, 12]);
+  it("offers the configured pack size only when it is smaller than the total", () => {
+    expect(packRemovalOptions(item({ units: 18, packSize: 6 }))).toEqual([6]);
+    expect(packRemovalOptions(item({ units: 24, packSize: 12 }))).toEqual([12]);
     expect(packRemovalOptions(item({ units: 12, packSize: 6 }))).toEqual([6]);
     expect(packRemovalOptions(item({ units: 6, packSize: 6 }))).toEqual([]);
   });
@@ -59,7 +60,7 @@ describe("packRemovalOptions", () => {
 
 describe("quickPackSteps", () => {
   it("includes packs equal to the current total for one-tap zeroing in quantity sheets", () => {
-    expect(quickPackSteps(item({ packSize: 6 }), 12)).toEqual([6, 12]);
+    expect(quickPackSteps(item({ packSize: 6 }), 12)).toEqual([6]);
     expect(quickPackSteps(item({ packSize: 6 }), 6)).toEqual([6]);
     expect(quickPackSteps(item({ packSize: 6 }), 5)).toEqual([]);
   });
@@ -79,5 +80,15 @@ describe("asksHowMany", () => {
     expect(
       asksHowMany(item({ category: "dairy", counted: false, units: 3, packSize: null }), "eaten"),
     ).toBe(false);
+  });
+});
+
+describe("shared pack quantities", () => {
+  it.each(["drinks", "dairy", "bread"] as const)("keeps exact partial packs for %s", (category) => {
+    const stock = item({ category, counted: false, units: 3, packSize: 6, missingBottles: 3 });
+    expect(tracksWholePacks(stock)).toBe(true);
+    expect(individualUnits(stock)).toBe(15);
+    expect(individualUnits({ ...stock, counted: true, units: 15 })).toBe(15);
+    expect(tracksWholePacks({ ...stock, homemade: true })).toBe(false);
   });
 });

@@ -165,13 +165,13 @@ async def test_switching_between_pack_and_bottle_mode_converts_existing_lots(ann
     # Switching back to single bottles (pack_size=6) multiplies existing packs and minimum by 6
     await anna.send(command("set_pack_size", food_id=WATER, pack_size=6))
     by_variant = {lot["variant"]: lot["units"] for lot in await anna.lots()}
-    assert by_variant == {"Still": 24, "Medium": 12}
+    assert by_variant == {"Still": 24, "Medium": 7}
     assert (await food(anna, WATER))["min_quantity"] == 12
 
     # Changing pack size while staying in bottle mode (6 -> 12) keeps bottle counts unchanged
     await anna.send(command("set_pack_size", food_id=WATER, pack_size=12))
     by_variant = {lot["variant"]: lot["units"] for lot in await anna.lots()}
-    assert by_variant == {"Still": 24, "Medium": 12}
+    assert by_variant == {"Still": 24, "Medium": 7}
     assert (await food(anna, WATER))["min_quantity"] == 12
 
 
@@ -237,3 +237,36 @@ async def test_eggs_pack_mode_preserves_default_pack_size_and_resizes_consistent
     # Switching back to single eggs multiplies 4 packs by 5 -> 20 eggs
     await anna.send(command("set_pack_size", food_id=EGGS, pack_size=5))
     assert [lot["units"] for lot in await anna.lots()] == [20]
+
+
+@pytest.mark.parametrize("food_id", [WATER, EGGS])
+@pytest.mark.parametrize("action", ["use_up", "discard"])
+async def test_bottle_remainder_preserves_pack_mode_and_undo(
+    anna: Home, food_id: str, action: str
+) -> None:
+    await anna.send(command("set_pack_size", food_id=food_id, pack_size=None))
+    await anna.send(command("set_pack_size", food_id=food_id, pack_size=6, keep_mode=True))
+    await anna.send(anna.add(food_id, units=3))
+    key = anna.key(food_id)
+    drank = command(action, lot=key, units=3, bottle_pack_size=6)
+    await anna.send(drank)
+    [lot] = await anna.lots()
+    assert (lot["units"], lot["missing_bottles"]) == (3, 3)
+    assert (await food(anna, food_id))["pack_size"] is None
+    await anna.send(command("undo", event_id=drank["id"]))
+    [lot] = await anna.lots()
+    assert (lot["units"], lot["missing_bottles"]) == (3, 0)
+
+
+async def test_partial_pack_resize_and_mode_round_trip(anna: Home) -> None:
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=6, keep_mode=True))
+    await anna.send(anna.add(WATER, units=3))
+    await anna.send(command("use_up", lot=anna.key(WATER), units=3, bottle_pack_size=6))
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=4, keep_mode=True))
+    [lot] = await anna.lots()
+    assert (lot["units"], lot["missing_bottles"]) == (4, 1)
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=4))
+    assert [lot["units"] for lot in await anna.lots()] == [15]
+    await anna.send(command("set_pack_size", food_id=WATER, pack_size=None))
+    [lot] = await anna.lots()
+    assert (lot["units"], lot["missing_bottles"]) == (4, 1)

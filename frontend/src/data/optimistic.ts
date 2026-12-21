@@ -1,4 +1,4 @@
-import { apply, type Lot, type LotCommand, lotId, MAX_UNITS, normalizeVariant } from "./apply";
+import { apply, type Lot, type LotCommand, lotId, normalizeVariant, repack } from "./apply";
 import { type Minimum, minimumChange, type StockCheck } from "./commands";
 import { applyFoodCommand, type FoodFacts, shoppingId } from "./map";
 import type { ApiShoppingEntry, ApiStock, Command } from "./speis";
@@ -375,7 +375,13 @@ function applyCheck(stock: ApiStock, command: StockCheck, context: OptimisticCon
       byId.set(id, {
         ...lot,
         units,
-        ...(used ? { level: "full" as const, opened_on: null } : {}),
+        ...(used
+          ? {
+              level: "full" as const,
+              opened_on: null,
+              ...(lot.missing_bottles ? { missing_bottles: 0 } : {}),
+            }
+          : {}),
         last_confirmed_at: command.occurred_at,
         last_confirmed_by: context.actor,
       });
@@ -434,7 +440,19 @@ export function applyCommand(
   command: Command,
   context: OptimisticContext,
 ): ApiStock {
-  if (command.type === "check_stock") return applyCheck(stock, command, context);
+  if (command.type === "check_stock") {
+    if (
+      command.edits.some((edit) => {
+        const lot = stock.lots.find((lot) => lotId(lot) === lotId(edit.lot));
+        return !lot || (edit.eaten ?? 0) + (edit.discarded ?? 0) + (edit.gone ?? 0) > lot.units;
+      })
+    )
+      return stock;
+    let next = applyCheck(stock, command, context);
+    if (command.expiry) next = applyCommand(next, command.expiry, context);
+    if (command.pack) next = applyCommand(next, command.pack, context);
+    return next;
+  }
   if (command.type === "avoid_duplicate") return stock;
   if (command.type === "undo") {
     const saved = context.snapshots.get(command.event_id);
@@ -454,8 +472,10 @@ export function applyCommand(
         ...stock,
         lots: stock.lots.map((lot) =>
           lot.food_id === command.food_id &&
-          (command.variant ? lot.variant === command.variant : true)
-            ? { ...lot, units: Math.min(MAX_UNITS, Math.ceil((lot.units * oldSize) / nextPack)) }
+          (command.variant
+            ? lot.variant === command.variant
+            : !facts?.variantPackSizes?.[lot.variant ?? ""])
+            ? repack(lot, oldSize, nextPack)
             : lot,
         ),
       };
@@ -467,11 +487,19 @@ export function applyCommand(
         if (lot.food_id !== command.food_id) return lot;
         const remembered = lot.variant ? facts?.variantPackSizes?.[lot.variant] : undefined;
         if (prevPack !== null && nextPack === null) {
-          return { ...lot, units: Math.ceil(lot.units / (remembered ?? prevPack)) };
+          const size = remembered ?? prevPack;
+          return {
+            ...lot,
+            units: Math.ceil(lot.units / size),
+            missing_bottles: (size - (lot.units % size)) % size,
+            bottle_pack_size: size,
+          };
         }
         return {
           ...lot,
-          units: Math.min(MAX_UNITS, lot.units * (remembered ?? nextPack ?? 1)),
+          units: lot.units * (remembered ?? nextPack ?? 1) - (lot.missing_bottles ?? 0),
+          missing_bottles: 0,
+          bottle_pack_size: 1,
           level: "full",
           opened_on: null,
         };

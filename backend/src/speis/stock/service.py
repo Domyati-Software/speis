@@ -49,6 +49,7 @@ from speis.stock.apply import (
     apply,
     learned_date_kind,
     learned_shelf_life,
+    repack,
     touched_keys,
 )
 from speis.stock.commands import (
@@ -82,7 +83,15 @@ from speis.stock.impact import (
 )
 from speis.stock.links import LinkCommand, change_link, link_key, relink, replace_link
 from speis.stock.shopping import fulfil_shopping, replace_entries, restock, shopping
-from speis.stock.state import LOT_FIELDS, Context, HabitBefore, Record, StoredState, stored_state
+from speis.stock.state import (
+    LOT_FIELDS,
+    Context,
+    HabitBefore,
+    PackSettings,
+    Record,
+    StoredState,
+    stored_state,
+)
 from speis.stock.storage import lock_lots, locked_habit, require_food, write_lots
 
 
@@ -282,6 +291,20 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
             await require_food(db, ctx, command.food_id)
         case _:
             pass
+    if isinstance(command, UseUp | Discard) and command.bottle_pack_size is not None:
+        food = await require_food(db, ctx, command.lot.food_id)
+        habit = await locked_habit(db, ctx, food.id)
+        size = (
+            variant_pack_size(
+                food,
+                habit,
+                command.lot.variant,
+                (habit.pack_size if habit else None) or food.pack_size,
+            )
+            or 1
+        )
+        if pack_size(food, habit) is not None or size != command.bottle_pack_size:
+            raise Rejected("incompatible_units")
     keys = list(dict.fromkeys(touched_keys(command)))
     before = await lock_lots(db, ctx, keys)
     outcome = apply(list(before.values()), command, ctx.user_id, needs_review=needs_review)
@@ -334,6 +357,9 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
                 outcome.units,
                 command.occurred_at,
                 incoming,
+                bottle_pack_size=command.bottle_pack_size
+                if isinstance(command, UseUp | Discard)
+                else None,
             )
         if isinstance(command, UseUp | Discard | Gone | SetLevel):
             record.shopping = await restock(db, ctx, food, command.occurred_at)
@@ -358,6 +384,10 @@ async def _check_stock(db: AsyncSession, ctx: Context, command: CheckStock) -> R
     food = await require_food(db, ctx, command.food_id)
     keys = [edit.lot for edit in command.edits]
     if not keys or len(set(keys)) != len(keys) or any(key.food_id != food.id for key in keys):
+        raise Rejected("invalid_entry")
+    if command.expiry and (len(keys) != 1 or command.expiry.lot != keys[0]):
+        raise Rejected("invalid_entry")
+    if command.pack and (command.pack.food_id != food.id or not command.pack.keep_mode):
         raise Rejected("invalid_entry")
     before = await lock_lots(db, ctx, keys)
     for edit in command.edits:
@@ -401,6 +431,22 @@ async def _check_stock(db: AsyncSession, ctx: Context, command: CheckStock) -> R
             purchase,
             check_minimum=bool(command.minimum or any(edit.removed for edit in command.edits)),
         )
+    for detail in (command.expiry, command.pack):
+        if detail is None:
+            continue
+        effect = await _handle(db, ctx, structs.replace(detail, occurred_at=command.occurred_at))
+        known_lots = {key for key, _ in record.lots}
+        record.lots.extend((key, lot) for key, lot in effect.lots if key not in known_lots)
+        known_prices = {key for key, _ in record.prices}
+        record.prices.extend(
+            (key, price) for key, price in effect.prices if key not in known_prices
+        )
+        record.links.extend(effect.links)
+        if effect.habit is not None:
+            if record.habit is None:
+                record.habit = effect.habit
+            else:
+                record.habit.pack_settings = effect.habit.pack_settings
     return record
 
 
@@ -477,6 +523,15 @@ async def _count_lot(
 async def _set_pack_size(db: AsyncSession, ctx: Context, command: SetPackSize) -> Record:
     food = await require_food(db, ctx, command.food_id)
     habit = await locked_habit(db, ctx, food.id)
+    previous = HabitBefore(
+        min_quantity=habit.min_quantity if habit else 1,
+        pack_settings=PackSettings(
+            pack_size=habit.pack_size if habit else None,
+            count_by_piece=habit.count_by_piece if habit else None,
+            variant_pack_sizes=dict(habit.variant_pack_sizes) if habit else {},
+            food_pack_size=food.pack_size,
+        ),
+    )
     prev_pack = pack_size(food, habit)
     if command.variant is not None or command.keep_mode:
         if command.pack_size is None:
@@ -494,10 +549,11 @@ async def _set_pack_size(db: AsyncSession, ctx: Context, command: SetPackSize) -
                 stmt = stmt.where(LotRow.variant == command.variant)
             rows = await db.execute(stmt.with_for_update())
             before = {lot.key: lot for lot in (Lot(**row._mapping) for row in rows)}
+            overrides = habit.variant_pack_sizes if habit else {}
             after = {
-                key: structs.replace(
-                    lot, units=min(MAX_UNITS, ceil((lot.units * old_size) / command.pack_size))
-                )
+                key: lot
+                if command.variant is None and lot.variant in overrides
+                else repack(lot, old_size, command.pack_size)
                 for key, lot in before.items()
             }
             if before:
@@ -513,7 +569,7 @@ async def _set_pack_size(db: AsyncSession, ctx: Context, command: SetPackSize) -
             if food.household_id == ctx.household_id and prev_pack is not None:
                 food.pack_size = command.pack_size
         await _upsert_habit(db, ctx, food.id, **values)
-        return Record(food_id=food.id, lots=lots_before)
+        return Record(food_id=food.id, lots=lots_before, habit=previous)
 
     next_pack = command.pack_size
     if food.household_id == ctx.household_id:
@@ -535,12 +591,19 @@ async def _set_pack_size(db: AsyncSession, ctx: Context, command: SetPackSize) -
         for key, lot in before.items():
             if prev_pack is not None and next_pack is None:
                 per_pack = variant_pack_size(food, habit, lot.variant, prev_pack) or prev_pack
-                after[key] = structs.replace(lot, units=ceil(lot.units / per_pack))
+                after[key] = structs.replace(
+                    lot,
+                    units=ceil(lot.units / per_pack),
+                    missing_bottles=(-lot.units) % per_pack,
+                    bottle_pack_size=per_pack,
+                )
             elif prev_pack is None and next_pack is not None:
                 per_pack = variant_pack_size(food, habit, lot.variant, next_pack) or next_pack
                 after[key] = structs.replace(
                     lot,
-                    units=min(MAX_UNITS, lot.units * per_pack),
+                    units=lot.units * per_pack - lot.missing_bottles,
+                    missing_bottles=0,
+                    bottle_pack_size=1,
                     level="full",
                     opened_on=None,
                 )
@@ -556,7 +619,7 @@ async def _set_pack_size(db: AsyncSession, ctx: Context, command: SetPackSize) -
                 values["min_quantity"] = min(MAX_UNITS, current_min * next_pack)
 
     await _upsert_habit(db, ctx, food.id, **values)
-    return Record(food_id=food.id, lots=lots_before)
+    return Record(food_id=food.id, lots=lots_before, habit=previous)
 
 
 async def _upsert_habit(db: AsyncSession, ctx: Context, food_id: UUID, **values: Any) -> None:
@@ -622,6 +685,16 @@ async def _restore_habit(
     """Puts back what an event changed. Dates typed since a forget stay, as the newest."""
     habit = await locked_habit(db, ctx, food_id)
     values: dict[str, Any] = {}
+    if before.pack_settings is not None:
+        settings = before.pack_settings
+        values.update(
+            pack_size=settings.pack_size,
+            count_by_piece=settings.count_by_piece,
+            variant_pack_sizes=settings.variant_pack_sizes,
+        )
+        food = await require_food(db, ctx, food_id)
+        if food.household_id == ctx.household_id:
+            food.pack_size = settings.food_pack_size
     if before.min_quantity is not None:
         values["min_quantity"] = before.min_quantity
     if before.recent_shelf_lives:

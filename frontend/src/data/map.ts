@@ -273,6 +273,8 @@ export function applyFoodCommand<F extends FoodFacts>(
   if (minimum?.foodId === foodId) return { ...facts, minQuantity: minimum.quantity };
   if (!("food_id" in command) || command.food_id !== foodId) return facts;
   switch (command.type) {
+    case "check_stock":
+      return command.pack ? applyFoodCommand(foodId, facts, command.pack, snapshots) : facts;
     case "add": {
       if (!command.pack_size || !command.variant) return facts;
       return {
@@ -402,6 +404,7 @@ export function toStockItems(
         estimated: lot.estimated,
         homemade: food.homemade,
         counted: isCounted(food),
+        missingBottles: lot.missing_bottles ?? 0,
         packSize:
           (lot.variant && food.variantPackSizes?.[lot.variant]) ||
           food.packSize ||

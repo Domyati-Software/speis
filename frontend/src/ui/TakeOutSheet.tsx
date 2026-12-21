@@ -11,16 +11,7 @@ export type TakeOut = "eaten" | "discarded";
 
 function candidatePackSizes(item: Pick<StockItem, "packSize" | "homemade" | "category">): number[] {
   if (item.homemade) return [];
-  const sizes = new Set<number>();
-  if (item.packSize != null && item.packSize > 1) {
-    sizes.add(item.packSize);
-    if (item.packSize === 6) sizes.add(12);
-  }
-  if (isLiquid(item)) {
-    sizes.add(6);
-    sizes.add(12);
-  }
-  return [...sizes].sort((a, b) => a - b);
+  return item.packSize != null && item.packSize > 1 ? [item.packSize] : [];
 }
 
 export function packRemovalOptions(

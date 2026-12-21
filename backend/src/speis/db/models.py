@@ -441,6 +441,10 @@ class LotRow(Base):
             postgresql_nulls_not_distinct=True,
         ),
         CheckConstraint("units > 0", name="units"),
+        CheckConstraint(
+            "bottle_pack_size > 0 AND missing_bottles >= 0 AND missing_bottles < bottle_pack_size",
+            name="bottle_remainder",
+        ),
         CheckConstraint("level in ('full', 'half', 'low')", name="level"),
         CheckConstraint("date_kind in ('use_by', 'best_before')", name="date_kind"),
     )
@@ -451,6 +455,8 @@ class LotRow(Base):
     location_id: Mapped[UUID] = mapped_column(ForeignKey("locations.id", ondelete="CASCADE"))
     expires_on: Mapped[date | None]
     variant: Mapped[str | None]
+    missing_bottles: Mapped[int] = mapped_column(server_default="0")
+    bottle_pack_size: Mapped[int] = mapped_column(server_default="1")
     units: Mapped[int]
     level: Mapped[Level] = mapped_column(Text())
     date_kind: Mapped[DateKind] = mapped_column(Text())

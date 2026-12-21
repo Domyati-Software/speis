@@ -101,9 +101,9 @@ export function commandFor(
   }
 }
 
-/** A lot counted by the piece has no opened unit: you take pieces out instead. */
+/** An opened unit can be tracked independently of the remaining pieces or packs. */
 export function canOpen(item: StockItem): boolean {
-  return item.openedOn === null && !item.counted;
+  return item.openedOn === null && (!item.counted || !item.homemade);
 }
 
 /** "6 pieces" or "3 portions" for a counted lot, null for one with a level. */

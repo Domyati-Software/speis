@@ -137,6 +137,8 @@ class CheckStock(Struct, tag="check_stock", kw_only=True):
     edits: list[LotEdit]
     minimum: MinimumChange | None = None
     purchase: Purchase | None = None
+    expiry: SetExpiry | None = None
+    pack: SetPackSize | None = None
 
 
 class AvoidDuplicate(NormalizesVariant, Struct, tag="avoid_duplicate", kw_only=True):

@@ -48,6 +48,8 @@ class Lot(Struct, frozen=True, kw_only=True):
     last_confirmed_by: UUID | None
     barcode: str | None = None
     receipt_text: str | None = None
+    missing_bottles: int = 0
+    bottle_pack_size: int = 1
 
     @property
     def key(self) -> LotKey:
@@ -81,6 +83,7 @@ class UseUp(Struct, tag="use_up", kw_only=True):
     occurred_at: datetime
     lot: LotKey
     units: Units = 1
+    bottle_pack_size: Units | None = None
 
 
 class Discard(Struct, tag="discard", kw_only=True):
@@ -90,6 +93,7 @@ class Discard(Struct, tag="discard", kw_only=True):
     occurred_at: datetime
     lot: LotKey
     units: Units = 1
+    bottle_pack_size: Units | None = None
 
 
 class Gone(Struct, tag="gone", kw_only=True):
@@ -254,6 +258,17 @@ def learned_shelf_life(command: Add | SetExpiry, lot: Lot | None = None) -> int 
     return days if days >= 0 else None
 
 
+def repack(lot: Lot, old_size: int, new_size: int) -> Lot:
+    """Change representation without changing the physical quantity."""
+    total = lot.units * old_size - lot.missing_bottles
+    return structs.replace(
+        lot,
+        units=(total + new_size - 1) // new_size,
+        missing_bottles=(-total) % new_size,
+        bottle_pack_size=new_size,
+    )
+
+
 def merge(existing: Lot, incoming: Lot) -> Lot:
     """Two lots with one key become one: the sum of units, the emptier opened unit, the stricter
     date kind, a typed date over an estimate, the first add, and the latest confirmation. The
@@ -262,9 +277,19 @@ def merge(existing: Lot, incoming: Lot) -> Lot:
     second = existing if first is incoming else incoming
     last = incoming if incoming.last_confirmed_at > existing.last_confirmed_at else existing
     opened = [day for day in (existing.opened_on, incoming.opened_on) if day is not None]
+    size = existing.bottle_pack_size if existing.bottle_pack_size > 1 else incoming.bottle_pack_size
+    source_size = incoming.bottle_pack_size if incoming.bottle_pack_size > 1 else size
+    total = (
+        existing.units * size
+        - existing.missing_bottles
+        + incoming.units * source_size
+        - incoming.missing_bottles
+    )
     return structs.replace(
         existing,
-        units=existing.units + incoming.units,
+        units=(total + size - 1) // size,
+        missing_bottles=(-total) % size,
+        bottle_pack_size=size,
         level=min(existing.level, incoming.level, key=LEVEL_ORDER.__getitem__),
         date_kind="use_by"
         if "use_by" in (existing.date_kind, incoming.date_kind)
@@ -293,7 +318,7 @@ def _take(stock: dict[LotKey, Lot], lot: Lot, units: int) -> Lot:
         del stock[lot.key]
         return lot
     stock[lot.key] = structs.replace(lot, units=lot.units - units)
-    return structs.replace(lot, units=units, level="full", opened_on=None)
+    return structs.replace(lot, units=units, level="full", opened_on=None, missing_bottles=0)
 
 
 def _some(lot: Lot, units: int | None) -> int:
@@ -339,12 +364,29 @@ def apply(
 
     match command:
         case UseUp() | Discard() | Gone():
+            if isinstance(command, UseUp | Discard) and command.bottle_pack_size is not None:
+                size = command.bottle_pack_size
+                available = lot.units * size - lot.missing_bottles
+                removed = min(command.units, available)
+                remaining = available - removed
+                if remaining == 0:
+                    del stock[lot.key]
+                else:
+                    stock[lot.key] = structs.replace(
+                        lot,
+                        units=(remaining + size - 1) // size,
+                        missing_bottles=(-remaining) % size,
+                        bottle_pack_size=size,
+                        level="full",
+                        opened_on=None,
+                    )
+                return Outcome(list(stock.values()), removed)
             removed = min(command.units, lot.units)
             if removed == lot.units:
                 del stock[lot.key]
             else:
                 stock[lot.key] = structs.replace(
-                    lot, units=lot.units - removed, level="full", opened_on=None
+                    lot, units=lot.units - removed, level="full", opened_on=None, missing_bottles=0
                 )
             return Outcome(list(stock.values()), removed)
         case SetLevel():
@@ -360,7 +402,7 @@ def apply(
             del stock[lot.key]
             if lot.units > 1:
                 stock[lot.key] = structs.replace(
-                    lot, units=lot.units - 1, level="full", opened_on=None
+                    lot, units=lot.units - 1, level="full", opened_on=None, missing_bottles=0
                 )
             _put(
                 stock,

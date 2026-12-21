@@ -98,14 +98,36 @@ function before(a: string, b: string): boolean {
   return Date.parse(a) < Date.parse(b);
 }
 
+export function repack(lot: Lot, oldSize: number, newSize: number): Lot {
+  const total = lot.units * oldSize - (lot.missing_bottles ?? 0);
+  return {
+    ...lot,
+    units: Math.ceil(total / newSize),
+    missing_bottles: (newSize - (total % newSize)) % newSize,
+    bottle_pack_size: newSize,
+  };
+}
+
 export function merge(existing: Lot, incoming: Lot): Lot {
   const first = before(incoming.added_at, existing.added_at) ? incoming : existing;
   const second = first === incoming ? existing : incoming;
   const last = before(existing.last_confirmed_at, incoming.last_confirmed_at) ? incoming : existing;
   const opened = [existing.opened_on, incoming.opened_on].filter((d): d is string => d != null);
+  const size =
+    (existing.bottle_pack_size ?? 1) > 1
+      ? (existing.bottle_pack_size ?? 1)
+      : (incoming.bottle_pack_size ?? 1);
+  const sourceSize = (incoming.bottle_pack_size ?? 1) > 1 ? (incoming.bottle_pack_size ?? 1) : size;
+  const total =
+    existing.units * size -
+    (existing.missing_bottles ?? 0) +
+    incoming.units * sourceSize -
+    (incoming.missing_bottles ?? 0);
+  const missing = (size - (total % size)) % size;
   return {
     ...existing,
-    units: existing.units + incoming.units,
+    ...(size > 1 || missing > 0 ? { missing_bottles: missing % size, bottle_pack_size: size } : {}),
+    units: Math.ceil(total / size),
     level:
       LEVEL_ORDER[incoming.level] < LEVEL_ORDER[existing.level] ? incoming.level : existing.level,
     date_kind: [existing.date_kind, incoming.date_kind].includes("use_by")
@@ -168,7 +190,13 @@ class Stock {
       return lot;
     }
     this.set({ ...lot, units: lot.units - units });
-    return { ...lot, units, level: "full", opened_on: null };
+    return {
+      ...lot,
+      units,
+      level: "full",
+      opened_on: null,
+      ...(lot.missing_bottles ? { missing_bottles: 0 } : {}),
+    };
   }
 
   done(units: number): Outcome {
@@ -224,9 +252,33 @@ export function apply(
     case "use_up":
     case "discard":
     case "gone": {
+      if (command.type !== "gone" && command.bottle_pack_size != null) {
+        const size = command.bottle_pack_size;
+        const available = lot.units * size - (lot.missing_bottles ?? 0);
+        const removed = Math.min(command.units ?? 1, available);
+        const remaining = available - removed;
+        if (!remaining) stock.delete(lot);
+        else
+          stock.set({
+            ...lot,
+            units: Math.ceil(remaining / size),
+            missing_bottles: (size - (remaining % size)) % size,
+            bottle_pack_size: size,
+            level: "full",
+            opened_on: null,
+          });
+        return stock.done(removed);
+      }
       const removed = Math.min(command.units ?? 1, lot.units);
       if (removed === lot.units) stock.delete(lot);
-      else stock.set({ ...lot, units: lot.units - removed, level: "full", opened_on: null });
+      else
+        stock.set({
+          ...lot,
+          units: lot.units - removed,
+          level: "full",
+          opened_on: null,
+          ...(lot.missing_bottles ? { missing_bottles: 0 } : {}),
+        });
       return stock.done(removed);
     }
     case "set_level": {
@@ -243,7 +295,13 @@ export function apply(
       const opened = lot.opened_on ?? today;
       stock.delete(lot);
       if (lot.units > 1) {
-        stock.set({ ...lot, units: lot.units - 1, level: "full", opened_on: null });
+        stock.set({
+          ...lot,
+          units: lot.units - 1,
+          level: "full",
+          opened_on: null,
+          ...(lot.missing_bottles ? { missing_bottles: 0 } : {}),
+        });
       }
       stock.put({ ...lot, units: 1, expires_on: newDate, opened_on: opened, estimated: true });
       return stock.done(1);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FoodChoice, Location, RememberedLink, StockItem } from "../ui/model";
+import { canOpen, commandFor } from "../ui/StockCard";
 import {
   createCategoryCommand,
   goneCommand,
@@ -180,6 +181,25 @@ describe("relinkCommand", () => {
       food_id: "milk",
       variant: "1,5 %",
       picked: true,
+    });
+  });
+});
+
+describe("counted bottles", () => {
+  it("opens individual units of counted foods", () => {
+    const water: StockItem = { ...lot(pantry, 6), category: "drinks", counted: true, packSize: 6 };
+    expect(canOpen(water)).toBe(true);
+    expect(commandFor("open", water, today)).toMatchObject({ type: "open" });
+    expect(canOpen({ ...water, openedOn: today })).toBe(false);
+    expect(canOpen({ ...water, category: "dairy" })).toBe(true);
+    expect(canOpen({ ...water, homemade: true })).toBe(false);
+  });
+
+  it("drinks a single bottle from a six-pack", () => {
+    const water: StockItem = { ...lot(pantry, 6), category: "drinks", counted: true, packSize: 6 };
+    expect(commandFor("eaten", water, today)).toMatchObject({
+      type: "use_up",
+      units: 1,
     });
   });
 });

@@ -130,7 +130,7 @@ export function setExpiryCommand(
   expiresOn: IsoDate | null,
   dateKind: DateKind,
   { estimated = false, units }: { estimated?: boolean; units?: number } = {},
-): Command {
+): Extract<Command, { type: "set_expiry" }> {
   return {
     type: "set_expiry",
     ...stamp(),
@@ -318,7 +318,7 @@ export function setPackSizeCommand(
   packSize: number | null,
   variant?: string | null,
   keepMode = false,
-): Command {
+): Extract<Command, { type: "set_pack_size" }> {
   return {
     type: "set_pack_size",
     ...stamp(),

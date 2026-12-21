@@ -865,6 +865,8 @@ export interface components {
             edits: components["schemas"]["LotEdit"][];
             minimum?: components["schemas"]["MinimumChange"] | null;
             purchase?: components["schemas"]["Purchase"] | null;
+            expiry?: components["schemas"]["SetExpiry"] | null;
+            pack?: components["schemas"]["SetPackSize"] | null;
             /** @constant */
             type: "check_stock";
         };
@@ -948,6 +950,7 @@ export interface components {
             lot: components["schemas"]["LotKey"];
             /** @default 1 */
             units?: number;
+            bottle_pack_size?: number | null;
             /** @constant */
             type: "discard";
         };
@@ -1297,6 +1300,10 @@ export interface components {
             last_confirmed_by: string | null;
             barcode?: string | null;
             receipt_text?: string | null;
+            /** @default 0 */
+            missing_bottles?: number;
+            /** @default 1 */
+            bottle_pack_size?: number;
         };
         /** LotEdit */
         LotEdit: {
@@ -1916,6 +1923,7 @@ export interface components {
             lot: components["schemas"]["LotKey"];
             /** @default 1 */
             units?: number;
+            bottle_pack_size?: number | null;
             /** @constant */
             type: "use_up";
         };
