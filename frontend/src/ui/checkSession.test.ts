@@ -250,6 +250,30 @@ describe("resolveLessOutcome & Undo scoping", () => {
     expect(undone.history[0]).toMatchObject({ kind: "skip", lotId: "milk-1" });
   });
 
+  it.each(["less", "eaten", "discarded", "gone"] as const)(
+    "steps back from %s on Done and records the replacement exactly once",
+    (choice) => {
+      const item = makeLot("milk-1", "milk");
+      const session = createCheckSession([makeEntry(item)], [item.id], 1000);
+      const answer = planAnswer(session, 0, item, choice, 2000);
+      const back = stepBack(answer.next);
+      if (!back) throw new Error("expected an answer to undo");
+      expect(back.step).toMatchObject({ kind: "answer", commandId: answer.command.id });
+      expect(back.next).toEqual({ ...session, transition: 2 });
+      expect(canRestoreUndo(back.next, session.runId, answer.next.transition)).toBe(false);
+
+      const replacement = planAnswer(back.next, back.next.done, item, "still", 3000);
+      expect(replacement.next).toMatchObject({
+        confirmed: 1,
+        corrected: 0,
+        gone: [],
+        finishedAt: 3000,
+      });
+      expect(replacement.next.history).toHaveLength(1);
+      expect(undoSessionAnswer(replacement.next, answer.command.id)).toBe(replacement.next);
+    },
+  );
+
   it("steps back sequentially through answers and skips, including from Done", () => {
     const milk = makeLot("milk-1", "milk", { units: 1 });
     const cheese = makeLot("cheese-1", "cheese", { units: 1 });

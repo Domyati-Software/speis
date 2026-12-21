@@ -1,11 +1,11 @@
-import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { takeOutCommand, undoCommand } from "../../../data/commands";
 import { useCommands, useFoodMap, useHousehold, useStock } from "../../../data/queries";
 import {
   answerToastMessage,
-  BigButton,
+  CheckActions,
   CheckCard,
   CheckDone,
   CheckShell,
@@ -33,14 +33,7 @@ import {
   snoozeLot,
   unsnoozeLot,
 } from "../../../ui/drift";
-import { Icon } from "../../../ui/Icon";
-import {
-  type FoodChoice,
-  type Household,
-  type IsoDate,
-  isLiquid,
-  type StockItem,
-} from "../../../ui/model";
+import type { FoodChoice, Household, IsoDate, StockItem } from "../../../ui/model";
 import { EmptyState, useLotName, useToday } from "../../../ui/parts";
 import { SheetToast, useToast } from "../../../ui/toast";
 
@@ -373,45 +366,14 @@ function CheckRunner({
             <div className="-mx-4 flex justify-center">
               <SheetToast />
             </div>
-            <div className="flex flex-col gap-2">
-              <div className="flex gap-2">
-                <BigButton
-                  icon="check"
-                  label={t("check.still")}
-                  className="border-brand bg-brand text-white"
-                  onClick={() => answer("still")}
-                />
-                <BigButton
-                  icon="down"
-                  label={t("check.less")}
-                  className="border-amber-line/35 bg-amber-fill/35 text-amber-ink dark:bg-amber-fill/15"
-                  onClick={() => answer("less")}
-                />
-              </div>
-              <div className="flex gap-2">
-                <BigButton
-                  compact
-                  icon={isLiquid(current.item) ? "drink" : "utensils"}
-                  label={t(isLiquid(current.item) ? "actions.drunk" : "actions.eaten")}
-                  className="border-green-line/30 bg-brand-soft text-brand-ink"
-                  onClick={() => answer("eaten")}
-                />
-                <BigButton
-                  compact
-                  icon="bin"
-                  label={t("actions.discarded")}
-                  className="border-danger/30 bg-danger/10 text-danger-ink dark:bg-danger/15"
-                  onClick={() => answer("discarded")}
-                />
-                <BigButton
-                  compact
-                  icon="question"
-                  label={t("check.unknown")}
-                  className="border-line bg-card text-ink-3"
-                  onClick={() => answer("gone")}
-                />
-              </div>
-            </div>
+            <CheckActions
+              key={current.item.id}
+              householdId={householdId}
+              item={current.item}
+              onAnswer={answer}
+              onStepBack={session.history.length > 0 ? goBack : undefined}
+              onSkip={skip}
+            />
           </div>
         </>
       ) : total > 0 ? (
@@ -420,8 +382,7 @@ function CheckRunner({
           session={session}
           scope={checkScope}
           added={added}
-          canGoBack={session.history.length > 0}
-          onStepBack={goBack}
+          onStepBack={session.history.length > 0 ? goBack : undefined}
           onReclassify={reclassify}
         />
       ) : (
@@ -432,39 +393,6 @@ function CheckRunner({
         >
           {checkScope !== "all" && <FullCheckLink householdId={householdId} />}
         </EmptyState>
-      )}
-
-      {current && (
-        <div className="flex flex-col items-center gap-1.5">
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
-            {session.history.length > 0 && (
-              <button
-                type="button"
-                onClick={goBack}
-                className="check-answer pressable inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-card pr-5 pl-4 text-[15px] font-extrabold text-ink-3 shadow-xs pointer-hover:border-green-line"
-              >
-                <Icon name="back" size={18} />
-                {t("check.previous")}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={skip}
-              className="check-answer pressable inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-card pr-4 pl-5 text-[15px] font-extrabold text-ink-3 shadow-xs pointer-hover:border-green-line"
-            >
-              {t("check.skip")}
-              <Icon name="chevronRight" size={18} />
-            </button>
-          </div>
-          <Link
-            to="/h/$householdId/add"
-            params={{ householdId }}
-            className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-[15px] font-extrabold text-brand-ink no-underline pointer-hover:bg-brand-soft"
-          >
-            <Icon name="plus" size={18} />
-            {t("check.addMissing")}
-          </Link>
-        </div>
       )}
     </CheckShell>
   );

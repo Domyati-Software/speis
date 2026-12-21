@@ -24,8 +24,10 @@ test("items nobody confirmed for weeks are unsure; a check sorts them out", asyn
   await page.getByRole("link", { name: "Vorrat" }).click();
   await page.getByRole("link", { name: /2 Sachen, bei denen wir unsicher sind/ }).click();
   await expect(page.getByRole("heading", { name: "Paprika" })).toBeVisible();
+  await page.getByRole("button", { name: "Nicht mehr da" }).click();
   await page.getByRole("button", { name: "Unbekannt", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
+  await page.getByRole("button", { name: "Nicht mehr da" }).click();
   await page.getByRole("button", { name: "Gegessen", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
@@ -155,7 +157,7 @@ test("low multi-container Less shows remaining count and cross-scope Undo leaves
   await expect(page.getByText("Milch — noch 1")).toBeVisible();
 
   // Switch to full fridge check while the toast is still active, then press Undo.
-  await page.getByRole("link", { name: "Ganzen Kühlschrank prüfen" }).click();
+  await page.getByRole("link", { name: "Alle prüfen" }).click();
   await expect(page).toHaveURL(`/h/${householdId}/check?scope=all`);
   await expect(page.getByText("1/2")).toBeVisible();
 
@@ -305,11 +307,12 @@ test("Back button steps back through Still, Skip, and Gone including from Done",
 
   // Card 3: Butter — tap Weggeworfen by mistake -> lands on Done.
   await expect(page.getByRole("heading", { name: "Butter" })).toBeVisible();
+  await page.getByRole("button", { name: "Nicht mehr da" }).click();
   await page.getByRole("button", { name: /^Weg.?geworfen$/ }).click();
   await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
 
   // Step back from Done -> Butter returns (undoes Weggeworfen).
-  await page.getByRole("button", { name: "Zurück zur letzten Karte" }).click();
+  await page.getByRole("button", { name: "Letzte Karte" }).click();
   await expect(page.getByRole("heading", { name: "Butter" })).toBeVisible();
   await expect(page.getByText("3/3")).toBeVisible();
 
@@ -324,6 +327,7 @@ test("Back button steps back through Still, Skip, and Gone including from Done",
   await expect(page.getByText("1/3")).toBeVisible();
 
   // Now answer correctly: Paprika = Gegessen, Frischkäse = Noch da, Butter = Noch da.
+  await page.getByRole("button", { name: "Nicht mehr da" }).click();
   await page.getByRole("button", { name: "Gegessen", exact: true }).click();
   await page.getByRole("button", { name: "Noch da", exact: true }).click();
   await page.getByRole("button", { name: "Noch da", exact: true }).click();
@@ -342,4 +346,42 @@ test("Back button steps back through Still, Skip, and Gone including from Done",
   await expect(page.getByText("Frischkäse", { exact: true })).toBeVisible();
   await expect(page.getByText("Butter", { exact: true })).toBeVisible();
   await expect(page.getByText("Paprika", { exact: true })).toBeHidden();
+});
+
+test("gone picker cancels without advancing and records drinks immediately", async ({ page }) => {
+  const householdId = await signIn(page);
+  await sendCommands(page, householdId, [
+    {
+      type: "add",
+      occurred_at: daysAgo(46),
+      food_id: await foodId(page, householdId, "Wasser"),
+      location_id: await fridge(page, householdId),
+      expires_on: day(20),
+      date_kind: "best_before",
+      units: 1,
+    },
+  ]);
+  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Kühlschrank-Check · 1" }).click();
+  const gone = page.getByRole("button", { name: "Nicht mehr da" });
+  const drunk = page.getByRole("button", { name: "Getrunken" });
+  await expect(gone).toBeVisible();
+  await expect(drunk).toBeHidden();
+  await gone.press("Enter");
+  await expect(drunk).toBeFocused();
+  await expect(page.getByRole("button", { name: "Noch da" })).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(gone).toBeFocused();
+
+  await gone.tap();
+  await page.getByRole("button", { name: "Abbrechen" }).tap();
+  await expect(page.getByText("1/1")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zurück", exact: true })).toBeHidden();
+  await gone.tap();
+  await drunk.tap();
+  await expect(page.getByText("Wasser getrunken")).toBeVisible();
+  await expect(drunk).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Letzte Karte" }).click();
+  await expect(gone).toBeVisible();
+  await expect(drunk).toBeHidden();
 });
