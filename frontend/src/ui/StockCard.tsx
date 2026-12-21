@@ -8,7 +8,14 @@ import { useFoods, useShopping, useStock } from "../data/queries";
 import type { Command } from "../data/speis";
 import { Icon, type IconName } from "./Icon";
 import { HOLDABLE, SLOP, useLongPress } from "./longPress";
-import { displayVariant, isOnShoppingList, lotName, relativeDay, type StockItem } from "./model";
+import {
+  displayVariant,
+  isLiquid,
+  isOnShoppingList,
+  lotName,
+  relativeDay,
+  type StockItem,
+} from "./model";
 import {
   Avatar,
   ExpiryStack,
@@ -94,9 +101,9 @@ export function commandFor(
   }
 }
 
-/** A lot counted by the piece has no opened unit: you take pieces out instead. */
+/** An opened unit can be tracked independently of the remaining pieces or packs. */
 export function canOpen(item: StockItem): boolean {
-  return item.openedOn === null && !item.counted;
+  return item.openedOn === null && (!item.counted || !item.homemade);
 }
 
 /** "6 pieces" or "3 portions" for a counted lot, null for one with a level. */
@@ -138,7 +145,8 @@ export function useStockAction(householdId: string) {
     if (!command) return;
     const named = lotName(item, item.variant);
     const label = units > 1 ? `${named} ×${units}` : named;
-    const done = t(`actions.done.${action}`, { name: label });
+    const doneKey = action === "eaten" && isLiquid(item) ? "drunk" : action;
+    const done = t(`actions.done.${doneKey}`, { name: label });
     const food = foods?.find((f) => f.id === item.foodId);
     // The opened unit goes first, so what stays of this lot is sealed.
     const left = (stock ?? [])
@@ -321,7 +329,9 @@ export function SwipeCard({
                 {variety ? food : name}
               </span>
               {showsTimes(item) && (
-                <span className="shrink-0 text-sm text-brand-ink">×{item.units}</span>
+                <span className="inline-flex shrink-0 items-center gap-0.5 text-sm text-brand-ink">
+                  <Icon name="pack" size={13} />×{item.units}
+                </span>
               )}
             </span>
             {variety ? (
@@ -373,8 +383,23 @@ export function SwipeCard({
               onKeyDown={handleEscape}
               className={`flex min-w-0 select-none touch-manipulation flex-col items-center justify-center gap-1 px-1 text-center text-xs font-bold leading-tight text-white transition-[filter,opacity] duration-150 ease-out enabled:active:brightness-90 [&>*]:transition-transform [&>*]:duration-150 [&>*]:ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:[&>*]:scale-95 enabled:pointer-hover:brightness-95 focus-visible:-outline-offset-4 focus-visible:outline-white disabled:opacity-45 ${className}`}
             >
-              <Icon name={icon} size={20} />
-              <span className="w-full">{t(`actions.${action}`)}</span>
+              <Icon
+                name={
+                  action === "eaten"
+                    ? isLiquid(item)
+                      ? item.counted
+                        ? "drink"
+                        : "drinkPack"
+                      : item.counted
+                        ? "utensils"
+                        : "pack"
+                    : icon
+                }
+                size={20}
+              />
+              <span className="w-full">
+                {t(action === "eaten" && isLiquid(item) ? "actions.drunk" : `actions.${action}`)}
+              </span>
             </button>
           );
         })}

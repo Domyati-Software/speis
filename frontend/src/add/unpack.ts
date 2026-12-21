@@ -222,6 +222,14 @@ export function draftFor(
 ): Draft {
   const location = extra.location ?? defaultLocation(food, context.locations);
   const scannedPackSize = extra.scannedPackSize ?? null;
+  const variant = extra.variant ?? "";
+  const variantKey = normalizeVariant(variant);
+  const defaultPack =
+    food.packSize === null
+      ? null
+      : (scannedPackSize ??
+        (variantKey ? food.variantPackSizes?.[variantKey] : null) ??
+        food.packSize);
   return {
     food,
     barcode: null,
@@ -234,7 +242,7 @@ export function draftFor(
     shoppingItem: null,
     ...extra,
     scannedPackSize,
-    packSize: food.packSize === null ? null : (scannedPackSize ?? food.packSize),
+    packSize: defaultPack,
     location,
     expiresOn: predicted(food, location, context.today),
     dateKind: food.dateKind,
@@ -269,8 +277,18 @@ export function editDraft(draft: Draft, edit: DraftEdit, context: UnpackContext)
       return { ...draft, expiresOn: edit.expiresOn, dateKind: edit.dateKind, expiryTouched: true };
     case "set_units":
       return { ...draft, units: Math.max(1, edit.units) };
-    case "set_variant":
-      return { ...draft, variant: edit.variant };
+    case "set_variant": {
+      const variantKey = normalizeVariant(edit.variant);
+      const remembered =
+        draft.packSize !== null && variantKey
+          ? draft.food.variantPackSizes?.[variantKey]
+          : undefined;
+      return {
+        ...draft,
+        variant: edit.variant,
+        ...(remembered !== undefined ? { packSize: remembered } : {}),
+      };
+    }
     case "set_pack_size":
       return draft.packSize === null
         ? draft

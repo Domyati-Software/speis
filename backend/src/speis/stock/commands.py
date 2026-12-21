@@ -89,14 +89,17 @@ class DeleteFood(Struct, tag="delete_food", kw_only=True):
     replacement_id: UUID | None = None
 
 
-class SetPackSize(Struct, tag="set_pack_size", kw_only=True):
-    """Counts one of the household's custom foods by the piece, with `pack_size` pieces in a
-    pack, or with None by its fill level again. Built-in foods keep the catalog's choice."""
+class SetPackSize(NormalizesVariant, Struct, tag="set_pack_size", kw_only=True):
+    """Counts a food by the piece (`pack_size` per pack), or with None by whole packs.
+    With `variant` set or `keep_mode=True`, updates only the remembered pack size without
+    switching tracking mode (converting pack counts to preserve total units in pack mode)."""
 
     id: UUID
     occurred_at: datetime
     food_id: UUID
     pack_size: Units | None
+    variant: Variant | None = None
+    keep_mode: bool = False
 
 
 class SetMinQuantity(Struct, tag="set_min_quantity", kw_only=True):
@@ -144,6 +147,8 @@ class CheckStock(Struct, tag="check_stock", kw_only=True):
     edits: list[LotEdit]
     minimum: MinimumChange | None = None
     purchase: Purchase | None = None
+    expiry: SetExpiry | None = None
+    pack: SetPackSize | None = None
 
 
 class AvoidDuplicate(NormalizesVariant, Struct, tag="avoid_duplicate", kw_only=True):

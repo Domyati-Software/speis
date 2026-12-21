@@ -68,6 +68,8 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "variants": ["1,5 %", "3,5 %", "3,8 %"],
         "needs_variant": False,
         "pack_size": None,
+        "default_pack_size": None,
+        "variant_pack_sizes": {},
     }
     assert len(body["foods"]) == len(load_catalog().foods)
     assert body["categories"][0] == {

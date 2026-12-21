@@ -60,6 +60,8 @@ async def test_an_add_shows_in_the_stock(anna: Home) -> None:
             "last_confirmed_by": anna_id,
             "barcode": None,
             "receipt_text": None,
+            "missing_bottles": 0,
+            "bottle_pack_size": 1,
         }
     ]
 

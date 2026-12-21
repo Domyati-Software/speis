@@ -2,14 +2,31 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
 import { Icon } from "./Icon";
-import type { StockItem } from "./model";
+import { isLiquid, type StockItem } from "./model";
 import { useLotName } from "./parts";
 import { Stepper } from "./Stepper";
 import { type StockAction, useStockAction } from "./StockCard";
 
 export type TakeOut = "eaten" | "discarded";
 
-/** Eaten or thrown away asks how many when the lot counts pieces or portions and has a few. */
+function candidatePackSizes(item: Pick<StockItem, "packSize" | "homemade" | "category">): number[] {
+  if (item.homemade) return [];
+  return item.packSize != null && item.packSize > 1 ? [item.packSize] : [];
+}
+
+export function packRemovalOptions(
+  item: Pick<StockItem, "units" | "packSize" | "homemade" | "category">,
+): number[] {
+  return candidatePackSizes(item).filter((size) => size < item.units);
+}
+
+export function quickPackSteps(
+  item: Pick<StockItem, "packSize" | "homemade" | "category">,
+  total: number,
+): number[] {
+  return candidatePackSizes(item).filter((size) => size <= total);
+}
+
 export function asksHowMany(item: StockItem, action: string): action is TakeOut {
   return item.counted && item.units > 1 && (action === "eaten" || action === "discarded");
 }
@@ -34,7 +51,7 @@ export function useTakeOut(householdId: string) {
   return { act, sheet };
 }
 
-/** "How many did you eat?": takes some pieces of one lot, one by default. */
+/** "How many did you eat?": takes some pieces or whole packs of one lot, one by default. */
 export function TakeOutSheet({
   item,
   action,
@@ -49,28 +66,25 @@ export function TakeOutSheet({
   const { t } = useTranslation();
   const name = useLotName()(item, item.variant);
   const [units, setUnits] = useState(1);
+  const packs = packRemovalOptions(item);
+  const liquid = action === "eaten" && isLiquid(item);
+  const title = t(liquid ? "takeOut.drunk" : `takeOut.${action}`);
+  const actionLabel = t(liquid ? "actions.drunk" : `actions.${action}`);
   const take = (count: number) => {
     onClose();
     onTake(count);
   };
 
   return (
-    <Sheet label={t(`takeOut.${action}`)} onClose={onClose}>
+    <Sheet label={title} onClose={onClose}>
       <div className="flex flex-col gap-[13px] overflow-y-auto">
         <div>
-          <h2 className="m-0 text-[21px] font-extrabold leading-tight">{t(`takeOut.${action}`)}</h2>
+          <h2 className="m-0 text-[21px] font-extrabold leading-tight">{title}</h2>
           <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">
             {name} · {item.location.name} · {t("takeOut.left", { count: item.units })}
           </p>
         </div>
-        <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
-          <button
-            type="button"
-            onClick={() => take(item.units)}
-            className="pressable min-h-11 rounded-full border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-brand-ink"
-          >
-            {t("takeOut.all", { count: item.units })}
-          </button>
+        <div className="flex items-center justify-center rounded-2xl bg-card px-3.5 py-2.5">
           <Stepper
             value={units}
             onChange={setUnits}
@@ -84,13 +98,33 @@ export function TakeOutSheet({
           onClick={() => take(units)}
           className={`pressable flex min-h-14 items-center justify-center gap-2.5 rounded-[18px] text-[17px] font-extrabold text-white ${action === "eaten" ? "bg-act-eaten" : "bg-act-thrown"}`}
         >
-          <Icon name={action === "eaten" ? "utensils" : "bin"} size={22} />
-          {t(`actions.${action}`)}
+          <Icon name={action === "eaten" ? (liquid ? "drink" : "utensils") : "bin"} size={22} />
+          {actionLabel}
         </button>
+        <div className="flex flex-nowrap items-center gap-1.5">
+          {packs.map((size) => (
+            <button
+              key={size}
+              type="button"
+              aria-label={t("takeOut.packLabel", { count: size })}
+              onClick={() => take(size)}
+              className="pressable min-h-11 flex-1 whitespace-nowrap rounded-full border-[1.5px] border-line bg-card px-3 text-sm font-extrabold text-brand-ink tabular-nums"
+            >
+              {t("takeOut.pack", { count: size })}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => take(item.units)}
+            className="pressable min-h-11 flex-1 whitespace-nowrap rounded-full border-[1.5px] border-line bg-card px-3 text-sm font-extrabold text-brand-ink tabular-nums"
+          >
+            {t("takeOut.all", { count: item.units })}
+          </button>
+        </div>
         <button
           type="button"
           onClick={onClose}
-          className="-mt-1 -mb-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
+          className="min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
         >
           {t("common.cancel")}
         </button>
