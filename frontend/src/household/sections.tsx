@@ -8,6 +8,7 @@ import { Icon, type IconName } from "../ui/Icon";
 import type { Household } from "../ui/model";
 import { Segmented } from "../ui/parts";
 import { ThemeContext } from "../ui/theme";
+import { DeleteAccount } from "./DeleteAccount";
 import { Households, Leave } from "./Households";
 import { InstallRow } from "./InstallRow";
 import { JoinWithCode } from "./JoinWithCode";
@@ -76,6 +77,13 @@ export const SECTIONS = [
     title: "household.yours",
     Row: HouseholdsRow,
     Page: HouseholdsPage,
+  },
+  {
+    id: "delete-account",
+    group: "account",
+    title: "household.deleteAccount.title",
+    Row: DeleteAccountRow,
+    Page: DeleteAccount,
   },
 ] as const satisfies readonly Section[];
 
@@ -241,6 +249,18 @@ function HouseholdsRow({ household }: Props) {
       householdId={household.id}
       icon="home"
       summary={households && names(households)}
+    />
+  );
+}
+
+function DeleteAccountRow({ household }: Props) {
+  const { t } = useTranslation();
+  return (
+    <HubLink
+      section="delete-account"
+      householdId={household.id}
+      icon="bin"
+      summary={t("household.deleteAccount.summary")}
     />
   );
 }

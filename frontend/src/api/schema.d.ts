@@ -84,7 +84,8 @@ export interface paths {
         /** UpdateMe */
         put: operations["ApiMeUpdateMe"];
         post?: never;
-        delete?: never;
+        /** DeleteMe */
+        delete: operations["ApiMeDeleteMe"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1128,6 +1129,7 @@ export interface components {
             notify_expiry: boolean;
             notify_trips: boolean;
             member_count: number;
+            owner_count: number;
             can_personalize: boolean;
         };
         /** HouseholdUpdate */
@@ -2193,6 +2195,26 @@ export interface operations {
                             [key: string]: unknown;
                         } | unknown[];
                     };
+                };
+            };
+        };
+    };
+    ApiMeDeleteMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": null;
                 };
             };
         };

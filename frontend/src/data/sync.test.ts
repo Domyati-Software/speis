@@ -39,6 +39,7 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       name: id,
       icon: "cottage",
       member_count: 1,
+      owner_count: 1,
       role: "owner",
       notify_trips: true,
       notify_expiry: true,

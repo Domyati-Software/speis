@@ -325,6 +325,24 @@
                     }
                 },
                 "deprecated": false
+            },
+            "delete": {
+                "summary": "DeleteMe",
+                "operationId": "ApiMeDeleteMe",
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "null"
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
             }
         },
         "/api/households": {
@@ -5832,6 +5850,9 @@
                     "member_count": {
                         "type": "integer"
                     },
+                    "owner_count": {
+                        "type": "integer"
+                    },
                     "can_personalize": {
                         "type": "boolean"
                     }
@@ -5845,6 +5866,7 @@
                     "name",
                     "notify_expiry",
                     "notify_trips",
+                    "owner_count",
                     "role"
                 ],
                 "title": "HouseholdSummary"

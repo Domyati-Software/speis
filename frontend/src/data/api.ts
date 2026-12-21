@@ -291,5 +291,8 @@ export function createApiData(
     signOut: async () => {
       await ok(api.POST("/api/auth/logout"));
     },
+    deleteAccount: async () => {
+      await ok(api.DELETE("/api/me"));
+    },
   };
 }

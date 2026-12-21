@@ -4,7 +4,7 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from litestar.exceptions import ClientException, NotFoundException, PermissionDeniedException
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Household, Location, LotRow, Membership, User
@@ -327,3 +327,87 @@ async def remove_membership(
     await purge_confirmations(db, household_id)
     if roster.last_member:
         await db.execute(delete(Household).where(Household.id == household_id))
+
+
+@dataclass(frozen=True)
+class _AccountDeletionPlan:
+    delete_households: list[UUID]
+    promote_owners: list[tuple[UUID, UUID]]
+    keep_households: list[UUID]
+
+
+def _plan_account_deletion(
+    user_id: UUID, memberships_by_household: dict[UUID, list[Membership]]
+) -> _AccountDeletionPlan:
+    delete_households: list[UUID] = []
+    promote_owners: list[tuple[UUID, UUID]] = []
+    keep_households: list[UUID] = []
+    for household_id, members in memberships_by_household.items():
+        if len(members) == 1:
+            delete_households.append(household_id)
+        else:
+            keep_households.append(household_id)
+            if {m.user_id for m in members if m.role == "owner"} == {user_id}:
+                remaining = [m for m in members if m.user_id != user_id]
+                next_owner = min(remaining, key=lambda m: (m.joined_at, m.user_id))
+                promote_owners.append((household_id, next_owner.user_id))
+    return _AccountDeletionPlan(
+        delete_households=delete_households,
+        promote_owners=promote_owners,
+        keep_households=keep_households,
+    )
+
+
+async def delete_user(db: AsyncSession, user_id: UUID) -> None:
+    household_ids = list(
+        await db.scalars(
+            select(Membership.household_id)
+            .where(Membership.user_id == user_id)
+            .order_by(Membership.household_id)
+        )
+    )
+    locked_ids: set[UUID] = set()
+    if household_ids:
+        locked_ids = set(
+            await db.scalars(
+                select(Household.id)
+                .where(Household.id.in_(household_ids))
+                .order_by(Household.id)
+                .with_for_update()
+            )
+        )
+    user = await db.get(User, user_id, with_for_update=True, populate_existing=True)
+    if user is None:
+        raise NotFoundException()
+    current_ids = list(
+        await db.scalars(
+            select(Membership.household_id)
+            .where(Membership.user_id == user_id)
+            .order_by(Membership.household_id)
+            .execution_options(populate_existing=True)
+        )
+    )
+    if not set(current_ids).issubset(locked_ids):
+        raise ClientException("concurrent_change", status_code=409)
+    memberships_by_household: dict[UUID, list[Membership]] = {hid: [] for hid in current_ids}
+    if current_ids:
+        rows = await db.scalars(
+            select(Membership)
+            .where(Membership.household_id.in_(current_ids))
+            .execution_options(populate_existing=True)
+        )
+        for member in rows:
+            memberships_by_household[member.household_id].append(member)
+    plan = _plan_account_deletion(user_id, memberships_by_household)
+    for household_id, next_owner_id in plan.promote_owners:
+        await db.execute(
+            update(Membership)
+            .where(Membership.household_id == household_id, Membership.user_id == next_owner_id)
+            .values(role="owner")
+        )
+    await db.execute(delete(User).where(User.id == user_id))
+    if plan.delete_households:
+        await db.execute(delete(Household).where(Household.id.in_(plan.delete_households)))
+    for household_id in plan.keep_households:
+        await purge_confirmations(db, household_id)
+    await db.flush()

@@ -9,7 +9,7 @@ import {
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { applyAppBadge } from "../pwa/badge";
-import { signOff } from "../pwa/push";
+import { releasePreviousDevice, signOff } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
 import {
   type Category,
@@ -951,4 +951,20 @@ export function useSignOut() {
     await close();
     return true;
   };
+}
+
+export function useDeleteAccount() {
+  const { data, close } = useSpeis();
+  const queryClient = useQueryClient();
+  return useCallback(async () => {
+    try {
+      await data.deleteAccount();
+    } catch (error) {
+      void queryClient.invalidateQueries({ queryKey: keys.me });
+      throw error;
+    }
+    await releasePreviousDevice(null).catch(() => undefined);
+    await applyAppBadge(navigator, 0);
+    await close();
+  }, [data, close, queryClient]);
 }
