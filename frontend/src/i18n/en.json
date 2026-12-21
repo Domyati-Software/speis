@@ -140,7 +140,7 @@
       "expiring": "Eat soon",
       "shopping": "Shopping list"
     },
-    "otherApps": "And any app with MCP"
+    "otherApps": "And other AI apps"
   },
   "inventory": {
     "title": "Inventory",
@@ -1572,9 +1572,9 @@
       "mockSaved": "Skipped · You saved ~€1.79"
     },
     "assistant": {
-      "badge": "Works with Claude, ChatGPT & Gemini (MCP)",
+      "badge": "Works with Claude, ChatGPT & Gemini",
       "title": "Ask your AI what’s for dinner.",
-      "body": "Connect Speis to Claude, ChatGPT or Gemini in two taps. Your assistant sees what’s in your fridge, what needs eating soon, and can update your shopping list or mark items eaten for you.",
+      "body": "Connect Speis to Claude, ChatGPT or Gemini. Your assistant sees what’s in your fridge, what needs eating soon, and can update your shopping list or mark items eaten for you.",
       "point1": "Get meal ideas built around what expires first",
       "point2": "Ask “Do we have milk?” from anywhere",
       "point3": "Add groceries to your list or mark them eaten in chat",
@@ -1651,6 +1651,66 @@
     "failed": "Could not authorize right now. Please try again.",
     "loading": "Checking request…"
   },
+  "assistantGuide": {
+    "desktop": "Setup requires a desktop or laptop.",
+    "desktopHint": "Open Speis in a browser on your computer and keep this guide open in a separate tab.",
+    "other": "Connect another app",
+    "allow": "Choose your household and review access",
+    "try": "Ask your first question",
+    "copy": "Copy question"
+  },
+  "claudeGuide": {
+    "title": "Connect Claude Code",
+    "intro": "Ask Claude what needs eating soon and get a recipe that uses it.",
+    "open": "Add Speis in Claude",
+    "openLink": "Open plugins in Claude",
+    "navigation": "Select “Plugins” on the left, then “Add” at the top right and “Add custom connector”. If Speis is already connected, skip to step 5.",
+    "missing": "Does your menu look different?",
+    "alternative": "Look under “Customize” → “Connectors” → “Add” → “Custom” → “Web”. The free plan allows one custom connector. Team accounts may need approval.",
+    "help": "Open Claude Help",
+    "paste": "Paste your Speis link",
+    "field": "Paste the link from step 1 into “Server URL”. If Claude asks for a name, enter “Speis”. Read the notice and choose “Continue” if you agree.",
+    "access": "Choose “Sign in now” if prompted. Select “Add”, then “Connect” if shown. Sign in to Speis and choose your household. Claude can read and change your stock and shopping list. If you agree, choose “Allow access”. You can disconnect later under “Connected assistants”.",
+    "chat": "Start a new chat in Claude. Paste the question and send it. If Claude can’t find Speis, check that Speis is enabled under “+” → “Connectors”.",
+    "prompt": "Which foods in Speis should I use up in the next three days? What can I cook with them tonight?",
+    "newChat": "New Claude chat",
+    "result": "Compare the answer with “Eat soon” in Speis. If nothing is due soon, ask Claude what you can cook with the rest of your stock."
+  },
+  "chatgptGuide": {
+    "title": "Connect ChatGPT",
+    "intro": "Plan dinner with ChatGPT using what’s at home. Your plan and permissions determine whether you can connect Speis.",
+    "open": "Check whether you can add Speis",
+    "openLink": "Open plugins in ChatGPT",
+    "navigation": "Choose “Plugins” on the left, then “Add” at the top right. Select “Add custom MCP server”. Return to Speis for step 2. If Speis is already installed, skip to step 5.",
+    "missing": "Can’t see that option?",
+    "alternative": "OpenAI lists Business, Enterprise and Edu for full access. If you use a team account, ask the person who manages it. You can still try a recipe idea without connecting. List your ingredients in the chat and ask “What dinner can I make with these?” ChatGPT won’t have access to Speis.",
+    "help": "Check availability with OpenAI",
+    "paste": "Fill in the form in ChatGPT",
+    "url": "Paste the link from step 2",
+    "field": "“OAuth” lets you sign in directly with Speis. Read the warning. If you trust the link and agree, tick the box and select “Create as a plugin”.",
+    "access": "Review what ChatGPT can do with Speis. It can read and change your stock and shopping list. Install Speis if you agree. When Speis opens, sign in, choose your household and select “Allow access”. You can disconnect below under “Connected assistants”.",
+    "chat": "Start a new chat. Type @ and select Speis from the list. Paste the question and send it.",
+    "newChat": "New ChatGPT chat",
+    "result": "Compare the ingredients with your stock in Speis. If it’s empty, add a few groceries in Speis and ask again.",
+    "prompt": "What ingredients do I have at home according to Speis? What can I cook with them tonight?"
+  },
+  "geminiGuide": {
+    "title": "Connect Gemini",
+    "intro": "Found a recipe on YouTube? Gemini can compare the ingredients with your stock in Speis.",
+    "open": "Add Speis in Gemini",
+    "navigation": "Open Gemini in a new tab. Choose “Customise” on the left, “Connectors” at the top and “+ Custom” on the right. If Speis is already connected, skip to step 5.",
+    "openLink": "Open Gemini",
+    "missing": "Can’t see “+ Custom”?",
+    "alternative": "Look under “Settings” → “Connected Apps” → “Custom apps”. Check that you’re signed in with your personal Google account. If the option is still missing, it may be unavailable for your account.",
+    "help": "Check Google’s requirements",
+    "paste": "Paste your Speis link",
+    "field": "Click the “MCP server URL” field. This is where the link from step 1 goes. Right-click, choose “Paste”, then select “Next”. You don’t need a key.",
+    "access": "Sign in to Speis if asked. Choose your household. Gemini can read and change your stock and shopping list. If you agree, choose “Allow access”. You can disconnect it later under “Connected assistants”.",
+    "chat": "Start a new chat in Gemini. Type @Speis and select Speis under “Connectors”. Then paste the question and send it.",
+    "newChat": "New Gemini chat",
+    "prompt": "What do I need to cook the dish in this YouTube video? Check the ingredients against my stock in Speis. What do I already have and what do I need to buy?\nhttps://www.youtube.com/shorts/cXJ_b1STUcI",
+    "result": "You can replace the link with another recipe video. If Gemini can’t read the video, paste the ingredients from its description."
+  },
   "assistantPage": {
     "kicker": "Kitchen knowledge, shared",
     "intro": "Give your assistant the kitchen knowledge it is missing: what you have, what needs eating soon and what is on your shopping list.",
@@ -1690,7 +1750,7 @@
       "body": "Tell your assistant when you use something so it can mark the item as used in Speis.",
       "prompt": "I used one yogurt. Find it in my Speis stock and mark it as used."
     },
-    "compatible": "Works with any AI app that supports MCP."
+    "compatible": "Guides are available for Gemini, ChatGPT and Claude."
   },
   "intelligence": {
     "title": "Speis Intelligence",
@@ -1699,7 +1759,7 @@
     "remembersBody": "Every scan and correction helps Speis get to know your kitchen.",
     "remembersCta": "View kitchen knowledge",
     "assistantBody": "Bring your household’s stock, Eat soon items and shopping list into the AI app you already use.",
-    "assistantCta": "Explore & connect",
+    "assistantCta": "View setup guide",
     "settingsSummary": "Kitchen knowledge and AI connections",
     "shareLabel": "Kitchen knowledge, put to work",
     "rememberLabel": "A memory for your household",

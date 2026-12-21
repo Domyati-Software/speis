@@ -76,6 +76,15 @@ async def test_mcp_auth_and_protocol_handshake(make_user: MakeUser, client: Asyn
         },
     )
     assert init_future.json()["result"]["protocolVersion"] == "2025-11-25"
+    server_info = init_future.json()["result"]["serverInfo"]
+    assert server_info["title"] == "Speis"
+    assert server_info["icons"] == [
+        {
+            "src": f"{PUBLIC_URL}/pwa-192x192.png",
+            "mimeType": "image/png",
+            "sizes": ["192x192"],
+        }
+    ]
 
     # Notification without `id` -> 202 Accepted.
     notif_res = await mcp_rpc(

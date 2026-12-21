@@ -17,7 +17,6 @@ from speis.mcp.tools import TOOLS, UnknownToolError, call_tool
 SUPPORTED_PROTOCOL_VERSIONS = frozenset({"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"})
 DEFAULT_PROTOCOL_VERSION = "2025-11-25"
 
-SERVER_INFO = {"name": "speis", "version": "0.1.0"}
 SERVER_INSTRUCTIONS = (
     "Speis tracks this household's food stock, expiry dates, recipes, and shopping list. "
     "Use list_expiring_soon to see what needs to be eaten soon, list_stock to browse stocked "
@@ -146,7 +145,18 @@ class McpController(Controller):
                     {
                         "protocolVersion": version,
                         "capabilities": {"tools": {"listChanged": False}},
-                        "serverInfo": SERVER_INFO,
+                        "serverInfo": {
+                            "name": "speis",
+                            "title": "Speis",
+                            "version": "0.1.0",
+                            "icons": [
+                                {
+                                    "src": f"{settings.public_url}/pwa-192x192.png",
+                                    "mimeType": "image/png",
+                                    "sizes": ["192x192"],
+                                }
+                            ],
+                        },
                         "instructions": SERVER_INSTRUCTIONS,
                     },
                 )

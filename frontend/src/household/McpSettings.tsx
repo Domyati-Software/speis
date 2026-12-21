@@ -5,7 +5,8 @@ import type { ApiMcpTokenCreated } from "../data/speis";
 import { Icon } from "../ui/Icon";
 import { useLanguage } from "../ui/parts";
 import { useToast } from "../ui/toast";
-import { HINT_TEXT, IconButton, SMALL_BUTTON, Step, useCopy, useServerChange } from "./parts";
+import { AssistantGuides } from "./AssistantGuides";
+import { HINT_TEXT, IconButton, SMALL_BUTTON, useCopy, useServerChange } from "./parts";
 
 function formatDate(iso: string, language: string): string {
   return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(iso));
@@ -50,29 +51,7 @@ export function McpSettings({ householdId }: { householdId: string }) {
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="overflow-hidden rounded-2xl border border-line bg-card">
-        <ol className="m-0 list-none p-0">
-          <Step n={1} title={t("household.mcp.step1Title")}>
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2">
-              <span className="min-w-0 grow basis-52 break-all font-mono text-xs font-bold text-ink">
-                {endpointUrl}
-              </span>
-              <button
-                type="button"
-                onClick={() => void copy(endpointUrl, t("household.mcp.urlCopied"))}
-                className="pressable inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-extrabold text-white"
-              >
-                <Icon name="copy" size={14} />
-                {t("household.mcp.copyUrl")}
-              </button>
-            </div>
-          </Step>
-
-          <Step n={2} title={t("household.mcp.step2Title")}>
-            <p className={HINT_TEXT}>{t("household.mcp.step2Body")}</p>
-          </Step>
-        </ol>
-      </div>
+      <AssistantGuides endpointUrl={endpointUrl} />
 
       <div className="overflow-hidden rounded-2xl border border-line bg-card">
         <div className="flex flex-col gap-2 px-4 py-3.5">
