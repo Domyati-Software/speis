@@ -41,9 +41,11 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
   const list = page.getByRole("region", { name: "Kassenbon" });
   await expect(list.getByText("3 Zeilen")).toBeVisible();
   await expect(list.getByText("PFAND")).toBeHidden();
-  const milk = list.getByRole("checkbox", { name: "H-Milch · H-MILCH MINUS L" });
+  const milk = list.getByRole("checkbox", { name: "H-Milch · MINUS L · H-MILCH MINUS L" });
   await expect(milk).toBeChecked();
-  await expect(list.getByRole("button", { name: /^×2 H-Milch · H-MILCH MINUS L / })).toBeVisible();
+  await expect(
+    list.getByRole("button", { name: /^×2 H-Milch · MINUS L H-MILCH MINUS L / }),
+  ).toBeVisible();
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
   await expect(
     list.getByRole("button", { name: /^Geraten, anderes Lebensmittel wählen: / }).first(),
@@ -66,7 +68,7 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
   await expect(page.getByText("3 Teile dazu")).toBeVisible();
   await expect(page.getByRole("link", { name: "Auspacken oder scannen" })).toBeVisible();
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
-  await expect(page.getByRole("link", { name: /^×2 H-Milch · H-MILCH MINUS L/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^×2 H-Milch · MINUS L/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Sahne/ })).toBeVisible();
 });
 
@@ -211,7 +213,7 @@ test("a row's form changes that line, and an unchecked line stays out", async ({
 
   await expect(page.getByText("2 Teile dazu")).toBeVisible();
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
-  await expect(page.getByRole("link", { name: /^×2 H-Milch · H-MILCH MINUS L/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^×2 H-Milch · MINUS L/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Sahne/ })).toBeHidden();
 });
 
@@ -357,7 +359,9 @@ test("a receipt read before the foods arrive still finds its foods", async ({ pa
   release();
 
   const list = page.getByRole("region", { name: "Kassenbon" });
-  await expect(list.getByRole("checkbox", { name: "H-Milch · H-MILCH MINUS L" })).toBeChecked();
+  await expect(
+    list.getByRole("checkbox", { name: "H-Milch · MINUS L · H-MILCH MINUS L" }),
+  ).toBeChecked();
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
 });
 

@@ -54,7 +54,7 @@ function Invite() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 bg-canvas p-6 text-center">
-      <span className="mx-auto flex size-24 items-center justify-center rounded-full bg-brand-soft text-brand">
+      <span className="mx-auto flex size-24 items-center justify-center rounded-full bg-brand-soft text-brand-ink">
         <Icon name="home" size={44} />
       </span>
       {gone ? (

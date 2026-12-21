@@ -4,6 +4,21 @@ import { Icon } from "../ui/Icon";
 import { PublicLayout } from "./PublicLayout";
 import { localizedPath, type PublicPath } from "./publicPaths";
 
+export function LegalContact({ heading, email }: { heading: string; email: string }) {
+  const { t } = useTranslation();
+  return (
+    <section>
+      <h2>{heading}</h2>
+      <p>{t("legal.developmentNotice")}</p>
+      <p>
+        <a className="underline underline-offset-4" href={`mailto:${email}`}>
+          {email}
+        </a>
+      </p>
+    </section>
+  );
+}
+
 export function LegalPage({
   path,
   title,

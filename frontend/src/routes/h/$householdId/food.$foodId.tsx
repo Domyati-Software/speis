@@ -107,7 +107,16 @@ function FoodDetail() {
       {!names && (stock.isPending || !foods.data) ? (
         <SkeletonList count={3} />
       ) : !names ? (
-        <p className="mt-6 text-center font-semibold text-ink-2">{t("detail.gone")}</p>
+        <div className="mt-6 flex flex-col items-center gap-3 text-center">
+          <p className="m-0 font-semibold text-ink-2">{t("detail.gone")}</p>
+          <Link
+            to="/h/$householdId/inventory"
+            params={{ householdId }}
+            className="pressable inline-flex min-h-11 items-center rounded-xl bg-brand-soft px-4 text-sm font-extrabold text-brand-ink no-underline"
+          >
+            {t("detail.backToInventory")}
+          </Link>
+        </div>
       ) : (
         <>
           <FoodHeader

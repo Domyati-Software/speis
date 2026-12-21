@@ -154,14 +154,28 @@ function Inventory() {
           {stock.isPending ? (
             <SkeletonList count={6} />
           ) : shown.length === 0 ? (
-            <p className="m-0 mt-2 text-center text-base font-semibold text-ink-2">
-              {t("inventory.emptyLocation")}
-            </p>
+            <div className="mt-2 flex flex-col items-center gap-3 text-center">
+              <p className="m-0 text-base font-semibold text-ink-2">
+                {t("inventory.emptyLocation")}
+              </p>
+              {(locationId || category) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocationId(null);
+                    setCategory(null);
+                  }}
+                  className="pressable inline-flex min-h-11 items-center rounded-xl bg-brand-soft px-4 text-sm font-extrabold text-brand-ink"
+                >
+                  {t("inventory.clearFilters")}
+                </button>
+              )}
+            </div>
           ) : (
             sections.map(
               (section) =>
                 section.items.length > 0 && (
-                  <section key={section.key} className="flex flex-col gap-2">
+                  <section key={section.key} className="stock-section">
                     <SectionTitle
                       aside={
                         <span className="rounded-full bg-chip px-2.5 py-0.5 text-[13px] font-extrabold tabular-nums">

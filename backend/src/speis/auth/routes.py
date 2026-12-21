@@ -25,6 +25,7 @@ from speis.auth.sessions import (
     upsert_user,
 )
 from speis.config import Settings
+from speis.domain import Locale
 
 SIGN_IN_FAILED = "/login?error=sign_in_failed"
 
@@ -41,10 +42,11 @@ class AuthController(Controller):
         self,
         settings: NamedDependency[Settings],
         next_path: Annotated[str, QueryParameter(name="next")] = "/",
+        locale: FromQuery[Locale | None] = None,
     ) -> Redirect:
         if not is_local_path(next_path):
             raise ValidationException("next must be a path on this site")
-        flow = new_flow(next_path, int(time.time()))
+        flow = new_flow(next_path, int(time.time()), locale)
         location = google.authorization_url(
             client_id=settings.google_client_id, redirect_uri=redirect_uri(settings), flow=flow
         )
@@ -83,7 +85,7 @@ class AuthController(Controller):
                 )
         except google.SignInError:
             return Redirect(SIGN_IN_FAILED, cookies=[cleared_flow])
-        locale = pick_locale(request.headers.get("accept-language"))
+        locale = flow.locale or pick_locale(request.headers.get("accept-language"))
         user_id = await upsert_user(db_session, identity, locale)
         token = create_session(db_session, user_id, now)
         return Redirect(flow.next, cookies=[session_cookie(token), cleared_flow])
@@ -100,6 +102,7 @@ class AuthController(Controller):
 
 class DevLogin(Struct):
     name: Annotated[str, Meta(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9 ]+$")]
+    locale: Locale | None = None
 
 
 @post("/auth/dev-login", status_code=204, include_in_schema=False)
@@ -113,8 +116,7 @@ async def dev_login(
     identity = google.GoogleIdentity(
         sub=f"dev:{slug}", email=f"{slug}@dev.localhost", name=data.name.strip()
     )
-    user_id = await upsert_user(
-        db_session, identity, pick_locale(request.headers.get("accept-language"))
-    )
+    locale = data.locale or pick_locale(request.headers.get("accept-language"))
+    user_id = await upsert_user(db_session, identity, locale)
     token = create_session(db_session, user_id, datetime.now().astimezone())
     return Response(None, status_code=204, cookies=[session_cookie(token)])

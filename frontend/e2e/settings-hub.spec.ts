@@ -131,3 +131,30 @@ test("without receipts by email on this server, its row is gone and its page lea
   await expect(page.getByRole("link", { name: /^Mitglieder/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Kassenbons per E-Mail/ })).toBeHidden();
 });
+
+test("narrow settings and Unpack keep their choices legible", async ({ page }) => {
+  const id = await signIn(page);
+  await addLocation(page, id, "Keller");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(`/h/${id}/settings`);
+  for (const name of ["Sprache", "Design"]) {
+    const label = page.getByText(name, { exact: true });
+    const picker = page.getByRole("group", { name, exact: true });
+    await expect(picker).toBeVisible();
+    const bottom = await label.evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(await picker.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(
+      bottom,
+    );
+  }
+  await page.goto(`/h/${id}/add`);
+  await page.getByRole("button", { name: "Eier", exact: true }).first().click();
+  const choices = page.getByRole("group", { name: "Wo", exact: true }).getByRole("button");
+  await expect(choices).toHaveCount(4);
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 640 });
+    const overflow = await choices.evaluateAll((buttons) =>
+      buttons.filter((button) => button.scrollWidth > button.clientWidth).map((b) => b.textContent),
+    );
+    expect(overflow).toEqual([]);
+  }
+});

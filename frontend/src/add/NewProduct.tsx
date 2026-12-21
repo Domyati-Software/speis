@@ -335,6 +335,7 @@ export function NewProduct({
         <Segmented
           label={t("add.where")}
           size="lg"
+          wrap
           value={location?.id ?? ""}
           onChange={setLocationId}
           options={locations.map((l) => ({ value: l.id, label: l.name }))}

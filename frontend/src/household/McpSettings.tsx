@@ -54,7 +54,7 @@ export function McpSettings({ householdId }: { householdId: string }) {
         <ol className="m-0 list-none p-0">
           <Step n={1} title={t("household.mcp.step1Title")}>
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2">
-              <span className="min-w-0 flex-1 break-all font-mono text-xs font-bold text-ink">
+              <span className="min-w-0 grow basis-52 break-all font-mono text-xs font-bold text-ink">
                 {endpointUrl}
               </span>
               <button
@@ -139,9 +139,12 @@ export function McpSettings({ householdId }: { householdId: string }) {
               </div>
             )}
 
-            <form onSubmit={(event) => void submit(event)} className="flex gap-2">
-              <label className="flex h-11 min-w-0 flex-1 items-center rounded-xl border border-line bg-canvas px-3 focus-within:border-brand">
-                <span className="sr-only">{t("household.mcp.nameLabel")}</span>
+            <form
+              onSubmit={(event) => void submit(event)}
+              className="flex flex-wrap items-end gap-2"
+            >
+              <label className="flex min-w-0 grow basis-52 flex-col gap-1">
+                <span className="text-sm font-bold">{t("household.mcp.nameLabel")}</span>
                 <input
                   type="text"
                   value={name}
@@ -149,7 +152,7 @@ export function McpSettings({ householdId }: { householdId: string }) {
                   placeholder={t("household.mcp.namePlaceholder")}
                   enterKeyHint="done"
                   maxLength={60}
-                  className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-ink outline-none placeholder:text-ink-2"
+                  className="h-11 min-w-0 rounded-xl border border-line bg-canvas px-3 text-sm font-semibold text-ink outline-none placeholder:text-ink-2 focus:border-brand"
                 />
               </label>
               <button type="submit" disabled={create.isPending} className={SMALL_BUTTON}>

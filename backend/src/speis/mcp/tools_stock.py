@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 from msgspec import Meta, Struct
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import FoodHabit
+from speis.db.models import FoodHabit, pack_size
 from speis.domain import Category, Level, LocationName
 from speis.foods.routes import SEARCH_LIMIT
 from speis.households.service import lock_household
@@ -298,13 +298,14 @@ async def _search_stock(
             confirmed_on = latest_confirmed.isoformat()
             status = "unsure" if ctx.today - latest_confirmed > UNSURE_AFTER else "yes"
         habit = habits.get(food.id)
+        resolved_pack = pack_size(food, habit)
         matches.append(
             {
                 "food_id": str(food.id),
                 "name_de": food.name_de,
                 "name_en": food.name_en,
-                "counted_by": "piece" if food.pack_size is not None else "pack",
-                "pack_size": food.pack_size,
+                "counted_by": "piece" if resolved_pack is not None else "pack",
+                "pack_size": resolved_pack,
                 "status": status,
                 "total_units": sum(lot.units for lot in food_lots),
                 "min_quantity": habit.min_quantity if habit is not None else 1,

@@ -77,6 +77,17 @@ async def test_new_user_gets_the_browser_language(
     assert (await client.get("/api/me")).json()["locale"] == "en"
 
 
+async def test_selected_language_only_applies_to_new_accounts(
+    client: AsyncTestClient, fake_google: FakeGoogle
+) -> None:
+    client.headers["accept-language"] = "de"
+    for locale in ("en", "de"):
+        await sign_in(client, fake_google, locale=locale)
+        me = (await client.get("/api/me")).json()
+        assert me["locale"] == "en"
+        assert me["households"][0]["name"] == "Home"
+
+
 async def test_token_request_carries_the_pkce_verifier(
     client: AsyncTestClient, fake_google: FakeGoogle
 ) -> None:

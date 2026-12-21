@@ -133,8 +133,12 @@ async def test_migration_requires_compatible_stock_units(anna: Home) -> None:
     }
 
     await anna.send(command("set_pack_size", food_id=source, pack_size=6))
+    assert {(lot["food_id"], lot["units"]) for lot in await anna.lots()} == {
+        (source, 12),
+        (target, 10),
+    }
     assert (await anna.send(migrate))[0]["status"] == "applied"
-    assert [(lot["food_id"], lot["units"]) for lot in await anna.lots()] == [(target, 12)]
+    assert [(lot["food_id"], lot["units"]) for lot in await anna.lots()] == [(target, 22)]
 
 
 @pytest.mark.parametrize("stock", [2, 5])

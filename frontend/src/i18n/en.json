@@ -36,6 +36,7 @@
   "actions": {
     "gone": "Not sure",
     "eaten": "Eaten",
+    "drunk": "Drunk",
     "discarded": "Thrown away",
     "freeze": "Freeze",
     "move": "Move",
@@ -44,6 +45,7 @@
     "more": "Actions for {{name}}",
     "done": {
       "eaten": "{{name}} eaten",
+      "drunk": "{{name}} drunk",
       "discarded": "{{name}} thrown away",
       "gone": "Removed {{name}}",
       "freeze": "{{name}} frozen",
@@ -151,7 +153,8 @@
     "batches_other": "in {{count}} parts",
     "expand": "Show all {{name}}",
     "collapse": "Collapse {{name}}",
-    "emptyLocation": "Nothing here."
+    "emptyLocation": "Nothing here.",
+    "clearFilters": "Clear filters"
   },
   "check": {
     "title": "Fridge check",
@@ -183,6 +186,7 @@
     "mergeBody": "Move stock, shopping entries, recipes, saved links and history into the other product. Speis will permanently delete this duplicate product.",
     "mergeConfirm": "Merge",
     "gone": "This product is no longer available.",
+    "backToInventory": "Back to inventory",
     "deleteCustom": "Delete custom product",
     "deleteTitle": "Delete {{name}}?",
     "deleteBody": "This removes the product and its saved links for everyone in your household. You cannot undo this.",
@@ -236,18 +240,36 @@
     "onList": "On the shopping list",
     "addToList": "Put on the shopping list",
     "putOnList": "{{name}} is on the shopping list",
-    "counted": "Count by the piece",
-    "countedOn_one": "{{count}} piece to a pack. Eaten asks how many.",
-    "countedOn_other": "{{count}} pieces to a pack. Eaten asks how many.",
-    "countedOff": "Has a fill level instead.",
+    "counted": "Count by pack",
+    "countedSummary": "Single (×{{count}})",
+    "countedOn_one": "Counts single units ({{count}} per pack).",
+    "countedOn_other": "Counts single units ({{count}} per pack).",
+    "countedOff": "One pack or crate counts as 1.",
     "packSize": "Pieces per pack",
+    "packPreset": "×{{count}}",
     "packFewer": "One fewer per pack",
     "packMore": "One more per pack",
     "keeps": "Keeps {{duration}} in {{place}} · {{reason}}",
     "settings": "Settings",
     "settingsHint": "Shelf life & restocking",
     "stapleSummary": "Always in stock ({{count}})",
-    "details": "Details"
+    "details": "Details",
+    "packCount_one": "{{count}} pack",
+    "packCount_other": "{{count}} packs",
+    "resizeHint": "After resizing: {{count}} packs. Quantity changes use the current pack size.",
+    "useDate": "Use this date",
+    "bottlePack": "{{count}} / {{size}} bottles",
+    "trackBottles": "Track bottles",
+    "openBottle": "Open bottle",
+    "bottles": "Bottles",
+    "bottlesRemoved": "Removed {{count}} bottles",
+    "removeBottles": "Remove individual bottles",
+    "units": "Pieces",
+    "removeUnits": "Remove individual pieces",
+    "unitsRemoved": "Removed {{count}} pieces",
+    "unitPack": "{{count}} / {{size}} pieces",
+    "openAction": "Open",
+    "markOpened": "Mark one item as opened"
   },
   "history": {
     "added": "Added",
@@ -410,6 +432,9 @@
     },
     "main": "Main household",
     "language": "Language",
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark",
     "discardPending": "Some changes have not been sent. Sign out and discard them on this device?",
     "signOut": "Sign out",
     "invite": "Invite someone",
@@ -857,7 +882,8 @@
   "flows": {
     "update": {
       "ready": "A new version is ready.",
-      "refresh": "Refresh"
+      "refresh": "Refresh",
+      "dismiss": "Dismiss update notice"
     },
     "estimated": "estimated",
     "setDate": {
@@ -1279,7 +1305,8 @@
     "all": "All recipes",
     "portions_one": "{{count}} portion",
     "portions_other": "{{count}} portions",
-    "allHome": "All {{count}} at home",
+    "allHome_one": "1 of 1 at home",
+    "allHome_other": "All {{count}} at home",
     "partHome": "{{have}} of {{count}}, missing {{missing}}",
     "when": {
       "overdue": "overdue",
@@ -1331,12 +1358,13 @@
       "opened": "opened",
       "nothing": "Nothing from your stock goes into this.",
       "leftovers": "Save leftovers",
-      "leftoversWhere": "{{name}} · {{place}} · ~ {{days}}, use by",
+      "leftoversWhere": "{{place}} · use by {{date}} (estimated)",
       "portionsLeft": "Portions left",
       "fewer": "One portion fewer",
       "more": "One portion more",
       "done": "Done cooking",
       "cooked": "{{name}} cooked",
+      "cookedShort": "Recipe cooked",
       "close": "Close"
     },
     "edit": {
@@ -1406,9 +1434,12 @@
   },
   "takeOut": {
     "eaten": "How many did you eat?",
+    "drunk": "How many did you drink?",
     "discarded": "How many went in the bin?",
     "left": "{{count}} at home",
-    "all": "All {{count}}"
+    "all": "All {{count}}",
+    "pack": "−{{count}}",
+    "packLabel": "Remove pack of {{count}}"
   },
   "fix": {
     "notThis": "Not {{food}}?",
@@ -1568,16 +1599,12 @@
   "legal": {
     "backHome": "Back to Speis",
     "lastUpdated": "Last updated: December 2026",
+    "developmentNotice": "Speis is still in development. The provider’s name and address are not yet available.",
     "impressum": {
       "metaTitle": "Legal Notice (Impressum) — Speis",
-      "metaDescription": "Provider and contact details for Speis, editorial responsibility and information about consumer dispute resolution.",
+      "metaDescription": "How to contact Speis and information about consumer dispute resolution.",
       "title": "Legal Notice (Impressum)",
-      "ddgHeading": "Information pursuant to § 5 DDG",
-      "providerPlaceholder": "Max Mustermann\nc/o Impressum-Service\nMusterstraße 12\n10115 Berlin\nGermany",
       "contactHeading": "Contact",
-      "contactPlaceholder": "Email: kontakt@speis.app",
-      "editorialHeading": "Person responsible for content (§ 18 Abs. 2 MStV)",
-      "editorialPlaceholder": "Max Mustermann, address as above",
       "disputeHeading": "Consumer dispute resolution (§ 36 VSBG)",
       "disputeBody": "We are neither willing nor obliged to participate in dispute resolution proceedings before a consumer arbitration board."
     },
@@ -1586,8 +1613,7 @@
       "metaDescription": "Learn how Speis handles your personal data during sign-in, pantry tracking and receipt imports, and how to exercise your privacy rights.",
       "title": "Privacy Policy",
       "intro": "This privacy policy explains how Speis processes personal data when you use our website and web application, in accordance with the GDPR (DSGVO) and the German TDDDG.",
-      "controllerHeading": "1. Data Controller",
-      "controllerBody": "Max Mustermann\nc/o Impressum-Service, Musterstraße 12, 10115 Berlin, Germany\nEmail: datenschutz@speis.app",
+      "contactHeading": "1. Privacy Contact",
       "hostingHeading": "2. Server Logs & Hosting",
       "hostingBody": "When you access this website, our server automatically records technical access data (IP address, timestamp, requested path, HTTP status, and browser user agent) to ensure security and stability (Art. 6(1)(f) GDPR).",
       "authHeading": "3. Sign-in with Google",

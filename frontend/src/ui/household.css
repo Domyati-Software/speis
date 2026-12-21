@@ -91,6 +91,18 @@
     @apply grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3;
   }
 
+  .stock-section {
+    @apply flex flex-col gap-2;
+  }
+
+  .stock-section > .food-grid > :only-child {
+    @apply md:col-span-full;
+  }
+
+  .stock-section:has(> .food-grid > :only-child) > :first-child {
+    @apply md:self-start;
+  }
+
   .food-row {
     @apply rounded-2xl border border-line bg-card transition-colors hover:border-green-line;
   }

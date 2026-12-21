@@ -1,4 +1,4 @@
-import { apply, type Lot, type LotCommand, lotId, normalizeVariant } from "./apply";
+import { apply, type Lot, type LotCommand, lotId, normalizeVariant, repack } from "./apply";
 import { type Minimum, minimumChange, type StockCheck } from "./commands";
 import { applyFoodCommand, type FoodFacts, shoppingId } from "./map";
 import type { ApiShoppingEntry, ApiStock, Command } from "./speis";
@@ -11,7 +11,13 @@ export type Snapshot = {
   shopping: [string, ApiShoppingEntry | null][];
 };
 
-const NEW_FOOD: FoodFacts = { minQuantity: 1, packSize: null, predictions: {} };
+const NEW_FOOD: FoodFacts = {
+  minQuantity: 1,
+  packSize: null,
+  defaultPackSize: null,
+  variantPackSizes: {},
+  predictions: {},
+};
 
 /**
  * The packs to buy to get back to `minQuantity` units with `left` units at home. A unit is a
@@ -369,7 +375,13 @@ function applyCheck(stock: ApiStock, command: StockCheck, context: OptimisticCon
       byId.set(id, {
         ...lot,
         units,
-        ...(used ? { level: "full" as const, opened_on: null } : {}),
+        ...(used
+          ? {
+              level: "full" as const,
+              opened_on: null,
+              ...(lot.missing_bottles ? { missing_bottles: 0 } : {}),
+            }
+          : {}),
         last_confirmed_at: command.occurred_at,
         last_confirmed_by: context.actor,
       });
@@ -428,11 +440,71 @@ export function applyCommand(
   command: Command,
   context: OptimisticContext,
 ): ApiStock {
-  if (command.type === "check_stock") return applyCheck(stock, command, context);
+  if (command.type === "check_stock") {
+    if (
+      command.edits.some((edit) => {
+        const lot = stock.lots.find((lot) => lotId(lot) === lotId(edit.lot));
+        return !lot || (edit.eaten ?? 0) + (edit.discarded ?? 0) + (edit.gone ?? 0) > lot.units;
+      })
+    )
+      return stock;
+    let next = applyCheck(stock, command, context);
+    if (command.expiry) next = applyCommand(next, command.expiry, context);
+    if (command.pack) next = applyCommand(next, command.pack, context);
+    return next;
+  }
   if (command.type === "avoid_duplicate") return stock;
   if (command.type === "undo") {
     const saved = context.snapshots.get(command.event_id);
     return saved ? restore(stock, saved) : stock;
+  }
+  if (command.type === "set_pack_size") {
+    const facts = context.foods.get(command.food_id);
+    const prevPack = facts?.packSize ?? null;
+    const nextPack = command.pack_size ?? null;
+    if (command.variant || command.keep_mode) {
+      const oldSize =
+        (command.variant ? facts?.variantPackSizes?.[command.variant] : undefined) ??
+        facts?.defaultPackSize ??
+        prevPack;
+      if (prevPack !== null || !oldSize || !nextPack || oldSize === nextPack) return stock;
+      return {
+        ...stock,
+        lots: stock.lots.map((lot) =>
+          lot.food_id === command.food_id &&
+          (command.variant
+            ? lot.variant === command.variant
+            : !facts?.variantPackSizes?.[lot.variant ?? ""])
+            ? repack(lot, oldSize, nextPack)
+            : lot,
+        ),
+      };
+    }
+    if ((prevPack === null) === (nextPack === null)) return stock;
+    return {
+      ...stock,
+      lots: stock.lots.map((lot) => {
+        if (lot.food_id !== command.food_id) return lot;
+        const remembered = lot.variant ? facts?.variantPackSizes?.[lot.variant] : undefined;
+        if (prevPack !== null && nextPack === null) {
+          const size = remembered ?? prevPack;
+          return {
+            ...lot,
+            units: Math.ceil(lot.units / size),
+            missing_bottles: (size - (lot.units % size)) % size,
+            bottle_pack_size: size,
+          };
+        }
+        return {
+          ...lot,
+          units: lot.units * (remembered ?? nextPack ?? 1) - (lot.missing_bottles ?? 0),
+          missing_bottles: 0,
+          bottle_pack_size: 1,
+          level: "full",
+          opened_on: null,
+        };
+      }),
+    };
   }
   if (command.type === "set_min_quantity") {
     const packSize = context.foods.get(command.food_id)?.packSize ?? null;
@@ -446,7 +518,15 @@ export function applyCommand(
     command.type === "add" &&
     command.expires_on === null &&
     context.foods.get(command.food_id)?.predictions[command.location_id] === undefined;
-  const { stock: lots, units } = apply(stock.lots, command, context.actor, needsReview);
+  const { stock: lots, units } = apply(stock.lots, command, context.actor, needsReview, (key) => {
+    const facts = context.foods.get(key.food_id);
+    if (!facts || facts.packSize !== null) return undefined;
+    return (
+      (key.variant ? facts.variantPackSizes?.[key.variant] : undefined) ??
+      facts.defaultPackSize ??
+      undefined
+    );
+  });
   if (units === 0) return stock;
   const entries = shopping(stock, command, context.actor);
 

@@ -422,6 +422,8 @@ class FoodHabit(Base):
     min_quantity: Mapped[int] = mapped_column(Integer(), server_default="1")
     # The pieces in the pack this household added last, for a food counted by the piece.
     pack_size: Mapped[int | None]
+    variant_pack_sizes: Mapped[dict[str, int]] = mapped_column(JSONB(), server_default="{}")
+    count_by_piece: Mapped[bool | None]
     # Household-learned date kind override ("use_by" / "best_before") over the catalog default.
     date_kind: Mapped[DateKind | None] = mapped_column(Text())
     # Household-chosen icon override over the catalog or category default.
@@ -441,6 +443,10 @@ class LotRow(Base):
             postgresql_nulls_not_distinct=True,
         ),
         CheckConstraint("units > 0", name="units"),
+        CheckConstraint(
+            "bottle_pack_size > 0 AND missing_bottles >= 0 AND missing_bottles < bottle_pack_size",
+            name="bottle_remainder",
+        ),
         CheckConstraint("level in ('full', 'half', 'low')", name="level"),
         CheckConstraint("date_kind in ('use_by', 'best_before')", name="date_kind"),
     )
@@ -451,6 +457,8 @@ class LotRow(Base):
     location_id: Mapped[UUID] = mapped_column(ForeignKey("locations.id", ondelete="CASCADE"))
     expires_on: Mapped[date | None]
     variant: Mapped[str | None]
+    missing_bottles: Mapped[int] = mapped_column(server_default="0")
+    bottle_pack_size: Mapped[int] = mapped_column(server_default="1")
     units: Mapped[int]
     level: Mapped[Level] = mapped_column(Text())
     date_kind: Mapped[DateKind] = mapped_column(Text())
@@ -674,9 +682,22 @@ class ForwardingConfirmation(Base):
 
 def pack_size(food: Food, habit: FoodHabit | None) -> int | None:
     """The household's own pack size for a food counted by the piece, else the usual one."""
+    if habit is not None and habit.count_by_piece is False:
+        return None
+    if habit is not None and habit.count_by_piece is True:
+        return habit.pack_size or food.pack_size or 1
     if food.pack_size is None:
         return None
     return (habit.pack_size if habit else None) or food.pack_size
+
+
+def variant_pack_size(
+    food: Food, habit: FoodHabit | None, variant: str | None, fallback: int | None = None
+) -> int | None:
+    """The pack size for one variant, falling back to `fallback` or the food's pack size."""
+    if variant and habit and (per_variant := habit.variant_pack_sizes.get(variant)):
+        return per_variant
+    return fallback if fallback is not None else pack_size(food, habit)
 
 
 class ReceiptMailbox(Base):

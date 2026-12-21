@@ -355,17 +355,24 @@ export function Segmented<T extends string>({
   value,
   onChange,
   size = "md",
+  wrap = false,
 }: {
   label: string;
   options: readonly { value: T; label: ReactNode; className?: string }[];
   value: T | null;
   onChange: (value: T) => void;
   size?: "md" | "lg";
+  wrap?: boolean;
 }) {
+  const layout = !wrap
+    ? "flex"
+    : options.length > 3
+      ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))]"
+      : "flex flex-wrap";
   return (
     <fieldset
       aria-label={label}
-      className="m-0 min-w-0 border-0 flex gap-1 rounded-[15px] bg-track p-1"
+      className={`m-0 min-w-0 border-0 gap-1 rounded-[15px] bg-track p-1 ${layout}`}
     >
       {options.map((option) => {
         const on = option.value === value;
@@ -375,7 +382,7 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(option.value)}
-            className={`pressable flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 font-bold ${size === "lg" ? "min-h-[46px] text-[15px]" : "min-h-11 text-sm"} ${on ? `bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)] ${option.className ?? ""}` : "text-ink-3"}`}
+            className={`pressable flex items-center justify-center gap-1.5 rounded-xl px-2 font-bold ${wrap ? "min-w-11 max-w-full flex-auto [overflow-wrap:anywhere]" : "min-w-0 flex-1"} ${size === "lg" ? "min-h-[46px] text-[15px]" : "min-h-11 text-sm"} ${on ? `bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)] ${option.className ?? ""}` : "text-ink-3"}`}
           >
             {option.label}
           </button>

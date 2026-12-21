@@ -90,6 +90,59 @@ def test_a_rewe_photo_reads_an_eur_header_that_ocr_joined_to_the_first_item() ->
     assert parse_rewe_photo(text).lines == [ReceiptLine("FLAMMKUCHENB.", "FLAMMKUCHENB.", 1)]
 
 
+def test_a_rewe_photo_ignores_handeingabe_weight_lines_and_joined_greeting() -> None:
+    text = """
+    REWE
+    UID Nr.: DE812706034
+    Michael Buckmeier
+    und sein Team
+    wünschen einen
+    schönen Tag  EUR
+    LAMM-FILET  21,39 B
+    Handeingabe E-Bon  0,536 kg
+    ENTRECOTE
+    Handeingabe E-Bon  6,97 B
+    CEVAPCICI
+    Handeingabe E-Bon  0, 140 kg  3,69 B
+    TRAUBE  4,24 B
+    0,850 kg
+    WH.TIGER GARNELE  8,49 B
+    SUMME  EUR  44,78
+    """
+
+    assert parse_rewe_photo(text).lines == [
+        ReceiptLine("LAMM-FILET", "LAMM-FILET", 1),
+        ReceiptLine("ENTRECOTE", "ENTRECOTE", 1),
+        ReceiptLine("CEVAPCICI", "CEVAPCICI", 1),
+        ReceiptLine("TRAUBE", "TRAUBE", 1),
+        ReceiptLine("WH.TIGER GARNELE", "WH.TIGER GARNELE", 1),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("first_line", "expected"),
+    [
+        ("ja! H-MILCH  EUR", "JA! H-MILCH"),
+        ("6x1,5L WASSER  EUR", "6X1,5L WASSER"),
+        ("WEIßBROT  EUR", "WEISSBROT"),
+    ],
+)
+def test_a_rewe_photo_keeps_mixed_case_first_item_joined_to_eur(
+    first_line: str, expected: str
+) -> None:
+    text = f"REWE\nUID Nr.: DE812706034\n{first_line}\n1,19 B\nSUMME  EUR  1,19\n"
+
+    assert parse_rewe_photo(text).lines == [ReceiptLine(expected, expected, 1)]
+
+
+def test_a_rewe_photo_keeps_product_names_starting_with_a_weight() -> None:
+    text = "REWE\nEUR\n1,5 KG KARTOFFELN  2,99 B\nSUMME  EUR  2,99\n"
+
+    assert parse_rewe_photo(text).lines == [
+        ReceiptLine("1,5 KG KARTOFFELN", "1,5 KG KARTOFFELN", 1)
+    ]
+
+
 @pytest.mark.parametrize(
     ("text", "expected"),
     [

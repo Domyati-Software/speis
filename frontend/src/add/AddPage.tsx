@@ -147,7 +147,7 @@ export function UnpackHeader({
           type="button"
           onClick={onClose}
           aria-label={t("add.close")}
-          className={`pressable flex size-11 items-center justify-center rounded-full ${
+          className={`pressable flex size-11 shrink-0 items-center justify-center rounded-full ${
             scanning ? "bg-black/40" : "bg-black/40 lg:bg-chip lg:text-ink"
           }`}
         >
@@ -167,7 +167,7 @@ export function UnpackHeader({
           onClick={onOpenSession}
           disabled={!hasSession}
           aria-live="polite"
-          className={`pressable inline-flex h-9 max-w-[55%] min-w-0 items-center gap-1.5 rounded-full bg-[#e2ece3] px-3.5 text-sm font-extrabold tabular-nums text-[#1f4d36] transition-opacity duration-150 ${!hasSession ? "invisible opacity-0" : "opacity-100"}`}
+          className={`pressable inline-flex h-9 min-w-0 items-center gap-1.5 rounded-full bg-[#e2ece3] px-3.5 text-sm font-extrabold tabular-nums text-[#1f4d36] transition-opacity duration-150 ${!hasSession ? "invisible opacity-0" : "opacity-100"}`}
         >
           <Icon name="check" size={16} />
           <span key={pill} className="min-w-0 truncate animate-[fade-in_180ms_ease-out]">
@@ -199,7 +199,7 @@ export function EstimateBox({
       </span>
       {badge && (
         <span
-          className={`shrink-0 self-start whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${urgent ? "border-transparent bg-amber-fill text-amber-fill-ink" : "border-brand text-brand"}`}
+          className={`shrink-0 self-start whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${urgent ? "border-transparent bg-amber-fill text-amber-fill-ink" : "border-green-line text-brand-ink"}`}
         >
           {badge}
         </span>

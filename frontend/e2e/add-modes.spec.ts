@@ -281,7 +281,7 @@ test("starter shortcuts open the selected tool and leave normal unpacking camera
   expect(await cameraRequests()).toBe(requests);
 });
 
-test("the receipt scanner stays above updates and returns focus to the receipt button", async ({
+test("Unpack defers updates and the scanner returns focus to the receipt button", async ({
   page,
 }) => {
   await page.route("/version.json", (route) => route.fulfill({ json: { id: "newer" } }));
@@ -292,11 +292,13 @@ test("the receipt scanner stays above updates and returns focus to the receipt b
   const close = page.getByRole("button", { name: "Kamera für den Kassenbon schließen" });
   await expect(close).toBeFocused();
   await page.keyboard.press("Shift+Tab");
-  await expect(refresh).not.toBeFocused();
+  await expect(refresh).toBeHidden();
   await close.click();
   const dock = page.getByLabel("Kassenbon einlesen");
   await expect(dock).toBeFocused();
+  await expect(refresh).toBeHidden();
   await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  await expect(refresh).toBeVisible();
   await page.getByRole("link", { name: /^Bon fotografieren/ }).click();
   await expect(close).toBeFocused();
   await page.keyboard.press("Escape");
@@ -307,5 +309,7 @@ test("the receipt scanner stays above updates and returns focus to the receipt b
   await scanner.evaluate((dialog: HTMLDialogElement) => dialog.requestClose());
   await expect(scanner).toBeHidden();
   await expect(dock).toBeFocused();
+  await expect(refresh).toBeHidden();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
   await expect(refresh).toBeVisible();
 });

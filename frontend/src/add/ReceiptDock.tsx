@@ -198,8 +198,9 @@ function ReceiptMailLink({ householdId, className }: { householdId: string; clas
   const { t } = useTranslation();
   return (
     <Link
-      to="/h/$householdId/settings"
-      params={{ householdId }}
+      to="/h/$householdId/settings/$section"
+      params={{ householdId, section: "receipt-mail" }}
+      state={{ fromUnpack: true }}
       className={`pressable flex min-h-12 items-center gap-2.5 rounded-2xl border border-brand bg-brand-soft px-3.5 py-2 text-brand-ink pointer-hover:bg-panel active:bg-panel ${className}`}
     >
       <Icon name="mail" size={20} />

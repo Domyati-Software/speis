@@ -132,7 +132,7 @@ function OAuthAuthorize() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 bg-canvas p-6">
       <div className="flex flex-col items-center gap-3 text-center">
-        <span className="flex size-20 items-center justify-center rounded-full bg-brand-soft text-brand">
+        <span className="flex size-20 items-center justify-center rounded-full bg-brand-soft text-brand-ink">
           <Icon name="sparkle" size={38} />
         </span>
         <p className="m-0 text-sm font-bold text-ink-2">{t("oauth.eyebrow")}</p>
@@ -183,19 +183,19 @@ function OAuthAuthorize() {
 
           <ul className="m-0 flex list-none flex-col gap-2 rounded-xl bg-canvas p-3.5 text-sm font-semibold text-ink">
             <li className="flex items-center gap-2">
-              <Icon name="check" size={16} className="text-brand" />
+              <Icon name="check" size={16} className="text-brand-ink" />
               <span>{t("oauth.permStock")}</span>
             </li>
             <li className="flex items-center gap-2">
-              <Icon name="check" size={16} className="text-brand" />
+              <Icon name="check" size={16} className="text-brand-ink" />
               <span>{t("oauth.permAdd")}</span>
             </li>
             <li className="flex items-center gap-2">
-              <Icon name="check" size={16} className="text-brand" />
+              <Icon name="check" size={16} className="text-brand-ink" />
               <span>{t("oauth.permShopping")}</span>
             </li>
             <li className="flex items-center gap-2">
-              <Icon name="check" size={16} className="text-brand" />
+              <Icon name="check" size={16} className="text-brand-ink" />
               <span>{t("oauth.permConsume")}</span>
             </li>
           </ul>
@@ -209,7 +209,7 @@ function OAuthAuthorize() {
                 key={h.id}
                 className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2 text-sm font-bold ${
                   householdId === h.id
-                    ? "border-brand bg-brand-soft/40 text-ink"
+                    ? "border-green-line bg-brand-soft/40 text-ink"
                     : "border-line bg-canvas text-ink-2"
                 }`}
               >

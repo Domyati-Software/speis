@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 import pytest_asyncio
 import respx
+from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 from alembic import command
 from alembic.config import Config
 from anyio.from_thread import BlockingPortal
@@ -139,6 +140,18 @@ async def clean_database(migrated_database: str, reset_engine: AsyncEngine) -> s
 
 
 @pytest.fixture(autouse=True)
+def isolated_alchemy_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    # These process-wide registries outlive disposed test apps. Keep names unique
+    # within each test without accumulating thousands of names across the suite.
+    for name in (
+        "_SESSION_SCOPE_KEY_REGISTRY",
+        "_ENGINE_APP_STATE_KEY_REGISTRY",
+        "_SESSIONMAKER_APP_STATE_KEY_REGISTRY",
+    ):
+        monkeypatch.setattr(SQLAlchemyAsyncConfig, name, set())
+
+
+@pytest.fixture(autouse=True)
 def forget_open_food_facts() -> None:
     off._cache.clear()
 
@@ -231,8 +244,13 @@ def google_claims(nonce: str, /, **overrides: Any) -> dict[str, Any]:
     }
 
 
-async def start_sign_in(client: AsyncTestClient, next_path: str = "/") -> dict[str, str]:
-    response = await client.get("/api/auth/google/start", params={"next": next_path})
+async def start_sign_in(
+    client: AsyncTestClient, next_path: str = "/", locale: str | None = None
+) -> dict[str, str]:
+    params = {"next": next_path}
+    if locale is not None:
+        params["locale"] = locale
+    response = await client.get("/api/auth/google/start", params=params)
     assert response.status_code == 302
     return {
         key: values[0]
@@ -241,9 +259,13 @@ async def start_sign_in(client: AsyncTestClient, next_path: str = "/") -> dict[s
 
 
 async def sign_in(
-    client: AsyncTestClient, google: FakeGoogle, next_path: str = "/", **claims: Any
+    client: AsyncTestClient,
+    google: FakeGoogle,
+    next_path: str = "/",
+    locale: str | None = None,
+    **claims: Any,
 ) -> Response:
-    authorization = await start_sign_in(client, next_path)
+    authorization = await start_sign_in(client, next_path, locale)
     google.returns_id_token(google_claims(authorization["nonce"], **claims))
     return await client.get(
         "/api/auth/google/callback",

@@ -28,7 +28,7 @@ import {
   type UnknownHint,
   type WaitingReceipt,
 } from "../ui/model";
-import { keyOf, type Lot, learnedDateKind, lotId, variantFrom } from "./apply";
+import { keyOf, type Lot, learnedDateKind, lotId, MAX_UNITS, variantFrom } from "./apply";
 import { minimumChange } from "./commands";
 import type { Snapshot } from "./optimistic";
 import type {
@@ -177,6 +177,8 @@ export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): F
     variants: food.variants,
     needsVariant: food.needs_variant,
     packSize: food.pack_size ?? null,
+    defaultPackSize: food.default_pack_size ?? food.pack_size ?? null,
+    variantPackSizes: food.variant_pack_sizes ?? {},
   };
 }
 
@@ -251,11 +253,16 @@ export function toPendingFood(
     variants: [],
     needsVariant: false,
     packSize: null,
+    defaultPackSize: null,
+    variantPackSizes: {},
   };
 }
 
 /** What the outbox can change about a food before the server answers. */
-export type FoodFacts = Pick<FoodChoice, "minQuantity" | "packSize" | "predictions">;
+export type FoodFacts = Pick<
+  FoodChoice,
+  "minQuantity" | "packSize" | "defaultPackSize" | "variantPackSizes" | "predictions"
+>;
 
 /** The layers with this place's changed. A place where nothing sets a shelf life is left out. */
 function withLayers(
@@ -279,8 +286,47 @@ export function applyFoodCommand<F extends FoodFacts>(
   if (minimum?.foodId === foodId) return { ...facts, minQuantity: minimum.quantity };
   if (!("food_id" in command) || command.food_id !== foodId) return facts;
   switch (command.type) {
-    case "set_pack_size":
-      return { ...facts, packSize: command.pack_size ?? null };
+    case "check_stock":
+      return command.pack ? applyFoodCommand(foodId, facts, command.pack, snapshots) : facts;
+    case "add": {
+      if (!command.pack_size || !command.variant) return facts;
+      return {
+        ...facts,
+        variantPackSizes: { ...facts.variantPackSizes, [command.variant]: command.pack_size },
+      };
+    }
+    case "set_pack_size": {
+      if (command.variant) {
+        if (!command.pack_size) return facts;
+        return {
+          ...facts,
+          variantPackSizes: { ...facts.variantPackSizes, [command.variant]: command.pack_size },
+        };
+      }
+      if (command.keep_mode) {
+        if (!command.pack_size) return facts;
+        return {
+          ...facts,
+          defaultPackSize: command.pack_size,
+          ...(facts.packSize !== null ? { packSize: command.pack_size } : {}),
+        };
+      }
+      const prevPack = facts.packSize;
+      const nextPack = command.pack_size ?? null;
+      let minQuantity = facts.minQuantity;
+      if (minQuantity > 0 && (prevPack === null) !== (nextPack === null)) {
+        minQuantity =
+          prevPack !== null && nextPack === null
+            ? Math.ceil(minQuantity / prevPack)
+            : Math.min(MAX_UNITS, minQuantity * (nextPack ?? 1));
+      }
+      return {
+        ...facts,
+        packSize: nextPack,
+        defaultPackSize: nextPack ?? facts.defaultPackSize ?? prevPack,
+        minQuantity,
+      };
+    }
     case "set_shelf_life":
       return {
         ...facts,
@@ -380,6 +426,12 @@ export function toStockItems(
         estimated: lot.estimated,
         homemade: food.homemade,
         counted: isCounted(food),
+        missingBottles: lot.missing_bottles ?? 0,
+        packSize:
+          (lot.variant && food.variantPackSizes?.[lot.variant]) ||
+          food.packSize ||
+          food.defaultPackSize ||
+          null,
         predictions: food.predictions,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),
@@ -597,13 +649,13 @@ function matchedFood(
 }
 
 /**
- * "10 Stück", "10stk", "6er-Pack" or "6 pcs" in a quantity or printed line: how many pieces a pack
- * holds. Weights and volumes say nothing.
+ * "10 Stück", "10stk", "6er-Pack", "6 pcs" or beverage multipacks like "6x1,5L" / "12x0,75l"
+ * in a quantity or printed line: how many pieces a pack holds. Plain weights and volumes say nothing.
  */
 export function piecesIn(text: string | null | undefined): number | null {
   if (!text) return null;
   const pieces =
-    /(?<![\d\p{L}.,])(\d{1,2})\s*(?:stück|stk\.?|st\.(?!\p{L})|st(?![\p{L}\d])|er(?:\s*-?\s*pack)?(?![\p{L}\d])|pcs|pc(?![\p{L}\d])|pieces|eier|eggs|x(?![\p{L}\d]))/iu.exec(
+    /(?<![\d\p{L}.,])(\d{1,2})\s*(?:stück|stk\.?|st\.(?!\p{L})|st(?![\p{L}\d])|er(?:\s*-?\s*pack)?(?![\p{L}\d])|pcs|pc(?![\p{L}\d])|pieces|eier|eggs|x(?![\p{L}\d])|x\s*\d+(?:[.,]\d+)?\s*(?:m?l|cl)(?![\p{L}\d]))/iu.exec(
       text,
     )?.[1];
   return pieces && Number(pieces) > 0 ? Number(pieces) : null;

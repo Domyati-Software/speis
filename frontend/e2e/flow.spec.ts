@@ -3,7 +3,7 @@ import { signIn, skipDemo, swipeLeft } from "./support";
 
 const FREQUENT = "Häufig";
 
-async function addMilkFromGrid(page: Page) {
+async function addMilkFromGrid(page: Page, { close = true } = {}) {
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   await page.getByRole("group", { name: FREQUENT }).getByRole("button", { name: "Milch" }).click();
   await page.getByRole("button", { name: /MHD eintragen/ }).click();
@@ -11,10 +11,10 @@ async function addMilkFromGrid(page: Page) {
   await setDate.getByRole("button", { name: "+2 Tage" }).click();
   await setDate.getByRole("button", { name: /^Speichern/ }).click();
   await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: /^1 (hinzugefügt|von 1 aus deiner Liste)$/ }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  const progress = page.getByRole("button", { name: /^1 (hinzugefügt|von 1 aus deiner Liste)$/ });
+  await expect(progress).toBeVisible();
+  if (close) await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  return progress;
 }
 
 test("unpack, eat, restock from the list, undo, and add offline", async ({ page, context }) => {
@@ -54,7 +54,19 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await page.getByRole("link", { name: "Bald essen" }).click();
   await undone;
   await context.setOffline(true);
-  await addMilkFromGrid(page);
+  const progress = await addMilkFromGrid(page, { close: false });
+  const offline = page.getByText("Offline, 1 Änderung wird synchronisiert");
+  await expect(offline).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText("1 noch nicht gesendet")).toBeHidden();
+  const close = page.getByRole("button", { name: "Auspacken beenden" });
+  const bottom = await offline.evaluate((el) => el.getBoundingClientRect().bottom);
+  for (const control of [close, progress]) {
+    await expect(control).toBeVisible();
+    expect(await control.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(
+      bottom,
+    );
+  }
+  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
   await expect(page.getByText("1 noch nicht gesendet")).toBeVisible();
   await expect(page.getByText("Offline, 1 Änderung wird synchronisiert")).toBeVisible();

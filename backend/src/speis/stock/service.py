@@ -18,6 +18,9 @@ from speis.db.models import (
     FoodHabit,
     FoodTerm,
     Location,
+    LotRow,
+    pack_size,
+    variant_pack_size,
 )
 from speis.domain import EventSource
 from speis.foods.catalog import built_in_categories, tile_label, valid_food_icons
@@ -46,6 +49,7 @@ from speis.stock.apply import (
     apply,
     learned_date_kind,
     learned_shelf_life,
+    repack,
     touched_keys,
 )
 from speis.stock.commands import (
@@ -80,7 +84,15 @@ from speis.stock.impact import (
 )
 from speis.stock.links import LinkCommand, change_link, link_key, relink, replace_link
 from speis.stock.shopping import fulfil_shopping, replace_entries, restock, shopping
-from speis.stock.state import Context, HabitBefore, Record, StoredState, stored_state
+from speis.stock.state import (
+    LOT_FIELDS,
+    Context,
+    HabitBefore,
+    PackSettings,
+    Record,
+    StoredState,
+    stored_state,
+)
 from speis.stock.storage import lock_lots, locked_habit, require_food, write_lots
 
 
@@ -194,10 +206,7 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             await delete_food(db, ctx, source, target)
             return Record(food_id=command.replacement_id)
         case SetPackSize():
-            food = await _require_own_food(db, ctx, command.food_id)
-            food.pack_size = command.pack_size
-            await _upsert_habit(db, ctx, food.id, pack_size=command.pack_size)
-            return Record(food_id=food.id)
+            return await _set_pack_size(db, ctx, command)
         case ForgetShelfLife():
             return await _forget_shelf_life(db, ctx, command)
         case SetShelfLife():
@@ -286,9 +295,42 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
             await require_food(db, ctx, command.food_id)
         case _:
             pass
+    if isinstance(command, UseUp | Discard) and command.bottle_pack_size is not None:
+        food = await require_food(db, ctx, command.lot.food_id)
+        habit = await locked_habit(db, ctx, food.id)
+        size = (
+            variant_pack_size(
+                food,
+                habit,
+                command.lot.variant,
+                (habit.pack_size if habit else None) or food.pack_size,
+            )
+            or 1
+        )
+        if pack_size(food, habit) is not None or size != command.bottle_pack_size:
+            raise Rejected("incompatible_units")
     keys = list(dict.fromkeys(touched_keys(command)))
     before = await lock_lots(db, ctx, keys)
-    outcome = apply(list(before.values()), command, ctx.user_id, needs_review=needs_review)
+    capacities: dict[LotKey, int] = {}
+    for key in keys:
+        item = await require_food(db, ctx, key.food_id)
+        item_habit = await locked_habit(db, ctx, key.food_id)
+        if pack_size(item, item_habit) is None:
+            capacity = variant_pack_size(
+                item,
+                item_habit,
+                key.variant,
+                (item_habit.pack_size if item_habit else None) or item.pack_size,
+            )
+            if capacity and capacity > 1:
+                capacities[key] = capacity
+    outcome = apply(
+        list(before.values()),
+        command,
+        ctx.user_id,
+        needs_review=needs_review,
+        capacities=capacities,
+    )
     if not isinstance(command, Add) and command.lot not in before:
         # Even a no-op event references a food. Reject stale custom IDs before the FK write.
         await require_food(db, ctx, command.lot.food_id)
@@ -338,6 +380,9 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
                 outcome.units,
                 command.occurred_at,
                 incoming,
+                bottle_pack_size=command.bottle_pack_size
+                if isinstance(command, UseUp | Discard)
+                else None,
             )
         if isinstance(command, UseUp | Discard | Gone | SetLevel):
             record.shopping = await restock(db, ctx, food, command.occurred_at)
@@ -362,6 +407,10 @@ async def _check_stock(db: AsyncSession, ctx: Context, command: CheckStock) -> R
     food = await require_food(db, ctx, command.food_id)
     keys = [edit.lot for edit in command.edits]
     if not keys or len(set(keys)) != len(keys) or any(key.food_id != food.id for key in keys):
+        raise Rejected("invalid_entry")
+    if command.expiry and (len(keys) != 1 or command.expiry.lot != keys[0]):
+        raise Rejected("invalid_entry")
+    if command.pack and (command.pack.food_id != food.id or not command.pack.keep_mode):
         raise Rejected("invalid_entry")
     before = await lock_lots(db, ctx, keys)
     for edit in command.edits:
@@ -405,6 +454,22 @@ async def _check_stock(db: AsyncSession, ctx: Context, command: CheckStock) -> R
             purchase,
             check_minimum=bool(command.minimum or any(edit.removed for edit in command.edits)),
         )
+    for detail in (command.expiry, command.pack):
+        if detail is None:
+            continue
+        effect = await _handle(db, ctx, structs.replace(detail, occurred_at=command.occurred_at))
+        known_lots = {key for key, _ in record.lots}
+        record.lots.extend((key, lot) for key, lot in effect.lots if key not in known_lots)
+        known_prices = {key for key, _ in record.prices}
+        record.prices.extend(
+            (key, price) for key, price in effect.prices if key not in known_prices
+        )
+        record.links.extend(effect.links)
+        if effect.habit is not None:
+            if record.habit is None:
+                record.habit = effect.habit
+            else:
+                record.habit.pack_settings = effect.habit.pack_settings
     return record
 
 
@@ -478,6 +543,108 @@ async def _count_lot(
     return apply([lot], confirm, ctx.user_id).stock[0]
 
 
+async def _set_pack_size(db: AsyncSession, ctx: Context, command: SetPackSize) -> Record:
+    food = await require_food(db, ctx, command.food_id)
+    habit = await locked_habit(db, ctx, food.id)
+    previous = HabitBefore(
+        min_quantity=habit.min_quantity if habit else 1,
+        pack_settings=PackSettings(
+            pack_size=habit.pack_size if habit else None,
+            count_by_piece=habit.count_by_piece if habit else None,
+            variant_pack_sizes=dict(habit.variant_pack_sizes) if habit else {},
+            food_pack_size=food.pack_size,
+        ),
+    )
+    prev_pack = pack_size(food, habit)
+    if command.variant is not None or command.keep_mode:
+        if command.pack_size is None:
+            raise Rejected("invalid_entry")
+        old_size = variant_pack_size(
+            food, habit, command.variant, (habit.pack_size if habit else None) or food.pack_size
+        )
+        lots_before: list[tuple[LotKey, Lot | None]] = []
+        if prev_pack is None and old_size is not None and old_size != command.pack_size:
+            stmt = select(*(getattr(LotRow, name) for name in LOT_FIELDS)).where(
+                LotRow.household_id == ctx.household_id,
+                LotRow.food_id == food.id,
+            )
+            if command.variant is not None:
+                stmt = stmt.where(LotRow.variant == command.variant)
+            rows = await db.execute(stmt.with_for_update())
+            before = {lot.key: lot for lot in (Lot(**row._mapping) for row in rows)}
+            overrides = habit.variant_pack_sizes if habit else {}
+            after = {
+                key: lot
+                if command.variant is None and lot.variant in overrides
+                else repack(lot, old_size, command.pack_size)
+                for key, lot in before.items()
+            }
+            if before:
+                await write_lots(db, ctx, before, after)
+                lots_before = [(key, lot) for key, lot in before.items()]
+        values: dict[str, Any] = {}
+        if command.variant is not None:
+            variant_packs = dict(habit.variant_pack_sizes) if habit else {}
+            variant_packs[command.variant] = command.pack_size
+            values["variant_pack_sizes"] = variant_packs
+        else:
+            values["pack_size"] = command.pack_size
+            if food.household_id == ctx.household_id and prev_pack is not None:
+                food.pack_size = command.pack_size
+        await _upsert_habit(db, ctx, food.id, **values)
+        return Record(food_id=food.id, lots=lots_before, habit=previous)
+
+    next_pack = command.pack_size
+    if food.household_id == ctx.household_id:
+        food.pack_size = next_pack
+
+    values: dict[str, Any] = {"count_by_piece": next_pack is not None}
+    if next_pack is not None:
+        values["pack_size"] = next_pack
+
+    lots_before: list[tuple[LotKey, Lot | None]] = []
+    if (prev_pack is None) != (next_pack is None):
+        rows = await db.execute(
+            select(*(getattr(LotRow, name) for name in LOT_FIELDS))
+            .where(LotRow.household_id == ctx.household_id, LotRow.food_id == food.id)
+            .with_for_update()
+        )
+        before = {lot.key: lot for lot in (Lot(**row._mapping) for row in rows)}
+        after: dict[LotKey, Lot] = {}
+        for key, lot in before.items():
+            if prev_pack is not None and next_pack is None:
+                per_pack = variant_pack_size(food, habit, lot.variant, prev_pack) or prev_pack
+                after[key] = structs.replace(
+                    lot,
+                    units=ceil(lot.units / per_pack),
+                    missing_bottles=(-lot.units) % per_pack,
+                    bottle_pack_size=per_pack,
+                )
+            elif prev_pack is None and next_pack is not None:
+                per_pack = variant_pack_size(food, habit, lot.variant, next_pack) or next_pack
+                after[key] = structs.replace(
+                    lot,
+                    units=lot.units * per_pack - lot.missing_bottles,
+                    missing_bottles=0,
+                    bottle_pack_size=1,
+                    level="full",
+                    opened_on=None,
+                )
+        if before:
+            await write_lots(db, ctx, before, after)
+            lots_before = [(key, lot) for key, lot in before.items()]
+
+        current_min = habit.min_quantity if habit else 1
+        if current_min > 0:
+            if prev_pack is not None and next_pack is None:
+                values["min_quantity"] = ceil(current_min / prev_pack)
+            elif prev_pack is None and next_pack is not None:
+                values["min_quantity"] = min(MAX_UNITS, current_min * next_pack)
+
+    await _upsert_habit(db, ctx, food.id, **values)
+    return Record(food_id=food.id, lots=lots_before, habit=previous)
+
+
 async def _upsert_habit(db: AsyncSession, ctx: Context, food_id: UUID, **values: Any) -> None:
     statement = pg_insert(FoodHabit).values(
         household_id=ctx.household_id, food_id=food_id, **values
@@ -541,6 +708,16 @@ async def _restore_habit(
     """Puts back what an event changed. Dates typed since a forget stay, as the newest."""
     habit = await locked_habit(db, ctx, food_id)
     values: dict[str, Any] = {}
+    if before.pack_settings is not None:
+        settings = before.pack_settings
+        values.update(
+            pack_size=settings.pack_size,
+            count_by_piece=settings.count_by_piece,
+            variant_pack_sizes=settings.variant_pack_sizes,
+        )
+        food = await require_food(db, ctx, food_id)
+        if food.household_id == ctx.household_id:
+            food.pack_size = settings.food_pack_size
     if before.min_quantity is not None:
         values["min_quantity"] = before.min_quantity
     if before.recent_shelf_lives:
@@ -563,6 +740,9 @@ async def _remember_add(
     recent = habit.recent_shelf_lives if habit else {}
     if (days := learned_shelf_life(command)) is not None:
         recent = _learned(recent, command.location_id, days)
+    variant_packs = dict(habit.variant_pack_sizes) if habit else {}
+    if command.pack_size is not None and command.variant is not None:
+        variant_packs[command.variant] = command.pack_size
     await _upsert_habit(
         db,
         ctx,
@@ -572,6 +752,7 @@ async def _remember_add(
         add_count=(habit.add_count if habit else 0) + 1,
         last_added_at=command.occurred_at,
         pack_size=command.pack_size or (habit.pack_size if habit else None),
+        variant_pack_sizes=variant_packs,
         date_kind=learned_date_kind(command) or (habit.date_kind if habit else None),
     )
 
