@@ -20,8 +20,8 @@ from pathlib import Path
 
 import msgspec
 
-from speis.receipts.lines import NotAReceipt, ParsedReceipt
-from speis.receipts.pdf import pdf_text
+from speis.receipts.lines import NotAReceipt, NotGrocery, ParsedReceipt
+from speis.receipts.pdf import pdf_texts
 from speis.receipts.photo import photo_text
 from speis.receipts.stores import PHOTO_PARSERS, UPLOAD_PARSERS, Parsers, parse_receipt
 
@@ -66,7 +66,20 @@ def given(paths: list[Path]) -> dict[str, bytes]:
     if any(path.suffix.lower() == ".pdf" for path in paths):
         if len(paths) > 1:
             sys.exit("a receipt is one PDF")
-        return {"receipt.txt": cut(pdf_text(paths[0].read_bytes())).encode()}
+        candidates = list(pdf_texts(paths[0].read_bytes()))
+        chosen = candidates[0]
+        for candidate in candidates:
+            try:
+                parse_receipt(candidate, UPLOAD_PARSERS)
+            except NotGrocery:
+                chosen = candidate
+                break
+            except NotAReceipt:
+                continue
+            else:
+                chosen = candidate
+                break
+        return {"receipt.txt": cut(chosen).encode()}
     return {f"{n}{path.suffix.lower()}": path.read_bytes() for n, path in enumerate(paths, 1)}
 
 

@@ -3,7 +3,6 @@
 import re
 
 from speis.receipts.lines import (
-    AmountMissing,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
@@ -14,6 +13,7 @@ from speis.receipts.lines import (
     unit_cents,
     units,
 )
+from speis.receipts.verify import amount_missing
 
 # Wolt prints the receipt in the language of the app: `3.19` in English, `3,19` in German.
 _AMOUNT = r"-?\d+[.,]\d\d"
@@ -47,11 +47,11 @@ def parse_wolt(text: str) -> ParsedReceipt:
     if venue is None or not venue["venue"].startswith(_GROCERY_VENUES):
         raise NotAReceipt
     items: list[ReceiptLine] = []
-    read_cents = 0
+    observed = 0
     name: list[str] = []
     for line in body(text, _HEADER, _TOTAL):
         if item := _ITEM.fullmatch(line):
-            read_cents += cents(item["amount"])
+            observed += cents(item["amount"])
             printed = " ".join(" ".join([*name, item["text"]]).split())
             name = []
             key = receipt_text(printed)
@@ -63,9 +63,9 @@ def parse_wolt(text: str) -> ParsedReceipt:
             name = []
         elif line:
             name.append(line)
-    total = _first(text, _TOTAL)
-    missing = cents(total["amount"]) - read_cents if total is not None else 0
-    return ParsedReceipt(items, AmountMissing(missing) if missing > 0 else None)
+    # `body()` already required `_TOTAL` after `_HEADER`.
+    total = next(match for line in text.splitlines() if (match := _TOTAL.fullmatch(line.strip())))
+    return ParsedReceipt(items, amount_missing(cents(total["amount"]), observed))
 
 
 def _first(text: str, pattern: re.Pattern[str]) -> re.Match[str] | None:

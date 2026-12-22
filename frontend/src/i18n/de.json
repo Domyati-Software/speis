@@ -794,6 +794,7 @@
       "amountMissing": "Artikel für {{amount}} fehlen in den Screenshots. Bitte prüfen.",
       "errors": {
         "unsupported_receipt": "Speis findet in diesem PDF keine Artikel, die die Summe ergeben. Jeden eBon liest es von {{stores}}.",
+        "not_a_grocery_receipt": "Das sieht nicht nach einem Lebensmittel-Kassenbon aus.",
         "unsupported_photo": "Speis findet auf diesem Foto keine Artikel, die die Summe ergeben. Es liest Fotos und Screenshots von Kassenbons von {{stores}}, von anderen Läden, wenn jeder Preis scharf ist.",
         "unreadable_photo": "Speis konnte dieses Foto nicht lesen. Bitte mach ein deutlicheres: den ganzen Bon, glatt und bei gutem Licht.",
         "scanned_receipt": "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild.",

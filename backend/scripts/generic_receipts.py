@@ -12,20 +12,27 @@ import json
 import sys
 from pathlib import Path
 
-from speis.receipts.generic import parse_generic
-from speis.receipts.lines import NotAReceipt, merged
-from speis.receipts.photo import photo_text
+from speis.receipts.lines import NotAReceipt
+from speis.receipts.photo import Word, photo_read
+from speis.receipts.relevance import Channel
+from speis.receipts.stores import read_other
 
 TESTS = Path(__file__).parents[1] / "tests" / "receipts"
 CORPUS = TESTS / "corpus"
 GENERIC = TESTS / "generic"
 
 
-def outcome(text: str, expected: list[dict[str, object]] | None) -> str:
+def outcome(
+    text: str,
+    expected: list[dict[str, object]] | None,
+    *,
+    channel: Channel = "pdf",
+    rows_boxes: list[list[Word]] | None = None,
+) -> str:
     """`same`, `diff` and the rows that differ, `read` for a text with no rows to expect, or
     `rejected`."""
     try:
-        lines = merged(parse_generic(text).lines)
+        lines = read_other(text, channel, rows=rows_boxes, proven_only=channel == "pdf").lines
     except NotAReceipt:
         return "rejected"
     rows = [{"text": line.text, "name": line.name, "units": line.units} for line in lines]
@@ -38,23 +45,28 @@ def outcome(text: str, expected: list[dict[str, object]] | None) -> str:
     return f"diff\n      read only: {extra}\n      expected only: {lost}"
 
 
-def text_of(receipt: Path, photos: bool) -> str | None:
+def text_of(receipt: Path, photos: bool) -> tuple[str, Channel, list[list[Word]] | None] | None:
     if (receipt / "receipt.txt").exists():
-        return (receipt / "receipt.txt").read_text()
+        return (receipt / "receipt.txt").read_text(), "pdf", None
     if not photos:
         return None
     paths = sorted((p for p in receipt.iterdir() if p.stem.isdigit()), key=lambda p: int(p.stem))
-    return photo_text([path.read_bytes() for path in paths])
+    scanned = photo_read([path.read_bytes() for path in paths])
+    return scanned.text, "photo", scanned.rows
 
 
 def main(photos: bool) -> None:
     for folder in (CORPUS, GENERIC / "receipts"):
         for receipt in sorted(path for path in folder.iterdir() if path.is_dir()):
-            text = text_of(receipt, photos)
-            if text is None:
+            loaded = text_of(receipt, photos)
+            if loaded is None:
                 continue
+            text, channel, rows_boxes = loaded
             rows = json.loads((receipt / "expected.json").read_text())["rows"]
-            print(f"{folder.name}/{receipt.name}: {outcome(text, rows)}")
+            print(
+                f"{folder.name}/{receipt.name}: "
+                f"{outcome(text, rows, channel=channel, rows_boxes=rows_boxes)}"
+            )
     for other in sorted((GENERIC / "not").glob("*.txt")):
         print(f"not/{other.name}: {outcome(other.read_text(), None)}")
 

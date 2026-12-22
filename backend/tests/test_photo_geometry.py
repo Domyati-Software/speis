@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 
 from speis.receipts import photo
 from speis.receipts.generic import parse_generic
-from speis.receipts.photo import Word, lines, recover_total, reseated, text
+from speis.receipts.photo import PhotoLine, Word, lines, recover_total, reseated, text
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 
@@ -251,12 +251,12 @@ def test_a_photo_no_parser_reads_is_detected_again_on_its_text_alone(
 
     monkeypatch.setattr(photo, "ocr", on_the_print)
     image = Image.new("RGB", (1500, 2000), "white")
-    transcript = [text(row) for row in lines(names)]
+    page = [photo.PhotoLine(text(row), row) for row in lines(names)]
 
-    retry = photo.retry_photo(image, names, transcript)
+    retry = photo.retry_photo(image, names, page)
 
     assert seen == [(440, 380)]
-    parsed = parse_receipt("\n".join(retry), PHOTO_PARSERS)
+    parsed = parse_receipt("\n".join(entry.text for entry in retry), PHOTO_PARSERS)
     assert [line.name for line in parsed.lines] == ["MILCH", "BROT"]
     assert photo.retry_photo(image, names, retry) == retry
     assert seen == [(440, 380)]
@@ -324,10 +324,10 @@ def test_unqualified_totals_skip_the_retry(
             Word(amount, 180, 130, 20),
         ]
     )
-    transcript = [text(row) for row in rows]
-    original = transcript.copy()
-    recover_total(Image.new("RGB", (240, 200)), rows, transcript)
-    assert transcript == original
+    page = [PhotoLine(text(row), row) for row in rows]
+    assert [entry.text for entry in recover_total(Image.new("RGB", (240, 200)), page)] == [
+        entry.text for entry in page
+    ]
     reread.assert_not_called()
 
 
@@ -345,10 +345,10 @@ def test_reread_requires_the_exact_label_with_high_confidence(
             Word("2,10", 180, 130, 20),
         ],
     ]
-    transcript = [text(row) for row in rows]
-    original = transcript.copy()
-    recover_total(Image.new("RGB", (240, 200)), rows, transcript)
-    assert transcript == original
+    page = [PhotoLine(text(row), row) for row in rows]
+    assert [entry.text for entry in recover_total(Image.new("RGB", (240, 200)), page)] == [
+        entry.text for entry in page
+    ]
     engine.assert_called_once()
 
 
@@ -384,9 +384,9 @@ def test_tilted_total_uses_the_row_center_and_keeps_a_separate_currency() -> Non
         ],
         [Word("Bon", 40, 205, 20)],
     ]
-    transcript = [text(row) for row in rows]
-    recover_total(Image.new("RGB", (240, 230)), rows, transcript)
-    assert transcript[-2] == "Summe  2,10  €"
+    page = [PhotoLine(text(row), row) for row in rows]
+    recovered = recover_total(Image.new("RGB", (240, 230)), page)
+    assert recovered[-2].text == "Summe  2,10  €"
 
 
 def test_one_box_with_a_missing_letter_can_be_reread(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -396,9 +396,9 @@ def test_one_box_with_a_missing_letter_can_be_reread(monkeypatch: pytest.MonkeyP
         *item_rows(),
         [Word("Sume", 60, 130, 20, width=90), Word("2,10", 180, 130, 20)],
     ]
-    transcript = [text(row) for row in rows]
-    recover_total(Image.new("RGB", (240, 200)), rows, transcript)
-    assert transcript[-1] == "Summe  2,10"
+    page = [PhotoLine(text(row), row) for row in rows]
+    recovered = recover_total(Image.new("RGB", (240, 200)), page)
+    assert recovered[-1].text == "Summe  2,10"
     engine.assert_called_once()
 
 
@@ -410,10 +410,10 @@ def test_a_letter_spaced_total_is_reread_without_disabling_detection() -> None:
         (label.x, label.y), "S u m m e", fill="black", font_size=28, anchor="mm"
     )
     rows = [*item_rows(), [label, Word("2,10", 180, label.y, 20)]]
-    transcript = [text(row) for row in rows]
-    recover_total(image, rows, transcript)
-    assert transcript[-1] == "Summe  2,10"
-    assert len(parse_generic("\n".join(transcript)).lines) == 2
+    page = [PhotoLine(text(row), row) for row in rows]
+    recovered = recover_total(image, page)
+    assert recovered[-1].text == "Summe  2,10"
+    assert len(parse_generic("\n".join(entry.text for entry in recovered)).lines) == 2
 
     # The label retry turns detection off on the cached engine. The next scan needs it back.
     assert photo.ocr(image).boxes

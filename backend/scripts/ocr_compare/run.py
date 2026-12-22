@@ -29,8 +29,7 @@ import msgspec
 from PIL import Image
 
 from speis.receipts import photo
-from speis.receipts.routes import parse_text
-from speis.receipts.stores import PHOTO_PARSERS
+from speis.receipts.stores import PHOTO_PARSERS, parse_text
 
 HERE = Path(__file__).parent
 CORPUS = HERE.parents[1] / "tests" / "receipts" / "corpus"
@@ -165,7 +164,10 @@ def score(answer: dict[str, Any], expected: dict[str, Any]) -> dict[str, Any]:
 def read(remote: Remote, contents: list[bytes]) -> str:
     """Page engines read each screenshot alone. Their lines are stitched like RapidOCR's."""
     if "page" in remote.ops:
-        return "\n".join(photo.stitch([remote.page([c]).splitlines() for c in contents]))
+        pages = [
+            [photo.PhotoLine(line, []) for line in remote.page([c]).splitlines()] for c in contents
+        ]
+        return "\n".join(entry.text for entry in photo.stitch(pages))
     return photo.photo_text(contents)
 
 
