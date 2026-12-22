@@ -1,12 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  useChangeFirstCheck,
-  useFirstCheck,
-  useFoodMap,
-  useMe,
-  useUpdateMe,
-} from "../data/queries";
+import { useChangeFirstCheck, useFirstCheck } from "../data/firstCheck";
+import { useFoodMap, useMe, useUpdateMe } from "../data/queries";
 import type { ApiBooking, ApiCheckOptions, ApiLotKey } from "../data/speis";
 import { useServerChange } from "../household/parts";
 import {
