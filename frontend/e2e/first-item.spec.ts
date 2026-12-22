@@ -1,5 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
-import { asGmail, day, foodId, sendCommands, signIn, signUp, toHousehold } from "./support";
+import {
+  asGmail,
+  chooseLanguage,
+  day,
+  foodId,
+  sendCommands,
+  signIn,
+  signUp,
+  toHousehold,
+} from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
 
@@ -11,7 +20,7 @@ async function shot(page: Page, name: string, fullPage = false) {
 
 async function english(page: Page, householdId: string) {
   await page.goto(`/h/${householdId}/settings`);
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 }
 
@@ -104,7 +113,10 @@ test("unpack asks fridge or freezer once an estimate only makes sense frozen", a
       units: 1,
     },
   ]);
+  // The app did not send that add itself, so its saved foods learn of it with the next refresh.
+  const refreshed = page.waitForResponse((response) => response.url().endsWith("/foods"));
   await page.reload();
+  await (await refreshed).finished();
 
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   await page.getByRole("searchbox", { name: "Lebensmittel suchen" }).fill("Brokkoli");

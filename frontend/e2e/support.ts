@@ -289,3 +289,13 @@ export async function openSettings(page: Page) {
     .poll(() => panel.evaluate((el) => el.getAnimations({ subtree: true }).length))
     .toBe(0);
 }
+
+/** Switches the app's language on the open page and waits until the account has it: the screen
+ * changes at once, and leaving the page before the answer would cancel the save. */
+export async function chooseLanguage(page: Page, language: "Deutsch" | "English") {
+  const saved = page.waitForResponse(
+    (response) => response.url().endsWith("/api/me") && response.request().method() === "PUT",
+  );
+  await page.getByRole("button", { name: language, exact: true }).click();
+  expect((await saved).ok()).toBe(true);
+}
