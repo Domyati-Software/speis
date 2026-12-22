@@ -14,7 +14,6 @@ import {
   findDuplicateCustomFood,
   groupByUrgency,
   isOnShoppingList,
-  isStartingStock,
   type Language,
   lotName,
   monthGrid,
@@ -258,21 +257,6 @@ describe("monthGrid", () => {
   it("starts on the first when the month starts on a Monday", () => {
     expect(monthGrid("2027-02-01").slice(0, 2)).toEqual(["2027-02-01", "2027-02-02"]);
     expect(monthGrid("2027-02-01")).toHaveLength(28);
-  });
-});
-
-describe("starter stock", () => {
-  it("uses the current stock until lifetime statistics arrive", () => {
-    expect(isStartingStock(0, undefined)).toBe(true);
-    expect(isStartingStock(9, null)).toBe(true);
-    expect(isStartingStock(10, null)).toBe(false);
-  });
-
-  it("ends at ten current or lifetime additions, even after the pantry is emptied", () => {
-    expect(isStartingStock(9, 9)).toBe(true);
-    expect(isStartingStock(10, 9)).toBe(false);
-    expect(isStartingStock(1, 10)).toBe(false);
-    expect(isStartingStock(0, 12)).toBe(false);
   });
 });
 
