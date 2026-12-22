@@ -1,6 +1,7 @@
 import {
   type QueryClient,
   queryOptions,
+  useIsMutating,
   useMutation,
   useQuery,
   useQueryClient,
@@ -8,7 +9,7 @@ import {
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { applyAppBadge } from "../pwa/badge";
-import { signOff } from "../pwa/push";
+import { releasePreviousDevice, signOff } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
 import {
   type Category,
@@ -356,6 +357,9 @@ export function createMembershipSaver(
                       ...(changes.notify_expiry !== undefined
                         ? { notifyExpiry: saved.notifyExpiry }
                         : {}),
+                      ...(changes.notify_check !== undefined
+                        ? { notifyCheck: saved.notifyCheck }
+                        : {}),
                       ...(changes.icon !== undefined ? { icon: saved.icon } : {}),
                     }
                   : h,
@@ -701,6 +705,31 @@ export function useReceiptAddress(householdId: string) {
   return { address: address.data, replace };
 }
 
+/** The signed-in member's personal link for this household. */
+export function useReceiptShortcut(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  const key = keys.receiptShortcut(householdId);
+  const shortcut = useQuery({
+    queryKey: key,
+    queryFn: () => data.receiptShortcut(householdId),
+  });
+  // The undo toast survives navigation. Keep copying disabled if the member comes back.
+  const pending = useIsMutating({ mutationKey: key }) > 0;
+  const replace = useMutation({
+    mutationKey: key,
+    networkMode: "always",
+    mutationFn: async (confirmed: Promise<boolean>) =>
+      (await confirmed) ? data.newReceiptShortcut(householdId) : undefined,
+    onSuccess: async (next) => {
+      if (!next) return;
+      await queryClient.cancelQueries({ queryKey: key });
+      queryClient.setQueryData(key, next);
+    },
+  });
+  return { shortcut, replace, pending };
+}
+
 /** Mail services that ask a member to confirm forwarding to the receipt address, newest first.
  * Done drops one for everyone. */
 export function useForwardingRequests(householdId: string) {
@@ -925,4 +954,20 @@ export function useSignOut() {
     await close();
     return true;
   };
+}
+
+export function useDeleteAccount() {
+  const { data, close } = useSpeis();
+  const queryClient = useQueryClient();
+  return useCallback(async () => {
+    try {
+      await data.deleteAccount();
+    } catch (error) {
+      void queryClient.invalidateQueries({ queryKey: keys.me });
+      throw error;
+    }
+    await releasePreviousDevice(null).catch(() => undefined);
+    await applyAppBadge(navigator, 0);
+    await close();
+  }, [data, close, queryClient]);
 }

@@ -15,6 +15,7 @@ const privateKeys = new Set([
   "forwardingRequests",
   "receiptMailboxes",
   "receiptAddress",
+  "receiptShortcut",
   "waitingReceipts",
 ]);
 const cacheKey = (userId: string) => `speis.cache.${userId}`;
@@ -90,7 +91,7 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
       throttleTime: 100,
     }),
     maxAge: WEEK_MS,
-    buster: "4",
+    buster: "5",
     dehydrateOptions: {
       shouldDehydrateQuery: (query) =>
         query.state.status === "success" &&

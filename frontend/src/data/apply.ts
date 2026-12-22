@@ -98,6 +98,11 @@ function before(a: string, b: string): boolean {
   return Date.parse(a) < Date.parse(b);
 }
 
+export function sighted(lot: Lot, occurredAt: string, actor: string): Lot {
+  if (before(occurredAt, lot.last_confirmed_at)) return lot;
+  return { ...lot, last_confirmed_at: occurredAt, last_confirmed_by: actor };
+}
+
 export function totalUnits(lot: Pick<Lot, "units" | "missing_bottles">, size: number): number {
   return lot.units * size - (lot.missing_bottles ?? 0);
 }
@@ -280,52 +285,67 @@ export function apply(
         if (!remaining) stock.delete(lot);
         else {
           const { units, missing } = packUnits(remaining, size);
-          stock.set({
-            ...lot,
-            units,
-            missing_bottles: missing,
-            bottle_pack_size: size,
-            level: "full",
-            opened_on: null,
-          });
+          stock.set(
+            sighted(
+              {
+                ...lot,
+                units,
+                missing_bottles: missing,
+                bottle_pack_size: size,
+                level: "full",
+                opened_on: null,
+              },
+              command.occurred_at,
+              actor,
+            ),
+          );
         }
         return stock.done(removed);
       }
       const removed = Math.min(command.units ?? 1, lot.units);
       if (removed === lot.units) stock.delete(lot);
       else
-        stock.set({
-          ...lot,
-          units: lot.units - removed,
-          level: "full",
-          opened_on: null,
-          ...(lot.missing_bottles ? { missing_bottles: 0 } : {}),
-        });
+        stock.set(
+          sighted(
+            {
+              ...lot,
+              units: lot.units - removed,
+              level: "full",
+              opened_on: null,
+              ...(lot.missing_bottles ? { missing_bottles: 0 } : {}),
+            },
+            command.occurred_at,
+            actor,
+          ),
+        );
       return stock.done(removed);
     }
     case "set_level": {
       const openedOn = lot.opened_on ?? (command.level !== "full" ? today : null);
-      stock.set({ ...lot, level: command.level, opened_on: openedOn });
+      stock.set(
+        sighted({ ...lot, level: command.level, opened_on: openedOn }, command.occurred_at, actor),
+      );
       return stock.done(1);
     }
     case "open": {
+      const seen = sighted(lot, command.occurred_at, actor);
       const newDate = command.opened_expires_on ?? null;
-      if (newDate === null || (lot.expires_on !== null && newDate >= lot.expires_on)) {
-        stock.set({ ...lot, opened_on: lot.opened_on ?? today });
+      if (newDate === null || (seen.expires_on !== null && newDate >= seen.expires_on)) {
+        stock.set({ ...seen, opened_on: seen.opened_on ?? today });
         return stock.done(1);
       }
-      const opened = lot.opened_on ?? today;
-      stock.delete(lot);
-      if (lot.units > 1) {
+      const opened = seen.opened_on ?? today;
+      stock.delete(seen);
+      if (seen.units > 1) {
         stock.set({
-          ...lot,
-          units: lot.units - 1,
+          ...seen,
+          units: seen.units - 1,
           level: "full",
           opened_on: null,
-          ...(lot.missing_bottles ? { missing_bottles: 0 } : {}),
+          ...(seen.missing_bottles ? { missing_bottles: 0 } : {}),
         });
       }
-      stock.put({ ...lot, units: 1, expires_on: newDate, opened_on: opened, estimated: true });
+      stock.put({ ...seen, units: 1, expires_on: newDate, opened_on: opened, estimated: true });
       return stock.done(1);
     }
     case "move":
@@ -334,7 +354,7 @@ export function apply(
       if (command.to_location_id === lot.location_id && expires === lot.expires_on)
         return stock.done(0);
       const units = some(lot, command.units);
-      let taken = stock.take(lot, units);
+      let taken = sighted(stock.take(lot, units), command.occurred_at, actor);
       if (command.type === "freeze") {
         taken = {
           ...taken,
@@ -349,8 +369,9 @@ export function apply(
     case "set_expiry": {
       // The same date only changes the kind or makes it exact, and that is true of every unit.
       const units = command.expires_on === lot.expires_on ? lot.units : some(lot, command.units);
+      const taken = sighted(stock.take(lot, units), command.occurred_at, actor);
       stock.put({
-        ...stock.take(lot, units),
+        ...taken,
         expires_on: command.expires_on,
         date_kind: command.date_kind,
         needs_review: false,
@@ -359,11 +380,7 @@ export function apply(
       return stock.done(units);
     }
     case "confirm":
-      stock.set({
-        ...lot,
-        last_confirmed_at: command.occurred_at,
-        last_confirmed_by: actor,
-      });
+      stock.set(sighted(lot, command.occurred_at, actor));
       return stock.done(lot.units);
     case "set_variant":
       if (command.variant === (lot.variant ?? null)) return stock.done(0);

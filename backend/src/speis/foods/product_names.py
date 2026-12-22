@@ -309,8 +309,11 @@ _FILLED_ROLL = built_in_food_id("filled_roll")
 _CHICKEN = built_in_food_id("chicken_breast")
 _CHICKEN_LEGS = built_in_food_id("chicken_legs")
 _ROLLS = built_in_food_id("rolls")
-# A croissant beside its ham and cheese is filled too: "ZQX SPECK-KAESE-LAUGENCROISSANT".
-_BREAD_ROLLS = frozenset(built_in_food_id(key) for key in ("rolls", "baguette", "croissants"))
+# A croissant or pretzel stick beside its ham and cheese is filled too:
+# "ZQX SPECK-KAESE-LAUGENCROISSANT", "LAUGEN-KAESE-SCHINKEN STANGE".
+_BREAD_ROLLS = frozenset(
+    built_in_food_id(key) for key in ("rolls", "baguette", "croissants", "pretzels")
+)
 _ROLL_FILLINGS = frozenset({"cold_cuts", "cheese", "meat", "fish"})
 # Tuna, an egg or nuggets fill a roll too, and greens go beside them: "ZQX THUNFISCH BAGUETTE",
 # "ZQX BAGUETTE EI UND KRAEUTER".
@@ -1393,7 +1396,16 @@ _CEREAL_BAR = built_in_food_id("cereal_bars")
 _CHOCOLATE_BAR = built_in_food_id("chocolate_bar")
 _CHOCOLATE = built_in_food_id("chocolate")
 _CEREAL_BAR_WORDS = ("muesli", "hafer", "frucht", "nuss", "cereal", "granola", "korn", "dattel")
-_CHOCOLATE_WORDS = ("schoko", "chocolate", "choco", "karamell", "caramel", "nougat", "marzipan")
+_CHOCOLATE_WORDS = (
+    "schoko",
+    "chocolate",
+    "choco",
+    "karamell",
+    "caramel",
+    "nougat",
+    "marzipan",
+    "dubai",
+)
 
 
 def _bar_of(core: tuple[str, ...], found: list[UUID | None]) -> UUID | None:

@@ -775,8 +775,10 @@ Hofglück:
     bacon: [F. Streifen, Speckstreifen, Speck in Streifen]
 
 Aoste Stickado:
-  aliases: [Stickado]
+  aliases: [Stickado, Aos. Stickado]
   default: salami
+  products:
+    salami: [Brie, Walnuss, Hähnchen, Chili, Pikant, Klassik, Classic]
 
 Wagner Piccolinis:
   aliases: [Original Wagner Piccolinis]
@@ -2798,7 +2800,11 @@ Steinbacher: {category: cheese, aliases: [Steinb.]}
 St. Leonhardter: {category: cheese, aliases: [St.Leonhar.]}
 Sandrell: {category: cheese}
 Garcia Baquero: {category: cheese, aliases: [GarciaBaq.]}
-Geramont: {category: cheese}
+Geramont:
+  default: camembert
+  products:
+    cheese_sliced: [Scheiben]
+    cream_cheese: [Frischkäse, Frisch-Genuss]
 Erlebnissennerei Zillertal: {category: cheese}
 Hofkäserei Windischhof: {category: cheese}
 Almsenner: {category: cheese}
@@ -2894,6 +2900,9 @@ Kameel:
     deli_salad: [Gemuesesalat, Gemüsesalat]
 Maka: {default: instant_noodles}
 Meica: {products: {sausages: [Mini Wini, Wini, Würstchen, Würstchenkette, Curry King]}}
+METRO Chef:
+  products:
+    frozen_vegetables: [Mexico Mix, Mexiko Mix]
 Laurentius: {default: semi_hard_cheese}
 Nestlé Smarties: {products: {chocolate: [Minis, Riesenrolle, Rolle]}}
 Hellmann's Mayo: {default: mayonnaise, aliases: [Hellmanns mit]}

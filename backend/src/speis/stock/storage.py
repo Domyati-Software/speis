@@ -3,10 +3,12 @@ from typing import Any
 from uuid import UUID
 
 from msgspec import structs
-from sqlalchemy import and_, delete, func, insert, or_, select, update
+from sqlalchemy import Date, and_, cast, delete, func, insert, or_, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food, FoodHabit, LotRow, ShoppingEntryRow
+from speis.db.models import EventRow, Food, FoodHabit, LotRow, ShoppingEntryRow
+from speis.foods.predict import REMEMBERED_ADD_DAYS
 from speis.stock.apply import Lot, LotKey
 from speis.stock.commands import Rejected
 from speis.stock.state import (
@@ -86,6 +88,50 @@ async def locked_habit(db: AsyncSession, ctx: Context, food_id: UUID) -> FoodHab
         .where(FoodHabit.household_id == ctx.household_id, FoodHabit.food_id == food_id)
         .with_for_update()
     )
+
+
+async def rebuild_recent_add_days(
+    db: AsyncSession,
+    ctx: Context,
+    food_id: UUID,
+    *,
+    create_if_missing: bool = False,
+) -> None:
+    """Recomputes the last REMEMBERED_ADD_DAYS distinct local add dates from active add events."""
+    habit = await locked_habit(db, ctx, food_id)
+    if habit is None and not create_if_missing:
+        return
+    added_day = cast(func.timezone(ctx.timezone, EventRow.occurred_at), Date)
+    days = list(
+        await db.scalars(
+            select(added_day)
+            .distinct()
+            .where(
+                EventRow.household_id == ctx.household_id,
+                EventRow.food_id == food_id,
+                EventRow.kind == "add",
+                EventRow.undone_by.is_(None),
+            )
+            .order_by(added_day.desc())
+            .limit(REMEMBERED_ADD_DAYS)
+        )
+    )
+    recent_days = [day.isoformat() for day in reversed(days)]
+    if habit is not None:
+        habit.recent_add_days = recent_days
+    elif recent_days:
+        await db.execute(
+            pg_insert(FoodHabit)
+            .values(
+                household_id=ctx.household_id,
+                food_id=food_id,
+                recent_add_days=recent_days,
+            )
+            .on_conflict_do_update(
+                index_elements=[FoodHabit.household_id, FoodHabit.food_id],
+                set_={"recent_add_days": recent_days},
+            )
+        )
 
 
 def _shopping_clause(key: ShoppingKey) -> Any:

@@ -52,6 +52,22 @@ export function QuantitySheet({
   const [eaten, setEaten] = useState<number | null>(null);
   const removed = -change;
   const dirty = change !== 0 || packChanged || date !== null;
+  function savedMessage(
+    outcome: RemovalOutcome,
+    expiry: ReturnType<typeof setExpiryCommand> | null,
+  ): string | null {
+    if (change > 0) return t("detail.addedMore", { name, count: change });
+    if (change < 0) {
+      return typeof outcome === "object"
+        ? t("flows.waste.headline", { eaten: outcome.eaten, thrown: removed - outcome.eaten })
+        : t(`actions.done.${outcome}`, { name: removed > 1 ? `${name} ×${removed}` : name });
+    }
+    if (!expiry) return null;
+    return (
+      learned(expiry, lot) ??
+      t("flows.setDate.saved", { name: partName(name, lot, expiry.units ?? undefined) })
+    );
+  }
   function save(outcome: RemovalOutcome = "gone") {
     const expiry =
       date && total > 0
@@ -65,17 +81,7 @@ export function QuantitySheet({
       pack: packChanged ? setPackSizeCommand(lot.foodId, packSize, lot.variant, true) : null,
     };
     // One command carries the count, the date and the pack size, so one undo takes all back.
-    const message =
-      change > 0
-        ? t("detail.addedMore", { name, count: change })
-        : change < 0
-          ? typeof outcome === "object"
-            ? t("flows.waste.headline", { eaten: outcome.eaten, thrown: removed - outcome.eaten })
-            : t(`actions.done.${outcome}`, { name: removed > 1 ? `${name} ×${removed}` : name })
-          : expiry
-            ? (learned(expiry, lot) ??
-              t("flows.setDate.saved", { name: partName(name, lot, expiry.units ?? undefined) }))
-            : null;
+    const message = savedMessage(outcome, expiry);
     onClose();
     if (message) undoable(command, message);
     else send(command);
