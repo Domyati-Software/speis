@@ -20,8 +20,13 @@ test("default places follow the app language until renamed", async ({ page }) =>
   await page.getByRole("button", { name: "Rename Freezer" }).click();
   await page.getByRole("button", { name: "Save" }).click();
   await page.getByRole("button", { name: "Back to the household" }).click();
+  // The page switches at once, but a reload before the account saves it comes back English.
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/api/me") && r.request().method() === "PUT",
+  );
   await page.getByRole("button", { name: "Deutsch", exact: true }).click();
   await expect(places).toContainText("Cooler, Gefrierfach, Vorratskammer");
+  await saved;
   await page.reload();
   await expect(places).toContainText("Cooler, Gefrierfach, Vorratskammer");
 });

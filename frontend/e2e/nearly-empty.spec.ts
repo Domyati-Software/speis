@@ -10,8 +10,13 @@ test("the last milk going nearly empty puts it on the list, and undo takes it of
   const milk = await foodId(page, householdId, "Milch");
   const lot = { food_id: milk, location_id: await fridge(page, householdId), expires_on: day(20) };
   await sendCommands(page, householdId, [
-    { type: "add", ...lot, occurred_at: daysAgo(25), date_kind: "best_before", units: 1 },
-    { type: "set_level", lot: { ...lot, variant: null }, level: "half" },
+    { type: "add", ...lot, occurred_at: daysAgo(60), date_kind: "best_before", units: 1 },
+    {
+      type: "set_level",
+      lot: { ...lot, variant: null },
+      level: "half",
+      occurred_at: daysAgo(59),
+    },
   ]);
 
   await page.getByRole("link", { name: "Vorrat" }).click();

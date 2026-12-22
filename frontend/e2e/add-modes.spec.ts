@@ -65,7 +65,8 @@ test("searching puts the camera away and slides the dock down", async ({ page })
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   const video = page.locator("video");
   const scan = page.getByRole("button", { name: "Barcode", exact: true });
-  const dock = page.getByLabel("Kassenbon einlesen");
+  // The visible picker; its file input is screen-reader only and never in the viewport.
+  const dock = page.locator("label").filter({ has: page.getByLabel("Kassenbon einlesen") });
   await scan.click();
   await expect(video).toHaveCount(1);
 

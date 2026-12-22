@@ -1,4 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+
+/** Opens the English homepage once React runs it: a receipt method opened on the server-rendered
+ * page before then can fall shut again. The theme button turns on at that point. */
+async function openHomepage(page: Page) {
+  await page.goto("/en");
+  await expect(page.getByRole("button", { name: /^Switch to (dark|light) mode$/ })).toBeEnabled();
+}
 
 test("homepage menu jumps to the example shopping list on a phone", async ({ page }) => {
   await page.goto("/");
@@ -65,7 +72,7 @@ test("the homepage lists BILLA for photos and PDFs only", async ({ page }) => {
     .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0);
 
-  await page.goto("/en");
+  await openHomepage(page);
   const supported = page.getByRole("list", { name: "Supported stores" });
   const billa = supported.getByRole("img", { name: "BILLA" });
   await expect(billa).toBeVisible();
@@ -77,7 +84,7 @@ test("the homepage lists BILLA for photos and PDFs only", async ({ page }) => {
 });
 
 test("the homepage lists Lidl for photos only", async ({ page }) => {
-  await page.goto("/en");
+  await openHomepage(page);
   const supported = page.getByRole("list", { name: "Supported stores" });
   const lidl = supported.getByRole("img", { name: "Lidl" });
   await expect(lidl).toBeVisible();

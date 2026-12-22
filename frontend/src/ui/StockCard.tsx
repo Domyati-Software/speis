@@ -267,6 +267,9 @@ export function SwipeCard({
   };
   const move = (event: PointerEvent<HTMLElement>) => {
     hold.onPointerMove(event);
+    // A press released off the card (say over the sheet its long press opened) never sends the
+    // card a pointerup; a pointer with no button held is not dragging.
+    if (event.buttons === 0) gesture.current = null;
     const g = gesture.current;
     if (!g) return;
     const dx = event.clientX - g.x;

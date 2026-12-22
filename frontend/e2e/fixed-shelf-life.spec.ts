@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import { day, foodId, fridge, openSettings, sendCommands, signIn } from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
 
@@ -24,7 +24,7 @@ test("days fixed on the food page date the next add, until they are forgotten", 
   ]);
 
   await page.goto(`/h/${householdId}/food/${milk}`);
-  await page.getByRole("button", { name: /^Einstellungen/ }).click();
+  await openSettings(page);
   const keeps = page.getByText(/^Kühlschrank: hält sich/);
   const estimate = "Kühlschrank: hält sich ~ 8 Tage · üblich für Milchprodukte & Eier";
   const fixed = "Kühlschrank: hält sich 10 Tage · von dir festgelegt";
@@ -65,7 +65,7 @@ test("days fixed on the food page date the next add, until they are forgotten", 
   await page.getByRole("link", { name: /Milch in 2 Teilen/ }).click();
   // The lot just added is dated by the fixed days.
   await expect(page.getByRole("article").filter({ hasText: "~10 Tage" })).toHaveCount(1);
-  await page.getByRole("button", { name: /^Einstellungen/ }).click();
+  await openSettings(page);
   await expect(keeps).toHaveText(fixed);
   await keeps.click();
   await expect(sheet.getByRole("button", { name: /^Vergessen/ })).toContainText(
