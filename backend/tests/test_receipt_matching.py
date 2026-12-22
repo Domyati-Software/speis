@@ -611,8 +611,18 @@ async def test_an_animal_named_as_a_style_is_its_plant_food(db: AsyncSession) ->
         "ZQX Hähnchen Gyros": "chicken_breast",
         "ZQX Geflügel Gyros": "fresh_meat",
         "ZQX Gyros Gewürz": "seasoning_mix",
+        "ZQX Fisch Gyros": None,
+        "ZQX Marinade für Gyros": None,
+        # A real fish beside a fish style stays fish, and a dish or spread in a fish style stays
+        # that dish or spread.
+        "ZQX Surimi Sticks Krabben-Art": "surimi",
+        "ZQX Alaska Pollock Lachs-Art": "pollock",
+        "ZQX Sandwich Lachs-Art": "sandwich",
+        "ZQX Veganer Brotaufstrich Thunfisch-Art": "veggie_spread",
         # Soy that seasons and a vegetarian rennet make nothing plant-based.
         "ZQX Lachs mit Soja Sauce": "salmon",
+        "ZQX Lachsfilet Soja Ingwer Marinade": "salmon",
+        "ZQX Soja Geschnetzeltes in Sauce": "veggie_pieces",
         "ZQX Gouda vegetarisches Lab": "gouda",
         "ZQX Joghurt vegetarisch": "yogurt",
     }
@@ -633,6 +643,9 @@ async def test_a_plant_based_brand_names_its_food_by_cut_or_shape(db: AsyncSessi
         "Vemondo Joghurt": "plant_yogurt",
         "Vemondo Putenbrust": "veggie_pieces",
         "Vemondo Rindersteak": "veggie_pieces",
+        "Vemondo Backfisch": "plant_fish",
+        "Vemondo Fischstäbche": None,
+        "Vivera Lach": None,
         # A plant-based maker's sauce is a sauce, not its cheese.
         "bedda Sauce Hollandaise 200g": "sauce",
         "bedda Bearnaise": "sauce",

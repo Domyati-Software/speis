@@ -58,8 +58,12 @@ _SENSITIVE_BOX = re.compile(
 )
 # A line that holds only an identifier, such as the number below a `Kundennummer:` label:
 # "4711", "123 456 789", "DE-123.456".
-_ID_ONLY = re.compile(r"(?i)^[\W_]*[a-z]{0,2}[\W_]*(?:\d[\s/.-]?){4,}[\W_]*$")
-_AMOUNT_ONLY = re.compile(rf"(?i)^\W*(?:{CURR_SYM}\s?)?{AMOUNT_ANY}(?:\s?{CURR_SYM})?\W*$")
+# A bare identifier, or one group of the digits OCR split it into ("4711", "0815").
+_ID_ONLY = re.compile(r"(?i)^[\W_]*[a-z]{0,2}[\W_]*(?:\d[\s/.-]?){3,}[\W_]*$")
+# An amount alone, with its tax code if the till prints one: "1,19 € A".
+_AMOUNT_ONLY = re.compile(
+    rf"(?i)^\W*(?:{CURR_SYM}\s?)?{AMOUNT_ANY}(?:\s?{CURR_SYM})?(?:\s+[a-d])?\W*$"
+)
 _PAPER_INSET_PX = 4
 _NON_PAPER_RUN = 4
 
@@ -639,14 +643,15 @@ def _total_rows(
     if total is None:
         return None
     end = total + 1
-    # OCR can put the total's amount on the line after it.
+    # OCR can put the total's amount on a later line, after blank ones.
+    below = next((j for j in range(end, len(lines)) if lines[j].strip()), None)
     if (
-        end < len(lines)
+        below is not None
         and not _AMOUNT.search(lines[total])
-        and _AMOUNT.search(lines[end])
-        and not _KEEP_AFTER_TOTAL.match(lines[end].strip())
+        and _AMOUNT.search(lines[below])
+        and not _KEEP_AFTER_TOTAL.match(lines[below].strip())
     ):
-        end += 1
+        end = below + 1
     if end < len(lines):
         after = lines[end].strip()
         if _KEEP_AFTER_TOTAL.match(after) and not _LONG_DIGITS.search(after) and near(end - 1):
@@ -672,10 +677,15 @@ def _identifiers(texts: Sequence[str]) -> list[bool]:
     """Which texts, in reading order, hold a personal or payment identifier: one that names it,
     or a bare identifier right after a label that names one without it ("Kundennummer:", "4711")."""
     found: list[bool] = []
-    label_before = False
+    # Whether the last text that was not blank named an identifier or was one: the digits that
+    # follow it are the identifier or the rest of it.
+    after_identifier = False
     for text in texts:
+        if not text.strip():
+            found.append(False)
+            continue
         named = bool(_SENSITIVE_BOX.search(text))
-        bare = label_before and bool(_ID_ONLY.match(text)) and not _AMOUNT_ONLY.match(text)
+        bare = after_identifier and bool(_ID_ONLY.match(text)) and not _AMOUNT_ONLY.match(text)
         found.append(named or bare)
-        label_before = named and not re.search(r"\d", text)
+        after_identifier = named or bare
     return found

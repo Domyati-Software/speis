@@ -145,7 +145,8 @@ def header_roles(line: str) -> frozenset[str]:
 
 def _split_cells(line: str, *, joined_count: bool = False) -> _Cells:
     """`joined_count` reads a rate and a count joined into one word, for a table with a count
-    and a rate column, as long as no other rate or count was read to the right of it."""
+    and a rate column, as long as no other rate, count or tax code was read to the right of it
+    and no count leads the row."""
     parsed: list[_Cell] = []
     seen_kinds: set[CellKind] = set()
     rest = line
@@ -153,7 +154,7 @@ def _split_cells(line: str, *, joined_count: bool = False) -> _Cells:
         found = _CELL.search(rest)
         if found is None:
             joined = _RATE_COUNT.search(rest) if joined_count else None
-            if joined is None or seen_kinds & {"pct", "int"}:
+            if joined is None or seen_kinds & {"pct", "int", "tax"} or _LEAD.match(rest):
                 break
             rate, count = joined["pct"], joined["int"]
             parsed[:0] = [

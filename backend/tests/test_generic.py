@@ -477,6 +477,17 @@ def test_a_percent_in_a_name_or_a_packaging_word_in_a_name_stays_in_the_name() -
         ("Schokolade 70%100", 2),
         ("Butter", 1),
     ]
+    # A count and a rate column, but the row leads with its count or prints a tax code for its
+    # rate: "70%100" is the name's.
+    for row in (
+        "2 Schokolade 70%100 A 4,98 €\n1 Butter B 1,99 €",
+        "2 Schokolade 70%100 4,98 €\n1 Butter 1,99 €",
+    ):
+        coded = f"Menge Bezeichnung MwSt. Gesamt\n{row}\nGesamt 6,97 €\n"
+        assert [(line.name, line.units) for line in parse_generic(coded).lines] == [
+            ("Schokolade 70%100", 2),
+            ("Butter", 1),
+        ]
     packaging = (
         "Bezeichnung Menge Stückpreis Gesamt\n"
         "Verpackung beschädigt - Haferflocken 1 2,49 € 2,49 €\n"

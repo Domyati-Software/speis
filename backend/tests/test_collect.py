@@ -577,7 +577,9 @@ def test_a_table_header_naming_its_total_column_is_not_the_total() -> None:
     swiss = split.replace("€", "CHF")
     assert redacted_text(swiss) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n1,19 CHF"
     spaced = split.replace("\n1,19 €", "\n\n1,19 €")
-    assert "4111" not in (redacted_text(spaced) or "")
+    assert redacted_text(spaced) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n\n1,19 €"
+    coded = split.replace("1,19 €\n", "1,19 € A\n")
+    assert redacted_text(coded) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n1,19 € A"
 
 
 def test_a_customer_number_is_dropped_however_it_is_printed() -> None:
@@ -586,6 +588,10 @@ def test_a_customer_number_is_dropped_however_it_is_printed() -> None:
     assert redacted_text(f"Kundennummer:\n4711\n{rows}") == rows
     assert redacted_text(f"Kundennummer:\n123 456 789\n{rows}") == rows
     assert redacted_text(f"Kundennummer:\n123.456.789\n{rows}") == rows
+    # OCR can split the number into groups, or leave a blank line below its label.
+    assert redacted_text(f"Kundennummer:\n4711\n0815\n{rows}") == rows
+    assert redacted_text(f"Kundennummer:\n123\n456\n789\n{rows}") == rows
+    assert redacted_text(f"Kundennummer:\n\n4711\n{rows}") == f"\n{rows}"
     # A row below a label is kept when it is no bare identifier.
     assert redacted_text(f"Kunde:\nMilch 1,19\n{rows}") == f"Milch 1,19\n{rows}"
 
