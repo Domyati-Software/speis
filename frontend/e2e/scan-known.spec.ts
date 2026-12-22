@@ -48,5 +48,6 @@ test("a scanned package can be removed directly from the list", async ({ page })
   await expect(
     page.getByRole("heading", { name: "Was willst du nicht doppelt kaufen?" }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Milch / })).toHaveCount(0);
+  // Milk the household had for a moment is listed as one it is out of.
+  await expect(page.getByRole("link", { name: /^Milch / })).toHaveText(/nichts mehr da$/);
 });

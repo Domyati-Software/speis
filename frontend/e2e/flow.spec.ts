@@ -163,9 +163,9 @@ test("expiry reminders can be disabled independently of shopping trips", async (
   );
   await expiry.locator("..").click();
   // The main household asks before it goes quiet on every device.
-  const confirm = page.getByRole("dialog", { name: /^Erinnerungen für .* ausschalten\?$/ });
+  const confirm = page.getByRole("dialog", { name: /^Ablauferinnerungen für .* ausschalten\?$/ });
   await confirm.getByRole("checkbox", { name: "Auf allen meinen Geräten ausschalten" }).check();
-  await confirm.getByRole("button", { name: "Erinnerungen ausschalten" }).click();
+  await confirm.getByRole("button", { name: "Ablauferinnerungen ausschalten" }).click();
   expect((await saved).ok()).toBe(true);
   await page.reload();
   await expect(expiry).not.toBeChecked();
