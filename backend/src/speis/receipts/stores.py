@@ -247,7 +247,12 @@ def parse_receipt(
     if (known := read_chain(text, parsers, channel=effective_channel)) is not None:
         return known
     if OTHER in parsers:
-        return read_other(text, effective_channel, rows=rows, proven_only=proven_only)
+        other_parser = parsers[OTHER]
+        if other_parser in (_parse_other_upload, parse_generic):
+            return read_other(text, effective_channel, rows=rows, proven_only=proven_only)
+        parsed = other_parser(text)
+        if parsed.lines:
+            return StoreReceipt(merged(parsed.lines), parsed.missing, store=OTHER)
     raise NotAReceipt
 
 
