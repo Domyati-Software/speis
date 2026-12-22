@@ -1,5 +1,6 @@
 import uuid
 import zlib
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -31,6 +32,20 @@ def kaufland_pdf(*items: str) -> bytes:
     return text_pdf("Kaufland", "Preis EUR", *items, "Summe 0,00")
 
 
+def pdf_bytes(objects: Sequence[bytes]) -> bytes:
+    """Serialize PDF object bodies with valid xref offsets and trailer."""
+    raw = b"%PDF-1.4\n"
+    offsets: list[int] = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(raw))
+        raw += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(raw)
+    raw += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    raw += "".join(f"{offset:010d} 00000 n \n" for offset in offsets).encode()
+    trailer = f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
+    return raw + trailer.encode()
+
+
 def text_pdf(*lines: str, pages: int = 1, compress: bool = False) -> bytes:
     """A PDF with one line of text for each of these. More pages repeat the first page, and
     a compressed content stream lets a small file hold many lines."""
@@ -48,16 +63,7 @@ def text_pdf(*lines: str, pages: int = 1, compress: bool = False) -> bytes:
         contents + b"\nstream\n" + stream + b"\nendstream",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>",
     ]
-    pdf = b"%PDF-1.4\n"
-    offsets: list[int] = []
-    for number, body in enumerate(objects, 1):
-        offsets.append(len(pdf))
-        pdf += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"
-    xref = len(pdf)
-    pdf += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
-    pdf += "".join(f"{offset:010d} 00000 n \n" for offset in offsets).encode()
-    trailer = f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
-    return pdf + trailer.encode()
+    return pdf_bytes(objects)
 
 
 def command(kind: str, **fields: Any) -> dict[str, Any]:

@@ -4,7 +4,6 @@ import re
 
 from speis.receipts.lines import (
     INVOICE,
-    AmountMissing,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
@@ -16,6 +15,7 @@ from speis.receipts.lines import (
     stripped,
     unit_cents,
 )
+from speis.receipts.verify import amount_missing
 
 _AMOUNT = r"\d{1,4}[.,]\d\d"
 # The euro sign, which OCR may read as `£` or `e`.
@@ -67,7 +67,7 @@ def parse_rossmann(text: str) -> ParsedReceipt:
         if bought(name, amount):
             count = stated_count(amount, row["price"], row["count"]) or 1
             rows.append(ReceiptLine(name, name, count, unit_cents(amount, count)))
-    short = subtotal - paid
-    if not rows or subtotal - saved != total or short < 0:
+    if not rows or subtotal - saved != total or subtotal < paid:
         raise NotAReceipt
-    return ParsedReceipt(rows, AmountMissing(short) if short else None)
+    # Compare against pre-savings `subtotal` because item rows are printed before coupon savings.
+    return ParsedReceipt(rows, amount_missing(subtotal, paid))

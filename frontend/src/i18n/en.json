@@ -806,6 +806,7 @@
       "amountMissing": "Items worth {{amount}} are missing from the screenshots. Please check them.",
       "errors": {
         "unsupported_receipt": "Speis found no items in this PDF that add up to its total. It reads every eBon from {{stores}}.",
+        "not_a_grocery_receipt": "This does not look like a grocery receipt.",
         "unsupported_photo": "Speis found no items in this photo that add up to its total. It reads photos and screenshots of receipts from {{stores}}, and of other stores when every price is sharp.",
         "unreadable_photo": "Speis could not read this photo. Please take a clearer one: the whole receipt, flat and in good light.",
         "scanned_receipt": "That looks like a scan. Speis reads the digital eBon as a PDF, an Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR, or HOFER receipt as a photo, the receipt in the EDEKA app as screenshots, and the receipt from the Lidl Plus app as an image.",

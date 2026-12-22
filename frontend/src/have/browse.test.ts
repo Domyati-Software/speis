@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FoodChoice, StockItem } from "../ui/model";
+import type { FoodChoice } from "../ui/model";
 import { groupByCategory, outOfStockFoods } from "./browse";
 
 function makeFood(id: string, addCount: number): FoodChoice {
@@ -24,29 +24,6 @@ function makeFood(id: string, addCount: number): FoodChoice {
     variants: [],
     needsVariant: false,
     packSize: null,
-  };
-}
-
-function makeLot(food: FoodChoice): StockItem {
-  return {
-    ...food,
-    id: `lot-${food.id}`,
-    key: { food_id: food.id, expires_on: "2026-12-20", location_id: "fridge", variant: null },
-    foodId: food.id,
-    location: { id: "fridge", kind: "fridge", name: "Fridge" },
-    expiresOn: "2026-12-20",
-    variant: null,
-    units: 1,
-    level: "full",
-    openedOn: null,
-    needsReview: false,
-    estimated: false,
-    counted: false,
-    addedOn: "2026-12-10",
-    addedBy: null,
-    confirmedOn: "2026-12-10",
-    confirmedAt: "2026-12-10T10:00:00Z",
-    source: null,
   };
 }
 
@@ -101,6 +78,8 @@ describe("outOfStockFoods", () => {
     const emptied = makeFood("butter", 2);
     const neverAdded = makeFood("cream", 0);
 
-    expect(outOfStockFoods([stocked, emptied, neverAdded], [makeLot(stocked)])).toEqual([emptied]);
+    expect(outOfStockFoods([stocked, emptied, neverAdded], [{ foodId: stocked.id }])).toEqual([
+      emptied,
+    ]);
   });
 });

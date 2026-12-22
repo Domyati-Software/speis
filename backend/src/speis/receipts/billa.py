@@ -5,7 +5,6 @@ import re
 from speis.foods.till import billa_product_name
 from speis.receipts.lines import (
     INVOICE,
-    AmountMissing,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
@@ -17,6 +16,7 @@ from speis.receipts.lines import (
     unit_cents,
     units,
 )
+from speis.receipts.verify import amount_missing
 
 _HEADER = re.compile(r"BILLA(?:\s+(?:AG|PLUS))?", re.I)
 _AMOUNT = r"\d{1,7}[.,]\d\d"
@@ -48,9 +48,9 @@ def parse_billa(text: str, *, photo: bool = False) -> ParsedReceipt:
         raise NotAReceipt
 
     items: list[ReceiptLine] = []
+    observed = 0
     next_count = 1
     taxed = 0
-    read = 0
     start = header + 1 if header is not None else 0
     for line in lines[start:]:
         if subtotal := _SUBTOTAL.fullmatch(line):
@@ -70,15 +70,15 @@ def parse_billa(text: str, *, photo: bool = False) -> ParsedReceipt:
         amount = match["amount"].replace(" ", ",")
         price = cents(amount)
         if name.endswith("NACHLASS"):
-            read -= abs(price)
+            observed -= abs(price)
             continue
-        read += price
         if match["tax"]:
             taxed += 1
+        observed += price
         if amount.startswith("-"):
             for i in reversed(range(len(items))):
                 if items[i].name == name:
-                    del items[i]
+                    items.pop(i)
                     break
         elif (
             price
@@ -88,8 +88,7 @@ def parse_billa(text: str, *, photo: bool = False) -> ParsedReceipt:
             items.append(ReceiptLine(printed, name, count, unit_cents(amount, count)))
     if not items or (header is None and (taxed < 2 or "." not in total[1])):
         raise NotAReceipt
-    short = cents(total[1]) - read
-    return ParsedReceipt(items, AmountMissing(short) if short > 0 else None)
+    return ParsedReceipt(items, amount_missing(cents(total[1]), observed))
 
 
 def parse_billa_photo(text: str) -> ParsedReceipt:
