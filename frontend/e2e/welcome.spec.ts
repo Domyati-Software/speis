@@ -470,6 +470,8 @@ test("skipping the guide restores normal food search without saving practice edi
   await expect(showItems).toBeEnabled();
   await expect(skip).toBeInViewport({ ratio: 1 });
   expect(await skip.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThan(startBox.y);
+  // The footer ignores taps while the step settles; enabled alone does not mean tappable yet.
+  await expect(showItems.locator("xpath=ancestor::*[@inert]")).toHaveCount(0);
   // A second tap in the same spot should open the sample, never skip it.
   await page.touchscreen.tap(startBox.x + startBox.width / 2, startBox.y + startBox.height / 2);
   const list = page.getByRole("region", { name: "Kassenbon" });

@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime, time, timedelta
+from typing import Literal
 
 from msgspec import Struct
 
@@ -42,11 +43,28 @@ class DigestLot(Struct, frozen=True):
     min_quantity: int = 0
 
 
+# Where a lot stands on the three days the reminder names it: the day before its date, the date
+# itself, and the day after. Earlier and later days are silent, so the reminder for a lot ends; an
+# older overdue lot is left to the in-app ExpiredPrompt.
+Due = Literal["yesterday", "today", "tomorrow"]
+_DUE_IN_DAYS: dict[int, Due] = {-1: "yesterday", 0: "today", 1: "tomorrow"}
+
+
+def due(expires_on: date | None, today: date) -> Due | None:
+    """When a lot's date is or was, if the reminder names the lot today."""
+    if expires_on is None:
+        return None
+    return _DUE_IN_DAYS.get((expires_on - today).days)
+
+
 class Expiring(Struct, frozen=True, tag=True):
-    """Lots that are overdue or expire today or tomorrow. `first` is the most urgent."""
+    """Lots the reminder names today. `first` is the most urgent, `first_due` its day and
+    `first_kind` the kind of its date."""
 
     count: int
     first: str
+    first_due: Due
+    first_kind: DateKind
 
 
 class Check(Struct, frozen=True, tag=True):
@@ -63,6 +81,16 @@ def _urgency(lot: DigestLot) -> tuple[bool, date | None]:
     return lot.date_kind != "use_by", lot.expires_on
 
 
+def _expiring(lots: Sequence[DigestLot], today: date) -> Expiring | None:
+    named: list[tuple[Due, DigestLot]] = [
+        (when, lot) for lot in lots if (when := due(lot.expires_on, today)) is not None
+    ]
+    if not named:
+        return None
+    first_due, first = min(named, key=lambda pair: _urgency(pair[1]))
+    return Expiring(len(named), first.name, first_due, first.date_kind)
+
+
 def digest(
     lots: Sequence[DigestLot],
     today: date,
@@ -73,15 +101,8 @@ def digest(
     include_check: bool = True,
 ) -> Digest | None:
     """The most important thing to say today, or None for a day with nothing to say."""
-    if include_expiry:
-        tomorrow = today + timedelta(days=1)
-        expiring = sorted(
-            (lot for lot in lots if lot.expires_on is not None and lot.expires_on <= tomorrow),
-            key=_urgency,
-        )
-        if expiring:
-            return Expiring(count=len(expiring), first=expiring[0].name)
-
+    if include_expiry and (expiring := _expiring(lots, today)):
+        return expiring
     if not include_check:
         return None
 

@@ -6,7 +6,7 @@ import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
-import { FirstRun, StarterGoal } from "../../../../ui/FirstRun";
+import { FirstRun } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney } from "../../../../ui/impactFormat";
 import { MoveSheet, opensSheet, useCanMove } from "../../../../ui/MoveSheet";
@@ -16,7 +16,6 @@ import {
   groupByUrgency,
   type Household,
   type IsoDate,
-  isStartingStock,
   type Language,
   type StockItem,
   URGENCY_GROUPS,
@@ -116,8 +115,7 @@ function EatSoon() {
   const today = useToday();
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
-  const count = stock.data?.length ?? 0;
-  const starting = isStartingStock(count, household?.totalAdded);
+  const empty = (stock.data?.length ?? 0) === 0;
   const groups = groupByUrgency(stock.data ?? [], today);
   const urgent = groups.today.length + groups.next3.length > 0;
   const navigate = useNavigate();
@@ -181,23 +179,15 @@ function EatSoon() {
 
       {stock.isPending ? (
         <SkeletonList count={5} />
-      ) : !urgent && !starting ? (
-        <NothingUrgent householdId={householdId} later={[...groups.week, ...groups.later]} />
-      ) : (
+      ) : empty ? (
+        <FirstRun householdId={householdId} />
+      ) : urgent ? (
         <>
-          {urgent ? (
-            <CookTonight householdId={householdId} />
-          ) : (
-            <FirstRun
-              householdId={householdId}
-              title={t("firstRun.title")}
-              count={count}
-              showDemo={starting}
-            />
-          )}
-          {count > 0 && <Groups householdId={householdId} groups={groups} />}
-          {urgent && starting && <StarterGoal householdId={householdId} count={count} />}
+          <CookTonight householdId={householdId} />
+          <Groups householdId={householdId} groups={groups} />
         </>
+      ) : (
+        <NothingUrgent householdId={householdId} later={[...groups.week, ...groups.later]} />
       )}
       {!stock.isPending && <AssistantPromo householdId={householdId} placement="home" />}
       {household?.needsInvite && (
