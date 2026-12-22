@@ -128,9 +128,14 @@ test("two draft ingredients share one category and are saved with their recipe",
   const categories = product.getByLabel("Kategorie", { exact: true });
   await ingredient.fill("Xqz Reisemix");
   await page.getByRole("option", { name: /^Neu: / }).click();
-  await product.getByRole("button", { name: "Kategorie hinzufügen" }).click();
-  await product.getByLabel("Name der Kategorie").fill("Reiseproviant");
-  await product.getByRole("button", { name: "Speichern" }).click();
+  await categories.click();
+  await page
+    .getByRole("dialog", { name: "Kategorie auswählen" })
+    .getByRole("button", { name: "Kategorie hinzufügen" })
+    .click();
+  const createSheet = page.getByRole("dialog", { name: "Kategorie hinzufügen" });
+  await createSheet.getByLabel("Name der Kategorie").fill("Reiseproviant");
+  await createSheet.getByRole("button", { name: "Speichern" }).click();
   const key = await categories.getAttribute("data-category");
   expect(key).toBeTruthy();
   await product.getByRole("button", { name: "Anlegen & wählen" }).click();

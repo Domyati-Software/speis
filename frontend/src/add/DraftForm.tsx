@@ -161,11 +161,13 @@ export function VariantField({
   value,
   chips,
   missing = false,
+  showOptional = false,
   onChange,
 }: {
   value: string;
   chips: readonly VariantChip[];
   missing?: boolean;
+  showOptional?: boolean;
   onChange: (variant: string) => void;
 }) {
   const { t } = useTranslation();
@@ -177,7 +179,15 @@ export function VariantField({
     <div className="flex flex-col gap-1.5">
       <span className="flex items-center justify-between gap-2">
         <SectionLabel htmlFor={id}>{t("variant.label")}</SectionLabel>
-        {missing && <VariantMissing />}
+        {missing ? (
+          <VariantMissing />
+        ) : (
+          showOptional && (
+            <span className="mx-1 shrink-0 text-xs font-semibold text-ink-2">
+              {t("flows.setDate.optional")}
+            </span>
+          )
+        )}
       </span>
       {chips.length > 0 && (
         <fieldset

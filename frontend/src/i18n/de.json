@@ -1045,7 +1045,16 @@
       "name": "Name",
       "isItOneOf": "Oder ist es eins davon?",
       "category": "Kategorie",
+      "missing": "Fehlt noch",
+      "prefilled": "Vorschlag",
       "chooseCategory": "Kategorie auswählen",
+      "categoryHint": "Bestimmt Haltbarkeit & Datumsart",
+      "matchingCategories": "Passend dazu",
+      "suggestedGroup": "Passend",
+      "change": "Ändern",
+      "nextStep": "Danach: „{{action}}“",
+      "enterName": "Name eingeben",
+      "shortenName": "Namen kürzen",
       "searchCategory": "Kategorie suchen…",
       "createCategory": "Kategorie „{{name}}“ anlegen",
       "noCategoryMatch": "Keine passende Kategorie",
@@ -1062,15 +1071,10 @@
       "nameTooLong": "Bitte kürze den Namen auf höchstens 60 Zeichen.",
       "reservedCategory": "Diese Kategorie ist für selbst gekochte Reste reserviert. Wähle einen anderen Namen.",
       "categoryName": "Name der Kategorie",
-      "estimateBody": "Die Kategorie bestimmt die Schätzung und die Datumsart.",
       "bestBeforeBody": "Mindestens haltbar: Ist es vorbei, schau und riech, bevor du es wegwirfst.",
       "useByBody": "Zu verbrauchen bis: Ist es vorbei, wirf es weg.",
       "checkIt": "{{when}}, prüfen",
       "binIt": "{{when}}, zu verbrauchen",
-      "setPackageDateInstead": {
-        "best_before": "Lieber MHD eintragen",
-        "use_by": "Lieber zu verbrauchen bis"
-      },
       "createAndUse": "Anlegen & wählen"
     },
     "homemade": {
