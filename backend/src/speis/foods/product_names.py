@@ -1509,7 +1509,12 @@ def _plant_version(food: UUID, tokens: tuple[str, ...]) -> UUID:
         return _PLANT_VERSIONS[food]
     if food == _FROZEN_CHICKEN:
         return _VEGGIE_SCHNITZEL
-    return _VEGGIE_PIECES if _food_categories()[food] == "meat" else food
+    if food in _PLANT_DAIRY:
+        return _PLANT_DAIRY[food]
+    category = _food_categories()[food]
+    if category == "cheese":
+        return _PLANT_CHEESE
+    return _VEGGIE_PIECES if category == "meat" else food
 
 
 def _joined(tokens: tuple[str, ...]) -> tuple[str, ...]:
@@ -1680,7 +1685,7 @@ _PLANT_SHAPES = {
             "veggie_pieces",
             """
             stueckchen filetstueckchen filetwuerfel chunks geschnetzeltes geschnetzelts kebab
-            gyros doener
+            gyros doener shawarma streifen filetstreifen
             """,
         ),
         ("veggie_burger", "burger patties frikadellen frikadelle frika laibchen cevapcici bifteki"),
@@ -1701,11 +1706,54 @@ _PLANT_VERSIONS = {
         ("veggie_pieces", "chicken_breast"),
         ("veggie_schnitzel", "chicken_nuggets"),
         ("veggie_spread", "lard liver_sausage"),
+        (
+            "plant_fish",
+            "salmon smoked_salmon fish_fillet pollock cod trout herring shrimp tuna_can"
+            " fish_fingers",
+        ),
     )
     for meat in meats.split()
 }
+_PLANT_FISH = built_in_food_id("plant_fish")
+# A plant word makes a dairy food its alternative: "ZQX VEGANER JOGHURT", "ZQX VEGANE SCHEIBEN
+# GOUDA-ART". Butter stays butter: a vegan block is sold as butter.
+_PLANT_DAIRY = {
+    built_in_food_id(dairy): built_in_food_id(plant)
+    for plant, foods in (("plant_yogurt", "yogurt skyr"), ("plant_cream", "cream"))
+    for dairy in foods.split()
+}
+_PLANT_CHEESE = built_in_food_id("plant_cheese")
 _PLANT_MATERIALS = _ids("tofu seitan")
 _STYLE_WORDS = frozenset((word,) for word in words("style art typ"))
+# An animal named as a style is what a plant product imitates: "ZQX FILET (HAEHNCHEN-ART)",
+# "ZQX STREIFEN NACH HUHN ART", "ZQX CHICKEN STYLE NUGGETS", "ZQX LACHSART". A style named for a
+# place or a cook keeps meat meat: "ZQX SCHNITZEL NACH WIENER ART", "ZQX GYROS NACH GRIECHISCHER
+# ART", and so does a title that names a real animal besides: "ZQX PUTENBRUST SCHINKEN-ART".
+_IMITATED_ANIMALS = frozenset(
+    words("""
+        haehnchen huehnchen huhn chicken gefluegel pute puten truthahn turkey rind rinder beef
+        schwein schweine pork kalb lamm ente lachs thunfisch thun tuna salmon fisch fish garnele
+        garnelen shrimp shrimps krabben hering kabeljau schinken salami speck bacon hack mett
+        wurst bratwurst leberwurst
+    """)
+)
+_FISH_STEMS = tuple(words("lachs seelachs thunfisch fisch hering kabeljau garnele"))
+
+
+def _imitates_animal(tokens: tuple[str, ...]) -> bool:
+    styled: set[int] = set()
+    for i, word in enumerate(tokens):
+        if word.endswith("art") and word[: -len("art")] in _IMITATED_ANIMALS:
+            styled.add(i)
+        elif word in _IMITATED_ANIMALS and tokens[i + 1 : i + 2] in _STYLE_WORDS:
+            styled |= {i, i + 1}
+    return bool(styled) and not any(
+        _ANIMAL_PREFIX.match(word) or word.startswith(_FISH_STEMS)
+        for i, word in enumerate(tokens)
+        if i not in styled
+    )
+
+
 _WRAPPED = frozenset(words("wrap"))
 # A protein word makes a dairy dessert, yogurt or bar its protein version:
 # "ZQX HIGH PROTEIN GRIESS PUDDING", "ZQX PROTEIN QUARK", "ZQX PROTEIN RIEGEL".
@@ -1784,6 +1832,8 @@ def _food_from_tokens(
     if claim is not None:
         made = _food_named(tokens[:claim], allow_flavors=allow_flavors, category=category)
         tokens = tokens[:claim] if made is not None else tokens
+    if _imitates_animal(tokens) and not _PLANT_WORDS.intersection(tokens):
+        tokens = ("vegan", *tokens)
     food = _food_named(tokens, allow_flavors=allow_flavors, category=category)
     if food is None and category is None:
         food = _meat_of(tokens) or _baked_of(tokens)
@@ -2190,10 +2240,12 @@ def _food_named(
         # A plant food the title names wins, and the meat beside it is its style:
         # "ZQX VEGANER CHICKEN BURGER".
         named = {f for f in hits if food_cats[f] == "plant_protein"} - _PLANT_MATERIALS
+        # A fish's plant version wins over the shape it comes in: "ZQX FILET (LACHS-ART)".
+        fish = {_PLANT_FISH} if _PLANT_FISH in {_PLANT_VERSIONS.get(f) for f in meats} else set()
         versions = (
             set()
             if named
-            else shapes or {_PLANT_VERSIONS[f] for f in meats if f in _PLANT_VERSIONS}
+            else fish or shapes or {_PLANT_VERSIONS[f] for f in meats if f in _PLANT_VERSIONS}
         )
         if not versions and not named:
             return None

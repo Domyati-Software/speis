@@ -50,10 +50,14 @@ _LETTER_OR_DIGIT = re.compile(r"[^\W_]")
 _SENSITIVE_BOX = re.compile(
     r"(?i)(?:"
     r"\b(?:iban|bic|pan|tse|vu-?nr|terminal|genehmigungs|signatur|serienn?ummer"
-    r"|payback|kunden-?(?:nr|nummer)|karten-?nr|customer|order\s+id|kunde|bestellnummer)\b"
+    r"|payback|karten-?nr|customer|order\s+id|kunde|bestellnummer)\b"
+    r"|\bkunden-?(?:nr|nummer)"
     r"|(?:\*{4,}|x{4,})\s*\d{3,4}"
     r")"
 )
+# A line that holds only an identifier, such as the number below a `Kundennummer:` label.
+_ID_ONLY = re.compile(r"(?i)^[\W_]*[a-z]{0,2}[\d\s/.-]*\d{4,}[\d\s/.-]*$")
+_AMOUNT_ONLY = re.compile(r"(?i)^\W*(?:eur|€)?\s*-?\d+[.,]\d{2}\s*(?:eur|€)?\W*$")
 _PAPER_INSET_PX = 4
 _NON_PAPER_RUN = 4
 
@@ -604,16 +608,23 @@ def redacted_photo(content: bytes) -> Redacted:
     return Redacted(encoded(result), result.cut_y_at_x0 is not None, left)
 
 
+def _heads_table(lines: Sequence[str], i: int) -> bool:
+    """A table's column header can name its `Gesamt` column above the rows it heads. A total
+    label whose amount OCR put on the next line alone reads like one: "Summe (1 Artikel inkl.
+    MwSt.)"."""
+    amount_below = i + 1 < len(lines) and _AMOUNT_ONLY.match(lines[i + 1].strip())
+    return bool(header_roles(lines[i])) and not amount_below
+
+
 def _total_rows(
     lines: Sequence[str], near: Callable[[int], bool] = lambda _: True
 ) -> tuple[int, int] | None:
     """The total and the last row to keep, including a split amount and one safe line."""
-    # A table's column header can name its `Gesamt` column, above the rows it heads.
     total = next(
         (
             i
             for i, line in enumerate(lines)
-            if _TOTAL.search(line) and not _SUBTOTAL.search(line) and not header_roles(line)
+            if _TOTAL.search(line) and not _SUBTOTAL.search(line) and not _heads_table(lines, i)
         ),
         None,
     )
@@ -643,5 +654,12 @@ def redacted_text(text: str) -> str | None:
     cut = _total_rows(lines)
     if cut is None:
         return None
-    end = cut[1] + 1
-    return "\n".join(line for line in lines[:end] if not _SENSITIVE_BOX.search(line))
+    kept: list[str] = []
+    label_above = False
+    for line in lines[: cut[1] + 1]:
+        sensitive = bool(_SENSITIVE_BOX.search(line))
+        id_below_label = label_above and _ID_ONLY.match(line) and not _AMOUNT.search(line)
+        if not sensitive and not id_below_label:
+            kept.append(line)
+        label_above = sensitive and not re.search(r"\d", line)
+    return "\n".join(kept)

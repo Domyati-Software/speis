@@ -1248,6 +1248,7 @@ Yogi Tea:
     chai_tea: [Chai]
 
 Beyond Meat:
+  plant_based: true
   category: plant_protein
   products:
     veggie_burger: [Burger]
@@ -1255,6 +1256,8 @@ Beyond Meat:
     veggie_mince: [Hack, Mince]
 
 Like Meat:
+  aliases: [LikeMeat]
+  plant_based: true
   category: plant_protein
   products:
     veggie_burger: [Burger]
@@ -1262,6 +1265,7 @@ Like Meat:
     veggie_mince: [Hack, Mince]
 
 Vivera:
+  plant_based: true
   category: plant_protein
   products:
     veggie_burger: [Burger]
@@ -1269,6 +1273,7 @@ Vivera:
     veggie_mince: [Hack, Mince]
 
 The Vegetarian Butcher:
+  plant_based: true
   category: plant_protein
   products:
     veggie_burger: [Burger]
@@ -1302,6 +1307,30 @@ Veganz:
   plant_based: true
 
 Iglo Green Cuisine:
+  plant_based: true
+
+Vemondo:
+  plant_based: true
+
+My Vay:
+  plant_based: true
+
+Billie Green:
+  plant_based: true
+
+Greenforce:
+  plant_based: true
+
+Taifun:
+  plant_based: true
+
+endori:
+  plant_based: true
+
+Vegafit:
+  plant_based: true
+
+Meatless Farm:
   plant_based: true
 
 The Wonder:
@@ -2886,7 +2915,13 @@ Gabriel: {category: bread}
 Hager: {category: bread}
 Hutter: {category: bread}
 Lattella: {default: milk_drink}
-bedda: {plant_based: true, default: plant_cheese}
+bedda:
+  plant_based: true
+  default: plant_cheese
+  products:
+    sauce: [Sauce, Hollandaise, Béarnaise, Bearnaise]
+    mayonnaise: [Mayo]
+    aioli: [Aioli]
 Violife: {plant_based: true, default: plant_cheese}
 Vanozza: {plant_based: true, default: plant_cheese}
 Mondarella: {plant_based: true, default: plant_cheese}

@@ -575,6 +575,62 @@ async def test_a_meat_free_schnitzel_or_nugget_is_its_plant_food(db: AsyncSessio
     assert await first_suggestions(db, names, "spar") == names
 
 
+async def test_an_animal_named_as_a_style_is_its_plant_food(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        # Brackets, hyphen and word order as a till, a PDF or a model prints them.
+        "ZQX Filet (Hähnchen-Art) 180g": "veggie_schnitzel",
+        "ZQX Filet Hähnchen-Art": "veggie_schnitzel",
+        "Hähnchen-Art Filet": "veggie_schnitzel",
+        "ZQX FILET HAEHNCHENART": "veggie_schnitzel",
+        "Filet nach Hähnchen Art": "veggie_schnitzel",
+        "ZQX Streifen (Hähnchen-Art)": "veggie_pieces",
+        "Geschnetzeltes nach Huhn Art": "veggie_pieces",
+        "ZQX Medaillon (Rind-Art)": "veggie_schnitzel",
+        "ZQX Hack Rind-Art": "veggie_mince",
+        "ZQX Burger Rind-Art": "veggie_burger",
+        "ZQX Aufschnitt Schinken-Art": "veggie_slices",
+        "ZQX Chicken Style Nuggets": "veggie_schnitzel",
+        "ZQX Filet (Lachs-Art)": "plant_fish",
+        "ZQX Thunfisch-Art": "plant_fish",
+        # A place, a cook or a real animal beside the style keeps meat and fish what they are.
+        "ZQX Schnitzel nach Wiener Art": "pork",
+        "ZQX Hähnchenbrust nach Thai Art": "chicken_breast",
+        "ZQX Putenbrust Schinken-Art": "turkey_breast",
+        "ZQX Lachs nach Hausfrauen Art": "salmon",
+        "ZQX Hering nach Hausfrauenart": "herring",
+        "ZQX Rostbratwurst nach Thüringer Art": "bratwurst",
+        "ZQX Hähnchengyros nach griechischer Art": "chicken_breast",
+        "ZQX Gyros nach griechischer Art": "pork",
+        "ZQX Hähnchenfilet Streifen": "chicken_breast",
+        "ZQX Lachsschinken": "ham",
+        "ZQX Fischstäbchen": "fish_fingers",
+    }
+    assert await first_suggestions(db, names, "other") == names
+
+
+async def test_a_plant_based_brand_names_its_food_by_cut_or_shape(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "Vemondo Kräuter Medaillon 160g": "veggie_schnitzel",
+        "Vemondo Filet Hähnchen-Art": "veggie_schnitzel",
+        "My Vay Hähnchenstreifen": "veggie_pieces",
+        "LikeMeat Streifen": "veggie_pieces",
+        "Vivera Shawarma": "veggie_pieces",
+        "Billie Green Schinken": "veggie_slices",
+        "Garden Gourmet Filetstreifen 160g": "veggie_pieces",
+        "Veganz Lachs-Art": "plant_fish",
+        "Iglo Green Cuisine Fischstäbchen": "plant_fish",
+        "Vemondo Joghurt": "plant_yogurt",
+        # A plant-based maker's sauce is a sauce, not its cheese.
+        "bedda Sauce Hollandaise 200g": "sauce",
+        "bedda Bearnaise": "sauce",
+        "bedda Scheiben Classic": "plant_cheese",
+        # The same cuts from no plant-based maker stay meat.
+        "ZQX Hähnchenstreifen": "chicken_breast",
+        "ZQX Schweinemedaillons": "pork",
+    }
+    assert await first_suggestions(db, names, "other") == names
+
+
 async def test_edamame_and_soybeans_are_edamame_unless_another_word_names_the_product(
     db: AsyncSession,
 ) -> None:

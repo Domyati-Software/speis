@@ -31,14 +31,16 @@ _ROLE_WORD = re.compile(
     "|".join(_ROLE_WORDS.values()) + r"|\b(?:gross|net)\b|\([^)]*\)|[%/.]", re.I
 )
 # One trailing cell of a row, read from the right: an amount, a tax rate, a count or a tax code.
-# A count may follow a tax rate without a space ("7.0%20") when text extraction joins two cells.
 _CELL = re.compile(
-    rf"(?:(?:^|(?<=\s))(?:"
+    rf"(?:^|(?<=\s))(?:"
     rf"(?P<money>{CURR_SYM}\s?{AMOUNT_ANY}|{AMOUNT_ANY}(?:\s?{CURR_SYM})?)"
     rf"|(?P<pct>\d{{1,2}}(?:[.,]\d)?\s?%)"
+    rf"|(?P<int>-?\d{{1,3}})"
     rf"|(?P<tax>[A-D](?:/[A-D])?)"
-    rf")|(?:^|(?<=[\s%]))(?P<int>-?\d{{1,3}}))\s*$"
+    rf")\s*$"
 )
+# A tax rate and a count that text extraction joined into one word: "7.0%20".
+_RATE_COUNT = re.compile(r"(?:^|(?<=\s))(?P<pct>\d{1,2}(?:[.,]\d)?%)(?P<int>\d{1,3})\s*$")
 _TAX_INCLUDED = r"(?:incl|inkl)\.?\s*(?:vat|mwst)\.?"
 _QUALIFIER = rf"(?:in\s+{CURR_SYM}|{CURR_SYM}|brutto|{_TAX_INCLUDED}|\({_TAX_INCLUDED}\))"
 _TABLE_TOTAL = re.compile(
@@ -72,8 +74,10 @@ _FURNITURE = re.compile(
 _CHARGE = re.compile(
     r"(?i)^(?:zzgl\.?\s+)?(?:(?:einweg|mehrweg)?pfand|leergut|liefer(?:gebühr|ung|kosten|pauschale)"
     r"|delivery|service\s?fee|servicegebühr|versand(?:kosten)?|shipping|porto"
-    r"|bearbeitungsgebühr|(?:klein|minder)mengenzuschlag|trinkgeld|tip"
-    r"|(?:kühl|isolier)?verpackung(?:spauschale|skosten)?|kühl(?:pauschale|versand)|packaging)\b"
+    r"|bearbeitungsgebühr|(?:klein|minder)mengenzuschlag|trinkgeld|tip)\b"
+    # A packaging word starts a goods name too ("Verpackung beschädigt - ..."): only the whole name.
+    r"|^(?:(?:kühl|isolier)?verpackung(?:spauschale|skosten)?|kühl(?:pauschale|versand)"
+    r"|packaging(?:\s+fee)?)\W*$"
 )
 _LEAD = re.compile(r"^(\d{1,3})\s+(?=\S)")
 _MAX_MERGED_BLOCKS = 10
@@ -139,11 +143,26 @@ def header_roles(line: str) -> frozenset[str]:
     return roles if counted and len(roles - {"pos"}) >= 3 else frozenset()
 
 
-def _split_cells(line: str) -> _Cells:
+def _split_cells(line: str, *, joined_count: bool = False) -> _Cells:
+    """`joined_count` reads a rate and a count joined into one word, for a table with a count
+    column, as long as no other rate or count was read to the right of it."""
     parsed: list[_Cell] = []
     seen_kinds: set[CellKind] = set()
     rest = line
-    while found := _CELL.search(rest):
+    while True:
+        found = _CELL.search(rest)
+        if found is None:
+            joined = _RATE_COUNT.search(rest) if joined_count else None
+            if joined is None or seen_kinds & {"pct", "int"}:
+                break
+            rate, count = joined["pct"], joined["int"]
+            parsed[:0] = [
+                _Cell("pct", rate, number=float(rate.rstrip("%").replace(",", "."))),
+                _Cell("int", count, cents=int(count)),
+            ]
+            seen_kinds |= {"pct", "int"}
+            rest = rest[: joined.start()].rstrip()
+            continue
         kind = found.lastgroup
         if kind not in ("money", "pct", "int", "tax"):
             break
@@ -295,7 +314,7 @@ def _scan_block(lines: list[str], start: int, end: int, text_start: int) -> _Blo
                 nets.append(_Summary(len(entries), amount_cents(net_m["amount"]), idx))
             pending.clear()
             continue
-        cells = _split_cells(line)
+        cells = _split_cells(line, joined_count="qty" in roles)
         if any(cell.kind == "money" for cell in cells.items):
             entries.append((cells, tuple(pending)))
             pending.clear()

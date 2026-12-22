@@ -460,6 +460,27 @@ def test_invoice_table_with_unbracketed_tax_total_joined_count_and_packaging_fee
             parse_generic(text.replace("24,41 €", "24,42 €"))
 
 
+def test_a_percent_in_a_name_or_a_packaging_word_in_a_name_stays_in_the_name() -> None:
+    # No count column, and a rate column of its own: "70%100" is the name's, not a rate and count.
+    rate = (
+        "Bezeichnung MwSt. Gesamt\nSchokolade 70%100 7% 2,49 €\nButter 7% 1,99 €\nGesamt 4,48 €\n"
+    )
+    assert [(line.name, line.units) for line in parse_generic(rate).lines] == [
+        ("Schokolade 70%100", 1),
+        ("Butter", 1),
+    ]
+    packaging = (
+        "Bezeichnung Menge Stückpreis Gesamt\n"
+        "Verpackung beschädigt - Haferflocken 1 2,49 € 2,49 €\n"
+        "Butter 1 1,99 € 1,99 €\n"
+        "Gesamt 4,48 €\n"
+    )
+    assert [line.name for line in parse_generic(packaging).lines] == [
+        "Verpackung beschädigt - Haferflocken",
+        "Butter",
+    ]
+
+
 def test_amazon_style_invoice_table_with_free_shipping_and_trailing_vat() -> None:
     grocery = (
         "Beschreibung  Menge  Stückpreis  USt. %  Stückpreis  Zwischensumme\n"

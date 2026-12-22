@@ -571,6 +571,17 @@ def test_a_table_header_naming_its_total_column_is_not_the_total() -> None:
         "IBAN DE00 1234"
     )
     assert redacted_text(invoice) == "\n".join(invoice.splitlines()[1:5])
+    # A total label that names columns too is still the total when its amount is the next line.
+    split = "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n1,19 €\nKartenzahlung 4111222233334444"
+    assert redacted_text(split) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n1,19 €"
+
+
+def test_a_customer_number_is_dropped_however_it_is_printed() -> None:
+    rows = "Bezeichnung Menge Gesamt\nButter 1 1,99 €\nGesamt 1,99 €"
+    assert redacted_text(f"Kundennummer4711\n{rows}") == rows
+    assert redacted_text(f"Kundennummer:\n4711\n{rows}") == rows
+    # A row below a label is kept when it is no bare identifier.
+    assert redacted_text(f"Kunde:\nMilch 1,19\n{rows}") == f"Milch 1,19\n{rows}"
 
 
 @pytest.mark.ocr
