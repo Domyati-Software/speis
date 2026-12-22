@@ -7,10 +7,9 @@ import {
   useMe,
   useUpdateMe,
 } from "../data/queries";
-import type { ApiFirstCheck, ApiLotKey } from "../data/speis";
+import type { ApiBooking, ApiCheckOptions, ApiLotKey } from "../data/speis";
 import { useServerChange } from "../household/parts";
 import {
-  type Booking,
   type CheckView,
   checkView,
   lotOf,
@@ -46,10 +45,10 @@ export function FirstCheck({
   const language = useLanguage();
   const pushOn = (me?.pushDevices ?? 0) > 0;
   // An offer unticked on this visit stays on screen, so it can be ticked again.
-  const [unticked, setUnticked] = useState<ApiFirstCheck | null>(null);
-  const [picked, setPicked] = useState<Booking | null>(null);
+  const [unticked, setUnticked] = useState<ApiCheckOptions | null>(null);
+  const [picked, setPicked] = useState<ApiBooking | null>(null);
   // Ticked before reminders are on: the household's one check is booked once they are.
-  const [waiting, setWaiting] = useState<Booking | null>(null);
+  const [waiting, setWaiting] = useState<ApiBooking | null>(null);
   const [closed, setClosed] = useState(false);
   const [busy, setBusy] = useState(false);
   // The box ticks at once, and follows the server's answer when it comes.
@@ -67,7 +66,7 @@ export function FirstCheck({
       setTicked(null);
     }
   };
-  const book = (booking: Booking) => {
+  const book = (booking: ApiBooking) => {
     setPicked(booking);
     if (!pushOn) return setWaiting(booking);
     void act(true, () => change.book(booking));
@@ -81,17 +80,17 @@ export function FirstCheck({
 
   const cancel = () => void act(false, change.cancel);
   // Unticked, the choice stays on screen as it was, to tick again.
-  const untick = (offered: ApiFirstCheck, choice: Booking) => {
+  const untick = (options: ApiCheckOptions, choice: ApiBooking) => {
     setPicked(choice);
     if (waiting) return setWaiting(null);
-    setUnticked(offered);
+    setUnticked(options);
     cancel();
   };
   const close = () => {
     setClosed(true);
     void server(() => updateMe({ close_prompt: "first_check" }));
   };
-  const when = (booking: Booking) => slotLabel(booking.day, booking.time, language);
+  const when = (booking: ApiBooking) => slotLabel(booking.day, booking.time, language);
 
   const body = (() => {
     switch (view.kind) {
@@ -102,7 +101,7 @@ export function FirstCheck({
             busy={busy}
             name={name}
             label={t("firstCheck.offer", { name: name(view.choice.lot), when: when(view.choice) })}
-            onTick={() => (view.checked ? untick(view.offered, view.choice) : book(view.choice))}
+            onTick={() => (view.checked ? untick(view.options, view.choice) : book(view.choice))}
             onPick={book}
           />
         );
@@ -177,11 +176,11 @@ function Offer({
   name: (lot: ApiLotKey) => string;
   label: string;
   onTick: () => void;
-  onPick: (booking: Booking) => void;
+  onPick: (booking: ApiBooking) => void;
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const { offered, choice, checked, waiting, stale } = view;
+  const { options, choice, checked, waiting, stale } = view;
   const same = (a: ApiLotKey, b: ApiLotKey) => JSON.stringify(a) === JSON.stringify(b);
   return (
     <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
@@ -202,7 +201,7 @@ function Offer({
           </p>
           {/* Its time is gone: booking again means choosing one of the times there are now. */}
           <Picker label={t("firstCheck.time")}>
-            {offered.times.map((time) => (
+            {options.times.map((time) => (
               <Choice key={time} on={false} onClick={() => onPick({ ...choice, time })}>
                 {time}
               </Choice>
@@ -213,7 +212,7 @@ function Offer({
       {checked && !stale && (
         <div className="flex flex-col gap-1.5 pl-9">
           <Picker label={t("firstCheck.food")}>
-            {offered.lots.slice(0, 4).map((lot) => (
+            {options.lots.slice(0, 4).map((lot) => (
               <Choice
                 key={JSON.stringify(lot)}
                 on={same(lot, choice.lot)}
@@ -224,15 +223,15 @@ function Offer({
             ))}
           </Picker>
           <Picker label={t("firstCheck.day")}>
-            {offered.days.map((day) => (
+            {options.days.map((day) => (
               <Choice key={day} on={day === choice.day} onClick={() => onPick({ ...choice, day })}>
                 {weekday(day, language)}
               </Choice>
             ))}
           </Picker>
-          {offered.times.length > 1 && (
+          {options.times.length > 1 && (
             <Picker label={t("firstCheck.time")}>
-              {offered.times.map((time) => (
+              {options.times.map((time) => (
                 <Choice
                   key={time}
                   on={time === choice.time}

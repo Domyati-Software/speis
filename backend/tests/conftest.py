@@ -32,7 +32,7 @@ from speis.barcodes import off
 from speis.cli import run_sync_foods
 from speis.config import Settings
 from speis.db.models import PushSubscription
-from speis.notifications.push import TTL_SECONDS, Push, PushResult
+from speis.notifications.push import Push, PushResult
 from tests.database import local_database
 
 PUBLIC_URL = "https://speis.test"
@@ -135,7 +135,7 @@ async def clean_database(migrated_database: str, reset_engine: AsyncEngine) -> s
             text(
                 "select tablename from pg_tables"
                 " where schemaname = 'public'"
-                " and tablename not in ('alembic_version', 'retail_barcodes', 'rollouts')"
+                " and tablename not in ('alembic_version', 'retail_barcodes')"
             )
         )
         await connection.execute(text(f"truncate {', '.join(tables)} cascade"))
@@ -166,14 +166,10 @@ class FakePush:
 
     def __init__(self) -> None:
         self.sent: list[tuple[str, Push]] = []
-        self.ttls: list[int] = []
         self.answers: dict[str, PushResult] = {}
 
-    async def __call__(
-        self, subscription: PushSubscription, push: Push, ttl: int = TTL_SECONDS
-    ) -> PushResult:
+    async def __call__(self, subscription: PushSubscription, push: Push) -> PushResult:
         self.sent.append((subscription.endpoint, push))
-        self.ttls.append(ttl)
         return self.answers.get(subscription.endpoint, "sent")
 
 

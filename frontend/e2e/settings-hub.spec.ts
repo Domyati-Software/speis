@@ -40,6 +40,7 @@ const PAGES = [
   { row: "Mitglieder", path: "members", shows: "Jemanden einladen" },
   { row: "Orte", path: "locations", shows: "Ort hinzufügen" },
   { row: "Kassenbons per E-Mail", path: "receipt-mail", shows: "Neue Adresse" },
+  { row: "iPhone-Kurzbefehl", path: "receipt-shortcut", shows: "Neuer Link" },
   { row: "Mitteilungen", path: "reminder", shows: "Ablauferinnerungen" },
   { row: "Deine Haushalte", path: "households", shows: "Mit Einladungscode beitreten" },
 ] as const;
@@ -62,6 +63,7 @@ test("the household screen sums up each section and opens it on its own page", a
   await expect(row("Mitglieder")).toContainText(`Anna ${suffix}, Ben ${suffix}, Cleo ${suffix}`);
   await expect(row("Orte")).toContainText("Keller");
   await expect(row("Kassenbons per E-Mail")).toContainText("Noch nicht eingerichtet");
+  await expect(row("iPhone-Kurzbefehl")).toContainText("iPhone · Apple Intelligence");
   await expect(row("Speis Intelligence")).toBeInViewport();
   await expect(page.getByText("Was Speis sich merkt", { exact: true })).toHaveCount(0);
   await expect(row("Mitteilungen")).toContainText("Täglich um 08:00");

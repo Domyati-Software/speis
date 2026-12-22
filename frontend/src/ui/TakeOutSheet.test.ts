@@ -41,6 +41,7 @@ function item(overrides: Partial<StockItem> = {}): StockItem {
     addedOn: "2026-12-01",
     addedBy: null,
     confirmedOn: "2026-12-01",
+    confirmedAt: "2026-12-01T12:00:00Z",
     source: null,
     ...overrides,
   };

@@ -1,8 +1,8 @@
 """Remember the Home offers each person closed, such as the reminder card.
 
 Revision ID: b4d9e2a7c615
-Revises: f8a1c3e5b709
-Create Date: 2027-01-11 09:00:00
+Revises: b3c4d5e6f7a8
+Create Date: 2027-01-13 09:00:00
 """
 
 from collections.abc import Sequence
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b4d9e2a7c615"
-down_revision: str | Sequence[str] | None = "f8a1c3e5b709"
+down_revision: str | Sequence[str] | None = "b3c4d5e6f7a8"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

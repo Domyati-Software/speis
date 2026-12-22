@@ -52,13 +52,14 @@ export type HouseholdRef = {
   id: string;
   name: string;
   icon: HomeIcon;
+  role: "owner" | "member";
   isMain: boolean;
   canPersonalize: boolean;
   members: number;
+  owners: number;
   notifyTrips: boolean;
   notifyExpiry: boolean;
-  /** The household's timezone, which sets its days. */
-  timezone: string;
+  notifyCheck: boolean;
 };
 
 export type Me = {
@@ -76,7 +77,7 @@ export type Me = {
   pushDevices: number;
   /** The offers they closed, on any device. */
   closedPrompts: Prompt[];
-  /** The last day without reminders, the check or trip pushes, while they paused them. */
+  /** The last day without reminders, the check or trip pushes, null while not paused. */
   remindersPausedUntil: IsoDate | null;
 };
 
@@ -150,6 +151,8 @@ export type FoodChoice = {
   defaultPackSize?: number | null;
   /** Remembered pack sizes by variant name, e.g. Still -> 6, Sprudel -> 12. */
   variantPackSizes?: Readonly<Record<string, number>>;
+  /** Median days between distinct adds once the household has added this food on 4+ days. */
+  cadenceDays?: number | null;
 };
 
 /**
@@ -233,6 +236,7 @@ export type StockItem = {
   addedOn: IsoDate;
   addedBy: MemberRef | null;
   confirmedOn: IsoDate;
+  confirmedAt: string;
   /** The code or receipt line it was added from, so a wrong match can be fixed from the lot. */
   source: LinkKey | null;
 };
@@ -331,6 +335,8 @@ export type MatchedScan = FoodMatch & {
   defaultPackSize?: number | null;
   /** Remembered pack sizes by variant name, e.g. Still -> 6, Sprudel -> 12. */
   variantPackSizes?: Readonly<Record<string, number>>;
+  /** Median days between distinct adds once the household has added this food on 4+ days. */
+  cadenceDays?: number | null;
 };
 
 export type ScanResult =
@@ -443,9 +449,6 @@ export type HistoryEntry = {
 export type Invite = { code: string; url: string; expiresOn: IsoDate };
 
 const DAY_MS = 86_400_000;
-
-/** A lot nobody has added or confirmed for longer than this is unsure. */
-export const UNSURE_AFTER_DAYS = 21;
 
 function dayNumber(date: IsoDate): number {
   const [y, m, d] = date.split("-").map(Number);
@@ -619,13 +622,6 @@ export function expiryBadge(
     label: guess + durationLabel(days, t),
     caption,
   };
-}
-
-export const STARTER_GOAL = 10;
-
-/** When lifetime statistics are missing, current stock still counts toward setup. */
-export function isStartingStock(count: number, totalAdded: number | null | undefined): boolean {
-  return count < STARTER_GOAL && (totalAdded ?? 0) < STARTER_GOAL;
 }
 
 export type UrgencyGroup = "today" | "next3" | "week" | "later";
@@ -906,30 +902,4 @@ export function parseInviteCode(raw: string): string {
   const trimmed = raw.trim();
   const match = /\/invite\/([^/?#]+)/i.exec(trimmed);
   return match?.[1] ? decodeURIComponent(match[1]).trim() : trimmed;
-}
-
-export function isUnsure(item: StockItem, today: IsoDate): boolean {
-  return daysBetween(item.confirmedOn, today) > UNSURE_AFTER_DAYS;
-}
-
-/** The day it is now in `timeZone`. */
-export function todayIn(timeZone: string, now: Date = new Date()): IsoDate {
-  const parts = new Intl.DateTimeFormat("en", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
-  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  return `${part("year")}-${part("month")}-${part("day")}`;
-}
-
-/**
- * Whether the person's reminders are paused now. A pause runs through its last day in their
- * main household, where the server counted it, whatever the phone's own timezone.
- */
-export function remindersPaused(me: Me, now: Date = new Date()): boolean {
-  const main = me.households.find((h) => h.id === me.mainHouseholdId);
-  const until = me.remindersPausedUntil;
-  return until !== null && todayIn(main?.timezone ?? "Europe/Berlin", now) <= until;
 }

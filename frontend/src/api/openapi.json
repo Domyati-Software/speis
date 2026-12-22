@@ -325,6 +325,24 @@
                     }
                 },
                 "deprecated": false
+            },
+            "delete": {
+                "summary": "DeleteMe",
+                "operationId": "ApiMeDeleteMe",
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "null"
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
             }
         },
         "/api/households": {
@@ -3847,6 +3865,144 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/receipt-shortcut": {
+            "get": {
+                "summary": "Show",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptShortcutShow",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReceiptShortcutLink"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            },
+            "post": {
+                "summary": "Replace",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptShortcutReplace",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReceiptShortcutLink"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/forwarding-confirmations/{confirmation_id}": {
             "delete": {
                 "summary": "Done",
@@ -4855,6 +5011,36 @@
                 ],
                 "title": "CategoryOut"
             },
+            "CheckOptions": {
+                "properties": {
+                    "lots": {
+                        "items": {
+                            "$ref": "#/components/schemas/LotKey"
+                        },
+                        "type": "array"
+                    },
+                    "days": {
+                        "items": {
+                            "type": "string",
+                            "format": "date"
+                        },
+                        "type": "array"
+                    },
+                    "times": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "days",
+                    "lots",
+                    "times"
+                ],
+                "title": "CheckOptions"
+            },
             "CheckStock": {
                 "properties": {
                     "id": {
@@ -4909,6 +5095,17 @@
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/SetPackSize"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "after_undo": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
                             },
                             {
                                 "type": "null"
@@ -5204,6 +5401,17 @@
                         "maximum": 999,
                         "minimum": 1
                     },
+                    "after_undo": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "type": {
                         "type": "string",
                         "const": "discard"
@@ -5462,56 +5670,25 @@
                             "taken"
                         ]
                     },
-                    "lots": {
-                        "items": {
-                            "$ref": "#/components/schemas/LotKey"
-                        },
-                        "type": "array"
-                    },
-                    "days": {
-                        "items": {
-                            "type": "string",
-                            "format": "date"
-                        },
-                        "type": "array"
-                    },
-                    "times": {
-                        "items": {
-                            "type": "string"
-                        },
-                        "type": "array"
-                    },
-                    "lot": {
+                    "options": {
                         "oneOf": [
                             {
-                                "$ref": "#/components/schemas/LotKey"
+                                "$ref": "#/components/schemas/CheckOptions"
                             },
                             {
                                 "type": "null"
                             }
                         ]
                     },
-                    "day": {
+                    "booking": {
                         "oneOf": [
                             {
-                                "type": "string",
-                                "format": "date"
+                                "$ref": "#/components/schemas/Booking"
                             },
                             {
                                 "type": "null"
                             }
                         ]
-                    },
-                    "time": {
-                        "oneOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
                     },
                     "booked_by": {
                         "oneOf": [
@@ -5524,20 +5701,16 @@
                         ]
                     },
                     "stale": {
-                        "type": "boolean",
-                        "default": false
+                        "type": "boolean"
                     }
                 },
                 "type": "object",
                 "required": [
                     "booked_by",
-                    "day",
-                    "days",
-                    "lot",
-                    "lots",
-                    "status",
-                    "time",
-                    "times"
+                    "booking",
+                    "options",
+                    "stale",
+                    "status"
                 ],
                 "title": "FirstCheck"
             },
@@ -5719,6 +5892,16 @@
                             {
                                 "type": "string",
                                 "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "cadence_days": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
                             },
                             {
                                 "type": "null"
@@ -5937,6 +6120,17 @@
                         "minimum": 1.0,
                         "default": 1
                     },
+                    "after_undo": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "type": {
                         "type": "string",
                         "const": "gone"
@@ -6057,17 +6251,20 @@
                     "notify_expiry": {
                         "type": "boolean"
                     },
+                    "notify_check": {
+                        "type": "boolean"
+                    },
                     "notify_trips": {
                         "type": "boolean"
                     },
                     "member_count": {
                         "type": "integer"
                     },
+                    "owner_count": {
+                        "type": "integer"
+                    },
                     "can_personalize": {
                         "type": "boolean"
-                    },
-                    "timezone": {
-                        "type": "string"
                     }
                 },
                 "type": "object",
@@ -6077,10 +6274,11 @@
                     "id",
                     "member_count",
                     "name",
+                    "notify_check",
                     "notify_expiry",
                     "notify_trips",
-                    "role",
-                    "timezone"
+                    "owner_count",
+                    "role"
                 ],
                 "title": "HouseholdSummary"
             },
@@ -6938,6 +7136,17 @@
                         "maximum": 999.0,
                         "minimum": 0.0,
                         "default": 0
+                    },
+                    "expected_units": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 999
                     }
                 },
                 "type": "object",
@@ -7377,6 +7586,13 @@
                         ]
                     },
                     "notify_expiry": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "notify_check": {
                         "oneOf": [
                             {
                                 "type": "boolean"
@@ -8122,6 +8338,29 @@
                     "variant"
                 ],
                 "title": "ReceiptLink"
+            },
+            "ReceiptShortcutLink": {
+                "properties": {
+                    "url": {
+                        "type": "string"
+                    },
+                    "icloud_url": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "icloud_url",
+                    "url"
+                ],
+                "title": "ReceiptShortcutLink"
             },
             "ReceiptUpload": {
                 "properties": {
@@ -9574,6 +9813,17 @@
                         ],
                         "maximum": 999,
                         "minimum": 1
+                    },
+                    "after_undo": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "type": {
                         "type": "string",

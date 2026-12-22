@@ -1,46 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { lotId } from "../data/apply";
-import type { ApiFirstCheck } from "../data/speis";
-import {
-  answerCommands,
-  answersFor,
-  type CheckViewInputs,
-  checkView,
-  lotOf,
-  saysListed,
-  slotLabel,
-} from "./firstCheckState";
+import type { ApiCheckOptions, ApiFirstCheck } from "../data/speis";
+import { answersFor, type CheckViewInputs, checkView, lotOf, slotLabel } from "./firstCheckState";
 import type { StockItem } from "./model";
 
 const skyr = { food_id: "skyr", location_id: "fridge", expires_on: "2027-01-07", variant: null };
 const bread = { food_id: "bread", location_id: "pantry", expires_on: "2027-01-20", variant: null };
-const NONE: ApiFirstCheck = {
-  status: "none",
-  lots: [],
-  days: [],
-  times: [],
-  lot: null,
-  day: null,
-  time: null,
-  booked_by: null,
-};
-const OFFERED: ApiFirstCheck = {
-  ...NONE,
-  status: "offered",
+const OPTIONS: ApiCheckOptions = {
   lots: [skyr, bread],
   days: ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"],
   times: ["12:00", "18:00"],
 };
-const BOOKED: ApiFirstCheck = {
-  ...NONE,
-  status: "booked",
-  lot: bread,
-  day: "2026-12-23",
-  time: "18:00",
+const booking = { lot: bread, day: "2026-12-23", time: "18:00" };
+const NONE: ApiFirstCheck = {
+  status: "none",
+  options: null,
+  booking: null,
+  booked_by: null,
+  stale: false,
 };
+const OFFERED: ApiFirstCheck = { ...NONE, status: "offered", options: OPTIONS };
+const BOOKED: ApiFirstCheck = { ...NONE, status: "booked", booking };
 const TAKEN: ApiFirstCheck = { ...BOOKED, status: "taken", booked_by: "Leon" };
 // While the offer is open, a booking comes with the choices to change it to.
-const CHANGEABLE: ApiFirstCheck = { ...OFFERED, ...BOOKED, lots: OFFERED.lots };
+const CHANGEABLE: ApiFirstCheck = { ...BOOKED, options: OPTIONS };
 
 const inputs = (more: Partial<CheckViewInputs>): CheckViewInputs => ({
   check: OFFERED,
@@ -57,7 +40,7 @@ describe("the check's offer", () => {
   it("starts unticked on the soonest lot, the first day and the first reminder time", () => {
     expect(checkView(inputs({}))).toEqual({
       kind: "offer",
-      offered: OFFERED,
+      options: OPTIONS,
       choice: { lot: skyr, day: "2026-12-21", time: "12:00" },
       checked: false,
       waiting: false,
@@ -73,7 +56,7 @@ describe("the check's offer", () => {
 
   it("keeps the pickers ticked while the booking can change, and unticked after unticking", () => {
     const booked = checkView(inputs({ check: CHANGEABLE }));
-    expect(booked).toMatchObject({ kind: "offer", offered: CHANGEABLE, checked: true });
+    expect(booked).toMatchObject({ kind: "offer", options: OPTIONS, checked: true });
     expect(booked.kind === "offer" && booked.choice).toEqual({
       lot: bread,
       day: "2026-12-23",
@@ -81,10 +64,10 @@ describe("the check's offer", () => {
     });
 
     const picked = { lot: bread, day: "2026-12-24", time: "12:00" };
-    const cancelled = checkView(inputs({ check: NONE, unticked: OFFERED, picked }));
+    const cancelled = checkView(inputs({ check: NONE, unticked: OPTIONS, picked }));
     expect(cancelled).toEqual({
       kind: "offer",
-      offered: OFFERED,
+      options: OPTIONS,
       choice: picked,
       checked: false,
       waiting: false,
@@ -101,7 +84,7 @@ describe("the check's offer", () => {
     const waiting = { lot: bread, day: "2026-12-22", time: "18:00" };
     expect(checkView(inputs({ waiting }))).toEqual({
       kind: "offer",
-      offered: OFFERED,
+      options: OPTIONS,
       choice: waiting,
       checked: true,
       waiting: true,
@@ -110,7 +93,6 @@ describe("the check's offer", () => {
   });
 
   it("shows a booking without choices left with only a way to cancel it", () => {
-    const booking = { lot: bread, day: "2026-12-23", time: "18:00" };
     for (const place of ["card", "home", "settings"] as const) {
       expect(checkView(inputs({ check: BOOKED, place }))).toEqual({
         kind: "booked",
@@ -122,7 +104,7 @@ describe("the check's offer", () => {
   });
 
   it("tells the others who booked it, but not on Home", () => {
-    expect(checkView(inputs({ check: TAKEN, unticked: OFFERED }))).toMatchObject({
+    expect(checkView(inputs({ check: TAKEN, unticked: OPTIONS }))).toMatchObject({
       kind: "taken",
       by: "Leon",
     });
@@ -132,7 +114,7 @@ describe("the check's offer", () => {
 
   it("flags a booking whose time is no longer a reminder time", () => {
     // The person replaced 18:00 with noon: the booking stays, and asks for a new time.
-    const moved = { ...CHANGEABLE, times: ["12:00"], stale: true };
+    const moved = { ...CHANGEABLE, options: { ...OPTIONS, times: ["12:00"] }, stale: true };
     expect(checkView(inputs({ check: moved }))).toMatchObject({
       kind: "offer",
       checked: true,
@@ -192,6 +174,7 @@ function item(more: Partial<StockItem> = {}): StockItem {
     addedOn: "2026-12-18",
     addedBy: null,
     confirmedOn: "2026-12-18",
+    confirmedAt: "2026-12-18T12:00:00Z",
     source: null,
     ...more,
   };
@@ -201,24 +184,6 @@ describe("the landing", () => {
   it("finds the booked lot by its key", () => {
     expect(lotOf([item()], skyr)?.foodId).toBe("skyr");
     expect(lotOf([item()], bread)).toBeUndefined();
-  });
-
-  it("answers with the fridge check's commands", () => {
-    const types = (answer: "still" | "less" | "gone", lot: StockItem) =>
-      answerCommands(answer, lot).map((command) => command.type);
-    expect(types("still", item())).toEqual(["confirm"]);
-    expect(types("less", item())).toEqual(["set_level", "confirm"]);
-    expect(types("less", item({ level: "low", units: 2 }))).toEqual(["use_up", "confirm"]);
-    expect(types("less", item({ counted: true, units: 6 }))).toEqual(["use_up", "confirm"]);
-    expect(types("gone", item({ units: 2 }))).toEqual(["gone"]);
-  });
-
-  it("says the food went on the list only for gone, and only from its own command", () => {
-    const listing = new Set(["gone-1", "less-1"]);
-    expect(saysListed("gone", ["gone-1"], listing)).toBe(true);
-    // Less from half to low can restock too, but only gone shows the list and its Undo.
-    expect(saysListed("less", ["less-1", "confirm-1"], listing)).toBe(false);
-    expect(saysListed("gone", ["gone-2"], listing)).toBe(false);
   });
 
   it("offers less only when some would be left", () => {

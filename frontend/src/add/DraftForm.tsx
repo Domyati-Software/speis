@@ -17,7 +17,7 @@ import {
 } from "../ui/model";
 import { Choice, SectionLabel, Segmented, Tile, useLanguage, useName, useToday } from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
-import { type Draft, type DraftEdit, variantMissing } from "./unpack";
+import { type Draft, type DraftEdit, storageQuestion, variantMissing } from "./unpack";
 import { useVariantChips, type VariantChip } from "./variants";
 
 /** "~ 7 days · use by" for an estimate, "Fri 11 Dec" for a typed date. */
@@ -97,6 +97,48 @@ function EstimateCard({
         <Icon name="chevronRight" size={16} className="text-ink-2" />
       </button>
     </div>
+  );
+}
+
+/** "Brokkoli · Kühlschrank oder Gefrierfach?" for an estimate that only makes sense frozen. */
+function StorageQuestion({
+  draft,
+  foodName,
+  locations,
+  onEdit,
+}: {
+  draft: Draft;
+  foodName: string;
+  locations: readonly Location[];
+  onEdit: (edit: DraftEdit) => void;
+}) {
+  const { t } = useTranslation();
+  const today = useToday();
+  const question = storageQuestion(draft, locations, today);
+  if (!question) return null;
+  const { fridge, freezer } = question;
+  return (
+    <fieldset className="m-0 flex shrink-0 flex-col gap-2 rounded-2xl border-[1.5px] border-amber-line bg-card p-3.5">
+      <legend className="float-left text-base font-extrabold">
+        {t("flows.add.storageQuestion", {
+          food: foodName,
+          fridge: fridge.name,
+          freezer: freezer.name,
+        })}
+      </legend>
+      <div className="clear-both grid grid-cols-2 gap-2">
+        {[fridge, freezer].map((location) => (
+          <button
+            key={location.id}
+            type="button"
+            onClick={() => onEdit({ type: "set_location", location })}
+            className="pressable min-h-11 rounded-xl bg-chip px-3 text-sm font-extrabold text-ink"
+          >
+            {location.name}
+          </button>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -283,6 +325,7 @@ export function DraftForm({
           </div>
         )}
 
+        <StorageQuestion draft={draft} foodName={foodName} locations={locations} onEdit={onEdit} />
         <EstimateCard draft={draft} category={category} onSetDate={onSetDate} />
 
         <div>

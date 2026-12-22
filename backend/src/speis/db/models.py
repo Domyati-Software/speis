@@ -41,7 +41,6 @@ from speis.domain import (
     PriceSource,
     Prompt,
     Role,
-    RolloutName,
 )
 
 
@@ -149,16 +148,6 @@ class Nudge(Base):
     landed_at: Mapped[datetime | None]
 
 
-class Rollout(Base):
-    """When a feature shipped, written by its migration, for features that only households
-    created after it get."""
-
-    __tablename__ = "rollouts"
-
-    name: Mapped[RolloutName] = mapped_column(Text(), primary_key=True)
-    at: Mapped[datetime]
-
-
 class PushSubscription(Base):
     """One phone's browser that receives pushes for its user. The last person signed in on that
     browser owns it."""
@@ -186,6 +175,8 @@ class Household(Base):
     receipt_mail_at: Mapped[datetime | None]
     # When the last push about a shopping trip went out, so one goes out at most every 30 minutes.
     trip_pushed_at: Mapped[datetime | None]
+    # Households from before the first check shipped never get it.
+    offers_first_check: Mapped[bool] = mapped_column(server_default="true")
     # When a member last started or ended a shopping trip.
     last_trip_at: Mapped[datetime | None]
 
@@ -210,10 +201,12 @@ class Membership(Base):
     icon: Mapped[HomeIcon] = mapped_column(Text(), server_default="cottage")
     has_starter_name: Mapped[bool] = mapped_column(server_default="false")
     notify_expiry: Mapped[bool | None]
+    notify_check: Mapped[bool] = mapped_column(server_default="true")
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
     last_digest_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     unsure_nudged_on: Mapped[date | None]
+    shortcut_token: Mapped[str | None] = mapped_column(unique=True)
 
     @classmethod
     def is_main(cls) -> ColumnElement[bool]:
@@ -231,6 +224,16 @@ class Membership(Base):
     @classmethod
     def expiry_reminders_enabled(cls) -> ColumnElement[bool]:
         return func.coalesce(cls.notify_expiry, cls.is_main())
+
+    def reminds_of_expiry(self, user: User) -> bool:
+        """`expiry_reminders_enabled` for a loaded membership of `user`."""
+        if self.notify_expiry is not None:
+            return self.notify_expiry
+        return self.household_id == user.main_household_id
+
+    @classmethod
+    def reminders_enabled(cls) -> ColumnElement[bool]:
+        return or_(cls.expiry_reminders_enabled(), cls.notify_check)
 
 
 class ShoppingTrip(Base):
@@ -487,6 +490,7 @@ class FoodHabit(Base):
     fixed_shelf_lives: Mapped[dict[str, int]] = mapped_column(JSONB(), server_default="{}")
     add_count: Mapped[int] = mapped_column(Integer(), server_default="0")
     last_added_at: Mapped[datetime | None]
+    recent_add_days: Mapped[list[str]] = mapped_column(JSONB(), server_default="[]")
     # The units always wanted at home: pieces for a food counted by the piece, else containers.
     # Below it, the food goes on the shopping list.
     min_quantity: Mapped[int] = mapped_column(Integer(), server_default="1")

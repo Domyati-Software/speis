@@ -5,7 +5,7 @@ import { useData, useMe, useStock, useUpdateMe, useUpdateMembership } from "../d
 import { type PushState, usePush } from "../pwa/push";
 import { FirstCheck } from "../ui/FirstCheck";
 import { Icon } from "../ui/Icon";
-import { formatDayMonth, remindersPaused } from "../ui/model";
+import { formatDayMonth } from "../ui/model";
 import { Checkbox, PrimaryButton, SwitchRow, useLanguage } from "../ui/parts";
 import { ReminderTimes } from "../ui/ReminderTimes";
 import { useServerChange } from "./parts";
@@ -144,7 +144,13 @@ export function Reminder({ householdId }: { householdId: string }) {
             else act(() => updateMembership({ notify_expiry: on }));
           }}
         />
-        {household.notifyExpiry && (
+        <SwitchRow
+          title={t("flows.reminder.check")}
+          line={t("flows.reminder.checkHint", { household: household.name })}
+          checked={household.notifyCheck}
+          onChange={(on) => act(() => updateMembership({ notify_check: on }))}
+        />
+        {(household.notifyExpiry || household.notifyCheck) && (
           <div className="overflow-hidden rounded-2xl bg-card">
             <div className="flex min-h-14 items-center gap-3 px-3.5">
               <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
@@ -183,7 +189,7 @@ export function Reminder({ householdId }: { householdId: string }) {
       )}
       <CheckRow householdId={householdId} />
       <div className="overflow-hidden rounded-2xl bg-card">
-        {me.remindersPausedUntil && remindersPaused(me) ? (
+        {me.remindersPausedUntil ? (
           <div className="flex min-h-14 items-center gap-3 px-3.5">
             <span className="min-w-0 flex-1">
               <span className="block font-extrabold">

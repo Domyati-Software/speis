@@ -157,6 +157,7 @@
     "filterLabel": "Ort",
     "categoryLabel": "Kategorie",
     "all": "Alle",
+    "outOfStock": "Nicht mehr da",
     "unsure": "Unsicher",
     "stillThere": "Noch da?",
     "batches_one": "an {{count}} Stelle",
@@ -172,16 +173,41 @@
     "progress": "Fortschritt",
     "still": "Noch da",
     "less": "Weniger",
-    "gone": "Weg",
+    "unknown": "Weg (unbekannt)",
+    "previous": "Zurück",
+    "backToLast": "Letzte Karte",
+    "skip": "Überspringen",
     "doneTitle": "Kühlschrank ist aktuell",
     "addMissing": "Etwas Fehlendes hinzufügen",
+    "addMissingShort": "Fehlendes",
     "addedBy": "hinzugefügt von",
-    "nothingTitle": "Noch nichts zu prüfen",
-    "nothingBody": "Sobald etwas im Vorrat ist, gehst du es hier in einer Minute durch.",
+    "nothingTitle": "Gerade nichts zu prüfen",
+    "nothingBody": "Alles im Vorrat wirkt aktuell. Wenn du willst, kannst du trotzdem den ganzen Kühlschrank durchgehen.",
+    "checkAllShort": "Alle prüfen",
+    "checkAll": "Ganzen Kühlschrank prüfen",
     "goneDone": "{{name}} ist weg",
     "lessDone": "{{name}}: jetzt {{level}}",
     "unsureTitle": "Unsichere prüfen",
-    "lessCounted": "{{name}} — noch {{left}}"
+    "lessCounted": "{{name}} — noch {{left}}",
+    "why": {
+      "opened_one": "Vor {{count}} Tag geöffnet",
+      "opened_other": "Vor {{count}} Tagen geöffnet",
+      "rebought": "{{name}} {{when}} nachgekauft",
+      "list": "Letzte Packung, bevor {{name}} auf die Liste kommt",
+      "estimatedExpiry": "Hält geschätzt bis ~{{when}}",
+      "needsReview": "Noch kein Datum eingetragen",
+      "pace": "Meist nach ~{{usual}} Tagen leer · zuletzt vor {{seenDays}} Tagen gesehen",
+      "stale": "Zuletzt vor {{seenDays}} Tagen gesehen · hält meist ~{{horizon}} Tage"
+    },
+    "countedLess": {
+      "title": "Wie viele {{name}} sind noch da?",
+      "hint": "Meist ~{{perDay}}/Tag · ~{{expected}} übrig?",
+      "recorded": "{{count}} erfasst",
+      "fewer": "Weniger übrig",
+      "more": "Mehr übrig",
+      "confirm": "Bestätigen",
+      "noneLeft": "Keine mehr (Weg)"
+    }
   },
   "detail": {
     "manage": "{{name}} verwalten",
@@ -213,6 +239,7 @@
     "inStock_one": "{{count}} im Haus",
     "inStock_other": "{{count}} im Haus",
     "noneLeft": "nichts mehr da",
+    "openFood": "Details & Verlauf",
     "adjustQuantity": "Menge von {{name}} ändern",
     "quantityTitle": "Menge ändern",
     "whatHappened": "Was ist passiert?",
@@ -377,7 +404,9 @@
       "savedAmount": "Geld gespart! {{name}} übersprungen · {{price}}",
       "skipped": "{{name}} übersprungen",
       "updated": "Vorrat für {{name}} aktualisiert",
-      "removed": "{{count}} {{name}} aus dem Vorrat entfernt, auf die Liste gesetzt"
+      "removed": "{{count}} {{name}} aus dem Vorrat entfernt, auf die Liste gesetzt",
+      "lastSeen_one": "Zuletzt vor {{count}} Tag gesehen",
+      "lastSeen_other": "Zuletzt vor {{count}} Tagen gesehen"
     },
     "trip": {
       "start": "Ich bin einkaufen",
@@ -456,14 +485,18 @@
       "device": "Dieses Gerät",
       "account": "Dein Konto",
       "back": "Zurück zum Haushalt",
-      "expiryOff": "Ablauferinnerungen aus",
+      "remindersOff": "Geplante Erinnerungen aus",
       "reminderAt": "Täglich um {{time}}",
       "reminderOn": "Täglich um {{time}} · auf diesem Gerät an",
       "reminderOff": "Täglich um {{time}} · auf diesem Gerät aus",
+      "checkAt": "Kühlschrank-Check um {{time}}",
+      "checkOn": "Kühlschrank-Check um {{time}} · auf diesem Gerät an",
+      "checkOff": "Kühlschrank-Check um {{time}} · auf diesem Gerät aus",
       "mailOn": "Eingerichtet",
       "mailOff": "Noch nicht eingerichtet",
       "mailWaiting_one": "{{count}} Bestätigung wartet",
-      "mailWaiting_other": "{{count}} Bestätigungen warten"
+      "mailWaiting_other": "{{count}} Bestätigungen warten",
+      "shortcutSummary": "iPhone · Apple Intelligence"
     },
     "people_one": "{{count}} Person",
     "people_other": "{{count}} Personen",
@@ -591,7 +624,64 @@
         "removed": "{{email}} entfernt"
       }
     },
-    "copyLink": "Link kopieren"
+    "receiptShortcut": {
+      "name": "Bon an Speis",
+      "title": "iPhone-Kurzbefehl",
+      "urlLabel": "Dein persönlicher Link",
+      "addToShortcuts": "Zu Kurzbefehlen hinzufügen",
+      "copyLink": "Link kopieren",
+      "copied": "Link kopiert",
+      "newLink": "Neuer Link",
+      "replaced": "Neuer Link. Dein bisheriger Link wird ungültig.",
+      "hint": "Halte diesen Link geheim. Er gilt für dich in diesem Haushalt. Ein neuer Link ersetzt nur deinen bisherigen Link. Die Links der anderen und eure Kassenbon-Adresse bleiben gleich.",
+      "copyPrompt": "Prompt kopieren",
+      "promptCopied": "Prompt kopiert",
+      "steps": {
+        "title": "iPhone-Kurzbefehl einrichten",
+        "create": "Kurzbefehl anlegen",
+        "createHow": "Öffne auf deinem iPhone die App „Kurzbefehle“, tippe auf + und nenne den Kurzbefehl „Bon an Speis“.",
+        "createWithLink": "Tippe oben auf „Zu Kurzbefehlen hinzufügen“ und füge deinen persönlichen Link ein, wenn du gefragt wirst. Für die manuelle Einrichtung tippe in „Kurzbefehle“ auf + und nenne den Kurzbefehl „Bon an Speis“.",
+        "photo": "Bon fotografieren",
+        "photoHow": "Füge „Foto aufnehmen“ hinzu. Für ein Bild aus deiner Mediathek wähle stattdessen „Fotos auswählen“.",
+        "shareSheetHint": "Tippe unten im Kurzbefehl auf (i). Aktiviere „Im Share-Sheet anzeigen“ nur für „Bilder“. Stelle „Falls keine Eingabe“ auf „Nach Fotos fragen“ und übergib „Kurzbefehleingabe“ an „Modell verwenden“.",
+        "model": "Bon auslesen",
+        "modelHow": "Füge „Modell verwenden“ hinzu und wähle „Auf dem Gerät“ oder „Cloud“. Übergib das Foto, stelle die Ausgabe auf „Text“ und füge den Prompt ein.",
+        "send": "Artikel an Speis senden",
+        "sendHow": "Füge „Inhalte von URL abrufen“ hinzu und setze deinen persönlichen Link als URL ein. Stelle die Methode auf „POST“ und „Haupttext anfordern“ auf „Datei“. Wähle die Modellantwort als Datei.",
+        "notifyHint": "Füge „Wörterbuchwert abrufen“ mit dem Schlüssel „message“ hinzu. Übergib den Wert an „Mitteilung anzeigen“, um zu sehen, wie viele Zeilen auf deine Prüfung warten.",
+        "shareSheet": "Direkt aus Fotos teilen",
+        "notify": "Bestätigung erhalten"
+      },
+      "copyUrl": "URL kopieren",
+      "prompt": "Prompt",
+      "intro": "Du brauchst ein iPhone mit Apple Intelligence. Speis erhält nur die erkannten Daten. Die Artikel prüfst du unter „Bald essen“.",
+      "actions": {
+        "photo": "Foto aufnehmen",
+        "model": "Modell verwenden",
+        "send": "Inhalte von URL abrufen"
+      }
+    },
+    "copyLink": "Link kopieren",
+    "deleteAccount": {
+      "title": "Konto löschen",
+      "summary": "Konto und Daten dauerhaft entfernen",
+      "signedInAs": "Angemeldet als",
+      "willDeleteTitle": "Was dauerhaft gelöscht wird",
+      "willDeleteAccount": "Dein Konto, alle aktiven Sitzungen, Mitteilungen, Postfächer und verbundenen Assistenten werden dauerhaft entfernt.",
+      "deletedHouseholdsTitle_one": "Dieser Haushalt wird mit allen Vorräten gelöscht:",
+      "deletedHouseholdsTitle_other": "Diese Haushalte werden mit allen Vorräten gelöscht:",
+      "transferredHouseholdsTitle_one": "Verwaltung wird übergeben",
+      "transferredHouseholdsTitle_other": "Verwaltung wird übergeben",
+      "transferredHouseholdsBody": "Ein anderes Mitglied übernimmt automatisch die Verwaltung. Der Haushalt, die Vorräte und die Einkaufsliste bleiben erhalten.",
+      "keptHouseholdsTitle_one": "Dieser gemeinsame Haushalt bleibt erhalten",
+      "keptHouseholdsTitle_other": "Diese gemeinsamen Haushalte bleiben erhalten",
+      "keptHouseholdsBody": "Die anderen Mitglieder behalten den Haushalt, die Vorräte und die Einkaufsliste.",
+      "button": "Konto löschen",
+      "confirmTitle": "Konto endgültig löschen?",
+      "confirmBody": "Dein Konto ({{email}}) und alle dazugehörigen Daten werden sofort und unwiderruflich gelöscht. Das lässt sich nicht rückgängig machen.",
+      "confirmButton": "Konto dauerhaft löschen",
+      "cancel": "Abbrechen"
+    }
   },
   "add": {
     "close": "Auspacken beenden",
@@ -852,24 +942,16 @@
     "go": "Weiter"
   },
   "firstRun": {
-    "shortcuts": "Direkt hinzufügen",
-    "title": "Die ersten 10 Dinge",
-    "body": "Trag ein, was du zu Hause hast. Speis zeigt dir, was du zuerst aufbrauchen solltest.",
-    "photoTitle": "Bon fotografieren",
-    "photoBody": "Einen Einkauf per Foto oder Screenshot erfassen.",
-    "scanTitle": "Barcode scannen",
-    "scanBody": "Die Kamera auf den Barcode der Packung richten.",
-    "typeTitle": "Lebensmittel suchen",
-    "typeBody": "Brot, Obst oder Gemüse nach Namen finden.",
-    "button": "Lebensmittel hinzufügen",
-    "goal": {
-      "label": "Küchen-Start",
-      "title": "Damit „Hab ich noch?“ wirklich stimmt",
-      "almostTitle": "Fast bereit für „Hab ich noch?“",
-      "body_one": "Nur noch 1 Ding — dann siehst du schon im Laden, was noch zu Hause steht.",
-      "body_other": "Noch {{count}} Dinge — dann siehst du schon im Laden, was noch zu Hause steht.",
-      "cta": "Mehr eintragen"
-    }
+    "title": "Was willst du nicht doppelt kaufen?",
+    "body": "Trag eine Sache ein, die gerade zu Hause ist. Im Laden siehst du dann, ob sie noch da ist.",
+    "addOne": "Eine Sache eintragen",
+    "photo": "Bon fotografieren",
+    "scan": "Barcode scannen"
+  },
+  "account": {
+    "signedInAs": "Angemeldet als {{email}}",
+    "missing": "Vorrat fehlt?",
+    "switch": "Konto wechseln"
   },
   "milestone": {
     "badge": "Dinge",
@@ -952,7 +1034,8 @@
       "noEstimateLine": "Trag ein Datum ein, wenn die Packung eins hat.",
       "onYourList": "auf deiner Liste",
       "removeEntry": "{{name}} entfernen",
-      "removed": "{{name}} entfernt"
+      "removed": "{{name}} entfernt",
+      "storageQuestion": "{{food}} · {{fridge}} oder {{freezer}}?"
     },
     "manual": {
       "title": "Neues Produkt",
@@ -1040,12 +1123,14 @@
       "lastConfirmed": "zuletzt bestätigt {{when}}"
     },
     "check": {
-      "tookSeconds_one": "Das hat {{count}} Sekunde gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
-      "tookSeconds_other": "Das hat {{count}} Sekunden gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
-      "tookMinutes_one": "Das hat {{count}} Minute gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
-      "tookMinutes_other": "Das hat {{count}} Minuten gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
+      "tookSeconds_one": "Das hat {{count}} Sekunde gedauert.",
+      "tookSeconds_other": "Das hat {{count}} Sekunden gedauert.",
+      "tookMinutes_one": "Das hat {{count}} Minute gedauert.",
+      "tookMinutes_other": "Das hat {{count}} Minuten gedauert.",
       "confirmed": "bestätigt",
+      "corrected": "angepasst",
       "gone": "weg",
+      "skipped": "übersprungen",
       "added": "dazu",
       "goneTitle_one": "Das eine, das weg war",
       "goneTitle_other": "Die {{count}}, die weg waren",
@@ -1282,11 +1367,11 @@
       "expiry": "Ablauferinnerungen",
       "main": "Für deinen Haupthaushalt „{{name}}“ standardmäßig an.",
       "secondary": "Für „{{name}}“ standardmäßig aus.",
-      "muteTitle": "Erinnerungen für „{{name}}“ ausschalten?",
-      "muteBody": "Das ist dein Haupthaushalt. Du bekommst zu keiner deiner Uhrzeiten mehr Hinweise zu ablaufenden Lebensmitteln oder zum Kühlschrank-Check.",
-      "confirmMute": "Auf allen meinen Geräten ausschalten",
-      "keep": "Erinnerungen anlassen",
-      "mute": "Erinnerungen ausschalten",
+      "muteTitle": "Ablauferinnerungen für „{{name}}“ ausschalten?",
+      "muteBody": "Das ist dein Haupthaushalt. Du bekommst zu keiner deiner Uhrzeiten mehr Hinweise zu ablaufenden Lebensmitteln.",
+      "confirmMute": "Ablauferinnerungen auf allen meinen Geräten ausschalten",
+      "keep": "Ablauferinnerungen anlassen",
+      "mute": "Ablauferinnerungen ausschalten",
       "at": "Uhrzeiten",
       "add": "Uhrzeit hinzufügen",
       "edit": "{{time}} ändern",
@@ -1301,6 +1386,8 @@
       "blockedHow": "Zum Erlauben schalte Mitteilungen für Speis ein: in den Website-Einstellungen des Browsers, oder auf dem iPhone unter Einstellungen › Mitteilungen › Speis.",
       "homeScreenOnly": "Auf dem iPhone kommen Mitteilungen nur in der App vom Home-Bildschirm.",
       "unsupported": "Dieser Browser kann keine Mitteilungen zeigen.",
+      "check": "Kühlschrank-Check",
+      "checkHint": "Erinnert dich bei {{household}} höchstens einmal pro Woche daran, ältere Vorräte kurz zu prüfen.",
       "trips": "Wenn jemand einkaufen ist",
       "tripsHint": "Eine Mitteilung, wenn jemand aus {{household}} einkaufen geht.",
       "notConnected": "Nicht verbunden",
@@ -1785,6 +1872,12 @@
     "examplePrompt": "„Was können wir kochen mit dem, was weg muss?“",
     "sharedContext": "Deine KI-Assistenten können nutzen",
     "together": "Eine Person zeigt es Speis. Der ganze Haushalt hat etwas davon.",
+    "appleShortcut": {
+      "label": "Apple Intelligence",
+      "title": "Kassenbons direkt aus Fotos scannen",
+      "body": "Teile ein Bonfoto auf deinem iPhone mit „Bon an Speis“. Apple Intelligence liest den Bon. Die Artikel prüfst du in Speis, bevor sie in den Vorrat kommen.",
+      "cta": "iPhone-Kurzbefehl einrichten"
+    },
     "memories": {
       "barcodes": {
         "title": "Barcodes",
@@ -1819,6 +1912,7 @@
     "close": "Check-Angebot schließen",
     "title": "Noch {{name}} da?",
     "hint": "Vor dem Einkauf kurz prüfen",
+    "goneAnswer": "Weg",
     "skip": "Überspringen",
     "still": "Danke! {{name}} ist noch da.",
     "less": "Danke! {{name}} ist weniger geworden.",

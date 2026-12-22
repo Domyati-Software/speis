@@ -3,13 +3,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCommands, useData, useFoodMap, useSpeis, useStock } from "../../../data/queries";
-import {
-  type Answer,
-  answerCommands,
-  answersFor,
-  lotOf,
-  saysListed,
-} from "../../../ui/firstCheckState";
+import { answerCommand } from "../../../ui/checkSession";
+import { type Answer, answersFor, lotOf } from "../../../ui/firstCheckState";
 import { Icon } from "../../../ui/Icon";
 import type { StockItem } from "../../../ui/model";
 import { LevelBars, Tile, useLotName } from "../../../ui/parts";
@@ -24,7 +19,7 @@ export const Route = createFileRoute("/h/$householdId/check-one")({
   component: CheckOne,
 });
 
-type Answered = { answer: Answer; item: StockItem; commandIds: string[] };
+type Answered = { answer: Answer; item: StockItem; commandId: string };
 
 function CheckOne() {
   const { t } = useTranslation();
@@ -65,13 +60,13 @@ function CheckOne() {
 
   const answer = (kind: Answer) => {
     if (!item) return;
-    const commands = answerCommands(kind, item);
-    send(...commands);
-    setAnswered({ answer: kind, item, commandIds: commands.map((command) => command.id) });
+    const { command } = answerCommand(item, kind);
+    send(command);
+    setAnswered({ answer: kind, item, commandId: command.id });
   };
   const takeBack = () => {
     if (!answered) return;
-    for (const id of answered.commandIds) undo(id);
+    undo(answered.commandId);
     setAnswered(null);
   };
 
@@ -87,7 +82,8 @@ function CheckOne() {
   } else if (!answered) {
     content = <Ask item={item} name={name} onAnswer={answer} onSkip={home} />;
   } else {
-    const listed = saysListed(answered.answer, answered.commandIds, listing);
+    // "Less" can restock the food too, but only "gone" comes with an undo that takes it off.
+    const listed = answered.answer === "gone" && listing.has(answered.commandId);
     content = (
       <Answered
         text={
@@ -156,9 +152,13 @@ function Ask({
 }) {
   const { t } = useTranslation();
   const looks = {
-    still: { icon: "check", className: "bg-brand text-white" },
-    less: { icon: "down", className: "bg-[#fcebcc] text-[#6b4100]" },
-    gone: { icon: "close", className: "border-bar-off bg-card text-ink-3" },
+    still: { label: "check.still", icon: "check", className: "bg-brand text-white" },
+    less: { label: "check.less", icon: "down", className: "bg-[#fcebcc] text-[#6b4100]" },
+    gone: {
+      label: "firstCheck.goneAnswer",
+      icon: "close",
+      className: "border-bar-off bg-card text-ink-3",
+    },
   } as const;
   const answers = answersFor(item).map((answer) => ({ answer, ...looks[answer] }));
   return (
@@ -181,7 +181,7 @@ function Ask({
         </span>
       </article>
       <div className="flex gap-2.5">
-        {answers.map(({ answer, icon, className }) => (
+        {answers.map(({ answer, label, icon, className }) => (
           <button
             key={answer}
             type="button"
@@ -189,7 +189,7 @@ function Ask({
             className={`pressable flex min-h-[88px] flex-1 flex-col items-center justify-center gap-1.5 rounded-[20px] border-2 border-transparent text-base font-extrabold ${className}`}
           >
             <Icon name={icon} size={26} />
-            {t(`check.${answer}`)}
+            {t(label)}
           </button>
         ))}
       </div>

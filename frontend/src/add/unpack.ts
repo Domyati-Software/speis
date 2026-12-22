@@ -3,12 +3,14 @@ import type { Command } from "../data/speis";
 import {
   addDays,
   type DateKind,
+  daysBetween,
   defaultLocation,
   type FoodChoice,
   type IsoDate,
   type Location,
   type MatchedScan,
   predictedShelfLife,
+  predictionAt,
   type ScanResult,
   type ShoppingItem,
   type UnknownHint,
@@ -182,6 +184,32 @@ export function locationForPrinted(
   const fallback = defaultLocation(food, locations);
   if (fallback.kind === "freezer" || !isFrozenProductName(printed)) return fallback;
   return locations.find((l) => l.kind === "freezer") ?? fallback;
+}
+
+/** An estimate this far out, for a food that keeps only a few days in the fridge, looks frozen. */
+const FROZEN_LOOKING_DAYS = 90;
+const SHORT_FRIDGE_DAYS = 7;
+
+/**
+ * The fridge and freezer to ask between when a draft's estimate only makes sense frozen, such as
+ * broccoli kept for 240 days in the pantry; `null` when nothing is worth asking. A date or a
+ * shelf life someone set is never questioned, and a household without both places has no answer.
+ */
+export function storageQuestion(
+  draft: Draft,
+  locations: readonly Location[],
+  today: IsoDate,
+): { fridge: Location; freezer: Location } | null {
+  if (draft.expiryTouched || draft.expiresOn === null || draft.location.kind === "freezer") {
+    return null;
+  }
+  if (predictionAt(draft.food, draft.location)?.source === "fixed") return null;
+  if (daysBetween(today, draft.expiresOn) < FROZEN_LOOKING_DAYS) return null;
+  const fridge = locations.find((l) => l.kind === "fridge");
+  const freezer = locations.find((l) => l.kind === "freezer");
+  if (!fridge || !freezer) return null;
+  const fridgeDays = predictedShelfLife(draft.food, fridge);
+  return fridgeDays !== null && fridgeDays <= SHORT_FRIDGE_DAYS ? { fridge, freezer } : null;
 }
 
 export function scanVariant(result: MatchedScan): string {

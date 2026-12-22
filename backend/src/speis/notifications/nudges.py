@@ -7,7 +7,7 @@ from typing import Literal
 
 from speis.db.models import Membership, Nudge, User
 from speis.domain import LocationKind, NudgeState
-from speis.notifications.digest import DigestLot, due
+from speis.notifications.digest import due
 from speis.stock.apply import LotKey
 
 # The joining day is day 1. The offer stays for days 1 to 3, and the check goes out on days 4 to 7.
@@ -64,11 +64,6 @@ def check_times(digest_times: Sequence[time]) -> list[time]:
     return [clock for clock in digest_times if EARLIEST <= clock <= LATEST]
 
 
-def named_by_expiry_push(expires_on: date | None, day: date) -> bool:
-    """Whether the expiry reminder names a lot with this date on `day`."""
-    return due(DigestLot("", expires_on, "best_before", day), day) is not None
-
-
 def lots_to_check(
     lots: Sequence[tuple[LotKey, LocationKind]], today: date, last_day: date
 ) -> list[LotKey]:
@@ -76,7 +71,7 @@ def lots_to_check(
     date is not worth a check. None while the expiry reminder names a lot on a day from today to
     `last_day`: that push brings the household back without a check."""
     days = [today + timedelta(days=n) for n in range((last_day - today).days + 1)]
-    if any(named_by_expiry_push(key.expires_on, day) for key, _ in lots for day in days):
+    if any(due(key.expires_on, day) for key, _ in lots for day in days):
         return []
     dated = [
         key
@@ -101,8 +96,6 @@ def is_paused(paused_until: date | None, day: date) -> bool:
     return paused_until is not None and day <= paused_until
 
 
-def reminds_of_expiry(user: User, membership: Membership) -> bool:
-    """`Membership.expiry_reminders_enabled` for loaded rows: the main household's by default."""
-    if membership.notify_expiry is not None:
-        return membership.notify_expiry
-    return membership.household_id == user.main_household_id
+def wants_check(user: User, membership: Membership) -> bool:
+    """The check is both an expiry reminder and a fridge check: muting either mutes it."""
+    return membership.reminds_of_expiry(user) and membership.notify_check

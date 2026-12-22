@@ -28,10 +28,11 @@ async def test_first_sign_in_creates_a_main_household(make_user: MakeUser) -> No
             "icon": "cottage",
             "role": "owner",
             "notify_expiry": True,
+            "notify_check": True,
             "notify_trips": True,
             "member_count": 1,
+            "owner_count": 1,
             "can_personalize": True,
-            "timezone": "Europe/Berlin",
         }
     ]
     assert [(loc["name"], loc["kind"]) for loc in household["locations"]] == [
@@ -635,10 +636,13 @@ async def test_expiry_and_trip_notifications_are_independent(make_user: MakeUser
     url = f"/api/households/{await main_household(anna)}/membership"
     response = await anna.patch(url, json={"notify_expiry": False})
     [home] = response.json()["households"]
-    assert home["notify_trips"] and not home["notify_expiry"]
-    await anna.patch(url, json={"notify_trips": False})
+    assert home["notify_trips"] and home["notify_check"] and not home["notify_expiry"]
+    await anna.patch(url, json={"notify_check": False})
     [home] = (await anna.get("/api/me")).json()["households"]
-    assert not home["notify_expiry"] and not home["notify_trips"]
+    assert home["notify_trips"] and not home["notify_expiry"] and not home["notify_check"]
+    await anna.patch(url, json={"notify_check": True, "notify_trips": False})
+    [home] = (await anna.get("/api/me")).json()["households"]
+    assert not home["notify_expiry"] and home["notify_check"] and not home["notify_trips"]
 
 
 async def test_changes_from_a_previous_login_are_rejected(make_user: MakeUser) -> None:

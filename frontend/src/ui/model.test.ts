@@ -14,14 +14,11 @@ import {
   findDuplicateCustomFood,
   groupByUrgency,
   isOnShoppingList,
-  isStartingStock,
   type Language,
   lotName,
-  type Me,
   monthGrid,
   parseInviteCode,
   relativeDay,
-  remindersPaused,
   resolve,
   type ShoppingItem,
   type StockItem,
@@ -30,7 +27,6 @@ import {
   shortLabel,
   splitQuantity,
   suggestFoods,
-  todayIn,
 } from "./model";
 
 function translator(language: Language) {
@@ -75,6 +71,7 @@ function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_b
     addedOn: today,
     addedBy: null,
     confirmedOn: today,
+    confirmedAt: `${today}T12:00:00Z`,
     source: null,
   };
 }
@@ -260,21 +257,6 @@ describe("monthGrid", () => {
   it("starts on the first when the month starts on a Monday", () => {
     expect(monthGrid("2027-02-01").slice(0, 2)).toEqual(["2027-02-01", "2027-02-02"]);
     expect(monthGrid("2027-02-01")).toHaveLength(28);
-  });
-});
-
-describe("starter stock", () => {
-  it("uses the current stock until lifetime statistics arrive", () => {
-    expect(isStartingStock(0, undefined)).toBe(true);
-    expect(isStartingStock(9, null)).toBe(true);
-    expect(isStartingStock(10, null)).toBe(false);
-  });
-
-  it("ends at ten current or lifetime additions, even after the pantry is emptied", () => {
-    expect(isStartingStock(9, 9)).toBe(true);
-    expect(isStartingStock(10, 9)).toBe(false);
-    expect(isStartingStock(1, 10)).toBe(false);
-    expect(isStartingStock(0, 12)).toBe(false);
   });
 });
 
@@ -597,47 +579,5 @@ describe("findDuplicateCustomFood", () => {
         { ...catalogMatched, id: "custom-milk-2" },
       ]),
     ).toBeUndefined();
-  });
-});
-
-describe("remindersPaused", () => {
-  const me = (until: string | null, timezone: string): Me => ({
-    id: "anna",
-    name: "Anna",
-    language: "de",
-    email: "anna@example.com",
-    mainHouseholdId: "home",
-    households: [
-      {
-        id: "home",
-        name: "Zuhause",
-        icon: "cottage",
-        isMain: true,
-        canPersonalize: false,
-        members: 1,
-        notifyTrips: true,
-        notifyExpiry: true,
-        timezone,
-      },
-    ],
-    onboarded: true,
-    digestTimes: ["08:00"],
-    pushDevices: 1,
-    closedPrompts: [],
-    remindersPausedUntil: until,
-  });
-  // 17:00 in Berlin on the 21st is already 01:00 on the 22nd in Tokyo.
-  const now = new Date("2026-12-21T16:00:00Z");
-
-  it("runs through the pause's last day in the main household and ends after it", () => {
-    expect(remindersPaused(me("2026-12-21", "Europe/Berlin"), now)).toBe(true);
-    expect(remindersPaused(me("2026-12-20", "Europe/Berlin"), now)).toBe(false);
-    expect(remindersPaused(me(null, "Europe/Berlin"), now)).toBe(false);
-  });
-
-  it("counts the household's day, not the phone's", () => {
-    expect(remindersPaused(me("2026-12-21", "Asia/Tokyo"), now)).toBe(false);
-    expect(todayIn("Asia/Tokyo", now)).toBe("2026-12-22");
-    expect(todayIn("Europe/Berlin", now)).toBe("2026-12-21");
   });
 });

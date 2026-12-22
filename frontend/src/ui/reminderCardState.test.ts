@@ -31,6 +31,7 @@ function lot(id: string, expiresOn: string | null): StockItem {
     addedOn: TODAY,
     addedBy: null,
     confirmedOn: TODAY,
+    confirmedAt: `${TODAY}T12:00:00Z`,
     source: null,
   };
 }
@@ -52,7 +53,6 @@ describe("reminderCard", () => {
   it("offers reminders named after the soonest date still ahead", () => {
     expect(reminderCard(inputs())).toEqual({
       kind: "offer",
-      prompts: true,
       first: bread,
       on: "2026-12-18",
     });
@@ -61,7 +61,6 @@ describe("reminderCard", () => {
   it("re-registers a browser that already allowed reminders without asking again", () => {
     expect(reminderCard(inputs({ push: "not-signed-up" }))).toMatchObject({
       kind: "offer",
-      prompts: false,
     });
   });
 
@@ -85,7 +84,7 @@ describe("reminderCard", () => {
   });
 
   it("signs up again in one tap when this browser thinks it is on but the server has no device", () => {
-    expect(reminderCard(inputs({ push: "on" }))).toMatchObject({ kind: "offer", prompts: false });
+    expect(reminderCard(inputs({ push: "on" }))).toMatchObject({ kind: "offer" });
     expect(reminderCard(inputs({ push: "on", accountDevices: 1 })).kind).toBe("hidden");
   });
 

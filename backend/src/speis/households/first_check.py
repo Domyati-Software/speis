@@ -22,7 +22,6 @@ from speis.db.models import (
     Membership,
     Nudge,
     PushSubscription,
-    Rollout,
     User,
 )
 from speis.households.service import lock_member_household
@@ -32,7 +31,7 @@ from speis.notifications.nudges import (
     lots_to_check,
     move,
     offer_days,
-    reminds_of_expiry,
+    wants_check,
 )
 from speis.stock.apply import LotKey
 
@@ -42,31 +41,34 @@ RESOURCE = "first-check"
 Clock = Annotated[str, Meta(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 
 
-class FirstCheck(Struct, frozen=True):
-    """What this member sees of the household's check. "offered" lists the lots to pick from,
-    the suggestion first, with the days and times it can go out. "booked" is their own booking,
-    with the same lists while it can still change, "taken" another member's, by `booked_by`.
-    "none" shows nothing. `stale` marks their booking at a time that is no longer one of their
-    reminder times: it would not go out until they book another time."""
-
-    status: Literal["none", "offered", "booked", "taken"]
-    lots: list[LotKey]
-    days: list[date]
-    times: list[Clock]
-    lot: LotKey | None
-    day: date | None
-    time: Clock | None
-    booked_by: str | None
-    stale: bool = False
-
-
-NONE = FirstCheck("none", [], [], [], None, None, None, None)
-
-
-class Booking(Struct):
+class Booking(Struct, frozen=True):
     lot: LotKey
     day: date
     time: Clock
+
+
+class CheckOptions(Struct, frozen=True):
+    """The lots, days and times a booking may choose from, the suggestion first."""
+
+    lots: list[LotKey]
+    days: list[date]
+    times: list[Clock]
+
+
+class FirstCheck(Struct, frozen=True):
+    """What this member sees of the household's check. "offered" comes with `options`; "booked" is
+    their own `booking`, with `options` while it can still change; "taken" is another member's,
+    by `booked_by`. "none" shows nothing. `stale` marks their booking at a time that is no longer
+    one of their reminder times: it would not go out until they book another time."""
+
+    status: Literal["none", "offered", "booked", "taken"]
+    options: CheckOptions | None
+    booking: Booking | None
+    booked_by: str | None
+    stale: bool
+
+
+NONE = FirstCheck("none", None, None, None, stale=False)
 
 
 class Landed(Struct):
@@ -79,57 +81,29 @@ class Landing(Struct):
     lot: LotKey
 
 
-class Options(Struct):
-    lots: list[LotKey]
-    days: list[date]
-    times: list[time]
-
-
 def _key(nudge: Nudge) -> LotKey:
     return LotKey(nudge.food_id, nudge.location_id, nudge.expires_on, nudge.variant)
 
 
-def _clocks(times: list[time]) -> list[Clock]:
-    return [clock.strftime("%H:%M") for clock in times]
-
-
-def _booked(
-    nudge: Nudge,
-    status: Literal["booked", "taken"],
-    by: str | None,
-    options: Options | None,
-    *,
-    stale: bool = False,
-) -> FirstCheck:
+def _booking(nudge: Nudge) -> Booking:
     slot = nudge.due_slot
-    clock = slot.time().strftime("%H:%M")
-    lots, days, times = (
-        ([], [], []) if options is None else (options.lots, options.days, _clocks(options.times))
-    )
-    return FirstCheck(status, lots, days, times, _key(nudge), slot.date(), clock, by, stale)
-
-
-async def _since_rollout(db: AsyncSession, household: Household) -> bool:
-    """Whether the household was created after the check shipped. Households from before never
-    get it."""
-    shipped = await db.scalar(select(Rollout.at).where(Rollout.name == "first_check"))
-    return shipped is not None and household.created_at >= shipped
+    return Booking(_key(nudge), slot.date(), slot.strftime("%H:%M"))
 
 
 async def _options(
     db: AsyncSession, user: User, membership: Membership, household: Household, now: datetime
-) -> Options | None:
+) -> CheckOptions | None:
     """What a booking may choose, or None while this member is not offered the check."""
     zone = ZoneInfo(household.timezone)
     today = now.astimezone(zone).date()
     if (
         is_paused(user.reminders_paused_until, today)
-        or not reminds_of_expiry(user, membership)
-        or not await _since_rollout(db, household)
+        or not wants_check(user, membership)
+        or not household.offers_first_check
     ):
         return None
     days = offer_days(membership.joined_at.astimezone(zone).date(), today)
-    times = check_times(user.digest_times)
+    times = [clock.strftime("%H:%M") for clock in check_times(user.digest_times)]
     if not days or not times:
         return None
     rows = await db.execute(
@@ -147,7 +121,7 @@ async def _options(
     )
     if not lots:
         return None
-    return Options(lots, days, times)
+    return CheckOptions(lots, days, times)
 
 
 async def _nudges(
@@ -173,12 +147,12 @@ async def first_check(
     if mine is not None and mine.state == "booked":
         options = await _options(db, user, membership, household, now)
         stale = mine.due_slot.time() not in check_times(user.digest_times)
-        return _booked(mine, "booked", None, options, stale=stale)
+        return FirstCheck("booked", options, _booking(mine), None, stale)
     if other is not None:
         if other.state != "booked":
             return NONE
         by = await db.scalar(select(User.display_name).where(User.id == other.user_id))
-        return _booked(other, "taken", by, None)
+        return FirstCheck("taken", None, _booking(other), by, stale=False)
     # Cancelled stays out of sight, and a sent, landed or dropped check is over.
     if mine is not None:
         return NONE
@@ -190,8 +164,7 @@ async def first_check(
     options = None if closed else await _options(db, user, membership, household, now)
     if options is None:
         return NONE
-    times = _clocks(options.times)
-    return FirstCheck("offered", options.lots, options.days, times, None, None, None, None)
+    return FirstCheck("offered", options, None, None, stale=False)
 
 
 async def book(
@@ -208,18 +181,16 @@ async def book(
     if mine is not None and mine.state not in ("booked", "cancelled"):
         raise ClientException("first_check_over", status_code=409)
     options = await _options(db, user, membership, household, now)
-    clock = time.fromisoformat(booking.time)
     if (
         options is None
         or booking.lot not in options.lots
         or booking.day not in options.days
-        or clock not in options.times
+        or booking.time not in options.times
     ):
         raise ClientException("first_check_unavailable")
     # Only a booking someone can be reached for holds the household's one check.
     if not await db.scalar(select(exists().where(PushSubscription.user_id == user.id))):
         raise ClientException("first_check_no_phone")
-    slot = datetime.combine(booking.day, clock)
     lot = booking.lot
     if mine is None:
         mine = Nudge(
@@ -234,7 +205,7 @@ async def book(
         move(mine, "booked", now)
     mine.food_id, mine.location_id = lot.food_id, lot.location_id
     mine.expires_on, mine.variant = lot.expires_on, lot.variant
-    mine.due_slot = slot
+    mine.due_slot = datetime.combine(booking.day, time.fromisoformat(booking.time))
     await db.flush()
     return await first_check(db, user, membership, household, now)
 
@@ -254,8 +225,8 @@ async def cancel(db: AsyncSession, user_id: UUID, household_id: UUID, now: datet
 async def cancel_on_mute(
     db: AsyncSession, user_id: UUID, household_id: UUID, now: datetime
 ) -> None:
-    """Muting expiry reminders for a household cancels the person's check there. Waits for a
-    booking in progress, so it sees that booking once it commits."""
+    """Muting expiry reminders or fridge checks for a household cancels the person's check there.
+    Waits for a booking in progress, so it sees that booking once it commits."""
     await lock_member_household(db, household_id, user_id, resource=RESOURCE)
     nudge = await db.scalar(
         select(Nudge)

@@ -79,10 +79,9 @@ test("a new household books one check before its next shop and cancels it on Hom
   await card.getByRole("group", { name: "Welcher Tag" }).getByText(weekday(5, "de")).click();
   await expect
     .poll(async () => {
-      const booked = await check(page, householdId);
-      return [booked.lot, booked.day, booked.time];
+      return (await check(page, householdId)).booking;
     })
-    .toEqual([bread, day(5), "08:00"]);
+    .toEqual({ lot: bread, day: day(5), time: "08:00" });
   await expect(card.getByRole("checkbox", { name: /nach Brot fragen/ })).toBeChecked();
   await page.screenshot({ path: test.info().outputPath("booked-de.png") });
 
@@ -116,7 +115,7 @@ test("the household's reminder settings show the booking and pause every reminde
 }) => {
   const { householdId, skyr } = await newHousehold(page);
   await bookFromCard(page, householdId, /nach Skyr fragen/);
-  expect((await check(page, householdId)).lot).toEqual(skyr);
+  expect((await check(page, householdId)).booking.lot).toEqual(skyr);
 
   await page.goto(`/h/${householdId}/settings/reminder`);
   await expect(
@@ -294,7 +293,7 @@ test("a booking whose time left the reminder times asks for a new one", async ({
   await page.screenshot({ path: test.info().outputPath("stale-de.png") });
   await home.getByRole("group", { name: "Welche Uhrzeit" }).getByText("12:00").click();
 
-  await expect.poll(async () => (await check(page, householdId)).time).toBe("12:00");
+  await expect.poll(async () => (await check(page, householdId)).booking.time).toBe("12:00");
   await expect(home).not.toContainText("keine Erinnerung mehr");
   await expect(home.getByRole("checkbox", { name: /nach Skyr fragen\? .*, 12 Uhr/ })).toBeChecked();
 });

@@ -3,6 +3,7 @@ import { createFileRoute, Link, redirect, useLocation, useNavigate } from "@tans
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
 import { meQuery, useData } from "../data/queries";
+import { AccountHint } from "../ui/AccountHint";
 import { Icon } from "../ui/Icon";
 import { useToast } from "../ui/toast";
 import { useSettleNewcomer } from "../welcome/join";
@@ -94,6 +95,7 @@ function Invite() {
           {join.isError && (
             <p className="m-0 font-semibold text-danger-ink">{t("invite.failed")}</p>
           )}
+          {!preview.data.already_member && <AccountHint redirect={`/invite/${code}`} />}
         </>
       ) : preview.isError ? (
         <p className="m-0 text-lg font-semibold">{t("invite.offline")}</p>

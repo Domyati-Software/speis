@@ -27,7 +27,7 @@ import { countLabel } from "../ui/StockCard";
 import { useToast, useUndoable } from "../ui/toast";
 import { answerFor } from "./answer";
 
-/** The yes, no or unsure card for one food, and other matching foods in stock. */
+/** The yes, no or unsure card for one food, and other matching foods. */
 export function HaveAnswer({
   householdId,
   query,
@@ -299,10 +299,14 @@ function No({
 
   return (
     <section className="flex flex-col gap-3.5 rounded-[20px] border-2 border-bar-off p-4">
-      <div className="flex items-center gap-3">
+      <Link
+        {...foodLink(householdId, food.id)}
+        onClick={onAct}
+        className="flex items-center gap-3 text-ink no-underline"
+      >
         <Circle kind="no" />
         <Heading title={t("recipes.have.no", { name: label })} sub={sub} />
-      </div>
+      </Link>
       {listed ? (
         <Link
           to="/h/$householdId/shopping"
@@ -328,6 +332,14 @@ function No({
           {t("recipes.have.addToList")}
         </button>
       )}
+      <Link
+        {...foodLink(householdId, food.id)}
+        onClick={onAct}
+        className="flex min-h-11 items-center justify-between gap-2 border-line border-t pt-1.5 text-[15px] font-extrabold text-brand-ink no-underline"
+      >
+        <span>{t("detail.openFood")}</span>
+        <Icon name="chevronRight" size={18} />
+      </Link>
       {usedIn.length > 0 && (
         <div className="flex min-h-11 flex-wrap items-center gap-x-2 border-line border-t pt-1.5 text-[15px] font-bold">
           <span>{t("recipes.have.usedIn")}</span>
@@ -398,10 +410,33 @@ function AlsoRow({
   stock: readonly StockItem[];
 }) {
   const { t } = useTranslation();
+  const name = useName();
   const lotName = useLotName();
   const badge = useBadge();
   const lot = stock.find((item) => item.foodId === food.id);
-  if (!lot) return null;
+  if (!lot) {
+    return (
+      <Link
+        {...foodLink(householdId, food.id)}
+        className="flex min-h-14 items-center gap-3 border-divider border-t px-3.5 py-2 text-ink no-underline first:border-t-0"
+      >
+        <Tile
+          short={food.short}
+          icon={food.icon}
+          tile={food.tile}
+          size="md"
+          homemade={food.homemade}
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-base font-bold">{name(food.names)}</span>
+          <span className="mt-0.5 block text-xs font-semibold text-ink-2">
+            {t("detail.noneLeft")}
+          </span>
+        </span>
+        <Icon name="chevronRight" size={18} className="text-ink-2" />
+      </Link>
+    );
+  }
   return (
     <Link
       {...foodLink(householdId, food.id)}

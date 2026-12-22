@@ -2,7 +2,6 @@
 
 import asyncio
 import threading
-from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import uuid4
@@ -17,6 +16,7 @@ from speis.config import Settings
 from speis.db.models import Nudge
 from speis.domain import LocationKind, NudgeState
 from speis.foods.catalog import built_in_food_id
+from speis.notifications.due_checks import send_due_checks
 from speis.notifications.nudges import (
     MOVES,
     IllegalMove,
@@ -27,7 +27,7 @@ from speis.notifications.nudges import (
     window,
 )
 from speis.notifications.push import Push, Sessions, message_badge
-from speis.notifications.reminders import running_from, send_due_checks, send_due_reminders
+from speis.notifications.schedule import send_due
 from speis.notifications.text import FirstCheckDue, render
 from speis.stock.apply import LotKey
 from tests.conftest import FakePush, MakeUser
@@ -234,12 +234,12 @@ async def test_a_new_household_is_offered_its_soonest_fridge_lot_at_its_reminder
 
     assert offer == {
         "status": "offered",
-        "lots": [skyr, bread],
-        "days": [iso(today() + timedelta(days=n)) for n in range(3, 7)],
-        "times": ["08:00"],
-        "lot": None,
-        "day": None,
-        "time": None,
+        "options": {
+            "lots": [skyr, bread],
+            "days": [iso(today() + timedelta(days=n)) for n in range(3, 7)],
+            "times": ["08:00"],
+        },
+        "booking": None,
         "booked_by": None,
         "stale": False,
     }
@@ -251,12 +251,8 @@ async def test_households_from_before_the_check_shipped_are_never_offered_it(
     skyr = lot(anna)
     await stocked(anna, skyr)
     assert (await first_check(anna))["status"] == "offered"
-    # A second before the deploy's migration wrote the instant it shipped.
-    await sql(
-        settings,
-        "update households set created_at = (select at from rollouts"
-        " where name = 'first_check') - interval '1 second'",
-    )
+    # As the migration leaves every household that existed before it.
+    await sql(settings, "update households set offers_first_check = false")
 
     assert (await first_check(anna))["status"] == "none"
     assert (await book(anna, skyr)).json()["detail"] == "first_check_unavailable"
@@ -314,18 +310,18 @@ async def test_the_first_member_to_book_gets_the_check(anna: Home, make_user: Ma
     # While the offer is open, the booking keeps its choices to change to.
     assert await first_check(anna) == {
         "status": "booked",
-        "lots": [skyr],
-        "days": [iso(today() + timedelta(days=n)) for n in range(3, 7)],
-        "times": ["08:00"],
-        "lot": skyr,
-        "day": iso(today() + timedelta(days=4)),
-        "time": "08:00",
+        "options": {
+            "lots": [skyr],
+            "days": [iso(today() + timedelta(days=n)) for n in range(3, 7)],
+            "times": ["08:00"],
+        },
+        "booking": {"lot": skyr, "day": iso(today() + timedelta(days=4)), "time": "08:00"},
         "booked_by": None,
         "stale": False,
     }
     taken = await first_check(ben)
-    assert (taken["status"], taken["booked_by"], taken["lot"]) == ("taken", "Anna", skyr)
-    assert (taken["lots"], taken["days"], taken["times"]) == ([], [], [])
+    assert (taken["status"], taken["booked_by"], taken["booking"]["lot"]) == ("taken", "Anna", skyr)
+    assert taken["options"] is None
     refused = await book(ben, skyr)
     assert (refused.status_code, refused.json()["detail"]) == (409, "first_check_taken")
 
@@ -344,10 +340,8 @@ async def test_a_member_changes_their_booking_and_books_again_after_cancelling(
     await booked(anna, skyr)
 
     await booked(anna, bread, day=6)
-    assert ((await first_check(anna))["lot"], (await first_check(anna))["day"]) == (
-        bread,
-        iso(today() + timedelta(days=6)),
-    )
+    booking = (await first_check(anna))["booking"]
+    assert (booking["lot"], booking["day"]) == (bread, iso(today() + timedelta(days=6)))
 
     await anna.client.delete(f"/api/households/{anna.id}/first-check")
     assert (await first_check(anna))["status"] == "none"
@@ -361,7 +355,7 @@ async def test_a_person_gets_the_check_once_per_household_ever(
     await stocked(anna, skyr)
     await booked(anna, skyr)
 
-    assert await send_due_reminders(sessions, slot_time(3, minutes=5), pushes) == 1
+    assert await send_due(sessions, slot_time(3, minutes=5), pushes) == 1
 
     over = await book(anna, skyr, day=4)
     assert (over.status_code, over.json()["detail"]) == (409, "first_check_over")
@@ -375,16 +369,18 @@ async def test_a_person_gets_the_check_once_per_household_ever(
         )
 
 
-async def test_muting_expiry_reminders_cancels_the_check(anna: Home, settings: Settings) -> None:
+@pytest.mark.parametrize("switch", ["notify_expiry", "notify_check"])
+async def test_muting_expiry_reminders_or_fridge_checks_cancels_the_check(
+    anna: Home, settings: Settings, switch: str
+) -> None:
     skyr = lot(anna)
     await stocked(anna, skyr)
     await booked(anna, skyr)
 
-    muted = await anna.client.patch(
-        f"/api/households/{anna.id}/membership", json={"notify_expiry": False}
-    )
+    muted = await anna.client.patch(f"/api/households/{anna.id}/membership", json={switch: False})
 
     assert muted.status_code == 200
+    assert (await first_check(anna))["status"] == "none"
     assert await sql(settings, "select state from nudges") == [("cancelled",)]
 
 
@@ -414,10 +410,10 @@ async def test_the_check_goes_out_once_within_thirty_minutes_of_its_slot(
     await ready(anna)
     nudge_id = (await sql(settings, "select id from nudges"))[0][0]
 
-    early = await send_due_reminders(sessions, slot_time(3, minutes=-1), pushes)
+    early = await send_due(sessions, slot_time(3, minutes=-1), pushes)
     ten_past = slot_time(3, minutes=10)
-    sent = await send_due_reminders(sessions, ten_past, pushes, clock=ticking(ten_past))
-    again = await send_due_reminders(sessions, slot_time(3, minutes=25), pushes)
+    sent = await send_due(sessions, ten_past, pushes)
+    again = await send_due(sessions, slot_time(3, minutes=25), pushes)
 
     assert (early, sent, again) == (0, 1, 0)
     assert pushes.sent == [
@@ -434,8 +430,6 @@ async def test_the_check_goes_out_once_within_thirty_minutes_of_its_slot(
             ),
         )
     ]
-    # The push service keeps it only until the window closes.
-    assert pushes.ttls == [20 * 60]
     assert await states(settings) == [("sent", True)]
 
 
@@ -444,8 +438,8 @@ async def test_a_check_whose_window_closed_is_dropped_never_sent(
 ) -> None:
     await ready(anna)
 
-    assert await send_due_reminders(sessions, slot_time(3, minutes=30), pushes) == 0
-    assert await send_due_reminders(sessions, slot_time(4, minutes=0), pushes) == 0
+    assert await send_due(sessions, slot_time(3, minutes=30), pushes) == 0
+    assert await send_due(sessions, slot_time(4, minutes=0), pushes) == 0
 
     assert pushes.sent == []
     assert await states(settings) == [("dropped", False)]
@@ -454,11 +448,11 @@ async def test_a_check_whose_window_closed_is_dropped_never_sent(
 async def dropped_after(
     sessions: Sessions, pushes: FakePush, settings: Settings, *, day: int = 3
 ) -> None:
-    assert await send_due_reminders(sessions, slot_time(day, minutes=5), pushes) == 0
+    assert await send_due(sessions, slot_time(day, minutes=5), pushes) == 0
     assert [push.tag for _, push in pushes.sent if push.tag.startswith("check:")] == []
     assert await states(settings) == [("dropped", False)]
     # Dropped stays dropped: no later run sends it.
-    assert await send_due_reminders(sessions, slot_time(day, minutes=20), pushes) == 0
+    assert await send_due(sessions, slot_time(day, minutes=20), pushes) == 0
 
 
 async def test_a_check_stays_quiet_when_the_household_acted_in_the_last_two_days(
@@ -478,7 +472,7 @@ async def test_a_check_goes_out_when_the_last_action_was_more_than_two_days_ago(
     earlier = slot_time(3) - timedelta(hours=49)
     await anna.send({**command("shopping_add", food_id=BREAD), "occurred_at": earlier.isoformat()})
 
-    assert await send_due_reminders(sessions, slot_time(3, minutes=5), pushes) == 1
+    assert await send_due(sessions, slot_time(3, minutes=5), pushes) == 1
 
 
 async def test_a_check_stays_quiet_when_its_lot_changed_after_booking(
@@ -500,12 +494,13 @@ async def test_a_check_stays_quiet_when_its_lot_is_gone(
     await dropped_after(sessions, pushes, settings)
 
 
-async def test_a_check_stays_quiet_when_expiry_reminders_are_off(
-    anna: Home, sessions: Sessions, pushes: FakePush, settings: Settings
+@pytest.mark.parametrize("switch", ["notify_expiry", "notify_check"])
+async def test_a_check_stays_quiet_when_its_reminders_are_off(
+    anna: Home, sessions: Sessions, pushes: FakePush, settings: Settings, switch: str
 ) -> None:
     await ready(anna)
     # Off without muting, as when the person makes another household their main one.
-    await sql(settings, "update memberships set notify_expiry = false")
+    await sql(settings, f"update memberships set {switch} = false")
 
     await dropped_after(sessions, pushes, settings)
 
@@ -538,7 +533,7 @@ async def test_the_ordinary_reminder_wins_a_slot_both_would_use(
     milk["expires_on"] = iso(today() + timedelta(days=4))
     await anna.send(milk)
 
-    assert await send_due_reminders(sessions, slot_time(3, minutes=5), pushes) == 1
+    assert await send_due(sessions, slot_time(3, minutes=5), pushes) == 1
 
     assert [push.title for _, push in pushes.sent] == ["Bald essen"]
     assert await states(settings) == [("dropped", False)]
@@ -553,7 +548,7 @@ async def test_opening_the_check_records_when_it_landed_once(
 
     before = await anna.client.post(landed, json={"nudge_id": nudge_id})
     assert before.status_code == 404
-    await send_due_reminders(sessions, slot_time(3, minutes=5), pushes)
+    await send_due(sessions, slot_time(3, minutes=5), pushes)
 
     first = await anna.client.post(landed, json={"nudge_id": nudge_id})
     at = await sql(settings, "select state, landed_at from nudges")
@@ -581,13 +576,18 @@ async def test_a_pause_stops_reminders_and_trip_pushes_until_resumed(
     paused = await ben.client.put("/api/me", json={"pause_reminders": True})
     assert paused.json()["reminders_paused_until"] == iso(today() + timedelta(days=13))
     morning = datetime.combine(today(), time(8, 30), tzinfo=BERLIN)
-    assert await send_due_reminders(sessions, morning, pushes) == 0
+    assert await send_due(sessions, morning, pushes) == 0
     assert (await anna.client.put(f"/api/households/{anna.id}/shopping/trip")).status_code == 204
     assert pushes.sent == []
 
     resumed = await ben.client.put("/api/me", json={"pause_reminders": False})
     assert resumed.json()["reminders_paused_until"] is None
-    assert await send_due_reminders(sessions, morning, pushes) == 1
+    # A pause that ran out is no pause.
+    await sql(
+        settings, "update users set reminders_paused_until = :day", day=today() - timedelta(days=1)
+    )
+    assert (await ben.client.get("/api/me")).json()["reminders_paused_until"] is None
+    assert await send_due(sessions, morning, pushes) == 1
 
 
 async def test_a_booking_needs_a_phone_that_gets_its_push(
@@ -621,11 +621,11 @@ async def test_a_reminder_that_finds_something_later_stays_quiet_after_the_check
 ) -> None:
     await ready(anna)
     # At 08:02 the ordinary reminder has nothing to say, so the check takes the slot.
-    assert await send_due_reminders(sessions, slot_time(3, minutes=2), pushes) == 1
+    assert await send_due(sessions, slot_time(3, minutes=2), pushes) == 1
     await anna.send(milk_due_after(anna, 3, quiet_since=slot_time(3)))
 
     # At 08:17 it would: the slot is the check's.
-    assert await send_due_reminders(sessions, slot_time(3, minutes=17), pushes) == 0
+    assert await send_due(sessions, slot_time(3, minutes=17), pushes) == 0
 
     assert tags(pushes) == ["check"]
     assert await states(settings) == [("sent", True)]
@@ -640,10 +640,10 @@ async def test_a_check_yields_to_reminders_that_covered_its_slot_or_are_due(
 
     # Checks first: the reminder due now has something to say, so it wins under the same lock.
     late = slot_time(3, minutes=12)
-    assert await send_due_checks(sessions, running_from(late), pushes) == 0
+    assert await send_due_checks(sessions, late, pushes) == 0
     assert await states(settings) == [("dropped", False)]
     # The reminder for both slots then goes out, and covers the 08:00 slot.
-    assert await send_due_reminders(sessions, late, pushes) == 2
+    assert await send_due(sessions, late, pushes) == 2
     assert tags(pushes) == ["digest", "digest"]
 
 
@@ -655,44 +655,10 @@ async def test_a_check_after_reminders_for_a_later_slot_stays_quiet(
     await anna.send(milk_due_after(anna, 3, quiet_since=slot_time(3)))
 
     # One pass claims 08:00 and 08:10 together: the check at 08:00 is covered.
-    assert await send_due_reminders(sessions, slot_time(3, minutes=12), pushes) == 2
+    assert await send_due(sessions, slot_time(3, minutes=12), pushes) == 2
 
     assert tags(pushes) == ["digest", "digest"]
     assert await states(settings) == [("dropped", False)]
-
-
-def ticking(*times: datetime) -> Callable[[], datetime]:
-    """A clock that answers `times` in turn, then the last one."""
-    left = list(times)
-    return lambda: left.pop(0) if len(left) > 1 else left[0]
-
-
-async def test_a_check_found_late_lives_only_as_long_as_its_window(
-    anna: Home, sessions: Sessions, pushes: FakePush, settings: Settings
-) -> None:
-    await anna.client.put("/api/me", json={"digest_times": ["19:30"]})
-    await ready(anna, clock="19:30")
-    late = slot_time(3, minutes=29 + 50 / 60, at=time(19, 30))
-
-    assert await send_due_reminders(sessions, late, pushes, clock=ticking(late)) == 1
-
-    assert pushes.ttls == [10]
-
-
-async def test_a_check_whose_window_closes_before_its_push_leaves_is_not_sent(
-    anna: Home, sessions: Sessions, pushes: FakePush, settings: Settings
-) -> None:
-    await anna.client.put("/api/me", json={"digest_times": ["19:30"]})
-    await ready(anna, clock="19:30")
-    found = slot_time(3, minutes=29 + 50 / 60, at=time(19, 30))
-    # Claimed at 19:59:59, but slow phones before it reach this one at 20:00:01.
-    clock = ticking(found, found + timedelta(seconds=9), found + timedelta(seconds=11))
-
-    await send_due_reminders(sessions, found, pushes, clock=clock)
-
-    assert pushes.sent == []
-    # Claimed is claimed: it is never sent again.
-    assert await states(settings) == [("sent", True)]
 
 
 async def test_a_check_stays_quiet_once_its_time_left_the_reminder_times(
@@ -800,11 +766,11 @@ async def test_a_check_leaves_a_later_empty_slot_to_its_own_reminder(
     await anna.client.put("/api/me", json={"digest_times": ["08:00", "08:10"]})
     await ready(anna)
     # At 08:12 both slots are empty: the check goes out for 08:00.
-    assert await send_due_reminders(sessions, slot_time(3, minutes=12), pushes) == 1
+    assert await send_due(sessions, slot_time(3, minutes=12), pushes) == 1
     await anna.send(milk_due_after(anna, 3, quiet_since=slot_time(3)))
 
     # Milk added at 08:15 still gets the 08:10 reminder.
-    assert await send_due_reminders(sessions, slot_time(3, minutes=27), pushes) == 1
+    assert await send_due(sessions, slot_time(3, minutes=27), pushes) == 1
 
     assert tags(pushes) == ["check", "digest"]
 
@@ -818,7 +784,12 @@ async def test_a_booking_whose_time_left_the_reminder_times_asks_for_a_new_one(
 
     await anna.client.put("/api/me", json={"digest_times": ["12:00"]})
     moved = await first_check(anna)
-    assert (moved["status"], moved["time"], moved["times"], moved["stale"]) == (
+    assert (
+        moved["status"],
+        moved["booking"]["time"],
+        moved["options"]["times"],
+        moved["stale"],
+    ) == (
         "booked",
         "08:00",
         ["12:00"],

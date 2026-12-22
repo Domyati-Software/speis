@@ -27,6 +27,7 @@ from speis.households.guards import membership_guard, provide_membership
 from speis.households.routes import (
     HouseholdController,
     accept_invite,
+    delete_me,
     invite_preview,
     me,
     new_household,
@@ -42,15 +43,17 @@ from speis.mcp.oauth import (
 from speis.mcp.routes import McpController
 from speis.mcp.tokens import McpTokensController
 from speis.notifications.push import PushSender, WebPush
-from speis.notifications.reminders import send_reminders_every_quarter_hour
 from speis.notifications.routes import PushSubscriptionController, push_key
+from speis.notifications.schedule import send_every_quarter_hour
 from speis.receipts.collect import Collector, collector_for
 from speis.receipts.inbound import (
     ForwardingConfirmationController,
     ReceiptAddressController,
     ReceiptMailboxController,
+    ReceiptShortcutController,
     forget_old_receipts_hourly,
     inbound_receipts,
+    inbound_shortcut_receipt,
 )
 from speis.receipts.routes import ReceiptsController
 from speis.recipes.routes import RecipesController
@@ -108,7 +111,7 @@ def create_app(
     if settings.vapid_private_key is not None:
         sender = push or WebPush(settings.vapid_private_key, settings.public_url)
     sessions = alchemy.create_session_maker()
-    reminders = [send_reminders_every_quarter_hour(sessions, sender)] if sender else []
+    reminders = [send_every_quarter_hour(sessions, sender)] if sender else []
 
     @asynccontextmanager
     async def collecting(app: Litestar) -> AsyncIterator[None]:
@@ -123,6 +126,7 @@ def create_app(
         health,
         AuthController,
         inbound_receipts,
+        inbound_shortcut_receipt,
         McpController,
         PublicOAuthController,
         *([dev_login] if settings.dev_login else []),
@@ -139,6 +143,7 @@ def create_app(
             BarcodesController,
             ReceiptsController,
             ReceiptAddressController,
+            ReceiptShortcutController,
             ForwardingConfirmationController,
             ReceiptMailboxController,
             McpTokensController,
@@ -152,6 +157,7 @@ def create_app(
         route_handlers=[
             me,
             update_me,
+            delete_me,
             new_household,
             invite_preview,
             accept_invite,

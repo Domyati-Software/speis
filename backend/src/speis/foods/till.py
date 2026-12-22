@@ -45,6 +45,7 @@ _STORE_PRODUCTS = {
         ("salted", "caramel"): "Eis",
         ("bourbon", "vanille"): "Eis",
         ("triple", "choc"): "Eis",
+        ("classic", "paprika"): "Chips",
     },
     # HOFER's `Asia Curry 400g` is a curry with rice, `Mon Dessert` Milsani's pudding with cream.
     "aldi": {("asia", "curry"): "Fertiggericht", ("mon", "dessert"): "Pudding"},
@@ -202,6 +203,7 @@ _TILL_WORDS = {
     "caccia": "Cacciatore",
     "edelsal": "Edelsalami",
     "erdn": "Erdnuss",
+    "espr": "Espresso",
     "frankfurt": "Frankfurter",
     # Whole words only: a Nussknacker is no sausage and Traubenkernöl no pumpkin seed oil.
     "knacker": "Knackwurst",
@@ -284,6 +286,14 @@ _TILL_PHRASES = {
     # Any word before a closing Knödel names its filling, `ZQX SPINAT KNOEDEL 6 STK`. In
     # `ZQX KNOEDEL BROT` the Knödel names what the bread is for.
     r"([a-zäöüß]+)[- ]+(kn(?:ö|oe)del)(?=[ .]*(?:\d|$))": r"\1\2",
+    # Wholesale till abbreviations scoped to their product context.
+    r"^mei[. ]+(?=mini\s+wini|(?:w[. ]+)?w(?:ü|ue)rst|wiener)": "Meica ",
+    r"w(?:ü|ue)rst(?=\.)": "Würstchen",
+    r"teigta(?=\.)|teigtaschen?": "Fertiggericht",
+    r"butterk[. ]+sch(?:b|eib)(\d*)": r"Butterkäse Scheiben \1",
+    r"laugen[- ]+([a-zäöüß -]+?)[- ]+stangen?": r"Laugenstange \1",
+    r"laugen[- ]+stangen?": "Laugenstange",
+    r"mc[. ]+(?=mexi[ck]o\s+mix|butterk)": "METRO Chef ",
 }
 
 

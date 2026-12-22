@@ -1,12 +1,12 @@
 """The one check a new household asks for before its next shop, and a pause for reminders.
 
-The check is offered only to households created after this migration ran, the instant it ships:
-`rollouts` keeps that instant. `households.last_trip_at` keeps the last trip start or end, so a
-check stays quiet after a shop that changed no stock.
+The check is offered only to households created after this migration ran.
+`households.last_trip_at` keeps the last trip start or end, so a check stays quiet after a shop
+that changed no stock.
 
 Revision ID: c7e3a9d1f428
 Revises: b4d9e2a7c615
-Create Date: 2027-01-12 09:00:00
+Create Date: 2027-01-14 09:00:00
 """
 
 from collections.abc import Sequence
@@ -68,19 +68,16 @@ def upgrade() -> None:
     op.add_column(
         "households", sa.Column("last_trip_at", sa.DateTime(timezone=True), nullable=True)
     )
-    op.create_table(
-        "rollouts",
-        sa.Column("name", sa.Text(), nullable=False),
-        sa.Column("at", sa.DateTime(timezone=True), nullable=False),
-        sa.PrimaryKeyConstraint("name", name="pk_rollouts"),
+    # Households that exist now never get the check; those created from here on do.
+    op.add_column(
+        "households",
+        sa.Column("offers_first_check", sa.Boolean(), server_default="false", nullable=False),
     )
-    # now() is the start of the deploy's migration transaction: households created before it
-    # existed before the check did.
-    op.execute("insert into rollouts (name, at) values ('first_check', now())")
+    op.alter_column("households", "offers_first_check", server_default="true")
 
 
 def downgrade() -> None:
-    op.drop_table("rollouts")
+    op.drop_column("households", "offers_first_check")
     op.drop_column("households", "last_trip_at")
     op.drop_column("users", "reminders_paused_until")
     op.drop_table("nudges")

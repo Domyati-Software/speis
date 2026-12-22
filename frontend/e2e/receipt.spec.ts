@@ -491,9 +491,11 @@ test("a photo of an Aldi receipt opens as a list of its items", async ({ page })
   await expect(list.getByText("33 Zeilen")).toBeVisible({ timeout: 30_000 });
   await expect(reading).toBeHidden();
   await expect(list.getByRole("status")).toBeHidden();
-  await expect(list.getByRole("checkbox", { name: "Garnelen · GARNELEN ASC NATUR" })).toBeChecked();
   await expect(
-    list.getByRole("button", { name: /^×2 Garnelen · GARNELEN ASC NATUR / }),
+    list.getByRole("checkbox", { name: "Garnelen · ASC NATUR · GARNELEN ASC NATUR" }),
+  ).toBeChecked();
+  await expect(
+    list.getByRole("button", { name: /^×2 Garnelen · ASC NATUR GARNELEN ASC NATUR / }),
   ).toBeVisible();
   await expect(list.getByRole("checkbox", { name: "Lachs · BIO LACHS 200G" })).toBeChecked();
   await expect(list.getByRole("checkbox", { name: "Salami · HERZHAFTE EDELSAL" })).toBeChecked();
@@ -513,7 +515,7 @@ test("adding a collected photo sends how each line was left to its capture", asy
   const list = page.getByRole("region", { name: "Kassenbon" });
   await expect(list.getByText("33 Zeilen")).toBeVisible({ timeout: 30_000 });
 
-  await list.getByRole("checkbox", { name: "Garnelen · GARNELEN ASC NATUR" }).uncheck();
+  await list.getByRole("checkbox", { name: "Garnelen · ASC NATUR · GARNELEN ASC NATUR" }).uncheck();
   const review = page.waitForRequest(`**/receipts/captures/${captureId}/review`);
   await list.getByRole("button", { name: /^\d+ hinzufügen$/ }).click();
   await page

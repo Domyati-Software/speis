@@ -30,7 +30,6 @@ Prompt = Literal["reminder_card", "first_check"]
 # A push a person asked for once, such as the check before their next shop.
 NudgeKind = Literal["first_check"]
 NudgeState = Literal["booked", "sent", "landed", "cancelled", "dropped"]
-RolloutName = Literal["first_check"]
 TileHue = Literal[
     "cream",
     "green",

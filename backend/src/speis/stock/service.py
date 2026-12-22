@@ -2,6 +2,7 @@ from collections.abc import Mapping, Sequence
 from math import ceil
 from typing import Any
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 import msgspec
 from msgspec import structs
@@ -21,7 +22,7 @@ from speis.db.models import (
 )
 from speis.domain import EventSource
 from speis.foods.catalog import built_in_categories, tile_label, valid_food_icons
-from speis.foods.predict import remember_shelf_lives, resolve, shelf_life_layers
+from speis.foods.predict import remember_add_days, remember_shelf_lives, resolve, shelf_life_layers
 from speis.foods.terms import insert_terms
 from speis.households.service import lock_member_household
 from speis.receipts.lines import receipt_text
@@ -90,7 +91,13 @@ from speis.stock.state import (
     StoredState,
     stored_state,
 )
-from speis.stock.storage import lock_lots, locked_habit, require_food, write_lots
+from speis.stock.storage import (
+    lock_lots,
+    locked_habit,
+    rebuild_recent_add_days,
+    require_food,
+    write_lots,
+)
 
 
 def _resource(command: Command) -> str | None:
@@ -132,8 +139,8 @@ async def run_commands(
     """Applies commands in order, each once. A command id seen before is a duplicate."""
     resources = {_resource(command) for command in commands}
     resource = resources.pop() if len(resources) == 1 else None
-    await lock_member_household(db, household_id, user_id, resource=resource)
-    ctx = Context(household_id, user_id)
+    household, _ = await lock_member_household(db, household_id, user_id, resource=resource)
+    ctx = Context(household_id, user_id, household.timezone or "Europe/Berlin")
     results: list[CommandResult] = []
     for command in commands:
         if command.occurred_at.tzinfo is None:
@@ -166,6 +173,19 @@ async def run_commands(
             results.append(CommandResult(command.id, "duplicate", None, listed=listed))
             continue
         try:
+            after_undo: UUID | None = getattr(command, "after_undo", None)
+            if after_undo is not None:
+                undo_applied = await db.scalar(
+                    select(
+                        exists().where(
+                            EventRow.id == after_undo,
+                            EventRow.household_id == household_id,
+                            EventRow.kind == "undo",
+                        )
+                    )
+                )
+                if not undo_applied:
+                    raise Rejected("stock_changed")
             record = await _handle(db, ctx, command)
         except Rejected as rejection:
             await savepoint.rollback()
@@ -406,7 +426,11 @@ async def _check_stock(db: AsyncSession, ctx: Context, command: CheckStock) -> R
         raise Rejected("invalid_entry")
     before = await lock_lots(db, ctx, keys)
     for edit in command.edits:
-        if edit.lot not in before or edit.removed > before[edit.lot].units:
+        if (
+            edit.lot not in before
+            or edit.removed > before[edit.lot].units
+            or (edit.expected_units is not None and before[edit.lot].units != edit.expected_units)
+        ):
             raise Rejected("stock_changed")
         if (edit.increase and edit.removed) or (edit.gone and (edit.eaten or edit.discarded)):
             raise Rejected("invalid_entry")
@@ -633,12 +657,16 @@ async def _remember_add(
     variant_packs = dict(habit.variant_pack_sizes) if habit else {}
     if command.pack_size is not None and command.variant is not None:
         variant_packs[command.variant] = command.pack_size
+    zone = ZoneInfo(ctx.timezone)
+    added_day = command.occurred_at.astimezone(zone).date().isoformat()
+    recent_days = remember_add_days(habit.recent_add_days if habit else [], [added_day])
     await _upsert_habit(
         db,
         ctx,
         command.food_id,
         default_location_id=command.location_id,
         recent_shelf_lives=recent,
+        recent_add_days=recent_days,
         add_count=(habit.add_count if habit else 0) + 1,
         last_added_at=command.occurred_at,
         pack_size=command.pack_size or (habit.pack_size if habit else None),
@@ -849,4 +877,7 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
             .values(undone_by=command.id)
         )
     event.undone_by = command.id
+    if event.kind == "add" and event.food_id is not None:
+        await db.flush()
+        await rebuild_recent_add_days(db, ctx, event.food_id)
     return Record(food_id=event.food_id, lots=lots, shopping=shopping, links=links)

@@ -84,7 +84,8 @@ export interface paths {
         /** UpdateMe */
         put: operations["ApiMeUpdateMe"];
         post?: never;
-        delete?: never;
+        /** DeleteMe */
+        delete: operations["ApiMeDeleteMe"];
         options?: never;
         head?: never;
         patch?: never;
@@ -695,6 +696,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/receipt-shortcut": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show */
+        get: operations["ApiHouseholdsHouseholdIdReceiptShortcutShow"];
+        put?: never;
+        /** Replace */
+        post: operations["ApiHouseholdsHouseholdIdReceiptShortcutReplace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/forwarding-confirmations/{confirmation_id}": {
         parameters: {
             query?: never;
@@ -897,6 +916,12 @@ export interface components {
             /** @enum {string} */
             location_kind: "fridge" | "freezer" | "pantry";
         };
+        /** CheckOptions */
+        CheckOptions: {
+            lots: components["schemas"]["LotKey"][];
+            days: string[];
+            times: string[];
+        };
         /** CheckStock */
         CheckStock: {
             /** Format: uuid */
@@ -910,6 +935,7 @@ export interface components {
             purchase?: components["schemas"]["Purchase"] | null;
             expiry?: components["schemas"]["SetExpiry"] | null;
             pack?: components["schemas"]["SetPackSize"] | null;
+            after_undo?: string | null;
             /** @constant */
             type: "check_stock";
         };
@@ -997,6 +1023,7 @@ export interface components {
             /** @default 1 */
             units?: number;
             bottle_pack_size?: number | null;
+            after_undo?: string | null;
             /** @constant */
             type: "discard";
         };
@@ -1025,15 +1052,10 @@ export interface components {
         FirstCheck: {
             /** @enum {string} */
             status: "none" | "offered" | "booked" | "taken";
-            lots: components["schemas"]["LotKey"][];
-            days: string[];
-            times: string[];
-            lot: components["schemas"]["LotKey"] | null;
-            day: string | null;
-            time: string | null;
+            options: components["schemas"]["CheckOptions"] | null;
+            booking: components["schemas"]["Booking"] | null;
             booked_by: string | null;
-            /** @default false */
-            stale?: boolean;
+            stale: boolean;
         };
         /** FoodCatalog */
         FoodCatalog: {
@@ -1073,6 +1095,7 @@ export interface components {
                 [key: string]: number;
             };
             catalog_match_id?: string | null;
+            cadence_days?: number | null;
         };
         /** ForgetLink */
         ForgetLink: {
@@ -1133,6 +1156,7 @@ export interface components {
             lot: components["schemas"]["LotKey"];
             /** @default 1 */
             units?: number;
+            after_undo?: string | null;
             /** @constant */
             type: "gone";
         };
@@ -1163,10 +1187,11 @@ export interface components {
             /** @enum {string} */
             role: "owner" | "member";
             notify_expiry: boolean;
+            notify_check: boolean;
             notify_trips: boolean;
             member_count: number;
+            owner_count: number;
             can_personalize: boolean;
-            timezone: string;
         };
         /** HouseholdUpdate */
         HouseholdUpdate: {
@@ -1387,6 +1412,7 @@ export interface components {
             gone?: number;
             /** @default 0 */
             increase?: number;
+            expected_units?: number | null;
         };
         /** LotKey */
         LotKey: {
@@ -1494,6 +1520,7 @@ export interface components {
         MembershipUpdate: {
             notify_trips?: boolean;
             notify_expiry?: boolean;
+            notify_check?: boolean;
             icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets";
         };
         /** MinimumChange */
@@ -1655,6 +1682,11 @@ export interface components {
             /** Format: date-time */
             linked_at: string;
             picked: boolean;
+        };
+        /** ReceiptShortcutLink */
+        ReceiptShortcutLink: {
+            url: string;
+            icloud_url: string | null;
         };
         /** ReceiptUpload */
         ReceiptUpload: {
@@ -2013,6 +2045,7 @@ export interface components {
             /** @default 1 */
             units?: number;
             bottle_pack_size?: number | null;
+            after_undo?: string | null;
             /** @constant */
             type: "use_up";
         };
@@ -2239,6 +2272,26 @@ export interface operations {
                             [key: string]: unknown;
                         } | unknown[];
                     };
+                };
+            };
+        };
+    };
+    ApiMeDeleteMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": null;
                 };
             };
         };
@@ -3947,6 +4000,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceiptAddress"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdReceiptShortcutShow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptShortcutLink"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdReceiptShortcutReplace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptShortcutLink"];
                 };
             };
             /** @description Bad request syntax or unsupported method */

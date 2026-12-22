@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import PushSubscription, User
 from speis.domain import Locale
-from speis.notifications.digest import Expiring, Unsure
+from speis.notifications.digest import Check, Expiring
 from speis.notifications.text import (
     FirstCheckDue,
     ForwardingRequested,
@@ -143,7 +143,7 @@ def message_badge(message: Message) -> int | None:
     match message:
         case Expiring(count=count) | ReceiptArrived(count=count):
             return count
-        case Unsure() | ForwardingRequested() | TripStarted() | FirstCheckDue():
+        case Check() | ForwardingRequested() | TripStarted() | FirstCheckDue():
             return None
 
 
@@ -164,21 +164,17 @@ def message_push(
 PushResult = Literal["sent", "gone", "failed", "expired"]
 
 
-def seconds_left(push: Push, ttl: int) -> int:
-    """How long the push service may keep the push: `ttl`, or less when the deadline is
-    sooner."""
+def seconds_left(push: Push) -> int:
+    """How long the push service may keep the push: until its deadline, at most TTL_SECONDS."""
     if push.deadline is None:
-        return ttl
-    return min(ttl, int((push.deadline - datetime.now(UTC)).total_seconds()))
+        return TTL_SECONDS
+    return min(TTL_SECONDS, int((push.deadline - datetime.now(UTC)).total_seconds()))
 
 
 class PushSender(Protocol):
-    """Delivers one push to one phone. "gone" means the push service no longer knows it. The push
-    service drops a push the phone could not get within `ttl` seconds."""
+    """Delivers one push to one phone. "gone" means the push service no longer knows it."""
 
-    async def __call__(
-        self, subscription: PushSubscription, push: Push, ttl: int = TTL_SECONDS
-    ) -> PushResult: ...
+    async def __call__(self, subscription: PushSubscription, push: Push) -> PushResult: ...
 
 
 class WebPush:
@@ -190,9 +186,7 @@ class WebPush:
         self.vapid.conf = {"no-strict": True}
         self.subject = subject
 
-    async def __call__(
-        self, subscription: PushSubscription, push: Push, ttl: int = TTL_SECONDS
-    ) -> PushResult:
+    async def __call__(self, subscription: PushSubscription, push: Push) -> PushResult:
         host = safe_push_host(subscription.endpoint)
         if host is None:
             logger.warning("Refused push to unsafe endpoint")
@@ -215,7 +209,7 @@ class WebPush:
 
         def deliver(session: _PushSession) -> bool:
             # Right before the request, after the address lookup and the wait for a thread.
-            seconds = seconds_left(push, ttl)
+            seconds = seconds_left(push)
             if seconds <= 0:
                 return False
             send(ttl=seconds, requests_session=session)
@@ -261,12 +255,9 @@ async def push_to_users(
     user_ids: Collection[UUID],
     push: Callable[[Locale], Push],
     sender: PushSender,
-    ttl: Callable[[], int] = lambda: TTL_SECONDS,
 ) -> None:
     """Sends each user the push in their language, to every phone they signed up. A phone the
-    push service no longer knows is deleted, and a failed send is dropped. `ttl` answers the
-    seconds the push service keeps the push when it goes to each phone; a phone it answers none
-    for gets nothing."""
+    push service no longer knows is deleted, and a failed send is dropped."""
     async with sessionmaker() as db:
         rows = list(
             await db.execute(
@@ -275,12 +266,7 @@ async def push_to_users(
                 .where(PushSubscription.user_id.in_(user_ids))
             )
         )
-    results = {}
-    for subscription, locale in rows:
-        seconds = ttl()
-        if seconds <= 0:
-            continue
-        results[subscription.id] = await sender(subscription, push(locale), seconds)
+    results = {s.id: await sender(s, push(locale)) for s, locale in rows}
     gone = [id for id, result in results.items() if result == "gone"]
     sent = [id for id, result in results.items() if result == "sent"]
     if not gone and not sent:

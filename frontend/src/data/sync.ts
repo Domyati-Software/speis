@@ -24,6 +24,7 @@ const householdKeys = {
   history: (h: string, foodId: string) => ["history", h, foodId, "events"] as const,
   waste: (h: string, month: string) => ["waste", h, month] as const,
   impact: (h: string, range: "month" | "3m" | "year") => ["impact", h, range] as const,
+  receiptShortcut: (h: string) => ["receiptShortcut", h] as const,
   receiptAddress: (h: string) => ["receiptAddress", h] as const,
   waitingReceipts: (h: string) => ["waitingReceipts", h] as const,
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,
@@ -42,44 +43,41 @@ function householdOf(key: readonly unknown[]) {
     : undefined;
 }
 
-/** A profile saved before Home could offer reminders. */
-type SavedHousehold = Omit<HouseholdRef, "timezone"> & Partial<Pick<HouseholdRef, "timezone">>;
-type SavedMe = Omit<Me, "pushDevices" | "closedPrompts" | "remindersPausedUntil" | "households"> &
-  Partial<Pick<Me, "pushDevices" | "closedPrompts" | "remindersPausedUntil">> & {
-    households: SavedHousehold[];
+/** A profile saved by an earlier version, before some of its fields existed. */
+type CachedHousehold = Omit<HouseholdRef, "notifyExpiry" | "notifyCheck"> &
+  Partial<Pick<HouseholdRef, "notifyExpiry" | "notifyCheck">>;
+type CachedMe = Omit<
+  Me,
+  "digestTimes" | "pushDevices" | "closedPrompts" | "remindersPausedUntil" | "households"
+> &
+  Partial<Pick<Me, "digestTimes" | "pushDevices" | "closedPrompts" | "remindersPausedUntil">> & {
+    /** The one reminder time, before there could be several. */
+    digestTime?: string;
+    households: CachedHousehold[];
   };
-type SingleTimeProfile = Omit<SavedMe, "digestTimes" | "households"> & {
-  digestTime: string;
-  households: Omit<SavedHousehold, "notifyExpiry">[];
-};
+
+function upgradeProfile({ digestTime, ...saved }: CachedMe): Me {
+  return {
+    digestTimes: digestTime === undefined ? [] : [digestTime],
+    // An old profile cannot tell whether the account gets reminders, so Home offers none until
+    // the server answers.
+    pushDevices: 0,
+    closedPrompts: ["reminder_card"],
+    remindersPausedUntil: null,
+    ...saved,
+    households: saved.households.map((h) => {
+      const notifyExpiry = h.notifyExpiry ?? h.isMain;
+      return { ...h, notifyExpiry, notifyCheck: h.notifyCheck ?? notifyExpiry };
+    }),
+  };
+}
 
 /** Keep the offline profile usable across upgrades. Revalidate on mount because a reload can
  * beat the last throttled write to IndexedDB. */
 export function restoreCachedMe(client: QueryClient) {
-  const cached = client.getQueryData<SavedMe | SingleTimeProfile | null>(keys.me);
+  const cached = client.getQueryData<CachedMe | null>(keys.me);
   if (cached) client.setQueryData<Me>(keys.me, upgradeProfile(cached));
   void client.invalidateQueries({ queryKey: keys.me });
-}
-
-function upgradeProfile(saved: SavedMe | SingleTimeProfile): Me {
-  const me = "digestTime" in saved ? withSchedule(saved) : saved;
-  // An old profile cannot tell whether the account gets reminders, so Home offers none until the
-  // server answers.
-  return {
-    pushDevices: 0,
-    closedPrompts: ["reminder_card"],
-    remindersPausedUntil: null,
-    ...me,
-    households: me.households.map((h) => ({ timezone: "Europe/Berlin", ...h })),
-  };
-}
-
-function withSchedule({ digestTime, ...me }: SingleTimeProfile): SavedMe {
-  return {
-    ...me,
-    digestTimes: [digestTime],
-    households: me.households.map((h) => ({ ...h, notifyExpiry: h.isMain })),
-  };
 }
 
 /** A batch the server will never take: drop it instead of retrying forever. */
@@ -141,7 +139,7 @@ export function createSync(
   const flushing = new Map<string, Promise<void>>();
   const revisions = new Map<string, number>();
   let session = 0;
-  const cancelling = new Set<OutboxEntry>();
+  const cancelling = new Map<OutboxEntry, { promise: Promise<void>; settle: () => void }>();
   const notify = () => {
     for (const listener of listeners) listener();
   };
@@ -423,30 +421,44 @@ export function createSync(
       void flush();
     },
 
-    /** A command the server has not seen yet is simply dropped. Otherwise the server undoes it. */
-    undo(householdId: string, commandId: string) {
+    /** A command the server has not seen yet is simply dropped. Otherwise the server undoes it.
+     * Resolves once the local cancellation or compensation is reflected in `entries()`. */
+    undo(householdId: string, commandId: string): Promise<void> {
       const entry = entries.find(
         (e) => e.householdId === householdId && e.command.id === commandId,
       );
       if (entry && !entry.sent && !inFlight.has(entry)) {
-        if (cancelling.has(entry)) return;
-        cancelling.add(entry);
+        const active = cancelling.get(entry);
+        if (active) return active.promise;
         const undo = { householdId, command: undoCommand(commandId) };
         const account = session;
-        outbox.cancel(entry, undo, (compensate) => {
-          cancelling.delete(entry);
-          if (account !== session || revoked.has(householdId)) return;
-          if (compensate) {
-            change([...entries, undo]);
-            void flush();
-          } else {
-            snapshots.delete(commandId);
-            change(entries.filter((e) => e !== entry));
-          }
+        let settle!: () => void;
+        const promise = new Promise<void>((resolve) => {
+          settle = resolve;
+          outbox.cancel(entry, undo, (compensate) => {
+            cancelling.delete(entry);
+            if (account !== session || revoked.has(householdId)) {
+              resolve();
+              return;
+            }
+            if (compensate) {
+              change([...entries, undo]);
+              void flush();
+            } else {
+              snapshots.delete(commandId);
+              change(entries.filter((e) => e !== entry));
+            }
+            resolve();
+          });
         });
-        return;
+        // A synchronous `outbox.cancel` (e.g. without a userId) settles before we reach here.
+        if (entries.includes(entry)) {
+          cancelling.set(entry, { promise, settle });
+        }
+        return promise;
       }
       this.enqueue(householdId, [{ command: undoCommand(commandId) }]);
+      return Promise.resolve();
     },
 
     flush,
@@ -492,6 +504,7 @@ export function createSync(
       revisions.clear();
       revoked.clear();
       checking = undefined;
+      for (const pending of cancelling.values()) pending.settle();
       cancelling.clear();
       entries = [];
       snapshots.clear();
