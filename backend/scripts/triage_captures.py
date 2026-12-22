@@ -484,7 +484,7 @@ def read_captures(folders: dict[str, Path], *, ocr: bool) -> list[Pulled]:
         else:
             pdf_path = path / PDF_FILE
             sha = hashlib.sha256(pdf_path.read_bytes()).hexdigest() if pdf_path.is_file() else None
-            today = pdf_read(capture.ocr.text)
+            today = pdf_read(capture.ocr.text, channel=capture.kind)
         pulled.append(Pulled(name, capture, review, today, reference(capture), sha))
     return pulled
 

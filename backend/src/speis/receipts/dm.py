@@ -6,7 +6,6 @@ from difflib import SequenceMatcher
 
 from speis.receipts.lines import (
     INVOICE,
-    AmountMissing,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
@@ -18,6 +17,7 @@ from speis.receipts.lines import (
     unit_cents,
     units,
 )
+from speis.receipts.verify import amount_missing
 
 _AMOUNT = r"-?\d{1,4}[.,]\d\d"
 # The eBon has no name above the items, as the logo is an image. Its first line is the till's:
@@ -74,19 +74,22 @@ def parse_dm(text: str, *, photo: bool = False) -> ParsedReceipt:
             continue
         rows.append(row)
         amount, name = row["amount"], receipt_text(row["name"])
-        paid += cents(amount)
+        amount_cents = cents(amount)
+        paid += amount_cents
         if cancelling and amount.startswith("-"):
-            same = [i for i, item in enumerate(items) if cents(item.amount) == -cents(amount)]
+            same = [i for i, item in enumerate(items) if cents(item.amount) == -amount_cents]
             if same:
-                del items[max(same, key=lambda i: (_likeness(items[i].name, name), i))]
+                items.pop(max(same, key=lambda i: (_likeness(items[i].name, name), i)))
         elif bought(name, amount):
             items.append(_Item(name, amount, units(int(row["count"] or 1))))
-    short = cents(total[1]) - paid
-    if not items or (header is None and (len(items) < 2 or short or not _dm_layout(rows))):
+    total_cents = cents(total[1])
+    if not items or (
+        header is None and (len(items) < 2 or total_cents != paid or not _dm_layout(rows))
+    ):
         raise NotAReceipt
     return ParsedReceipt(
         [ReceiptLine(i.name, i.name, i.count, unit_cents(i.amount, i.count)) for i in items],
-        AmountMissing(short) if short > 0 else None,
+        amount_missing(total_cents, paid),
     )
 
 

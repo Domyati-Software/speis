@@ -1,6 +1,6 @@
 import type { CategoryInfo } from "../data/map";
 import type { FoodIconName } from "../ui/foodIcons.gen";
-import type { Category, Names, TileHue } from "../ui/model";
+import type { Category, FoodChoice, Names, StockItem, TileHue } from "../ui/model";
 
 const RECENT = 3;
 const key = (householdId: string) => `speis.have.recent.${householdId}`;
@@ -63,6 +63,15 @@ export function groupByCategory<T extends { category: Category }>(
     });
   }
   return result;
+}
+
+/** Foods the household has had before that currently have no stock. */
+export function outOfStockFoods(
+  foods: readonly FoodChoice[],
+  stock: readonly Pick<StockItem, "foodId">[],
+): FoodChoice[] {
+  const inStock = new Set(stock.map((item) => item.foodId));
+  return foods.filter((food) => food.addCount > 0 && !inStock.has(food.id));
 }
 
 /** The foods this phone asked about last, newest first. Lost storage only loses the chips. */

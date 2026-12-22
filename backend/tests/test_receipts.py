@@ -1,5 +1,3 @@
-import random
-import time
 from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import AsyncMock
@@ -7,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from speis.foods.catalog import built_in_food_id
-from speis.receipts import pdf, routes
+from speis.receipts import routes
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lines import (
     MAX_SEARCH_KEYS,
@@ -16,9 +14,15 @@ from speis.receipts.lines import (
     ReceiptLine,
     receipt_text,
 )
+from speis.receipts.photo import PhotoRead
 from speis.receipts.rewe import parse_rewe, parse_rewe_photo
-from speis.receipts.routes import MAX_BYTES
-from speis.receipts.stores import PARSERS, UPLOAD_PARSERS, parse_receipt
+from speis.receipts.stores import (
+    PARSERS,
+    UPLOAD_PARSERS,
+    ReceiptTooLarge,
+    parse_receipt,
+    parse_text,
+)
 from tests.conftest import MakeUser
 from tests.stock_helpers import (
     CREAM,
@@ -425,64 +429,6 @@ async def test_linking_a_receipt_line_needs_text_and_a_food(anna: Home) -> None:
     assert missing[0]["reason"] == "food_not_found"
 
 
-def damaged(seed: int) -> bytes:
-    """A small receipt with a few bytes changed. These seeds make pypdf raise errors that are
-    not its own: AttributeError, TypeError and ValueError."""
-    rng = random.Random(seed)
-    pdf = bytearray(receipt_pdf("MILCH  1,19 B"))
-    for _ in range(rng.randint(1, 5)):
-        at = rng.randrange(5, len(pdf))
-        pdf[at] = rng.randrange(256)
-    return bytes(pdf)
-
-
-@pytest.mark.parametrize("seed", [346, 448, 16046])
-async def test_a_damaged_pdf_is_not_a_pdf(anna: Home, seed: int) -> None:
-    response = await anna.read_receipt(damaged(seed))
-
-    assert response.status_code == 422
-    assert response.json()["detail"] == "not_a_pdf"
-
-
-@pytest.mark.parametrize(
-    "error", [KeyError, IndexError, NotImplementedError, TypeError, AttributeError, ValueError]
-)
-def test_any_error_while_reading_a_pdf_is_not_a_pdf(
-    monkeypatch: pytest.MonkeyPatch, error: type[Exception]
-) -> None:
-    def broken(_: object) -> None:
-        raise error
-
-    monkeypatch.setattr(pdf, "PdfReader", broken)
-
-    with pytest.raises(pdf.NotAPdf):
-        pdf.pdf_text(receipt_pdf())
-
-
-def test_only_the_first_pages_of_a_long_pdf_are_read() -> None:
-    """Wolt attaches its terms of use after the receipt."""
-    started = time.monotonic()
-    text = pdf.pdf_text(text_pdf("A", pages=pdf.MAX_PAGES + 1))
-
-    assert len(text.splitlines()) == pdf.MAX_PAGES
-    assert time.monotonic() - started < 5
-
-
-async def test_a_pdf_that_takes_too_long_to_read_is_too_large(
-    anna: Home, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(routes, "READ_SECONDS", 1)
-    assert (await anna.read_receipt(receipt_pdf("MILCH  1,19 B"))).status_code == 200
-    slow = text_pdf(*["A"] * 400_000, compress=True)
-
-    started = time.monotonic()
-    response = await anna.read_receipt(slow)
-
-    assert response.status_code == 413
-    assert response.json()["detail"] == "receipt_too_large"
-    assert time.monotonic() - started < 3
-
-
 async def test_a_receipt_with_more_lines_than_a_shop_prints_is_too_large(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -497,12 +443,6 @@ async def test_a_receipt_with_more_lines_than_a_shop_prints_is_too_large(
     assert response.json()["detail"] == "receipt_too_large"
     assert fits.status_code == 200
     assert search.await_count == MAX_SEARCH_KEYS
-
-
-async def test_an_upload_over_the_limit_is_refused_as_too_large(anna: Home) -> None:
-    response = await anna.read_receipt(b"%PDF-" + b"0" * MAX_BYTES)
-
-    assert response.status_code == 413
 
 
 async def test_a_form_without_a_file_is_a_bad_request(anna: Home) -> None:
@@ -543,3 +483,15 @@ async def test_a_text_printed_twice_is_one_row_searched_once(
     items = [(item["text"], item["units"]) for item in response.json()["items"]]
     assert items == [("MILCH", 2), ("BROT", 1)]
     assert [call.args[2] for call in search.await_args_list] == ["MILCH", "BROT"]
+
+
+@pytest.mark.parametrize("text", ["A" * 256001, "A\n" * 4001], ids=["characters", "lines"])
+def test_extraction_limits_apply_before_receipt_parsers(text: str) -> None:
+    with pytest.raises(ReceiptTooLarge):
+        parse_text(text, PARSERS)
+
+
+def test_blank_photo_is_unsupported(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(routes, "photo_read", lambda _: PhotoRead(" ", []))
+    with pytest.raises(NotAReceipt):
+        routes._photo_job([b""])

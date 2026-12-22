@@ -39,7 +39,6 @@ export type ShoppingAction = "buy" | "ranOut" | "spoiled" | "skip";
 export function shoppingStockCommand(
   check: ShoppingStockCheck,
   drafts: ReadonlyMap<string, LotDraft>,
-  minimum: number,
   action: ShoppingAction,
   visible: number,
 ) {
@@ -52,14 +51,9 @@ export function shoppingStockCommand(
     return [lotEdit(lot, draft?.remaining ?? lot.units, draft?.outcome)];
   });
   const kept = lots.some((lot) => (drafts.get(lot.id)?.remaining ?? lot.units) > 0);
-  return checkStockCommand(
-    food.id,
-    edits,
-    {
-      variant,
-      packs: quantity,
-      action: action === "skip" ? (kept ? "skip" : "update") : "buy",
-    },
-    minimum === food.minQuantity ? undefined : { previous: food.minQuantity, quantity: minimum },
-  );
+  return checkStockCommand(food.id, edits, {
+    variant,
+    packs: quantity,
+    action: action === "skip" ? (kept ? "skip" : "update") : "buy",
+  });
 }

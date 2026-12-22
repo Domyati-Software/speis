@@ -157,6 +157,7 @@ async def record_event_impact(
     units: int,
     occurred_at: datetime,
     price: Price | None,
+    bottle_pack_size: int | None = None,
 ) -> None:
     """Snapshots food value onto `event_impacts` at write time."""
     if kind not in ("use_up", "freeze", "discard") or units <= 0:
@@ -164,7 +165,7 @@ async def record_event_impact(
 
     household = await db.get_one(Household, household_id)
     habit = await db.get(FoodHabit, (household_id, food.id))
-    per_pack = pack_size(food, habit)
+    per_pack = bottle_pack_size or pack_size(food, habit)
     packs = units / per_pack if per_pack is not None and per_pack > 0 else float(units)
 
     unit_price_cents, currency, value_exact = await resolve_unit_price(

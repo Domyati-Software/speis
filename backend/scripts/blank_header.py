@@ -29,7 +29,7 @@ CORPUS = Path(__file__).parents[1] / "tests" / "receipts" / "corpus"
 # `SPAR BIO-KAISERSEMM.`. Netto's `Marken-Discount`, not `Netto`, which heads a tax column.
 # Rossmann's logo, which OCR may read as `RSSMANN`. HOFER's name heads its total too: `HOFER PREIS`.
 STORE = re.compile(
-    r"ALDI|HOFER|S[UÜ]D\b|REWE|N *A *H *K *A *U *F|EDEKA|E.?CENTER|PATSCHULL"
+    r"ALDI|HOFER|S[UÜ]D\b|REWE|[NH] *A *H *K *A *U *[FE]|EDEKA|E.?CENTER|PATSCHULL"
     r"|KAUFLAND|K-?U-?N-?D-?E-?N|L[i1l]DL|\bSPAR$|MARKEN\W?DISC|\bdm\b|DROGERIE"
     r"|R[O0]?(?:SS|ß)MANN",
     re.I,

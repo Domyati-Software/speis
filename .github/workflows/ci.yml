@@ -2,7 +2,8 @@ name: CI
 
 on:
   pull_request:
-  # Protected main requires a passing, up-to-date merge result before merging.
+  merge_group:
+  # Protected main requires a passing merge queue result before merging.
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
@@ -15,55 +16,212 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
-    # Playwright 1.60 ships Chromium dependency lists through Ubuntu 24.04.
+  scope:
     runs-on: ubuntu-24.04
+    outputs:
+      backend: ${{ steps.scope.outputs.backend }}
+      frontend: ${{ steps.scope.outputs.frontend }}
+      generated: ${{ steps.scope.outputs.generated }}
+      e2e: ${{ steps.scope.outputs.e2e }}
     steps:
-      # Keep the PR merge commit and its parents for the base-to-merge diff.
+      # Keep the PR merge commit and its parents, or enough merge-group history, for the base-to-HEAD diff.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name == 'merge_group' && 20 || 2 }}
           persist-credentials: false
 
       - name: Select checks
         id: scope
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
         run: |
           python3 -m unittest discover -s tools
           python3 tools/ci_scope.py >> "$GITHUB_OUTPUT"
 
+  frontend:
+    needs: scope
+    if: needs.scope.outputs.frontend == 'true' || needs.scope.outputs.generated == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        if: steps.scope.outputs.tasks != 'docs'
 
       - name: Cache uv downloads
-        if: steps.scope.outputs.tasks != 'docs'
+        if: needs.scope.outputs.generated == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/uv
           key: uv-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('backend/uv.lock', 'mise.toml') }}
 
       - name: Cache pnpm store
-        if: steps.scope.outputs.tasks != 'docs'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/pnpm/store
           key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('frontend/pnpm-lock.yaml', 'mise.toml') }}
 
+      - name: Run frontend and generated checks
+        env:
+          RUN_FRONTEND: ${{ needs.scope.outputs.frontend }}
+          RUN_GENERATED: ${{ needs.scope.outputs.generated }}
+        run: |
+          tasks=()
+          [[ "$RUN_FRONTEND" == "true" ]] && tasks+=(check:frontend)
+          [[ "$RUN_GENERATED" == "true" ]] && tasks+=(check:generated)
+          if (( ${#tasks[@]} == 2 )); then
+            mise run check:frontend ::: check:generated
+          else
+            mise run "${tasks[0]}"
+          fi
+
+  backend:
+    needs: scope
+    if: needs.scope.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Cache uv downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('backend/uv.lock', 'mise.toml') }}
+
       - name: Start PostgreSQL
-        if: steps.scope.outputs.tasks != 'docs'
         env:
           COMPOSE_FILE: compose.yaml:compose/ci.yaml
-        run: |
-          docker compose up -d --wait db
-          docker compose exec -T db createdb -U speis speis_test_ocr
+        run: docker compose up -d --wait db
 
-      - name: Run selected checks and receipt gallery imports
-        if: steps.scope.outputs.tasks != 'docs'
+      - name: Install backend dependencies
+        run: mise run install:backend
+
+      - name: Lint backend
+        if: matrix.shard == 1
+        run: mise run lint:backend
+
+      - name: Run backend tests (shard ${{ matrix.shard }}/3)
         env:
-          TASKS: ${{ steps.scope.outputs.tasks }}
           CI_TEST_POSTGRES: postgresql+asyncpg://speis:speis@127.0.0.1:54329
+          TEST_DATABASE_URL: postgresql+asyncpg://speis:speis@127.0.0.1:54329/speis_test
         run: |
-          read -ra tasks <<< "${TASKS:?Missing CI selection}"
-          mise run "${tasks[@]}" ::: install:chromium --with-deps \
-            ::: e2e receipt-corpus.spec.ts --forbid-only --fail-on-flaky-tests
+          uv --directory backend run --no-sync pytest -m 'not ocr' --shard=${{ matrix.shard }}/3
+
+  ocr:
+    needs: scope
+    if: needs.scope.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Cache uv downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('backend/uv.lock', 'mise.toml') }}
+
+      - name: Start PostgreSQL
+        env:
+          COMPOSE_FILE: compose.yaml:compose/ci.yaml
+        run: docker compose up -d --wait db
+
+      - name: Install backend dependencies
+        run: mise run install:backend
+
+      - name: Run OCR tests (shard ${{ matrix.shard }}/2)
+        env:
+          CI_TEST_POSTGRES: postgresql+asyncpg://speis:speis@127.0.0.1:54329
+          TEST_DATABASE_URL: postgresql+asyncpg://speis:speis@127.0.0.1:54329/speis_test
+        run: |
+          uv --directory backend run --no-sync pytest -m ocr --shard=${{ matrix.shard }}/2
+
+  e2e:
+    name: e2e (${{ matrix.project }} ${{ matrix.shard }})
+    needs: scope
+    if: needs.scope.outputs.e2e == 'true'
+    # Playwright 1.60 ships Chromium dependency lists through Ubuntu 24.04.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: photo reads, shard: 1/1 }
+          - { project: app, shard: 1/4 }
+          - { project: app, shard: 2/4 }
+          - { project: app, shard: 3/4 }
+          - { project: app, shard: 4/4 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Cache uv downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('backend/uv.lock', 'mise.toml') }}
+
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('frontend/pnpm-lock.yaml', 'mise.toml') }}
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+
+      - name: Start PostgreSQL
+        env:
+          COMPOSE_FILE: compose.yaml:compose/ci.yaml
+        run: docker compose up -d --wait db
+
+      - name: Run Playwright
+        env:
+          PROJECT: ${{ matrix.project }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mise run install ::: install:chromium --with-deps
+          mise run e2e --project="$PROJECT" --shard="$SHARD" --forbid-only --fail-on-flaky-tests
+
+  check:
+    needs: [scope, frontend, backend, ocr, e2e]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify all required checks passed
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          python3 -c '
+          import json, os, sys
+          results = json.loads(os.environ["RESULTS"])
+          print("Job results:", results)
+          if os.environ["SCOPE_RESULT"] != "success":
+              sys.exit(1)
+          if any(r not in ("success", "skipped") for r in results):
+              sys.exit(1)
+          '

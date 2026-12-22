@@ -4,16 +4,15 @@ import base64
 from typing import Any
 
 import anthropic
-import msgspec
 
 from speis.receipts.model_read import (
     IMAGES,
     PDF,
     PROMPT,
     SCHEMA,
-    Answer,
     ModelAnswer,
     answered_or_none,
+    parse_answer,
 )
 from speis.receipts.photo import Photo
 
@@ -63,8 +62,8 @@ async def _read_blocks(client: anthropic.AsyncAnthropic, content: list[Any]) -> 
         message = await stream.get_final_message()
     if message.stop_reason != "end_turn":
         raise Refused(message.stop_reason)
-    text = next(block.text for block in message.content if block.type == "text")
-    answer = msgspec.json.decode(text, type=Answer)
+    text = "".join(block.text for block in message.content if block.type == "text")
+    answer = parse_answer(text)
     return ModelAnswer(answered_or_none(answer), message.usage.model_dump(mode="json"))
 
 

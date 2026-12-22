@@ -1,4 +1,14 @@
-import { apply, type Lot, type LotCommand, lotId, normalizeVariant } from "./apply";
+import {
+  apply,
+  type Lot,
+  type LotCommand,
+  lotId,
+  normalizeVariant,
+  packUnits,
+  repack,
+  sighted,
+  totalUnits,
+} from "./apply";
 import { type Minimum, minimumChange, type StockCheck } from "./commands";
 import { applyFoodCommand, type FoodFacts, shoppingId } from "./map";
 import type { ApiShoppingEntry, ApiStock, Command } from "./speis";
@@ -6,11 +16,18 @@ import type { ApiShoppingEntry, ApiStock, Command } from "./speis";
 /** The lots and shopping entries a command changed, as they were before it. Undo restores them. */
 export type Snapshot = {
   minimum?: Minimum;
+  trips?: ApiStock["trips"];
   lots: [string, Lot | null][];
   shopping: [string, ApiShoppingEntry | null][];
 };
 
-const NEW_FOOD: FoodFacts = { minQuantity: 1, packSize: null, predictions: {} };
+const NEW_FOOD: FoodFacts = {
+  minQuantity: 1,
+  packSize: null,
+  defaultPackSize: null,
+  variantPackSizes: {},
+  predictions: {},
+};
 
 /**
  * The packs to buy to get back to `minQuantity` units with `left` units at home. A unit is a
@@ -90,9 +107,11 @@ function changedRows<T>(
 }
 
 export function snapshot(before: ApiStock, after: ApiStock): Snapshot {
+  const shopping = changedRows(before.shopping, after.shopping, shoppingId);
   return {
     lots: changedRows(before.lots, after.lots, lotId),
-    shopping: changedRows(before.shopping, after.shopping, shoppingId),
+    shopping,
+    trips: shopping.some(([, row]) => row?.claimed_by) ? before.trips : undefined,
   };
 }
 
@@ -149,10 +168,21 @@ function restoreRows<T>(
 }
 
 function restore(stock: ApiStock, saved: Snapshot): ApiStock {
+  const shopping = saved.shopping.map(([key, row]): [string, ApiShoppingEntry | null] => {
+    if (!row?.claimed_by) return [key, row];
+    const held = stock.shopping.some(
+      (e) => e.claimed_by === row.claimed_by && shoppingId(e) === key,
+    );
+    const trip = saved.trips?.find((t) => t.user_id === row.claimed_by);
+    const active =
+      trip &&
+      stock.trips?.some((t) => t.user_id === trip.user_id && t.started_at === trip.started_at);
+    return [key, held || active ? row : { ...row, claimed_by: null }];
+  });
   return {
     ...stock,
     lots: restoreRows(stock.lots, saved.lots, lotId),
-    shopping: restoreRows(stock.shopping, saved.shopping, shoppingId),
+    shopping: restoreRows(stock.shopping, shopping, shoppingId),
   };
 }
 
@@ -266,12 +296,21 @@ function shopping(stock: ApiStock, command: Command, actor: string): ApiShopping
       const newId = shoppingId({ food_id: command.food_id, variant: newVariant });
       const existing = stock.shopping.find((entry) => shoppingId(entry) === oldId);
       if (!existing) return stock.shopping;
+      const destination = stock.shopping.find((entry) => shoppingId(entry) === newId);
+      if (
+        destination?.claimed_by &&
+        existing.claimed_by &&
+        destination.claimed_by !== existing.claimed_by
+      )
+        return stock.shopping;
       const withoutOld = stock.shopping.filter((entry) => shoppingId(entry) !== oldId);
       return setEntry(withoutOld, newId, (target) =>
         target
           ? {
               ...target,
               quantity: target.quantity + existing.quantity,
+              auto: target.auto && existing.auto,
+              claimed_by: target.claimed_by ?? existing.claimed_by,
               checked_at:
                 target.checked_at === null || existing.checked_at === null
                   ? null
@@ -338,18 +377,34 @@ function applyCheck(stock: ApiStock, command: StockCheck, context: OptimisticCon
     const id = lotId(edit.lot);
     const lot = byId.get(id);
     const used = (edit.eaten ?? 0) + (edit.discarded ?? 0) + (edit.gone ?? 0);
-    if (!lot || used > lot.units) return stock;
+    if (
+      !lot ||
+      used > lot.units ||
+      (edit.expected_units != null && lot.units !== edit.expected_units)
+    )
+      return stock;
     removed ||= used > 0;
     const units = lot.units - used + (edit.increase ?? 0);
     if (!units) byId.delete(id);
     else
-      byId.set(id, {
-        ...lot,
-        units,
-        ...(used ? { level: "full" as const, opened_on: null } : {}),
-        last_confirmed_at: command.occurred_at,
-        last_confirmed_by: context.actor,
-      });
+      byId.set(
+        id,
+        sighted(
+          {
+            ...lot,
+            units,
+            ...(used
+              ? {
+                  level: "full" as const,
+                  opened_on: null,
+                  ...(lot.missing_bottles ? { missing_bottles: 0 } : {}),
+                }
+              : {}),
+          },
+          command.occurred_at,
+          context.actor,
+        ),
+      );
   }
   const lots = [...byId.values()];
   if (purchase && purchase.action !== "buy") return { ...stock, lots };
@@ -399,18 +454,84 @@ function applyCheck(stock: ApiStock, command: StockCheck, context: OptimisticCon
   };
 }
 
+function applySetPackSize(
+  stock: ApiStock,
+  command: Extract<Command, { type: "set_pack_size" }>,
+  context: OptimisticContext,
+): ApiStock {
+  const facts = context.foods.get(command.food_id);
+  const prevPack = facts?.packSize ?? null;
+  const nextPack = command.pack_size ?? null;
+  if (command.variant || command.keep_mode) {
+    const oldSize =
+      (command.variant ? facts?.variantPackSizes?.[command.variant] : undefined) ??
+      facts?.defaultPackSize ??
+      prevPack;
+    if (prevPack !== null || !oldSize || !nextPack || oldSize === nextPack) return stock;
+    return {
+      ...stock,
+      lots: stock.lots.map((lot) =>
+        lot.food_id === command.food_id &&
+        (command.variant
+          ? lot.variant === command.variant
+          : !facts?.variantPackSizes?.[lot.variant ?? ""])
+          ? repack(lot, oldSize, nextPack)
+          : lot,
+      ),
+    };
+  }
+  if ((prevPack === null) === (nextPack === null)) return stock;
+  return {
+    ...stock,
+    lots: stock.lots.map((lot) => {
+      if (lot.food_id !== command.food_id) return lot;
+      const remembered = lot.variant ? facts?.variantPackSizes?.[lot.variant] : undefined;
+      if (prevPack !== null && nextPack === null) {
+        const size = remembered ?? prevPack;
+        const { units, missing } = packUnits(lot.units, size);
+        return { ...lot, units, missing_bottles: missing, bottle_pack_size: size };
+      }
+      return {
+        ...lot,
+        units: totalUnits(lot, remembered ?? nextPack ?? 1),
+        missing_bottles: 0,
+        bottle_pack_size: 1,
+        level: "full",
+        opened_on: null,
+      };
+    }),
+  };
+}
+
 /** The server's effects of one command, applied on the phone before the server has seen it. */
 export function applyCommand(
   stock: ApiStock,
   command: Command,
   context: OptimisticContext,
 ): ApiStock {
-  if (command.type === "check_stock") return applyCheck(stock, command, context);
+  if (command.type === "check_stock") {
+    if (
+      command.edits.some((edit) => {
+        const lot = stock.lots.find((lot) => lotId(lot) === lotId(edit.lot));
+        return (
+          !lot ||
+          (edit.eaten ?? 0) + (edit.discarded ?? 0) + (edit.gone ?? 0) > lot.units ||
+          (edit.expected_units != null && lot.units !== edit.expected_units)
+        );
+      })
+    )
+      return stock;
+    let next = applyCheck(stock, command, context);
+    if (command.expiry) next = applyCommand(next, command.expiry, context);
+    if (command.pack) next = applyCommand(next, command.pack, context);
+    return next;
+  }
   if (command.type === "avoid_duplicate") return stock;
   if (command.type === "undo") {
     const saved = context.snapshots.get(command.event_id);
     return saved ? restore(stock, saved) : stock;
   }
+  if (command.type === "set_pack_size") return applySetPackSize(stock, command, context);
   if (command.type === "set_min_quantity") {
     const packSize = context.foods.get(command.food_id)?.packSize ?? null;
     const missing = foodShortfall(stock.lots, command.food_id, command.min_quantity, packSize);
@@ -423,7 +544,15 @@ export function applyCommand(
     command.type === "add" &&
     command.expires_on === null &&
     context.foods.get(command.food_id)?.predictions[command.location_id] === undefined;
-  const { stock: lots, units } = apply(stock.lots, command, context.actor, needsReview);
+  const { stock: lots, units } = apply(stock.lots, command, context.actor, needsReview, (key) => {
+    const facts = context.foods.get(key.food_id);
+    if (!facts || facts.packSize !== null) return undefined;
+    return (
+      (key.variant ? facts.variantPackSizes?.[key.variant] : undefined) ??
+      facts.defaultPackSize ??
+      undefined
+    );
+  });
   if (units === 0) return stock;
   const entries = shopping(stock, command, context.actor);
 

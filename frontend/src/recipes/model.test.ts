@@ -71,6 +71,7 @@ function lot(foodId: string, expiresOn: string | null, more: Partial<StockItem> 
     addedOn: today,
     addedBy: null,
     confirmedOn: today,
+    confirmedAt: `${today}T12:00:00Z`,
     source: null,
     ...more,
   };
@@ -258,6 +259,7 @@ describe("cooking", () => {
       location_id: "fridge",
       expires_on: "2026-12-07",
       date_kind: "use_by",
+      estimated: true,
       units: 2,
     });
 
@@ -293,7 +295,7 @@ describe("Do I have", () => {
       kind: "unsure",
       confirmedOn: "2026-11-12",
     });
-    expect(answerFor(eggs, [lot("eggs", null, { confirmedOn: "2026-11-13" })], today).kind).toBe(
+    expect(answerFor(eggs, [lot("eggs", null, { confirmedOn: "2026-11-24" })], today).kind).toBe(
       "yes",
     );
     expect(answerFor(eggs, [], today)).toEqual({ kind: "no", food: eggs });

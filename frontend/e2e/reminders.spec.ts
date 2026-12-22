@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./support";
+import { routeOnce, signIn } from "./support";
 
 test("turning off expiry reminders for the main household takes confirmation", async ({ page }) => {
   await signIn(page);
@@ -8,14 +8,14 @@ test("turning off expiry reminders for the main household takes confirmation", a
   const expiry = page.getByRole("switch", { name: /Ablauferinnerungen/ });
   await expect(expiry).toBeChecked();
   const sheet = page.getByRole("dialog", {
-    name: "Erinnerungen für „E2E's Zuhause“ ausschalten?",
+    name: "Ablauferinnerungen für „E2E's Zuhause“ ausschalten?",
   });
-  const mute = sheet.getByRole("button", { name: "Erinnerungen ausschalten" });
+  const mute = sheet.getByRole("button", { name: "Ablauferinnerungen ausschalten" });
 
   await page.getByText("Ablauferinnerungen", { exact: true }).click();
   await expect(mute).toBeDisabled();
   await expect(expiry).toBeChecked();
-  await sheet.getByRole("button", { name: "Erinnerungen anlassen" }).click();
+  await sheet.getByRole("button", { name: "Ablauferinnerungen anlassen" }).click();
   await expect(sheet).toBeHidden();
   await expect(expiry).toBeChecked();
 
@@ -26,7 +26,9 @@ test("turning off expiry reminders for the main household takes confirmation", a
   await expect(expiry).toBeEnabled();
   await page.reload();
   await expect(expiry).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: /Kühlschrank-Check/ })).toBeChecked();
   await expect(page.getByRole("switch", { name: /Wenn jemand einkaufen ist/ })).toBeChecked();
+  await expect(page.getByRole("button", { name: "08:00 ändern" })).toBeVisible();
   await page.getByText("Ablauferinnerungen", { exact: true }).click();
   await expect(page.getByRole("button", { name: "08:00 ändern" })).toBeVisible();
 });
@@ -41,10 +43,10 @@ test("a second household is quiet until the member opts in", async ({ page }) =>
   await page.getByRole("button", { name: "Anlegen", exact: true }).click();
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
   // The new household's page takes over once it has loaded; until then the link still opens Zuhause.
-  await expect(settings).toContainText("Eltern");
+  await expect(page.getByTestId("home-bubble")).toContainText("Eltern");
   await settings.click();
   const reminder = page.getByRole("link", { name: /^Mitteilungen/ });
-  await expect(reminder).toContainText("Ablauferinnerungen aus");
+  await expect(reminder).toContainText("Kühlschrank-Check um 08:00");
   await reminder.click();
   const expiry = page.getByRole("switch", { name: /Ablauferinnerungen.*Eltern/ });
   await expect(expiry).not.toBeChecked();
@@ -66,7 +68,7 @@ test("failed reminder edits keep the chosen time for retry", async ({ page }) =>
   const input = page.getByLabel("Uhrzeit wählen");
   await input.fill("12:45");
   const save = page.getByRole("button", { name: "Speichern", exact: true });
-  await page.route("**/api/me", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await routeOnce(page, "**/api/me", (route) => route.fulfill({ status: 503 }));
   const failure = page.waitForResponse((response) => response.status() === 503);
   await save.click();
   await failure;
@@ -74,4 +76,63 @@ test("failed reminder edits keep the chosen time for retry", async ({ page }) =>
   await expect(input).toHaveValue("12:45");
   await save.click();
   await expect(page.getByRole("button", { name: "12:45 ändern" })).toBeVisible();
+});
+
+test("toggling fridge check independently updates schedule, hub summary, and persists", async ({
+  page,
+}) => {
+  const home = await signIn(page);
+  await page.goto(`/h/${home}/settings/reminder`);
+  const expiry = page.getByRole("switch", { name: /Ablauferinnerungen/ });
+  const check = page.getByRole("switch", { name: /Kühlschrank-Check/ });
+  const trips = page.getByRole("switch", { name: /Wenn jemand einkaufen ist/ });
+  const timeBtn = page.getByRole("button", { name: "08:00 ändern" });
+
+  await expect(expiry).toBeChecked();
+  await expect(check).toBeChecked();
+  await expect(timeBtn).toBeVisible();
+
+  // Mute expiry on main -> check stays on, schedule stays visible, hub shows check-only summary.
+  await page.getByText("Ablauferinnerungen", { exact: true }).click();
+  const sheet = page.getByRole("dialog", {
+    name: "Ablauferinnerungen für „E2E's Zuhause“ ausschalten?",
+  });
+  await sheet.getByRole("checkbox").check();
+  await sheet.getByRole("button", { name: "Ablauferinnerungen ausschalten" }).click();
+  await expect(expiry).not.toBeChecked();
+  await expect(check).toBeChecked();
+  await expect(timeBtn).toBeVisible();
+
+  await page.goto(`/h/${home}/settings`);
+  await expect(page.getByRole("link", { name: /^Mitteilungen/ })).toContainText(
+    "Kühlschrank-Check um 08:00",
+  );
+
+  // Turn off check -> schedule disappears, trips unchanged, persists across reload, hub shows off.
+  await page.getByRole("link", { name: /^Mitteilungen/ }).click();
+  await page.getByText("Kühlschrank-Check", { exact: true }).click();
+  await expect(check).not.toBeChecked();
+  await expect(timeBtn).toBeHidden();
+  await expect(trips).toBeChecked();
+
+  await page.reload();
+  await expect(expiry).not.toBeChecked();
+  await expect(check).not.toBeChecked();
+  await expect(trips).toBeChecked();
+  await expect(timeBtn).toBeHidden();
+
+  await page.goto(`/h/${home}/settings`);
+  await expect(page.getByRole("link", { name: /^Mitteilungen/ })).toContainText(
+    "Geplante Erinnerungen aus",
+  );
+
+  // Re-enable check alone -> schedule returns without confirmation and persists across reload.
+  await page.getByRole("link", { name: /^Mitteilungen/ }).click();
+  await page.getByText("Kühlschrank-Check", { exact: true }).click();
+  await expect(check).toBeChecked();
+  await expect(timeBtn).toBeVisible();
+  await page.reload();
+  await expect(expiry).not.toBeChecked();
+  await expect(check).toBeChecked();
+  await expect(timeBtn).toBeVisible();
 });

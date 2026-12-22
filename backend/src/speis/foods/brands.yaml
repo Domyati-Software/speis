@@ -775,8 +775,10 @@ Hofglück:
     bacon: [F. Streifen, Speckstreifen, Speck in Streifen]
 
 Aoste Stickado:
-  aliases: [Stickado]
+  aliases: [Stickado, Aos. Stickado]
   default: salami
+  products:
+    salami: [Brie, Walnuss, Hähnchen, Chili, Pikant, Klassik, Classic]
 
 Wagner Piccolinis:
   aliases: [Original Wagner Piccolinis]
@@ -1377,7 +1379,7 @@ Galbani:
 Meggle:
   aliases: [Meg.]
   products:
-    butter: [Streichzart, Kräuterbutter, Alpenbutter, Butter]
+    butter: [Streichzart, Kräuterbutter, Alpenbutter, Butter, Feine Butter, Fein.B]
     baguette: [Baguette, Laugenbaguette]
     bread: [Ciabatta]
     cheese_sliced: [Landkäse]
@@ -1505,6 +1507,15 @@ Berger:
     deli_meat: [Schweinsbraten, Kümmelbraten, Braten]
     bread: [Brot, Hausbrot, Krustenbrot, Dinkelvollkornbrot, Natursauerteigbrot, Halbweiße, Halbweisse, Strutzen]
     rolls: [Semmel, Semmeln]
+
+# Ham, salami and sausages. Sausages alone pass the table's purity bar, which would make its
+# Kochschinken a sausage.
+Zimbo:
+  category: cold_cuts
+
+# Baked snacks, not the Wolf sausage brand.
+Wolf Butterback:
+  category: bread
 
 # Herring in sauce: the sauce word ("Senf", "Teriyaki") must not become the food.
 Appel:
@@ -2789,7 +2800,11 @@ Steinbacher: {category: cheese, aliases: [Steinb.]}
 St. Leonhardter: {category: cheese, aliases: [St.Leonhar.]}
 Sandrell: {category: cheese}
 Garcia Baquero: {category: cheese, aliases: [GarciaBaq.]}
-Geramont: {category: cheese}
+Geramont:
+  default: camembert
+  products:
+    cheese_sliced: [Scheiben]
+    cream_cheese: [Frischkäse, Frisch-Genuss]
 Erlebnissennerei Zillertal: {category: cheese}
 Hofkäserei Windischhof: {category: cheese}
 Almsenner: {category: cheese}
@@ -2885,6 +2900,9 @@ Kameel:
     deli_salad: [Gemuesesalat, Gemüsesalat]
 Maka: {default: instant_noodles}
 Meica: {products: {sausages: [Mini Wini, Wini, Würstchen, Würstchenkette, Curry King]}}
+METRO Chef:
+  products:
+    frozen_vegetables: [Mexico Mix, Mexiko Mix]
 Laurentius: {default: semi_hard_cheese}
 Nestlé Smarties: {products: {chocolate: [Minis, Riesenrolle, Rolle]}}
 Hellmann's Mayo: {default: mayonnaise, aliases: [Hellmanns mit]}
@@ -2950,7 +2968,8 @@ Schär:
 Wiener Zucker: {products: {powdered_sugar: [Staubzucker, Puderzucker, Bio Staubzucker]}}
 Fireland: {products: {seasoning_mix: [Rub, BBQ Rub]}}
 Unsere Heimat: {products: {honey: [Honig, Blütenhonig, Akazienhonig, Waldhonig]}}
-Heinz: {category: sauces, products: {baked_beans: [Baked Beanz, Beanz, Baked Beans]}}
+Heinz: {category: sauces, products: {baked_beans: [Baked Beanz, Beanz, Baked Beans], sauce: [Spicy Chicken, Spicy Chick]}}
+Sheba: {category: petfood, default: cat_wet_food}
 Heinrich Kühlmann: {category: spreads}
 Prima Donna: {category: cheese}
 # Wojnar's Tramezzini are spreads for the sandwich, and the line with Wiesbauer is the sandwich.

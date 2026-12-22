@@ -5,7 +5,10 @@ from speis.receipts.rewe import parse_rewe, parse_rewe_photo
 from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
 
 
-@pytest.mark.parametrize(("head", "foot"), [("N A H K A U F", ""), ("Markt", "www.nahkauf.de")])
+@pytest.mark.parametrize(
+    ("head", "foot"),
+    [("N A H K A U F", ""), ("NAHKAUE", ""), ("HAHKAUF", ""), ("Markt", "www.nahkauf.de")],
+)
 def test_nahkauf_uses_rewes_layout_and_skips_weight_calculations(head: str, foot: str) -> None:
     receipt = parse_receipt(
         f"{head}\nSteuernummer 123  EUR\nBANANE  1,29 B\n1,000 kg x  1,29 EUR/kg\n"
@@ -15,6 +18,22 @@ def test_nahkauf_uses_rewes_layout_and_skips_weight_calculations(head: str, foot
 
     assert receipt.store == "nahkauf"
     assert receipt.lines == [ReceiptLine("BANANE", "BANANE", 1), ReceiptLine("APFEL", "APFEL", 1)]
+
+
+@pytest.mark.parametrize(
+    "bonkopie",
+    ["BONKOPIE*  EUR", "*** B O N K O P I E ***"],
+    ids=["joined-eur", "without-eur"],
+)
+def test_nahkauf_bonkopie_header_is_never_emitted_as_an_item(bonkopie: str) -> None:
+    receipt = parse_receipt(
+        f"NAHKAUF\nSteuernummer 04033460088\n{bonkopie}\n"
+        "ZUCCHINI GRUEN  0,90 B\nSUMME  EUR  0,90\n",
+        PHOTO_PARSERS,
+    )
+
+    assert receipt.store == "nahkauf"
+    assert receipt.lines == [ReceiptLine("ZUCCHINI GRUEN", "ZUCCHINI GRUEN", 1)]
 
 
 def test_a_rewe_photo_ignores_prices_that_ocr_garbled() -> None:
@@ -41,6 +60,23 @@ def test_a_rewe_photo_ignores_prices_that_ocr_garbled() -> None:
         ReceiptLine("UNGAR. SALAMI", "UNGAR. SALAMI", 1),
         ReceiptLine("H-MILCH MINUS L", "H-MILCH MINUS L", 2),
         ReceiptLine("SPAGHETTI NO.12", "SPAGHETTI NO.12", 2),
+    ]
+
+
+def test_a_rewe_photo_skips_lone_vertical_tax_letter_columns() -> None:
+    text = """
+    REWE
+    EUR
+    VOLLMILCH  1,29 B
+    BBB
+    HAFERFLOCKEN  0,89 B
+    BBBB
+    SUMME  EUR  2,18
+    """
+
+    assert parse_rewe_photo(text).lines == [
+        ReceiptLine("VOLLMILCH", "VOLLMILCH", 1),
+        ReceiptLine("HAFERFLOCKEN", "HAFERFLOCKEN", 1),
     ]
 
 
@@ -85,6 +121,59 @@ def test_a_rewe_photo_reads_an_eur_header_that_ocr_joined_to_the_first_item() ->
     """
 
     assert parse_rewe_photo(text).lines == [ReceiptLine("FLAMMKUCHENB.", "FLAMMKUCHENB.", 1)]
+
+
+def test_a_rewe_photo_ignores_handeingabe_weight_lines_and_joined_greeting() -> None:
+    text = """
+    REWE
+    UID Nr.: DE812706034
+    Michael Buckmeier
+    und sein Team
+    wünschen einen
+    schönen Tag  EUR
+    LAMM-FILET  21,39 B
+    Handeingabe E-Bon  0,536 kg
+    ENTRECOTE
+    Handeingabe E-Bon  6,97 B
+    CEVAPCICI
+    Handeingabe E-Bon  0, 140 kg  3,69 B
+    TRAUBE  4,24 B
+    0,850 kg
+    WH.TIGER GARNELE  8,49 B
+    SUMME  EUR  44,78
+    """
+
+    assert parse_rewe_photo(text).lines == [
+        ReceiptLine("LAMM-FILET", "LAMM-FILET", 1),
+        ReceiptLine("ENTRECOTE", "ENTRECOTE", 1),
+        ReceiptLine("CEVAPCICI", "CEVAPCICI", 1),
+        ReceiptLine("TRAUBE", "TRAUBE", 1),
+        ReceiptLine("WH.TIGER GARNELE", "WH.TIGER GARNELE", 1),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("first_line", "expected"),
+    [
+        ("ja! H-MILCH  EUR", "JA! H-MILCH"),
+        ("6x1,5L WASSER  EUR", "6X1,5L WASSER"),
+        ("WEIßBROT  EUR", "WEISSBROT"),
+    ],
+)
+def test_a_rewe_photo_keeps_mixed_case_first_item_joined_to_eur(
+    first_line: str, expected: str
+) -> None:
+    text = f"REWE\nUID Nr.: DE812706034\n{first_line}\n1,19 B\nSUMME  EUR  1,19\n"
+
+    assert parse_rewe_photo(text).lines == [ReceiptLine(expected, expected, 1)]
+
+
+def test_a_rewe_photo_keeps_product_names_starting_with_a_weight() -> None:
+    text = "REWE\nEUR\n1,5 KG KARTOFFELN  2,99 B\nSUMME  EUR  2,99\n"
+
+    assert parse_rewe_photo(text).lines == [
+        ReceiptLine("1,5 KG KARTOFFELN", "1,5 KG KARTOFFELN", 1)
+    ]
 
 
 @pytest.mark.parametrize(
@@ -224,3 +313,37 @@ def test_rewe_lieferservice_reports_missing_amount_and_rejects_other_stores() ->
     other = text.replace("REWE Markt GmbH, Domstr. 20, 50668 Köln", "Andere GmbH")
     with pytest.raises(NotAReceipt):
         parse_rewe(other)
+
+
+def test_rewe_lieferservice_screenshot_without_header_or_total_reads_tabular_rows() -> None:
+    text = """
+    Bio Haferflocken zart 500g  2  B  1,15 €  2,30 €
+    Mineralwasser Classic 6x1l  1  A  4,20 €  4,20 €
+    Bio Haferflocken zart 500g  1  B  1,15 €  1,15 €
+    """
+
+    parsed = parse_receipt(text, PHOTO_PARSERS)
+
+    assert parsed.store == "rewe"
+    assert parsed.missing is None
+    assert parsed.lines == [
+        ReceiptLine("BIO HAFERFLOCKEN ZART 500G", "Bio Haferflocken zart 500g", 3, 115),
+        ReceiptLine("MINERALWASSER CLASSIC 6X1L", "Mineralwasser Classic 6x1l", 1, 420),
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Bio Haferflocken zart 500g  2  B  1,15 €  2,30 €",
+        (
+            "EDEKA Markt\n"
+            "Bio Haferflocken zart 500g  2  B  1,15 €  2,30 €\n"
+            "Apfelsaft 1l  1  A  1,49 €  1,49 €"
+        ),
+    ],
+    ids=["single-row", "other-store"],
+)
+def test_rewe_lieferservice_screenshot_rejects_single_row_or_other_stores(text: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_rewe_photo(text)

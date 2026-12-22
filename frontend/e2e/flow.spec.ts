@@ -3,18 +3,18 @@ import { signIn, skipDemo, swipeLeft } from "./support";
 
 const FREQUENT = "Häufig";
 
-async function addMilkFromGrid(page: Page) {
+async function addMilkFromGrid(page: Page, { close = true } = {}) {
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   await page.getByRole("group", { name: FREQUENT }).getByRole("button", { name: "Milch" }).click();
-  await page.getByRole("button", { name: /Echtes Datum eintragen/ }).click();
+  await page.getByRole("button", { name: /MHD eintragen/ }).click();
   const setDate = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
   await setDate.getByRole("button", { name: "+2 Tage" }).click();
   await setDate.getByRole("button", { name: /^Speichern/ }).click();
   await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: /^1 (hinzugefügt|von 1 aus deiner Liste)$/ }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  const progress = page.getByRole("button", { name: /^1 (hinzugefügt|von 1 aus deiner Liste)$/ });
+  await expect(progress).toBeVisible();
+  if (close) await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  return progress;
 }
 
 test("unpack, eat, restock from the list, undo, and add offline", async ({ page, context }) => {
@@ -22,10 +22,6 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
 
   await addMilkFromGrid(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("in den nächsten 3 Tagen");
-  await expect(page.getByRole("progressbar", { name: "Küchen-Start" })).toHaveAttribute(
-    "aria-valuenow",
-    "1",
-  );
   await expect(page.getByRole("heading", { name: "Nächste 3 Tage" })).toBeVisible();
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
 
@@ -41,10 +37,6 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await fromList.getByRole("button", { name: "Milch" }).click();
   await expect(page.getByText("Milch hinzugefügt")).toBeVisible();
   await expect(fromList.getByRole("button", { name: "Milch" })).toBeHidden();
-  // The offline count below needs the undo on the server first, which a busy run can delay.
-  const undone = page.waitForResponse(
-    (r) => r.url().endsWith("/commands") && (r.request().postData() ?? "").includes('"undo"'),
-  );
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect(fromList.getByRole("button", { name: "Milch" })).toBeVisible();
   await page.getByRole("button", { name: "Auspacken beenden" }).click();
@@ -52,9 +44,23 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await expect(page.getByRole("checkbox", { name: /Milch/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Bald essen" }).click();
-  await undone;
+  // The offline count below needs an empty outbox. An undo sends nothing when the server never
+  // got the add (a busy run can hold it back), so wait for the outbox rather than a request.
+  await expect(page.getByText(/noch nicht gesendet$/)).toBeHidden();
   await context.setOffline(true);
-  await addMilkFromGrid(page);
+  const progress = await addMilkFromGrid(page, { close: false });
+  const offline = page.getByText("Offline, 1 Änderung wird synchronisiert");
+  await expect(offline).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText("1 noch nicht gesendet")).toBeHidden();
+  const close = page.getByRole("button", { name: "Auspacken beenden" });
+  const bottom = await offline.evaluate((el) => el.getBoundingClientRect().bottom);
+  for (const control of [close, progress]) {
+    await expect(control).toBeVisible();
+    expect(await control.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(
+      bottom,
+    );
+  }
+  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
   await expect(page.getByText("1 noch nicht gesendet")).toBeVisible();
   await expect(page.getByText("Offline, 1 Änderung wird synchronisiert")).toBeVisible();
@@ -89,8 +95,6 @@ test("signed-out people follow one invite link, sign in and all join", async ({
   await expect(guest.getByRole("heading", { name: householdName })).toBeVisible();
   await guest.getByRole("button", { name: "Beitreten" }).click();
   await skipDemo(guest);
-  await expect(guest.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
-  await guest.getByRole("button", { name: "Nicht jetzt" }).click();
   await expect(guest).toHaveURL(/\/h\/[0-9a-f-]+$/);
   await guest.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
   await expect(guest.getByRole("heading", { level: 1 })).toHaveText(householdName);
@@ -108,7 +112,6 @@ test("signed-out people follow one invite link, sign in and all join", async ({
   await second.getByRole("button", { name: "Dev-Anmeldung" }).click();
   await second.getByRole("button", { name: "Beitreten" }).click();
   await skipDemo(second);
-  await second.getByRole("button", { name: "Nicht jetzt" }).click();
   await expect(second).toHaveURL(/\/h\/[0-9a-f-]+$/);
   await second.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
   await expect(second.getByRole("heading", { level: 1 })).toHaveText(householdName);
@@ -129,4 +132,106 @@ test("a full page load after signing in elsewhere opens the welcome steps", asyn
   expect(response.ok()).toBe(true);
   await page.goto("/");
   await expect(page).toHaveURL(/\/welcome\?step=intro$/);
+});
+
+test("signing out clears an already open household in another tab", async ({ page, context }) => {
+  const name = `Member ${crypto.randomUUID().slice(0, 8)}`;
+  const id = await signIn(page, name);
+  const other = await context.newPage();
+  await other.goto(`/h/${id}/settings`);
+  await expect(other.getByText(name).first()).toBeVisible();
+  await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
+  await page.getByRole("button", { name: "Abmelden" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await expect(other).toHaveURL(/\/login/);
+  await expect(other.getByText(name)).toHaveCount(0);
+  expect((await other.request.get("/api/me")).status()).toBe(401);
+});
+
+test("expiry reminders can be disabled independently of shopping trips", async ({ page }) => {
+  const id = await signIn(page);
+  await page.goto(`/h/${id}/settings/reminder`);
+  const expiry = page.getByRole("switch", { name: /^Ablauferinnerungen/ });
+  const trips = page.getByRole("switch", { name: /^Wenn jemand einkaufen ist/ });
+  await expect(expiry).toBeChecked();
+  await expect(trips).toBeChecked();
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/membership") && r.request().method() === "PATCH",
+  );
+  await expiry.locator("..").click();
+  // The main household asks before it goes quiet on every device.
+  const confirm = page.getByRole("dialog", { name: /^Ablauferinnerungen für .* ausschalten\?$/ });
+  await confirm.getByRole("checkbox", { name: "Auf allen meinen Geräten ausschalten" }).check();
+  await confirm.getByRole("button", { name: "Ablauferinnerungen ausschalten" }).click();
+  expect((await saved).ok()).toBe(true);
+  await page.reload();
+  await expect(expiry).not.toBeChecked();
+  await expect(trips).toBeChecked();
+});
+
+test("cancelling sign-out preserves a pending edit through reload", async ({ page }) => {
+  const id = await signIn(page);
+  await page.route("**/commands", (route) => route.abort());
+  await addMilkFromGrid(page);
+  await expect(page.getByText("1 noch nicht gesendet")).toBeVisible();
+  await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
+  const warning = page.waitForEvent("dialog");
+  const signOut = page.getByRole("button", { name: "Abmelden" }).click();
+  const prompt = await warning;
+  expect(prompt.message()).toContain("noch nicht gesendet");
+  await prompt.dismiss();
+  await signOut;
+  expect((await page.request.get("/api/me")).status()).toBe(200);
+  await page.unroute("**/commands");
+  const sent = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().endsWith("/commands"),
+  );
+  await page.goto(`/h/${id}`);
+  expect((await sent).ok()).toBe(true);
+  await expect(page.getByText("1 noch nicht gesendet")).toHaveCount(0);
+  await expect(page.getByText("Milch", { exact: true })).toBeVisible();
+});
+
+test("two tabs keep both edits until their original account returns", async ({ page, context }) => {
+  const name = `Owner ${crypto.randomUUID().slice(0, 8)}`;
+  const id = await signIn(page, name);
+  const other = await context.newPage();
+  await other.goto(`/h/${id}`);
+  await expect(other.getByRole("link", { name: "Auspacken oder scannen" })).toBeVisible();
+
+  await context.route("**/commands", (route) => route.abort());
+  await Promise.all(
+    [page, other].map(async (tab) => {
+      await addMilkFromGrid(tab);
+      await expect(tab.getByText("1 noch nicht gesendet")).toBeVisible();
+    }),
+  );
+  await other.close();
+
+  const switchTo = async (account: string) => {
+    const response = await page.request.post("/api/auth/dev-login", {
+      headers: { origin: new URL(page.url()).origin },
+      data: { name: account },
+    });
+    expect(response.ok()).toBe(true);
+    await page.goto("/");
+  };
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/commands")) writes.push(request.url());
+  });
+  await switchTo(`Guest ${crypto.randomUUID().slice(0, 8)}`);
+  await expect(page).toHaveURL(/\/welcome\?step=intro/);
+  expect(writes).toEqual([]);
+
+  await context.unroute("**/commands");
+  const synced = page.waitForResponse((response) => response.url().endsWith("/commands"));
+  await switchTo(name);
+  const response = await synced;
+  expect(response.url()).toContain(`/households/${id}/commands`);
+  expect((await response.json()).map((r: { status: string }) => r.status)).toEqual([
+    "applied",
+    "applied",
+  ]);
+  await expect(page.getByText("Milch", { exact: true })).toBeVisible();
 });

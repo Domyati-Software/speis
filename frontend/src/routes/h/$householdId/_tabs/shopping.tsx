@@ -21,10 +21,10 @@ import {
 } from "../../../../data/queries";
 import { asksAboutTrip, declineTrip, tripDeclinedAt } from "../../../../data/trip";
 import { useServerChange } from "../../../../household/parts";
+import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import type { FoodChoice, ShoppingItem } from "../../../../ui/model";
-import { useOnline } from "../../../../ui/OfflineBanner";
 import {
   Avatar,
   AvatarStack,
@@ -40,6 +40,7 @@ import {
 } from "../../../../ui/parts";
 import { ShoppingAdd } from "../../../../ui/ShoppingAdd";
 import { useUndoable } from "../../../../ui/toast";
+import { useOnline } from "../../../../ui/useOnline";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/shopping")({
   component: Shopping,
@@ -129,6 +130,7 @@ function Shopping() {
           )}
         </>
       )}
+      <AssistantPromo householdId={householdId} placement="shopping" />
       {asking && (
         <TripQuestion
           onYes={() => {
@@ -454,6 +456,17 @@ function ShoppingItemSheet({
           <PrimaryButton type="submit" icon="check">
             {t("variant.save")}
           </PrimaryButton>
+        )}
+        {food && (
+          <Link
+            to="/h/$householdId/food/$foodId"
+            params={{ householdId, foodId: food.id }}
+            onClick={onClose}
+            className="pressable inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-brand-ink no-underline"
+          >
+            <span>{t("detail.openFood")}</span>
+            <Icon name="chevronRight" size={18} />
+          </Link>
         )}
         <button
           type="button"

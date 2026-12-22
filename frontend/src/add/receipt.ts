@@ -5,7 +5,8 @@ import {
   creationCommands,
   type FoodCreation,
 } from "../data/commands";
-import type { ApiReviewedLine, Command } from "../data/speis";
+import { piecesIn } from "../data/map";
+import type { ApiParkReceipt, ApiReviewedLine, Command } from "../data/speis";
 import type {
   DateKind,
   FoodChoice,
@@ -137,9 +138,11 @@ export function receiptReview(
     if (match.kind === "known" && text !== null) {
       linked.set(text, { foodId: match.food.id, variant: match.variant });
     }
+    const printed = printedProduct({ text, name });
     const draft = draftFor(match.food, context, {
       units,
-      variant: match.variant ?? describedVariant(match.food, printedProduct({ text, name })),
+      variant: match.variant ?? describedVariant(match.food, printed),
+      scannedPackSize: piecesIn(printed),
       receiptText: text,
       location: locationForPrinted(match.food, name, context.locations),
       ...price,
@@ -150,6 +153,21 @@ export function receiptReview(
     };
   });
   return { rows, linked, missing, store, pendingCreates: [], captureId };
+}
+
+/** The receipt's lines in the shape `POST /receipts/waiting` accepts for later review. */
+export function parkableReceipt(review: ReceiptReview): ApiParkReceipt {
+  return {
+    store: review.store,
+    lines: review.rows.map(({ text, name, units, unitPriceCents }) => ({
+      text,
+      name,
+      units,
+      unit_price_cents: unitPriceCents ?? null,
+    })),
+    missing: review.missing,
+    capture_id: review.captureId,
+  };
 }
 
 /** How the member left each line when they added the receipt, for its capture. */
@@ -240,6 +258,7 @@ export function receipt(
         ...review,
         pendingCreates,
         rows: sameText((row) => {
+          const printed = printedProduct(row);
           let draft = draftFor(event.food, context, {
             variant:
               event.variant !== undefined
@@ -247,8 +266,9 @@ export function receipt(
                 : keptVariant(
                     row.line.kind === "food" ? row.line.draft : null,
                     event.food,
-                    printedProduct(row),
+                    printed,
                   ),
+            scannedPackSize: piecesIn(printed),
             location: event.location ?? locationForPrinted(event.food, row.name, context.locations),
           });
           if (event.expiry) {
@@ -262,10 +282,17 @@ export function receipt(
       return withRows(sameText(() => ({ kind: "not_food" })));
     case "is_food":
       return withRows(sameText(() => ({ kind: "needs_food" })));
+    case "set_variant":
+      return withRows(
+        sameText((row) =>
+          row.line.kind === "food"
+            ? { ...row.line, suggested: false, draft: editDraft(row.line.draft, event, context) }
+            : row.line,
+        ),
+      );
     case "set_location":
     case "set_expiry":
     case "set_units":
-    case "set_variant":
     case "set_pack_size":
       return withRows(
         onTarget((row) => {

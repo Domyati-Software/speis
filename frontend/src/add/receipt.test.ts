@@ -5,6 +5,7 @@ import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
   hintedFood,
+  parkableReceipt,
   type ReceiptEvent,
   type ReceiptReview,
   receipt,
@@ -351,6 +352,16 @@ describe("receipt review list", () => {
     expect(links(review([aldi], [{ type: "pick", index: 0, food: milk }]))).toEqual([
       ["ALDI 665935", "milk", true, "rewe", "SCHMAND LF 24%"],
     ]);
+    expect(
+      links(review([aldi, aldi], [{ type: "set_variant", index: 1, variant: "24 %" }])),
+    ).toEqual([["ALDI 665935", "cream", true, "rewe", "SCHMAND LF 24%"]]);
+    expect(
+      added(review([aldi, aldi], [{ type: "set_variant", index: 1, variant: "24 %" }])),
+    ).toEqual([
+      "add cream×1 fridge 24 %",
+      "add cream×1 fridge 24 %",
+      "link ALDI 665935=cream 24 %",
+    ]);
     expect(links(review([creamLine], [{ type: "not_food", index: 0 }]))).toEqual([
       ["SAHNE", null, true, "rewe", "SAHNE"],
     ]);
@@ -617,6 +628,94 @@ describe("receipt review list", () => {
     expect(receiptReview(read, ctx).captureId).toBe("capture-1");
   });
 
+  it("takes pack size from printed piece counts like 10stk or 6er-Pack for piece-counted foods", () => {
+    const eggs = { ...food("eggs"), packSize: 10 };
+    const rolls = { ...food("rolls", "pantry"), packSize: 1 };
+    const sixEggs: ReceiptItem = {
+      text: "REWE BIO EIER 6ER-PACK",
+      name: "REWE Bio Eier 6er-Pack",
+      units: 2,
+      offered: { kind: "suggested", foodId: eggs.id, variant: null, units: 2 },
+      match: { kind: "suggested", food: eggs, variant: null },
+    };
+    const tenRolls: ReceiptItem = {
+      text: "AUFBACKBROETCHEN 10STK",
+      name: "Aufbackbrötchen 10stk",
+      units: 1,
+      offered: { kind: "unknown", foodId: null, variant: null, units: 1 },
+      match: { kind: "unknown" },
+    };
+    const containerItem: ReceiptItem = {
+      text: "KINDER RIEGEL 10 STK.",
+      name: "Kinder Riegel 10 Stk.",
+      units: 1,
+      offered: { kind: "suggested", foodId: milk.id, variant: null, units: 1 },
+      match: { kind: "suggested", food: milk, variant: null },
+    };
+
+    const state = review(
+      [sixEggs, tenRolls, containerItem],
+      [{ type: "pick", index: 1, food: rolls }],
+    );
+
+    expect(state.rows[0]?.line).toMatchObject({
+      kind: "food",
+      draft: { units: 2, packSize: 6 },
+    });
+    expect(state.rows[1]?.line).toMatchObject({
+      kind: "food",
+      draft: { units: 1, packSize: 10 },
+    });
+    expect(state.rows[2]?.line).toMatchObject({
+      kind: "food",
+      draft: { units: 1, packSize: null },
+    });
+
+    const adds = commitReceipt(state, context()).send.filter((c) => c.type === "add");
+    expect(adds).toMatchObject([
+      { food_id: "eggs", units: 12, pack_size: 6 },
+      { food_id: "rolls", units: 10, pack_size: 10 },
+      { food_id: "milk", units: 1 },
+    ]);
+  });
+
+  it("unpacks bulk water multipacks (6x1,5L / 12x0,75L) according to tracking mode", () => {
+    const waterBottles = { ...food("water", "pantry"), category: "drinks", packSize: 6 };
+    const waterPacks = { ...food("water", "pantry"), category: "drinks", packSize: null };
+    const sixPack: ReceiptItem = {
+      text: "MINERALWASSER 6X1,5L",
+      name: "Mineralwasser 6x1,5L",
+      units: 2,
+      offered: { kind: "suggested", foodId: waterBottles.id, variant: null, units: 2 },
+      match: { kind: "suggested", food: waterBottles, variant: null },
+    };
+    const crate12: ReceiptItem = {
+      text: "GEROLSTEINER 12X0,75L",
+      name: "Gerolsteiner 12x0,75L",
+      units: 1,
+      offered: { kind: "suggested", foodId: waterBottles.id, variant: null, units: 1 },
+      match: { kind: "suggested", food: waterBottles, variant: null },
+    };
+
+    const bottleState = review([sixPack, crate12]);
+    const bottleAdds = commitReceipt(bottleState, context()).send.filter((c) => c.type === "add");
+    expect(bottleAdds).toMatchObject([
+      { food_id: "water", units: 12, pack_size: 6 },
+      { food_id: "water", units: 12, pack_size: 12 },
+    ]);
+
+    const packState = review([
+      { ...sixPack, match: { kind: "suggested", food: waterPacks, variant: null } },
+      { ...crate12, match: { kind: "suggested", food: waterPacks, variant: null } },
+    ]);
+    const packAdds = commitReceipt(packState, context()).send.filter((c) => c.type === "add");
+    expect(packAdds).toMatchObject([
+      { food_id: "water", units: 2 },
+      { food_id: "water", units: 1 },
+    ]);
+    expect(packAdds[0]).not.toHaveProperty("pack_size");
+  });
+
   it("defaults frozen receipt lines to the freezer with freezer shelf life", () => {
     const withFreezer: Location[] = [
       ...locations,
@@ -773,5 +872,45 @@ describe("confirming a package for an unresolved receipt line", () => {
       expect.objectContaining({ type: "link_receipt_text", food_id: cream.id }),
     ]);
     expect(added(review([{ ...waterLine, text: null }], [scan]))).toEqual([]);
+  });
+});
+
+describe("parkableReceipt", () => {
+  it("serializes rows with edited units, optional prices, missing info, and capture id", () => {
+    const ctx = context();
+    const start = receiptReview(
+      {
+        items: [
+          { ...milkLine, unitPriceCents: 189 },
+          { ...creamLine, unitPriceCents: null },
+          waterLine,
+        ],
+        missing: { type: "items_missing", count: 2 },
+        store: "aldi",
+        captureId: "cap-123",
+      },
+      ctx,
+    );
+    const edited = receipt(start, { type: "set_units", index: 0, units: 4 }, ctx);
+
+    expect(parkableReceipt(edited)).toEqual({
+      store: "aldi",
+      lines: [
+        { text: "H-MILCH", name: "H-MILCH", units: 4, unit_price_cents: 189 },
+        { text: "SAHNE", name: "SAHNE", units: 1, unit_price_cents: null },
+        { text: "NATURELLE", name: "NATURELLE", units: 2, unit_price_cents: null },
+      ],
+      missing: { type: "items_missing", count: 2 },
+      capture_id: "cap-123",
+    });
+  });
+
+  it("preserves null missing and null capture id", () => {
+    expect(parkableReceipt(review([bagLine]))).toEqual({
+      store: "rewe",
+      lines: [{ text: "TRAGETASCHE", name: "TRAGETASCHE", units: 1, unit_price_cents: null }],
+      missing: null,
+      capture_id: null,
+    });
   });
 });

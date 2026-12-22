@@ -1,7 +1,8 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any
+from functools import partial
+from typing import Annotated, Any, Protocol
 from uuid import UUID
 
 import anyio
@@ -13,7 +14,7 @@ from litestar.di import NamedDependency
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import ClientException, NotFoundException
 from litestar.params import Body, FromPath, JSONBody, SkipValidation
-from msgspec import Struct
+from msgspec import Meta, Struct
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,29 +22,36 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.analytics import Analytics
 from speis.barcodes.resolution import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
-from speis.db.models import ReceiptAlias, User, WaitingReceipt
+from speis.db.models import Membership, ReceiptAlias, User, WaitingReceipt
 from speis.foods.catalog import built_in_food_id
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
 from speis.foods.till import COUNTER_FOODS
+from speis.households.service import lock_member_household
 from speis.receipts import collect
-from speis.receipts.collect import CaptureKind, Collector, OcrRead, ReviewIn, ocr_read, pdf_read
+from speis.receipts.collect import Collector, OcrRead, ReviewIn, ocr_read, pdf_read
 from speis.receipts.lines import (
+    MAX_SEARCH_KEYS,
     AmountMissing,
     ItemsMissing,
     NotAReceipt,
+    NotGrocery,
     ParsedReceipt,
+    ReceiptLine,
     fits_search_budget,
 )
-from speis.receipts.pdf import NotAPdf, pdf_text
-from speis.receipts.photo import OCR_LIMITER, NotAnImage, Photo, TooLarge, photo_text
+from speis.receipts.pdf import NotAPdf, PdfContent, pdf_content, pdf_texts
+from speis.receipts.photo import OCR_LIMITER, NotAnImage, Photo, TooLarge, photo_read
+from speis.receipts.relevance import Channel, admit
 from speis.receipts.stores import (
-    PHOTO_PARSERS,
-    UPLOAD_PARSERS,
-    Parsers,
+    OTHER,
+    ReceiptTooLarge,
     StoreReceipt,
-    parse_receipt,
+    read_text,
 )
+from speis.receipts.zugferd import parse_zugferd_attachments
+from speis.stock.apply import MAX_UNIT_PRICE_CENTS, Units
+from speis.stock.commands import ReceiptText, StoreKey
 
 MAX_BYTES = 2 * 1024 * 1024
 READ_SECONDS = 10
@@ -117,38 +125,142 @@ class WaitingReceiptSummary(Struct):
     lines: int
 
 
+class ScannedReceipt(Exception):
+    pass
+
+
+def _parse_pdf_job(content: bytes, plain_text: str, channel: Channel) -> OcrRead:
+    first: OcrRead | None = None
+    for candidate in pdf_texts(content, plain=plain_text):
+        parsed = pdf_read(candidate, channel=channel)
+        if first is None:
+            first = parsed
+        if parsed.receipt is not None or parsed.error in (
+            "not_a_grocery_receipt",
+            "receipt_too_large",
+            "scanned_receipt",
+        ):
+            return parsed
+        if parsed.error != "unsupported_receipt":
+            return first
+    return first if first is not None else OcrRead(plain_text, None, "unsupported_receipt")
+
+
+def _photo_job(images: list[bytes]) -> StoreReceipt:
+    scanned = photo_read(images)
+    return read_text(scanned.text, "photo", rows=scanned.rows)
+
+
+def _capture_job(images: list[bytes]) -> OcrRead:
+    """Collection needs both bounded OCR text and the store parser's result."""
+    scanned = photo_read(images)
+    return ocr_read(scanned.text, rows=scanned.rows)
+
+
+def _refusal(code: str | None, *, default: str) -> ClientException:
+    detail = code or default
+    return ClientException(detail, status_code=413 if detail == "receipt_too_large" else 422)
+
+
+PrintedName = Annotated[str, Meta(min_length=1, max_length=500)]
+UnitPriceCents = Annotated[int, Meta(ge=1, le=MAX_UNIT_PRICE_CENTS)]
+
+
+class ParkReceiptLine(Struct, frozen=True):
+    text: ReceiptText | None
+    name: PrintedName
+    units: Units
+    unit_price_cents: UnitPriceCents | None = None
+
+
+class ParkReceipt(Struct):
+    store: StoreKey
+    lines: list[ParkReceiptLine]
+    missing: ItemsMissing | AmountMissing | None = None
+    capture_id: UUID | None = None
+
+
+class WaitingReceiptSource(Protocol):
+    @property
+    def store(self) -> str: ...
+
+    @property
+    def lines(self) -> Sequence[ReceiptLine | ParkReceiptLine]: ...
+
+    @property
+    def missing(self) -> ItemsMissing | AmountMissing | None: ...
+
+
+def waiting_receipt(
+    household_id: UUID,
+    receipt: WaitingReceiptSource,
+    capture_id: UUID | None = None,
+) -> WaitingReceipt:
+    return WaitingReceipt(
+        household_id=household_id,
+        store=receipt.store,
+        lines=msgspec.to_builtins(receipt.lines),
+        missing=msgspec.to_builtins(receipt.missing),
+        capture_id=capture_id,
+    )
+
+
 async def in_worker[T](
-    read: Callable[[T], str],
-    content: T,
+    job: Callable[[], T],
     seconds: float,
-    unreadable: tuple[type[Exception], str],
-    too_large: tuple[type[Exception], ...],
     limiter: anyio.CapacityLimiter | None = None,
-) -> str:
-    """The text `read` finds in an upload. A crafted file can keep a reader busy for days, so
-    it runs in a worker process that is killed after `seconds`. Waiting for a free worker
-    counts too."""
-    error_type, code = unreadable
+) -> T:
+    """Bound the whole job, including capacity wait, extraction and parsing."""
     try:
         with anyio.fail_after(seconds):
-            return await anyio.to_process.run_sync(read, content, cancellable=True, limiter=limiter)
-    except error_type as error:
-        raise ClientException(code, status_code=422) from error
-    except (*too_large, TimeoutError) as error:
+            return await anyio.to_process.run_sync(job, cancellable=True, limiter=limiter)
+    except ScannedReceipt as error:
+        raise ClientException("scanned_receipt", status_code=422) from error
+    except NotGrocery as error:
+        raise ClientException("not_a_grocery_receipt", status_code=422) from error
+    except NotAReceipt as error:
+        raise ClientException("unsupported_receipt", status_code=422) from error
+    except NotAPdf as error:
+        raise ClientException("not_a_pdf", status_code=422) from error
+    except NotAnImage as error:
+        raise ClientException("not_an_image", status_code=422) from error
+    except (TooLarge, ReceiptTooLarge, TimeoutError) as error:
         raise ClientException("receipt_too_large", status_code=413) from error
 
 
-async def read_pdf(content: bytes) -> str:
-    """The receipt's text, read within READ_SECONDS."""
-    return await in_worker(pdf_text, content, READ_SECONDS, (NotAPdf, "not_a_pdf"), ())
+async def read_pdf_content(content: bytes) -> PdfContent:
+    """The receipt's text and embedded XML attachments, read within READ_SECONDS."""
+    return await in_worker(partial(pdf_content, content), READ_SECONDS)
 
 
-async def read_receipt(content: bytes, parsers: Parsers) -> StoreReceipt:
-    """The store and lines of a receipt PDF, as the first of `parsers` that reads it."""
-    text = await read_pdf(content)
-    if not text.strip():
-        raise ClientException("scanned_receipt", status_code=422)
-    return parse_text(text, parsers)
+def _checked_zugferd(extracted: PdfContent, *, channel: Channel) -> StoreReceipt | None:
+    receipt = parse_zugferd_attachments(extracted.xml_attachments)
+    if receipt is None:
+        return None
+    if not fits_search_budget(receipt):
+        raise ClientException("receipt_too_large", status_code=413)
+    if receipt.store == OTHER:
+        try:
+            admit(receipt, extracted.text, channel=channel)
+        except NotGrocery as error:
+            raise ClientException("not_a_grocery_receipt", status_code=422) from error
+    return receipt
+
+
+async def _read_local_pdf(
+    content: bytes,
+    plain_text: str,
+    *,
+    kind: Channel,
+    read_deadline: float,
+) -> OcrRead:
+    remaining = read_deadline - anyio.current_time()
+    if remaining <= 0:
+        return OcrRead(plain_text, None, "receipt_too_large")
+    try:
+        return await in_worker(partial(_parse_pdf_job, content, plain_text, kind), remaining)
+    except ClientException as error:
+        return OcrRead(plain_text, None, error.detail)
 
 
 async def read_pdf_receipt(
@@ -156,17 +268,32 @@ async def read_pdf_receipt(
     household_id: UUID,
     collector: Collector | None,
     *,
-    kind: CaptureKind,
+    kind: Channel,
     deadline: float | None = None,
 ) -> tuple[StoreReceipt, UUID | None]:
-    """Read a PDF receipt locally, or concurrently with configured models when collection is on."""
+    """Read a PDF receipt locally, or concurrently with configured models when collection is on.
+    Embedded ZUGFeRD XML with line items is structured, so it returns directly without visual or
+    model parsing, while `other` sellers still pass the grocery relevance gate."""
+    read_deadline = anyio.current_time() + READ_SECONDS
+    extracted = await read_pdf_content(content)
+    if (zugferd := _checked_zugferd(extracted, channel=kind)) is not None:
+        return zugferd, None
+
+    async def read_local() -> OcrRead:
+        return await _read_local_pdf(
+            content, extracted.text, kind=kind, read_deadline=read_deadline
+        )
+
     if collector is None:
-        return await read_receipt(content, UPLOAD_PARSERS), None
-    ours = pdf_read(await read_pdf(content))
-    result = await collector.collect_pdf(household_id, content, ours, kind=kind, deadline=deadline)
+        ours = await read_local()
+        if ours.receipt is not None:
+            return ours.receipt, None
+        raise _refusal(ours.error, default="unsupported_receipt")
+    result = await collector.collect_pdf(
+        household_id, content, read_local, kind=kind, deadline=deadline
+    )
     if result.receipt is None:
-        status = 413 if ours.error == "receipt_too_large" else 422
-        raise ClientException(ours.error or "unsupported_receipt", status_code=status)
+        raise _refusal(result.error, default="unsupported_receipt")
     return result.receipt, result.capture_id
 
 
@@ -183,19 +310,41 @@ def check_photo(images: list[bytes]) -> list[Photo]:
         raise ClientException("receipt_too_large", status_code=413) from error
 
 
-async def read_photo(images: list[bytes]) -> str:
-    """The text of the images, one OCR at a time. Waiting for the photo ahead of it counts
-    towards OCR_SECONDS."""
-    return await in_worker(
-        photo_text, images, OCR_SECONDS, (NotAnImage, "not_an_image"), (TooLarge,), OCR_LIMITER
-    )
-
-
 async def read_ours(images: list[bytes]) -> OcrRead:
     try:
-        return ocr_read(await read_photo(images))
+        return await in_worker(partial(_capture_job, images), OCR_SECONDS, OCR_LIMITER)
     except ClientException as error:
         return OcrRead("", None, error.detail)
+
+
+async def _read_photo_receipt(
+    images: list[bytes],
+    household_id: UUID,
+    collector: Collector | None,
+    *,
+    deadline: float,
+) -> tuple[StoreReceipt, UUID | None]:
+    checked = check_photo(images)
+    if collector:
+        result = await collector.collect(
+            household_id, checked, partial(read_ours, images), deadline=deadline
+        )
+        if result.receipt is None:
+            raise _refusal(result.error, default="unreadable_photo")
+        return result.receipt, result.capture_id
+    return await in_worker(partial(_photo_job, images), OCR_SECONDS, OCR_LIMITER), None
+
+
+async def save_waiting(
+    db_session: AsyncSession,
+    household_id: UUID,
+    receipt: WaitingReceiptSource,
+    capture_id: UUID | None = None,
+) -> WaitingReceiptSummary:
+    row = waiting_receipt(household_id, receipt, capture_id)
+    db_session.add(row)
+    await db_session.flush()
+    return WaitingReceiptSummary(row.id, row.store, row.received_at, len(receipt.lines))
 
 
 class ReceiptsController(Controller):
@@ -249,18 +398,9 @@ class ReceiptsController(Controller):
         order, or 422 unreadable_photo. Only a queued capture has a capture_id."""
         deadline = anyio.current_time() + collect.READ_SECONDS
         images = [await file.read() for file in data.file]
-        checked = check_photo(images)
-        capture_id = None
-        if collector:
-            result = await collector.collect(
-                household_id, checked, lambda: read_ours(images), deadline=deadline
-            )
-            if result.receipt is None:
-                raise ClientException("unreadable_photo", status_code=422)
-            receipt = result.receipt
-            capture_id = result.capture_id
-        else:
-            receipt = parse_text(await read_photo(images), PHOTO_PARSERS)
+        receipt, capture_id = await _read_photo_receipt(
+            images, household_id, collector, deadline=deadline
+        )
         matched = await match_receipt(db_session, household_id, receipt, receipt.store)
         matched.capture_id = capture_id
         analytics.capture(
@@ -313,7 +453,7 @@ class ReceiptsController(Controller):
     async def waiting(
         self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
     ) -> list[WaitingReceiptSummary]:
-        """The receipts that arrived by email and wait for review, newest first."""
+        """The receipts that arrived by email or were parked for later review, newest first."""
         rows = await db_session.execute(
             select(
                 WaitingReceipt.id,
@@ -325,6 +465,38 @@ class ReceiptsController(Controller):
             .order_by(WaitingReceipt.received_at.desc(), WaitingReceipt.id)
         )
         return [WaitingReceiptSummary(*row) for row in rows]
+
+    @post("/waiting", status_code=201)
+    async def park(
+        self,
+        household_id: FromPath[UUID],
+        data: JSONBody[ParkReceipt],
+        db_session: NamedDependency[AsyncSession],
+    ) -> WaitingReceiptSummary:
+        """Park a receipt that was already read for later review."""
+        if not data.lines:
+            raise ClientException("empty_receipt", status_code=422)
+        if len(data.lines) > MAX_SEARCH_KEYS:
+            raise ClientException("receipt_too_large", status_code=413)
+        return await save_waiting(db_session, household_id, data, data.capture_id)
+
+    @post("/waiting/photo", status_code=201, request_max_body_size=MAX_PHOTO_BYTES)
+    async def park_photo(
+        self,
+        household_id: FromPath[UUID],
+        data: Annotated[PhotoUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
+        db_session: NamedDependency[AsyncSession],
+        collector: NamedDependency[SkipValidation[Collector | None]],
+    ) -> WaitingReceiptSummary:
+        """Read a photo receipt and park it for later review."""
+        deadline = anyio.current_time() + collect.READ_SECONDS
+        images = [await file.read() for file in data.file]
+        receipt, capture_id = await _read_photo_receipt(
+            images, household_id, collector, deadline=deadline
+        )
+        if not receipt.lines:
+            raise ClientException("empty_receipt", status_code=422)
+        return await save_waiting(db_session, household_id, receipt, capture_id)
 
     @get("/waiting/{receipt_id:uuid}")
     async def open_waiting(
@@ -359,25 +531,16 @@ class ReceiptsController(Controller):
         self,
         household_id: FromPath[UUID],
         receipt_id: FromPath[UUID],
+        membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> None:
         """Gone for everyone. A receipt that is already gone answers the same."""
+        await lock_member_household(db_session, household_id, membership.user_id)
         await db_session.execute(
             sql_delete(WaitingReceipt).where(
                 WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id
             )
         )
-
-
-def parse_text(text: str, parsers: Parsers) -> StoreReceipt:
-    """The receipt as the first of `parsers` that knows the store reads it."""
-    try:
-        parsed = parse_receipt(text, parsers)
-    except NotAReceipt as error:
-        raise ClientException("unsupported_receipt", status_code=422) from error
-    if not fits_search_budget(parsed):
-        raise ClientException("receipt_too_large", status_code=413)
-    return parsed
 
 
 def _counter_match(store: str, name: str) -> Suggested | Unknown:
@@ -386,52 +549,66 @@ def _counter_match(store: str, name: str) -> Suggested | Unknown:
     return Unknown(product=None)
 
 
+async def _match_candidate(
+    db: AsyncSession, household_id: UUID, name: str, store: str
+) -> Suggested | Unknown | None:
+    """Only an empty catalog search permits trying a translation."""
+    hints = receipt_match(name, store)
+    if hints is None:
+        return Unknown(product=None)
+    if hints.suggested_category is not None and hints.preferred is None and hints.suggested_name:
+        return Unknown(
+            product=None,
+            suggested_category=hints.suggested_category,
+            suggested_name=hints.suggested_name,
+            suggested_variant=hints.suggested_variant,
+        )
+    ids = await search_foods(
+        db, household_id, name, SUGGESTIONS, preferred=hints.preferred, excluded=hints.excluded
+    )
+    if ids:
+        return Suggested(food_ids=ids, product=None)
+    if hints.suggested_category is not None:
+        return Unknown(
+            product=None,
+            suggested_category=hints.suggested_category,
+            suggested_name=hints.suggested_name or name,
+            suggested_variant=hints.suggested_variant,
+        )
+    return None
+
+
 async def match_receipt(
     db: AsyncSession, household_id: UUID, parsed: ParsedReceipt, store: str
 ) -> Receipt:
     """The receipt's items, each with the food its alias links or a search on its name finds."""
-    names = {line.text: line.name for line in parsed.lines if line.text is not None}
+    by_text = {line.text: line for line in parsed.lines if line.text is not None}
     rows = await db.execute(
         select(ReceiptAlias.text, ReceiptAlias.food_id, ReceiptAlias.variant).where(
             ReceiptAlias.household_id == household_id,
-            ReceiptAlias.text.in_(names),
+            ReceiptAlias.text.in_(by_text),
         )
     )
     aliases = {text: (food_id, variant) for text, food_id, variant in rows}
     matches: dict[str, Resolution | NotFood] = {}
     for text, (food_id, variant) in aliases.items():
         matches[text] = NotFood() if food_id is None else Known(food_id, variant)
-    for text, name in names.items():
+    cache: dict[str, Suggested | Unknown | None] = {}
+    for text, line in by_text.items():
         if text in aliases:
             continue
-        hints = receipt_match(name, store)
-        if hints is None:
-            matches[text] = Unknown(product=None)
-            continue
+        candidates = [line.name]
         if (
-            hints.suggested_category is not None
-            and hints.preferred is None
-            and hints.suggested_name
+            isinstance(line.search_name, str)
+            and line.search_name.casefold() != line.name.casefold()
         ):
-            matches[text] = Unknown(
-                product=None,
-                suggested_category=hints.suggested_category,
-                suggested_name=hints.suggested_name,
-                suggested_variant=hints.suggested_variant,
-            )
-            continue
-        ids = await search_foods(
-            db, household_id, name, SUGGESTIONS, preferred=hints.preferred, excluded=hints.excluded
-        )
-        if ids:
-            matches[text] = Suggested(food_ids=ids, product=None)
-        elif hints.suggested_category is not None:
-            matches[text] = Unknown(
-                product=None,
-                suggested_category=hints.suggested_category,
-                suggested_name=hints.suggested_name or name,
-                suggested_variant=hints.suggested_variant,
-            )
+            candidates.append(line.search_name)
+        for candidate in candidates:
+            if candidate not in cache:
+                cache[candidate] = await _match_candidate(db, household_id, candidate, store)
+            if (match := cache[candidate]) is not None:
+                matches[text] = match
+                break
         else:
             matches[text] = Unknown(product=None)
     return Receipt(

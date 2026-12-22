@@ -1,6 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -8,17 +7,25 @@ import msgspec
 import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.app import create_app
 from speis.config import Settings
 from speis.domain import DateKind, Locale
-from speis.notifications.digest import Digest, DigestLot, Expiring, Unsure, digest, due_slots
-from speis.notifications.push import Push, Sessions
+from speis.notifications.digest import Check, Digest, DigestLot, Expiring, digest, due_slots
+from speis.notifications.push import Push, Sessions, message_badge, message_push
 from speis.notifications.reminders import send_due_reminders
-from speis.notifications.text import TEXTS, ReceiptArrived, render
+from speis.notifications.text import (
+    TEXTS,
+    ForwardingRequested,
+    Message,
+    ReceiptArrived,
+    TripStarted,
+    render,
+)
 from tests.conftest import PUBLIC_URL, VAPID_PUBLIC_KEY, FakePush, MakeUser
-from tests.stock_helpers import CREAM, MILK, SALT, Home, join
+from tests.stock_helpers import CREAM, MILK, PUDDING, SALT, Home, join
+from tests.stock_helpers import command as stock_command
 
 TODAY = date(2026, 12, 8)
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -30,12 +37,20 @@ def lot(
     expires_in: int | None = None,
     kind: DateKind = "best_before",
     seen_days_ago: int = 0,
+    opened_days_ago: int | None = None,
+    opened_days: int | None = None,
+    predicted_days: int | None = None,
+    cadence_days: int | None = None,
 ) -> DigestLot:
     return DigestLot(
         name=name,
         expires_on=None if expires_in is None else TODAY + timedelta(days=expires_in),
         date_kind=kind,
         confirmed_on=TODAY - timedelta(days=seen_days_ago),
+        opened_on=None if opened_days_ago is None else TODAY - timedelta(days=opened_days_ago),
+        opened_days=opened_days,
+        predicted_days=predicted_days,
+        cadence_days=cadence_days,
     )
 
 
@@ -43,36 +58,121 @@ def unsure_lots(count: int) -> list[DigestLot]:
     return [lot(f"Old {n}", seen_days_ago=22) for n in range(count)]
 
 
-def test_lots_overdue_today_and_tomorrow_count_as_expiring() -> None:
-    lots = [lot("A", expires_in=-3), lot("B", expires_in=0), lot("C", expires_in=1)]
+@pytest.mark.parametrize(
+    ("lots", "expected"),
+    [
+        pytest.param(
+            [lot("Brot", expires_in=1)],
+            Expiring(1, "Brot", "tomorrow", "best_before"),
+            id="day-before",
+        ),
+        pytest.param(
+            [lot("Brot", expires_in=0)], Expiring(1, "Brot", "today", "best_before"), id="day-of"
+        ),
+        pytest.param(
+            [lot("Brot", expires_in=-1)],
+            Expiring(1, "Brot", "yesterday", "best_before"),
+            id="day-after",
+        ),
+        pytest.param([lot("Brot", expires_in=-2)], None, id="two-days-overdue-is-silent"),
+        pytest.param([lot("Brot", expires_in=-30)], None, id="long-overdue-is-silent"),
+        pytest.param([lot("Brot", expires_in=2)], None, id="two-days-ahead-is-silent"),
+        pytest.param([lot("Brot")], None, id="undated"),
+        pytest.param(
+            [
+                lot("Alt", expires_in=-5),
+                lot("Gestern", expires_in=-1),
+                lot("Heute", expires_in=0),
+                lot("Morgen", expires_in=1),
+                lot("Später", expires_in=2),
+            ],
+            Expiring(3, "Gestern", "yesterday", "best_before"),
+            id="overdue-and-due-count-only-the-window",
+        ),
+        pytest.param(
+            [lot("Alt", expires_in=-2), lot("Milch", expires_in=1)],
+            Expiring(1, "Milch", "tomorrow", "best_before"),
+            id="old-overdue-never-takes-first",
+        ),
+        pytest.param(
+            [
+                lot("Joghurt", expires_in=-1, kind="best_before"),
+                lot("Hähnchen", expires_in=1, kind="use_by"),
+                lot("Hack", expires_in=0, kind="use_by"),
+            ],
+            Expiring(3, "Hack", "today", "use_by"),
+            id="use-by-first-then-earlier-date",
+        ),
+        pytest.param(
+            [lot("Joghurt", expires_in=-1), lot("Hähnchen", expires_in=1, kind="use_by")],
+            Expiring(2, "Hähnchen", "tomorrow", "use_by"),
+            id="use-by-tomorrow-beats-best-before-yesterday",
+        ),
+        pytest.param(
+            [lot("Hack", expires_in=-2, kind="use_by"), lot("Joghurt", expires_in=0)],
+            Expiring(1, "Joghurt", "today", "best_before"),
+            id="old-overdue-use-by-is-silent-too",
+        ),
+        pytest.param(
+            [lot("Joghurt", expires_in=0), lot("Hack", expires_in=-1, kind="use_by")],
+            Expiring(2, "Hack", "yesterday", "use_by"),
+            id="use-by-yesterday-comes-first-and-keeps-its-kind",
+        ),
+    ],
+)
+def test_a_lot_is_named_the_day_before_of_and_after_its_date(
+    lots: list[DigestLot], expected: Digest | None
+) -> None:
+    assert digest(lots, TODAY, None) == expected
 
-    assert digest([*lots, lot("Later", expires_in=2), lot("Undated")], TODAY, None) == Expiring(
-        count=3, first="A"
-    )
 
-
-def test_use_by_comes_before_best_before_then_the_earlier_date() -> None:
-    lots = [
-        lot("Joghurt", expires_in=-1, kind="best_before"),
-        lot("Hähnchen", expires_in=1, kind="use_by"),
-        lot("Hack", expires_in=0, kind="use_by"),
+def test_a_lot_is_named_on_exactly_three_days() -> None:
+    bread = lot("Brot", expires_in=0)
+    named = [
+        offset
+        for offset in range(-10, 11)
+        if digest([bread], TODAY + timedelta(days=offset), None) is not None
     ]
 
-    assert digest(lots, TODAY, None) == Expiring(count=3, first="Hack")
+    assert named == [-1, 0, 1]
+
+
+def test_an_old_overdue_lot_leaves_room_for_the_fridge_check() -> None:
+    assert isinstance(digest([*unsure_lots(3), lot("Alt", expires_in=-2)], TODAY, None), Check)
 
 
 def test_expiring_beats_unsure() -> None:
     assert digest([*unsure_lots(4), lot("Milch", expires_in=1)], TODAY, None) == Expiring(
-        count=1, first="Milch"
+        1, "Milch", "tomorrow", "best_before"
     )
 
 
-def test_three_unsure_lots_send_a_nudge() -> None:
-    assert digest([*unsure_lots(3), lot("Fresh")], TODAY, None) == Unsure(count=3)
+def test_digest_respects_include_expiry_and_include_check_independently() -> None:
+    both = [*unsure_lots(3), lot("Milch", expires_in=1)]
+
+    assert digest(both, TODAY, None, include_expiry=False, include_check=True) == Check(
+        count=3, first="Old 0"
+    )
+    assert digest(both, TODAY, None, include_expiry=True, include_check=False) == Expiring(
+        1, "Milch", "tomorrow", "best_before"
+    )
+    assert digest(unsure_lots(3), TODAY, None, include_expiry=True, include_check=False) is None
+    assert digest(both, TODAY, None, include_expiry=False, include_check=False) is None
 
 
-def test_a_lot_seen_exactly_three_weeks_ago_is_not_unsure() -> None:
-    lots = [*unsure_lots(2), lot("Edge", seen_days_ago=21)]
+def test_three_unsure_lots_send_a_check_naming_highest_drift() -> None:
+    lots = [
+        lot("Old 0", seen_days_ago=22),
+        lot("Milk", seen_days_ago=8, opened_days_ago=8, opened_days=4),
+        lot("Old 1", seen_days_ago=25),
+        lot("Mustard", seen_days_ago=22, predicted_days=365),
+        lot("Fresh"),
+    ]
+    assert digest(lots, TODAY, None) == Check(count=3, first="Milk")
+
+
+def test_a_lot_below_drift_threshold_is_not_unsure() -> None:
+    lots = [*unsure_lots(2), lot("Edge", seen_days_ago=20)]
 
     assert digest(lots, TODAY, None) is None
 
@@ -86,6 +186,15 @@ def test_unsure_nudges_wait_a_week(nudged_days_ago: int, sends: bool) -> None:
     nudged_on = TODAY - timedelta(days=nudged_days_ago)
 
     assert (digest(unsure_lots(3), TODAY, nudged_on) is not None) is sends
+
+
+@pytest.mark.parametrize(
+    ("checked_days_ago", "sends"), [(-1, True), (0, False), (1, False), (2, True)]
+)
+def test_household_check_cooldown_waits_two_days(checked_days_ago: int, sends: bool) -> None:
+    checked_on = TODAY - timedelta(days=checked_days_ago)
+
+    assert (digest(unsure_lots(3), TODAY, None, checked_on) is not None) is sends
 
 
 def test_a_day_with_nothing_to_say_sends_nothing() -> None:
@@ -129,15 +238,87 @@ def test_both_languages_have_the_same_texts() -> None:
     ("message", "locale", "words"),
     [
         (
-            Expiring(count=3, first="Joghurt"),
+            Expiring(1, "Milk", "tomorrow", "best_before"),
             "en",
-            ("Eat soon", "Joghurt and 2 more expire by tomorrow."),
+            ("Eat soon", "Milk expires tomorrow."),
+        ),
+        (Expiring(1, "Milk", "today", "best_before"), "en", ("Eat soon", "Milk expires today.")),
+        (
+            Expiring(1, "Bread", "yesterday", "best_before"),
+            "en",
+            ("Eat soon", "Bread passed its date yesterday. Still good or toss it?"),
         ),
         (
-            Expiring(count=2, first="Joghurt"),
+            Expiring(2, "Joghurt", "today", "best_before"),
             "en",
-            ("Eat soon", "Joghurt and 1 more expire by tomorrow."),
+            ("Eat soon", "Joghurt expires today. Plus 1 more."),
         ),
+        (
+            Expiring(3, "Bread", "yesterday", "best_before"),
+            "en",
+            ("Eat soon", "Bread passed its date yesterday. Still good or toss it? Plus 2 more."),
+        ),
+        (
+            Expiring(1, "Milch", "tomorrow", "best_before"),
+            "de",
+            ("Bald essen", "Milch läuft morgen ab."),
+        ),
+        (
+            Expiring(1, "Milch", "today", "best_before"),
+            "de",
+            ("Bald essen", "Milch läuft heute ab."),
+        ),
+        (
+            Expiring(1, "Brot", "yesterday", "best_before"),
+            "de",
+            ("Bald essen", "Brot ist seit gestern drüber. Noch gut oder weg?"),
+        ),
+        (
+            Expiring(2, "Joghurt", "tomorrow", "best_before"),
+            "de",
+            ("Bald essen", "Joghurt läuft morgen ab. Dazu noch 1 Sache."),
+        ),
+        (
+            Expiring(3, "Brot", "yesterday", "best_before"),
+            "de",
+            ("Bald essen", "Brot ist seit gestern drüber. Noch gut oder weg? Dazu noch 2 Sachen."),
+        ),
+        (
+            Expiring(1, "Mince", "yesterday", "use_by"),
+            "en",
+            (
+                "Past its date",
+                "Mince passed its use-by date yesterday. Please do not eat it anymore.",
+            ),
+        ),
+        (
+            Expiring(2, "Mince", "yesterday", "use_by"),
+            "en",
+            (
+                "Past its date",
+                "Mince passed its use-by date yesterday. Please do not eat it anymore."
+                " Plus 1 more.",
+            ),
+        ),
+        (Expiring(1, "Mince", "today", "use_by"), "en", ("Eat soon", "Mince expires today.")),
+        (
+            Expiring(1, "Hack", "yesterday", "use_by"),
+            "de",
+            (
+                "Abgelaufen",
+                "Hack ist seit gestern über dem Verbrauchsdatum. Bitte nicht mehr essen.",
+            ),
+        ),
+        (
+            Expiring(3, "Hack", "yesterday", "use_by"),
+            "de",
+            (
+                "Abgelaufen",
+                "Hack ist seit gestern über dem Verbrauchsdatum. Bitte nicht mehr essen."
+                " Dazu noch 2 Sachen.",
+            ),
+        ),
+        (Expiring(1, "Hack", "tomorrow", "use_by"), "de", ("Bald essen", "Hack läuft morgen ab.")),
         (
             ReceiptArrived(count=1, store=None, items=1),
             "en",
@@ -158,22 +339,25 @@ def test_both_languages_have_the_same_texts() -> None:
             "de",
             ("Neuer Kassenbon", "Ein Kassenbon ist da, 4 Artikel. Jetzt durchgehen?"),
         ),
-        (Expiring(count=1, first="Milk"), "en", ("Eat soon", "Milk expires by tomorrow.")),
         (
-            Unsure(count=4),
+            Check(count=4, first="Milk"),
             "en",
-            ("Fridge check", "4 items nobody has seen in 3 weeks. Quick check?"),
+            ("Fridge check", "Is Milk still there? 4 items to check."),
         ),
         (
-            Expiring(count=3, first="Joghurt"),
-            "de",
-            ("Bald essen", "Joghurt und noch 2 Sachen laufen bis morgen ab."),
+            Check(count=1, first="Milk"),
+            "en",
+            ("Fridge check", "Is Milk still there? 1 item to check."),
         ),
-        (Expiring(count=1, first="Milch"), "de", ("Bald essen", "Milch läuft bis morgen ab.")),
         (
-            Unsure(count=4),
+            Check(count=4, first="Milch"),
             "de",
-            ("Kühlschrank-Check", "4 Sachen hat seit 3 Wochen niemand gesehen. Kurz nachschauen?"),
+            ("Kühlschrank-Check", "Ist Milch noch da? 4 Sachen kurz prüfen."),
+        ),
+        (
+            Check(count=1, first="Milch"),
+            "de",
+            ("Kühlschrank-Check", "Ist Milch noch da? 1 Sache kurz prüfen."),
         ),
     ],
 )
@@ -181,6 +365,29 @@ def test_renders_the_message_in_the_recipients_language(
     message: Digest, locale: Locale, words: tuple[str, str]
 ) -> None:
     assert render(message, locale) == words
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        (Expiring(3, "Joghurt", "today", "best_before"), 3),
+        (ReceiptArrived(count=2, store="REWE", items=5), 2),
+        (Check(count=4, first="Milk"), None),
+        (ForwardingRequested(service="Gmail"), None),
+        (TripStarted(shopper="Anna"), None),
+    ],
+)
+def test_message_badge_counts_only_urgent_messages(message: Message, expected: int | None) -> None:
+    assert message_badge(message) == expected
+
+
+def test_push_serializes_badge_in_json() -> None:
+    push = message_push(Expiring(2, "Milch", "today", "best_before"), "/h/1", "digest:1")("de")
+    encoded = msgspec.json.decode(msgspec.json.encode(push))
+    assert encoded["badge"] == 2
+
+    quiet = message_push(TripStarted(shopper="Anna"), "/h/1/shopping", "trip:1")("de")
+    assert msgspec.json.decode(msgspec.json.encode(quiet))["badge"] is None
 
 
 ENDPOINT = "https://fcm.googleapis.com/fcm/send/phone-1"
@@ -245,6 +452,30 @@ async def test_a_phone_moves_to_the_person_who_signed_up_last(
     assert await subscriptions(settings) == [("Ben", ENDPOINT, "key-1")]
 
 
+async def test_me_counts_the_phones_that_reach_this_account(make_user: MakeUser) -> None:
+    anna, ben = await make_user("Anna"), await make_user("Ben")
+    await anna.put("/api/me/push-subscriptions", json=subscription())
+    assert (await anna.get("/api/me")).json()["push_devices"] == 1
+
+    await ben.put("/api/me/push-subscriptions", json=subscription())
+
+    assert (await anna.get("/api/me")).json()["push_devices"] == 0
+    assert (await ben.get("/api/me")).json()["push_devices"] == 1
+
+
+async def test_a_closed_reminder_card_stays_closed(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    assert (await anna.get("/api/me")).json()["closed_prompts"] == []
+
+    closed = await anna.put("/api/me", json={"close_prompt": "reminder_card"})
+    again = await anna.put("/api/me", json={"close_prompt": "reminder_card"})
+    unknown = await anna.put("/api/me", json={"close_prompt": "anything"})
+
+    assert closed.json()["closed_prompts"] == ["reminder_card"]
+    assert again.json()["closed_prompts"] == ["reminder_card"]
+    assert unknown.status_code == 400
+
+
 @pytest.mark.parametrize(
     "endpoint",
     [
@@ -305,13 +536,6 @@ async def test_signing_off_removes_only_the_callers_phone(
     assert await subscriptions(settings) == [("Ben", other, "key-1")]
 
 
-@pytest.fixture
-async def sessions(settings: Settings) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    engine = create_async_engine(settings.database_url)
-    yield async_sessionmaker(engine)
-    await engine.dispose()
-
-
 async def subscribed(home: Home, endpoint: str = ENDPOINT) -> Home:
     response = await home.client.put("/api/me/push-subscriptions", json=subscription(endpoint))
     assert response.status_code == 204
@@ -348,13 +572,32 @@ async def test_a_lot_expiring_tomorrow_brings_one_reminder_that_day(
             ENDPOINT,
             Push(
                 title="Bald essen",
-                body="Milch läuft bis morgen ab.",
+                body="Milch läuft morgen ab.",
                 url=f"/h/{anna.id}",
                 tag=f"digest:{anna.id}:2026-12-09T08:00",
+                badge=1,
             ),
         )
     ]
     assert await digest_history(settings) == [(datetime(2026, 12, 9, 8), None)]
+
+
+async def test_an_overdue_lot_is_named_once_the_day_after_and_then_never_again(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna")))
+    await anna.send(anna.add(MILK, expires_on="2026-12-08"))
+
+    day_after = await send_due_reminders(sessions, MORNING, pushes)
+    later = [
+        await send_due_reminders(sessions, MORNING + timedelta(days=days), pushes)
+        for days in (1, 2, 7)
+    ]
+
+    assert (day_after, later) == (1, [0, 0, 0])
+    assert [push.body for _, push in pushes.sent] == [
+        "Milch ist seit gestern drüber. Noch gut oder weg?"
+    ]
 
 
 async def test_a_day_with_nothing_to_say_sends_nothing_and_stays_open(
@@ -373,8 +616,11 @@ async def test_lots_nobody_has_seen_open_the_fridge_check_at_most_weekly(
 ) -> None:
     anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
     await anna.client.put("/api/me", json={"digest_times": ["08:00", "08:05"]})
-    later = "2027-03-01"
-    await anna.send(*(anna.add(food, expires_on=later) for food in (MILK, CREAM, SALT)))
+    await anna.send(
+        anna.add(MILK, expires_on="2027-01-03"),
+        anna.add(CREAM, expires_on="2027-01-05"),
+        anna.add(PUDDING, expires_on="2027-01-05"),
+    )
     four_weeks_on = MORNING + timedelta(days=22)
 
     sent = await send_due_reminders(sessions, four_weeks_on, pushes)
@@ -386,13 +632,100 @@ async def test_lots_nobody_has_seen_open_the_fridge_check_at_most_weekly(
             ENDPOINT,
             Push(
                 title="Fridge check",
-                body="3 items nobody has seen in 3 weeks. Quick check?",
+                body="Is Fresh milk still there? 3 items to check.",
                 url=f"/h/{anna.id}/check?unsure=true",
                 tag=f"digest:{anna.id}:2026-12-31T08:00",
             ),
         )
     ]
     assert await digest_history(settings) == [(datetime(2026, 12, 31, 8), date(2026, 12, 31))]
+
+
+async def test_recent_confirm_by_another_member_cools_down_check_digest(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    ben = await join(anna, await make_user("Ben", locale="en"))
+    later = "2027-01-05"
+    await anna.send(
+        anna.add(MILK, expires_on="2027-01-03"),
+        anna.add(CREAM, expires_on=later),
+        anna.add(PUDDING, expires_on=later),
+        anna.add(SALT, expires_on="2027-03-01"),
+    )
+    four_weeks_on = MORNING + timedelta(days=22)
+    # Ben confirmed one lot yesterday -> household cooldown suppresses Anna's check nudge today.
+    yesterday = (four_weeks_on - timedelta(days=1)).isoformat()
+    await ben.send(
+        stock_command(
+            "confirm",
+            occurred_at=yesterday,
+            lot={"food_id": SALT, "location_id": anna.fridge, "expires_on": "2027-03-01"},
+        )
+    )
+
+    assert await send_due_reminders(sessions, four_weeks_on, pushes) == 0
+    assert pushes.sent == []
+    # Two days after Ben's confirm, the cooldown expires and Anna gets the check reminder.
+    assert await send_due_reminders(sessions, four_weeks_on + timedelta(days=1), pushes) == 1
+    assert len(pushes.sent) == 1
+    assert pushes.sent[0][1].url == f"/h/{anna.id}/check?unsure=true"
+
+
+async def test_freezer_only_unsure_household_links_to_unsure_check(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    await anna.send(
+        anna.add(
+            MILK, location_id=anna.freezer, expires_on=None, occurred_at="2025-12-01T10:00:00Z"
+        ),
+        anna.add(
+            CREAM, location_id=anna.freezer, expires_on=None, occurred_at="2025-12-01T10:00:00Z"
+        ),
+        anna.add(
+            PUDDING, location_id=anna.freezer, expires_on=None, occurred_at="2025-12-01T10:00:00Z"
+        ),
+    )
+    four_weeks_on = MORNING + timedelta(days=22)
+
+    assert await send_due_reminders(sessions, four_weeks_on, pushes) == 1
+    assert len(pushes.sent) == 1
+    assert pushes.sent[0][1].url == f"/h/{anna.id}/check?unsure=true"
+
+
+async def test_ineffective_and_future_confirms_do_not_cool_down_check_digest(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    later = "2027-01-05"
+    await anna.send(
+        anna.add(MILK, expires_on="2027-01-03"),
+        anna.add(CREAM, expires_on=later),
+        anna.add(PUDDING, expires_on=later),
+        anna.add(SALT, expires_on="2027-03-01"),
+    )
+    four_weeks_on = MORNING + timedelta(days=22)
+    yesterday = (four_weeks_on - timedelta(days=1)).isoformat()
+    future = (four_weeks_on + timedelta(days=30)).isoformat()
+    await anna.send(
+        # No-op confirm on a missing lot (units == 0)
+        stock_command(
+            "confirm",
+            occurred_at=yesterday,
+            lot={"food_id": SALT, "location_id": anna.pantry, "expires_on": "2027-03-01"},
+        ),
+        # Future-dated confirm on an existing lot (occurred_at > now)
+        stock_command(
+            "confirm",
+            occurred_at=future,
+            lot={"food_id": SALT, "location_id": anna.fridge, "expires_on": "2027-03-01"},
+        ),
+    )
+
+    assert await send_due_reminders(sessions, four_weeks_on, pushes) == 1
+    assert len(pushes.sent) == 1
+    assert pushes.sent[0][1].url == f"/h/{anna.id}/check?unsure=true"
 
 
 async def test_outside_the_three_hours_after_the_time_nothing_is_sent(
@@ -430,6 +763,86 @@ async def test_a_member_without_a_phone_signed_up_gets_nothing(
 
     assert await send_due_reminders(sessions, MORNING, pushes) == 0
     assert await digest_history(settings) == [(None, None)]
+
+
+@pytest.mark.parametrize(("status", "expected"), [(201, "sent"), (302, "failed"), (410, "gone")])
+async def test_push_contacts_only_the_validated_address(
+    monkeypatch: pytest.MonkeyPatch, status: int, expected: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    from unittest.mock import MagicMock
+
+    from speis.db.models import PushSubscription
+    from speis.notifications import push
+    from tests.conftest import VAPID_PRIVATE_KEY
+
+    resolver = MagicMock(return_value=[(2, 1, 6, "", ("8.8.8.8", 443))])
+    monkeypatch.setattr(push.socket, "getaddrinfo", resolver)
+    pool = MagicMock()
+    monkeypatch.setattr(push.urllib3, "HTTPSConnectionPool", pool)
+    post = pool.return_value.__enter__.return_value.urlopen
+    post.return_value.status = status
+
+    post.return_value.data = b"private-response"
+    sender = push.WebPush(VAPID_PRIVATE_KEY, PUBLIC_URL)
+    device = PushSubscription(
+        endpoint=ENDPOINT, auth="YWFhYWFhYWFhYWFhYWFhYQ", p256dh=VAPID_PUBLIC_KEY
+    )
+    result = await sender(device, Push("Title", "Text", "/", "notice"))
+    assert result == expected
+    assert resolver.call_count == post.call_count == 1
+    assert pool.call_args.args == ("8.8.8.8",)
+    assert pool.call_args.kwargs["server_hostname"] == "fcm.googleapis.com"
+    assert pool.call_args.kwargs["assert_hostname"] == "fcm.googleapis.com"
+    assert post.call_args.kwargs["redirect"] is False
+    assert isinstance(post.call_args.kwargs["body"], bytes)
+    assert b"Title" not in post.call_args.kwargs["body"]
+    assert post.call_args.kwargs["headers"]["Host"] == "fcm.googleapis.com"
+    assert "private-response" not in caplog.text and "phone-1" not in caplog.text
+
+
+@pytest.mark.parametrize(("left", "expected"), [(-1, "expired"), (0, "expired"), (90, "sent")])
+async def test_push_rechecks_its_deadline_right_before_sending(
+    monkeypatch: pytest.MonkeyPatch, left: int, expected: str
+) -> None:
+    from unittest.mock import MagicMock
+
+    from speis.db.models import PushSubscription
+    from speis.notifications import push
+    from tests.conftest import VAPID_PRIVATE_KEY
+
+    monkeypatch.setattr(
+        push.socket, "getaddrinfo", MagicMock(return_value=[(2, 1, 6, "", ("8.8.8.8", 443))])
+    )
+    pool = MagicMock()
+    monkeypatch.setattr(push.urllib3, "HTTPSConnectionPool", pool)
+    post = pool.return_value.__enter__.return_value.urlopen
+    post.return_value.status = 201
+    sender = push.WebPush(VAPID_PRIVATE_KEY, PUBLIC_URL)
+    device = PushSubscription(
+        endpoint=ENDPOINT, auth="YWFhYWFhYWFhYWFhYWFhYQ", p256dh=VAPID_PUBLIC_KEY
+    )
+    deadline = datetime.now(UTC) + timedelta(seconds=left, milliseconds=500)
+    check = Push("Noch Skyr da?", "Vor dem Einkauf kurz prüfen", "/", "check", None, deadline)
+
+    result = await sender(device, check)
+
+    assert result == expected
+    if expected == "expired":
+        assert post.call_count == 0
+    else:
+        headers = {k.lower(): v for k, v in post.call_args.kwargs["headers"].items()}
+        assert 0 < int(headers["ttl"]) <= left
+
+
+def test_push_refuses_mixed_dns_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    from speis.notifications import push
+
+    monkeypatch.setattr(
+        push.socket,
+        "getaddrinfo",
+        lambda *a, **k: [(2, 1, 6, "", ("8.8.8.8", 443)), (2, 1, 6, "", ("127.0.0.1", 443))],
+    )
+    assert push._public_address("push.example") is None
 
 
 async def test_reminders_follow_the_main_household_after_joining_another(
@@ -529,3 +942,50 @@ async def test_workers_claim_every_due_time_once(
     assert await send_due_reminders(sessions, MORNING.replace(hour=17), pushes) == 1
     assert [endpoint for endpoint, _ in pushes.sent].count(other) == 1
     assert len({push.tag for endpoint, push in pushes.sent if endpoint == ENDPOINT}) == 3
+
+
+async def test_notify_check_and_notify_expiry_control_reminders_independently(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    await anna.send(
+        anna.add(MILK, expires_on="2027-01-01"),
+        anna.add(CREAM, expires_on="2027-01-05"),
+        anna.add(PUDDING, expires_on="2027-01-05"),
+    )
+    four_weeks_on = MORNING + timedelta(days=22)
+
+    # notify_expiry=False, notify_check=True -> still sends Check (not Expiring)
+    res = await anna.client.patch(
+        f"/api/households/{anna.id}/membership", json={"notify_expiry": False, "notify_check": True}
+    )
+    assert res.status_code == 200
+    assert await send_due_reminders(sessions, four_weeks_on, pushes) == 1
+    assert [push.url for _, push in pushes.sent] == [f"/h/{anna.id}/check?unsure=true"]
+
+    # notify_expiry=True, notify_check=False -> suppresses Check when nothing expires soon
+    ben = await subscribed(await Home.of(await make_user("Ben", locale="en")))
+    await ben.send(
+        ben.add(MILK, expires_on="2027-01-10"),
+        ben.add(CREAM, expires_on="2027-01-10"),
+        ben.add(PUDDING, expires_on="2027-01-10"),
+    )
+    res = await ben.client.patch(
+        f"/api/households/{ben.id}/membership", json={"notify_expiry": True, "notify_check": False}
+    )
+    assert res.status_code == 200
+    assert await send_due_reminders(sessions, four_weeks_on, pushes) == 0
+
+    # notify_expiry=False, notify_check=False -> sends neither Expiring nor Check
+    clara = await subscribed(await Home.of(await make_user("Clara", locale="en")))
+    await clara.send(
+        clara.add(MILK, expires_on="2027-01-01"),
+        clara.add(CREAM, expires_on="2027-01-05"),
+        clara.add(PUDDING, expires_on="2027-01-05"),
+    )
+    res = await clara.client.patch(
+        f"/api/households/{clara.id}/membership",
+        json={"notify_expiry": False, "notify_check": False},
+    )
+    assert res.status_code == 200
+    assert await send_due_reminders(sessions, four_weeks_on, pushes) == 0

@@ -5,7 +5,7 @@ bucket with every read of it."""
 import base64
 import json
 import threading
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from functools import partial
 from io import BytesIO
@@ -37,7 +37,7 @@ from speis.receipts.lines import ReceiptLine
 from speis.receipts.model_read import ModelAnswer
 from speis.receipts.photo import Photo
 from speis.receipts.redact import redacted_text
-from speis.receipts.stores import StoreReceipt
+from speis.receipts.stores import PHOTO_PARSERS, StoreReceipt, parse_text
 from tests.conftest import PUBLIC_URL, FakeGoogle, sign_in
 from tests.stock_helpers import Home, receipt_pdf, text_pdf
 from tests.test_redact_receipt import _receipt_on_background as receipt_photo
@@ -110,10 +110,11 @@ def jpeg(content: bytes) -> Photo:
 def ocr_reads(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
     """Our OCR reads `text` from any upload, without the seconds the real OCR takes."""
 
-    async def read_photo(images: list[bytes]) -> str:
-        return text
+    async def run_inline[T](job: Callable[[], T], *_: object) -> T:
+        return job()
 
-    monkeypatch.setattr(routes, "read_photo", read_photo)
+    monkeypatch.setattr(routes, "in_worker", run_inline)
+    monkeypatch.setattr(routes, "photo_read", lambda _: photo.PhotoRead(text, []))
     monkeypatch.setattr(routes, "check_photo", lambda images: list(map(jpeg, images)))
 
 
@@ -141,12 +142,20 @@ async def test_the_member_gets_the_first_model_that_reads_the_photo(
     model_a, model_b = record["models"]
     assert model_a["model"] == "model-a"
     assert model_a["receipt"] is None
-    assert "overloaded" in model_a["error"]
+    assert model_a["error"] == "RuntimeError"
     assert model_b["model"] == "model-b"
     assert model_b["receipt"]["lines"] == [
         {"text": "H-MILCH", "name": "H-MILCH", "units": 2, "unit_price_cents": 109}
     ]
     assert model_b["billed"] == {"input_tokens": 1500, "output_tokens": 300}
+
+
+@pytest.mark.parametrize("text", ["A" * 256001, "A\n" * 4001], ids=["characters", "lines"])
+def test_collection_refuses_oversized_ocr_before_parsing(
+    text: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(routes, "photo_read", lambda _: photo.PhotoRead(text, []))
+    assert routes._capture_job([b"photo"]) == OcrRead("", None, "receipt_too_large")
 
 
 async def test_a_model_reads_a_photo_no_parser_reads(
@@ -226,11 +235,11 @@ async def test_the_models_read_while_our_ocr_does(
         model_started.set()
         return ModelAnswer(MODEL_READ, {})
 
-    async def read_photo(images: list[bytes]) -> str:
+    async def read_ours(images: list[bytes]) -> OcrRead:
         ocr_saw_it.append(await anyio.to_thread.run_sync(model_started.wait, 5))
-        return REWE_TEXT
+        return collect.ocr_read(REWE_TEXT)
 
-    monkeypatch.setattr(routes, "read_photo", read_photo)
+    monkeypatch.setattr(routes, "read_ours", read_ours)
     monkeypatch.setattr(routes, "check_photo", lambda images: list(map(jpeg, images)))
     async with member(settings, fake_google, Collector(bucket, {"model": model}), "cleo") as home:
         response = await home.read_receipt_photo(b"photo")
@@ -385,10 +394,10 @@ async def test_a_bucket_failure_loses_one_capture_not_the_collector() -> None:
     assert b"kept" in bucket.objects.values()
 
 
-def gemini_answer(lines: list[dict[str, Any]]) -> dict[str, Any]:
+def gemini_answer(lines: list[str]) -> dict[str, Any]:
     return {
         "candidates": [
-            {"content": {"parts": [{"text": json.dumps({"store": "rewe", "lines": lines})}]}}
+            {"content": {"parts": [{"text": json.dumps({"r": True, "s": "rewe", "l": lines})}]}}
         ],
         "usageMetadata": {"promptTokenCount": 1300, "candidatesTokenCount": 90},
     }
@@ -399,11 +408,10 @@ async def test_gemini_is_asked_again_while_it_is_overloaded(
 ) -> None:
     monkeypatch.setattr(gemini, "WAITS", (0, 0))
     route = respx_mock.post(f"{API}/{gemini.MODEL}:generateContent")
-    milk = {"name": "H-MILCH", "units": 1, "unit_price_cents": 109}
     route.side_effect = [
         httpx.Response(503),
         httpx.Response(429),
-        httpx.Response(200, json=gemini_answer([milk])),
+        httpx.Response(200, json=gemini_answer(["H-MILCH|1|109"])),
     ]
     async with httpx.AsyncClient() as http:
         bucket = FakeBucket()
@@ -465,7 +473,7 @@ async def test_a_redacted_photo_is_read_and_kept_cut_at_its_total() -> None:
     bucket = FakeBucket()
     seen: list[list[bytes]] = []
     collector = redacting(bucket, True, seen)
-    receipt = routes.parse_text(PAID_TEXT, routes.PHOTO_PARSERS)
+    receipt = parse_text(PAID_TEXT, PHOTO_PARSERS)
     assert receipt.lines[0].name == "KUNDE ANNA MUSTER"
 
     await submit(collector, OcrRead(PAID_TEXT, receipt, None))
@@ -490,7 +498,7 @@ FOOTER_TEXT = "MILCH 1,00€\nSumme 1,00 €\nVielen Dank für deinen Einkauf!"
 async def test_a_redacted_capture_stores_what_our_ocr_reads_of_the_kept_text() -> None:
     bucket = FakeBucket()
     collector = redacting(bucket, True, [])
-    receipt = routes.parse_text(FOOTER_TEXT, routes.PHOTO_PARSERS)
+    receipt = parse_text(FOOTER_TEXT, PHOTO_PARSERS)
 
     assert (await submit(collector, OcrRead(FOOTER_TEXT, receipt, None))).capture_id
     record = await written(collector, bucket)
@@ -656,6 +664,7 @@ async def test_without_collection_a_photo_has_no_capture_and_takes_no_review(
             json={"lines": [reviewed_line()]},
         )
 
+    assert read.status_code == 200
     assert read.json()["capture_id"] is None
     assert review.status_code == 404
 
@@ -761,7 +770,7 @@ async def test_request_deadline_preserves_completed_reads(
     async def local() -> OcrRead:
         if stall == "ocr":
             await anyio.sleep_forever()
-        return OcrRead(REWE_TEXT, routes.parse_text(REWE_TEXT, routes.PHOTO_PARSERS), None)
+        return OcrRead(REWE_TEXT, parse_text(REWE_TEXT, PHOTO_PARSERS), None)
 
     bucket = FakeBucket()
     collector = Collector(bucket, {"model": model}, redact)

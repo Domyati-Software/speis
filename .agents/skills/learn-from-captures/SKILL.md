@@ -2,10 +2,12 @@
 name: learn-from-captures
 description: >-
   Turn the receipt photos that collection keeps in the R2 bucket into fixes:
-  pull them, triage what today's code still gets wrong, fix the largest group
-  with text-only tests, keep each learned capture as an approved receipt of the
-  private extended test set, and delete it. Use when asked to learn from
-  captures, work the capture queue, or improve receipt reading from real uploads.
+  pull them, triage what today's code still gets wrong, identify every store
+  group, and spawn one worker agent per store group on its own branch/worktree
+  with text-only tests, then serialize promotion, approval into the private
+  extended test set, and deletion in the coordinator until no actionable
+  findings remain. Use when asked to learn from captures, work the capture
+  queue, or improve receipt reading from real uploads.
 ---
 
 # Learn from captures
@@ -86,17 +88,29 @@ The store is the chain the receipt's header names (`backend/scripts/chains.py`),
 
 **The review is guidance, never the truth.** A member may tap the first suggestion without reading it, pick a food that is close enough, skip rows, or keep wrong units. The kinds from `wrong_first` to `unaligned` say only that the member and today's code disagree. Either may be wrong. Before you change matching or the catalog for one of them, decide from the photo what the row is. When the member was wrong, today's code is right: change nothing, and label the row per the photo.
 
-## 4. Fix the largest group on a branch
+## 4. Identify every store group and spawn one agent per group
 
-Take the largest (kind, store) group and keep its capture keys in `group.txt`, since the next triage rewrites `triage.tsv`:
+From the triage output, list every distinct `store` that has actionable findings (`new_chain`, `photo_parser_missing`, `generic_miss`, `rows_missed`, `units`, `unaligned`, `unreadable`, `wrong_first`, `missed_food`, `false_food`, `custom_food`, or `possible_duplicate`). Handle coordinator-only housekeeping (`duplicate`, `expired`, `incomplete`) directly as below.
+
+For each store with findings, write its capture keys to its own file `$captures/group-<store>.txt` (never one shared `group.txt`, since the next triage rewrites `triage.tsv` and sibling agents must not collide):
 
 ```sh
-uv run python -m scripts.triage_captures --keys --kind rows_missed --store rewe > "$captures/group.txt"
+{
+  uv run python -m scripts.triage_captures --keys --kind rows_missed --store rewe
+  uv run python -m scripts.triage_captures --keys --kind wrong_first --store rewe
+} | sort -u > "$captures/group-rewe.txt"
 ```
 
 `--keys` prints one capture key per line, from the capture folders, never from a review's text. For `duplicate` and `possible_duplicate` each line holds the key and then the key of the capture kept.
 
-Batch several captures of one store into one branch and PR. Look at each capture's images where they are, in `$captures`, to build ground truth per add-receipt step 2. The review and the model reads are hints, never ground truth: a member can add the wrong food, and a model can invent a row.
+**Spawn one worker agent per store group in parallel**, each in its own isolated git worktree/branch off `main` (in Orca, dispatch Orca worker tabs via the `orchestration` skill with `--worktree new-child`; outside Orca, spawn one subagent per store with worktree isolation). Give each store worker:
+
+1. Its store name and its key file path `"$captures/group-<store>.txt"`.
+2. The privacy rules (never copy any capture image, OCR text, item name, price, or review into the repo, tests, commits, or PR; use invented item names and prices in tests).
+3. Instructions to inspect its store's captures in `$captures`, search the web one row at a time (`<chain> "<printed name>"`), build ground truth per add-receipt step 2, fix the store's parser/matching/catalog, add invented-text regression tests, run the store's tests + linters + `pyright`, run independent review, and open a PR (or report that no code change is needed, e.g. when the member's review was wrong).
+4. **Do not let parallel workers write `ledger.json` concurrently.** `promote_capture`, `approve_capture`, and `forget_capture` all update `$captures/ledger.json`, so workers stop before promotion/deletion (or return their verified ground-truth rows and labels) and the coordinator runs steps 5 to 9 serially per store as workers finish.
+
+Batch several captures of one store into that store's single branch and PR. Look at each capture's images where they are, in `$captures`, to build ground truth per add-receipt step 2. The review and the model reads are hints, never ground truth: a member can add the wrong food, and a model can invent a row.
 
 **Search the web for every row before you label it or add a food for it.** A till prints abbreviations such as `3Glo.D.m.i.Muschel` or `TCM Keks-Presse`, and the photo alone does not say what the product is: a pasta shape, a kitchen tool, a pet snack or a cut of meat. Search the printed name with the store's chain, such as `EDEKA "Bürg. Markklößchen"`, and decode the brand and the product from the results. Search one row at a time, with only its printed name and the chain: never the shop's address, a date, a price, the household or several rows of one receipt together. Where the results leave it open, give the row every key it may be, joined by `|`.
 
@@ -145,14 +159,14 @@ uv run python -m scripts.triage_captures --keys --kind expired | while read -r k
 done
 ```
 
-## 5. Promote each learned capture
+## 5. Promote each learned capture (coordinator, serially per store)
 
-On the fix branch, for each capture of the group:
+On that store's fix branch (or `main` when no code change was needed), for each capture in `"$captures/group-<store>.txt"`:
 
 ```sh
 while read -r key; do
   uv run python -m scripts.promote_capture "$captures/$key" rewe
-done < "$captures/group.txt"
+done < "$captures/group-rewe.txt"
 ```
 
 The store is a photo parser's store or a chain from `CHAINS` for photos, or any parser's store, chain from `CHAINS`, or `other` for PDFs (`kind: "pdf" | "email"`). The script needs `R2_BUCKET`. When it refuses a capture whose images or `receipt.pdf` here differ from the receipts bucket's, pull again. It writes a redacted draft to `$eval_set/drafts/<store>-<random>/`: redacted `1.jpg`..`N.jpg` for photos or redacted `receipt.txt` (cut below the total) for PDFs, `expected.json` with today's read and `labels.tsv` with the member's added foods, `?` for the rest. Those labels are the member's guesses, not checked labels. Run it again after a promotion cut short. Its docstring lists what it refuses.
@@ -166,10 +180,10 @@ Check each draft before approval:
 ## 6. Check the selected captures on the fix branch
 
 ```sh
-uv run python -m scripts.triage_captures --check "$captures/group.txt"
+uv run python -m scripts.triage_captures --check "$captures/group-<store>.txt"
 ```
 
-Add `--ocr` when the fix changed `receipts/photo.py`. The check passes only when it prints `Passed`: no finding of any kind is left for the captures `group.txt` names first on each line, and each is on this machine. This is the check that can fail, since the captures are all still there. Read the remaining findings of those captures in `triage.tsv` (run with `--details`), then go back to step 4, or correct the draft's rows and labels. Decide a `possible_duplicate` among them per step 4 first.
+Add `--ocr` when the fix changed `receipts/photo.py`. The check passes only when it prints `Passed`: no finding of any kind is left for the captures `group-<store>.txt` names first on each line, and each is on this machine. This is the check that can fail, since the captures are all still there. Read the remaining findings of those captures in `triage.tsv` (run with `--details`), then go back to step 4, or correct the draft's rows and labels. Decide a `possible_duplicate` among them per step 4 first.
 
 ## 7. Approve and upload
 
@@ -192,24 +206,26 @@ SPEIS_EXTENDED_CORPUS="$eval_set/approved" \
 
 `-m extended` runs the extended receipts alone, and stops with the reason when a folder is not an approved receipt or the set is empty. A label may name a food this checkout's catalog lacks, as on `main` before the fix that adds it: only that receipt's matching case fails, so the before run still gives counts. Put the passed and failed counts before and after in the PR. Now let the nested skill open and merge its PR.
 
-## 9. Forget
+## 9. Forget (coordinator, serially per store)
 
 Delete each capture of the group, first as a dry run, then again with `--yes`:
 
 ```sh
 while read -r key; do
   uv run python -m scripts.forget_capture "$captures/$key"
-done < "$captures/group.txt"
+done < "$captures/group-<store>.txt"
 ```
 
 A promoted capture goes once the training bucket holds its approved receipt as approval recorded it. A capture nothing can be learned from, such as a blurry photo or not a receipt, goes without promotion with `--unlearnable "<reason>"`; an approved receipt never goes. Any refusal keeps the capture and fails the run, and a run cut short can run again. The script's docstring lists every condition.
 
-## 10. Pull and triage again
+## 10. Pull, triage again, and confirm clear
 
 ```sh
-rm "$captures/group.txt"
+rm -f "$captures"/group-*.txt
 mise run captures:pull
 uv run python -m scripts.triage_captures
 ```
 
-This only confirms the cleanup: the forgotten captures are gone, so their findings are too. Step 6 was the check of the fix.
+This confirms the cleanup: the forgotten captures are gone, so their findings are too. Step 6 was the check of each store's fix.
+
+If `triage_captures` still reports any actionable findings (for example, new captures pulled since step 2), spawn another round of per-store agents per step 4 until `triage_captures` reports zero actionable findings (or only items blocked on a human decision such as an ambiguous label or irreversible deletion).

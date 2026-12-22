@@ -165,6 +165,13 @@
       ["path", {"d": "M39 58L48 67L62 56", "fill": "none", "stroke": "#e0ee8a", "strokeWidth": "2.4"}]
     ]
   },
+  "plant-milk": [
+    ["path", {"d": "M19 32L34 16V7H70V16L82 31V83L65 94H19Z", "fill": "#fff6dc", "stroke": "#284b29"}],
+    ["path", {"d": "M19 32H65V94L82 83V31L70 16H34V7H70V16H52L65 32Z", "fill": "#9ed870", "stroke": "#284b29"}],
+    ["path", {"d": "M21 55Q36 45 63 53V80H21Z", "fill": "#368550", "stroke": "none"}],
+    ["path", {"d": "M31 74Q26 53 54 49Q55 76 31 74Z", "fill": "#acd864", "stroke": "#284b29", "strokeWidth": "2.5"}],
+    ["path", {"d": "M27 78L47 57", "fill": "none", "stroke": "#284b29", "strokeWidth": "2.5"}]
+  ],
   "pudding": [
     ["path", {"d": "M12 25H88L79 82Q50 98 21 82Z", "fill": "#edd3a0", "stroke": "#674328"}],
     ["ellipse", {"cx": "50", "cy": "24", "rx": "42", "ry": "15", "fill": "#e69346", "stroke": "#674328"}],

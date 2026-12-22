@@ -28,7 +28,20 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from speis.domain import Category, DateKind, Level, Locale, LocationKind, PriceSource, Role
+from speis.domain import (
+    HOME_ICONS,
+    Category,
+    DateKind,
+    HomeIcon,
+    Level,
+    Locale,
+    LocationKind,
+    NudgeKind,
+    NudgeState,
+    PriceSource,
+    Prompt,
+    Role,
+)
 
 
 class Base(DeclarativeBase):
@@ -69,6 +82,8 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     onboarded_at: Mapped[datetime | None]
     digest_times: Mapped[list[time]] = mapped_column(ARRAY(Time()), server_default="{08:00}")
+    # The last day, in household time, without reminders, digests or trip pushes for this person.
+    reminders_paused_until: Mapped[date | None]
 
 
 class UserSession(Base):
@@ -79,6 +94,58 @@ class UserSession(Base):
     created_at: Mapped[datetime]
     last_seen_at: Mapped[datetime]
     expires_at: Mapped[datetime]
+
+
+class ClosedPrompt(Base):
+    """An offer this person closed, so no device of theirs shows it again."""
+
+    __tablename__ = "closed_prompts"
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    prompt: Mapped[Prompt] = mapped_column(Text(), primary_key=True)
+    closed_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Nudge(Base):
+    """A push a person asked for once in a household, about one lot at one slot. `nudges.py`
+    holds the moves between its states. Each person gets a kind at most once per household, and
+    the household has at most one that is not cancelled: the first to book it gets it."""
+
+    __tablename__ = "nudges"
+    __table_args__ = (
+        CheckConstraint("kind in ('first_check')", name="kind"),
+        CheckConstraint(
+            "state in ('booked', 'sent', 'landed', 'cancelled', 'dropped')", name="state"
+        ),
+        CheckConstraint("(sent_at is not null) = (state in ('sent', 'landed'))", name="sent"),
+        CheckConstraint("(landed_at is not null) = (state = 'landed')", name="landed"),
+        UniqueConstraint("user_id", "household_id", "kind", name="uq_nudges_once"),
+        Index(
+            "uq_nudges_household",
+            "household_id",
+            "kind",
+            unique=True,
+            postgresql_where=sql_text("state <> 'cancelled'"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    kind: Mapped[NudgeKind] = mapped_column(Text())
+    # The lot's natural key. A lot that moved, merged or went is no longer the one booked.
+    food_id: Mapped[UUID]
+    location_id: Mapped[UUID]
+    expires_on: Mapped[date | None]
+    variant: Mapped[str | None]
+    # The household-local wall time to send at.
+    due_slot: Mapped[datetime] = mapped_column(DateTime(timezone=False))
+    state: Mapped[NudgeState] = mapped_column(Text())
+    booked_at: Mapped[datetime]
+    sent_at: Mapped[datetime | None]
+    landed_at: Mapped[datetime | None]
 
 
 class PushSubscription(Base):
@@ -108,11 +175,21 @@ class Household(Base):
     receipt_mail_at: Mapped[datetime | None]
     # When the last push about a shopping trip went out, so one goes out at most every 30 minutes.
     trip_pushed_at: Mapped[datetime | None]
+    # Households from before the first check shipped never get it.
+    offers_first_check: Mapped[bool] = mapped_column(server_default="true")
+    # When a member last started or ended a shopping trip.
+    last_trip_at: Mapped[datetime | None]
 
 
 class Membership(Base):
     __tablename__ = "memberships"
-    __table_args__ = (CheckConstraint("role in ('owner', 'member')", name="role"),)
+    __table_args__ = (
+        CheckConstraint("role in ('owner', 'member')", name="role"),
+        CheckConstraint(
+            f"icon in ({', '.join(repr(icon) for icon in HOME_ICONS)})",
+            name="icon",
+        ),
+    )
 
     user_id: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -121,12 +198,15 @@ class Membership(Base):
         ForeignKey("households.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     role: Mapped[Role] = mapped_column(Text())
+    icon: Mapped[HomeIcon] = mapped_column(Text(), server_default="cottage")
     has_starter_name: Mapped[bool] = mapped_column(server_default="false")
     notify_expiry: Mapped[bool | None]
+    notify_check: Mapped[bool] = mapped_column(server_default="true")
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
     last_digest_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     unsure_nudged_on: Mapped[date | None]
+    shortcut_token: Mapped[str | None] = mapped_column(unique=True)
 
     @classmethod
     def is_main(cls) -> ColumnElement[bool]:
@@ -144,6 +224,16 @@ class Membership(Base):
     @classmethod
     def expiry_reminders_enabled(cls) -> ColumnElement[bool]:
         return func.coalesce(cls.notify_expiry, cls.is_main())
+
+    def reminds_of_expiry(self, user: User) -> bool:
+        """`expiry_reminders_enabled` for a loaded membership of `user`."""
+        if self.notify_expiry is not None:
+            return self.notify_expiry
+        return self.household_id == user.main_household_id
+
+    @classmethod
+    def reminders_enabled(cls) -> ColumnElement[bool]:
+        return or_(cls.expiry_reminders_enabled(), cls.notify_check)
 
 
 class ShoppingTrip(Base):
@@ -381,6 +471,9 @@ class FoodHabit(Base):
     __table_args__ = (
         CheckConstraint("pack_size > 0", name="pack_size"),
         CheckConstraint("min_quantity >= 0", name="min_quantity"),
+        CheckConstraint(
+            "date_kind is null or date_kind in ('use_by', 'best_before')", name="date_kind"
+        ),
     )
 
     household_id: Mapped[UUID] = mapped_column(
@@ -397,11 +490,18 @@ class FoodHabit(Base):
     fixed_shelf_lives: Mapped[dict[str, int]] = mapped_column(JSONB(), server_default="{}")
     add_count: Mapped[int] = mapped_column(Integer(), server_default="0")
     last_added_at: Mapped[datetime | None]
+    recent_add_days: Mapped[list[str]] = mapped_column(JSONB(), server_default="[]")
     # The units always wanted at home: pieces for a food counted by the piece, else containers.
     # Below it, the food goes on the shopping list.
     min_quantity: Mapped[int] = mapped_column(Integer(), server_default="1")
     # The pieces in the pack this household added last, for a food counted by the piece.
     pack_size: Mapped[int | None]
+    variant_pack_sizes: Mapped[dict[str, int]] = mapped_column(JSONB(), server_default="{}")
+    count_by_piece: Mapped[bool | None]
+    # Household-learned date kind override ("use_by" / "best_before") over the catalog default.
+    date_kind: Mapped[DateKind | None] = mapped_column(Text())
+    # Household-chosen icon override over the catalog or category default.
+    icon: Mapped[str | None] = mapped_column(Text())
 
 
 class LotRow(Base):
@@ -417,6 +517,10 @@ class LotRow(Base):
             postgresql_nulls_not_distinct=True,
         ),
         CheckConstraint("units > 0", name="units"),
+        CheckConstraint(
+            "bottle_pack_size > 0 AND missing_bottles >= 0 AND missing_bottles < bottle_pack_size",
+            name="bottle_remainder",
+        ),
         CheckConstraint("level in ('full', 'half', 'low')", name="level"),
         CheckConstraint("date_kind in ('use_by', 'best_before')", name="date_kind"),
     )
@@ -427,6 +531,8 @@ class LotRow(Base):
     location_id: Mapped[UUID] = mapped_column(ForeignKey("locations.id", ondelete="CASCADE"))
     expires_on: Mapped[date | None]
     variant: Mapped[str | None]
+    missing_bottles: Mapped[int] = mapped_column(server_default="0")
+    bottle_pack_size: Mapped[int] = mapped_column(server_default="1")
     units: Mapped[int]
     level: Mapped[Level] = mapped_column(Text())
     date_kind: Mapped[DateKind] = mapped_column(Text())
@@ -447,8 +553,15 @@ class LotRow(Base):
 class EventRow(Base):
     __tablename__ = "events"
     __table_args__ = (
-        CheckConstraint("source in ('app', 'alexa')", name="source"),
+        CheckConstraint("source in ('app', 'alexa', 'mcp')", name="source"),
         Index("ix_events_household_seq", "household_id", "seq"),
+        Index(
+            "ix_events_undo_keys",
+            sql_text("speis_undo_keys(household_id, food_id, payload)"),
+            postgresql_using="gin",
+            postgresql_with={"fastupdate": "off"},
+            postgresql_where=sql_text("undone_by IS NULL"),
+        ),
         Index("ix_events_household_food", "household_id", "food_id", "seq"),
         Index("ix_events_household_occurred", "household_id", "occurred_at"),
         # The client picks event ids, so they are unique per household: another household's
@@ -600,8 +713,8 @@ class RecipeIngredient(Base):
 
 
 class WaitingReceipt(Base):
-    """A receipt that arrived by email and waits for someone to review it. Only the lines read
-    from it, never the mail or the PDF."""
+    """A receipt that arrived by email or was parked from a scan or upload and waits for someone
+    to review it. Only the lines read from it, never the mail, PDF, or photo."""
 
     __tablename__ = "waiting_receipts"
 
@@ -634,6 +747,8 @@ class ForwardingConfirmation(Base):
     service: Mapped[str]
     # The member's address that asks to forward, lower case.
     requester: Mapped[str]
+    # Pre-migration confirmations have no verifiable destination and expire unseen.
+    destination: Mapped[str | None]
     link: Mapped[str]
     code: Mapped[str | None]
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -641,9 +756,22 @@ class ForwardingConfirmation(Base):
 
 def pack_size(food: Food, habit: FoodHabit | None) -> int | None:
     """The household's own pack size for a food counted by the piece, else the usual one."""
+    if habit is not None and habit.count_by_piece is False:
+        return None
+    if habit is not None and habit.count_by_piece is True:
+        return habit.pack_size or food.pack_size or 1
     if food.pack_size is None:
         return None
     return (habit.pack_size if habit else None) or food.pack_size
+
+
+def variant_pack_size(
+    food: Food, habit: FoodHabit | None, variant: str | None, fallback: int | None = None
+) -> int | None:
+    """The pack size for one variant, falling back to `fallback` or the food's pack size."""
+    if variant and habit and (per_variant := habit.variant_pack_sizes.get(variant)):
+        return per_variant
+    return fallback if fallback is not None else pack_size(food, habit)
 
 
 class ReceiptMailbox(Base):
@@ -664,3 +792,74 @@ class ReceiptMailbox(Base):
     household_id: Mapped[UUID] = mapped_column(primary_key=True)
     user_id: Mapped[UUID] = mapped_column(primary_key=True)
     address: Mapped[str] = mapped_column(primary_key=True)
+
+
+class McpToken(Base):
+    """A revocable per-household personal access token for an external MCP client (such as Claude
+    or ChatGPT). Stored as a SHA-256 hash; leaves with the member who created it."""
+
+    __tablename__ = "mcp_tokens"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["created_by", "household_id"],
+            ["memberships.user_id", "memberships.household_id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), index=True
+    )
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str]
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary(), unique=True)
+    token_prefix: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_used_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+
+
+class McpOAuthClient(Base):
+    """An OAuth 2.1 client registered dynamically via RFC 7591 for MCP connections."""
+
+    __tablename__ = "mcp_oauth_clients"
+    __table_args__ = (
+        CheckConstraint(
+            "token_endpoint_auth_method in ('none', 'client_secret_post', 'client_secret_basic')",
+            name="token_endpoint_auth_method",
+        ),
+    )
+
+    client_id: Mapped[str] = mapped_column(primary_key=True)
+    client_secret_hash: Mapped[bytes | None] = mapped_column(LargeBinary())
+    client_name: Mapped[str]
+    redirect_uris: Mapped[list[str]] = mapped_column(ARRAY(Text()))
+    token_endpoint_auth_method: Mapped[str] = mapped_column(Text(), server_default="none")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class McpOAuthCode(Base):
+    """A short-lived, single-use OAuth 2.1 PKCE authorization code bound to one household."""
+
+    __tablename__ = "mcp_oauth_codes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "household_id"],
+            ["memberships.user_id", "memberships.household_id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    code_hash: Mapped[bytes] = mapped_column(LargeBinary(), primary_key=True)
+    client_id: Mapped[str] = mapped_column(
+        ForeignKey("mcp_oauth_clients.client_id", ondelete="CASCADE"), index=True
+    )
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    redirect_uri: Mapped[str]
+    code_challenge: Mapped[str]
+    scope: Mapped[str] = mapped_column(Text(), server_default="mcp")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(index=True)
+    used_at: Mapped[datetime | None]

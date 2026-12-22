@@ -54,7 +54,6 @@ Durstlöscher	brand_as_food		drinks
 Em-eukal	brand_as_food		sweets
 Emotionali	brand_as_food		sweets
 Erasmi	brand_as_food		sweets
-Excelsior	brand_as_food		sweets
 Farm Brothers	brand_as_food		sweets
 Ferdinand Wolff	brand_as_food		snacks
 Fever-Tree	brand_as_food		drinks
@@ -357,7 +356,6 @@ Andros	multi_food
 Angel d'Or	multi_food		
 Anginetten	multi_food		
 Angostura	multi_food		
-Animex Foods	multi_food		
 Ankerkraut	multi_food		
 ANTERSDORFER	multi_food		
 Antica	multi_food		
@@ -464,7 +462,6 @@ Behn	multi_food
 Behr	multi_food		
 Belbake	multi_food		
 Belgian Butters	multi_food		
-Bell Deutschland	multi_food		
 Bell's	multi_food		
 Bella Aura	multi_food		
 Bellasan	multi_food		
@@ -484,6 +481,7 @@ Berief	multi_food
 Berliner Bärensiegel	multi_food		
 Berliner Kindl	multi_food		
 Bernard Matthews	multi_food		
+Bernard Matthews Oldenburg	multi_food		
 Bernbacher	multi_food		
 Berschneider	multi_food		
 Bertoldi	multi_food		
@@ -1062,7 +1060,6 @@ FrantaStique!	multi_food
 Franziskaner	multi_food		
 Frascati	multi_food		
 Fratelli	multi_food		
-Fratelli Parmigiani	multi_food		
 Frau Antje	multi_food		
 Freche Freunde	multi_food		
 Freeman's	multi_food		
@@ -1108,6 +1105,7 @@ Fulya	multi_food
 Fürsten Krone	multi_food		
 Fürstenkrone	multi_food		
 G'Vine	multi_food		
+G. Pfitscher	multi_food		
 Ga-Jol	multi_food		
 Gab	multi_food		
 Gadeschi	multi_food		
@@ -1125,6 +1123,8 @@ Gauloises	multi_food
 Gazi	multi_food		
 Geeta's	multi_food		
 GEFRO	multi_food		
+GEKA	multi_food		
+GEKA frisch   frost	multi_food		
 Gemüse	multi_food		
 Genuport	multi_food		
 Genuss der Saison	multi_food		
@@ -1185,6 +1185,7 @@ Gordon's	multi_food
 Gorilla	multi_food		
 Gosch	multi_food		
 GOSCH Sylt	multi_food		
+Gour Meat	multi_food		
 Gourmeat	multi_food		
 Govinda	multi_food		
 Grafschafter	multi_food		
@@ -1289,7 +1290,6 @@ Hartmann	multi_food
 Harvest Basket	multi_food		
 Harvest Best	multi_food		
 Harvest Moon	multi_food		
-Harvin	multi_food		
 Harzbube	multi_food		
 haselherz	multi_food		
 Havanna	multi_food		
@@ -1562,7 +1562,6 @@ Kunua	multi_food
 Kunzmann	multi_food		
 Kunzmann Weinkellerei	multi_food		
 Kupfer	multi_food		
-Kupfer Innovative Food	multi_food		
 Kupferberg	multi_food		
 Kupiec	multi_food		
 Käfer	multi_food		
@@ -1874,7 +1873,6 @@ Monte	multi_food
 Montecillo	multi_food		
 Montepulciano d'Abruzzo	multi_food		
 Monti	multi_food		
-Montorsi	multi_food		
 More	multi_food		
 more Nutrition	multi_food		
 Moritz	multi_food		
@@ -2031,7 +2029,6 @@ Otto Beier	multi_food
 Otto Franck Import	multi_food		
 Ouzo 12	multi_food		
 Ouzo of Plomari	multi_food		
-OVO Vertriebs	multi_food		
 Ovomaltine	multi_food		
 OYAKATA	multi_food		
 P&E	multi_food		
@@ -2364,7 +2361,6 @@ Slyrs	multi_food
 SMARTIES	multi_food		
 Smirnoff	multi_food		
 Snack Fun	multi_food		
-Snack It	multi_food		
 Snack Time	multi_food		
 Snackline	multi_food		
 Snatt's	multi_food		
@@ -2414,6 +2410,7 @@ Spreewald	multi_food
 Spreewald-Feldmann	multi_food		
 Spreewaldhof	multi_food		
 Sprehe	multi_food		
+Sprehe feinkost	multi_food		
 Springer	multi_food		
 Sprizzero	multi_food		
 Squeeze Cheese	multi_food		
@@ -2722,7 +2719,6 @@ Winzerkeller Sommerach	multi_food
 Wodka Gorbatschow	multi_food		
 Wohlgemuth Süßwaren	multi_food		
 Wojnar's	multi_food		
-Wolf	multi_food		
 Wolfberger	multi_food		
 Wolfenweiler	multi_food		
 Wolfram Berge	multi_food		
@@ -3118,10 +3114,12 @@ Zirkulin	non_food
 ZooRoyal	non_food		
 Adler Schwarzwald	single_category		cold_cuts
 Alberts	single_category		plant_protein
+Animex Foods	single_category		cold_cuts
 Aoste	single_category		cold_cuts
 Ardilla	single_category		nuts_dried_fruit
 ATCO	single_category		nuts_dried_fruit
 Bautz'ner	single_category		sauces
+Bell Deutschland	single_category		cold_cuts
 Bellafonde	single_category		spreads
 Bempflinger Lebensmittel	single_category		sauces
 Beyond Meat	single_category		plant_protein
@@ -3165,6 +3163,7 @@ Fattoria Vegetale	single_category		plant_protein
 For Foodies	single_category		spreads
 FranzLeopold	single_category		alcohol
 Fratelli Beretta	single_category		cold_cuts
+Fratelli Parmigiani	single_category		cold_cuts
 Füngers Feinkost	single_category		spreads
 Gewürzvertrieb Nordrhein	single_category		spices
 Gouda's Glorie	single_category		sauces
@@ -3177,6 +3176,7 @@ GREENFORCE	single_category		plant_protein
 Gritto	single_category		sauces
 Grüngold	single_category		plant_protein
 Hamker	single_category		sauces
+Harvin	single_category		canned
 Hauser Weinimport	single_category		alcohol
 Heinrich Kühlmann	single_category		spreads
 Heinz	single_category		sauces
@@ -3192,6 +3192,7 @@ Kikkoman	single_category		sauces
 King Cuisine	single_category		spreads
 Kluth	single_category		nuts_dried_fruit
 Kochs	single_category		sauces
+Kupfer Innovative Food	single_category		plant_protein
 Kühne MADE FOR MEAT	single_category		sauces
 La Costena	single_category		sauces
 La Gioiosa	single_category		alcohol
@@ -3209,12 +3210,12 @@ Maille	single_category		sauces
 MARKEN METZGER	single_category		cold_cuts
 Marschland Naturkost	single_category		canned
 Martelli	single_category		cold_cuts
-Marten	single_category		cold_cuts
 Mary Land	single_category		nuts_dried_fruit
 Maryland	single_category		nuts_dried_fruit
 Max Kiene	single_category		nuts_dried_fruit
 Meatless Farm	single_category		plant_protein
 Meienburg	single_category		nuts_dried_fruit
+Montorsi	single_category		cold_cuts
 Mouton Cadet	single_category		alcohol
 Märsch	single_category		nuts_dried_fruit
 Naughty Nuts	single_category		spreads
@@ -3225,6 +3226,7 @@ NutriPur	single_category		nuts_dried_fruit
 Nutwork	single_category		nuts_dried_fruit
 Ostfriesische Tee Gesellschaft	single_category		coffee_tea
 OVO	single_category		cold_cuts
+OVO Vertriebs	single_category		cold_cuts
 P&W	single_category		sauces
 Pabst & Richarz	single_category		alcohol
 Papa Joe‘s	single_category		sauces
@@ -3251,6 +3253,7 @@ Sereno	single_category		nuts_dried_fruit
 Sharwood's	single_category		sauces
 Sierra	single_category		alcohol
 Smart Organic	single_category		spreads
+Snack It	single_category		cold_cuts
 Stockmeyer	single_category		cold_cuts
 suntree	single_category		nuts_dried_fruit
 Taifun	single_category		plant_protein
@@ -3281,6 +3284,7 @@ Westminster Tea	single_category		coffee_tea
 Wilhelm Reuss	single_category		spreads
 Wilken Tee	single_category		coffee_tea
 Wiltmann	single_category		cold_cuts
+Wolf	single_category		cold_cuts
 Wunderbraeu	single_category		alcohol
 WZG	single_category		alcohol
 Yogi Tea	single_category		coffee_tea
@@ -3331,7 +3335,6 @@ Bellarom	single_food	coffee
 Ben & Jerry's	single_food	ice_cream	
 Benediktiner	single_food	beer	
 Bens Original	single_food	rice	
-Bernard Matthews Oldenburg	single_food	chicken_breast	
 Betramos	single_food	waffles	
 Bienenwirtschaft Meissen	single_food	honey	
 Bihophar	single_food	honey	
@@ -3439,6 +3442,7 @@ ESKIMO	single_food	ice_cream
 Eszet	single_food	chocolate	
 Euro Fine Fish	single_food	fish_fillet	
 European Pizza Group	single_food	frozen_pizza	
+Excelsior	single_food	chocolate	
 F. W. Praum	single_food	biscuits	
 Fage	single_food	yogurt	
 Falkenfelser	single_food	beer	
@@ -3479,13 +3483,10 @@ funnyfrisch	single_food	crisps
 Fürst Bismarck	single_food	water	
 Fürst von Metternich	single_food	sparkling_wine	
 Fürstenklasse	single_food	cake	
-G. Pfitscher	single_food	pork	
 Gaggli	single_food	pasta	
 Gamberina	single_food	ice_cream	
 Gastone Lago	single_food	biscuits	
 Gebr. Baldauf	single_food	cheese_sliced	
-GEKA	single_food	chicken_breast	
-GEKA frisch   frost	single_food	chicken_breast	
 Gelatelli	single_food	ice_cream	
 Gelato Classico	single_food	ice_cream	
 Geldermann	single_food	sparkling_wine	
@@ -3497,7 +3498,6 @@ Glico	single_food	biscuits
 Gloria	single_food	flour	
 Glück	single_food	jam	
 Goldblume	single_food	bread	
-Gour Meat	single_food	chicken_breast	
 Grevensteiner	single_food	beer	
 Grün Gold	single_food	seitan	
 Guinness	single_food	beer	
@@ -3600,6 +3600,7 @@ Mama Zulas BBQ	single_food	bbq_sauce
 Mani Bläuel	single_food	olives	
 Mantua Surgelati	single_food	frozen_pizza	
 Marabou	single_food	chocolate	
+Marten	single_food	salami	
 Maître Truffout	single_food	chocolate	
 MBP Milchprodukte	single_food	gouda	
 McCain	single_food	fries	
@@ -3738,7 +3739,6 @@ Sonnendorfer	single_food	eggs
 Spaten	single_food	beer	
 Speedstar	single_food	energy_drink	
 Spitz	single_food	biscuits	
-Sprehe feinkost	single_food	chicken_breast	
 Stangl	single_food	pickles	
 StarCake	single_food	cake	
 STAUD'S	single_food	jam	

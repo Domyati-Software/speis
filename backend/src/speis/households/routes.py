@@ -1,4 +1,4 @@
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from typing import Annotated, Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -6,36 +6,54 @@ from zoneinfo import ZoneInfo
 from litestar import Controller, Request, Response, delete, get, patch, post, put
 from litestar.datastructures import State
 from litestar.di import NamedDependency
-from litestar.exceptions import ClientException, NotFoundException, PermissionDeniedException
+from litestar.exceptions import ClientException, NotFoundException
 from litestar.params import FromPath, JSONBody, SkipValidation
-from msgspec import UNSET, Meta, Struct, UnsetType
+from msgspec import UNSET, Meta, Struct, UnsetType, to_builtins
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.analytics import Analytics
+from speis.auth.sessions import clear_session_cookie
 from speis.config import Settings
 from speis.db.models import (
+    ClosedPrompt,
     EventRow,
     Household,
     Invite,
     Location,
     LotRow,
     Membership,
+    PushSubscription,
     ShoppingEntryRow,
     User,
 )
-from speis.domain import Locale, LocationKind, Role
+from speis.domain import HomeIcon, Locale, LocationKind, LocationName, Prompt, Role
 from speis.foods.catalog import Names
+from speis.households.first_check import cancel_on_mute
 from speis.households.guards import require_owner
 from speis.households.invites import hash_code, invite_window, new_code, normalize_code
 from speis.households.service import (
     DEFAULT_LOCATIONS,
+    LocationOperationError,
+    change_member_role,
     create_household,
+    create_household_location,
+    delete_household_location,
+    delete_user,
     find_membership,
     lock_household,
+    lock_member_household,
+    pick_unused_home_icon,
+    remove_membership,
+    reorder_household_locations,
+    update_household_location,
 )
+from speis.notifications.nudges import is_paused
 
+# "Pause 2 weeks" keeps reminders off for today and this long after it.
+PAUSE = timedelta(days=13)
 HouseholdName = Annotated[str, Meta(min_length=1, max_length=60)]
 
 
@@ -49,10 +67,13 @@ def _name(value: str) -> str:
 class HouseholdSummary(Struct):
     id: UUID
     name: str
+    icon: HomeIcon
     role: Role
     notify_expiry: bool
+    notify_check: bool
     notify_trips: bool
     member_count: int
+    owner_count: int
     can_personalize: bool
 
 
@@ -79,10 +100,16 @@ class Me(Struct):
     households: list[HouseholdSummary]
     onboarded: bool
     digest_times: DigestTimes
+    push_devices: int
+    """The browsers that receive this account's pushes."""
+    closed_prompts: list[Prompt]
+    """The offers they closed, on any device."""
+    reminders_paused_until: date | None
+    """The last day without reminders, check or trip pushes, while paused."""
 
 
 class MeUpdate(Struct):
-    """Setting `onboarded` to true completes setup. False is ignored.
+    """Setting `onboarded` to true completes setup. False is ignored. A closed prompt stays closed.
 
     Only the first completion can personalize the original owner's untouched household.
     When switching main households at setup, discard_starter_id requests removal of an
@@ -93,7 +120,11 @@ class MeUpdate(Struct):
     main_household_id: UUID | None = None
     digest_times: DigestTimes | None = None
     onboarded: bool | None = None
+    close_prompt: Prompt | None = None
+    pause_reminders: bool | None = None
+    """True pauses reminders for two weeks from today in the main household, false resumes."""
     starter_household_name: HouseholdName | None = None
+    starter_household_icon: HomeIcon | None = None
     discard_starter_id: UUID | None = None
 
 
@@ -127,13 +158,11 @@ class HouseholdDetail(Struct):
 
 class NewHousehold(Struct):
     name: HouseholdName
+    icon: HomeIcon | None = None
 
 
 class HouseholdUpdate(Struct):
     name: HouseholdName
-
-
-LocationName = Annotated[str, Meta(min_length=1, max_length=40)]
 
 
 class NewLocation(Struct):
@@ -155,6 +184,8 @@ class MembershipUpdate(Struct):
 
     notify_trips: bool | UnsetType = UNSET
     notify_expiry: bool | UnsetType = UNSET
+    notify_check: bool | UnsetType = UNSET
+    icon: HomeIcon | UnsetType = UNSET
 
 
 class MemberUpdate(Struct):
@@ -183,14 +214,23 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
         .correlate(Household)
         .scalar_subquery()
     )
+    owner_count = (
+        select(func.count())
+        .where(Membership.household_id == Household.id, Membership.role == "owner")
+        .correlate(Household)
+        .scalar_subquery()
+    )
     rows = await db.execute(
         select(
             Household.id,
             Household.name,
+            Membership.icon,
             Membership.role,
             Membership.expiry_reminders_enabled(),
+            Membership.notify_check,
             Membership.notify_trips,
             member_count,
+            owner_count,
             Membership.can_personalize(),
         )
         .join(Membership, Membership.household_id == Household.id)
@@ -201,7 +241,16 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
     return [HouseholdSummary(*row) for row in rows]
 
 
+async def _main_today(db: AsyncSession, user: User) -> date:
+    """The day it is in the person's main household, which counts the days of a pause."""
+    timezone = await db.scalar(
+        select(Household.timezone).where(Household.id == user.main_household_id)
+    )
+    return datetime.now(ZoneInfo(timezone or "Europe/Berlin")).date()
+
+
 async def build_me(db: AsyncSession, user: User) -> Me:
+    paused_until, today = user.reminders_paused_until, await _main_today(db, user)
     return Me(
         id=user.id,
         email=user.email,
@@ -212,6 +261,20 @@ async def build_me(db: AsyncSession, user: User) -> Me:
         households=await household_summaries(db, user.id),
         onboarded=user.onboarded_at is not None,
         digest_times=[value.strftime("%H:%M") for value in user.digest_times],
+        push_devices=await db.scalar(
+            select(func.count())
+            .select_from(PushSubscription)
+            .where(PushSubscription.user_id == user.id)
+        )
+        or 0,
+        closed_prompts=list(
+            await db.scalars(
+                select(ClosedPrompt.prompt)
+                .where(ClosedPrompt.user_id == user.id)
+                .order_by(ClosedPrompt.prompt)
+            )
+        ),
+        reminders_paused_until=paused_until if is_paused(paused_until, today) else None,
     )
 
 
@@ -306,10 +369,12 @@ async def update_me(
                 .with_for_update()
             )
             starter = next((h for h in homes if h.id == user.main_household_id), None)
+            if await find_membership(db_session, user.id, data.main_household_id) is None:
+                raise NotFoundException()
         else:
-            await lock_household(db_session, data.main_household_id, resource=f"main:{user.id}")
-        if await find_membership(db_session, user.id, data.main_household_id) is None:
-            raise NotFoundException()
+            await lock_member_household(
+                db_session, data.main_household_id, user.id, resource=f"main:{user.id}"
+            )
     elif data.onboarded and data.starter_household_name is not None:
         starter = await lock_household(db_session, user.main_household_id)
     if data.onboarded:
@@ -330,16 +395,44 @@ async def update_me(
             elif owner is not None and data.starter_household_name is not None:
                 starter.name = _name(data.starter_household_name)
                 owner.has_starter_name = False
+        if data.starter_household_icon is not None and data.main_household_id is None:
+            await db_session.execute(
+                update(Membership)
+                .where(
+                    Membership.user_id == user.id,
+                    Membership.household_id == user.main_household_id,
+                )
+                .values(icon=data.starter_household_icon)
+            )
         if user.onboarded_at is None:
             user.onboarded_at = datetime.now().astimezone()
     if data.main_household_id is not None:
         user.main_household_id = data.main_household_id
     if data.locale is not None:
         user.locale = data.locale
+    if data.close_prompt is not None:
+        await db_session.execute(
+            insert(ClosedPrompt)
+            .values(user_id=user.id, prompt=data.close_prompt)
+            .on_conflict_do_nothing()
+        )
     if data.digest_times is not None:
         user.digest_times = sorted({time.fromisoformat(value) for value in data.digest_times})
+    if data.pause_reminders is not None:
+        user.reminders_paused_until = (
+            await _main_today(db_session, user) + PAUSE if data.pause_reminders else None
+        )
     await db_session.flush()
     return await build_me(db_session, user)
+
+
+@delete("/me", status_code=204)
+async def delete_me(
+    request: Request[User, Any, State],
+    db_session: NamedDependency[AsyncSession],
+) -> Response[None]:
+    await delete_user(db_session, request.user.id)
+    return Response(None, status_code=204, cookies=[clear_session_cookie(request)])
 
 
 @post("/households")
@@ -354,6 +447,7 @@ async def new_household(
         name=_name(data.name),
         locale=request.user.locale,
         owner_id=request.user.id,
+        icon=data.icon,
     )
     analytics.capture(
         str(request.user.id), "household_created", {"household_id": str(household_id)}
@@ -419,6 +513,7 @@ async def accept_invite(
                 user_id=user.id,
                 household_id=invite.household_id,
                 role="member",
+                icon=await pick_unused_home_icon(db_session, user.id),
             )
         )
         await db_session.flush()
@@ -429,33 +524,10 @@ async def accept_invite(
     return next(s for s in summaries if s.id == invite.household_id)
 
 
-async def _household_location(db: AsyncSession, household_id: UUID, location_id: UUID) -> Location:
-    location = await db.scalar(
-        select(Location).where(Location.id == location_id, Location.household_id == household_id)
-    )
-    if location is None:
-        raise NotFoundException()
-    return location
-
-
-async def _members_for_update(
-    db: AsyncSession, household_id: UUID, actor_id: UUID, *, owner_required: bool
-) -> list[Membership]:
-    await lock_household(db, household_id)
-    members = list(
-        await db.scalars(
-            select(Membership)
-            .where(Membership.household_id == household_id)
-            .execution_options(populate_existing=True)
-        )
-    )
-    # Another owner may have changed the caller's role while this request waited.
-    actor = next((m for m in members if m.user_id == actor_id), None)
-    if actor is None:
-        raise NotFoundException()
-    if owner_required and actor.role != "owner":
-        raise PermissionDeniedException("Only an owner can do this")
-    return members
+def _raise_location_http_error(err: LocationOperationError) -> None:
+    if err.status_code == 404:
+        raise NotFoundException() from err
+    raise ClientException(err.code, status_code=err.status_code) from err
 
 
 class HouseholdController(Controller):
@@ -478,38 +550,49 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
-        members = await _members_for_update(
+        household, actor = await lock_member_household(
             db_session, household_id, membership.user_id, owner_required=True
         )
-        for member in members:
-            member.has_starter_name = False
         await db_session.execute(
-            update(Household).where(Household.id == household_id).values(name=_name(data.name))
+            update(Membership)
+            .where(Membership.household_id == household_id)
+            .values(has_starter_name=False)
         )
-        return await household_detail(db_session, household_id, membership.role)
+        household.name = _name(data.name)
+        await db_session.flush()
+        return await household_detail(db_session, household_id, actor.role)
 
     @patch("/membership")
     async def update_membership(
         self,
-        household_id: FromPath[UUID],
+        membership: NamedDependency[Membership],
         data: JSONBody[MembershipUpdate],
         request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
     ) -> Me:
         user = request.user
-        if data.notify_trips is UNSET and data.notify_expiry is UNSET:
+        await lock_member_household(
+            db_session,
+            membership.household_id,
+            membership.user_id,
+            resource=f"preferences:{membership.user_id}",
+        )
+        values: dict[str, Any] = to_builtins(data)
+        if not values:
             return await build_me(db_session, user)
         statement = update(Membership).where(
             Membership.user_id == user.id,
-            Membership.household_id == household_id,
+            Membership.household_id == membership.household_id,
         )
-        if data.notify_trips is not UNSET:
-            statement = statement.values(notify_trips=data.notify_trips)
-        if data.notify_expiry is not UNSET:
-            # Choosing the default clears the override, so it follows future moves.
-            statement = statement.where(User.id == Membership.user_id).values(
-                notify_expiry=func.nullif(data.notify_expiry, Membership.is_main())
+        if values.get("notify_expiry") is False or values.get("notify_check") is False:
+            await cancel_on_mute(
+                db_session, user.id, membership.household_id, datetime.now().astimezone()
             )
+        if "notify_expiry" in values:
+            # Choosing the default clears the override, so it follows future moves.
+            statement = statement.where(User.id == Membership.user_id)
+            values["notify_expiry"] = func.nullif(values["notify_expiry"], Membership.is_main())
+        statement = statement.values(**values)
         if await db_session.scalar(statement.returning(Membership.household_id)) is None:
             raise NotFoundException()
         return await build_me(db_session, user)
@@ -522,6 +605,7 @@ class HouseholdController(Controller):
         settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
     ) -> InviteOut:
+        await lock_member_household(db_session, household_id, request.user.id, owner_required=True)
         code = new_code()
         household = await db_session.get_one(Household, household_id)
         window = invite_window(datetime.now().astimezone(), ZoneInfo(household.timezone))
@@ -548,20 +632,11 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
-        await lock_household(db_session, household_id)
-        last = await db_session.scalar(
-            select(func.max(Location.sort_order)).where(Location.household_id == household_id)
+        _, actor = await lock_member_household(db_session, household_id, membership.user_id)
+        await create_household_location(
+            db_session, household_id, name=_name(data.name), kind=data.kind
         )
-        db_session.add(
-            Location(
-                household_id=household_id,
-                name=_name(data.name),
-                kind=data.kind,
-                sort_order=(last if last is not None else -1) + 1,
-            )
-        )
-        await db_session.flush()
-        return await household_detail(db_session, household_id, membership.role)
+        return await household_detail(db_session, household_id, actor.role)
 
     @patch("/locations/{location_id:uuid}")
     async def update_location(
@@ -572,22 +647,18 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
-        await lock_household(db_session, household_id)
-        location = await _household_location(db_session, household_id, location_id)
-        if data.name is not None:
-            location.name = _name(data.name)
-            location.uses_default_name = False
-        elif data.kind is not None and location.uses_default_name:
-            old = DEFAULT_LOCATIONS.get(location.kind)
-            new = DEFAULT_LOCATIONS.get(data.kind)
-            if old is None or new is None:
-                location.uses_default_name = False
-            else:
-                location.name = new.de if location.name == old.de else new.en
-        if data.kind is not None:
-            location.kind = data.kind
-        await db_session.flush()
-        return await household_detail(db_session, household_id, membership.role)
+        _, actor = await lock_member_household(db_session, household_id, membership.user_id)
+        try:
+            await update_household_location(
+                db_session,
+                household_id,
+                location_id,
+                name=_name(data.name) if data.name is not None else None,
+                kind=data.kind,
+            )
+        except LocationOperationError as err:
+            _raise_location_http_error(err)
+        return await household_detail(db_session, household_id, actor.role)
 
     @put("/locations/order")
     async def order_locations(
@@ -597,19 +668,12 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
-        await lock_household(db_session, household_id)
-        locations = {
-            loc.id: loc
-            for loc in await db_session.scalars(
-                select(Location).where(Location.household_id == household_id)
-            )
-        }
-        if sorted(data.location_ids) != sorted(locations):
-            raise ClientException("location_order_mismatch")
-        for index, location_id in enumerate(data.location_ids):
-            locations[location_id].sort_order = index
-        await db_session.flush()
-        return await household_detail(db_session, household_id, membership.role)
+        _, actor = await lock_member_household(db_session, household_id, membership.user_id)
+        try:
+            await reorder_household_locations(db_session, household_id, data.location_ids)
+        except LocationOperationError as err:
+            _raise_location_http_error(err)
+        return await household_detail(db_session, household_id, actor.role)
 
     @delete("/locations/{location_id:uuid}", status_code=200)
     async def delete_location(
@@ -619,18 +683,12 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
-        await lock_household(db_session, household_id)
-        location = await _household_location(db_session, household_id, location_id)
-        if await db_session.scalar(select(LotRow.id).where(LotRow.location_id == location_id)):
-            raise ClientException("location_not_empty", status_code=409)
-        count = await db_session.scalar(
-            select(func.count()).where(Location.household_id == household_id)
-        )
-        if count == 1:
-            raise ClientException("last_location", status_code=409)
-        await db_session.delete(location)
-        await db_session.flush()
-        return await household_detail(db_session, household_id, membership.role)
+        _, actor = await lock_member_household(db_session, household_id, membership.user_id)
+        try:
+            await delete_household_location(db_session, household_id, location_id)
+        except LocationOperationError as err:
+            _raise_location_http_error(err)
+        return await household_detail(db_session, household_id, actor.role)
 
     @patch("/members/{user_id:uuid}", guards=[require_owner])
     async def update_member(
@@ -641,18 +699,9 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> HouseholdDetail:
-        members = await _members_for_update(
-            db_session, household_id, membership.user_id, owner_required=True
+        role = await change_member_role(
+            db_session, household_id, membership.user_id, user_id, data.role
         )
-        target = next((m for m in members if m.user_id == user_id), None)
-        if target is None:
-            raise NotFoundException()
-        owners = [m for m in members if m.role == "owner"]
-        if data.role == "member" and owners == [target]:
-            raise ClientException("last_owner", status_code=409)
-        target.role = data.role
-        await db_session.flush()
-        role = target.role if user_id == membership.user_id else membership.role
         return await household_detail(db_session, household_id, role)
 
     @delete("/members/{user_id:uuid}", status_code=204)
@@ -663,35 +712,5 @@ class HouseholdController(Controller):
         membership: NamedDependency[Membership],
         db_session: NamedDependency[AsyncSession],
     ) -> Response[None]:
-        members = await _members_for_update(
-            db_session,
-            household_id,
-            membership.user_id,
-            owner_required=user_id != membership.user_id,
-        )
-        target = next((m for m in members if m.user_id == user_id), None)
-        if target is None:
-            raise NotFoundException()
-        owners = [m for m in members if m.role == "owner"]
-        if owners == [target] and len(members) > 1:
-            raise ClientException("last_owner", status_code=409)
-        # Removals from different households also share the same main-household choice.
-        await db_session.scalar(select(User.id).where(User.id == user_id).with_for_update())
-        others = list(
-            await db_session.scalars(
-                select(Membership.household_id)
-                .where(Membership.user_id == user_id, Membership.household_id != household_id)
-                .order_by(Membership.joined_at)
-            )
-        )
-        if not others:
-            raise ClientException("only_household", status_code=409)
-        await db_session.execute(
-            update(User)
-            .where(User.id == user_id, User.main_household_id == household_id)
-            .values(main_household_id=others[0])
-        )
-        await db_session.delete(target)
-        if len(members) == 1:
-            await db_session.execute(sql_delete(Household).where(Household.id == household_id))
+        await remove_membership(db_session, household_id, membership.user_id, user_id)
         return Response(None, status_code=204)

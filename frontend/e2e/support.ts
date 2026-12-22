@@ -1,5 +1,5 @@
 /// <reference lib="esnext.temporal" />
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
 
 /** Signs in a new person and leaves them on the first welcome step. */
 export async function signUp(page: Page, name = `E2E ${crypto.randomUUID().slice(0, 8)}`) {
@@ -16,9 +16,9 @@ export async function skipDemo(page: Page) {
   await page.getByRole("button", { name: "Überspringen" }).click();
 }
 
+/** Reminders are offered on Home once there is food, so the demo leads straight to setup. */
 export async function toHousehold(page: Page) {
   await skipDemo(page);
-  await page.getByRole("button", { name: "Nicht jetzt" }).click();
 }
 
 /** Signs in a new person who went through the welcome steps; returns their household id. */
@@ -157,12 +157,10 @@ export async function pickCategory(page: Page, product: Locator, label: string) 
   await sheet.getByRole("button", { name: label, exact: true }).click();
 }
 
-/** Picks the JPEG photos from the gallery in the receipt scanner. */
+/** Picks the JPEG photos via the unified receipt file button on the add screen. */
 export async function openGallery(page: Page, ...buffers: Buffer[]) {
-  await page.getByRole("button", { name: "Bon-Foto" }).click();
   await page
-    .getByRole("dialog", { name: "Kassenbon fotografieren" })
-    .getByLabel("Aus der Galerie")
+    .getByLabel("Kassenbon einlesen")
     .setInputFiles(
       buffers.map((buffer, i) => ({ name: `bon-${i + 1}.jpg`, mimeType: "image/jpeg", buffer })),
     );
@@ -185,4 +183,119 @@ export async function readWithCorners(page: Page, scanner: Locator) {
   const answer = page.waitForResponse("**/receipts/photo", { timeout: 60_000 });
   await scanner.getByRole("button", { name: "Bon lesen" }).click();
   return answer;
+}
+
+/**
+ * Handles the first request to `url` and passes the rest on. The route stays in place: a route
+ * with `times: 1` removes itself, and a request the app sends at that moment can get no answer.
+ */
+export async function routeOnce(
+  page: Page,
+  url: string,
+  handler: (route: Route) => Promise<void> | void,
+) {
+  let handled = false;
+  await page.route(url, async (route) => {
+    if (handled) return route.fallback();
+    handled = true;
+    await handler(route);
+  });
+}
+
+/**
+ * A browser that can receive pushes without a push service: the permission prompt answers
+ * `answer`, and subscribing hands out an endpoint on a reserved host that never resolves. Like a
+ * real browser, it keeps the permission and the subscription across reloads.
+ */
+export async function fakePush(page: Page, permission: NotificationPermission, answer = "granted") {
+  await page.addInitScript(
+    ({ permission, answer }) => {
+      const kept = sessionStorage.getItem("e2e.push.permission") as NotificationPermission | null;
+      const state = {
+        permission: kept ?? permission,
+        asked: 0,
+        subscription: null as PushSubscription | null,
+      };
+      (window as unknown as { pushState: typeof state }).pushState = state;
+      Object.defineProperty(Notification, "permission", { get: () => state.permission });
+      Notification.requestPermission = async () => {
+        state.asked += 1;
+        state.permission = answer as NotificationPermission;
+        sessionStorage.setItem("e2e.push.permission", state.permission);
+        return state.permission;
+      };
+      const subscribed = (endpoint: string) =>
+        ({
+          endpoint,
+          toJSON: () => ({ endpoint, keys: { p256dh: "p256dh", auth: "auth" } }),
+          unsubscribe: async () => {
+            state.subscription = null;
+            sessionStorage.removeItem("e2e.push.endpoint");
+            return true;
+          },
+        }) as unknown as PushSubscription;
+      const saved = sessionStorage.getItem("e2e.push.endpoint");
+      if (saved) state.subscription = subscribed(saved);
+      const pushManager = {
+        getSubscription: async () => state.subscription,
+        subscribe: async () => {
+          const endpoint =
+            state.subscription?.endpoint ?? `https://push.invalid/e2e/${crypto.randomUUID()}`;
+          sessionStorage.setItem("e2e.push.endpoint", endpoint);
+          state.subscription = subscribed(endpoint);
+          return state.subscription;
+        },
+      };
+      const registration = { pushManager } as unknown as ServiceWorkerRegistration;
+      Object.defineProperty(navigator.serviceWorker, "ready", {
+        get: () => Promise.resolve(registration),
+      });
+      navigator.serviceWorker.getRegistration = async () => registration;
+    },
+    { permission, answer },
+  );
+}
+
+/** Opens a lot's date on its food page: the date opens the lot's sheet, whose date row opens the
+ * date sheet. */
+export async function openLotDate(page: Page, date: Locator): Promise<Locator> {
+  await date.click();
+  await page
+    .getByRole("dialog", { name: "Menge ändern" })
+    .getByRole("button", { name: /^Datum ändern/ })
+    .click();
+  return page.getByRole("dialog", { name: "Was steht auf der Packung?" });
+}
+
+/** Takes the picked date back into the lot's sheet and saves it. */
+export async function saveLotDate(page: Page) {
+  await page
+    .getByRole("dialog", { name: "Was steht auf der Packung?" })
+    .getByRole("button", { name: "Datum übernehmen" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Menge ändern" })
+    .getByRole("button", { name: "Speichern" })
+    .click();
+}
+
+/** Expands a food's settings and waits until the panel stops sliding open: a tap during its
+ * transition can land where a row was a moment ago and miss. */
+export async function openSettings(page: Page) {
+  const toggle = page.getByRole("button", { name: /^Einstellungen/ });
+  await toggle.click();
+  const panel = toggle.locator("xpath=following-sibling::*[1]");
+  await expect
+    .poll(() => panel.evaluate((el) => el.getAnimations({ subtree: true }).length))
+    .toBe(0);
+}
+
+/** Switches the app's language on the open page and waits until the account has it: the screen
+ * changes at once, and leaving the page before the answer would cancel the save. */
+export async function chooseLanguage(page: Page, language: "Deutsch" | "English") {
+  const saved = page.waitForResponse(
+    (response) => response.url().endsWith("/api/me") && response.request().method() === "PUT",
+  );
+  await page.getByRole("button", { name: language, exact: true }).click();
+  expect((await saved).ok()).toBe(true);
 }

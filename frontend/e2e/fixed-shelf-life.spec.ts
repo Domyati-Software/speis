@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import { day, foodId, fridge, openSettings, sendCommands, signIn } from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
 
@@ -24,6 +24,7 @@ test("days fixed on the food page date the next add, until they are forgotten", 
   ]);
 
   await page.goto(`/h/${householdId}/food/${milk}`);
+  await openSettings(page);
   const keeps = page.getByText(/^Kühlschrank: hält sich/);
   const estimate = "Kühlschrank: hält sich ~ 8 Tage · üblich für Milchprodukte & Eier";
   const fixed = "Kühlschrank: hält sich 10 Tage · von dir festgelegt";
@@ -54,7 +55,7 @@ test("days fixed on the food page date the next add, until they are forgotten", 
     await expect(page.getByText(/festgelegt$/)).toBeHidden({ timeout: 10_000 });
     await page.screenshot({ path: `${SHOTS}/add-sheet-fixed.png` });
   }
-  await page.getByRole("button", { name: /Echtes Datum eintragen/ }).click();
+  await page.getByRole("button", { name: /MHD eintragen/ }).click();
   const setDate = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
   await expect(setDate.getByText(/^Milch\. Von dir festgelegt: 10 Tage \(/)).toBeVisible();
   await setDate.getByRole("button", { name: "Schätzung behalten" }).click();
@@ -64,6 +65,7 @@ test("days fixed on the food page date the next add, until they are forgotten", 
   await page.getByRole("link", { name: /Milch in 2 Teilen/ }).click();
   // The lot just added is dated by the fixed days.
   await expect(page.getByRole("article").filter({ hasText: "~10 Tage" })).toHaveCount(1);
+  await openSettings(page);
   await expect(keeps).toHaveText(fixed);
   await keeps.click();
   await expect(sheet.getByRole("button", { name: /^Vergessen/ })).toContainText(

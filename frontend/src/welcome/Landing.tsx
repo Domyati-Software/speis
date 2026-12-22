@@ -191,6 +191,51 @@ function Shopping() {
   );
 }
 
+function Assistant() {
+  const { t } = useTranslation();
+  return (
+    <section className="site-band" id="assistant">
+      <div className="site-width site-pair">
+        <div className="assistant-scene" aria-hidden="true">
+          <div className="assistant-chat">
+            <div className="assistant-chat-head">
+              <Icon name="sparkle" size={18} />
+              <strong>{t("landing.assistant.mockClient")}</strong>
+              <span className="assistant-pill">{t("landing.assistant.mockConnected")}</span>
+            </div>
+            <div className="assistant-bubble assistant-user">
+              {t("landing.assistant.mockQuestion")}
+            </div>
+            <div className="assistant-bubble assistant-reply">
+              {t("landing.assistant.mockAnswer")}
+            </div>
+            <div className="assistant-action">
+              <Icon name="check" size={16} className="shrink-0" />
+              <span>{t("landing.assistant.mockAction")}</span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <span className="assistant-badge">
+            <Icon name="sparkle" size={15} />
+            {t("landing.assistant.badge")}
+          </span>
+          <h2>{t("landing.assistant.title")}</h2>
+          <p>{t("landing.assistant.body")}</p>
+          <ul className="assistant-points">
+            {([1, 2, 3] as const).map((n) => (
+              <li key={n}>
+                <Icon name="check" size={18} className="shrink-0" />
+                <span>{t(`landing.assistant.point${n}`)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function Landing() {
   const { t } = useTranslation();
   return (
@@ -238,6 +283,7 @@ export function Landing() {
         </section>
         <ReceiptGuide />
         <Shopping />
+        <Assistant />
         <section className="site-width site-cta">
           <div>
             <h2>{t("landing.cta.title")}</h2>

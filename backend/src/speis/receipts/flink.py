@@ -4,7 +4,6 @@ import re
 
 from speis.receipts.lines import (
     AMOUNT,
-    AmountMissing,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
@@ -15,6 +14,7 @@ from speis.receipts.lines import (
     unit_cents,
     units,
 )
+from speis.receipts.verify import amount_missing
 
 _STORE = re.compile(r"\bFlink SE\b")
 _HEADER = re.compile(r"Pos\s+Bezeichnung\s+Steuersatz\s+Menge\s+Betrag")
@@ -41,7 +41,7 @@ def parse_flink(text: str) -> ParsedReceipt:
     if not _STORE.search(text):
         raise NotAReceipt
     items: list[ReceiptLine] = []
-    read_cents = 0
+    observed = 0
     position = 0
     name: list[str] | None = None
     between_pages = False
@@ -61,7 +61,7 @@ def parse_flink(text: str) -> ParsedReceipt:
             continue
         printed = " ".join(" ".join([*name, end["text"]]).split())
         name = None
-        read_cents += cents(end["amount"])
+        observed += cents(end["amount"])
         key = receipt_text(printed)
         if end["quantity"] and "PFAND" not in key and bought(key, end["amount"]):
             count = units(int(end["quantity"]))
@@ -69,5 +69,4 @@ def parse_flink(text: str) -> ParsedReceipt:
     if not items:
         raise NotAReceipt
     total = next(match for line in text.splitlines() if (match := _TOTAL.fullmatch(line.strip())))
-    missing = cents(total["amount"]) - read_cents
-    return ParsedReceipt(items, AmountMissing(missing) if missing > 0 else None)
+    return ParsedReceipt(items, amount_missing(cents(total["amount"]), observed))

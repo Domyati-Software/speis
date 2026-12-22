@@ -6,10 +6,10 @@ from math import ceil
 from uuid import UUID, uuid4
 
 from msgspec import structs
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food, FoodHabit, LotRow, pack_size
+from speis.db.models import Food, FoodHabit, LotRow, ShoppingTrip, pack_size
 from speis.domain import Level
 from speis.stock.commands import (
     Purchase,
@@ -32,12 +32,33 @@ from speis.stock.storage import find_entry, require_food, write_entries
 
 
 async def replace_entries(
-    db: AsyncSession, ctx: Context, changes: Sequence[tuple[ShoppingKey, ShoppingEntry | None]]
+    db: AsyncSession,
+    ctx: Context,
+    changes: Sequence[tuple[ShoppingKey, ShoppingEntry | None]],
+    recorded_at: datetime,
 ) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
     """Applies shopping changes in two phases (deletes before inserts), so moving or undoing an
     entry across keys never collides on primary key."""
     before = {key: await find_entry(db, ctx, key) for key, _ in changes}
-    return await write_entries(db, ctx, before, dict(changes))
+    restored = dict(changes)
+    # Trip cleanup clears claims outside the command log. Only the original,
+    # still-running trip can regain a claim removed by the command being undone.
+    if any(entry and entry.claimed_by for entry in restored.values()):
+        active = set(
+            await db.scalars(
+                select(ShoppingTrip.user_id).where(
+                    ShoppingTrip.household_id == ctx.household_id,
+                    ShoppingTrip.started_at <= recorded_at,
+                    ShoppingTrip.ends_at > func.now(),
+                )
+            )
+        )
+        for key, entry in changes:
+            if entry and entry.claimed_by and entry.claimed_by not in active:
+                current = before[key]
+                if not current or current.claimed_by != entry.claimed_by:
+                    restored[key] = structs.replace(entry, claimed_by=None)
+    return await write_entries(db, ctx, before, restored)
 
 
 async def fulfil_shopping(
@@ -175,6 +196,21 @@ def _claimed(entry: ShoppingEntry, user_id: UUID, *, claimed: bool) -> ShoppingE
     return entry
 
 
+def merge_entries(target: ShoppingEntry, source: ShoppingEntry) -> ShoppingEntry:
+    """Combine demand without silently reassigning one shopper's claim."""
+    if target.claimed_by and source.claimed_by and target.claimed_by != source.claimed_by:
+        raise Rejected("shopping_conflict")
+    checked = target.checked_at is not None and source.checked_at is not None
+    return structs.replace(
+        target,
+        quantity=target.quantity + source.quantity,
+        auto=target.auto and source.auto,
+        claimed_by=target.claimed_by or source.claimed_by,
+        checked_at=target.checked_at if checked else None,
+        checked_by=target.checked_by if checked else None,
+    )
+
+
 async def shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) -> Record:
     if isinstance(command, ShoppingSetVariant):
         await require_food(db, ctx, command.food_id)
@@ -185,16 +221,7 @@ async def shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) -> 
         new_key = ShoppingKey(command.food_id, None, command.new_variant)
         target = await find_entry(db, ctx, new_key)
         merged = (
-            structs.replace(
-                target,
-                quantity=target.quantity + entry.quantity,
-                checked_at=None
-                if (target.checked_at is None or entry.checked_at is None)
-                else target.checked_at,
-                checked_by=None
-                if (target.checked_at is None or entry.checked_at is None)
-                else target.checked_by,
-            )
+            merge_entries(target, entry)
             if target is not None
             else structs.replace(entry, id=uuid4(), variant=command.new_variant)
         )

@@ -16,9 +16,9 @@ import anyio
 from msgspec import Struct
 from PIL import Image, ImageOps
 
-from speis.receipts.generic import parse_generic
-from speis.receipts.lines import NotAReceipt, cents
-from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
+from speis.receipts.generic import parse_document
+from speis.receipts.lines import NotAReceipt, NotGrocery, cents, named
+from speis.receipts.stores import read_receipt
 
 # A 48 MP phone photo is 8000 x 6000. More than that is no photo of a receipt.
 MAX_PIXELS = 50_000_000
@@ -102,36 +102,57 @@ class Read(NamedTuple):
     score: float
 
 
-def photo_text(images: list[bytes]) -> str:
-    """The receipt's lines as text, from one photo or from screenshots scrolled down it in
+class PhotoLine(NamedTuple):
+    text: str
+    words: list[Word]
+
+
+class PhotoRead(Struct, frozen=True):
+    """OCR transcript alongside its aligned word boxes for Layer 1 2D column splitting."""
+
+    text: str
+    rows: list[list[Word]]
+
+
+def photo_read(images: list[bytes]) -> PhotoRead:
+    """The receipt's lines and word boxes, from one photo or screenshots scrolled down it in
     order. The engine loads its models once per worker process, and the worker gives back the
     memory OCR freed."""
-    pages = []
+    pages: list[list[PhotoLine]] = []
     last = len(images) - 1
     try:
         for i, content in enumerate(images):
             words, image = upright(content)
-            transcript = page_lines(
+            page = page_lines(
                 words,
                 image.height,
                 cut_top=i > 0,
                 cut_bottom=i < last,
                 image=image if last == 0 else None,
             )
-            pages.append(retry_photo(image, words, transcript) if last == 0 else transcript)
+            if last == 0:
+                page = retry_photo(image, words, page)
+            pages.append(page)
     finally:
         if _malloc_trim:
             _malloc_trim(0)
-    return "\n".join(stitch(pages))
+    stitched = stitch(pages)
+    return PhotoRead("\n".join(line.text for line in stitched), [line.words for line in stitched])
 
 
-def retry_photo(image: Image.Image, words: list[Word], transcript: list[str]) -> list[str]:
+def photo_text(images: list[bytes]) -> str:
+    """The receipt's lines as text, from one photo or from screenshots scrolled down it in
+    order."""
+    return photo_read(images).text
+
+
+def retry_photo(image: Image.Image, words: list[Word], page: list[PhotoLine]) -> list[PhotoLine]:
     """Read a photo once more if none of the receipt parsers can read it: a small photo
     enlarged, a larger one cut to its text. Detection weighs the whole photo, so the faint
     print of a receipt that fills little of it, beside blank paper or a painted-out footer, can
     go unseen. dm-blurry loses its whole price column so."""
-    if not transcript or _reads(transcript):
-        return transcript
+    if not page or _reads([line.text for line in page]):
+        return page
     size = (image.width * 3 // 2, image.height * 3 // 2)
     if max(size) <= DETECT_EDGE:
         again = image.resize(size, Image.Resampling.BICUBIC)
@@ -145,14 +166,17 @@ def retry_photo(image: Image.Image, words: list[Word], transcript: list[str]) ->
                 min(image.height, ceil(max(word.y + word.height / 2 for word in words) + pad)),
             )
         )
-    words = [box_word(text, box) for text, box in ocr(again).boxes]
-    retry = page_lines(words, again.height, cut_top=False, cut_bottom=False, image=again)
-    return retry if _reads(retry) else transcript
+    retried_words = [box_word(text, box) for text, box in ocr(again).boxes]
+    retried = page_lines(retried_words, again.height, cut_top=False, cut_bottom=False, image=again)
+    return retried if _reads([line.text for line in retried]) else page
 
 
 def _reads(transcript: list[str]) -> bool:
+    """True when OCR text parses as a receipt (including valid non-grocery receipts)."""
     try:
-        parse_receipt("\n".join(transcript), PHOTO_PARSERS)
+        read_receipt("\n".join(transcript), "photo", proven_only=True)
+    except NotGrocery:
+        return True
     except NotAReceipt:
         return False
     return True
@@ -229,7 +253,9 @@ def close_read(image: Image.Image, read: Read) -> Read:
         scale_x, scale_y = 2, 2
     elif stacked:
         try:
-            parsed = parse_receipt("\n".join(map(text, lines(words))), PHOTO_PARSERS)
+            parsed = read_receipt("\n".join(map(text, lines(words))), "photo", proven_only=True)
+        except NotGrocery:
+            return read
         except NotAReceipt:
             pass
         else:
@@ -342,6 +368,17 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
     words = list(words)
     if not words:
         return []
+    # OCR can merge a vertical column of tax letters (such as `B B B B B`) on a tilted photo
+    # into one box rotated ~90 degrees from the receipt's lines (`ggggg`, `88888`). Drop wide
+    # boxes whose angle differs by more than 45 degrees from the receipt's median slant.
+    wide_slopes = [w.slope for w in words if w.width >= 2 * w.height]
+    if len(wide_slopes) >= 3:
+        slant = median(wide_slopes)
+        words = [
+            w
+            for w in words
+            if w.width < 2 * w.height or abs(w.slope - slant) <= abs(1 + w.slope * slant)
+        ]
     slope = median(word.slope for word in words)
     middle = median(word.x for word in words)
     baseline = [word.y - slope * (word.x - middle) for word in words]
@@ -434,24 +471,38 @@ def _weighted_median(values: Iterable[tuple[float, float]]) -> float:
 
 _DECIMAL_HEAD = re.compile(r"-?\d+[,.]")
 _DECIMAL_TAIL = re.compile(r"\d{2}(?:\s*[A-Z€])?")
+_COLUMN_MARKER = re.compile(r"[AB8]{2,5}\*?|EUR")
 
 
 def text(line: list[Word]) -> str:
-    """Keep box boundaries except where two touching boxes form one decimal amount."""
+    """Keep box boundaries except where touching boxes form one decimal amount or close name
+    boxes belong to the same product column."""
     parts = []
     for i, word in enumerate(line):
-        if i and _DECIMAL_TAIL.fullmatch(word.text):
-            prev = line[i - 1]
-            if _DECIMAL_HEAD.fullmatch(prev.text) and prev.width > 0 and word.width > 0:
-                # Project the centers along the upright row. Widths are the x
-                # components of the box edges, so compare in the same units.
-                slope = (prev.slope + word.slope) / 2
-                dx, dy = word.x - prev.x, word.y - prev.y
-                advance = (dx + slope * dy) / (1 + slope * slope)
-                gap = advance - (prev.width + word.width) / 2
-                height = min(prev.height, word.height)
-                if abs(gap) <= height / 4 and abs(dy - slope * dx) <= height / 2:
+        if i and (prev := line[i - 1]).width > 0 and word.width > 0:
+            # Project the centers along the upright row. Widths are the x
+            # components of the box edges, so compare in the same units.
+            slope = (prev.slope + word.slope) / 2
+            dx, dy = word.x - prev.x, word.y - prev.y
+            advance = (dx + slope * dy) / (1 + slope * slope)
+            gap = advance - (prev.width + word.width) / 2
+            height = min(prev.height, word.height)
+            if abs(dy - slope * dx) <= height / 2:
+                if (
+                    abs(gap) <= height / 4
+                    and _DECIMAL_HEAD.fullmatch(prev.text)
+                    and _DECIMAL_TAIL.fullmatch(word.text)
+                ):
                     parts[-1] += word.text
+                    continue
+                if (
+                    -height <= gap <= height * 0.5
+                    and named(prev.text)
+                    and named(word.text)
+                    and not _COLUMN_MARKER.fullmatch(prev.text)
+                    and not _COLUMN_MARKER.fullmatch(word.text)
+                ):
+                    parts[-1] += " " + word.text
                     continue
         parts.append(word.text)
     return "  ".join(parts)
@@ -461,13 +512,21 @@ _TOTAL_AMOUNT = re.compile(r"(?:EUR\s*|€\s*)?\d+[.,]\d{2}(?:\s*EUR|\s*€)?")
 _CURRENCY_TOKENS = {"EUR", "€"}
 
 
-def recover_total(image: Image.Image, rows: list[list[Word]], transcript: list[str]) -> None:
+def _damaged_total(label: list[Word]) -> tuple[str, bool]:
+    spelling = "".join(word.text for word in label).casefold()
+    damaged = spelling == "sume" or (spelling == "summe" and len(label) > 1)
+    return spelling, damaged
+
+
+def recover_total(image: Image.Image, page: list[PhotoLine]) -> list[PhotoLine]:
     """Rejoin a widely spaced Summe or reread its label if OCR dropped a letter."""
-    if not rows:
-        return
-    top = min(word.y for word in rows[0])
-    bottom = max(word.y for word in rows[-1])
-    for i, row in reversed(list(enumerate(rows))):
+    if not page:
+        return page
+    top = min(word.y for word in page[0].words)
+    bottom = max(word.y for word in page[-1].words)
+    candidate: tuple[int, str, str, list[Word], float] | None = None
+    for i, entry in reversed(list(enumerate(page))):
+        row = entry.words
         if len(row) < 2 or median(word.y for word in row) < top + 0.55 * (bottom - top):
             continue
         amount_start = len(row) - 1
@@ -479,8 +538,8 @@ def recover_total(image: Image.Image, rows: list[list[Word]], transcript: list[s
         if not _TOTAL_AMOUNT.fullmatch(amount):
             continue
         label = row[:amount_start]
-        spelling = "".join(word.text for word in label).casefold()
-        if spelling not in {"summe", "sume"}:
+        spelling, damaged = _damaged_total(label)
+        if not damaged:
             continue
         height = max(word.height for word in label)
         if any(
@@ -488,21 +547,27 @@ def recover_total(image: Image.Image, rows: list[list[Word]], transcript: list[s
             for left, right in pairwise(label)
         ):
             continue
-        try:
-            parse_generic("\n".join(transcript))
-        except NotAReceipt:
-            pass
-        else:
-            return
-        repaired = f"Summe  {amount}"
-        try:
-            parse_generic("\n".join([*transcript[:i], repaired, *transcript[i + 1 :]]))
-        except NotAReceipt:
-            continue
-        if spelling == "summe" or read_total_label(image, label, height):
-            transcript[i] = repaired
-        # A retry reads at most one label per photo.
-        return
+        candidate = (i, amount, spelling, label, height)
+        break
+    if candidate is None:
+        return page
+    transcript = [entry.text for entry in page]
+    try:
+        if parse_document("\n".join(transcript), proven_only=True).tier == "exact":
+            return page
+    except NotAReceipt:
+        pass
+    i, amount, spelling, label, height = candidate
+    repaired = f"Summe  {amount}"
+    try:
+        parse_document(
+            "\n".join([*transcript[:i], repaired, *transcript[i + 1 :]]), proven_only=True
+        )
+    except NotAReceipt:
+        return page
+    if spelling == "summe" or read_total_label(image, label, height):
+        return [*page[:i], PhotoLine(repaired, page[i].words), *page[i + 1 :]]
+    return page
 
 
 def read_total_label(image: Image.Image, label: list[Word], height: float) -> bool:
@@ -537,10 +602,9 @@ def page_lines(
     cut_top: bool,
     cut_bottom: bool,
     image: Image.Image | None = None,
-) -> list[str]:
-    """A screenshot's lines without those cut where it meets the screenshot before or after.
-    A cut line reads as junk, such as a lone `2,99€` without its name, and the next screenshot
-    shows it whole."""
+) -> list[PhotoLine]:
+    """A screenshot's lines (with aligned word boxes) without those cut where it meets the
+    screenshot before or after."""
 
     def cut(word: Word) -> bool:
         return (cut_top and word.y - word.height / 2 <= EDGE) or (
@@ -548,10 +612,8 @@ def page_lines(
         )
 
     rows = reseated([line for line in lines(words) if not any(map(cut, line))])
-    transcript = [text(row) for row in rows]
-    if image is not None:
-        recover_total(image, rows, transcript)
-    return transcript
+    page = [PhotoLine(text(row), row) for row in rows]
+    return recover_total(image, page) if image is not None else page
 
 
 _AMOUNT_WORD = re.compile(r"-?\d+,\d\d\s*\*?[A-Z]{0,2}")
@@ -607,18 +669,18 @@ def _adds_up(row: list[Word]) -> bool:
     )
 
 
-def stitch(pages: list[list[str]]) -> list[str]:
+def stitch(pages: list[list[PhotoLine]]) -> list[PhotoLine]:
     """The pages as one receipt: each page without the lines that the receipt so far ends with.
     Screenshots overlap by a line or so, and the longest overlap wins, so an item bought twice
     keeps its second line when only the first is on both screenshots."""
-    receipt: list[str] = []
+    receipt: list[PhotoLine] = []
     for page in pages:
+        receipt_texts = [line.text for line in receipt]
+        page_texts = [line.text for line in page]
         overlap = max(
-            (
-                n
-                for n in range(min(len(receipt), len(page)) + 1)
-                if receipt[len(receipt) - n :] == page[:n]
-            ),
+            n
+            for n in range(min(len(receipt_texts), len(page_texts)) + 1)
+            if receipt_texts[len(receipt_texts) - n :] == page_texts[:n]
         )
         receipt += page[overlap:]
     return receipt

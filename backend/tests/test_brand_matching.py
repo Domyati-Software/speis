@@ -2077,11 +2077,51 @@ def test_a_line_word_leaves_its_neighbours(name: str, expected: str) -> None:
 
 @pytest.mark.parametrize(
     "name",
-    ["ZQX Zqxkranz", "ZQX Backstube", "Hipp ZQX", "ZQX Paprika", "ZQX Nougat", "ZQX Erbsen"],
+    ["ZQX Zqxkranz", "ZQX Backstube", "Hipp ZQX", "ZQX Nougat", "ZQX Erbsen"],
 )
 def test_a_line_word_without_a_food_stays_blank(name: str) -> None:
     match = receipt_match(name)
     assert match is None or match.preferred is None
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Paprika", "bell_pepper"),
+        ("PAPRIKA", "bell_pepper"),
+        ("Bio Paprika", "bell_pepper"),
+        ("Paprika rot", "bell_pepper"),
+        ("Paprika gelb", "bell_pepper"),
+        ("Paprika grün", "bell_pepper"),
+        ("Paprika Mix", "bell_pepper"),
+        ("Paprika bunt", "bell_pepper"),
+        ("Spitzpaprika", "bell_pepper"),
+        ("ZQX Paprika", "bell_pepper"),
+        ("ZQX Paprika rot", "bell_pepper"),
+        ("Paprikapulver", "paprika_powder"),
+        ("Paprika Pulver", "paprika_powder"),
+        ("Paprika-Pulver", "paprika_powder"),
+        ("Paprika edelsüß", "paprika_powder"),
+        ("Paprika rosenscharf", "paprika_powder"),
+        ("Paprika geräuchert", "paprika_powder"),
+        ("Paprika süß", "paprika_powder"),
+        ("Paprika scharf", "paprika_powder"),
+        ("Paprika gemahlen", "paprika_powder"),
+        ("Gewürzpaprika", "paprika_powder"),
+        ("Paprikagewürz", "paprika_powder"),
+        ("Paprika Gewürz", "paprika_powder"),
+        ("Ostmann Paprika", "paprika_powder"),
+        ("Kotányi Paprika", "paprika_powder"),
+        ("Fuchs Paprika", "paprika_powder"),
+        ("ZQX Paprika Pulver", "paprika_powder"),
+        ("ZQX Paprikapulver", "paprika_powder"),
+        ("ZQX Paprika edelsüß", "paprika_powder"),
+    ],
+)
+def test_paprika_and_paprika_powder_match_distinct_foods(name: str, expected: str) -> None:
+    match = receipt_match(name)
+    assert match is not None
+    assert match.preferred == built_in_food_id(expected)
 
 
 def test_a_butchers_bare_name_suggests_its_counter() -> None:

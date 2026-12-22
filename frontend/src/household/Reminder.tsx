@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
-import { useData, useMe, useUpdateMe, useUpdateMembership } from "../data/queries";
+import { useData, useMe, useStock, useUpdateMe, useUpdateMembership } from "../data/queries";
 import { type PushState, usePush } from "../pwa/push";
+import { FirstCheck } from "../ui/FirstCheck";
 import { Icon } from "../ui/Icon";
-import { Checkbox, PrimaryButton, SwitchRow } from "../ui/parts";
+import { formatDayMonth } from "../ui/model";
+import { Checkbox, PrimaryButton, SwitchRow, useLanguage } from "../ui/parts";
 import { ReminderTimes } from "../ui/ReminderTimes";
 import { useServerChange } from "./parts";
 
@@ -97,14 +99,25 @@ function ConfirmMute({
     </Sheet>
   );
 }
+/** The person's own check before the next shop, to cancel, or who else booked it. */
+function CheckRow({ householdId }: { householdId: string }) {
+  const stock = useStock(householdId).data;
+  // Empty while there is no check to show.
+  return stock ? (
+    <div className="rounded-2xl bg-card px-3.5 py-1.5 empty:hidden">
+      <FirstCheck householdId={householdId} stock={stock} place="settings" />
+    </div>
+  ) : null;
+}
 
 export function Reminder({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
+  const language = useLanguage();
   const me = useMe().data;
   const updateMe = useUpdateMe();
   const updateMembership = useUpdateMembership(householdId);
   const change = useServerChange();
-  const push = usePush(useData());
+  const push = usePush(useData(), me?.id);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const household = me?.households.find((h) => h.id === householdId);
@@ -131,7 +144,13 @@ export function Reminder({ householdId }: { householdId: string }) {
             else act(() => updateMembership({ notify_expiry: on }));
           }}
         />
-        {household.notifyExpiry && (
+        <SwitchRow
+          title={t("flows.reminder.check")}
+          line={t("flows.reminder.checkHint", { household: household.name })}
+          checked={household.notifyCheck}
+          onChange={(on) => act(() => updateMembership({ notify_check: on }))}
+        />
+        {(household.notifyExpiry || household.notifyCheck) && (
           <div className="overflow-hidden rounded-2xl bg-card">
             <div className="flex min-h-14 items-center gap-3 px-3.5">
               <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
@@ -168,6 +187,40 @@ export function Reminder({ householdId }: { householdId: string }) {
           />
         </div>
       )}
+      <CheckRow householdId={householdId} />
+      <div className="overflow-hidden rounded-2xl bg-card">
+        {me.remindersPausedUntil ? (
+          <div className="flex min-h-14 items-center gap-3 px-3.5">
+            <span className="min-w-0 flex-1">
+              <span className="block font-extrabold">
+                {t("flows.reminder.pausedUntil", {
+                  date: formatDayMonth(me.remindersPausedUntil, language),
+                })}
+              </span>
+              <span className="block text-xs font-semibold text-ink-2">
+                {t("flows.reminder.pauseHint")}
+              </span>
+            </span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => act(() => updateMe({ pause_reminders: false }))}
+              className="pressable min-h-11 px-1 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+            >
+              {t("flows.reminder.resume")}
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => act(() => updateMe({ pause_reminders: true }))}
+            className={ACTION}
+          >
+            {t("flows.reminder.pause")}
+          </button>
+        )}
+      </div>
       {confirming && (
         <ConfirmMute
           name={household.name}

@@ -1,11 +1,11 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Annotated
 from uuid import UUID
 
 from litestar import Controller, get
 from litestar.di import NamedDependency
 from litestar.params import FromPath, QueryParameter
-from msgspec import Struct
+from msgspec import Struct, field
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,7 +30,8 @@ from speis.foods.catalog import (
     food_icon,
     load_catalog,
 )
-from speis.foods.predict import ShelfLifeLayers, resolve, shelf_life_layers
+from speis.foods.locations import default_location, load_category_default_locations
+from speis.foods.predict import ShelfLifeLayers, cadence_days, resolve, shelf_life_layers
 from speis.foods.product_names import brand_food
 from speis.foods.terms import search_foods
 
@@ -56,7 +57,10 @@ class FoodOut(Struct):
     name: Names
     short: Names
     icon: str | None
-    """The catalog food's icon name. None for a custom food, whose tile shows its letters."""
+    """The food's resolved icon name (household override, catalog icon, or spice default). None for
+    other custom foods, whose tile shows their letters."""
+    default_icon: str | None
+    """The food's built-in or category default icon before any household override."""
     aliases: list[str]
     category: Category
     location_kind: LocationKind
@@ -75,7 +79,13 @@ class FoodOut(Struct):
     """The variety is what tells two of this food apart, as with spices: the add sheet asks."""
     pack_size: int | None
     """Set for a food counted by the piece: the pieces in the pack the household adds."""
+    default_pack_size: int | None = None
+    """Remembered or catalog pack size, even while tracking whole packs."""
+    variant_pack_sizes: dict[str, int] = field(default_factory=dict)
+    """Remembered pack sizes by variant name, such as Still -> 6 and Sprudel -> 12."""
     catalog_match_id: UUID | None = None
+    cadence_days: int | None = None
+    """Median days between distinct adds once the household has added this food on 4+ days."""
 
 
 class FoodCatalog(Struct):
@@ -84,40 +94,40 @@ class FoodCatalog(Struct):
     frequent: list[UUID]
 
 
-def default_location(
-    food: Food, habit: FoodHabit | None, locations: Sequence[Location]
-) -> UUID | None:
-    if habit is not None and habit.default_location_id is not None:
-        return habit.default_location_id
-    same_kind = [loc for loc in locations if loc.kind == food.location_kind]
-    chosen = same_kind or list(locations)
-    return chosen[0].id if chosen else None
-
-
-def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location]) -> FoodOut:
+def food_out(
+    food: Food,
+    habit: FoodHabit | None,
+    locations: Sequence[Location],
+    category_defaults: Mapping[tuple[str, str], UUID] | None = None,
+) -> FoodOut:
     layers = {loc.id: shelf_life_layers(food, habit, loc) for loc in locations}
     predictions = {loc: place for loc, place in layers.items() if resolve(place) is not None}
+    default_icon = food_icon(food.key, food.category)
     return FoodOut(
         id=food.id,
         key=food.key,
         custom=food.key is None,
         name=Names(de=food.name_de, en=food.name_en),
         short=Names(de=food.short_de, en=food.short_en),
-        icon=food_icon(food.key),
+        icon=habit.icon if habit and habit.icon is not None else default_icon,
+        default_icon=default_icon,
         aliases=food.aliases,
         category=food.category,
         location_kind=food.location_kind,
         shelf_life_days=ShelfLife(**food.shelf_life_days),
         opened_days=food.opened_days,
-        date_kind=food.date_kind,
+        date_kind=habit.date_kind if habit and habit.date_kind is not None else food.date_kind,
         add_count=habit.add_count if habit else 0,
         min_quantity=habit.min_quantity if habit else 1,
-        default_location_id=default_location(food, habit, locations),
+        default_location_id=default_location(food, habit, locations, category_defaults),
         predictions=predictions,
         variants=food.variants,
         needs_variant=food.needs_variant,
         pack_size=pack_size(food, habit),
+        default_pack_size=(habit.pack_size if habit else None) or food.pack_size,
+        variant_pack_sizes=dict(habit.variant_pack_sizes) if habit else {},
         catalog_match_id=catalog_match(food.name_de) if food.key is None else None,
+        cadence_days=cadence_days(habit.recent_add_days) if habit else None,
     )
 
 
@@ -189,6 +199,9 @@ class FoodsController(Controller):
         self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
     ) -> FoodCatalog:
         locations = await household_locations(db_session, household_id)
+        category_defaults = await load_category_default_locations(
+            db_session, household_id, locations
+        )
         rows = await household_foods(db_session, household_id)
         custom_categories = await db_session.scalars(
             select(FoodCategory)
@@ -220,7 +233,7 @@ class FoodsController(Controller):
                 )
                 for c in custom_categories
             ],
-            foods=[food_out(food, habit, locations) for food, habit in rows],
+            foods=[food_out(food, habit, locations, category_defaults) for food, habit in rows],
             frequent=frequent_foods(rows),
         )
 
@@ -238,8 +251,11 @@ class FoodsController(Controller):
         if not ranked:
             return []
         locations = await household_locations(db_session, household_id)
+        category_defaults = await load_category_default_locations(
+            db_session, household_id, locations
+        )
         by_id = {
-            food.id: food_out(food, habit, locations)
+            food.id: food_out(food, habit, locations, category_defaults)
             for food, habit in await household_foods(db_session, household_id, ranked)
         }
         return [by_id[food_id] for food_id in ranked]

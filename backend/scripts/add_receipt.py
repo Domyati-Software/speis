@@ -20,8 +20,8 @@ from pathlib import Path
 
 import msgspec
 
-from speis.receipts.lines import NotAReceipt, ParsedReceipt
-from speis.receipts.pdf import pdf_text
+from speis.receipts.lines import NotAReceipt, NotGrocery, ParsedReceipt
+from speis.receipts.pdf import pdf_texts
 from speis.receipts.photo import photo_text
 from speis.receipts.stores import PHOTO_PARSERS, UPLOAD_PARSERS, Parsers, parse_receipt
 
@@ -31,7 +31,9 @@ _NAME = re.compile(r"[a-z]+-[a-z0-9-]+")
 # `Total in EUR (incl. VAT)  31.25`, Flink's `Rechnungsbetrag 34,38 €`, and generic stores'
 # `Zu zahlen` / `Endsumme` / `Gesamt`, but never `Zwischensumme`.
 _TOTAL = re.compile(
-    r"\s*(?:summe|endsumme|gesamt\w*|total|zu\s+zahlen|rechnungsbetrag)\b.*", re.IGNORECASE
+    r"\s*(?:(?:summe|endsumme|gesamt\w*|total|zu\s+zahlen|rechnungsbetrag)\b"
+    r"|eur\s+\d+[.,]\d\d\s*$).*",
+    re.IGNORECASE,
 )
 _SUBTOTAL = re.compile(r"\s*zwischensumme\b.*", re.IGNORECASE)
 # Wolt's `Customer Anna Muster` and `Order ID 6ae31edd…`, in German `Kunde` and `Bestellnummer`.
@@ -64,7 +66,20 @@ def given(paths: list[Path]) -> dict[str, bytes]:
     if any(path.suffix.lower() == ".pdf" for path in paths):
         if len(paths) > 1:
             sys.exit("a receipt is one PDF")
-        return {"receipt.txt": cut(pdf_text(paths[0].read_bytes())).encode()}
+        candidates = list(pdf_texts(paths[0].read_bytes()))
+        chosen = candidates[0]
+        for candidate in candidates:
+            try:
+                parse_receipt(candidate, UPLOAD_PARSERS)
+            except NotGrocery:
+                chosen = candidate
+                break
+            except NotAReceipt:
+                continue
+            else:
+                chosen = candidate
+                break
+        return {"receipt.txt": cut(chosen).encode()}
     return {f"{n}{path.suffix.lower()}": path.read_bytes() for n, path in enumerate(paths, 1)}
 
 

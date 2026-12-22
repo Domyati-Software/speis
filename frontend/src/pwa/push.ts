@@ -35,25 +35,36 @@ export function pushState(inputs: PushInputs): PushState {
   return inputs.endpoint !== null && inputs.endpoint === inputs.remembered ? "on" : "not-signed-up";
 }
 
-const ENDPOINT_KEY = "speis.pushEndpoint";
-
-/** Screens showing the push state, told when a sign-up or sign-off elsewhere changed it. */
+const DEVICE_KEY = "speis.pushDevice.v1";
+type Device = { userId: string; endpoint: string };
+type PushClient = Pick<SpeisData, "pushKey" | "signUpForPush">;
 const listeners = new Set<() => void>();
 
-function remembered(): string | null {
+function remembered(): Device | null {
   try {
-    return localStorage.getItem(ENDPOINT_KEY);
+    const value = JSON.parse(localStorage.getItem(DEVICE_KEY) ?? "null");
+    if (
+      typeof value?.userId !== "string" ||
+      !value.userId.trim() ||
+      typeof value.endpoint !== "string" ||
+      new URL(value.endpoint).protocol !== "https:"
+    )
+      return null;
+    return { userId: value.userId, endpoint: value.endpoint };
   } catch {
     return null;
   }
 }
 
-function remember(endpoint: string | null) {
+function remember(device: Device | null) {
   try {
-    if (endpoint) localStorage.setItem(ENDPOINT_KEY, endpoint);
-    else localStorage.removeItem(ENDPOINT_KEY);
+    if (device) localStorage.setItem(DEVICE_KEY, JSON.stringify(device));
+    else localStorage.removeItem(DEVICE_KEY);
+    // Older builds stored an endpoint without a verifiable account binding.
+    localStorage.removeItem("speis.pushEndpoint");
+    localStorage.removeItem("speis.pushOwner");
   } catch {
-    // Without storage the phone signs up again on the next start, which is harmless.
+    // An incomplete enrollment must never enable automatic sign-up.
   }
 }
 
@@ -72,7 +83,7 @@ function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 }
 
-async function readInputs(data: SpeisData): Promise<PushInputs> {
+async function readInputs(data: SpeisData, userId?: string): Promise<PushInputs> {
   const device = currentDevice();
   const iosInBrowser = isIosDevice(device) && !device.standalone;
   if (!browserCanPush()) {
@@ -88,30 +99,49 @@ async function readInputs(data: SpeisData): Promise<PushInputs> {
     data.pushKey().catch(() => null),
     currentSubscription(),
   ]);
+  const saved = remembered();
   return {
     supported: key !== null,
     iosInBrowser,
     permission: Notification.permission,
     endpoint: subscription?.endpoint ?? null,
-    remembered: remembered(),
+    remembered: saved && saved.userId === userId ? saved.endpoint : null,
   };
 }
 
-let signingUp: Promise<void> | null = null;
+// Each signed-in session has its own client.
+const signingUp = new WeakMap<PushClient, Promise<void>>();
+const checked = new WeakSet<PushClient>();
 
 /** Subscribes this browser with the server's key and sends the subscription to the server. A
  * call while one runs joins it: two subscribe() calls at once can leave two endpoints. */
-export function signUp(data: SpeisData): Promise<void> {
-  signingUp ??= subscribe(data).finally(() => {
-    signingUp = null;
+export function signUp(data: PushClient, userId: string): Promise<void> {
+  const running = signingUp.get(data);
+  if (running) return running;
+  const task = subscribe(data, userId).finally(() => {
+    signingUp.delete(data);
   });
-  return signingUp;
+  signingUp.set(data, task);
+  return task;
 }
 
-async function subscribe(data: SpeisData): Promise<void> {
+/** How long signing up waits for the service worker before it says it could not connect. */
+export const WORKER_WAIT_MS = 15_000;
+
+function workerReady(): Promise<ServiceWorkerRegistration> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("No service worker")), WORKER_WAIT_MS);
+    void navigator.serviceWorker.ready.then((registration) => {
+      clearTimeout(timer);
+      resolve(registration);
+    });
+  });
+}
+
+async function subscribe(data: PushClient, userId: string): Promise<void> {
   const key = await data.pushKey();
   if (!key) throw new Error("Push is off on this server");
-  const { pushManager } = await navigator.serviceWorker.ready;
+  const { pushManager } = await workerReady();
   const options = { userVisibleOnly: true, applicationServerKey: keyBytes(key) };
   // A subscription made with another key cannot be reused, so it makes way for a new one.
   const subscription = await pushManager.subscribe(options).catch(async () => {
@@ -121,24 +151,53 @@ async function subscribe(data: SpeisData): Promise<void> {
   const { endpoint, keys } = subscription.toJSON();
   if (!endpoint || !keys?.p256dh || !keys.auth) throw new Error("The browser gave no keys");
   await data.signUpForPush({ endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } });
-  remember(endpoint);
+  remember({ endpoint, userId });
+  checked.add(data);
   for (const listener of listeners) listener();
 }
 
-let keptSignedUp = false;
+/**
+ * Turns on reminders for this account on this browser: asks for permission only while the browser
+ * has not been asked, so a phone that already allowed them signs up without a prompt. Resolves
+ * "refused" when the person says no, and rejects when signing up fails.
+ */
+export async function register(data: PushClient, userId: string): Promise<"on" | "refused"> {
+  if (!browserCanPush()) return "refused";
+  const permission =
+    Notification.permission === "default"
+      ? await Notification.requestPermission()
+      : Notification.permission;
+  if (permission !== "granted") return "refused";
+  await signUp(data, userId);
+  return "on";
+}
 
-/** Once per app start: signs this phone up again when the browser replaced its subscription or
- * the server never got it. */
-export async function keepSignedUp(data: SpeisData): Promise<void> {
-  if (keptSignedUp || !browserCanPush() || Notification.permission !== "granted") return;
-  keptSignedUp = true;
+/** Browser permission survives logout. Release a previous account's device subscription. */
+export async function releasePreviousDevice(userId: string | null): Promise<void> {
+  if (!browserCanPush() || (userId && remembered()?.userId === userId)) return;
   const subscription = await currentSubscription();
-  if (subscription && subscription.endpoint === remembered()) return;
-  await signUp(data);
+  if (userId && remembered()?.userId === userId) return;
+  remember(null);
+  await subscription?.unsubscribe();
+}
+
+/** Only a complete opt-in for this session's account allows automatic renewal. */
+export async function keepSignedUp(data: PushClient, userId: string): Promise<void> {
+  if (checked.has(data) || !browserCanPush() || Notification.permission !== "granted") return;
+  const saved = remembered();
+  if (saved?.userId !== userId) return;
+  const subscription = await currentSubscription();
+  if (subscription?.endpoint === saved.endpoint) {
+    checked.add(data);
+    return;
+  }
+  if (remembered()?.userId === userId) await signUp(data, userId);
 }
 
 /** Before sign-out: the next person on this phone must not get this person's reminders. */
 export async function signOff(data: SpeisData): Promise<void> {
+  await signingUp.get(data)?.catch(() => undefined);
+  checked.delete(data);
   remember(null);
   if (!browserCanPush()) return;
   const subscription = await currentSubscription();
@@ -151,9 +210,12 @@ export async function signOff(data: SpeisData): Promise<void> {
 }
 
 /** This phone's push state for a screen, and signing up from it. */
-export function usePush(data: SpeisData) {
+export function usePush(data: SpeisData, userId?: string) {
   const [state, setState] = useState<PushState>();
-  const refresh = useCallback(async () => setState(pushState(await readInputs(data))), [data]);
+  const refresh = useCallback(
+    async () => setState(pushState(await readInputs(data, userId))),
+    [data, userId],
+  );
   useEffect(() => {
     void refresh();
     const listener = () => void refresh();
@@ -163,9 +225,9 @@ export function usePush(data: SpeisData) {
     };
   }, [refresh]);
   const run = useCallback(
-    async (action: () => Promise<unknown>) => {
+    async <T>(action: () => Promise<T>): Promise<T> => {
       try {
-        await action();
+        return await action();
       } finally {
         await refresh();
       }
@@ -175,10 +237,7 @@ export function usePush(data: SpeisData) {
   return {
     state,
     /** Asks for permission, then signs up once it is granted. */
-    allow: () =>
-      run(async () => {
-        if ((await Notification.requestPermission()) === "granted") await signUp(data);
-      }),
-    signUp: () => run(() => signUp(data)),
+    allow: () => run(async () => (userId ? register(data, userId) : "refused")),
+    signUp: () => (userId ? run(() => signUp(data, userId)) : Promise.resolve()),
   };
 }

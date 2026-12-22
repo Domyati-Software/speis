@@ -15,6 +15,7 @@ from tests.stock_helpers import (
     PUDDING,
     Home,
     command,
+    join,
     receipt_pdf,
     summary,
 )
@@ -59,6 +60,8 @@ async def test_an_add_shows_in_the_stock(anna: Home) -> None:
             "last_confirmed_by": anna_id,
             "barcode": None,
             "receipt_text": None,
+            "missing_bottles": 0,
+            "bottle_pack_size": 1,
         }
     ]
 
@@ -126,6 +129,10 @@ async def _rename_food(home: Home) -> dict[str, Any]:
     return command("rename_food", food_id=custom["id"], name="Haferdrink Barista")
 
 
+async def _set_food_icon(home: Home) -> dict[str, Any]:
+    return command("set_food_icon", food_id=MILK, icon="jug")
+
+
 async def _shopping_set_quantity(home: Home) -> dict[str, Any]:
     await home.send(command("shopping_add", text="Zwiebeln"))
     return command("shopping_set_quantity", text="zwiebeln", quantity=3)
@@ -176,6 +183,7 @@ SCENARIOS: dict[str, Scenario] = {
     "set_variant": _set_variant,
     "create_food": _create_food,
     "rename_food": _rename_food,
+    "set_food_icon": _set_food_icon,
     "set_min_quantity": _set_min_quantity,
     "link_barcode": _link_barcode,
     "link_receipt_text": _link_receipt_text,
@@ -829,6 +837,60 @@ async def test_the_second_use_up_of_the_last_milk_records_that_it_removed_nothin
     assert (units[first["id"]], units[second["id"]]) == (1, 0)
 
 
+async def milk_kind(home: Home) -> str:
+    return next(f for f in (await home.foods())["foods"] if f["id"] == MILK)["date_kind"]
+
+
+async def test_confirming_an_estimated_label_teaches_only_this_household(
+    two_homes: tuple[tuple[Home, Home], tuple[Home, Home]],
+) -> None:
+    (anna, _), (other, _) = two_homes
+
+    def correction() -> dict[str, Any]:
+        return command(
+            "set_expiry",
+            lot=anna.key(),
+            expires_on="2026-12-10",
+            date_kind="use_by",
+            estimated=True,
+            confirm_date_kind=True,
+        )
+
+    await anna.send(correction())
+    assert await milk_kind(anna) == "best_before"
+    await anna.send(anna.add(estimated=True))
+    await anna.send(correction())
+    assert await milk_kind(anna) == "use_by"
+    assert await milk_kind(other) == "best_before"
+
+
+async def test_explicit_set_expiry_teaches_date_kind(anna: Home) -> None:
+    await anna.send(anna.add(estimated=True))
+    await anna.send(
+        command(
+            "set_expiry",
+            lot=anna.key(),
+            expires_on="2026-12-12",
+            date_kind="use_by",
+            estimated=False,
+        )
+    )
+
+    assert await milk_kind(anna) == "use_by"
+
+
+async def test_last_explicit_label_survives_estimates_and_undated_adds(anna: Home) -> None:
+    await anna.send(anna.add(date_kind="use_by"))
+    await anna.send(anna.add(expires_on=None), anna.add(expires_on="2026-12-11", estimated=True))
+    assert await milk_kind(anna) == "use_by"
+
+    await anna.send(
+        command("set_expiry", lot=anna.key(), expires_on="2026-12-10", date_kind="best_before")
+    )
+    await anna.send(anna.add(date_kind="use_by", estimated=True, expires_on="2026-12-12"))
+    assert await milk_kind(anna) == "best_before"
+
+
 def test_now_is_a_fixed_instant() -> None:
     assert datetime.fromisoformat(NOW).date() == date(2026, 12, 4)
 
@@ -850,3 +912,60 @@ async def test_avoided_purchase_requires_a_known_food_and_replays_once(anna: Hom
     results = await anna.send(command("avoid_duplicate", food_id=str(uuid.uuid4())), skip, skip)
     assert results[0]["reason"] == "food_not_found"
     assert [r["status"] for r in results] == ["rejected", "applied", "duplicate"]
+
+
+async def test_stale_undo_cannot_erase_another_members_units(
+    anna: Home, make_user: MakeUser
+) -> None:
+    ben = await join(anna, await make_user("Ben"))
+    first, second = anna.add(units=1), ben.add(units=2)
+    await anna.send(first)
+    await ben.send(second)
+    [result] = await anna.send(command("undo", event_id=first["id"]))
+    assert result["reason"] == "stock_changed"
+    assert [lot["units"] for lot in await anna.lots()] == [3]
+    await ben.send(command("undo", event_id=second["id"]))
+    assert [lot["units"] for lot in await anna.lots()] == [1]
+    await anna.send(command("undo", event_id=first["id"]))
+    assert not await anna.lots()
+
+
+async def test_undo_respects_later_shopping_edits_in_a_batch(anna: Home) -> None:
+    first = command("shopping_add", text="Soap")
+    results = await anna.send(
+        first, command("shopping_add", text="soap"), command("undo", event_id=first["id"])
+    )
+    assert results[-1]["reason"] == "stock_changed"
+    assert [item["quantity"] for item in await anna.shopping()] == [2]
+
+
+async def test_after_undo_blocks_replacement_when_undo_is_rejected_by_new_stock(
+    anna: Home, make_user: MakeUser
+) -> None:
+    ben = await join(anna, await make_user("Ben"))
+    lot = {"food_id": MILK, "location_id": anna.fridge, "expires_on": "2026-12-10"}
+    await anna.send(anna.add(MILK, expires_on="2026-12-10", units=1))
+    eaten = command("use_up", lot=lot, units=1)
+    await anna.send(eaten)
+    assert not await anna.lots()
+
+    # Another member restocks the exact same lot key before Anna reclassifies.
+    await ben.send(ben.add(MILK, expires_on="2026-12-10", units=1))
+    assert [row["units"] for row in await anna.lots()] == [1]
+
+    undo_cmd = command("undo", event_id=eaten["id"])
+    reclassify = command("discard", lot=lot, units=1, after_undo=undo_cmd["id"])
+    results = await anna.send(undo_cmd, reclassify)
+    assert [r["status"] for r in results] == ["rejected", "rejected"]
+    assert [r["reason"] for r in results] == ["stock_changed", "stock_changed"]
+    # Ben's newly added unit survives untouched.
+    assert [row["units"] for row in await anna.lots()] == [1]
+
+    # When no conflicting writer exists, the conditional reclassification succeeds atomically.
+    eaten_ben = command("use_up", lot=lot, units=1)
+    await anna.send(eaten_ben)
+    undo_ok = command("undo", event_id=eaten_ben["id"])
+    discard_ok = command("discard", lot=lot, units=1, after_undo=undo_ok["id"])
+    ok_results = await anna.send(undo_ok, discard_ok)
+    assert [r["status"] for r in ok_results] == ["applied", "applied"]
+    assert not await anna.lots()

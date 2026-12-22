@@ -11,7 +11,6 @@ from msgspec.structs import replace
 from speis.receipts.lines import (
     AMOUNT,
     INVOICE,
-    AmountMissing,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
@@ -24,18 +23,23 @@ from speis.receipts.lines import (
     unit_cents,
     units,
 )
+from speis.receipts.verify import amount_missing
 
 _HEADER = re.compile("EUR")
 _ITEM = re.compile(rf"(?P<text>.*\S)\s+(?P<amount>{AMOUNT})\s+[A-Z](?:\s+\*)?")
 # The first column of a photo's line: the text up to the first gap between boxes.
 _COLUMN = re.compile(r"\S+(?: \S+)*")
+_TAX_COLUMN = re.compile(r"[AB]{2,}")
 # OCR puts words of about one height on one line. The `EUR` over the prices stands between the
 # last line of the store's head, REWE's `UID Nr.` or Nahkauf's `Steuernummer`, and the first
 # item, so on a flat photo it can join either.
 _JOINED = re.compile(r"(?P<line>.*\S)\s+EUR")
-_HEAD_END = re.compile(r"UID\b|Steuernu")
+_HEAD_END = re.compile(r"UID\b|Steuernu|\**\s*B\s*O\s*N\s*K\s*O\s*P\s*I\s*E\b", re.IGNORECASE)
 _AMOUNT = re.compile(AMOUNT)
-_WEIGHT = re.compile(r"\d+[.,]\d+\s*kg\s*[x\u00d7]", re.IGNORECASE)
+_WEIGHT = re.compile(
+    r"(?:\d+\s*[.,]\s*\d+\s*kg\b(?:\s*$|\s*[x\u00d7(]|\s+\d)|Handeingabe\b)",
+    re.IGNORECASE,
+)
 # Signs that identify a REWE photo when the header and store name are painted out.
 _PAYMENT = re.compile(rf"\bGeg\.?\s+\S+.*?(?:\bEUR\b|{AMOUNT})")
 _CARD = re.compile(r"\b(?:Mastercard|VISA|Girocard)\b", re.IGNORECASE)
@@ -44,7 +48,7 @@ _SUMME = r"(?:SUMME|[UI]MME(?=\s+EUR\b))"
 _SUMME_EUR = re.compile(rf"\b{_SUMME}\s+EUR\b(?P<amount>\s+{AMOUNT})?")
 _POSTEN = re.compile(r"\bPosten:\s*\d+")
 _OTHER_STORE = re.compile(
-    r"\b(?:EDEKA|E-?\s*CENTER|PATSCHULL|PENNY|NAHKAUF|KAUFLAND|LIDL|ALDI|DM-DROGERIE)\b",
+    r"\b(?:EDEKA|E-?\s*CENTER|PATSCHULL|PENNY|[NH]AHKAU[FE]|KAUFLAND|LIDL|ALDI|DM-DROGERIE)\b",
     re.IGNORECASE,
 )
 # REWE Lieferservice PDF invoices (`Rechnung`) print a tabular layout instead of the till eBon.
@@ -83,12 +87,17 @@ def _pdf_item(line: str) -> tuple[str, str] | None:
 
 def _photo_item(line: str) -> tuple[str, str] | None:
     """No amount, so `bought` drops deposits and empties by name. A first column that is only
-    `EUR` is the currency of the total, which OCR may put on a line of its own. The line under a
-    weighed item, `1,614 kg x 1,29 EUR/kg`, is no item either."""
+    `EUR` is the currency of the total, which OCR may put on a line of its own. Weight lines
+    (`1,614 kg x 1,29 EUR/kg`, `0,850 kg`, `Handeingabe E-Bon`) are no items either."""
     if _WEIGHT.match(line):
         return None
     column = _COLUMN.match(line)
-    if column is None or _HEADER.fullmatch(column[0]) or not named(column[0]):
+    if (
+        column is None
+        or _HEADER.fullmatch(column[0])
+        or _TAX_COLUMN.fullmatch(column[0])
+        or not named(column[0])
+    ):
         return None
     return column[0], ""
 
@@ -118,7 +127,15 @@ _PHOTO = _Rules(
     total=re.compile(rf"{_SUMME}\b.*"),
     item=_photo_item,
 )
-_NAHKAUF_PHOTO = re.compile(rf"{_NAHKAUF.store.pattern}|nahkauf\.de", re.IGNORECASE)
+_NAHKAUF_PHOTO = re.compile(
+    rf"\b[NH] {{0,2}}{' {0,2}'.join('AHKAU')} {{0,2}}[FE]\b|nahkauf\.de",
+    re.IGNORECASE,
+)
+
+
+def has_rewe_header(text: str) -> bool:
+    """True when `text` names REWE directly rather than matching only its till or invoice layout."""
+    return bool(_PHOTO.store.search(text) or _DELIVERY_STORE.search(text))
 
 
 def parse_rewe(text: str) -> ParsedReceipt:
@@ -168,7 +185,10 @@ def _header_apart(text: str) -> str:
             break
         if (joined := _JOINED.fullmatch(line)) and not _AMOUNT.search(joined["line"]):
             other = joined["line"]
-            lines[i : i + 1] = [other, "EUR"] if _HEAD_END.match(other) else ["EUR", other]
+            is_head = bool(_HEAD_END.match(other)) or sum(map(str.islower, other)) > sum(
+                map(str.isupper, other)
+            )
+            lines[i : i + 1] = [other, "EUR"] if is_head else ["EUR", other]
             return "\n".join(lines)
         if _AMOUNT.search(line):
             priced += 1
@@ -260,20 +280,25 @@ def _parse(text: str, rules: _Rules) -> ParsedReceipt:
 
 
 def _parse_delivery(text: str, *, require_header: bool) -> ParsedReceipt:
-    """The bought items of a REWE Lieferservice invoice PDF between the product table header and
-    `Gesamtsumme`. Deposits, empties returns, deposit bags, and delivery fees count towards the
-    printed total but are not bought."""
-    if not _DELIVERY_STORE.search(text):
-        raise NotAReceipt
+    """The bought items of a REWE Lieferservice invoice PDF or screenshot between the product
+    table header and `Gesamtsumme`. Photos may crop the header, store name, and total; without a
+    store name or table header they need at least two tabular item rows. Deposits, empties returns,
+    deposit bags, and delivery fees count towards the printed total but are not bought."""
     lines = stripped(text)
+    has_store = bool(_DELIVERY_STORE.search(text))
+    if require_header and not has_store:
+        raise NotAReceipt
+    if not has_store and any(
+        _OTHER_STORE.search(line) for line in lines if not _AMOUNT.search(line)
+    ):
+        raise NotAReceipt
     total_match = next(
         ((i, match) for i, line in enumerate(lines) if (match := _DELIVERY_TOTAL.fullmatch(line))),
         None,
     )
-    if total_match is None:
+    if total_match is None and require_header:
         raise NotAReceipt
-    end, total = total_match
-    before_total = lines[:end]
+    before_total = lines[: total_match[0]] if total_match is not None else lines
     first_item = next(
         (i for i, line in enumerate(before_total) if _DELIVERY_ITEM.fullmatch(line)), None
     )
@@ -288,7 +313,7 @@ def _parse_delivery(text: str, *, require_header: bool) -> ParsedReceipt:
     body_lines = before_total[header + 1 if header is not None else first_item :]
 
     items: list[ReceiptLine] = []
-    read_cents = 0
+    observed = 0
     name: list[str] = []
     between_pages = False
     for line in body_lines:
@@ -301,7 +326,7 @@ def _parse_delivery(text: str, *, require_header: bool) -> ParsedReceipt:
             name = []
             continue
         if item := _DELIVERY_ITEM.fullmatch(line):
-            read_cents += cents(item["amount"])
+            observed += cents(item["amount"])
             printed = " ".join(" ".join([*name, item["text"]]).split())
             name = []
             key = receipt_text(printed)
@@ -315,7 +340,8 @@ def _parse_delivery(text: str, *, require_header: bool) -> ParsedReceipt:
                 items.append(ReceiptLine(key, printed, qty, unit_cents(item["amount"], qty)))
         elif line:
             name.append(line)
-    if not items:
+    if not items or (not has_store and header is None and len(items) < 2):
         raise NotAReceipt
-    missing = cents(total["amount"]) - read_cents
-    return ParsedReceipt(items, AmountMissing(missing) if missing > 0 else None)
+    if total_match is None:
+        return ParsedReceipt(items)
+    return ParsedReceipt(items, amount_missing(cents(total_match[1]["amount"]), observed))

@@ -41,6 +41,7 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
     name: { de, en: `${de} (en)` },
     short: { de: de.slice(0, 2), en: de.slice(0, 2) },
     icon: "milk",
+    default_icon: "milk",
     aliases: [],
     category: "dairy",
     location_kind: "fridge",
@@ -215,6 +216,16 @@ describe("toFoods", () => {
       { type: "rename_food", id: "r", occurred_at: at, food_id: "new", name: " Humus " },
       { type: "set_min_quantity", id: "s", occurred_at: at, food_id: "milk", min_quantity: 4 },
       { type: "set_pack_size", id: "p", occurred_at: at, food_id: "new", pack_size: 4 },
+      {
+        type: "set_expiry",
+        id: "d",
+        occurred_at: at,
+        lot: { food_id: "milk", location_id: "fridge", expires_on: "2026-12-10" },
+        expires_on: "2026-12-10",
+        date_kind: "use_by",
+        estimated: true,
+        confirm_date_kind: true,
+      },
     ]);
     expect(pending.find((f) => f.id === "new")).toMatchObject({
       names: { de: "Humus", en: "Humus" },
@@ -222,7 +233,61 @@ describe("toFoods", () => {
       custom: true,
       packSize: 4,
     });
-    expect(pending.find((f) => f.id === "milk")?.minQuantity).toBe(4);
+    expect(pending.find((f) => f.id === "milk")).toMatchObject({
+      minQuantity: 4,
+      dateKind: "use_by",
+    });
+  });
+
+  it("gives pending custom spices the spice icon and applies pending icon changes", () => {
+    const at = "2026-12-04T18:00:00+01:00";
+    const pending = toFoods(catalog, [
+      {
+        type: "create_food",
+        id: "spice-default",
+        occurred_at: at,
+        name: "Za'atar",
+        category: "spices",
+        location_kind: "pantry",
+      },
+      {
+        type: "create_food",
+        id: "spice-custom",
+        occurred_at: at,
+        name: "Rauchsalz",
+        category: "spices",
+        location_kind: "pantry",
+        icon: "salt-shaker",
+      },
+      {
+        type: "set_food_icon",
+        id: "i1",
+        occurred_at: at,
+        food_id: "milk",
+        icon: "jug",
+      },
+      {
+        type: "set_food_icon",
+        id: "i2",
+        occurred_at: at,
+        food_id: "spice-custom",
+        icon: null,
+      },
+    ]);
+    expect(pending.find((f) => f.id === "spice-default")?.icon).toBe("mortar-pestle");
+    expect(pending.find((f) => f.id === "spice-custom")?.icon).toBe("mortar-pestle");
+    expect(pending.find((f) => f.id === "milk")?.icon).toBe("jug");
+
+    const catalogWithOverride = {
+      ...catalog,
+      foods: catalog.foods.map((f) =>
+        f.id === "milk" ? { ...f, icon: "jug", default_icon: "milk" } : f,
+      ),
+    };
+    const reset = toFoods(catalogWithOverride, [
+      { type: "set_food_icon", id: "i3", occurred_at: at, food_id: "milk", icon: null },
+    ]);
+    expect(reset.find((f) => f.id === "milk")?.icon).toBe("milk");
   });
 
   it("shows the previous minimum while an undo is waiting to sync", () => {
@@ -312,6 +377,7 @@ describe("toStockItems", () => {
     const counted = new Map([...foods, ["eggs", eggs]]);
     const [milk, egg] = toStockItems([lot, { ...lot, food_id: "eggs" }], counted, household);
     expect([milk?.counted, egg?.counted]).toEqual([false, true]);
+    expect([milk?.packSize, egg?.packSize]).toEqual([null, 10]);
   });
 
   it("leaves out a lot whose food is not known yet", () => {
@@ -615,8 +681,68 @@ describe("toScanResult", () => {
 describe("piecesIn", () => {
   it("reads pieces from a package's quantity and ignores weights and volumes", () => {
     expect(
-      ["10 Stück", "6 Stk.", "12 pcs", "4 x", "10 Eier", "500 g", "1 l", "", null].map(piecesIn),
-    ).toEqual([10, 6, 12, 4, 10, null, null, null, null]);
+      [
+        "10 Stück",
+        "6 Stk.",
+        "10stk",
+        "6er",
+        "6er-Pack",
+        "6er Pack",
+        "12 pcs",
+        "4 x",
+        "10 Eier",
+        "REWE Bio Eier 6er-Pack",
+        "Aufbackbrötchen 10 Stk.",
+        "Mineralwasser 6x1,5L",
+        "Gerolsteiner 12x0,75l",
+        "Cola 6x500ml",
+        "Bier 24x0,33L",
+        "500 g",
+        "1 l",
+        "3,5er",
+        "12x85g",
+        "0 Stk",
+        "",
+        null,
+      ].map(piecesIn),
+    ).toEqual([
+      10,
+      6,
+      10,
+      6,
+      6,
+      6,
+      12,
+      4,
+      10,
+      6,
+      10,
+      6,
+      12,
+      6,
+      24,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it("reads packSize from product name when quantity is a weight", () => {
+    expect(
+      toScanResult(
+        {
+          type: "suggested",
+          food_ids: ["milk"],
+          product: { name: "REWE Bio Eier 6er-Pack", quantity: "350 g" },
+        },
+        "4",
+        foods,
+      ),
+    ).toMatchObject({ packSize: 6 });
   });
 });
 

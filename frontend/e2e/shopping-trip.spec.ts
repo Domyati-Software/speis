@@ -8,6 +8,8 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
   page: anna,
   browser,
 }) => {
+  // Two sign-ups plus up to three refetch cycles in a row outgrow the default minute.
+  test.setTimeout(120_000);
   const suffix = crypto.randomUUID().slice(0, 6);
   const householdId = await signIn(anna, `Anna ${suffix}`);
   const code = await anna.evaluate(async (id) => {

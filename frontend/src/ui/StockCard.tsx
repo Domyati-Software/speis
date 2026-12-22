@@ -1,21 +1,22 @@
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { type PointerEvent, useRef, useState } from "react";
+import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { moveCommand, openCommand, takeOutCommand } from "../data/commands";
+import { openCommand, takeOutCommand } from "../data/commands";
 import { countedUnits, shortfall } from "../data/optimistic";
-import { useFoods, useHousehold, useShopping, useStock } from "../data/queries";
+import { useFoods, useShopping, useStock } from "../data/queries";
 import type { Command } from "../data/speis";
 import { Icon, type IconName } from "./Icon";
 import { HOLDABLE, SLOP, useLongPress } from "./longPress";
 import {
   displayVariant,
+  isLiquid,
   isOnShoppingList,
-  type Location,
   lotName,
   relativeDay,
   type StockItem,
 } from "./model";
+import { consumeIcon, tracksWholePacks } from "./packQuantities";
 import {
   Avatar,
   ExpiryStack,
@@ -29,24 +30,66 @@ import {
 } from "./parts";
 import { useUndoable } from "./toast";
 
-export type StockAction = "eaten" | "discarded" | "freeze" | "open";
+export type StockAction = "eaten" | "discarded" | "open";
 
-/** `move` sends no command: it asks where to. */
-const ACTIONS: { action: StockAction | "move"; icon: IconName; className: string }[] = [
-  { action: "eaten", icon: "check", className: "bg-act-eaten" },
+const ACTIONS: { action: StockAction; icon: IconName; className: string }[] = [
+  { action: "eaten", icon: "utensils", className: "bg-act-eaten" },
   { action: "discarded", icon: "bin", className: "bg-act-thrown" },
-  { action: "freeze", icon: "snow", className: "bg-act-freeze" },
-  { action: "move", icon: "box", className: "bg-act-move" },
   { action: "open", icon: "opened", className: "bg-act-opened" },
 ];
 
 // Keep a 44px close button visible when the actions slide out.
 const CLOSE_WIDTH = 44;
+const SWIPE_HINT_KEY = "speis.swipeHintSeen";
+
+function hasSeenSwipeHint(): boolean {
+  try {
+    return sessionStorage.getItem(SWIPE_HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markSwipeHintSeen() {
+  try {
+    sessionStorage.setItem(SWIPE_HINT_KEY, "1");
+  } catch {
+    // Storage unavailable; hint simply stays unpersisted.
+  }
+}
+
+function useSwipePeek(peek: boolean, interrupted: boolean) {
+  const [peeking, setPeeking] = useState(false);
+
+  useEffect(() => {
+    if (interrupted) {
+      setPeeking(false);
+      return;
+    }
+    if (
+      !peek ||
+      hasSeenSwipeHint() ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    const start = window.setTimeout(() => {
+      markSwipeHintSeen();
+      setPeeking(true);
+    }, 300);
+    const settle = window.setTimeout(() => setPeeking(false), 700);
+    return () => {
+      window.clearTimeout(start);
+      window.clearTimeout(settle);
+    };
+  }, [peek, interrupted]);
+
+  return { peeking, cancel: () => setPeeking(false) };
+}
 
 export function commandFor(
   action: StockAction,
   item: StockItem,
-  freezer: Location | undefined,
   today: string,
   units = 1,
 ): Command | null {
@@ -54,17 +97,14 @@ export function commandFor(
     case "eaten":
     case "discarded":
       return takeOutCommand(item, action, units);
-    case "freeze":
-      if (!freezer || item.location.kind === "freezer") return null;
-      return moveCommand(item, freezer, today);
     case "open":
       return canOpen(item) ? openCommand(item, today) : null;
   }
 }
 
-/** A lot counted by the piece has no opened unit: you take pieces out instead. */
+/** An opened unit can be tracked independently of the remaining pieces or packs. */
 export function canOpen(item: StockItem): boolean {
-  return item.openedOn === null && !item.counted;
+  return item.openedOn === null && (!item.counted || !item.homemade);
 }
 
 /** "6 pieces" or "3 portions" for a counted lot, null for one with a level. */
@@ -96,19 +136,18 @@ export function useStockAction(householdId: string) {
   const { t } = useTranslation();
   const lotName = useLotName();
   const today = useToday();
-  const household = useHousehold(householdId).data;
   const stock = useStock(householdId).data;
   const foods = useFoods(householdId).data;
   const shopping = useShopping(householdId).data;
   const undoable = useUndoable(householdId);
-  const freezer = household?.locations.find((l) => l.kind === "freezer");
 
   return (item: StockItem, action: StockAction, units = 1) => {
-    const command = commandFor(action, item, freezer, today, units);
+    const command = commandFor(action, item, today, units);
     if (!command) return;
     const named = lotName(item, item.variant);
     const label = units > 1 ? `${named} ×${units}` : named;
-    const done = t(`actions.done.${action}`, { name: label });
+    const doneKey = action === "eaten" && isLiquid(item) ? "drunk" : action;
+    const done = t(`actions.done.${doneKey}`, { name: label });
     const food = foods?.find((f) => f.id === item.foodId);
     // The opened unit goes first, so what stays of this lot is sealed.
     const left = (stock ?? [])
@@ -156,17 +195,17 @@ export function SwipeCard({
   onOpenChange,
   onAction,
   onMove,
-  canFreeze = true,
+  peek = false,
 }: {
   item: StockItem;
   householdId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAction: (action: StockAction) => void;
-  /** Opens the move sheet, from the Move action or a long press. `null`: nowhere to move to. */
+  /** Opens the move sheet on a long press or right click. `null`: nowhere to move to. */
   onMove: (() => void) | null;
-  /** False when the household has no freezer location to freeze into. */
-  canFreeze?: boolean;
+  /** Plays a one-time subtle nudge on mount to hint that the card can be swiped left. */
+  peek?: boolean;
 }) {
   const { t } = useTranslation();
   const food = useName()(item.names);
@@ -177,6 +216,7 @@ export function SwipeCard({
     item.needsVariant || !item.variant ? null : displayVariant(item, item.variant, language);
   const hold = useLongPress(onMove);
   const [dragX, setDragX] = useState<number | null>(null);
+  const swipePeek = useSwipePeek(peek, open || dragX !== null);
   const gesture = useRef<{
     x: number;
     y: number;
@@ -185,7 +225,25 @@ export function SwipeCard({
     dragging: boolean;
   } | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const x = dragX === null && open ? `calc(${CLOSE_WIDTH}px - 100%)` : `${dragX ?? 0}px`;
+
+  useEffect(() => {
+    if (open) markSwipeHintSeen();
+  }, [open]);
+
+  const x =
+    dragX !== null
+      ? `${dragX}px`
+      : open
+        ? `calc(${CLOSE_WIDTH}px - 100%)`
+        : swipePeek.peeking
+          ? "-56px"
+          : "0px";
+  const transitionClass =
+    dragX !== null
+      ? ""
+      : swipePeek.peeking
+        ? "transition-transform duration-[260ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
+        : "transition-transform duration-[200ms] ease-[cubic-bezier(0.32,0.72,0,1)]";
   const handleEscape = (event: React.KeyboardEvent) => {
     if (open && event.key === "Escape") {
       onOpenChange(false);
@@ -194,6 +252,8 @@ export function SwipeCard({
   };
 
   const down = (event: PointerEvent<HTMLElement>) => {
+    if (gesture.current?.dragging) return;
+    swipePeek.cancel();
     hold.onPointerDown(event);
     if (event.button !== 0) return;
     const limit = CLOSE_WIDTH - event.currentTarget.clientWidth;
@@ -207,6 +267,9 @@ export function SwipeCard({
   };
   const move = (event: PointerEvent<HTMLElement>) => {
     hold.onPointerMove(event);
+    // A press released off the card (say over the sheet its long press opened) never sends the
+    // card a pointerup; a pointer with no button held is not dragging.
+    if (event.buttons === 0) gesture.current = null;
     const g = gesture.current;
     if (!g) return;
     const dx = event.clientX - g.x;
@@ -240,7 +303,7 @@ export function SwipeCard({
         onPointerUp={up}
         onPointerCancel={up}
         onPointerLeave={hold.onPointerLeave}
-        className={`relative z-10 flex h-full min-h-[72px] touch-pan-y ${HOLDABLE} items-center bg-card ${dragX === null ? "transition-transform duration-[180ms] ease-out" : ""}`}
+        className={`relative z-10 flex h-full min-h-[72px] touch-pan-y ${HOLDABLE} items-center bg-card ${transitionClass}`}
         style={{ transform: `translateX(${x})` }}
       >
         <Link
@@ -270,7 +333,9 @@ export function SwipeCard({
                 {variety ? food : name}
               </span>
               {showsTimes(item) && (
-                <span className="shrink-0 text-sm text-brand-ink">×{item.units}</span>
+                <span className="inline-flex shrink-0 items-center gap-0.5 text-sm text-brand-ink">
+                  {tracksWholePacks(item) && <Icon name="pack" size={13} />}×{item.units}
+                </span>
               )}
             </span>
             {variety ? (
@@ -300,7 +365,7 @@ export function SwipeCard({
           style={{ width: CLOSE_WIDTH }}
           onKeyDown={handleEscape}
           onClick={() => onOpenChange(!open)}
-          className="flex aspect-square shrink-0 items-center justify-center rounded-xl text-ink-2 hover:bg-chip focus-visible:-outline-offset-4"
+          className="pressable flex aspect-square shrink-0 items-center justify-center rounded-xl text-ink-2 active:bg-chip pointer-hover:bg-chip focus-visible:-outline-offset-4"
         >
           <Icon name={open ? "close" : "more"} size={20} strokeWidth={open ? 2 : 3} />
         </button>
@@ -312,21 +377,20 @@ export function SwipeCard({
         inert={!open}
       >
         {ACTIONS.map(({ action, icon, className }) => {
-          const disabled =
-            (action === "freeze" && (!canFreeze || item.location.kind === "freezer")) ||
-            (action === "move" && !onMove) ||
-            (action === "open" && !canOpen(item));
+          const disabled = action === "open" && !canOpen(item);
           return (
             <button
               key={action}
               type="button"
               disabled={disabled}
-              onClick={() => (action === "move" ? onMove?.() : onAction(action))}
+              onClick={() => onAction(action)}
               onKeyDown={handleEscape}
-              className={`flex min-w-0 flex-col items-center justify-center gap-1 text-center text-[11px] font-bold leading-tight text-white [overflow-wrap:anywhere] hyphens-auto transition-opacity duration-150 enabled:hover:opacity-85 focus-visible:-outline-offset-4 focus-visible:outline-white disabled:opacity-45 sm:text-xs ${className}`}
+              className={`flex min-w-0 select-none touch-manipulation flex-col items-center justify-center gap-1 px-1 text-center text-xs font-bold leading-tight text-white transition-[filter,opacity] duration-150 ease-out enabled:active:brightness-90 [&>*]:transition-transform [&>*]:duration-150 [&>*]:ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:[&>*]:scale-95 enabled:pointer-hover:brightness-95 focus-visible:-outline-offset-4 focus-visible:outline-white disabled:opacity-45 ${className}`}
             >
-              <Icon name={icon} size={20} />
-              <span className="w-full">{t(`actions.${action}`)}</span>
+              <Icon name={action === "eaten" ? consumeIcon(item) : icon} size={20} />
+              <span className="w-full">
+                {t(action === "eaten" && isLiquid(item) ? "actions.drunk" : `actions.${action}`)}
+              </span>
             </button>
           );
         })}

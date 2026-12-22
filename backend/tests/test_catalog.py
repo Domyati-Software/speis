@@ -18,6 +18,7 @@ from speis.foods.catalog import (
     load_catalog,
     match_category_tags,
     tile_label,
+    valid_food_icons,
 )
 from speis.foods.predict import (
     Learned,
@@ -52,19 +53,73 @@ def test_only_a_built_in_food_has_an_icon() -> None:
     assert food_icon("cream") == "jug"
     assert food_icon(None) is None
     assert food_icon("dropped_from_the_catalog") is None
+    assert food_icon(None, "spices") == "mortar-pestle"
+    assert food_icon("dropped_from_the_catalog", "spices") == "mortar-pestle"
+    assert food_icon(None, "pantry") is None
+    assert {"mortar-pestle", "salt-shaker"} <= valid_food_icons()
+
+
+def test_every_catalog_spice_has_a_spice_icon() -> None:
+    spices = [food for food in load_catalog().foods if food.category == "spices"]
+    assert spices
+    assert "spice-jar" not in {food.icon for food in spices}
+    assert {food.icon for food in spices} <= {
+        "mortar-pestle",
+        "salt-shaker",
+        "pepper-mill",
+        "paprika-powder",
+        "chili-powder",
+        "curry-powder",
+        "garam-masala",
+        "onion-powder",
+        "garlic-powder",
+        "seasoning-mix",
+        "sumac",
+        "dried-herbs",
+        "cloves",
+        "nutmeg",
+        "cardamom",
+        "saffron",
+        "cumin",
+        "coriander-spice",
+        "allspice",
+        "cinnamon",
+        "ginger",
+    }
 
 
 def test_packaging_and_varieties_have_food_specific_artwork() -> None:
-    icons = {food.key: food.icon for food in load_catalog().foods}
+    catalog = load_catalog()
+    category_icons = {category.key: category.icon for category in catalog.categories}
+    icons = {food.key: food.icon for food in catalog.foods}
     assert {"can", "cylinder", "jar"}.isdisjoint(icons.values())
     assert icons["tuna_can"] == "tuna-can"
     assert icons["cream_cheese"] == "cream-cheese"
     assert icons["pudding"] == icons["protein_pudding"] == "pudding"
     assert icons["yogurt"] == icons["protein_yogurt"] == "yogurt"
     assert icons["milk"] == icons["uht_milk"] != icons["oat_milk"]
+    assert category_icons["plant_milk"] == "plant-milk"
+    assert category_icons["plant_milk"] != category_icons["dairy"]
+    assert {
+        icons[key]
+        for key in (
+            "plant_drink",
+            "oat_milk",
+            "soy_milk",
+            "plant_cream",
+            "almond_milk",
+            "coconut_drink",
+            "rice_milk",
+        )
+    } == {"plant-milk"}
+    assert icons["oat_milk"] != icons["buttermilk"]
     assert icons["onions"] != icons["spring_onions"]
     assert icons["chocolate"] != icons["protein_bar"]
     assert icons["grapes"] != icons["raisins"]
+    assert icons["flammkuchen"] == "flammkuchen"
+    assert icons["flammkuchen"] != icons["frozen_pizza"]
+    assert icons["mozzarella"] == "mozzarella"
+    assert icons["mozzarella"] != icons["gouda"]
     assert icons["flour"] != icons["muesli"]
     assert len({icons[key] for key in ("gouda", "cheese_sliced", "feta")}) == 3
 

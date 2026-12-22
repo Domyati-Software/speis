@@ -30,7 +30,10 @@ async def test_a_failing_request_logs_its_traceback(
     response = await client.get("/api/health")
 
     assert (response.status_code, response.json()["status_code"]) == (500, 500)
-    assert [str(r.exc_info[1]) for r in errors if r.exc_info] == ["database went away"]
+    [error] = errors
+    assert "RuntimeError" in error.getMessage()
+    assert "in broken" in error.getMessage()
+    assert error.exc_info is None
 
 
 async def test_a_refused_request_logs_no_error(

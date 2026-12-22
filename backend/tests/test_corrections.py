@@ -127,6 +127,65 @@ async def test_fixing_a_scanned_lot_relinks_its_code_and_keeps_the_pack_size(ann
     assert (link["food_id"], link["pack_size"], link["picked"]) == (HAM, 6, True)
 
 
+async def test_changing_a_receipt_lots_variant_relinks_its_line_and_undo_restores_it(
+    anna: Home,
+) -> None:
+    line = "BIO LEICHTMILCH"
+    pdf = receipt_pdf(f"{line}     1,29 B")
+    await anna.send(
+        anna.add(MILK, variant=line, receipt_text=line),
+        command(
+            "link_receipt_text", text=line, food_id=MILK, variant=line, picked=False, store="rewe"
+        ),
+    )
+
+    fix = command("set_variant", lot=anna.key(MILK, variant=line), variant="0,9 %")
+    [result] = await anna.send(fix)
+
+    assert result["status"] == "applied"
+    assert (await anna.read_receipt(pdf)).json()["items"][0]["match"] == {
+        "type": "known",
+        "food_id": MILK,
+        "variant": "0,9 %",
+    }
+    [link] = await receipt_links(anna)
+    assert (link["food_id"], link["variant"], link["picked"], link["store"]) == (
+        MILK,
+        "0,9 %",
+        True,
+        "rewe",
+    )
+
+    await anna.send(command("undo", event_id=fix["id"]))
+
+    assert (await anna.read_receipt(pdf)).json()["items"][0]["match"] == {
+        "type": "known",
+        "food_id": MILK,
+        "variant": line,
+    }
+    [restored] = await receipt_links(anna)
+    assert (restored["variant"], restored["picked"]) == (line, False)
+
+
+async def test_changing_a_scanned_lots_variant_relinks_its_code_and_keeps_pack_size(
+    anna: Home,
+) -> None:
+    await anna.send(
+        anna.add(MILK, barcode=CODE),
+        command("link_barcode", barcode=CODE, food_id=MILK, pack_size=6, picked=False),
+    )
+
+    await anna.send(command("set_variant", lot=anna.key(MILK), variant="0,9 %"))
+
+    [link] = await barcode_links(anna)
+    assert (link["food_id"], link["variant"], link["pack_size"], link["picked"]) == (
+        MILK,
+        "0,9 %",
+        6,
+        True,
+    )
+
+
 async def test_a_scanned_lot_that_is_not_food_forgets_its_code(anna: Home) -> None:
     await anna.send(
         anna.add(SALT, barcode=CODE), command("link_barcode", barcode=CODE, food_id=SALT)
@@ -171,6 +230,43 @@ async def test_forgetting_a_line_asks_again_and_undo_remembers_it(anna: Home) ->
     assert forgotten["type"] == "suggested"
     assert await first_match(anna) == {"type": "known", "food_id": SALT, "variant": LINE}
     assert [link["picked"] for link in await receipt_links(anna)] == [False]
+
+
+async def test_undoing_a_relinked_receipt_variant_restores_the_previous_link(anna: Home) -> None:
+    await add_from_receipt_as_salt(anna)
+    relink = command(
+        "link_receipt_text",
+        text=LINE,
+        food_id=SALT,
+        variant="Bio Leichtmilch 0,9 % Fett",
+        picked=True,
+    )
+
+    await anna.send(relink)
+    assert await first_match(anna) == {
+        "type": "known",
+        "food_id": SALT,
+        "variant": "Bio Leichtmilch 0,9 % Fett",
+    }
+
+    [result] = await anna.send(command("undo", event_id=relink["id"]))
+    assert result["status"] == "applied"
+    assert await first_match(anna) == {"type": "known", "food_id": SALT, "variant": LINE}
+    assert [link["picked"] for link in await receipt_links(anna)] == [False]
+
+
+async def test_undoing_a_relinked_barcode_restores_the_previous_link(anna: Home) -> None:
+    await anna.send(command("link_barcode", barcode=CODE, food_id=SALT, variant="Fein"))
+    relink = command("link_barcode", barcode=CODE, food_id=MILK, variant="0,9 %")
+
+    await anna.send(relink)
+    [changed] = await barcode_links(anna)
+    assert (changed["food_id"], changed["variant"]) == (MILK, "0,9 %")
+
+    [result] = await anna.send(command("undo", event_id=relink["id"]))
+    assert result["status"] == "applied"
+    [restored] = await barcode_links(anna)
+    assert (restored["food_id"], restored["variant"]) == (SALT, "Fein")
 
 
 async def test_forgetting_a_code(anna: Home) -> None:

@@ -2,9 +2,12 @@ import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } 
 import { useTranslation } from "react-i18next";
 import { useCategoryName, useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import { type FoodChoice, searchFoods } from "../ui/model";
-import { useOverlay } from "../ui/overlay";
+import { type FoodChoice, namedCompactly, namedExactly, searchFoods } from "../ui/model";
+import { type CloseOverlay, useOverlay } from "../ui/overlay";
 import { SKELETON_KEYS, Tile, useLanguage, useName } from "../ui/parts";
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** A sheet over the add screen. Closes on Escape, browser Back, and on the backdrop. */
 export function Sheet({
@@ -13,14 +16,67 @@ export function Sheet({
   children,
   tall = false,
   surface = "canvas",
+  above,
 }: {
   label: string;
-  onClose: () => void;
+  onClose: CloseOverlay;
   children: ReactNode;
   tall?: boolean;
   surface?: "canvas" | "card";
+  above?: ReactNode;
 }) {
   useOverlay(onClose);
+  const dialogRef = useRef<HTMLElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null | undefined>(undefined);
+  if (previousFocusRef.current === undefined && typeof document !== "undefined") {
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.contains(document.activeElement)) {
+      const target =
+        dialog.querySelector<HTMLElement>("[data-autofocus]") ??
+        dialog.querySelector<HTMLElement>(FOCUSABLE) ??
+        dialog;
+      target.focus();
+    }
+    return () => {
+      const previous = previousFocusRef.current;
+      if (!previous) return;
+      queueMicrotask(() => {
+        if (previous.isConnected) previous.focus();
+      });
+    };
+  }, []);
+
+  const trapTab = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Tab") return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const focusables = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+      (el) => el.offsetParent !== null,
+    );
+    if (focusables.length === 0) {
+      event.preventDefault();
+      dialog.focus();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (!first || !last) return;
+    if (event.shiftKey) {
+      if (document.activeElement === first || !dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (document.activeElement === last || !dialog.contains(document.activeElement)) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-[60] flex flex-col items-center justify-end sm:justify-center">
       <button
@@ -30,11 +86,15 @@ export function Sheet({
         onClick={onClose}
         className={`absolute inset-0 animate-[fade-in_150ms_ease-out] ${surface === "card" ? "bg-black/40" : "bg-black/45"}`}
       />
+      {above}
       <section
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={`relative flex w-full max-w-xl flex-col gap-3 rounded-t-[28px] px-4 text-ink sm:rounded-3xl sm:p-6 animate-[toast-in_180ms_ease-out] ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
+        tabIndex={-1}
+        onKeyDown={trapTab}
+        className={`relative flex ${above ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-[28px] px-4 text-ink outline-none sm:rounded-3xl sm:p-6 animate-[toast-in_180ms_ease-out] ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
       >
         <span
           aria-hidden="true"
@@ -393,8 +453,8 @@ function FoodMatches({
   const language = useLanguage();
   const text = query.trim();
   const matches = useMemo(() => searchFoods(foods, query, language), [foods, query, language]);
-  const exact = matches.some((food) =>
-    Object.values(food.names).some((n) => n.toLowerCase() === text.toLowerCase()),
+  const exact = matches.some(
+    (food) => namedExactly(food.names, text) || namedCompactly(food.names, text),
   );
   const create = !exact && (
     <CreateRow label={t("add.createFood", { name: text })} onClick={() => onCreate(text)} />

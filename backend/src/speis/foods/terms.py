@@ -14,24 +14,44 @@ _INSERT_TERMS = text(
 
 _SEARCH = text(
     """
-    with query as (select lower(unaccent(:q)) as q)
+    with query as (
+      select raw.q,
+             case when length(raw.c) >= 4 and raw.c <> raw.q then raw.c end as q_compact
+      from (
+        select lower(unaccent(:q)) as q,
+               regexp_replace(lower(unaccent(:q)), '[\\s-]+', '', 'g') as c
+      ) raw
+    )
     select t.food_id
     from food_terms t
     cross join query
+    cross join lateral (
+      select coalesce(starts_with(t.term, query.q_compact), false) as compact_prefix
+    ) m
     left join food_habits h on h.food_id = t.food_id and h.household_id = :household_id
     where (t.household_id is null or t.household_id = :household_id)
       and t.food_id <> all(cast(:excluded as uuid[]))
       and (t.food_id = :preferred or t.term % query.q or query.q <% t.term
-           or starts_with(t.term, query.q))
+           or starts_with(t.term, query.q) or m.compact_prefix)
     group by t.food_id, h.add_count
     order by (cast(:preferred as uuid) is not null and bool_or(t.term = query.q)) desc,
       (t.food_id = :preferred) desc,
       max(
-        greatest(similarity(t.term, query.q), word_similarity(query.q, t.term))
-        + case when starts_with(t.term, query.q) or starts_with(query.q, t.term || ' ')
-            then 0.5 else 0 end
+        greatest(
+          similarity(t.term, query.q),
+          word_similarity(query.q, t.term),
+          case when m.compact_prefix then similarity(t.term, query.q_compact) else 0 end
+        )
+        + case when starts_with(t.term, query.q) or m.compact_prefix then 1.0
+               when starts_with(query.q, t.term || ' ') then 0.5
+               else 0 end
       ) desc,
-      max(similarity(t.term, query.q)) desc,
+      max(
+        greatest(
+          similarity(t.term, query.q),
+          case when m.compact_prefix then similarity(t.term, query.q_compact) else 0 end
+        )
+      ) desc,
       coalesce(h.add_count, 0) desc,
       t.food_id
     limit :limit

@@ -289,7 +289,11 @@ async def test_server_side_events(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     recorder = FakeAnalytics()
-    monkeypatch.setattr(receipt_routes, "read_photo", AsyncMock(return_value=SAMPLE_RECEIPT))
+    monkeypatch.setattr(
+        receipt_routes,
+        "_read_photo_receipt",
+        AsyncMock(return_value=(receipt_routes.read_text(SAMPLE_RECEIPT, "photo"), None)),
+    )
 
     app = create_app(settings, analytics=recorder)
     async with AsyncTestClient(app=app, base_url=PUBLIC_URL) as anna:

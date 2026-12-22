@@ -65,11 +65,19 @@ class LinkState(Struct, kw_only=True):
     name: str | None = None
 
 
+class PackSettings(Struct, kw_only=True):
+    pack_size: int | None
+    count_by_piece: bool | None
+    variant_pack_sizes: dict[str, int]
+    food_pack_size: int | None
+
+
 class HabitBefore(Struct, kw_only=True, omit_defaults=True):
     """A food's habit as it was before an event changed it: only the fields the event changed,
     shelf lives by location id. A fixed shelf life of None means there was none."""
 
     min_quantity: int | None = None
+    pack_settings: PackSettings | None = None
     recent_shelf_lives: dict[UUID, list[int]] = {}
     fixed_shelf_lives: dict[UUID, int | None] = {}
 
@@ -77,6 +85,7 @@ class HabitBefore(Struct, kw_only=True, omit_defaults=True):
         """Both changed the same field, or the same field in the same place."""
         return (
             (self.min_quantity is not None and other.min_quantity is not None)
+            or (self.pack_settings is not None and other.pack_settings is not None)
             or not self.recent_shelf_lives.keys().isdisjoint(other.recent_shelf_lives)
             or not self.fixed_shelf_lives.keys().isdisjoint(other.fixed_shelf_lives)
         )
@@ -117,3 +126,4 @@ class Record(StoredState, kw_only=True):
 class Context(Struct, frozen=True):
     household_id: UUID
     user_id: UUID
+    timezone: str = "Europe/Berlin"

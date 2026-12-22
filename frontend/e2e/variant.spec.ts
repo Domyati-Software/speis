@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { fakeCamera, stopBarcodeCamera } from "./camera";
-import { finishAndOpenInventory, foodId, sendCommands, signIn } from "./support";
+import { chooseLanguage, finishAndOpenInventory, foodId, sendCommands, signIn } from "./support";
 
 const LINKED = "4006381333931";
 
@@ -83,7 +83,7 @@ test("the English grape chip adds to the German lot", async ({ page }) => {
   await expect(page.getByRole("link", { name: /^Weintrauben · Rot/ })).toBeVisible();
 
   await page.goto(`/h/${id}/settings`);
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await chooseLanguage(page, "English");
   await page.getByRole("link", { name: "Add or scan" }).click();
   await page.getByRole("searchbox", { name: "Search foods" }).fill("Grapes");
   await page

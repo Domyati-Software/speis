@@ -24,26 +24,38 @@ from speis.cli import SpeisCLIPlugin
 from speis.config import Settings, load_settings
 from speis.db.session import committing_session
 from speis.foods.routes import FoodsController
+from speis.households.first_check import FirstCheckController
 from speis.households.guards import membership_guard, provide_membership
 from speis.households.routes import (
     HouseholdController,
     accept_invite,
+    delete_me,
     invite_preview,
     me,
     new_household,
     update_me,
 )
 from speis.logs import log_server_error, logging_config
+from speis.mcp.oauth import (
+    PrivateOAuthController,
+    PublicOAuthController,
+    forget_old_oauth_hourly,
+    well_known_router,
+)
+from speis.mcp.routes import McpController
+from speis.mcp.tokens import McpTokensController
 from speis.notifications.push import PushSender, WebPush
-from speis.notifications.reminders import send_reminders_every_quarter_hour
 from speis.notifications.routes import PushSubscriptionController, push_key
+from speis.notifications.schedule import send_every_quarter_hour
 from speis.receipts.collect import Collector, collector_for
 from speis.receipts.inbound import (
     ForwardingConfirmationController,
     ReceiptAddressController,
     ReceiptMailboxController,
+    ReceiptShortcutController,
     forget_old_receipts_hourly,
     inbound_receipts,
+    inbound_shortcut_receipt,
 )
 from speis.receipts.routes import ReceiptsController
 from speis.recipes.routes import RecipesController
@@ -102,7 +114,7 @@ def create_app(
     if settings.vapid_private_key is not None:
         sender = push or WebPush(settings.vapid_private_key, settings.public_url)
     sessions = alchemy.create_session_maker()
-    reminders = [send_reminders_every_quarter_hour(sessions, sender)] if sender else []
+    reminders = [send_every_quarter_hour(sessions, sender)] if sender else []
 
     @asynccontextmanager
     async def collecting(app: Litestar) -> AsyncIterator[None]:
@@ -126,6 +138,9 @@ def create_app(
         health,
         AuthController,
         inbound_receipts,
+        inbound_shortcut_receipt,
+        McpController,
+        PublicOAuthController,
         *([dev_login] if settings.dev_login else []),
     ]
     public_api = Router(path="/api", route_handlers=public_handlers)
@@ -133,14 +148,17 @@ def create_app(
         path="/households/{household_id:uuid}",
         route_handlers=[
             HouseholdController,
+            FirstCheckController,
             FoodsController,
             StockController,
             ShoppingTripController,
             BarcodesController,
             ReceiptsController,
             ReceiptAddressController,
+            ReceiptShortcutController,
             ForwardingConfirmationController,
             ReceiptMailboxController,
+            McpTokensController,
             RecipesController,
         ],
         guards=[membership_guard(alchemy)],
@@ -151,9 +169,11 @@ def create_app(
         route_handlers=[
             me,
             update_me,
+            delete_me,
             new_household,
             invite_preview,
             accept_invite,
+            PrivateOAuthController,
             PushSubscriptionController,
             *([push_key] if settings.push_on else []),
             analytics_config,
@@ -163,7 +183,7 @@ def create_app(
         guards=[session_guard(alchemy)],
     )
     return Litestar(
-        route_handlers=[public_api, private_api, frontend_router()],
+        route_handlers=[well_known_router(), public_api, private_api, frontend_router()],
         middleware=[OriginCheck(settings.public_url)],
         logging_config=logging_config(settings.log_format),
         exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: log_server_error},
@@ -172,7 +192,13 @@ def create_app(
             refresh_session_cookie,
             log_access,
         ],
-        lifespan=[forget_old_receipts_hourly(alchemy), *reminders, collecting, tracking],
+        lifespan=[
+            forget_old_receipts_hourly(alchemy),
+            forget_old_oauth_hourly(alchemy),
+            *reminders,
+            collecting,
+            tracking,
+        ],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
         dependencies={
             "settings": Provide(lambda: settings, sync_to_thread=False),

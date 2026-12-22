@@ -259,7 +259,7 @@ AUSTRIAN_NAMES: dict[str, str | None] = {
     "ZQX MARILLENMARMELADE": "jam",
     "ZQX ZWETSCHKEN": "plums",
     "ZQX RIBISEL ROT": "red_currants",
-    "ZQX WEICHSELN IM GLAS": "cherries",
+    "ZQX WEICHSELN IM GLAS": "canned_cherries",
     "ZQX PARADEISER RISPEN": "tomatoes",
     "ZQX PARADEISMARK": "tomato_paste",
     "ZQX ROTE RUEBEN": "beetroot",
@@ -452,6 +452,10 @@ async def first_suggestions(
         ("rewe", "PROTEINPUDDPULVER", None),
         ("rewe", "HA. BRUSTFILET 500G", "chicken_breast"),
         ("nahkauf", "HA-BRUSTFIL. BIO", "chicken_breast"),
+        ("rewe", "CLASSIC PAPRIKA", "crisps"),
+        ("nahkauf", "CLASSIC PAPRIKA", "crisps"),
+        ("nahkauf", "ESPR.COLOMBIA", "espresso"),
+        ("rewe", "ESPR. INTENSO", "espresso"),
         ("lidl", "HA-BRUSTFILET", None),
         ("lidl", "GRANA P GER", None),
         ("kaufland", "BIO CHAMPIG. 250G", "mushrooms"),
@@ -782,9 +786,94 @@ async def test_rewe_abbreviations_and_confusing_neighbours(db: AsyncSession) -> 
         "Kinkartz Spekulatius": "biscuits",
         "REWE Bio pflanzlich Eiersatz 15g": "egg_replacer",
         "REWE Bio Eier": "eggs",
+        "REWE Bio Sauerkirschen 195g": "canned_cherries",
+        "ja! Schattenmorellen entsteint 350g": "canned_cherries",
+        "Schattenmorellen 680g": "canned_cherries",
+        "Kirschen im Glas": "canned_cherries",
+        "Süßkirschen im Glas": "canned_cherries",
+        "KIRSCHEN KG": "cherries",
+        "Kirschen": "cherries",
+        "Süßkirschen 500g": "cherries",
     }
     assert await first_suggestions(db, rewe_names, "rewe") == rewe_names
     assert await first_suggestions(db, {"WILDLACH": "salmon"}, "edeka") == {"WILDLACH": "salmon"}
+
+
+async def test_edeka_till_abbreviations_and_confusing_neighbours(db: AsyncSession) -> None:
+    edeka_names: dict[str, str | None] = {
+        "ZQX LFR H-MI 3,5%": "uht_milk",
+        "ZQX BECHERGL DUNKEL": "chocolate",
+        "ZQX VANI11.ZUCKER": "vanilla_sugar",
+        "ZQX VANILL.ZUCKER": "vanilla_sugar",
+        "ZQX FEINER ZUCKER": "sugar",
+        "ZQX KATZENMILCH 200ML": "cat_treats",
+        "ZQX KATZANMILCH": "cat_treats",
+        "ZQX VOLLMILCH": "milk",
+        "MEGGLE FEIN.B 250G": "butter",
+        "MEGGLE BAGUETTE": "baguette",
+        "HEINZ SPICY CHICK.": "sauce",
+        "HEINZ BAKED BEANZ": "baked_beans",
+        "SHEBA RAGOUT": "cat_wet_food",
+        "ZQX BITTERM.AROMA": "baking_aroma",
+        "ZQX RUM-AROMA": "baking_aroma",
+    }
+    assert await first_suggestions(db, edeka_names, "edeka") == edeka_names
+
+
+async def test_dm_glued_protein_bar_abbreviations(db: AsyncSession) -> None:
+    dm_names: dict[str, str | None] = {
+        "ZQX 24% PROTRGLS": "protein_bar",
+        "ZQX PROTRGL": "protein_bar",
+        "ZQX DEOSPRAY EXTRA DRY": None,
+    }
+    assert await first_suggestions(db, dm_names, "dm") == dm_names
+
+
+async def test_nahkauf_till_abbreviations(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "HA-BRUSTFILET": "chicken_breast",
+        "HA-BRUSTTLET": "chicken_breast",
+        "HA-BRUST-TLET": "chicken_breast",
+        "PUTENBRUSTFILET": "turkey_breast",
+        "CLASSIC PAPRIKA": "crisps",
+        "ESPR.COLOMBIA": "espresso",
+        "ESPR. INTENSO": "espresso",
+        "PAPRIKA ROT": "bell_pepper",
+        "ZQX ESPRIT": None,
+        "ZQX ZESPRI KIWI": "kiwi",
+        "K-CLASSIC PAPRIKA SALAMI": "salami",
+    }
+    assert await first_suggestions(db, names, "nahkauf") == names
+
+
+async def test_wholesale_abbreviations_and_confusing_neighbours(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "MEI.MINI WINI WSTK.190G": "sausages",
+        "MEI.W.WUERST.SL.6=250G": "sausages",
+        "MEI.MILCH 1L": "milk",
+        "ZQX BRATWUERST. 300G": "bratwurst",
+        "GERAMONT MINI 3X50G": "camembert",
+        "GERAMONT SCHEIBEN 150G": "cheese_sliced",
+        "GERAMONT FRISCHKAESE 150G": "cream_cheese",
+        "AOS.STICKADO BRIE 70G": "salami",
+        "ZQX BRIE 200G": "camembert",
+        "TEIGTA.PIE BREAKFAST TK BH220G": "ready_meal",
+        "ZQX TEIGTASCHEN GEMUESE": "ready_meal",
+        "ZQX TEIGTASCHERL": "ravioli",
+        "TK TASCHE GROSS": None,
+        "MEHRWEGTASCHE": None,
+        "DUBAI STYLE RIEGEL WEISS LI.40G": "chocolate_bar",
+        "ZQX DUBAI HAFER RIEGEL": "cereal_bars",
+        "ZQX DUBAI PROTEIN RIEGEL": "protein_bar",
+        "LAUGEN-KAESE-STANGE": "pretzels",
+        "LAUGEN-KAESE-SCHINKEN STANGE": "filled_roll",
+        "500G MC BUTTERK.SCHB45%10X10CM": "cheese_sliced",
+        "150G PONNATH SCHINKENPLATTE": "ham",
+        "ZQX KAESEPLATTE 200G": "semi_hard_cheese",
+        "2,5KG MC MEXICO MIX": "frozen_vegetables",
+        "BONDUELLE GOLDMAIS MEXIKO MIX": "corn_can",
+    }
+    assert await first_suggestions(db, names, "other") == names
 
 
 @pytest.mark.parametrize(
@@ -803,6 +892,11 @@ async def test_rewe_abbreviations_and_confusing_neighbours(db: AsyncSession) -> 
         ("rewe", "SAUCE HOLLANDAISE", "dessert_sauce"),
         ("rewe", "PASTA CHICKEN SALAT", "ready_meal"),
         ("edeka", "PASTA CHICK SAL", "ready_meal"),
+        ("edeka", "CLASSIC PAPRIKA", "crisps"),
+        ("other", "ZQX BUTTERK. ZARTBITTER", "cheese_sliced"),
+        ("other", "ZQX BUTTERK. 200G", "cheese_sliced"),
+        ("other", "MEI.MILCH 1L", "sausages"),
+        ("other", "ZQX MEXICO MIX GEWUERZ", "frozen_vegetables"),
     ],
 )
 def test_short_forms_need_the_right_till_and_product(

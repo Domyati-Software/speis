@@ -1,0 +1,577 @@
+{
+  "about": [
+    "Shared parity cases for lot drift assessment. pytest runs them against backend/src/speis/stock/drift.py and Vitest against frontend/src/ui/drift.ts.",
+    "Each case evaluates `target` (defaulting to the first lot in `stock`) on `today` against `stock` and `foods`.",
+    "Numbers in `expected.horizon` and `expected.drift` are compared within 1e-4."
+  ],
+  "today": "2026-12-18",
+  "cases": [
+    {
+      "name": "opened milk with list boost is urgent and clamped to fridge min 3d",
+      "foods": [
+        { "id": "milk", "cadence_days": 5, "min_quantity": 1 }
+      ],
+      "stock": [
+        {
+          "id": "milk-1",
+          "food_id": "milk",
+          "location_kind": "fridge",
+          "level": "half",
+          "opened_on": "2026-12-10",
+          "opened_days": 4,
+          "added_on": "2026-12-10",
+          "confirmed_on": "2026-12-10",
+          "predicted_days": 10
+        }
+      ],
+      "expected": {
+        "horizon": 3.0,
+        "seen_days": 8,
+        "drift": 2.9167,
+        "unsure": true,
+        "eligible": true,
+        "reason": { "kind": "opened", "days": 8 }
+      }
+    },
+    {
+      "name": "sealed mustard with 365d shelf life clamps to fridge max 45d and stays calm",
+      "foods": [{ "id": "mustard" }],
+      "stock": [
+        {
+          "id": "mustard-1",
+          "food_id": "mustard",
+          "location_kind": "fridge",
+          "added_on": "2026-11-26",
+          "confirmed_on": "2026-11-26",
+          "predicted_days": 365
+        }
+      ],
+      "expected": {
+        "horizon": 45.0,
+        "seen_days": 22,
+        "drift": 0.4889,
+        "unsure": false,
+        "eligible": false,
+        "reason": { "kind": "stale", "horizon": 45, "seen_days": 22 }
+      }
+    },
+    {
+      "name": "cadence-driven sealed milk overrides catalog shelf life with pace reason",
+      "foods": [{ "id": "milk", "cadence_days": 6 }],
+      "stock": [
+        {
+          "id": "milk-1",
+          "food_id": "milk",
+          "location_kind": "fridge",
+          "added_on": "2026-12-11",
+          "confirmed_on": "2026-12-11",
+          "predicted_days": 14
+        }
+      ],
+      "expected": {
+        "horizon": 6.0,
+        "seen_days": 7,
+        "drift": 1.1667,
+        "unsure": true,
+        "eligible": true,
+        "reason": { "kind": "pace", "usual": 6, "seen_days": 7 }
+      }
+    },
+    {
+      "name": "multi-unit stock-up stretches cadence horizon by 1 + 0.5 * (units - 1)",
+      "foods": [{ "id": "milk", "cadence_days": 5 }],
+      "stock": [
+        {
+          "id": "milk-2",
+          "food_id": "milk",
+          "location_kind": "fridge",
+          "units": 2,
+          "added_on": "2026-12-16",
+          "confirmed_on": "2026-12-16"
+        }
+      ],
+      "expected": {
+        "horizon": 7.5,
+        "seen_days": 2,
+        "drift": 0.2667,
+        "unsure": false,
+        "eligible": false,
+        "reason": { "kind": "pace", "usual": 8, "seen_days": 2 }
+      }
+    },
+    {
+      "name": "large stock-up caps cadence horizon at 3x cadence_days",
+      "foods": [{ "id": "milk", "cadence_days": 5 }],
+      "stock": [
+        {
+          "id": "milk-8",
+          "food_id": "milk",
+          "location_kind": "fridge",
+          "units": 8,
+          "added_on": "2026-12-08",
+          "confirmed_on": "2026-12-08"
+        }
+      ],
+      "expected": {
+        "horizon": 15.0,
+        "seen_days": 10,
+        "drift": 0.6667,
+        "unsure": false,
+        "eligible": true,
+        "reason": { "kind": "pace", "usual": 15, "seen_days": 10 }
+      }
+    },
+    {
+      "name": "counted eggs with cadence and list boost match worked example",
+      "foods": [
+        { "id": "eggs", "cadence_days": 10, "pack_size": 10, "min_quantity": 6 }
+      ],
+      "stock": [
+        {
+          "id": "eggs-1",
+          "food_id": "eggs",
+          "location_kind": "fridge",
+          "counted": true,
+          "units": 7,
+          "added_on": "2026-12-12",
+          "confirmed_on": "2026-12-12"
+        }
+      ],
+      "expected": {
+        "horizon": 7.0,
+        "seen_days": 6,
+        "drift": 1.1071,
+        "unsure": true,
+        "eligible": true,
+        "reason": { "kind": "list" },
+        "expected_left": 1
+      }
+    },
+    {
+      "name": "counted eggs without pack_size falls back to lot units as pack size",
+      "foods": [
+        { "id": "eggs", "cadence_days": 8, "pack_size": null, "min_quantity": 0 }
+      ],
+      "stock": [
+        {
+          "id": "eggs-1",
+          "food_id": "eggs",
+          "location_kind": "fridge",
+          "counted": true,
+          "units": 4,
+          "added_on": "2026-12-14",
+          "confirmed_on": "2026-12-14"
+        }
+      ],
+      "expected": {
+        "horizon": 8.0,
+        "seen_days": 4,
+        "drift": 0.5,
+        "unsure": false,
+        "eligible": false,
+        "reason": { "kind": "pace", "usual": 8, "seen_days": 4 },
+        "expected_left": 2
+      }
+    },
+    {
+      "name": "rebought boost fires on opened lot when same food bought >= 2d later",
+      "foods": [{ "id": "yogurt" }],
+      "stock": [
+        {
+          "id": "yogurt-old",
+          "food_id": "yogurt",
+          "location_kind": "fridge",
+          "variant": "Ja!",
+          "opened_on": "2026-12-10",
+          "opened_days": 5,
+          "added_on": "2026-12-10",
+          "confirmed_on": "2026-12-12",
+          "predicted_days": 14
+        },
+        {
+          "id": "yogurt-new",
+          "food_id": "yogurt",
+          "location_kind": "fridge",
+          "variant": "Weihenstephan",
+          "added_on": "2026-12-16",
+          "confirmed_on": "2026-12-16",
+          "predicted_days": 14
+        }
+      ],
+      "expected": {
+        "horizon": 5.0,
+        "seen_days": 6,
+        "drift": 1.7,
+        "unsure": true,
+        "eligible": true,
+        "reason": { "kind": "rebought", "on": "2026-12-16" }
+      }
+    },
+    {
+      "name": "rebought boost ignores different spice variety when needs_variant is true",
+      "foods": [{ "id": "spices" }],
+      "stock": [
+        {
+          "id": "spice-paprika",
+          "food_id": "spices",
+          "location_kind": "pantry",
+          "needs_variant": true,
+          "variant": "Paprika",
+          "opened_on": "2026-12-01",
+          "added_on": "2026-12-01",
+          "confirmed_on": "2026-12-10",
+          "predicted_days": 100
+        },
+        {
+          "id": "spice-zimt",
+          "food_id": "spices",
+          "location_kind": "pantry",
+          "needs_variant": true,
+          "variant": "Zimt",
+          "added_on": "2026-12-16",
+          "confirmed_on": "2026-12-16",
+          "predicted_days": 100
+        }
+      ],
+      "expected": {
+        "horizon": 50.0,
+        "seen_days": 8,
+        "drift": 0.16,
+        "unsure": false,
+        "eligible": false,
+        "reason": { "kind": "stale", "horizon": 50, "seen_days": 8 }
+      }
+    },
+    {
+      "name": "rebought boost matches same spice variety case-insensitively",
+      "foods": [{ "id": "spices" }],
+      "stock": [
+        {
+          "id": "spice-paprika",
+          "food_id": "spices",
+          "location_kind": "pantry",
+          "needs_variant": true,
+          "variant": "Paprika",
+          "opened_on": "2026-12-01",
+          "added_on": "2026-12-01",
+          "confirmed_on": "2026-12-10",
+          "predicted_days": 100
+        },
+        {
+          "id": "spice-paprika-2",
+          "food_id": "spices",
+          "location_kind": "pantry",
+          "needs_variant": true,
+          "variant": "paprika ",
+          "added_on": "2026-12-16",
+          "confirmed_on": "2026-12-16",
+          "predicted_days": 100
+        }
+      ],
+      "expected": {
+        "horizon": 50.0,
+        "seen_days": 8,
+        "drift": 0.66,
+        "unsure": false,
+        "eligible": true,
+        "reason": { "kind": "rebought", "on": "2026-12-16" }
+      }
+    },
+    {
+      "name": "rebought boost requires at least 2 days between adds",
+      "foods": [{ "id": "milk" }],
+      "stock": [
+        {
+          "id": "milk-old",
+          "food_id": "milk",
+          "location_kind": "fridge",
+          "opened_on": "2026-12-10",
+          "opened_days": 10,
+          "added_on": "2026-12-10",
+          "confirmed_on": "2026-12-10",
+          "predicted_days": 10
+        },
+        {
+          "id": "milk-next-day",
+          "food_id": "milk",
+          "location_kind": "fridge",
+          "added_on": "2026-12-11",
+          "confirmed_on": "2026-12-11",
+          "predicted_days": 10
+        }
+      ],
+      "expected": {
+        "horizon": 10.0,
+        "seen_days": 8,
+        "drift": 0.8,
+        "unsure": false,
+        "eligible": true,
+        "reason": { "kind": "stale", "horizon": 10, "seen_days": 8 }
+      }
+    },
+    {
+      "name": "rebought boost does not fire on sealed full lot",
+      "foods": [{ "id": "milk" }],
+      "stock": [
+        {
+          "id": "milk-sealed",
+          "food_id": "milk",
+          "location_kind": "fridge",
+          "level": "full",
+          "added_on": "2026-12-10",
+          "confirmed_on": "2026-12-12",
+          "predicted_days": 12
+        },
+        {
+          "id": "milk-new",
+          "food_id": "milk",
+          "location_kind": "fridge",
+          "added_on": "2026-12-16",
+          "confirmed_on": "2026-12-16",
+          "predicted_days": 12
+        }
+      ],
+      "expected": {
+        "horizon": 12.0,
+        "seen_days": 6,
+        "drift": 0.5,
+        "unsure": false,
+        "eligible": false,
+        "reason": { "kind": "stale", "horizon": 12, "seen_days": 6 }
+      }
+    },
+    {
+      "name": "estimated expiry binds horizon when tighter than shelf life",
+      "foods": [{ "id": "berries" }],
+      "stock": [
+        {
+          "id": "berries-1",
+          "food_id": "berries",
+          "location_kind": "fridge",
+          "added_on": "2026-12-12",
+          "confirmed_on": "2026-12-12",
+          "expires_on": "2026-12-19",
+          "estimated": true,
+          "predicted_days": 14
+        }
+      ],
+      "expected": {
+        "horizon": 9.0,
+        "seen_days": 6,
+        "drift": 0.6667,
+        "unsure": false,
+        "eligible": true,
+        "reason": { "kind": "estimatedExpiry", "on": "2026-12-19" }
+      }
+    },
+    {
+      "name": "typed expiry is ignored by horizon calculation",
+      "foods": [{ "id": "berries" }],
+      "stock": [
+        {
+          "id": "berries-typed",
+          "food_id": "berries",
+          "location_kind": "fridge",
+          "added_on": "2026-12-12",
+          "confirmed_on": "2026-12-12",
+          "expires_on": "2026-12-19",
+          "estimated": false,
+          "predicted_days": 14
+        }
+      ],
+      "expected": {
+        "horizon": 14.0,
+        "seen_days": 6,
+        "drift": 0.4286,
+        "unsure": false,
+        "eligible": false,
+        "reason": { "kind": "stale", "horizon": 14, "seen_days": 6 }
+      }
+    },
+    {
+      "name": "needs_review adds 0.30 boost and makes lot eligible even when fresh",
+      "foods": [{ "id": "cheese" }],
+      "stock": [
+        {
+          "id": "cheese-1",
+          "food_id": "cheese",
+          "location_kind": "fridge",
+          "needs_review": true,
+          "added_on": "2026-12-17",
+          "confirmed_on": "2026-12-17",
+          "predicted_days": 20
+        }
+      ],
+      "expected": {
+        "horizon": 20.0,
+        "seen_days": 1,
+        "drift": 0.35,
+        "unsure": false,
+        "eligible": true,
+        "reason": { "kind": "needsReview" }
+      }
+    },
+    {
+      "name": "shopping shortfall boost does not fire when spare lot covers minimum",
+      "foods": [
+        { "id": "eggs", "pack_size": 6, "min_quantity": 6 }
+      ],
+      "stock": [
+        {
+          "id": "eggs-1",
+          "food_id": "eggs",
+          "location_kind": "fridge",
+          "counted": true,
+          "units": 6,
+          "added_on": "2026-12-08",
+          "confirmed_on": "2026-12-08",
+          "predicted_days": 21
+        },
+        {
+          "id": "eggs-2",
+          "food_id": "eggs",
+          "location_kind": "fridge",
+          "counted": true,
+          "units": 6,
+          "added_on": "2026-12-18",
+          "confirmed_on": "2026-12-18",
+          "predicted_days": 21
+        }
+      ],
+      "expected": {
+        "horizon": 21.0,
+        "seen_days": 10,
+        "drift": 0.4762,
+        "unsure": false,
+        "eligible": false,
+        "reason": { "kind": "stale", "horizon": 21, "seen_days": 10 },
+        "expected_left": null
+      }
+    },
+    {
+      "name": "three-day unsure floor prevents unsure flag when seen < 3 days ago",
+      "foods": [{ "id": "milk", "cadence_days": 2, "min_quantity": 1 }],
+      "stock": [
+        {
+          "id": "milk-recent",
+          "food_id": "milk",
+          "location_kind": "fridge",
+          "level": "half",
+          "opened_on": "2026-12-16",
+          "opened_days": 2,
+          "added_on": "2026-12-16",
+          "confirmed_on": "2026-12-16",
+          "needs_review": true
+        }
+      ],
+      "expected": {
+        "horizon": 3.0,
+        "seen_days": 2,
+        "drift": 1.2167,
+        "unsure": false,
+        "eligible": true,
+        "reason": { "kind": "opened", "days": 2 }
+      }
+    },
+    {
+      "name": "pantry location clamps horizon between 10 and 120 days",
+      "foods": [{ "id": "flour" }],
+      "stock": [
+        {
+          "id": "flour-1",
+          "food_id": "flour",
+          "location_kind": "pantry",
+          "added_on": "2026-08-18",
+          "confirmed_on": "2026-08-18",
+          "predicted_days": 365
+        }
+      ],
+      "expected": {
+        "horizon": 120.0,
+        "seen_days": 122,
+        "drift": 1.0167,
+        "unsure": true,
+        "eligible": true,
+        "reason": { "kind": "stale", "horizon": 120, "seen_days": 122 }
+      }
+    },
+    {
+      "name": "freezer location clamps horizon between 30 and 240 days",
+      "foods": [{ "id": "peas" }],
+      "stock": [
+        {
+          "id": "peas-1",
+          "food_id": "peas",
+          "location_kind": "freezer",
+          "level": "low",
+          "added_on": "2026-12-01",
+          "confirmed_on": "2026-12-01",
+          "predicted_days": 20
+        }
+      ],
+      "expected": {
+        "horizon": 30.0,
+        "seen_days": 17,
+        "drift": 0.5667,
+        "unsure": false,
+        "eligible": false,
+        "reason": { "kind": "stale", "horizon": 30, "seen_days": 17 }
+      }
+    },
+    {
+      "name": "low uncounted container scales horizon by 0.4 before clamping",
+      "foods": [{ "id": "sauce" }],
+      "stock": [
+        {
+          "id": "sauce-1",
+          "food_id": "sauce",
+          "location_kind": "fridge",
+          "level": "low",
+          "added_on": "2026-12-10",
+          "confirmed_on": "2026-12-10",
+          "predicted_days": 20
+        }
+      ],
+      "expected": {
+        "horizon": 8.0,
+        "seen_days": 8,
+        "drift": 1.0,
+        "unsure": true,
+        "eligible": true,
+        "reason": { "kind": "stale", "horizon": 8, "seen_days": 8 }
+      }
+    },
+    {
+      "name": "counted lot uses variant pack size over food-wide pack size for rate and estimate",
+      "foods": [
+        {
+          "id": "eggs",
+          "cadence_days": 6,
+          "pack_size": 12,
+          "variant_pack_sizes": { "Bio": 6 }
+        }
+      ],
+      "stock": [
+        {
+          "id": "eggs-bio",
+          "food_id": "eggs",
+          "location_kind": "fridge",
+          "units": 6,
+          "counted": true,
+          "variant": "Bio",
+          "added_on": "2026-12-15",
+          "confirmed_on": "2026-12-15"
+        }
+      ],
+      "expected": {
+        "horizon": 6.0,
+        "seen_days": 3,
+        "drift": 0.5,
+        "unsure": false,
+        "eligible": false,
+        "reason": { "kind": "pace", "usual": 6, "seen_days": 3 },
+        "expected_left": 3
+      }
+    }
+  ]
+}

@@ -1,16 +1,9 @@
-import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { QueryClient } from "@tanstack/react-query";
-import { persistQueryClient } from "@tanstack/react-query-persist-client";
 import { createRouter } from "@tanstack/react-router";
-import { del, get, set } from "idb-keyval";
-import { createApiData } from "./data/api";
-import type { Speis } from "./data/queries";
-import { createSync, restoreCachedMe } from "./data/sync";
+import { openSession, WEEK_MS } from "./data/session";
 import { listenForInstall } from "./pwa/install";
 import { keepUpdated } from "./pwa/update";
 import { routeTree } from "./routeTree.gen";
-
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export async function getRouter() {
   const queryClient = new QueryClient({
@@ -22,8 +15,7 @@ export async function getRouter() {
       },
     },
   });
-  const data = createApiData();
-  const speis: Speis = { data, sync: createSync(data, queryClient) };
+  const speis = await openSession(queryClient);
 
   if (!import.meta.env.SSR) {
     listenForInstall();
@@ -31,25 +23,6 @@ export async function getRouter() {
     if (import.meta.env.PROD && "serviceWorker" in navigator) {
       void navigator.serviceWorker.register("/sw.js");
     }
-    const [, restored] = persistQueryClient({
-      queryClient,
-      persister: createAsyncStoragePersister({
-        storage: { getItem: get, setItem: set, removeItem: del },
-        key: "speis.cache",
-        throttleTime: 100,
-      }),
-      maxAge: WEEK_MS,
-      buster: "4",
-      dehydrateOptions: {
-        shouldDehydrateQuery: (query) =>
-          query.state.status === "success" &&
-          query.state.data != null &&
-          query.queryKey[0] !== "invite",
-      },
-    });
-    await Promise.all([restored.catch(() => undefined), speis.sync.load()]);
-    restoreCachedMe(queryClient);
-    speis.sync.start();
   }
   return createRouter({
     routeTree,

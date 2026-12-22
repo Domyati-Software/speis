@@ -23,12 +23,12 @@ from speis.receipts.collect import (
     ocr_read,
     pdf_read,
 )
+from speis.receipts.gemini import MODEL as GEMINI
 from speis.receipts.lines import ReceiptLine
 from speis.receipts.stores import StoreReceipt
 from tests.corpus import CORPUS, SALAMI, receipt
 
 HOUSEHOLD = UUID("00000000-0000-0000-0000-00000000beef")
-GEMINI = "gemini-4-hydrogen"
 # A Penny receipt as OCR reads one: the name run into `Markt`. REWE's parser reads it.
 PENNY = "PENNYMarkt  GmbH\nHauptstr. 5\nBANANEN  1,29 A\nH-MILCH 3,5%  1,09 A\nSUMME  EUR  2,38"
 # A local shop. Its tax table prints `Netto`, and Müller is a baker, not the drugstore.

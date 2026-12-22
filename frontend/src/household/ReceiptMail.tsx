@@ -11,7 +11,7 @@ import {
 import type { ApiForwardingRequest } from "../data/speis";
 import { Icon } from "../ui/Icon";
 import { useToast } from "../ui/toast";
-import { IconButton, SMALL_BUTTON, useCopy, useServerChange } from "./parts";
+import { HINT_TEXT, IconButton, SMALL_BUTTON, Step, useCopy, useServerChange } from "./parts";
 
 // The names of the mail services the server knows, by their key.
 const SERVICES: Record<string, string> = { gmail: "Gmail", yahoo: "Yahoo" };
@@ -61,22 +61,6 @@ function ForwardingRequest({
   );
 }
 
-const TEXT = "m-0 text-[13px] font-semibold text-ink-2";
-
-function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
-  return (
-    <li className="flex gap-3 border-divider border-t px-3.5 py-3">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[13px] font-extrabold text-brand-ink">
-        {n}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className="m-0 text-sm font-bold">{title}</p>
-        {children}
-      </div>
-    </li>
-  );
-}
-
 /** Gmail's three steps to forward only eBons here, from a computer. The second waits for
  * Gmail's confirmation mail and then shows it. */
 function GmailGuide({ email, confirmation }: { email: string; confirmation: ReactNode }) {
@@ -85,20 +69,23 @@ function GmailGuide({ email, confirmation }: { email: string; confirmation: Reac
   const gmail = `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(email)}`;
   const link = `${SMALL_BUTTON} self-start`;
   return (
-    <ol className="m-0 list-none p-0" aria-label={t("household.receiptMail.gmail.title")}>
+    <ol
+      className="m-0 list-none border-divider border-t p-0"
+      aria-label={t("household.receiptMail.gmail.title")}
+    >
       <Step n={1} title={t("household.receiptMail.gmail.add")}>
-        <p className={TEXT}>{t("household.receiptMail.gmail.addHow")}</p>
+        <p className={HINT_TEXT}>{t("household.receiptMail.gmail.addHow")}</p>
         <a href={`${gmail}#settings/fwdandpop`} target="_blank" rel="noreferrer" className={link}>
           <Icon name="gear" size={16} />
           {t("household.receiptMail.gmail.openSettings")}
         </a>
       </Step>
       <Step n={2} title={t("household.receiptMail.gmail.confirm")}>
-        {confirmation ?? <p className={TEXT}>{t("household.receiptMail.gmail.waiting")}</p>}
-        <p className={TEXT}>{t("household.receiptMail.gmail.keepDisabled")}</p>
+        {confirmation ?? <p className={HINT_TEXT}>{t("household.receiptMail.gmail.waiting")}</p>}
+        <p className={HINT_TEXT}>{t("household.receiptMail.gmail.keepDisabled")}</p>
       </Step>
       <Step n={3} title={t("household.receiptMail.gmail.filter")}>
-        <p className={TEXT}>{t("household.receiptMail.gmail.filterHow")}</p>
+        <p className={HINT_TEXT}>{t("household.receiptMail.gmail.filterHow")}</p>
         <a href={`${gmail}#search/eBon`} target="_blank" rel="noreferrer" className={link}>
           <Icon name="search" size={16} />
           {t("household.receiptMail.gmail.findEbon")}
@@ -145,7 +132,7 @@ function OtherMailboxes({ householdId }: { householdId: string }) {
   return (
     <div className="flex flex-col gap-2 border-divider border-t px-3.5 py-3">
       <p className="m-0 text-sm font-bold">{t("household.receiptMail.mailboxes.title")}</p>
-      <p className={TEXT}>{t("household.receiptMail.mailboxes.hint")}</p>
+      <p className={HINT_TEXT}>{t("household.receiptMail.mailboxes.hint")}</p>
       {visible.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {visible.map((mailbox) => (
@@ -292,7 +279,7 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
               {t("household.receiptMail.newAddress")}
             </button>
           </div>
-          <p className={TEXT}>
+          <p className={HINT_TEXT}>
             {t(guide ? `household.receiptMail.${guide}.intro` : "household.receiptMail.hint", {
               email,
             })}

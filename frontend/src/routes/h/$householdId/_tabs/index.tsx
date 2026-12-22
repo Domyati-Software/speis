@@ -4,8 +4,10 @@ import { useTranslation } from "react-i18next";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
+import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
-import { FirstRun, StarterGoal } from "../../../../ui/FirstRun";
+import { FirstCheck } from "../../../../ui/FirstCheck";
+import { FirstRun } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney } from "../../../../ui/impactFormat";
 import { MoveSheet, opensSheet, useCanMove } from "../../../../ui/MoveSheet";
@@ -15,7 +17,6 @@ import {
   groupByUrgency,
   type Household,
   type IsoDate,
-  isStartingStock,
   type Language,
   type StockItem,
   URGENCY_GROUPS,
@@ -31,6 +32,8 @@ import {
   useLotName,
   useToday,
 } from "../../../../ui/parts";
+import { ReminderCard } from "../../../../ui/ReminderCard";
+import { offersCheck } from "../../../../ui/reminderCardState";
 import { type StockAction, SwipeCard, showsTimes } from "../../../../ui/StockCard";
 import { useTakeOut } from "../../../../ui/TakeOutSheet";
 
@@ -108,6 +111,20 @@ function MonthlyRecap({
   );
 }
 
+/** The reminder offer, with the check before the next shop inside it or in its place. */
+function Reminders({ householdId, stock }: { householdId: string; stock: readonly StockItem[] }) {
+  return (
+    <ReminderCard
+      householdId={householdId}
+      stock={stock}
+      extra={(card) =>
+        offersCheck(card) && <FirstCheck householdId={householdId} stock={stock} place="card" />
+      }
+      otherwise={<FirstCheck householdId={householdId} stock={stock} place="home" />}
+    />
+  );
+}
+
 function EatSoon() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
@@ -115,8 +132,7 @@ function EatSoon() {
   const today = useToday();
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
-  const count = stock.data?.length ?? 0;
-  const starting = isStartingStock(count, household?.totalAdded);
+  const empty = (stock.data?.length ?? 0) === 0;
   const groups = groupByUrgency(stock.data ?? [], today);
   const urgent = groups.today.length + groups.next3.length > 0;
   const navigate = useNavigate();
@@ -130,14 +146,6 @@ function EatSoon() {
               <span className="sm:hidden">{formatDate(today, language, "short")}</span>
               <span className="hidden sm:inline">{formatDate(today, language, "long")}</span>
             </time>
-            <Link
-              to="/h/$householdId/remembers"
-              params={{ householdId }}
-              className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-soft px-3 text-sm font-extrabold text-brand-ink"
-            >
-              <Icon name="leaf" size={18} />
-              {t("remembers.title")}
-            </Link>
           </div>
           {stock.isPending ? (
             <span className="my-1 h-8 w-64 animate-skeleton rounded-lg bg-chip" />
@@ -186,26 +194,21 @@ function EatSoon() {
         }
       />
 
+      {stock.data && <Reminders householdId={householdId} stock={stock.data} />}
+
       {stock.isPending ? (
         <SkeletonList count={5} />
-      ) : !urgent && !starting ? (
-        <NothingUrgent householdId={householdId} later={[...groups.week, ...groups.later]} />
-      ) : (
+      ) : empty ? (
+        <FirstRun householdId={householdId} />
+      ) : urgent ? (
         <>
-          {urgent ? (
-            <CookTonight householdId={householdId} />
-          ) : (
-            <FirstRun
-              householdId={householdId}
-              title={t("firstRun.title")}
-              count={count}
-              showDemo={starting}
-            />
-          )}
-          {count > 0 && <Groups householdId={householdId} groups={groups} />}
-          {urgent && starting && <StarterGoal householdId={householdId} count={count} />}
+          <CookTonight householdId={householdId} />
+          <Groups householdId={householdId} groups={groups} />
         </>
+      ) : (
+        <NothingUrgent householdId={householdId} later={[...groups.week, ...groups.later]} />
       )}
+      {!stock.isPending && <AssistantPromo householdId={householdId} placement="home" />}
       {household?.needsInvite && (
         <Link
           to="/h/$householdId/guide"
@@ -233,9 +236,6 @@ function Groups({
   const [openId, setOpenId] = useState<string | null>(null);
   const [moving, setMoving] = useState<StockItem | null>(null);
   const canMove = useCanMove(householdId);
-  const hasFreezer =
-    useHousehold(householdId).data?.locations.some((location) => location.kind === "freezer") ??
-    false;
   const takeOut = useTakeOut(householdId);
   const act = (item: StockItem, action: StockAction) => {
     setOpenId(null);
@@ -246,12 +246,14 @@ function Groups({
     setMoving(item);
   };
 
+  const firstId = URGENCY_GROUPS.map((group) => groups[group][0]?.id).find(Boolean) ?? null;
+
   const sections = URGENCY_GROUPS.map((group) => {
     const items = groups[group];
     if (items.length === 0) return null;
     const hidden = items.length - SHOWN[group];
     return (
-      <section key={group} className="flex flex-col gap-2">
+      <section key={group} className="stock-section">
         <SectionTitle
           aside={
             hidden > 0 ? (
@@ -281,7 +283,7 @@ function Groups({
               onOpenChange={(open) => setOpenId(open ? item.id : null)}
               onAction={(action) => act(item, action)}
               onMove={opensSheet(canMove, item) ? () => move(item) : null}
-              canFreeze={hasFreezer}
+              peek={item.id === firstId}
             />
           ))}
         </div>

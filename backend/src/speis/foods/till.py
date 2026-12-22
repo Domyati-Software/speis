@@ -45,6 +45,7 @@ _STORE_PRODUCTS = {
         ("salted", "caramel"): "Eis",
         ("bourbon", "vanille"): "Eis",
         ("triple", "choc"): "Eis",
+        ("classic", "paprika"): "Chips",
     },
     # HOFER's `Asia Curry 400g` is a curry with rice, `Mon Dessert` Milsani's pudding with cream.
     "aldi": {("asia", "curry"): "Fertiggericht", ("mon", "dessert"): "Pudding"},
@@ -131,7 +132,7 @@ _VITALIS = {r"^oetk[. ]+(?:v|vit|vital|vitalis)[. ]+(?=kn\b|knus|mü|mue)": "Vit
 
 _DRUGSTORE = {
     r"\bdeo[. ]+si?pr(?:ay)?\b": "Deospray",
-    r"\bprot[. ]+(?:rgl|rieg)\b": "Proteinriegel",
+    r"\bprot[. ]*(?:rgl|rieg)[a-z]?\b": "Proteinriegel",
 }
 
 _STORE_EXPANSIONS = {
@@ -159,6 +160,10 @@ _STORE_EXPANSIONS = {
     "spar": {**_SPAR_COUNTER, **_AUSTRIAN_BREAD},
     "edeka": {
         **_VITALIS,
+        r"\bh-mi\b": "H-Milch",
+        r"\bbechergl\b": "Kuchenglasur",
+        r"\bvani[l1]{2}[. ]+zucker\b": "Vanillezucker",
+        r"\bkatz[ae]nmilch\b": "Katzenmilch",
         r"^gutf[. ]+(?=roast[. ]+(?:chicken|turkey)\b|h(?:ä|ae)hn[. ]+brust\b)": "Gutfried ",
         r"^kerryg[. ]+burg(?:er)?[. ]+ched\b": "Kerrygold Burger Cheddar",
         r"^ehrm[. ]+(?:h[. ]+)?prot[. ]+pudd?\b": "Ehrmann High Protein Pudding",
@@ -179,7 +184,9 @@ _STORE_EXPANSIONS = {
     },
     "rewe": {
         r"^w[. ]+s(?:ue|ü)(?:ss|ß)(?=[. ]+schoko)": "Vitalis",
-        r"\bha[. -]+brustfil(?:et)?\b": "Hähnchenbrustfilet",
+        # Nahkauf and REWE abbreviate Hähnchenbrustfilet to `HA-BRUSTFILET`; a crease can
+        # also turn `FI` into `T` (`HA-BRUSTTLET`).
+        r"\bha[. -]+brust[a-zäöü-]*\b": "Hähnchenbrustfilet",
         r"\bpasta[. ]+chick(?:en)?[. ]+sal(?:sa)?\b": "Fertiggericht",
     },
 }
@@ -196,6 +203,7 @@ _TILL_WORDS = {
     "caccia": "Cacciatore",
     "edelsal": "Edelsalami",
     "erdn": "Erdnuss",
+    "espr": "Espresso",
     "frankfurt": "Frankfurter",
     # Whole words only: a Nussknacker is no sausage and Traubenkernöl no pumpkin seed oil.
     "knacker": "Knackwurst",
@@ -278,6 +286,14 @@ _TILL_PHRASES = {
     # Any word before a closing Knödel names its filling, `ZQX SPINAT KNOEDEL 6 STK`. In
     # `ZQX KNOEDEL BROT` the Knödel names what the bread is for.
     r"([a-zäöüß]+)[- ]+(kn(?:ö|oe)del)(?=[ .]*(?:\d|$))": r"\1\2",
+    # Wholesale till abbreviations scoped to their product context.
+    r"^mei[. ]+(?=mini\s+wini|(?:w[. ]+)?w(?:ü|ue)rst|wiener)": "Meica ",
+    r"w(?:ü|ue)rst(?=\.)": "Würstchen",
+    r"teigta(?=\.)|teigtaschen?": "Fertiggericht",
+    r"butterk[. ]+sch(?:b|eib)(\d*)": r"Butterkäse Scheiben \1",
+    r"laugen[- ]+([a-zäöüß -]+?)[- ]+stangen?": r"Laugenstange \1",
+    r"laugen[- ]+stangen?": "Laugenstange",
+    r"mc[. ]+(?=mexi[ck]o\s+mix|butterk)": "METRO Chef ",
 }
 
 

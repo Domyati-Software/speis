@@ -1,20 +1,24 @@
-import { type LotKey, normalizeVariant, variantFrom } from "../data/apply";
+import { type LotKey, normalizeVariant } from "../data/apply";
 import type { Command } from "../data/speis";
 import {
   addDays,
   type DateKind,
+  daysBetween,
   defaultLocation,
   type FoodChoice,
   type IsoDate,
   type Location,
   type MatchedScan,
-  namedExactly,
   predictedShelfLife,
+  predictionAt,
   type ScanResult,
   type ShoppingItem,
   type UnknownHint,
 } from "../ui/model";
 import { addPack, commit, commitStaged, linkCommand, stamp } from "./commit";
+import { describedVariant } from "./variants";
+
+export { describedVariant };
 
 export type Draft = {
   food: FoodChoice;
@@ -146,14 +150,6 @@ function predicted(food: FoodChoice, location: Location, today: IsoDate): IsoDat
   return days === null ? null : addDays(today, days);
 }
 
-/**
- * The variety a scan or receipt line fills in: its printed `description`, unless the food is
- * already named that, as a new product named after the line is.
- */
-export function describedVariant(food: FoodChoice, description: string | null | undefined): string {
-  return description && !namedExactly(food.names, description) ? variantFrom(description) : "";
-}
-
 /** A food whose variety tells its lots apart, such as spices, was added without one. */
 export function variantMissing(food: FoodChoice, variant: string | null | undefined): boolean {
   return food.needsVariant && normalizeVariant(variant) === null;
@@ -188,6 +184,32 @@ export function locationForPrinted(
   const fallback = defaultLocation(food, locations);
   if (fallback.kind === "freezer" || !isFrozenProductName(printed)) return fallback;
   return locations.find((l) => l.kind === "freezer") ?? fallback;
+}
+
+/** An estimate this far out, for a food that keeps only a few days in the fridge, looks frozen. */
+const FROZEN_LOOKING_DAYS = 90;
+const SHORT_FRIDGE_DAYS = 7;
+
+/**
+ * The fridge and freezer to ask between when a draft's estimate only makes sense frozen, such as
+ * broccoli kept for 240 days in the pantry; `null` when nothing is worth asking. A date or a
+ * shelf life someone set is never questioned, and a household without both places has no answer.
+ */
+export function storageQuestion(
+  draft: Draft,
+  locations: readonly Location[],
+  today: IsoDate,
+): { fridge: Location; freezer: Location } | null {
+  if (draft.expiryTouched || draft.expiresOn === null || draft.location.kind === "freezer") {
+    return null;
+  }
+  if (predictionAt(draft.food, draft.location)?.source === "fixed") return null;
+  if (daysBetween(today, draft.expiresOn) < FROZEN_LOOKING_DAYS) return null;
+  const fridge = locations.find((l) => l.kind === "fridge");
+  const freezer = locations.find((l) => l.kind === "freezer");
+  if (!fridge || !freezer) return null;
+  const fridgeDays = predictedShelfLife(draft.food, fridge);
+  return fridgeDays !== null && fridgeDays <= SHORT_FRIDGE_DAYS ? { fridge, freezer } : null;
 }
 
 export function scanVariant(result: MatchedScan): string {
@@ -228,6 +250,14 @@ export function draftFor(
 ): Draft {
   const location = extra.location ?? defaultLocation(food, context.locations);
   const scannedPackSize = extra.scannedPackSize ?? null;
+  const variant = extra.variant ?? "";
+  const variantKey = normalizeVariant(variant);
+  const defaultPack =
+    food.packSize === null
+      ? null
+      : (scannedPackSize ??
+        (variantKey ? food.variantPackSizes?.[variantKey] : null) ??
+        food.packSize);
   return {
     food,
     barcode: null,
@@ -240,7 +270,7 @@ export function draftFor(
     shoppingItem: null,
     ...extra,
     scannedPackSize,
-    packSize: food.packSize === null ? null : (scannedPackSize ?? food.packSize),
+    packSize: defaultPack,
     location,
     expiresOn: predicted(food, location, context.today),
     dateKind: food.dateKind,
@@ -275,8 +305,18 @@ export function editDraft(draft: Draft, edit: DraftEdit, context: UnpackContext)
       return { ...draft, expiresOn: edit.expiresOn, dateKind: edit.dateKind, expiryTouched: true };
     case "set_units":
       return { ...draft, units: Math.max(1, edit.units) };
-    case "set_variant":
-      return { ...draft, variant: edit.variant };
+    case "set_variant": {
+      const variantKey = normalizeVariant(edit.variant);
+      const remembered =
+        draft.packSize !== null && variantKey
+          ? draft.food.variantPackSizes?.[variantKey]
+          : undefined;
+      return {
+        ...draft,
+        variant: edit.variant,
+        ...(remembered !== undefined ? { packSize: remembered } : {}),
+      };
+    }
     case "set_pack_size":
       return draft.packSize === null
         ? draft
@@ -677,4 +717,31 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
 
 export function addedCount(session: readonly SessionEntry[]): number {
   return session.reduce((sum, entry) => sum + (entry.undone ? 0 : entry.units), 0);
+}
+
+/** The progress pill, remaining shopping chips and Finish must agree on what is in the basket. */
+export function unpackProgress(
+  session: readonly SessionEntry[],
+  shopping: readonly ShoppingItem[],
+  basket = false,
+) {
+  const live = session.filter((e) => !e.undone);
+  const committedSession = session.filter((e) => !e.staged);
+  const stagedUnits = live.reduce((sum, e) => sum + (e.staged ? e.units : 0), 0);
+  const checkedNonFood = basket
+    ? shopping.filter((item) => item.checked && item.foodId === null)
+    : [];
+  const fromYourList = live.filter((e) => e.fromList).length;
+  const stillOnList = shopping.filter(
+    (item) =>
+      !checkedNonFood.includes(item) &&
+      !live.some(
+        (e) =>
+          e.shoppingItems?.some((listed) => listed.id === item.id) ||
+          (item.foodId !== null &&
+            e.food.id === item.foodId &&
+            (e.variant ?? null) === (item.variant ?? null)),
+      ),
+  );
+  return { live, committedSession, stagedUnits, checkedNonFood, fromYourList, stillOnList };
 }
