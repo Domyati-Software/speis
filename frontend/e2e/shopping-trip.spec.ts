@@ -1,14 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { sendCommands, signIn, signUp, toHousehold } from "./support";
+import { foodId, sendCommands, signIn, signUp, toHousehold } from "./support";
 
-// The shopper's list refetches every 15 seconds while a trip runs.
-const REFETCH = { timeout: 20_000 };
+// Live updates must arrive before even one fallback poll.
+const REFETCH = { timeout: 8_000 };
 
 test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition reaches Anna", async ({
   page: anna,
   browser,
 }) => {
-  // Two sign-ups plus up to three refetch cycles in a row outgrow the default minute.
+  // Two sign-ups plus the shopping interactions in a row outgrow the default minute.
   test.setTimeout(120_000);
   const suffix = crypto.randomUUID().slice(0, 6);
   const householdId = await signIn(anna, `Anna ${suffix}`);
@@ -74,4 +74,31 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
   await anna.getByRole("checkbox", { name: /^Kaffee/ }).check();
   await expect(question).toBeHidden();
   await phone.close();
+});
+
+test("visible aisles move in one tap and keep their order after reload", async ({ page }) => {
+  const id = await signIn(page);
+  await sendCommands(page, id, [
+    { type: "shopping_add", food_id: await foodId(page, id, "Milch") },
+    { type: "shopping_add", food_id: await foodId(page, id, "Brot") },
+    { type: "shopping_add", text: "Kerzen" },
+  ]);
+  await page.getByRole("link", { name: "Einkaufen" }).click();
+  const headings = page.getByRole("heading", { name: / · 1$/ });
+  const milk = "Milchprodukte & Eier · 1";
+  const bread = "Brot & Brötchen · 1";
+  const other = "Sonstiges · 1";
+  await expect(headings).toHaveText([milk, bread, other]);
+  const trigger = page.getByRole("button", { name: "Reihenfolge" });
+  await trigger.click();
+  const sheet = page.getByRole("dialog", { name: "Reihenfolge" });
+  await sheet.getByRole("button", { name: "Brot & Brötchen nach oben" }).click();
+  await sheet.getByRole("button", { name: "Fertig" }).click();
+  await expect(trigger).toBeFocused();
+  await expect(headings).toHaveText([bread, milk, other]);
+  await page.reload();
+  await expect(headings).toHaveText([bread, milk, other]);
+  await trigger.click();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
 });

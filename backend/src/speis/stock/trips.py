@@ -20,6 +20,7 @@ from speis.db.models import Membership, ShoppingEntryRow, ShoppingTrip, User
 from speis.households.service import lock_member_household
 from speis.notifications.push import Notice, PushSender, Sessions, push_quietly
 from speis.notifications.text import TripStarted
+from speis.stock.live import notify_stock
 
 TRIP_LENGTH = timedelta(hours=2)
 # Starting and ending trips in a row notifies the household once in this time.
@@ -48,6 +49,7 @@ async def start_trip(
     extension says nothing, and a round starts with no claims left from the last one."""
     household, _ = await lock_member_household(db, household_id, user_id)
     household.last_trip_at = now
+    await notify_stock(db, household_id)
     round_running = await db.scalar(
         select(
             exists().where(ShoppingTrip.household_id == household_id, ShoppingTrip.ends_at > now)
@@ -137,6 +139,7 @@ class ShoppingTripController(Controller):
         user_id = request.user.id
         household, _ = await lock_member_household(db_session, household_id, user_id)
         household.last_trip_at = datetime.now().astimezone()
+        await notify_stock(db_session, household_id)
         await db_session.execute(
             sql_delete(ShoppingTrip).where(
                 ShoppingTrip.household_id == household_id, ShoppingTrip.user_id == user_id

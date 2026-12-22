@@ -29,6 +29,7 @@ import {
 } from "../ui/model";
 import { useLanguage, useName } from "../ui/parts";
 import type { DeleteFoodCommand } from "./commands";
+import { useStockStream } from "./live";
 import type { CategoryInfo, FoodFacts } from "./map";
 import {
   toCategories,
@@ -137,7 +138,7 @@ export function useHousehold(householdId: string) {
 }
 
 /** The commands for this household the server does not have yet. */
-function usePending(householdId: string): Command[] {
+export function usePending(householdId: string): Command[] {
   const { sync } = useSpeis();
   const entries = useSyncExternalStore(sync.subscribe, sync.entries);
   return useMemo(
@@ -294,20 +295,32 @@ export function useShopping(householdId: string) {
 /** How often a screen that follows a running trip asks for the list again. */
 const TRIP_REFETCH_MS = 15_000;
 
-/**
- * The members at the store and your own trip. Starting or ending one needs the network.
- *
- * With `live`, while any trip runs, the list is fetched again every 15 seconds while the screen
- * is visible and whenever the app comes back to the front, so what the others add or claim shows
- * on the shopper's phone, and the household is fetched again on mount. This stands in for live
- * updates (#20) until they push changes.
- */
+/** Live shopping uses the same optimistic snapshot path as foreground refreshes. */
 export function useTrips(householdId: string, { live = false }: { live?: boolean } = {}) {
   const speis = useSpeis();
+  const client = useQueryClient();
+  const refresh = useCallback(async () => {
+    const key = keys.stock(householdId);
+    // Let an initial load finish before fetching changes that may postdate it.
+    if (client.isFetching({ queryKey: key }))
+      await client.refetchQueries({ queryKey: key }, { cancelRefetch: false });
+    await client.invalidateQueries({ queryKey: key });
+    const snapshot = client.getQueryData<ApiStock>(key);
+    const catalog = client.getQueryData<ApiCatalog>(keys.foods(householdId));
+    if (!snapshot || !catalog) return;
+    // A housemate can create a custom food and put it on the list in one batch.
+    const known = new Set(catalog.foods.map((food) => food.id));
+    if (snapshot.shopping.some((item) => item.food_id && !known.has(item.food_id))) {
+      await client.invalidateQueries({ queryKey: keys.foods(householdId) });
+    }
+  }, [client, householdId]);
+  const connected = useStockStream(householdId, live, refresh);
+  // Expiry after two hours has no command to notify us.
   const running = (trips: unknown[] | undefined) => live && (trips?.length ?? 0) > 0;
   const server = useQuery({
     ...stockQuery(speis, householdId),
-    refetchInterval: (query) => (running(query.state.data?.trips) ? TRIP_REFETCH_MS : false),
+    refetchInterval: (query) =>
+      running(query.state.data?.trips) ? (connected ? 60_000 : TRIP_REFETCH_MS) : false,
     refetchOnWindowFocus: (query) => (running(query.state.data?.trips) ? "always" : true),
   }).data;
   // Trips and claims name members, so a member who joined since the last visit must be known.
@@ -328,7 +341,7 @@ export function useTrips(householdId: string, { live = false }: { live?: boolean
     };
     return { start: then(speis.data.startTrip), end: then(speis.data.endTrip) };
   }, [speis, householdId]);
-  return { trips, mine: trips.find((trip) => trip.member.isYou), ...actions };
+  return { connected, trips, mine: trips.find((trip) => trip.member.isYou), ...actions };
 }
 
 /** Independent saves can finish in any order. Merge only the fields this response confirms. */

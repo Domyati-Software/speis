@@ -13,17 +13,22 @@ import {
   shoppingVariantCommand,
 } from "../../../../data/commands";
 import {
+  useCategories,
   useCommands,
   useFoodMap,
   useHousehold,
+  usePending,
   useShopping,
   useTrips,
 } from "../../../../data/queries";
 import { asksAboutTrip, declineTrip, tripDeclinedAt } from "../../../../data/trip";
 import { useServerChange } from "../../../../household/parts";
+import { AisleOrder } from "../../../../ui/AisleOrder";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
+import { aisles, orderedKeys, readOrder, saveOrder } from "../../../../ui/aisles";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
+import { AnchoredShopping, useLiveChanges, useStableList } from "../../../../ui/LiveShopping";
 import type { FoodChoice, ShoppingItem } from "../../../../ui/model";
 import {
   Avatar,
@@ -37,6 +42,7 @@ import {
   Tile,
   useLanguage,
   useLotName,
+  useName,
 } from "../../../../ui/parts";
 import { ShoppingAdd } from "../../../../ui/ShoppingAdd";
 import { useUndoable } from "../../../../ui/toast";
@@ -47,10 +53,24 @@ export const Route = createFileRoute("/h/$householdId/_tabs/shopping")({
 });
 
 function Shopping() {
-  const { t } = useTranslation();
   const { householdId } = Route.useParams();
+  return <ShoppingList key={householdId} householdId={householdId} />;
+}
+function ShoppingList({ householdId }: { householdId: string }) {
+  const { t } = useTranslation();
   const shopping = useShopping(householdId);
-  const items = shopping.data ?? [];
+  const local = usePending(householdId).length > 0;
+  const stable = useStableList(shopping.data, local);
+  const { notice, highlight } = useLiveChanges(stable, local);
+  const items = stable ?? [];
+  const foods = useFoodMap(householdId);
+  const categories = useCategories(householdId) ?? [];
+  const name = useName();
+  const names = new Map(categories.map((c) => [c.key, name(c.name)]));
+  const [saved, setSaved] = useState(() => readOrder(householdId));
+  const order = orderedKeys([...names.keys()], saved);
+  const groups = aisles(items, foods, order);
+  const active = groups.map(([key]) => key).filter(Boolean);
   const open = items.filter((item) => !item.checked);
   const basket = items.filter((item) => item.checked);
   const trip = useTrips(householdId, { live: true });
@@ -59,6 +79,17 @@ function Shopping() {
   const change = useServerChange();
   const [asking, setAsking] = useState(false);
   const tripRunning = trip.trips.length > 0;
+  const first = notice[0];
+  const message = !online
+    ? t("shopping.disconnected")
+    : !trip.connected
+      ? t("shopping.connecting")
+      : first && notice.length === 1 && first.added
+        ? t("shopping.liveAdded", { name: first.item.name })
+        : first
+          ? t("shopping.changes", { count: notice.length })
+          : "";
+  const target = notice.find(({ item }) => items.some((row) => row.id === item.id));
   const onBasket = () => {
     const declinedAt = tripDeclinedAt(householdId);
     const hasTrip = trip.mine !== undefined;
@@ -71,13 +102,14 @@ function Shopping() {
       key={item.id}
       item={item}
       householdId={householdId}
+      highlight={highlight.includes(item.id)}
       claims={tripRunning}
       onBasket={onBasket}
     />
   );
 
   return (
-    <div className="tab-page mx-auto max-w-3xl">
+    <AnchoredShopping local={local}>
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <PageTitle>{t("shopping.title")}</PageTitle>
@@ -87,28 +119,76 @@ function Shopping() {
             </span>
           )}
         </div>
+        {active.length > 1 && (
+          <AisleOrder
+            names={names}
+            order={active}
+            save={(draft) => {
+              // Keep absent aisles in their previous slots.
+              let index = 0;
+              const keys = order.map((key) =>
+                draft.includes(key) ? (draft[index++] ?? key) : key,
+              );
+              setSaved(keys);
+              saveOrder(householdId, keys);
+            }}
+          />
+        )}
         <FridgeCheckLink householdId={householdId} />
       </header>
       {together && <TripBar trip={trip} online={online} />}
       <ShoppingAdd householdId={householdId} items={items} />
 
+      {together && (
+        <div
+          data-live
+          className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 h-11 bg-canvas lg:top-[calc(5rem+env(safe-area-inset-top))]"
+        >
+          <button
+            type="button"
+            disabled={!target || !online || !trip.connected}
+            className="pressable h-11 w-full truncate rounded-xl px-2 text-sm font-bold text-brand-ink enabled:bg-brand-soft"
+            onClick={() => {
+              const row = Array.from(
+                document.querySelectorAll<HTMLElement>("[data-shopping]"),
+              ).find((row) => row.dataset.shopping === target?.item.id);
+              row
+                ?.querySelector<HTMLInputElement>("input[type=checkbox]")
+                ?.focus({ preventScroll: true });
+            }}
+          >
+            {message}
+          </button>
+          <span className="sr-only" role="status" aria-atomic="true">
+            {message}
+          </span>
+        </div>
+      )}
       {shopping.isPending ? (
         <SkeletonList count={5} />
       ) : items.length === 0 ? (
         <EmptyState icon="basket" title={t("shopping.emptyTitle")} body={t("shopping.empty")} />
       ) : (
         <>
-          {open.length > 0 && (
-            <section className="flex flex-col gap-1.5">
-              <SectionTitle>{t("shopping.toBuy", { count: open.length })}</SectionTitle>
+          {groups.map(([key, rows]) => (
+            <section key={key} className="flex flex-col gap-1.5">
+              <SectionTitle>
+                <span className="tabular-nums">
+                  {names.get(key) ?? t("shopping.other")} · {rows.length}
+                </span>
+              </SectionTitle>
               <div className="overflow-hidden rounded-2xl border border-line bg-card">
-                {open.map(row)}
+                {rows.map(row)}
               </div>
             </section>
-          )}
+          ))}
           {basket.length > 0 && (
             <section className="flex flex-col gap-1.5">
-              <SectionTitle>{t("shopping.basket", { count: basket.length })}</SectionTitle>
+              <SectionTitle>
+                <span className="tabular-nums">
+                  {t("shopping.basket", { count: basket.length })}
+                </span>
+              </SectionTitle>
               <div className="overflow-hidden rounded-2xl border border-line bg-basket">
                 {basket.map(row)}
                 <div className="flex flex-wrap items-center gap-2.5 border-bar-off/40 border-t py-2.5 pr-2.5 pl-3.5">
@@ -143,7 +223,7 @@ function Shopping() {
           }}
         />
       )}
-    </div>
+    </AnchoredShopping>
   );
 }
 
@@ -202,12 +282,12 @@ function TripBar({ trip, online }: { trip: ReturnType<typeof useTrips>; online: 
     >
       <div className="flex items-center gap-2.5">
         <AvatarStack members={trips.map((shopper) => shopper.member)} />
-        <output className="min-w-0 flex-1 text-[15px] font-extrabold leading-tight text-brand-ink">
+        <div className="min-w-0 flex-1 text-[15px] font-extrabold leading-tight text-brand-ink">
           {line}
           <span className="mt-0.5 block text-xs font-semibold text-ink-2">
             {t("shopping.trip.joinHint")}
           </span>
-        </output>
+        </div>
         {mine && (
           <button
             type="button"
@@ -254,11 +334,13 @@ function TripQuestion({ onYes, onNo }: { onYes: () => void; onNo: () => void }) 
 }
 
 function Row({
+  highlight,
   item,
   householdId,
   claims,
   onBasket,
 }: {
+  highlight: boolean;
   item: ShoppingItem;
   householdId: string;
   /** A trip runs, so members split the list. */
@@ -277,7 +359,10 @@ function Row({
     if (!item.checked) onBasket();
   };
   return (
-    <div className="border-divider border-t first:border-t-0">
+    <div
+      data-shopping={item.id}
+      className={`border-divider border-t first:border-t-0 ${highlight ? "bg-brand-soft" : "motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out"}`}
+    >
       <div className="flex min-h-16 flex-wrap items-center gap-1 px-2 py-1">
         <Checkbox
           checked={item.checked}
@@ -337,13 +422,13 @@ function Row({
               aria-label={t("add.fewer")}
               disabled={item.units <= 1}
               onClick={() => setUnits(item.units - 1)}
-              className="flex size-11 items-center justify-center rounded-full text-ink-3 enabled:hover:bg-brand-soft disabled:opacity-40"
+              className="pressable flex size-11 items-center justify-center rounded-full text-ink-3 enabled:hover:bg-brand-soft disabled:opacity-40"
             >
               <Icon name="minus" size={16} />
             </button>
             <output
-              className="min-w-6 px-0.5 text-center text-sm font-extrabold"
-              aria-live="polite"
+              aria-live="off"
+              className="min-w-6 tabular-nums px-0.5 text-center text-sm font-extrabold"
             >
               {item.units}
             </output>
@@ -352,7 +437,7 @@ function Row({
               aria-label={t("add.more")}
               disabled={item.units >= 999}
               onClick={() => setUnits(item.units + 1)}
-              className="flex size-11 items-center justify-center rounded-full text-ink-3 enabled:hover:bg-brand-soft disabled:opacity-40"
+              className="pressable flex size-11 items-center justify-center rounded-full text-ink-3 enabled:hover:bg-brand-soft disabled:opacity-40"
             >
               <Icon name="plus" size={16} />
             </button>

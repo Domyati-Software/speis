@@ -12,15 +12,18 @@ from litestar import Controller, Request, Response, get, post
 from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.params import FromPath, JSONBody, QueryParameter
+from litestar.response import Stream
 from msgspec import Meta, Struct
 from sqlalchemy import Date, Select, and_, func, select
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.config import Settings
 from speis.db.models import EventImpact, EventRow, Household, User
 from speis.stock.apply import Discard, Freeze, Lot, UseUp
 from speis.stock.commands import AvoidDuplicate, Command, CommandKind, CommandResult
 from speis.stock.impact import RESCUE_WINDOW_DAYS, household_locale_settings
+from speis.stock.live import stock_events
 from speis.stock.service import run_commands
 from speis.stock.state import ShoppingEntry, StoredState, stored_state
 from speis.stock.storage import load_lots, load_shopping
@@ -563,6 +566,20 @@ class StockController(Controller):
         if request.headers.get("if-none-match") == headers["etag"]:
             return Response(cast(Stock, None), status_code=304, headers=headers)
         return Response(stock, headers=headers)
+
+    @get("/events/stream", media_type="text/event-stream")
+    async def stream(
+        self,
+        household_id: FromPath[UUID],
+        request: Request[User, Any, State],
+        settings: NamedDependency[Settings],
+    ) -> Stream:
+        """Fetch stock on ready and changed. Reconnecting always starts with ready."""
+        return Stream(
+            stock_events(settings.database_url, household_id, request.user.id),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        )
 
     @get("/events")
     async def events(
