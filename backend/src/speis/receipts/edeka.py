@@ -10,7 +10,6 @@ from speis.receipts.lines import (
     AMOUNT,
     INVOICE,
     TAX_WORD,
-    AmountMissing,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
@@ -23,6 +22,7 @@ from speis.receipts.lines import (
     stripped,
     unit_cents,
 )
+from speis.receipts.verify import amount_missing
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS
 
 _HEADER = re.compile(r"Einkauf vom\b.*")
@@ -174,8 +174,10 @@ def parse_edeka_kassenbon(text: str) -> ParsedReceipt:
     ]
     if not found:
         raise NotAReceipt
-    short = subtotal - sum(amounts) if subtotal is not None else 0
-    return ParsedReceipt(found, AmountMissing(short) if short > 0 else None)
+    # Check detached money tokens directly against the subtotal before deposit returns.
+    return ParsedReceipt(
+        found, amount_missing(subtotal, sum(amounts), has_priced_line=bool(amounts))
+    )
 
 
 def _app_without_header(text: str) -> ParsedReceipt:
@@ -301,9 +303,11 @@ def _build_receipt(
                 (i for i in reversed(range(len(found))) if found[i].name == name), None
             )
             if cancelled is not None:
-                del found[cancelled]
-    short = cents(total) - sum(cents(a) for a in amounts)
-    return ParsedReceipt(found, AmountMissing(short) if short > 0 else None)
+                found.pop(cancelled)
+    return ParsedReceipt(
+        found,
+        amount_missing(cents(total), sum(cents(a) for a in amounts), has_priced_line=bool(amounts)),
+    )
 
 
 def _items(

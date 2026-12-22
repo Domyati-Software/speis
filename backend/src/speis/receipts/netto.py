@@ -6,7 +6,6 @@ from dataclasses import dataclass
 
 from speis.receipts.lines import (
     INVOICE,
-    AmountMissing,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
@@ -18,6 +17,7 @@ from speis.receipts.lines import (
     stripped,
     unit_cents,
 )
+from speis.receipts.verify import amount_missing
 
 # The logo prints `Netto` over `Marken-Discount`. `Netto` alone is no header: the tax table
 # under the total heads a column with it.
@@ -82,23 +82,26 @@ def parse_netto(text: str) -> ParsedReceipt:
         name = receipt_text(_OWN_LABEL.sub("BO-", row["name"]))
         count = (_counts(each, amount) if each else None) or 1
         each = None
+        amount_cents = cents(amount)
         if amount.startswith("-"):
-            paid += cents(amount)
+            paid += amount_cents
             cancelled = next(
                 (i for i in reversed(range(len(items))) if items[i].name == name), None
             )
             if cancelled is not None:
-                del items[cancelled]
+                items.pop(cancelled)
         elif named(name):
-            paid += cents(amount)
+            paid += amount_cents
             if bought(name, amount):
                 items.append(_Item(name, amount, count))
-    short = cents(total["amount"]) - paid
-    if not items or (header is None and (len(items) < 2 or short or not total["count"])):
+    total_cents = cents(total["amount"])
+    if not items or (
+        header is None and (len(items) < 2 or total_cents != paid or not total["count"])
+    ):
         raise NotAReceipt
     return ParsedReceipt(
         [ReceiptLine(i.name, i.name, i.count, unit_cents(i.amount, i.count)) for i in items],
-        AmountMissing(short) if short > 0 else None,
+        amount_missing(total_cents, paid),
     )
 
 

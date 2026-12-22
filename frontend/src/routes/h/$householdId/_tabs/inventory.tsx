@@ -84,10 +84,13 @@ function Inventory() {
   const outOfStockInCategory = outOfStock.filter((f) => !category || f.category === category);
   const shown = inLocation.filter((i) => !category || i.category === category);
   const fallbackCategory = t("inventory.categoryLabel");
-  const categories = (
-    activeLocation.kind === "outOfStock"
-      ? groupByCategory(outOfStock, catalogCategories, fallbackCategory, category)
-      : groupByCategory(inLocation, catalogCategories, fallbackCategory, category)
+  const categorySource: readonly { category: Category }[] =
+    activeLocation.kind === "outOfStock" ? outOfStock : inLocation;
+  const categories = groupByCategory(
+    categorySource,
+    catalogCategories,
+    fallbackCategory,
+    category,
   ).map(({ key, names, items: grouped }) => ({
     key,
     count: grouped.length,
@@ -107,10 +110,8 @@ function Inventory() {
             items: grouped,
           }),
         );
-  const sortedOutOfStock = (list: readonly FoodChoice[]) =>
-    list
-      .map((food) => ({ food, label: name(food.names) }))
-      .sort((a, b) => a.label.localeCompare(b.label));
+  const hasNoMatches =
+    activeLocation.kind === "outOfStock" ? outOfStockInCategory.length === 0 : shown.length === 0;
 
   return (
     <div className="tab-page">
@@ -118,46 +119,28 @@ function Inventory() {
         <PageTitle>{t("inventory.title")}</PageTitle>
         <FridgeCheckLink householdId={householdId} count={smartCount} />
       </header>
-      {stock.data?.length === 0 && outOfStock.length === 0 ? (
-        <FirstRun householdId={householdId} as="h2" />
-      ) : stock.data?.length === 0 ? (
+      {stock.data?.length === 0 ? (
         <>
-          <Link
-            to="/h/$householdId/inventory/have"
-            params={{ householdId }}
-            className="pressable flex min-h-13 items-center gap-2.5 rounded-2xl border border-line bg-card pointer-hover:border-green-line px-3.5 text-base font-semibold text-ink-2 no-underline"
-          >
-            <Icon name="search" />
-            {t("recipes.have.placeholder")}
-          </Link>
+          {outOfStock.length > 0 && <HaveSearchLink householdId={householdId} />}
           <FirstRun householdId={householdId} as="h2" />
-          <section className="flex flex-col gap-2">
-            <SectionTitle
-              aside={
-                <span className="rounded-full bg-chip px-2.5 py-0.5 text-[13px] font-extrabold tabular-nums">
-                  {outOfStock.length}
-                </span>
-              }
-            >
-              {t("inventory.outOfStock")}
-            </SectionTitle>
-            <div className="food-grid">
-              {sortedOutOfStock(outOfStock).map(({ food }) => (
-                <EmptyFoodCard key={food.id} food={food} householdId={householdId} />
-              ))}
-            </div>
-          </section>
+          {outOfStock.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <SectionTitle
+                aside={
+                  <span className="rounded-full bg-chip px-2.5 py-0.5 text-[13px] font-extrabold tabular-nums">
+                    {outOfStock.length}
+                  </span>
+                }
+              >
+                {t("inventory.outOfStock")}
+              </SectionTitle>
+              <OutOfStockGrid foods={outOfStock} householdId={householdId} />
+            </section>
+          )}
         </>
       ) : (
         <>
-          <Link
-            to="/h/$householdId/inventory/have"
-            params={{ householdId }}
-            className="pressable flex min-h-13 items-center gap-2.5 rounded-2xl border border-line bg-card pointer-hover:border-green-line px-3.5 text-base font-semibold text-ink-2 no-underline"
-          >
-            <Icon name="search" />
-            {t("recipes.have.placeholder")}
-          </Link>
+          <HaveSearchLink householdId={householdId} />
           <fieldset
             aria-label={t("inventory.filterLabel")}
             className="m-0 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:items-center md:px-0"
@@ -215,19 +198,7 @@ function Inventory() {
           <UnsureCard householdId={householdId} count={actionableUnsureCount} />
           {stock.isPending ? (
             <SkeletonList count={6} />
-          ) : activeLocation.kind === "outOfStock" ? (
-            outOfStockInCategory.length === 0 ? (
-              <p className="m-0 mt-2 text-center text-base font-semibold text-ink-2">
-                {t("inventory.emptyLocation")}
-              </p>
-            ) : (
-              <div className="food-grid">
-                {sortedOutOfStock(outOfStockInCategory).map(({ food }) => (
-                  <EmptyFoodCard key={food.id} food={food} householdId={householdId} />
-                ))}
-              </div>
-            )
-          ) : shown.length === 0 ? (
+          ) : hasNoMatches ? (
             <div className="mt-2 flex flex-col items-center gap-3 text-center">
               <p className="m-0 text-base font-semibold text-ink-2">
                 {t("inventory.emptyLocation")}
@@ -245,6 +216,8 @@ function Inventory() {
                 </button>
               )}
             </div>
+          ) : activeLocation.kind === "outOfStock" ? (
+            <OutOfStockGrid foods={outOfStockInCategory} householdId={householdId} />
           ) : (
             sections.map(
               (section) =>
@@ -282,6 +255,40 @@ function Inventory() {
       {moving && (
         <MoveSheet householdId={householdId} item={moving} onClose={() => setMoving(null)} />
       )}
+    </div>
+  );
+}
+
+function HaveSearchLink({ householdId }: { householdId: string }) {
+  const { t } = useTranslation();
+  return (
+    <Link
+      to="/h/$householdId/inventory/have"
+      params={{ householdId }}
+      className="pressable flex min-h-13 items-center gap-2.5 rounded-2xl border border-line bg-card pointer-hover:border-green-line px-3.5 text-base font-semibold text-ink-2 no-underline"
+    >
+      <Icon name="search" />
+      {t("recipes.have.placeholder")}
+    </Link>
+  );
+}
+
+function OutOfStockGrid({
+  foods,
+  householdId,
+}: {
+  foods: readonly FoodChoice[];
+  householdId: string;
+}) {
+  const name = useName();
+  const sorted = foods
+    .map((food) => ({ food, label: name(food.names) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  return (
+    <div className="food-grid">
+      {sorted.map(({ food }) => (
+        <EmptyFoodCard key={food.id} food={food} householdId={householdId} />
+      ))}
     </div>
   );
 }

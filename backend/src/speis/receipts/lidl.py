@@ -5,7 +5,6 @@ from dataclasses import dataclass
 
 from speis.receipts.lines import (
     INVOICE,
-    AmountMissing,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
@@ -17,6 +16,7 @@ from speis.receipts.lines import (
     stripped,
     unit_cents,
 )
+from speis.receipts.verify import amount_missing
 
 # The logo, which OCR reads as `LiDL` or `Lidl`, or as `LDL` in the app, where a diamond stands
 # for the dot of the `i`.
@@ -67,24 +67,27 @@ def parse_lidl(text: str) -> ParsedReceipt:
                 items[-1].count = count
             continue
         amount, name = row["amount"], receipt_text(row["name"] or "")
+        amount_cents = cents(amount)
         if amount.startswith("-"):
-            paid += cents(amount)
+            paid += amount_cents
             cancelled = next(
                 (i for i in reversed(range(len(items))) if items[i].name == name), None
             )
             if cancelled is not None:
-                del items[cancelled]
+                items.pop(cancelled)
         elif row["tax"] and named(name):
-            paid += cents(amount)
+            paid += amount_cents
             if bought(name, amount):
                 count = stated_count(amount, row["price"], row["count"]) or 1
                 items.append(_Item(name, amount, count))
-    short = cents(total[1]) - paid
-    if not items or (header is None and (len(items) < 2 or short or not _lidl_layout(rows))):
+    total_cents = cents(total[1])
+    if not items or (
+        header is None and (len(items) < 2 or total_cents != paid or not _lidl_layout(rows))
+    ):
         raise NotAReceipt
     return ParsedReceipt(
         [ReceiptLine(i.name, i.name, i.count, unit_cents(i.amount, i.count)) for i in items],
-        AmountMissing(short) if short > 0 else None,
+        amount_missing(total_cents, paid),
     )
 
 

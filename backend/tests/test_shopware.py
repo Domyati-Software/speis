@@ -4,11 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from speis.receipts.lines import NotAReceipt, ReceiptLine
+from speis.receipts.lines import NotAReceipt, NotGrocery, ReceiptLine
 from speis.receipts.shopware import parse_shopware
 from speis.receipts.stores import OTHER, PHOTO_PARSERS, UPLOAD_PARSERS, parse_receipt
 
-NOT_RECEIPTS = Path(__file__).parent / "receipts" / "generic" / "not"
+RECEIPTS_ROOT = Path(__file__).parent / "receipts" / "generic"
+NOT_RECEIPTS = RECEIPTS_ROOT / "not"
+POSITIVE_RECEIPTS = RECEIPTS_ROOT / "receipts"
 
 LAYOUT_A_NET = """\
 Rechnungs-Nr. 1046
@@ -195,12 +197,17 @@ def test_thousands_separator_and_non_breaking_space_price() -> None:
     ]
 
 
-@pytest.mark.parametrize("filename", ["online-invoice.txt", "order-table.txt"])
-def test_non_shopware_invoices_raise_not_a_receipt(filename: str) -> None:
-    text = (NOT_RECEIPTS / filename).read_text()
-
+@pytest.mark.parametrize(
+    "path",
+    [
+        NOT_RECEIPTS / "online-invoice.txt",
+        POSITIVE_RECEIPTS / "order-table" / "receipt.txt",
+    ],
+    ids=["online-invoice", "order-table"],
+)
+def test_non_shopware_invoices_raise_not_a_receipt(path: Path) -> None:
     with pytest.raises(NotAReceipt):
-        parse_shopware(text)
+        parse_shopware(path.read_text())
 
 
 def test_empty_product_table_raises_not_a_receipt() -> None:
@@ -217,18 +224,33 @@ Gesamtsumme: 4,95 €
         parse_shopware(text)
 
 
-def test_upload_parsers_reads_shopware_as_other_and_photo_parsers_do_not() -> None:
-    parsed = parse_receipt(LAYOUT_A_NET, UPLOAD_PARSERS)
+def test_upload_parsers_reads_grocery_shopware_and_gates_non_grocery() -> None:
+    grocery_net = """\
+Rechnungs-Nr. 2050
+Prod.-Nr. Produkt / Dienst Anzahl USt. Stückpreis
+Exkl. MwSt.
+Gesamt
+Exkl. MwSt.
+SW1001 Bio Hafermilch 1L 2 7 % 2,00 € 4,00 €
+SW1002 Arabica Kaffeebohnen 1kg 1 7 % 20,00 € 20,00 €
+Gesamtsumme (Netto): 24,00 €
+"""
+    parsed = parse_receipt(grocery_net, UPLOAD_PARSERS)
 
     assert parsed.store == OTHER
     assert [line.name for line in parsed.lines] == [
-        "Awesome Linen Dutch Oven Gretel",
-        "Heavy Duty Linen Hog Leather",
+        "Bio Hafermilch 1L",
+        "Arabica Kaffeebohnen 1kg",
     ]
-    assert [line.unit_price_cents for line in parsed.lines] == [8658, 2774]
+    assert [line.unit_price_cents for line in parsed.lines] == [214, 2140]
 
     with pytest.raises(NotAReceipt):
-        parse_receipt(LAYOUT_A_NET, PHOTO_PARSERS)
+        parse_receipt(grocery_net, PHOTO_PARSERS)
+
+    # Non-grocery Shopware parses at Layer 1 but is refused by Layer 2 via UPLOAD_PARSERS.
+    assert len(parse_shopware(LAYOUT_A_NET).lines) == 2
+    with pytest.raises(NotGrocery):
+        parse_receipt(LAYOUT_A_NET, UPLOAD_PARSERS)
 
 
 def test_multipage_shopware_invoice_reads_items_across_pages_without_stale_pending() -> None:

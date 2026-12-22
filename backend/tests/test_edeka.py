@@ -6,7 +6,7 @@ from speis.foods.catalog import built_in_food_id
 from speis.receipts import routes
 from speis.receipts.edeka import parse_edeka, parse_edeka_kassenbon, parse_edeka_print
 from speis.receipts.lines import AmountMissing, NotAReceipt, ReceiptLine
-from speis.receipts.photo import Word, page_lines, stitch
+from speis.receipts.photo import PhotoLine, Word, page_lines, stitch
 from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
 from tests.conftest import MakeUser
 from tests.stock_helpers import MILK, Home, command, text_pdf
@@ -27,8 +27,10 @@ def test_lines_cut_where_screenshots_meet_are_dropped() -> None:
         word("MINI ROMANASALAT", y=985),
     ]
 
-    assert page_lines(words, 1000, cut_top=True, cut_bottom=True) == ["AEPFEL  2,99€"]
-    assert page_lines(words, 1000, cut_top=False, cut_bottom=False) == [
+    assert [line.text for line in page_lines(words, 1000, cut_top=True, cut_bottom=True)] == [
+        "AEPFEL  2,99€"
+    ]
+    assert [line.text for line in page_lines(words, 1000, cut_top=False, cut_bottom=False)] == [
         "GUTER HAEHN BRUST  2,99€",
         "AEPFEL  2,99€",
         "MINI ROMANASALAT",
@@ -36,10 +38,12 @@ def test_lines_cut_where_screenshots_meet_are_dropped() -> None:
 
 
 def test_screenshots_stitch_at_the_lines_they_share() -> None:
-    first = ["Einkauf vom 08.10.2026", "AEPFEL  2,99€", "HERZ.MANGOS  2,99€"]
-    second = ["HERZ.MANGOS  2,99€", "MINI ROMANASALAT  0,66€"]
+    first = [
+        PhotoLine(s, []) for s in ("Einkauf vom 08.10.2026", "AEPFEL  2,99€", "HERZ.MANGOS  2,99€")
+    ]
+    second = [PhotoLine(s, []) for s in ("HERZ.MANGOS  2,99€", "MINI ROMANASALAT  0,66€")]
 
-    assert stitch([first, second, ["Summe  6,64 €"]]) == [
+    assert [line.text for line in stitch([first, second, [PhotoLine("Summe  6,64 €", [])]])] == [
         "Einkauf vom 08.10.2026",
         "AEPFEL  2,99€",
         "HERZ.MANGOS  2,99€",
@@ -49,10 +53,13 @@ def test_screenshots_stitch_at_the_lines_they_share() -> None:
 
 
 def test_an_item_bought_twice_across_a_seam_keeps_both_lines() -> None:
-    first = ["AEPFEL  2,99€", "MINUSL SAHNE Z.K.  1,59€"]
-    second = ["MINUSL SAHNE Z.K.  1,59€", "MINUSL SAHNE Z.K.  1,59€", "BUND-ZWIEBELN  0,99€"]
+    first = [PhotoLine(s, []) for s in ("AEPFEL  2,99€", "MINUSL SAHNE Z.K.  1,59€")]
+    second = [
+        PhotoLine(s, [])
+        for s in ("MINUSL SAHNE Z.K.  1,59€", "MINUSL SAHNE Z.K.  1,59€", "BUND-ZWIEBELN  0,99€")
+    ]
 
-    assert stitch([first, second]) == [
+    assert [line.text for line in stitch([first, second])] == [
         "AEPFEL  2,99€",
         "MINUSL SAHNE Z.K.  1,59€",
         "MINUSL SAHNE Z.K.  1,59€",

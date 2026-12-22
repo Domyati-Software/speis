@@ -19,9 +19,10 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from speis.receipts import generic
 from speis.receipts import photo as scanner
-from speis.receipts.lines import INVOICE, NotAReceipt, ReceiptLine, merged, receipt_text, stripped
+from speis.receipts.lines import NotAReceipt, NotGrocery, ReceiptLine, receipt_text
+from speis.receipts.relevance import Channel
+from speis.receipts.stores import read_other
 from tests.receipt_image import photo
 
 ROOT = Path(__file__).resolve().parents[1] / "tests" / "receipts"
@@ -38,27 +39,6 @@ def article_name(row: ReceiptLine, article_items: set[tuple[str, str]]) -> str:
     return rest if separator and (last, rest) in article_items else name
 
 
-def rejection(text: str) -> str:
-    if not generic._CURRENCY.search(text):
-        return "missing currency"
-    if INVOICE.search(text):
-        return "invoice marker"
-    lines = stripped(text)
-    for end, line in enumerate(lines):
-        total = generic._TOTAL.fullmatch(line)
-        if total and not total["sub"]:
-            counts = []
-            for rules in generic._RULE_SETS:
-                rows = [generic._read(s, rules) for s in lines[:end]]
-                counts.append(sum(row.cents is not None for row in rows))
-                if generic._start(rows, generic._cents(total["amount"])) is not None:
-                    return "reconciled suffix rejected by item/tax checks"
-            if max(counts) < 2:
-                return "total matched, fewer than two priced rows"
-            return "total matched, no exact suffix sum"
-    return "no matching final total"
-
-
 @dataclass
 class Score:
     valid: int = 0
@@ -73,11 +53,24 @@ class Score:
     article_exact: int = 0
     failures: Counter[str] = field(default_factory=Counter)
 
-    def evaluate(self, key: str, text: str, truth: list[ReceiptLine] | None) -> None:
+    def evaluate(
+        self,
+        key: str,
+        text: str,
+        truth: list[ReceiptLine] | None,
+        *,
+        channel: Channel = "pdf",
+        rows_boxes: list[list[scanner.Word]] | None = None,
+    ) -> None:
+        reason: str | None = None
         try:
-            rows = merged(generic.parse_generic(text).lines)
+            rows = read_other(text, channel, rows=rows_boxes, proven_only=channel == "pdf").lines
+        except NotGrocery as error:
+            rows = None
+            reason = f"not grocery: {error.reason}"
         except NotAReceipt:
             rows = None
+            reason = "unrecognized layout or total mismatch"
         if truth is None:
             self.negatives += 1
             self.false_accepts += rows is not None
@@ -87,9 +80,9 @@ class Score:
         self.valid += 1
         self.accepted += rows is not None
         if rows is None:
-            reason = rejection(text)
-            print(f"{key}: {reason}")
-            self.failures[reason] += 1
+            label = reason or "rejected"
+            print(f"{key}: {label}")
+            self.failures[label] += 1
             rows = []
         self.predicted += len(rows)
         self.expected += len(truth)
@@ -157,7 +150,7 @@ def main(directory: Path | None) -> None:
         cut_top: bool,
         cut_bottom: bool,
         image: Image.Image | None = None,
-    ) -> list[str]:
+    ) -> list[scanner.PhotoLine]:
         start = perf_counter()
         lines = page_lines(words, height, cut_top=cut_top, cut_bottom=cut_bottom, image=image)
         per_page_ms[-1] += (perf_counter() - start) * 1000
@@ -170,10 +163,10 @@ def main(directory: Path | None) -> None:
         return result
 
     def timed_retry(
-        image: Image.Image, words: list[scanner.Word], transcript: list[str]
-    ) -> list[str]:
+        image: Image.Image, words: list[scanner.Word], page: list[scanner.PhotoLine]
+    ) -> list[scanner.PhotoLine]:
         with patch.object(scanner, "ocr", timed_retry_ocr):
-            return retry_photo(image, words, transcript)
+            return retry_photo(image, words, page)
 
     if directory:
         directory.mkdir(parents=True, exist_ok=True)
@@ -197,18 +190,32 @@ def main(directory: Path | None) -> None:
                 patch.object(scanner, "page_lines", timed_lines),
                 patch.object(scanner, "retry_photo", timed_retry),
             ):
-                raw = scanner.photo_text(pages)
+                scanned = scanner.photo_read(pages)
             if directory:
-                (directory / f"{folder.name}.txt").write_text(raw)
-            images.evaluate(f"Photo/{folder.name}", raw, truth)
+                (directory / f"{folder.name}.txt").write_text(scanned.text)
+            images.evaluate(
+                f"Photo/{folder.name}",
+                scanned.text,
+                truth,
+                channel="photo",
+                rows_boxes=scanned.rows,
+            )
     for negative in sorted((ROOT / "generic/not").glob("*.txt")):
         raw = negative.read_text()
-        pdf.evaluate(f"PDF/{negative.stem}", raw, None)
-        images.evaluate(f"Photo/{negative.stem}", scanner.photo_text([photo(raw)]), None)
+        pdf.evaluate(f"PDF/{negative.stem}", raw, None, channel="pdf")
+        neg_scan = scanner.photo_read([photo(raw)])
+        images.evaluate(
+            f"Photo/{negative.stem}",
+            neg_scan.text,
+            None,
+            channel="photo",
+            rows_boxes=neg_scan.rows,
+        )
     print("PDF")
     pdf.report()
     print("Photo")
     images.report(article_numbers=True)
+    assert per_page_ms and median(per_page_ms) > 0, "reconstruction timing patch did not fire"
     print(
         f"OCR only: median {median(times):.1f} ms, "
         f"reconstruction: median {median(per_page_ms):.2f} ms"
