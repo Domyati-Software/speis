@@ -68,7 +68,7 @@ export function groupByCategory<T extends { category: Category }>(
 /** Foods the household has had before that currently have no stock. */
 export function outOfStockFoods(
   foods: readonly FoodChoice[],
-  stock: readonly StockItem[],
+  stock: readonly Pick<StockItem, "foodId">[],
 ): FoodChoice[] {
   const inStock = new Set(stock.map((item) => item.foodId));
   return foods.filter((food) => food.addCount > 0 && !inStock.has(food.id));
