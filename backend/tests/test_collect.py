@@ -37,7 +37,7 @@ from speis.receipts.lines import ReceiptLine
 from speis.receipts.model_read import ModelAnswer
 from speis.receipts.photo import Photo
 from speis.receipts.redact import redacted_text
-from speis.receipts.stores import StoreReceipt
+from speis.receipts.stores import PHOTO_PARSERS, StoreReceipt, parse_text
 from tests.conftest import PUBLIC_URL, FakeGoogle, sign_in
 from tests.stock_helpers import Home, receipt_pdf, text_pdf
 from tests.test_redact_receipt import _receipt_on_background as receipt_photo
@@ -114,7 +114,7 @@ def ocr_reads(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
         return job()
 
     monkeypatch.setattr(routes, "in_worker", run_inline)
-    monkeypatch.setattr(routes, "photo_text", lambda _: text)
+    monkeypatch.setattr(routes, "photo_read", lambda _: photo.PhotoRead(text, []))
     monkeypatch.setattr(routes, "check_photo", lambda images: list(map(jpeg, images)))
 
 
@@ -154,7 +154,7 @@ async def test_the_member_gets_the_first_model_that_reads_the_photo(
 def test_collection_refuses_oversized_ocr_before_parsing(
     text: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(routes, "photo_text", lambda _: text)
+    monkeypatch.setattr(routes, "photo_read", lambda _: photo.PhotoRead(text, []))
     assert routes._capture_job([b"photo"]) == OcrRead("", None, "receipt_too_large")
 
 
@@ -473,7 +473,7 @@ async def test_a_redacted_photo_is_read_and_kept_cut_at_its_total() -> None:
     bucket = FakeBucket()
     seen: list[list[bytes]] = []
     collector = redacting(bucket, True, seen)
-    receipt = routes.parse_text(PAID_TEXT, routes.PHOTO_PARSERS)
+    receipt = parse_text(PAID_TEXT, PHOTO_PARSERS)
     assert receipt.lines[0].name == "KUNDE ANNA MUSTER"
 
     await submit(collector, OcrRead(PAID_TEXT, receipt, None))
@@ -498,7 +498,7 @@ FOOTER_TEXT = "MILCH 1,00€\nSumme 1,00 €\nVielen Dank für deinen Einkauf!"
 async def test_a_redacted_capture_stores_what_our_ocr_reads_of_the_kept_text() -> None:
     bucket = FakeBucket()
     collector = redacting(bucket, True, [])
-    receipt = routes.parse_text(FOOTER_TEXT, routes.PHOTO_PARSERS)
+    receipt = parse_text(FOOTER_TEXT, PHOTO_PARSERS)
 
     assert (await submit(collector, OcrRead(FOOTER_TEXT, receipt, None))).capture_id
     record = await written(collector, bucket)
@@ -770,7 +770,7 @@ async def test_request_deadline_preserves_completed_reads(
     async def local() -> OcrRead:
         if stall == "ocr":
             await anyio.sleep_forever()
-        return OcrRead(REWE_TEXT, routes.parse_text(REWE_TEXT, routes.PHOTO_PARSERS), None)
+        return OcrRead(REWE_TEXT, parse_text(REWE_TEXT, PHOTO_PARSERS), None)
 
     bucket = FakeBucket()
     collector = Collector(bucket, {"model": model}, redact)

@@ -11,7 +11,6 @@ from msgspec.structs import replace
 from speis.receipts.lines import (
     AMOUNT,
     INVOICE,
-    AmountMissing,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
@@ -24,6 +23,7 @@ from speis.receipts.lines import (
     unit_cents,
     units,
 )
+from speis.receipts.verify import amount_missing
 
 _HEADER = re.compile("EUR")
 _ITEM = re.compile(rf"(?P<text>.*\S)\s+(?P<amount>{AMOUNT})\s+[A-Z](?:\s+\*)?")
@@ -131,6 +131,11 @@ _NAHKAUF_PHOTO = re.compile(
     rf"\b{' {0,2}'.join('NAHKAU')} {{0,2}}[FE]\b|nahkauf\.de",
     re.IGNORECASE,
 )
+
+
+def has_rewe_header(text: str) -> bool:
+    """True when `text` names REWE directly rather than matching only its till or invoice layout."""
+    return bool(_PHOTO.store.search(text) or _DELIVERY_STORE.search(text))
 
 
 def parse_rewe(text: str) -> ParsedReceipt:
@@ -308,7 +313,7 @@ def _parse_delivery(text: str, *, require_header: bool) -> ParsedReceipt:
     body_lines = before_total[header + 1 if header is not None else first_item :]
 
     items: list[ReceiptLine] = []
-    read_cents = 0
+    observed = 0
     name: list[str] = []
     between_pages = False
     for line in body_lines:
@@ -321,7 +326,7 @@ def _parse_delivery(text: str, *, require_header: bool) -> ParsedReceipt:
             name = []
             continue
         if item := _DELIVERY_ITEM.fullmatch(line):
-            read_cents += cents(item["amount"])
+            observed += cents(item["amount"])
             printed = " ".join(" ".join([*name, item["text"]]).split())
             name = []
             key = receipt_text(printed)
@@ -339,5 +344,4 @@ def _parse_delivery(text: str, *, require_header: bool) -> ParsedReceipt:
         raise NotAReceipt
     if total_match is None:
         return ParsedReceipt(items)
-    missing = cents(total_match[1]["amount"]) - read_cents
-    return ParsedReceipt(items, AmountMissing(missing) if missing > 0 else None)
+    return ParsedReceipt(items, amount_missing(cents(total_match[1]["amount"]), observed))

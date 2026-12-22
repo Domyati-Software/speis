@@ -11,7 +11,6 @@ import msgspec
 from speis.foods.product_text import fold
 from speis.households.invites import ALPHABET
 from speis.receipts.lines import (
-    AmountMissing,
     NotAReceipt,
     bought,
     fits_search_budget,
@@ -27,6 +26,7 @@ from speis.receipts.model_read import (
     parse_compact,
 )
 from speis.receipts.stores import OTHER, STORE_NAMES, ReceiptTooLarge, StoreReceipt
+from speis.receipts.verify import amount_missing
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
 
 MAX_SHORTCUT_BYTES = 64 * 1024
@@ -235,7 +235,7 @@ def _line_total(entry: dict[str, object], count: int) -> int | None:
     return _parse_eur_cents(amount if amount is not None else entry.get("price"))
 
 
-def _dictionary_answer(payload: dict[str, object]) -> tuple[Answer, AmountMissing | None]:
+def _dictionary_answer(payload: dict[str, object]) -> tuple[Answer, list[int | None]]:
     raw_lines = payload.get("lines")
     if payload.get("is_receipt", True) is not True or not isinstance(raw_lines, list):
         raise NotAReceipt
@@ -243,7 +243,8 @@ def _dictionary_answer(payload: dict[str, object]) -> tuple[Answer, AmountMissin
         raise ReceiptTooLarge
 
     lines: list[AnswerLine] = []
-    read: int | None = 0
+    exact_amounts: list[int | None] = []
+    adjustment_total = 0
     for entry in raw_lines:
         if not isinstance(entry, dict):
             continue
@@ -253,23 +254,24 @@ def _dictionary_answer(payload: dict[str, object]) -> tuple[Answer, AmountMissin
         count = _parse_quantity(entry)
         amount = _line_total(entry, count)
         # Reconcile the printed total before discarding discounts or deposits.
-        read = read + amount if read is not None and amount is not None else None
         if amount is not None and amount < 0:
+            adjustment_total += amount
             continue
         price = unit_cents_from_total(amount, count) if amount is not None else None
         lines.append(AnswerLine(name, count, price, _search_name(entry, name.strip())))
+        exact_amounts.append(amount)
 
     total = _parse_eur_cents(payload.get("total"))
-    missing = (
-        AmountMissing(total - read)
-        if total is not None and total > 0 and read is not None and total > read
-        else None
-    )
+    check_total = total if (total is not None and total > 0) else None
     store = payload.get("store")
-    return Answer(store if isinstance(store, str) else OTHER, lines), missing
+    if adjustment_total:
+        exact_amounts.append(adjustment_total)
+    return Answer(store if isinstance(store, str) else OTHER, lines, total_cents=check_total), (
+        exact_amounts
+    )
 
 
-def _decode_answer(raw: bytes) -> tuple[Answer, AmountMissing | None]:
+def _decode_answer(raw: bytes) -> tuple[Answer, list[int | None]]:
     text = _unwrap_rtf(raw.decode("utf-8-sig").strip())
     fence = _FENCE.search(text)
     payload = msgspec.json.decode(fence.group(1).strip() if fence else text)
@@ -279,20 +281,35 @@ def _decode_answer(raw: bytes) -> tuple[Answer, AmountMissing | None]:
         compact = msgspec.convert(payload, CompactAnswer)
         if len(compact.lines) > MAX_RAW_LINES:
             raise ReceiptTooLarge
-        return parse_compact(compact), None
+        answer = parse_compact(compact)
+        amounts: list[int | None] = [
+            line.unit_price_cents * units(line.units) if line.unit_price_cents is not None else None
+            for line in answer.lines
+        ]
+        if answer.adjustments:
+            amounts.append(sum(adj.amount_cents for adj in answer.adjustments))
+        return answer, amounts
     return _dictionary_answer(payload)
 
 
 def parse_shortcut_receipt(raw: bytes) -> StoreReceipt:
     """Parse structured receipt JSON posted by the iOS shortcut into a StoreReceipt."""
     try:
-        answer, missing = _decode_answer(raw)
-        answer.store = _normalize_store(answer.store)
-        answer.lines = [line for line in answer.lines if bought(receipt_text(line.name), "")]
-        # PostgreSQL JSONB cannot represent a NUL in a waiting line.
-        if any("\0" in line.name or "\0" in (line.search_name or "") for line in answer.lines):
+        answer, amounts = _decode_answer(raw)
+        if not answer.is_receipt:
             raise NotAReceipt
-        parsed = answered_receipt(answer)
+        all_priced = all(amount is not None for amount in amounts)
+        observed = sum(amount for amount in amounts if amount is not None)
+        missing = amount_missing(
+            answer.total_cents,
+            observed,
+            has_priced_line=all_priced and bool(answer.lines),
+        )
+        stock_lines = [line for line in answer.lines if bought(receipt_text(line.name), "")]
+        # PostgreSQL JSONB cannot represent a NUL in a waiting line.
+        if any("\0" in line.name or "\0" in (line.search_name or "") for line in stock_lines):
+            raise NotAReceipt
+        parsed = answered_receipt(Answer(_normalize_store(answer.store), stock_lines))
     except (msgspec.DecodeError, ValueError, OverflowError, RecursionError) as error:
         raise NotAReceipt from error
     if not parsed.lines:

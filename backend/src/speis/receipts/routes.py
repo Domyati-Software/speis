@@ -28,25 +28,25 @@ from speis.foods.terms import search_foods
 from speis.foods.till import COUNTER_FOODS
 from speis.households.service import lock_member_household
 from speis.receipts import collect
-from speis.receipts.collect import CaptureKind, Collector, OcrRead, ReviewIn, ocr_read, pdf_read
+from speis.receipts.collect import Collector, OcrRead, ReviewIn, ocr_read, pdf_read
 from speis.receipts.lines import (
     MAX_SEARCH_KEYS,
     AmountMissing,
     ItemsMissing,
     NotAReceipt,
+    NotGrocery,
     ParsedReceipt,
     ReceiptLine,
     fits_search_budget,
 )
-from speis.receipts.pdf import NotAPdf, PdfContent, pdf_content
-from speis.receipts.photo import OCR_LIMITER, NotAnImage, Photo, TooLarge, photo_text
+from speis.receipts.pdf import NotAPdf, PdfContent, pdf_content, pdf_texts
+from speis.receipts.photo import OCR_LIMITER, NotAnImage, Photo, TooLarge, photo_read
+from speis.receipts.relevance import Channel, admit
 from speis.receipts.stores import (
-    PHOTO_PARSERS,
-    UPLOAD_PARSERS,
-    Parsers,
+    OTHER,
     ReceiptTooLarge,
     StoreReceipt,
-    parse_text,
+    read_text,
 )
 from speis.receipts.zugferd import parse_zugferd_attachments
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, Units
@@ -128,20 +128,37 @@ class ScannedReceipt(Exception):
     pass
 
 
-def _pdf_job(content: bytes, parsers: Parsers) -> StoreReceipt:
-    text = pdf_content(content).text
-    if not text.strip():
-        raise ScannedReceipt
-    return parse_text(text, parsers)
+def _parse_pdf_job(content: bytes, plain_text: str, channel: Channel) -> OcrRead:
+    first: OcrRead | None = None
+    for candidate in pdf_texts(content, plain=plain_text):
+        parsed = pdf_read(candidate, channel=channel)
+        if first is None:
+            first = parsed
+        if parsed.receipt is not None or parsed.error in (
+            "not_a_grocery_receipt",
+            "receipt_too_large",
+            "scanned_receipt",
+        ):
+            return parsed
+        if parsed.error != "unsupported_receipt":
+            return first
+    return first if first is not None else OcrRead(plain_text, None, "unsupported_receipt")
 
 
 def _photo_job(images: list[bytes]) -> StoreReceipt:
-    return parse_text(photo_text(images), PHOTO_PARSERS)
+    scanned = photo_read(images)
+    return read_text(scanned.text, "photo", rows=scanned.rows)
 
 
 def _capture_job(images: list[bytes]) -> OcrRead:
     """Collection needs both bounded OCR text and the store parser's result."""
-    return ocr_read(photo_text(images))
+    scanned = photo_read(images)
+    return ocr_read(scanned.text, rows=scanned.rows)
+
+
+def _refusal(code: str | None, *, default: str) -> ClientException:
+    detail = code or default
+    return ClientException(detail, status_code=413 if detail == "receipt_too_large" else 422)
 
 
 PrintedName = Annotated[str, Meta(min_length=1, max_length=500)]
@@ -198,6 +215,8 @@ async def in_worker[T](
             return await anyio.to_process.run_sync(job, cancellable=True, limiter=limiter)
     except ScannedReceipt as error:
         raise ClientException("scanned_receipt", status_code=422) from error
+    except NotGrocery as error:
+        raise ClientException("not_a_grocery_receipt", status_code=422) from error
     except NotAReceipt as error:
         raise ClientException("unsupported_receipt", status_code=422) from error
     except NotAPdf as error:
@@ -213,13 +232,34 @@ async def read_pdf_content(content: bytes) -> PdfContent:
     return await in_worker(partial(pdf_content, content), READ_SECONDS)
 
 
-def _checked_zugferd(extracted: PdfContent) -> StoreReceipt | None:
+def _checked_zugferd(extracted: PdfContent, *, channel: Channel) -> StoreReceipt | None:
     receipt = parse_zugferd_attachments(extracted.xml_attachments)
     if receipt is None:
         return None
     if not fits_search_budget(receipt):
         raise ClientException("receipt_too_large", status_code=413)
+    if receipt.store == OTHER:
+        try:
+            admit(receipt, extracted.text, channel=channel)
+        except NotGrocery as error:
+            raise ClientException("not_a_grocery_receipt", status_code=422) from error
     return receipt
+
+
+async def _read_local_pdf(
+    content: bytes,
+    plain_text: str,
+    *,
+    kind: Channel,
+    read_deadline: float,
+) -> OcrRead:
+    remaining = read_deadline - anyio.current_time()
+    if remaining <= 0:
+        return OcrRead(plain_text, None, "receipt_too_large")
+    try:
+        return await in_worker(partial(_parse_pdf_job, content, plain_text, kind), remaining)
+    except ClientException as error:
+        return OcrRead(plain_text, None, error.detail)
 
 
 async def read_pdf_receipt(
@@ -227,29 +267,32 @@ async def read_pdf_receipt(
     household_id: UUID,
     collector: Collector | None,
     *,
-    kind: CaptureKind,
+    kind: Channel,
     deadline: float | None = None,
 ) -> tuple[StoreReceipt, UUID | None]:
     """Read a PDF receipt locally, or concurrently with configured models when collection is on.
     Embedded ZUGFeRD XML with line items is structured, so it returns directly without visual or
-    model parsing."""
+    model parsing, while `other` sellers still pass the grocery relevance gate."""
+    read_deadline = anyio.current_time() + READ_SECONDS
     extracted = await read_pdf_content(content)
-    if (zugferd := _checked_zugferd(extracted)) is not None:
+    if (zugferd := _checked_zugferd(extracted, channel=kind)) is not None:
         return zugferd, None
+
+    async def read_local() -> OcrRead:
+        return await _read_local_pdf(
+            content, extracted.text, kind=kind, read_deadline=read_deadline
+        )
+
     if collector is None:
-        if not extracted.text.strip():
-            raise ClientException("scanned_receipt", status_code=422)
-        try:
-            return parse_text(extracted.text, UPLOAD_PARSERS), None
-        except NotAReceipt as error:
-            raise ClientException("unsupported_receipt", status_code=422) from error
-        except ReceiptTooLarge as error:
-            raise ClientException("receipt_too_large", status_code=413) from error
-    ours = pdf_read(extracted.text)
-    result = await collector.collect_pdf(household_id, content, ours, kind=kind, deadline=deadline)
+        ours = await read_local()
+        if ours.receipt is not None:
+            return ours.receipt, None
+        raise _refusal(ours.error, default="unsupported_receipt")
+    result = await collector.collect_pdf(
+        household_id, content, read_local, kind=kind, deadline=deadline
+    )
     if result.receipt is None:
-        status = 413 if ours.error == "receipt_too_large" else 422
-        raise ClientException(ours.error or "unsupported_receipt", status_code=status)
+        raise _refusal(result.error, default="unsupported_receipt")
     return result.receipt, result.capture_id
 
 
@@ -283,10 +326,10 @@ async def _read_photo_receipt(
     checked = check_photo(images)
     if collector:
         result = await collector.collect(
-            household_id, checked, lambda: read_ours(images), deadline=deadline
+            household_id, checked, partial(read_ours, images), deadline=deadline
         )
         if result.receipt is None:
-            raise ClientException("unreadable_photo", status_code=422)
+            raise _refusal(result.error, default="unreadable_photo")
         return result.receipt, result.capture_id
     return await in_worker(partial(_photo_job, images), OCR_SECONDS, OCR_LIMITER), None
 

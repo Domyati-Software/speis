@@ -2,7 +2,7 @@
 
 import re
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 import msgspec
 from msgspec import Meta, Struct
@@ -23,8 +23,19 @@ INVOICE = re.compile(r"(?i:invoice|rechnungs-?(?:nummer|nr)|rechnung\s*(?:#|nr)|
 TAX_WORD = re.compile(r"\b(?i:mwst|ust|vat|steuer)\b")
 
 
+type Proof = Literal["exact", "repaired", "structural"]
+
+
 class NotAReceipt(Exception):
     """The text is not a receipt of the store whose parser read it."""
+
+
+class NotGrocery(NotAReceipt):
+    """Layer 1 parsed a purchase document, but Layer 2 rejected it as non-grocery."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
 
 
 class ReceiptLine(Struct, frozen=True):
@@ -61,6 +72,13 @@ class ParsedReceipt(Struct, frozen=True):
 
     lines: list[ReceiptLine]
     missing: ItemsMissing | AmountMissing | None = None
+
+
+class ParsedDocument(Struct, frozen=True):
+    """Layer 1's parsed receipt alongside its proof tier."""
+
+    receipt: ParsedReceipt
+    tier: Proof
 
 
 def fits_search_budget(receipt: ParsedReceipt) -> bool:
