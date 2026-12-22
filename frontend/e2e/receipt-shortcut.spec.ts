@@ -124,6 +124,10 @@ test("the Apple Intelligence shortcut card appears on Speis Intelligence only on
   });
   try {
     const iphonePage = await iphoneContext.newPage();
+    // An iPhone's first visit explains the Home Screen before anything else.
+    await iphonePage.goto(`/h/${householdId}`);
+    await iphonePage.getByRole("button", { name: "Später, im Browser weiter" }).click();
+    await expect(iphonePage).toHaveURL(`/h/${householdId}`);
     await iphonePage.goto(`/h/${householdId}/intelligence`);
     await expect(
       iphonePage.getByRole("heading", { name: "Kassenbons direkt aus Fotos scannen" }),
