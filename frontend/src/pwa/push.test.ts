@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { keepSignedUp, type PushInputs, pushState, releasePreviousDevice, signUp } from "./push";
+import {
+  keepSignedUp,
+  type PushInputs,
+  pushState,
+  register,
+  releasePreviousDevice,
+  signUp,
+  WORKER_WAIT_MS,
+} from "./push";
 
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/phone-1";
 
@@ -150,4 +158,60 @@ it("retries a failed renewal and checks each account session independently", asy
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+describe("register", () => {
+  function stubBrowser(permission: NotificationPermission, ready: Promise<unknown>) {
+    const requestPermission = vi.fn(async () => "granted" as const);
+    vi.stubGlobal("Notification", { permission, requestPermission });
+    vi.stubGlobal("window", { Notification, PushManager: {} });
+    vi.stubGlobal("navigator", { serviceWorker: { ready } });
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn() });
+    return requestPermission;
+  }
+  const registration = {
+    pushManager: {
+      subscribe: async () => ({
+        toJSON: () => ({ endpoint: ENDPOINT, keys: { auth: "a", p256dh: "p" } }),
+      }),
+    },
+  };
+
+  it("signs up a browser that already allowed reminders without asking again", async () => {
+    const requestPermission = stubBrowser("granted", Promise.resolve(registration));
+    const data = { pushKey: async () => "YQ", signUpForPush: vi.fn() };
+    try {
+      expect(await register(data, "anna")).toBe("on");
+      expect(requestPermission).not.toHaveBeenCalled();
+      expect(data.signUpForPush).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("asks a browser that was never asked", async () => {
+    const requestPermission = stubBrowser("default", Promise.resolve(registration));
+    const data = { pushKey: async () => "YQ", signUpForPush: vi.fn() };
+    try {
+      expect(await register(data, "anna")).toBe("on");
+      expect(requestPermission).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("fails instead of waiting forever for a service worker that never starts", async () => {
+    vi.useFakeTimers();
+    stubBrowser("granted", new Promise(() => {}));
+    const data = { pushKey: async () => "YQ", signUpForPush: vi.fn() };
+    try {
+      const signing = expect(register(data, "anna")).rejects.toThrow("No service worker");
+      await vi.advanceTimersByTimeAsync(WORKER_WAIT_MS);
+      await signing;
+      expect(data.signUpForPush).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
 });

@@ -11,21 +11,24 @@ from litestar.params import FromPath, JSONBody
 from msgspec import UNSET, Meta, Struct, UnsetType, to_builtins
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.auth.sessions import clear_session_cookie
 from speis.config import Settings
 from speis.db.models import (
+    ClosedPrompt,
     EventRow,
     Household,
     Invite,
     Location,
     LotRow,
     Membership,
+    PushSubscription,
     ShoppingEntryRow,
     User,
 )
-from speis.domain import HomeIcon, Locale, LocationKind, LocationName, Role
+from speis.domain import HomeIcon, Locale, LocationKind, LocationName, Prompt, Role
 from speis.foods.catalog import Names
 from speis.households.guards import require_owner
 from speis.households.invites import hash_code, invite_window, new_code, normalize_code
@@ -92,10 +95,14 @@ class Me(Struct):
     households: list[HouseholdSummary]
     onboarded: bool
     digest_times: DigestTimes
+    push_devices: int
+    """The browsers that receive this account's pushes."""
+    closed_prompts: list[Prompt]
+    """The offers they closed, on any device."""
 
 
 class MeUpdate(Struct):
-    """Setting `onboarded` to true completes setup. False is ignored.
+    """Setting `onboarded` to true completes setup. False is ignored. A closed prompt stays closed.
 
     Only the first completion can personalize the original owner's untouched household.
     When switching main households at setup, discard_starter_id requests removal of an
@@ -106,6 +113,7 @@ class MeUpdate(Struct):
     main_household_id: UUID | None = None
     digest_times: DigestTimes | None = None
     onboarded: bool | None = None
+    close_prompt: Prompt | None = None
     starter_household_name: HouseholdName | None = None
     starter_household_icon: HomeIcon | None = None
     discard_starter_id: UUID | None = None
@@ -235,6 +243,19 @@ async def build_me(db: AsyncSession, user: User) -> Me:
         households=await household_summaries(db, user.id),
         onboarded=user.onboarded_at is not None,
         digest_times=[value.strftime("%H:%M") for value in user.digest_times],
+        push_devices=await db.scalar(
+            select(func.count())
+            .select_from(PushSubscription)
+            .where(PushSubscription.user_id == user.id)
+        )
+        or 0,
+        closed_prompts=list(
+            await db.scalars(
+                select(ClosedPrompt.prompt)
+                .where(ClosedPrompt.user_id == user.id)
+                .order_by(ClosedPrompt.prompt)
+            )
+        ),
     )
 
 
@@ -370,6 +391,12 @@ async def update_me(
         user.main_household_id = data.main_household_id
     if data.locale is not None:
         user.locale = data.locale
+    if data.close_prompt is not None:
+        await db_session.execute(
+            insert(ClosedPrompt)
+            .values(user_id=user.id, prompt=data.close_prompt)
+            .on_conflict_do_nothing()
+        )
     if data.digest_times is not None:
         user.digest_times = sorted({time.fromisoformat(value) for value in data.digest_times})
     await db_session.flush()

@@ -95,8 +95,6 @@ test("signed-out people follow one invite link, sign in and all join", async ({
   await expect(guest.getByRole("heading", { name: householdName })).toBeVisible();
   await guest.getByRole("button", { name: "Beitreten" }).click();
   await skipDemo(guest);
-  await expect(guest.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
-  await guest.getByRole("button", { name: "Nicht jetzt" }).click();
   await expect(guest).toHaveURL(/\/h\/[0-9a-f-]+$/);
   await guest.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
   await expect(guest.getByRole("heading", { level: 1 })).toHaveText(householdName);
@@ -114,7 +112,6 @@ test("signed-out people follow one invite link, sign in and all join", async ({
   await second.getByRole("button", { name: "Dev-Anmeldung" }).click();
   await second.getByRole("button", { name: "Beitreten" }).click();
   await skipDemo(second);
-  await second.getByRole("button", { name: "Nicht jetzt" }).click();
   await expect(second).toHaveURL(/\/h\/[0-9a-f-]+$/);
   await second.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
   await expect(second.getByRole("heading", { level: 1 })).toHaveText(householdName);

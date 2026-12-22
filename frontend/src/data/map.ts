@@ -77,6 +77,8 @@ export function toMe(me: ApiMe): Me {
     })),
     onboarded: me.onboarded,
     digestTimes: me.digest_times,
+    pushDevices: me.push_devices,
+    closedPrompts: me.closed_prompts,
   };
 }
 

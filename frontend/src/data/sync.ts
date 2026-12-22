@@ -42,44 +42,36 @@ function householdOf(key: readonly unknown[]) {
     : undefined;
 }
 
-type CachedHousehold = Omit<HouseholdRef, "notifyExpiry" | "notifyCheck"> & {
-  notifyExpiry?: boolean;
-  notifyCheck?: boolean;
-};
+/** A profile saved by an earlier version, before some of its fields existed. */
+type CachedHousehold = Omit<HouseholdRef, "notifyExpiry" | "notifyCheck"> &
+  Partial<Pick<HouseholdRef, "notifyExpiry" | "notifyCheck">>;
+type CachedMe = Omit<Me, "digestTimes" | "pushDevices" | "closedPrompts" | "households"> &
+  Partial<Pick<Me, "digestTimes" | "pushDevices" | "closedPrompts">> & {
+    /** The one reminder time, before there could be several. */
+    digestTime?: string;
+    households: CachedHousehold[];
+  };
 
-type CachedMe =
-  | (Omit<Me, "digestTimes" | "households"> & {
-      digestTime: string;
-      households: CachedHousehold[];
-    })
-  | (Omit<Me, "households"> & { households: CachedHousehold[] });
+function upgradeProfile({ digestTime, ...saved }: CachedMe): Me {
+  return {
+    digestTimes: digestTime === undefined ? [] : [digestTime],
+    // An old profile cannot tell whether the account gets reminders, so Home offers none until
+    // the server answers.
+    pushDevices: 0,
+    closedPrompts: ["reminder_card"],
+    ...saved,
+    households: saved.households.map((h) => {
+      const notifyExpiry = h.notifyExpiry ?? h.isMain;
+      return { ...h, notifyExpiry, notifyCheck: h.notifyCheck ?? notifyExpiry };
+    }),
+  };
+}
 
-/** Keep the offline profile usable across schedule and notification upgrades. Revalidate on mount
- * because a reload can beat the last throttled write to IndexedDB. */
+/** Keep the offline profile usable across upgrades. Revalidate on mount because a reload can
+ * beat the last throttled write to IndexedDB. */
 export function restoreCachedMe(client: QueryClient) {
   const cached = client.getQueryData<CachedMe | null>(keys.me);
-  if (cached) {
-    const needsUpgrade =
-      "digestTime" in cached ||
-      cached.households.some((h) => h.notifyExpiry === undefined || h.notifyCheck === undefined);
-    if (needsUpgrade) {
-      const { digestTime, ...rest } =
-        "digestTime" in cached ? cached : { digestTime: undefined, ...cached };
-      const digestTimes = digestTime !== undefined ? [digestTime] : (rest as Me).digestTimes;
-      client.setQueryData<Me>(keys.me, {
-        ...rest,
-        digestTimes,
-        households: rest.households.map((h) => {
-          const notifyExpiry = h.notifyExpiry ?? h.isMain;
-          return {
-            ...h,
-            notifyExpiry,
-            notifyCheck: h.notifyCheck ?? notifyExpiry,
-          };
-        }),
-      });
-    }
-  }
+  if (cached) client.setQueryData<Me>(keys.me, upgradeProfile(cached));
   void client.invalidateQueries({ queryKey: keys.me });
 }
 

@@ -6920,11 +6920,22 @@
                                 "17:00"
                             ]
                         ]
+                    },
+                    "push_devices": {
+                        "type": "integer"
+                    },
+                    "closed_prompts": {
+                        "items": {
+                            "type": "string",
+                            "const": "reminder_card"
+                        },
+                        "type": "array"
                     }
                 },
                 "type": "object",
                 "required": [
                     "avatar_url",
+                    "closed_prompts",
                     "digest_times",
                     "display_name",
                     "email",
@@ -6932,7 +6943,8 @@
                     "id",
                     "locale",
                     "main_household_id",
-                    "onboarded"
+                    "onboarded",
+                    "push_devices"
                 ],
                 "title": "Me"
             },
@@ -6989,6 +7001,16 @@
                             {
                                 "type": "null"
                             }
+                        ]
+                    },
+                    "close_prompt": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "reminder_card",
+                            null
                         ]
                     },
                     "starter_household_name": {

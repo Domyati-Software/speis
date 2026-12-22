@@ -120,6 +120,16 @@
       "fridgeCheck": "Schneller Kühlschrank-Check",
       "fridgeCheckHint": "Dauert etwa eine Minute",
       "noDates": "Nichts davon hat ein Datum, das drängt."
+    },
+    "reminder": {
+      "label": "Erinnerungen",
+      "offer": "Bei Bedarf um {{time}} erinnern",
+      "first": "zuerst {{name}} am {{date}}",
+      "turnOn": "Erinnerungen einschalten",
+      "connecting": "Verbinde …",
+      "homeScreen": "Auf dem iPhone kommen Erinnerungen nur vom Home-Bildschirm",
+      "done": "Erinnerungen um {{time}} sind an",
+      "close": "Erinnerungsangebot schließen"
     }
   },
   "assistantPromo": {
@@ -1378,7 +1388,9 @@
       "check": "Kühlschrank-Check",
       "checkHint": "Erinnert dich bei {{household}} höchstens einmal pro Woche daran, ältere Vorräte kurz zu prüfen.",
       "trips": "Wenn jemand einkaufen ist",
-      "tripsHint": "Eine Mitteilung, wenn jemand aus {{household}} einkaufen geht."
+      "tripsHint": "Eine Mitteilung, wenn jemand aus {{household}} einkaufen geht.",
+      "notConnected": "Nicht verbunden",
+      "retry": "Erneut versuchen"
     },
     "install": {
       "title": "Speis installieren",

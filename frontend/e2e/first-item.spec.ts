@@ -56,7 +56,6 @@ test.describe("in English", () => {
     await expect(page).toHaveURL(/\/welcome\?step=intro/);
     await page.getByRole("button", { name: "Show me how" }).click();
     await page.getByRole("button", { name: "Skip" }).click();
-    await page.getByRole("button", { name: "Not now" }).click();
     await expect(page.getByText(/^Signed in as b•••@gmail\.com · Stock missing\?/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Switch account" })).toBeVisible();
     await shot(page, "create-or-join-en", true);

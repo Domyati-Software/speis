@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./support";
+import { routeOnce, signIn } from "./support";
 
 test("turning off expiry reminders for the main household takes confirmation", async ({ page }) => {
   await signIn(page);
@@ -68,7 +68,7 @@ test("failed reminder edits keep the chosen time for retry", async ({ page }) =>
   const input = page.getByLabel("Uhrzeit wählen");
   await input.fill("12:45");
   const save = page.getByRole("button", { name: "Speichern", exact: true });
-  await page.route("**/api/me", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await routeOnce(page, "**/api/me", (route) => route.fulfill({ status: 503 }));
   const failure = page.waitForResponse((response) => response.status() === 503);
   await save.click();
   await failure;

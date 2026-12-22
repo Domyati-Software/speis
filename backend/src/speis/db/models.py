@@ -37,6 +37,7 @@ from speis.domain import (
     Locale,
     LocationKind,
     PriceSource,
+    Prompt,
     Role,
 )
 
@@ -89,6 +90,18 @@ class UserSession(Base):
     created_at: Mapped[datetime]
     last_seen_at: Mapped[datetime]
     expires_at: Mapped[datetime]
+
+
+class ClosedPrompt(Base):
+    """An offer this person closed, so no device of theirs shows it again."""
+
+    __tablename__ = "closed_prompts"
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    prompt: Mapped[Prompt] = mapped_column(Text(), primary_key=True)
+    closed_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class PushSubscription(Base):

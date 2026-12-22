@@ -25,6 +25,8 @@ StockKind = Literal["fridge", "freezer", "pantry"]
 Level = Literal["full", "half", "low"]
 DateKind = Literal["use_by", "best_before"]
 PriceSource = Literal["receipt", "habit", "catalog"]
+# An offer on Home that a person closes once for their account, on every device.
+Prompt = Literal["reminder_card"]
 TileHue = Literal[
     "cream",
     "green",
