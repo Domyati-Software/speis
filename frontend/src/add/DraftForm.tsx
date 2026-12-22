@@ -145,9 +145,14 @@ function StorageQuestion({
 /** "Sorte fehlt": a food whose variety tells its lots apart has none yet. */
 export function VariantMissing() {
   const { t } = useTranslation();
+  return <MissingBadge>{t("variant.missing")}</MissingBadge>;
+}
+
+/** Marks something the person still has to fill in. */
+export function MissingBadge({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex shrink-0 items-center rounded-full bg-amber-fill px-2 py-0.5 text-xs font-extrabold text-amber-fill-ink">
-      {t("variant.missing")}
+    <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-amber-fill px-2 py-0.5 text-xs font-extrabold text-amber-fill-ink">
+      {children}
     </span>
   );
 }
@@ -161,11 +166,13 @@ export function VariantField({
   value,
   chips,
   missing = false,
+  showOptional = false,
   onChange,
 }: {
   value: string;
   chips: readonly VariantChip[];
   missing?: boolean;
+  showOptional?: boolean;
   onChange: (variant: string) => void;
 }) {
   const { t } = useTranslation();
@@ -177,7 +184,15 @@ export function VariantField({
     <div className="flex flex-col gap-1.5">
       <span className="flex items-center justify-between gap-2">
         <SectionLabel htmlFor={id}>{t("variant.label")}</SectionLabel>
-        {missing && <VariantMissing />}
+        {missing ? (
+          <VariantMissing />
+        ) : (
+          showOptional && (
+            <span className="mx-1 shrink-0 text-xs font-semibold text-ink-2">
+              {t("flows.setDate.optional")}
+            </span>
+          )
+        )}
       </span>
       {chips.length > 0 && (
         <fieldset

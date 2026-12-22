@@ -46,7 +46,8 @@ export function Sheet({
       const previous = previousFocusRef.current;
       if (!previous) return;
       queueMicrotask(() => {
-        if (previous.isConnected) previous.focus();
+        // Strict Mode replays this effect while the sheet is still open.
+        if (!dialog?.isConnected && previous.isConnected) previous.focus();
       });
     };
   }, []);

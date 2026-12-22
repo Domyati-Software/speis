@@ -1045,7 +1045,16 @@
       "name": "Name",
       "isItOneOf": "Or is it one of these?",
       "category": "Category",
+      "missing": "Still needed",
+      "prefilled": "Suggested",
       "chooseCategory": "Choose a category",
+      "categoryHint": "Sets shelf life & date type",
+      "matchingCategories": "Suggested",
+      "suggestedGroup": "Suggested",
+      "change": "Change",
+      "nextStep": "Next: “{{action}}”",
+      "enterName": "Enter a name",
+      "shortenName": "Shorten the name",
       "searchCategory": "Search category…",
       "createCategory": "Create category “{{name}}”",
       "noCategoryMatch": "No matching category",
@@ -1062,15 +1071,10 @@
       "nameTooLong": "Shorten the name to 60 characters or fewer.",
       "reservedCategory": "This category is reserved for homemade leftovers. Choose another name.",
       "categoryName": "Category name",
-      "estimateBody": "The category sets the estimate and the date type.",
       "bestBeforeBody": "Best before: when it is past, look and smell before you bin it.",
       "useByBody": "Use by: once it is past, bin it.",
       "checkIt": "{{when}}, check it",
       "binIt": "{{when}}, use by",
-      "setPackageDateInstead": {
-        "best_before": "Set best-before date instead",
-        "use_by": "Set use-by date instead"
-      },
       "createAndUse": "Create & select"
     },
     "homemade": {

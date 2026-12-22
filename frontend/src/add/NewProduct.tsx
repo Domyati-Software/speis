@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeVariant } from "../data/apply";
 import {
@@ -16,9 +16,7 @@ import { Icon } from "../ui/Icon";
 import {
   addDays,
   type Category,
-  durationLabel,
   type FoodChoice,
-  formatDate,
   kindDays,
   type Location,
   namedExactly,
@@ -26,7 +24,6 @@ import {
   shortNames,
   UNEXPLAINED,
 } from "../ui/model";
-import { NameForm } from "../ui/NameForm";
 import {
   PrimaryButton,
   SectionLabel,
@@ -37,9 +34,11 @@ import {
   useToday,
 } from "../ui/parts";
 import { type DateChoice, SetDateSheet } from "../ui/SetDateSheet";
-import { AddPage, EstimateBox } from "./AddPage";
-import { CategoryPickerSheet } from "./CategoryPicker";
-import { VariantField } from "./DraftForm";
+import { AddPage } from "./AddPage";
+import { CategoryField } from "./CategoryField";
+import { CategoryPickerSheet, suggestCategories } from "./CategoryPicker";
+import { MissingBadge, VariantField } from "./DraftForm";
+import { NewProductEstimate } from "./NewProductEstimate";
 
 export type NewProductAdd = FoodCreation & {
   variant?: string | null;
@@ -47,6 +46,44 @@ export type NewProductAdd = FoodCreation & {
   location: Location;
   expiry: DateChoice | null;
 };
+
+/** Foods the household may have meant. Folded away once a category says it is a new one. */
+function SimilarFoods({
+  foods,
+  open,
+  onPick,
+}: {
+  foods: readonly FoodChoice[];
+  open: boolean;
+  onPick: (food: FoodChoice) => void;
+}) {
+  const { t } = useTranslation();
+  const name = useName();
+  if (foods.length === 0) return null;
+  return (
+    <details open={open} aria-label={t("flows.manual.isItOneOf")} className="group">
+      <summary className="pressable flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-1 text-[13px] font-semibold text-ink-2 [&::-webkit-details-marker]:hidden">
+        {t("flows.manual.isItOneOf")}
+        <Icon name="chevronDown" size={16} className="ml-auto group-open:rotate-180" />
+      </summary>
+      <ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0">
+        {foods.map((food) => (
+          <li key={food.id} className="border-divider border-t first:border-t-0">
+            <button
+              type="button"
+              onClick={() => onPick(food)}
+              className="pressable hover-row flex min-h-13 w-full items-center gap-3 px-3 py-2 text-left text-[15px] font-bold leading-tight text-ink"
+            >
+              <Tile short={food.short} icon={food.icon} tile={food.tile} size="sm" />
+              <span className="min-w-0 flex-1 break-words">{name(food.names)}</span>
+              <Icon name="chevronRight" size={16} className="shrink-0 text-ink-2" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 /**
  * "New product": names a barcode nobody has scanned, or a food typed in search, once. The
@@ -85,7 +122,6 @@ export function NewProduct({
   onAdd: (add: NewProductAdd) => void;
 }) {
   const { t } = useTranslation();
-  const name = useName();
   const language = useLanguage();
   const today = useToday();
   const foods = useFoods(householdId).data ?? [];
@@ -106,15 +142,16 @@ export function NewProduct({
   const [expiry, setExpiry] = useState<DateChoice | null>(null);
   const [dating, setDating] = useState(false);
   const [pickingCategory, setPickingCategory] = useState(false);
-  const [creatingCategory, setCreatingCategory] = useState(false);
 
   const leftovers = allCategories.find((c) => c.key === "leftovers");
-  const tooLong = Array.from(text.trim()).length > 60;
+  const trimmedName = text.trim();
+  const nameMissing = trimmedName.length === 0;
+  const tooLong = Array.from(trimmedName).length > 60;
   const info = categories.find((c) => c.key === category);
   const selectedCategory = info ? category : null;
   const defaultIcon = defaultCustomFoodIcon(selectedCategory, info?.icon);
   const resolvedIcon = customIcon ?? defaultIcon;
-  const previewShort = shortNames(text.trim() || "?");
+  const previewShort = shortNames(trimmedName || "?");
   const previewTile = info?.tile ?? "grey";
   const location =
     locations.find((l) => l.id === locationId) ??
@@ -122,36 +159,26 @@ export function NewProduct({
     locations[0];
   const days = info && location ? kindDays(info.shelf_life_days, location.kind) : null;
   const dateKind = expiry?.dateKind ?? info?.date_kind ?? "best_before";
-  const suggestions = text.trim().length >= 2 ? searchFoods(foods, text, language).slice(0, 4) : [];
-  const ready =
-    !creatingCategory &&
-    !tooLong &&
-    text.trim().length > 0 &&
-    info !== undefined &&
-    location !== undefined;
+  const similarFoods =
+    trimmedName.length >= 2 ? searchFoods(foods, trimmedName, language).slice(0, 4) : [];
+  const suggestedCategories = info ? [] : suggestCategories(trimmedName, categories, similarFoods);
+  /** What the main button does next. */
+  const step = nameMissing ? "name" : tooLong ? "shorten" : info ? "submit" : "category";
+  const nameInput = useRef<HTMLInputElement>(null);
+  const categoryButton = useRef<HTMLButtonElement>(null);
 
-  const estimate = () => {
-    if (expiry) {
-      return {
-        title: formatDate(expiry.expiresOn, language, "long"),
-        badge: formatDate(expiry.expiresOn, language, "short"),
-      };
-    }
-    if (days === null) return { title: t("flows.add.noEstimate"), badge: null };
-    const when = `~ ${durationLabel(days, t)}`;
-    return {
-      title: t(dateKind === "use_by" ? "flows.manual.binIt" : "flows.manual.checkIt", { when }),
-      badge: when,
-    };
+  const openCategories = () => {
+    // The sheet hands focus back to the field, not to the name, which would bring the keyboard up.
+    categoryButton.current?.focus();
+    setPickingCategory(true);
   };
-  const box = estimate();
 
-  const chooseCategory = (key: Category | null) => {
+  const chooseCategory = (key: Category) => {
     setCategory(key);
     setLocationId(null);
   };
 
-  const saveCategory = async (label: string) => {
+  const saveCategory = (label: string) => {
     const normalized = normalizeCategoryName(label);
     const existing = categories.find((entry) => namedExactly(entry.name, normalized));
     if (existing) {
@@ -161,11 +188,10 @@ export function NewProduct({
       setDraftCategories((prev) => [...prev, command]);
       chooseCategory(command.id);
     }
-    setCreatingCategory(false);
   };
 
   const add = () => {
-    if (!ready || !info || !location) return;
+    if (step !== "submit" || !info || !location) return;
     const create = createFoodCommand(text, {
       category: info.key,
       location_kind: location.kind,
@@ -189,20 +215,25 @@ export function NewProduct({
       backLabel={backLabel ?? t(barcode ? "flows.manual.back" : "common.back")}
       onBack={onBack}
       footer={
-        <div className="flex flex-col gap-1 px-4 pb-[max(20px,env(safe-area-inset-bottom))]">
-          <PrimaryButton icon="plus" onClick={add} disabled={!ready}>
-            {submitLabel}
-          </PrimaryButton>
-          {showDate && (
-            <button
-              type="button"
-              disabled={!info}
-              onClick={() => setDating(true)}
-              className="pressable inline-flex min-h-11 items-center gap-1.5 self-center rounded-xl px-2 py-2 text-center text-sm font-extrabold leading-snug text-brand-ink disabled:opacity-45"
-            >
-              <Icon name="calendar" size={16} />
-              {t(`flows.manual.setPackageDateInstead.${dateKind}`)}
-            </button>
+        <div className="flex shrink-0 flex-col gap-2 px-4 pt-2 pb-[max(20px,env(safe-area-inset-bottom))]">
+          {step === "category" && (
+            <p className="m-0 text-center text-[13px] font-semibold text-ink-2">
+              {t("flows.manual.nextStep", { action: submitLabel })}
+            </p>
+          )}
+          {step === "submit" ? (
+            <PrimaryButton icon="plus" onClick={add} disabled={!location}>
+              {submitLabel}
+            </PrimaryButton>
+          ) : step === "category" ? (
+            <PrimaryButton onClick={openCategories} disabled={!catalogCategories}>
+              {t("flows.manual.chooseCategory")}
+              <Icon name="chevronRight" size={20} />
+            </PrimaryButton>
+          ) : (
+            <PrimaryButton icon="pencil" onClick={() => nameInput.current?.focus()}>
+              {t(step === "shorten" ? "flows.manual.shortenName" : "flows.manual.enterName")}
+            </PrimaryButton>
           )}
         </div>
       }
@@ -213,8 +244,12 @@ export function NewProduct({
           <span>{t("flows.manual.barcodeNew", { code: barcode })}</span>
         </div>
       )}
+
       <div className="flex flex-col gap-1.5">
-        <SectionLabel htmlFor="new-product-name">{t("flows.manual.name")}</SectionLabel>
+        <span className="flex items-center justify-between gap-2">
+          <SectionLabel htmlFor="new-product-name">{t("flows.manual.name")}</SectionLabel>
+          {nameMissing && <MissingBadge>{t("flows.manual.missing")}</MissingBadge>}
+        </span>
         <div className="flex items-center gap-2.5">
           <EditableFoodTile
             householdId={householdId}
@@ -227,131 +262,86 @@ export function NewProduct({
             onPick={setCustomIcon}
           />
           <input
+            ref={nameInput}
             id="new-product-name"
             type="text"
             value={text}
             aria-invalid={tooLong}
             autoComplete="off"
+            enterKeyHint={info ? "done" : "next"}
             onChange={(event) => setText(event.target.value)}
-            className="h-[52px] min-w-0 flex-1 rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-[17px] font-bold text-ink outline-none focus:border-brand"
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+              if (step === "category" && catalogCategories) {
+                event.preventDefault();
+                openCategories();
+              }
+            }}
+            className={`h-[52px] min-w-0 flex-1 rounded-[14px] border-[1.5px] bg-card px-3.5 text-[17px] font-bold text-ink outline-none transition-colors duration-150 focus:border-brand ${
+              tooLong ? "border-danger-ink" : nameMissing ? "border-amber-line" : "border-line"
+            }`}
           />
         </div>
-        {tooLong && <p role="alert">{t("flows.manual.nameTooLong")}</p>}
-        {suggestions.length > 0 && (
-          <fieldset
-            aria-label={t("flows.manual.isItOneOf")}
-            className="m-0 mt-1 flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0"
-          >
-            <span className="mx-1 text-[13px] font-semibold text-ink-2">
-              {t("flows.manual.isItOneOf")}
-            </span>
-            {suggestions.map((food) => (
-              <button
-                key={food.id}
-                type="button"
-                onClick={() => onPickExisting(food, selectedVariant)}
-                className="pressable inline-flex min-h-9 items-center rounded-full border-[1.5px] border-line border-dashed bg-card px-3 text-sm font-bold text-ink"
-              >
-                {name(food.names)}
-              </button>
-            ))}
-          </fieldset>
+        {tooLong && (
+          <p role="alert" className="m-0 mx-1 text-[13px] font-semibold text-danger-ink">
+            {t("flows.manual.nameTooLong")}
+          </p>
         )}
       </div>
-      {receiptVariant !== undefined && (
-        <VariantField value={variant} chips={[]} onChange={setVariant} />
-      )}
-      <div className="flex flex-col gap-1.5">
-        <SectionLabel htmlFor="new-product-category">{t("flows.manual.category")}</SectionLabel>
-        <button
-          id="new-product-category"
-          type="button"
-          data-category={selectedCategory ?? ""}
-          disabled={!catalogCategories}
-          onClick={() => setPickingCategory(true)}
-          className="pressable flex min-h-[52px] w-full items-center gap-3 rounded-[14px] border-[1.5px] border-line bg-card px-3 py-1.5 text-left text-base font-bold text-ink focus:border-brand disabled:opacity-50"
-        >
-          {info ? (
-            <>
-              <Tile
-                short={shortNames(name(info.name))}
-                icon={info.icon}
-                tile={info.tile}
-                size="sm"
-              />
-              <span className="min-w-0 flex-1 truncate">{name(info.name)}</span>
-            </>
-          ) : (
-            <span className="min-w-0 flex-1 truncate text-ink-2">
-              {t("flows.manual.chooseCategory")}
-            </span>
-          )}
-          <Icon name="chevronRight" size={18} className="shrink-0 text-ink-2" />
-        </button>
-        {creatingCategory ? (
-          <NameForm
-            label={t("flows.manual.categoryName")}
-            placeholder={t("flows.manual.categoryName")}
-            submitLabel={t("common.save")}
-            validate={(label) =>
-              leftovers && namedExactly(leftovers.name, label)
-                ? t("flows.manual.reservedCategory")
-                : undefined
-            }
-            onSubmit={saveCategory}
-            onCancel={() => setCreatingCategory(false)}
-          />
-        ) : (
-          <button
-            type="button"
-            disabled={!catalogCategories}
-            onClick={() => setCreatingCategory(true)}
-            className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-xl px-2 text-sm font-extrabold text-brand-ink disabled:opacity-50"
-          >
-            <Icon name="plus" size={16} />
-            {t("flows.manual.addCategory")}
-          </button>
-        )}
-      </div>
+
+      <CategoryField
+        ref={categoryButton}
+        chosen={info}
+        prefilled={info !== undefined && category === initialCategory}
+        suggested={suggestedCategories}
+        disabled={!catalogCategories}
+        onOpen={openCategories}
+        onPick={chooseCategory}
+      />
       {info && (
-        <EstimateBox
-          title={box.title}
-          body={
-            expiry
-              ? t("flows.add.exactLine", {
-                  kind: t(
-                    dateKind === "use_by" ? "expiry.useBy" : "expiry.bestBefore",
-                  ).toLowerCase(),
-                })
-              : days === null
-                ? t("flows.add.noEstimateLine")
-                : `${t("flows.manual.estimateBody")} ${t(dateKind === "use_by" ? "flows.manual.useByBody" : "flows.manual.bestBeforeBody")}`
-          }
-          badge={box.badge}
+        <NewProductEstimate
+          days={days}
+          dateKind={dateKind}
+          expiry={expiry}
+          {...(showDate ? { onSetDate: () => setDating(true) } : {})}
         />
       )}
-      <div className="flex flex-col gap-1.5">
-        <SectionLabel>{t("add.where")}</SectionLabel>
-        <Segmented
-          label={t("add.where")}
-          size="lg"
-          wrap
-          value={location?.id ?? ""}
-          onChange={setLocationId}
-          options={locations.map((l) => ({ value: l.id, label: l.name }))}
-        />
-      </div>
+      {info && (
+        <div className="flex flex-col gap-1.5">
+          <SectionLabel>{t("add.where")}</SectionLabel>
+          <Segmented
+            label={t("add.where")}
+            size="lg"
+            wrap
+            value={location?.id ?? ""}
+            onChange={setLocationId}
+            options={locations.map((l) => ({ value: l.id, label: l.name }))}
+          />
+        </div>
+      )}
+
+      {receiptVariant !== undefined && (
+        <VariantField value={variant} chips={[]} showOptional onChange={setVariant} />
+      )}
+
+      <SimilarFoods
+        foods={similarFoods}
+        open={!info}
+        onPick={(food) => onPickExisting(food, selectedVariant)}
+      />
+
       {pickingCategory && (
         <CategoryPickerSheet
           categories={categories}
           selected={selectedCategory}
+          suggested={suggestedCategories}
           reserved={leftovers}
           onPick={(key) => {
             chooseCategory(key);
             setPickingCategory(false);
           }}
           onCreate={(label) => {
-            void saveCategory(label);
+            saveCategory(label);
             setPickingCategory(false);
           }}
           onClose={() => setPickingCategory(false)}
@@ -359,7 +349,7 @@ export function NewProduct({
       )}
       {dating && (
         <SetDateSheet
-          name={text.trim() || t("flows.manual.title")}
+          name={trimmedName || t("flows.manual.title")}
           current={{
             expiresOn: expiry?.expiresOn ?? (days === null ? null : addDays(today, days)),
             dateKind,

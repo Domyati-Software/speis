@@ -58,7 +58,11 @@ export function NameForm({
           className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
         />
       </label>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="m-0 mx-1 text-[13px] font-semibold text-danger-ink">
+          {error}
+        </p>
+      )}
       {children}
       <div className="flex gap-2">
         <button

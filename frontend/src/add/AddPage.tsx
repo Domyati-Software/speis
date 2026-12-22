@@ -94,7 +94,7 @@ export function AddPage({
       aria-label={title}
       className="unpack-page z-50 bg-canvas text-ink animate-[fade-in_150ms_ease-out]"
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-[max(16px,env(safe-area-inset-top))] pb-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain px-4 pt-[max(16px,env(safe-area-inset-top))] pb-4">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -176,34 +176,6 @@ export function UnpackHeader({
         </button>
       </div>
       {statusText}
-    </div>
-  );
-}
-
-export function EstimateBox({
-  title,
-  body,
-  badge,
-  urgent = false,
-}: {
-  title: string;
-  body: string;
-  badge: string | null;
-  urgent?: boolean;
-}) {
-  return (
-    <div className="flex items-center gap-3 rounded-2xl bg-card px-3.5 py-3">
-      <span className="min-w-0 flex-1">
-        <span className="block text-xl font-extrabold leading-tight">{title}</span>
-        <span className="mt-0.5 block text-[13px] font-semibold text-ink-2">{body}</span>
-      </span>
-      {badge && (
-        <span
-          className={`shrink-0 self-start whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${urgent ? "border-transparent bg-amber-fill text-amber-fill-ink" : "border-green-line text-brand-ink"}`}
-        >
-          {badge}
-        </span>
-      )}
     </div>
   );
 }

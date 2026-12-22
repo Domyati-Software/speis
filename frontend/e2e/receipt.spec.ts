@@ -175,6 +175,63 @@ test("a line nobody knows is named once on New product", async ({ page }) => {
   await expect(page.getByRole("link", { name: /^Bio Feldsalat · XQZJ VWKY/ })).toBeVisible();
 });
 
+test.describe("on a phone", () => {
+  test.use({ isMobile: true });
+
+  test("New product leads through each missing step to the receipt", async ({ page }) => {
+    await openAdd(page);
+    await upload(page, "ebon.pdf", receiptPdf("XQZJ VWKY           2,49 B"));
+    const list = page.getByRole("region", { name: "Kassenbon" });
+    const picker = page.getByRole("dialog", { name: "Welches Lebensmittel ist das?" });
+    const product = page.getByRole("region", { name: "Neues Produkt" });
+    const use = product.getByRole("button", { name: "Für Bon verwenden" });
+
+    await list.getByRole("button", { name: /^XQZJ VWKY/ }).click();
+    await picker.getByRole("searchbox").fill("Käse");
+    await picker.getByRole("button", { name: "„Käse“ als neues Lebensmittel" }).click();
+    await product.getByLabel("Sorte", { exact: true }).fill("Maxx");
+
+    const name = product.getByLabel("Name", { exact: true });
+    await name.clear();
+    await product.getByRole("button", { name: "Name eingeben" }).click();
+    await expect(name).toBeFocused();
+    await name.fill("Käse");
+
+    await expect(product.getByText("Fehlt noch")).toBeVisible();
+    await expect(product.getByText("Bestimmt Haltbarkeit & Datumsart")).toBeVisible();
+    await expect(product.getByText("Danach: „Für Bon verwenden“")).toBeVisible();
+    await expect(use).toHaveCount(0);
+    const similar = product.getByRole("group", { name: "Oder ist es eins davon?" });
+    await expect(similar.getByRole("button", { name: "Käse in Scheiben" })).toBeVisible();
+
+    // The sheet opens for browsing: focusing the search would raise the keyboard over the list.
+    await product.getByRole("button", { name: "Kategorie auswählen", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Kategorie auswählen" });
+    await expect(sheet.getByRole("heading", { name: "Kategorie auswählen" })).toBeFocused();
+    await expect(sheet.getByRole("heading", { name: "Passend" })).toBeVisible();
+    await sheet.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(sheet).toBeHidden();
+    await expect(product.getByLabel("Kategorie", { exact: true })).toBeFocused();
+
+    await product
+      .getByRole("group", { name: "Passend dazu" })
+      .getByRole("button", { name: "Käse", exact: true })
+      .click();
+    await expect(product.getByText("Fehlt noch")).toBeHidden();
+    await expect(product.getByText("~ 2 Wochen, prüfen")).toBeVisible();
+    await expect(product.getByRole("button", { name: /^MHD eintragen/ })).toBeVisible();
+    await expect(similar.getByRole("button", { name: "Käse in Scheiben" })).toBeHidden();
+
+    await use.click();
+    await expect(product).toBeHidden();
+    await expect(list.getByRole("checkbox", { name: "Käse · Maxx · XQZJ VWKY" })).toBeChecked();
+    await list.getByRole("button", { name: "1 hinzufügen" }).click();
+    await expect(page.getByText("1 Teil dazu")).toBeVisible();
+    await page.getByRole("link", { name: "Vorrat", exact: true }).click();
+    await expect(page.getByRole("link", { name: /^Käse · Maxx/ })).toBeVisible();
+  });
+});
+
 test("clearing a new food's variety keeps the printed line out of the variety", async ({
   page,
 }) => {
