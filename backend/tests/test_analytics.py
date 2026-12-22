@@ -231,7 +231,11 @@ async def test_server_side_events(
         dev_resp = await dev_client.post("/api/auth/dev-login", json={"name": "Dev User"})
         assert dev_resp.status_code == 204
         dev_id = (await dev_client.get("/api/me")).json()["id"]
-        assert recorder.events[-1] == RecordedEvent(dev_id, "user_signed_in", {"provider": "dev"})
+        assert recorder.events[-1] == RecordedEvent(
+            dev_id,
+            "user_signed_in",
+            {"provider": "dev", "$set": {"$internal_or_test_user": True}},
+        )
 
     # Confirm no PII leaked into any recorded event properties.
     for event in recorder.events:

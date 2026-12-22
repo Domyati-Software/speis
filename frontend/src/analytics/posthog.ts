@@ -33,7 +33,7 @@ export interface PostHogClient {
       autocapture: boolean;
     },
   ): void;
-  identify(distinctId: string): void;
+  identify(distinctId: string, properties?: Record<string, unknown>): void;
   capture(eventName: string, properties?: Record<string, unknown>): void;
   opt_out_capturing(): void;
   opt_in_capturing(): void;
@@ -44,6 +44,7 @@ export type SyncAnalyticsInput = {
   config: AnalyticsConfig;
   userId: string | null;
   optedOut: boolean;
+  isTestUser?: boolean;
 };
 
 export interface AnalyticsController {
@@ -62,7 +63,7 @@ export function createAnalyticsController(
   let generation = 0;
 
   return {
-    async sync({ config, userId, optedOut: nextOptedOut }) {
+    async sync({ config, userId, optedOut: nextOptedOut, isTestUser = false }) {
       const gen = ++generation;
 
       if (!config.enabled || !userId) {
@@ -109,7 +110,11 @@ export function createAnalyticsController(
       }
 
       if (activeUserId !== userId) {
-        client.identify(userId);
+        if (isTestUser) {
+          client.identify(userId, { $internal_or_test_user: true });
+        } else {
+          client.identify(userId);
+        }
         activeUserId = userId;
       }
     },
@@ -161,8 +166,12 @@ export function useSignedInAnalytics({ isPublic }: { isPublic: boolean }): void 
       lastCapturedHref.current = null;
     }
 
+    const isTestUser =
+      typeof window !== "undefined" &&
+      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
     void controller
-      .sync({ config, userId, optedOut })
+      .sync({ config, userId, optedOut, isTestUser })
       .then(() => {
         if (cancelled || !shouldCapture) return;
         if (lastCapturedHref.current === href) return;

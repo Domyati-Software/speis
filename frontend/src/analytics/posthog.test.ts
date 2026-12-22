@@ -184,6 +184,20 @@ describe("createAnalyticsController", () => {
     });
   });
 
+  it("marks local test users with $internal_or_test_user on identify", async () => {
+    const { client, loader } = makeFakePostHog();
+    const controller = createAnalyticsController(loader);
+
+    await controller.sync({
+      config: ENABLED,
+      userId: "dev-user-1",
+      optedOut: false,
+      isTestUser: true,
+    });
+
+    expect(client.identify).toHaveBeenCalledWith("dev-user-1", { $internal_or_test_user: true });
+  });
+
   it("resets on sign-out and ignores subsequent pageviews", async () => {
     const { client, loader } = makeFakePostHog();
     const controller = createAnalyticsController(loader);
