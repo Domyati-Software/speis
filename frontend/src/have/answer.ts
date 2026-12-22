@@ -40,7 +40,7 @@ export function answerFor(food: FoodChoice, stock: readonly StockItem[], today: 
  */
 export function searchHave(
   foods: readonly FoodChoice[],
-  stock: readonly StockItem[],
+  stock: readonly Pick<StockItem, "foodId">[],
   query: string,
   language?: "de" | "en",
 ): { food: FoodChoice | null; also: FoodChoice[]; custom: FoodChoice[] } {

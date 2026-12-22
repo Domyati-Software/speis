@@ -414,29 +414,6 @@ function AlsoRow({
   const lotName = useLotName();
   const badge = useBadge();
   const lot = stock.find((item) => item.foodId === food.id);
-  if (!lot) {
-    return (
-      <Link
-        {...foodLink(householdId, food.id)}
-        className="flex min-h-14 items-center gap-3 border-divider border-t px-3.5 py-2 text-ink no-underline first:border-t-0"
-      >
-        <Tile
-          short={food.short}
-          icon={food.icon}
-          tile={food.tile}
-          size="md"
-          homemade={food.homemade}
-        />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-bold">{name(food.names)}</span>
-          <span className="mt-0.5 block text-xs font-semibold text-ink-2">
-            {t("detail.noneLeft")}
-          </span>
-        </span>
-        <Icon name="chevronRight" size={18} className="text-ink-2" />
-      </Link>
-    );
-  }
   return (
     <Link
       {...foodLink(householdId, food.id)}
@@ -445,19 +422,31 @@ function AlsoRow({
       <Tile
         short={food.short}
         icon={food.icon}
-        variant={lot.variant}
+        variant={lot?.variant}
         tile={food.tile}
         size="md"
         homemade={food.homemade}
       />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-base font-bold">{lotName(lot, lot.variant)}</span>
-        <span className="mt-0.5 flex items-center gap-2 text-xs font-semibold text-ink-2">
-          <LocationChip name={lot.location.name} />
-          {lot.counted ? countLabel(t, lot) : <LevelBars level={lot.level} />}
+        <span className="block truncate text-base font-bold">
+          {lot ? lotName(lot, lot.variant) : name(food.names)}
         </span>
+        {lot ? (
+          <span className="mt-0.5 flex items-center gap-2 text-xs font-semibold text-ink-2">
+            <LocationChip name={lot.location.name} />
+            {lot.counted ? countLabel(t, lot) : <LevelBars level={lot.level} />}
+          </span>
+        ) : (
+          <span className="mt-0.5 block text-xs font-semibold text-ink-2">
+            {t("detail.noneLeft")}
+          </span>
+        )}
       </span>
-      <Pill badge={badge(lot)} />
+      {lot ? (
+        <Pill badge={badge(lot)} />
+      ) : (
+        <Icon name="chevronRight" size={18} className="text-ink-2" />
+      )}
     </Link>
   );
 }

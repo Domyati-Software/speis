@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FoodChoice, StockItem } from "../ui/model";
+import type { FoodChoice } from "../ui/model";
 import { searchHave } from "./answer";
 
 function makeFood(id: string, de: string, en: string): FoodChoice {
@@ -27,29 +27,6 @@ function makeFood(id: string, de: string, en: string): FoodChoice {
   };
 }
 
-function makeLot(food: FoodChoice): StockItem {
-  return {
-    ...food,
-    id: `lot-${food.id}`,
-    key: { food_id: food.id, expires_on: "2026-12-20", location_id: "fridge", variant: null },
-    foodId: food.id,
-    location: { id: "fridge", kind: "fridge", name: "Fridge" },
-    expiresOn: "2026-12-20",
-    variant: null,
-    units: 1,
-    level: "full",
-    openedOn: null,
-    needsReview: false,
-    estimated: false,
-    counted: false,
-    addedOn: "2026-12-10",
-    addedBy: null,
-    confirmedOn: "2026-12-10",
-    confirmedAt: "2026-12-10T10:00:00Z",
-    source: null,
-  };
-}
-
 describe("searchHave", () => {
   it("returns out-of-stock matches in also ranked after in-stock matches", () => {
     const milk = makeFood("milk", "Milch", "Milk");
@@ -59,7 +36,7 @@ describe("searchHave", () => {
 
     const result = searchHave(
       [uhtMilk, milk, buttermilk, oatMilk],
-      [makeLot(milk), makeLot(oatMilk)],
+      [{ foodId: milk.id }, { foodId: oatMilk.id }],
       "Milch",
       "de",
     );
@@ -73,7 +50,7 @@ describe("searchHave", () => {
     const others = Array.from({ length: 7 }, (_, index) =>
       makeFood(`milk-${index + 1}`, `Milch ${index + 1}`, `Milk ${index + 1}`),
     );
-    const result = searchHave([first, ...others], [makeLot(first)], "Milch", "de");
+    const result = searchHave([first, ...others], [{ foodId: first.id }], "Milch", "de");
 
     expect(result.food?.id).toBe("milk-0");
     expect(result.also).toHaveLength(5);
