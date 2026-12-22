@@ -11,7 +11,7 @@ import {
 } from "../../../../data/queries";
 import { groupByCategory, outOfStockFoods } from "../../../../have/browse";
 import { assessStock, countQueue, skippedLotIds } from "../../../../ui/drift";
-import { FirstRun, StarterGoal } from "../../../../ui/FirstRun";
+import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import { HOLDABLE } from "../../../../ui/longPress";
@@ -22,7 +22,6 @@ import {
   type Category,
   type FoodChoice,
   type FoodGroup,
-  isStartingStock,
   relativeDay,
   type StockItem,
 } from "../../../../ui/model";
@@ -77,7 +76,6 @@ function Inventory() {
   );
   const actionableUnsureCount = countQueue(assessed, today, "unsure", skipped);
   const smartCount = countQueue(assessed, today, "smart", skipped);
-  const starting = isStartingStock(items.length, household?.totalAdded);
   // Each row of chips counts what the other row lets through.
   const inLocation = items.filter(
     (i) => activeLocation.kind !== "location" || i.location.id === activeLocation.id,
@@ -121,12 +119,7 @@ function Inventory() {
         <FridgeCheckLink householdId={householdId} count={smartCount} />
       </header>
       {stock.data?.length === 0 && outOfStock.length === 0 ? (
-        <FirstRun
-          householdId={householdId}
-          title={t("firstRun.title")}
-          as="h2"
-          showDemo={starting}
-        />
+        <FirstRun householdId={householdId} as="h2" />
       ) : stock.data?.length === 0 ? (
         <>
           <Link
@@ -137,12 +130,7 @@ function Inventory() {
             <Icon name="search" />
             {t("recipes.have.placeholder")}
           </Link>
-          <FirstRun
-            householdId={householdId}
-            title={t("firstRun.title")}
-            as="h2"
-            showDemo={starting}
-          />
+          <FirstRun householdId={householdId} as="h2" />
           <section className="flex flex-col gap-2">
             <SectionTitle
               aside={
@@ -170,9 +158,6 @@ function Inventory() {
             <Icon name="search" />
             {t("recipes.have.placeholder")}
           </Link>
-          {items.length > 0 && starting && (
-            <StarterGoal householdId={householdId} count={items.length} />
-          )}
           <fieldset
             aria-label={t("inventory.filterLabel")}
             className="m-0 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:items-center md:px-0"

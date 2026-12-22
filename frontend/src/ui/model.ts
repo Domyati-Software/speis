@@ -622,13 +622,6 @@ export function expiryBadge(
   };
 }
 
-export const STARTER_GOAL = 10;
-
-/** When lifetime statistics are missing, current stock still counts toward setup. */
-export function isStartingStock(count: number, totalAdded: number | null | undefined): boolean {
-  return count < STARTER_GOAL && (totalAdded ?? 0) < STARTER_GOAL;
-}
-
 export type UrgencyGroup = "today" | "next3" | "week" | "later";
 
 export const URGENCY_GROUPS: readonly UrgencyGroup[] = ["today", "next3", "week", "later"];

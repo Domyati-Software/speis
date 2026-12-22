@@ -940,24 +940,16 @@
     "go": "Weiter"
   },
   "firstRun": {
-    "shortcuts": "Direkt hinzufügen",
-    "title": "Die ersten 10 Dinge",
-    "body": "Trag ein, was du zu Hause hast. Speis zeigt dir, was du zuerst aufbrauchen solltest.",
-    "photoTitle": "Bon fotografieren",
-    "photoBody": "Einen Einkauf per Foto oder Screenshot erfassen.",
-    "scanTitle": "Barcode scannen",
-    "scanBody": "Die Kamera auf den Barcode der Packung richten.",
-    "typeTitle": "Lebensmittel suchen",
-    "typeBody": "Brot, Obst oder Gemüse nach Namen finden.",
-    "button": "Lebensmittel hinzufügen",
-    "goal": {
-      "label": "Küchen-Start",
-      "title": "Damit „Hab ich noch?“ wirklich stimmt",
-      "almostTitle": "Fast bereit für „Hab ich noch?“",
-      "body_one": "Nur noch 1 Ding — dann siehst du schon im Laden, was noch zu Hause steht.",
-      "body_other": "Noch {{count}} Dinge — dann siehst du schon im Laden, was noch zu Hause steht.",
-      "cta": "Mehr eintragen"
-    }
+    "title": "Was willst du nicht doppelt kaufen?",
+    "body": "Trag eine Sache ein, die gerade zu Hause ist. Im Laden siehst du dann, ob sie noch da ist.",
+    "addOne": "Eine Sache eintragen",
+    "photo": "Bon fotografieren",
+    "scan": "Barcode scannen"
+  },
+  "account": {
+    "signedInAs": "Angemeldet als {{email}}",
+    "missing": "Vorrat fehlt?",
+    "switch": "Konto wechseln"
   },
   "milestone": {
     "badge": "Dinge",
@@ -1040,7 +1032,8 @@
       "noEstimateLine": "Trag ein Datum ein, wenn die Packung eins hat.",
       "onYourList": "auf deiner Liste",
       "removeEntry": "{{name}} entfernen",
-      "removed": "{{name}} entfernt"
+      "removed": "{{name}} entfernt",
+      "storageQuestion": "{{food}} · {{fridge}} oder {{freezer}}?"
     },
     "manual": {
       "title": "Neues Produkt",
