@@ -198,10 +198,11 @@ export function ShoppingStockSheet({
                 );
               })}
               {manyLots && (
+                // Sticky, so a short screen that clips the fourth lot still shows the toggle.
                 <button
                   type="button"
                   aria-expanded={expanded}
-                  className="pressable min-h-11 w-full bg-canvas py-2.5 text-center text-xs font-extrabold text-brand-ink"
+                  className="pressable sticky bottom-0 min-h-11 w-full bg-canvas py-2.5 text-center text-xs font-extrabold text-brand-ink"
                   onClick={() => setExpanded(!expanded)}
                 >
                   {expanded

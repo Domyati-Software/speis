@@ -125,11 +125,12 @@ relevant checks on that merge result. All backend runs include OCR. The selector
 in `tools/ci_scope.py` runs everything for shared files, unknown paths or an
 unavailable comparison. Update its tests when adding cross-project dependencies.
 
-Every PR with changes beyond documentation also runs the full receipt gallery
-suite in Chromium. A failure blocks `check`, including when the raw photo passes
-backend OCR but the scanner crops out an item. Install the browser once with
-`mise run install:chromium`, then run the suite with
-`mise run e2e -- receipt-corpus.spec.ts`.
+Every PR with changes beyond documentation also runs the whole Playwright suite
+in Chromium: the receipt photo reads in one job and the rest in four shards. A
+failure blocks `check`, including when the raw photo passes backend OCR but the
+scanner crops out an item. Install the browser once with
+`mise run install:chromium`, then run the receipt gallery with
+`mise run e2e -- receipt-corpus.spec.ts` or everything with `mise run e2e`.
 
 CI runs `pytest -m ocr` and `pytest -m 'not ocr'` concurrently on the same runner.
 The CI-only override in `compose/ci.yaml` puts PostgreSQL data on a 2 GiB

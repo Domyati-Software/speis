@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import { day, foodId, fridge, openLotDate, saveLotDate, sendCommands, signIn } from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
 
@@ -26,15 +26,21 @@ test("a typed date teaches the estimate, and Speis says what it learned", async 
   const setDate = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
 
   // An opened lot's date says nothing about how long a sealed pack keeps.
-  await page.getByRole("article").first().getByRole("button", { name: "Datum ändern" }).click();
+  await openLotDate(
+    page,
+    page.getByRole("article").first().getByRole("button", { name: "Datum ändern" }),
+  );
   await setDate.getByRole("button", { name: "+2 Tage" }).click();
-  await setDate.getByRole("button", { name: /^Speichern/ }).click();
+  await saveLotDate(page);
   await expect(page.getByText("Milch: Datum gespeichert")).toBeVisible();
   await expect(keeps).toContainText("üblich für Milchprodukte & Eier");
 
-  await page.getByRole("article").last().getByRole("button", { name: "Datum ändern" }).click();
+  await openLotDate(
+    page,
+    page.getByRole("article").last().getByRole("button", { name: "Datum ändern" }),
+  );
   await setDate.getByRole("button", { name: "+1 Woche" }).click();
-  await setDate.getByRole("button", { name: /^Speichern/ }).click();
+  await saveLotDate(page);
   await expect(
     page.getByText("Speis hat dazugelernt: Milch hält sich ~ 1 Woche (Kühlschrank)"),
   ).toBeVisible();
@@ -82,12 +88,11 @@ test("the toast teaches the days to the date saved for part of a lot", async ({ 
   ]);
 
   await page.goto(`/h/${householdId}/food/${milk}`);
-  await page.getByRole("button", { name: "Datum ändern" }).click();
-  const setDate = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
+  const setDate = await openLotDate(page, page.getByRole("button", { name: "Datum ändern" }));
   await setDate.getByRole("button", { name: "Eins weniger" }).click();
   await setDate.getByRole("button", { name: "+1 Woche" }).click();
   await setDate.getByRole("button", { name: "+2 Tage" }).click();
-  await setDate.getByRole("button", { name: /^Speichern/ }).click();
+  await saveLotDate(page);
 
   await expect(
     page.getByText("Speis hat dazugelernt: Milch hält sich ~ 9 Tage (Kühlschrank)"),
@@ -116,7 +121,11 @@ test("a catalog cached by the build before predictions is thrown away", async ({
     const db = await request(indexedDB.open("keyval-store"));
     const store = () => db.transaction("keyval", "readwrite").objectStore("keyval");
     for (;;) {
-      const raw = await request(store().get("speis.cache"));
+      // Each account persists under its own key.
+      const key = (await request(store().getAllKeys())).find((k) =>
+        String(k).startsWith("speis.cache."),
+      );
+      const raw = key && (await request(store().get(key)));
       const cache = raw && JSON.parse(raw as string);
       const foods = cache?.clientState.queries.find(
         (q: { queryKey: string[] }) => q.queryKey[0] === "foods",
@@ -127,7 +136,7 @@ test("a catalog cached by the build before predictions is thrown away", async ({
           food.predicted_days = {};
           delete food.predictions;
         }
-        await request(store().put(JSON.stringify(cache), "speis.cache"));
+        await request(store().put(JSON.stringify(cache), key));
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, 50));
