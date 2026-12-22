@@ -30,6 +30,10 @@ export type ApiMcpTokenCreated = Schemas["McpTokenCreated"];
 export type ApiOAuthClientPreview = Schemas["OAuthClientPreview"];
 export type ApiOAuthApproveRequest = Schemas["OAuthApproveRequest"];
 export type ApiOAuthApproveResponse = Schemas["OAuthApproveResponse"];
+export type ApiFirstCheck = Schemas["FirstCheck"];
+export type ApiBooking = Schemas["Booking"];
+export type ApiCheckOptions = Schemas["CheckOptions"];
+export type ApiLotKey = Schemas["LotKey"];
 
 /**
  * Everything the app reads from and writes to the server, in the API's own shapes.
@@ -79,6 +83,12 @@ export interface SpeisData {
   startTrip(householdId: string): Promise<void>;
   endTrip(householdId: string): Promise<void>;
   updateMembership(householdId: string, changes: Schemas["MembershipUpdate"]): Promise<ApiMe>;
+  /** The caller's check before their next shop. Each needs the network. */
+  firstCheck(householdId: string): Promise<ApiFirstCheck>;
+  bookFirstCheck(householdId: string, booking: ApiBooking): Promise<ApiFirstCheck>;
+  cancelFirstCheck(householdId: string): Promise<ApiFirstCheck>;
+  /** Records that the check's push was opened, and answers the lot it asks about. */
+  landFirstCheck(householdId: string, nudgeId: string): Promise<ApiLotKey>;
   createInvite(householdId: string): Promise<Schemas["InviteOut"]>;
   previewInvite(code: string): Promise<Schemas["InvitePreview"]>;
   acceptInvite(code: string): Promise<Schemas["HouseholdSummary"]>;

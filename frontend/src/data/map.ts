@@ -79,6 +79,7 @@ export function toMe(me: ApiMe): Me {
     digestTimes: me.digest_times,
     pushDevices: me.push_devices,
     closedPrompts: me.closed_prompts,
+    remindersPausedUntil: me.reminders_paused_until ?? null,
   };
 }
 

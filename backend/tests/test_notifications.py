@@ -1,6 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -8,7 +7,7 @@ import msgspec
 import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.app import create_app
 from speis.config import Settings
@@ -537,13 +536,6 @@ async def test_signing_off_removes_only_the_callers_phone(
     assert await subscriptions(settings) == [("Ben", other, "key-1")]
 
 
-@pytest.fixture
-async def sessions(settings: Settings) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    engine = create_async_engine(settings.database_url)
-    yield async_sessionmaker(engine)
-    await engine.dispose()
-
-
 async def subscribed(home: Home, endpoint: str = ENDPOINT) -> Home:
     response = await home.client.put("/api/me/push-subscriptions", json=subscription(endpoint))
     assert response.status_code == 204
@@ -806,6 +798,40 @@ async def test_push_contacts_only_the_validated_address(
     assert b"Title" not in post.call_args.kwargs["body"]
     assert post.call_args.kwargs["headers"]["Host"] == "fcm.googleapis.com"
     assert "private-response" not in caplog.text and "phone-1" not in caplog.text
+
+
+@pytest.mark.parametrize(("left", "expected"), [(-1, "expired"), (0, "expired"), (90, "sent")])
+async def test_push_rechecks_its_deadline_right_before_sending(
+    monkeypatch: pytest.MonkeyPatch, left: int, expected: str
+) -> None:
+    from unittest.mock import MagicMock
+
+    from speis.db.models import PushSubscription
+    from speis.notifications import push
+    from tests.conftest import VAPID_PRIVATE_KEY
+
+    monkeypatch.setattr(
+        push.socket, "getaddrinfo", MagicMock(return_value=[(2, 1, 6, "", ("8.8.8.8", 443))])
+    )
+    pool = MagicMock()
+    monkeypatch.setattr(push.urllib3, "HTTPSConnectionPool", pool)
+    post = pool.return_value.__enter__.return_value.urlopen
+    post.return_value.status = 201
+    sender = push.WebPush(VAPID_PRIVATE_KEY, PUBLIC_URL)
+    device = PushSubscription(
+        endpoint=ENDPOINT, auth="YWFhYWFhYWFhYWFhYWFhYQ", p256dh=VAPID_PUBLIC_KEY
+    )
+    deadline = datetime.now(UTC) + timedelta(seconds=left, milliseconds=500)
+    check = Push("Noch Skyr da?", "Vor dem Einkauf kurz prüfen", "/", "check", None, deadline)
+
+    result = await sender(device, check)
+
+    assert result == expected
+    if expected == "expired":
+        assert post.call_count == 0
+    else:
+        headers = {k.lower(): v for k, v in post.call_args.kwargs["headers"].items()}
+        assert 0 < int(headers["ttl"]) <= left
 
 
 def test_push_refuses_mixed_dns_answers(monkeypatch: pytest.MonkeyPatch) -> None:

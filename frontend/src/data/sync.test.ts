@@ -36,6 +36,7 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
     digest_times: ["08:00"],
     push_devices: 0,
     closed_prompts: [],
+    reminders_paused_until: null,
     households: homes.map((id) => ({
       id,
       name: id,
@@ -110,6 +111,7 @@ describe("restoring a saved profile", () => {
     expect(client.getQueryData(keys.me)).toEqual({
       pushDevices: 0,
       closedPrompts: ["reminder_card"],
+      remindersPausedUntil: null,
       digestTimes: ["19:45"],
       households: [
         { ...households[0], notifyExpiry: true, notifyCheck: true },
@@ -128,6 +130,7 @@ describe("restoring a saved profile", () => {
     client.setQueryData(keys.me, { digestTimes: ["08:30", "20:00"], households });
     restoreCachedMe(client);
     expect(client.getQueryData(keys.me)).toEqual({
+      remindersPausedUntil: null,
       pushDevices: 0,
       closedPrompts: ["reminder_card"],
       digestTimes: ["08:30", "20:00"],
@@ -146,6 +149,7 @@ describe("restoring a saved profile", () => {
       households: [{ isMain: false, notifyExpiry: true, notifyCheck: false, notifyTrips: true }],
       pushDevices: 1,
       closedPrompts: [],
+      remindersPausedUntil: null,
     };
     client.setQueryData(keys.me, profile);
     restoreCachedMe(client);

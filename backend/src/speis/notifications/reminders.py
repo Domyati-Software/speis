@@ -1,14 +1,9 @@
 """Household reminders at each member's chosen times."""
 
-import logging
-from collections.abc import AsyncIterator, Callable
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-import anyio
-from litestar import Litestar
 from sqlalchemy import and_, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,11 +21,8 @@ from speis.db.models import (
 )
 from speis.foods.predict import cadence_days, resolve, shelf_life_layers
 from speis.notifications.digest import Check, Digest, DigestLot, Expiring, digest, due_slots
+from speis.notifications.nudges import is_paused
 from speis.notifications.push import PushSender, Sessions, message_push, push_to_users
-
-logger = logging.getLogger(__name__)
-
-CHECK_SECONDS = 15 * 60
 
 
 def reminder_url(message: Digest, household_id: UUID) -> str:
@@ -51,6 +43,7 @@ async def _memberships_due_for_reminders(
             Membership.last_digest_slot,
             Household.timezone,
             User.digest_times,
+            User.reminders_paused_until,
         )
         .join(Household, Household.id == Membership.household_id)
         .join(User, User.id == Membership.user_id)
@@ -59,11 +52,12 @@ async def _memberships_due_for_reminders(
             exists().where(PushSubscription.user_id == Membership.user_id),
         )
     )
-    return [
-        (user_id, household_id)
-        for user_id, household_id, last_slot, timezone, times in rows
-        if due_slots(now.astimezone(ZoneInfo(timezone)), times, last_slot)
-    ]
+    due = []
+    for user_id, household_id, last_slot, timezone, times, paused_until in rows:
+        local = now.astimezone(ZoneInfo(timezone))
+        if not is_paused(paused_until, local.date()) and due_slots(local, times, last_slot):
+            due.append((user_id, household_id))
+    return due
 
 
 async def _claim_due_reminders(
@@ -71,7 +65,7 @@ async def _claim_due_reminders(
 ) -> list[tuple[datetime, Digest]]:
     row = (
         await db.execute(
-            select(Membership, User, Household.timezone, Membership.expiry_reminders_enabled())
+            select(Membership, User, Household.timezone)
             .join(User, User.id == Membership.user_id)
             .join(Household, Household.id == Membership.household_id)
             .where(
@@ -84,11 +78,29 @@ async def _claim_due_reminders(
     ).one_or_none()
     if row is None:
         return []
-    membership, user, timezone, include_expiry = row
+    membership, user, timezone = row
     zone = ZoneInfo(timezone)
-    slots = due_slots(now.astimezone(zone), user.digest_times, membership.last_digest_slot)
-    if not slots:
+    local = now.astimezone(zone)
+    slots = due_slots(local, user.digest_times, membership.last_digest_slot)
+    if not slots or is_paused(user.reminders_paused_until, local.date()):
         return []
+    messages = await digests(db, membership, user, zone, slots, now)
+    for slot, message in messages:
+        membership.last_digest_slot = slot
+        if isinstance(message, Check):
+            membership.unsure_nudged_on = slot.date()
+    return messages
+
+
+async def digests(
+    db: AsyncSession,
+    membership: Membership,
+    user: User,
+    zone: ZoneInfo,
+    slots: list[datetime],
+    now: datetime,
+) -> list[tuple[datetime, Digest]]:
+    """What each slot's reminder says, leaving out slots with nothing to say."""
     food_name = Food.name_de if user.locale == "de" else Food.name_en
     rows = await db.execute(
         select(LotRow, Food, Location, FoodHabit)
@@ -101,7 +113,7 @@ async def _claim_due_reminders(
                 FoodHabit.household_id == LotRow.household_id,
             ),
         )
-        .where(LotRow.household_id == household_id)
+        .where(LotRow.household_id == membership.household_id)
         .order_by(food_name)
     )
     lots: list[DigestLot] = []
@@ -136,7 +148,7 @@ async def _claim_due_reminders(
         )
     last_confirm = await db.scalar(
         select(func.max(EventRow.occurred_at)).where(
-            EventRow.household_id == household_id,
+            EventRow.household_id == membership.household_id,
             EventRow.kind == "confirm",
             EventRow.units > 0,
             EventRow.occurred_at <= now,
@@ -147,20 +159,20 @@ async def _claim_due_reminders(
         last_confirm.astimezone(zone).date() if last_confirm is not None else None
     )
     messages = []
+    unsure_nudged_on = membership.unsure_nudged_on
     for slot in slots:
         message = digest(
             lots,
             slot.date(),
-            membership.unsure_nudged_on,
+            unsure_nudged_on,
             household_checked_on,
-            include_expiry=include_expiry,
+            include_expiry=membership.reminds_of_expiry(user),
             include_check=membership.notify_check,
         )
         if message is None:
             continue
-        membership.last_digest_slot = slot
         if isinstance(message, Check):
-            membership.unsure_nudged_on = slot.date()
+            unsure_nudged_on = slot.date()
         messages.append((slot, message))
     return messages
 
@@ -181,28 +193,3 @@ async def send_due_reminders(sessionmaker: Sessions, now: datetime, push: PushSe
             await push_to_users(sessionmaker, [user_id], message_push(message, url, tag), push)
             sent += 1
     return sent
-
-
-def send_reminders_every_quarter_hour(
-    sessionmaker: Sessions, push: PushSender
-) -> Callable[[Litestar], AbstractAsyncContextManager[None]]:
-    """Runs send_due_reminders every CHECK_SECONDS while the app runs, the first time after one
-    wait, so an app that starts and stops at once sends nothing. Every worker runs it, and the
-    row lock lets one of them send each reminder. A failed run waits for the next."""
-
-    async def run() -> None:
-        while True:
-            await anyio.sleep(CHECK_SECONDS)
-            try:
-                await send_due_reminders(sessionmaker, datetime.now().astimezone(), push)
-            except Exception as error:
-                logger.error("Sending the daily reminders failed (%s)", type(error).__name__)
-
-    @asynccontextmanager
-    async def lifespan(_: Litestar) -> AsyncIterator[None]:
-        async with anyio.create_task_group() as tasks:
-            tasks.start_soon(run)
-            yield
-            tasks.cancel_scope.cancel()
-
-    return lifespan

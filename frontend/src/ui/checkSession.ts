@@ -185,13 +185,11 @@ function answerStep(
   return { kind: "corrected", slotIndex, commandId };
 }
 
-export function planAnswer(
-  session: CheckSession,
-  done: number,
+/** The one stock command an answer about a lot sends. */
+export function answerCommand(
   item: StockItem,
   kind: AnswerChoice,
-  now = Date.now(),
-): AnswerPlan {
+): Pick<AnswerPlan, "command" | "effect"> {
   let command: Command;
   let effect: AnswerEffect;
 
@@ -212,7 +210,17 @@ export function planAnswer(
     command = takeOutCommand(item, kind, item.units);
     effect = { kind: "gone", outcome: kind };
   }
+  return { command, effect };
+}
 
+export function planAnswer(
+  session: CheckSession,
+  done: number,
+  item: StockItem,
+  kind: AnswerChoice,
+  now = Date.now(),
+): AnswerPlan {
+  const { command, effect } = answerCommand(item, kind);
   return {
     command,
     effect,

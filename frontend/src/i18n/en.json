@@ -554,7 +554,9 @@
       "failed": "That did not work. Please try again.",
       "offline": "This needs an internet connection.",
       "too_many_mailboxes": "Your household already has 5 other mailboxes. Remove one to add another.",
-      "too_many_mcp_tokens": "Your household already has 20 active AI tokens. Revoke one to create another."
+      "too_many_mcp_tokens": "Your household already has 20 active AI tokens. Revoke one to create another.",
+      "first_check_taken": "Someone else already booked the check.",
+      "first_check_no_phone": "Turn on reminders first, then book the check."
     },
     "mcp": {
       "step1Title": "Copy your Speis link",
@@ -1390,7 +1392,11 @@
       "trips": "When someone is shopping",
       "tripsHint": "A notification when someone from {{household}} goes shopping.",
       "notConnected": "Not connected",
-      "retry": "Retry"
+      "retry": "Retry",
+      "pause": "Pause 2 weeks",
+      "pausedUntil": "Paused until {{date}}",
+      "pauseHint": "No reminders, check or shopping notifications",
+      "resume": "Resume"
     },
     "install": {
       "title": "Install Speis",
@@ -1891,5 +1897,29 @@
         "body": "The dates you enter help improve future estimates."
       }
     }
+  },
+  "firstCheck": {
+    "stale": "There is no reminder at {{time}} any more. Choose a new time:",
+    "staleBooked": "There is no reminder at {{time}} any more, so the check will not go out.",
+    "waiting": "Booked once reminders are on.",
+    "label": "Check before shopping",
+    "offer": "Check {{name}} once before shopping? {{when}}.",
+    "food": "Which food",
+    "day": "Which day",
+    "time": "Which time",
+    "booked": "Check before shopping: {{name}}, {{when}}",
+    "cancel": "Cancel check",
+    "taken": "{{by}} checks {{name}} {{when}}",
+    "close": "Close check offer",
+    "title": "Any {{name}} left?",
+    "hint": "Check before buying more.",
+    "goneAnswer": "Gone",
+    "skip": "Skip",
+    "still": "Thanks! {{name}} is still here.",
+    "less": "Thanks! There is less {{name}} now.",
+    "gone": "{{name}} is gone.",
+    "listed": "{{name}} is on the list",
+    "missing": "{{name}} is no longer at home.",
+    "expired": "This check is no longer here."
   }
 }

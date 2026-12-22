@@ -333,6 +333,42 @@ export interface paths {
         patch: operations["ApiHouseholdsHouseholdIdMembershipUpdateMembership"];
         trace?: never;
     };
+    "/api/households/{household_id}/first-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show */
+        get: operations["ApiHouseholdsHouseholdIdFirstCheckShow"];
+        /** Book */
+        put: operations["ApiHouseholdsHouseholdIdFirstCheckBook"];
+        post?: never;
+        /** Cancel */
+        delete: operations["ApiHouseholdsHouseholdIdFirstCheckCancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/first-check/landed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Land */
+        post: operations["ApiHouseholdsHouseholdIdFirstCheckLandedLand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/foods": {
         parameters: {
             query?: never;
@@ -860,6 +896,13 @@ export interface components {
             /** @constant */
             type: "avoid_duplicate";
         };
+        /** Booking */
+        Booking: {
+            lot: components["schemas"]["LotKey"];
+            /** Format: date */
+            day: string;
+            time: string;
+        };
         /** CategoryOut */
         CategoryOut: {
             key: string;
@@ -872,6 +915,12 @@ export interface components {
             date_kind: "use_by" | "best_before";
             /** @enum {string} */
             location_kind: "fridge" | "freezer" | "pantry";
+        };
+        /** CheckOptions */
+        CheckOptions: {
+            lots: components["schemas"]["LotKey"][];
+            days: string[];
+            times: string[];
         };
         /** CheckStock */
         CheckStock: {
@@ -899,6 +948,8 @@ export interface components {
             /** @enum {null|string} */
             reason: "food_not_found" | "food_in_use" | "recipe_conflict" | "shopping_conflict" | "incompatible_units" | "location_not_found" | "invalid_entry" | "event_not_found" | "cannot_undo" | "stock_changed" | "invalid_barcode" | null;
             saving?: components["schemas"]["Saving"] | null;
+            /** @default false */
+            listed?: boolean;
         };
         /** Confirm */
         Confirm: {
@@ -996,6 +1047,15 @@ export interface components {
         EventPage: {
             events: components["schemas"]["EventOut"][];
             next_before: string | null;
+        };
+        /** FirstCheck */
+        FirstCheck: {
+            /** @enum {string} */
+            status: "none" | "offered" | "booked" | "taken";
+            options: components["schemas"]["CheckOptions"] | null;
+            booking: components["schemas"]["Booking"] | null;
+            booked_by: string | null;
+            stale: boolean;
         };
         /** FoodCatalog */
         FoodCatalog: {
@@ -1246,6 +1306,15 @@ export interface components {
             /** @constant */
             type: "known";
         };
+        /** Landed */
+        Landed: {
+            /** Format: uuid */
+            nudge_id: string;
+        };
+        /** Landing */
+        Landing: {
+            lot: components["schemas"]["LotKey"];
+        };
         /** Learned */
         Learned: {
             days: number;
@@ -1406,7 +1475,8 @@ export interface components {
              */
             digest_times: string[];
             push_devices: number;
-            closed_prompts: "reminder_card"[];
+            closed_prompts: ("reminder_card" | "first_check")[];
+            reminders_paused_until: string | null;
         };
         /** MeUpdate */
         MeUpdate: {
@@ -1423,7 +1493,8 @@ export interface components {
             digest_times?: string[] | null;
             onboarded?: boolean | null;
             /** @enum {null|string} */
-            close_prompt?: "reminder_card" | null;
+            close_prompt?: "reminder_card" | "first_check" | null;
+            pause_reminders?: boolean | null;
             starter_household_name?: string | null;
             /** @enum {null|string} */
             starter_household_icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets" | null;
@@ -2889,6 +2960,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdFirstCheckShow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirstCheck"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdFirstCheckBook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Booking"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirstCheck"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdFirstCheckCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirstCheck"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdFirstCheckLandedLand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Landed"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Landing"];
                 };
             };
             /** @description Bad request syntax or unsupported method */

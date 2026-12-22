@@ -13,6 +13,8 @@ export type ReminderCardInputs = {
   closed: boolean;
   /** This household sends this person expiry reminders, so signing up gets them some. */
   expiry: boolean;
+  /** The person paused reminders, so signing up gets them none for now. */
+  paused: boolean;
   stock: readonly StockItem[];
   today: IsoDate;
   attempt: Attempt;
@@ -45,6 +47,14 @@ export function firstDated(stock: readonly StockItem[], today: IsoDate): Preview
   return preview;
 }
 
+/**
+ * Whether the card may offer the check: only where reminders can come on from it. In Safari
+ * outside the Home Screen they cannot, and the installed app would not know what was ticked.
+ */
+export function offersCheck(card: ReminderCard): boolean {
+  return card.kind !== "hidden" && card.kind !== "ios-home-screen";
+}
+
 export function reminderCard(inputs: ReminderCardInputs): ReminderCard {
   const { attempt } = inputs;
   if (attempt === "closed") return HIDDEN;
@@ -52,7 +62,7 @@ export function reminderCard(inputs: ReminderCardInputs): ReminderCard {
   if (!preview) return HIDDEN;
   // What the person started on this visit stays on screen until they close it.
   if (attempt !== "idle") return { kind: attempt, ...preview };
-  if (inputs.closed || !inputs.expiry || inputs.accountDevices > 0) return HIDDEN;
+  if (inputs.closed || !inputs.expiry || inputs.paused || inputs.accountDevices > 0) return HIDDEN;
   switch (inputs.push) {
     case "ask":
     // "on" with no device on the server: the server lost this browser, so one tap signs it up

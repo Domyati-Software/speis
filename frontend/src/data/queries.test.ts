@@ -16,6 +16,7 @@ function response(expiry: boolean, trips: boolean, check = true): ApiMe {
     digest_times: ["08:00"],
     push_devices: 0,
     closed_prompts: [],
+    reminders_paused_until: null,
     main_household_id: "home",
     households: [
       {

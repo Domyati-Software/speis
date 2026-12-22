@@ -19,7 +19,12 @@ from joserfc import jwt
 from joserfc.jwk import KeySet, RSAKey
 from litestar.testing import AsyncTestClient
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from speis.app import create_app
 from speis.auth.google import JWKS_URI, TOKEN_ENDPOINT
@@ -166,6 +171,14 @@ class FakePush:
     async def __call__(self, subscription: PushSubscription, push: Push) -> PushResult:
         self.sent.append((subscription.endpoint, push))
         return self.answers.get(subscription.endpoint, "sent")
+
+
+@pytest.fixture
+async def sessions(settings: Settings) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """Database sessions outside a request, as the reminder loop opens them."""
+    engine = create_async_engine(settings.database_url)
+    yield async_sessionmaker(engine)
+    await engine.dispose()
 
 
 type Logged = Callable[[str], list[logging.LogRecord]]

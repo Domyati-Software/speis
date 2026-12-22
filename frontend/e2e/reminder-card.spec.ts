@@ -1,59 +1,15 @@
 import { type Browser, devices, expect, type Page, test } from "@playwright/test";
-import { day, foodId, fridge, routeOnce, sendCommands, signIn, signUp, skipDemo } from "./support";
-
-/**
- * A browser that can receive pushes without a push service: the permission prompt answers
- * `answer`, and subscribing hands out an endpoint on a reserved host that never resolves. Like a
- * real browser, it keeps the permission and the subscription across reloads.
- */
-async function fakePush(page: Page, permission: NotificationPermission, answer = "granted") {
-  await page.addInitScript(
-    ({ permission, answer }) => {
-      const kept = sessionStorage.getItem("e2e.push.permission") as NotificationPermission | null;
-      const state = {
-        permission: kept ?? permission,
-        asked: 0,
-        subscription: null as PushSubscription | null,
-      };
-      (window as unknown as { pushState: typeof state }).pushState = state;
-      Object.defineProperty(Notification, "permission", { get: () => state.permission });
-      Notification.requestPermission = async () => {
-        state.asked += 1;
-        state.permission = answer as NotificationPermission;
-        sessionStorage.setItem("e2e.push.permission", state.permission);
-        return state.permission;
-      };
-      const subscribed = (endpoint: string) =>
-        ({
-          endpoint,
-          toJSON: () => ({ endpoint, keys: { p256dh: "p256dh", auth: "auth" } }),
-          unsubscribe: async () => {
-            state.subscription = null;
-            sessionStorage.removeItem("e2e.push.endpoint");
-            return true;
-          },
-        }) as unknown as PushSubscription;
-      const saved = sessionStorage.getItem("e2e.push.endpoint");
-      if (saved) state.subscription = subscribed(saved);
-      const pushManager = {
-        getSubscription: async () => state.subscription,
-        subscribe: async () => {
-          const endpoint =
-            state.subscription?.endpoint ?? `https://push.invalid/e2e/${crypto.randomUUID()}`;
-          sessionStorage.setItem("e2e.push.endpoint", endpoint);
-          state.subscription = subscribed(endpoint);
-          return state.subscription;
-        },
-      };
-      const registration = { pushManager } as unknown as ServiceWorkerRegistration;
-      Object.defineProperty(navigator.serviceWorker, "ready", {
-        get: () => Promise.resolve(registration),
-      });
-      navigator.serviceWorker.getRegistration = async () => registration;
-    },
-    { permission, answer },
-  );
-}
+import {
+  day,
+  fakePush,
+  foodId,
+  fridge,
+  routeOnce,
+  sendCommands,
+  signIn,
+  signUp,
+  skipDemo,
+} from "./support";
 
 const asked = (page: Page) =>
   page.evaluate(() => (window as unknown as { pushState: { asked: number } }).pushState.asked);

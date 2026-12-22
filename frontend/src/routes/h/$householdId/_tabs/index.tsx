@@ -6,6 +6,7 @@ import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
+import { FirstCheck } from "../../../../ui/FirstCheck";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney } from "../../../../ui/impactFormat";
@@ -32,6 +33,7 @@ import {
   useToday,
 } from "../../../../ui/parts";
 import { ReminderCard } from "../../../../ui/ReminderCard";
+import { offersCheck } from "../../../../ui/reminderCardState";
 import { type StockAction, SwipeCard, showsTimes } from "../../../../ui/StockCard";
 import { useTakeOut } from "../../../../ui/TakeOutSheet";
 
@@ -109,6 +111,20 @@ function MonthlyRecap({
   );
 }
 
+/** The reminder offer, with the check before the next shop inside it or in its place. */
+function Reminders({ householdId, stock }: { householdId: string; stock: readonly StockItem[] }) {
+  return (
+    <ReminderCard
+      householdId={householdId}
+      stock={stock}
+      extra={(card) =>
+        offersCheck(card) && <FirstCheck householdId={householdId} stock={stock} place="card" />
+      }
+      otherwise={<FirstCheck householdId={householdId} stock={stock} place="home" />}
+    />
+  );
+}
+
 function EatSoon() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
@@ -178,7 +194,7 @@ function EatSoon() {
         }
       />
 
-      {stock.data && <ReminderCard householdId={householdId} stock={stock.data} />}
+      {stock.data && <Reminders householdId={householdId} stock={stock.data} />}
 
       {stock.isPending ? (
         <SkeletonList count={5} />

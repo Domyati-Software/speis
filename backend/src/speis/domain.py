@@ -26,7 +26,10 @@ Level = Literal["full", "half", "low"]
 DateKind = Literal["use_by", "best_before"]
 PriceSource = Literal["receipt", "habit", "catalog"]
 # An offer on Home that a person closes once for their account, on every device.
-Prompt = Literal["reminder_card"]
+Prompt = Literal["reminder_card", "first_check"]
+# A push a person asked for once, such as the check before their next shop.
+NudgeKind = Literal["first_check"]
+NudgeState = Literal["booked", "sent", "landed", "cancelled", "dropped"]
 TileHue = Literal[
     "cream",
     "green",

@@ -30,6 +30,7 @@ const householdKeys = {
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,
   receiptMailboxes: (h: string) => ["receiptMailboxes", h] as const,
   mcpTokens: (h: string) => ["mcpTokens", h] as const,
+  firstCheck: (h: string) => ["firstCheck", h] as const,
 };
 
 export const keys = { me: ["me"] as const, ...householdKeys };
@@ -45,8 +46,11 @@ function householdOf(key: readonly unknown[]) {
 /** A profile saved by an earlier version, before some of its fields existed. */
 type CachedHousehold = Omit<HouseholdRef, "notifyExpiry" | "notifyCheck"> &
   Partial<Pick<HouseholdRef, "notifyExpiry" | "notifyCheck">>;
-type CachedMe = Omit<Me, "digestTimes" | "pushDevices" | "closedPrompts" | "households"> &
-  Partial<Pick<Me, "digestTimes" | "pushDevices" | "closedPrompts">> & {
+type CachedMe = Omit<
+  Me,
+  "digestTimes" | "pushDevices" | "closedPrompts" | "remindersPausedUntil" | "households"
+> &
+  Partial<Pick<Me, "digestTimes" | "pushDevices" | "closedPrompts" | "remindersPausedUntil">> & {
     /** The one reminder time, before there could be several. */
     digestTime?: string;
     households: CachedHousehold[];
@@ -59,6 +63,7 @@ function upgradeProfile({ digestTime, ...saved }: CachedMe): Me {
     // the server answers.
     pushDevices: 0,
     closedPrompts: ["reminder_card"],
+    remindersPausedUntil: null,
     ...saved,
     households: saved.households.map((h) => {
       const notifyExpiry = h.notifyExpiry ?? h.isMain;
@@ -225,6 +230,8 @@ export function createSync(
     const links = batch.some((e) => LINK_COMMANDS.has(e.command.type));
     for (const key of [
       keys.household(householdId),
+      // What the check offers depends on the food at home.
+      keys.firstCheck(householdId),
       ...(foods ? [] : [keys.foods(householdId)]),
       ...(links ? [keys.barcodes(householdId), keys.receiptLinks(householdId)] : []),
       ["history", householdId],

@@ -13,19 +13,26 @@ export type ShownCard = Exclude<Card, { kind: "hidden" }>;
 
 /**
  * Home's one offer to remind this account, named after its first real date. `extra` renders a
- * further offer inside the card while it is shown.
+ * further offer inside the card while it is shown, and `otherwise` in its place while it is not.
  */
 export function ReminderCard({
   householdId,
   stock,
   extra,
+  otherwise = null,
 }: {
   householdId: string;
   stock: readonly StockItem[];
   extra?: (card: ShownCard) => ReactNode;
+  /** What shows in the card's place while it is hidden. */
+  otherwise?: ReactNode;
 }) {
   const me = useMe().data;
-  return me ? <Offer me={me} householdId={householdId} stock={stock} extra={extra} /> : null;
+  return me ? (
+    <Offer me={me} householdId={householdId} stock={stock} extra={extra} otherwise={otherwise} />
+  ) : (
+    otherwise
+  );
 }
 
 function Offer({
@@ -33,11 +40,13 @@ function Offer({
   householdId,
   stock,
   extra,
+  otherwise,
 }: {
   me: Me;
   householdId: string;
   stock: readonly StockItem[];
   extra?: (card: ShownCard) => ReactNode;
+  otherwise: ReactNode;
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -53,11 +62,12 @@ function Offer({
     accountDevices: me.pushDevices,
     closed: me.closedPrompts.includes("reminder_card"),
     expiry: me.households.some((h) => h.id === householdId && h.notifyExpiry),
+    paused: me.remindersPausedUntil !== null,
     stock,
     today,
     attempt,
   });
-  if (card.kind === "hidden") return null;
+  if (card.kind === "hidden") return otherwise;
 
   const time = me.digestTimes[0] ?? "08:00";
   const first = t("home.reminder.first", {

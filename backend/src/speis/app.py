@@ -22,6 +22,7 @@ from speis.cli import SpeisCLIPlugin
 from speis.config import Settings, load_settings
 from speis.db.session import committing_session
 from speis.foods.routes import FoodsController
+from speis.households.first_check import FirstCheckController
 from speis.households.guards import membership_guard, provide_membership
 from speis.households.routes import (
     HouseholdController,
@@ -42,8 +43,8 @@ from speis.mcp.oauth import (
 from speis.mcp.routes import McpController
 from speis.mcp.tokens import McpTokensController
 from speis.notifications.push import PushSender, WebPush
-from speis.notifications.reminders import send_reminders_every_quarter_hour
 from speis.notifications.routes import PushSubscriptionController, push_key
+from speis.notifications.schedule import send_every_quarter_hour
 from speis.receipts.collect import Collector, collector_for
 from speis.receipts.inbound import (
     ForwardingConfirmationController,
@@ -110,7 +111,7 @@ def create_app(
     if settings.vapid_private_key is not None:
         sender = push or WebPush(settings.vapid_private_key, settings.public_url)
     sessions = alchemy.create_session_maker()
-    reminders = [send_reminders_every_quarter_hour(sessions, sender)] if sender else []
+    reminders = [send_every_quarter_hour(sessions, sender)] if sender else []
 
     @asynccontextmanager
     async def collecting(app: Litestar) -> AsyncIterator[None]:
@@ -135,6 +136,7 @@ def create_app(
         path="/households/{household_id:uuid}",
         route_handlers=[
             HouseholdController,
+            FirstCheckController,
             FoodsController,
             StockController,
             ShoppingTripController,

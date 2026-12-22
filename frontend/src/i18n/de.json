@@ -554,7 +554,9 @@
       "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
       "offline": "Das geht nur mit Internet.",
       "too_many_mailboxes": "Euer Haushalt hat schon 5 andere Postfächer. Entfernt eins, um ein anderes hinzuzufügen.",
-      "too_many_mcp_tokens": "Euer Haushalt hat schon 20 aktive KI-Tokens. Widerruf erst eins, um ein neues anzulegen."
+      "too_many_mcp_tokens": "Euer Haushalt hat schon 20 aktive KI-Tokens. Widerruf erst eins, um ein neues anzulegen.",
+      "first_check_taken": "Jemand anderes hat den Check schon gebucht.",
+      "first_check_no_phone": "Schalte erst Erinnerungen ein, dann klappt der Check."
     },
     "mcp": {
       "step1Title": "Speis-Link kopieren",
@@ -1390,7 +1392,11 @@
       "trips": "Wenn jemand einkaufen ist",
       "tripsHint": "Eine Mitteilung, wenn jemand aus {{household}} einkaufen geht.",
       "notConnected": "Nicht verbunden",
-      "retry": "Erneut versuchen"
+      "retry": "Erneut versuchen",
+      "pause": "2 Wochen Pause",
+      "pausedUntil": "Pausiert bis {{date}}",
+      "pauseHint": "Keine Erinnerungen, kein Check und keine Einkaufs-Mitteilungen",
+      "resume": "Fortsetzen"
     },
     "install": {
       "title": "Speis installieren",
@@ -1891,5 +1897,29 @@
         "body": "Eingetragene Daten helfen, künftige Schätzungen zu verbessern."
       }
     }
+  },
+  "firstCheck": {
+    "stale": "Um {{time}} gibt es keine Erinnerung mehr. Wähle eine neue Uhrzeit:",
+    "staleBooked": "Um {{time}} gibt es keine Erinnerung mehr, so entfällt der Check.",
+    "waiting": "Gebucht, sobald Erinnerungen an sind.",
+    "label": "Check vor dem Einkauf",
+    "offer": "Vor dem Einkauf einmal nach {{name}} fragen? {{when}}",
+    "food": "Welches Lebensmittel",
+    "day": "Welcher Tag",
+    "time": "Welche Uhrzeit",
+    "booked": "Check vor dem Einkauf: {{name}}, {{when}}",
+    "cancel": "Check absagen",
+    "taken": "{{by}} fragt {{when}} nach {{name}}",
+    "close": "Check-Angebot schließen",
+    "title": "Noch {{name}} da?",
+    "hint": "Vor dem Einkauf kurz prüfen",
+    "goneAnswer": "Weg",
+    "skip": "Überspringen",
+    "still": "Danke! {{name}} ist noch da.",
+    "less": "Danke! {{name}} ist weniger geworden.",
+    "gone": "{{name}} ist weg.",
+    "listed": "{{name}} steht auf der Liste",
+    "missing": "{{name}} ist nicht mehr im Vorrat.",
+    "expired": "Dieser Check ist nicht mehr da."
   }
 }

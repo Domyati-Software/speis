@@ -10,13 +10,11 @@ import { NavigationRoute, registerRoute } from "workbox-routing";
 
 import { publicLanguage } from "../welcome/publicPaths";
 import { applyAppBadge } from "./badge";
+import { arrivedLate, type Push } from "./pushPayload";
 import { refetchFailed } from "./refetch";
 import { extractSharedFiles, saveSharedReceiptFiles } from "./sharedReceipt";
 
 declare let self: ServiceWorkerGlobalScope;
-
-/** What the server sends, as `notifications/push.py` `Push`. */
-type Push = { title: string; body: string; url: string; tag: string; badge?: number | null };
 
 addPlugins([{ fetchDidSucceed: refetchFailed }]);
 precacheAndRoute(self.__WB_MANIFEST, {
@@ -55,7 +53,8 @@ clientsClaim();
 
 self.addEventListener("push", (event) => {
   const push = event.data?.json() as Push | undefined;
-  if (!push) return;
+  // A check after its window closed would ask about a shop that is over.
+  if (!push || arrivedLate(push)) return;
   const tasks: Promise<unknown>[] = [
     self.registration.showNotification(push.title, {
       body: push.body,

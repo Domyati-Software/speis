@@ -1178,3 +1178,20 @@ async def test_notify_check_migration_preserves_existing_opt_outs(
         (ben_ep, f"/h/{ben_main.id}/check?unsure=true"),
         (ben_ep, f"/h/{ben_sec.id}/check?unsure=true"),
     }
+
+
+async def test_only_households_created_after_the_first_check_shipped_get_it(
+    settings: Settings,
+) -> None:
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.downgrade, config, "b4d9e2a7c615")
+    engine = create_async_engine(settings.database_url)
+    insert = text("insert into households (id, name) values (gen_random_uuid(), :name)")
+    async with engine.begin() as connection:
+        await connection.execute(insert, {"name": "Before"})
+    await asyncio.to_thread(command.upgrade, config, "head")
+    async with engine.begin() as connection:
+        await connection.execute(insert, {"name": "After"})
+        rows = await connection.execute(text("select name, offers_first_check from households"))
+        assert {name: offered for name, offered in rows} == {"Before": False, "After": True}
+    await engine.dispose()
