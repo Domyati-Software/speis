@@ -11,9 +11,9 @@ import { useServerChange } from "./parts";
 export function DeleteAccount() {
   const { t } = useTranslation();
   const me = useMe().data;
-  const deleteAccount = useDeleteAccount();
-  const change = useServerChange();
   const navigate = useNavigate();
+  const deleteAccount = useDeleteAccount(() => navigate({ to: "/login", replace: true }));
+  const change = useServerChange();
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -23,11 +23,7 @@ export function DeleteAccount() {
   const confirmDelete = async () => {
     if (pending) return;
     setPending(true);
-    const ok = await change(() => deleteAccount());
-    if (ok) {
-      await navigate({ to: "/login", replace: true });
-      return;
-    }
+    if (await change(deleteAccount)) return;
     setPending(false);
     setConfirming(false);
   };

@@ -958,7 +958,12 @@ export function useSignOut() {
   };
 }
 
-export function useDeleteAccount() {
+/**
+ * Deletes the account and `leave`s its pages for the login page. Leaving starts in the same step
+ * that forgets the account: the confirm dialog unmounts right after, and would otherwise step
+ * back in the history to the deleted account's page.
+ */
+export function useDeleteAccount(leave: () => Promise<void>) {
   const { data, close } = useSpeis();
   const queryClient = useQueryClient();
   return useCallback(async () => {
@@ -970,6 +975,6 @@ export function useDeleteAccount() {
     }
     await releasePreviousDevice(null).catch(() => undefined);
     await applyAppBadge(navigator, 0);
-    await close();
-  }, [data, close, queryClient]);
+    await Promise.all([close(), leave()]);
+  }, [data, close, leave, queryClient]);
 }
