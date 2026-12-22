@@ -51,8 +51,7 @@
       "freeze": "{{name}} frozen",
       "open": "{{name}} opened",
       "move": "{{name}}: now in {{place}}"
-    },
-    "onList": "{{done}}, now on the shopping list"
+    }
   },
   "move": {
     "title": "Where does {{name}} go?",
@@ -1931,7 +1930,6 @@
     "still": "Thanks! {{name}} is still here.",
     "less": "Thanks! There is less {{name}} now.",
     "gone": "{{name}} is gone.",
-    "listed": "{{name}} is on the list",
     "missing": "{{name}} is no longer at home.",
     "expired": "This check is no longer here."
   }

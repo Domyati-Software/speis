@@ -51,8 +51,7 @@
       "freeze": "{{name}} eingefroren",
       "open": "{{name}} geöffnet",
       "move": "{{name}}: jetzt {{place}}"
-    },
-    "onList": "{{done}}, steht jetzt auf der Einkaufsliste"
+    }
   },
   "move": {
     "title": "Wohin mit {{name}}?",
@@ -1931,7 +1930,6 @@
     "still": "Danke! {{name}} ist noch da.",
     "less": "Danke! {{name}} ist weniger geworden.",
     "gone": "{{name}} ist weg.",
-    "listed": "{{name}} steht auf der Liste",
     "missing": "{{name}} ist nicht mehr im Vorrat.",
     "expired": "Dieser Check ist nicht mehr da."
   }

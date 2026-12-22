@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useCommands, useData, useFoodMap, useSpeis, useStock } from "../../../data/queries";
+import { useCommands, useData, useFoodMap, useStock } from "../../../data/queries";
 import { answerCommand } from "../../../ui/checkSession";
 import { type Answer, answersFor, lotOf } from "../../../ui/firstCheckState";
 import { Icon } from "../../../ui/Icon";
@@ -35,17 +35,6 @@ function CheckOne() {
     retry: 1,
   });
   const stock = useStock(householdId).data;
-  const { sync } = useSpeis();
-  // Commands the server answered by putting their food on the shopping list. Undoing one takes
-  // it off again, so only these may say the food went on the list.
-  const [listing, setListing] = useState<ReadonlySet<string>>(new Set());
-  useEffect(
-    () =>
-      sync.onResult((result) => {
-        if (result.listed) setListing((ids) => new Set(ids).add(result.id));
-      }),
-    [sync],
-  );
   const { send, undo } = useCommands(householdId);
   const lotName = useLotName();
   const foods = useFoodMap(householdId);
@@ -82,13 +71,9 @@ function CheckOne() {
   } else if (!answered) {
     content = <Ask item={item} name={name} onAnswer={answer} onSkip={home} />;
   } else {
-    // "Less" can restock the food too, but only "gone" comes with an undo that takes it off.
-    const listed = answered.answer === "gone" && listing.has(answered.commandId);
     content = (
       <Answered
-        text={
-          listed ? t("firstCheck.listed", { name }) : t(`firstCheck.${answered.answer}`, { name })
-        }
+        text={t(`firstCheck.${answered.answer}`, { name })}
         onUndo={answered.answer === "gone" ? takeBack : undefined}
       />
     );
