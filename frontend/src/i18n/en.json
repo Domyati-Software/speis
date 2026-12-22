@@ -753,15 +753,18 @@
       "readingPhotos_one": "Reading the photo…",
       "readingPhotos_other": "Reading {{count}} images…",
       "savingLater": "Saving receipt for later…",
-      "steps": {
-        "smooth": "Smoothing out the paper receipt…",
-        "decode": "Decoding cryptic store abbreviations…",
-        "intelligence": "Your Speis Intelligence is analyzing the receipt…",
-        "prices": "Checking prices and pack counts…",
-        "filter": "Filtering out deposits and shopping bags…",
-        "places": "Sorting fridge, pantry, and freezer spots…",
-        "fresh": "Estimating how long everything stays fresh…",
-        "list": "Checking against your shopping list…"
+      "shared": {
+        "title": "Shared receipt",
+        "chooseHome": "Which household?",
+        "invalid": "Choose one PDF or up to eight images",
+        "unavailable": "Receipt unavailable",
+        "offline": "Offline",
+        "unreadable": "Couldn’t read this receipt",
+        "manual": "Add manually",
+        "retry": "Try again",
+        "chooseFile": "Choose file",
+        "saving": "Saving…",
+        "queued": "Save when reading finishes"
       },
       "empty": "No food found on this receipt.",
       "title": "Receipt",

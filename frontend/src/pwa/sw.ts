@@ -12,7 +12,7 @@ import { publicLanguage } from "../welcome/publicPaths";
 import { applyAppBadge } from "./badge";
 import { arrivedLate, type Push } from "./pushPayload";
 import { refetchFailed } from "./refetch";
-import { extractSharedFiles, saveSharedReceiptFiles } from "./sharedReceipt";
+import { saveShare, sharedBatch } from "./sharedReceipt";
 
 declare let self: ServiceWorkerGlobalScope;
 
@@ -34,15 +34,15 @@ registerRoute(
   async ({ request }) => {
     try {
       const formData = await request.formData();
-      const files = extractSharedFiles(formData);
-      if (files.length > 0) {
-        await saveSharedReceiptFiles(files);
-        return Response.redirect("/open/add?shared=1", 303);
-      }
+      const files = formData
+        .getAll("files")
+        .filter((entry): entry is File => entry instanceof File);
+      const id = sharedBatch(files) ? await saveShare(files) : "invalid";
+      return Response.redirect(`/open/add?shared=1&shareId=${id}`, 303);
     } catch {
       // Always redirect so the OS share sheet never hangs.
     }
-    return Response.redirect("/open/add", 303);
+    return Response.redirect("/open/add?shared=1", 303);
   },
   "POST",
 );

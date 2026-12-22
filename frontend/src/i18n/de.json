@@ -753,15 +753,18 @@
       "readingPhotos_one": "Foto wird gelesen …",
       "readingPhotos_other": "{{count}} Bilder werden gelesen …",
       "savingLater": "Kassenbon wird für später gespeichert …",
-      "steps": {
-        "smooth": "Kassenbon wird glattgestrichen …",
-        "decode": "Kryptische Abkürzungen werden entziffert …",
-        "intelligence": "Deine Speis Intelligence wertet den Bon aus …",
-        "prices": "Preise und Mengen werden zusammengerechnet …",
-        "filter": "Pfand und Tragetaschen werden aussortiert …",
-        "places": "Kühlschrank, Vorrat und Tiefkühler werden sortiert …",
-        "fresh": "Haltbarkeiten werden geschätzt …",
-        "list": "Einkaufsliste wird abgeglichen …"
+      "shared": {
+        "title": "Geteilter Bon",
+        "chooseHome": "Für welchen Haushalt?",
+        "invalid": "Bitte ein PDF oder bis zu acht Bilder auswählen",
+        "unavailable": "Bon nicht verfügbar",
+        "offline": "Offline",
+        "unreadable": "Kassenbon nicht lesbar",
+        "manual": "Manuell hinzufügen",
+        "retry": "Erneut versuchen",
+        "chooseFile": "Datei auswählen",
+        "saving": "Wird gespeichert …",
+        "queued": "Nach dem Lesen speichern"
       },
       "empty": "Auf diesem Kassenbon steht nichts zu essen.",
       "title": "Kassenbon",

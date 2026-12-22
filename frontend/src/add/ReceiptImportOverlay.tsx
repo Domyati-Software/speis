@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { ReceiptEdge } from "../welcome/ReceiptEdge";
 import { truncateFilename } from "./receiptFiles";
 import "./ReceiptImportOverlay.css";
@@ -10,19 +8,6 @@ const LINES = [
   { id: "c", label: "w-16", price: "w-6" },
   { id: "d", label: "w-10", price: "w-5" },
 ] as const;
-
-const STEP_KEYS = [
-  "add.receipt.steps.smooth",
-  "add.receipt.steps.decode",
-  "add.receipt.steps.intelligence",
-  "add.receipt.steps.prices",
-  "add.receipt.steps.filter",
-  "add.receipt.steps.places",
-  "add.receipt.steps.fresh",
-  "add.receipt.steps.list",
-] as const;
-
-const STEP_MS = 1800;
 
 /**
  * Centered progress overlay shown while a receipt photo or eBon PDF is being recognized
@@ -35,18 +20,6 @@ export function ReceiptImportOverlay({
   status: string;
   fileName?: string | null;
 }) {
-  const { t } = useTranslation();
-  const [step, setStep] = useState(0);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setStep((current) => (current + 1) % STEP_KEYS.length);
-    }, STEP_MS);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const stepKey = STEP_KEYS[step] ?? STEP_KEYS[0];
-
   return (
     <div
       role="status"
@@ -93,13 +66,6 @@ export function ReceiptImportOverlay({
               {truncateFilename(fileName)}
             </p>
           )}
-          <p
-            key={stepKey}
-            aria-hidden="true"
-            className="receipt-step-enter m-0 flex min-h-10 items-center justify-center text-balance text-sm font-semibold leading-snug text-ink-2"
-          >
-            {t(stepKey)}
-          </p>
         </div>
       </div>
     </div>

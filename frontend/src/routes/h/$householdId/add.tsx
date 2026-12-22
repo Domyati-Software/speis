@@ -41,6 +41,7 @@ import {
   reviewedLines,
 } from "../../../add/receipt";
 import { classifyReceiptFiles } from "../../../add/receiptFiles";
+import { SharedReceiptIntake } from "../../../add/SharedReceiptIntake";
 import { ListChips, SessionList, UnpackList } from "../../../add/UnpackLists";
 import {
   addedCount,
@@ -70,7 +71,7 @@ import {
   useWaitingReceipts,
 } from "../../../data/queries";
 import type { Command } from "../../../data/speis";
-import { takeSharedReceiptFiles } from "../../../pwa/sharedReceipt";
+import { clearShare, type ShareSearch, saveShare, shareSearch } from "../../../pwa/sharedReceipt";
 import { Icon } from "../../../ui/Icon";
 import {
   type Category,
@@ -91,11 +92,12 @@ type AddMode = "photo" | "barcode" | "search";
 declare module "@tanstack/react-router" {
   interface HistoryState {
     addMode?: AddMode;
+    confirmedShare?: { shareId: string; householdId: string };
   }
 }
 
 /** `receipt` opens a receipt that arrived by email; `basket` pre-loads checked shopping items; `shared` consumes files handed off by the PWA share target. */
-type AddSearch = { receipt?: string; basket?: boolean; shared?: boolean };
+type AddSearch = ShareSearch & { receipt?: string; basket?: boolean };
 
 const isFlag = (value: unknown) => value === true || value === "true" || value === "1";
 
@@ -104,7 +106,7 @@ export const Route = createFileRoute("/h/$householdId/add")({
   validateSearch: (search: Record<string, unknown>): AddSearch => ({
     ...(typeof search.receipt === "string" ? { receipt: search.receipt } : {}),
     ...(isFlag(search.basket) ? { basket: true } : {}),
-    ...(isFlag(search.shared) ? { shared: true } : {}),
+    ...shareSearch(search),
   }),
 });
 
@@ -159,7 +161,8 @@ type Overlay =
 function Unpack({ mode }: { mode: AddMode | "default" }) {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
-  const { receipt: receiptToOpen, basket, shared } = Route.useSearch();
+  const { receipt: receiptToOpen, basket, shared, shareId = "" } = Route.useSearch();
+  const confirmedShare = useLocation({ select: (location) => location.state.confirmedShare });
   const navigate = useNavigate({ from: Route.fullPath });
   const router = useRouter();
   const canGoBack = useCanGoBack();
@@ -454,22 +457,23 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const openFromMail = useEffectEvent(openWaiting);
   const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (!receiptToOpen || !context || opened.current === receiptToOpen) return;
+    if (shared || !receiptToOpen || !context || opened.current === receiptToOpen) return;
     opened.current = receiptToOpen;
     void openFromMail(receiptToOpen);
     void navigate({ search: {}, replace: true });
-  }, [receiptToOpen, context, navigate]);
+  }, [shared, receiptToOpen, context, navigate]);
 
-  const openShared = useEffectEvent(handleReceiptFiles);
-  const consumedShared = useRef(false);
-  useEffect(() => {
-    if (!shared || !context || consumedShared.current) return;
-    consumedShared.current = true;
-    void navigate({ search: {}, replace: true });
-    void takeSharedReceiptFiles().then((files) => {
-      if (files.length > 0) openShared(files);
-    });
-  }, [shared, context, navigate]);
+  const forgetShare = () => {
+    if (shared && shareId) void clearShare(shareId).catch(() => undefined);
+  };
+  const closeShare = () => {
+    forgetShare();
+    if (shared) void navigate({ search: {}, replace: true });
+  };
+  const discardReview = () => {
+    closeShare();
+    setOverlay(null);
+  };
 
   const changeReceipt = (event: ReceiptEvent) => {
     if (!context) return;
@@ -485,6 +489,8 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     const since = stateRef.current.session.length;
     const { entries, send: commands } = commitReceipt(overlay.review, context);
     send(...commands);
+    forgetShare();
+    if (hasStaged() && shared) void navigate({ search: {}, replace: true });
     if (overlay.waitingId) void throwAwayReceipt(overlay.waitingId).catch(() => undefined);
     const { captureId } = overlay.review;
     if (captureId) reviewCapture(captureId, reviewedLines(overlay.review));
@@ -500,7 +506,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const parkAndClose = async () => {
     if (overlay?.kind !== "review" || overlay.waitingId) return false;
     const ok = await parkReview(overlay.review);
-    if (ok) setOverlay(null);
+    if (ok) discardReview();
     return ok;
   };
 
@@ -591,15 +597,57 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     : undefined;
   const prompt =
     blocker.status === "blocked"
-      ? { receipt: hasReceiptRows, onKeep: blocker.reset, onDiscard: blocker.proceed }
+      ? {
+          receipt: hasReceiptRows,
+          onKeep: blocker.reset,
+          onDiscard: () => {
+            forgetShare();
+            blocker.proceed();
+          },
+        }
       : reviewing && overlay.confirmingDiscard
         ? {
             receipt: true,
             onKeep: () => setOverlay({ ...overlay, confirmingDiscard: false }),
-            onDiscard: () => setOverlay(null),
+            onDiscard: discardReview,
           }
         : null;
   const leaveSheet = prompt && <LeaveSheet {...prompt} onPark={onPark} parking={parking} />;
+
+  if (shared && !reviewing && context) {
+    return (
+      <SharedReceiptIntake
+        key={shareId + householdId}
+        id={shareId}
+        householdId={householdId}
+        context={context}
+        // Location state can change before the new household loader finishes.
+        confirmed={
+          confirmedShare?.shareId === shareId && confirmedShare.householdId === householdId
+        }
+        choose={(id) =>
+          void navigate({
+            params: { householdId: id },
+            search: { shared: true, shareId },
+            state: { confirmedShare: { shareId, householdId: id } },
+            replace: true,
+          })
+        }
+        show={(review) => setOverlay({ kind: "review", review })}
+        park={parkReview}
+        saving={parking}
+        close={closeShare}
+        replace={(files) =>
+          void saveShare(files)
+            .then((id) => {
+              forgetShare();
+              void navigate({ search: { shared: true, shareId: id }, replace: true });
+            })
+            .catch(() => toast({ tone: "error", message: t("add.receipt.shared.unavailable") }))
+        }
+      />
+    );
+  }
 
   if (reviewing && household) {
     const { review } = overlay;
@@ -629,7 +677,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
               setOverlay({ ...overlay, confirmingDiscard: true });
               return false;
             }
-            setOverlay(null);
+            discardReview();
             return true;
           }}
         />

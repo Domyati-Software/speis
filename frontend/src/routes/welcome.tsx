@@ -5,6 +5,7 @@ import { rememberDeviceWelcomed, WELCOME_STEPS, type WelcomeStep } from "../data
 import { meQuery, useHousehold, useMe } from "../data/queries";
 import type { Language } from "../i18n";
 import { currentDevice, homeScreenMode, isIosDevice, useInstall } from "../pwa/install";
+import { type ShareSearch, shareSearch } from "../pwa/sharedReceipt";
 import type { Me } from "../ui/model";
 import { PrimaryButton } from "../ui/parts";
 import { CreateOrJoin } from "../welcome/CreateOrJoin";
@@ -20,7 +21,10 @@ const STEPS: readonly WelcomeStep[] = WELCOME_STEPS;
 
 export const Route = createFileRoute("/welcome")({
   ssr: false,
-  validateSearch: (search: Record<string, unknown>): { step?: WelcomeStep; lang?: Language } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): ShareSearch & { step?: WelcomeStep; lang?: Language } => ({
+    ...shareSearch(search),
     ...(STEPS.includes(search.step as WelcomeStep) ? { step: search.step as WelcomeStep } : {}),
     ...(search.lang === "de" || search.lang === "en" ? { lang: search.lang } : {}),
   }),
@@ -86,21 +90,24 @@ function WelcomeSteps({ me }: { me: Me }) {
     [],
   );
 
-  if (!path) return <Navigate to="/" replace />;
+  const destination = search.shared
+    ? { to: "/open/$target" as const, params: { target: "add" }, search: shareSearch(search) }
+    : { to: "/" as const };
+  if (!path) return <Navigate {...destination} replace />;
   const { next, prev, progress } = path;
 
   const go = (target: WelcomeStep) => {
     lockBriefly();
     void navigate({
       to: "/welcome",
-      search: { step: target, ...(search.lang ? { lang: search.lang } : {}) },
+      search: { ...search, step: target },
     });
   };
   const onBack = prev && (() => go(prev));
 
   const finish = () => {
     lockBriefly();
-    void navigate({ to: "/" });
+    void navigate(destination);
   };
   const advance = () => {
     // Past the Home Screen or reminder step, this browser has its device steps behind it, even

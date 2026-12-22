@@ -254,10 +254,10 @@ export function ReceiptList({
             onClick={onPark}
             disabled={parking}
             aria-describedby={laterHint}
-            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-brand/35 bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+            className="pressable ml-auto inline-flex min-h-12 max-w-[50%] shrink-0 items-center gap-1.5 rounded-full border border-brand/35 bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink disabled:opacity-50"
           >
             {parking ? <Spinner className="size-3.5" /> : <Icon name="clock" size={16} />}
-            {t("add.receipt.later")}
+            {parking ? t("add.receipt.shared.saving") : t("add.receipt.later")}
           </button>
         )}
       </header>
