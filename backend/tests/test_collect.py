@@ -561,6 +561,18 @@ def test_ocr_text_is_cut_after_the_total_and_the_safe_line_below_it() -> None:
     assert redacted_text("Milch 1,19\nZwischensumme 1,19") is None
 
 
+def test_a_table_header_naming_its_total_column_is_not_the_total() -> None:
+    invoice = (
+        "Kundennummer 4711\n"
+        "Menge Bezeichnung MwSt. Preis/Stk. Gesamt\n"
+        "2 Linsensuppe 7% 2,49 € 4,98 €\n"
+        "1 Dinkelnudeln 7% 1,99 € 1,99 €\n"
+        "Gesamtsumme inkl. MwSt.: 6,97 €\n"
+        "IBAN DE00 1234"
+    )
+    assert redacted_text(invoice) == "\n".join(invoice.splitlines()[1:5])
+
+
 @pytest.mark.ocr
 async def test_images_are_redacted_up_to_the_one_with_the_total() -> None:
     items = receipt_photo(["LIDL MARKT", "EUR", "Milch 1,19 A", "Butter 2,29 A"])

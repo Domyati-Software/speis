@@ -552,6 +552,8 @@ async def test_a_meat_free_schnitzel_or_nugget_is_its_plant_food(db: AsyncSessio
         "ZQX HÄHNCHENNUGGETS VEGAN": "veggie_schnitzel",
         "ZQX TOFU NUGGETS": "veggie_schnitzel",
         "ZQX VEGANES CORDON BLEU": "veggie_schnitzel",
+        "ZQX VEGANES KRÄUTER MEDAILLON": "veggie_schnitzel",
+        "ZQX VEGANE MEDAILLONS": "veggie_schnitzel",
         "ZQX VEGANE FILET STUECKCHEN": "veggie_pieces",
         "ZQX PLANTED KEBAB": "veggie_pieces",
         "ZQX VEGANE FRIKADELLEN": "veggie_burger",
@@ -567,6 +569,7 @@ async def test_a_meat_free_schnitzel_or_nugget_is_its_plant_food(db: AsyncSessio
         "ZQX NUGGETS": None,
         "ZQX FISCH NUGGETS": None,
         "ZQX SCHWEINE CORDON BLEU": None,
+        "ZQX PUTEN MEDAILLON": "turkey_breast",
         "ZQX HUEHNER GESCHNETZELTES": "chicken_breast",
     }
     assert await first_suggestions(db, names, "spar") == names

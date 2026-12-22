@@ -427,6 +427,39 @@ def test_a_net_price_table_with_code_vat_and_invoice_number_reconciles() -> None
         parse_generic(text.replace("3,38 B= 7,00% 0,24 3,62", "3,37 B= 7,00% 0,24 3,61"))
 
 
+def test_invoice_table_with_unbracketed_tax_total_joined_count_and_packaging_fee() -> None:
+    # The visual layout prints the count first. Plain text extraction can move it behind the
+    # tax rate with no space between ("7.0%6"), and neither may leave a cell in the name.
+    layout = (
+        "Menge  Bezeichnung  Größe  MwSt.  Preis/Stk.  Gesamt\n"
+        "6  Hofgut - Linsensuppe  400g  7.0%  2,49 €  14,94 €\n"
+        "3  Wiesenmühle - Dinkelnudeln  500g  7.0%  1,99 €  5,97 €\n"
+        "Zwischensumme:  20,91 €\n"
+        "Kühlverpackung:  3,50 €\n"
+        "enthaltene MwSt. 7.0% (Nettobetrag 22,81 €):  1,60 €\n"
+        "Gesamtsumme inkl. MwSt.:  24,41 €\n"
+    )
+    joined = (
+        "Menge Bezeichnung Größe MwSt. Preis/Stk. Gesamt\n"
+        "Hofgut - Linsensuppe 400g 7.0%6 2,49 € 14,94 €\n"
+        "Wiesenmühle - Dinkelnudeln 500g 7.0%3 1,99 € 5,97 €\n"
+        "Zwischensumme: 20,91 €\n"
+        "Kühlverpackung: 3,50 €\n"
+        "enthaltene MwSt. 7.0% (Nettobetrag 22,81 €): 1,60 €\n"
+        "Gesamtsumme inkl. MwSt.: 24,41 €\n"
+    )
+    for text in (layout, joined):
+        doc = parse_document(text, proven_only=True)
+        assert doc.tier == "exact"
+        # The packaging fee counts toward the total but is no purchase.
+        assert [(line.name, line.units, line.unit_price_cents) for line in doc.receipt.lines] == [
+            ("Hofgut - Linsensuppe 400g", 6, 249),
+            ("Wiesenmühle - Dinkelnudeln 500g", 3, 199),
+        ]
+        with pytest.raises(NotAReceipt):
+            parse_generic(text.replace("24,41 €", "24,42 €"))
+
+
 def test_amazon_style_invoice_table_with_free_shipping_and_trailing_vat() -> None:
     grocery = (
         "Beschreibung  Menge  Stückpreis  USt. %  Stückpreis  Zwischensumme\n"

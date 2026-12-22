@@ -31,15 +31,16 @@ _ROLE_WORD = re.compile(
     "|".join(_ROLE_WORDS.values()) + r"|\b(?:gross|net)\b|\([^)]*\)|[%/.]", re.I
 )
 # One trailing cell of a row, read from the right: an amount, a tax rate, a count or a tax code.
+# A count may follow a tax rate without a space ("7.0%20") when text extraction joins two cells.
 _CELL = re.compile(
-    rf"(?:^|(?<=\s))(?:"
+    rf"(?:(?:^|(?<=\s))(?:"
     rf"(?P<money>{CURR_SYM}\s?{AMOUNT_ANY}|{AMOUNT_ANY}(?:\s?{CURR_SYM})?)"
     rf"|(?P<pct>\d{{1,2}}(?:[.,]\d)?\s?%)"
-    rf"|(?P<int>-?\d{{1,3}})"
     rf"|(?P<tax>[A-D](?:/[A-D])?)"
-    rf")\s*$"
+    rf")|(?:^|(?<=[\s%]))(?P<int>-?\d{{1,3}}))\s*$"
 )
-_QUALIFIER = rf"(?:in\s+{CURR_SYM}|{CURR_SYM}|brutto|\((?:incl|inkl)\.?\s*(?:vat|mwst)\.?\))"
+_TAX_INCLUDED = r"(?:incl|inkl)\.?\s*(?:vat|mwst)\.?"
+_QUALIFIER = rf"(?:in\s+{CURR_SYM}|{CURR_SYM}|brutto|{_TAX_INCLUDED}|\({_TAX_INCLUDED}\))"
 _TABLE_TOTAL = re.compile(
     rf"(?i)(?:gesamt(?:summe|betrag|preis)?|summe|total|endsumme|endbetrag|rechnungsbetrag"
     rf"|zahlbetrag|zu\s+zahlen|grand\s+total|amount\s+due)"
@@ -71,7 +72,8 @@ _FURNITURE = re.compile(
 _CHARGE = re.compile(
     r"(?i)^(?:zzgl\.?\s+)?(?:(?:einweg|mehrweg)?pfand|leergut|liefer(?:gebühr|ung|kosten|pauschale)"
     r"|delivery|service\s?fee|servicegebühr|versand(?:kosten)?|shipping|porto"
-    r"|bearbeitungsgebühr|(?:klein|minder)mengenzuschlag|trinkgeld|tip)\b"
+    r"|bearbeitungsgebühr|(?:klein|minder)mengenzuschlag|trinkgeld|tip"
+    r"|(?:kühl|isolier)?verpackung(?:spauschale|skosten)?|kühl(?:pauschale|versand)|packaging)\b"
 )
 _LEAD = re.compile(r"^(\d{1,3})\s+(?=\S)")
 _MAX_MERGED_BLOCKS = 10
@@ -128,7 +130,8 @@ class _Block(NamedTuple):
     text_end: int
 
 
-def _header_roles(line: str) -> frozenset[str]:
+def header_roles(line: str) -> frozenset[str]:
+    """The column roles a table header line names, or none when the line is no table header."""
     if re.search(AMOUNT_ANY, line):
         return frozenset()
     roles = frozenset(role for role, pattern in _ROLES.items() if pattern.search(line))
@@ -266,7 +269,7 @@ def _table_items(rows: list[_Row], *, gross: bool) -> list[ReceiptLine]:
 
 
 def _scan_block(lines: list[str], start: int, end: int, text_start: int) -> _Block:
-    roles = _header_roles(lines[start])
+    roles = header_roles(lines[start])
     entries: list[tuple[_Cells, tuple[str, ...]]] = []
     totals: list[_Summary] = []
     taxes: list[_Summary] = []
@@ -365,7 +368,7 @@ def _reconcile_blocks(blocks: list[_Block]) -> ParsedReceipt | None:
 def parse_table_sections(lines: list[str]) -> tuple[list[tuple[ParsedReceipt, str]], bool]:
     """Parse header-led blocks once in linear time, returning `(sections, had_unreconciled)`.
     Every line belongs to exactly one section, including lines printed below a total."""
-    headers = [i for i, line in enumerate(lines) if _header_roles(line)]
+    headers = [i for i, line in enumerate(lines) if header_roles(line)]
     if not headers:
         return [], False
     blocks = [

@@ -31,6 +31,7 @@ from typing import Any, NamedTuple
 from PIL import Image, ImageDraw, ImageOps
 
 from speis.receipts import photo
+from speis.receipts.tables import header_roles
 
 _TOTAL = re.compile(
     r"(?i)(?:s\s*u\s*m\s*m\s*e|endsumme|gesamt\w*|total|zu\s+zahlen)\b",
@@ -49,7 +50,7 @@ _LETTER_OR_DIGIT = re.compile(r"[^\W_]")
 _SENSITIVE_BOX = re.compile(
     r"(?i)(?:"
     r"\b(?:iban|bic|pan|tse|vu-?nr|terminal|genehmigungs|signatur|serienn?ummer"
-    r"|payback|kunden-?nr|karten-?nr|customer|order\s+id|kunde|bestellnummer)\b"
+    r"|payback|kunden-?(?:nr|nummer)|karten-?nr|customer|order\s+id|kunde|bestellnummer)\b"
     r"|(?:\*{4,}|x{4,})\s*\d{3,4}"
     r")"
 )
@@ -607,8 +608,13 @@ def _total_rows(
     lines: Sequence[str], near: Callable[[int], bool] = lambda _: True
 ) -> tuple[int, int] | None:
     """The total and the last row to keep, including a split amount and one safe line."""
+    # A table's column header can name its `Gesamt` column, above the rows it heads.
     total = next(
-        (i for i, line in enumerate(lines) if _TOTAL.search(line) and not _SUBTOTAL.search(line)),
+        (
+            i
+            for i, line in enumerate(lines)
+            if _TOTAL.search(line) and not _SUBTOTAL.search(line) and not header_roles(line)
+        ),
         None,
     )
     if total is None:

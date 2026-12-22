@@ -1673,7 +1673,7 @@ _PLANT_SHAPES = {
             "veggie_schnitzel",
             """
             schnitzel cordon nuggets nugget tenders wings steak steaks filetsteaks filet filets
-            medaillons stangerl
+            medaillon medaillons stangerl
             """,
         ),
         (
