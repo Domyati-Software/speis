@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUpdateMe } from "../data/queries";
+import { AccountHint } from "../ui/AccountHint";
 import { HomeIconBadge, HomeIconPicker } from "../ui/HomeIcon";
 import { DEFAULT_HOME_ICON, type HomeIcon, type Me, parseInviteCode } from "../ui/model";
 import { FoodIcon, PrimaryButton } from "../ui/parts";
@@ -145,6 +146,7 @@ export function CreateOrJoin({
         </div>
         <span className="text-[13px] font-semibold text-ink-2">{t("flows.welcome.joinHint")}</span>
       </form>
+      <AccountHint />
     </Page>
   );
 }

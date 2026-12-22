@@ -45,6 +45,8 @@ test("a scanned package can be removed directly from the list", async ({ page })
 
   await page.getByRole("button", { name: "Auspacken beenden" }).click();
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Die ersten 10 Dinge" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Was willst du nicht doppelt kaufen?" }),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: /^Milch / })).toHaveCount(0);
 });

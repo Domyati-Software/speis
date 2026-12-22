@@ -155,12 +155,16 @@ test("a household category can be created, reused, and browsed in the inventory"
   await page.reload();
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await page.getByRole("link", { name: "Hab ich noch …?" }).click();
-  await page.getByRole("link", { name: /^Reiseproviant/ }).click();
+  // The URL changes before the search page replaces the inventory, whose Reiseproviantmix row
+  // would match a bare prefix; only the category tile is named "Reiseproviant" as a word.
+  await expect(page).toHaveURL(`/h/${householdId}/inventory/have`);
+  await page.getByRole("link", { name: /^Reiseproviant\b/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/h/${householdId}/inventory/have/[^/]+$`));
   await expect(page.getByRole("heading", { name: "Reiseproviant" })).toBeVisible();
   await expect(page.getByText("Reiseproviantmix", { exact: true })).toBeVisible();
 });
 
-test("urgent stock replaces setup shortcuts while keeping every lot and setup progress", async ({
+test("the first real item replaces the one-item start on Home and in the inventory", async ({
   page,
 }) => {
   const householdId = await signIn(page);
@@ -169,52 +173,31 @@ test("urgent stock replaces setup shortcuts while keeping every lot and setup pr
     food_id: await foodId(page, householdId, "Milch"),
     location_id: await fridge(page, householdId),
     date_kind: "best_before",
+    expires_on: day(8),
     units: 1,
   };
+  const start = page.getByRole("heading", { name: "Was willst du nicht doppelt kaufen?" });
+  const practice = page.getByRole("link", { name: "Bon-Scan üben" });
   const lots = page.getByRole("link", { name: /^Milch / });
-  const shortcut = page.getByRole("link", { name: /^Bon fotografieren/ });
-  const progress = page.getByRole("progressbar", { name: "Küchen-Start" });
 
-  await sendCommands(page, householdId, [{ ...milk, expires_on: day(8) }]);
+  await expect(start).toBeVisible();
+  await expect(practice).toBeVisible();
+  await expect(page.getByRole("link", { name: "Jemanden einladen" })).toBeVisible();
+  await sendCommands(page, householdId, [milk]);
   await page.reload();
   await expect(lots).toHaveCount(1);
-  await expect(shortcut).toBeVisible();
-  await expect(progress).toHaveAttribute("aria-valuenow", "1");
+  await expect(start).toBeHidden();
+  await expect(practice).toBeHidden();
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
 
   await sendCommands(page, householdId, [{ ...milk, expires_on: day(1) }]);
   await page.reload();
   await expect(lots).toHaveCount(2);
-  await expect(shortcut).toBeHidden();
-  await expect(progress).toHaveAttribute("aria-valuenow", "2");
+  await expect(start).toBeHidden();
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await expect(page).toHaveURL(`/h/${householdId}/inventory`);
-  await expect(progress).toHaveAttribute("aria-valuenow", "2");
-});
-
-test("receipt practice stays available until the tenth addition", async ({ page }) => {
-  const householdId = await signIn(page);
-  const demo = page.getByRole("link", { name: "Bon-Scan üben" });
-  const milk = {
-    type: "add",
-    food_id: await foodId(page, householdId, "Milch"),
-    location_id: await fridge(page, householdId),
-    date_kind: "best_before",
-    expires_on: day(1),
-    units: 1,
-  };
-  await expect(demo).toBeVisible();
-  await sendCommands(page, householdId, Array(9).fill(milk));
-  await page.reload();
-  await expect(demo).toBeVisible();
-  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
-  await expect(demo).toBeVisible();
-  await sendCommands(page, householdId, [milk]);
-  await page.reload();
-  await expect(page.getByRole("link", { name: /^×10 Milch / })).toBeVisible();
-  await expect(demo).toBeHidden();
-  await page.goto(`/h/${householdId}`);
-  await expect(page.getByRole("link", { name: "Jemanden einladen" })).toBeVisible();
-  await expect(demo).toBeHidden();
+  await expect(start).toBeHidden();
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
 });
 
 test("starter shortcuts open the selected tool and leave normal unpacking camera-free", async ({
@@ -233,7 +216,7 @@ test("starter shortcuts open the selected tool and leave normal unpacking camera
   const cameraRequests = () => page.evaluate(() => Number(sessionStorage.cameraRequests ?? 0));
   await signIn(page);
   const close = page.getByRole("button", { name: "Auspacken beenden" });
-  await page.getByRole("link", { name: /^Lebensmittel suchen/ }).click();
+  await page.getByRole("link", { name: "Eine Sache eintragen" }).click();
   await expect(page.getByRole("searchbox", { name: "Lebensmittel suchen" })).toBeFocused();
   await close.click();
 
@@ -275,7 +258,7 @@ test("starter shortcuts open the selected tool and leave normal unpacking camera
   await expect(scanner).toBeHidden();
   await close.click();
 
-  await page.getByRole("link", { name: "Lebensmittel hinzufügen", exact: true }).click();
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   await expect(page.getByRole("group", { name: "Häufig" })).toBeVisible();
   await expect(page.locator("video")).toHaveCount(0);
   expect(await cameraRequests()).toBe(requests);
