@@ -43,6 +43,7 @@ export interface PostHogClient {
 export type SyncAnalyticsInput = {
   config: AnalyticsConfig;
   userId: string | null;
+  email?: string | null;
   optedOut: boolean;
   isTestUser?: boolean;
 };
@@ -63,7 +64,7 @@ export function createAnalyticsController(
   let generation = 0;
 
   return {
-    async sync({ config, userId, optedOut: nextOptedOut, isTestUser = false }) {
+    async sync({ config, userId, email = null, optedOut: nextOptedOut, isTestUser = false }) {
       const gen = ++generation;
 
       if (!config.enabled || !userId) {
@@ -110,8 +111,11 @@ export function createAnalyticsController(
       }
 
       if (activeUserId !== userId) {
-        if (isTestUser) {
-          client.identify(userId, { $internal_or_test_user: true });
+        const personProps: Record<string, unknown> = {};
+        if (email) personProps.email = email;
+        if (isTestUser) personProps.$internal_or_test_user = true;
+        if (Object.keys(personProps).length > 0) {
+          client.identify(userId, personProps);
         } else {
           client.identify(userId);
         }
@@ -148,6 +152,7 @@ export function useSignedInAnalytics({ isPublic }: { isPublic: boolean }): void 
     enabled: trackableRoute,
   });
   const userId = trackableRoute ? (me.data?.id ?? null) : null;
+  const email = trackableRoute ? (me.data?.email ?? null) : null;
 
   const configQuery = useQuery({
     ...analyticsConfigQuery(data),
@@ -171,7 +176,7 @@ export function useSignedInAnalytics({ isPublic }: { isPublic: boolean }): void 
       (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
 
     void controller
-      .sync({ config, userId, optedOut, isTestUser })
+      .sync({ config, userId, email, optedOut, isTestUser })
       .then(() => {
         if (cancelled || !shouldCapture) return;
         if (lastCapturedHref.current === href) return;
@@ -187,5 +192,5 @@ export function useSignedInAnalytics({ isPublic }: { isPublic: boolean }): void 
     return () => {
       cancelled = true;
     };
-  }, [hydrated, trackableRoute, config, userId, optedOut, href]);
+  }, [hydrated, trackableRoute, config, userId, email, optedOut, href]);
 }

@@ -170,7 +170,9 @@ async def test_server_side_events(
         anna_id = anna_me["id"]
 
         assert recorder.events[-1] == RecordedEvent(
-            anna_id, "user_signed_in", {"provider": "google"}
+            anna_id,
+            "user_signed_in",
+            {"provider": "google", "$set": {"email": "anna@example.com"}},
         )
 
         created = await anna.post("/api/households", json={"name": "Weekend Cabin"})
@@ -234,13 +236,14 @@ async def test_server_side_events(
         assert recorder.events[-1] == RecordedEvent(
             dev_id,
             "user_signed_in",
-            {"provider": "dev", "$set": {"$internal_or_test_user": True}},
+            {
+                "provider": "dev",
+                "$set": {"email": "dev-user@dev.localhost", "$internal_or_test_user": True},
+            },
         )
 
-    # Confirm no PII leaked into any recorded event properties.
+    # Confirm no receipt or pantry contents leaked into any recorded event properties.
     for event in recorder.events:
         props_text = str(event.properties)
-        assert "anna@example.com" not in props_text
-        assert "ben@example.com" not in props_text
         assert "BANANE" not in props_text
         assert "Weekend Cabin" not in props_text

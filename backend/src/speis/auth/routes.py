@@ -90,7 +90,11 @@ class AuthController(Controller):
         locale = flow.locale or pick_locale(request.headers.get("accept-language"))
         user_id = await upsert_user(db_session, identity, locale)
         token = create_session(db_session, user_id, now)
-        analytics.capture(str(user_id), "user_signed_in", {"provider": "google"})
+        analytics.capture(
+            str(user_id),
+            "user_signed_in",
+            {"provider": "google", "$set": {"email": identity.email}},
+        )
         return Redirect(flow.next, cookies=[session_cookie(token), cleared_flow])
 
     @post("/logout", status_code=204)
@@ -126,6 +130,6 @@ async def dev_login(
     analytics.capture(
         str(user_id),
         "user_signed_in",
-        {"provider": "dev", "$set": {"$internal_or_test_user": True}},
+        {"provider": "dev", "$set": {"email": identity.email, "$internal_or_test_user": True}},
     )
     return Response(None, status_code=204, cookies=[session_cookie(token)])

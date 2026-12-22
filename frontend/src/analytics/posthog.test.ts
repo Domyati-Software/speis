@@ -184,18 +184,29 @@ describe("createAnalyticsController", () => {
     });
   });
 
-  it("marks local test users with $internal_or_test_user on identify", async () => {
+  it("sends user email and marks local test users on identify", async () => {
     const { client, loader } = makeFakePostHog();
     const controller = createAnalyticsController(loader);
 
     await controller.sync({
       config: ENABLED,
+      userId: "user-2",
+      email: "anna@example.com",
+      optedOut: false,
+    });
+    expect(client.identify).toHaveBeenCalledWith("user-2", { email: "anna@example.com" });
+
+    await controller.sync({
+      config: ENABLED,
       userId: "dev-user-1",
+      email: "dev@dev.localhost",
       optedOut: false,
       isTestUser: true,
     });
-
-    expect(client.identify).toHaveBeenCalledWith("dev-user-1", { $internal_or_test_user: true });
+    expect(client.identify).toHaveBeenCalledWith("dev-user-1", {
+      email: "dev@dev.localhost",
+      $internal_or_test_user: true,
+    });
   });
 
   it("resets on sign-out and ignores subsequent pageviews", async () => {
