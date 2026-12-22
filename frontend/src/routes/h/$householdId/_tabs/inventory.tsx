@@ -1,8 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type MouseEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useCategories, useFoodMap, useHousehold, useStock } from "../../../../data/queries";
-import { groupByCategory } from "../../../../have/browse";
+import {
+  useCategories,
+  useCategoryName,
+  useFoodMap,
+  useFoods,
+  useHousehold,
+  useStock,
+} from "../../../../data/queries";
+import { groupByCategory, outOfStockFoods } from "../../../../have/browse";
 import { assessStock, countQueue, skippedLotIds } from "../../../../ui/drift";
 import { FirstRun, StarterGoal } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
@@ -13,6 +20,7 @@ import {
   agoLabel,
   byFood,
   type Category,
+  type FoodChoice,
   type FoodGroup,
   isStartingStock,
   relativeDay,
@@ -39,6 +47,8 @@ export const Route = createFileRoute("/h/$householdId/_tabs/inventory")({
   component: Inventory,
 });
 
+type LocationFilter = { kind: "all" } | { kind: "location"; id: string } | { kind: "outOfStock" };
+
 function Inventory() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
@@ -48,14 +58,18 @@ function Inventory() {
   const groupName = ({ lots: [first] }: FoodGroup) => (first ? lotName(first, first.variant) : "");
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
-  const foods = useFoodMap(householdId);
+  const foods = useFoods(householdId).data ?? [];
+  const foodMap = useFoodMap(householdId);
   const today = useToday();
-  const [locationId, setLocationId] = useState<string | null>(null);
+  const [location, setLocation] = useState<LocationFilter>({ kind: "all" });
   const [category, setCategory] = useState<Category | null>(null);
   const [moving, setMoving] = useState<StockItem | null>(null);
 
   const items = stock.data ?? [];
-  const foodsById = useMemo(() => foods ?? new Map(), [foods]);
+  const outOfStock = outOfStockFoods(foods, items);
+  const activeLocation: LocationFilter =
+    location.kind === "outOfStock" && outOfStock.length === 0 ? { kind: "all" } : location;
+  const foodsById = useMemo(() => foodMap ?? new Map(), [foodMap]);
   const assessed = useMemo(() => assessStock(items, foodsById, today), [items, foodsById, today]);
   const skipped = skippedLotIds(householdId, today);
   const unsureIds = new Set(
@@ -65,19 +79,24 @@ function Inventory() {
   const smartCount = countQueue(assessed, today, "smart", skipped);
   const starting = isStartingStock(items.length, household?.totalAdded);
   // Each row of chips counts what the other row lets through.
-  const inLocation = items.filter((i) => !locationId || i.location.id === locationId);
+  const inLocation = items.filter(
+    (i) => activeLocation.kind !== "location" || i.location.id === activeLocation.id,
+  );
   const inCategory = items.filter((i) => !category || i.category === category);
+  const outOfStockInCategory = outOfStock.filter((f) => !category || f.category === category);
   const shown = inLocation.filter((i) => !category || i.category === category);
   const fallbackCategory = t("inventory.categoryLabel");
-  const categories = groupByCategory(inLocation, catalogCategories, fallbackCategory, category).map(
-    ({ key, names, items: grouped }) => ({
-      key,
-      count: grouped.length,
-      label: name(names),
-    }),
-  );
+  const categories = (
+    activeLocation.kind === "outOfStock"
+      ? groupByCategory(outOfStock, catalogCategories, fallbackCategory, category)
+      : groupByCategory(inLocation, catalogCategories, fallbackCategory, category)
+  ).map(({ key, names, items: grouped }) => ({
+    key,
+    count: grouped.length,
+    label: name(names),
+  }));
   const sections =
-    !locationId || category
+    activeLocation.kind !== "location" || category
       ? (household?.locations ?? []).map((l) => ({
           key: l.id,
           title: l.name,
@@ -90,6 +109,10 @@ function Inventory() {
             items: grouped,
           }),
         );
+  const sortedOutOfStock = (list: readonly FoodChoice[]) =>
+    list
+      .map((food) => ({ food, label: name(food.names) }))
+      .sort((a, b) => a.label.localeCompare(b.label));
 
   return (
     <div className="tab-page">
@@ -97,13 +120,46 @@ function Inventory() {
         <PageTitle>{t("inventory.title")}</PageTitle>
         <FridgeCheckLink householdId={householdId} count={smartCount} />
       </header>
-      {stock.data?.length === 0 ? (
+      {stock.data?.length === 0 && outOfStock.length === 0 ? (
         <FirstRun
           householdId={householdId}
           title={t("firstRun.title")}
           as="h2"
           showDemo={starting}
         />
+      ) : stock.data?.length === 0 ? (
+        <>
+          <Link
+            to="/h/$householdId/inventory/have"
+            params={{ householdId }}
+            className="pressable flex min-h-13 items-center gap-2.5 rounded-2xl border border-line bg-card pointer-hover:border-green-line px-3.5 text-base font-semibold text-ink-2 no-underline"
+          >
+            <Icon name="search" />
+            {t("recipes.have.placeholder")}
+          </Link>
+          <FirstRun
+            householdId={householdId}
+            title={t("firstRun.title")}
+            as="h2"
+            showDemo={starting}
+          />
+          <section className="flex flex-col gap-2">
+            <SectionTitle
+              aside={
+                <span className="rounded-full bg-chip px-2.5 py-0.5 text-[13px] font-extrabold tabular-nums">
+                  {outOfStock.length}
+                </span>
+              }
+            >
+              {t("inventory.outOfStock")}
+            </SectionTitle>
+            <div className="food-grid">
+              {sortedOutOfStock(outOfStock).map(({ food }) => (
+                <EmptyFoodCard key={food.id} food={food} householdId={householdId} />
+              ))}
+            </div>
+          </section>
+        </>
       ) : (
         <>
           <Link
@@ -124,18 +180,29 @@ function Inventory() {
             <span aria-hidden="true" className="hidden w-20 text-sm font-bold text-ink-2 md:block">
               {t("inventory.filterLabel")}
             </span>
-            <FilterChip on={!locationId} onClick={() => setLocationId(null)}>
+            <FilterChip
+              on={activeLocation.kind === "all"}
+              onClick={() => setLocation({ kind: "all" })}
+            >
               {t("inventory.all")} · {inCategory.length}
             </FilterChip>
-            {household?.locations.map((location) => (
+            {household?.locations.map((loc) => (
               <FilterChip
-                key={location.id}
-                on={locationId === location.id}
-                onClick={() => setLocationId(location.id)}
+                key={loc.id}
+                on={activeLocation.kind === "location" && activeLocation.id === loc.id}
+                onClick={() => setLocation({ kind: "location", id: loc.id })}
               >
-                {location.name} · {inCategory.filter((i) => i.location.id === location.id).length}
+                {loc.name} · {inCategory.filter((i) => i.location.id === loc.id).length}
               </FilterChip>
             ))}
+            {items.length > 0 && outOfStock.length > 0 && (
+              <FilterChip
+                on={activeLocation.kind === "outOfStock"}
+                onClick={() => setLocation({ kind: "outOfStock" })}
+              >
+                {t("inventory.outOfStock")} · {outOfStockInCategory.length}
+              </FilterChip>
+            )}
           </fieldset>
           {categories.length > 1 || category ? (
             <fieldset
@@ -163,16 +230,28 @@ function Inventory() {
           <UnsureCard householdId={householdId} count={actionableUnsureCount} />
           {stock.isPending ? (
             <SkeletonList count={6} />
+          ) : activeLocation.kind === "outOfStock" ? (
+            outOfStockInCategory.length === 0 ? (
+              <p className="m-0 mt-2 text-center text-base font-semibold text-ink-2">
+                {t("inventory.emptyLocation")}
+              </p>
+            ) : (
+              <div className="food-grid">
+                {sortedOutOfStock(outOfStockInCategory).map(({ food }) => (
+                  <EmptyFoodCard key={food.id} food={food} householdId={householdId} />
+                ))}
+              </div>
+            )
           ) : shown.length === 0 ? (
             <div className="mt-2 flex flex-col items-center gap-3 text-center">
               <p className="m-0 text-base font-semibold text-ink-2">
                 {t("inventory.emptyLocation")}
               </p>
-              {(locationId || category) && (
+              {(activeLocation.kind !== "all" || category) && (
                 <button
                   type="button"
                   onClick={() => {
-                    setLocationId(null);
+                    setLocation({ kind: "all" });
                     setCategory(null);
                   }}
                   className="pressable inline-flex min-h-11 items-center rounded-xl bg-brand-soft px-4 text-sm font-extrabold text-brand-ink"
@@ -219,6 +298,36 @@ function Inventory() {
         <MoveSheet householdId={householdId} item={moving} onClose={() => setMoving(null)} />
       )}
     </div>
+  );
+}
+
+function EmptyFoodCard({ food, householdId }: { food: FoodChoice; householdId: string }) {
+  const { t } = useTranslation();
+  const name = useName();
+  const categoryName = useCategoryName(householdId);
+  return (
+    <Link
+      to="/h/$householdId/food/$foodId"
+      params={{ householdId, foodId: food.id }}
+      className="food-row pressable flex min-h-16 items-center gap-3 py-2 pr-3 pl-3 text-ink no-underline"
+    >
+      <Tile
+        short={food.short}
+        icon={food.icon}
+        tile={food.tile}
+        size="lg"
+        homemade={food.homemade}
+      />
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
+          {name(food.names)}
+        </span>
+        <span className="mt-0.5 block truncate text-xs font-semibold text-ink-2">
+          {categoryName(food.category)} · {t("detail.noneLeft")}
+        </span>
+      </span>
+      <Icon name="chevronRight" size={18} className="text-ink-2" />
+    </Link>
   );
 }
 
