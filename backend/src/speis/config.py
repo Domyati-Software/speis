@@ -62,6 +62,7 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     posthog_host: Annotated[str, msgspec.Meta(pattern=r"^https://[^/]+$")] = (
         "https://eu.i.posthog.com"
     )
+    posthog_server_host: Annotated[str, msgspec.Meta(pattern=r"^https://[^/]+$")] | None = None
 
     def __post_init__(self) -> None:
         if self.dev_login and not is_dev_login_url(self.public_url):
@@ -101,6 +102,15 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     def analytics_on(self) -> bool:
         return self.posthog_api_key is not None
 
+    @property
+    def posthog_ingest_host(self) -> str:
+        """Direct PostHog ingestion host for server-side SDK calls, bypassing any browser proxy."""
+        if self.posthog_server_host is not None:
+            return self.posthog_server_host
+        if self.posthog_host in ("https://eu.i.posthog.com", "https://us.i.posthog.com"):
+            return self.posthog_host
+        return "https://eu.i.posthog.com"
+
 
 def public_key_of(private_key: str) -> str | None:
     """The `applicationServerKey` that belongs to a VAPID private key, or None for a key that
@@ -125,11 +135,16 @@ def is_dev_login_url(public_url: str) -> bool:
 
 def load_settings(env: Mapping[str, str]) -> Settings:
     try:
-        names = env.get("RECEIPT_MODELS", "")
+        normalized = dict(env)
+        for key in ("POSTHOG_API_KEY", "POSTHOG_HOST", "POSTHOG_SERVER_HOST"):
+            value = normalized.get(key)
+            if value is not None and not value.strip():
+                normalized.pop(key, None)
+        names = normalized.get("RECEIPT_MODELS", "")
         readers = dict.fromkeys(names.split(",") if names else [])
         readers["ocr"] = None
         settings = msgspec.convert(
-            {**env, "RECEIPT_MODELS": tuple(readers)}, Settings, strict=False
+            {**normalized, "RECEIPT_MODELS": tuple(readers)}, Settings, strict=False
         )
         if names and not settings.collect_on:
             raise ConfigError("RECEIPT_MODELS needs the R2 bucket that their answers go to")

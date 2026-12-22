@@ -16,6 +16,7 @@ from sqlalchemy import delete as sql_delete
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.analytics import Analytics
 from speis.db.models import Membership, ShoppingEntryRow, ShoppingTrip, User
 from speis.households.service import lock_member_household
 from speis.notifications.push import Notice, PushSender, Sessions, push_quietly
@@ -109,12 +110,16 @@ class ShoppingTripController(Controller):
         # Litestar cannot check a Protocol or a Callable.
         push: NamedDependency[SkipValidation[PushSender | None]],
         sessions: NamedDependency[SkipValidation[Sessions]],
+        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> Response[None]:
         """Starts the caller's trip, or extends it to two hours from now. The first trip of a
         round pushes the other members once, after the session commits."""
         user = request.user
         now = datetime.now().astimezone()
         notify = await start_trip(db_session, household_id, user.id, now)
+        analytics.capture(
+            str(user.id), "shopping_trip_started", {"household_id": str(household_id)}
+        )
         if not notify or push is None:
             return Response(None, status_code=204)
         notice = Notice(
@@ -132,6 +137,7 @@ class ShoppingTripController(Controller):
         household_id: FromPath[UUID],
         request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
+        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> None:
         """Ends the caller's trip. What they said they would get and did not is up for grabs."""
         user_id = request.user.id
@@ -150,3 +156,4 @@ class ShoppingTripController(Controller):
             )
             .values(claimed_by=None)
         )
+        analytics.capture(str(user_id), "shopping_trip_ended", {"household_id": str(household_id)})

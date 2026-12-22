@@ -352,8 +352,10 @@ async def update_me(
     data: JSONBody[MeUpdate],
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> Me:
     user = request.user
+    was_onboarded = user.onboarded_at is not None
     starter = None
     if data.main_household_id is not None:
         if (
@@ -423,6 +425,12 @@ async def update_me(
             await _main_today(db_session, user) + PAUSE if data.pause_reminders else None
         )
     await db_session.flush()
+    if data.onboarded and not was_onboarded:
+        analytics.capture(
+            str(user.id),
+            "onboarding_completed",
+            {"household_id": str(user.main_household_id)},
+        )
     return await build_me(db_session, user)
 
 
@@ -430,8 +438,11 @@ async def update_me(
 async def delete_me(
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> Response[None]:
+    user_id = str(request.user.id)
     await delete_user(db_session, request.user.id)
+    analytics.capture(user_id, "account_deleted")
     return Response(None, status_code=204, cookies=[clear_session_cookie(request)])
 
 

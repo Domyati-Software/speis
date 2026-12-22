@@ -1,5 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useHydrated, useRouterState } from "@tanstack/react-router";
+import type { PostHogConfig } from "posthog-js";
 import { useEffect, useMemo, useRef } from "react";
 import { meQuery, useData } from "../data/queries";
 import type { ApiAnalyticsConfig, SpeisData } from "../data/speis";
@@ -21,19 +22,9 @@ export function toAnalyticsConfig(raw: ApiAnalyticsConfig | null | undefined): A
 }
 
 export interface PostHogClient {
-  init(
-    token: string,
-    config: {
-      api_host: string;
-      ui_host: string;
-      capture_pageview: boolean;
-      capture_pageleave: boolean;
-      persistence: "localStorage+cookie";
-      person_profiles: "identified_only";
-      autocapture: boolean;
-    },
-  ): void;
+  init(token: string, config: Partial<PostHogConfig>): void;
   identify(distinctId: string, properties?: Record<string, unknown>): void;
+  get_distinct_id(): string;
   capture(eventName: string, properties?: Record<string, unknown>): void;
   opt_out_capturing(): void;
   opt_in_capturing(): void;
@@ -93,14 +84,22 @@ export function createAnalyticsController(
       }
 
       if (!initialized) {
+        const hostname = typeof window !== "undefined" ? window.location.hostname : "";
         client.init(config.apiKey, {
+          defaults: "2026-08-30",
           api_host: config.apiHost,
           ui_host: POSTHOG_UI_HOST,
           capture_pageview: false,
           capture_pageleave: true,
+          capture_exceptions: true,
           persistence: "localStorage+cookie",
           person_profiles: "identified_only",
           autocapture: true,
+          ...(hostname ? { tracing_headers: [hostname] } : {}),
+          session_recording: {
+            maskAllInputs: true,
+            maskTextSelector: "*",
+          },
         });
         initialized = true;
       }
@@ -110,14 +109,21 @@ export function createAnalyticsController(
         optedOut = false;
       }
 
+      if (activeUserId !== null && activeUserId !== userId) {
+        client.reset();
+      }
+
       if (activeUserId !== userId) {
-        const personProps: Record<string, unknown> = {};
-        if (email) personProps.email = email;
-        if (isTestUser) personProps.$internal_or_test_user = true;
-        if (Object.keys(personProps).length > 0) {
-          client.identify(userId, personProps);
-        } else {
-          client.identify(userId);
+        const alreadyIdentified = client.get_distinct_id() === userId;
+        if (!alreadyIdentified) {
+          const personProps: Record<string, unknown> = {};
+          if (email) personProps.email = email;
+          if (isTestUser) personProps.$internal_or_test_user = true;
+          if (Object.keys(personProps).length > 0) {
+            client.identify(userId, personProps);
+          } else {
+            client.identify(userId);
+          }
         }
         activeUserId = userId;
       }

@@ -32,7 +32,7 @@ export function AnalyticsRow() {
         aria-checked={enabled}
         aria-label={t("household.analytics.title")}
         onClick={() => setOptedOut(enabled)}
-        className={`relative h-8 w-[52px] shrink-0 cursor-pointer rounded-full transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-[#4f9a73] ${enabled ? "bg-brand" : "bg-bar-off"}`}
+        className={`ph-no-capture relative h-8 w-[52px] shrink-0 cursor-pointer rounded-full transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-[#4f9a73] ${enabled ? "bg-brand" : "bg-bar-off"}`}
       >
         <span className="sr-only">
           {t(enabled ? "household.analytics.on" : "household.analytics.off")}

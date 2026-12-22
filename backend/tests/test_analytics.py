@@ -7,15 +7,21 @@ from unittest.mock import AsyncMock, MagicMock
 
 import msgspec
 import pytest
+from litestar import Litestar, Request, get
+from litestar.middleware import DefineMiddleware
+from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
 from litestar.testing import AsyncTestClient
 from PIL import Image
+from posthog import contexts
+from posthog.integrations.asgi import PosthogASGIMiddleware
 
 from speis.analytics.client import PostHogAnalytics
 from speis.app import create_app
 from speis.config import ConfigError, Settings, load_settings
+from speis.logs import log_server_error
 from speis.receipts import routes as receipt_routes
 from tests.conftest import PUBLIC_URL, FakeGoogle, sign_in
-from tests.stock_helpers import receipt_pdf
+from tests.stock_helpers import MILK, Home, command, receipt_pdf
 
 SAMPLE_RECEIPT = """
   REWE Markt GmbH
@@ -34,10 +40,18 @@ class RecordedEvent:
     properties: dict[str, Any] | None
 
 
+@dataclass
+class RecordedException:
+    exc_type: str
+    distinct_id: str | None
+    properties: dict[str, Any] | None
+
+
 class FakeAnalytics:
     def __init__(self) -> None:
         self.events: list[RecordedEvent] = []
-        self.shutdown_called = False
+        self.exceptions: list[RecordedException] = []
+        self.closed = False
 
     def capture(
         self,
@@ -49,8 +63,23 @@ class FakeAnalytics:
             RecordedEvent(distinct_id, event, dict(properties) if properties else None)
         )
 
-    def shutdown(self) -> None:
-        self.shutdown_called = True
+    def capture_exception(
+        self,
+        exc: BaseException,
+        *,
+        distinct_id: str | None = None,
+        properties: Mapping[str, Any] | None = None,
+    ) -> None:
+        self.exceptions.append(
+            RecordedException(
+                type(exc).__name__,
+                distinct_id,
+                dict(properties) if properties else None,
+            )
+        )
+
+    async def aclose(self) -> None:
+        self.closed = True
 
 
 def _base_env() -> dict[str, str]:
@@ -74,20 +103,53 @@ def test_settings_analytics_defaults_and_validation() -> None:
     assert not disabled.analytics_on
     assert disabled.posthog_api_key is None
     assert disabled.posthog_host == "https://eu.i.posthog.com"
+    assert disabled.posthog_server_host is None
+    assert disabled.posthog_ingest_host == "https://eu.i.posthog.com"
 
-    enabled = load_settings(
+    blank = load_settings(
+        {
+            **_base_env(),
+            "POSTHOG_API_KEY": "   ",
+            "POSTHOG_HOST": "",
+            "POSTHOG_SERVER_HOST": "  ",
+        }
+    )
+    assert not blank.analytics_on
+    assert blank.posthog_api_key is None
+    assert blank.posthog_host == "https://eu.i.posthog.com"
+    assert blank.posthog_server_host is None
+    assert blank.posthog_ingest_host == "https://eu.i.posthog.com"
+
+    proxied = load_settings(
         {
             **_base_env(),
             "POSTHOG_API_KEY": "phc_test_key",
-            "POSTHOG_HOST": "https://analytics.example.com",
+            "POSTHOG_HOST": "https://intelligence.speis.jsorial.com",
         }
     )
-    assert enabled.analytics_on
-    assert enabled.posthog_api_key == "phc_test_key"
-    assert enabled.posthog_host == "https://analytics.example.com"
+    assert proxied.analytics_on
+    assert proxied.posthog_api_key == "phc_test_key"
+    assert proxied.posthog_host == "https://intelligence.speis.jsorial.com"
+    assert proxied.posthog_ingest_host == "https://eu.i.posthog.com"
 
-    with pytest.raises(ConfigError):
-        load_settings({**_base_env(), "POSTHOG_API_KEY": ""})
+    us_cloud = load_settings(
+        {
+            **_base_env(),
+            "POSTHOG_API_KEY": "phc_test_key",
+            "POSTHOG_HOST": "https://us.i.posthog.com",
+        }
+    )
+    assert us_cloud.posthog_ingest_host == "https://us.i.posthog.com"
+
+    custom_server = load_settings(
+        {
+            **_base_env(),
+            "POSTHOG_API_KEY": "phc_test_key",
+            "POSTHOG_HOST": "https://intelligence.speis.jsorial.com",
+            "POSTHOG_SERVER_HOST": "https://server-ingest.example.com",
+        }
+    )
+    assert custom_server.posthog_ingest_host == "https://server-ingest.example.com"
 
     with pytest.raises(ConfigError):
         load_settings({**_base_env(), "POSTHOG_HOST": "http://eu.i.posthog.com"})
@@ -95,16 +157,26 @@ def test_settings_analytics_defaults_and_validation() -> None:
     with pytest.raises(ConfigError):
         load_settings({**_base_env(), "POSTHOG_HOST": "https://eu.i.posthog.com/"})
 
+    with pytest.raises(ConfigError):
+        load_settings({**_base_env(), "POSTHOG_SERVER_HOST": "http://eu.i.posthog.com"})
 
-def test_posthog_analytics_swallows_capture_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+
+async def test_posthog_analytics_swallows_capture_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     fake_sdk = MagicMock()
     fake_sdk.capture.side_effect = RuntimeError("boom")
-    monkeypatch.setattr("speis.analytics.client.posthog.Posthog", lambda *a, **kw: fake_sdk)
+    fake_sdk.capture_exception.side_effect = RuntimeError("boom")
+    fake_sdk.shutdown = AsyncMock()
+    monkeypatch.setattr("speis.analytics.client.posthog.AsyncPosthog", lambda *a, **kw: fake_sdk)
 
     client = PostHogAnalytics("phc_key", "https://eu.i.posthog.com")
     client.capture("user-1", "test_event", {"k": "v"})
-    client.shutdown()
-    fake_sdk.shutdown.assert_called_once()
+    client.capture_exception(RuntimeError("crash"), distinct_id="user-1", properties={"r": "/x"})
+    await client.aclose()
+    fake_sdk.capture.assert_called_once_with(
+        "test_event", distinct_id="user-1", properties={"k": "v"}
+    )
+    fake_sdk.capture_exception.assert_called_once()
+    fake_sdk.shutdown.assert_awaited_once()
 
 
 async def test_analytics_config_requires_session(settings: Settings) -> None:
@@ -145,6 +217,52 @@ async def test_analytics_config_disabled_and_enabled(
         }
 
 
+async def test_asgi_middleware_reads_posthog_session_header() -> None:
+    seen: dict[str, str | None] = {}
+
+    @get("/probe")
+    async def probe() -> dict[str, str | None]:
+        seen["session_id"] = contexts.get_context_session_id()
+        return seen
+
+    app = Litestar(
+        route_handlers=[probe],
+        middleware=[DefineMiddleware(PosthogASGIMiddleware, capture_exceptions=False)],
+    )
+    session_id = "01940000-0000-7000-8000-000000000001"
+    async with AsyncTestClient(app=app, base_url=PUBLIC_URL) as client:
+        resp = await client.get("/probe", headers={"X-POSTHOG-SESSION-ID": session_id})
+        assert resp.status_code == 200
+        assert resp.json() == {"session_id": session_id}
+
+
+async def test_log_server_error_captures_unhandled_exception() -> None:
+    recorder = FakeAnalytics()
+
+    @get("/api/crash")
+    async def crash(request: Request[Any, Any, Any]) -> str:
+        request.scope["user"] = type("U", (), {"id": "user-123"})()
+        raise RuntimeError("boom")
+
+    app = Litestar(
+        route_handlers=[crash],
+        exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: log_server_error},
+    )
+    app.state.analytics = recorder
+    async with AsyncTestClient(
+        app=app, base_url=PUBLIC_URL, raise_server_exceptions=False
+    ) as client:
+        response = await client.get("/api/crash")
+    assert response.status_code == 500
+    assert recorder.exceptions == [
+        RecordedException(
+            "RuntimeError",
+            "user-123",
+            {"route": "/api/crash", "method": "GET"},
+        )
+    ]
+
+
 async def test_server_side_events(
     settings: Settings,
     fake_google: FakeGoogle,
@@ -175,12 +293,80 @@ async def test_server_side_events(
             {"provider": "google", "$set": {"email": "anna@example.com"}},
         )
 
+        # First onboarding emits once; repeat update does not.
+        first_onboard = await anna.put("/api/me", json={"onboarded": True})
+        assert first_onboard.status_code == 200
+        assert recorder.events[-1] == RecordedEvent(
+            anna_id,
+            "onboarding_completed",
+            {"household_id": anna_me["main_household_id"]},
+        )
+        before_repeat = len(recorder.events)
+        repeat_onboard = await anna.put("/api/me", json={"onboarded": True})
+        assert repeat_onboard.status_code == 200
+        assert len(recorder.events) == before_repeat
+
         created = await anna.post("/api/households", json={"name": "Weekend Cabin"})
         assert created.status_code == 201
         cabin_id = created.json()["id"]
         assert recorder.events[-1] == RecordedEvent(
             anna_id, "household_created", {"household_id": cabin_id}
         )
+
+        home = await Home.of(anna, cabin_id)
+        trip_start = await anna.put(f"/api/households/{cabin_id}/shopping/trip")
+        assert trip_start.status_code == 204
+        assert recorder.events[-1] == RecordedEvent(
+            anna_id, "shopping_trip_started", {"household_id": cabin_id}
+        )
+        trip_end = await anna.delete(f"/api/households/{cabin_id}/shopping/trip")
+        assert trip_end.status_code == 204
+        assert recorder.events[-1] == RecordedEvent(
+            anna_id, "shopping_trip_ended", {"household_id": cabin_id}
+        )
+
+        batch_start = len(recorder.events)
+        lot_key = {"food_id": MILK, "location_id": home.fridge, "expires_on": "2026-12-20"}
+        pantry_key = {"food_id": MILK, "location_id": home.pantry, "expires_on": "2026-12-25"}
+        results = await home.send(
+            command(
+                "add",
+                food_id=MILK,
+                location_id=home.fridge,
+                expires_on="2026-12-20",
+                date_kind="best_before",
+                units=3,
+            ),
+            command(
+                "add",
+                food_id=MILK,
+                location_id=home.pantry,
+                expires_on="2026-12-25",
+                date_kind="best_before",
+                units=2,
+            ),
+            command("use_up", lot=lot_key, units=1),
+            command(
+                "freeze",
+                lot=lot_key,
+                to_location_id=home.freezer,
+                expires_on="2027-02-20",
+                units=1,
+            ),
+            command("discard", lot=lot_key, units=1),
+            command("check_stock", food_id=MILK, edits=[{"lot": pantry_key}]),
+            command("avoid_duplicate", food_id=MILK, units=2),
+        )
+        assert [item["status"] for item in results] == ["applied"] * 7
+        batch_events = {ev.event: ev.properties for ev in recorder.events[batch_start:]}
+        assert batch_events == {
+            "stock_added": {"household_id": cabin_id, "count": 2, "units": 5},
+            "stock_consumed": {"household_id": cabin_id, "count": 1, "units": 1},
+            "stock_frozen": {"household_id": cabin_id, "count": 1, "units": 1},
+            "stock_discarded": {"household_id": cabin_id, "count": 1, "units": 1},
+            "fridge_check_completed": {"household_id": cabin_id, "count": 1},
+            "duplicate_avoided": {"household_id": cabin_id, "count": 1, "units": 2},
+        }
 
         invite = await anna.post(f"/api/households/{cabin_id}/invites")
         assert invite.status_code == 201
@@ -223,6 +409,10 @@ async def test_server_side_events(
             ben_id, "invite_accepted", {"household_id": cabin_id}
         )
 
+        deleted = await ben.delete("/api/me")
+        assert deleted.status_code == 204
+        assert recorder.events[-1] == RecordedEvent(ben_id, "account_deleted", None)
+
     dev_settings = msgspec.structs.replace(
         settings, public_url="https://localhost:5173", dev_login=True
     )
@@ -247,3 +437,4 @@ async def test_server_side_events(
         props_text = str(event.properties)
         assert "BANANE" not in props_text
         assert "Weekend Cabin" not in props_text
+        assert "milk" not in props_text.lower()

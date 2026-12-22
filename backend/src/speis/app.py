@@ -6,10 +6,12 @@ from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig, SQLAlche
 from litestar import Litestar, Router, get
 from litestar.datastructures import State
 from litestar.di import NamedDependency, Provide
+from litestar.middleware import DefineMiddleware
 from litestar.openapi import OpenAPIConfig
 from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
 from litestar.types import BeforeMessageSendHookHandler, Message, Scope
 from msgspec import Struct
+from posthog.integrations.asgi import PosthogASGIMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -183,7 +185,10 @@ def create_app(
     )
     return Litestar(
         route_handlers=[well_known_router(), public_api, private_api, frontend_router()],
-        middleware=[OriginCheck(settings.public_url)],
+        middleware=[
+            DefineMiddleware(PosthogASGIMiddleware, capture_exceptions=False),
+            OriginCheck(settings.public_url),
+        ],
         logging_config=logging_config(settings.log_format),
         exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: log_server_error},
         before_send=[

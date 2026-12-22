@@ -20,6 +20,13 @@ GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 ```
 
+To enable PostHog analytics locally, add your project token (and optionally a managed reverse proxy host) to `.env`; see `.env.example` for all optional variables:
+
+```sh
+POSTHOG_API_KEY=phc_...
+POSTHOG_HOST=https://eu.i.posthog.com
+```
+
 ## Run
 
 ```sh

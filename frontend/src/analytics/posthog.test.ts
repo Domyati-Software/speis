@@ -15,14 +15,20 @@ const ENABLED: AnalyticsConfig = {
 
 const DISABLED: AnalyticsConfig = { enabled: false };
 
-function makeFakePostHog() {
+function makeFakePostHog(initialDistinctId = "anon-1") {
+  let distinctId = initialDistinctId;
   const client: PostHogClient = {
     init: vi.fn(),
-    identify: vi.fn(),
+    identify: vi.fn((id: string) => {
+      distinctId = id;
+    }),
+    get_distinct_id: vi.fn(() => distinctId),
     capture: vi.fn(),
     opt_out_capturing: vi.fn(),
     opt_in_capturing: vi.fn(),
-    reset: vi.fn(),
+    reset: vi.fn(() => {
+      distinctId = "anon-reset";
+    }),
   };
   const loader = vi.fn(async () => client);
   return { client, loader };
@@ -134,7 +140,7 @@ describe("createAnalyticsController", () => {
     expect(loader).not.toHaveBeenCalled();
   });
 
-  it("loads once, initializes with EU ui_host and proxy api_host, identifies, and captures pageviews", async () => {
+  it("loads once, initializes with hardened defaults and EU ui_host, identifies, and captures pageviews", async () => {
     const { client, loader } = makeFakePostHog();
     const controller = createAnalyticsController(loader);
 
@@ -145,19 +151,65 @@ describe("createAnalyticsController", () => {
     expect(loader).toHaveBeenCalledTimes(1);
     expect(client.init).toHaveBeenCalledTimes(1);
     expect(client.init).toHaveBeenCalledWith("phc_test_key", {
+      defaults: "2026-08-30",
       api_host: ENABLED.apiHost,
       ui_host: "https://eu.posthog.com",
       capture_pageview: false,
       capture_pageleave: true,
+      capture_exceptions: true,
       persistence: "localStorage+cookie",
       person_profiles: "identified_only",
       autocapture: true,
+      session_recording: {
+        maskAllInputs: true,
+        maskTextSelector: "*",
+      },
     });
     expect(client.identify).toHaveBeenCalledTimes(1);
     expect(client.identify).toHaveBeenCalledWith("user-1");
     expect(client.capture).toHaveBeenCalledWith("$pageview", {
       $current_url: "https://speis.app/h/1",
     });
+  });
+
+  it("skips identify when persisted distinct_id already matches the signed-in user", async () => {
+    const { client, loader } = makeFakePostHog("user-1");
+    const controller = createAnalyticsController(loader);
+
+    await controller.sync({
+      config: ENABLED,
+      userId: "user-1",
+      email: "anna@example.com",
+      optedOut: false,
+    });
+    controller.capturePageview("https://speis.app/h/1");
+
+    expect(client.identify).not.toHaveBeenCalled();
+    expect(client.capture).toHaveBeenCalledWith("$pageview", {
+      $current_url: "https://speis.app/h/1",
+    });
+  });
+
+  it("resets before identifying when switching directly between two users", async () => {
+    const { client, loader } = makeFakePostHog();
+    const controller = createAnalyticsController(loader);
+
+    await controller.sync({
+      config: ENABLED,
+      userId: "user-1",
+      email: "anna@example.com",
+      optedOut: false,
+    });
+    await controller.sync({
+      config: ENABLED,
+      userId: "user-2",
+      email: "ben@example.com",
+      optedOut: false,
+    });
+
+    expect(client.reset).toHaveBeenCalledTimes(1);
+    expect(client.identify).toHaveBeenCalledTimes(2);
+    expect(client.identify).toHaveBeenLastCalledWith("user-2", { email: "ben@example.com" });
   });
 
   it("opts out and resets, skips pageviews while opted out, and opts back in when re-enabled", async () => {
