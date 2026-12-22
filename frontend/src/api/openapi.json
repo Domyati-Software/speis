@@ -4914,8 +4914,14 @@
                         ]
                     },
                     "api_host": {
-                        "type": "string",
-                        "default": "/api/t"
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",

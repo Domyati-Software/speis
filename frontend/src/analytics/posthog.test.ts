@@ -10,7 +10,7 @@ import { ANALYTICS_OPT_OUT_KEY, isAnalyticsOptedOut, setAnalyticsOptOut } from "
 const ENABLED: AnalyticsConfig = {
   enabled: true,
   apiKey: "phc_test_key",
-  apiHost: "/api/t",
+  apiHost: "https://intelligence.speis.jsorial.com",
 };
 
 const DISABLED: AnalyticsConfig = { enabled: false };
@@ -67,14 +67,18 @@ describe("toAnalyticsConfig", () => {
     expect(toAnalyticsConfig({ enabled: true, api_key: "phc_abc" })).toEqual({
       enabled: true,
       apiKey: "phc_abc",
-      apiHost: "/api/t",
+      apiHost: "https://eu.i.posthog.com",
     });
     expect(
-      toAnalyticsConfig({ enabled: true, api_key: "phc_abc", api_host: "/api/custom" }),
+      toAnalyticsConfig({
+        enabled: true,
+        api_key: "phc_abc",
+        api_host: "https://intelligence.speis.jsorial.com",
+      }),
     ).toEqual({
       enabled: true,
       apiKey: "phc_abc",
-      apiHost: "/api/custom",
+      apiHost: "https://intelligence.speis.jsorial.com",
     });
   });
 });
@@ -141,7 +145,7 @@ describe("createAnalyticsController", () => {
     expect(loader).toHaveBeenCalledTimes(1);
     expect(client.init).toHaveBeenCalledTimes(1);
     expect(client.init).toHaveBeenCalledWith("phc_test_key", {
-      api_host: "/api/t",
+      api_host: ENABLED.apiHost,
       ui_host: "https://eu.posthog.com",
       capture_pageview: false,
       capture_pageleave: true,

@@ -903,8 +903,7 @@ export interface components {
         AnalyticsConfig: {
             enabled: boolean;
             api_key?: string | null;
-            /** @default /api/t */
-            api_host?: string;
+            api_host?: string | null;
         };
         /** AvoidDuplicate */
         AvoidDuplicate: {

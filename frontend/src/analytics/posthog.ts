@@ -6,7 +6,7 @@ import type { ApiAnalyticsConfig, SpeisData } from "../data/speis";
 import { useAnalyticsOptOut } from "./preference";
 
 const POSTHOG_UI_HOST = "https://eu.posthog.com";
-const DEFAULT_API_HOST = "/api/t";
+const DEFAULT_API_HOST = "https://eu.i.posthog.com";
 
 export type AnalyticsConfig =
   | { enabled: true; apiKey: string; apiHost: string }

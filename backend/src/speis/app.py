@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.access_log import log_access
 from speis.analytics import Analytics, analytics_for
-from speis.analytics.routes import analytics_config, posthog_proxy
+from speis.analytics.routes import analytics_config
 from speis.auth.origin import OriginCheck
 from speis.auth.routes import AuthController, dev_login
 from speis.auth.sessions import refresh_session_cookie, session_guard
@@ -177,7 +177,6 @@ def create_app(
             PushSubscriptionController,
             *([push_key] if settings.push_on else []),
             analytics_config,
-            posthog_proxy,
             household_api,
         ],
         guards=[session_guard(alchemy)],
