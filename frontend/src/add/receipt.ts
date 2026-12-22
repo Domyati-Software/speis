@@ -109,6 +109,15 @@ export type ReceiptEvent =
   | { type: "is_food"; index: number }
   | (DraftEdit & { index: number });
 
+/**
+ * The printed line to show under a line's food: none when the variety is the whole line. A
+ * variety cut short to fit still shows the line, as the part cut off, such as "(GYROS-ART)",
+ * can be what tells a wrong guess.
+ */
+export function printedHint(variant: string | null, printed: string): string | null {
+  return variant === normalizeVariant(printed) ? null : printed;
+}
+
 /** A line without a key names a counter category, such as "BELEG WURST/SCHINKEN", not a product. */
 function printedProduct(row: { text: string | null; name: string }): string | null {
   return row.text === null ? null : row.name;

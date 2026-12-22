@@ -1,6 +1,6 @@
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { normalizeVariant, variantFrom } from "../data/apply";
+import { normalizeVariant } from "../data/apply";
 import { createFoodCommand, creationCategories, type FoodCreation } from "../data/commands";
 import { type CategoryInfo, pendingCategory, toPendingFood } from "../data/map";
 import { useCategories, useFoods } from "../data/queries";
@@ -32,7 +32,13 @@ import { Sheet } from "./FoodSearch";
 import { openingQuery } from "./lineSearch";
 import { NewProduct, type NewProductAdd } from "./NewProduct";
 import { ReceiptBarcode } from "./ReceiptBarcode";
-import { canScanPackage, hintedFood, type ReceiptEvent, type ReceiptRow } from "./receipt";
+import {
+  canScanPackage,
+  hintedFood,
+  printedHint,
+  type ReceiptEvent,
+  type ReceiptRow,
+} from "./receipt";
 import { isFrozenProductName, variantMissing } from "./unpack";
 
 type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
@@ -316,7 +322,6 @@ export function ReceiptList({
                     <button
                       type="button"
                       disabled={!!overview || !!nonFood}
-                      aria-describedby={highlight && !nonFood ? "receipt-tip" : undefined}
                       onClick={() => openPicker(index)}
                       className="pressable flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
                     >
@@ -326,28 +331,24 @@ export function ReceiptList({
                       >
                         <Icon name="search" size={18} />
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block break-words font-bold leading-snug">
-                          {row.name}
-                          {row.units > 1 && ` ×${row.units}`}
-                        </span>
-                        <span className="block text-xs font-semibold text-brand-ink">
-                          {t("add.receipt.pickFood")}
-                        </span>
+                      <span className="min-w-0 flex-1 break-words font-bold leading-snug">
+                        {row.name}
+                        {row.units > 1 && ` ×${row.units}`}
                       </span>
                     </button>
                     <button
                       type="button"
-                      disabled={!!overview || !!step}
-                      aria-describedby={nonFood && highlight ? "receipt-tip" : undefined}
-                      onClick={() => onChange({ type: "not_food", index })}
-                      className={`pressable min-h-11 shrink-0 rounded-xl border-[1.5px] px-2.5 text-sm font-extrabold ${nonFood && highlight ? "border-amber-line bg-amber-fill text-amber-fill-ink" : "border-line text-ink-2"}`}
+                      disabled={!!overview || !!nonFood}
+                      aria-describedby={highlight && !nonFood ? "receipt-tip" : undefined}
+                      onClick={() => openPicker(index)}
+                      className="pressable inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-brand px-3 text-sm font-extrabold text-white"
                     >
-                      {t("add.receipt.notFood")}
+                      <Icon name="search" size={14} className="shrink-0" />
+                      {t("add.receipt.pickFood")}
                     </button>
                   </div>
-                  {suggestedCategoryInfo && quickName && (
-                    <div className="pb-2 pl-[52px]">
+                  <div className="flex flex-wrap items-center gap-x-1 gap-y-1 pb-1 pl-[52px]">
+                    {suggestedCategoryInfo && quickName && (
                       <button
                         type="button"
                         onClick={() => quickPick(index, row, suggestedCategoryInfo, existing)}
@@ -361,8 +362,17 @@ export function ReceiptList({
                           })}
                         </span>
                       </button>
-                    </div>
-                  )}
+                    )}
+                    <button
+                      type="button"
+                      disabled={!!overview || !!step}
+                      aria-describedby={nonFood && highlight ? "receipt-tip" : undefined}
+                      onClick={() => onChange({ type: "not_food", index })}
+                      className={`pressable min-h-11 shrink-0 rounded-xl px-2 text-sm font-bold ${nonFood && highlight ? "border-[1.5px] border-amber-line bg-amber-fill font-extrabold text-amber-fill-ink" : "text-ink-2 underline decoration-line underline-offset-4"}`}
+                    >
+                      {t("add.receipt.notFood")}
+                    </button>
+                  </div>
                 </li>
               );
             })}
@@ -686,8 +696,8 @@ function Group({
 }
 
 /**
- * A line with a food. A food Speis guessed shows the whole printed line, so the line can tell a
- * wrong guess, and its amber "Geraten" in place of the chevron picks another food.
+ * A line with a food. A food Speis guessed says so, shows the whole printed line, so the line
+ * can tell a wrong guess, and offers "Ändern" to pick another food. Tapping the row opens it.
  */
 function FoodRow({
   name: printed,
@@ -713,15 +723,14 @@ function FoodRow({
   const { draft, checked, suggested } = line;
   const variant = normalizeVariant(draft.variant);
   const label = lotName(draft.food, variant);
-  // A variety filled in from the line already shows what the receipt printed.
-  const hint = variant === variantFrom(printed) ? null : printed;
+  const hint = printedHint(variant, printed);
   const full = hint ? `${label} · ${hint}` : label;
   const text = suggested ? "break-words" : "truncate";
   const dimmed = checked ? "" : "opacity-55";
   return (
     <li
       inert={inactive}
-      className={`relative flex min-h-16 items-center pr-0.5 ${highlight ? highlightedRow : ""}`}
+      className={`flex min-h-16 items-center gap-1 pr-1.5 ${highlight ? highlightedRow : ""}`}
     >
       <div className="contents" inert={highlight}>
         <Checkbox
@@ -753,6 +762,11 @@ function FoodRow({
               <span className={`block text-xs font-semibold text-ink-2 ${text}`}>{hint}</span>
             )}
             <span className="block truncate text-xs font-semibold text-ink-2">
+              {suggested && (
+                <span className="mr-1.5 inline-block rounded-full bg-amber-fill px-1.5 text-[11px] font-extrabold leading-5 text-amber-fill-ink">
+                  {t("add.receipt.guess")}
+                </span>
+              )}
               {[
                 lotKind(draft.food, variant),
                 ...expiryLine({ ...draft, estimated: !draft.expiryTouched }),
@@ -762,17 +776,9 @@ function FoodRow({
                 .join(" · ")}
             </span>
           </span>
-          <span
-            className={
-              suggested
-                ? "-ml-1 flex w-20 shrink-0 self-stretch items-end justify-end pb-1"
-                : "shrink-0"
-            }
-          >
-            {!inactive && !highlight && (
-              <Icon name="chevronRight" size={18} className="mr-1 text-ink-3" />
-            )}
-          </span>
+          {!suggested && !inactive && !highlight && (
+            <Icon name="chevronRight" size={18} className="mr-1 shrink-0 text-ink-3" />
+          )}
         </button>
       </div>
       {suggested && (
@@ -780,13 +786,11 @@ function FoodRow({
           aria-describedby={highlight ? "receipt-tip" : undefined}
           type="button"
           onClick={onPickOther}
-          aria-label={t("add.receipt.guessLabel", { name: full })}
-          className={`pressable absolute top-0 right-0.5 flex min-h-11 w-20 items-center justify-end pt-1.5 ${dimmed}`}
+          aria-label={t("add.receipt.changeLabel", { name: full })}
+          className={`pressable inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border-[1.5px] border-brand/35 bg-card px-3 text-sm font-extrabold text-brand-ink ${dimmed}`}
         >
-          <span className="flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-amber-fill px-1.5 text-[11px] font-extrabold text-amber-fill-ink">
-            <Icon name="pencil" size={13} className="shrink-0" />
-            {t("add.receipt.guess")}
-          </span>
+          <Icon name="pencil" size={14} className="shrink-0" />
+          {t("add.receipt.change")}
         </button>
       )}
     </li>

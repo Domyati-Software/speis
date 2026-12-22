@@ -47,9 +47,7 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
     list.getByRole("button", { name: /^×2 H-Milch · MINUS L H-MILCH MINUS L / }),
   ).toBeVisible();
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
-  await expect(
-    list.getByRole("button", { name: /^Geraten, anderes Lebensmittel wählen: / }).first(),
-  ).toBeVisible();
+  await expect(list.getByRole("button", { name: /^Lebensmittel ändern: / }).first()).toBeVisible();
   await expect(list.getByText("XQZJ VWKY")).toBeVisible();
   await expect(page.getByRole("region", { name: SCANNED })).toBeHidden();
   await expect(list.getByText("1 Zeile kennt Speis noch nicht.", { exact: false })).toBeVisible();
@@ -281,9 +279,7 @@ test("a guessed line that is not food is marked from its search, and taken back"
   await upload(page, "ebon.pdf", MILK_AND_CREAM);
   const list = page.getByRole("region", { name: "Kassenbon" });
 
-  await list
-    .getByRole("button", { name: "Geraten, anderes Lebensmittel wählen: Sahne · SCHLAGSAHNE" })
-    .click();
+  await list.getByRole("button", { name: "Lebensmittel ändern: Sahne · SCHLAGSAHNE" }).click();
   const other = page.getByRole("dialog", { name: "Anderes Lebensmittel wählen" });
   await other.getByRole("searchbox").fill("Sahne");
   await other.getByRole("button", { name: "Kein Lebensmittel", exact: true }).click();
@@ -325,9 +321,6 @@ test("closing a receipt says it stays saved, and only throwing it away removes i
   );
   // The unchecked line is a change the waiting receipt does not keep, and the sheet says so.
   await expect(warning).toContainText("Was du hier geändert hast, wird nicht gespeichert.");
-  if (process.env.LEAVE_SHEET_SCREENSHOT) {
-    await page.screenshot({ path: process.env.LEAVE_SHEET_SCREENSHOT });
-  }
   await warning.getByRole("button", { name: "Weiter prüfen" }).click();
   await expect(milk).not.toBeChecked();
   await page.goBack();
@@ -748,9 +741,6 @@ test("a read receipt survives a reload and is added once from the waiting receip
   await expect(list).toBeHidden();
   const waiting = page.getByRole("region", { name: "Kassenbons zum Ansehen" });
   await expect(waiting.getByText("REWE-Kassenbon")).toBeVisible();
-  if (process.env.WAITING_LIST_SCREENSHOT) {
-    await page.screenshot({ path: process.env.WAITING_LIST_SCREENSHOT });
-  }
   await waiting.getByRole("button", { name: "Ansehen" }).click();
 
   await expect(list.getByText("2 Zeilen")).toBeVisible();
@@ -783,9 +773,6 @@ test("Später prüfen closes the review, and the same file again opens the same 
       "Speis hat den Bon schon gespeichert. Unterwegs? Mit „Später prüfen“ wartet er zuhause unter „Kassenbons zum Ansehen“.",
     ),
   ).toBeVisible();
-  if (process.env.REVIEW_SCREENSHOT) {
-    await page.screenshot({ path: process.env.REVIEW_SCREENSHOT });
-  }
   await list.getByRole("button", { name: "Später prüfen" }).click();
   await expect(list).toBeHidden();
   await expect(page.getByText("Kassenbon für später gespeichert")).toBeVisible();

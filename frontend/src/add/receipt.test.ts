@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { variantFrom } from "../data/apply";
 import { createFoodCommand } from "../data/commands";
 import { toPendingFood, toReceipt } from "../data/map";
 import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
   hintedFood,
+  printedHint,
   type ReceiptEvent,
   type ReceiptReview,
   receipt,
@@ -882,6 +884,16 @@ describe("confirming a package for an unresolved receipt line", () => {
       expect.objectContaining({ type: "link_receipt_text", food_id: cream.id }),
     ]);
     expect(added(review([{ ...waterLine, text: null }], [scan]))).toEqual([]);
+  });
+});
+
+describe("printedHint", () => {
+  it("keeps a line whose end the variety cut off", () => {
+    const printed = "HAEHNCHENBRUSTFILET GESCHNETZELT (GYROS-ART)";
+
+    expect(printedHint(variantFrom(printed), printed)).toBe(printed);
+    expect(printedHint(printed, printed)).toBeNull();
+    expect(printedHint(null, printed)).toBe(printed);
   });
 });
 
