@@ -97,14 +97,13 @@ function ConfirmMute({
     </Sheet>
   );
 }
-
 export function Reminder({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const me = useMe().data;
   const updateMe = useUpdateMe();
   const updateMembership = useUpdateMembership(householdId);
   const change = useServerChange();
-  const push = usePush(useData());
+  const push = usePush(useData(), me?.id);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const household = me?.households.find((h) => h.id === householdId);
@@ -131,7 +130,13 @@ export function Reminder({ householdId }: { householdId: string }) {
             else act(() => updateMembership({ notify_expiry: on }));
           }}
         />
-        {household.notifyExpiry && (
+        <SwitchRow
+          title={t("flows.reminder.check")}
+          line={t("flows.reminder.checkHint", { household: household.name })}
+          checked={household.notifyCheck}
+          onChange={(on) => act(() => updateMembership({ notify_check: on }))}
+        />
+        {(household.notifyExpiry || household.notifyCheck) && (
           <div className="overflow-hidden rounded-2xl bg-card">
             <div className="flex min-h-14 items-center gap-3 px-3.5">
               <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">

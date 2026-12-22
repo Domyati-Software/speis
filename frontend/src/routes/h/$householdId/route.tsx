@@ -1,12 +1,19 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Navigate, Outlet, redirect, useMatch } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { useTranslation } from "react-i18next";
 import { rememberHousehold, welcomeStep } from "../../../data/device";
-import { householdQuery, meQuery, useData, useMe } from "../../../data/queries";
+import {
+  householdQuery,
+  meQuery,
+  useData,
+  useMe,
+  useStock,
+  useWaitingReceipts,
+} from "../../../data/queries";
+import { applyAppBadge, urgentBadgeCount } from "../../../pwa/badge";
 import { keepSignedUp } from "../../../pwa/push";
 import { MilestoneCelebration } from "../../../ui/MilestoneCelebration";
-import { OfflineBanner } from "../../../ui/OfflineBanner";
-import { PendingMarker } from "../../../ui/PendingMarker";
+import { useToday } from "../../../ui/parts";
+import { SyncStatus } from "../../../ui/SyncStatus";
 
 export const Route = createFileRoute("/h/$householdId")({
   ssr: false,
@@ -32,29 +39,33 @@ export const Route = createFileRoute("/h/$householdId")({
 
 function HouseholdLayout() {
   const { householdId } = Route.useParams();
-  const { i18n } = useTranslation();
+  const unpacking = useMatch({
+    from: "/h/$householdId/add",
+    shouldThrow: false,
+    select: () => true,
+  });
   const data = useData();
-  const language = useMe().data?.language;
+  const me = useMe().data;
+  const stock = useStock(householdId);
+  const waiting = useWaitingReceipts(householdId);
+  const today = useToday();
   useEffect(() => rememberHousehold(householdId), [householdId]);
   useEffect(() => {
-    void keepSignedUp(data).catch(() => undefined);
-  }, [data]);
+    if (me) void keepSignedUp(data, me.id).catch(() => undefined);
+  }, [data, me]);
   useEffect(() => {
-    if (language) void i18n.changeLanguage(language);
-  }, [language, i18n]);
+    if (!stock.data || waiting.isLoading) return;
+    void applyAppBadge(navigator, urgentBadgeCount(stock.data, waiting.data?.length ?? 0, today));
+  }, [stock.data, waiting.isLoading, waiting.data?.length, today]);
+  if (!me) return null;
+  if (!me.households.some((h) => h.id === householdId)) {
+    return <Navigate replace to="/h/$householdId" params={{ householdId: me.mainHouseholdId }} />;
+  }
   return (
     <div className="speis-app min-h-dvh bg-canvas text-ink">
-      <div className="mx-auto max-w-md">
-        <OfflineBanner />
-      </div>
+      {!unpacking && <SyncStatus />}
       <Outlet />
       <MilestoneCelebration householdId={householdId} />
-      <div
-        className="pointer-events-none fixed inset-x-0 z-40 mx-auto flex max-w-md justify-end px-3"
-        style={{ bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }}
-      >
-        <PendingMarker />
-      </div>
     </div>
   );
 }

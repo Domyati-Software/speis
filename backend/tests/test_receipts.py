@@ -3,6 +3,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
 
@@ -18,7 +19,9 @@ from speis.receipts.lines import (
 )
 from speis.receipts.rewe import parse_rewe, parse_rewe_photo
 from speis.receipts.routes import MAX_BYTES
-from speis.receipts.stores import PARSERS, UPLOAD_PARSERS, parse_receipt
+from speis.receipts.stores import PARSERS, UPLOAD_PARSERS, StoreReceipt, parse_receipt
+from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
+from speis.stock.commands import RECEIPT_TEXT_LENGTH
 from tests.conftest import MakeUser
 from tests.stock_helpers import (
     CREAM,
@@ -468,11 +471,34 @@ def test_only_the_first_pages_of_a_long_pdf_are_read() -> None:
     assert time.monotonic() - started < 5
 
 
+def test_a_single_line_pdf_page_falls_back_to_layout_extraction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str | None] = []
+
+    class Page:
+        def extract_text(self, extraction_mode: str | None = None) -> str:
+            calls.append(extraction_mode)
+            if extraction_mode == "layout":
+                return "LINE 1\nLINE 2"
+            return "X" * 250
+
+    class Reader:
+        def __init__(self, _: object) -> None:
+            self.pages = [Page()]
+
+    monkeypatch.setattr(pdf, "PdfReader", Reader)
+
+    assert pdf.pdf_text(b"%PDF-1.4") == "LINE 1\nLINE 2"
+    assert calls == [None, "layout"]
+
+
 async def test_a_pdf_that_takes_too_long_to_read_is_too_large(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(routes, "READ_SECONDS", 1)
+    # Start the worker under the normal deadline so cold imports do not time out the control.
     assert (await anna.read_receipt(receipt_pdf("MILCH  1,19 B"))).status_code == 200
+    monkeypatch.setattr(routes, "READ_SECONDS", 1)
     slow = text_pdf(*["A"] * 400_000, compress=True)
 
     started = time.monotonic()
@@ -543,3 +569,204 @@ async def test_a_text_printed_twice_is_one_row_searched_once(
     items = [(item["text"], item["units"]) for item in response.json()["items"]]
     assert items == [("MILCH", 2), ("BROT", 1)]
     assert [call.args[2] for call in search.await_args_list] == ["MILCH", "BROT"]
+
+
+@pytest.mark.parametrize("text", ["A" * 256001, "A\n" * 4001], ids=["characters", "lines"])
+def test_extraction_limits_apply_before_receipt_parsers(text: str) -> None:
+    from speis.receipts.stores import ReceiptTooLarge, parse_text
+
+    with pytest.raises(ReceiptTooLarge):
+        parse_text(text, PARSERS)
+
+
+def test_blank_photo_is_unsupported_even_with_one_parser(monkeypatch: pytest.MonkeyPatch) -> None:
+    from speis.receipts.pdf import PdfContent
+
+    monkeypatch.setattr(routes, "PHOTO_PARSERS", {"rewe": parse_rewe_photo})
+    monkeypatch.setattr(routes, "photo_text", lambda _: " ")
+    monkeypatch.setattr(routes, "pdf_content", lambda _: PdfContent(" ", ()))
+    with pytest.raises(NotAReceipt):
+        routes._photo_job([b""])
+    with pytest.raises(routes.ScannedReceipt):
+        routes._pdf_job(b"", PARSERS)
+
+
+async def test_parking_a_receipt_lists_and_opens_it_with_live_aliases(anna: Home) -> None:
+    capture_id = str(uuid4())
+    parked = await anna.client.post(
+        f"/api/households/{anna.id}/receipts/waiting",
+        json={
+            "store": "rewe",
+            "lines": [
+                {
+                    "text": "H-MILCH MINUS L",
+                    "name": "H-MILCH MINUS L",
+                    "units": 2,
+                    "unit_price_cents": 189,
+                },
+                {
+                    "text": "SCHLAGSAHNE",
+                    "name": "SCHLAGSAHNE",
+                    "units": 1,
+                    "unit_price_cents": 99,
+                },
+            ],
+            "missing": {"type": "items_missing", "count": 2},
+            "capture_id": capture_id,
+        },
+    )
+    assert parked.status_code == 201, parked.text
+    summary = parked.json()
+    assert summary["store"] == "rewe"
+    assert summary["lines"] == 2
+    assert summary["received_at"]
+
+    listed = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting")
+    assert listed.status_code == 200
+    assert [entry["id"] for entry in listed.json()] == [summary["id"]]
+
+    # A link made after parking applies when the receipt is opened later.
+    await anna.send(command("link_receipt_text", text="H-MILCH MINUS L", food_id=MILK))
+
+    opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{summary['id']}")
+    assert opened.status_code == 200
+    body = opened.json()
+    assert body["store"] == "rewe"
+    assert body["missing"] == {"type": "items_missing", "count": 2}
+    assert body["capture_id"] == capture_id
+    assert body["items"][0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
+    assert body["items"][0]["units"] == 2
+    assert body["items"][0]["unit_price_cents"] == 189
+    assert body["items"][1]["text"] == "SCHLAGSAHNE"
+
+
+@pytest.mark.parametrize(
+    ("payload", "status", "detail"),
+    [
+        ({"store": "rewe", "lines": []}, 422, "empty_receipt"),
+        (
+            {
+                "store": "rewe",
+                "lines": [
+                    {"text": f"ITEM {n}", "name": f"ITEM {n}", "units": 1}
+                    for n in range(MAX_SEARCH_KEYS + 1)
+                ],
+            },
+            413,
+            "receipt_too_large",
+        ),
+    ],
+)
+async def test_parking_a_receipt_enforces_receipt_limits(
+    anna: Home, payload: dict[str, object], status: int, detail: str
+) -> None:
+    response = await anna.client.post(f"/api/households/{anna.id}/receipts/waiting", json=payload)
+
+    assert response.status_code == status
+    assert response.json()["detail"] == detail
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"store": "rewe", "lines": [{"text": "MILCH", "name": "MILCH", "units": 0}]},
+        {"store": "rewe", "lines": [{"text": "MILCH", "name": "MILCH", "units": MAX_UNITS + 1}]},
+        {"store": "rewe", "lines": [{"text": "MILCH", "name": "", "units": 1}]},
+        {"store": "rewe", "lines": [{"text": "MILCH", "name": "x" * 501, "units": 1}]},
+        {"store": "rewe", "lines": [{"text": "", "name": "MILCH", "units": 1}]},
+        {
+            "store": "rewe",
+            "lines": [{"text": "x" * (RECEIPT_TEXT_LENGTH + 1), "name": "MILCH", "units": 1}],
+        },
+        {
+            "store": "rewe",
+            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1, "unit_price_cents": 0}],
+        },
+        {
+            "store": "rewe",
+            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1, "unit_price_cents": -1}],
+        },
+        {
+            "store": "rewe",
+            "lines": [
+                {
+                    "text": "MILCH",
+                    "name": "MILCH",
+                    "units": 1,
+                    "unit_price_cents": MAX_UNIT_PRICE_CENTS + 1,
+                }
+            ],
+        },
+        {"store": "", "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}]},
+        {"store": "x" * 21, "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}]},
+        {
+            "store": "rewe",
+            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}],
+            "missing": {"type": "items_missing", "count": 0},
+        },
+        {
+            "store": "rewe",
+            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}],
+            "missing": {"type": "amount_missing", "cents": 0},
+        },
+    ],
+)
+async def test_parking_a_receipt_validates_field_bounds(
+    anna: Home, payload: dict[str, object]
+) -> None:
+    response = await anna.client.post(f"/api/households/{anna.id}/receipts/waiting", json=payload)
+
+    assert response.status_code == 400
+
+
+async def test_parking_a_photo_reads_and_saves_a_waiting_receipt(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        routes,
+        "in_worker",
+        AsyncMock(
+            return_value=routes.parse_text(
+                "REWE\nEUR\n"
+                "H-MILCH MINUS L     1,89 B\n"
+                "SCHLAGSAHNE         0,99 B\n"
+                "SUMME EUR           2,88\n",
+                routes.PHOTO_PARSERS,
+            )
+        ),
+    )
+    photo = (CORPUS / "rewe-torn-single-item" / "1.jpg").read_bytes()
+
+    parked = await anna.client.post(
+        f"/api/households/{anna.id}/receipts/waiting/photo",
+        files=[("file", ("bon.jpg", photo, "image/jpeg"))],
+    )
+    assert parked.status_code == 201, parked.text
+    summary = parked.json()
+    assert summary["store"] == "rewe"
+    assert summary["lines"] == 2
+
+    listed = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting")
+    assert listed.status_code == 200
+    assert [entry["id"] for entry in listed.json()] == [summary["id"]]
+
+    opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{summary['id']}")
+    assert opened.status_code == 200
+    assert [item["text"] for item in opened.json()["items"]] == ["H-MILCH MINUS L", "SCHLAGSAHNE"]
+
+
+async def test_parking_an_empty_photo_is_rejected(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        routes, "in_worker", AsyncMock(return_value=StoreReceipt(store="rewe", lines=[]))
+    )
+    photo = (CORPUS / "rewe-torn-single-item" / "1.jpg").read_bytes()
+
+    response = await anna.client.post(
+        f"/api/households/{anna.id}/receipts/waiting/photo",
+        files=[("file", ("bon.jpg", photo, "image/jpeg"))],
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "empty_receipt"

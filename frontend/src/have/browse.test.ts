@@ -45,6 +45,7 @@ function makeLot(food: FoodChoice): StockItem {
     addedOn: "2026-12-10",
     addedBy: null,
     confirmedOn: "2026-12-10",
+    confirmedAt: "2026-12-10T10:00:00Z",
     source: null,
   };
 }

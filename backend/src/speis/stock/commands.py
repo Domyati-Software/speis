@@ -59,6 +59,16 @@ class CreateFood(Struct, tag="create_food", kw_only=True):
     category: Category
     location_kind: LocationKind
     date_kind: DateKind = "best_before"
+    icon: str | None = None
+
+
+class SetFoodIcon(Struct, tag="set_food_icon", kw_only=True):
+    """Sets or clears the household's icon override for a food. None restores the default."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    icon: str | None
 
 
 class RenameFood(Struct, tag="rename_food", kw_only=True):
@@ -79,14 +89,17 @@ class DeleteFood(Struct, tag="delete_food", kw_only=True):
     replacement_id: UUID | None = None
 
 
-class SetPackSize(Struct, tag="set_pack_size", kw_only=True):
-    """Counts one of the household's custom foods by the piece, with `pack_size` pieces in a
-    pack, or with None by its fill level again. Built-in foods keep the catalog's choice."""
+class SetPackSize(NormalizesVariant, Struct, tag="set_pack_size", kw_only=True):
+    """Counts a food by the piece (`pack_size` per pack), or with None by whole packs.
+    With `variant` set or `keep_mode=True`, updates only the remembered pack size without
+    switching tracking mode (converting pack counts to preserve total units in pack mode)."""
 
     id: UUID
     occurred_at: datetime
     food_id: UUID
     pack_size: Units | None
+    variant: Variant | None = None
+    keep_mode: bool = False
 
 
 class SetMinQuantity(Struct, tag="set_min_quantity", kw_only=True):
@@ -108,6 +121,7 @@ class LotEdit(Struct, kw_only=True):
     discarded: Annotated[int, Meta(ge=0)] = 0
     gone: Annotated[int, Meta(ge=0)] = 0
     increase: Annotated[int, Meta(ge=0, le=MAX_UNITS)] = 0
+    expected_units: Annotated[int, Meta(ge=0, le=MAX_UNITS)] | None = None
 
     @property
     def removed(self) -> int:
@@ -134,6 +148,9 @@ class CheckStock(Struct, tag="check_stock", kw_only=True):
     edits: list[LotEdit]
     minimum: MinimumChange | None = None
     purchase: Purchase | None = None
+    expiry: SetExpiry | None = None
+    pack: SetPackSize | None = None
+    after_undo: UUID | None = None
 
 
 class AvoidDuplicate(NormalizesVariant, Struct, tag="avoid_duplicate", kw_only=True):
@@ -299,6 +316,7 @@ Command = (
     | CreateCategory
     | CreateFood
     | RenameFood
+    | SetFoodIcon
     | DeleteFood
     | SetPackSize
     | SetMinQuantity
@@ -344,6 +362,7 @@ CommandKind = Literal[
     "create_category",
     "create_food",
     "rename_food",
+    "set_food_icon",
     "delete_food",
     "set_pack_size",
     "set_min_quantity",
@@ -399,6 +418,8 @@ UNDOABLE: frozenset[str] = frozenset(
         "confirm",
         "set_variant",
         "set_food",
+        "link_barcode",
+        "link_receipt_text",
         "forget_link",
         "forget_shelf_life",
         "set_shelf_life",

@@ -34,7 +34,7 @@ test("opening a stock-0 food from inventory (0 total stock and with other items 
 
   await expect(page).toHaveURL(`/h/${householdId}/food/${yogurt}`);
   await expect(page.getByRole("banner")).toContainText("nichts mehr da");
-  await expect(page.getByText("Verlauf")).toBeVisible();
+  await page.getByText("Verlauf").click();
   await expect(page.getByText("Gegessen")).toBeVisible();
 
   // Add another food so total stock > 0: Inventory shows "Nicht mehr da" filter chip
@@ -93,7 +93,7 @@ test("searching for a stock-0 food in Do I have opens its detail page and histor
 
   await expect(page).toHaveURL(`/h/${householdId}/food/${yogurt}`);
   await expect(page.getByRole("banner")).toContainText("nichts mehr da");
-  await expect(page.getByText("Verlauf")).toBeVisible();
+  await page.getByText("Verlauf").click();
   await expect(page.getByText("Gegessen")).toBeVisible();
 });
 

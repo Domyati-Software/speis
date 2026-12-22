@@ -31,8 +31,26 @@ function upload(files: Blob[], name: string): FormData {
 }
 
 /** The Speis API on openapi-fetch. Answers come back in the API's own shapes. */
-export function createApiData(baseUrl = ""): SpeisData {
+export function createApiData(
+  baseUrl = "",
+  session?: {
+    userId: string;
+    expired: () => void;
+    active: () => boolean;
+  },
+): SpeisData {
   const api = createClient<paths>({ baseUrl });
+  if (session)
+    api.use({
+      onRequest({ request }) {
+        if (!session.active()) throw new ApiError(401, null);
+        request.headers.set("X-Speis-User", session.userId);
+      },
+      onResponse({ response }) {
+        if (!session.active()) throw new ApiError(401, null);
+        if (response.status === 401) session.expired();
+      },
+    });
   const household = (id: string) => ({ params: { path: { household_id: id } } });
 
   return {
@@ -101,6 +119,10 @@ export function createApiData(baseUrl = ""): SpeisData {
     },
     newReceiptAddress: async (id) =>
       (await ok(api.POST("/api/households/{household_id}/receipt-address", household(id)))).address,
+    receiptShortcut: (id) =>
+      ok(api.GET("/api/households/{household_id}/receipt-shortcut", household(id))),
+    newReceiptShortcut: (id) =>
+      ok(api.POST("/api/households/{household_id}/receipt-shortcut", household(id))),
     forwardingRequests: (id) =>
       ok(api.GET("/api/households/{household_id}/forwarding-confirmations", household(id))),
     forwardingDone: async (id, requestId) => {
@@ -125,8 +147,45 @@ export function createApiData(baseUrl = ""): SpeisData {
           params: { path: { household_id: id, address } },
         }),
       ),
+    mcpTokens: (id) => ok(api.GET("/api/households/{household_id}/mcp-tokens", household(id))),
+    createMcpToken: (id, name) =>
+      ok(
+        api.POST("/api/households/{household_id}/mcp-tokens", {
+          ...household(id),
+          body: { name },
+        }),
+      ),
+    revokeMcpToken: async (id, tokenId) => {
+      await ok(
+        api.DELETE("/api/households/{household_id}/mcp-tokens/{token_id}", {
+          params: { path: { household_id: id, token_id: tokenId } },
+        }),
+      );
+    },
+    previewOAuthClient: (clientId, redirectUri) =>
+      ok(
+        api.GET("/api/oauth/clients/{client_id}", {
+          params: { path: { client_id: clientId }, query: { redirect_uri: redirectUri } },
+        }),
+      ),
+    approveOAuth: (body) => ok(api.POST("/api/oauth/authorize", { body })),
     waitingReceipts: (id) =>
       ok(api.GET("/api/households/{household_id}/receipts/waiting", household(id))),
+    parkReceipt: (id, receipt) =>
+      ok(
+        api.POST("/api/households/{household_id}/receipts/waiting", {
+          ...household(id),
+          body: receipt,
+        }),
+      ),
+    parkReceiptPhoto: (id, images) =>
+      ok(
+        api.POST("/api/households/{household_id}/receipts/waiting/photo", {
+          ...household(id),
+          body: { file: ["receipt.jpg"] },
+          bodySerializer: () => upload(images, "receipt.jpg"),
+        }),
+      ),
     openWaitingReceipt: (id, receiptId) =>
       ok(
         api.GET("/api/households/{household_id}/receipts/waiting/{receipt_id}", {
@@ -231,6 +290,9 @@ export function createApiData(baseUrl = ""): SpeisData {
     },
     signOut: async () => {
       await ok(api.POST("/api/auth/logout"));
+    },
+    deleteAccount: async () => {
+      await ok(api.DELETE("/api/me"));
     },
   };
 }

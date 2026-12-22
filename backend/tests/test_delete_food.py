@@ -133,8 +133,12 @@ async def test_migration_requires_compatible_stock_units(anna: Home) -> None:
     }
 
     await anna.send(command("set_pack_size", food_id=source, pack_size=6))
+    assert {(lot["food_id"], lot["units"]) for lot in await anna.lots()} == {
+        (source, 12),
+        (target, 10),
+    }
     assert (await anna.send(migrate))[0]["status"] == "applied"
-    assert [(lot["food_id"], lot["units"]) for lot in await anna.lots()] == [(target, 12)]
+    assert [(lot["food_id"], lot["units"]) for lot in await anna.lots()] == [(target, 22)]
 
 
 @pytest.mark.parametrize("stock", [2, 5])
@@ -293,6 +297,34 @@ async def test_plain_delete_blocks_same_batch_undo_of_deleted_stock(anna: Home) 
     assert await anna.lots() == []
 
 
+async def test_manual_variant_stays_manual_after_merging_into_an_automatic_item(anna: Home) -> None:
+    source = await custom(anna)
+    await anna.send(
+        command("set_min_quantity", food_id=source, min_quantity=2),
+        command("shopping_add", food_id=source, variant="Bio", quantity=3),
+        command("shopping_set_variant", food_id=source, variant="Bio", new_variant=None),
+        anna.add(MILK, units=2),
+        command("delete_food", food_id=source, replacement_id=MILK),
+    )
+    [entry] = await anna.shopping()
+    assert (entry["food_id"], entry["quantity"], entry["auto"]) == (MILK, 5, False)
+
+
+@pytest.mark.parametrize("action", ["shopping_check", "shopping_claim"])
+async def test_migration_must_not_lose_remaining_demand(anna: Home, action: str) -> None:
+    source = await custom(anna)
+    await anna.send(
+        command("set_min_quantity", food_id=MILK, min_quantity=5),
+        command("shopping_add", food_id=source),
+        command(action, food_id=source),
+    )
+    before = await anna.shopping()
+    [result] = await anna.send(command("delete_food", food_id=source, replacement_id=MILK))
+    assert result["reason"] == "shopping_conflict"
+    assert await anna.shopping() == before
+    assert source in await foods(anna)
+
+
 async def test_a_forgotten_shelf_life_cannot_come_back_after_its_food_is_merged(
     anna: Home,
 ) -> None:
@@ -316,3 +348,39 @@ async def test_migration_keeps_a_label_when_the_catalog_food_has_only_estimates(
         command("delete_food", food_id=source, replacement_id=MILK),
     )
     assert (await foods(anna))[MILK]["date_kind"] == "use_by"
+
+
+async def test_duplicate_custom_foods_can_merge_within_household(
+    anna: Home, make_user: MakeUser
+) -> None:
+    ben = await Home.of(await make_user("Ben"))
+    first = await custom(anna, "Hähnchen  Allronder")
+    second = await custom(anna, "hähnchen allronder")
+    unrelated = await custom(anna, "Topping Allrounder")
+    bens_copy = await custom(ben, "Hähnchen Allronder")
+
+    await anna.send(
+        anna.add(first, location_id=anna.pantry, units=1),
+        anna.add(second, location_id=anna.pantry, units=2),
+        command("shopping_add", food_id=first, quantity=1),
+        command("link_barcode", food_id=first, barcode="4006381333931"),
+    )
+
+    rejected = await anna.send(
+        command("delete_food", food_id=first, replacement_id=first),
+        command("delete_food", food_id=first, replacement_id=unrelated),
+        command("delete_food", food_id=first, replacement_id=bens_copy),
+    )
+    assert [r["reason"] for r in rejected] == ["invalid_entry", "invalid_entry", "food_not_found"]
+
+    [merged] = await anna.send(command("delete_food", food_id=first, replacement_id=second))
+    assert merged["status"] == "applied"
+    catalog = await foods(anna)
+    assert first not in catalog
+    assert second in catalog
+    assert [(lot["food_id"], lot["units"]) for lot in await anna.lots()] == [(second, 3)]
+    assert [(entry["food_id"], entry["quantity"]) for entry in await anna.shopping()] == [
+        (second, 1)
+    ]
+    links = (await anna.client.get(f"/api/households/{anna.id}/barcodes")).json()
+    assert [link["food_id"] for link in links] == [second]

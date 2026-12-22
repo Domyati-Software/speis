@@ -1,0 +1,114 @@
+import { QueryClient } from "@tanstack/react-query";
+import { expect, it, vi } from "vitest";
+import type { Me } from "../ui/model";
+import { toMe } from "./map";
+import { createMembershipSaver, keys } from "./queries";
+import type { ApiMe, SpeisData } from "./speis";
+
+function response(expiry: boolean, trips: boolean, check = true): ApiMe {
+  return {
+    id: "anna",
+    display_name: "Anna",
+    email: "anna@example.test",
+    avatar_url: null,
+    locale: "de",
+    onboarded: true,
+    digest_times: ["08:00"],
+    main_household_id: "home",
+    households: [
+      {
+        id: "home",
+        name: "Home",
+        member_count: 2,
+        owner_count: 1,
+        role: "owner",
+        icon: "cottage",
+        notify_expiry: expiry,
+        notify_check: check,
+        notify_trips: trips,
+        can_personalize: false,
+      },
+    ],
+  };
+}
+
+function pendingResponse() {
+  let resolve!: (value: ApiMe) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<ApiMe>((ok, fail) => {
+    resolve = ok;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+
+it.each([
+  { first: "expiry", fails: true },
+  { first: "trips", fails: true },
+  { first: "expiry", fails: false },
+  { first: "trips", fails: false },
+])(
+  "merges independent switches when $first completes first and expiry failure is $fails",
+  async ({ first, fails }) => {
+    const client = new QueryClient();
+    client.setQueryData(keys.me, toMe(response(true, true)));
+    const expiry = pendingResponse();
+    const trips = pendingResponse();
+    const data = {
+      updateMembership: vi
+        .fn<SpeisData["updateMembership"]>()
+        .mockReturnValueOnce(expiry.promise)
+        .mockReturnValueOnce(trips.promise),
+    };
+    const save = createMembershipSaver(data, client, "home");
+    const a = save({ notify_expiry: false }).catch((error: Error) => error.message);
+    const b = save({ notify_trips: false });
+    client.setQueryData<Me>(
+      keys.me,
+      (current) => current && { ...current, digestTimes: ["09:00"] },
+    );
+    async function finishExpiry() {
+      if (fails) expiry.reject(new Error("offline"));
+      else expiry.resolve(response(false, true));
+      expect(await a).toBe(fails ? "offline" : undefined);
+    }
+    if (first === "expiry") await finishExpiry();
+    expect(client.getQueryState(keys.me)?.isInvalidated).toBe(false);
+    trips.resolve(response(true, false));
+    await b;
+    if (first === "trips") {
+      expect(client.getQueryState(keys.me)?.isInvalidated).toBe(false);
+      await finishExpiry();
+    }
+    expect(client.getQueryData(keys.me)).toMatchObject({
+      households: [{ notifyTrips: false, notifyExpiry: fails, notifyCheck: true }],
+      digestTimes: ["09:00"],
+    });
+    expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
+  },
+);
+
+it("merges independent notify_check updates without clobbering other switches", async () => {
+  const client = new QueryClient();
+  client.setQueryData(keys.me, toMe(response(true, true, true)));
+  const check = pendingResponse();
+  const trips = pendingResponse();
+  const data = {
+    updateMembership: vi
+      .fn<SpeisData["updateMembership"]>()
+      .mockReturnValueOnce(check.promise)
+      .mockReturnValueOnce(trips.promise),
+  };
+  const save = createMembershipSaver(data, client, "home");
+  const a = save({ notify_check: false });
+  const b = save({ notify_trips: false });
+  trips.resolve(response(true, false, true));
+  await b;
+  expect(client.getQueryState(keys.me)?.isInvalidated).toBe(false);
+  check.resolve(response(true, true, false));
+  await a;
+  expect(client.getQueryData(keys.me)).toMatchObject({
+    households: [{ notifyExpiry: true, notifyCheck: false, notifyTrips: false }],
+  });
+  expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
+});

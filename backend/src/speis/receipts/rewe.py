@@ -29,13 +29,17 @@ _HEADER = re.compile("EUR")
 _ITEM = re.compile(rf"(?P<text>.*\S)\s+(?P<amount>{AMOUNT})\s+[A-Z](?:\s+\*)?")
 # The first column of a photo's line: the text up to the first gap between boxes.
 _COLUMN = re.compile(r"\S+(?: \S+)*")
+_TAX_COLUMN = re.compile(r"[AB]{2,}")
 # OCR puts words of about one height on one line. The `EUR` over the prices stands between the
 # last line of the store's head, REWE's `UID Nr.` or Nahkauf's `Steuernummer`, and the first
 # item, so on a flat photo it can join either.
 _JOINED = re.compile(r"(?P<line>.*\S)\s+EUR")
-_HEAD_END = re.compile(r"UID\b|Steuernu")
+_HEAD_END = re.compile(r"UID\b|Steuernu|\**\s*B\s*O\s*N\s*K\s*O\s*P\s*I\s*E\b", re.IGNORECASE)
 _AMOUNT = re.compile(AMOUNT)
-_WEIGHT = re.compile(r"\d+[.,]\d+\s*kg\s*[x\u00d7]", re.IGNORECASE)
+_WEIGHT = re.compile(
+    r"(?:\d+\s*[.,]\s*\d+\s*kg\b(?:\s*$|\s*[x\u00d7(]|\s+\d)|Handeingabe\b)",
+    re.IGNORECASE,
+)
 # Signs that identify a REWE photo when the header and store name are painted out.
 _PAYMENT = re.compile(rf"\bGeg\.?\s+\S+.*?(?:\bEUR\b|{AMOUNT})")
 _CARD = re.compile(r"\b(?:Mastercard|VISA|Girocard)\b", re.IGNORECASE)
@@ -44,7 +48,7 @@ _SUMME = r"(?:SUMME|[UI]MME(?=\s+EUR\b))"
 _SUMME_EUR = re.compile(rf"\b{_SUMME}\s+EUR\b(?P<amount>\s+{AMOUNT})?")
 _POSTEN = re.compile(r"\bPosten:\s*\d+")
 _OTHER_STORE = re.compile(
-    r"\b(?:EDEKA|E-?\s*CENTER|PATSCHULL|PENNY|NAHKAUF|KAUFLAND|LIDL|ALDI|DM-DROGERIE)\b",
+    r"\b(?:EDEKA|E-?\s*CENTER|PATSCHULL|PENNY|[NH]AHKAU[FE]|KAUFLAND|LIDL|ALDI|DM-DROGERIE)\b",
     re.IGNORECASE,
 )
 # REWE Lieferservice PDF invoices (`Rechnung`) print a tabular layout instead of the till eBon.
@@ -83,12 +87,17 @@ def _pdf_item(line: str) -> tuple[str, str] | None:
 
 def _photo_item(line: str) -> tuple[str, str] | None:
     """No amount, so `bought` drops deposits and empties by name. A first column that is only
-    `EUR` is the currency of the total, which OCR may put on a line of its own. The line under a
-    weighed item, `1,614 kg x 1,29 EUR/kg`, is no item either."""
+    `EUR` is the currency of the total, which OCR may put on a line of its own. Weight lines
+    (`1,614 kg x 1,29 EUR/kg`, `0,850 kg`, `Handeingabe E-Bon`) are no items either."""
     if _WEIGHT.match(line):
         return None
     column = _COLUMN.match(line)
-    if column is None or _HEADER.fullmatch(column[0]) or not named(column[0]):
+    if (
+        column is None
+        or _HEADER.fullmatch(column[0])
+        or _TAX_COLUMN.fullmatch(column[0])
+        or not named(column[0])
+    ):
         return None
     return column[0], ""
 
@@ -118,7 +127,10 @@ _PHOTO = _Rules(
     total=re.compile(rf"{_SUMME}\b.*"),
     item=_photo_item,
 )
-_NAHKAUF_PHOTO = re.compile(rf"{_NAHKAUF.store.pattern}|nahkauf\.de", re.IGNORECASE)
+_NAHKAUF_PHOTO = re.compile(
+    rf"\b[NH] {{0,2}}{' {0,2}'.join('AHKAU')} {{0,2}}[FE]\b|nahkauf\.de",
+    re.IGNORECASE,
+)
 
 
 def parse_rewe(text: str) -> ParsedReceipt:
@@ -168,7 +180,10 @@ def _header_apart(text: str) -> str:
             break
         if (joined := _JOINED.fullmatch(line)) and not _AMOUNT.search(joined["line"]):
             other = joined["line"]
-            lines[i : i + 1] = [other, "EUR"] if _HEAD_END.match(other) else ["EUR", other]
+            is_head = bool(_HEAD_END.match(other)) or sum(map(str.islower, other)) > sum(
+                map(str.isupper, other)
+            )
+            lines[i : i + 1] = [other, "EUR"] if is_head else ["EUR", other]
             return "\n".join(lines)
         if _AMOUNT.search(line):
             priced += 1

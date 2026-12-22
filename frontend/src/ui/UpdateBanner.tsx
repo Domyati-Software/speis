@@ -1,20 +1,30 @@
 import { useTranslation } from "react-i18next";
-import { loadNewVersion, useNewVersion } from "../pwa/update";
+import { dismissNewVersion, loadNewVersion, useNewVersion } from "../pwa/update";
 import { Icon } from "./Icon";
-import { TOAST_ACTION, TOAST_CARD, TOAST_ICON } from "./toast";
 
 export function UpdateBanner() {
   const { t } = useTranslation();
   if (!useNewVersion()) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[max(12px,env(safe-area-inset-top))] z-[80] mx-auto flex max-w-md justify-center px-4">
-      <output className={TOAST_CARD}>
-        <Icon name="undo" size={20} className={TOAST_ICON} />
-        <span className="min-w-0 flex-1">{t("flows.update.ready")}</span>
-        <button type="button" onClick={() => void loadNewVersion()} className={TOAST_ACTION}>
+    <output className="flex flex-wrap items-center justify-center gap-x-2 bg-brand-soft pt-[env(safe-area-inset-top)] pr-2 pl-4 text-sm font-bold text-brand-ink">
+      <span className="max-w-max grow basis-28 py-1">{t("flows.update.ready")}</span>
+      <span className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void loadNewVersion()}
+          className="pressable min-h-11 rounded-xl px-2 font-extrabold underline underline-offset-2"
+        >
           {t("flows.update.refresh")}
         </button>
-      </output>
-    </div>
+        <button
+          type="button"
+          aria-label={t("flows.update.dismiss")}
+          onClick={dismissNewVersion}
+          className="pressable flex size-11 items-center justify-center rounded-full"
+        >
+          <Icon name="close" size={18} />
+        </button>
+      </span>
+    </output>
   );
 }

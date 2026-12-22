@@ -125,18 +125,27 @@ export function HomeBubble({ householdId }: { householdId: string }) {
       <button
         type="button"
         data-testid="home-bubble"
-        aria-label={t("household.switchBubble", { name: currentName })}
+        title={currentName || undefined}
+        aria-label={
+          currentName ? t("household.switchBubble", { name: currentName }) : t("household.switch")
+        }
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
         onClick={onClick}
-        className="group pressable inline-flex min-h-11 min-w-0 shrink-0 touch-none items-center gap-2 rounded-full bg-chip py-0.5 pr-0.5 pl-3 text-ink ring-1 ring-line transition-colors hover:ring-brand"
+        className={`group pressable inline-flex min-h-11 min-w-0 touch-none items-center gap-2 rounded-full bg-chip text-ink ring-1 ring-line transition-colors hover:ring-brand ${currentName ? "py-0.5 pr-0.5 pl-3 @max-xs:p-1" : "justify-center p-1"}`}
       >
-        <span className="max-w-28 truncate text-sm font-extrabold">{currentName}</span>
+        {currentName && (
+          <span className="max-w-28 truncate text-sm font-extrabold @max-xs:hidden">
+            {currentName}
+          </span>
+        )}
         <span className="relative size-9 shrink-0 overflow-hidden rounded-full bg-card ring-1 ring-line transition-shadow group-hover:ring-brand">
           <img
             src={`/homes/${currentIcon}.webp`}
+            width={36}
+            height={36}
             alt=""
             draggable={false}
             style={{ transform: `translateY(${dragY}px)` }}
@@ -145,6 +154,8 @@ export function HomeBubble({ householdId }: { householdId: string }) {
           {incomingIcon && (
             <img
               src={`/homes/${incomingIcon}.webp`}
+              width={36}
+              height={36}
               alt=""
               draggable={false}
               style={{

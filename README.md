@@ -33,6 +33,28 @@ forwards `/api` to the selected backend. Set `DEV_API_PORT` or `DEV_WEB_PORT`
 to require a particular port. For Google sign-in, the web port must match
 the registered redirect URI.
 
+To test on a phone with a real camera, PWA features and `__Host-` auth cookies,
+start the dev servers behind a Cloudflare Quick Tunnel:
+
+```sh
+mise run dev:phone
+```
+
+Open the printed `PHONE WEB` `https://<slug>.trycloudflare.com` URL on your phone.
+Requires `cloudflared` in `PATH`.
+
+### Production database access
+
+`speis-db` stays private (`is_public: false`) on the Coolify Docker network and is
+proxied exclusively on the WireGuard tunnel interface (`10.8.0.1:5432`). Connect to
+the WireGuard VPN (`vpn.jsorial.com`), then run:
+
+```sh
+mise run db:prod
+```
+
+Set `PROD_DATABASE_URL` in `.env` (or pass it in the environment) to skip the password prompt.
+
 ## Check
 
 ```sh
@@ -78,11 +100,13 @@ For manual selection, `test:focus` takes paths relative to `backend/` and
 `test:related` takes paths relative to `frontend/`. Run `mise run db` once before
 using `test:focus` for database tests. Pure Python tests can run without Docker.
 
-Worktrees share the Compose PostgreSQL container. Each local pytest session that
-uses the database and each `mise run e2e` invocation creates a separate
-`speis_test_<worktree>_<random id>` database and drops it on teardown, including
-after test failures. A forced kill can leave one behind. Running the development
-app still uses `speis`. Playwright also selects free ports automatically,
+Worktrees share the Compose PostgreSQL container. Each worktree gets its own
+persistent `speis_dev_<worktree>` development database, created automatically by
+`mise run migrate` (override `DATABASE_URL` in `.env` if you want a custom one).
+Each local pytest session that uses the database and each `mise run e2e`
+invocation creates a separate `speis_test_<worktree>_<random id>` database and
+drops it on teardown, including after test failures. A forced kill can leave one
+behind. Playwright also selects free ports automatically,
 starting at 8100 for the API and 5174 for the web server. Set `E2E_API_PORT`
 or `E2E_WEB_PORT` to pin either one. A busy pinned port fails immediately.
 
@@ -172,7 +196,7 @@ Docker copies only `frontend/dist/client` into the runtime image. Litestar serve
 
 Canonical links, social previews and the sitemap default to `https://speis.jsorial.com`. For another deployment, pass `--build-arg SITE_URL=https://your-domain.example` to Docker or set `SITE_URL` when running `pnpm build`. Use the same origin as the runtime `PUBLIC_URL`.
 
-The container runs the migrations on start and serves the app on port 8000. It needs `DATABASE_URL`, `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `COOKIE_SECRET`. Receipts by email also needs `EMAIL_INGEST_SECRET` and `EMAIL_INGEST_MAIL_DOMAIN`, and the mail worker in [`mail/`](mail/README.md). The daily reminder needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. To make a pair, run `uv run vapid --gen && uv run vapid --applicationServerKey` in `backend/`: the printed Application Server Key is `VAPID_PUBLIC_KEY`, and `sed '1d;$d' private_key.pem | tr -d '\n'` is `VAPID_PRIVATE_KEY`.
+The container runs the migrations on start and serves the app on port 8000. It needs `DATABASE_URL`, `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `COOKIE_SECRET`. Receipts by email also needs `EMAIL_INGEST_SECRET` and `EMAIL_INGEST_MAIL_DOMAIN`, and the mail worker in [`mail/`](mail/README.md). Set the optional `SHORTCUT_ICLOUD_URL` to the iCloud link for **Bon an Speis** to show **Add to Shortcuts** in household settings. The daily reminder needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. To make a pair, run `uv run vapid --gen && uv run vapid --applicationServerKey` in `backend/`: the printed Application Server Key is `VAPID_PUBLIC_KEY`, and `sed '1d;$d' private_key.pem | tr -d '\n'` is `VAPID_PRIVATE_KEY`.
 
 **Receipt collection** is off unless you set all four of `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. With it on, Speis queues photos and reader results for training under `receipts/<household id>/<capture id>/`. The numbered images keep their format, followed by `record.json` and, when submitted, `review.json`. **Redaction defaults to off**, so the original images can include payment details. Set `REDACT_RECEIPTS=true` to redact before sending to models or storing in R2.
 

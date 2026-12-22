@@ -1,4 +1,5 @@
 import asyncio
+from uuid import uuid4
 
 import msgspec
 import pytest
@@ -8,7 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from speis.cli import run_sync_foods
 from speis.config import Settings
+from speis.db.models import Location
 from speis.foods.catalog import built_in_food_id, load_catalog
+from speis.foods.locations import infer_category_default_locations
 from speis.foods.sync import sync_foods
 from tests.conftest import MakeUser, main_household
 from tests.stock_helpers import Home, command
@@ -43,6 +46,7 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "name": {"de": "Milch", "en": "Fresh milk"},
         "short": {"de": "Mi", "en": "Fr"},
         "icon": "milk",
+        "default_icon": "milk",
         "aliases": [
             "Milk",
             "Frischmilch",
@@ -67,6 +71,9 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "variants": ["1,5 %", "3,5 %", "3,8 %"],
         "needs_variant": False,
         "pack_size": None,
+        "default_pack_size": None,
+        "variant_pack_sizes": {},
+        "cadence_days": None,
     }
     assert len(body["foods"]) == len(load_catalog().foods)
     assert body["categories"][0] == {
@@ -419,3 +426,274 @@ async def test_retired_built_in_food_is_hidden_unless_household_references_it(
 
     assert retired_id in {f["id"] for f in (await catalog(anna.client))["foods"]}
     assert retired_id not in {f["id"] for f in (await catalog(ben.client))["foods"]}
+
+
+async def test_paprika_and_paprika_powder_stay_distinct_in_catalog_search_and_shopping(
+    make_user: MakeUser,
+) -> None:
+    home = await Home.of(await make_user("Anna"))
+    body = await catalog(home.client)
+    by_key = {food["key"]: food for food in body["foods"]}
+
+    pepper = by_key["bell_pepper"]
+    powder = by_key["paprika_powder"]
+    assert pepper["id"] != powder["id"]
+    assert pepper["name"] == {"de": "Paprika", "en": "Bell pepper"}
+    assert powder["name"] == {"de": "Paprikapulver", "en": "Paprika powder"}
+    assert pepper["short"]["de"] != powder["short"]["de"]
+    assert pepper["icon"] == "bell-pepper"
+    assert powder["icon"] == "paprika-powder"
+    assert pepper["category"] == "vegetables"
+    assert powder["category"] == "spices"
+    assert pepper["location_kind"] == "fridge"
+    assert powder["location_kind"] == "pantry"
+    assert "paprika" not in {alias.casefold() for alias in powder["aliases"]}
+
+    for fresh_query in (
+        "Paprika",
+        "Paprika rot",
+        "Paprika gelb",
+        "Paprika grün",
+        "Paprika Mix",
+        "Bell pepper",
+    ):
+        assert (await search(home.client, fresh_query))[0] == "bell_pepper", fresh_query
+
+    for spice_query in (
+        "Paprika Pulver",
+        "Paprikapulver",
+        "Paprika-Pulver",
+        "Paprika edelsüß",
+        "Paprika rosenscharf",
+        "Paprika geräuchert",
+        "Paprika powder",
+    ):
+        assert (await search(home.client, spice_query))[0] == "paprika_powder", spice_query
+
+    # Adding both to the shopping list keeps them separate; unpacking one never fulfills the other.
+    await home.send(
+        command("shopping_add", food_id=pepper["id"], quantity=2),
+        command("shopping_add", food_id=powder["id"], quantity=1),
+    )
+    entries = {entry["food_id"]: entry["quantity"] for entry in await home.shopping()}
+    assert entries == {pepper["id"]: 2, powder["id"]: 1}
+
+    await home.send(home.add(pepper["id"], location_id=home.fridge, units=2))
+    remaining = {entry["food_id"]: entry["quantity"] for entry in await home.shopping()}
+    assert remaining == {powder["id"]: 1}
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("Chili Pulver", "chili_powder"),
+        ("Chili-Pulver", "chili_powder"),
+        ("Knoblauch Pulver", "garlic_powder"),
+        ("Knoblauch Pul", "garlic_powder"),
+        ("Zwiebel Pulver", "onion_powder"),
+        ("Back Pulver", "baking_powder"),
+        ("Curry Pulver", "curry_powder"),
+    ],
+)
+async def test_spaced_compound_queries_match_compound_foods(
+    make_user: MakeUser, query: str, expected: str
+) -> None:
+    anna = await make_user("Anna")
+    assert (await search(anna, query))[0] == expected
+
+
+async def test_custom_spices_get_a_spice_icon_and_households_can_set_food_icons(
+    make_user: MakeUser,
+) -> None:
+    anna = await Home.of(await make_user("Anna"))
+    ben = await Home.of(await make_user("Ben"))
+
+    zaatar = command("create_food", name="Za'atar", category="spices", location_kind="pantry")
+    smoked_salt = command(
+        "create_food",
+        name="Rauchsalz",
+        category="spices",
+        location_kind="pantry",
+        icon="salt-shaker",
+    )
+    bad_icon = command(
+        "create_food",
+        name="Unsinn",
+        category="pantry",
+        location_kind="pantry",
+        icon="not-an-icon",
+    )
+    results = await anna.send(zaatar, smoked_salt, bad_icon)
+    assert [r["status"] for r in results] == ["applied", "applied", "rejected"]
+    assert results[2]["reason"] == "invalid_entry"
+
+    by_id = {f["id"]: f for f in (await catalog(anna.client))["foods"]}
+    assert by_id[zaatar["id"]]["icon"] == "mortar-pestle"
+    assert by_id[smoked_salt["id"]]["icon"] == "salt-shaker"
+
+    # Override a custom spice icon, then reset it back to the automatic spice icon.
+    assert [
+        r["status"]
+        for r in await anna.send(
+            command("set_food_icon", food_id=zaatar["id"], icon="hot-chilli-outline"),
+            command("set_food_icon", food_id=zaatar["id"], icon="not-an-icon"),
+        )
+    ] == ["applied", "rejected"]
+    by_id = {f["id"]: f for f in (await catalog(anna.client))["foods"]}
+    assert by_id[zaatar["id"]]["icon"] == "hot-chilli-outline"
+
+    assert (await anna.send(command("set_food_icon", food_id=zaatar["id"], icon=None)))[0][
+        "status"
+    ] == "applied"
+    by_id = {f["id"]: f for f in (await catalog(anna.client))["foods"]}
+    assert by_id[zaatar["id"]]["icon"] == "mortar-pestle"
+
+    # Override a built-in food's icon only for Anna's household, then reset it.
+    assert (await anna.send(command("set_food_icon", food_id=MILK, icon="jug")))[0][
+        "status"
+    ] == "applied"
+    anna_milk = next(f for f in (await catalog(anna.client))["foods"] if f["id"] == MILK)
+    assert anna_milk["icon"] == "jug"
+    assert anna_milk["default_icon"] == "milk"
+    assert (
+        next(f for f in (await catalog(ben.client))["foods"] if f["id"] == MILK)["icon"] == "milk"
+    )
+
+    assert (await anna.send(command("set_food_icon", food_id=MILK, icon=None)))[0][
+        "status"
+    ] == "applied"
+    assert (
+        next(f for f in (await catalog(anna.client))["foods"] if f["id"] == MILK)["icon"] == "milk"
+    )
+
+
+async def test_move_teaches_default_location_and_infers_category_defaults(
+    make_user: MakeUser,
+) -> None:
+    home = await Home.of(await make_user("Anna"))
+    cinnamon = str(built_in_food_id("cinnamon"))
+    paprika_powder = str(built_in_food_id("paprika_powder"))
+
+    rack_resp = await home.client.post(
+        f"/api/households/{home.id}/locations",
+        json={"name": "Gewürzregal", "kind": "pantry"},
+    )
+    assert rack_resp.status_code == 201
+    rack_id = next(
+        loc["id"] for loc in rack_resp.json()["locations"] if loc["name"] == "Gewürzregal"
+    )
+
+    # Adding cinnamon to pantry, then moving it to Gewürzregal teaches both cinnamon and spices.
+    await home.send(home.add(cinnamon, location_id=home.pantry, expires_on=None, units=1))
+    await home.send(
+        command(
+            "move",
+            lot=home.key(cinnamon, location_id=home.pantry, expires_on=None),
+            to_location_id=rack_id,
+        )
+    )
+
+    by_id = {f["id"]: f for f in (await catalog(home.client))["foods"]}
+    assert by_id[cinnamon]["default_location_id"] == rack_id
+    assert by_id[paprika_powder]["default_location_id"] == rack_id
+
+    search_resp = await home.client.get(
+        f"/api/households/{home.id}/foods/search", params={"q": "Paprikapulver"}
+    )
+    assert search_resp.status_code == 200
+    searched = next(f for f in search_resp.json() if f["id"] == paprika_powder)
+    assert searched["default_location_id"] == rack_id
+
+    # After consuming the last spice lot, the remembered FoodHabit still teaches Gewürzregal.
+    await home.send(
+        command(
+            "use_up",
+            lot=home.key(cinnamon, location_id=rack_id, expires_on=None),
+            units=1,
+        )
+    )
+    assert await home.lots() == []
+    by_id_after = {f["id"]: f for f in (await catalog(home.client))["foods"]}
+    assert by_id_after[cinnamon]["default_location_id"] == rack_id
+    assert by_id_after[paprika_powder]["default_location_id"] == rack_id
+
+    search_after = await home.client.get(
+        f"/api/households/{home.id}/foods/search", params={"q": "Paprikapulver"}
+    )
+    assert search_after.status_code == 200
+    searched_after = next(f for f in search_after.json() if f["id"] == paprika_powder)
+    assert searched_after["default_location_id"] == rack_id
+
+    # Freezing is temporary and does not overwrite a food's default location.
+    await home.send(home.add(MILK, location_id=home.fridge, expires_on="2026-12-10", units=1))
+    await home.send(
+        command(
+            "freeze",
+            lot=home.key(MILK, location_id=home.fridge, expires_on="2026-12-10"),
+            to_location_id=home.freezer,
+            expires_on="2027-03-01",
+        )
+    )
+    milk = next(f for f in (await catalog(home.client))["foods"] if f["id"] == MILK)
+    assert milk["default_location_id"] == home.fridge
+
+
+async def test_category_default_ignores_single_stray_cross_kind_and_different_location_kind(
+    make_user: MakeUser,
+) -> None:
+    home = await Home.of(await make_user("Anna"))
+    uht_milk = str(built_in_food_id("uht_milk"))
+    cream = str(built_in_food_id("cream"))
+    yogurt = str(built_in_food_id("yogurt"))
+
+    # One stray fridge-dairy item in pantry + one pantry-dairy item in pantry must not flip
+    # other fridge-dairy foods away from fridge.
+    await home.send(
+        home.add(MILK, location_id=home.pantry, expires_on="2026-12-10", units=1),
+        home.add(uht_milk, location_id=home.pantry, expires_on="2027-02-01", units=2),
+    )
+
+    by_id = {f["id"]: f for f in (await catalog(home.client))["foods"]}
+    assert by_id[MILK]["default_location_id"] == home.pantry
+    assert by_id[uht_milk]["default_location_id"] == home.pantry
+    assert by_id[yogurt]["default_location_id"] == home.fridge
+
+    # A second fridge-dairy item in pantry (vote_count >= 2) does teach the cross-kind habit.
+    await home.send(home.add(cream, location_id=home.pantry, expires_on="2026-12-15", units=1))
+    by_id_after = {f["id"]: f for f in (await catalog(home.client))["foods"]}
+    assert by_id_after[yogurt]["default_location_id"] == home.pantry
+
+
+def test_infer_category_default_locations_edge_cases() -> None:
+    household_id = uuid4()
+    pantry = Location(
+        id=uuid4(), household_id=household_id, name="Vorrat", kind="pantry", sort_order=0
+    )
+    rack = Location(
+        id=uuid4(), household_id=household_id, name="Gewürzregal", kind="pantry", sort_order=1
+    )
+    cellar = Location(
+        id=uuid4(), household_id=household_id, name="Keller", kind="other", sort_order=2
+    )
+    deleted_loc_id = uuid4()
+
+    f1, f2, f3 = uuid4(), uuid4(), uuid4()
+    inferred = infer_category_default_locations(
+        [pantry, rack, cellar],
+        stock_rows=[
+            # Tie on units for f1 between rack and pantry -> lower sort_order (pantry) wins.
+            (f1, "spices", "pantry", rack.id, 2),
+            (f1, "spices", "pantry", pantry.id, 2),
+            # Deleted location is ignored, so f2 falls back to its habit in rack.
+            (f2, "spices", "pantry", deleted_loc_id, 5),
+            # Single item in an "other"-kind location (Keller) teaches that bucket.
+            (f3, "drinks", "pantry", cellar.id, 1),
+        ],
+        habit_rows=[
+            (f2, "spices", "pantry", rack.id),
+            (uuid4(), "drinks", "pantry", deleted_loc_id),
+        ],
+    )
+    # spices/pantry ties 1-1 between pantry (sort_order=0) and rack (sort_order=1) -> pantry wins.
+    assert inferred[("spices", "pantry")] == pantry.id
+    assert inferred[("drinks", "pantry")] == cellar.id

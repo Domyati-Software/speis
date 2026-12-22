@@ -36,6 +36,7 @@
   "actions": {
     "gone": "Not sure",
     "eaten": "Eaten",
+    "drunk": "Drunk",
     "discarded": "Thrown away",
     "freeze": "Freeze",
     "move": "Move",
@@ -44,6 +45,7 @@
     "more": "Actions for {{name}}",
     "done": {
       "eaten": "{{name}} eaten",
+      "drunk": "{{name}} drunk",
       "discarded": "{{name}} thrown away",
       "gone": "Removed {{name}}",
       "freeze": "{{name}} frozen",
@@ -120,6 +122,26 @@
       "noDates": "Nothing here has a date that presses."
     }
   },
+  "assistantPromo": {
+    "cta": "Connect your assistant",
+    "dismiss": "Dismiss AI assistant suggestion",
+    "home": {
+      "title": "Your kitchen. In your AI chat."
+    },
+    "recipes": {
+      "title": "Turn expiring food into tonight’s dinner"
+    },
+    "shopping": {
+      "title": "A shopping list that knows your kitchen."
+    },
+    "exampleLabel": "Try asking in your AI app",
+    "knowledge": {
+      "stock": "Your stock",
+      "expiring": "Eat soon",
+      "shopping": "Shopping list"
+    },
+    "otherApps": "And other AI apps"
+  },
   "inventory": {
     "title": "Inventory",
     "filterLabel": "Location",
@@ -132,7 +154,8 @@
     "batches_other": "in {{count}} parts",
     "expand": "Show all {{name}}",
     "collapse": "Collapse {{name}}",
-    "emptyLocation": "Nothing here."
+    "emptyLocation": "Nothing here.",
+    "clearFilters": "Clear filters"
   },
   "check": {
     "title": "Fridge check",
@@ -140,25 +163,56 @@
     "progress": "Progress",
     "still": "Still here",
     "less": "Less",
-    "gone": "Gone",
+    "unknown": "Gone (unknown)",
+    "previous": "Back",
+    "backToLast": "Last item",
+    "skip": "Skip",
     "doneTitle": "Fridge is up to date",
-    "addMissing": "Add something not listed",
+    "addMissing": "Add missing item",
+    "addMissingShort": "Add missing",
     "addedBy": "added by",
-    "nothingTitle": "Nothing to check yet",
-    "nothingBody": "Once something is stocked, you go through it here in a minute.",
+    "nothingTitle": "Nothing needs a check",
+    "nothingBody": "Everything in stock looks up to date. You can still go through the whole fridge if you like.",
+    "checkAllShort": "Check all",
+    "checkAll": "Check the whole fridge",
     "goneDone": "{{name}} is gone",
     "lessDone": "{{name}}: now {{level}}",
     "unsureTitle": "Check unsure items",
-    "lessCounted": "{{name}} — {{left}} left"
+    "lessCounted": "{{name}} — {{left}} left",
+    "why": {
+      "opened_one": "Opened {{count}} day ago",
+      "opened_other": "Opened {{count}} days ago",
+      "rebought": "Bought {{name}} again {{when}}",
+      "list": "Last pack before {{name}} goes on the list",
+      "estimatedExpiry": "Estimated to keep until ~{{when}}",
+      "needsReview": "No date yet",
+      "pace": "Usually gone in ~{{usual}} days · last seen {{seenDays}} days ago",
+      "stale": "Last seen {{seenDays}} days ago · usually ~{{horizon}} days"
+    },
+    "countedLess": {
+      "title": "How many {{name}} left?",
+      "hint": "Usually ~{{perDay}}/day · ~{{expected}} left?",
+      "recorded": "{{count}} recorded",
+      "fewer": "Fewer remaining",
+      "more": "More remaining",
+      "confirm": "Confirm",
+      "noneLeft": "None left (Gone)"
+    }
   },
   "detail": {
     "manage": "Manage {{name}}",
     "match": "Speis now has {{name}} in the catalog.",
     "migrate": "Switch to catalog product",
     "switchTitle": "Switch to {{name}}?",
-    "switchBody": "Move stock, shopping entries, recipes, saved links and history to the catalog product. A minimum you set for the catalog product takes priority. Otherwise your current minimum carries over if the units match. Speis will permanently delete the custom product.",
+    "switchBody": "Move stock, shopping entries, recipes, saved links and history to the catalog product. If you already set how many should always be at home for the catalog product, that takes priority. Otherwise your current setting carries over if the units match. Speis will permanently delete the custom product.",
     "switchConfirm": "Switch",
+    "duplicateMatch": "There is another custom product called {{name}}.",
+    "mergeDuplicate": "Merge duplicates",
+    "mergeTitle": "Merge with the other {{name}}?",
+    "mergeBody": "Move stock, shopping entries, recipes, saved links and history into the other product. Speis will permanently delete this duplicate product.",
+    "mergeConfirm": "Merge",
     "gone": "This product is no longer available.",
+    "backToInventory": "Back to inventory",
     "deleteCustom": "Delete custom product",
     "deleteTitle": "Delete {{name}}?",
     "deleteBody": "This removes the product and its saved links for everyone in your household. You cannot undo this.",
@@ -190,31 +244,59 @@
     "confirmed": "Last checked {{when}}",
     "added": "Added {{when}}",
     "history": "History",
-    "staple": "Always keep in stock",
     "stapleOn_one": "Goes on the shopping list when less than {{count}} is left.",
     "stapleOn_other": "Goes on the shopping list when fewer than {{count}} are left.",
     "stapleOnPieces_one": "Goes on the shopping list when less than {{count}} piece is left.",
     "stapleOnPieces_other": "Goes on the shopping list when fewer than {{count}} pieces are left.",
     "stapleOff": "Does not go on the shopping list by itself.",
-    "keepAtLeast": "Keep at least",
-    "keepAtLeastPieces": "Keep at least (pieces)",
+    "keepAtLeast": "How many should always be at home?",
+    "keepAtLeastPieces": "How many pieces should always be at home?",
     "keepFewer": "Keep one fewer",
     "keepMore": "Keep one more",
     "rename": "Rename",
+    "changeIcon": "Change icon",
+    "pickIcon": "Choose icon",
+    "searchIcon": "Search icon…",
+    "defaultIcon": "Default",
+    "suggestedIcons": "Suggested",
+    "allIcons": "All icons",
+    "noIconsFound": "No matching icon",
     "nameLabel": "Name of the food",
     "moveLabel": "{{place}}: move it",
     "batches": "What you have",
     "onList": "On the shopping list",
     "addToList": "Put on the shopping list",
     "putOnList": "{{name}} is on the shopping list",
-    "counted": "Count by the piece",
-    "countedOn_one": "{{count}} piece to a pack. Eaten asks how many.",
-    "countedOn_other": "{{count}} pieces to a pack. Eaten asks how many.",
-    "countedOff": "Has a fill level instead.",
+    "counted": "Count by pack",
+    "countedSummary": "Single (×{{count}})",
+    "countedOn_one": "Counts single units ({{count}} per pack).",
+    "countedOn_other": "Counts single units ({{count}} per pack).",
+    "countedOff": "One pack or crate counts as 1.",
     "packSize": "Pieces per pack",
+    "packPreset": "×{{count}}",
     "packFewer": "One fewer per pack",
     "packMore": "One more per pack",
-    "keeps": "Keeps {{duration}} in {{place}} · {{reason}}"
+    "keeps": "Keeps {{duration}} in {{place}} · {{reason}}",
+    "settings": "Settings",
+    "settingsHint": "Shelf life & restocking",
+    "stapleSummary": "Always in stock ({{count}})",
+    "details": "Details",
+    "packCount_one": "{{count}} pack",
+    "packCount_other": "{{count}} packs",
+    "resizeHint": "After resizing: {{count}} packs. Quantity changes use the current pack size.",
+    "useDate": "Use this date",
+    "bottlePack": "{{count}} / {{size}} bottles",
+    "trackBottles": "Track bottles",
+    "openBottle": "Open bottle",
+    "bottles": "Bottles",
+    "bottlesRemoved": "Removed {{count}} bottles",
+    "removeBottles": "Remove individual bottles",
+    "units": "Pieces",
+    "removeUnits": "Remove individual pieces",
+    "unitsRemoved": "Removed {{count}} pieces",
+    "unitPack": "{{count}} / {{size}} pieces",
+    "openAction": "Open",
+    "markOpened": "Mark one item as opened"
   },
   "history": {
     "added": "Added",
@@ -295,7 +377,6 @@
       "open": "Open",
       "days": "{{count}}d",
       "inDays": "In {{count}}d",
-      "minHint": "Auto-adds when below this",
       "lots": "{{count}} lots",
       "allGone": "Mark all gone",
       "still": "Still here",
@@ -303,10 +384,6 @@
       "more_one": "Show {{count}} more",
       "more_other": "Show {{count}} more",
       "fewer": "Show fewer",
-      "off": "Auto-restock off",
-      "setMin": "+ Set min",
-      "keep": "Always keep at least",
-      "keepPieces": "Always keep at least (pieces)",
       "ranOut": "Yes, it ran out",
       "spoiled": "Spoiled",
       "replace": "Replace it",
@@ -317,7 +394,9 @@
       "savedAmount": "Nice save! {{price}} saved — skipped {{name}}",
       "skipped": "Skipped {{name}}",
       "updated": "Updated stock for {{name}}",
-      "removed": "{{count}} {{name}} removed from stock, added to list"
+      "removed": "{{count}} {{name}} removed from stock, added to list",
+      "lastSeen_one": "Last seen {{count}} day ago",
+      "lastSeen_other": "Last seen {{count}} days ago"
     },
     "trip": {
       "start": "I'm shopping",
@@ -382,6 +461,10 @@
     },
     "main": "Main household",
     "language": "Language",
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "discardPending": "Some changes have not been sent. Sign out and discard them on this device?",
     "signOut": "Sign out",
     "invite": "Invite someone",
     "inviteFailed": "Couldn't create a code. Are you online?",
@@ -392,14 +475,18 @@
       "device": "This device",
       "account": "Your account",
       "back": "Back to the household",
-      "expiryOff": "Expiry reminders off",
+      "remindersOff": "Scheduled reminders off",
       "reminderAt": "Daily at {{time}}",
       "reminderOn": "Daily at {{time}} · on for this device",
       "reminderOff": "Daily at {{time}} · off for this device",
+      "checkAt": "Fridge check at {{time}}",
+      "checkOn": "Fridge check at {{time}} · on for this device",
+      "checkOff": "Fridge check at {{time}} · off for this device",
       "mailOn": "Set up",
       "mailOff": "Not set up yet",
       "mailWaiting_one": "{{count}} confirmation waiting",
-      "mailWaiting_other": "{{count}} confirmations waiting"
+      "mailWaiting_other": "{{count}} confirmations waiting",
+      "shortcutSummary": "iPhone · Apple Intelligence"
     },
     "people_one": "{{count}} person",
     "people_other": "{{count}} people",
@@ -415,7 +502,7 @@
     "makeOwner": "Can manage too",
     "makeMember": "Stop managing",
     "remove": "Remove from household",
-    "removed": "{{name}} is no longer in",
+    "removed": "Removing {{name}} from this household",
     "leave": {
       "button": "Leave “{{name}}”",
       "only": "This is your only household. Start a new one or join one first.",
@@ -456,7 +543,31 @@
       "last_location": "One place has to stay.",
       "failed": "That did not work. Please try again.",
       "offline": "This needs an internet connection.",
-      "too_many_mailboxes": "Your household already has 5 other mailboxes. Remove one to add another."
+      "too_many_mailboxes": "Your household already has 5 other mailboxes. Remove one to add another.",
+      "too_many_mcp_tokens": "Your household already has 20 active AI tokens. Revoke one to create another."
+    },
+    "mcp": {
+      "step1Title": "Copy your Speis link",
+      "copyUrl": "Copy link",
+      "urlCopied": "Speis link copied",
+      "step2Title": "Connect it in your AI app",
+      "step2Body": "In an AI app that supports MCP, add Speis as a connector using this link. Sign in with Speis if prompted. If your app asks for a key, create one below.",
+      "tokensTitle": "Connected assistants",
+      "empty": "No assistant connected yet.",
+      "lastUsed": "Last used {{date}}",
+      "neverUsed": "Connected · not used yet",
+      "revoke": "Disconnect {{name}}",
+      "revoked": "Disconnected “{{name}}”",
+      "manualTitle": "Using another app? Connect with a key",
+      "manualHint": "For tools that ask for a personal access key instead of signing in automatically.",
+      "nameLabel": "Assistant name",
+      "namePlaceholder": "e.g. Claude Desktop",
+      "defaultName": "AI Assistant",
+      "createButton": "Create key",
+      "createdTitle": "Key created for {{name}}",
+      "createdOnce": "Copy this key now — for your security it will not be shown again.",
+      "copyToken": "Copy key",
+      "tokenCopied": "Key copied"
     },
     "receiptMail": {
       "title": "Receipts by email",
@@ -501,7 +612,64 @@
         "removed": "{{email}} removed"
       }
     },
-    "copyLink": "Copy link"
+    "receiptShortcut": {
+      "name": "Bon an Speis",
+      "title": "iPhone shortcut",
+      "urlLabel": "Your personal shortcut link",
+      "addToShortcuts": "Add to Shortcuts",
+      "copyLink": "Copy link",
+      "copied": "Link copied",
+      "newLink": "New link",
+      "replaced": "New link. Your old link will stop working.",
+      "hint": "Keep this link private. It’s yours for this household. A new link replaces only your old one. Other members’ links and the household receipt email address stay the same.",
+      "copyPrompt": "Copy prompt",
+      "promptCopied": "Prompt copied",
+      "steps": {
+        "title": "Set up the iPhone shortcut",
+        "create": "Create the shortcut",
+        "createHow": "Open Shortcuts on your iPhone, tap + and name the shortcut “Bon an Speis”.",
+        "createWithLink": "Tap “Add to Shortcuts” above and paste your personal link when asked. For manual setup, tap + in Shortcuts and name the shortcut “Bon an Speis”.",
+        "photo": "Take a receipt photo",
+        "photoHow": "Add “Take Photo”. To use a picture from your library instead, choose “Select Photos”.",
+        "shareSheetHint": "Tap (i) at the bottom of the shortcut. Turn on “Show in Share Sheet” for “Images” only. Set “If there’s no input” to “Ask for Photos” and pass “Shortcut Input” to “Use Model”.",
+        "model": "Read the receipt",
+        "modelHow": "Add “Use Model” and choose “On-Device” or “Cloud”. Pass in the photo, set Output to “Text” and paste the prompt.",
+        "send": "Send the items to Speis",
+        "sendHow": "Add “Get Contents of URL” and paste your personal link into the URL field. Set Method to “POST” and Request Body to “File”. Choose the model response as the file.",
+        "notifyHint": "Add “Get Dictionary Value” with the key “message”. Pass the result to “Show Notification” to see how many lines are waiting for review.",
+        "shareSheet": "Share directly from Photos",
+        "notify": "Get a confirmation"
+      },
+      "copyUrl": "Copy URL",
+      "prompt": "Prompt",
+      "intro": "You’ll need an iPhone with Apple Intelligence. Speis receives only the extracted data. Review the items in Eat soon.",
+      "actions": {
+        "photo": "Take Photo",
+        "model": "Use Model",
+        "send": "Get Contents of URL"
+      }
+    },
+    "copyLink": "Copy link",
+    "deleteAccount": {
+      "title": "Delete account",
+      "summary": "Permanently remove account and data",
+      "signedInAs": "Signed in as",
+      "willDeleteTitle": "What will be permanently deleted",
+      "willDeleteAccount": "Your account, all active sessions, reminders, mailboxes, and connected assistants will be permanently removed.",
+      "deletedHouseholdsTitle_one": "This household and all its food will be deleted:",
+      "deletedHouseholdsTitle_other": "These households and all their food will be deleted:",
+      "transferredHouseholdsTitle_one": "Management will be handed over",
+      "transferredHouseholdsTitle_other": "Management will be handed over",
+      "transferredHouseholdsBody": "Another member will automatically take over managing this household. The household, its food, and the shopping list stay intact.",
+      "keptHouseholdsTitle_one": "This shared household stays for others",
+      "keptHouseholdsTitle_other": "These shared households stay for others",
+      "keptHouseholdsBody": "The other members keep the household, its food, and the shopping list.",
+      "button": "Delete account",
+      "confirmTitle": "Delete account permanently?",
+      "confirmBody": "Your account ({{email}}) and its data will be deleted immediately. This cannot be undone.",
+      "confirmButton": "Delete account permanently",
+      "cancel": "Cancel"
+    }
   },
   "add": {
     "close": "Close unpack mode",
@@ -557,22 +725,41 @@
     },
     "addedOnClose": "{{name}} added",
     "receipt": {
-      "import": "Import eBon (PDF)",
-      "photo": "Receipt photo",
-      "importShort": "eBon PDF",
+      "dropTitle": "Drop a PDF or photo here",
+      "dropActive": "Drop to import",
+      "dropSubtitle": "Digital eBon (PDF), receipt photo, or app screenshots",
+      "chooseFile": "Choose file",
+      "camera": "Camera",
+      "manualTitle": "Add items manually",
+      "import": "Import receipt",
+      "importShort": "Receipt",
       "mailTitle": "Get eBons by mail",
       "mailSetUp": "Set up",
       "stores": "Receipts from",
       "hint": "The digital eBon as a PDF, an Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR, or HOFER receipt as a photo, the receipt in the EDEKA app as screenshots, and the receipt from the Lidl Plus app as an image. Other stores' receipts work when Speis can read every price.",
       "reading": "Reading the receipt…",
-      "readingPhotos_one": "Reading the photo… This takes a few seconds.",
-      "readingPhotos_other": "Reading {{count}} images… This takes a few seconds each.",
+      "readingPhotos_one": "Reading the photo…",
+      "readingPhotos_other": "Reading {{count}} images…",
+      "savingLater": "Saving receipt for later…",
+      "steps": {
+        "smooth": "Smoothing out the paper receipt…",
+        "decode": "Decoding cryptic store abbreviations…",
+        "intelligence": "Your Speis Intelligence is analyzing the receipt…",
+        "prices": "Checking prices and pack counts…",
+        "filter": "Filtering out deposits and shopping bags…",
+        "places": "Sorting fridge, pantry, and freezer spots…",
+        "fresh": "Estimating how long everything stays fresh…",
+        "list": "Checking against your shopping list…"
+      },
       "empty": "No food found on this receipt.",
       "title": "Receipt",
+      "later": "Review later",
+      "laterHint": "On the go? “Review later” saves this receipt so you can check it calmly at home.",
       "close": "Close receipt",
       "discard": "Close this receipt?",
       "discardBody": "You’ll lose your changes and none of these items will be added to your inventory.",
       "keep": "Keep reviewing",
+      "saveForLater": "Save for later",
       "back": "Back to the receipt",
       "lines_one": "{{count}} line",
       "lines_other": "{{count}} lines",
@@ -612,6 +799,7 @@
         "scanned_receipt": "That looks like a scan. Speis reads the digital eBon as a PDF, an Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR, or HOFER receipt as a photo, the receipt in the EDEKA app as screenshots, and the receipt from the Lidl Plus app as an image.",
         "not_a_pdf": "That is not a PDF.",
         "not_an_image": "That is not a photo.",
+        "unsupported_file": "Please choose an eBon PDF or photos of the receipt.",
         "receipt_too_large": "That file is too big for a receipt.",
         "offline": "Reading a receipt needs internet.",
         "failed": "That did not work. Try again."
@@ -641,7 +829,9 @@
       },
       "retake": "Retake",
       "otherPhoto": "Other photo",
-      "use": "Read receipt"
+      "use": "Read receipt",
+      "later": "Review later",
+      "laterHint": "On the go? “Review later” saves the receipt for home."
     },
     "perPack": "Per pack",
     "waiting": {
@@ -658,6 +848,7 @@
       "review": "Review",
       "throwAway": "Throw away",
       "thrownAway": "Receipt thrown away",
+      "saved": "Receipt saved for later",
       "gone": "This receipt is gone. Someone else took care of it."
     },
     "scanBarcode": "Barcode",
@@ -716,6 +907,7 @@
     "best_before": "best before"
   },
   "sync": {
+    "storageFailed": "Unsaved changes. Keep this tab open.",
     "changed": "Stock or the list changed. Please check the latest values.",
     "rejected": "The change could not be saved.",
     "waiting_one": "{{count}} not sent yet",
@@ -780,7 +972,8 @@
   "flows": {
     "update": {
       "ready": "A new version is ready.",
-      "refresh": "Refresh"
+      "refresh": "Refresh",
+      "dismiss": "Dismiss update notice"
     },
     "estimated": "estimated",
     "setDate": {
@@ -801,7 +994,10 @@
       "nextMonth": "Next month",
       "save": "Save · {{date}}",
       "keep": "Keep the estimate",
-      "setRealDate": "Set real date",
+      "setPackageDate": {
+        "best_before": "Set best-before date",
+        "use_by": "Set use-by date"
+      },
       "setDate": "Set date",
       "saved": "{{name}}: date saved",
       "optional": "optional",
@@ -865,7 +1061,10 @@
       "useByBody": "Use by: once it is past, bin it.",
       "checkIt": "{{when}}, check it",
       "binIt": "{{when}}, use by",
-      "setRealDateInstead": "Set real date instead",
+      "setPackageDateInstead": {
+        "best_before": "Set best-before date instead",
+        "use_by": "Set use-by date instead"
+      },
       "createAndUse": "Create & select"
     },
     "homemade": {
@@ -898,7 +1097,7 @@
       "stillFine": "Still fine",
       "stillFineHint": "check again in 2 days",
       "stillFineShortHint": "check in 2 days",
-      "realDate": "Real date",
+      "setBestBefore": "Set best-before",
       "realDateHint": "from the package",
       "realDateLongHint": "use the date on the package",
       "changeDate": "Change date",
@@ -919,12 +1118,14 @@
       "lastConfirmed": "last confirmed {{when}}"
     },
     "check": {
-      "tookSeconds_one": "That took {{count}} second. Eat soon is trustworthy again for the week.",
-      "tookSeconds_other": "That took {{count}} seconds. Eat soon is trustworthy again for the week.",
-      "tookMinutes_one": "That took {{count}} minute. Eat soon is trustworthy again for the week.",
-      "tookMinutes_other": "That took {{count}} minutes. Eat soon is trustworthy again for the week.",
+      "tookSeconds_one": "That took {{count}} second.",
+      "tookSeconds_other": "That took {{count}} seconds.",
+      "tookMinutes_one": "That took {{count}} minute.",
+      "tookMinutes_other": "That took {{count}} minutes.",
       "confirmed": "confirmed",
+      "corrected": "updated",
       "gone": "gone",
+      "skipped": "skipped",
       "added": "added",
       "goneTitle_one": "The one that was gone",
       "goneTitle_other": "The {{count}} that were gone",
@@ -1162,10 +1363,10 @@
       "main": "On by default for {{name}}, your main household.",
       "secondary": "Off by default for {{name}}.",
       "muteTitle": "Turn off expiry reminders for {{name}}?",
-      "muteBody": "This is your main household. You’ll no longer get expiry reminders or fridge checks for it at any of your scheduled times.",
-      "confirmMute": "Turn them off on all my devices",
-      "keep": "Keep reminders on",
-      "mute": "Turn off reminders",
+      "muteBody": "This is your main household. You’ll no longer get expiry reminders for it at any of your scheduled times.",
+      "confirmMute": "Turn off expiry reminders on all my devices",
+      "keep": "Keep expiry reminders on",
+      "mute": "Turn off expiry reminders",
       "at": "Reminder times",
       "add": "Add time",
       "edit": "Edit {{time}}",
@@ -1180,6 +1381,8 @@
       "blockedHow": "To allow them, turn notifications on for Speis: in the browser's site settings, or on iPhone under Settings › Notifications › Speis.",
       "homeScreenOnly": "On iPhone, notifications only work from the Home Screen app.",
       "unsupported": "This browser cannot show notifications.",
+      "check": "Fridge check",
+      "checkHint": "Reminds you at most once a week to check older items in {{household}}.",
       "trips": "When someone is shopping",
       "tripsHint": "A notification when someone from {{household}} goes shopping."
     },
@@ -1196,7 +1399,8 @@
     "all": "All recipes",
     "portions_one": "{{count}} portion",
     "portions_other": "{{count}} portions",
-    "allHome": "All {{count}} at home",
+    "allHome_one": "1 of 1 at home",
+    "allHome_other": "All {{count}} at home",
     "partHome": "{{have}} of {{count}}, missing {{missing}}",
     "when": {
       "overdue": "overdue",
@@ -1248,12 +1452,13 @@
       "opened": "opened",
       "nothing": "Nothing from your stock goes into this.",
       "leftovers": "Save leftovers",
-      "leftoversWhere": "{{name}} · {{place}} · ~ {{days}}, use by",
+      "leftoversWhere": "{{place}} · use by {{date}} (estimated)",
       "portionsLeft": "Portions left",
       "fewer": "One portion fewer",
       "more": "One portion more",
       "done": "Done cooking",
       "cooked": "{{name}} cooked",
+      "cookedShort": "Recipe cooked",
       "close": "Close"
     },
     "edit": {
@@ -1323,9 +1528,12 @@
   },
   "takeOut": {
     "eaten": "How many did you eat?",
+    "drunk": "How many did you drink?",
     "discarded": "How many went in the bin?",
     "left": "{{count}} at home",
-    "all": "All {{count}}"
+    "all": "All {{count}}",
+    "pack": "−{{count}}",
+    "packLabel": "Remove pack of {{count}}"
   },
   "fix": {
     "notThis": "Not {{food}}?",
@@ -1343,7 +1551,6 @@
   },
   "remembers": {
     "title": "What Speis remembers",
-    "topics": "Barcodes, receipts and shelf lives",
     "lead": "Speis remembers these barcodes, receipt lines and shelf lives. If one is wrong, tap it.",
     "search": "Receipt line, barcode, food, place",
     "filter": "Show",
@@ -1354,8 +1561,6 @@
     "chosen": "Chosen by you",
     "empty": "Nothing yet. Speis remembers barcodes and receipt lines as soon as you scan something or read a receipt, and shelf lives as soon as you enter a date.",
     "noMatch": "Nothing found.",
-    "summary": "{{count}} remembered",
-    "summaryGuessed": "{{count}} guessed",
     "formerMember": "former member",
     "kind": {
       "barcode": "Barcode",
@@ -1393,6 +1598,7 @@
       "features": "Features",
       "receipts": "Receipts",
       "shopping": "Shopping list",
+      "assistant": "AI Assistant",
       "signIn": "Sign in",
       "menu": "Main menu",
       "lightMode": "Switch to light mode",
@@ -1444,7 +1650,7 @@
     },
     "shopping": {
       "title": "A shopping list that knows your home.",
-      "body": "Add oat milk and Speis checks your fridge and pantry first. Used the last carton? One tap takes it out of stock. Still have a spare? Skip the purchase. Set a minimum and Speis adds your staples to the list when you run low.",
+      "body": "Add oat milk and Speis checks your fridge and pantry first. Used the last carton? One tap takes it out of stock. Still have a spare? Skip the purchase. Set how many should always be at home and Speis adds your staples to the list when you run low.",
       "liveTitle": "Already at the store?",
       "liveBody": "Tap “I’m shopping” so everyone at home can add last-minute items. Use “I’ll get it” to divide up the list and avoid buying things twice.",
       "demo": "Try checking an item off the list.",
@@ -1458,6 +1664,19 @@
       "mockClaim3": "Just added",
       "mockAtHome": "1 carton of oat milk in the pantry",
       "mockSaved": "Skipped · You saved ~€1.79"
+    },
+    "assistant": {
+      "badge": "Works with Claude, ChatGPT & Gemini",
+      "title": "Ask your AI what’s for dinner.",
+      "body": "Connect Speis to Claude, ChatGPT or Gemini. Your assistant sees what’s in your fridge, what needs eating soon, and can update your shopping list or mark items eaten for you.",
+      "point1": "Get meal ideas built around what expires first",
+      "point2": "Ask “Do we have milk?” from anywhere",
+      "point3": "Add groceries to your list or mark them eaten in chat",
+      "mockClient": "Claude · ChatGPT · Gemini",
+      "mockConnected": "Speis connected",
+      "mockQuestion": "What can I cook tonight before anything goes bad?",
+      "mockAnswer": "Your tomatoes (today) and spinach (2 days) are ready to use — how about a quick tomato-spinach pasta? You already have pasta and garlic in the pantry.",
+      "mockAction": "Added Parmesan to your shopping list"
     },
     "cta": {
       "title": "Waste less food. Spend less time tracking it.",
@@ -1474,16 +1693,12 @@
   "legal": {
     "backHome": "Back to Speis",
     "lastUpdated": "Last updated: December 2026",
+    "developmentNotice": "Speis is still in development. The provider’s name and address are not yet available.",
     "impressum": {
       "metaTitle": "Legal Notice (Impressum) — Speis",
-      "metaDescription": "Provider and contact details for Speis, editorial responsibility and information about consumer dispute resolution.",
+      "metaDescription": "How to contact Speis and information about consumer dispute resolution.",
       "title": "Legal Notice (Impressum)",
-      "ddgHeading": "Information pursuant to § 5 DDG",
-      "providerPlaceholder": "Max Mustermann\nc/o Impressum-Service\nMusterstraße 12\n10115 Berlin\nGermany",
       "contactHeading": "Contact",
-      "contactPlaceholder": "Email: kontakt@speis.app",
-      "editorialHeading": "Person responsible for content (§ 18 Abs. 2 MStV)",
-      "editorialPlaceholder": "Max Mustermann, address as above",
       "disputeHeading": "Consumer dispute resolution (§ 36 VSBG)",
       "disputeBody": "We are neither willing nor obliged to participate in dispute resolution proceedings before a consumer arbitration board."
     },
@@ -1492,8 +1707,7 @@
       "metaDescription": "Learn how Speis handles your personal data during sign-in, pantry tracking and receipt imports, and how to exercise your privacy rights.",
       "title": "Privacy Policy",
       "intro": "This privacy policy explains how Speis processes personal data when you use our website and web application, in accordance with the GDPR (DSGVO) and the German TDDDG.",
-      "controllerHeading": "1. Data Controller",
-      "controllerBody": "Max Mustermann\nc/o Impressum-Service, Musterstraße 12, 10115 Berlin, Germany\nEmail: datenschutz@speis.app",
+      "contactHeading": "1. Privacy Contact",
       "hostingHeading": "2. Server Logs & Hosting",
       "hostingBody": "When you access this website, our server automatically records technical access data (IP address, timestamp, requested path, HTTP status, and browser user agent) to ensure security and stability (Art. 6(1)(f) GDPR).",
       "authHeading": "3. Sign-in with Google",
@@ -1506,6 +1720,170 @@
       "cookiesBody": "Speis uses only a strictly necessary session cookie to keep you signed in (§ 25(2) TDDDG) and does not use advertising or third-party tracking cookies. Your browser's local storage (IndexedDB) caches household data for offline use. Optional daily expiry reminders via Web Push are sent only with your explicit consent (Art. 6(1)(a) GDPR) and can be disabled anytime in Settings.",
       "rightsHeading": "7. Your Rights",
       "rightsBody": "Under the GDPR, you have the right to access (Art. 15), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), data portability (Art. 20), and objection (Art. 21), as well as the right to lodge a complaint with a data protection supervisory authority (Art. 77 GDPR)."
+    }
+  },
+  "oauth": {
+    "eyebrow": "Speis AI Assistant",
+    "title": "Connect {{client}}?",
+    "redirectsTo": "Redirects to {{origin}}",
+    "subtitle": "This assistant is asking for access to one of your Speis households.",
+    "permStock": "View current stock and expiring items",
+    "permAdd": "Add groceries from photos, packages or receipts",
+    "permShopping": "Read, add, and remove items on the shopping list",
+    "permConsume": "Mark stocked items as eaten or used",
+    "chooseHousehold": "Choose household",
+    "allow": "Allow access",
+    "connecting": "Connecting…",
+    "deny": "Cancel",
+    "revokeHint": "You can disconnect anytime in Speis Intelligence → Connect your assistant.",
+    "invalidTitle": "Invalid connection request",
+    "invalidBody": "The client registration or redirect address is missing or invalid. Start the connection again from your AI assistant.",
+    "offlineTitle": "Could not check this request",
+    "offlineBody": "Speis could not reach the server. Check your connection and try again.",
+    "retry": "Try again",
+    "backHome": "Back to Speis",
+    "failed": "Could not authorize right now. Please try again.",
+    "loading": "Checking request…"
+  },
+  "assistantGuide": {
+    "desktop": "Setup requires a desktop or laptop.",
+    "desktopHint": "Open Speis in a browser on your computer and keep this guide open in a separate tab.",
+    "other": "Connect another app",
+    "allow": "Choose your household and review access",
+    "try": "Ask your first question",
+    "copy": "Copy question"
+  },
+  "claudeGuide": {
+    "title": "Connect Claude Code",
+    "intro": "Ask Claude what needs eating soon and get a recipe that uses it.",
+    "open": "Add Speis in Claude",
+    "openLink": "Open plugins in Claude",
+    "navigation": "Select “Plugins” on the left, then “Add” at the top right and “Add custom connector”. If Speis is already connected, skip to step 5.",
+    "missing": "Does your menu look different?",
+    "alternative": "Look under “Customize” → “Connectors” → “Add” → “Custom” → “Web”. The free plan allows one custom connector. Team accounts may need approval.",
+    "help": "Open Claude Help",
+    "paste": "Paste your Speis link",
+    "field": "Paste the link from step 1 into “Server URL”. If Claude asks for a name, enter “Speis”. Read the notice and choose “Continue” if you agree.",
+    "access": "Choose “Sign in now” if prompted. Select “Add”, then “Connect” if shown. Sign in to Speis and choose your household. Claude can read and change your stock and shopping list. If you agree, choose “Allow access”. You can disconnect later under “Connected assistants”.",
+    "chat": "Start a new chat in Claude. Paste the question and send it. If Claude can’t find Speis, check that Speis is enabled under “+” → “Connectors”.",
+    "prompt": "Which foods in Speis should I use up in the next three days? What can I cook with them tonight?",
+    "newChat": "New Claude chat",
+    "result": "Compare the answer with “Eat soon” in Speis. If nothing is due soon, ask Claude what you can cook with the rest of your stock."
+  },
+  "chatgptGuide": {
+    "title": "Connect ChatGPT",
+    "intro": "Plan dinner with ChatGPT using what’s at home. Your plan and permissions determine whether you can connect Speis.",
+    "open": "Check whether you can add Speis",
+    "openLink": "Open plugins in ChatGPT",
+    "navigation": "Choose “Plugins” on the left, then “Add” at the top right. Select “Add custom MCP server”. Return to Speis for step 2. If Speis is already installed, skip to step 5.",
+    "missing": "Can’t see that option?",
+    "alternative": "OpenAI lists Business, Enterprise and Edu for full access. If you use a team account, ask the person who manages it. You can still try a recipe idea without connecting. List your ingredients in the chat and ask “What dinner can I make with these?” ChatGPT won’t have access to Speis.",
+    "help": "Check availability with OpenAI",
+    "paste": "Fill in the form in ChatGPT",
+    "url": "Paste the link from step 2",
+    "field": "“OAuth” lets you sign in directly with Speis. Read the warning. If you trust the link and agree, tick the box and select “Create as a plugin”.",
+    "access": "Review what ChatGPT can do with Speis. It can read and change your stock and shopping list. Install Speis if you agree. When Speis opens, sign in, choose your household and select “Allow access”. You can disconnect below under “Connected assistants”.",
+    "chat": "Start a new chat. Type @ and select Speis from the list. Paste the question and send it.",
+    "newChat": "New ChatGPT chat",
+    "result": "Compare the ingredients with your stock in Speis. If it’s empty, add a few groceries in Speis and ask again.",
+    "prompt": "What ingredients do I have at home according to Speis? What can I cook with them tonight?"
+  },
+  "geminiGuide": {
+    "title": "Connect Gemini",
+    "intro": "Found a recipe on YouTube? Gemini can compare the ingredients with your stock in Speis.",
+    "open": "Add Speis in Gemini",
+    "navigation": "Open Gemini in a new tab. Choose “Customise” on the left, “Connectors” at the top and “+ Custom” on the right. If Speis is already connected, skip to step 5.",
+    "openLink": "Open Gemini",
+    "missing": "Can’t see “+ Custom”?",
+    "alternative": "Look under “Settings” → “Connected Apps” → “Custom apps”. Check that you’re signed in with your personal Google account. If the option is still missing, it may be unavailable for your account.",
+    "help": "Check Google’s requirements",
+    "paste": "Paste your Speis link",
+    "field": "Click the “MCP server URL” field. This is where the link from step 1 goes. Right-click, choose “Paste”, then select “Next”. You don’t need a key.",
+    "access": "Sign in to Speis if asked. Choose your household. Gemini can read and change your stock and shopping list. If you agree, choose “Allow access”. You can disconnect it later under “Connected assistants”.",
+    "chat": "Start a new chat in Gemini. Type @Speis and select Speis under “Connectors”. Then paste the question and send it.",
+    "newChat": "New Gemini chat",
+    "prompt": "What do I need to cook the dish in this YouTube video? Check the ingredients against my stock in Speis. What do I already have and what do I need to buy?\nhttps://www.youtube.com/shorts/cXJ_b1STUcI",
+    "result": "You can replace the link with another recipe video. If Gemini can’t read the video, paste the ingredients from its description."
+  },
+  "assistantPage": {
+    "kicker": "Kitchen knowledge, shared",
+    "intro": "Give your assistant the kitchen knowledge it is missing: what you have, what needs eating soon and what is on your shopping list.",
+    "where": "You chat in your AI app. Speis provides the kitchen knowledge.",
+    "examplesTitle": "What could you ask?",
+    "examplesHint": "Connect first, then copy a prompt into your assistant.",
+    "copy": "Copy prompt",
+    "copyLabel": "Copy prompt: {{title}}",
+    "copied": "Prompt copied. Paste it into your assistant.",
+    "eatSoon": {
+      "title": "Eat soon",
+      "body": "See which foods need using first, so they do not get forgotten.",
+      "prompt": "What in my kitchen expires this week? What should I use first?"
+    },
+    "cook": {
+      "title": "Make dinner with what you have",
+      "body": "Let your assistant suggest a meal using your stock, starting with food that needs eating soon.",
+      "prompt": "Check my Speis stock and suggest a simple dinner using what needs eating soon."
+    },
+    "stock": {
+      "title": "Check before you shop",
+      "body": "Look up an ingredient and see whether it is already on your shopping list.",
+      "prompt": "Do we still have milk at home, and is it on our shopping list?"
+    },
+    "shopping": {
+      "title": "Build your shopping list",
+      "body": "See what is on your shared list and ask your assistant to add what you need.",
+      "prompt": "What is on our shopping list? Add oats if they are missing."
+    },
+    "purchasePhoto": {
+      "title": "Add groceries from a photo",
+      "body": "Share a photo of your groceries or receipt in an AI app that can read images, then ask it to add your purchases to Speis.",
+      "illustrationLabel": "A basket filled with milk, yogurt, bread, bananas, a tomato and an apple, illustrated with Speis food icons."
+    },
+    "used": {
+      "title": "Keep your stock up to date",
+      "body": "Tell your assistant when you use something so it can mark the item as used in Speis.",
+      "prompt": "I used one yogurt. Find it in my Speis stock and mark it as used."
+    },
+    "compatible": "Guides are available for Gemini, ChatGPT and Claude."
+  },
+  "intelligence": {
+    "title": "Speis Intelligence",
+    "shortTitle": "Intelligence",
+    "intro": "A little more kitchen wisdom, shared by everyone at home.",
+    "remembersBody": "Every scan and correction helps Speis get to know your kitchen.",
+    "remembersCta": "View kitchen knowledge",
+    "assistantBody": "Bring your household’s stock, Eat soon items and shopping list into the AI app you already use.",
+    "assistantCta": "View setup guide",
+    "settingsSummary": "Kitchen knowledge and AI connections",
+    "shareLabel": "Kitchen knowledge, put to work",
+    "rememberLabel": "A memory for your household",
+    "kitchenNote": "From your kitchen",
+    "examplePrompt": "“What can we cook with what needs eating first?”",
+    "sharedContext": "Your assistant can use",
+    "together": "One person teaches Speis. The whole household benefits.",
+    "appleShortcut": {
+      "label": "Apple Intelligence",
+      "title": "Scan receipts straight from Photos",
+      "body": "Share a receipt photo with “Bon an Speis” on your iPhone. Apple Intelligence reads the receipt. Review the items in Speis before adding them to your stock.",
+      "cta": "Set up iPhone shortcut"
+    },
+    "memories": {
+      "barcodes": {
+        "title": "Barcodes",
+        "body": "A familiar product, recognised on the next scan."
+      },
+      "receipts": {
+        "title": "Receipt lines",
+        "body": "A cryptic line on a receipt, matched to the right food."
+      },
+      "places": {
+        "title": "Where things go",
+        "body": "Fridge, freezer or pantry — where you keep each food."
+      },
+      "shelfLives": {
+        "title": "Learned shelf lives",
+        "body": "The dates you enter help improve future estimates."
+      }
     }
   }
 }

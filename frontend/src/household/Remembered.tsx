@@ -10,8 +10,9 @@ import type { Command } from "../data/speis";
 import { FixSearchSheet, GuessMark, useLinkWords } from "../ui/FixSheet";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, type RememberedLink, relativeDay } from "../ui/model";
-import { Tile, useLanguage, useName, useToday } from "../ui/parts";
-import { useUndoable } from "../ui/toast";
+import { Tile, useLanguage, useLotName, useName, useToday, useVariantLabel } from "../ui/parts";
+import { SheetToast, useUndoable } from "../ui/toast";
+import { VariantForm } from "../ui/VariantSheet";
 
 /** "REWE" for a line, "…1621" for a code. */
 function whereFrom(link: RememberedLink): string | null {
@@ -47,25 +48,32 @@ function LinkTile({ link }: { link: RememberedLink }) {
 /** "Salz · REWE · Anna, heute": what it becomes, where it is from, and who linked it when. */
 export function LinkRow({ link, onOpen }: { link: RememberedLink; onOpen: () => void }) {
   const { t } = useTranslation();
-  const name = useName();
+  const lotName = useLotName();
   const when = useWhen();
   const { label } = useLinkWords(link.name, link.store);
-  const food = link.food ? name(link.food.names) : t("remembers.notFood");
+  const food = link.food
+    ? lotName(link.food, link.variant !== label ? link.variant : null)
+    : t("remembers.notFood");
   const where = whereFrom(link);
   const who = `${link.linkedBy?.name ?? t("remembers.formerMember")}, ${when(link)}`;
+  const summary = [food, where, who].filter(Boolean).join(" · ");
   return (
     <li className="border-divider border-t first:border-t-0">
       <button
         type="button"
         onClick={onOpen}
-        className="pressable flex min-h-16 w-full items-center gap-3 px-3.5 py-2 text-left"
+        className="pressable hover-row flex min-h-16 w-full items-center gap-3 px-3.5 py-2.5 text-left"
       >
         <LinkTile link={link} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-extrabold">{label}</span>
-          <span className="flex min-w-0 items-center gap-1 text-[13px] font-semibold text-ink-2">
-            {link.source === "barcode" && <Icon name="barcode" size={14} className="shrink-0" />}
-            <span className="truncate">
+          <span title={label} className="block truncate text-base font-extrabold">
+            {label}
+          </span>
+          <span className="flex min-w-0 items-start gap-1 text-[13px] font-semibold leading-snug text-ink-2">
+            {link.source === "barcode" && (
+              <Icon name="barcode" size={14} className="mt-[2px] shrink-0" />
+            )}
+            <span title={summary} className="min-w-0 line-clamp-2 [overflow-wrap:anywhere]">
               <b className="font-extrabold text-ink-3">{food}</b>
               {where && ` · ${where}`} · {who}
             </span>
@@ -84,27 +92,40 @@ export function SheetButton({
   onClick,
   children,
   hint,
+  chevron = false,
 }: {
   icon: Parameters<typeof Icon>[0]["name"];
   tone?: string;
   onClick: () => void;
   children: ReactNode;
   hint?: string;
+  chevron?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="pressable flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 py-2 text-left text-base font-extrabold"
+      className="pressable hover-row flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 py-2.5 text-left text-base font-extrabold"
     >
-      <Icon name={icon} className={tone} />
+      <Icon name={icon} className={`shrink-0 ${tone}`} />
       <span className={`min-w-0 flex-1 ${tone === "text-danger-ink" ? tone : ""}`}>
-        <span className="block break-words">{children}</span>
-        {hint && <span className="block text-[13px] font-semibold text-ink-2">{hint}</span>}
+        <span className="block leading-snug [overflow-wrap:anywhere]">{children}</span>
+        {hint && (
+          <span className="mt-0.5 block text-[13px] font-semibold leading-snug text-ink-2 [overflow-wrap:anywhere]">
+            {hint}
+          </span>
+        )}
       </span>
+      {chevron && <Icon name="chevronRight" className="shrink-0 text-ink-2" />}
     </button>
   );
 }
+
+type SheetMode =
+  | { kind: "menu" }
+  | { kind: "search" }
+  | { kind: "variant" }
+  | { kind: "create"; name: string };
 
 /**
  * A tap on a remembered code or line: what it becomes now, then the fixes. Each one changes the
@@ -121,11 +142,12 @@ export function LinkSheet({
 }) {
   const { t } = useTranslation();
   const name = useName();
+  const lotName = useLotName();
+  const variantLabel = useVariantLabel();
   const when = useWhen();
   const undoable = useUndoable(householdId);
   const locations = useHousehold(householdId).data?.locations ?? [];
-  const [searching, setSearching] = useState(false);
-  const [creating, setCreating] = useState<string | null>(null);
+  const [mode, setMode] = useState<SheetMode>({ kind: "menu" });
   const kind = t(`remembers.kind.${link.source}`);
   const { label: what, title } = useLinkWords(link.name, link.store);
 
@@ -145,32 +167,51 @@ export function LinkSheet({
       creationCommands(product),
     );
 
-  if (creating !== null) {
+  if (mode.kind === "create") {
     return (
       <NewProduct
         householdId={householdId}
         barcode={null}
-        initialName={creating}
+        initialName={mode.name}
         locations={locations}
         backLabel={t("common.back")}
         submitLabel={t("flows.manual.createAndUse")}
         showDate={false}
-        onBack={() => setCreating(null)}
+        onBack={() => setMode({ kind: "search" })}
         onPickExisting={relinkTo}
         onAdd={addNew}
       />
     );
   }
 
-  if (searching) {
+  if (mode.kind === "variant" && link.food) {
+    const food = link.food;
+    return (
+      <VariantForm
+        householdId={householdId}
+        foodId={food.id}
+        names={food.names}
+        current={link.variant}
+        onSave={(variant) =>
+          act(
+            relinkCommand(link, food.id, variant),
+            t("remembers.relinked", { name: what, food: lotName(food, variant) }),
+          )
+        }
+        onClose={() => setMode({ kind: "menu" })}
+      />
+    );
+  }
+
+  if (mode.kind === "search") {
     return (
       <FixSearchSheet
         householdId={householdId}
         title={title}
         hint={t(link.source === "barcode" ? "fix.hintCode" : "fix.hintLine")}
         onPick={relinkTo}
-        onCreate={setCreating}
-        onClose={() => setSearching(false)}
+        onCreate={(initialName) => setMode({ kind: "create", name: initialName })}
+        onClose={() => setMode({ kind: "menu" })}
       />
     );
   }
@@ -182,13 +223,13 @@ export function LinkSheet({
   });
 
   return (
-    <Sheet label={what} onClose={onClose}>
+    <Sheet label={what} onClose={onClose} above={<SheetToast />}>
       <div className="flex flex-col gap-3 overflow-y-auto">
         <div className="mx-1">
           <span className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
             {[kind, whereFrom(link)].filter(Boolean).join(" · ")}
           </span>
-          <h2 className="m-0 mt-0.5 text-[21px] font-extrabold leading-tight break-words">
+          <h2 className="m-0 mt-0.5 text-[21px] font-extrabold leading-tight [overflow-wrap:anywhere]">
             {what}
           </h2>
         </div>
@@ -198,8 +239,8 @@ export function LinkSheet({
             <span className="block text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
               {t("remembers.becomes")}
             </span>
-            <span className="block text-xl font-extrabold break-words">
-              {link.food ? name(link.food.names) : t("remembers.notFood")}
+            <span className="mt-0.5 block text-xl font-extrabold leading-tight [overflow-wrap:anywhere]">
+              {link.food ? lotName(link.food, link.variant) : t("remembers.notFood")}
             </span>
           </span>
           {!link.picked && <GuessMark />}
@@ -220,7 +261,23 @@ export function LinkSheet({
               {t("remembers.right")}
             </SheetButton>
           )}
-          <SheetButton icon="search" tone="text-brand-ink" onClick={() => setSearching(true)}>
+          {link.food && (
+            <SheetButton
+              icon="pencil"
+              tone="text-brand-ink"
+              hint={variantLabel(link.food, link.variant)}
+              chevron
+              onClick={() => setMode({ kind: "variant" })}
+            >
+              {t("variant.change")}
+            </SheetButton>
+          )}
+          <SheetButton
+            icon="search"
+            tone="text-brand-ink"
+            chevron
+            onClick={() => setMode({ kind: "search" })}
+          >
             {link.food ? t("remembers.other") : t("remembers.isFood")}
           </SheetButton>
           {link.source === "receipt_line" && link.food && (
@@ -245,7 +302,7 @@ export function LinkSheet({
         <button
           type="button"
           onClick={onClose}
-          className="-mt-1 -mb-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
+          className="pressable -mt-1 -mb-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
         >
           {t("common.cancel")}
         </button>

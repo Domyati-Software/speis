@@ -1,31 +1,15 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { useHydrated } from "@tanstack/react-router";
+import { type ReactNode, useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, StrokeSvg } from "../ui/Icon";
+import { ThemeContext } from "../ui/theme";
 import { localizedPath, type PublicPath } from "./publicPaths";
-
-const themeKey = "speis.publicTheme";
 
 export function PublicLayout({ path, children }: { path: PublicPath; children: ReactNode }) {
   const { t, i18n } = useTranslation();
-  const [dark, setDark] = useState(false);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    try {
-      setDark(localStorage.getItem(themeKey) === "dark");
-    } catch {
-      // Storage may be disabled.
-    }
-    setReady(true);
-  }, []);
-
-  function toggleTheme() {
-    setDark(!dark);
-    try {
-      localStorage.setItem(themeKey, dark ? "light" : "dark");
-    } catch {
-      // The switch still works on this page.
-    }
-  }
+  const ready = useHydrated();
+  const theme = useContext(ThemeContext);
+  const dark = theme?.dark;
 
   const themeLabel = t(dark ? "landing.nav.lightMode" : "landing.nav.darkMode");
   const lang = i18n.language.startsWith("de") ? "de" : "en";
@@ -38,6 +22,7 @@ export function PublicLayout({ path, children }: { path: PublicPath; children: R
     [`${prefix}#problem`, t("landing.nav.features")],
     [`${prefix}#ereceipts`, t("landing.nav.receipts")],
     [`${prefix}#shopping`, t("landing.nav.shopping")],
+    [`${prefix}#assistant`, t("landing.nav.assistant")],
   ] as const;
 
   return (
@@ -71,7 +56,7 @@ export function PublicLayout({ path, children }: { path: PublicPath; children: R
               className="site-theme pressable"
               aria-label={themeLabel}
               title={themeLabel}
-              onClick={toggleTheme}
+              onClick={theme?.toggle}
               disabled={!ready}
             >
               <Icon name={dark ? "sun" : "moon"} size={20} />

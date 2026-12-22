@@ -85,10 +85,9 @@ test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ pag
   await expect(list.getByText("2 Zeilen")).toBeVisible();
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
 
-  await expect(page.getByRole("button", { name: "2 hinzugefügt" })).toBeVisible();
-  await expect(card).toHaveCount(0);
-  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
   await expect(page).toHaveURL(`/h/${householdId}`);
+  await expect(page.getByText("2 Teile dazu")).toBeVisible();
+  await expect(card).toHaveCount(0);
   // The discarded receipt stays on the server until its undo window closes.
   await expect
     .poll(async () =>
@@ -97,20 +96,26 @@ test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ pag
     .toEqual([]);
   await expect(card).toHaveCount(0);
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
-  await expect(page.getByRole("link", { name: /^H-Milch · H-MILCH MINUS L/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^H-Milch · MINUS L/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Sahne · SCHLAGSAHNE/ })).toBeVisible();
 });
 
-test("the Add screen stops asking to set up mail once an eBon arrived", async ({ page }) => {
+test("Add links to the receipt address until an eBon arrives", async ({ page }) => {
   const householdId = await signIn(page);
   const setUp = page.getByRole("link", { name: /eBons per Mail bekommen/ });
 
   await page.goto(`/h/${householdId}/add`);
+  await setUp.click();
+  await expect(page).toHaveURL(`/h/${householdId}/settings/receipt-mail`);
+  const { address } = await addresses(page, householdId);
+  await expect(page.getByText(address, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Zurück", exact: true }).click();
+  await expect(page).toHaveURL(`/h/${householdId}/add`);
   await expect(setUp).toBeVisible();
 
   await forward(page, householdId, "H-MILCH MINUS L     1,89 B");
   await page.reload();
-  await expect(page.getByLabel("eBon einlesen (PDF)")).toBeVisible();
+  await expect(page.getByLabel("Kassenbon einlesen")).toBeVisible();
   await expect(setUp).toBeHidden();
 });
 

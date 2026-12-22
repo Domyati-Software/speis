@@ -41,6 +41,7 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
     name: { de, en: `${de} (en)` },
     short: { de: de.slice(0, 2), en: de.slice(0, 2) },
     icon: "milk",
+    default_icon: "milk",
     aliases: [],
     category: "dairy",
     location_kind: "fridge",
@@ -238,6 +239,57 @@ describe("toFoods", () => {
     });
   });
 
+  it("gives pending custom spices the spice icon and applies pending icon changes", () => {
+    const at = "2026-12-04T18:00:00+01:00";
+    const pending = toFoods(catalog, [
+      {
+        type: "create_food",
+        id: "spice-default",
+        occurred_at: at,
+        name: "Za'atar",
+        category: "spices",
+        location_kind: "pantry",
+      },
+      {
+        type: "create_food",
+        id: "spice-custom",
+        occurred_at: at,
+        name: "Rauchsalz",
+        category: "spices",
+        location_kind: "pantry",
+        icon: "salt-shaker",
+      },
+      {
+        type: "set_food_icon",
+        id: "i1",
+        occurred_at: at,
+        food_id: "milk",
+        icon: "jug",
+      },
+      {
+        type: "set_food_icon",
+        id: "i2",
+        occurred_at: at,
+        food_id: "spice-custom",
+        icon: null,
+      },
+    ]);
+    expect(pending.find((f) => f.id === "spice-default")?.icon).toBe("mortar-pestle");
+    expect(pending.find((f) => f.id === "spice-custom")?.icon).toBe("mortar-pestle");
+    expect(pending.find((f) => f.id === "milk")?.icon).toBe("jug");
+
+    const catalogWithOverride = {
+      ...catalog,
+      foods: catalog.foods.map((f) =>
+        f.id === "milk" ? { ...f, icon: "jug", default_icon: "milk" } : f,
+      ),
+    };
+    const reset = toFoods(catalogWithOverride, [
+      { type: "set_food_icon", id: "i3", occurred_at: at, food_id: "milk", icon: null },
+    ]);
+    expect(reset.find((f) => f.id === "milk")?.icon).toBe("milk");
+  });
+
   it("shows the previous minimum while an undo is waiting to sync", () => {
     const occurred_at = "2026-12-04T18:00:00+01:00";
     const batch = prepareBatch(
@@ -325,6 +377,7 @@ describe("toStockItems", () => {
     const counted = new Map([...foods, ["eggs", eggs]]);
     const [milk, egg] = toStockItems([lot, { ...lot, food_id: "eggs" }], counted, household);
     expect([milk?.counted, egg?.counted]).toEqual([false, true]);
+    expect([milk?.packSize, egg?.packSize]).toEqual([null, 10]);
   });
 
   it("leaves out a lot whose food is not known yet", () => {
@@ -640,6 +693,10 @@ describe("piecesIn", () => {
         "10 Eier",
         "REWE Bio Eier 6er-Pack",
         "Aufbackbrötchen 10 Stk.",
+        "Mineralwasser 6x1,5L",
+        "Gerolsteiner 12x0,75l",
+        "Cola 6x500ml",
+        "Bier 24x0,33L",
         "500 g",
         "1 l",
         "3,5er",
@@ -648,7 +705,30 @@ describe("piecesIn", () => {
         "",
         null,
       ].map(piecesIn),
-    ).toEqual([10, 6, 10, 6, 6, 6, 12, 4, 10, 6, 10, null, null, null, null, null, null, null]);
+    ).toEqual([
+      10,
+      6,
+      10,
+      6,
+      6,
+      6,
+      12,
+      4,
+      10,
+      6,
+      10,
+      6,
+      12,
+      6,
+      24,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 
   it("reads packSize from product name when quantity is a weight", () => {

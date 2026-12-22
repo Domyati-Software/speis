@@ -16,7 +16,7 @@ test("eggs are added by the pack, counted by the piece, and eaten a few at a tim
     await page.getByRole("button", { name: "Eins weniger pro Packung" }).click();
   }
   await expect(perPack.getByText("6", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: /Echtes Datum eintragen/ }).click();
+  await page.getByRole("button", { name: /MHD eintragen/ }).click();
   const setDate = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
   await setDate.getByRole("button", { name: "+2 Tage" }).click();
   await setDate.getByRole("button", { name: /^Speichern/ }).click();
@@ -39,7 +39,7 @@ test("eggs are added by the pack, counted by the piece, and eaten a few at a tim
 
   await page.getByRole("link", { name: /^Eier / }).click();
   await expect(page.getByRole("banner")).toContainText("4 Stück");
-  await expect(page.getByRole("article").getByText("4 Stück")).toBeVisible();
+  await expect(page.getByRole("article").getByText("4 / 6 Stück")).toBeVisible();
   await expect(page.getByRole("group", { name: "Füllstand" })).toBeHidden();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/4-food-page.png` });
 

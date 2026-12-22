@@ -1,8 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { LegalPage } from "./LegalPage";
+import { LegalContact, LegalPage } from "./LegalPage";
 
 const SECTIONS = [
-  ["controllerHeading", "controllerBody"],
   ["hostingHeading", "hostingBody"],
   ["authHeading", "authBody"],
   ["pantryHeading", "pantryBody"],
@@ -17,6 +16,7 @@ export function Datenschutz() {
   return (
     <LegalPage path="/datenschutz" title={t("legal.privacy.title")}>
       <p>{t("legal.privacy.intro")}</p>
+      <LegalContact heading={t("legal.privacy.contactHeading")} email="datenschutz@speis.app" />
 
       {SECTIONS.map(([headingKey, bodyKey]) => (
         <section key={headingKey} className="border-t border-divider pt-5">

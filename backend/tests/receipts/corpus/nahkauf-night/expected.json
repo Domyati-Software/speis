@@ -1,0 +1,13 @@
+{
+  "rows": [
+    {"text": "RD-HACKFLEISCH", "name": "RD-HACKFLEISCH", "units": 1},
+    {"text": "HA-BRUSTFILET", "name": "HA-BRUSTFILET", "units": 1},
+    {"text": "HAEHNCHENBRUST", "name": "HAEHNCHENBRUST", "units": 1},
+    {"text": "BERGBAUERN MILD", "name": "BERGBAUERN MILD", "units": 1},
+    {"text": "GURKE MINI", "name": "GURKE MINI", "units": 4},
+    {"text": "PROTEINPUDD. SCH", "name": "PROTEINPUDD. SCH", "units": 1},
+    {"text": "PROTEINPUDD. VAN", "name": "PROTEINPUDD. VAN", "units": 1},
+    {"text": "LAYS RED PAPRIKA", "name": "LAYS RED PAPRIKA", "units": 1}
+  ],
+  "missing": null
+}

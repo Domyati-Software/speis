@@ -32,7 +32,6 @@ html:has(.speis-public[data-theme="dark"]) {
 }
 
 .site-landing {
-  --font-display: "Fraunces Variable", Georgia, serif;
   --paper: #fffcf4;
   --forest: #103c2a;
   --accent: #18764a;
@@ -46,6 +45,7 @@ html:has(.speis-public[data-theme="dark"]) {
   --header-height: calc(var(--bar) + env(safe-area-inset-top));
   --receipt-backdrop: #d3e6cf;
   --shopping-backdrop: #f5dcad;
+  --assistant-backdrop: #dce7ef;
 }
 .speis-public[data-theme="dark"] {
   --paper: #102219;
@@ -59,6 +59,7 @@ html:has(.speis-public[data-theme="dark"]) {
   --on-action: #082718;
   --receipt-backdrop: #295139;
   --shopping-backdrop: #58412a;
+  --assistant-backdrop: #233c4a;
 }
 .speis-public main {
   flex: 1;
@@ -89,13 +90,16 @@ html:has(.speis-public[data-theme="dark"]) {
 }
 .site-mark {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 10px;
   font-size: 30px;
   font-weight: 950;
   letter-spacing: -0.055em;
+  white-space: nowrap;
 }
 .site-mark img {
+  flex-shrink: 0;
   border-radius: 10px;
 }
 .site-nav {

@@ -4,6 +4,7 @@ from msgspec import Meta, Struct, structs
 
 Locale = Literal["de", "en"]
 Role = Literal["owner", "member"]
+EventSource = Literal["app", "alexa", "mcp"]
 HomeIcon = Literal[
     "cottage",
     "apartment",
@@ -39,6 +40,7 @@ TileHue = Literal[
 # Cooking creates a food with the recipe's full name.
 FoodName = Annotated[str, Meta(min_length=1, max_length=80)]
 Category = Annotated[str, Meta(min_length=1, max_length=60)]
+LocationName = Annotated[str, Meta(min_length=1, max_length=40)]
 
 VARIANT_LENGTH = 40
 Variant = Annotated[str, Meta(max_length=VARIANT_LENGTH)]

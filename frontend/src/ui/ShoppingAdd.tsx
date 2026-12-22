@@ -7,6 +7,7 @@ import { shoppingId } from "../data/map";
 import { useBarcodeLinks, useCommands, useFoods, useLoadFoods, useStock } from "../data/queries";
 import { Icon } from "./Icon";
 import {
+  compactText,
   type FoodChoice,
   lotName,
   matchesQuery,
@@ -27,42 +28,73 @@ const keyOf = (option: Option) =>
   option.kind === "food" ? `${option.food.id}|${option.variant ?? ""}` : "text";
 
 /**
- * If the user typed "<food name> <extra>" (e.g. "Joghurt Erdbeere" or "Mehl 405"), returns the
- * extra part as a variant, plus any catalog variants matching that prefix.
+ * Longest name or alias prefix followed by a separator (e.g. "Joghurt Erdbeere",
+ * "Paprika Pulver edelsüß", or "Chili Pulver scharf" matching "Chilipulver"), so a shorter food
+ * name ("Paprika", "Chili") never hijacks a longer compound or alias as a variant.
  */
-function variantOptions(
-  food: FoodChoice,
-  query: string,
+function variantPrefixMatch(
+  food: Pick<FoodChoice, "names" | "aliases">,
+  trimmed: string,
   shownName: string,
-  chips: readonly VariantChip[],
+): { length: number; extra: string } | null {
+  const wordMatches = [...trimmed.matchAll(/[^\s·:-]+/g)];
+  if (wordMatches.length < 2) return null;
+  const candidates = [shownName, ...Object.values(food.names), ...food.aliases];
+  const literalSet = new Set(candidates.map((c) => c.toLocaleLowerCase()));
+  const compactSet = new Set(candidates.map(compactText).filter((c) => c.length >= 4));
+  for (let count = wordMatches.length - 1; count >= 1; count--) {
+    const token = wordMatches[count - 1];
+    if (!token || token.index === undefined) continue;
+    const end = token.index + token[0].length;
+    const prefix = trimmed.slice(0, end);
+    const matched =
+      literalSet.has(prefix.toLocaleLowerCase()) ||
+      (count >= 2 && compactSet.has(compactText(prefix)));
+    if (!matched) continue;
+    const extra = normalizeVariant(variantFrom(trimmed.slice(end).replace(/^[\s·:-]+/, "")));
+    if (extra) return { length: end, extra };
+  }
+  return null;
+}
+
+/**
+ * If the user typed "<food name> <extra>" (e.g. "Joghurt Erdbeere" or "Mehl 405"), returns the
+ * extra part as a variant, plus any catalog variants matching that prefix. Only the suggestion(s)
+ * matching the longest prefix produce variants.
+ */
+export function shoppingVariantOptions(
+  suggestions: readonly FoodChoice[],
+  query: string,
+  shownName: (food: FoodChoice) => string,
+  chipsFor: (food: FoodChoice) => readonly VariantChip[],
 ): Option[] {
   const trimmed = query.trim();
-  const names = [shownName, ...Object.values(food.names)];
-  let extra: string | null = null;
-  for (const n of names) {
-    if (
-      trimmed.length > n.length &&
-      trimmed.toLocaleLowerCase().startsWith(n.toLocaleLowerCase())
-    ) {
-      const rest = trimmed.slice(n.length);
-      if (/^[\s·:-]+/.test(rest)) {
-        extra = normalizeVariant(variantFrom(rest.replace(/^[\s·:-]+/, "")));
-        break;
-      }
-    }
-  }
-  if (!extra) return [];
+  if (!trimmed) return [];
+  const matched = suggestions
+    .map((food) => {
+      const match = variantPrefixMatch(food, trimmed, shownName(food));
+      return match ? { food, ...match } : null;
+    })
+    .filter(
+      (entry): entry is { food: FoodChoice; length: number; extra: string } => entry !== null,
+    );
+  if (!matched.length) return [];
+  const longest = Math.max(...matched.map((entry) => entry.length));
   const results: Option[] = [];
-  const seen = new Set<string>();
-  for (const { value, label } of chips) {
-    if (!matchesQuery(label, extra) && !matchesQuery(value, extra)) continue;
-    if (seen.has(value.toLocaleLowerCase())) continue;
-    seen.add(value.toLocaleLowerCase());
-    seen.add(label.toLocaleLowerCase());
-    results.push({ kind: "food", food, variant: value });
-  }
-  if (!seen.has(extra.toLocaleLowerCase())) {
-    results.unshift({ kind: "food", food, variant: extra });
+  for (const { food, extra } of matched.filter((entry) => entry.length === longest)) {
+    const seen = new Set<string>();
+    const options: Option[] = [];
+    for (const { value, label } of chipsFor(food)) {
+      if (!matchesQuery(label, extra) && !matchesQuery(value, extra)) continue;
+      if (seen.has(value.toLocaleLowerCase())) continue;
+      seen.add(value.toLocaleLowerCase());
+      seen.add(label.toLocaleLowerCase());
+      options.push({ kind: "food", food, variant: value });
+    }
+    if (!seen.has(extra.toLocaleLowerCase())) {
+      options.unshift({ kind: "food", food, variant: extra });
+    }
+    results.push(...options.slice(0, 3));
   }
   return results.slice(0, 3);
 }
@@ -116,9 +148,12 @@ export function ShoppingAdd({
   const { quantity, name: query } = splitQuantity(text);
   const suggestions = suggestFoods(foods ?? [], query, language);
   const typed = foods && query ? shoppingTarget(query, foods) : null;
-  const variantMatches = suggestions
-    .flatMap((food) => variantOptions(food, query, name(food.names), chipsFor(food)))
-    .slice(0, 3);
+  const variantMatches = shoppingVariantOptions(
+    suggestions,
+    query,
+    (food) => name(food.names),
+    chipsFor,
+  );
   const options: Option[] = [
     ...variantMatches,
     ...suggestions.map((food): Option => ({ kind: "food", food, variant: null })),

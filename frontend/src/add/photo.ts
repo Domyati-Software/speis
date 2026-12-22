@@ -11,17 +11,18 @@ export function fitted(
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
+export class PhotoDecodeError extends Error {}
+
 /**
  * The photo upright as a JPEG no larger than the server reads, so a 12 MP photo uploads as a
- * few hundred KB and carries no location. A file the browser cannot draw goes as it is, and
- * the server says what is wrong with it.
+ * few hundred KB and carries no location. Never upload an undecoded original.
  */
 async function shrinkPhoto(file: File): Promise<Blob> {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   } catch {
-    return file;
+    throw new PhotoDecodeError();
   }
   const { width, height } = fitted(bitmap.width, bitmap.height);
   const canvas = new OffscreenCanvas(width, height);

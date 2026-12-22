@@ -31,7 +31,9 @@ _NAME = re.compile(r"[a-z]+-[a-z0-9-]+")
 # `Total in EUR (incl. VAT)  31.25`, Flink's `Rechnungsbetrag 34,38 €`, and generic stores'
 # `Zu zahlen` / `Endsumme` / `Gesamt`, but never `Zwischensumme`.
 _TOTAL = re.compile(
-    r"\s*(?:summe|endsumme|gesamt\w*|total|zu\s+zahlen|rechnungsbetrag)\b.*", re.IGNORECASE
+    r"\s*(?:(?:summe|endsumme|gesamt\w*|total|zu\s+zahlen|rechnungsbetrag)\b"
+    r"|eur\s+\d+[.,]\d\d\s*$).*",
+    re.IGNORECASE,
 )
 _SUBTOTAL = re.compile(r"\s*zwischensumme\b.*", re.IGNORECASE)
 # Wolt's `Customer Anna Muster` and `Order ID 6ae31edd…`, in German `Kunde` and `Bestellnummer`.

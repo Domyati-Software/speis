@@ -149,9 +149,13 @@ export function Intro({
           <span className="hidden size-9 shrink-0 items-center justify-center rounded-[14px] bg-brand text-white min-[360px]:flex">
             <Icon name="leaf" size={21} />
           </span>
-          <span className="mr-auto text-[22px] font-extrabold">Speis</span>
+          <span className="mr-auto shrink-0 whitespace-nowrap text-[22px] font-extrabold">
+            Speis
+          </span>
           <div className="[&>div]:w-[clamp(136px,40vw,168px)] [&_button]:px-1 [&_button]:text-[13px]">
-            <LanguagePicker />
+            <div className="w-44 shrink-0">
+              <LanguagePicker />
+            </div>
           </div>
           {theme && (
             <button

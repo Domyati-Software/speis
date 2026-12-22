@@ -65,7 +65,7 @@ test("searching puts the camera away and slides the dock down", async ({ page })
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   const video = page.locator("video");
   const scan = page.getByRole("button", { name: "Barcode", exact: true });
-  const dock = page.getByRole("button", { name: "Bon-Foto" });
+  const dock = page.getByLabel("Kassenbon einlesen");
   await scan.click();
   await expect(video).toHaveCount(1);
 
@@ -264,7 +264,7 @@ test("starter shortcuts open the selected tool and leave normal unpacking camera
   await expect(scanner.locator(":focus")).toHaveCount(1);
   await page.goBack();
   await expect(scanner).toBeHidden();
-  await expect(page.getByRole("button", { name: "Bon-Foto" })).toBeFocused();
+  await expect(page.getByLabel("Kassenbon einlesen")).toBeFocused();
   await page.goForward();
   await expect(scanner).toBeHidden();
   await expect(page.locator("video")).toHaveCount(0);
@@ -281,7 +281,7 @@ test("starter shortcuts open the selected tool and leave normal unpacking camera
   expect(await cameraRequests()).toBe(requests);
 });
 
-test("the receipt scanner stays above updates and returns focus to the photo button", async ({
+test("Unpack defers updates and the scanner returns focus to the receipt button", async ({
   page,
 }) => {
   await page.route("/version.json", (route) => route.fulfill({ json: { id: "newer" } }));
@@ -292,18 +292,24 @@ test("the receipt scanner stays above updates and returns focus to the photo but
   const close = page.getByRole("button", { name: "Kamera für den Kassenbon schließen" });
   await expect(close).toBeFocused();
   await page.keyboard.press("Shift+Tab");
-  await expect(refresh).not.toBeFocused();
+  await expect(refresh).toBeHidden();
   await close.click();
-  const dock = page.getByRole("button", { name: "Bon-Foto" });
+  const dock = page.getByLabel("Kassenbon einlesen");
   await expect(dock).toBeFocused();
-  await dock.press("Enter");
+  await expect(refresh).toBeHidden();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  await expect(refresh).toBeVisible();
+  await page.getByRole("link", { name: /^Bon fotografieren/ }).click();
   await expect(close).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dock).toBeFocused();
-  await dock.click();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  await page.getByRole("link", { name: /^Bon fotografieren/ }).click();
   const scanner = page.getByRole("dialog", { name: "Kassenbon fotografieren" });
   await scanner.evaluate((dialog: HTMLDialogElement) => dialog.requestClose());
   await expect(scanner).toBeHidden();
   await expect(dock).toBeFocused();
+  await expect(refresh).toBeHidden();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
   await expect(refresh).toBeVisible();
 });

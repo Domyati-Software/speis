@@ -222,6 +222,14 @@ export function draftFor(
 ): Draft {
   const location = extra.location ?? defaultLocation(food, context.locations);
   const scannedPackSize = extra.scannedPackSize ?? null;
+  const variant = extra.variant ?? "";
+  const variantKey = normalizeVariant(variant);
+  const defaultPack =
+    food.packSize === null
+      ? null
+      : (scannedPackSize ??
+        (variantKey ? food.variantPackSizes?.[variantKey] : null) ??
+        food.packSize);
   return {
     food,
     barcode: null,
@@ -234,7 +242,7 @@ export function draftFor(
     shoppingItem: null,
     ...extra,
     scannedPackSize,
-    packSize: food.packSize === null ? null : (scannedPackSize ?? food.packSize),
+    packSize: defaultPack,
     location,
     expiresOn: predicted(food, location, context.today),
     dateKind: food.dateKind,
@@ -269,8 +277,18 @@ export function editDraft(draft: Draft, edit: DraftEdit, context: UnpackContext)
       return { ...draft, expiresOn: edit.expiresOn, dateKind: edit.dateKind, expiryTouched: true };
     case "set_units":
       return { ...draft, units: Math.max(1, edit.units) };
-    case "set_variant":
-      return { ...draft, variant: edit.variant };
+    case "set_variant": {
+      const variantKey = normalizeVariant(edit.variant);
+      const remembered =
+        draft.packSize !== null && variantKey
+          ? draft.food.variantPackSizes?.[variantKey]
+          : undefined;
+      return {
+        ...draft,
+        variant: edit.variant,
+        ...(remembered !== undefined ? { packSize: remembered } : {}),
+      };
+    }
     case "set_pack_size":
       return draft.packSize === null
         ? draft
@@ -671,4 +689,31 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
 
 export function addedCount(session: readonly SessionEntry[]): number {
   return session.reduce((sum, entry) => sum + (entry.undone ? 0 : entry.units), 0);
+}
+
+/** The progress pill, remaining shopping chips and Finish must agree on what is in the basket. */
+export function unpackProgress(
+  session: readonly SessionEntry[],
+  shopping: readonly ShoppingItem[],
+  basket = false,
+) {
+  const live = session.filter((e) => !e.undone);
+  const committedSession = session.filter((e) => !e.staged);
+  const stagedUnits = live.reduce((sum, e) => sum + (e.staged ? e.units : 0), 0);
+  const checkedNonFood = basket
+    ? shopping.filter((item) => item.checked && item.foodId === null)
+    : [];
+  const fromYourList = live.filter((e) => e.fromList).length;
+  const stillOnList = shopping.filter(
+    (item) =>
+      !checkedNonFood.includes(item) &&
+      !live.some(
+        (e) =>
+          e.shoppingItems?.some((listed) => listed.id === item.id) ||
+          (item.foodId !== null &&
+            e.food.id === item.foodId &&
+            (e.variant ?? null) === (item.variant ?? null)),
+      ),
+  );
+  return { live, committedSession, stagedUnits, checkedNonFood, fromYourList, stillOnList };
 }

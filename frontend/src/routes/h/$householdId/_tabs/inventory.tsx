@@ -1,14 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { type MouseEvent, useState } from "react";
+import { type MouseEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useCategories,
   useCategoryName,
+  useFoodMap,
   useFoods,
   useHousehold,
   useStock,
 } from "../../../../data/queries";
 import { groupByCategory, outOfStockFoods } from "../../../../have/browse";
+import { assessStock, countQueue, skippedLotIds } from "../../../../ui/drift";
 import { FirstRun, StarterGoal } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
@@ -21,7 +23,6 @@ import {
   type FoodChoice,
   type FoodGroup,
   isStartingStock,
-  isUnsure,
   relativeDay,
   type StockItem,
 } from "../../../../ui/model";
@@ -58,6 +59,8 @@ function Inventory() {
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
   const foods = useFoods(householdId).data ?? [];
+  const foodMap = useFoodMap(householdId);
+  const today = useToday();
   const [location, setLocation] = useState<LocationFilter>({ kind: "all" });
   const [category, setCategory] = useState<Category | null>(null);
   const [moving, setMoving] = useState<StockItem | null>(null);
@@ -66,6 +69,14 @@ function Inventory() {
   const outOfStock = outOfStockFoods(foods, items);
   const activeLocation: LocationFilter =
     location.kind === "outOfStock" && outOfStock.length === 0 ? { kind: "all" } : location;
+  const foodsById = useMemo(() => foodMap ?? new Map(), [foodMap]);
+  const assessed = useMemo(() => assessStock(items, foodsById, today), [items, foodsById, today]);
+  const skipped = skippedLotIds(householdId, today);
+  const unsureIds = new Set(
+    assessed.filter(({ assessment }) => assessment.unsure).map(({ item }) => item.id),
+  );
+  const actionableUnsureCount = countQueue(assessed, today, "unsure", skipped);
+  const smartCount = countQueue(assessed, today, "smart", skipped);
   const starting = isStartingStock(items.length, household?.totalAdded);
   // Each row of chips counts what the other row lets through.
   const inLocation = items.filter(
@@ -107,7 +118,7 @@ function Inventory() {
     <div className="tab-page">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <PageTitle>{t("inventory.title")}</PageTitle>
-        <FridgeCheckLink householdId={householdId} />
+        <FridgeCheckLink householdId={householdId} count={smartCount} />
       </header>
       {stock.data?.length === 0 && outOfStock.length === 0 ? (
         <FirstRun
@@ -121,7 +132,7 @@ function Inventory() {
           <Link
             to="/h/$householdId/inventory/have"
             params={{ householdId }}
-            className="pressable flex h-13 items-center gap-2.5 rounded-[14px] border border-line bg-card hover:border-green-line px-3.5 text-base font-semibold text-ink-2 no-underline"
+            className="pressable flex min-h-13 items-center gap-2.5 rounded-2xl border border-line bg-card pointer-hover:border-green-line px-3.5 text-base font-semibold text-ink-2 no-underline"
           >
             <Icon name="search" />
             {t("recipes.have.placeholder")}
@@ -154,7 +165,7 @@ function Inventory() {
           <Link
             to="/h/$householdId/inventory/have"
             params={{ householdId }}
-            className="pressable flex h-13 items-center gap-2.5 rounded-[14px] border border-line bg-card hover:border-green-line px-3.5 text-base font-semibold text-ink-2 no-underline"
+            className="pressable flex min-h-13 items-center gap-2.5 rounded-2xl border border-line bg-card pointer-hover:border-green-line px-3.5 text-base font-semibold text-ink-2 no-underline"
           >
             <Icon name="search" />
             {t("recipes.have.placeholder")}
@@ -216,7 +227,7 @@ function Inventory() {
             </fieldset>
           ) : null}
 
-          <UnsureCard householdId={householdId} items={items} />
+          <UnsureCard householdId={householdId} count={actionableUnsureCount} />
           {stock.isPending ? (
             <SkeletonList count={6} />
           ) : activeLocation.kind === "outOfStock" ? (
@@ -232,14 +243,28 @@ function Inventory() {
               </div>
             )
           ) : shown.length === 0 ? (
-            <p className="m-0 mt-2 text-center text-base font-semibold text-ink-2">
-              {t("inventory.emptyLocation")}
-            </p>
+            <div className="mt-2 flex flex-col items-center gap-3 text-center">
+              <p className="m-0 text-base font-semibold text-ink-2">
+                {t("inventory.emptyLocation")}
+              </p>
+              {(activeLocation.kind !== "all" || category) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocation({ kind: "all" });
+                    setCategory(null);
+                  }}
+                  className="pressable inline-flex min-h-11 items-center rounded-xl bg-brand-soft px-4 text-sm font-extrabold text-brand-ink"
+                >
+                  {t("inventory.clearFilters")}
+                </button>
+              )}
+            </div>
           ) : (
             sections.map(
               (section) =>
                 section.items.length > 0 && (
-                  <section key={section.key} className="flex flex-col gap-2">
+                  <section key={section.key} className="stock-section">
                     <SectionTitle
                       aside={
                         <span className="rounded-full bg-chip px-2.5 py-0.5 text-[13px] font-extrabold tabular-nums">
@@ -258,6 +283,7 @@ function Inventory() {
                             key={group.key}
                             group={group}
                             householdId={householdId}
+                            unsureIds={unsureIds}
                             onMove={setMoving}
                           />
                         ))}
@@ -305,29 +331,27 @@ function EmptyFoodCard({ food, householdId }: { food: FoodChoice; householdId: s
   );
 }
 
-function UnsureCard({ householdId, items }: { householdId: string; items: readonly StockItem[] }) {
+function UnsureCard({ householdId, count }: { householdId: string; count: number }) {
   const { t } = useTranslation();
-  const today = useToday();
-  const count = items.filter((item) => isUnsure(item, today)).length;
   if (count === 0) return null;
   return (
     <Link
       to="/h/$householdId/check"
       params={{ householdId }}
       search={{ unsure: true }}
-      className="pressable flex items-center gap-3 rounded-2xl bg-brand-soft px-3.5 py-3 text-ink no-underline"
+      className="pressable flex items-center gap-3 rounded-2xl border border-green-line/20 bg-brand-soft px-3.5 py-3 text-brand-ink no-underline pointer-hover:border-green-line"
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-card text-brand-ink">
-        <Icon name="fridgeCheck" />
-      </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-extrabold">
+        <span className="block text-balance text-[15px] font-extrabold leading-snug tabular-nums">
           {t("flows.unsure.title", { count })}
         </span>
-        <span className="block text-[13px] font-semibold text-ink-3">{t("flows.unsure.body")}</span>
+        <span className="mt-1 block text-balance text-[13px] font-semibold leading-snug text-ink-3 tabular-nums">
+          {t("flows.unsure.body")}
+        </span>
       </span>
-      <span className="inline-flex min-h-10 items-center rounded-xl bg-brand px-3.5 text-sm font-extrabold text-white">
+      <span className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-brand pr-2.5 pl-4 text-sm font-extrabold text-white">
         {t("flows.unsure.start")}
+        <Icon name="chevronRight" size={16} />
       </span>
     </Link>
   );
@@ -347,7 +371,7 @@ function FilterChip({
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`pressable shrink-0 min-h-11 rounded-full border px-4 max-w-full break-words text-sm font-bold focus-visible:-outline-offset-4 ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink hover:border-green-line"}`}
+      className={`pressable min-h-11 max-w-full shrink-0 rounded-full border px-3.5 text-sm font-bold tabular-nums [overflow-wrap:anywhere] focus-visible:-outline-offset-4 ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink pointer-hover:border-green-line"}`}
     >
       {children}
     </button>
@@ -378,10 +402,12 @@ function LotActions({ lot, onMove }: { lot: StockItem; onMove: (lot: StockItem) 
 function FoodCard({
   group,
   householdId,
+  unsureIds,
   onMove,
 }: {
   group: FoodGroup;
   householdId: string;
+  unsureIds: ReadonlySet<string>;
   onMove: (lot: StockItem) => void;
 }) {
   const { t } = useTranslation();
@@ -397,7 +423,7 @@ function FoodCard({
   if (!first) return null;
   const showActions = (event: MouseEvent) => contextMenu(event, () => onMove(first));
   const units = group.lots.reduce((sum, lot) => sum + lot.units, 0);
-  const unsure = single && isUnsure(first, today);
+  const unsure = single && unsureIds.has(first.id);
   const label = lotName(first, first.variant);
   const kind = lotKind(first, first.variant);
   const link = {
@@ -408,7 +434,7 @@ function FoodCard({
   if (unsure) {
     return (
       <div
-        className={`${HOLDABLE} flex min-h-[54px] items-center rounded-[14px] border-[1.5px] border-dashed border-bar-off text-ink`}
+        className={`${HOLDABLE} flex min-h-[54px] items-center rounded-2xl border border-dashed border-ink-2/50 bg-card/60 text-ink pointer-hover:border-green-line`}
       >
         <Link
           {...link}
@@ -419,25 +445,27 @@ function FoodCard({
             short={first.short}
             icon={first.icon}
             variant={first.variant}
-            tile="grey"
+            tile={first.tile}
             size="lg"
             homemade={first.homemade}
           />
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug text-ink-2">
-              {label}
-            </span>
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-ink-2">
-              <span className="inline-flex items-center gap-[3px] font-extrabold text-ink-3">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="line-clamp-2 hyphens-auto [overflow-wrap:anywhere] text-base font-extrabold leading-snug">
+                {label}
+              </span>
+              <span className="inline-flex items-center gap-[3px] text-xs font-extrabold text-amber-ink">
                 <Icon name="question" size={13} />
                 {t("inventory.unsure")}
               </span>
+            </span>
+            <span className="mt-0.5 block text-pretty text-xs font-semibold text-ink-2">
               {t("flows.unsure.lastConfirmed", {
                 when: agoLabel(first.confirmedOn, today, t, language),
               })}
             </span>
           </span>
-          <span className="text-[13px] font-extrabold text-brand-ink">
+          <span className="shrink-0 text-[13px] font-extrabold text-brand-ink">
             {t("inventory.stillThere")}
           </span>
         </Link>
@@ -464,7 +492,7 @@ function FoodCard({
             count={showsTimes(first) ? units : undefined}
           />
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
+            <span className="line-clamp-2 hyphens-auto [overflow-wrap:anywhere] text-base font-extrabold leading-snug">
               {label}
             </span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-ink-2">
@@ -491,7 +519,7 @@ function FoodCard({
       <div className="flex items-center">
         <Link
           {...link}
-          className="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-[14px] py-2 pr-2 pl-3 text-ink no-underline"
+          className="pressable flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-[14px] py-2 pr-2 pl-3 text-ink no-underline"
         >
           <Tile
             short={first.short}
@@ -503,7 +531,7 @@ function FoodCard({
             count={!first.counted ? units : undefined}
           />
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 break-words hyphens-auto text-base font-extrabold leading-snug">
+            <span className="line-clamp-2 hyphens-auto [overflow-wrap:anywhere] text-base font-extrabold leading-snug">
               {label}
             </span>
             <span className="mt-0.5 block text-xs font-semibold text-ink-2">
@@ -523,7 +551,7 @@ function FoodCard({
           aria-expanded={expanded}
           aria-label={t(expanded ? "inventory.collapse" : "inventory.expand", { name: label })}
           onClick={() => setExpanded(!expanded)}
-          className="flex size-11 shrink-0 items-center justify-center text-ink-2"
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-2"
         >
           <Icon name={expanded ? "chevronUp" : "chevronDown"} size={18} />
         </button>
@@ -568,7 +596,7 @@ function BatchRow({
       >
         <span className="sr-only">{lotName(lot, lot.variant)}</span>
         {!lot.counted && <LevelBars level={lot.level} />}
-        <span className="min-w-0 flex-1 py-1 leading-snug">
+        <span className="min-w-0 flex-1 py-1 leading-snug tabular-nums [overflow-wrap:anywhere]">
           {lot.counted ? countLabel(t, lot) : lot.units > 1 ? `${lot.units} × ${state}` : state}
           {" · "}
           {lot.location.name}

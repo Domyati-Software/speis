@@ -1,0 +1,79 @@
+import { type ReactNode, useState } from "react";
+import { Icon, type IconName } from "../ui/Icon";
+
+export function DisclosurePanel({
+  open,
+  className = "",
+  children,
+}: {
+  open: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      aria-hidden={!open}
+      inert={!open || undefined}
+      className={`disclosure-panel ${open ? "is-open" : ""}`}
+    >
+      <div className={`min-h-0 overflow-hidden ${className}`}>{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Collapsible card header + animated panel. Use `detached` when the revealed children are
+ * themselves standalone cards (e.g. ProductSettings) instead of rows inside one card.
+ */
+export function DisclosureCard({
+  icon,
+  title,
+  subtitle,
+  count,
+  label,
+  detached = false,
+  children,
+}: {
+  icon: IconName;
+  title: string;
+  subtitle?: string;
+  count?: number;
+  label?: string;
+  detached?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section
+      aria-label={label}
+      className={detached ? "flex flex-col" : "overflow-hidden rounded-2xl bg-card"}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((was) => !was)}
+        className={`pressable flex min-h-14 w-full items-center gap-3 px-3.5 text-left ${
+          detached ? "rounded-2xl bg-card py-2.5" : ""
+        }`}
+      >
+        <Icon name={icon} className="text-ink-3" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-extrabold text-ink">{title}</span>
+          {subtitle && (
+            <span className="block truncate text-[13px] font-semibold text-ink-2">{subtitle}</span>
+          )}
+        </span>
+        {count !== undefined && (
+          <span className="text-sm font-bold tabular-nums text-ink-2">{count}</span>
+        )}
+        <Icon
+          name="chevronDown"
+          className={`disclosure-chevron text-ink-2 ${open ? "is-open" : ""}`}
+        />
+      </button>
+      <DisclosurePanel open={open} className={detached ? "-mx-1 px-1 pb-1" : ""}>
+        {children}
+      </DisclosurePanel>
+    </section>
+  );
+}

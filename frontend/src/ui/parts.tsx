@@ -5,6 +5,7 @@ import { resolveIllustration } from "./foodModifiers";
 import { Icon, type IconName } from "./Icon";
 import {
   type DatedItem,
+  displayVariant,
   type ExpiryBadge,
   expiryBadge,
   type IsoDate,
@@ -43,6 +44,16 @@ export function useLotName(): (food: Named, variant: string | null | undefined) 
   return (food, variant) => lotName(name(food.names), food, variant, language);
 }
 
+/** A lot's variety in the app's language, or "Ohne Sorte" when none is set. */
+export function useVariantLabel(): (
+  food: Pick<Named, "variants"> | null | undefined,
+  variant: string | null | undefined,
+) => string {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  return (food, variant) => (variant ? displayVariant(food, variant, language) : t("variant.none"));
+}
+
 const TILE_SIZE = {
   sm: { className: "size-[34px] rounded-[10px] text-[13px]", showLabel: false },
   md: { className: "size-[38px] rounded-[11px] text-sm", showLabel: false },
@@ -50,7 +61,10 @@ const TILE_SIZE = {
   xl: { className: "size-14 rounded-[14px] text-lg", showLabel: true },
   category: { className: "size-12 rounded-[14px] text-[17px]", showLabel: false },
   hero: { className: "size-[68px] rounded-[18px] text-[22px]", showLabel: true },
-  card: { className: "size-[120px] rounded-[32px] text-[40px]", showLabel: true },
+  card: {
+    className: "size-[clamp(76px,14dvh,120px)] rounded-[26%] text-[clamp(26px,5dvh,40px)]",
+    showLabel: true,
+  },
 };
 
 export function FoodIcon({
@@ -296,7 +310,7 @@ export function EmptyState({
   body,
   children,
 }: {
-  icon: "basket" | "book";
+  icon: "basket" | "book" | "fridgeCheck";
   title: string;
   body: string;
   children?: ReactNode;
@@ -344,17 +358,24 @@ export function Segmented<T extends string>({
   value,
   onChange,
   size = "md",
+  wrap = false,
 }: {
   label: string;
   options: readonly { value: T; label: ReactNode; className?: string }[];
   value: T | null;
   onChange: (value: T) => void;
   size?: "md" | "lg";
+  wrap?: boolean;
 }) {
+  const layout = !wrap
+    ? "flex"
+    : options.length > 3
+      ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))]"
+      : "flex flex-wrap";
   return (
     <fieldset
       aria-label={label}
-      className="m-0 min-w-0 border-0 flex gap-1 rounded-[15px] bg-track p-1"
+      className={`m-0 min-w-0 border-0 gap-1 rounded-[15px] bg-track p-1 ${layout}`}
     >
       {options.map((option) => {
         const on = option.value === value;
@@ -364,7 +385,7 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(option.value)}
-            className={`pressable flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 font-bold ${size === "lg" ? "min-h-[46px] text-[15px]" : "min-h-11 text-sm"} ${on ? `bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)] ${option.className ?? ""}` : "text-ink-3"}`}
+            className={`pressable flex items-center justify-center gap-1.5 rounded-xl px-2 font-bold ${wrap ? "min-w-11 max-w-full flex-auto [overflow-wrap:anywhere]" : "min-w-0 flex-1"} ${size === "lg" ? "min-h-[46px] text-[15px]" : "min-h-11 text-sm"} ${on ? `bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)] ${option.className ?? ""}` : "text-ink-3"}`}
           >
             {option.label}
           </button>
@@ -512,8 +533,19 @@ export function Checkbox({
   );
 }
 
+/** An inline loading spinner sized via `className` (defaults to `size-4`). */
+export function Spinner({ className = "size-4" }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`shrink-0 rounded-full border-2 border-current border-t-transparent animate-spin ${className}`}
+    />
+  );
+}
+
 /** A setting that is on or off, as a card with a title and a line under it. */
 export function SwitchRow({
+  busy = false,
   title,
   line,
   checked,
@@ -522,10 +554,11 @@ export function SwitchRow({
   title: string;
   line: string;
   checked: boolean;
+  busy?: boolean;
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-card px-3.5 py-3 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[#4f9a73]">
+    <label className="flex cursor-pointer touch-manipulation select-none items-center gap-3 rounded-2xl bg-card px-3.5 py-3 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[#4f9a73]">
       <span className="min-w-0 flex-1">
         <span className="block text-base font-extrabold">{title}</span>
         <span className="block text-[13px] font-semibold text-ink-2">{line}</span>
@@ -533,6 +566,8 @@ export function SwitchRow({
       <input
         type="checkbox"
         role="switch"
+        disabled={busy}
+        aria-busy={busy}
         aria-checked={checked}
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
@@ -540,7 +575,7 @@ export function SwitchRow({
       />
       <span
         aria-hidden="true"
-        className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors duration-150 ${checked ? "bg-brand" : "bg-bar-off"}`}
+        className={`relative ${busy ? "opacity-50" : ""} h-8 w-[52px] shrink-0 rounded-full transition-colors duration-150 ${checked ? "bg-brand" : "bg-bar-off"}`}
       >
         <span
           className={`absolute top-[3px] size-[26px] rounded-full bg-white shadow-sm transition-[left] duration-150 ${checked ? "left-[23px]" : "left-[3px]"}`}

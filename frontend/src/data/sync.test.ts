@@ -1,18 +1,61 @@
 import { QueryClient } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vitest";
+import { get, update } from "idb-keyval";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import type { ApiStock, Command, SpeisData } from "./speis";
-import { createSync, keys, restoreCachedMe } from "./sync";
+import type { ApiMe, ApiStock, Command } from "./speis";
+import { createSync, keys, type OutboxEntry, restoreCachedMe, type SyncData } from "./sync";
 
+let saved: OutboxEntry[];
 vi.mock("idb-keyval", () => ({
-  get: async () => undefined,
-  set: async () => undefined,
-  del: async () => undefined,
+  get: vi.fn(async () => structuredClone(saved)),
+  update: vi.fn(async (_key, apply) => {
+    saved = structuredClone(apply(structuredClone(saved)));
+  }),
+  del: async () => {
+    saved = [];
+  },
 }));
+
+beforeEach(() => {
+  saved = [];
+  vi.clearAllMocks();
+});
 
 const HOUSEHOLD = "h";
 const server: ApiStock = { lots: [], shopping: [], trips: [] };
 const catalog = { categories: [], foods: [], frequent: [] };
+function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
+  return {
+    id,
+    display_name: id,
+    avatar_url: null,
+    locale: "de",
+    email: "a@example.test",
+    main_household_id: HOUSEHOLD,
+    onboarded: true,
+    digest_times: ["08:00"],
+    households: homes.map((id) => ({
+      id,
+      name: id,
+      icon: "cottage",
+      member_count: 1,
+      owner_count: 1,
+      role: "owner",
+      notify_trips: true,
+      notify_expiry: true,
+      notify_check: true,
+      can_personalize: false,
+    })),
+  };
+}
+
+const api: SyncData = {
+  me: async () => user(),
+  foods: async () => catalog,
+  stock: async () => server,
+  send: async () => [],
+};
+
 const add = {
   type: "shopping_add",
   id: "add-1",
@@ -24,11 +67,12 @@ const add = {
 function setUp(invalidId?: string) {
   const batches: Command[][] = [];
   const state = { stockFails: false };
-  const data = {
+  const data: SyncData = {
+    ...api,
     send: async (_: string, commands: Command[]) => {
       batches.push(commands);
       if (commands.some((c) => c.id === invalidId)) throw new ApiError(400, "validation");
-      return commands.map((c) => ({ id: c.id, status: "applied" }));
+      return commands.map((c) => ({ id: c.id, status: "applied" as const, reason: null }));
     },
     foods: async () => catalog,
     stock: async () => {
@@ -38,9 +82,9 @@ function setUp(invalidId?: string) {
       }
       return server;
     },
-  } as unknown as SpeisData;
+  };
   const queryClient = new QueryClient();
-  return { sync: createSync(data, queryClient), batches, state, queryClient };
+  return { sync: createSync(data, queryClient, "anna"), batches, state, queryClient };
 }
 
 /** The server took `add`, then the stock fetch after it failed. */
@@ -53,7 +97,7 @@ async function sentButUnseen() {
 }
 
 describe("restoring a saved profile", () => {
-  it("keeps the previous time offline and defaults to the main household", () => {
+  it("keeps the previous time offline and defaults expiry and check to the main household", () => {
     const client = new QueryClient();
     const households = [
       { isMain: true, notifyTrips: false },
@@ -64,18 +108,36 @@ describe("restoring a saved profile", () => {
     expect(client.getQueryData(keys.me)).toEqual({
       digestTimes: ["19:45"],
       households: [
-        { ...households[0], notifyExpiry: true },
-        { ...households[1], notifyExpiry: false },
+        { ...households[0], notifyExpiry: true, notifyCheck: true },
+        { ...households[1], notifyExpiry: false, notifyCheck: false },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
   });
 
-  it("preserves explicit choices until the server can refresh them", () => {
+  it("backfills missing notifyCheck from notifyExpiry on multi-time profiles", () => {
+    const client = new QueryClient();
+    const households = [
+      { isMain: true, notifyExpiry: false, notifyTrips: true },
+      { isMain: false, notifyExpiry: true, notifyTrips: false },
+    ];
+    client.setQueryData(keys.me, { digestTimes: ["08:30", "20:00"], households });
+    restoreCachedMe(client);
+    expect(client.getQueryData(keys.me)).toEqual({
+      digestTimes: ["08:30", "20:00"],
+      households: [
+        { ...households[0], notifyCheck: false },
+        { ...households[1], notifyCheck: true },
+      ],
+    });
+    expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
+  });
+
+  it("preserves explicit choices including notifyCheck false until the server can refresh them", () => {
     const client = new QueryClient();
     const profile = {
       digestTimes: ["08:30", "20:00"],
-      households: [{ isMain: false, notifyExpiry: true }],
+      households: [{ isMain: false, notifyExpiry: true, notifyCheck: false, notifyTrips: true }],
     };
     client.setQueryData(keys.me, profile);
     restoreCachedMe(client);
@@ -228,9 +290,9 @@ describe("sync across requests", () => {
         started.resolve();
         return first.promise;
       });
-    const data = { stock, send: async () => [] } as unknown as SpeisData;
+    const data = { ...api, stock };
     const client = new QueryClient();
-    const sync = createSync(data, client);
+    const sync = createSync(data, client, "anna");
     const read = sync.stock(HOUSEHOLD);
     await started.promise;
     sync.enqueue(HOUSEHOLD, [{ command: add }]);
@@ -243,15 +305,16 @@ describe("sync across requests", () => {
   it("leaves the cache clear after sign-out during a refresh", async () => {
     const pending = deferred<ApiStock>();
     const started = deferred<void>();
-    const data = {
+    const data: SyncData = {
+      ...api,
       stock: () => {
         started.resolve();
         return pending.promise;
       },
       send: async () => [],
-    } as unknown as SpeisData;
+    };
     const client = new QueryClient();
-    const sync = createSync(data, client);
+    const sync = createSync(data, client, "anna");
     sync.enqueue(HOUSEHOLD, [{ command: add }]);
     await started.promise;
     await sync.clear();
@@ -271,9 +334,9 @@ describe("sync across requests", () => {
         started.resolve();
         return pending.promise;
       });
-    const data = { stock, send: async () => [] } as unknown as SpeisData;
+    const data = { ...api, stock };
     const client = new QueryClient();
-    const sync = createSync(data, client);
+    const sync = createSync(data, client, "anna");
     sync.enqueue(HOUSEHOLD, [{ command: add }]);
     await started.promise;
     await sync.clear();
@@ -301,4 +364,343 @@ describe("sync across requests", () => {
     await sync.settled();
     expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
   });
+});
+
+it("continues syncing other households when a former household disappears after accepting a batch", async () => {
+  const send = vi.fn(api.send);
+  const data: SyncData = {
+    ...api,
+    send,
+    stock: async (id: string) => {
+      if (id === "former") throw new ApiError(404, null);
+      return server;
+    },
+    me: async () => user(),
+  };
+  const client = new QueryClient();
+  client.setQueryData(keys.stock("former"), server);
+  const sync = createSync(data, client, "anna");
+  sync.enqueue("former", [{ command: add }]);
+  sync.enqueue(HOUSEHOLD, [{ command: { ...add, id: "second" } }]);
+  await sync.settled();
+  expect(sync.entries()).toEqual([]);
+  expect(client.getQueryData(keys.stock("former"))).toBeUndefined();
+  expect(client.getQueryData(keys.stock(HOUSEHOLD))).toBe(server);
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+it("does not restore household data from a late response after sign-out", async () => {
+  let finish: (value: ApiStock) => void = () => {};
+  const delayed = new Promise<ApiStock>((resolve) => {
+    finish = resolve;
+  });
+  const client = new QueryClient();
+  const sync = createSync({ ...api, stock: () => delayed }, client, "anna");
+  const pending = sync.stock(HOUSEHOLD);
+  await Promise.resolve();
+  await sync.clear();
+  client.clear();
+  finish(server);
+  await expect(pending).rejects.toThrow("Session ended");
+  expect(client.getQueryData(keys.stock(HOUSEHOLD))).toBeUndefined();
+});
+
+it("restores only the account's own outbox and verifies the user after an offline launch", async () => {
+  const send = vi.fn(api.send);
+  const me = vi.fn(api.me).mockResolvedValueOnce(user("ben"));
+  const data = { ...api, send, me };
+  saved = [{ command: add, householdId: HOUSEHOLD }];
+  const sync = createSync(data, new QueryClient(), "anna", false);
+  await sync.load();
+  expect(get).toHaveBeenLastCalledWith("speis.outbox.anna");
+  await sync.flush();
+  expect(send).not.toHaveBeenCalled();
+  expect(sync.entries()).toHaveLength(1);
+  await sync.flush();
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(sync.entries()).toHaveLength(0);
+});
+
+it("keeps edits made concurrently in another tab and acknowledges only the sent batch", async () => {
+  const first = deferred<ApiStock>();
+  const other = deferred<ApiStock>();
+  const tab = (read: Promise<ApiStock>) =>
+    createSync({ ...api, stock: () => read }, new QueryClient(), "anna");
+  const a = tab(first.promise);
+  const b = tab(other.promise);
+  a.enqueue(HOUSEHOLD, [{ command: add }]);
+  b.enqueue(HOUSEHOLD, [{ command: { ...add, id: "second" } }]);
+  expect(saved.map((e) => e.command.id)).toEqual([add.id, "second"]);
+  first.resolve(server);
+  await a.settled();
+  expect(saved.map((e) => e.command.id)).toEqual(["second"]);
+  expect(await a.hasUnsent()).toBe(true);
+  other.resolve(server);
+  await b.settled();
+  expect(saved).toEqual([]);
+});
+
+const offline: SyncData = {
+  ...api,
+  send: async () => {
+    throw new TypeError("offline");
+  },
+};
+const tab = (data = offline, confirmed = true) =>
+  createSync(data, new QueryClient(), "anna", confirmed);
+
+it("warns about a failed storage write and retains the pending command in memory", async () => {
+  vi.mocked(update).mockRejectedValueOnce(new Error("quota"));
+  const sync = tab();
+  sync.enqueue(HOUSEHOLD, [{ command: add }]);
+  await sync.settled();
+  expect(sync.storageFailed()).toBe(true);
+  expect(await sync.hasUnsent()).toBe(true);
+});
+
+it("replays an unsuccessful append before the next edit, once, in order", async () => {
+  const sync = tab();
+  vi.mocked(update).mockRejectedValueOnce(new Error("quota"));
+  sync.enqueue(HOUSEHOLD, [{ command: add }]);
+  await sync.settled();
+  const second = { ...add, id: "second" };
+  sync.enqueue(HOUSEHOLD, [{ command: second }]);
+  await sync.settled();
+  expect(sync.storageFailed()).toBe(false);
+  const send = vi.fn(api.send);
+  const reload = tab({ ...api, send });
+  await reload.load();
+  expect(reload.entries().map((e) => e.command)).toEqual([add, second]);
+  await reload.flush();
+  expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add, second]);
+  expect(saved).toEqual([]);
+});
+
+it("keeps a failed cancellation visible and retries it before sending", async () => {
+  const send = vi.fn(offline.send);
+  const sync = tab({ ...api, send });
+  sync.enqueue(HOUSEHOLD, [{ command: add }]);
+  await sync.settled();
+  vi.mocked(update).mockRejectedValueOnce(new Error("quota"));
+  sync.undo(HOUSEHOLD, add.id);
+  await sync.settled();
+  expect(sync.storageFailed()).toBe(true);
+  expect(await sync.hasUnsent()).toBe(true);
+  await sync.flush();
+  expect(send).toHaveBeenCalledOnce();
+  expect(sync.storageFailed()).toBe(false);
+  expect(sync.entries()).toEqual([]);
+  const reload = tab();
+  await reload.load();
+  expect(reload.entries()).toEqual([]);
+});
+
+it("does not deliver an edit already cancelled in another tab", async () => {
+  const a = tab();
+  a.enqueue(HOUSEHOLD, [{ command: add }]);
+  await a.settled();
+  const send = vi.fn(api.send);
+  const b = tab({ ...api, send });
+  await b.load();
+  a.undo(HOUSEHOLD, add.id);
+  await a.settled();
+  expect(saved).toEqual([]);
+  await b.flush();
+  expect(send).not.toHaveBeenCalled();
+  expect(b.entries()).toEqual([]);
+});
+
+it("queues a server undo if another tab already claimed delivery", async () => {
+  const started = deferred<void>();
+  const finish = deferred<void>();
+  const a = tab({
+    ...api,
+    send: async () => {
+      started.resolve();
+      await finish.promise;
+      return [];
+    },
+  });
+  a.enqueue(HOUSEHOLD, [{ command: add }]);
+  await started.promise;
+  const send = vi.fn(api.send);
+  const b = tab({ ...api, send });
+  await b.load();
+  b.undo(HOUSEHOLD, add.id);
+  await b.settled();
+  expect(send).not.toHaveBeenCalled();
+  finish.resolve();
+  await a.settled();
+  await b.flush();
+  expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [
+    expect.objectContaining({ type: "undo", event_id: add.id }),
+  ]);
+  expect(saved).toEqual([]);
+});
+
+it("reclaims a delivery abandoned by a closed tab", async () => {
+  const time = vi.spyOn(Date, "now");
+  try {
+    const now = Date.now();
+    const started = deferred<void>();
+    const pending = deferred<void>();
+    const first = tab({
+      ...api,
+      send: async () => {
+        started.resolve();
+        await pending.promise;
+        return [];
+      },
+    });
+    first.enqueue(HOUSEHOLD, [{ command: add }]);
+    await started.promise;
+    await first.clear("retain");
+    const send = vi.fn(api.send);
+    const second = tab({ ...api, send });
+    await second.load();
+    await second.flush();
+    expect(send).not.toHaveBeenCalled();
+    time.mockReturnValue(now + 60000);
+    await second.flush();
+    expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add]);
+    pending.resolve();
+  } finally {
+    time.mockRestore();
+  }
+});
+
+it("shares an account check and retries failed confirmation on reconnect", async () => {
+  const homes = ["one", "two", "three"];
+  const me = vi
+    .fn(api.me)
+    .mockRejectedValueOnce(new TypeError("offline"))
+    .mockResolvedValue(user("anna", homes));
+  const send = vi.fn(api.send);
+  const sync = tab({ ...api, me, send }, false);
+  for (const id of homes) sync.enqueue(id, [{ command: { ...add, id } }]);
+  await sync.settled();
+  expect(me).toHaveBeenCalledOnce();
+  expect(send).not.toHaveBeenCalled();
+  await sync.flush();
+  expect(me).toHaveBeenCalledTimes(2);
+  expect(send).toHaveBeenCalledTimes(3);
+});
+
+it("only evicts household queries when membership changes", () => {
+  const { sync, queryClient } = setUp();
+  queryClient.setQueryData(["unrelated", "former"], 42);
+  queryClient.setQueryData(keys.stock("former"), server);
+  sync.applyAccount(user());
+  expect(queryClient.getQueryData(["unrelated", "former"])).toBe(42);
+  expect(queryClient.getQueryData(keys.stock("former"))).toBeUndefined();
+});
+
+it("recovers immediately after a reload when the previous page released its Web Lock", async () => {
+  const request = vi.fn(async (_key: string, work: () => Promise<boolean>) => work());
+  vi.stubGlobal("window", { navigator: { locks: { request } } });
+  try {
+    const abandoned = { householdId: HOUSEHOLD, command: add, claimedUntil: Date.now() + 30000 };
+    saved = [abandoned];
+    const send = vi.fn(api.send);
+    const current = tab({ ...api, send });
+    await current.load();
+    await current.flush();
+    expect(request).toHaveBeenCalledWith("speis.outbox.anna.h", expect.any(Function));
+    expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add]);
+    expect(saved).toEqual([]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("warns about a failed acknowledgement even with no visible entries", async () => {
+  const sync = tab({
+    ...api,
+    stock: async () => {
+      vi.mocked(update).mockRejectedValueOnce(new Error("quota"));
+      return server;
+    },
+  });
+  sync.enqueue(HOUSEHOLD, [{ command: add }]);
+  await sync.settled();
+  expect(sync.entries()).toEqual([]);
+  expect(sync.storageFailed()).toBe(true);
+  expect(saved).toHaveLength(1);
+  await sync.flush();
+  expect(sync.storageFailed()).toBe(false);
+  expect(saved).toEqual([]);
+});
+
+it("delivers successive new edits from memory while device storage is unavailable", async () => {
+  for (let i = 0; i < 4; i++) vi.mocked(update).mockRejectedValueOnce(new Error("quota"));
+  const send = vi.fn(api.send);
+  const sync = tab({ ...api, send });
+  sync.enqueue(HOUSEHOLD, [{ command: add }]);
+  await sync.settled();
+  sync.enqueue(HOUSEHOLD, [{ command: { ...add, id: "second" } }]);
+  await sync.settled();
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(sync.entries()).toEqual([]);
+  await sync.flush();
+  expect(saved).toEqual([]);
+  expect(sync.storageFailed()).toBe(false);
+});
+
+it("continues sending the rest of a batch cancelled while waiting for a Web Lock", async () => {
+  const request = async (_key: string, work: () => Promise<boolean>) => {
+    await Promise.resolve();
+    return work();
+  };
+  vi.stubGlobal("window", { navigator: { locks: { request } } });
+  try {
+    const send = vi.fn(api.send);
+    const sync = tab({ ...api, send });
+    sync.enqueue(HOUSEHOLD, [{ command: add }, { command: { ...add, id: "cancelled" } }]);
+    await sync.undo(HOUSEHOLD, "cancelled");
+    await sync.settled();
+    expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add]);
+    expect(saved).toEqual([]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("resolves sync.undo only after local offline cancellation updates entries and notifies subscribers", async () => {
+  const sync = tab({
+    ...api,
+    send: async () => {
+      throw new TypeError("offline");
+    },
+  });
+  sync.enqueue(HOUSEHOLD, [{ command: add }]);
+  await sync.settled();
+  expect(sync.entries()).toHaveLength(1);
+
+  const gate = deferred<void>();
+  const origImpl = vi.mocked(update).getMockImplementation();
+  vi.mocked(update).mockImplementationOnce(async (key, updater) => {
+    await gate.promise;
+    return origImpl ? origImpl(key, updater) : undefined;
+  });
+
+  let notifiedEmpty = false;
+  let resolved = false;
+  sync.subscribe(() => {
+    if (sync.entries().length === 0) notifiedEmpty = true;
+  });
+
+  const undoPromise = sync.undo(HOUSEHOLD, add.id).then(() => {
+    resolved = true;
+  });
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(resolved).toBe(false);
+  expect(sync.entries()).toHaveLength(1);
+
+  gate.resolve();
+  await undoPromise;
+  expect(resolved).toBe(true);
+  expect(notifiedEmpty).toBe(true);
+  expect(sync.entries()).toEqual([]);
+  expect(saved).toEqual([]);
 });

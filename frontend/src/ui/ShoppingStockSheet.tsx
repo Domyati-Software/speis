@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
-import { MAX_UNITS } from "../data/apply";
 import type { RemovalOutcome } from "../data/commands";
-import { isCounted } from "../data/map";
+import { useFoodMap, useStock } from "../data/queries";
+import { assessLot, buildDriftIndex } from "./drift";
 import { Icon } from "./Icon";
 import { formatMoney } from "./impactFormat";
 import { daysBetween, relativeDay, type StockItem } from "./model";
@@ -42,13 +42,21 @@ export function ShoppingStockSheet({
 }) {
   const { t } = useTranslation();
   const undoable = useUndoable(householdId);
-  const { food, variant, lots, quantity } = check;
+  const { food, variant, lots } = check;
   const language = useLanguage();
+  const today = useToday();
+  const allStock = useStock(householdId).data ?? lots;
+  const foodsById = useFoodMap(householdId);
+  const driftIndex = useMemo(() => buildDriftIndex(allStock), [allStock]);
+  const foodFacts = foodsById?.get(food.id) ?? food;
+  const lastSeenDays = (lot: StockItem): number | null => {
+    const assessment = assessLot(lot, driftIndex, foodFacts, today);
+    return assessment.unsure ? assessment.seenDays : null;
+  };
   const name = useLotName()(food, variant);
   const [drafts, setDrafts] = useState(new Map<string, LotDraft>());
   const update = (id: string, remaining: number, outcome: RemovalOutcome) =>
     setDrafts((current) => new Map(current).set(id, { remaining, outcome }));
-  const [minimum, setMinimum] = useState(food.minQuantity);
   const [expanded, setExpanded] = useState(false);
   const total = lots.reduce((sum, lot) => sum + lot.units, 0);
   const single = total === 1;
@@ -63,7 +71,7 @@ export function ShoppingStockSheet({
   const visible = expanded ? lots.length : PREVIEW_LOTS;
 
   function submit(action: ShoppingAction) {
-    const command = shoppingStockCommand(check, drafts, minimum, action, visible);
+    const command = shoppingStockCommand(check, drafts, action, visible);
     const removed = action === "ranOut" || action === "spoiled" ? total : total - left;
     onClose();
     if (command.purchase?.action === "skip") {
@@ -88,9 +96,9 @@ export function ShoppingStockSheet({
 
   return (
     <Sheet surface="card" label={title} onClose={onClose}>
-      <div className="-mt-1 flex min-h-0 flex-col gap-3 overflow-y-auto pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="-mt-1 flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain pt-1 tabular-nums [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex shrink-0 items-center gap-3 px-0.5">
-          <div className="relative uppercase">
+          <div className="relative shrink-0 uppercase">
             <Tile
               size="category"
               short={food.short}
@@ -107,9 +115,11 @@ export function ShoppingStockSheet({
             </output>
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="m-0 break-words text-[18px] font-extrabold leading-tight">{title}</h2>
+            <h2 className="m-0 pr-7 text-balance text-[18px] font-extrabold leading-tight [overflow-wrap:anywhere]">
+              {title}
+            </h2>
             {single && lots[0] ? (
-              <LastUnit lot={lots[0]} showVariant={!variant} />
+              <LastUnit lot={lots[0]} showVariant={!variant} lastSeenDays={lastSeenDays(lots[0])} />
             ) : (
               <p className="mt-0.5 mb-0 text-xs font-semibold text-ink-2">{subtitle}</p>
             )}
@@ -118,9 +128,9 @@ export function ShoppingStockSheet({
             type="button"
             aria-label={t("common.cancel")}
             onClick={onClose}
-            className="pressable absolute top-0 right-1 flex size-8 items-center justify-center rounded-full text-ink-2"
+            className="pressable absolute top-0 right-0 flex size-11 items-center justify-center rounded-full text-ink-2"
           >
-            <Icon name="close" size={15} />
+            <Icon name="close" size={18} />
           </button>
         </div>
         {!single && (
@@ -134,7 +144,7 @@ export function ShoppingStockSheet({
               {lots.length >= 2 && (
                 <button
                   type="button"
-                  className="pressable -my-2 py-2 text-brand-ink"
+                  className="pressable -my-1.5 min-h-11 min-w-11 rounded-xl px-1 text-brand-ink"
                   onClick={() =>
                     setDrafts(
                       new Map(
@@ -156,7 +166,7 @@ export function ShoppingStockSheet({
                 </button>
               )}
             </div>
-            <div className="min-h-14 max-h-[min(260px,40dvh)] divide-y divide-divider overflow-y-auto overscroll-contain rounded-2xl border border-line bg-canvas [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="min-h-14 max-h-[min(312px,44dvh)] divide-y divide-divider overflow-y-auto overscroll-contain rounded-2xl border border-line bg-canvas [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {lots.slice(0, visible).map((lot) => {
                 const count = drafts.get(lot.id)?.remaining ?? lot.units;
                 const outcome = drafts.get(lot.id)?.outcome ?? "gone";
@@ -172,6 +182,7 @@ export function ShoppingStockSheet({
                     <LotRow
                       lot={lot}
                       remaining={count}
+                      lastSeenDays={lastSeenDays(lot)}
                       onChange={(value) => {
                         update(lot.id, value, resizeOutcome(outcome, lot.units - value));
                       }}
@@ -190,7 +201,7 @@ export function ShoppingStockSheet({
                 <button
                   type="button"
                   aria-expanded={expanded}
-                  className="pressable w-full bg-canvas py-2.5 text-center text-xs font-extrabold text-brand-ink"
+                  className="pressable min-h-11 w-full bg-canvas py-2.5 text-center text-xs font-extrabold text-brand-ink"
                   onClick={() => setExpanded(!expanded)}
                 >
                   {expanded
@@ -201,38 +212,6 @@ export function ShoppingStockSheet({
             </div>
           </>
         )}
-        <div className="flex shrink-0 items-center justify-between gap-2 rounded-2xl border border-line bg-canvas px-3 py-2 text-xs font-extrabold">
-          {minimum === 0 ? (
-            <>
-              <span className="text-ink-2">{t("shopping.stock.off")}</span>
-              <button
-                type="button"
-                className="pressable min-h-9 rounded-full bg-brand-soft px-3 font-extrabold text-brand-ink"
-                onClick={() => setMinimum(Math.min(MAX_UNITS, food.packSize ?? total + quantity))}
-              >
-                {t("shopping.stock.setMin")}
-              </button>
-            </>
-          ) : (
-            <>
-              <div>
-                {t(isCounted(food) ? "shopping.stock.keepPieces" : "shopping.stock.keep")}
-                <div className="text-[11px] font-semibold text-ink-2">
-                  {t("shopping.stock.minHint")}
-                </div>
-              </div>
-              <Stepper
-                size="pill"
-                value={minimum}
-                onChange={setMinimum}
-                min={0}
-                max={MAX_UNITS}
-                fewer={t("detail.keepFewer")}
-                more={t("detail.keepMore")}
-              />
-            </>
-          )}
-        </div>
       </div>
       <div className={`grid shrink-0 gap-2 text-balance ${single ? "grid-cols-2" : "grid-cols-1"}`}>
         <PrimaryButton size="sm" onClick={() => submit(single ? "ranOut" : "buy")}>
@@ -298,7 +277,7 @@ function RemovalPicker({
               onClick={() => {
                 if (!selected) onChange(reason === "split" ? { eaten: removed - 1 } : reason);
               }}
-              className={`min-h-8 flex-auto rounded-[9px] px-1 text-xs font-bold leading-tight ${selected ? "bg-card text-brand-ink shadow-xs" : "text-ink-3"}`}
+              className={`pressable min-h-11 flex-1 rounded-[10px] px-1 text-xs font-bold leading-tight ${selected ? "bg-card text-brand-ink shadow-xs" : "text-ink-3"}`}
             >
               {reason === "split" ? t("detail.split") : t(`actions.${reason}`)}
             </button>
@@ -327,11 +306,31 @@ function LotState({ lot }: { lot: StockItem }) {
     : t("stock.sealed");
 }
 
-function LastUnit({ lot, showVariant }: { lot: StockItem; showVariant: boolean }) {
+function LastSeen({ days }: { days: number }) {
+  const { t } = useTranslation();
+  return (
+    <span className="mt-0.5 flex w-full items-center gap-1 text-xs font-bold text-amber-ink">
+      <Icon name="clock" size={14} />
+      {t("shopping.stock.lastSeen", { count: days })}
+    </span>
+  );
+}
+
+function LastUnit({
+  lot,
+  showVariant,
+  lastSeenDays,
+}: {
+  lot: StockItem;
+  showVariant: boolean;
+  lastSeenDays: number | null;
+}) {
   const badge = useBadge()(lot);
   return (
     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-ink-2">
-      {showVariant && lot.variant && <span className="break-words">{lot.variant}</span>}
+      {showVariant && lot.variant && (
+        <span className="hyphens-auto [overflow-wrap:anywhere]">{lot.variant}</span>
+      )}
       <span className="truncate rounded-full bg-chip px-2 py-px font-extrabold text-chip-ink">
         {lot.location.name}
       </span>
@@ -340,6 +339,7 @@ function LastUnit({ lot, showVariant }: { lot: StockItem; showVariant: boolean }
         {!lot.counted && <LevelBars level={lot.level} />}
       </span>
       <Pill badge={badge} />
+      {lastSeenDays !== null && <LastSeen days={lastSeenDays} />}
     </div>
   );
 }
@@ -347,10 +347,12 @@ function LastUnit({ lot, showVariant }: { lot: StockItem; showVariant: boolean }
 function LotRow({
   lot,
   remaining,
+  lastSeenDays,
   onChange,
 }: {
   lot: StockItem;
   remaining: number;
+  lastSeenDays: number | null;
   onChange: (units: number) => void;
 }) {
   const { t } = useTranslation();
@@ -376,13 +378,13 @@ function LotRow({
   );
   return (
     <div className="flex items-center gap-2 px-3 py-2 text-xs">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         {lot.variant ? (
           <>
-            <div className="flex items-center gap-1.5 font-extrabold">
-              <span className="truncate">{lot.variant}</span>
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-extrabold">
+              <span className="min-w-0 hyphens-auto">{lot.variant}</span>
               {lot.openedOn && (
-                <span className="rounded-full bg-chip px-1.5 py-0.5 text-[11px] font-bold text-chip-ink">
+                <span className="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-[11px] font-bold text-chip-ink">
                   {t("shopping.stock.open")}
                 </span>
               )}
@@ -412,6 +414,7 @@ function LotRow({
             </div>
           </>
         )}
+        {lastSeenDays !== null && <LastSeen days={lastSeenDays} />}
       </div>
       {lot.units === 1 ? (
         <fieldset
@@ -424,7 +427,7 @@ function LotRow({
               type="button"
               aria-pressed={remaining === value}
               onClick={() => onChange(value)}
-              className={`rounded-[9px] px-2 py-1 text-xs font-extrabold ${remaining === value ? "bg-card text-brand-ink shadow-xs" : "text-ink-3"}`}
+              className={`pressable min-h-11 min-w-11 rounded-[10px] px-2.5 py-1 text-xs font-extrabold ${remaining === value ? "bg-card text-brand-ink shadow-xs" : "text-ink-3"}`}
             >
               {t(value ? "shopping.stock.still" : "shopping.stock.gone")}
             </button>

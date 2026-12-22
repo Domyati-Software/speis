@@ -14,14 +14,22 @@ export type ApiShoppingEntry = Schemas["ShoppingEntry"];
 export type ApiTrip = Schemas["Trip"];
 export type Alias = Schemas["Alias"];
 export type ReceiptLink = Schemas["ReceiptLink"];
+export type ApiReceiptShortcutLink = Schemas["ReceiptShortcutLink"];
 export type ApiReceipt = Schemas["Receipt"];
 export type ApiReviewedLine = Schemas["ReviewedLine"];
 export type ApiWaitingReceipt = Schemas["WaitingReceiptSummary"];
+export type ApiParkReceipt = Schemas["ParkReceipt"];
 export type Resolution = Schemas["Known"] | Schemas["Suggested"] | Schemas["Unknown"];
 export type Command = Schemas["EventOut"]["command"];
 export type CommandResult = Schemas["CommandResult"];
 export type Role = Schemas["Member"]["role"];
 export type ApiRecipe = Schemas["RecipeOut"];
+export type ApiMcpToken = Schemas["McpTokenOut"];
+export type ApiMcpTokens = Schemas["McpTokensOut"];
+export type ApiMcpTokenCreated = Schemas["McpTokenCreated"];
+export type ApiOAuthClientPreview = Schemas["OAuthClientPreview"];
+export type ApiOAuthApproveRequest = Schemas["OAuthApproveRequest"];
+export type ApiOAuthApproveResponse = Schemas["OAuthApproveResponse"];
 
 /**
  * Everything the app reads from and writes to the server, in the API's own shapes.
@@ -46,13 +54,22 @@ export interface SpeisData {
   /** Null while receipts by email is not set up on this server. */
   receiptAddress(householdId: string): Promise<string | null>;
   newReceiptAddress(householdId: string): Promise<string>;
+  receiptShortcut(householdId: string): Promise<ApiReceiptShortcutLink>;
+  newReceiptShortcut(householdId: string): Promise<ApiReceiptShortcutLink>;
   forwardingRequests(householdId: string): Promise<ApiForwardingRequest[]>;
   forwardingDone(householdId: string, requestId: string): Promise<void>;
   /** The caller's other mailboxes whose mail counts as theirs at the receipt address. */
   receiptMailboxes(householdId: string): Promise<string[]>;
   addReceiptMailbox(householdId: string, address: string): Promise<string[]>;
   removeReceiptMailbox(householdId: string, address: string): Promise<string[]>;
+  mcpTokens(householdId: string): Promise<ApiMcpTokens>;
+  createMcpToken(householdId: string, name: string): Promise<ApiMcpTokenCreated>;
+  revokeMcpToken(householdId: string, tokenId: string): Promise<void>;
+  previewOAuthClient(clientId: string, redirectUri: string): Promise<ApiOAuthClientPreview>;
+  approveOAuth(request: ApiOAuthApproveRequest): Promise<ApiOAuthApproveResponse>;
   waitingReceipts(householdId: string): Promise<ApiWaitingReceipt[]>;
+  parkReceipt(householdId: string, receipt: ApiParkReceipt): Promise<ApiWaitingReceipt>;
+  parkReceiptPhoto(householdId: string, images: Blob[]): Promise<ApiWaitingReceipt>;
   openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;
   /** How the member left each line of a collected receipt photo, kept with it for training. */
@@ -81,4 +98,5 @@ export interface SpeisData {
   signUpForPush(subscription: Schemas["NewSubscription"]): Promise<void>;
   signOffPush(endpoint: string): Promise<void>;
   signOut(): Promise<void>;
+  deleteAccount(): Promise<void>;
 }

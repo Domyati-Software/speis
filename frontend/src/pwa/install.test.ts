@@ -4,18 +4,27 @@ import {
   type Device,
   homeScreenMode,
   type InstallPromptEvent,
+  isAppleDevice,
 } from "./install";
 import { manifest } from "./manifest";
 
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+const IPAD_CLASSIC =
+  "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 const IPAD_AS_MAC =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+const MAC_CHROME =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 const ANDROID_CHROME =
   "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
 const ANDROID_FIREFOX = "Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0";
 const DESKTOP_CHROME =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+const WINDOWS_CHROME =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+const CHROMEOS =
+  "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 
 const IPHONE_ELSEWHERE = {
   chrome:
@@ -92,6 +101,24 @@ describe("homeScreenMode", () => {
   });
 });
 
+describe("isAppleDevice", () => {
+  it("detects iPhone, iPad, desktop-mode iPadOS, and macOS browsers", () => {
+    expect(isAppleDevice({ userAgent: IPHONE, maxTouchPoints: 5 })).toBe(true);
+    expect(isAppleDevice({ userAgent: IPAD_CLASSIC, maxTouchPoints: 5 })).toBe(true);
+    expect(isAppleDevice({ userAgent: IPAD_AS_MAC, maxTouchPoints: 5 })).toBe(true);
+    expect(isAppleDevice({ userAgent: IPAD_AS_MAC, maxTouchPoints: 0 })).toBe(true);
+    expect(isAppleDevice({ userAgent: MAC_CHROME, maxTouchPoints: 0 })).toBe(true);
+  });
+
+  it("returns false for Android, Linux, Windows, and ChromeOS", () => {
+    expect(isAppleDevice({ userAgent: ANDROID_CHROME, maxTouchPoints: 5 })).toBe(false);
+    expect(isAppleDevice({ userAgent: ANDROID_FIREFOX, maxTouchPoints: 5 })).toBe(false);
+    expect(isAppleDevice({ userAgent: DESKTOP_CHROME, maxTouchPoints: 0 })).toBe(false);
+    expect(isAppleDevice({ userAgent: WINDOWS_CHROME, maxTouchPoints: 0 })).toBe(false);
+    expect(isAppleDevice({ userAgent: CHROMEOS, maxTouchPoints: 0 })).toBe(false);
+  });
+});
+
 function promptEvent(outcome: "accepted" | "dismissed") {
   const prompt = vi.fn(async () => undefined);
   const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
@@ -150,5 +177,26 @@ describe("manifest", () => {
         .map((i) => i.sizes);
     expect(sizes()).toEqual(expect.arrayContaining(["192x192", "512x512"]));
     expect(sizes("maskable")).toContain("512x512");
+  });
+
+  it("declares home-screen shortcuts and a receipt share target", () => {
+    expect(manifest.shortcuts.map((s) => s.url)).toEqual([
+      "/open/add",
+      "/open/shopping",
+      "/open/check",
+    ]);
+    expect(manifest.share_target).toEqual({
+      action: "/share-target",
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: {
+        files: [
+          {
+            name: "files",
+            accept: ["application/pdf", ".pdf", "image/*"],
+          },
+        ],
+      },
+    });
   });
 });

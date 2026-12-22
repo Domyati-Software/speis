@@ -18,9 +18,15 @@ test("cream kept at four goes on the list for what is missing", async ({ page })
   ]);
 
   await page.goto(`/h/${householdId}/food/${cream}`);
-  await expect(page.getByRole("switch", { name: "Immer im Haus" })).toBeChecked();
-  const keep = page.getByText("Mindestens im Haus").locator("..");
-  for (const next of ["2", "3", "4"]) {
+  await page.getByRole("button", { name: /^Einstellungen/ }).click();
+  const keep = page.getByText("Wie viel soll immer da sein?").locator("../..");
+  await expect(keep.getByText("1", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Eins weniger im Haus" }).click();
+  await expect(keep.getByText("0", { exact: true })).toBeVisible();
+  await expect(page.getByText("Kommt nicht von selbst auf die Einkaufsliste.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Eins weniger im Haus" })).toBeDisabled();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/min-quantity-zero.png` });
+  for (const next of ["1", "2", "3", "4"]) {
     await page.getByRole("button", { name: "Eins mehr im Haus" }).click();
     await expect(keep.getByText(next, { exact: true })).toBeVisible();
   }
@@ -44,8 +50,9 @@ test("cream kept at four goes on the list for what is missing", async ({ page })
   await expect(page.getByRole("group", { name: "Wie viele Sahne" }).getByRole("status")).toHaveText(
     "2",
   );
-  const stock = await page.request.get(`/api/households/${householdId}/stock`);
-  expect(await stock.json()).toMatchObject({
-    shopping: [{ food_id: cream, quantity: 2, auto: true }],
-  });
+  await expect
+    .poll(async () => (await page.request.get(`/api/households/${householdId}/stock`)).json())
+    .toMatchObject({
+      shopping: [{ food_id: cream, quantity: 2, auto: true }],
+    });
 });
