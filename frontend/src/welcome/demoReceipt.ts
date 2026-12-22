@@ -11,7 +11,7 @@ export const CATALOG = {
   tomatoes: "2bc2a12c-e1a0-5556-b648-d28a1afc2b43",
   yogurt: "bbf4d538-e788-5e3e-b27c-3666ff9a0eec",
   cake: "16ad31bf-7974-5da1-8f23-5144341df384",
-  slicedCheese: "a276838e-a3d0-539f-a4db-1c9091bbd454",
+  cheese: "e2aff6d9-ad79-50fc-a9a9-a996b492a101",
   orangeJuice: "ab5fa0df-33b8-522c-bf8c-b68e126e3f72",
 } as const;
 
@@ -84,7 +84,7 @@ const LINES: readonly DemoLine[] = [
     printed: { de: "KÄSEKUCHEN", en: "CHEESECAKE" },
     cents: 249,
     is: "cake",
-    read: { guess: "slicedCheese" },
+    read: { guess: "cheese" },
   },
   {
     printed: { de: "ORANG.SFT 1L", en: "ORNG JUICE 1L" },
@@ -101,11 +101,6 @@ const LINES: readonly DemoLine[] = [
  */
 export function demoReceipt(foods: readonly FoodChoice[], language: Language): Sample | null {
   const byId = new Map(foods.map((food) => [food.id, food]));
-  // The catalog has specific cheeses. Use the generic name and icon only in the practice receipt.
-  const cheese = byId.get(CATALOG.slicedCheese);
-  if (cheese) {
-    byId.set(cheese.id, { ...cheese, names: { de: "Käse", en: "Cheese" }, icon: "cheese" });
-  }
   const find = (key: CatalogKey) => byId.get(CATALOG[key]);
   const items: Sample["items"] = [];
   for (const { printed, cents, is, read } of LINES) {
