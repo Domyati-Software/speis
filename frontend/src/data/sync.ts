@@ -24,6 +24,7 @@ const householdKeys = {
   history: (h: string, foodId: string) => ["history", h, foodId, "events"] as const,
   waste: (h: string, month: string) => ["waste", h, month] as const,
   impact: (h: string, range: "month" | "3m" | "year") => ["impact", h, range] as const,
+  receiptShortcut: (h: string) => ["receiptShortcut", h] as const,
   receiptAddress: (h: string) => ["receiptAddress", h] as const,
   waitingReceipts: (h: string) => ["waitingReceipts", h] as const,
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,
@@ -41,22 +42,43 @@ function householdOf(key: readonly unknown[]) {
     : undefined;
 }
 
-type SingleTimeProfile = Omit<Me, "digestTimes" | "households"> & {
-  digestTime: string;
-  households: Omit<HouseholdRef, "notifyExpiry">[];
+type CachedHousehold = Omit<HouseholdRef, "notifyExpiry" | "notifyCheck"> & {
+  notifyExpiry?: boolean;
+  notifyCheck?: boolean;
 };
 
-/** Keep the offline profile usable across the schedule upgrade. Revalidate on mount
+type CachedMe =
+  | (Omit<Me, "digestTimes" | "households"> & {
+      digestTime: string;
+      households: CachedHousehold[];
+    })
+  | (Omit<Me, "households"> & { households: CachedHousehold[] });
+
+/** Keep the offline profile usable across schedule and notification upgrades. Revalidate on mount
  * because a reload can beat the last throttled write to IndexedDB. */
 export function restoreCachedMe(client: QueryClient) {
-  const cached = client.getQueryData<Me | SingleTimeProfile | null>(keys.me);
-  if (cached && "digestTime" in cached) {
-    const { digestTime, ...me } = cached;
-    client.setQueryData<Me>(keys.me, {
-      ...me,
-      digestTimes: [digestTime],
-      households: me.households.map((h) => ({ ...h, notifyExpiry: h.isMain })),
-    });
+  const cached = client.getQueryData<CachedMe | null>(keys.me);
+  if (cached) {
+    const needsUpgrade =
+      "digestTime" in cached ||
+      cached.households.some((h) => h.notifyExpiry === undefined || h.notifyCheck === undefined);
+    if (needsUpgrade) {
+      const { digestTime, ...rest } =
+        "digestTime" in cached ? cached : { digestTime: undefined, ...cached };
+      const digestTimes = digestTime !== undefined ? [digestTime] : (rest as Me).digestTimes;
+      client.setQueryData<Me>(keys.me, {
+        ...rest,
+        digestTimes,
+        households: rest.households.map((h) => {
+          const notifyExpiry = h.notifyExpiry ?? h.isMain;
+          return {
+            ...h,
+            notifyExpiry,
+            notifyCheck: h.notifyCheck ?? notifyExpiry,
+          };
+        }),
+      });
+    }
   }
   void client.invalidateQueries({ queryKey: keys.me });
 }
@@ -120,7 +142,7 @@ export function createSync(
   const flushing = new Map<string, Promise<void>>();
   const revisions = new Map<string, number>();
   let session = 0;
-  const cancelling = new Set<OutboxEntry>();
+  const cancelling = new Map<OutboxEntry, { promise: Promise<void>; settle: () => void }>();
   const notify = () => {
     for (const listener of listeners) listener();
   };
@@ -400,30 +422,44 @@ export function createSync(
       void flush();
     },
 
-    /** A command the server has not seen yet is simply dropped. Otherwise the server undoes it. */
-    undo(householdId: string, commandId: string) {
+    /** A command the server has not seen yet is simply dropped. Otherwise the server undoes it.
+     * Resolves once the local cancellation or compensation is reflected in `entries()`. */
+    undo(householdId: string, commandId: string): Promise<void> {
       const entry = entries.find(
         (e) => e.householdId === householdId && e.command.id === commandId,
       );
       if (entry && !entry.sent && !inFlight.has(entry)) {
-        if (cancelling.has(entry)) return;
-        cancelling.add(entry);
+        const active = cancelling.get(entry);
+        if (active) return active.promise;
         const undo = { householdId, command: undoCommand(commandId) };
         const account = session;
-        outbox.cancel(entry, undo, (compensate) => {
-          cancelling.delete(entry);
-          if (account !== session || revoked.has(householdId)) return;
-          if (compensate) {
-            change([...entries, undo]);
-            void flush();
-          } else {
-            snapshots.delete(commandId);
-            change(entries.filter((e) => e !== entry));
-          }
+        let settle!: () => void;
+        const promise = new Promise<void>((resolve) => {
+          settle = resolve;
+          outbox.cancel(entry, undo, (compensate) => {
+            cancelling.delete(entry);
+            if (account !== session || revoked.has(householdId)) {
+              resolve();
+              return;
+            }
+            if (compensate) {
+              change([...entries, undo]);
+              void flush();
+            } else {
+              snapshots.delete(commandId);
+              change(entries.filter((e) => e !== entry));
+            }
+            resolve();
+          });
         });
-        return;
+        // A synchronous `outbox.cancel` (e.g. without a userId) settles before we reach here.
+        if (entries.includes(entry)) {
+          cancelling.set(entry, { promise, settle });
+        }
+        return promise;
       }
       this.enqueue(householdId, [{ command: undoCommand(commandId) }]);
+      return Promise.resolve();
     },
 
     flush,
@@ -469,6 +505,7 @@ export function createSync(
       revisions.clear();
       revoked.clear();
       checking = undefined;
+      for (const pending of cancelling.values()) pending.settle();
       cancelling.clear();
       entries = [];
       snapshots.clear();

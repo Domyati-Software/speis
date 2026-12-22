@@ -291,7 +291,7 @@ async def _read_photo_receipt(
     return await in_worker(partial(_photo_job, images), OCR_SECONDS, OCR_LIMITER), None
 
 
-async def _save_waiting(
+async def save_waiting(
     db_session: AsyncSession,
     household_id: UUID,
     receipt: WaitingReceiptSource,
@@ -412,7 +412,7 @@ class ReceiptsController(Controller):
             raise ClientException("empty_receipt", status_code=422)
         if len(data.lines) > MAX_SEARCH_KEYS:
             raise ClientException("receipt_too_large", status_code=413)
-        return await _save_waiting(db_session, household_id, data, data.capture_id)
+        return await save_waiting(db_session, household_id, data, data.capture_id)
 
     @post("/waiting/photo", status_code=201, request_max_body_size=MAX_PHOTO_BYTES)
     async def park_photo(
@@ -430,7 +430,7 @@ class ReceiptsController(Controller):
         )
         if not receipt.lines:
             raise ClientException("empty_receipt", status_code=422)
-        return await _save_waiting(db_session, household_id, receipt, capture_id)
+        return await save_waiting(db_session, household_id, receipt, capture_id)
 
     @get("/waiting/{receipt_id:uuid}")
     async def open_waiting(
@@ -483,52 +483,66 @@ def _counter_match(store: str, name: str) -> Suggested | Unknown:
     return Unknown(product=None)
 
 
+async def _match_candidate(
+    db: AsyncSession, household_id: UUID, name: str, store: str
+) -> Suggested | Unknown | None:
+    """Only an empty catalog search permits trying a translation."""
+    hints = receipt_match(name, store)
+    if hints is None:
+        return Unknown(product=None)
+    if hints.suggested_category is not None and hints.preferred is None and hints.suggested_name:
+        return Unknown(
+            product=None,
+            suggested_category=hints.suggested_category,
+            suggested_name=hints.suggested_name,
+            suggested_variant=hints.suggested_variant,
+        )
+    ids = await search_foods(
+        db, household_id, name, SUGGESTIONS, preferred=hints.preferred, excluded=hints.excluded
+    )
+    if ids:
+        return Suggested(food_ids=ids, product=None)
+    if hints.suggested_category is not None:
+        return Unknown(
+            product=None,
+            suggested_category=hints.suggested_category,
+            suggested_name=hints.suggested_name or name,
+            suggested_variant=hints.suggested_variant,
+        )
+    return None
+
+
 async def match_receipt(
     db: AsyncSession, household_id: UUID, parsed: ParsedReceipt, store: str
 ) -> Receipt:
     """The receipt's items, each with the food its alias links or a search on its name finds."""
-    names = {line.text: line.name for line in parsed.lines if line.text is not None}
+    by_text = {line.text: line for line in parsed.lines if line.text is not None}
     rows = await db.execute(
         select(ReceiptAlias.text, ReceiptAlias.food_id, ReceiptAlias.variant).where(
             ReceiptAlias.household_id == household_id,
-            ReceiptAlias.text.in_(names),
+            ReceiptAlias.text.in_(by_text),
         )
     )
     aliases = {text: (food_id, variant) for text, food_id, variant in rows}
     matches: dict[str, Resolution | NotFood] = {}
     for text, (food_id, variant) in aliases.items():
         matches[text] = NotFood() if food_id is None else Known(food_id, variant)
-    for text, name in names.items():
+    cache: dict[str, Suggested | Unknown | None] = {}
+    for text, line in by_text.items():
         if text in aliases:
             continue
-        hints = receipt_match(name, store)
-        if hints is None:
-            matches[text] = Unknown(product=None)
-            continue
+        candidates = [line.name]
         if (
-            hints.suggested_category is not None
-            and hints.preferred is None
-            and hints.suggested_name
+            isinstance(line.search_name, str)
+            and line.search_name.casefold() != line.name.casefold()
         ):
-            matches[text] = Unknown(
-                product=None,
-                suggested_category=hints.suggested_category,
-                suggested_name=hints.suggested_name,
-                suggested_variant=hints.suggested_variant,
-            )
-            continue
-        ids = await search_foods(
-            db, household_id, name, SUGGESTIONS, preferred=hints.preferred, excluded=hints.excluded
-        )
-        if ids:
-            matches[text] = Suggested(food_ids=ids, product=None)
-        elif hints.suggested_category is not None:
-            matches[text] = Unknown(
-                product=None,
-                suggested_category=hints.suggested_category,
-                suggested_name=hints.suggested_name or name,
-                suggested_variant=hints.suggested_variant,
-            )
+            candidates.append(line.search_name)
+        for candidate in candidates:
+            if candidate not in cache:
+                cache[candidate] = await _match_candidate(db, household_id, candidate, store)
+            if (match := cache[candidate]) is not None:
+                matches[text] = match
+                break
         else:
             matches[text] = Unknown(product=None)
     return Receipt(

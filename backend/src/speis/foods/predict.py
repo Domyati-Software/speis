@@ -1,5 +1,7 @@
 from collections.abc import Sequence
-from statistics import median_low
+from datetime import date
+from itertools import pairwise
+from statistics import median, median_low
 from typing import Literal
 
 from msgspec import Struct
@@ -8,6 +10,8 @@ from speis.db.models import Food, FoodHabit, Location
 from speis.foods.catalog import catalog_shelf_life
 
 REMEMBERED_SHELF_LIVES = 5
+REMEMBERED_ADD_DAYS = 9
+MIN_CADENCE_GAPS = 3
 
 
 class Learned(Struct):
@@ -53,3 +57,29 @@ def resolve(layers: ShelfLifeLayers) -> Prediction | None:
 
 def remember_shelf_lives(recent: Sequence[int], days: Sequence[int]) -> list[int]:
     return [*recent, *days][-REMEMBERED_SHELF_LIVES:]
+
+
+def remember_add_days(recent: Sequence[str], added: Sequence[str] = ()) -> list[str]:
+    """Distinct sorted ISO calendar add dates, capped at the last REMEMBERED_ADD_DAYS."""
+    valid: set[date] = set()
+    for raw in (*recent, *added):
+        try:
+            valid.add(date.fromisoformat(raw))
+        except ValueError:
+            continue
+    return [day.isoformat() for day in sorted(valid)[-REMEMBERED_ADD_DAYS:]]
+
+
+def cadence_days(recent_add_days: Sequence[str]) -> int | None:
+    """Median gap in days between distinct add dates once at least 3 gaps (4 days) exist."""
+    parsed: set[date] = set()
+    for raw in recent_add_days:
+        try:
+            parsed.add(date.fromisoformat(raw))
+        except ValueError:
+            continue
+    ordered = sorted(parsed)
+    gaps = [(b - a).days for a, b in pairwise(ordered)]
+    if len(gaps) < MIN_CADENCE_GAPS:
+        return None
+    return max(1, round(median(gaps)))

@@ -140,10 +140,12 @@ class Membership(Base):
     icon: Mapped[HomeIcon] = mapped_column(Text(), server_default="cottage")
     has_starter_name: Mapped[bool] = mapped_column(server_default="false")
     notify_expiry: Mapped[bool | None]
+    notify_check: Mapped[bool] = mapped_column(server_default="true")
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
     last_digest_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     unsure_nudged_on: Mapped[date | None]
+    shortcut_token: Mapped[str | None] = mapped_column(unique=True)
 
     @classmethod
     def is_main(cls) -> ColumnElement[bool]:
@@ -161,6 +163,10 @@ class Membership(Base):
     @classmethod
     def expiry_reminders_enabled(cls) -> ColumnElement[bool]:
         return func.coalesce(cls.notify_expiry, cls.is_main())
+
+    @classmethod
+    def reminders_enabled(cls) -> ColumnElement[bool]:
+        return or_(cls.expiry_reminders_enabled(), cls.notify_check)
 
 
 class ShoppingTrip(Base):
@@ -417,6 +423,7 @@ class FoodHabit(Base):
     fixed_shelf_lives: Mapped[dict[str, int]] = mapped_column(JSONB(), server_default="{}")
     add_count: Mapped[int] = mapped_column(Integer(), server_default="0")
     last_added_at: Mapped[datetime | None]
+    recent_add_days: Mapped[list[str]] = mapped_column(JSONB(), server_default="[]")
     # The units always wanted at home: pieces for a food counted by the piece, else containers.
     # Below it, the food goes on the shopping list.
     min_quantity: Mapped[int] = mapped_column(Integer(), server_default="1")

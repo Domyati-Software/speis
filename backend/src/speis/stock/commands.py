@@ -121,6 +121,7 @@ class LotEdit(Struct, kw_only=True):
     discarded: Annotated[int, Meta(ge=0)] = 0
     gone: Annotated[int, Meta(ge=0)] = 0
     increase: Annotated[int, Meta(ge=0, le=MAX_UNITS)] = 0
+    expected_units: Annotated[int, Meta(ge=0, le=MAX_UNITS)] | None = None
 
     @property
     def removed(self) -> int:
@@ -149,6 +150,7 @@ class CheckStock(Struct, tag="check_stock", kw_only=True):
     purchase: Purchase | None = None
     expiry: SetExpiry | None = None
     pack: SetPackSize | None = None
+    after_undo: UUID | None = None
 
 
 class AvoidDuplicate(NormalizesVariant, Struct, tag="avoid_duplicate", kw_only=True):

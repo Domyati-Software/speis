@@ -66,11 +66,14 @@ export function toMe(me: ApiMe): Me {
       id: h.id,
       name: h.name,
       icon: h.icon,
+      role: h.role,
       isMain: h.id === me.main_household_id,
       canPersonalize: h.can_personalize,
       members: h.member_count,
+      owners: h.owner_count,
       notifyTrips: h.notify_trips,
       notifyExpiry: h.notify_expiry,
+      notifyCheck: h.notify_check,
     })),
     onboarded: me.onboarded,
     digestTimes: me.digest_times,
@@ -180,6 +183,7 @@ export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): F
     packSize: food.pack_size ?? null,
     defaultPackSize: food.default_pack_size ?? food.pack_size ?? null,
     variantPackSizes: food.variant_pack_sizes ?? {},
+    cadenceDays: food.cadence_days ?? null,
   };
 }
 
@@ -256,6 +260,7 @@ export function toPendingFood(
     packSize: null,
     defaultPackSize: null,
     variantPackSizes: {},
+    cadenceDays: null,
   };
 }
 
@@ -439,6 +444,7 @@ export function toStockItems(
         addedOn: localDate(lot.added_at),
         addedBy: memberRef(household, lot.added_by),
         confirmedOn: localDate(lot.last_confirmed_at),
+        confirmedAt: lot.last_confirmed_at,
         source: lot.barcode
           ? { source: "barcode", key: lot.barcode }
           : lot.receipt_text

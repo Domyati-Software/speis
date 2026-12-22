@@ -8,6 +8,7 @@ import { Icon, type IconName } from "../ui/Icon";
 import type { Household } from "../ui/model";
 import { Segmented } from "../ui/parts";
 import { ThemeContext } from "../ui/theme";
+import { DeleteAccount } from "./DeleteAccount";
 import { Households, Leave } from "./Households";
 import { InstallRow } from "./InstallRow";
 import { JoinWithCode } from "./JoinWithCode";
@@ -15,6 +16,7 @@ import { Locations } from "./Locations";
 import { Members } from "./Members";
 import { LanguagePicker } from "./parts";
 import { ReceiptMail, useOfferedReceiptMail } from "./ReceiptMail";
+import { ReceiptShortcut } from "./ReceiptShortcut";
 import { Reminder } from "./Reminder";
 
 export const GROUPS = ["household", "device", "account"] as const;
@@ -53,6 +55,13 @@ export const SECTIONS = [
     Page: ({ household }) => <ReceiptMail householdId={household.id} />,
   },
   {
+    id: "receipt-shortcut",
+    group: "household",
+    title: "household.receiptShortcut.title",
+    Row: ReceiptShortcutRow,
+    Page: ({ household }) => <ReceiptShortcut householdId={household.id} />,
+  },
+  {
     id: "reminder",
     group: "device",
     title: "flows.reminder.title",
@@ -68,6 +77,13 @@ export const SECTIONS = [
     title: "household.yours",
     Row: HouseholdsRow,
     Page: HouseholdsPage,
+  },
+  {
+    id: "delete-account",
+    group: "account",
+    title: "household.deleteAccount.title",
+    Row: DeleteAccountRow,
+    Page: DeleteAccount,
   },
 ] as const satisfies readonly Section[];
 
@@ -172,6 +188,18 @@ function ReceiptMailRow({ household }: Props) {
   );
 }
 
+function ReceiptShortcutRow({ household }: Props) {
+  const { t } = useTranslation();
+  return (
+    <HubLink
+      section="receipt-shortcut"
+      householdId={household.id}
+      icon="camera"
+      summary={t("household.hub.shortcutSummary")}
+    />
+  );
+}
+
 function IntelligenceRow({ household }: Props) {
   const { t } = useTranslation();
   return (
@@ -190,27 +218,17 @@ function ReminderRow({ household }: Props) {
   const { t } = useTranslation();
   const me = useMe().data;
   const member = me?.households.find((h) => h.id === household.id);
-  const { state } = usePush(useData());
-  const key =
-    state === undefined
-      ? "household.hub.reminderAt"
-      : state === "on"
-        ? "household.hub.reminderOn"
-        : "household.hub.reminderOff";
-  return (
-    <HubLink
-      section="reminder"
-      householdId={household.id}
-      icon="bell"
-      summary={
-        me &&
-        member &&
-        (member.notifyExpiry
-          ? t(key, { time: me.digestTimes.join(", ") })
-          : t("household.hub.expiryOff"))
-      }
-    />
-  );
+  const { state } = usePush(useData(), me?.id);
+  const suffix = state === undefined ? "At" : state === "on" ? "On" : "Off";
+  const summary =
+    me &&
+    member &&
+    (member.notifyExpiry
+      ? t(`household.hub.reminder${suffix}`, { time: me.digestTimes.join(", ") })
+      : member.notifyCheck
+        ? t(`household.hub.check${suffix}`, { time: me.digestTimes.join(", ") })
+        : t("household.hub.remindersOff"));
+  return <HubLink section="reminder" householdId={household.id} icon="bell" summary={summary} />;
 }
 
 function HouseholdsRow({ household }: Props) {
@@ -221,6 +239,18 @@ function HouseholdsRow({ household }: Props) {
       householdId={household.id}
       icon="home"
       summary={households && names(households)}
+    />
+  );
+}
+
+function DeleteAccountRow({ household }: Props) {
+  const { t } = useTranslation();
+  return (
+    <HubLink
+      section="delete-account"
+      householdId={household.id}
+      icon="bin"
+      summary={t("household.deleteAccount.summary")}
     />
   );
 }

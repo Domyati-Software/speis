@@ -269,6 +269,7 @@ memberships (
   household_id uuid references households on delete cascade,
   role text not null check (role in ('owner', 'member')),
   notify_expiry boolean,                -- null follows the main household
+  notify_check boolean not null default true,   -- fridge check reminders for unsure items
   notify_trips boolean not null default true,   -- hears when another member goes shopping
   last_digest_slot timestamp,             -- latest scheduled reminder claimed in household time
   unsure_nudged_on date,                -- last fridge check reminder in household time
@@ -578,7 +579,7 @@ PATCH /api/households/{id}                           rename, owner only
 GET  /api/households/{id}/stock                      all lots, shopping entries and running trips, with an ETag
 PUT  /api/households/{id}/shopping/trip              start your shopping trip, or extend it to two hours from now
 DELETE /api/households/{id}/shopping/trip            end your shopping trip
-PATCH /api/households/{id}/membership                your own settings for the household: notify_trips, notify_expiry
+PATCH /api/households/{id}/membership                your own settings for the household: notify_trips, notify_expiry, notify_check, icon
 GET  /api/households/{id}/foods                      categories, foods with habits and predictions, the add grid
 GET  /api/households/{id}/foods/search?q=            trigram search over food_terms
 GET  /api/households/{id}/barcodes                   all aliases, for the offline cache
@@ -783,8 +784,8 @@ The worker runs extraction and store parsing together. The time limit is 10 seco
 
 1. The backend looks up `receipt_aliases` for the household. A hit returns `Known`, or `NotFood` when its `food_id` is null.
 2. The backend skips search for recognized non-food items. For other items it uses the brand and printed product name to rank matches. When a brand is recognized but the product is ambiguous, the search excludes built-in foods commonly used as flavours. For example, “Smirnoff Apfel” can match a household drink without suggesting raw apples.
-3. It searches `food_terms` with the line's name, once for each distinct text, through the same `search_foods()` as `GET /foods/search`, and returns the best three as `Suggested`. Trigram similarity already matches REWE's spelled-out umlauts: "HAEHNCHENBRUST" finds "Hähnchenbrust". Rewriting AE, OE, and UE to A, O, and U before the search matched the same 12 of the 18 lines on a sample receipt and made "GRUENKOHL" match "Tee", so the backend sends the text as printed.
-4. No match returns `Unknown`.
+3. It searches `food_terms` once per exact candidate name within the receipt, through the same `search_foods()` as `GET /foods/search`, and returns the best three as `Suggested`. Trigram similarity already matches REWE's spelled-out umlauts: "HAEHNCHENBRUST" finds "Hähnchenbrust". Rewriting AE, OE, and UE to A, O, and U before the search matched the same 12 of the 18 lines on a sample receipt and made "GRUENKOHL" match "Tee", so the backend sends the text as printed.
+4. A shortcut line can carry an optional translation. Only an empty catalog search without a category suggestion allows that second attempt. An explicit non-food decision ends matching immediately. The matcher caches every result, including misses, for the current household, store and receipt. The limit of 200 distinct alias keys allows up to 400 distinct candidate searches. A line with no match returns `Unknown`.
 
 ### Varieties from text
 
@@ -792,7 +793,7 @@ The phone pre-fills a scan's variety with the remembered `variant`, or else with
 
 A catalog food with `needs_variant: true` in `foods.yaml` (spices and tea) is one whose variety tells its lots apart. `sync-foods` copies the flag to `foods.needs_variant`, and `GET /foods` returns it. Every screen names a lot through `useLotName()` in `ui/parts.tsx`, which calls `lotName()` in `ui/model.ts`: "Proteinpudding · Schoko", but "Zimt" for a `needs_variant` food with a variety. `useLotKind()` then gives the food's name, "Gewürze", which the inventory row, the Eat soon card, the unpack row and the receipt row show first on their second line. The `spices` food sits in the `spices` category, after `pantry`. Inventory filters by place and by category in the page's own state, and the category page of **Do I have …?** groups lots by food and variety. `variantMissing()` in `add/unpack.ts` is true for such a food with no variety. The Sorte field in the scan sheet and the receipt form then shows **Sorte fehlt**, and so do the receipt row and the row in "Scanned this unpack". Tapping that row opens the variety sheet instead of the date. Its `set_entry_variant` event sends `set_variant` for the row's lot, which undo takes back with the add, and `link_barcode` with the new variety when the row came from a scan. Shopping, the restock rule and `ShoppingKey` stay per food.
 
-With receipt collection off, the route stores nothing. With collection on, it runs configured models on the PDF and stores `receipt.pdf` and `record.json` in R2. The upload is a multipart form with one `file` field; a form without it answers `400`. A body over 2 MB answers `413` before the route reads it, and so does a PDF that takes longer than `READ_SECONDS` to read, and a receipt with more than 200 distinct non-null alias keys (`MAX_SEARCH_KEYS`), since each is one search, with `receipt_too_large`; the phone shows them as too large. A file that is not a PDF, or one that `pypdf` fails on in any way, answers `422` with `not_a_pdf`, a PDF without a text layer, such as a scan or a photo saved as PDF, with `scanned_receipt`, and a PDF that no store's parser reads with `unsupported_receipt`. Only the first 10 pages of a PDF are read (`MAX_PAGES`): an eBon has one to three, and Wolt puts its terms of use after the receipt. Wolt prints the receipt in English or German, as the app is set. Its parser reads only an order whose `Venue` (`Geschäft`) starts with `Wolt Market`, so a restaurant's receipt is `unsupported_receipt`, and by email it is dropped. Nahkauf's tills print REWE's eBon under a letter-spaced `N A H K A U F`, so `parse_nahkauf` reads it with REWE's rules and only the store name differs. The add screen, onboarding tour and home page share the store lists in `add/ReceiptStores.tsx`. Each store key names a local SVG under `public/stores/`. The PDF and photo lists name the stores with dedicated parsers in `PARSERS` and `PHOTO_PARSERS` respectively. The app uses those lists in import errors too. Only stores with forwarding guides appear under email. BILLA Austria appears after the German supermarkets and before Wolt Market for photos and PDFs. It uses the [pre-2019 BILLA logo](https://commons.wikimedia.org/wiki/File:Billa-Logo.svg), yellow lettering on a red rectangle, set level, which is calmer than the current yellow wordmark. The alias is created by the `link_receipt_text` command (`text`, `food_id`) when the user adds a line with a food other than the linked one, and by `link_receipt_text` with a null `food_id` when the user marks a line as not food. Like `link_barcode`, it replaces an earlier link and cannot be undone.
+With receipt collection off, the route stores nothing. With collection on, it runs configured models on the PDF and stores `receipt.pdf` and `record.json` in R2. The upload is a multipart form with one `file` field; a form without it answers `400`. A body over 2 MB answers `413` before the route reads it, and so does a PDF that takes longer than `READ_SECONDS` to read, and a receipt with more than 200 distinct non-null alias keys (`MAX_SEARCH_KEYS`), with `receipt_too_large`; the phone shows them as too large. A file that is not a PDF, or one that `pypdf` fails on in any way, answers `422` with `not_a_pdf`, a PDF without a text layer, such as a scan or a photo saved as PDF, with `scanned_receipt`, and a PDF that no store's parser reads with `unsupported_receipt`. Only the first 10 pages of a PDF are read (`MAX_PAGES`): an eBon has one to three, and Wolt puts its terms of use after the receipt. Wolt prints the receipt in English or German, as the app is set. Its parser reads only an order whose `Venue` (`Geschäft`) starts with `Wolt Market`, so a restaurant's receipt is `unsupported_receipt`, and by email it is dropped. Nahkauf's tills print REWE's eBon under a letter-spaced `N A H K A U F`, so `parse_nahkauf` reads it with REWE's rules and only the store name differs. The add screen, onboarding tour and home page share the store lists in `add/ReceiptStores.tsx`. Each store key names a local SVG under `public/stores/`. The PDF and photo lists name the stores with dedicated parsers in `PARSERS` and `PHOTO_PARSERS` respectively. The app uses those lists in import errors too. Only stores with forwarding guides appear under email. BILLA Austria appears after the German supermarkets and before Wolt Market for photos and PDFs. It uses the [pre-2019 BILLA logo](https://commons.wikimedia.org/wiki/File:Billa-Logo.svg), yellow lettering on a red rectangle, set level, which is calmer than the current yellow wordmark. The alias is created by the `link_receipt_text` command (`text`, `food_id`) when the user adds a line with a food other than the linked one, and by `link_receipt_text` with a null `food_id` when the user marks a line as not food. Like `link_barcode`, it replaces an earlier link and cannot be undone.
 
 ### Receipt photos
 
@@ -1069,6 +1070,34 @@ What these runs show:
 - **Long receipts gain the most.** On `gemini-4-helium` (`medium`), `edeka-a` (37 rows) fell from `17.9 s` (`5,417` out+think tokens) to `8.3 s` (`2,232`), and `edeka-c` (33 rows) from `18.4 s` (`6,145`) to `9.5 s` (`2,676`). On `claude-haiku-5-5`, `edeka-a` fell from `14.7 s` to `7.7 s` and `edeka-c` from `13.2 s` to `8.1 s`.
 - **Production uses Compact JSON schema with constrained decoding.** `receipts/model_read.py`, `receipts/gemini.py`, `receipts/haiku.py` and `scripts/cli_receipts.py` enforce `SCHEMA` (`r`, `s`, `l`) natively and convert back to `Answer` / `StoreReceipt` in `parse_answer()`, with no runtime DSPy dependency.
 
+#### Gemini 3.5 Flash-Lite and 3.8 Flash
+
+Measured on 2026-12-21 with the production compact JSON schema (`high` media resolution, `scripts/gemini_cost.py`). Prices are `$0.30 / $2.50` per million input/output tokens for `gemini-3.5-flash-lite` and `$0.75 / $3.75` for `gemini-3.8-flash` (promotional rate through 2026-12-31; `$1.50 / $7.50` standard). Thinking tokens bill as output.
+
+Over all 32 photo receipts in the public corpus (`282` expected rows):
+
+| Model and thinking | Receipts | Rows read | Right units | Median USD | USD per 1000 | Max USD | Median seconds |
+| --- | ---: | --- | --- | ---: | ---: | ---: | ---: |
+| `gemini-3.5-flash-lite` (`medium`) | 32 | 282/282 | 274/282 | 0.00191 | 2.66 | 0.00938 | 2.4 |
+
+On the same 17-receipt subset that `claude-haiku-5-5` ran on above, `gemini-3.5-flash-lite` (`medium`) costs `$0.00219` median and `$3.29` per 1000 receipts, compared with Haiku's `$0.0016` median and `$2.30` per 1000 (before Haiku's ~14.6% compact-JSON saving). Flash-Lite is roughly twice as fast (`2.4 s` vs. `4.7 s` median) and reads 100% of rows by name, but costs slightly more per receipt than Haiku 5.5 and makes more unit-count mistakes (`274/282` vs. Haiku's `212/213`).
+
+The 8 unit mismatches came from 4 receipts (`billa-ybbs`, `dm-blurry`, `edeka-a`, `rewe-sideways`). Re-running those 4 receipts with `gemini-3.5-flash-lite` (`high`) and `gemini-3.8-flash` (`medium`):
+
+| Receipt (rows) | `3.5-flash-lite` (`medium`) | `3.5-flash-lite` (`high`) | `3.8-flash` (`medium`) |
+| --- | --- | --- | --- |
+| `billa-ybbs` (6) | 6/6, 4 units, $0.00066, 3.2 s | 6/6, 5 units, $0.00244, 3.9 s | 6/6, 6 units, $0.00337, 8.7 s |
+| `dm-blurry` (3) | 3/3, 1 unit, $0.00378, 4.8 s | 3/3, 3 units, $0.00530, 5.7 s | 3/3, 3 units, $0.01247, 16.9 s |
+| `edeka-a` (37) | 37/37, 36 units, $0.00938, 6.3 s | 37/37, 36 units, $0.01270, 8.6 s | 37/37, 37 units, $0.01970, 22.5 s |
+| `rewe-sideways` (18) | 18/18, 15 units, $0.00541, 4.7 s | 15/18, 11 units, $0.01432, 11.3 s | 18/18, 18 units, $0.00639, 9.5 s |
+| **Total (64)** | **64/64 rows, 56/64 units** | **61/64 rows, 55/64 units** | **64/64 rows, 64/64 units** |
+
+What these runs show:
+
+- **Higher thinking hurts Flash-Lite on rotated receipts.** `gemini-3.5-flash-lite` (`high`) fixed `dm-blurry` (`3/3`) and improved `billa-ybbs` (`5/6`), but spent `5,282` thinking tokens on `rewe-sideways` and regressed to `15/18` rows and `11/18` units at 2.6× the cost.
+- **`gemini-3.8-flash` (`medium`) clears all 4 hard receipts cleanly (`64/64` rows, `64/64` units)**, including `billa-ybbs`, at roughly 4× the latency (`8.7` to `22.5 s`) and 4–8× the cost of Flash-Lite (`$0.75/$3.75` promo; double at `$1.50/$7.50` standard).
+- **Tiered fallback is viable:** running `gemini-3.5-flash-lite` (`medium`) first (`2.4 s`, `$2.66/1k`, 28/32 receipts exact) and escalating to `gemini-3.8-flash` only when line totals disagree with the printed receipt total combines Flash-Lite's speed and cost with 3.8 Flash's unit accuracy.
+
 ### Review list
 
 The phone shows the answer as a review list, kept in its own reducer in `add/receipt.ts`, apart from the unpack reducer. Each line is one row, and its state is a union, so a checked row always has a food:
@@ -1178,6 +1207,16 @@ Mail reaches the server through Cloudflare Email Routing on `EMAIL_INGEST_MAIL_D
 - An hourly loop that starts with the app deletes waiting receipts older than 14 days. It needs no scheduled task, and each worker running it is harmless.
 - Speis never answers a mail, so a forged sender cannot use it to send mail to someone else.
 
+### iPhone shortcut (Apple Intelligence)
+
+A member’s iPhone shortcut posts structured receipt JSON to `POST /api/inbound/{secret}/receipt`.
+
+- **Personal token.** `GET /api/households/{id}/receipt-shortcut` returns `{url, icloud_url}`. The first request locks the caller’s membership and sets the nullable, unique `memberships.shortcut_token` to `sh-` plus 26 random Crockford base32 characters (130 bits). `POST` to the same route replaces only that member’s token. Removing the membership revokes it. The optional `SHORTCUT_ICLOUD_URL` supplies the installation link. Email forwarding uses a separate household address. Its `/receipt-address` route returns `404` when mail is disabled.
+- **Authorization and limits.** The token authenticates the request without cookies or an Origin check. Malformed and unknown tokens return an empty `404` before the body is read. The body limit is 64 KiB. After parsing, the handler locks the household and checks the token again under a membership lock. A rotation or removal during parsing returns an empty `404`. The household lock serializes the count and insertion. At 30 receipts from any source still waiting from the last 24 hours, the shortcut returns `429`.
+- **Localized responses.** Valid secrets receive JSON responses localized from `Accept-Language` (German when the primary tag starts with `de`, otherwise English): `201` with `{id, store, lines, message}`, `413` (`receipt_too_large`), `422` (`unreadable_receipt`), and `429` (`daily_limit_reached`). The `message` field lets the shortcut display a confirmation or error notification without extra logic.
+- **Pure parsing.** `parse_shortcut_receipt()` in `receipts/shortcut.py` unwraps RTF (`text/rtf` from Apple Shortcuts' **Use Model** file output) and optional Markdown code fences, accepts both the readable dictionary format (`is_receipt`, `store`, `lines`, optional `total`) and the compact model format, normalizes store aliases, skips negative prices, keeps zero prices as unpriced items, filters deposits and empties via `bought()`, and delegates store-specific key and name rules to `model_read.answered_receipt()`. An optional `english` (or `search_name` / `translation`) field is stored on `ReceiptLine.search_name` as a catalog-matching fallback while keeping the original printed text as the display name and alias key. When `total` is provided and every line has a valid price, a positive shortfall becomes `AmountMissing`.
+- **Storage and push.** Accepted receipts are inserted into `waiting_receipts` and push household members via `ReceiptArrived` in a `BackgroundTask` after the database transaction commits.
+
 ### Shopping trips
 
 How [the design's Shopping trips](design.md#shopping-trips) are built. The routes live in `stock/trips.py`.
@@ -1188,8 +1227,12 @@ How [the design's Shopping trips](design.md#shopping-trips) are built. The route
 - `shopping_claim` goes through the outbox, the optimistic layer (`claimed()` in `optimistic.ts`, the server's `_claimed()` in `stock/shopping.py`) and `run_commands`, like the other shopping commands. `ShoppingEntry.claimed_by` defaults to null so events stored before it still undo.
 - The phone shows claims only while a trip runs. `useTrips(householdId, { live: true })` on the Shopping tab refetches `/stock` every 15 seconds while a trip runs and the tab is visible, and on focus, and refetches the household on mount so a member who just joined has a name. That polling stands in for live updates (#20).
 - "Ask once" is `asksAboutTrip()` in `data/trip.ts`: checking an entry asks when the caller has no trip, the phone is online, the household has another member, and this phone has not said **Nein** for the household in two hours. The **Nein** is a timestamp in `localStorage` under `speis.tripAsk.{household_id}`, read and written in `try`/`catch`.
-- `GET /me` returns the effective `notify_expiry` and `notify_trips` flags for each household. `PATCH /households/{id}/membership` updates either flag independently and returns the updated `Me`.
-- Expiry reminders follow the main household unless the member changes the switch. Returning the switch to its default clears the override. The same schedule applies in each enabled household's time zone. The sender claims each scheduled time under a row lock before it sends the push.
+### Notification preferences
+
+- **Deactivatability policy:** Every new server-initiated push category in Speis must ship with a persisted preference for each recipient, a settings UI switch under Household settings, and a test verifying delivery stops when disabled. Device-level OS push permission is separate. Expiry reminders (`notify_expiry`), fridge checks (`notify_check`), and shopping trips (`notify_trips`) have these controls today. Receipt arrivals (`ReceiptArrived`) and forwarding confirmations (`ForwardingRequested`) still need individual recipient controls as follow-up work.
+- `GET /me` returns the effective `notify_expiry`, `notify_check`, and `notify_trips` flags for each household. `PATCH /households/{id}/membership` updates any of those flags (and `icon`) independently and returns the updated `Me`.
+- Expiry reminders (`notify_expiry`) follow the main household unless the member changes the switch; returning the switch to its default clears the override. Fridge check reminders (`notify_check`) default to `true` for new memberships (while existing rows at migration preserved their prior effective expiry opt-in) and are toggled independently of `notify_expiry`.
+- Both scheduled reminder types share `users.digest_times` in each household's time zone, and the sender claims each scheduled time under a row lock before sending the push. When both are enabled, expiry takes priority over a fridge check for that slot; turning off `notify_expiry` while keeping `notify_check` on still delivers fridge check pushes on the user's schedule, and turning off `notify_check` suppresses fridge checks without affecting expiry pushes.
 
 ## Configuration
 
@@ -1206,6 +1249,7 @@ How [the design's Shopping trips](design.md#shopping-trips) are built. The route
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | `uv run vapid --gen && uv run vapid --applicationServerKey` in `backend/` prints the public key; the private key is `private_key.pem` without its first and last line, on one line | Pushes: the daily reminder. Push is on when both are set. The VAPID subject is `PUBLIC_URL` |
 | `EMAIL_INGEST_SECRET` | 32 random bytes, base64 | The Cloudflare Email Worker sends it with each receipt mail |
 | `EMAIL_INGEST_MAIL_DOMAIN` | `bon.speis.jsorial.com` | The domain of the household receipt addresses |
+| `SHORTCUT_ICLOUD_URL` | `https://www.icloud.com/shortcuts/...` | Optional iCloud link for the prebuilt **Bon an Speis** iOS shortcut; shows **Add to Shortcuts** in Household settings when set |
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | `https://<account id>.r2.cloudflarestorage.com`, `speis-belege`, and an R2 API token with write access to that bucket | [Receipt collection](#receipt-collection). Collection is on when all four are set |
 | `RECEIPT_MODELS` | `gemini,haiku` or `haiku,ocr,gemini` (the default is empty) | The models that read each collected photo besides our OCR, in the order their reads answer the member. `ocr` places our OCR, last unless named. A model without its key is left out. Requires the R2 settings |
 | `REDACT_RECEIPTS` | `true` (the default is `false`) | Blank each collected photo and its OCR text below the total before any model reads it or it is stored. Requires the R2 settings |

@@ -1,0 +1,38 @@
+METRO Deutschland GmbH                            Weiterstadt                                                              SEITE:    1
+MM ART.-NR  EAN           ARTIKEL                        PACK    EINZEL     INHALT      KOLLI  MENGE      GESAMT  M      STÜCK INT KD
+                          BEZEICHNUNG                             PREIS      KOLLI      PREIS              PREIS         PREIS
+ --------------------------------------------------------------------------------------------------------------------------------------
+ **** Konserven ****
+
+  041741.0 8684771100118  32g GO BAKLAVA PISTA PISTAZIE   PG      0,720          1       0,72      4        2,88  B      0,720
+**** Backwaren ****
+   048755.3 4260006380483  LAUGEN-KAESE-STANGE             ST      1,690          1       1,69      1        1,69  B      1,690
+   048756.1 4260006380490  LAUGEN-KAESE-SCHINKEN STANGE    ST      1,890          1       1,89      2        3,78  B      1,890
+
+**** Feinkost / Mopro ****
+  026742.7 4002671158086  300g PATROS IN OEL 45%          TG      3,790          1       3,79      1        3,79  B      3,790
+   953857.0 4337182204770  500g MC BUTTERK.SCHB45%10x10cm  PG      3,490          1       3,49      1        3,49  B      3,490
+ **** Bier / AfG ****
+
+  067848.2 90486500       0,25l RED BULL WINTER ED 25 SF  DS      0,830          1       0,83      4        3,32  A      0,830   W
+ + 031199.3                DPG LEERGUT EURO 0,25           ST      0,250          1       0,25      4        1,00  A      0,250
+ **** Fleisch / Wurst ****
+   866027.6 4000930527048  150g PONNATH SCHINKENPLATTE     ST      2,590          1       2,59      1        2,59  B      2,590
+
+**** Tiefkühl ****
+   452015.1 4009884615399  1KG KNOBLAUCHWUERFEL 4X4MM      BT      4,890          1       4,89      1        4,89  B      4,890
+   933362.6 4337182150749  2,5kg MC MEXICO MIX             BT      6,890          1       6,89      1        6,89  B      6,890
+
+--------------------------------------------------------------------------------------------------------------------------------------
+KOLLI GES.:  16           KOLLI GEW.:  0,000 KG                                 NETTO-WARENWERT:          34,32
+                                                                                    NETTOWERT  % MWST        MWST       BRUTTO
+
+
+                                                                                      3,32  A=19,00%       0,63        3,95
+                                                                                     30,00  B= 7,00%       2,10       32,10
+                                                                      LEERGUT:         1,00  A=19,00%       0,19        1,19
+
+                                                                                --------------------------------------------
+                                                                                      34,32                 2,92       37,24
+
+                                                                                          SUMME EUR         37,24
