@@ -353,7 +353,10 @@ def build_brand_table(
     foods = catalog.foods
     by_id = {food.id: food.key for food in foods}
     cat_by_id = {food.id: food.category for food in foods}
-    off_foods = [OffFood(f.id, f.off_categories, f.off_name_words) for f in foods]
+    # The plain cheese tag tells a brand's shelf, not its food: Leerdammer's other tags say slices.
+    off_foods = [
+        OffFood(f.id, f.off_categories, f.off_name_words) for f in foods if f.key != "cheese"
+    ]
     food_names = {words(n) for f in foods for n in (f.name.de, f.name.en, *f.aliases)}
     brands: dict[tuple[str, ...], Evidence] = {}
 

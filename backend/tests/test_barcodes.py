@@ -86,6 +86,7 @@ def test_a_word_in_the_product_name_picks_the_variant_of_a_food() -> None:
         (["en:cheeses", "en:grated-cheese", "en:grated-mozzarella"], "mozzarella"),
         (["en:cheeses", "en:italian-cheeses", "en:mozzarella"], "mozzarella"),
         (["en:cheeses", "en:grated-cheese"], "grated_cheese"),
+        (["en:dairies", "en:cheeses"], "cheese"),
         (["en:canned-tomato-products", "en:tomato-pastes"], "tomato_paste"),
         (["en:sauces", "en:tomato-sauces", "en:tomato-purees"], "passata"),
         (

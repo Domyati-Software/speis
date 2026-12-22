@@ -66,6 +66,13 @@ _TITLE_ONLY_NAMES = {
 }
 
 
+# Beside other words "Käse" is mostly a flavour ("ZQX CHIPS KAESE"), so the name index leaves
+# these bare words out and `_generic_food` reads them.
+_CHEESE = built_in_food_id("cheese")
+_CHEESE_WORDS = ("kaese", "kaes", "kas")
+_BARE_CHEESE = frozenset({*_CHEESE_WORDS, "cheese"})
+
+
 @cache
 def _names() -> dict[tuple[str, ...], UUID | None]:
     index: dict[tuple[str, ...], UUID | None] = {}
@@ -78,7 +85,7 @@ def _names() -> dict[tuple[str, ...], UUID | None]:
     named += [(_KIND_IDS[kind], name) for kind, (_, names) in _KINDS.items() for name in names]
     for food, name in named:
         key = words(name)
-        if key:
+        if key and not (len(key) == 1 and key[0] in _BARE_CHEESE):
             index[key] = food if index.get(key, food) == food else None
     return index
 
@@ -1113,7 +1120,6 @@ def _compound_food(word: str, *, allow_flavors: bool) -> UUID | None:
 
 # A cheese the catalog has no name for is a semi-hard cheese, Austria's everyday cheese:
 # "ZQX BIERKAESE TRUEFFEL", "ZQX BERGSTEIGERKAS".
-_CHEESE_WORDS = ("kaese", "kaes", "kas")
 _CHEESE_STYLE_WORDS = words("nach fuer aus")
 _SEMI_HARD_CHEESE = built_in_food_id("semi_hard_cheese")
 _ICE_CREAM = built_in_food_id("ice_cream")
@@ -1128,7 +1134,10 @@ _PRESERVING = frozenset(words("oel essig"))
 def _generic_food(word: str, *, among: tuple[str, ...] = (), at: int = 0) -> UUID | None:
     """Among other words (`word` is `among[at]`) a bare "Käse" names the product only when it
     leads the name or a style follows it: "ZQX KAESE FUER DEN OFEN", "ZQX KAESE NACH
-    HOLLAENDISCHER ART", but "ZQX CHIPS KAESE" and "ZQX BUREK MIT KAESE" are flavoured with it."""
+    HOLLAENDISCHER ART", but "ZQX CHIPS KAESE" and "ZQX BUREK MIT KAESE" are flavoured with it.
+    Alone it is plain cheese."""
+    if not among and word in _BARE_CHEESE:
+        return _CHEESE
     if len(among) > 1 and word in _CHEESE_WORDS:
         styled = at + 1 < len(among) and among[at + 1] in _CHEESE_STYLE_WORDS
         if at > 0 and not styled:

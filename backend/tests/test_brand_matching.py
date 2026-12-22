@@ -811,6 +811,11 @@ def test_austrian_meat_labels_name_the_cut(brand: str, product: str, food: str, 
         ("ZQX Riegel Erdnuss Cranberry", "cereal_bars"),
         ("ZQX Protein Riegel", "protein_bar"),
         ("ZQX Karamell Riegel", "chocolate_bar"),
+        # Plain cheese is its own food, whole or not.
+        ("Käse", "cheese"),
+        ("Käse 200g", "cheese"),
+        ("Käse am Stück", "cheese"),
+        ("Cheese", "cheese"),
         # A bare cheese word names the product only when it leads or a style follows.
         ("ZQX Käse aus ZQX", "semi_hard_cheese"),
         ("ZQX Käse nach ZQX Art", "semi_hard_cheese"),

@@ -51,7 +51,7 @@ describe("demoReceipt", () => {
       "BIO VOLLMILCH 1L: known milk",
       "RISPENTOMATEN 500G: known tomatoes",
       "NATURJOGHURT 500G: known yogurt",
-      "KÄSEKUCHEN: suggested Käse",
+      "KÄSEKUCHEN: suggested cheese",
       "ORANG.SFT 1L: unknown",
       "WEINTRAUBEN GRÜN 500G: unknown",
       "SPÜLSCHWAMM: unknown",
@@ -59,11 +59,11 @@ describe("demoReceipt", () => {
     expect(lines(catalog, "en")?.[6]).toBe("KITCHEN SPONGE: unknown");
     expect(lines(catalog, "en")?.[4]).toBe("ORNG JUICE 1L: unknown");
     expect(lines(catalog, "en")?.[5]).toBe("GREEN GRAPES 500G: unknown");
-    expect(lines(catalog, "en")?.[3]).toBe("CHEESECAKE: suggested Cheese");
+    expect(lines(catalog, "en")?.[3]).toBe("CHEESECAKE: suggested cheese");
   });
 
   it("is skipped when the catalog lacks a food the lesson needs", () => {
-    for (const missing of ["orangeJuice", "cake", "slicedCheese", "milk"]) {
+    for (const missing of ["orangeJuice", "cake", "cheese", "milk"]) {
       expect(
         demoReceipt(
           catalog.filter((f) => f.id !== CATALOG[missing as keyof typeof CATALOG]),
