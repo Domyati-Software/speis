@@ -21,7 +21,7 @@ test("the receipt scanner outlines the receipt, and its corners can be moved bef
     await page.screenshot({ path: process.env.RECEIPT_SCANNER_LIVE_SCREENSHOT });
   }
   let uploaded = 0;
-  await page.route("**/receipts/photo", (route) => {
+  await page.route("**/receipts/photo?*", (route) => {
     uploaded += 1;
     return route.continue();
   });

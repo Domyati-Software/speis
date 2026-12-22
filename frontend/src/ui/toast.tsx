@@ -100,7 +100,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         if (result.status === "rejected") {
           show({
             tone: "error",
-            message: t(result.reason === "stock_changed" ? "sync.changed" : "sync.rejected"),
+            message: t(
+              result.reason === "stock_changed"
+                ? "sync.changed"
+                : result.reason === "receipt_gone"
+                  ? "sync.receiptGone"
+                  : "sync.rejected",
+            ),
           });
           return;
         }

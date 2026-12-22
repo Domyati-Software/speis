@@ -6,7 +6,7 @@ import {
   type FoodCreation,
 } from "../data/commands";
 import { piecesIn } from "../data/map";
-import type { ApiParkReceipt, ApiReviewedLine, Command } from "../data/speis";
+import type { ApiReviewedLine, Command } from "../data/speis";
 import type {
   DateKind,
   FoodChoice,
@@ -88,6 +88,8 @@ export type ReceiptReview = {
   pendingCreates?: readonly FoodCreation[];
   /** The photo's capture when receipt collection kept it. */
   captureId: string | null;
+  /** The waiting receipt it is saved as, which adding takes off the list. */
+  waitingId: string | null;
 };
 
 export type ReceiptEvent =
@@ -113,7 +115,7 @@ function printedProduct(row: { text: string | null; name: string }): string | nu
 }
 
 export function receiptReview(
-  { items, missing, store, captureId }: Receipt,
+  { items, missing, store, captureId, waitingId }: Receipt,
   context: UnpackContext,
 ): ReceiptReview {
   const linked = new Map<string, Choice>();
@@ -152,22 +154,7 @@ export function receiptReview(
       line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
     };
   });
-  return { rows, linked, missing, store, pendingCreates: [], captureId };
-}
-
-/** The receipt's lines in the shape `POST /receipts/waiting` accepts for later review. */
-export function parkableReceipt(review: ReceiptReview): ApiParkReceipt {
-  return {
-    store: review.store,
-    lines: review.rows.map(({ text, name, units, unitPriceCents }) => ({
-      text,
-      name,
-      units,
-      unit_price_cents: unitPriceCents ?? null,
-    })),
-    missing: review.missing,
-    capture_id: review.captureId,
-  };
+  return { rows, linked, missing, store, pendingCreates: [], captureId, waitingId };
 }
 
 /** How the member left each line when they added the receipt, for its capture. */
@@ -307,10 +294,12 @@ export function receipt(
 /**
  * Adds for every checked row, and one link for every text whose choice differs from what
  * the server remembers. A text's choice is the food of a checked row or not food; an unchecked
- * suggestion is no choice, so it links nothing.
+ * suggestion is no choice, so it links nothing. A waiting receipt goes first with a
+ * `take_receipt` that every other command names, so the server applies them only if this take
+ * got the receipt: never twice, from a retry, another tab or another member.
  */
 export function commitReceipt(
-  { rows, linked, store, pendingCreates = [] }: ReceiptReview,
+  { rows, linked, store, pendingCreates = [], waitingId }: ReceiptReview,
   context: UnpackContext,
 ): { entries: SessionEntry[]; send: Command[] } {
   const entries: SessionEntry[] = [];
@@ -353,5 +342,13 @@ export function commitReceipt(
       }),
     );
   const creates = pendingCreates.filter((c) => usedFoodIds.has(c.create.id));
-  return { entries, send: [...creationCommands(...creates), ...adds, ...links] };
+  const send = [...creationCommands(...creates), ...adds, ...links];
+  if (waitingId === null) return { entries, send };
+  const take: Command = {
+    type: "take_receipt",
+    id: context.newId(),
+    occurred_at: context.now(),
+    receipt_id: waitingId,
+  };
+  return { entries, send: [take, ...send.map((command) => ({ ...command, receipt: take.id }))] };
 }

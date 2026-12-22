@@ -309,7 +309,7 @@ test("a guessed line that is not food is marked from its search, and taken back"
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
 });
 
-test("closing a receipt warns before discarding the list, even after cancelling Back", async ({
+test("closing a receipt says it stays saved, and only throwing it away removes it", async ({
   page,
 }) => {
   await openAdd(page);
@@ -320,7 +320,14 @@ test("closing a receipt warns before discarding the list, even after cancelling 
   await milk.uncheck();
   const warning = page.getByRole("dialog", { name: "Kassenbon schließen?" });
   await list.getByRole("button", { name: "Kassenbon schließen" }).click();
-  await expect(warning).toContainText("die Artikel kommen nicht in den Vorrat");
+  await expect(warning).toContainText(
+    "Er bleibt unter „Kassenbons zum Ansehen“ gespeichert, bis ihn jemand hinzufügt oder wegwirft.",
+  );
+  // The unchecked line is a change the waiting receipt does not keep, and the sheet says so.
+  await expect(warning).toContainText("Was du hier geändert hast, wird nicht gespeichert.");
+  if (process.env.LEAVE_SHEET_SCREENSHOT) {
+    await page.screenshot({ path: process.env.LEAVE_SHEET_SCREENSHOT });
+  }
   await warning.getByRole("button", { name: "Weiter prüfen" }).click();
   await expect(milk).not.toBeChecked();
   await page.goBack();
@@ -329,12 +336,14 @@ test("closing a receipt warns before discarding the list, even after cancelling 
   await expect(warning).toBeHidden();
   await expect(milk).not.toBeChecked();
   await page.goBack();
-  await warning.getByRole("button", { name: "Verlassen und Änderungen verwerfen" }).click();
+  await warning.getByRole("button", { name: "Kassenbon wegwerfen" }).click();
 
   await expect(list).toBeHidden();
-  await expect(page.getByRole("button", { name: /hinzugefügt/ })).toBeHidden();
-  await page.getByRole("button", { name: "Auspacken beenden" }).click();
-  await expect(page.getByRole("link", { name: /^H-Milch/ })).toBeHidden();
+  await expect(page.getByText("Kassenbon weggeworfen")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Kassenbons zum Ansehen" })).toBeHidden();
+  await page.reload();
+  await expect(page.getByLabel("Kassenbon einlesen")).toBeEnabled();
+  await expect(page.getByRole("region", { name: "Kassenbons zum Ansehen" })).toBeHidden();
 });
 
 test("a line marked as not food is not food on the next receipt", async ({ page }) => {
@@ -361,7 +370,7 @@ test("a line marked as not food is not food on the next receipt", async ({ page 
     await route.continue();
   });
   const linked = page.waitForResponse("**/commands");
-  await page.route("**/receipts", async (route) => {
+  await page.route("**/receipts?*", async (route) => {
     const response = await route.fetch();
     release();
     await linked;
@@ -395,7 +404,7 @@ test("a file over 2 MB is too large for a receipt, and does not go up", async ({
   );
 
   await expect(page.getByText("Die Datei ist zu groß für einen Kassenbon.")).toBeVisible();
-  expect(uploads.filter((url) => url.endsWith("/receipts"))).toEqual([]);
+  expect(uploads.filter((url) => new URL(url).pathname.endsWith("/receipts"))).toEqual([]);
 });
 
 test("a receipt read before the foods arrive still finds its foods", async ({ page }) => {
@@ -409,7 +418,7 @@ test("a receipt read before the foods arrive still finds its foods", async ({ pa
   });
   await openAdd(page);
 
-  const answered = page.waitForResponse("**/receipts");
+  const answered = page.waitForResponse("**/receipts?*");
   await upload(page, "ebon.pdf", MILK_AND_CREAM);
   await expect(page.getByLabel("Kassenbon einlesen")).toBeDisabled();
   await answered;
@@ -522,7 +531,7 @@ test("a photo from the gallery is cropped to the receipt before it is read", asy
     await page.screenshot({ path: process.env.GALLERY_CHECK_SCREENSHOT });
   }
   let upload: Request | null = null;
-  await page.route("**/receipts/photo", (route) => {
+  await page.route("**/receipts/photo?*", (route) => {
     upload = route.request();
     return route.continue();
   });
@@ -560,7 +569,7 @@ test("a photo of an Aldi receipt opens as a list of its items", async ({ page })
 
 test("adding a collected photo sends how each line was left to its capture", async ({ page }) => {
   const captureId = "6f9c2d4e-0b1a-4c3d-9e8f-7a6b5c4d3e2f";
-  await page.route("**/receipts/photo", async (route) => {
+  await page.route("**/receipts/photo?*", async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), capture_id: captureId } });
   });
@@ -592,7 +601,7 @@ test("adding a collected photo sends how each line was left to its capture", asy
 });
 
 test("a photo with items it could not read says how many", async ({ page }) => {
-  await page.route("**/receipts/photo", async (route) => {
+  await page.route("**/receipts/photo?*", async (route) => {
     const response = await route.fetch();
     await route.fulfill({
       response,
@@ -712,7 +721,6 @@ test("a scanned receipt photo can be saved for later and reviewed from waiting r
 
   const list = page.getByRole("region", { name: "Kassenbon", exact: true });
   await expect(list.getByText("33 Zeilen")).toBeVisible();
-  await expect(list.getByRole("button", { name: "Später prüfen" })).toBeHidden();
   await list.getByRole("button", { name: /\d+ hinzufügen/ }).click();
   const skip = page.getByRole("dialog", { name: /ohne Lebensmittel/ });
   if (await skip.isVisible()) {
@@ -725,61 +733,78 @@ test("a scanned receipt photo can be saved for later and reviewed from waiting r
   await expect(page.getByRole("link", { name: "Auspacken oder scannen" })).toBeVisible();
 });
 
-test("an uploaded receipt can be parked from the header or leave sheet and reviewed later", async ({
+test("a read receipt survives a reload and is added once from the waiting receipts", async ({
+  page,
+}) => {
+  await openAdd(page);
+  await upload(page, "ebon.pdf", MILK_AND_CREAM);
+  const list = page.getByRole("region", { name: "Kassenbon", exact: true });
+  await expect(list.getByText("2 Zeilen")).toBeVisible();
+  const addUrl = new URL(page.url());
+  const householdId = addUrl.pathname.split("/")[2];
+
+  // The phone closes the app, or the member reloads, before adding anything.
+  await page.reload();
+  await expect(list).toBeHidden();
+  const waiting = page.getByRole("region", { name: "Kassenbons zum Ansehen" });
+  await expect(waiting.getByText("REWE-Kassenbon")).toBeVisible();
+  if (process.env.WAITING_LIST_SCREENSHOT) {
+    await page.screenshot({ path: process.env.WAITING_LIST_SCREENSHOT });
+  }
+  await waiting.getByRole("button", { name: "Ansehen" }).click();
+
+  await expect(list.getByText("2 Zeilen")).toBeVisible();
+  await list.getByRole("button", { name: "2 hinzufügen" }).click();
+  await expect(list).toBeHidden();
+  await expect(page.getByText("2 Teile dazu")).toBeVisible();
+  await expect
+    .poll(async () =>
+      (await page.request.get(`/api/households/${householdId}/receipts/waiting`)).json(),
+    )
+    .toEqual([]);
+  await page.goto(addUrl.pathname);
+  await expect(page.getByLabel("Kassenbon einlesen")).toBeEnabled();
+  await expect(waiting).toBeHidden();
+  // Milk and cream once each, though the receipt was read, reloaded and opened again.
+  const stock = await page.request.get(`/api/households/${householdId}/stock`);
+  expect((await stock.json()).lots.map((lot: { units: number }) => lot.units)).toEqual([1, 1]);
+});
+
+test("Später prüfen closes the review, and the same file again opens the same receipt", async ({
   page,
 }) => {
   await openAdd(page);
 
-  // Park from the ReceiptList header button.
   await upload(page, "ebon.pdf", MILK_AND_CREAM);
   const list = page.getByRole("region", { name: "Kassenbon", exact: true });
   await expect(list.getByText("2 Zeilen")).toBeVisible();
   await expect(
     list.getByText(
-      "Gerade unterwegs? Mit „Später prüfen“ sicherst du den Bon und prüfst ihn in Ruhe zuhause.",
+      "Speis hat den Bon schon gespeichert. Unterwegs? Mit „Später prüfen“ wartet er zuhause unter „Kassenbons zum Ansehen“.",
     ),
   ).toBeVisible();
+  if (process.env.REVIEW_SCREENSHOT) {
+    await page.screenshot({ path: process.env.REVIEW_SCREENSHOT });
+  }
   await list.getByRole("button", { name: "Später prüfen" }).click();
-
   await expect(list).toBeHidden();
   await expect(page.getByText("Kassenbon für später gespeichert")).toBeVisible();
-
   const waiting = page.getByRole("region", { name: "Kassenbons zum Ansehen" });
-  await expect(waiting.getByText("REWE-Kassenbon")).toBeVisible();
-  await waiting.getByRole("button", { name: "Ansehen" }).click();
+  await expect(waiting.getByText("1 Kassenbon wartet")).toBeVisible();
 
-  await expect(list.getByText("2 Zeilen")).toBeVisible();
-  await expect(list.getByRole("button", { name: "Später prüfen" })).toBeHidden();
-  await expect(
-    list.getByText(
-      "Gerade unterwegs? Mit „Später prüfen“ sicherst du den Bon und prüfst ihn in Ruhe zuhause.",
-    ),
-  ).toBeHidden();
-  await list.getByRole("button", { name: "2 hinzufügen" }).click();
-  await expect(list).toBeHidden();
-  await expect(waiting).toBeHidden();
-  await expect(page.getByText("2 Teile dazu")).toBeVisible();
-
-  // Park from the LeaveSheet when closing the receipt.
-  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  // Uploading the same file again opens the receipt that waits, instead of a second one.
   await upload(page, "ebon.pdf", MILK_AND_CREAM);
   await expect(list.getByText("2 Zeilen")).toBeVisible();
   await list.getByRole("button", { name: "Kassenbon schließen" }).click();
-
   const leave = page.getByRole("dialog", { name: "Kassenbon schließen?" });
-  await leave.getByRole("button", { name: "Für später speichern" }).click();
-
+  await expect(leave).not.toContainText("nicht gespeichert");
+  await leave.getByRole("button", { name: "Später prüfen" }).click();
   await expect(leave).toBeHidden();
   await expect(list).toBeHidden();
-  await expect(page.getByText("Kassenbon für später gespeichert")).toBeVisible();
+  await expect(waiting.getByText("1 Kassenbon wartet")).toBeVisible();
 
-  await expect(waiting.getByText("REWE-Kassenbon")).toBeVisible();
   await waiting.getByRole("button", { name: "Ansehen" }).click();
-
-  await expect(list.getByText("2 Zeilen")).toBeVisible();
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
   await expect(list).toBeHidden();
-  await expect(waiting).toBeHidden();
   await expect(page.getByText("2 Teile dazu")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Auspacken oder scannen" })).toBeVisible();
 });

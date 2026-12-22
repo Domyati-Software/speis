@@ -766,12 +766,14 @@
       "empty": "Auf diesem Kassenbon steht nichts zu essen.",
       "title": "Kassenbon",
       "later": "Später prüfen",
-      "laterHint": "Gerade unterwegs? Mit „Später prüfen“ sicherst du den Bon und prüfst ihn in Ruhe zuhause.",
+      "laterHint": "Speis hat den Bon schon gespeichert. Unterwegs? Mit „Später prüfen“ wartet er zuhause unter „Kassenbons zum Ansehen“.",
       "close": "Kassenbon schließen",
       "discard": "Kassenbon schließen?",
       "discardBody": "Deine Änderungen gehen verloren und die Artikel kommen nicht in den Vorrat.",
+      "closeBody": "Er bleibt unter „Kassenbons zum Ansehen“ gespeichert, bis ihn jemand hinzufügt oder wegwirft.",
+      "closeEdited": "Was du hier geändert hast, wird nicht gespeichert.",
+      "throwAway": "Kassenbon wegwerfen",
       "keep": "Weiter prüfen",
-      "saveForLater": "Für später speichern",
       "back": "Zurück zum Kassenbon",
       "lines_one": "{{count}} Zeile",
       "lines_other": "{{count}} Zeilen",
@@ -924,7 +926,8 @@
     "changed": "Der Vorrat oder die Liste hat sich geändert. Bitte prüfe den aktuellen Stand.",
     "rejected": "Die Änderung konnte nicht gespeichert werden.",
     "waiting_one": "{{count}} noch nicht gesendet",
-    "waiting_other": "{{count}} noch nicht gesendet"
+    "waiting_other": "{{count}} noch nicht gesendet",
+    "receiptGone": "Diesen Kassenbon hat schon jemand hinzugefügt oder weggeworfen. Seine Artikel kommen nicht doppelt in den Vorrat."
   },
   "invite": {
     "title": "Einladung in den Haushalt",

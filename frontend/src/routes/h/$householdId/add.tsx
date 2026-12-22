@@ -16,7 +16,7 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { LeaveSheet, UnpackHeader } from "../../../add/AddPage";
+import { LeaveReceiptSheet, LeaveSheet, UnpackHeader } from "../../../add/AddPage";
 import { CameraView, SheetHandle, statusLine } from "../../../add/BarcodeCamera";
 import { DraftForm } from "../../../add/DraftForm";
 import {
@@ -70,6 +70,7 @@ import {
   useWaitingReceipts,
 } from "../../../data/queries";
 import type { Command } from "../../../data/speis";
+import { useServerChange } from "../../../household/parts";
 import { takeSharedReceiptFiles } from "../../../pwa/sharedReceipt";
 import { Icon } from "../../../ui/Icon";
 import {
@@ -146,7 +147,8 @@ type Overlay =
       variant?: string | null;
       shoppingItem?: ShoppingItem;
     }
-  | { kind: "review"; review: ReceiptReview; waitingId?: string; confirmingDiscard?: boolean }
+  /** `edited` once the member changed a line: closing keeps the receipt, not those changes. */
+  | { kind: "review"; review: ReceiptReview; edited?: boolean; confirmingClose?: boolean }
   | { kind: "scan"; initialFile?: File }
   | ({ kind: "search" } & Search)
   | { kind: "session" }
@@ -177,6 +179,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const waiting = useWaitingReceipts(householdId).data ?? [];
   const throwAwayReceipt = useThrowAwayReceipt(householdId);
   const reviewCapture = useReviewCapture(householdId);
+  const change = useServerChange();
 
   const [state, setState] = useState(initialUnpack);
   const stateRef = useRef(initialUnpack);
@@ -420,12 +423,10 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     busy: importing,
     status: importStatus,
     fileName: importingFile,
-    parking,
     importReceipt,
     parkPhoto,
-    parkReview,
-  } = useReceiptImport(householdId, (read, waitingId) => {
-    if (context) setOverlay({ kind: "review", review: receiptReview(read, context), waitingId });
+  } = useReceiptImport(householdId, (read) => {
+    if (context) setOverlay({ kind: "review", review: receiptReview(read, context) });
   });
 
   const handleReceiptFiles = (files: File[]) => {
@@ -475,7 +476,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     if (!context) return;
     setOverlay((current) =>
       current?.kind === "review"
-        ? { ...current, review: receipt(current.review, event, context) }
+        ? { ...current, review: receipt(current.review, event, context), edited: true }
         : current,
     );
   };
@@ -485,7 +486,6 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     const since = stateRef.current.session.length;
     const { entries, send: commands } = commitReceipt(overlay.review, context);
     send(...commands);
-    if (overlay.waitingId) void throwAwayReceipt(overlay.waitingId).catch(() => undefined);
     const { captureId } = overlay.review;
     if (captureId) reviewCapture(captureId, reviewedLines(overlay.review));
     step({ type: "added", entries });
@@ -497,11 +497,20 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     toastAdded(t("add.receipt.added", { count: addedCount(entries) }), since);
   };
 
-  const parkAndClose = async () => {
-    if (overlay?.kind !== "review" || overlay.waitingId) return false;
-    const ok = await parkReview(overlay.review);
-    if (ok) setOverlay(null);
-    return ok;
+  /** The receipt already waits on the server: closing loses only the changes made here. */
+  const closeReview = () => {
+    if (overlay?.kind !== "review") return;
+    setOverlay(null);
+    if (overlay.review.waitingId) toast({ message: t("add.waiting.saved") });
+  };
+
+  const throwAwayReview = () => {
+    if (overlay?.kind !== "review") return;
+    setOverlay(null);
+    const { waitingId } = overlay.review;
+    if (!waitingId) return;
+    toast({ message: t("add.waiting.thrownAway") });
+    void change(() => throwAwayReceipt(waitingId));
   };
 
   const addNewProduct = (product: NewProductAdd) => {
@@ -582,24 +591,33 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     (draft?.shoppingItem !== null && draft?.food.id === food.id) ||
     (shopping ?? []).some((item) => item.foodId === food.id && !item.checked);
 
-  const canParkReview = hasReceiptRows && !overlay.waitingId;
-  const onPark = canParkReview
-    ? () =>
-        void parkAndClose().then((ok) => {
-          if (ok && blocker.status === "blocked") blocker.proceed();
-        })
-    : undefined;
-  const prompt =
-    blocker.status === "blocked"
-      ? { receipt: hasReceiptRows, onKeep: blocker.reset, onDiscard: blocker.proceed }
-      : reviewing && overlay.confirmingDiscard
-        ? {
-            receipt: true,
-            onKeep: () => setOverlay({ ...overlay, confirmingDiscard: false }),
-            onDiscard: () => setOverlay(null),
-          }
-        : null;
-  const leaveSheet = prompt && <LeaveSheet {...prompt} onPark={onPark} parking={parking} />;
+  const waitingReview = reviewing && overlay.review.waitingId !== null;
+  const leaveSheet =
+    blocker.status === "blocked" && hasReceiptRows ? (
+      <LeaveReceiptSheet
+        waiting={waitingReview}
+        edited={overlay.edited ?? false}
+        onKeep={blocker.reset}
+        onLater={() => {
+          closeReview();
+          blocker.proceed();
+        }}
+        onThrowAway={() => {
+          throwAwayReview();
+          blocker.proceed();
+        }}
+      />
+    ) : blocker.status === "blocked" ? (
+      <LeaveSheet onKeep={blocker.reset} onDiscard={blocker.proceed} />
+    ) : reviewing && overlay.confirmingClose ? (
+      <LeaveReceiptSheet
+        waiting={waitingReview}
+        edited={overlay.edited ?? false}
+        onKeep={() => setOverlay({ ...overlay, confirmingClose: false })}
+        onLater={closeReview}
+        onThrowAway={throwAwayReview}
+      />
+    ) : null;
 
   if (reviewing && household) {
     const { review } = overlay;
@@ -618,15 +636,18 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           }}
           onChange={changeReceipt}
           onAdd={addReceipt}
-          onPark={canParkReview ? () => void parkAndClose() : undefined}
-          parking={parking}
+          onLater={waitingReview ? closeReview : undefined}
           onClose={() => {
-            if (prompt) {
-              prompt.onKeep();
+            if (blocker.status === "blocked") {
+              blocker.reset();
+              return false;
+            }
+            if (overlay.confirmingClose) {
+              setOverlay({ ...overlay, confirmingClose: false });
               return false;
             }
             if (hasReceiptRows) {
-              setOverlay({ ...overlay, confirmingDiscard: true });
+              setOverlay({ ...overlay, confirmingClose: true });
               return false;
             }
             setOverlay(null);

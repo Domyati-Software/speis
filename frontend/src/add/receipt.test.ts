@@ -5,7 +5,6 @@ import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
   hintedFood,
-  parkableReceipt,
   type ReceiptEvent,
   type ReceiptReview,
   receipt,
@@ -59,7 +58,10 @@ function context() {
 
 function review(items: ReceiptItem[], events: ReceiptEvent[] = []): ReceiptReview {
   const ctx = context();
-  const start = receiptReview({ items, missing: null, store: "rewe", captureId: null }, ctx);
+  const start = receiptReview(
+    { items, missing: null, store: "rewe", captureId: null, waitingId: null },
+    ctx,
+  );
   return events.reduce((state, event) => receipt(state, event, ctx), start);
 }
 
@@ -159,6 +161,7 @@ describe("receipt review list", () => {
         missing: { type: "items_missing", count: 2 },
         store: "aldi",
         captureId: null,
+        waitingId: null,
       },
       context(),
     );
@@ -623,7 +626,13 @@ describe("receipt review list", () => {
 
   it("keeps the capture of a collected photo for its review", () => {
     const ctx = context();
-    const read = { items: [milkLine], missing: null, store: "rewe", captureId: "capture-1" };
+    const read = {
+      items: [milkLine],
+      missing: null,
+      store: "rewe",
+      captureId: "capture-1",
+      waitingId: null,
+    };
 
     expect(receiptReview(read, ctx).captureId).toBe("capture-1");
   });
@@ -757,6 +766,7 @@ describe("receipt review list", () => {
         missing: null,
         store: "rewe",
         captureId: null,
+        waitingId: null,
       },
       ctx,
     );
@@ -776,7 +786,7 @@ describe("receipt review list", () => {
     });
 
     const withoutFreezer = receiptReview(
-      { items: [frozenBroccoli], missing: null, store: "rewe", captureId: null },
+      { items: [frozenBroccoli], missing: null, store: "rewe", captureId: null, waitingId: null },
       context(),
     );
     expect(withoutFreezer.rows[0]?.line).toMatchObject({
@@ -875,42 +885,31 @@ describe("confirming a package for an unresolved receipt line", () => {
   });
 });
 
-describe("parkableReceipt", () => {
-  it("serializes rows with edited units, optional prices, missing info, and capture id", () => {
+describe("commitReceipt for a waiting receipt", () => {
+  it("sends one take first and names it in every other command", () => {
     const ctx = context();
-    const start = receiptReview(
+    const waiting = receiptReview(
       {
-        items: [
-          { ...milkLine, unitPriceCents: 189 },
-          { ...creamLine, unitPriceCents: null },
-          waterLine,
-        ],
-        missing: { type: "items_missing", count: 2 },
-        store: "aldi",
-        captureId: "cap-123",
+        items: [milkLine, creamLine],
+        missing: null,
+        store: "rewe",
+        captureId: null,
+        waitingId: "waiting-1",
       },
       ctx,
     );
-    const edited = receipt(start, { type: "set_units", index: 0, units: 4 }, ctx);
 
-    expect(parkableReceipt(edited)).toEqual({
-      store: "aldi",
-      lines: [
-        { text: "H-MILCH", name: "H-MILCH", units: 4, unit_price_cents: 189 },
-        { text: "SAHNE", name: "SAHNE", units: 1, unit_price_cents: null },
-        { text: "NATURELLE", name: "NATURELLE", units: 2, unit_price_cents: null },
-      ],
-      missing: { type: "items_missing", count: 2 },
-      capture_id: "cap-123",
-    });
+    const [take, ...rest] = commitReceipt(waiting, ctx).send;
+
+    expect(take).toMatchObject({ type: "take_receipt", receipt_id: "waiting-1" });
+    expect(rest.map((command) => command.type)).toContain("add");
+    for (const command of rest) expect(command).toMatchObject({ receipt: take?.id });
   });
 
-  it("preserves null missing and null capture id", () => {
-    expect(parkableReceipt(review([bagLine]))).toEqual({
-      store: "rewe",
-      lines: [{ text: "TRAGETASCHE", name: "TRAGETASCHE", units: 1, unit_price_cents: null }],
-      missing: null,
-      capture_id: null,
-    });
+  it("sends no take for a receipt that waits nowhere", () => {
+    const { send } = commitReceipt(review([milkLine]), context());
+
+    expect(send.map((command) => command.type)).not.toContain("take_receipt");
+    for (const command of send) expect(command).not.toHaveProperty("receipt");
   });
 });

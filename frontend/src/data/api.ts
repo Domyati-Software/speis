@@ -95,7 +95,7 @@ export function createApiData(
     readReceipt: (id, pdf) =>
       ok(
         api.POST("/api/households/{household_id}/receipts", {
-          ...household(id),
+          params: { path: { household_id: id }, query: { save: true } },
           body: { file: "receipt.pdf" },
           bodySerializer: () => upload([pdf], "receipt.pdf"),
         }),
@@ -103,7 +103,7 @@ export function createApiData(
     readReceiptPhoto: (id, images) =>
       ok(
         api.POST("/api/households/{household_id}/receipts/photo", {
-          ...household(id),
+          params: { path: { household_id: id }, query: { save: true } },
           body: { file: ["receipt.jpg"] },
           bodySerializer: () => upload(images, "receipt.jpg"),
         }),
@@ -171,21 +171,6 @@ export function createApiData(
     approveOAuth: (body) => ok(api.POST("/api/oauth/authorize", { body })),
     waitingReceipts: (id) =>
       ok(api.GET("/api/households/{household_id}/receipts/waiting", household(id))),
-    parkReceipt: (id, receipt) =>
-      ok(
-        api.POST("/api/households/{household_id}/receipts/waiting", {
-          ...household(id),
-          body: receipt,
-        }),
-      ),
-    parkReceiptPhoto: (id, images) =>
-      ok(
-        api.POST("/api/households/{household_id}/receipts/waiting/photo", {
-          ...household(id),
-          body: { file: ["receipt.jpg"] },
-          bodySerializer: () => upload(images, "receipt.jpg"),
-        }),
-      ),
     openWaitingReceipt: (id, receiptId) =>
       ok(
         api.GET("/api/households/{household_id}/receipts/waiting/{receipt_id}", {

@@ -45,6 +45,7 @@ class CreateCategory(Struct, tag="create_category", kw_only=True):
     id: UUID
     occurred_at: datetime
     name: Category
+    receipt: UUID | None = None
 
     def __post_init__(self) -> None:
         structs.force_setattr(self, "name", " ".join(self.name.split()))
@@ -60,6 +61,7 @@ class CreateFood(Struct, tag="create_food", kw_only=True):
     location_kind: LocationKind
     date_kind: DateKind = "best_before"
     icon: str | None = None
+    receipt: UUID | None = None
 
 
 class SetFoodIcon(Struct, tag="set_food_icon", kw_only=True):
@@ -230,6 +232,7 @@ class ShoppingRemove(NormalizesVariant, Struct, tag="shopping_remove", kw_only=T
     food_id: UUID | None = None
     variant: Variant | None = None
     text: ShoppingText | None = None
+    receipt: UUID | None = None
 
 
 class LinkBarcode(NormalizesVariant, Struct, tag="link_barcode", kw_only=True):
@@ -244,6 +247,7 @@ class LinkBarcode(NormalizesVariant, Struct, tag="link_barcode", kw_only=True):
     variant: Variant | None = None
     pack_size: Units | None = None
     picked: bool = True
+    receipt: UUID | None = None
 
 
 class LinkReceiptText(NormalizesVariant, Struct, tag="link_receipt_text", kw_only=True):
@@ -259,6 +263,7 @@ class LinkReceiptText(NormalizesVariant, Struct, tag="link_receipt_text", kw_onl
     picked: bool = True
     store: StoreKey | None = None
     name: ReceiptText | None = None
+    receipt: UUID | None = None
 
 
 class ForgetLink(Struct, tag="forget_link", kw_only=True):
@@ -290,6 +295,17 @@ class SetShelfLife(Struct, tag="set_shelf_life", kw_only=True):
     food_id: UUID
     location_id: UUID
     days: Annotated[int, Meta(ge=1, le=3650)] | None
+
+
+class TakeReceipt(Struct, tag="take_receipt", kw_only=True):
+    """Takes a waiting receipt off the list because its items are being added. Only the first
+    take applies: with the receipt gone, a take is rejected as `receipt_gone`, and so is every
+    command whose `receipt` names that take. A command's `receipt` field lets the add, links,
+    new foods and list changes from one receipt apply once, however often they are sent."""
+
+    id: UUID
+    occurred_at: datetime
+    receipt_id: UUID
 
 
 class Undo(Struct, tag="undo", kw_only=True):
@@ -335,6 +351,7 @@ Command = (
     | ShoppingRemove
     | SaveRecipe
     | DeleteRecipe
+    | TakeReceipt
     | Undo
 )
 ShoppingCommand = (
@@ -381,6 +398,7 @@ CommandKind = Literal[
     "shopping_remove",
     "save_recipe",
     "delete_recipe",
+    "take_receipt",
     "undo",
 ]
 
@@ -396,6 +414,7 @@ RejectReason = Literal[
     "cannot_undo",
     "stock_changed",
     "invalid_barcode",
+    "receipt_gone",
 ]
 
 

@@ -59,7 +59,9 @@ class Lot(Struct, frozen=True, kw_only=True):
 class Add(NormalizesVariant, Struct, tag="add", kw_only=True):
     """`estimated` says the phone predicted `expires_on` instead of someone typing it.
     `pack_size` is set for a food counted by the piece: `units` counts pieces, and this many
-    come in one pack. `barcode` or `receipt_text` names the code or receipt line it came from."""
+    come in one pack. `barcode` or `receipt_text` names the code or receipt line it came from.
+    `receipt` is the `take_receipt` of the waiting receipt it came from: it applies only if
+    that take did."""
 
     id: UUID
     occurred_at: datetime
@@ -74,6 +76,7 @@ class Add(NormalizesVariant, Struct, tag="add", kw_only=True):
     barcode: str | None = None
     receipt_text: str | None = None
     unit_price_cents: Annotated[int, Meta(ge=1, le=MAX_UNIT_PRICE_CENTS)] | None = None
+    receipt: UUID | None = None
 
 
 class UseUp(Struct, tag="use_up", kw_only=True):

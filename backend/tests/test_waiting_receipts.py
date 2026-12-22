@@ -1,18 +1,20 @@
-"""Tests for parking, listing, opening, and validating waiting receipts."""
+"""Tests for saving, listing, opening, adding, throwing away and validating waiting receipts."""
 
 from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
+from speis.logs import STANDARD_ATTRIBUTES
 from speis.receipts import routes
 from speis.receipts.lines import MAX_SEARCH_KEYS
 from speis.receipts.stores import PHOTO_PARSERS, StoreReceipt, parse_text
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
 from speis.stock.commands import RECEIPT_TEXT_LENGTH
-from tests.conftest import MakeUser
-from tests.stock_helpers import MILK, Home, command
+from tests.conftest import Logged, MakeUser
+from tests.stock_helpers import MILK, Home, command, join, receipt_pdf
 
 CORPUS = Path(__file__).parent / "receipts" / "corpus"
 
@@ -201,3 +203,183 @@ async def test_parking_an_empty_photo_is_rejected(
 
     assert response.status_code == 422
     assert response.json()["detail"] == "empty_receipt"
+
+
+MILK_AND_CREAM = receipt_pdf("H-MILCH MINUS L     1,89 B", "SCHLAGSAHNE         0,99 B")
+
+
+async def read_and_save(home: Home, content: bytes = MILK_AND_CREAM) -> dict[str, Any]:
+    response = await home.client.post(
+        f"/api/households/{home.id}/receipts",
+        params={"save": "true"},
+        files={"file": ("ebon.pdf", content, "application/pdf")},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def waiting_ids(home: Home) -> list[str]:
+    response = await home.client.get(f"/api/households/{home.id}/receipts/waiting")
+    assert response.status_code == 200
+    return [entry["id"] for entry in response.json()]
+
+
+def take(receipt_id: str) -> dict[str, Any]:
+    return command("take_receipt", receipt_id=receipt_id)
+
+
+async def test_a_saved_read_waits_and_the_same_file_again_finds_it(anna: Home) -> None:
+    read = await read_and_save(anna)
+
+    assert [item["text"] for item in read["items"]] == ["H-MILCH MINUS L", "SCHLAGSAHNE"]
+    assert await waiting_ids(anna) == [read["waiting_id"]]
+    again = await read_and_save(anna)
+    assert again["waiting_id"] == read["waiting_id"]
+    assert again["items"] == read["items"]
+    assert await waiting_ids(anna) == [read["waiting_id"]]
+
+
+async def test_a_read_without_save_waits_nowhere_as_older_clients_expect(anna: Home) -> None:
+    response = await anna.read_receipt(MILK_AND_CREAM)
+
+    assert response.status_code == 200
+    assert response.json()["waiting_id"] is None
+    assert await waiting_ids(anna) == []
+
+
+async def test_a_photo_without_lines_is_not_saved(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        routes, "in_worker", AsyncMock(return_value=StoreReceipt(store="rewe", lines=[]))
+    )
+    photo = (CORPUS / "rewe-torn-single-item" / "1.jpg").read_bytes()
+
+    response = await anna.client.post(
+        f"/api/households/{anna.id}/receipts/photo",
+        params={"save": "true"},
+        files=[("file", ("bon.jpg", photo, "image/jpeg"))],
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["items"] == []
+    assert response.json()["waiting_id"] is None
+    assert await waiting_ids(anna) == []
+
+
+async def test_a_second_photo_of_the_same_receipt_finds_the_first(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read = parse_text(
+        "REWE\nEUR\nH-MILCH MINUS L     1,89 B\nSUMME EUR           1,89\n", PHOTO_PARSERS
+    )
+    monkeypatch.setattr(routes, "in_worker", AsyncMock(return_value=read))
+    ids = []
+    for corpus in ("rewe-torn-single-item", "aldi-sued"):
+        photo = (CORPUS / corpus / "1.jpg").read_bytes()
+        response = await anna.client.post(
+            f"/api/households/{anna.id}/receipts/photo",
+            params={"save": "true"},
+            files=[("file", ("bon.jpg", photo, "image/jpeg"))],
+        )
+        assert response.status_code == 200, response.text
+        ids.append(response.json()["waiting_id"])
+
+    assert ids[0] is not None
+    assert ids[0] == ids[1]
+    assert await waiting_ids(anna) == [ids[0]]
+
+
+async def test_a_retried_upload_opens_the_waiting_receipt_without_reading_again(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = await read_and_save(anna)
+    reading = AsyncMock(side_effect=AssertionError("read again"))
+    monkeypatch.setattr(routes, "read_pdf_receipt", reading)
+
+    again = await read_and_save(anna)
+
+    assert again["waiting_id"] == first["waiting_id"]
+    reading.assert_not_called()
+
+
+async def test_adding_a_waiting_receipt_takes_it_once_for_everyone(
+    anna: Home, make_user: MakeUser, logged: Logged
+) -> None:
+    records = logged("speis.receipts.waiting")
+    ben = await join(anna, await make_user("Ben"))
+    receipt_id = (await read_and_save(anna))["waiting_id"]
+    annas_take = take(receipt_id)
+    annas = [
+        annas_take,
+        anna.add(units=2, receipt_text="H-MILCH MINUS L", receipt=annas_take["id"]),
+        command(
+            "link_receipt_text",
+            text="H-MILCH MINUS L",
+            food_id=MILK,
+            store="rewe",
+            receipt=annas_take["id"],
+        ),
+    ]
+    bens_take = take(receipt_id)
+    bens = [bens_take, ben.add(units=2, receipt=bens_take["id"])]
+
+    assert [r["status"] for r in await anna.send(*annas)] == ["applied"] * 3
+    # A retry of the same commands, such as after a lost answer, changes nothing.
+    assert [r["status"] for r in await anna.send(*annas)] == ["duplicate"] * 3
+    # Ben opened the same receipt before Anna added it, and adds it too.
+    assert [(r["status"], r["reason"]) for r in await ben.send(*bens)] == [
+        ("rejected", "receipt_gone"),
+        ("rejected", "receipt_gone"),
+    ]
+
+    assert [(lot["food_id"], lot["units"]) for lot in await anna.lots()] == [(MILK, 2)]
+    assert await waiting_ids(anna) == []
+    steps = [(r.waiting_receipt, r.receipt_id) for r in records]  # type: ignore[attr-defined]
+    assert steps == [
+        ("saved", UUID(receipt_id)),
+        ("added", UUID(receipt_id)),
+        ("gone", UUID(receipt_id)),
+    ]
+    # The records name no store, item or price, only what counting the steps needs.
+    for record in records:
+        extra = set(vars(record)) - STANDARD_ATTRIBUTES
+        assert extra <= {"waiting_receipt", "household_id", "receipt_id", "via", "lines"}
+
+
+async def test_an_add_queued_offline_is_rejected_once_the_receipt_was_thrown_away(
+    anna: Home, make_user: MakeUser
+) -> None:
+    ben = await join(anna, await make_user("Ben"))
+    receipt_id = (await read_and_save(anna))["waiting_id"]
+    thrown = await anna.client.delete(f"/api/households/{anna.id}/receipts/waiting/{receipt_id}")
+    assert thrown.status_code == 204
+
+    bens_take = take(receipt_id)
+    new_food = command(
+        "create_food",
+        name="Quarkspeise Waldbeere",
+        category="dairy",
+        location_kind="fridge",
+        receipt=bens_take["id"],
+    )
+    results = await ben.send(bens_take, new_food, ben.add(receipt=bens_take["id"]))
+
+    assert {(r["status"], r["reason"]) for r in results} == {("rejected", "receipt_gone")}
+    assert await ben.lots() == []
+    assert new_food["id"] not in {food["id"] for food in (await ben.foods())["foods"]}
+
+
+async def test_a_take_and_its_adds_may_arrive_in_separate_batches(anna: Home) -> None:
+    receipt_id = (await read_and_save(anna))["waiting_id"]
+    taken = take(receipt_id)
+
+    assert (await anna.send(taken))[0]["status"] == "applied"
+    assert (await anna.send(anna.add(receipt=taken["id"])))[0]["status"] == "applied"
+    assert len(await anna.lots()) == 1
+
+
+async def test_a_receipt_add_naming_no_take_is_rejected(anna: Home) -> None:
+    [result] = await anna.send(anna.add(receipt=str(uuid4())))
+
+    assert (result["status"], result["reason"]) == ("rejected", "receipt_gone")

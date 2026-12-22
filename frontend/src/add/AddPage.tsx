@@ -1,24 +1,75 @@
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
 import { useOverlay } from "../ui/overlay";
-import { PrimaryButton, Spinner } from "../ui/parts";
+import { PrimaryButton } from "../ui/parts";
 
-export function LeaveSheet({
-  receipt,
+/** Leaving with items still in the basket loses the changes made to them. */
+export function LeaveSheet({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <BottomSheet title={t("add.leaveBasket")} body={t("add.leaveBasketBody")} onCancel={onKeep}>
+      <PrimaryButton onClick={onKeep}>{t("add.keepUnpacking")}</PrimaryButton>
+      <DangerButton onClick={onDiscard}>{t("add.leaveDiscard")}</DangerButton>
+    </BottomSheet>
+  );
+}
+
+/**
+ * Closing a receipt review. A waiting receipt stays saved, so closing loses nothing but the
+ * changes made in the review, and throwing it away is the one destructive choice.
+ */
+export function LeaveReceiptSheet({
+  waiting,
+  edited,
   onKeep,
-  onDiscard,
-  onPark,
-  parking = false,
+  onLater,
+  onThrowAway,
 }: {
-  receipt: boolean;
+  waiting: boolean;
+  edited: boolean;
   onKeep: () => void;
-  onDiscard: () => void;
-  onPark?: () => void;
-  parking?: boolean;
+  onLater: () => void;
+  onThrowAway: () => void;
 }) {
   const { t } = useTranslation();
+  const body = waiting
+    ? [t("add.receipt.closeBody"), edited ? t("add.receipt.closeEdited") : ""].join(" ").trim()
+    : t("add.receipt.discardBody");
+  return (
+    <BottomSheet title={t("add.receipt.discard")} body={body} onCancel={onKeep}>
+      <PrimaryButton onClick={onKeep}>{t("add.receipt.keep")}</PrimaryButton>
+      {waiting && (
+        <button
+          type="button"
+          className="pressable mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-brand/35 bg-brand-soft font-extrabold text-brand-ink"
+          onClick={onLater}
+        >
+          <Icon name="clock" size={18} />
+          {t("add.receipt.later")}
+        </button>
+      )}
+      <DangerButton onClick={onThrowAway}>
+        {waiting ? t("add.receipt.throwAway") : t("add.leaveDiscard")}
+      </DangerButton>
+    </BottomSheet>
+  );
+}
+
+function BottomSheet({
+  title,
+  body,
+  onCancel,
+  children,
+}: {
+  title: string;
+  body: string;
+  onCancel: () => void;
+  children: ReactNode;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const bodyId = useId();
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -32,45 +83,36 @@ export function LeaveSheet({
       closedby="any"
       onCancel={(event) => {
         event.preventDefault();
-        if (!parking) onKeep();
+        onCancel();
       }}
-      aria-labelledby="leave-title"
-      aria-describedby="leave-description"
+      aria-labelledby={titleId}
+      aria-describedby={bodyId}
       className="fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 w-full max-w-xl rounded-t-[28px] bg-canvas px-5 pt-4 pb-[max(20px,env(safe-area-inset-bottom))] text-ink shadow-2xl backdrop:bg-cam/60 motion-safe:animate-[toast-in_180ms_ease-out]"
     >
       <div className="mx-auto mb-6 h-1 w-10 rounded-full bg-bar-off" />
       <h2
-        id="leave-title"
+        id={titleId}
         className="font-display text-[25px] leading-tight font-semibold tracking-tight text-brand-ink"
       >
-        {receipt ? t("add.receipt.discard") : t("add.leaveBasket")}
+        {title}
       </h2>
-      <p id="leave-description" className="mt-2 mb-6 text-base leading-snug text-ink-2">
-        {receipt ? t("add.receipt.discardBody") : t("add.leaveBasketBody")}
+      <p id={bodyId} className="mt-2 mb-6 text-base leading-snug text-ink-2">
+        {body}
       </p>
-      <PrimaryButton disabled={parking} onClick={onKeep}>
-        {receipt ? t("add.receipt.keep") : t("add.keepUnpacking")}
-      </PrimaryButton>
-      {onPark && (
-        <button
-          type="button"
-          disabled={parking}
-          className="pressable mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-brand/35 bg-brand-soft font-extrabold text-brand-ink disabled:opacity-50"
-          onClick={onPark}
-        >
-          {parking ? <Spinner /> : <Icon name="clock" size={18} />}
-          {t("add.receipt.saveForLater")}
-        </button>
-      )}
-      <button
-        type="button"
-        disabled={parking}
-        className="pressable mt-1 min-h-12 w-full rounded-2xl font-extrabold text-danger-ink disabled:opacity-50"
-        onClick={onDiscard}
-      >
-        {t("add.leaveDiscard")}
-      </button>
+      {children}
     </dialog>
+  );
+}
+
+function DangerButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className="pressable mt-1 min-h-12 w-full rounded-2xl font-extrabold text-danger-ink"
+      onClick={onClick}
+    >
+      {children}
+    </button>
   );
 }
 

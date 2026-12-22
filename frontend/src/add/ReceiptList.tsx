@@ -20,7 +20,6 @@ import {
   Checkbox,
   PrimaryButton,
   SectionTitle,
-  Spinner,
   Tile,
   useLanguage,
   useLotKind,
@@ -85,8 +84,7 @@ export function ReceiptList({
   onChange,
   onAdd,
   onClose,
-  onPark,
-  parking = false,
+  onLater,
   guide,
   finish,
 }: {
@@ -99,8 +97,8 @@ export function ReceiptList({
   onChange: (event: ReceiptEvent) => void;
   onAdd: () => void;
   onClose: CloseOverlay;
-  onPark?: () => void;
-  parking?: boolean;
+  /** Closes a receipt the server keeps waiting, so the member reviews it another time. */
+  onLater?: () => void;
   /** Highlight unresolved lines and put guesses first in the welcome demo. */
   guide?: {
     title: string;
@@ -116,8 +114,8 @@ export function ReceiptList({
   const lotName = useLotName();
   const language = useLanguage();
   const laterHint = useId();
-  const canPark = onPark !== undefined && !guide;
-  useOverlay(() => (parking ? false : onClose()));
+  const canLater = onLater !== undefined && !guide;
+  useOverlay(onClose);
   const catalogCategories = useCategories(householdId);
   const categories = [
     ...(catalogCategories ?? []),
@@ -227,9 +225,8 @@ export function ReceiptList({
         <button
           type="button"
           onClick={onClose}
-          disabled={parking}
           aria-label={t("add.receipt.close")}
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink disabled:opacity-50"
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink"
         >
           <Icon name="close" size={22} />
         </button>
@@ -248,15 +245,14 @@ export function ReceiptList({
             {guide.skip}
           </button>
         )}
-        {canPark && (
+        {canLater && (
           <button
             type="button"
-            onClick={onPark}
-            disabled={parking}
+            onClick={onLater}
             aria-describedby={laterHint}
-            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-brand/35 bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-brand/35 bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink"
           >
-            {parking ? <Spinner className="size-3.5" /> : <Icon name="clock" size={16} />}
+            <Icon name="clock" size={16} />
             {t("add.receipt.later")}
           </button>
         )}
@@ -267,7 +263,7 @@ export function ReceiptList({
         key={overview ? "overview" : "review"}
         className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4"
       >
-        {canPark && (
+        {canLater && (
           <p
             id={laterHint}
             className="m-0 flex items-start gap-2.5 rounded-2xl bg-brand-soft/75 px-3.5 py-2.5 text-[13px] font-semibold leading-snug text-brand-ink"
@@ -424,7 +420,7 @@ export function ReceiptList({
               size="lg"
               icon={ending.icon}
               onClick={() => (needsFood.length > 0 ? setConfirming(true) : onAdd())}
-              disabled={count === 0 || parking}
+              disabled={count === 0}
             >
               <span className="tabular-nums">
                 {count === 0 ? t("add.receipt.nothingChecked") : ending.label}

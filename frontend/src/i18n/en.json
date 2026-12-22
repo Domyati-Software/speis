@@ -766,12 +766,14 @@
       "empty": "No food found on this receipt.",
       "title": "Receipt",
       "later": "Review later",
-      "laterHint": "On the go? “Review later” saves this receipt so you can check it calmly at home.",
+      "laterHint": "Speis already saved this receipt. On the go? With “Review later” it waits under “Receipts waiting for review” for home.",
       "close": "Close receipt",
       "discard": "Close this receipt?",
       "discardBody": "You’ll lose your changes and none of these items will be added to your inventory.",
+      "closeBody": "It stays saved under “Receipts waiting for review” until someone adds it or throws it away.",
+      "closeEdited": "Changes you made here are not saved.",
+      "throwAway": "Throw receipt away",
       "keep": "Keep reviewing",
-      "saveForLater": "Save for later",
       "back": "Back to the receipt",
       "lines_one": "{{count}} line",
       "lines_other": "{{count}} lines",
@@ -924,7 +926,8 @@
     "changed": "Stock or the list changed. Please check the latest values.",
     "rejected": "The change could not be saved.",
     "waiting_one": "{{count}} not sent yet",
-    "waiting_other": "{{count}} not sent yet"
+    "waiting_other": "{{count}} not sent yet",
+    "receiptGone": "Someone already added or threw away this receipt, so its items were not added twice."
   },
   "invite": {
     "title": "Invitation to a household",

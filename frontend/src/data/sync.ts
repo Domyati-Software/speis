@@ -221,6 +221,18 @@ export function createSync(
     queryClient.setQueryData(keys.stock(householdId), stock);
     if (foods) queryClient.setQueryData(keys.foods(householdId), foods);
     if (contained.size === 0) return stock;
+    // A receipt taken in this batch is gone from the server, applied or rejected: drop it from
+    // the waiting list before its take leaves the outbox, which hides it until now.
+    const taken = new Set(
+      batch.flatMap(({ command }) => (command.type === "take_receipt" ? [command.receipt_id] : [])),
+    );
+    if (taken.size > 0) {
+      const waiting = keys.waitingReceipts(householdId);
+      queryClient.setQueryData<{ id: string }[]>(waiting, (list) =>
+        list?.filter((receipt) => !taken.has(receipt.id)),
+      );
+      void queryClient.invalidateQueries({ queryKey: waiting });
+    }
     outbox.finish(batch, "remove");
     change(entries.filter((entry) => !contained.has(entry)));
     // The shopping list lives in the stock just set, so a list change refetches nothing else.

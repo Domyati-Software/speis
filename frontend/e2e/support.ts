@@ -180,7 +180,7 @@ export async function openCornerCheck(page: Page, photo: Buffer, shot: string) {
 
 /** Presses "Bon lesen" with the corners as found, and returns the photo route's answer. */
 export async function readWithCorners(page: Page, scanner: Locator) {
-  const answer = page.waitForResponse("**/receipts/photo", { timeout: 60_000 });
+  const answer = page.waitForResponse("**/receipts/photo?*", { timeout: 60_000 });
   await scanner.getByRole("button", { name: "Bon lesen" }).click();
   return answer;
 }

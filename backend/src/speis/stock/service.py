@@ -26,6 +26,7 @@ from speis.foods.predict import remember_add_days, remember_shelf_lives, resolve
 from speis.foods.terms import insert_terms
 from speis.households.service import lock_member_household
 from speis.receipts.lines import receipt_text
+from speis.receipts.waiting import log_step, take_waiting
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.recipes.service import delete_recipe, save_recipe
 from speis.stock.apply import (
@@ -67,6 +68,7 @@ from speis.stock.commands import (
     SetPackSize,
     SetShelfLife,
     ShoppingCommand,
+    TakeReceipt,
     Undo,
 )
 from speis.stock.food_migration import delete_food
@@ -174,18 +176,12 @@ async def run_commands(
             continue
         try:
             after_undo: UUID | None = getattr(command, "after_undo", None)
-            if after_undo is not None:
-                undo_applied = await db.scalar(
-                    select(
-                        exists().where(
-                            EventRow.id == after_undo,
-                            EventRow.household_id == household_id,
-                            EventRow.kind == "undo",
-                        )
-                    )
-                )
-                if not undo_applied:
-                    raise Rejected("stock_changed")
+            if after_undo is not None and not await _applied(db, household_id, after_undo, "undo"):
+                raise Rejected("stock_changed")
+            # Only the member whose take got the receipt adds its items; the rest are rejected.
+            take: UUID | None = getattr(command, "receipt", None)
+            if take is not None and not await _applied(db, household_id, take, "take_receipt"):
+                raise Rejected("receipt_gone")
             record = await _handle(db, ctx, command)
         except Rejected as rejection:
             await savepoint.rollback()
@@ -205,6 +201,20 @@ async def run_commands(
         listed = _listed(command, record.shopping)
         results.append(CommandResult(command.id, "applied", None, record.saving, listed))
     return results
+
+
+async def _applied(db: AsyncSession, household_id: UUID, event_id: UUID, kind: str) -> bool:
+    return bool(
+        await db.scalar(
+            select(
+                exists().where(
+                    EventRow.id == event_id,
+                    EventRow.household_id == household_id,
+                    EventRow.kind == kind,
+                )
+            )
+        )
+    )
 
 
 def _listed(command: Command, shopping: Sequence[tuple[ShoppingKey, ShoppingEntry | None]]) -> bool:
@@ -264,6 +274,12 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             return Record()
         case DeleteRecipe():
             await delete_recipe(db, ctx.household_id, command)
+            return Record()
+        case TakeReceipt():
+            if not await take_waiting(db, ctx.household_id, command.receipt_id):
+                log_step("gone", ctx.household_id, command.receipt_id)
+                raise Rejected("receipt_gone")
+            log_step("added", ctx.household_id, command.receipt_id)
             return Record()
         case Undo():
             return await _undo(db, ctx, command)
