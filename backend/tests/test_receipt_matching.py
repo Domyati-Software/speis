@@ -591,6 +591,8 @@ async def test_an_animal_named_as_a_style_is_its_plant_food(db: AsyncSession) ->
         "ZQX Aufschnitt Schinken-Art": "veggie_slices",
         "ZQX Chicken Style Nuggets": "veggie_schnitzel",
         "ZQX Filet (Lachs-Art)": "plant_fish",
+        "ZQX Filet nach Lachsart": "plant_fish",
+        "ZQX Filet Fisch-Art": "plant_fish",
         "ZQX Thunfisch-Art": "plant_fish",
         # A place, a cook or a real animal beside the style keeps meat and fish what they are.
         "ZQX Schnitzel nach Wiener Art": "pork",
@@ -604,6 +606,15 @@ async def test_an_animal_named_as_a_style_is_its_plant_food(db: AsyncSession) ->
         "ZQX Hähnchenfilet Streifen": "chicken_breast",
         "ZQX Lachsschinken": "ham",
         "ZQX Fischstäbchen": "fish_fingers",
+        "ZQX Geflügelaufschnitt Schinken-Art": "chicken_slices",
+        "ZQX Forelle nach Lachs Art": "trout",
+        "ZQX Hähnchen Gyros": "chicken_breast",
+        "ZQX Geflügel Gyros": "fresh_meat",
+        "ZQX Gyros Gewürz": "seasoning_mix",
+        # Soy that seasons and a vegetarian rennet make nothing plant-based.
+        "ZQX Lachs mit Soja Sauce": "salmon",
+        "ZQX Gouda vegetarisches Lab": "gouda",
+        "ZQX Joghurt vegetarisch": "yogurt",
     }
     assert await first_suggestions(db, names, "other") == names
 
@@ -620,9 +631,12 @@ async def test_a_plant_based_brand_names_its_food_by_cut_or_shape(db: AsyncSessi
         "Veganz Lachs-Art": "plant_fish",
         "Iglo Green Cuisine Fischstäbchen": "plant_fish",
         "Vemondo Joghurt": "plant_yogurt",
+        "Vemondo Putenbrust": "veggie_pieces",
+        "Vemondo Rindersteak": "veggie_pieces",
         # A plant-based maker's sauce is a sauce, not its cheese.
         "bedda Sauce Hollandaise 200g": "sauce",
         "bedda Bearnaise": "sauce",
+        "bedda Mayonnaise": "mayonnaise",
         "bedda Scheiben Classic": "plant_cheese",
         # The same cuts from no plant-based maker stay meat.
         "ZQX Hähnchenstreifen": "chicken_breast",

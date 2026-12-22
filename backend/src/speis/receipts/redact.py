@@ -31,6 +31,7 @@ from typing import Any, NamedTuple
 from PIL import Image, ImageDraw, ImageOps
 
 from speis.receipts import photo
+from speis.receipts.amounts import AMOUNT_ANY, CURR_SYM
 from speis.receipts.tables import header_roles
 
 _TOTAL = re.compile(
@@ -55,9 +56,10 @@ _SENSITIVE_BOX = re.compile(
     r"|(?:\*{4,}|x{4,})\s*\d{3,4}"
     r")"
 )
-# A line that holds only an identifier, such as the number below a `Kundennummer:` label.
-_ID_ONLY = re.compile(r"(?i)^[\W_]*[a-z]{0,2}[\d\s/.-]*\d{4,}[\d\s/.-]*$")
-_AMOUNT_ONLY = re.compile(r"(?i)^\W*(?:eur|€)?\s*-?\d+[.,]\d{2}\s*(?:eur|€)?\W*$")
+# A line that holds only an identifier, such as the number below a `Kundennummer:` label:
+# "4711", "123 456 789", "DE-123.456".
+_ID_ONLY = re.compile(r"(?i)^[\W_]*[a-z]{0,2}[\W_]*(?:\d[\s/.-]?){4,}[\W_]*$")
+_AMOUNT_ONLY = re.compile(rf"(?i)^\W*(?:{CURR_SYM}\s?)?{AMOUNT_ANY}(?:\s?{CURR_SYM})?\W*$")
 _PAPER_INSET_PX = 4
 _NON_PAPER_RUN = 4
 
@@ -534,10 +536,16 @@ def redact_receipt_bytes(
                 blanked_boxes.append(b.text)
 
     extra_res = [re.compile(p, re.IGNORECASE) for p in blank_patterns]
+    # Reading order finds a bare identifier beside its label. A box no line holds is checked
+    # alone.
+    by_word = {id(b.word): b for b in boxes}
+    in_order = [by_word[id(word)] for row in photo.lines(b.word for b in boxes) for word in row]
+    flagged = dict(zip(map(id, in_order), _identifiers([b.text for b in in_order]), strict=True))
     for b in boxes:
         if cut_y_at_x0 is not None and b.word.y > cut_y_at_x0 + slope * b.word.x:
             continue
-        if _SENSITIVE_BOX.search(b.text) or any(r.search(b.text) for r in extra_res):
+        sensitive = flagged.get(id(b), bool(_SENSITIVE_BOX.search(b.text)))
+        if sensitive or any(r.search(b.text) for r in extra_res):
             fill = _local_paper_color(image, b.corners, paper)
             draw.polygon(_expand_polygon(b.corners, 5.0), fill=fill)
             blanked_boxes.append(b.text)
@@ -612,8 +620,8 @@ def _heads_table(lines: Sequence[str], i: int) -> bool:
     """A table's column header can name its `Gesamt` column above the rows it heads. A total
     label whose amount OCR put on the next line alone reads like one: "Summe (1 Artikel inkl.
     MwSt.)"."""
-    amount_below = i + 1 < len(lines) and _AMOUNT_ONLY.match(lines[i + 1].strip())
-    return bool(header_roles(lines[i])) and not amount_below
+    below = next((line.strip() for line in lines[i + 1 :] if line.strip()), "")
+    return bool(header_roles(lines[i])) and not _AMOUNT_ONLY.match(below)
 
 
 def _total_rows(
@@ -654,12 +662,20 @@ def redacted_text(text: str) -> str | None:
     cut = _total_rows(lines)
     if cut is None:
         return None
-    kept: list[str] = []
-    label_above = False
-    for line in lines[: cut[1] + 1]:
-        sensitive = bool(_SENSITIVE_BOX.search(line))
-        id_below_label = label_above and _ID_ONLY.match(line) and not _AMOUNT.search(line)
-        if not sensitive and not id_below_label:
-            kept.append(line)
-        label_above = sensitive and not re.search(r"\d", line)
-    return "\n".join(kept)
+    kept = lines[: cut[1] + 1]
+    return "\n".join(
+        line for line, sensitive in zip(kept, _identifiers(kept), strict=True) if not sensitive
+    )
+
+
+def _identifiers(texts: Sequence[str]) -> list[bool]:
+    """Which texts, in reading order, hold a personal or payment identifier: one that names it,
+    or a bare identifier right after a label that names one without it ("Kundennummer:", "4711")."""
+    found: list[bool] = []
+    label_before = False
+    for text in texts:
+        named = bool(_SENSITIVE_BOX.search(text))
+        bare = label_before and bool(_ID_ONLY.match(text)) and not _AMOUNT_ONLY.match(text)
+        found.append(named or bare)
+        label_before = named and not re.search(r"\d", text)
+    return found

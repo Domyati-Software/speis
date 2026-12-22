@@ -574,12 +574,18 @@ def test_a_table_header_naming_its_total_column_is_not_the_total() -> None:
     # A total label that names columns too is still the total when its amount is the next line.
     split = "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n1,19 €\nKartenzahlung 4111222233334444"
     assert redacted_text(split) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n1,19 €"
+    swiss = split.replace("€", "CHF")
+    assert redacted_text(swiss) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n1,19 CHF"
+    spaced = split.replace("\n1,19 €", "\n\n1,19 €")
+    assert "4111" not in (redacted_text(spaced) or "")
 
 
 def test_a_customer_number_is_dropped_however_it_is_printed() -> None:
     rows = "Bezeichnung Menge Gesamt\nButter 1 1,99 €\nGesamt 1,99 €"
     assert redacted_text(f"Kundennummer4711\n{rows}") == rows
     assert redacted_text(f"Kundennummer:\n4711\n{rows}") == rows
+    assert redacted_text(f"Kundennummer:\n123 456 789\n{rows}") == rows
+    assert redacted_text(f"Kundennummer:\n123.456.789\n{rows}") == rows
     # A row below a label is kept when it is no bare identifier.
     assert redacted_text(f"Kunde:\nMilch 1,19\n{rows}") == f"Milch 1,19\n{rows}"
 

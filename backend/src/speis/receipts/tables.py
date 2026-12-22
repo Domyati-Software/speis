@@ -76,8 +76,8 @@ _CHARGE = re.compile(
     r"|delivery|service\s?fee|servicegebühr|versand(?:kosten)?|shipping|porto"
     r"|bearbeitungsgebühr|(?:klein|minder)mengenzuschlag|trinkgeld|tip)\b"
     # A packaging word starts a goods name too ("Verpackung beschädigt - ..."): only the whole name.
-    r"|^(?:(?:kühl|isolier)?verpackung(?:spauschale|skosten)?|kühl(?:pauschale|versand)"
-    r"|packaging(?:\s+fee)?)\W*$"
+    r"|^(?:zzgl\.?\s+)?(?:(?:kühl|isolier)?verpackung(?:spauschale|skosten)?"
+    r"|kühl(?:pauschale|versand)|packaging(?:\s+fee)?)\W*$"
 )
 _LEAD = re.compile(r"^(\d{1,3})\s+(?=\S)")
 _MAX_MERGED_BLOCKS = 10
@@ -145,7 +145,7 @@ def header_roles(line: str) -> frozenset[str]:
 
 def _split_cells(line: str, *, joined_count: bool = False) -> _Cells:
     """`joined_count` reads a rate and a count joined into one word, for a table with a count
-    column, as long as no other rate or count was read to the right of it."""
+    and a rate column, as long as no other rate or count was read to the right of it."""
     parsed: list[_Cell] = []
     seen_kinds: set[CellKind] = set()
     rest = line
@@ -314,7 +314,7 @@ def _scan_block(lines: list[str], start: int, end: int, text_start: int) -> _Blo
                 nets.append(_Summary(len(entries), amount_cents(net_m["amount"]), idx))
             pending.clear()
             continue
-        cells = _split_cells(line, joined_count="qty" in roles)
+        cells = _split_cells(line, joined_count={"qty", "vat"} <= roles)
         if any(cell.kind == "money" for cell in cells.items):
             entries.append((cells, tuple(pending)))
             pending.clear()

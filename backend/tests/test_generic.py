@@ -469,11 +469,20 @@ def test_a_percent_in_a_name_or_a_packaging_word_in_a_name_stays_in_the_name() -
         ("Schokolade 70%100", 1),
         ("Butter", 1),
     ]
+    # A count column without a rate column: the leading count counts, "70%100" stays the name's.
+    counted = (
+        "Menge Bezeichnung Gesamt\n2 Schokolade 70%100 4,98 €\n1 Butter 1,99 €\nGesamt 6,97 €\n"
+    )
+    assert [(line.name, line.units) for line in parse_generic(counted).lines] == [
+        ("Schokolade 70%100", 2),
+        ("Butter", 1),
+    ]
     packaging = (
         "Bezeichnung Menge Stückpreis Gesamt\n"
         "Verpackung beschädigt - Haferflocken 1 2,49 € 2,49 €\n"
         "Butter 1 1,99 € 1,99 €\n"
-        "Gesamt 4,48 €\n"
+        "zzgl. Kühlverpackung 1,00 €\n"
+        "Gesamt 5,48 €\n"
     )
     assert [line.name for line in parse_generic(packaging).lines] == [
         "Verpackung beschädigt - Haferflocken",

@@ -2920,7 +2920,7 @@ bedda:
   default: plant_cheese
   products:
     sauce: [Sauce, Hollandaise, Béarnaise, Bearnaise]
-    mayonnaise: [Mayo]
+    mayonnaise: [Mayo, Mayonnaise]
     aioli: [Aioli]
 Violife: {plant_based: true, default: plant_cheese}
 Vanozza: {plant_based: true, default: plant_cheese}
