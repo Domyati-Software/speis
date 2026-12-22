@@ -20,6 +20,7 @@ from speis.db.models import (
     RecipeIngredient,
     ShoppingEntryRow,
     pack_size,
+    stock_minimum,
 )
 from speis.domain import Category, DateKind, LocationKind, StockKind, TileHue
 from speis.foods.catalog import (
@@ -118,7 +119,7 @@ def food_out(
         opened_days=food.opened_days,
         date_kind=habit.date_kind if habit and habit.date_kind is not None else food.date_kind,
         add_count=habit.add_count if habit else 0,
-        min_quantity=habit.min_quantity if habit else 1,
+        min_quantity=stock_minimum(food, habit),
         default_location_id=default_location(food, habit, locations, category_defaults),
         predictions=predictions,
         variants=food.variants,

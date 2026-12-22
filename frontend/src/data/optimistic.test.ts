@@ -54,6 +54,33 @@ const add: Command = {
 const eat: Command = { type: "use_up", id: "c-eat", occurred_at: at, lot: key, units: 1 };
 
 describe("applyCommand", () => {
+  it("only restocks consumed groceries", () => {
+    const home = { lots: [lot], shopping: [], trips: [] };
+    for (const type of ["discard", "gone"] as const)
+      expect(applyCommand(home, { ...eat, type }, context()).shopping).toEqual([]);
+    expect(applyCommand(home, eat, context(new Map(), { category: "leftovers" })).shopping).toEqual(
+      [],
+    );
+    const consumed = applyCommand(home, eat, context());
+    const stop: Command = {
+      type: "set_min_quantity",
+      id: "stop",
+      food_id: "milk",
+      occurred_at: at,
+      min_quantity: 0,
+      remove_auto: true,
+    };
+    const off = applyCommand(consumed, stop, context());
+    expect(off.shopping).toEqual([]);
+    expect(
+      applyCommand(
+        off,
+        { type: "undo", event_id: "stop", id: "undo", occurred_at: at },
+        context(new Map([["stop", snapshot(consumed, off)]])),
+      ),
+    ).toEqual(consumed);
+  });
+
   it("projects each check with the minimum in force at that point in the outbox", () => {
     const home = { lots: [{ ...lot, units: 2 }], shopping: [], trips: [] };
     const check: Command = {
@@ -61,7 +88,7 @@ describe("applyCommand", () => {
       id: "count",
       occurred_at: at,
       food_id: "milk",
-      edits: [{ lot: key, gone: 1 }],
+      edits: [{ lot: key, eaten: 1 }],
     };
     const raise: Command = {
       ...check,
@@ -248,7 +275,7 @@ describe("applyCommand", () => {
     expect(after.shopping).toEqual([entry]);
   });
 
-  it("lists the last unit once it is nearly empty, and undo takes it off again", () => {
+  it("does not restock a nearly empty unit", () => {
     const home: ApiStock = { lots: [lot], shopping: [], trips: [] };
     const low: Command = {
       type: "set_level",
@@ -258,7 +285,7 @@ describe("applyCommand", () => {
       level: "low",
     };
     const after = applyCommand(home, low, context());
-    expect(after.shopping).toMatchObject([{ food_id: "milk", quantity: 1, auto: true }]);
+    expect(after.shopping).toEqual([]);
     const undo: Command = { type: "undo", id: "u", occurred_at: at, event_id: "c-low" };
     expect(applyCommand(after, undo, context(new Map([["c-low", snapshot(home, after)]])))).toEqual(
       home,

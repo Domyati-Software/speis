@@ -169,6 +169,15 @@ export function createApiData(
         }),
       ),
     approveOAuth: (body) => ok(api.POST("/api/oauth/authorize", { body })),
+    mailFailures: (id) =>
+      ok(api.GET("/api/households/{household_id}/receipts/failures", household(id))),
+    dismissFailure: async (id, failureId) => {
+      await ok(
+        api.DELETE("/api/households/{household_id}/receipts/failures/{failure_id}", {
+          params: { path: { household_id: id, failure_id: failureId } },
+        }),
+      );
+    },
     waitingReceipts: (id) =>
       ok(api.GET("/api/households/{household_id}/receipts/waiting", household(id))),
     parkReceipt: (id, receipt) =>

@@ -498,6 +498,7 @@ export function PrimaryButton({
 
 /** A checkbox drawn as a box with a tick, in a label that holds `children` and the focus ring. */
 export function Checkbox({
+  describedBy,
   checked,
   onChange,
   label,
@@ -506,6 +507,7 @@ export function Checkbox({
 }: {
   checked: boolean;
   onChange: () => void;
+  describedBy?: string;
   /** For a checkbox without visible text. */
   label?: string;
   className: string;
@@ -525,6 +527,7 @@ export function Checkbox({
           checked={checked}
           onChange={onChange}
           aria-label={label}
+          aria-describedby={describedBy}
           className="absolute inset-0 m-0 cursor-pointer opacity-0"
         />
       </span>

@@ -39,7 +39,7 @@ import {
   useLotName,
 } from "../../../../ui/parts";
 import { ShoppingAdd } from "../../../../ui/ShoppingAdd";
-import { useUndoable } from "../../../../ui/toast";
+import { useStopRestock, useUndoable } from "../../../../ui/toast";
 import { useOnline } from "../../../../ui/useOnline";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/shopping")({
@@ -113,7 +113,8 @@ function Shopping() {
                 {basket.map(row)}
                 <div className="flex flex-wrap items-center gap-2.5 border-bar-off/40 border-t py-2.5 pr-2.5 pl-3.5">
                   <span className="min-w-28 flex-1 text-[13px] font-bold text-brand-ink">
-                    {t("shopping.unpackHint")}
+                    {t("shopping.unpackHint")}{" "}
+                    <span className="block font-semibold text-ink-2">{t("add.receipt.skip")}</span>
                   </span>
                   <Link
                     to="/h/$householdId/add"
@@ -267,6 +268,7 @@ function Row({
 }) {
   const { t } = useTranslation();
   const { send } = useCommands(householdId);
+  const stop = useStopRestock(householdId);
   const food = useFoodMap(householdId)?.get(item.foodId ?? "");
   const claimer = claims && !item.checked ? item.claimedBy : null;
   const quantityLabel = item.units > 1 ? `${item.name}×${item.units}` : item.name;
@@ -379,6 +381,15 @@ function Row({
           </button>
         )}
       </div>
+      {item.source === "auto" && !item.checked && item.foodId && (
+        <button
+          type="button"
+          className="pressable ml-14 min-h-11 rounded-xl px-2 text-sm font-extrabold text-brand-ink"
+          onClick={() => item.foodId && stop(item.foodId, item.name, item.variant)}
+        >
+          {t("shopping.stop")}
+        </button>
+      )}
       {editing && (
         <ShoppingItemSheet
           householdId={householdId}

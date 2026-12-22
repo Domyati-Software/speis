@@ -239,6 +239,7 @@ function foodFacts(catalog: ApiCatalog | undefined) {
     (catalog?.foods ?? []).map((f) => [
       f.id,
       {
+        category: f.category,
         minQuantity: f.min_quantity,
         packSize: f.pack_size ?? null,
         defaultPackSize: f.default_pack_size ?? f.pack_size ?? null,
@@ -610,6 +611,23 @@ export function useReadReceipt(householdId: string) {
     },
     [speis, queryClient, householdId],
   );
+}
+
+export function useMailFailures(householdId: string) {
+  const data = useData();
+  const client = useQueryClient();
+  const queryKey = ["mailFailures", householdId] as const;
+  const { data: failures = [] } = useQuery({
+    queryKey,
+    queryFn: () => data.mailFailures(householdId),
+    refetchOnMount: "always",
+  });
+  async function dismiss(id: string) {
+    await data.dismissFailure(householdId, id);
+    await client.cancelQueries({ queryKey });
+    client.setQueryData<typeof failures>(queryKey, (rows) => rows?.filter((row) => row.id !== id));
+  }
+  return { failures, dismiss };
 }
 
 /** The receipts that arrived by email or were parked and wait for review. */

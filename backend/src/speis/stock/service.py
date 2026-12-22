@@ -19,6 +19,7 @@ from speis.db.models import (
     FoodHabit,
     FoodTerm,
     Location,
+    stock_minimum,
 )
 from speis.domain import EventSource
 from speis.foods.catalog import built_in_categories, tile_label, valid_food_icons
@@ -81,7 +82,7 @@ from speis.stock.impact import (
 )
 from speis.stock.links import LinkCommand, change_link, link_key, relink, replace_link
 from speis.stock.packs import lot_capacities, set_pack_size, validate_bottle_removal
-from speis.stock.shopping import fulfil_shopping, replace_entries, restock, shopping
+from speis.stock.shopping import fulfil_shopping, remove_auto, replace_entries, restock, shopping
 from speis.stock.state import (
     Context,
     HabitBefore,
@@ -246,12 +247,16 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
         case SetMinQuantity():
             food = await require_food(db, ctx, command.food_id)
             habit = await locked_habit(db, ctx, food.id)
-            previous = habit.min_quantity if habit else 1
+            previous = stock_minimum(food, habit)
+            if (command.remove_auto or food.category == "leftovers") and command.min_quantity:
+                raise Rejected("invalid_entry")
             await _upsert_habit(db, ctx, food.id, min_quantity=command.min_quantity)
             return Record(
                 food_id=food.id,
                 habit=HabitBefore(min_quantity=previous),
-                shopping=await restock(db, ctx, food, command.occurred_at),
+                shopping=await remove_auto(db, ctx, food.id, command.auto_variant)
+                if command.remove_auto
+                else await restock(db, ctx, food, command.occurred_at),
             )
         case CheckStock():
             return await _check_stock(db, ctx, command)
@@ -396,7 +401,7 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
                 if isinstance(command, UseUp | Discard)
                 else None,
             )
-        if isinstance(command, UseUp | Discard | Gone | SetLevel):
+        if isinstance(command, UseUp):
             record.shopping = await restock(db, ctx, food, command.occurred_at)
     for key, old_price in record.prices:
         if key not in after:
@@ -437,7 +442,9 @@ async def _check_stock(db: AsyncSession, ctx: Context, command: CheckStock) -> R
     record = Record(food_id=food.id, lots=[(key, before[key]) for key in keys])
     if command.minimum:
         habit = await locked_habit(db, ctx, food.id)
-        previous = habit.min_quantity if habit else 1
+        previous = stock_minimum(food, habit)
+        if food.category == "leftovers" and command.minimum.quantity:
+            raise Rejected("invalid_entry")
         if previous != command.minimum.previous:
             raise Rejected("stock_changed")
         record.habit = HabitBefore(min_quantity=previous)
@@ -468,7 +475,7 @@ async def _check_stock(db: AsyncSession, ctx: Context, command: CheckStock) -> R
             food,
             command.occurred_at,
             purchase,
-            check_minimum=bool(command.minimum or any(edit.removed for edit in command.edits)),
+            check_minimum=bool(command.minimum or any(edit.eaten for edit in command.edits)),
         )
     for detail in (command.expiry, command.pack):
         if detail is None:

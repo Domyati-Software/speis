@@ -318,7 +318,7 @@ test("a line marked as not food is not food on the next receipt", async ({ page 
   await upload(page, "again.pdf", bag);
   setTimeout(release, 300);
 
-  await expect(list.getByRole("button", { name: "1 hinzufügen" })).toBeVisible();
+  await expect(list.getByRole("button", { name: "Kein Lebensmittel · 1" })).toBeVisible();
   await expect(list.getByText("XQZJ TRAGETASCHE")).toBeHidden();
   await list.getByRole("button", { name: "Kein Lebensmittel · 1" }).click();
   await list.getByRole("button", { name: "Ist ein Lebensmittel" }).click();
@@ -388,9 +388,17 @@ test("a receipt line takes a variety, and the next receipt remembers it", async 
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
 
   await upload(page, "again.pdf", pudding);
-  await expect(
-    list.getByRole("checkbox", { name: "Proteinpudding · Schoko · PROTEINPUDD SCHOKO" }),
-  ).toBeChecked();
+  await list.getByRole("button", { name: "Schon hinzugefügt · 1" }).click();
+  const matched = list.getByRole("checkbox", {
+    name: "Proteinpudding · Schoko · PROTEINPUDD SCHOKO",
+  });
+  await expect(matched).not.toBeChecked();
+  await expect(matched).toHaveAccessibleDescription(/Vor .* von .* hinzugefügt/);
+  await matched.check();
+  await expect(list.getByRole("button", { name: "1 hinzufügen" })).toBeEnabled();
+  await matched.uncheck();
+  await list.getByRole("button", { name: "Fertig", exact: true }).click();
+  await expect(list).toBeHidden();
 });
 
 test("a receipt line fills in its printed name as the variety", async ({ page }) => {

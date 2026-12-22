@@ -353,6 +353,9 @@
     "fixed": "{{name}}: set to {{duration}}"
   },
   "shopping": {
+    "stop": "Don’t restock",
+    "off": "Automatic restocking off for {{name}}",
+    "restocked": "{{name}} added to Shopping",
     "emptyTitle": "Your list is empty",
     "autoEntry": "{{name}} added automatically",
     "title": "Shopping",
@@ -737,6 +740,12 @@
     },
     "addedOnClose": "{{name}} added",
     "receipt": {
+      "already": "Already added · {{count}}",
+      "recent": "Added {{when}} ago by {{name}}",
+      "hours": "{{count}}h",
+      "minutes": "{{count}}m",
+      "partial": "{{count}} already added",
+      "skip": "Receipts skip unpacked items.",
       "dropTitle": "Drop a PDF or photo here",
       "dropActive": "Drop to import",
       "dropSubtitle": "Digital eBon (PDF), receipt photo, or app screenshots",
@@ -848,6 +857,10 @@
     },
     "perPack": "Per pack",
     "waiting": {
+      "noPdf": "No PDF attached",
+      "unreadable": "Couldn’t read receipt",
+      "choose": "Choose PDF or photo",
+      "dismiss": "Dismiss",
       "label": "Receipts waiting for review",
       "count_one": "{{count}} receipt waiting",
       "count_other": "{{count}} receipts waiting",

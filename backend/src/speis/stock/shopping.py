@@ -9,7 +9,7 @@ from msgspec import structs
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food, FoodHabit, LotRow, ShoppingTrip, pack_size
+from speis.db.models import Food, FoodHabit, LotRow, ShoppingTrip, pack_size, stock_minimum
 from speis.domain import Level
 from speis.stock.commands import (
     Purchase,
@@ -118,6 +118,16 @@ def _added(
     )
 
 
+async def remove_auto(
+    db: AsyncSession, ctx: Context, food_id: UUID, variant: str | None
+) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
+    key = ShoppingKey(food_id, None, variant)
+    entry = await find_entry(db, ctx, key)
+    if not entry or not entry.auto or entry.checked_at is not None:
+        raise Rejected("stock_changed")
+    return await write_entries(db, ctx, {key: entry}, {key: None})
+
+
 async def restock(
     db: AsyncSession,
     ctx: Context,
@@ -130,7 +140,7 @@ async def restock(
     """Apply the purchase and the final shortfall once, preserving existing requests."""
     food_id = food.id
     missing = 0
-    if check_minimum:
+    if check_minimum and food.category != "leftovers":
         habit = await db.get(FoodHabit, (ctx.household_id, food_id), populate_existing=True)
         lots = await db.execute(
             select(LotRow.units, LotRow.level).where(
@@ -138,7 +148,7 @@ async def restock(
             )
         )
         left = sum(counted_units(units, level) for units, level in lots)
-        missing = shortfall(habit.min_quantity if habit else 1, pack_size(food, habit) or 1, left)
+        missing = shortfall(stock_minimum(food, habit), pack_size(food, habit) or 1, left)
     if not missing and not purchase:
         return []
     generic = ShoppingKey(food_id, None)

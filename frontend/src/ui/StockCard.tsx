@@ -3,19 +3,10 @@ import type { TFunction } from "i18next";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { openCommand, takeOutCommand } from "../data/commands";
-import { countedUnits, shortfall } from "../data/optimistic";
-import { useFoods, useShopping, useStock } from "../data/queries";
 import type { Command } from "../data/speis";
 import { Icon, type IconName } from "./Icon";
 import { HOLDABLE, SLOP, useLongPress } from "./longPress";
-import {
-  displayVariant,
-  isLiquid,
-  isOnShoppingList,
-  lotName,
-  relativeDay,
-  type StockItem,
-} from "./model";
+import { displayVariant, isLiquid, lotName, relativeDay, type StockItem } from "./model";
 import { consumeIcon, tracksWholePacks } from "./packQuantities";
 import {
   Avatar,
@@ -136,9 +127,6 @@ export function useStockAction(householdId: string) {
   const { t } = useTranslation();
   const lotName = useLotName();
   const today = useToday();
-  const stock = useStock(householdId).data;
-  const foods = useFoods(householdId).data;
-  const shopping = useShopping(householdId).data;
   const undoable = useUndoable(householdId);
 
   return (item: StockItem, action: StockAction, units = 1) => {
@@ -148,17 +136,7 @@ export function useStockAction(householdId: string) {
     const label = units > 1 ? `${named} ×${units}` : named;
     const doneKey = action === "eaten" && isLiquid(item) ? "drunk" : action;
     const done = t(`actions.done.${doneKey}`, { name: label });
-    const food = foods?.find((f) => f.id === item.foodId);
-    // The opened unit goes first, so what stays of this lot is sealed.
-    const left = (stock ?? [])
-      .filter((other) => other.foodId === item.foodId)
-      .reduce((sum, other) => sum + countedUnits(other.units, other.level), 0);
-    const leftAfter = left - countedUnits(item.units, item.level) + Math.max(0, item.units - units);
-    const listed = isOnShoppingList(shopping, item.foodId);
-    const restocks =
-      (action === "eaten" || action === "discarded") &&
-      shortfall(food?.minQuantity ?? 1, food?.packSize ?? 1, leftAfter) > 0;
-    undoable(command, restocks && !listed ? t("actions.onList", { done }) : done);
+    undoable(command, done);
   };
 }
 

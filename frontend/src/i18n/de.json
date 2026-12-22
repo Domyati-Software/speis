@@ -353,6 +353,9 @@
     "fixed": "{{name}}: {{duration}} festgelegt"
   },
   "shopping": {
+    "stop": "Nicht nachkaufen",
+    "off": "Automatisches Nachkaufen für {{name}} deaktiviert",
+    "restocked": "{{name}} zur Einkaufsliste hinzugefügt",
     "emptyTitle": "Deine Liste ist leer",
     "autoEntry": "{{name}} von selbst hinzugefügt",
     "title": "Einkaufen",
@@ -737,6 +740,12 @@
     },
     "addedOnClose": "{{name}} hinzugefügt",
     "receipt": {
+      "already": "Schon hinzugefügt · {{count}}",
+      "recent": "Vor {{when}} von {{name}} hinzugefügt",
+      "hours": "{{count}} Std.",
+      "minutes": "{{count}} Min.",
+      "partial": "{{count}} schon hinzugefügt",
+      "skip": "Bons überspringen bereits ausgepackte Artikel.",
       "dropTitle": "PDF oder Foto hierher ziehen",
       "dropActive": "Zum Einlesen loslassen",
       "dropSubtitle": "Digitaler eBon (PDF), Kassenbon-Foto oder App-Screenshots",
@@ -848,6 +857,10 @@
     },
     "perPack": "Pro Packung",
     "waiting": {
+      "noPdf": "Kein PDF angehängt",
+      "unreadable": "Bon nicht lesbar",
+      "choose": "PDF oder Foto auswählen",
+      "dismiss": "Ausblenden",
       "label": "Kassenbons zum Ansehen",
       "count_one": "{{count}} Kassenbon wartet",
       "count_other": "{{count}} Kassenbons warten",

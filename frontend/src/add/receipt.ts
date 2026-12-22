@@ -63,7 +63,13 @@ export type ReceiptRow = {
   /** Kept for the review of a collected photo, which says what the member changed. */
   offered: ReceiptItem["offered"];
   line:
-    | { kind: "food"; draft: Draft; checked: boolean; suggested: boolean }
+    | {
+        kind: "food";
+        draft: Draft;
+        checked: boolean;
+        suggested: boolean;
+        recent?: { units: number; full: boolean; at: string; by: string };
+      }
     | ({ kind: "needs_food" } & UnknownHint)
     | { kind: "not_food" };
 };
@@ -113,10 +119,12 @@ function printedProduct(row: { text: string | null; name: string }): string | nu
 }
 
 export function receiptReview(
-  { items, missing, store, captureId }: Receipt,
+  { items, missing, store, captureId, recentAdds }: Receipt,
   context: UnpackContext,
 ): ReceiptReview {
   const linked = new Map<string, Choice>();
+  // Allocate just once at review creation. Refetches never reset the member's choices.
+  const available = recentAdds?.map((add) => ({ ...add }));
   const rows = items.map(({ text, name, units, match, unitPriceCents, offered }): ReceiptRow => {
     const price = unitPriceCents == null ? {} : { unitPriceCents };
     const row = { text, name, units, offered, ...price };
@@ -147,9 +155,37 @@ export function receiptReview(
       location: locationForPrinted(match.food, name, context.locations),
       ...price,
     });
+    let remaining = units;
+    let first: NonNullable<Receipt["recentAdds"]>[number] | undefined;
+    for (const add of available ?? []) {
+      if (!remaining) break;
+      if (
+        !add.units ||
+        add.food_id !== draft.food.id ||
+        add.variant !== normalizeVariant(draft.variant)
+      )
+        continue;
+      first ??= add;
+      const used = Math.min(remaining, add.units);
+      remaining -= used;
+      add.units -= used;
+    }
+    const recent = first && {
+      units: units - remaining,
+      full: remaining === 0,
+      at: first.added_at,
+      by: first.added_by,
+    };
     return {
       ...row,
-      line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
+      units: remaining || units,
+      line: {
+        kind: "food",
+        draft: { ...draft, units: remaining || units },
+        checked: remaining > 0,
+        suggested: match.kind === "suggested",
+        recent,
+      },
     };
   });
   return { rows, linked, missing, store, pendingCreates: [], captureId };
@@ -159,10 +195,13 @@ export function receiptReview(
 export function parkableReceipt(review: ReceiptReview): ApiParkReceipt {
   return {
     store: review.store,
-    lines: review.rows.map(({ text, name, units, unitPriceCents }) => ({
+    lines: review.rows.map(({ text, name, units, unitPriceCents, line }) => ({
       text,
       name,
-      units,
+      units:
+        line.kind === "food" && line.recent
+          ? units + (line.recent.full ? 0 : line.recent.units)
+          : units,
       unit_price_cents: unitPriceCents ?? null,
     })),
     missing: review.missing,
@@ -286,7 +325,12 @@ export function receipt(
       return withRows(
         sameText((row) =>
           row.line.kind === "food"
-            ? { ...row.line, suggested: false, draft: editDraft(row.line.draft, event, context) }
+            ? {
+                ...row.line,
+                recent: undefined,
+                suggested: false,
+                draft: editDraft(row.line.draft, event, context),
+              }
             : row.line,
         ),
       );

@@ -62,6 +62,7 @@ import {
   useCommands,
   useFoods,
   useHousehold,
+  useMailFailures,
   useResolveBarcode,
   useReviewCapture,
   useShopping,
@@ -174,6 +175,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const trip = useTrips(householdId);
   const { send, undo: undoCommand } = useCommands(householdId);
   const resolve = useResolveBarcode(householdId);
+  const mail = useMailFailures(householdId);
   const waiting = useWaitingReceipts(householdId).data ?? [];
   const throwAwayReceipt = useThrowAwayReceipt(householdId);
   const reviewCapture = useReviewCapture(householdId);
@@ -428,6 +430,44 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     if (context) setOverlay({ kind: "review", review: receiptReview(read, context), waitingId });
   });
 
+  const recover = (id: string, trigger: HTMLButtonElement) => {
+    const desktop = desktopReceiptInput.current;
+    const input = desktop?.closest("aside")?.offsetParent
+      ? desktop
+      : (receiptInput.current ?? desktop);
+    if (!input) return;
+    const controller = new AbortController();
+    const reset = () => {
+      controller.abort();
+      trigger.focus();
+    };
+    input.addEventListener("cancel", reset, { signal: controller.signal });
+    input.addEventListener(
+      "change",
+      async (event) => {
+        // Consume this selection here instead of opening the normal photo editor.
+        event.stopPropagation();
+        const picked = classifyReceiptFiles([...(input.files ?? [])]);
+        input.value = "";
+        reset();
+        if (!picked) return;
+        if (picked.kind === "invalid") {
+          toast({ tone: "error", message: t("add.receipt.errors.unsupported_file") });
+          return;
+        }
+        const opened = await importReceipt(
+          picked.kind === "pdf"
+            ? picked
+            : { kind: "gallery", files: picked.kind === "photo" ? [picked.file] : picked.files },
+        );
+        if (opened) await mail.dismiss(id).catch(() => undefined);
+        else requestAnimationFrame(() => trigger.focus());
+      },
+      { signal: controller.signal },
+    );
+    input.click();
+  };
+
   const handleReceiptFiles = (files: File[]) => {
     const picked = classifyReceiptFiles(files);
     if (!picked) return;
@@ -484,7 +524,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     if (overlay?.kind !== "review" || !context || leavingReceipt.current) return;
     const since = stateRef.current.session.length;
     const { entries, send: commands } = commitReceipt(overlay.review, context);
-    send(...commands);
+    if (commands.length) send(...commands);
     if (overlay.waitingId) void throwAwayReceipt(overlay.waitingId).catch(() => undefined);
     const { captureId } = overlay.review;
     if (captureId) reviewCapture(captureId, reviewedLines(overlay.review));
@@ -494,7 +534,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
       leavingReceipt.current = true;
       saveAndLeave();
     }
-    toastAdded(t("add.receipt.added", { count: addedCount(entries) }), since);
+    if (entries.length) toastAdded(t("add.receipt.added", { count: addedCount(entries) }), since);
   };
 
   const parkAndClose = async () => {
@@ -648,9 +688,12 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     >
       {leaveSheet}
       <SyncStatus inline />
-      {waiting.length > 0 && !draft && (
+      {(waiting.length > 0 || mail.failures.length > 0) && !draft && (
         <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 lg:border-b lg:border-line lg:px-6 lg:pt-4">
           <WaitingReceipts
+            mail={mail}
+            onRecover={recover}
+            busy={importing}
             householdId={householdId}
             onReview={(receipt) => void openWaiting(receipt.id)}
           />

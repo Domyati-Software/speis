@@ -712,6 +712,17 @@ class RecipeIngredient(Base):
     staple: Mapped[bool] = mapped_column(server_default="false")
 
 
+class FailedReceiptMail(Base):
+    __tablename__ = "failed_receipt_mail"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), index=True
+    )
+    reason: Mapped[str]
+    received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class WaitingReceipt(Base):
     """A receipt that arrived by email or was parked from a scan or upload and waits for someone
     to review it. Only the lines read from it, never the mail, PDF, or photo."""
@@ -752,6 +763,13 @@ class ForwardingConfirmation(Base):
     link: Mapped[str]
     code: Mapped[str | None]
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+def stock_minimum(food: Food, habit: FoodHabit | None) -> int:
+    """Leftovers are made at home, even when an older habit has the default of one."""
+    if food.category == "leftovers":
+        return 0
+    return habit.min_quantity if habit else 1
 
 
 def pack_size(food: Food, habit: FoodHabit | None) -> int | None:

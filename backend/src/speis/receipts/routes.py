@@ -1,7 +1,8 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import partial
+from math import ceil
 from typing import Annotated, Protocol
 from uuid import UUID
 
@@ -21,7 +22,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.barcodes.resolution import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
-from speis.db.models import Membership, ReceiptAlias, WaitingReceipt
+from speis.db.models import (
+    EventRow,
+    FailedReceiptMail,
+    Membership,
+    ReceiptAlias,
+    User,
+    WaitingReceipt,
+)
 from speis.foods.catalog import built_in_food_id
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
@@ -90,6 +98,20 @@ class ReceiptItem(Struct):
     unit_price_cents: int | None = None
 
 
+class RecentAdd(Struct):
+    food_id: UUID
+    variant: str | None
+    units: int
+    added_at: datetime
+    added_by: str
+
+
+class MailFailure(Struct):
+    id: UUID
+    reason: str
+    received_at: datetime
+
+
 class Receipt(Struct):
     """`missing` says what the receipt itself shows was not read. `store` is the key of the store
     that printed it: rewe, aldi, ..., or `other` for a store without rules of its own."""
@@ -99,6 +121,7 @@ class Receipt(Struct):
     store: str
     # The photo's capture when receipt collection kept it: send the review there once added.
     capture_id: UUID | None = None
+    recent_adds: list[RecentAdd] | None = None
 
 
 class ReceiptLink(Struct):
@@ -426,6 +449,34 @@ class ReceiptsController(Controller):
         )
         return [ReceiptLink(*row) for row in rows]
 
+    @get("/failures")
+    async def failures(
+        self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
+    ) -> list[MailFailure]:
+        rows = await db_session.scalars(
+            select(FailedReceiptMail)
+            .where(
+                FailedReceiptMail.household_id == household_id,
+                FailedReceiptMail.received_at > func.now() - timedelta(days=14),
+            )
+            .order_by(FailedReceiptMail.received_at.desc(), FailedReceiptMail.id)
+        )
+        return [MailFailure(row.id, row.reason, row.received_at) for row in rows]
+
+    @delete("/failures/{failure_id:uuid}", status_code=204)
+    async def dismiss_failure(
+        self,
+        household_id: FromPath[UUID],
+        failure_id: FromPath[UUID],
+        db_session: NamedDependency[AsyncSession],
+    ) -> None:
+        await db_session.execute(
+            sql_delete(FailedReceiptMail).where(
+                FailedReceiptMail.household_id == household_id,
+                FailedReceiptMail.id == failure_id,
+            )
+        )
+
     @get("/waiting")
     async def waiting(
         self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
@@ -588,17 +639,51 @@ async def match_receipt(
                 break
         else:
             matches[text] = Unknown(product=None)
+    items = [
+        ReceiptItem(
+            text=line.text,
+            name=line.name,
+            units=line.units,
+            match=_counter_match(store, line.name) if line.text is None else matches[line.text],
+            unit_price_cents=line.unit_price_cents,
+        )
+        for line in parsed.lines
+    ]
+    food_ids: set[UUID] = set()
+    for item in items:
+        if isinstance(item.match, Known):
+            food_ids.add(item.match.food_id)
+        elif isinstance(item.match, Suggested):
+            food_ids.update(item.match.food_ids)
+    # Lot timestamps lose earlier additions when identical lots merge.
+    recent = await db.execute(
+        select(
+            EventRow.food_id,
+            EventRow.payload["command"]["variant"].astext,
+            EventRow.units,
+            EventRow.payload["command"]["pack_size"].as_integer(),
+            EventRow.occurred_at,
+            User.display_name,
+        )
+        .join(User, User.id == EventRow.user_id)
+        .where(
+            EventRow.household_id == household_id,
+            EventRow.kind == "add",
+            EventRow.food_id.in_(food_ids),
+            EventRow.undone_by.is_(None),
+            EventRow.occurred_at.between(func.now() - timedelta(hours=24), func.now()),
+        )
+        .order_by(EventRow.occurred_at.desc(), EventRow.seq.desc())
+    )
     return Receipt(
-        items=[
-            ReceiptItem(
-                text=line.text,
-                name=line.name,
-                units=line.units,
-                match=_counter_match(store, line.name) if line.text is None else matches[line.text],
-                unit_price_cents=line.unit_price_cents,
-            )
-            for line in parsed.lines
-        ],
+        items=items,
+        recent_adds=[
+            # Receipt quantities count packs. Stock events can count individual pieces.
+            RecentAdd(food_id, variant, ceil(units / (pack or 1)), at, name)
+            for food_id, variant, units, pack, at, name in recent
+            if food_id is not None
+        ]
+        or None,
         missing=parsed.missing,
         store=store,
     )

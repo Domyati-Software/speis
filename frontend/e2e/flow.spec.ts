@@ -27,7 +27,7 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
 
   await swipeLeft(page, "Milch");
   await page.getByRole("button", { name: "Gegessen" }).click();
-  await expect(page.getByText("Milch gegessen")).toBeVisible();
+  await expect(page.getByText("Milch zur Einkaufsliste hinzugefügt")).toBeVisible();
 
   await page.getByRole("link", { name: "Einkaufen" }).click();
   await expect(page.getByRole("checkbox", { name: /Milch/ })).toBeVisible();

@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { localDate } from "../data/map";
-import { useThrowAwayReceipt, useWaitingReceipts } from "../data/queries";
+import { type useMailFailures, useThrowAwayReceipt, useWaitingReceipts } from "../data/queries";
 import { SMALL_BUTTON, useServerChange } from "../household/parts";
 import { Icon } from "../ui/Icon";
 import type { WaitingReceipt } from "../ui/model";
@@ -37,8 +37,14 @@ function saveFolded(householdId: string, folded: boolean) {
 export function WaitingReceipts({
   householdId,
   onReview,
+  mail,
+  busy,
+  onRecover,
 }: {
   householdId: string;
+  mail?: ReturnType<typeof useMailFailures>;
+  busy?: boolean;
+  onRecover?: (id: string, trigger: HTMLButtonElement) => void;
   onReview: (receipt: WaitingReceipt) => void;
 }) {
   const receipts = useWaitingReceipts(householdId).data ?? [];
@@ -51,7 +57,9 @@ export function WaitingReceipts({
   const [folded, setFolded] = useState(() => isFolded(householdId));
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const visible = receipts.filter((receipt) => !hidden.has(receipt.id));
-  if (visible.length === 0) return null;
+  const failures = mail?.failures ?? [];
+  const section = useRef<HTMLElement>(null);
+  if (!failures.length && visible.length === 0) return null;
   const toggle = () => {
     saveFolded(householdId, !folded);
     setFolded(!folded);
@@ -80,22 +88,68 @@ export function WaitingReceipts({
     });
   };
   return (
-    <section aria-label={t("add.waiting.label")} className="flex flex-col gap-2">
-      <button
-        type="button"
-        aria-expanded={!folded}
-        onClick={toggle}
-        className="pressable flex min-h-11 items-center gap-2.5 rounded-2xl bg-card px-3.5 text-left text-ink"
-      >
-        <Icon name="receipt" size={18} className="text-brand-ink" />
-        <span className="flex-1 text-sm font-extrabold">
-          {t("add.waiting.count", { count: visible.length })}
-        </span>
-        <span className="text-[13px] font-bold text-ink-2">
-          {folded ? t("add.waiting.unfold") : t("add.waiting.fold")}
-        </span>
-        <Icon name={folded ? "chevronDown" : "chevronUp"} size={18} className="text-ink-2" />
-      </button>
+    <section ref={section} aria-label={t("add.waiting.label")} className="flex flex-col gap-2">
+      {failures.map((failure, index) => (
+        <article key={failure.id} className="rounded-2xl bg-card px-3.5 pt-3 pb-1">
+          <p className="m-0 text-[13px] font-semibold text-amber-ink">
+            {t(failure.reason === "no_pdf" ? "add.waiting.noPdf" : "add.waiting.unreadable")} ·{" "}
+            <time dateTime={failure.received_at}>
+              {new Date(failure.received_at).toLocaleString(language, {
+                dateStyle: "short",
+                timeStyle: "short",
+              })}
+            </time>
+          </p>
+          <div className="flex flex-wrap gap-x-2">
+            <button
+              type="button"
+              data-recover=""
+              disabled={busy}
+              className="pressable min-h-11 text-sm font-extrabold text-brand-ink"
+              onClick={(event) => onRecover?.(failure.id, event.currentTarget)}
+            >
+              {t("add.waiting.choose")}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              className="pressable ml-auto min-h-11 text-sm font-extrabold text-ink-2"
+              onClick={async () => {
+                if (!mail || !(await change(() => mail.dismiss(failure.id)))) return;
+                requestAnimationFrame(() => {
+                  const rows = section.current?.querySelectorAll<HTMLButtonElement>(
+                    "[data-recover],button[aria-expanded]",
+                  );
+                  (
+                    rows?.[index] ??
+                    rows?.[index - 1] ??
+                    document.querySelector<HTMLInputElement>(".receipt-pdf input")
+                  )?.focus();
+                });
+              }}
+            >
+              {t("add.waiting.dismiss")}
+            </button>
+          </div>
+        </article>
+      ))}
+      {visible.length > 0 && (
+        <button
+          type="button"
+          aria-expanded={!folded}
+          onClick={toggle}
+          className="pressable flex min-h-11 items-center gap-2.5 rounded-2xl bg-card px-3.5 text-left text-ink"
+        >
+          <Icon name="receipt" size={18} className="text-brand-ink" />
+          <span className="flex-1 text-sm font-extrabold">
+            {t("add.waiting.count", { count: visible.length })}
+          </span>
+          <span className="text-[13px] font-bold text-ink-2">
+            {folded ? t("add.waiting.unfold") : t("add.waiting.fold")}
+          </span>
+          <Icon name={folded ? "chevronDown" : "chevronUp"} size={18} className="text-ink-2" />
+        </button>
+      )}
       {folded
         ? null
         : visible.map((receipt) => {

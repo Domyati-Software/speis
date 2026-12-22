@@ -29,6 +29,38 @@ async def minimum(home: Home) -> int:
     return next(f["min_quantity"] for f in foods if f["id"] == MILK)
 
 
+async def test_spoiled_needs_an_explicit_purchase(home: Home) -> None:
+    await home.send(home.add(), command("discard", lot=home.key()))
+    assert not await home.shopping()
+    await home.send(home.add(), check(home, "buy", discarded=1))
+    [entry] = await home.shopping()
+    assert entry["quantity"] == 1
+    assert not entry["auto"]
+
+
+async def test_stop_restock_and_undo_preserve_consumption(home: Home) -> None:
+    await home.send(home.add(), command("use_up", lot=home.key()))
+    before = await home.shopping()
+    assert before[0]["auto"]
+    stop = command("set_min_quantity", food_id=MILK, min_quantity=0, remove_auto=True)
+    await home.send(stop)
+    assert await home.shopping() == []
+    assert await minimum(home) == 0
+    await home.send(command("undo", event_id=stop["id"]))
+    assert await minimum(home) == 1
+    assert await home.shopping() == before
+    assert await home.lots() == []
+
+
+async def test_stale_opt_out_preserves_manual_row_and_minimum(home: Home) -> None:
+    await home.send(command("shopping_add", food_id=MILK))
+    stop = command("set_min_quantity", food_id=MILK, min_quantity=0, remove_auto=True)
+    [result] = await home.send(stop)
+    assert result["reason"] == "stock_changed"
+    assert await minimum(home) == 1
+    assert len(await home.shopping()) == 1
+
+
 async def impact(home: Home) -> dict[str, Any]:
     return (await home.client.get(f"/api/households/{home.id}/impact?month=2026-12-01")).json()
 

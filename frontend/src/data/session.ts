@@ -16,6 +16,7 @@ const privateKeys = new Set([
   "receiptMailboxes",
   "receiptAddress",
   "receiptShortcut",
+  "mailFailures",
   "waitingReceipts",
 ]);
 const cacheKey = (userId: string) => `speis.cache.${userId}`;

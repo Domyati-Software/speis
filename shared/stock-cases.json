@@ -516,6 +516,7 @@
     }
   ],
   "shortfall_cases": [
+    {"name": "leftovers and disabled staples stay off the list when empty", "stock": [], "min_quantity": 0, "pack_size": null, "packs": 0},
     {"name": "a last unit nearly empty is short one", "stock": [{"level": "low", "opened_on": "2026-12-03"}], "min_quantity": 1, "pack_size": null, "packs": 1},
     {"name": "a nearly empty unit with a sealed one elsewhere is enough", "stock": [{"level": "low", "opened_on": "2026-12-03"}, {"expires_on": "2026-12-20"}], "min_quantity": 1, "pack_size": null, "packs": 0},
     {"name": "a half full unit still counts", "stock": [{"level": "half", "opened_on": "2026-12-03"}], "min_quantity": 1, "pack_size": null, "packs": 0},

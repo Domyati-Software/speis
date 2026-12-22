@@ -65,7 +65,7 @@ export function ProductSettings({
     <DisclosureCard icon="gear" title={t("detail.settings")} subtitle={summary} detached>
       <div className="flex flex-col gap-2.5 pt-2.5">
         <KeepsFor householdId={householdId} food={food} lots={lots} />
-        <MinQuantity householdId={householdId} food={food} />
+        {food.category !== "leftovers" && <MinQuantity householdId={householdId} food={food} />}
         {hasBulkPack && <CountedSwitch householdId={householdId} food={food} />}
         {food.custom && (
           <button

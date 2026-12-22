@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 from msgspec import Meta, Struct
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import FoodHabit, pack_size
+from speis.db.models import FoodHabit, pack_size, stock_minimum
 from speis.domain import Category, Level, LocationName
 from speis.foods.routes import SEARCH_LIMIT
 from speis.households.service import lock_household
@@ -308,7 +308,7 @@ async def _search_stock(
                 "pack_size": resolved_pack,
                 "status": status,
                 "total_units": sum(lot.units for lot in food_lots),
-                "min_quantity": habit.min_quantity if habit is not None else 1,
+                "min_quantity": stock_minimum(food, habit),
                 "last_confirmed_on": confirmed_on,
                 "on_shopping_list": food.id in shopping_food_ids,
                 "lots": [
@@ -554,7 +554,7 @@ async def _set_min_quantity(
         return tool_result(err or {"error": "food_not_found"}, is_error=True)
 
     habit_before = await db.get(FoodHabit, (household_id, target_food.id))
-    previous_min = habit_before.min_quantity if habit_before is not None else 1
+    previous_min = stock_minimum(target_food, habit_before)
     shopping_before = await load_shopping(db, household_id)
 
     now = datetime.now().astimezone()

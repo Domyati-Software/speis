@@ -231,7 +231,7 @@ test("split three missing onions across eaten and discarded, then undo both", as
   await expect
     .poll(stock)
     .toMatchObject({ lots: [], shopping: [{ food_id, auto: true, quantity: 3 }] });
-  await expect(page.getByText("2 gegessen, 1 weggeworfen")).toBeVisible();
+  await expect(page.getByText("Zwiebeln zur Einkaufsliste hinzugefügt")).toBeVisible();
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect(adjust).toHaveText("×3");
   await expect.poll(stock).toMatchObject({ lots: [{ ...lot, units: 3 }], shopping: [] });

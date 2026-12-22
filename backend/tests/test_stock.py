@@ -374,7 +374,7 @@ async def test_gone_counts_neither_as_eaten_nor_as_thrown_away(anna: Home) -> No
     stats = (await anna.client.get(f"/api/households/{anna.id}/stats")).json()
     assert await anna.lots() == []
     assert stats["this_month"] == {"eaten": 0, "frozen": 0, "thrown_away": 0}
-    assert [entry["food_id"] for entry in await anna.shopping()] == [MILK]
+    assert await anna.shopping() == []
 
 
 async def test_the_stock_answers_304_while_unchanged(anna: Home) -> None:
@@ -396,7 +396,7 @@ async def test_using_up_the_last_one_puts_it_on_the_list(anna: Home) -> None:
 
     await anna.send(command("use_up", lot=anna.key(), units=2))
     assert await anna.shopping() == []
-    await anna.send(command("discard", lot=anna.key(expires_on="2026-12-20")))
+    await anna.send(command("use_up", lot=anna.key(expires_on="2026-12-20")))
 
     [entry] = await anna.shopping()
     assert (entry["food_id"], entry["quantity"], entry["auto"], entry["added_by"]) == (
@@ -405,6 +405,14 @@ async def test_using_up_the_last_one_puts_it_on_the_list(anna: Home) -> None:
         True,
         None,
     )
+
+
+async def test_leftovers_never_restock(anna: Home) -> None:
+    food_id = str(built_in_food_id("leftovers"))
+    await anna.send(anna.add(food_id), command("use_up", lot=anna.key(food_id)))
+    assert not await anna.shopping()
+    foods = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()["foods"]
+    assert next(f["min_quantity"] for f in foods if f["id"] == food_id) == 0
 
 
 async def test_a_food_with_no_minimum_stays_off_the_list(anna: Home) -> None:
@@ -431,7 +439,7 @@ async def test_below_its_minimum_a_food_goes_on_the_list_for_the_difference(anna
     assert listed(await anna.shopping()) == [(CREAM, 2, True)]
 
     await anna.send(command("discard", lot=cream))
-    assert listed(await anna.shopping()) == [(CREAM, 3, True)]
+    assert listed(await anna.shopping()) == [(CREAM, 2, True)]
 
     await anna.send(anna.add(CREAM, units=3))
     assert await anna.shopping() == []
@@ -479,11 +487,11 @@ async def test_undo_puts_back_what_the_list_asked_for_before(anna: Home) -> None
     assert [lot["units"] for lot in await anna.lots()] == [3]
 
 
-async def test_a_nearly_empty_last_one_puts_it_on_the_list(anna: Home) -> None:
+async def test_a_nearly_empty_last_one_does_not_restock_until_used(anna: Home) -> None:
     await anna.send(anna.add())
 
     await anna.send(low := command("set_level", lot=anna.key(), level="low"))
-    assert listed(await anna.shopping()) == [(MILK, 1, True)]
+    assert await anna.shopping() == []
     await anna.send(command("undo", event_id=low["id"]))
 
     assert await anna.shopping() == []
@@ -510,7 +518,9 @@ async def test_a_nearly_empty_one_does_not_count_toward_the_minimum(anna: Home) 
 
     await anna.send(command("set_level", lot=anna.key(CREAM, expires_on="2026-12-06"), level="low"))
 
-    assert listed(await anna.shopping()) == [(CREAM, 1, True)]
+    assert await anna.shopping() == []
+    await anna.send(command("use_up", lot=anna.key(CREAM)))
+    assert listed(await anna.shopping()) == [(CREAM, 2, True)]
 
 
 async def test_nearly_empty_never_lowers_what_the_list_asks_for(anna: Home) -> None:
@@ -536,10 +546,10 @@ async def test_the_minimum_leaves_an_entry_in_the_basket_alone(anna: Home) -> No
     assert entry["checked_at"] is not None
 
 
-async def test_a_removed_entry_comes_back_only_with_the_next_level_or_take_out(
+async def test_a_removed_entry_comes_back_only_with_the_next_use(
     anna: Home,
 ) -> None:
-    await anna.send(anna.add(), command("set_level", lot=anna.key(), level="low"))
+    await anna.send(anna.add(), command("shopping_add", food_id=MILK))
     await anna.send(command("shopping_remove", food_id=MILK))
 
     await anna.send(
@@ -549,6 +559,8 @@ async def test_a_removed_entry_comes_back_only_with_the_next_level_or_take_out(
     assert await anna.shopping() == []
     await anna.send(command("set_level", lot=anna.key(location_id=anna.pantry), level="low"))
 
+    assert await anna.shopping() == []
+    await anna.send(command("use_up", lot=anna.key(location_id=anna.pantry)))
     assert listed(await anna.shopping()) == [(MILK, 1, True)]
 
 

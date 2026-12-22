@@ -95,7 +95,10 @@ export function useReceiptImport(
       );
       if (ticket !== latestImport.current) return;
       if (read.items.length === 0) toast({ message: t("add.receipt.empty"), tone: "error" });
-      else onRead(read, source.kind === "waiting" ? source.id : undefined);
+      else {
+        onRead(read, source.kind === "waiting" ? source.id : undefined);
+        return true;
+      }
     } catch (error) {
       if (ticket !== latestImport.current) return;
       if (kind === "waiting" && error instanceof ApiError && error.status === 404) {
