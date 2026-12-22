@@ -678,7 +678,7 @@ async def test_mcp_reduce_inventory_and_set_min_quantity(
     )
 
     # 1. Book out a cooked recipe in one batch:
-    #    - Milk: remove 1 carton and mark the remaining carton "low" (triggers auto-restock!)
+    #    - Milk: remove 1 carton and mark the remaining carton "low"
     #    - Oats: directly remove the whole pack (units=1 -> removed=True, triggers auto-restock!)
     #    - Salt: reduce remaining level to "half" without removing it
     reduce_res = (
@@ -720,10 +720,10 @@ async def test_mcp_reduce_inventory_and_set_min_quantity(
     assert by_food[SALT]["level"] == "half"
     assert by_food[SALT]["removed"] is False
 
-    # Milk (marked low -> 0 counted units < min 1) and Oats (0 units < min 1) were auto-restocked;
-    # Salt (half -> 1 counted unit >= min 1) was not.
+    # Oats ran out. Milk still had a carton when used, and changing its level alone
+    # does not restock it.
     added_ids = {e["food_id"] for e in reduce_res["shopping_list_added"]}
-    assert added_ids == {MILK, OATS}
+    assert added_ids == {OATS}
 
     # 2. Raise minimum quantity of Salt to 3 -> immediately auto-adds 2 packs to shopping list!
     min_res = (

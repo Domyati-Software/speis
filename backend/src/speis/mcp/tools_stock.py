@@ -105,8 +105,7 @@ class ConsumeItemInput(LotSelectorInput, forbid_unknown_fields=True, kw_only=Tru
             Meta(
                 description=(
                     "Optional remaining fill level ('half', 'low', or 'full') for a partially-used "
-                    "container instead of removing it. Setting 'low' triggers auto-restock if "
-                    "below minimum."
+                    "container instead of removing it. Level changes never trigger restocking."
                 )
             ),
         ]
@@ -636,8 +635,8 @@ CONSUME_ITEM_SPEC = ToolSpec(
     name="consume_item",
     description=(
         "Mark one or more units of a stocked item as eaten/used, or lower an opened container's "
-        "remaining fill level (`level`: 'half' or 'low'), via Speis's event log (updates rescued "
-        "stats and auto-restocks the shopping list if below minimum). For pack-counted items with "
+        "remaining fill level (`level`: 'half' or 'low'), via Speis's event log. Only using up "
+        "units can trigger automatic restocking. For pack-counted items with "
         "an unspecified count (`counted_by='pack'`, e.g. onions, potatoes, cartons), ask the user "
         "about the remaining fill status before booking them out. If the item is not in Speis, "
         "ask the user if they want to add it and how full it is ('full', 'half', or 'low')."
@@ -656,8 +655,8 @@ REDUCE_INVENTORY_SPEC = ToolSpec(
         "cartons), ask the user about the remaining fill status before booking them out. If any "
         "items are returned in `missing_from_inventory` (`not_in_stock` / `lot_not_found`), reply "
         "and ask the user if they want to add them to Speis and how full they are ('full', "
-        "'half', or 'low'). Automatically restocks the shopping list for any item that drops "
-        "below its minimum quantity and returns `shopping_list_added`."
+        "'half', or 'low'). Only using up units can trigger restocking. Returns "
+        "a list of new requests in `shopping_list_added`."
     ),
     input_type=ReduceInventoryInput,
     handler=_reduce_inventory,
