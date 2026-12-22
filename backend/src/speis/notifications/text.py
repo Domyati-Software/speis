@@ -34,9 +34,15 @@ Message = Digest | ReceiptArrived | ForwardingRequested | TripStarted
 TEXTS: dict[Locale, dict[str, str]] = {
     "en": {
         "expiring.title": "Eat soon",
-        "expiring.alone": "{first} expires by tomorrow.",
-        "expiring.more_one": "{first} and 1 more expire by tomorrow.",
-        "expiring.more_other": "{first} and {more} more expire by tomorrow.",
+        "expiring.title_use_by": "Past its date",
+        "expiring.yesterday": "{first} passed its date yesterday. Still good or toss it?",
+        "expiring.yesterday_use_by": (
+            "{first} passed its use-by date yesterday. Please do not eat it anymore."
+        ),
+        "expiring.today": "{first} expires today.",
+        "expiring.tomorrow": "{first} expires tomorrow.",
+        "expiring.more_one": "Plus 1 more.",
+        "expiring.more_other": "Plus {more} more.",
         "check.title": "Fridge check",
         "check.body_one": "Is {first} still there? 1 item to check.",
         "check.body_other": "Is {first} still there? {count} items to check.",
@@ -53,9 +59,15 @@ TEXTS: dict[Locale, dict[str, str]] = {
     },
     "de": {
         "expiring.title": "Bald essen",
-        "expiring.alone": "{first} läuft bis morgen ab.",
-        "expiring.more_one": "{first} und noch 1 Sache laufen bis morgen ab.",
-        "expiring.more_other": "{first} und noch {more} Sachen laufen bis morgen ab.",
+        "expiring.title_use_by": "Abgelaufen",
+        "expiring.yesterday": "{first} ist seit gestern drüber. Noch gut oder weg?",
+        "expiring.yesterday_use_by": (
+            "{first} ist seit gestern über dem Verbrauchsdatum. Bitte nicht mehr essen."
+        ),
+        "expiring.today": "{first} läuft heute ab.",
+        "expiring.tomorrow": "{first} läuft morgen ab.",
+        "expiring.more_one": "Dazu noch 1 Sache.",
+        "expiring.more_other": "Dazu noch {more} Sachen.",
         "check.title": "Kühlschrank-Check",
         "check.body_one": "Ist {first} noch da? 1 Sache kurz prüfen.",
         "check.body_other": "Ist {first} noch da? {count} Sachen kurz prüfen.",
@@ -81,12 +93,16 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
     """The title and body of a push."""
     texts = TEXTS[locale]
     match message:
-        case Expiring(count=1, first=first):
-            return texts["expiring.title"], texts["expiring.alone"].format(first=first)
-        case Expiring(count=count, first=first):
-            more = count - 1
-            body = texts[f"expiring.more_{_plural(more)}"].format(first=first, more=more)
-            return texts["expiring.title"], body
+        case Expiring(count=count, first=first, first_due=first_due, first_kind=first_kind):
+            # Past a use-by date the food is unsafe, so there is nothing left to check.
+            if first_due == "yesterday" and first_kind == "use_by":
+                title, key = texts["expiring.title_use_by"], "expiring.yesterday_use_by"
+            else:
+                title, key = texts["expiring.title"], f"expiring.{first_due}"
+            body = texts[key].format(first=first)
+            if more := count - 1:
+                body += " " + texts[f"expiring.more_{_plural(more)}"].format(more=more)
+            return title, body
         case Check(count=count, first=first):
             body = texts[f"check.body_{_plural(count)}"].format(count=count, first=first)
             return texts["check.title"], body
