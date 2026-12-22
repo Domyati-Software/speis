@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { ShortcutPreview } from "../../../../household/ShortcutPreview";
+import { isAppleDevice } from "../../../../pwa/install";
 import { AssistantProviders } from "../../../../ui/AssistantProviders";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
@@ -21,6 +23,7 @@ const EYEBROW =
 function IntelligencePage() {
   const { householdId } = Route.useParams();
   const { t } = useTranslation();
+  const showAppleShortcut = typeof navigator !== "undefined" && isAppleDevice(navigator);
   return (
     <div className="tab-page mx-auto max-w-5xl pb-8">
       <header className="mb-2 flex items-start gap-2.5 sm:gap-3.5">
@@ -102,6 +105,39 @@ function IntelligencePage() {
             </div>
           </aside>
         </section>
+        {showAppleShortcut && (
+          <section
+            className="grid grid-cols-1 items-center gap-5 border-line border-y px-5.5 py-6 md:grid-cols-[1.1fr_1fr] md:gap-9 sm:p-9"
+            aria-labelledby="apple-shortcut-title"
+          >
+            <div>
+              <p className={EYEBROW}>
+                <Icon name="camera" size={17} />
+                {t("intelligence.appleShortcut.label")}
+              </p>
+              <h2
+                id="apple-shortcut-title"
+                className="app-display mt-0 mb-3 max-w-sm text-[27px] sm:text-[32px]"
+              >
+                {t("intelligence.appleShortcut.title")}
+              </h2>
+              <p className="m-0 max-w-[600px] text-sm leading-relaxed text-ink-2">
+                {t("intelligence.appleShortcut.body")}
+              </p>
+              <Link
+                to="/h/$householdId/settings/$section"
+                params={{ householdId, section: "receipt-shortcut" }}
+                className="pressable mt-5 inline-flex min-h-[46px] w-full items-center justify-center gap-3 rounded-[13px] bg-brand-soft px-3 text-center [overflow-wrap:anywhere] pointer-hover:bg-panel sm:px-4.5 py-3 text-sm font-extrabold text-brand-ink no-underline sm:w-auto"
+              >
+                {t("intelligence.appleShortcut.cta")}
+                <Icon name="chevronRight" size={18} className="shrink-0" />
+              </Link>
+            </div>
+            <div className="rounded-[20px] bg-canvas p-[12px] sm:p-5">
+              <ShortcutPreview />
+            </div>
+          </section>
+        )}
         <section className="px-5.5 pt-6 sm:px-9 sm:pt-7.5" aria-labelledby="memory-title">
           <div className="block sm:flex sm:items-center sm:justify-between sm:gap-4">
             <div>

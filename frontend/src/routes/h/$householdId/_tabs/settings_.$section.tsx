@@ -61,7 +61,9 @@ function SettingsSection() {
         >
           <Icon name="back" size={22} />
         </button>
-        <h1 className="m-0 min-w-0 flex-1 text-2xl font-extrabold leading-tight">{t(title)}</h1>
+        <h1 className="m-0 min-w-0 flex-1 text-2xl font-extrabold leading-tight [overflow-wrap:anywhere]">
+          {t(title)}
+        </h1>
       </div>
       {household ? <Page household={household} /> : <SkeletonList />}
     </div>

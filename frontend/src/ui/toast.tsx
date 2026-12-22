@@ -36,6 +36,8 @@ const TOAST_ACTION =
 
 const ToastContext = createContext<(toast: Omit<Toast, "id">) => void>(() => undefined);
 
+const ToastDismissContext = createContext<(commandId: string) => void>(() => undefined);
+
 const ToastTarget = createContext<(node: HTMLDivElement | null) => void>(() => undefined);
 
 export function SheetToast() {
@@ -67,6 +69,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     settle();
     setToast(null);
   }, [settle]);
+  const dismissCommand = useCallback((commandId: string) => {
+    if (waiting.current?.commandId === commandId) {
+      waiting.current = null;
+    }
+    setToast((current) => (current?.commandId === commandId ? null : current));
+  }, []);
 
   const toastId = toast?.id;
   useEffect(() => {
@@ -157,28 +165,34 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
   return (
     <ToastContext.Provider value={show}>
-      <ToastTarget.Provider value={setTarget}>{children}</ToastTarget.Provider>
-      {target ? (
-        card && createPortal(card, target)
-      ) : (
-        <div
-          aria-live="polite"
-          className="pointer-events-none fixed inset-x-0 z-[70] mx-auto flex max-w-md justify-center px-4"
-          style={
-            success
-              ? { top: "calc(48px + env(safe-area-inset-top))" }
-              : { bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }
-          }
-        >
-          {card}
-        </div>
-      )}
+      <ToastDismissContext.Provider value={dismissCommand}>
+        <ToastTarget.Provider value={setTarget}>{children}</ToastTarget.Provider>
+        {target ? (
+          card && createPortal(card, target)
+        ) : (
+          <div
+            aria-live="polite"
+            className="pointer-events-none fixed inset-x-0 z-[70] mx-auto flex max-w-md justify-center px-4"
+            style={
+              success
+                ? { top: "calc(48px + env(safe-area-inset-top))" }
+                : { bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }
+            }
+          >
+            {card}
+          </div>
+        )}
+      </ToastDismissContext.Provider>
     </ToastContext.Provider>
   );
 }
 
 export function useToast() {
   return useContext(ToastContext);
+}
+
+export function useDismissToast() {
+  return useContext(ToastDismissContext);
 }
 
 /** Sends one or more stock commands, after any they need first, and offers to undo them for five seconds. */

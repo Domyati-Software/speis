@@ -37,7 +37,7 @@ A household is the unit that owns everything: locations, custom foods, stock, an
 - The user picks the current household with a switcher in the header. Every screen shows the current household only: stock, search, the "use soon" list, and the shopping list. Every add goes into the current household.
 - The current household is part of the URL: `/h/{household_id}/...`. Links and browser history therefore always point at one household.
 - At start, the app opens the household that was current last time on this device. On a new device, or if the user left that household, the app opens the main household. A weekend at the parents' home stays on their household until the user switches back.
-- Expiry notifications default to on for the main household and off for secondary households. Each member can change this under **Household**. Turning reminders off for the main household requires checking a box and confirming. Other households use a single switch.
+- Expiry notifications default to on for the main household and off for secondary households. Each member can change this under **Household**. Turning expiry reminders off for the main household requires checking a box and confirming. Other households and fridge check reminders (`notify_check`, on by default for new memberships) use a single switch.
 - On first sign-in, the server creates **Home** or **Zuhause** and makes it the main household. When the original owner finishes setup, the server personalizes that name if nobody has renamed it. Existing households keep their names.
 - A member joins a household through an invite link. Anyone who opens the link by the end of the next day in the household's timezone can join, so one link posted in a group chat brings in everyone there. The link lasts one to two days.
 - A member can make any of their households the main household.
@@ -468,6 +468,15 @@ REWE sends the eBon as an email; Kaufland keeps it in its app. Today it takes fi
 - **Receipts that were never reviewed go away.** After 14 days a waiting receipt disappears. Two waiting receipts show as two cards, newest first. A card stays until someone reviews it or throws it away: **Review** opens the list, and **Throw away** deletes it for everyone. There is no in-between. A row above the cards says how many receipts wait and folds the cards away on this phone; the row itself stays while any receipt waits, so none is out of sight.
 - **Only receipts get in.** Mail with no PDF the parsers can read, or from anyone but a member, is dropped and leaves no trace in the app. Speis keeps only the receipt lines it read, never the mail or the PDF.
 
+### iPhone shortcut (Apple Intelligence)
+
+An iPhone with Apple Intelligence can read a paper receipt through Apple’s Shortcuts app.
+
+- **Personal link.** Each member gets a private link for this household. The **iPhone shortcut** page under Household shows the link, a copyable prompt and four setup steps. When an iCloud link is configured, **Add to Shortcuts** installs **Bon an Speis**. On Apple devices, **Speis Intelligence** also links to the setup page.
+- **Photo privacy.** Speis receives only the extracted receipt data. Choose **On-Device** in the **Use Model** action to keep the photo on your phone. Choosing **Cloud** allows Apple to process it remotely.
+- **Replacing a link.** **New link** gives you five seconds to undo the change. Only your previous link stops working. Other members’ links and the household receipt email address stay the same. Leaving the household revokes your link.
+- **Same review flow.** Accepted receipts land on Eat soon as waiting receipts for review, send a push notification to household members, and return a localized confirmation message that the shortcut can show as an iOS notification.
+
 ### Shopping trips
 
 "I'm at the store, do we need anything?" is a phone call that happens in every household. Speis can do it without the call.
@@ -505,7 +514,7 @@ REWE sends the eBon as an email; Kaufland keeps it in its app. Today it takes fi
 - Fridge check: one card per lot, oldest confirmation first, with **Still here**, **Less**, and **Gone**. The check keeps the stock true without anybody editing it item by item. **Gone** logs the lot as gone, which counts as unknown, not as waste. **Less** and **Gone** show an undo message; undo puts the card back. At the end, "Fridge is up to date" says how long it took and counts what was confirmed, gone and added; for each lot that was gone, **Eaten** or **Thrown away** can be picked, and skipping that leaves it unknown.
 - Unsure items: a lot nobody confirmed for three weeks shows dashed in Inventory, "last confirmed 3 weeks ago", with **Still there?**. A card on top, "3 items we are not sure about", starts a check of just those lots, wherever they are.
 - Alexa skill with the intents in [Alexa](#alexa) and the code linking flow.
-- At each reminder time, Speis checks which items still need using up. Only members with `notify_expiry` on for that household get the reminder. If nothing is expiring, Speis can suggest a fridge check at most once a week.
+- At each reminder time, Speis checks which items still need using up and whether a fridge check is due. Members toggle expiry reminders (`notify_expiry`) and fridge check reminders (`notify_check`) independently per household, sharing their scheduled times with at most one push per slot. When both are enabled, expiring items take priority; when expiry reminders are off and fridge checks are on, Speis still sends fridge checks on schedule, subject to the weekly member and two-day household cooldowns.
 - Live updates when another household member changes the stock.
 - A digital PDF receipt opens as a review list on the add screen. A photo of a paper Aldi, REWE or Austrian BILLA receipt, or the screenshots of an EDEKA app receipt, opens the same list. See [Adding things: the unpack flow](#adding-things-the-unpack-flow).
 

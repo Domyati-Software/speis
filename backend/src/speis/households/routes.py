@@ -8,11 +8,12 @@ from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotFoundException
 from litestar.params import FromPath, JSONBody
-from msgspec import UNSET, Meta, Struct, UnsetType
+from msgspec import UNSET, Meta, Struct, UnsetType, to_builtins
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.auth.sessions import clear_session_cookie
 from speis.config import Settings
 from speis.db.models import (
     EventRow,
@@ -35,6 +36,7 @@ from speis.households.service import (
     create_household,
     create_household_location,
     delete_household_location,
+    delete_user,
     find_membership,
     lock_household,
     lock_member_household,
@@ -60,8 +62,10 @@ class HouseholdSummary(Struct):
     icon: HomeIcon
     role: Role
     notify_expiry: bool
+    notify_check: bool
     notify_trips: bool
     member_count: int
+    owner_count: int
     can_personalize: bool
 
 
@@ -163,6 +167,7 @@ class MembershipUpdate(Struct):
 
     notify_trips: bool | UnsetType = UNSET
     notify_expiry: bool | UnsetType = UNSET
+    notify_check: bool | UnsetType = UNSET
     icon: HomeIcon | UnsetType = UNSET
 
 
@@ -192,6 +197,12 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
         .correlate(Household)
         .scalar_subquery()
     )
+    owner_count = (
+        select(func.count())
+        .where(Membership.household_id == Household.id, Membership.role == "owner")
+        .correlate(Household)
+        .scalar_subquery()
+    )
     rows = await db.execute(
         select(
             Household.id,
@@ -199,8 +210,10 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             Membership.icon,
             Membership.role,
             Membership.expiry_reminders_enabled(),
+            Membership.notify_check,
             Membership.notify_trips,
             member_count,
+            owner_count,
             Membership.can_personalize(),
         )
         .join(Membership, Membership.household_id == Household.id)
@@ -363,6 +376,15 @@ async def update_me(
     return await build_me(db_session, user)
 
 
+@delete("/me", status_code=204)
+async def delete_me(
+    request: Request[User, Any, State],
+    db_session: NamedDependency[AsyncSession],
+) -> Response[None]:
+    await delete_user(db_session, request.user.id)
+    return Response(None, status_code=204, cookies=[clear_session_cookie(request)])
+
+
 @post("/households")
 async def new_household(
     data: JSONBody[NewHousehold],
@@ -497,21 +519,18 @@ class HouseholdController(Controller):
             membership.user_id,
             resource=f"preferences:{membership.user_id}",
         )
-        if data.notify_trips is UNSET and data.notify_expiry is UNSET and data.icon is UNSET:
+        values: dict[str, Any] = to_builtins(data)
+        if not values:
             return await build_me(db_session, user)
         statement = update(Membership).where(
             Membership.user_id == user.id,
             Membership.household_id == membership.household_id,
         )
-        if data.notify_trips is not UNSET:
-            statement = statement.values(notify_trips=data.notify_trips)
-        if data.notify_expiry is not UNSET:
+        if "notify_expiry" in values:
             # Choosing the default clears the override, so it follows future moves.
-            statement = statement.where(User.id == Membership.user_id).values(
-                notify_expiry=func.nullif(data.notify_expiry, Membership.is_main())
-            )
-        if data.icon is not UNSET:
-            statement = statement.values(icon=data.icon)
+            statement = statement.where(User.id == Membership.user_id)
+            values["notify_expiry"] = func.nullif(values["notify_expiry"], Membership.is_main())
+        statement = statement.values(**values)
         if await db_session.scalar(statement.returning(Membership.household_id)) is None:
             raise NotFoundException()
         return await build_me(db_session, user)

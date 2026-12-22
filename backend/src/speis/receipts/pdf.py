@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from io import BytesIO
 
-from pypdf import PdfReader
+from pypdf import PageObject, PdfReader
 
 # A REWE eBon or a Kaufland receipt is one to three pages. Wolt prints its receipt on the first
 # two and its terms of use after it, so only the first pages are read.
@@ -39,6 +39,14 @@ def _xml_attachments(reader: PdfReader) -> tuple[tuple[str, bytes], ...]:
     return tuple(found)
 
 
+def _page_text(page: PageObject) -> str:
+    # Some monospace invoice PDFs emit a whole page without line breaks in default mode.
+    text = page.extract_text()
+    if "\n" not in text and len(text) > 200:
+        return page.extract_text(extraction_mode="layout")
+    return text
+
+
 def _read_pages(content: bytes) -> tuple[PdfReader, str]:
     if not content.startswith(b"%PDF-"):
         raise NotAPdf
@@ -46,7 +54,7 @@ def _read_pages(content: bytes) -> tuple[PdfReader, str]:
         reader = PdfReader(BytesIO(content))
         pages = reader.pages[:MAX_PAGES]
         # The Rossmann eBon draws its spaces with the emoji variation selector.
-        text = "\n".join(page.extract_text() for page in pages).replace("\ufe0f", " ")
+        text = "\n".join(_page_text(page) for page in pages).replace("\ufe0f", " ")
     except Exception as error:
         raise NotAPdf from error
     return reader, text

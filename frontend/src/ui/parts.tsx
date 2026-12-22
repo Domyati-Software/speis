@@ -61,7 +61,10 @@ const TILE_SIZE = {
   xl: { className: "size-14 rounded-[14px] text-lg", showLabel: true },
   category: { className: "size-12 rounded-[14px] text-[17px]", showLabel: false },
   hero: { className: "size-[68px] rounded-[18px] text-[22px]", showLabel: true },
-  card: { className: "size-[120px] rounded-[32px] text-[40px]", showLabel: true },
+  card: {
+    className: "size-[clamp(76px,14dvh,120px)] rounded-[26%] text-[clamp(26px,5dvh,40px)]",
+    showLabel: true,
+  },
 };
 
 export function FoodIcon({
@@ -307,7 +310,7 @@ export function EmptyState({
   body,
   children,
 }: {
-  icon: "basket" | "book";
+  icon: "basket" | "book" | "fridgeCheck";
   title: string;
   body: string;
   children?: ReactNode;

@@ -26,6 +26,7 @@ from speis.households.guards import membership_guard, provide_membership
 from speis.households.routes import (
     HouseholdController,
     accept_invite,
+    delete_me,
     invite_preview,
     me,
     new_household,
@@ -48,8 +49,10 @@ from speis.receipts.inbound import (
     ForwardingConfirmationController,
     ReceiptAddressController,
     ReceiptMailboxController,
+    ReceiptShortcutController,
     forget_old_receipts_hourly,
     inbound_receipts,
+    inbound_shortcut_receipt,
 )
 from speis.receipts.routes import ReceiptsController
 from speis.recipes.routes import RecipesController
@@ -122,6 +125,7 @@ def create_app(
         health,
         AuthController,
         inbound_receipts,
+        inbound_shortcut_receipt,
         McpController,
         PublicOAuthController,
         *([dev_login] if settings.dev_login else []),
@@ -137,6 +141,7 @@ def create_app(
             BarcodesController,
             ReceiptsController,
             ReceiptAddressController,
+            ReceiptShortcutController,
             ForwardingConfirmationController,
             ReceiptMailboxController,
             McpTokensController,
@@ -150,6 +155,7 @@ def create_app(
         route_handlers=[
             me,
             update_me,
+            delete_me,
             new_household,
             invite_preview,
             accept_invite,

@@ -46,12 +46,14 @@ function isKnown(detail: string | null): detail is KnownError {
 export function useCopy() {
   const { t } = useTranslation();
   const toast = useToast();
-  return async (text: string, copied: string) => {
+  return async (text: string, copied: string): Promise<boolean> => {
     try {
       await navigator.clipboard.writeText(text);
       toast({ message: copied });
+      return true;
     } catch {
       toast({ message: t("household.copyFailed"), tone: "error" });
+      return false;
     }
   };
 }

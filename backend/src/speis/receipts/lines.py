@@ -4,6 +4,7 @@ import re
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 
+import msgspec
 from msgspec import Meta, Struct
 from msgspec.structs import replace
 
@@ -13,7 +14,7 @@ from speis.stock.commands import RECEIPT_TEXT_LENGTH
 MAX_SEARCH_KEYS = 200
 
 
-_SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT", "TREUERABATT")
+_SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT", "TREUERABATT", "DPG ")
 # An amount as every store prints it: `-1,29`.
 AMOUNT = r"-?\d+,\d\d"
 # Marks an invoice or order confirmation, not a till receipt.
@@ -28,14 +29,16 @@ class NotAReceipt(Exception):
 
 class ReceiptLine(Struct, frozen=True):
     """`text` is the alias key that `link_receipt_text` stores. `name` is the printed name, to
-    show and to search foods with. They differ where the store prints an article number. A line
-    that names no product, such as EDEKA's counter goods by category, has no key: it is never
-    linked, so no food it once was comes back for the next receipt."""
+    show and to search foods with. `search_name` is an optional fallback search name (such as an
+    English translation) used only when `name` matches nothing. They differ where the store prints
+    an article number. A line that names no product, such as EDEKA's counter goods by category,
+    has no key: it is never linked, so no food it once was comes back for the next receipt."""
 
     text: str | None
     name: str
     units: int
     unit_price_cents: int | None = None
+    search_name: str | msgspec.UnsetType | None = msgspec.UNSET
 
 
 class ItemsMissing(Struct, frozen=True, tag="items_missing"):
@@ -61,7 +64,7 @@ class ParsedReceipt(Struct, frozen=True):
 
 
 def fits_search_budget(receipt: ParsedReceipt) -> bool:
-    """Matching searches once per distinct linkable text. Counter rows need no search."""
+    """Each linkable text can trigger two searches, one per distinct name. Counters need none."""
     return len({line.text for line in receipt.lines if line.text is not None}) <= MAX_SEARCH_KEYS
 
 
@@ -96,10 +99,13 @@ def unit_cents(amount: str, count: int) -> int | None:
     """Per-unit positive price in cents from a printed line total, or None if unavailable."""
     if not amount:
         return None
-    total = cents(amount)
-    if not 0 < total <= MAX_UNIT_PRICE_CENTS * count:
+    return unit_cents_from_total(cents(amount), count)
+
+
+def unit_cents_from_total(total_cents: int, count: int) -> int | None:
+    if not 0 < total_cents <= MAX_UNIT_PRICE_CENTS * count:
         return None
-    return max(1, round(total / count))
+    return max(1, round(total_cents / count))
 
 
 def gross_unit_cents(amount: Decimal, vat_percent: Decimal | None = None) -> int | None:
@@ -128,7 +134,14 @@ def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:
                 )
             elif price is None:
                 price = line.unit_price_cents
-            found[at[line.text]] = replace(first, units=combined, unit_price_cents=price)
+            found[at[line.text]] = replace(
+                first,
+                units=combined,
+                unit_price_cents=price,
+                search_name=first.search_name
+                if isinstance(first.search_name, str)
+                else line.search_name,
+            )
             continue
         if line.text is not None:
             at[line.text] = len(found)

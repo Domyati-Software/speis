@@ -9,11 +9,23 @@ from zoneinfo import ZoneInfo
 
 import anyio
 from litestar import Litestar
-from sqlalchemy import exists, select
+from sqlalchemy import and_, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food, Household, LotRow, Membership, PushSubscription, User
-from speis.notifications.digest import Digest, DigestLot, Expiring, Unsure, digest, due_slots
+from speis.db.models import (
+    EventRow,
+    Food,
+    FoodHabit,
+    Household,
+    Location,
+    LotRow,
+    Membership,
+    PushSubscription,
+    User,
+    pack_size,
+)
+from speis.foods.predict import cadence_days, resolve, shelf_life_layers
+from speis.notifications.digest import Check, Digest, DigestLot, Expiring, digest, due_slots
 from speis.notifications.push import PushSender, Sessions, message_push, push_to_users
 
 logger = logging.getLogger(__name__)
@@ -25,7 +37,7 @@ def reminder_url(message: Digest, household_id: UUID) -> str:
     match message:
         case Expiring():
             return f"/h/{household_id}"
-        case Unsure():
+        case Check():
             return f"/h/{household_id}/check?unsure=true"
 
 
@@ -43,7 +55,7 @@ async def _memberships_due_for_reminders(
         .join(Household, Household.id == Membership.household_id)
         .join(User, User.id == Membership.user_id)
         .where(
-            Membership.expiry_reminders_enabled(),
+            Membership.reminders_enabled(),
             exists().where(PushSubscription.user_id == Membership.user_id),
         )
     )
@@ -59,42 +71,95 @@ async def _claim_due_reminders(
 ) -> list[tuple[datetime, Digest]]:
     row = (
         await db.execute(
-            select(Membership, User, Household.timezone)
+            select(Membership, User, Household.timezone, Membership.expiry_reminders_enabled())
             .join(User, User.id == Membership.user_id)
             .join(Household, Household.id == Membership.household_id)
             .where(
                 Membership.user_id == user_id,
                 Membership.household_id == household_id,
-                Membership.expiry_reminders_enabled(),
+                Membership.reminders_enabled(),
             )
             .with_for_update(of=Membership, skip_locked=True, key_share=True)
         )
     ).one_or_none()
     if row is None:
         return []
-    membership, user, timezone = row
+    membership, user, timezone, include_expiry = row
     zone = ZoneInfo(timezone)
     slots = due_slots(now.astimezone(zone), user.digest_times, membership.last_digest_slot)
     if not slots:
         return []
     food_name = Food.name_de if user.locale == "de" else Food.name_en
     rows = await db.execute(
-        select(food_name, LotRow.expires_on, LotRow.date_kind, LotRow.last_confirmed_at)
+        select(LotRow, Food, Location, FoodHabit)
         .join(Food, Food.id == LotRow.food_id)
+        .join(Location, Location.id == LotRow.location_id)
+        .outerjoin(
+            FoodHabit,
+            and_(
+                FoodHabit.food_id == LotRow.food_id,
+                FoodHabit.household_id == LotRow.household_id,
+            ),
+        )
         .where(LotRow.household_id == household_id)
         .order_by(food_name)
     )
-    lots = [
-        DigestLot(name, expires_on, date_kind, confirmed_at.astimezone(zone).date())
-        for name, expires_on, date_kind, confirmed_at in rows
-    ]
+    lots: list[DigestLot] = []
+    for lot_row, food, location, habit in rows:
+        prediction = resolve(shelf_life_layers(food, habit, location))
+        p_size = pack_size(food, habit)
+        counted = (food.key is None and food.category == "leftovers") or p_size is not None
+        lots.append(
+            DigestLot(
+                name=food.name_de if user.locale == "de" else food.name_en,
+                expires_on=lot_row.expires_on,
+                date_kind=lot_row.date_kind,
+                confirmed_on=lot_row.last_confirmed_at.astimezone(zone).date(),
+                food_id=str(lot_row.food_id),
+                location_kind=location.kind,
+                level=lot_row.level,
+                units=lot_row.units,
+                counted=counted,
+                estimated=lot_row.estimated,
+                opened_on=lot_row.opened_on,
+                opened_days=food.opened_days,
+                needs_review=lot_row.needs_review,
+                needs_variant=food.needs_variant,
+                variant=lot_row.variant,
+                added_on=lot_row.added_at.astimezone(zone).date(),
+                predicted_days=prediction.days if prediction is not None else None,
+                cadence_days=cadence_days(habit.recent_add_days) if habit is not None else None,
+                pack_size=p_size,
+                variant_pack_sizes=habit.variant_pack_sizes if habit is not None else {},
+                min_quantity=habit.min_quantity if habit is not None else 1,
+            )
+        )
+    last_confirm = await db.scalar(
+        select(func.max(EventRow.occurred_at)).where(
+            EventRow.household_id == household_id,
+            EventRow.kind == "confirm",
+            EventRow.units > 0,
+            EventRow.occurred_at <= now,
+            EventRow.undone_by.is_(None),
+        )
+    )
+    household_checked_on = (
+        last_confirm.astimezone(zone).date() if last_confirm is not None else None
+    )
     messages = []
     for slot in slots:
-        message = digest(lots, slot.date(), membership.unsure_nudged_on)
+        message = digest(
+            lots,
+            slot.date(),
+            membership.unsure_nudged_on,
+            household_checked_on,
+            include_expiry=include_expiry,
+            include_check=membership.notify_check,
+        )
         if message is None:
             continue
         membership.last_digest_slot = slot
-        if isinstance(message, Unsure):
+        if isinstance(message, Check):
             membership.unsure_nudged_on = slot.date()
         messages.append((slot, message))
     return messages
