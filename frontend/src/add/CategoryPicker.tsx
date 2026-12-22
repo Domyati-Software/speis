@@ -8,9 +8,7 @@ import {
   durationLabel,
   type FoodChoice,
   kindDays,
-  type Language,
   namedExactly,
-  searchFoods,
   shortNames,
 } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
@@ -97,73 +95,31 @@ export function filterCategories(
   return categories.filter((c) => matchesQuery(c, tokens));
 }
 
+const words = (text: string) => fold(text).split(/[\s\-/,&]+/u);
+
 /**
- * Likely categories for a typed product name, from direct category matches and the categories of
- * matching catalog foods. Never auto-selected: shown as one-tap suggestions so the user stays in
- * control of the shelf-life estimate and date type.
+ * Up to three likely categories for a product name, best first: the one with that very name, or
+ * else those with a word that starts like it, those of `similar` foods, and those with a word
+ * inside it ("Käse" in "Käsekuchen"). They are only offered, because the category also decides
+ * the date type.
  */
 export function suggestCategories(
-  query: string,
+  productName: string,
   categories: readonly CategoryInfo[],
-  foods: readonly Pick<FoodChoice, "names" | "aliases" | "category">[],
-  language: Language,
-  limit = 3,
+  similar: readonly Pick<FoodChoice, "category">[],
 ): readonly CategoryInfo[] {
-  const trimmed = normalizeCategoryName(query);
-  if (trimmed.length < 2) return [];
-
-  const byKey = new Map(categories.map((c) => [c.key, c]));
-  const scores = new Map<Category, number>();
-  const addScore = (key: Category, points: number) => {
-    if (!byKey.has(key)) return;
-    scores.set(key, (scores.get(key) ?? 0) + points);
-  };
-
-  // Whole words only: "Ei" is in "Fleisch" too.
-  const typed = fold(trimmed);
-  for (const category of categories) {
-    if (namedExactly(category.name, trimmed)) addScore(category.key, 100);
-    else if (
-      fold(`${category.name.de} ${category.name.en}`)
-        .split(/[\s\-/,&]+/u)
-        .some((word) => word.startsWith(typed))
-    ) {
-      addScore(category.key, 60);
-    }
-  }
-
-  const queryWords = fold(trimmed)
-    .split(/[\s\-/,&]+/u)
-    .filter((word) => word.length >= 4);
-  if (queryWords.length > 0) {
-    for (const category of categories) {
-      const catWords = fold(`${category.name.de} ${category.name.en}`)
-        .split(/[\s\-/,&]+/u)
-        .filter((word) => word.length >= 4);
-      if (catWords.some((catWord) => queryWords.some((qWord) => qWord.includes(catWord)))) {
-        addScore(category.key, 30);
-      }
-    }
-  }
-
-  const foodMatches = searchFoods(foods, trimmed, language).slice(0, 5);
-  for (let index = 0; index < foodMatches.length; index++) {
-    const food = foodMatches[index];
-    if (!food) continue;
-    addScore(food.category, Math.max(12, 40 - index * 6));
-  }
-
-  const ranked = [...scores.entries()].sort((a, b) => b[1] - a[1]);
-  const topScore = ranked[0]?.[1] ?? 0;
-  const minScore = topScore >= 60 ? Math.max(24, topScore * 0.15) : 0;
-
-  return ranked
-    .filter(([, score]) => score >= minScore)
-    .slice(0, limit)
-    .flatMap(([key]) => {
-      const info = byKey.get(key);
-      return info ? [info] : [];
-    });
+  const typed = fold(normalizeCategoryName(productName));
+  if (typed.length < 2) return [];
+  const exact = categories.find((category) => namedExactly(category.name, productName));
+  if (exact) return [exact];
+  const withWord = (matches: (word: string) => boolean) =>
+    categories.filter(({ name }) => words(`${name.de} ${name.en}`).some(matches));
+  const likely = [
+    ...withWord((word) => word.startsWith(typed)),
+    ...similar.flatMap((food) => categories.filter(({ key }) => key === food.category)),
+    ...withWord((word) => word.length >= 4 && typed.includes(word)),
+  ];
+  return [...new Set(likely)].slice(0, 3);
 }
 
 export function groupCategories(
@@ -275,7 +231,6 @@ export function CategoryPickerSheet({
         <h2
           ref={heading}
           tabIndex={-1}
-          data-autofocus
           className="m-0 min-w-0 text-xl font-extrabold leading-tight outline-none"
         >
           {t("flows.manual.chooseCategory")}

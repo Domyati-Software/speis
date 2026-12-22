@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeVariant } from "../data/apply";
 import {
@@ -16,9 +16,7 @@ import { Icon } from "../ui/Icon";
 import {
   addDays,
   type Category,
-  durationLabel,
   type FoodChoice,
-  formatDate,
   kindDays,
   type Location,
   namedExactly,
@@ -36,9 +34,11 @@ import {
   useToday,
 } from "../ui/parts";
 import { type DateChoice, SetDateSheet } from "../ui/SetDateSheet";
-import { AddPage, EstimateBox } from "./AddPage";
+import { AddPage } from "./AddPage";
+import { CategoryField } from "./CategoryField";
 import { CategoryPickerSheet, suggestCategories } from "./CategoryPicker";
-import { VariantField } from "./DraftForm";
+import { MissingBadge, VariantField } from "./DraftForm";
+import { NewProductEstimate } from "./NewProductEstimate";
 
 export type NewProductAdd = FoodCreation & {
   variant?: string | null;
@@ -46,14 +46,6 @@ export type NewProductAdd = FoodCreation & {
   location: Location;
   expiry: DateChoice | null;
 };
-
-function MissingBadge({ label }: { label: string }) {
-  return (
-    <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-amber-fill px-2 py-0.5 text-xs font-extrabold text-amber-fill-ink">
-      {label}
-    </span>
-  );
-}
 
 /** Foods the household may have meant. Folded away once a category says it is a new one. */
 function SimilarFoods({
@@ -130,21 +122,14 @@ export function NewProduct({
   onAdd: (add: NewProductAdd) => void;
 }) {
   const { t } = useTranslation();
-  const name = useName();
   const language = useLanguage();
   const today = useToday();
   const foods = useFoods(householdId).data ?? [];
   const catalogCategories = useCategories(householdId);
   const [draftCategories, setDraftCategories] =
     useState<readonly CreateCategoryCommand[]>(pendingCategories);
-  const allCategories = useMemo(
-    () => [...(catalogCategories ?? []), ...draftCategories.map(pendingCategory)],
-    [catalogCategories, draftCategories],
-  );
-  const categories = useMemo(
-    () => allCategories.filter((c) => c.key !== "leftovers"),
-    [allCategories],
-  );
+  const allCategories = [...(catalogCategories ?? []), ...draftCategories.map(pendingCategory)];
+  const categories = allCategories.filter((c) => c.key !== "leftovers");
   const [editedVariant, setVariant] = useState<string>();
   const variant = editedVariant ?? receiptVariant ?? "";
   // Only an untouched empty field lets the receipt infer a variety from the printed line.
@@ -152,7 +137,6 @@ export function NewProduct({
     editedVariant === undefined && !variant ? undefined : normalizeVariant(variant);
   const [text, setText] = useState(initialName);
   const [category, setCategory] = useState<Category | null>(initialCategory ?? null);
-  const [categoryTouched, setCategoryTouched] = useState(false);
   const [customIcon, setCustomIcon] = useState<FoodIconName | null>(null);
   const [locationId, setLocationId] = useState<string | null>(null);
   const [expiry, setExpiry] = useState<DateChoice | null>(null);
@@ -175,35 +159,13 @@ export function NewProduct({
     locations[0];
   const days = info && location ? kindDays(info.shelf_life_days, location.kind) : null;
   const dateKind = expiry?.dateKind ?? info?.date_kind ?? "best_before";
-  const suggestions = useMemo(
-    () => (trimmedName.length >= 2 ? searchFoods(foods, text, language).slice(0, 4) : []),
-    [foods, language, text, trimmedName.length],
-  );
-  const suggestedCategories = useMemo(
-    () => suggestCategories(text, categories, foods, language),
-    [text, categories, foods, language],
-  );
+  const similarFoods =
+    trimmedName.length >= 2 ? searchFoods(foods, trimmedName, language).slice(0, 4) : [];
+  const suggestedCategories = info ? [] : suggestCategories(trimmedName, categories, similarFoods);
   /** What the main button does next. */
   const step = nameMissing ? "name" : tooLong ? "shorten" : info ? "submit" : "category";
   const nameInput = useRef<HTMLInputElement>(null);
   const categoryButton = useRef<HTMLButtonElement>(null);
-  const showPrefilledTag = Boolean(info && initialCategory && !categoryTouched);
-
-  const estimate = () => {
-    if (expiry) {
-      return {
-        title: formatDate(expiry.expiresOn, language, "long"),
-        badge: formatDate(expiry.expiresOn, language, "short"),
-      };
-    }
-    if (days === null) return { title: t("flows.add.noEstimate"), badge: null };
-    const when = `~ ${durationLabel(days, t)}`;
-    return {
-      title: t(dateKind === "use_by" ? "flows.manual.binIt" : "flows.manual.checkIt", { when }),
-      badge: when,
-    };
-  };
-  const box = estimate();
 
   const openCategories = () => {
     // The sheet hands focus back to the field, not to the name, which would bring the keyboard up.
@@ -211,9 +173,8 @@ export function NewProduct({
     setPickingCategory(true);
   };
 
-  const chooseCategory = (key: Category | null) => {
+  const chooseCategory = (key: Category) => {
     setCategory(key);
-    setCategoryTouched(true);
     setLocationId(null);
   };
 
@@ -287,7 +248,7 @@ export function NewProduct({
       <div className="flex flex-col gap-1.5">
         <span className="flex items-center justify-between gap-2">
           <SectionLabel htmlFor="new-product-name">{t("flows.manual.name")}</SectionLabel>
-          {nameMissing && <MissingBadge label={t("flows.manual.missing")} />}
+          {nameMissing && <MissingBadge>{t("flows.manual.missing")}</MissingBadge>}
         </span>
         <div className="flex items-center gap-2.5">
           <EditableFoodTile
@@ -328,151 +289,23 @@ export function NewProduct({
         )}
       </div>
 
-      <div className="flex flex-col gap-2">
-        <span className="flex items-center justify-between gap-2">
-          <SectionLabel htmlFor="new-product-category">{t("flows.manual.category")}</SectionLabel>
-          {!info ? (
-            <MissingBadge label={t("flows.manual.missing")} />
-          ) : (
-            showPrefilledTag && (
-              <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-chip px-2 py-0.5 text-xs font-extrabold text-ink-2">
-                {t("flows.manual.prefilled")}
-              </span>
-            )
-          )}
-        </span>
-        <button
-          ref={categoryButton}
-          id="new-product-category"
-          type="button"
-          data-category={selectedCategory ?? ""}
-          aria-describedby={!info ? "new-product-category-hint" : undefined}
-          disabled={!catalogCategories}
-          onClick={openCategories}
-          className={`pressable flex min-h-[56px] w-full items-center gap-3 rounded-[14px] border-[1.5px] bg-card px-3 py-2 text-left focus:border-brand disabled:opacity-50 ${
-            info
-              ? "border-line pointer-hover:border-brand/60"
-              : "border-amber-line pointer-hover:border-brand"
-          }`}
-        >
-          {info ? (
-            <>
-              <Tile
-                short={shortNames(name(info.name))}
-                icon={info.icon}
-                tile={info.tile}
-                size="sm"
-              />
-              <span className="min-w-0 flex-1 truncate text-base font-extrabold text-ink">
-                {name(info.name)}
-              </span>
-              <span className="shrink-0 text-xs font-extrabold text-brand-ink">
-                {t("flows.manual.change")}
-              </span>
-              <Icon name="chevronRight" size={16} className="shrink-0 text-ink-2" />
-            </>
-          ) : (
-            <>
-              <span
-                aria-hidden="true"
-                className="flex size-[34px] shrink-0 items-center justify-center rounded-[10px] bg-amber-fill/20 text-amber-ink"
-              >
-                <Icon name="box" size={18} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-base font-extrabold leading-tight text-ink">
-                  {t("flows.manual.chooseCategory")}
-                </span>
-                <span
-                  id="new-product-category-hint"
-                  className="mt-0.5 block text-[13px] font-semibold leading-snug text-ink-2"
-                >
-                  {t("flows.manual.categoryHint")}
-                </span>
-              </span>
-              <Icon name="chevronRight" size={18} className="shrink-0 text-amber-ink" />
-            </>
-          )}
-        </button>
-
-        {!info && suggestedCategories.length > 0 && catalogCategories && (
-          <fieldset
-            aria-label={t("flows.manual.matchingCategories")}
-            className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0"
-          >
-            <span className="mx-1 text-[13px] font-semibold text-ink-2">
-              {t("flows.manual.matchingCategories")}
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              {suggestedCategories.map((suggested) => {
-                const label = name(suggested.name);
-                return (
-                  <button
-                    key={suggested.key}
-                    type="button"
-                    onClick={() => chooseCategory(suggested.key)}
-                    className="pressable pointer-hover:border-brand inline-flex min-h-11 min-w-0 items-center gap-2 rounded-2xl border-[1.5px] border-line bg-card py-1.5 pr-3.5 pl-2 text-left text-sm font-extrabold text-ink"
-                  >
-                    <Tile
-                      short={shortNames(label)}
-                      icon={suggested.icon}
-                      tile={suggested.tile}
-                      size="sm"
-                    />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-        )}
-
-        {info && (
-          <EstimateBox
-            title={box.title}
-            body={
-              expiry
-                ? t("flows.add.exactLine", {
-                    kind: t(
-                      dateKind === "use_by" ? "expiry.useBy" : "expiry.bestBefore",
-                    ).toLowerCase(),
-                  })
-                : days === null
-                  ? t("flows.add.noEstimateLine")
-                  : t(
-                      dateKind === "use_by"
-                        ? "flows.manual.useByBody"
-                        : "flows.manual.bestBeforeBody",
-                    )
-            }
-            badge={box.badge}
-            danger={dateKind === "use_by"}
-            action={
-              showDate ? (
-                <button
-                  type="button"
-                  onClick={() => setDating(true)}
-                  className="pressable pointer-hover:bg-chip/50 flex min-h-11 w-full items-center gap-2 border-divider border-t px-3.5 py-2 text-left text-sm font-extrabold text-brand-ink"
-                >
-                  <Icon name="calendar" size={18} />
-                  <span className="min-w-0 flex-1 leading-snug">
-                    {expiry
-                      ? t("detail.changeDate")
-                      : t(`flows.setDate.setPackageDate.${dateKind}`)}
-                  </span>
-                  {!expiry && (
-                    <span className="shrink-0 whitespace-nowrap font-semibold text-ink-2">
-                      {t("flows.setDate.optional")}
-                    </span>
-                  )}
-                  <Icon name="chevronRight" size={16} className="shrink-0 text-ink-2" />
-                </button>
-              ) : undefined
-            }
-          />
-        )}
-      </div>
-
+      <CategoryField
+        ref={categoryButton}
+        chosen={info}
+        prefilled={info !== undefined && category === initialCategory}
+        suggested={suggestedCategories}
+        disabled={!catalogCategories}
+        onOpen={openCategories}
+        onPick={chooseCategory}
+      />
+      {info && (
+        <NewProductEstimate
+          days={days}
+          dateKind={dateKind}
+          expiry={expiry}
+          {...(showDate ? { onSetDate: () => setDating(true) } : {})}
+        />
+      )}
       {info && (
         <div className="flex flex-col gap-1.5">
           <SectionLabel>{t("add.where")}</SectionLabel>
@@ -492,7 +325,7 @@ export function NewProduct({
       )}
 
       <SimilarFoods
-        foods={suggestions}
+        foods={similarFoods}
         open={!info}
         onPick={(food) => onPickExisting(food, selectedVariant)}
       />
@@ -501,7 +334,7 @@ export function NewProduct({
         <CategoryPickerSheet
           categories={categories}
           selected={selectedCategory}
-          suggested={info ? [] : suggestedCategories}
+          suggested={suggestedCategories}
           reserved={leftovers}
           onPick={(key) => {
             chooseCategory(key);

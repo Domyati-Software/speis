@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CategoryInfo } from "../data/map";
+import { searchFoods } from "../ui/model";
 import {
   canCreateCategory,
   filterCategories,
@@ -119,35 +120,36 @@ describe("suggestCategories", () => {
     { names: { de: "Eintopf", en: "Stew" }, aliases: [], category: "leftovers" },
   ];
 
+  const similar = (name: string) => searchFoods(FOODS, name, "de");
+
   it("focuses on a dominant exact category match and filters weak tangential matches", () => {
-    expect(suggestCategories("Käse", CATEGORIES, FOODS, "de").map((c) => c.key)).toEqual([
+    expect(suggestCategories("Käse", CATEGORIES, similar("Käse")).map((c) => c.key)).toEqual([
       "cheese",
     ]);
   });
 
   it("offers multiple plausible categories for ambiguous compounds", () => {
-    expect(suggestCategories("Käsekuchen", CATEGORIES, FOODS, "de").map((c) => c.key)).toEqual([
-      "cake",
-      "cheese",
-    ]);
+    expect(
+      suggestCategories("Käsekuchen", CATEGORIES, similar("Käsekuchen")).map((c) => c.key),
+    ).toEqual(["cake", "cheese"]);
   });
 
   it("derives category suggestions from matching catalog foods", () => {
-    expect(suggestCategories("Bio Feldsalat", CATEGORIES, FOODS, "de").map((c) => c.key)).toEqual([
-      "vegetables",
-    ]);
+    expect(
+      suggestCategories("Bio Feldsalat", CATEGORIES, similar("Bio Feldsalat")).map((c) => c.key),
+    ).toEqual(["vegetables"]);
   });
 
   it("matches a short name from the start of a word only", () => {
     const EGGS = category("dairy", "Milchprodukte & Eier", "Dairy & eggs", "milk");
     const MEAT = category("meat", "Fleisch", "Meat", "sausage");
-    expect(suggestCategories("Ei", [MEAT, EGGS], [], "de").map((c) => c.key)).toEqual(["dairy"]);
+    expect(suggestCategories("Ei", [MEAT, EGGS], []).map((c) => c.key)).toEqual(["dairy"]);
   });
 
   it("returns nothing for blank, one-letter, or unmatched names and ignores leftovers", () => {
-    expect(suggestCategories("", CATEGORIES, FOODS, "de")).toEqual([]);
-    expect(suggestCategories("K", CATEGORIES, FOODS, "de")).toEqual([]);
-    expect(suggestCategories("XQZJ VWKY", CATEGORIES, FOODS, "de")).toEqual([]);
-    expect(suggestCategories("Eintopf", CATEGORIES, FOODS, "de")).toEqual([]);
+    expect(suggestCategories("", CATEGORIES, similar(""))).toEqual([]);
+    expect(suggestCategories("K", CATEGORIES, similar("K"))).toEqual([]);
+    expect(suggestCategories("XQZJ VWKY", CATEGORIES, similar("XQZJ VWKY"))).toEqual([]);
+    expect(suggestCategories("Eintopf", CATEGORIES, similar("Eintopf"))).toEqual([]);
   });
 });

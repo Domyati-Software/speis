@@ -145,9 +145,14 @@ function StorageQuestion({
 /** "Sorte fehlt": a food whose variety tells its lots apart has none yet. */
 export function VariantMissing() {
   const { t } = useTranslation();
+  return <MissingBadge>{t("variant.missing")}</MissingBadge>;
+}
+
+/** Marks something the person still has to fill in. */
+export function MissingBadge({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex shrink-0 items-center rounded-full bg-amber-fill px-2 py-0.5 text-xs font-extrabold text-amber-fill-ink">
-      {t("variant.missing")}
+    <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-amber-fill px-2 py-0.5 text-xs font-extrabold text-amber-fill-ink">
+      {children}
     </span>
   );
 }
