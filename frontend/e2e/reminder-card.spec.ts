@@ -60,10 +60,13 @@ const asked = (page: Page) =>
 
 const me = async (page: Page) => (await page.request.get("/api/me")).json();
 
-/** "18.12." for a date `offset` days from today. */
+/** "18. Dez." for a date `offset` days from today. */
 function shortDate(offset: number): string {
-  const [, month, date] = day(offset).split("-");
-  return `${date}.${month}.`;
+  return new Intl.DateTimeFormat("de", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${day(offset)}T00:00:00Z`));
 }
 
 async function stock(page: Page, householdId: string) {

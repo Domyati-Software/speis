@@ -128,6 +128,8 @@ describe("restoring a saved profile", () => {
     client.setQueryData(keys.me, { digestTimes: ["08:30", "20:00"], households });
     restoreCachedMe(client);
     expect(client.getQueryData(keys.me)).toEqual({
+      pushDevices: 0,
+      closedPrompts: ["reminder_card"],
       digestTimes: ["08:30", "20:00"],
       households: [
         { ...households[0], notifyCheck: false },

@@ -5,20 +5,11 @@ import { keys, useData, useMe, useUpdateMe } from "../data/queries";
 import { useServerChange } from "../household/parts";
 import { usePush } from "../pwa/push";
 import { Icon } from "./Icon";
-import type { IsoDate, Language, Me, StockItem } from "./model";
+import { formatDayMonth, type Me, type StockItem } from "./model";
 import { useLanguage, useLotName, useToday } from "./parts";
 import { type Attempt, type ReminderCard as Card, reminderCard } from "./reminderCardState";
 
 export type ShownCard = Exclude<Card, { kind: "hidden" }>;
-
-/** "18.12." in German, "Dec 18" in English. */
-function dayAndMonth(date: IsoDate, language: Language): string {
-  const options: Intl.DateTimeFormatOptions =
-    language === "de"
-      ? { day: "2-digit", month: "2-digit", timeZone: "UTC" }
-      : { day: "numeric", month: "short", timeZone: "UTC" };
-  return new Intl.DateTimeFormat(language, options).format(new Date(`${date}T00:00:00Z`));
-}
 
 /**
  * Home's one offer to remind this account, named after its first real date. `extra` renders a
@@ -71,7 +62,7 @@ function Offer({
   const time = me.digestTimes[0] ?? "08:00";
   const first = t("home.reminder.first", {
     name: lotName(card.first, card.first.variant),
-    date: dayAndMonth(card.on, language),
+    date: formatDayMonth(card.on, language),
   });
   const turnOn = async () => {
     setAttempt("registering");
