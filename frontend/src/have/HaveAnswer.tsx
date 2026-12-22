@@ -299,10 +299,14 @@ function No({
 
   return (
     <section className="flex flex-col gap-3.5 rounded-[20px] border-2 border-bar-off p-4">
-      <div className="flex items-center gap-3">
+      <Link
+        {...foodLink(householdId, food.id)}
+        onClick={onAct}
+        className="flex items-center gap-3 text-ink no-underline"
+      >
         <Circle kind="no" />
         <Heading title={t("recipes.have.no", { name: label })} sub={sub} />
-      </div>
+      </Link>
       {listed ? (
         <Link
           to="/h/$householdId/shopping"

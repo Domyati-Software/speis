@@ -86,9 +86,10 @@ test("searching for a stock-0 food in Do I have opens its detail page and histor
   ]);
 
   await page.goto(`/h/${householdId}/inventory/have?q=Joghurt`);
-  const openLink = page.getByRole("link", { name: "Details & Verlauf" });
-  await expect(openLink).toBeVisible();
-  await openLink.click();
+  await expect(page.getByRole("link", { name: "Details & Verlauf" })).toBeVisible();
+  const headingLink = page.getByRole("link", { name: /Nichts mehr da: Joghurt/ });
+  await expect(headingLink).toBeVisible();
+  await headingLink.click();
 
   await expect(page).toHaveURL(`/h/${householdId}/food/${yogurt}`);
   await expect(page.getByRole("banner")).toContainText("nichts mehr da");
