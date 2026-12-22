@@ -5,8 +5,9 @@ from typing import Any
 from uuid import UUID
 
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
+from litestar import Request
 from litestar.connection import ASGIConnection
-from litestar.datastructures import Cookie
+from litestar.datastructures import Cookie, State
 from litestar.exceptions import NotAuthorizedException
 from litestar.handlers import BaseRouteHandler
 from litestar.types import Guard, Message, Scope
@@ -42,6 +43,11 @@ def host_cookie(key: str, value: str, max_age: int) -> Cookie:
 
 def session_cookie(token: str) -> Cookie:
     return host_cookie(SESSION_COOKIE, token, int(SESSION_LIFETIME.total_seconds()))
+
+
+def clear_session_cookie(request: Request[Any, Any, State]) -> Cookie:
+    request.state.pop(_REFRESHED_TOKEN, None)
+    return host_cookie(SESSION_COOKIE, "", 0)
 
 
 def pick_locale(accept_language: str | None) -> Locale:

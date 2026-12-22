@@ -41,9 +41,11 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       name: id,
       icon: "cottage",
       member_count: 1,
+      owner_count: 1,
       role: "owner",
       notify_trips: true,
       notify_expiry: true,
+      notify_check: true,
       can_personalize: false,
     })),
   };
@@ -97,7 +99,7 @@ async function sentButUnseen() {
 }
 
 describe("restoring a saved profile", () => {
-  it("keeps the previous time offline and defaults to the main household", () => {
+  it("keeps the previous time offline and defaults expiry and check to the main household", () => {
     const client = new QueryClient();
     const households = [
       { isMain: true, notifyTrips: false },
@@ -110,18 +112,36 @@ describe("restoring a saved profile", () => {
       closedPrompts: ["reminder_card"],
       digestTimes: ["19:45"],
       households: [
-        { ...households[0], notifyExpiry: true },
-        { ...households[1], notifyExpiry: false },
+        { ...households[0], notifyExpiry: true, notifyCheck: true },
+        { ...households[1], notifyExpiry: false, notifyCheck: false },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
   });
 
-  it("preserves explicit choices until the server can refresh them", () => {
+  it("backfills missing notifyCheck from notifyExpiry on multi-time profiles", () => {
+    const client = new QueryClient();
+    const households = [
+      { isMain: true, notifyExpiry: false, notifyTrips: true },
+      { isMain: false, notifyExpiry: true, notifyTrips: false },
+    ];
+    client.setQueryData(keys.me, { digestTimes: ["08:30", "20:00"], households });
+    restoreCachedMe(client);
+    expect(client.getQueryData(keys.me)).toEqual({
+      digestTimes: ["08:30", "20:00"],
+      households: [
+        { ...households[0], notifyCheck: false },
+        { ...households[1], notifyCheck: true },
+      ],
+    });
+    expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
+  });
+
+  it("preserves explicit choices including notifyCheck false until the server can refresh them", () => {
     const client = new QueryClient();
     const profile = {
       digestTimes: ["08:30", "20:00"],
-      households: [{ isMain: false, notifyExpiry: true }],
+      households: [{ isMain: false, notifyExpiry: true, notifyCheck: false, notifyTrips: true }],
       pushDevices: 1,
       closedPrompts: [],
     };
@@ -642,11 +662,51 @@ it("continues sending the rest of a batch cancelled while waiting for a Web Lock
     const send = vi.fn(api.send);
     const sync = tab({ ...api, send });
     sync.enqueue(HOUSEHOLD, [{ command: add }, { command: { ...add, id: "cancelled" } }]);
-    sync.undo(HOUSEHOLD, "cancelled");
+    await sync.undo(HOUSEHOLD, "cancelled");
     await sync.settled();
     expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add]);
     expect(saved).toEqual([]);
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("resolves sync.undo only after local offline cancellation updates entries and notifies subscribers", async () => {
+  const sync = tab({
+    ...api,
+    send: async () => {
+      throw new TypeError("offline");
+    },
+  });
+  sync.enqueue(HOUSEHOLD, [{ command: add }]);
+  await sync.settled();
+  expect(sync.entries()).toHaveLength(1);
+
+  const gate = deferred<void>();
+  const origImpl = vi.mocked(update).getMockImplementation();
+  vi.mocked(update).mockImplementationOnce(async (key, updater) => {
+    await gate.promise;
+    return origImpl ? origImpl(key, updater) : undefined;
+  });
+
+  let notifiedEmpty = false;
+  let resolved = false;
+  sync.subscribe(() => {
+    if (sync.entries().length === 0) notifiedEmpty = true;
+  });
+
+  const undoPromise = sync.undo(HOUSEHOLD, add.id).then(() => {
+    resolved = true;
+  });
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(resolved).toBe(false);
+  expect(sync.entries()).toHaveLength(1);
+
+  gate.resolve();
+  await undoPromise;
+  expect(resolved).toBe(true);
+  expect(notifiedEmpty).toBe(true);
+  expect(sync.entries()).toEqual([]);
+  expect(saved).toEqual([]);
 });

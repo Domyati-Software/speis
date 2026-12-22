@@ -1,0 +1,28 @@
+{
+  "rows": [
+    {"text": "MEI.MINI WINI WSTK.190G", "name": "MEI.MINI WINI WSTK.190G", "units": 1},
+    {"text": "MEI.W.WUERST.SL.6=250G", "name": "MEI.W.WUERST.SL.6=250G", "units": 2},
+    {"text": "CAFF.LATTE N.A.SUG.STARB.220ML", "name": "CAFF.LATTE N.A.SUG.STARB.220ML", "units": 1},
+    {"text": "CAFFE LATTE HIGH PROT EM.230ML", "name": "CAFFE LATTE HIGH PROT EM.230ML", "units": 1},
+    {"text": "HÜTTENKÄSE 20% GERV.200G", "name": "HÜTTENKÄSE 20% GERV.200G", "units": 2},
+    {"text": "CHEDDAR KRÄUT.&KNOB51% ILC150G", "name": "CHEDDAR KRÄUT.&KNOB51% ILC150G", "units": 1},
+    {"text": "GERAMONT MINI 3X50G", "name": "GERAMONT MINI 3X50G", "units": 2},
+    {"text": "HIRTENKÄSE STÜCK 45% TGE 250G", "name": "HIRTENKÄSE STÜCK 45% TGE 250G", "units": 1},
+    {"text": "AOS.STICKADO BRIE 70G", "name": "AOS.STICKADO BRIE 70G", "units": 1},
+    {"text": "BIFI SALAMIBROT 2X55 G", "name": "BIFI SALAMIBROT 2X55 G", "units": 1},
+    {"text": "MA.SALAMI STICKS 100G", "name": "MA.SALAMI STICKS 100G", "units": 1},
+    {"text": "PIZZA PICCO.ME.STY.TK WA.9X30G", "name": "PIZZA PICCO.ME.STY.TK WA.9X30G", "units": 2},
+    {"text": "TEIGTA.PIE BREAKFAST TK BH220G", "name": "TEIGTA.PIE BREAKFAST TK BH220G", "units": 2},
+    {"text": "MARKKLÖSSCHEN TK BW BÜ.1KG", "name": "MARKKLÖSSCHEN TK BW BÜ.1KG", "units": 1},
+    {"text": "BRECHBOHNEN JUNG TK GR.1KG", "name": "BRECHBOHNEN JUNG TK GR.1KG", "units": 1},
+    {"text": "ERBSEN EX.ZART S.F. TK GR.1KG", "name": "ERBSEN EX.ZART S.F. TK GR.1KG", "units": 1},
+    {"text": "ZUCKERMAIS TK GR.1KG", "name": "ZUCKERMAIS TK GR.1KG", "units": 1},
+    {"text": "CHILI CHEESE BAGUETTE MEG.160G", "name": "CHILI CHEESE BAGUETTE MEG.160G", "units": 1},
+    {"text": "MAYONNAISE 70% HEI.400ML", "name": "MAYONNAISE 70% HEI.400ML", "units": 1},
+    {"text": "CHILI CON CARNE B.O.250G", "name": "CHILI CON CARNE B.O.250G", "units": 1},
+    {"text": "DELIK.SENF THY.100ML", "name": "DELIK.SENF THY.100ML", "units": 1},
+    {"text": "DUBAI STYLE RIEGEL WEISS LI.40G", "name": "DUBAI STYLE RIEGEL WEISS LI.40G", "units": 1},
+    {"text": "RED BULL SPR.2026 ZF DPG 0,25L", "name": "RED BULL SPR.2026 ZF DPG 0,25L", "units": 1}
+  ],
+  "missing": null
+}

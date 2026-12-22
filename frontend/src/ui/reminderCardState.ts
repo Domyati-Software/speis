@@ -23,12 +23,12 @@ export type Preview = { first: StockItem; on: IsoDate };
 
 /**
  * Home's offer to remind this account, shown once it has food with a date and no browser that
- * receives its pushes. "offer" asks the browser for permission when `prompts` is true; a browser
- * that already allowed them signs up in one tap without a prompt.
+ * receives its pushes. Taking the "offer" asks the browser for permission, unless it already
+ * allowed them: then one tap signs it up without a prompt.
  */
 export type ReminderCard =
   | { kind: "hidden" }
-  | (Preview & { kind: "offer"; prompts: boolean })
+  | (Preview & { kind: "offer" })
   | (Preview & { kind: "registering" })
   | (Preview & { kind: "failed" })
   | (Preview & { kind: "ios-home-screen" })
@@ -55,12 +55,11 @@ export function reminderCard(inputs: ReminderCardInputs): ReminderCard {
   if (inputs.closed || !inputs.expiry || inputs.accountDevices > 0) return HIDDEN;
   switch (inputs.push) {
     case "ask":
-      return { kind: "offer", prompts: true, ...preview };
     // "on" with no device on the server: the server lost this browser, so one tap signs it up
     // again.
     case "not-signed-up":
     case "on":
-      return { kind: "offer", prompts: false, ...preview };
+      return { kind: "offer", ...preview };
     case "home-screen-only":
       return { kind: "ios-home-screen", ...preview };
     case undefined:

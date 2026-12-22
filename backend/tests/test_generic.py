@@ -264,3 +264,59 @@ def test_unsigned_inline_discounts_reconcile_without_accepting_mismatched_rates(
         parse_generic("EUR\nVolvic 8,10 B\n50% Ausverkauf 3,00\nPfand 1,50 B\nSumme 6,60 EUR")
     with pytest.raises(NotAReceipt):
         parse_generic(text.replace("5,55", "5,54"))
+
+
+def test_a_net_price_table_with_rate_vat_reconciles_and_wraps_names() -> None:
+    text = (
+        "Pos. GTIN Bezeichnung Menge Inhalt VP Einzelpreis* Warenwert* MwSt\n"
+        "1 4000503100500 WIENER WUERST.250G 2 1 GL 4,190 8,38 7,0 %\n"
+        "2 5014442014452 CHEDDAR KRAEUT.&KNOB51%\n"
+        "ILC150G\n"
+        "1 1 PG 3,690 3,69 7,0 %\n"
+        "3 4002671157751 HUETTENKAESE 200G 2 1 BE M 1,320 2,64 7,0 %\n"
+        "4 90486883 RED BULL 0,25L 1 1 DS 1,190 1,19 19,0 %\n"
+        "5 879170 DPG  0,25 EUR FLASCHE / DOSE 1 1 FL 0,250 0,25 19,0 %\n"
+        "MwSt-Satz Ware Leergut Wa-Wert MwSt Gesamt\n"
+        "19,0 % 1,19 0,25 1,44 0,27 1,71\n"
+        "7,0 % 14,71 0,00 14,71 1,03 15,74\n"
+        "EUR 17,45\n"
+    )
+    parsed = parse_generic(text)
+    assert [(line.name, line.units, line.unit_price_cents) for line in parsed.lines] == [
+        ("WIENER WUERST.250G", 2, 448),
+        ("CHEDDAR KRAEUT.&KNOB51% ILC150G", 1, 395),
+        ("HUETTENKAESE 200G", 2, 141),
+        ("RED BULL 0,25L", 1, 142),
+    ]
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("EUR 17,45", "EUR 17,46"))
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("14,71 0,00 14,71 1,03 15,74", "14,70 0,00 14,70 1,03 15,73"))
+
+
+def test_a_net_price_table_with_code_vat_and_invoice_number_reconciles() -> None:
+    text = (
+        "RECHNUNGS-NR. 21.02.2026/029/0/0/0032/004549\n"
+        "MM ART.-NR EAN ARTIKEL PACK EINZEL INHALT KOLLI MENGE GESAMT M STÜCK\n"
+        "BEZEICHNUNG PREIS KOLLI PREIS PREIS PREIS\n"
+        "----------------------------------------------------------------\n"
+        "**** Backwaren ****\n"
+        "048755.3 4260006380483 LAUGEN-KAESE-STANGE ST 1,690 1 1,69 2 3,38 B 1,690\n"
+        "**** Bier / AfG ****\n"
+        "067848.2 90486500 0,25l RED BULL SF DS 0,830 1 0,83 4 3,32 A 0,830 W\n"
+        "+ 031199.3 DPG LEERGUT EURO 0,25 ST 0,250 1 0,25 4 1,00 A 0,250\n"
+        "----------------------------------------------------------------\n"
+        "3,32 A=19,00% 0,63 3,95\n"
+        "3,38 B= 7,00% 0,24 3,62\n"
+        "LEERGUT: 1,00 A=19,00% 0,19 1,19\n"
+        "SUMME EUR 8,76\n"
+    )
+    parsed = parse_generic(text)
+    assert [(line.name, line.units, line.unit_price_cents) for line in parsed.lines] == [
+        ("LAUGEN-KAESE-STANGE", 2, 181),
+        ("0,25L RED BULL SF", 4, 99),
+    ]
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("SUMME EUR 8,76", "SUMME EUR 8,75"))
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("3,38 B= 7,00% 0,24 3,62", "3,37 B= 7,00% 0,24 3,61"))

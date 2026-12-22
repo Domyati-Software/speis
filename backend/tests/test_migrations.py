@@ -1,5 +1,6 @@
 import asyncio
 import importlib
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -29,10 +30,11 @@ async def test_indexed_undo_protects_history_written_before_upgrade(
 ) -> None:
     config = alembic_config(settings)
     home = await Home.of(await make_user("Anna"))
-    await asyncio.to_thread(command.downgrade, config, "b37c4a71d286")
     first = stock_command("shopping_add", text="Soap")
     second = stock_command("shopping_add", text="soap")
     await home.send(first, second)
+    # Seed with the current API before downgrading removes memberships.shortcut_token.
+    await asyncio.to_thread(command.downgrade, config, "b37c4a71d286")
     await asyncio.to_thread(command.upgrade, config, "head")
 
     [blocked] = await home.send(stock_command("undo", event_id=first["id"]))
@@ -1015,3 +1017,164 @@ async def test_existing_default_location_names(settings: Settings) -> None:
         )
         assert list(flags) == [True, True, False, False, False, False]
     await engine.dispose()
+
+
+async def test_recent_add_days_migration_backfills_last_nine_local_days(
+    settings: Settings,
+) -> None:
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.downgrade, config, "f8a1c3e5b709")
+    engine = create_async_engine(settings.database_url)
+    household = uuid4()
+    milk = built_in_food_id("milk")
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "insert into households (id, name, timezone)"
+                " values (:h, 'Cadence', 'Europe/Berlin')"
+            ),
+            {"h": household},
+        )
+        await connection.execute(
+            text("insert into food_habits (household_id, food_id) values (:h, :f)"),
+            {"h": household, "f": milk},
+        )
+        # 11 distinct local days in Europe/Berlin (Dec 1 at 23:30Z is Dec 2 local),
+        # plus a same-day duplicate and an undone add that must be ignored.
+        stamps = [
+            ("2026-11-20T10:00:00Z", None),
+            ("2026-11-22T10:00:00Z", None),
+            ("2026-11-24T10:00:00Z", None),
+            ("2026-11-26T10:00:00Z", None),
+            ("2026-11-28T10:00:00Z", None),
+            ("2026-11-30T10:00:00Z", None),
+            ("2026-12-01T23:30:00Z", None),  # 2026-12-02 in Europe/Berlin
+            ("2026-12-02T12:00:00Z", None),  # same local day duplicate
+            ("2026-12-04T10:00:00Z", None),
+            ("2026-12-06T10:00:00Z", None),
+            ("2026-12-08T10:00:00Z", None),
+            ("2026-12-10T10:00:00Z", None),
+            ("2026-12-12T10:00:00Z", uuid4()),  # undone add: ignored
+        ]
+        for occurred_at, undone_by in stamps:
+            await connection.execute(
+                text(
+                    "insert into events (id, household_id, kind, payload, occurred_at, food_id,"
+                    " undone_by) values (gen_random_uuid(), :h, 'add', '{}'::jsonb,"
+                    " :at, :f, :undone)"
+                ),
+                {
+                    "h": household,
+                    "f": milk,
+                    "at": datetime.fromisoformat(occurred_at),
+                    "undone": undone_by,
+                },
+            )
+    await asyncio.to_thread(command.upgrade, config, "head")
+    async with engine.connect() as connection:
+        days = await connection.scalar(
+            text(
+                "select recent_add_days from food_habits where household_id = :h and food_id = :f"
+            ),
+            {"h": household, "f": milk},
+        )
+        assert days == [
+            "2026-11-24",
+            "2026-11-26",
+            "2026-11-28",
+            "2026-11-30",
+            "2026-12-02",
+            "2026-12-04",
+            "2026-12-06",
+            "2026-12-08",
+            "2026-12-10",
+        ]
+    await asyncio.to_thread(command.downgrade, config, "f8a1c3e5b709")
+    await asyncio.to_thread(command.upgrade, config, "head")
+    await engine.dispose()
+
+
+async def test_notify_check_migration_preserves_existing_opt_outs(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    from zoneinfo import ZoneInfo
+
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from speis.notifications.reminders import send_due_reminders
+    from tests.conftest import FakePush
+    from tests.stock_helpers import CREAM, MILK, PUDDING
+
+    anna_main = await Home.of(await make_user("Anna", locale="en"))
+    anna_sec_res = await anna_main.client.post("/api/households", json={"name": "Anna Cabin"})
+    assert anna_sec_res.status_code == 201
+    anna_sec = await Home.of(anna_main.client, anna_sec_res.json()["id"])
+
+    ben_main = await Home.of(await make_user("Ben", locale="en"))
+    ben_sec_res = await ben_main.client.post("/api/households", json={"name": "Ben Cabin"})
+    assert ben_sec_res.status_code == 201
+    ben_sec = await Home.of(ben_main.client, ben_sec_res.json()["id"])
+
+    # Four pre-upgrade states: muted main, untouched secondary, untouched main, opted-in secondary.
+    assert (
+        await anna_main.client.patch(
+            f"/api/households/{anna_main.id}/membership", json={"notify_expiry": False}
+        )
+    ).status_code == 200
+    assert (
+        await ben_sec.client.patch(
+            f"/api/households/{ben_sec.id}/membership", json={"notify_expiry": True}
+        )
+    ).status_code == 200
+
+    for home in (anna_main, anna_sec, ben_main, ben_sec):
+        await home.send(
+            home.add(MILK, expires_on="2027-01-03"),
+            home.add(CREAM, expires_on="2027-01-05"),
+            home.add(PUDDING, expires_on="2027-01-05"),
+        )
+
+    anna_ep = "https://fcm.googleapis.com/fcm/send/phone-anna"
+    ben_ep = "https://fcm.googleapis.com/fcm/send/phone-ben"
+    for client, ep in ((anna_main.client, anna_ep), (ben_main.client, ben_ep)):
+        res = await client.put(
+            "/api/me/push-subscriptions",
+            json={
+                "endpoint": ep,
+                "expirationTime": None,
+                "keys": {"p256dh": "key-1", "auth": "a1"},
+            },
+        )
+        assert res.status_code == 204
+
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.downgrade, config, "a1b2c3d4e5f6")
+    await asyncio.to_thread(command.upgrade, config, "head")
+
+    anna_me = (await anna_main.client.get("/api/me")).json()
+    ben_me = (await ben_main.client.get("/api/me")).json()
+    assert {h["id"]: (h["notify_expiry"], h["notify_check"]) for h in anna_me["households"]} == {
+        anna_main.id: (False, False),
+        anna_sec.id: (False, False),
+    }
+    assert {h["id"]: (h["notify_expiry"], h["notify_check"]) for h in ben_me["households"]} == {
+        ben_main.id: (True, True),
+        ben_sec.id: (True, True),
+    }
+
+    engine = create_async_engine(settings.database_url)
+    pushes = FakePush()
+    try:
+        sent = await send_due_reminders(
+            async_sessionmaker(engine),
+            datetime(2026, 12, 31, 8, 30, tzinfo=ZoneInfo("Europe/Berlin")),
+            pushes,
+        )
+    finally:
+        await engine.dispose()
+
+    assert sent == 2
+    assert {(ep, push.url) for ep, push in pushes.sent} == {
+        (ben_ep, f"/h/{ben_main.id}/check?unsure=true"),
+        (ben_ep, f"/h/{ben_sec.id}/check?unsure=true"),
+    }

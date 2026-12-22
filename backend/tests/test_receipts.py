@@ -471,6 +471,28 @@ def test_only_the_first_pages_of_a_long_pdf_are_read() -> None:
     assert time.monotonic() - started < 5
 
 
+def test_a_single_line_pdf_page_falls_back_to_layout_extraction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str | None] = []
+
+    class Page:
+        def extract_text(self, extraction_mode: str | None = None) -> str:
+            calls.append(extraction_mode)
+            if extraction_mode == "layout":
+                return "LINE 1\nLINE 2"
+            return "X" * 250
+
+    class Reader:
+        def __init__(self, _: object) -> None:
+            self.pages = [Page()]
+
+    monkeypatch.setattr(pdf, "PdfReader", Reader)
+
+    assert pdf.pdf_text(b"%PDF-1.4") == "LINE 1\nLINE 2"
+    assert calls == [None, "layout"]
+
+
 async def test_a_pdf_that_takes_too_long_to_read_is_too_large(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:

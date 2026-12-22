@@ -33,6 +33,10 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     email_ingest_mail_domain: (
         Annotated[str, msgspec.Meta(pattern=r"^[a-z0-9.-]+\.[a-z]+$")] | None
     ) = None
+    shortcut_icloud_url: (
+        Annotated[str, msgspec.Meta(pattern=r"^https://www\.icloud\.com/shortcuts/[A-Za-z0-9]+/?$")]
+        | None
+    ) = None
     # Push is on when both are set. The public key is the browser's `applicationServerKey`,
     # the private key is the base64 of the key in raw or DER form.
     vapid_public_key: Annotated[str, msgspec.Meta(pattern=r"^[A-Za-z0-9_-]{87}$")] | None = None

@@ -18,8 +18,8 @@ def test_pack_migration_paths_join_at_one_head(start: str) -> None:
     with local_database() as url:
         config = Config(Path(__file__).parents[1] / "alembic.ini")
         config.attributes["database_url"] = url
-        # Whatever migrations come later, the tree has one head and both paths end on it.
-        [head] = ScriptDirectory.from_config(config).get_heads()
+        heads = ScriptDirectory.from_config(config).get_heads()
+        assert len(heads) == 1
         command.upgrade(config, start)
         command.upgrade(config, "head")
 
@@ -30,7 +30,7 @@ def test_pack_migration_paths_join_at_one_head(start: str) -> None:
                     versions = await connection.scalars(
                         text("SELECT version_num FROM alembic_version")
                     )
-                    assert list(versions) == [head]
+                    assert list(versions) == list(heads)
             finally:
                 await engine.dispose()
 

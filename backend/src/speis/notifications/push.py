@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import PushSubscription, User
 from speis.domain import Locale
-from speis.notifications.digest import Expiring, Unsure
+from speis.notifications.digest import Check, Expiring
 from speis.notifications.text import (
     ForwardingRequested,
     Message,
@@ -139,7 +139,7 @@ def message_badge(message: Message) -> int | None:
     match message:
         case Expiring(count=count) | ReceiptArrived(count=count):
             return count
-        case Unsure() | ForwardingRequested() | TripStarted():
+        case Check() | ForwardingRequested() | TripStarted():
             return None
 
 

@@ -334,6 +334,58 @@ input[type="search"]::-webkit-search-cancel-button {
   transform: scale(0.97);
 }
 
+/* Keep the frame still. Releasing or cancelling a press settles the same
+   product group, even if another answer arrives before it gets there. */
+@media (prefers-reduced-motion: no-preference) {
+  .check-shell:not(:has(:focus-visible)) .check-progress {
+    transition: transform 160ms var(--ease-out);
+  }
+  .check-product {
+    transition:
+      transform 160ms var(--ease-out),
+      opacity 120ms ease;
+  }
+  .check-shell:has(.check-answer:active:not(:focus-visible)) .check-product {
+    transform: translateY(3px);
+    opacity: 0.8;
+  }
+  .check-answer.pressable {
+    transition-duration: 100ms;
+  }
+}
+
+@media (max-height: 47rem) {
+  .check-product {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 14px;
+  }
+  .check-product > [data-tile]:first-child {
+    width: clamp(56px, 10dvh, 76px);
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .check-product h2 {
+    font-size: clamp(20px, 6vw, 26px);
+    text-align: start;
+  }
+}
+
+/* Leave space for the result and Undo alongside long German varieties. */
+@media (max-width: 26rem) {
+  .check-shell [role="status"] {
+    gap: 4px;
+    padding: 6px 4px 6px 12px;
+    font-size: 13px;
+  }
+  .check-shell [role="status"] > svg {
+    display: none;
+  }
+  .check-shell [role="status"] button {
+    padding-inline: 8px;
+  }
+}
+
 .disclosure-chevron {
   transition: transform 200ms var(--ease-out);
 }
@@ -371,6 +423,9 @@ input[type="search"]::-webkit-search-cancel-button {
     from {
       opacity: 0;
     }
+  }
+  .check-answer:active {
+    opacity: 0.8;
   }
   .pressable,
   .disclosure-chevron {
