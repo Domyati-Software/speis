@@ -79,7 +79,7 @@ test("do I have: yes, no, probably, and a kind of food", async ({ page }) => {
       type: "add",
       ...lot(butter, day(20)),
       date_kind: "best_before",
-      occurred_at: new Date(Date.now() - 25 * 86_400_000).toISOString(),
+      occurred_at: new Date(Date.now() - 60 * 86_400_000).toISOString(),
     },
     { type: "add", ...lot(cream, day(5)), date_kind: "use_by" },
   ]);
