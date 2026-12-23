@@ -258,7 +258,7 @@ _NONFOOD_TITLE = re.compile(
     r"haarspray|haargel|haarkur|conditioner|peeling|mizellen|desinfektions|putztuch|wischmopp|"
     r"entkalker|rohrreiniger|fleckentferner|wc-stein|wc-reiniger|wc-gel|wc-frisch|haaracce|"
     r"winter-access|alu\s+grillschal|babysanft|waschgel|waschschaum|pflegecreme|pflegeoel|"
-    r"schnapsglas|schnapsglaeser|schnapsglaeschen|schuessel(?:set|n)?|"
+    r"gummiringe?|schnapsglas|schnapsglaeser|schnapsglaeschen|schuessel(?:set|n)?|"
     r"pflege-balsam|pflegestift|lotion|pants|feuchtetuecher|waschlappen|presse|knoblauchpresse|"
     r"zitronenpresse|kartoffelpresse|nasenspray|brauseschlauch|spielwagen|spielzeug)"
     r"(?:$|[\s,./()\-_])"
@@ -291,6 +291,7 @@ _FLAVOR_KEYS = """
     vanilla_pod sesame linseed desiccated_coconut prunes dried_figs dried_mango dried_pineapple
     dried_strawberries banana_chips apple_chips goji_berries semolina quinoa millet couscous
     marzipan cookie_dough pomegranate lychee persimmon papaya carambola brownie grapefruit
+    fruit_salad
 """
 _FLAVORS = frozenset(built_in_food_id(key) for key in _FLAVOR_KEYS.split())
 # A grain flavours what it is in, but alone it is the product: "ZQX WEIZENGRIESS".
@@ -3078,7 +3079,7 @@ _BROAD_SHELVES: tuple[tuple[frozenset[str], tuple[str, ...], Category], ...] = (
     # A cup or mix of several fruits, and a fish the catalog has no food for: "ZQX OBSTBECHER",
     # "ZQX MAKRELENFILETS SCHARF".
     (
-        frozenset(words("obstbecher obstmix obstsalat fruchtbecher beerenmix beerenmischung")),
+        frozenset(words("obstbecher obstmix fruchtbecher beerenmix beerenmischung")),
         (),
         "fruit",
     ),

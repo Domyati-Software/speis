@@ -719,5 +719,5 @@ def test_foods_of_one_shelf_suggest_it_and_still_search() -> None:
         cup = receipt_match(name, "spar")
         assert cup is not None
         assert (cup.preferred, cup.suggested_category) == (None, shelf)
-    yogurt = receipt_match("ZQX Joghurt Beerenmix", "spar")
-    assert yogurt == ProductMatch(built_in_food_id("yogurt"))
+    for name in ("ZQX Joghurt Beerenmix", "ZQX Joghurt Obstsalat"):
+        assert receipt_match(name, "spar") == ProductMatch(built_in_food_id("yogurt"))

@@ -846,6 +846,18 @@ async def test_rewe_abbreviations_and_confusing_neighbours(db: AsyncSession) -> 
         "YOPRO BLAUBEERE": "protein_drink",
         "HUETTENKAESE": "cottage_cheese",
         "GOUDA SCHEIBEN": "gouda",
+        # A cut chocolate is no fruit it holds, and the fruit alone stays fruit.
+        "SCHOK KIRSCH ZART": "chocolate",
+        "SCHOK. ERDB JOG": "chocolate",
+        "KIRSCHEN ROT": "cherries",
+        "SCHOK JOGHURT": "yogurt",
+        "SCHOK.MUESLI": "muesli",
+        "JOGHURT SCHOK KIRSCH": "yogurt",
+        "ZQX OBSTSALAT 300G": "fruit_salad",
+        "OBSTSALAT DOSE": "compote",
+        "FRUCHTSALAT DOSE": "compote",
+        "GUMMIRING": None,
+        "ZQX FRUCHTGUMMI RINGE": "gummy_bears",
     }
     assert await first_suggestions(db, rewe_names, "rewe") == rewe_names
     assert await first_suggestions(db, {"WILDLACH": "salmon"}, "edeka") == {"WILDLACH": "salmon"}
@@ -872,6 +884,10 @@ async def test_edeka_till_abbreviations_and_confusing_neighbours(db: AsyncSessio
         "HERZ FEINES RAGOUT 100G": "cat_wet_food",
         "HERZ.KNUSPERKISSEN LACHS": "cat_treats",
         "HERZ.KNUSPER MUESLI": "muesli",
+        # OCR reads the dot after the own label as a comma.
+        "HERZ,KNUSPERKISSEN LACHS": "cat_treats",
+        "HERZ,FEINES RAGOUT 100G": "cat_wet_food",
+        "HERZ,ZWIEBEL-DUO": "onions",
         "ZQX KATZENSNACK KNUSPERKISSEN": "cat_treats",
         "ZQX HUNDESNACK KNOCHEN": "dog_treats",
         # Gut & Günstig's salad herbs are dried herbs, Dittmann's peppers sit in jars.
