@@ -1,8 +1,10 @@
 """Tests for MCP storage location management, list_stock filtering, and move_inventory."""
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
+import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -15,228 +17,192 @@ from tests.mcp_helpers import OATS, call_tool, create_mcp_token
 from tests.stock_helpers import CINNAMON, MILK, SALT, Home, command
 
 
-async def test_mcp_locations_list_stock_and_move_inventory(
-    make_user: MakeUser, client: AsyncTestClient, settings: Settings
-):
-    today = datetime.now(UTC).date()
-    later = (today + timedelta(days=30)).isoformat()
-
-    alice = await make_user("Alice")
-    bob = await make_user("Bob")
-    home = await Home.of(alice)
-    bob_home = await Home.of(bob)
-    token = (await create_mcp_token(alice, home.id, "Claude"))["token"]
-    bob_token = (await create_mcp_token(bob, bob_home.id, "Bob Claude"))["token"]
-
-    await home.send(
-        command(
-            "add",
-            food_id=MILK,
-            location_id=home.fridge,
-            expires_on=later,
-            date_kind="use_by",
-            units=2,
-        ),
-        command(
-            "add",
-            food_id=SALT,
-            location_id=home.pantry,
-            expires_on=later,
-            date_kind="best_before",
-            units=3,
-        ),
-        command(
-            "add",
-            food_id=CINNAMON,
-            location_id=home.pantry,
-            expires_on=None,
-            date_kind="best_before",
-            units=1,
-        ),
-    )
-
-    # Create a custom food in a custom category and stock it in the pantry.
-    custom_food = (
+@pytest.fixture
+async def chili_oil(anna: Home, client: AsyncTestClient, mcp_token: str) -> dict[str, Any]:
+    """A custom food in a custom category, in the pantry beside salt and cinnamon. Milk is in
+    the fridge."""
+    later = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
+    created = (
         await call_tool(
             client,
-            token,
+            mcp_token,
             "create_food",
-            {
-                "name": "Homemade Chili Oil",
-                "category": "Hot Sauces",
-                "location_kind": "pantry",
-            },
+            {"name": "Homemade Chili Oil", "category": "Hot Sauces", "location_kind": "pantry"},
         )
     )["structuredContent"]
-    custom_food_id = custom_food["food_id"]
-    custom_cat_key = custom_food["category"]
-    await home.send(
-        command(
-            "add",
-            food_id=custom_food_id,
-            location_id=home.pantry,
-            expires_on=None,
-            date_kind="best_before",
-            units=1,
-        )
+    await anna.send(
+        anna.add(MILK, expires_on=later, date_kind="use_by", units=2),
+        anna.add(SALT, location_id=anna.pantry, expires_on=later, units=3),
+        anna.add(CINNAMON, location_id=anna.pantry, expires_on=None, units=1),
+        anna.add(created["food_id"], location_id=anna.pantry, expires_on=None, units=1),
     )
+    return created
 
-    # 1. list_locations returns initial household locations with lot_count and total_units.
-    locs_res = (await call_tool(client, token, "list_locations"))["structuredContent"]
-    assert locs_res["count"] == 3
-    locs_by_id = {loc["id"]: loc for loc in locs_res["locations"]}
-    assert locs_by_id[home.fridge]["lot_count"] == 1
-    assert locs_by_id[home.fridge]["total_units"] == 2
-    assert locs_by_id[home.freezer]["lot_count"] == 0
-    assert locs_by_id[home.freezer]["total_units"] == 0
-    assert locs_by_id[home.pantry]["lot_count"] == 3
-    assert locs_by_id[home.pantry]["total_units"] == 5
 
-    # 2. create_location creates Gewürzregal (default pantry) + Keller (explicit other),
-    #    and is idempotent on repeat calls (case/diacritic-insensitive).
-    created_rack = (await call_tool(client, token, "create_location", {"name": "Gewürzregal"}))[
+async def create_location(client: AsyncTestClient, token: str, name: str) -> str:
+    created = await call_tool(client, token, "create_location", {"name": name})
+    return created["structuredContent"]["location"]["id"]
+
+
+async def locations(client: AsyncTestClient, token: str) -> dict[str, dict[str, Any]]:
+    listed = (await call_tool(client, token, "list_locations"))["structuredContent"]
+    assert listed["count"] == len(listed["locations"])
+    return {loc["id"]: loc for loc in listed["locations"]}
+
+
+@pytest.mark.usefixtures("chili_oil")
+async def test_mcp_list_locations_counts_lots_and_units(
+    anna: Home, client: AsyncTestClient, mcp_token: str
+):
+    listed = await locations(client, mcp_token)
+
+    assert {
+        location: (loc["lot_count"], loc["total_units"]) for location, loc in listed.items()
+    } == {anna.fridge: (1, 2), anna.freezer: (0, 0), anna.pantry: (3, 5)}
+
+
+async def test_mcp_create_location_defaults_to_a_pantry_and_never_repeats_a_name(
+    client: AsyncTestClient, mcp_token: str
+):
+    rack = (await call_tool(client, mcp_token, "create_location", {"name": "Gewürzregal"}))[
         "structuredContent"
     ]
-    assert created_rack["status"] == "created"
-    assert created_rack["created"] is True
-    rack_id = created_rack["location"]["id"]
-    assert created_rack["location"]["name"] == "Gewürzregal"
-    assert created_rack["location"]["kind"] == "pantry"
+    assert rack["status"] == "created"
+    assert rack["created"] is True
+    assert rack["location"]["name"] == "Gewürzregal"
+    assert rack["location"]["kind"] == "pantry"
 
-    repeat_rack = (
+    repeated = (
         await call_tool(
-            client, token, "create_location", {"name": "  gewürzregal  ", "kind": "other"}
+            client, mcp_token, "create_location", {"name": "  gewürzregal  ", "kind": "other"}
         )
     )["structuredContent"]
-    assert repeat_rack["status"] == "already_exists"
-    assert repeat_rack["created"] is False
-    assert repeat_rack["location"]["id"] == rack_id
+    assert repeated["status"] == "already_exists"
+    assert repeated["created"] is False
+    assert repeated["location"]["id"] == rack["location"]["id"]
 
-    created_cellar = (
-        await call_tool(client, token, "create_location", {"name": "Keller", "kind": "other"})
+    cellar = (
+        await call_tool(client, mcp_token, "create_location", {"name": "Keller", "kind": "other"})
     )["structuredContent"]
-    assert created_cellar["status"] == "created"
-    assert created_cellar["location"]["kind"] == "other"
-    cellar_id = created_cellar["location"]["id"]
+    assert cellar["status"] == "created"
+    assert cellar["location"]["kind"] == "other"
 
-    blank_loc = await call_tool(client, token, "create_location", {"name": "   "})
-    assert blank_loc["isError"] is True
+    blank = await call_tool(client, mcp_token, "create_location", {"name": "   "})
+    assert blank["isError"] is True
 
-    # 3. list_stock unfiltered, by built-in category (key & German), by custom category,
-    #    by location_id & location_name, and error handling on unknown filters.
-    all_stock = (await call_tool(client, token, "list_stock"))["structuredContent"]
-    assert all_stock["count"] == 4
-    assert all_stock["total_units"] == 7
-    assert all_stock["category"] is None
-    assert all_stock["location_id"] is None
 
-    spices_en = (await call_tool(client, token, "list_stock", {"category": "spices"}))[
-        "structuredContent"
-    ]
-    assert spices_en["category"] == "spices"
-    assert {item["food_id"] for item in spices_en["items"]} == {SALT, CINNAMON}
-    assert all(item["category"] == "spices" for item in spices_en["items"])
+async def test_mcp_list_stock_filters_by_category_and_place(
+    anna: Home, client: AsyncTestClient, mcp_token: str, chili_oil: dict[str, Any]
+):
+    async def stock(**filters: str) -> dict[str, Any]:
+        return (await call_tool(client, mcp_token, "list_stock", filters))["structuredContent"]
 
-    spices_de = (await call_tool(client, token, "list_stock", {"category": "Gewürze"}))[
-        "structuredContent"
-    ]
-    assert spices_de["category"] == "spices"
-    assert {item["food_id"] for item in spices_de["items"]} == {SALT, CINNAMON}
+    everything = await stock()
+    assert everything["count"] == 4
+    assert everything["total_units"] == 7
+    assert everything["category"] is None
+    assert everything["location_id"] is None
 
-    custom_cat_stock = (await call_tool(client, token, "list_stock", {"category": "hot sauces"}))[
-        "structuredContent"
-    ]
-    assert custom_cat_stock["category"] == custom_cat_key
-    assert [item["food_id"] for item in custom_cat_stock["items"]] == [custom_food_id]
+    for category in ("spices", "Gewürze"):
+        spices = await stock(category=category)
+        assert spices["category"] == "spices"
+        assert {item["food_id"] for item in spices["items"]} == {SALT, CINNAMON}
+        assert all(item["category"] == "spices" for item in spices["items"])
 
-    fridge_stock = (await call_tool(client, token, "list_stock", {"location_id": home.fridge}))[
-        "structuredContent"
-    ]
-    assert fridge_stock["location_id"] == home.fridge
-    assert [item["food_id"] for item in fridge_stock["items"]] == [MILK]
+    custom = await stock(category="hot sauces")
+    assert custom["category"] == chili_oil["category"]
+    assert [item["food_id"] for item in custom["items"]] == [chili_oil["food_id"]]
 
-    pantry_name = locs_by_id[home.pantry]["name"]
-    pantry_by_name = (
-        await call_tool(client, token, "list_stock", {"location_name": pantry_name.lower()})
-    )["structuredContent"]
-    assert pantry_by_name["location_id"] == home.pantry
-    assert pantry_by_name["count"] == 3
+    fridge = await stock(location_id=anna.fridge)
+    assert fridge["location_id"] == anna.fridge
+    assert [item["food_id"] for item in fridge["items"]] == [MILK]
 
-    bad_cat = await call_tool(client, token, "list_stock", {"category": "NonExistentCat"})
-    assert bad_cat["isError"] is True
-    assert bad_cat["structuredContent"]["error"] == "category_not_found"
-    assert len(bad_cat["structuredContent"]["available_categories"]) > 0
+    pantry_name = (await locations(client, mcp_token))[anna.pantry]["name"]
+    pantry = await stock(location_name=pantry_name.lower())
+    assert pantry["location_id"] == anna.pantry
+    assert pantry["count"] == 3
 
-    bad_loc = await call_tool(client, token, "list_stock", {"location_name": "Nowhere"})
-    assert bad_loc["isError"] is True
-    assert bad_loc["structuredContent"]["error"] == "location_not_found"
 
-    conflict_loc = await call_tool(
-        client, token, "list_stock", {"location_id": home.fridge, "location_name": "Gewürzregal"}
-    )
-    assert conflict_loc["isError"] is True
-    assert conflict_loc["structuredContent"]["error"] == "location_not_found"
+async def test_mcp_list_stock_refuses_an_unknown_or_conflicting_filter(
+    anna: Home, client: AsyncTestClient, mcp_token: str
+):
+    await create_location(client, mcp_token, "Gewürzregal")
 
-    # 4. move_inventory: move whole Cinnamon lot + partial Salt (2 of 3 units) to Gewürzregal,
-    #    and Chili Oil to Keller via per-item destination override.
-    move_res = await call_tool(
+    bad_category = await call_tool(client, mcp_token, "list_stock", {"category": "NonExistentCat"})
+    assert bad_category["isError"] is True
+    assert bad_category["structuredContent"]["error"] == "category_not_found"
+    assert len(bad_category["structuredContent"]["available_categories"]) > 0
+
+    for place in (
+        {"location_name": "Nowhere"},
+        {"location_id": anna.fridge, "location_name": "Gewürzregal"},
+    ):
+        bad_place = await call_tool(client, mcp_token, "list_stock", place)
+        assert bad_place["isError"] is True
+        assert bad_place["structuredContent"]["error"] == "location_not_found"
+
+
+async def test_mcp_move_inventory_moves_whole_and_partial_lots(
+    anna: Home,
+    client: AsyncTestClient,
+    mcp_token: str,
+    chili_oil: dict[str, Any],
+    settings: Settings,
+):
+    rack_id = await create_location(client, mcp_token, "Gewürzregal")
+    cellar_id = await create_location(client, mcp_token, "Keller")
+
+    # Cinnamon whole and 2 of 3 units of salt to the rack, chili oil to a place of its own.
+    moved = await call_tool(
         client,
-        token,
+        mcp_token,
         "move_inventory",
         {
             "to_location_name": "Gewürzregal",
             "items": [
                 {"food_id": CINNAMON},
                 {"food_id": SALT, "units": 2},
-                {"food_id": custom_food_id, "to_location_id": cellar_id},
+                {"food_id": chili_oil["food_id"], "to_location_id": cellar_id},
             ],
         },
     )
-    assert move_res["isError"] is False
-    move_body = move_res["structuredContent"]
-    assert move_body["moved_count"] == 3
-    assert move_body["already_in_location_count"] == 0
-    assert move_body["results"][0]["status"] == "moved"
-    assert move_body["results"][0]["moved_units"] == 1
-    assert move_body["results"][0]["remaining_in_source"] == 0
-    assert move_body["results"][0]["to_location_id"] == rack_id
-    assert move_body["results"][1]["status"] == "moved"
-    assert move_body["results"][1]["moved_units"] == 2
-    assert move_body["results"][1]["remaining_in_source"] == 1
-    assert move_body["results"][2]["to_location_id"] == cellar_id
+    assert moved["isError"] is False
+    body = moved["structuredContent"]
+    assert body["moved_count"] == 3
+    assert body["already_in_location_count"] == 0
+    cinnamon, salt, oil = body["results"]
+    assert cinnamon["status"] == "moved"
+    assert cinnamon["moved_units"] == 1
+    assert cinnamon["remaining_in_source"] == 0
+    assert cinnamon["to_location_id"] == rack_id
+    assert salt["status"] == "moved"
+    assert salt["moved_units"] == 2
+    assert salt["remaining_in_source"] == 1
+    assert oil["to_location_id"] == cellar_id
 
-    # Verify list_stock and list_locations reflect the moves, with zero shopping-list side effects.
-    assert await home.shopping() == []
-    rack_stock = (await call_tool(client, token, "list_stock", {"location_name": "Gewürzregal"}))[
+    # The stock and the places show the moves, and the shopping list stays empty.
+    assert await anna.shopping() == []
+    rack = (await call_tool(client, mcp_token, "list_stock", {"location_name": "Gewürzregal"}))[
         "structuredContent"
     ]
-    assert rack_stock["count"] == 2
-    assert rack_stock["total_units"] == 3
-    assert {item["food_id"] for item in rack_stock["items"]} == {CINNAMON, SALT}
+    assert rack["count"] == 2
+    assert rack["total_units"] == 3
+    assert {item["food_id"] for item in rack["items"]} == {CINNAMON, SALT}
+    after = await locations(client, mcp_token)
+    assert {
+        location: (after[location]["lot_count"], after[location]["total_units"])
+        for location in (rack_id, anna.pantry, cellar_id)
+    } == {rack_id: (2, 3), anna.pantry: (1, 1), cellar_id: (1, 1)}
 
-    locs_after = {
-        loc["id"]: loc
-        for loc in (await call_tool(client, token, "list_locations"))["structuredContent"][
-            "locations"
-        ]
-    }
-    assert locs_after[rack_id]["lot_count"] == 2
-    assert locs_after[rack_id]["total_units"] == 3
-    assert locs_after[home.pantry]["lot_count"] == 1
-    assert locs_after[home.pantry]["total_units"] == 1
-    assert locs_after[cellar_id]["lot_count"] == 1
-    assert locs_after[cellar_id]["total_units"] == 1
-
-    # Verify Move events were recorded in the event log with source="mcp".
-    move_event_ids = [UUID(item["event_id"]) for item in move_body["results"]]
+    # The event log says that an assistant made the moves.
     engine = create_async_engine(settings.database_url)
     try:
         async with engine.connect() as conn:
             rows = list(
                 await conn.execute(
                     select(EventRow.kind, EventRow.source).where(
-                        EventRow.household_id == UUID(home.id),
-                        EventRow.id.in_(move_event_ids),
+                        EventRow.household_id == UUID(anna.id),
+                        EventRow.id.in_([UUID(item["event_id"]) for item in body["results"]]),
                     )
                 )
             )
@@ -244,85 +210,86 @@ async def test_mcp_locations_list_stock_and_move_inventory(
         await engine.dispose()
     assert rows == [("move", "mcp"), ("move", "mcp"), ("move", "mcp")]
 
-    # 5. Idempotent re-run: moving Cinnamon to Gewürzregal again reports already_in_location.
-    repeat_move = await call_tool(
-        client,
-        token,
-        "move_inventory",
-        {
-            "to_location_id": rack_id,
-            "items": [{"food_id": CINNAMON}],
-        },
-    )
-    assert repeat_move["isError"] is False
-    repeat_body = repeat_move["structuredContent"]
-    assert repeat_body["moved_count"] == 0
-    assert repeat_body["already_in_location_count"] == 1
-    assert repeat_body["results"][0]["status"] == "already_in_location"
-    assert repeat_body["results"][0]["moved_units"] == 0
 
-    # 6. Error handling & tenant isolation.
-    unknown_dest = await call_tool(
-        client,
-        token,
-        "move_inventory",
-        {
-            "to_location_name": "Attic",
-            "items": [{"food_id": CINNAMON}],
-        },
-    )
-    assert unknown_dest["isError"] is True
-    assert unknown_dest["structuredContent"]["error"] == "location_not_found"
+async def test_mcp_move_inventory_leaves_a_lot_that_is_already_there(
+    anna: Home, client: AsyncTestClient, mcp_token: str
+):
+    rack_id = await create_location(client, mcp_token, "Gewürzregal")
+    await anna.send(anna.add(CINNAMON, location_id=anna.pantry, expires_on=None))
+    move = {"to_location_id": rack_id, "items": [{"food_id": CINNAMON}]}
+    await call_tool(client, mcp_token, "move_inventory", move)
 
-    missing_dest = await call_tool(
-        client, token, "move_inventory", {"items": [{"food_id": CINNAMON}]}
-    )
-    assert missing_dest["isError"] is True
-    assert missing_dest["structuredContent"]["error"] == "invalid_arguments"
+    repeated = await call_tool(client, mcp_token, "move_inventory", move)
 
-    missing_lot = await call_tool(
-        client,
-        token,
-        "move_inventory",
-        {
-            "to_location_id": rack_id,
-            "items": [{"food_id": OATS}],
-        },
-    )
-    assert missing_lot["isError"] is True
-    assert missing_lot["structuredContent"]["results"][0]["error"] == "lot_not_found"
+    assert repeated["isError"] is False
+    body = repeated["structuredContent"]
+    assert body["moved_count"] == 0
+    assert body["already_in_location_count"] == 1
+    assert body["results"][0]["status"] == "already_in_location"
+    assert body["results"][0]["moved_units"] == 0
 
-    bob_cross_tenant = await call_tool(
+
+@pytest.mark.usefixtures("chili_oil")
+async def test_mcp_move_inventory_refuses_a_missing_place_or_lot(
+    client: AsyncTestClient, mcp_token: str
+):
+    rack_id = await create_location(client, mcp_token, "Gewürzregal")
+
+    unknown_place = await call_tool(
         client,
-        bob_token,
+        mcp_token,
         "move_inventory",
-        {
-            "to_location_id": rack_id,
-            "items": [{"food_id": CINNAMON}],
-        },
+        {"to_location_name": "Attic", "items": [{"food_id": CINNAMON}]},
     )
-    assert bob_cross_tenant["isError"] is True
-    assert bob_cross_tenant["structuredContent"]["error"] == "location_not_found"
+    assert unknown_place["isError"] is True
+    assert unknown_place["structuredContent"]["error"] == "location_not_found"
+
+    no_place = await call_tool(
+        client, mcp_token, "move_inventory", {"items": [{"food_id": CINNAMON}]}
+    )
+    assert no_place["isError"] is True
+    assert no_place["structuredContent"]["error"] == "invalid_arguments"
+
+    no_lot = await call_tool(
+        client,
+        mcp_token,
+        "move_inventory",
+        {"to_location_id": rack_id, "items": [{"food_id": OATS}]},
+    )
+    assert no_lot["isError"] is True
+    assert no_lot["structuredContent"]["results"][0]["error"] == "lot_not_found"
+
+
+async def test_mcp_move_inventory_cannot_reach_another_households_place(
+    client: AsyncTestClient, mcp_token: str, make_user: MakeUser
+):
+    rack_id = await create_location(client, mcp_token, "Gewürzregal")
+    ben = await Home.of(await make_user("Ben"))
+    ben_token = (await create_mcp_token(ben.client, ben.id))["token"]
+
+    refused = await call_tool(
+        client,
+        ben_token,
+        "move_inventory",
+        {"to_location_id": rack_id, "items": [{"food_id": CINNAMON}]},
+    )
+
+    assert refused["isError"] is True
+    assert refused["structuredContent"]["error"] == "location_not_found"
 
 
 async def test_mcp_add_to_inventory_uses_inferred_category_default_location(
-    make_user: MakeUser, client: AsyncTestClient
+    anna: Home, client: AsyncTestClient, mcp_token: str
 ):
-    alice = await make_user("Alice")
-    home = await Home.of(alice)
-    token = (await create_mcp_token(alice, home.id, "Claude"))["token"]
     paprika_powder = str(built_in_food_id("paprika_powder"))
     curry_powder = str(built_in_food_id("curry_powder"))
 
-    created_rack = (await call_tool(client, token, "create_location", {"name": "Gewürzregal"}))[
-        "structuredContent"
-    ]
-    rack_id = created_rack["location"]["id"]
+    rack_id = await create_location(client, mcp_token, "Gewürzregal")
 
-    await home.send(home.add(CINNAMON, location_id=home.pantry, expires_on=None, units=1))
+    await anna.send(anna.add(CINNAMON, location_id=anna.pantry, expires_on=None, units=1))
     move_res = await call_tool(
         client,
-        token,
+        mcp_token,
         "move_inventory",
         {
             "to_location_id": rack_id,
@@ -333,17 +300,17 @@ async def test_mcp_add_to_inventory_uses_inferred_category_default_location(
 
     # New spice with no FoodHabit defaults to Gewürzregal via active lot in Gewürzregal.
     add_first = await call_tool(
-        client, token, "add_to_inventory", {"items": [{"food_id": paprika_powder}]}
+        client, mcp_token, "add_to_inventory", {"items": [{"food_id": paprika_powder}]}
     )
     assert add_first["isError"] is False
     assert add_first["structuredContent"]["results"][0]["location_id"] == rack_id
 
     # Consume all active spice lots; FoodHabit still teaches Gewürzregal for another new spice.
-    for lot in await home.lots():
-        await home.send(
+    for lot in await anna.lots():
+        await anna.send(
             command(
                 "use_up",
-                lot=home.key(
+                lot=anna.key(
                     lot["food_id"],
                     location_id=lot["location_id"],
                     expires_on=lot["expires_on"],
@@ -352,10 +319,10 @@ async def test_mcp_add_to_inventory_uses_inferred_category_default_location(
                 units=lot["units"],
             )
         )
-    assert await home.lots() == []
+    assert await anna.lots() == []
 
     add_second = await call_tool(
-        client, token, "add_to_inventory", {"items": [{"food_id": curry_powder}]}
+        client, mcp_token, "add_to_inventory", {"items": [{"food_id": curry_powder}]}
     )
     assert add_second["isError"] is False
     assert add_second["structuredContent"]["results"][0]["location_id"] == rack_id

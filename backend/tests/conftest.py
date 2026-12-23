@@ -38,6 +38,7 @@ from speis.config import Settings
 from speis.db.models import PushSubscription
 from speis.notifications.push import Push, PushResult
 from tests.database import local_database
+from tests.mcp_helpers import create_mcp_token
 from tests.stock_helpers import Home
 
 PUBLIC_URL = "https://speis.test"
@@ -353,3 +354,9 @@ async def make_user(
 @pytest.fixture
 async def anna(make_user: MakeUser) -> Home:
     return await Home.of(await make_user("Anna"))
+
+
+@pytest.fixture
+async def mcp_token(anna: Home) -> str:
+    """Lets an assistant act on Anna's household."""
+    return (await create_mcp_token(anna.client, anna.id))["token"]
