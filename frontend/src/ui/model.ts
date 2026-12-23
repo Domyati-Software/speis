@@ -628,8 +628,6 @@ export function expiryBadge(
 
 export type UrgencyGroup = "today" | "next3" | "week" | "later";
 
-export const URGENCY_GROUPS: readonly UrgencyGroup[] = ["today", "next3", "week", "later"];
-
 export function urgencyGroup(expiresOn: IsoDate | null, today: IsoDate): UrgencyGroup {
   if (expiresOn === null) return "later";
   const days = daysBetween(today, expiresOn);
@@ -875,10 +873,14 @@ export function splitQuantity(text: string): { quantity: number; name: string } 
 /** A use by item nobody answered for this long is logged as gone: unknown, not waste. */
 export const GONE_AFTER_DAYS = 7;
 
+export function isExpired(item: DatedItem, today: IsoDate): boolean {
+  return item.expiresOn !== null && item.expiresOn < today;
+}
+
 /** Lots past their date, oldest first. */
 export function expiredItems(items: readonly StockItem[], today: IsoDate): StockItem[] {
   return items
-    .filter((item) => item.expiresOn !== null && item.expiresOn < today)
+    .filter((item) => isExpired(item, today))
     .sort((a, b) => (a.expiresOn ?? "").localeCompare(b.expiresOn ?? ""));
 }
 

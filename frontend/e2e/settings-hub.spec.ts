@@ -162,3 +162,19 @@ test("narrow settings and Unpack keep their choices legible", async ({ page }) =
     expect(overflow).toEqual([]);
   }
 });
+
+test("a spice cupboard defaults to room temperature and the storage type can be changed", async ({
+  page,
+}) => {
+  const id = await signIn(page);
+  await page.goto(`/h/${id}/settings/locations`);
+  await page.getByRole("button", { name: "Ort hinzufügen" }).click();
+  const field = page.getByRole("textbox", { name: "Name des Orts" });
+  await field.fill("Gewürze");
+  await expect(page.getByRole("radio", { name: /Ungekühlt/ })).toBeChecked();
+  const frozen = page.getByRole("radio", { name: /Tiefgekühlt/ });
+  await frozen.check();
+  await field.fill("Gefriertruhe");
+  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  await expect(page.getByText("Gefriertruhe", { exact: true })).toBeVisible();
+});

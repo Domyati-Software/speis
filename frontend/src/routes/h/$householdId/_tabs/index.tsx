@@ -10,7 +10,6 @@ import { FirstCheck } from "../../../../ui/FirstCheck";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney } from "../../../../ui/impactFormat";
-import { MoveSheet, opensSheet, useCanMove } from "../../../../ui/MoveSheet";
 import {
   daysBetween,
   formatDate,
@@ -19,23 +18,12 @@ import {
   type IsoDate,
   type Language,
   type StockItem,
-  URGENCY_GROUPS,
   type UrgencyGroup,
 } from "../../../../ui/model";
-import {
-  Pill,
-  SectionTitle,
-  SkeletonList,
-  Tile,
-  useBadge,
-  useLanguage,
-  useLotName,
-  useToday,
-} from "../../../../ui/parts";
+import { SectionTitle, SkeletonList, useLanguage, useToday } from "../../../../ui/parts";
 import { ReminderCard } from "../../../../ui/ReminderCard";
 import { offersCheck } from "../../../../ui/reminderCardState";
-import { type StockAction, SwipeCard, showsTimes } from "../../../../ui/StockCard";
-import { useTakeOut } from "../../../../ui/TakeOutSheet";
+import { useStockList } from "../../../../ui/StockList";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/")({
   component: EatSoon,
@@ -232,21 +220,7 @@ function Groups({
   groups: Record<UrgencyGroup, StockItem[]>;
 }) {
   const { t } = useTranslation();
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [moving, setMoving] = useState<StockItem | null>(null);
-  const canMove = useCanMove(householdId);
-  const takeOut = useTakeOut(householdId);
-  const act = (item: StockItem, action: StockAction) => {
-    setOpenId(null);
-    takeOut.act(item, action);
-  };
-  const move = (item: StockItem) => {
-    setOpenId(null);
-    setMoving(item);
-  };
-
-  const firstId = URGENCY_GROUPS.map((group) => groups[group][0]?.id).find(Boolean) ?? null;
-
+  const stockList = useStockList(householdId);
   const section = (group: UrgencyGroup) => {
     const items = groups[group];
     if (items.length === 0) return null;
@@ -272,20 +246,7 @@ function Groups({
         >
           {t(`home.groups.${group}`)}
         </SectionTitle>
-        <div className="food-grid max-md:gap-0 max-md:overflow-hidden max-md:rounded-2xl max-md:border max-md:border-line">
-          {items.slice(0, SHOWN[group]).map((item) => (
-            <SwipeCard
-              key={item.id}
-              item={item}
-              householdId={householdId}
-              open={openId === item.id}
-              onOpenChange={(open) => setOpenId(open ? item.id : null)}
-              onAction={(action) => act(item, action)}
-              onMove={opensSheet(canMove, item) ? () => move(item) : null}
-              peek={item.id === firstId}
-            />
-          ))}
-        </div>
+        {stockList(items.slice(0, SHOWN[group]))}
       </section>
     );
   };
@@ -296,19 +257,14 @@ function Groups({
       <CookTonight householdId={householdId} />
       {section("week")}
       {section("later")}
-      {moving && (
-        <MoveSheet householdId={householdId} item={moving} onClose={() => setMoving(null)} />
-      )}
-      {takeOut.sheet}
     </>
   );
 }
 
 function NothingUrgent({ householdId, later }: { householdId: string; later: StockItem[] }) {
   const { t } = useTranslation();
-  const lotName = useLotName();
-  const badge = useBadge();
   const today = useToday();
+  const stockList = useStockList(householdId);
   const soonest = later[0]?.expiresOn;
   const days = soonest ? daysBetween(today, soonest) : null;
   return (
@@ -325,28 +281,7 @@ function NothingUrgent({ householdId, later }: { householdId: string; later: Sto
       {later.length > 0 && (
         <section className="flex flex-col gap-1.5">
           <SectionTitle>{t("home.empty.comingUp")}</SectionTitle>
-          <div className="overflow-hidden rounded-2xl bg-card">
-            {later.slice(0, 3).map((item) => (
-              <Link
-                key={item.id}
-                to="/h/$householdId/food/$foodId"
-                params={{ householdId, foodId: item.foodId }}
-                className="flex min-h-[52px] items-center gap-3 border-divider border-t px-3.5 text-[15px] font-bold text-ink no-underline first:border-t-0"
-              >
-                <Tile
-                  short={item.short}
-                  icon={item.icon}
-                  variant={item.variant}
-                  tile={item.tile}
-                  size="sm"
-                  homemade={item.homemade}
-                  count={showsTimes(item) ? item.units : undefined}
-                />
-                <span className="flex-1">{lotName(item, item.variant)}</span>
-                <Pill badge={badge(item)} />
-              </Link>
-            ))}
-          </div>
+          {stockList(later.slice(0, 3))}
         </section>
       )}
       <Link

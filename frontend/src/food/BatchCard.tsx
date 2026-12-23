@@ -14,8 +14,13 @@ import {
 } from "../ui/packQuantities";
 import { Avatar, ExpiryStack, LevelBars, useLanguage, useLotName, useToday } from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
-import { canOpen, countLabel, type StockAction, useStockAction } from "../ui/StockCard";
-import { asksHowMany, type TakeOut } from "../ui/TakeOutSheet";
+import {
+  canOpen,
+  countLabel,
+  type StockAction,
+  type TakeOut,
+  useStockAction,
+} from "../ui/StockCard";
 
 import { useUndoable } from "../ui/toast";
 import { VariantSheet } from "../ui/VariantSheet";
@@ -44,7 +49,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
   const unitTotal = individualUnits(lot);
 
   const act = (action: StockAction) => {
-    if (asksHowMany(lot, action)) {
+    if (lot.counted && lot.units > 1 && action !== "open") {
       if (inlineAction === action) {
         setInlineAction(null);
       } else {

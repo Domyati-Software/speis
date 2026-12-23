@@ -34,6 +34,9 @@
     "pieceCount_other": "{{count}} pieces"
   },
   "actions": {
+    "consume": "Use up",
+    "discard": "Throw away",
+    "markOpen": "Mark as opened",
     "gone": "Not sure",
     "eaten": "Eaten",
     "drunk": "Drunk",
@@ -543,11 +546,18 @@
       "addButton": "Add",
       "nameLabel": "Name of the place",
       "namePlaceholder": "e.g. Cellar",
-      "kindLabel": "What kind of place?",
+      "kindLabel": "How do you store food here?",
+      "kindHint": "Speis uses this to suggest where to put food.",
       "kind": {
-        "fridge": "Cold",
+        "fridge": "Refrigerated",
         "freezer": "Frozen",
-        "pantry": "Pantry",
+        "pantry": "Room temperature",
+        "other": "Other"
+      },
+      "storageOption": {
+        "fridge": "Refrigerated (fridge)",
+        "freezer": "Frozen (freezer)",
+        "pantry": "Room temperature (e.g. spice rack)",
         "other": "Other"
       },
       "rename": "Rename {{name}}",
@@ -932,6 +942,7 @@
   },
   "badge": {
     "bestBeforeShort": "best before",
+    "useBy": "Use by",
     "bestBeforeLong": "best before",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
@@ -1579,10 +1590,12 @@
     }
   },
   "takeOut": {
-    "eaten": "How many did you eat?",
-    "drunk": "How many did you drink?",
-    "discarded": "How many went in the bin?",
-    "left": "{{count}} at home",
+    "menu": "More actions",
+    "eaten": "How many to use up?",
+    "discarded": "How many to throw away?",
+    "remaining_zero": "None left",
+    "remaining_other": "{{count}} left",
+    "remaining_one": "{{count}} left",
     "all": "All {{count}}",
     "pack": "−{{count}}",
     "packLabel": "Remove pack of {{count}}"

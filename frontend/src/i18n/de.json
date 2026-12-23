@@ -34,6 +34,9 @@
     "pieceCount_other": "{{count}} Stück"
   },
   "actions": {
+    "consume": "Verbrauchen",
+    "discard": "Wegwerfen",
+    "markOpen": "Als geöffnet markieren",
     "gone": "Weiß nicht",
     "eaten": "Gegessen",
     "drunk": "Getrunken",
@@ -543,12 +546,19 @@
       "addButton": "Hinzufügen",
       "nameLabel": "Name des Orts",
       "namePlaceholder": "z. B. Keller",
-      "kindLabel": "Was für ein Ort?",
+      "kindLabel": "Wie lagerst du Lebensmittel hier?",
+      "kindHint": "Speis nutzt die Auswahl, um passende Lagerorte vorzuschlagen.",
       "kind": {
-        "fridge": "Kühlt",
-        "freezer": "Friert",
-        "pantry": "Vorrat",
-        "other": "Anderes"
+        "fridge": "Gekühlt",
+        "freezer": "Tiefgekühlt",
+        "pantry": "Ungekühlt",
+        "other": "Sonstiges"
+      },
+      "storageOption": {
+        "fridge": "Gekühlt (Kühlschrank)",
+        "freezer": "Tiefgekühlt (Gefrierfach)",
+        "pantry": "Ungekühlt (z. B. Gewürzschrank)",
+        "other": "Sonstiges"
       },
       "rename": "{{name}} umbenennen",
       "up": "{{name}} nach oben",
@@ -932,6 +942,7 @@
   },
   "badge": {
     "bestBeforeShort": "MHD",
+    "useBy": "Verbrauchsdatum",
     "bestBeforeLong": "mindestens haltbar bis",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
@@ -1579,10 +1590,12 @@
     }
   },
   "takeOut": {
-    "eaten": "Wie viele gegessen?",
-    "drunk": "Wie viele getrunken?",
-    "discarded": "Wie viele weggeworfen?",
-    "left": "{{count}} im Haus",
+    "menu": "Weitere Aktionen",
+    "eaten": "Wie viele verbrauchen?",
+    "discarded": "Wie viele wegwerfen?",
+    "remaining_zero": "Keine übrig",
+    "remaining_other": "{{count}} übrig",
+    "remaining_one": "{{count}} übrig",
     "all": "Alle {{count}}",
     "pack": "−{{count}}",
     "packLabel": "Packung mit {{count}} entfernen"

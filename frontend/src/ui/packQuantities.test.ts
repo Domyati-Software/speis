@@ -12,7 +12,6 @@ import {
   tracksWholePacks,
   wholePackLabel,
 } from "./packQuantities";
-import { asksHowMany } from "./TakeOutSheet";
 
 function item(overrides: Partial<StockItem> = {}): StockItem {
   return stockItem("water-lot", "water", {
@@ -55,23 +54,6 @@ describe("quickPackSteps", () => {
     expect(quickPackSteps(item({ packSize: 6 }), 12)).toEqual([6]);
     expect(quickPackSteps(item({ packSize: 6 }), 6)).toEqual([6]);
     expect(quickPackSteps(item({ packSize: 6 }), 5)).toEqual([]);
-  });
-});
-
-describe("asksHowMany", () => {
-  it("asks only for piece-counted lots with multiple units", () => {
-    expect(asksHowMany(item({ counted: true, units: 6, packSize: 6 }), "eaten")).toBe(true);
-    expect(asksHowMany(item({ counted: true, units: 6, packSize: 6 }), "discarded")).toBe(true);
-    expect(asksHowMany(item({ counted: true, units: 6, packSize: 6 }), "open")).toBe(false);
-    expect(asksHowMany(item({ counted: true, units: 1, packSize: 6 }), "eaten")).toBe(false);
-  });
-
-  it("removes one whole pack immediately when counting by pack", () => {
-    expect(asksHowMany(item({ counted: false, units: 12, packSize: null }), "eaten")).toBe(false);
-    expect(asksHowMany(item({ counted: false, units: 2, packSize: null }), "eaten")).toBe(false);
-    expect(
-      asksHowMany(item({ category: "dairy", counted: false, units: 3, packSize: null }), "eaten"),
-    ).toBe(false);
   });
 });
 
