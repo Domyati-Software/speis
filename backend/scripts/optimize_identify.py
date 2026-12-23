@@ -3,15 +3,18 @@
   uv run --group dspy python -m scripts.optimize_identify --test dm-ebon lidl-app --dry-run
   uv run --group dspy python -m scripts.optimize_identify --test dm-ebon lidl-app --save out
   uv run --group dspy python -m scripts.optimize_identify --test dm-ebon lidl-app --save out \\
-    --candidate out/prompt.txt
+    --candidate out/prompt.txt --source out/module_src.py
 
 Offline `dspy.Flex` optimizer for `INSTRUCTIONS` in `speis.receipts.identify`, the sibling of
 `scripts.optimize_prompt`. GEPA rewrites the source of a Flex module (needs Deno). Production makes
-one call and takes one string from here, so of each source only its instructions count.
+one call and takes one string from here, so of each source only its instructions count. With
+`--free-source` the whole source counts, which shows what more code or a second call would gain. It
+writes `module_src.py` instead.
 
 It learns from the labelled lines of the public corpus only, because the result is published. The
 first run with `--save` writes `prompt.txt`, found without the `--test` receipts. The run with
-`--candidate` scores that text and today's on them, and says which to keep.
+`--candidate` scores that text and today's on them, and says which to keep. `--source` adds a free
+source to that comparison.
 
 Models are local CLIs, `agy/<model>` or `claude/<model>:<effort>`. A CLI may add a system text of
 its own, so its token counts are not what production pays.
@@ -74,6 +77,7 @@ MODEL = "agy/gemini-helium-low"
 CHECK_MODEL = "claude/haiku:medium"
 MAX_CHARS = 2500
 REWRITES = 3
+FREE_CALLS = 2
 RETRY_WAITS = (20, 60, 180)
 
 type Ask = Callable[[str, str], CliAnswer]
@@ -130,8 +134,12 @@ def _signature(dspy: Any, instructions: str) -> Any:
     )
 
 
-def build_identifier(dspy: Any, instructions: str, view: CatalogView) -> Any:
-    """A Flex program whose one call is `instructions`, sent as production sends it."""
+def build_identifier(
+    dspy: Any, instructions: str, view: CatalogView, source: str | None = None, calls: int = 1
+) -> Any:
+    """A Flex program that starts as one call with `instructions`, or as `source`. Whatever its
+    code does, each model call goes out as production sends it, with any input besides the store
+    and the names on a line of its own below them."""
     from dspy.adapters.base import Prompt  # pyright: ignore[reportMissingImports]
     from dspy.lm15 import Message  # pyright: ignore[reportMissingImports]
 
@@ -139,18 +147,23 @@ def build_identifier(dspy: Any, instructions: str, view: CatalogView) -> Any:
         """Production's own system and user text, without the format text dspy would add."""
 
         def format(self, signature: Any, demos: Any, inputs: dict[str, Any]) -> Any:
+            more = [f"{key}: {inputs[key]}" for key in inputs if key not in ("store", "names")]
+            user = "\n".join([lines_text(inputs["store"], inputs["names"]), *more])
             return Prompt(
                 system=system_text(view.shown, signature.instructions),
-                messages=(Message.user(lines_text(inputs["store"], inputs["names"])),),
+                messages=(Message.user(user),),
             )
 
         def parse(self, signature: Any, completion: str) -> dict[str, Any]:
-            return {"answer": completion}
+            [output] = signature.output_fields
+            return {output: completion}
 
     class Identifier(dspy.Module):
         def __init__(self) -> None:
             super().__init__()
-            self.flex = dspy.Flex(_signature(dspy, instructions), max_predictor_calls=1)
+            self.flex = dspy.Flex(_signature(dspy, instructions), max_predictor_calls=calls)
+            if source is not None:
+                self.flex.load_state({"module_src": source})
 
         def forward(self, store: str, names: list[str]) -> Any:
             with dspy.context(adapter=ProductionAdapter()):
@@ -197,12 +210,23 @@ def make_metric(dspy: Any, view: CatalogView) -> Callable[..., Any]:
     return metric
 
 
-def _guidance(view: CatalogView) -> str:
+def _guidance(view: CatalogView, free: bool) -> str:
     categories = ", ".join(f"{c.key} ({c.name.de})" for c in view.shown.categories)
-    return (
-        "Keep the source as it is, one `dspy.Predict` over one `dspy.Signature` with the same "
+    shape = (
+        "Change the structure where that helps: Python that prepares the names or checks and mends "
+        f"the answer, and at most {FREE_CALLS} model calls, for instance a second look at doubtful "
+        "lines. Every call costs money, so it must earn its place. A predictor's signature takes "
+        "`store: str` and `names: list[str]`, may take more inputs, and has one `str` output: the "
+        "JSON text of the answer format, numbered from 1 in the order of the names of that call. "
+        "`forward` returns `answer`, the same JSON text for all names it was given, in their "
+        "order. The code cannot see the catalog, the model does.\n"
+        if free
+        else "Keep the source as it is, one `dspy.Predict` over one `dspy.Signature` with the same "
         "fields, and change only the instructions string: nothing else of it is used. It is a "
         f"literal of at most {MAX_CHARS} characters.\n"
+    )
+    return (
+        f"{shape}"
         "The instruction opens a system prompt. After it the program always adds the answer format "
         "below and the whole catalog, so neither repeat nor change the format and do not list "
         "catalog foods.\n"
@@ -217,10 +241,10 @@ def _guidance(view: CatalogView) -> str:
     )
 
 
-def build_proposer(dspy: Any, view: CatalogView, lines: Sequence[LabelledLine]) -> Any:
-    """GEPA's own Flex proposer. Each source it writes becomes production's one call with the
-    instructions of that source, rewritten until they quote none of `lines`. Without such
-    instructions the source it started from stays."""
+def build_proposer(dspy: Any, view: CatalogView, lines: Sequence[LabelledLine], free: bool) -> Any:
+    """GEPA's own Flex proposer. A `free` source stays as written unless it quotes `lines`. Any
+    other source becomes production's one call with its instructions, rewritten until they quote
+    none of `lines`. A source of no use gives way to the one it started from."""
     from dspy.teleprompt.gepa.gepa_flex_utils import (  # pyright: ignore[reportMissingImports]
         propose_code,
     )
@@ -267,11 +291,16 @@ def build_proposer(dspy: Any, view: CatalogView, lines: Sequence[LabelledLine]) 
             candidate,
             reflective_dataset,
             task_descriptions,
-            dict.fromkeys(context_blurbs, _guidance(view)),
+            dict.fromkeys(context_blurbs, _guidance(view, free)),
             dspy.settings.lm,
         )
         kept: dict[str, str] = {}
         for name, source in sources.items():
+            if free:
+                quoted = quoted_lines(source, lines, view.full)
+                print(f"  source quotes {len(quoted)} lines", flush=True)
+                kept[name] = candidate[name] if quoted else source
+                continue
             draft = instructions_in(source)
             instructions = rule(draft) if draft else None
             if instructions is None:
@@ -291,12 +320,13 @@ def optimize(
     val: Sequence[IdentifyCase],
     options: argparse.Namespace,
 ) -> str:
+    """The best instructions, or with `--free-source` the best source."""
     lines = [line for case in (*train, *val) for line in case.lines]
     ask = logged_ask(options.model, options.save / "calls.jsonl", options.timeout)
     gepa = dspy.GEPA(
         metric=make_metric(dspy, view),
         reflection_lm=make_lm(dspy, options.reflection_model, timeout=options.timeout),
-        code_proposer=build_proposer(dspy, view, lines),
+        code_proposer=build_proposer(dspy, view, lines, options.free_source),
         max_metric_calls=options.max_calls,
         num_threads=options.threads,
         seed=options.seed,
@@ -304,13 +334,17 @@ def optimize(
     )
     with dspy.context(lm=make_ask_lm(dspy, options.model, ask)):
         best = gepa.compile(
-            build_identifier(dspy, INSTRUCTIONS, view),
+            build_identifier(
+                dspy, INSTRUCTIONS, view, calls=FREE_CALLS if options.free_source else 1
+            ),
             trainset=to_examples(dspy, train),
             valset=to_examples(dspy, val),
         )
     results = best.detailed_results
     for number, score in enumerate(results.val_aggregate_scores):
         print(f"candidate {number}: val={score:.4f}")
+    if options.free_source:
+        return best.flex.module_src
     instructions = instructions_in(best.flex.module_src)
     if instructions is None:
         raise SystemExit("The best candidate has no instructions.")
@@ -363,33 +397,58 @@ def worth_keeping(model: tuple[float, float], check: tuple[float, float]) -> boo
     return model[0] > model[1] and check[0] >= -check[1]
 
 
-def score_receipts(
-    ask: Ask, instructions: str, cases: Sequence[IdentifyCase], view: CatalogView, threads: int
-) -> list[LineScore]:
-    system = system_text(view.shown, instructions)
+type Answer = Callable[[IdentifyCase], str]
 
+
+def answer_with_text(ask: Ask, instructions: str, view: CatalogView) -> Answer:
+    system = system_text(view.shown, instructions)
+    return lambda case: ask(system, lines_text(case.store_prefix, case.names)).text
+
+
+def answer_with_source(dspy: Any, ask: Ask, spec: str, source: str, view: CatalogView) -> Answer:
+    """`source` run by Flex. Where its code fails, the receipt has no answer."""
+    program = build_identifier(dspy, INSTRUCTIONS, view, source, FREE_CALLS)
+    lm = make_ask_lm(dspy, spec, ask, cache=False)
+
+    def answer(case: IdentifyCase) -> str:
+        with dspy.context(lm=lm):
+            try:
+                return program(store=case.store_prefix, names=case.names).answer
+            except dspy.CodeInterpreterError as error:
+                print(f"  source failed on {case.name}: {str(error)[-300:]}", flush=True)
+                return ""
+
+    return answer
+
+
+def score_receipts(
+    answer: Answer, cases: Sequence[IdentifyCase], view: CatalogView, threads: int
+) -> list[LineScore]:
     def score(case: IdentifyCase) -> list[LineScore]:
-        text = ask(system, lines_text(case.store_prefix, case.names)).text
-        return score_case(case, answers_in(text, case, view), view)
+        return score_case(case, answers_in(answer(case), case, view), view)
 
     with ThreadPoolExecutor(threads) as pool:
         return [line for lines in pool.map(score, cases) for line in lines]
 
 
-def compare(
-    candidate: str, test: Sequence[IdentifyCase], view: CatalogView, options: argparse.Namespace
-) -> None:
-    """Scores today's instructions and `candidate` on `test`, taking turns so that a model that
-    changes with the hour changes for both."""
-    texts = {"baseline": INSTRUCTIONS, "optimized": candidate}
-    report: dict[str, Any] = {"candidate": candidate, "test": [case.name for case in test]}
-    gains: list[tuple[float, float]] = []
-    for spec in (options.model, options.check_model):
+def compare(test: Sequence[IdentifyCase], view: CatalogView, options: argparse.Namespace) -> None:
+    """Scores today's instructions, the candidate and the free source on `test`, taking turns so
+    that a model that changes with the hour changes for all. Both models run at once."""
+    candidate = options.candidate.read_text().strip()
+    source = options.source.read_text() if options.source else None
+
+    def score_model(spec: str) -> dict[str, list[Accuracy]]:
         ask = logged_ask(spec, options.save / "calls.jsonl", options.timeout)
-        runs: dict[str, list[Accuracy]] = {name: [] for name in texts}
+        arms = {
+            "baseline": answer_with_text(ask, INSTRUCTIONS, view),
+            "optimized": answer_with_text(ask, candidate, view),
+        }
+        if source is not None:
+            arms["source"] = answer_with_source(require_dspy(), ask, spec, source, view)
+        runs: dict[str, list[Accuracy]] = {name: [] for name in arms}
         for repeat in range(1, options.repeats + 1):
-            for name, text in texts.items():
-                run = accuracy(score_receipts(ask, text, test, view, options.threads), view)
+            for name, answer in arms.items():
+                run = accuracy(score_receipts(answer, test, view, options.threads), view)
                 runs[name].append(run)
                 kinds = " ".join(f"{key}={value:.3f}" for key, value in run.by_kind.items())
                 print(
@@ -397,12 +456,22 @@ def compare(
                     f"category={run.category:.4f} unanswered={run.unanswered}/{run.lines} {kinds}",
                     flush=True,
                 )
-        gains.append(gain(runs["baseline"], runs["optimized"]))
-        print(f"{spec:22} strict {gains[-1][0]:+.4f}, spread between repeats {gains[-1][1]:.4f}")
-        report[spec] = {name: [asdict(run) for run in done] for name, done in runs.items()}
-        (options.save / "report.json").write_text(json.dumps(report, indent=2) + "\n")
-    [model, check] = gains
-    print("Keep the candidate." if worth_keeping(model, check) else "Keep today's INSTRUCTIONS.")
+        return runs
+
+    specs = (options.model, options.check_model)
+    with ThreadPoolExecutor(len(specs)) as pool:
+        scored = dict(zip(specs, pool.map(score_model, specs), strict=True))
+    report = {
+        spec: {name: [asdict(run) for run in done] for name, done in runs.items()}
+        for spec, runs in scored.items()
+    }
+    (options.save / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+    for name in ("optimized", *(["source"] if source is not None else [])):
+        gains = [gain(runs["baseline"], runs[name]) for runs in scored.values()]
+        for spec, (rise, chance) in zip(specs, gains, strict=True):
+            print(f"{spec:22} {name:9} strict {rise:+.4f}, spread between repeats {chance:.4f}")
+        kept = worth_keeping(gains[0], gains[1])
+        print(f"{name}: {'better, keep it' if kept else 'not better, keep today'}")
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -413,6 +482,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--test", nargs="+", required=True, help="Corpus receipts the optimizer never sees."
     )
     parser.add_argument("--candidate", type=Path, help="Score this text on the test receipts.")
+    parser.add_argument("--source", type=Path, help="With --candidate: also score this source.")
+    parser.add_argument(
+        "--free-source", action="store_true", help="Let Flex change the program's structure too."
+    )
     parser.add_argument("--save", type=Path, help="Directory for the prompt, calls and report.")
     parser.add_argument("--val-fraction", type=float, default=0.3)
     parser.add_argument("--seed", type=int, default=0, help="Split, hidden foods and GEPA.")
@@ -451,11 +524,13 @@ def main(argv: Sequence[str] | None = None) -> None:
         return
     options.save.mkdir(parents=True, exist_ok=True)
     if options.candidate is not None:
-        compare(options.candidate.read_text().strip(), test, view, options)
+        compare(test, view, options)
         return
-    instructions = optimize(require_dspy(), view, train, val, options)
-    (options.save / "prompt.txt").write_text(instructions + "\n")
-    print(f"\n--- INSTRUCTIONS ---\n\n{instructions}")
+    best = optimize(require_dspy(), view, train, val, options)
+    (options.save / ("module_src.py" if options.free_source else "prompt.txt")).write_text(
+        best + "\n"
+    )
+    print(f"\n--- best ---\n\n{best}")
 
 
 if __name__ == "__main__":
