@@ -777,30 +777,38 @@ export function useReceiptMailboxes(householdId: string) {
   return { mailboxes: mailboxes.data ?? [], add, remove };
 }
 
-/** Per-household personal access tokens for connecting external MCP assistants. */
+/** The assistants connected to a household. One connection can reach several households. */
 export function useMcpTokens(householdId: string, enabled = true) {
   const data = useData();
   const queryClient = useQueryClient();
-  const key = keys.mcpTokens(householdId);
   const query = useQuery({
-    queryKey: key,
+    queryKey: keys.mcpTokens(householdId),
     queryFn: () => data.mcpTokens(householdId),
     enabled,
     refetchOnMount: "always",
   });
+  const onSettled = () => queryClient.invalidateQueries({ queryKey: ["mcpTokens"] });
   const create = useMutation({
-    mutationFn: (name: string) => data.createMcpToken(householdId, name),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
+    mutationFn: ({ name, householdIds }: { name: string; householdIds: string[] }) =>
+      data.createMcpToken(householdId, name, householdIds),
+    onSettled,
+  });
+  const setHouseholds = useMutation({
+    mutationFn: ({ tokenId, householdIds }: { tokenId: string; householdIds: string[] }) =>
+      data.setMcpTokenHouseholds(householdId, tokenId, householdIds),
+    onSettled,
   });
   const revoke = useMutation({
-    mutationFn: (tokenId: string) => data.revokeMcpToken(householdId, tokenId),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    mutationFn: ({ tokenId, everywhere }: { tokenId: string; everywhere: boolean }) =>
+      data.revokeMcpToken(householdId, tokenId, everywhere),
+    onSettled,
   });
   return {
     mcpUrl: query.data?.mcp_url,
     tokens: query.data?.tokens ?? [],
     isLoading: query.isLoading,
     create,
+    setHouseholds,
     revoke,
   };
 }

@@ -3,7 +3,9 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
+import { lastHousehold } from "../data/device";
 import { meQuery, useData, useMe } from "../data/queries";
+import { HouseholdChoice } from "../household/HouseholdChoice";
 import { Icon } from "../ui/Icon";
 
 type AuthorizeSearch = {
@@ -55,6 +57,13 @@ function redirectOrigin(uri: string): string {
   }
 }
 
+/** The household the member was last in, or their only one. Never several without asking. */
+function preselected(households: readonly { id: string }[]): string[] {
+  const last = lastHousehold();
+  const guess = households.length === 1 ? households : households.filter((h) => h.id === last);
+  return guess.map((h) => h.id);
+}
+
 export const Route = createFileRoute("/oauth/authorize")({
   ssr: false,
   validateSearch: (search: Record<string, unknown>): AuthorizeSearch => ({
@@ -83,8 +92,8 @@ function OAuthAuthorize() {
   const search = Route.useSearch();
   const data = useData();
   const me = useMe().data;
-  const [selected, setSelected] = useState<string | null>(null);
-  const householdId = selected ?? me?.mainHouseholdId ?? me?.households[0]?.id ?? "";
+  const [changed, setChanged] = useState<string[] | null>(null);
+  const chosen = changed ?? preselected(me?.households ?? []);
 
   const params = parseAuthorizeParams(search);
 
@@ -102,7 +111,7 @@ function OAuthAuthorize() {
       return data.approveOAuth({
         client_id: params.clientId,
         redirect_uri: params.redirectUri,
-        household_id: householdId,
+        household_ids: chosen,
         code_challenge: params.codeChallenge,
         code_challenge_method: "S256",
         state: params.state,
@@ -200,42 +209,25 @@ function OAuthAuthorize() {
             </li>
           </ul>
 
-          <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-            <legend className="mb-1 text-xs font-extrabold text-ink-2">
-              {t("oauth.chooseHousehold")}
-            </legend>
-            {me.households.map((h) => (
-              <label
-                key={h.id}
-                className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2 text-sm font-bold ${
-                  householdId === h.id
-                    ? "border-green-line bg-brand-soft/40 text-ink"
-                    : "border-line bg-canvas text-ink-2"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="household"
-                  value={h.id}
-                  checked={householdId === h.id}
-                  onChange={() => setSelected(h.id)}
-                  className="accent-brand"
-                />
-                <span className="min-w-0 flex-1 truncate">{h.name}</span>
-              </label>
-            ))}
-          </fieldset>
+          <HouseholdChoice
+            legend={t("oauth.chooseHouseholds")}
+            households={me.households}
+            chosen={chosen}
+            onChange={setChanged}
+          />
 
           {approve.isError && (
             <p className="m-0 text-center text-sm font-semibold text-danger-ink">
-              {t("oauth.failed")}
+              {approve.error instanceof ApiError && approve.error.detail === "too_many_mcp_tokens"
+                ? t("household.errors.too_many_mcp_tokens")
+                : t("oauth.failed")}
             </p>
           )}
 
           <div className="flex flex-col gap-2">
             <button
               type="button"
-              disabled={!householdId || approve.isPending}
+              disabled={chosen.length === 0 || approve.isPending}
               onClick={() => approve.mutate()}
               className="pressable min-h-[50px] rounded-2xl bg-brand px-4 text-base font-extrabold text-white disabled:opacity-60"
             >

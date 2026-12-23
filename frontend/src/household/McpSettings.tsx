@@ -1,15 +1,26 @@
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useMcpTokens } from "../data/queries";
-import type { ApiMcpTokenCreated } from "../data/speis";
+import { Sheet } from "../add/FoodSearch";
+import { useMcpTokens, useMe } from "../data/queries";
+import type { ApiMcpToken, ApiMcpTokenCreated } from "../data/speis";
 import { Icon } from "../ui/Icon";
 import { useLanguage } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import { AssistantGuides } from "./AssistantGuides";
+import { HouseholdChoice } from "./HouseholdChoice";
 import { HINT_TEXT, IconButton, SMALL_BUTTON, useCopy, useServerChange } from "./parts";
+
+const SHEET_BUTTON =
+  "pressable min-h-[52px] w-full break-words rounded-2xl px-4 py-2 text-base font-extrabold disabled:opacity-60";
 
 function formatDate(iso: string, language: string): string {
   return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(iso));
+}
+
+/** "„Zuhause“ und „Ferienhaus“" */
+function quotedNames(names: string[], language: string): string {
+  const quoted = names.map((name) => (language === "de" ? `„${name}“` : `“${name}”`));
+  return new Intl.ListFormat(language).format(quoted);
 }
 
 /** Connect this household to Claude, ChatGPT or another AI assistant. */
@@ -19,9 +30,15 @@ export function McpSettings({ householdId }: { householdId: string }) {
   const copy = useCopy();
   const toast = useToast();
   const change = useServerChange();
-  const { mcpUrl, tokens, create, revoke } = useMcpTokens(householdId);
+  const me = useMe().data;
+  const households = me?.households ?? [];
+  const here = households.find((h) => h.id === householdId)?.name ?? "";
+  const { mcpUrl, tokens, create, setHouseholds, revoke } = useMcpTokens(householdId);
   const [name, setName] = useState("");
   const [created, setCreated] = useState<ApiMcpTokenCreated | null>(null);
+  const [chosen, setChosen] = useState([householdId]);
+  const [editing, setEditing] = useState<{ token: ApiMcpToken; chosen: string[] } | null>(null);
+  const [removing, setRemoving] = useState<ApiMcpToken | null>(null);
 
   const fallbackUrl =
     typeof window !== "undefined" ? `${window.location.origin}/api/mcp` : "/api/mcp";
@@ -33,19 +50,41 @@ export function McpSettings({ householdId }: { householdId: string }) {
     const label = name.trim() || t("household.mcp.defaultName");
     let next: ApiMcpTokenCreated | undefined;
     const ok = await change(async () => {
-      next = await create.mutateAsync(label);
+      next = await create.mutateAsync({ name: label, householdIds: chosen });
     });
     if (ok && next) {
       setCreated(next);
       setName("");
+      setChosen([householdId]);
     }
   };
 
-  const drop = (tokenId: string, tokenName: string) => {
-    void change(() => revoke.mutateAsync(tokenId)).then((ok) => {
-      if (!ok) return;
-      if (created?.id === tokenId) setCreated(null);
-      toast({ message: t("household.mcp.revoked", { name: tokenName }) });
+  const remove = async (token: ApiMcpToken, everywhere: boolean) => {
+    if (revoke.isPending) return;
+    const ends = everywhere || (token.created_by === me?.id && token.households.length === 1);
+    const ok = await change(() => revoke.mutateAsync({ tokenId: token.id, everywhere }));
+    setRemoving(null);
+    if (!ok) return;
+    if (ends && created?.id === token.id) setCreated(null);
+    toast({
+      message: ends
+        ? t("household.mcp.revoked", { name: token.name })
+        : t("household.mcp.removed", { name: token.name, household: here }),
+    });
+  };
+
+  const saveHouseholds = async () => {
+    if (!editing || setHouseholds.isPending) return;
+    const { token, chosen: householdIds } = editing;
+    const ok = await change(() => setHouseholds.mutateAsync({ tokenId: token.id, householdIds }));
+    if (!ok) return;
+    setEditing(null);
+    const names = households.filter((h) => householdIds.includes(h.id)).map((h) => h.name);
+    toast({
+      message: t("household.mcp.householdsSaved", {
+        name: token.name,
+        households: quotedNames(names, language),
+      }),
     });
   };
 
@@ -60,26 +99,53 @@ export function McpSettings({ householdId }: { householdId: string }) {
             <p className={HINT_TEXT}>{t("household.mcp.empty")}</p>
           ) : (
             <ul className="m-0 flex list-none flex-col gap-1 p-0">
-              {tokens.map((token) => (
-                <li key={token.id} className="flex min-h-12 items-center gap-2">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-extrabold">{token.name}</span>
-                    <span className="block truncate text-xs font-semibold text-ink-2">
-                      {token.last_used_at
-                        ? t("household.mcp.lastUsed", {
-                            date: formatDate(token.last_used_at, language),
-                          })
-                        : t("household.mcp.neverUsed")}
+              {tokens.map((token) => {
+                const mine = token.created_by === me?.id;
+                const several = token.households.length > 1;
+                return (
+                  <li key={token.id} className="flex min-h-12 items-start gap-2 py-1">
+                    <span className="min-w-0 flex-1 pt-0.5">
+                      <span className="block truncate text-sm font-extrabold">{token.name}</span>
+                      <span className="block truncate text-xs font-semibold text-ink-2">
+                        {token.last_used_at
+                          ? t("household.mcp.lastUsed", {
+                              date: formatDate(token.last_used_at, language),
+                            })
+                          : t("household.mcp.neverUsed")}
+                      </span>
+                      {several && (
+                        <span className="block break-words text-xs font-semibold text-ink-2">
+                          {token.households.map((h) => h.name).join(" · ")}
+                        </span>
+                      )}
+                      {mine && households.length > 1 && (
+                        <button
+                          type="button"
+                          aria-label={t("household.mcp.changeHouseholdsFor", { name: token.name })}
+                          onClick={() =>
+                            setEditing({ token, chosen: token.households.map((h) => h.id) })
+                          }
+                          className="pressable block min-h-11 text-sm font-extrabold text-brand-ink"
+                        >
+                          {t("household.mcp.changeHouseholds")}
+                        </button>
+                      )}
                     </span>
-                  </span>
-                  <IconButton
-                    icon="bin"
-                    label={t("household.mcp.revoke", { name: token.name })}
-                    disabled={revoke.isPending}
-                    onClick={() => drop(token.id, token.name)}
-                  />
-                </li>
-              ))}
+                    <IconButton
+                      icon="bin"
+                      label={
+                        mine
+                          ? t("household.mcp.revoke", { name: token.name })
+                          : t("household.mcp.removeHere", { name: token.name, household: here })
+                      }
+                      disabled={revoke.isPending}
+                      onClick={() =>
+                        mine && several ? setRemoving(token) : void remove(token, false)
+                      }
+                    />
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
@@ -134,7 +200,21 @@ export function McpSettings({ householdId }: { householdId: string }) {
                   className="h-11 min-w-0 rounded-xl border border-line bg-canvas px-3 text-sm font-semibold text-ink outline-none placeholder:text-ink-2 focus:border-brand"
                 />
               </label>
-              <button type="submit" disabled={create.isPending} className={SMALL_BUTTON}>
+              {households.length > 1 && (
+                <div className="basis-full">
+                  <HouseholdChoice
+                    legend={t("oauth.chooseHouseholds")}
+                    households={households}
+                    chosen={chosen}
+                    onChange={setChosen}
+                  />
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={create.isPending || chosen.length === 0}
+                className={SMALL_BUTTON}
+              >
                 <Icon name="plus" size={16} />
                 {t("household.mcp.createButton")}
               </button>
@@ -142,6 +222,80 @@ export function McpSettings({ householdId }: { householdId: string }) {
           </div>
         </details>
       </div>
+
+      {editing && (
+        <Sheet
+          label={t("household.mcp.changeHouseholdsFor", { name: editing.token.name })}
+          surface="card"
+          onClose={() => setEditing(null)}
+        >
+          <h2 className="m-0 break-words font-display text-xl font-bold">
+            {t("household.mcp.changeTitle", { name: editing.token.name })}
+          </h2>
+          <HouseholdChoice
+            legend={t("oauth.chooseHouseholds")}
+            households={households}
+            chosen={editing.chosen}
+            onChange={(next) => setEditing({ ...editing, chosen: next })}
+          />
+          <button
+            type="button"
+            disabled={setHouseholds.isPending || editing.chosen.length === 0}
+            onClick={() => void saveHouseholds()}
+            className={`${SHEET_BUTTON} bg-brand text-white`}
+          >
+            {t("common.save")}
+          </button>
+        </Sheet>
+      )}
+
+      {removing && (
+        <Sheet
+          label={t("household.mcp.removeTitle", { name: removing.name })}
+          surface="card"
+          onClose={() => setRemoving(null)}
+        >
+          <h2 className="m-0 break-words font-display text-xl font-bold">
+            {t("household.mcp.removeTitle", { name: removing.name })}
+          </h2>
+          <p className="m-0 break-words text-sm font-semibold text-ink-2">
+            {t("household.mcp.removeBody", {
+              name: removing.name,
+              household: here,
+              others: quotedNames(
+                removing.households.filter((h) => h.id !== householdId).map((h) => h.name),
+                language,
+              ),
+            })}
+          </p>
+          <div className="mt-2 flex flex-col gap-2">
+            <button
+              type="button"
+              disabled={revoke.isPending}
+              onClick={() => void remove(removing, false)}
+              className={`${SHEET_BUTTON} bg-brand text-white`}
+            >
+              {t("household.mcp.removeOnlyHere", { household: here })}
+            </button>
+            <button
+              type="button"
+              disabled={revoke.isPending}
+              onClick={() => void remove(removing, true)}
+              className={`${SHEET_BUTTON} border-[1.5px] border-line bg-card text-danger-ink`}
+            >
+              {t("household.mcp.removeEverywhere")}
+            </button>
+            <button
+              type="button"
+              disabled={revoke.isPending}
+              onClick={() => setRemoving(null)}
+              className={`${SHEET_BUTTON} text-ink-2`}
+            >
+              {t("common.cancel")}
+            </button>
+          </div>
+        </Sheet>
+      )}
     </section>
   );
 }
