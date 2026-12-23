@@ -23,15 +23,18 @@ export function useStableList(items: ShoppingItem[] | undefined, local: boolean)
   useEffect(() => {
     let touching = false;
     let timer: number;
+    function editing() {
+      // ShoppingAdd keeps focus after submission. An empty field must not
+      // block incoming items until the shopper dismisses the keyboard.
+      return (
+        document.querySelector("[role=dialog]") ||
+        document.activeElement?.matches("[role=combobox]:not(:placeholder-shown)")
+      );
+    }
     function settle() {
       clearTimeout(timer);
       timer = window.setTimeout(() => {
-        if (
-          !touching &&
-          !document.activeElement?.matches("input:not([type=checkbox]),textarea") &&
-          !document.querySelector("[role=dialog]")
-        )
-          setBusy(false);
+        if (!touching && !editing()) setBusy(false);
       }, 180);
     }
     function start() {
@@ -47,13 +50,11 @@ export function useStableList(items: ShoppingItem[] | undefined, local: boolean)
       settle();
     }
     function edit() {
-      if (
-        document.activeElement?.matches("input:not([type=checkbox]),textarea") ||
-        document.querySelector("[role=dialog]")
-      )
-        setBusy(true);
-      else settle();
+      if (editing()) setBusy(true);
+      settle();
     }
+    document.addEventListener("input", edit);
+    document.addEventListener("submit", settle);
     window.addEventListener("pointerdown", start);
     window.addEventListener("pointerup", end);
     window.addEventListener("pointercancel", end);
@@ -61,6 +62,8 @@ export function useStableList(items: ShoppingItem[] | undefined, local: boolean)
     document.addEventListener("focusin", edit);
     document.addEventListener("focusout", settle);
     return () => {
+      document.removeEventListener("input", edit);
+      document.removeEventListener("submit", settle);
       window.removeEventListener("pointerdown", start);
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", end);
@@ -190,7 +193,10 @@ export class AnchoredShopping extends Component<{ children: ReactNode; local: bo
   }
   render() {
     return (
-      <div ref={this.root} className="tab-page mx-auto min-h-[calc(100dvh-10rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] max-w-3xl [overflow-anchor:none]">
+      <div
+        ref={this.root}
+        className="tab-page mx-auto min-h-[calc(100dvh-10rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] max-w-3xl [overflow-anchor:none]"
+      >
         {this.props.children}
       </div>
     );

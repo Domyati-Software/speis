@@ -17,6 +17,7 @@ import {
   useCommands,
   useFoodMap,
   useHousehold,
+  useMe,
   usePending,
   useShopping,
   useTrips,
@@ -54,9 +55,11 @@ export const Route = createFileRoute("/h/$householdId/_tabs/shopping")({
 
 function Shopping() {
   const { householdId } = Route.useParams();
-  return <ShoppingList key={householdId} householdId={householdId} />;
+  const viewer = useMe().data?.id;
+  const preference = `speis.grouped.${viewer}.${householdId}`;
+  return <ShoppingList key={preference} preference={preference} householdId={householdId} />;
 }
-function ShoppingList({ householdId }: { householdId: string }) {
+function ShoppingList({ householdId, preference }: { householdId: string; preference: string }) {
   const { t } = useTranslation();
   const shopping = useShopping(householdId);
   const local = usePending(householdId).length > 0;
@@ -69,7 +72,14 @@ function ShoppingList({ householdId }: { householdId: string }) {
   const names = new Map(categories.map((c) => [c.key, name(c.name)]));
   const [saved, setSaved] = useState(() => readOrder(householdId));
   const order = orderedKeys([...names.keys()], saved);
-  const groups = aisles(items, foods, order);
+  const [grouped, setGrouped] = useState(() => {
+    try {
+      return localStorage.getItem(preference) !== "false";
+    } catch {
+      return true;
+    }
+  });
+  const groups = grouped ? aisles(items, foods, order) : [];
   const active = groups.map(([key]) => key).filter(Boolean);
   const open = items.filter((item) => !item.checked);
   const basket = items.filter((item) => item.checked);
@@ -119,26 +129,52 @@ function ShoppingList({ householdId }: { householdId: string }) {
             </span>
           )}
         </div>
-        {active.length > 1 && (
-          <AisleOrder
-            names={names}
-            order={active}
-            save={(draft) => {
-              // Keep absent aisles in their previous slots.
-              let index = 0;
-              const keys = order.map((key) =>
-                draft.includes(key) ? (draft[index++] ?? key) : key,
-              );
-              setSaved(keys);
-              saveOrder(householdId, keys);
-            }}
-          />
-        )}
         <FridgeCheckLink householdId={householdId} />
       </header>
       {together && <TripBar trip={trip} online={online} />}
-      <ShoppingAdd householdId={householdId} items={items} />
+      <ShoppingAdd householdId={householdId} items={shopping.data ?? []} />
 
+      {open.length > 0 && (
+        <div className="-my-2 flex flex-wrap items-center justify-between gap-x-2">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={grouped}
+            className="pressable flex min-h-11 items-center gap-2 rounded-xl text-sm font-bold text-ink"
+            onClick={() => {
+              setGrouped(!grouped);
+              try {
+                localStorage.setItem(preference, String(!grouped));
+              } catch {
+                /* Keep the current view when storage is disabled. */
+              }
+            }}
+          >
+            <span
+              aria-hidden="true"
+              className={`flex h-6 w-10 items-center rounded-full p-1 ${grouped ? "justify-end bg-brand" : "bg-ink-3"}`}
+            >
+              <span className="size-4 rounded-full bg-white" />
+            </span>
+            {t("shopping.group")}
+          </button>
+          {active.length > 1 && (
+            <AisleOrder
+              names={names}
+              order={active}
+              save={(draft) => {
+                // Keep absent aisles in their previous slots.
+                let index = 0;
+                const keys = order.map((key) =>
+                  draft.includes(key) ? (draft[index++] ?? key) : key,
+                );
+                setSaved(keys);
+                saveOrder(householdId, keys);
+              }}
+            />
+          )}
+        </div>
+      )}
       {together && (
         <div
           data-live
@@ -170,6 +206,12 @@ function ShoppingList({ householdId }: { householdId: string }) {
         <EmptyState icon="basket" title={t("shopping.emptyTitle")} body={t("shopping.empty")} />
       ) : (
         <>
+          {!grouped && open.length > 0 && (
+            <section className="flex flex-col gap-1.5">
+              <SectionTitle>{t("shopping.toBuy", { count: open.length })}</SectionTitle>
+              <div className="overflow-hidden surface-group">{open.map(row)}</div>
+            </section>
+          )}
           {groups.map(([key, rows]) => (
             <section key={key} className="flex flex-col gap-1.5">
               <SectionTitle>
@@ -177,9 +219,7 @@ function ShoppingList({ householdId }: { householdId: string }) {
                   {names.get(key) ?? t("shopping.other")} · {rows.length}
                 </span>
               </SectionTitle>
-              <div className="overflow-hidden surface-group">
-                {rows.map(row)}
-              </div>
+              <div className="overflow-hidden surface-group">{rows.map(row)}</div>
             </section>
           ))}
           {basket.length > 0 && (
@@ -447,10 +487,7 @@ function Row({
                 <Icon name="minus" size={16} />
               </span>
             </button>
-            <output
-              className="w-7 text-center text-sm font-extrabold tabular-nums"
-              aria-live="off"
-            >
+            <output className="w-7 text-center text-sm font-extrabold tabular-nums" aria-live="off">
               {item.units}
             </output>
             <button

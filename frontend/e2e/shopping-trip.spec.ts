@@ -63,6 +63,13 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
   await ben.getByRole("button", { name: "Zur Liste hinzufügen" }).click();
   await expect(anna.getByRole("checkbox", { name: /^Geburtstagskerzen/ })).toBeVisible(REFETCH);
 
+  // The add field keeps focus after a submission. Ben still receives additions.
+  const field = ben.getByRole("combobox", { name: "Etwas hinzufügen" });
+  await expect(field).toBeFocused();
+  await sendCommands(anna, householdId, [{ type: "shopping_add", text: "Servietten" }]);
+  await expect(ben.getByRole("checkbox", { name: "Servietten" })).toBeVisible(REFETCH);
+  await expect(field).toBeFocused();
+
   // Fertig ends the trip, and Ben's phone stops saying Anna is shopping.
   await anna.getByRole("button", { name: "Fertig" }).click();
   await expect(anna.getByRole("button", { name: "Ich bin einkaufen" })).toBeVisible();
@@ -101,4 +108,14 @@ test("visible aisles move in one tap and keep their order after reload", async (
   await trigger.click();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
+  const grouping = page.getByRole("switch", { name: "Nach Kategorie" });
+  await grouping.click();
+  await expect(trigger).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Noch offen · 3" })).toBeVisible();
+  await page.reload();
+  await expect(grouping).not.toBeChecked();
+  await expect(page.getByRole("heading", { name: "Noch offen · 3" })).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(3);
+  await grouping.press("Space");
+  await expect(headings).toHaveText([bread, milk, other]);
 });

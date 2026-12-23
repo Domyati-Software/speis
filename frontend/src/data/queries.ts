@@ -307,6 +307,15 @@ export function useTrips(householdId: string, { live = false }: { live?: boolean
     const snapshot = client.getQueryData<ApiStock>(key);
     const catalog = client.getQueryData<ApiCatalog>(keys.foods(householdId));
     if (!snapshot || !catalog) return;
+    const home = client.getQueryData<Household>(keys.household(householdId));
+    const members = new Set(home?.members.map((member) => member.id));
+    if (
+      home &&
+      (snapshot.trips?.some((trip) => !members.has(trip.user_id)) ||
+        snapshot.shopping.some((item) => item.claimed_by && !members.has(item.claimed_by)))
+    ) {
+      await client.invalidateQueries({ queryKey: keys.household(householdId) });
+    }
     // A housemate can create a custom food and put it on the list in one batch.
     const known = new Set(catalog.foods.map((food) => food.id));
     if (snapshot.shopping.some((item) => item.food_id && !known.has(item.food_id))) {

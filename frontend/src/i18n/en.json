@@ -375,6 +375,7 @@
     "onList": "On the list · +{{more}}",
     "inBasket": "In the basket · back on the list",
     "empty": "Add what you need above. When you run out of a staple, it appears here automatically.",
+    "group": "Group by aisle",
     "order": "Aisle order",
     "up": "Move {{name}} up",
     "down": "Move {{name}} down",

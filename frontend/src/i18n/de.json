@@ -375,6 +375,8 @@
     "onList": "Steht drauf · +{{more}}",
     "inBasket": "Im Korb · zurück auf die Liste",
     "empty": "Schreib auf, was du brauchst. Was zu Hause ausgeht, kommt automatisch dazu.",
+    "toBuy": "Noch offen · {{count}}",
+    "group": "Nach Kategorie",
     "order": "Reihenfolge",
     "up": "{{name}} nach oben",
     "down": "{{name}} nach unten",
