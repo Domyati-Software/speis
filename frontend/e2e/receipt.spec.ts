@@ -119,28 +119,42 @@ test("a Kaufland receipt opens as a list with its counts", async ({ page }) => {
   await expect(list.getByRole("button", { name: /^×2 Sahne · SCHLAGSAHNE / })).toBeVisible();
 });
 
-test("a receipt from another store names the stores it reads", async ({ page }) => {
+test("each file that is no receipt Speis reads says why", async ({ page }) => {
   await openAdd(page);
+  const uploads: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && uploads.push(r.url()));
+  const receiptUploads = () => uploads.filter((url) => url.endsWith("/receipts"));
+
+  await upload(
+    page,
+    "big.pdf",
+    Buffer.concat([Buffer.from("%PDF-"), Buffer.alloc(2 * 1024 * 1024)]),
+  );
+  await expect.soft(page.getByText("Die Datei ist zu groß für einen Kassenbon.")).toBeVisible();
+  expect.soft(receiptUploads()).toEqual([]);
 
   await upload(page, "lidl.pdf", textPdf("LIDL", "Milch 1,19 A", "zu zahlen 1,19"));
-
-  await expect(
-    page.getByText(
-      "Speis findet in diesem PDF keine Artikel, die die Summe ergeben. Jeden eBon liest es von Kaufland, REWE, Nahkauf, EDEKA, dm, Rossmann, BILLA, Wolt Market und Flink.",
-    ),
-  ).toBeVisible();
-});
-
-test("a PDF without text is named a scan, not another store", async ({ page }) => {
-  await openAdd(page);
+  await expect
+    .soft(
+      page.getByText(
+        "Speis findet in diesem PDF keine Artikel, die die Summe ergeben. Jeden eBon liest es von Kaufland, REWE, Nahkauf, EDEKA, dm, Rossmann, BILLA, Wolt Market und Flink.",
+      ),
+    )
+    .toBeVisible();
+  // The PDF went up, so the check above would have seen the large one go.
+  expect.soft(receiptUploads()).toHaveLength(1);
 
   await upload(page, "scan.pdf", textPdf());
+  await expect
+    .soft(
+      page.getByText(
+        "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild.",
+      ),
+    )
+    .toBeVisible();
 
-  await expect(
-    page.getByText(
-      "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild.",
-    ),
-  ).toBeVisible();
+  await openGallery(page, Buffer.from("not a photo"));
+  await expect.soft(page.getByText("Das ist kein Foto.")).toBeVisible();
 });
 
 test("a line nobody knows is named once on New product", async ({ page }) => {
@@ -384,21 +398,6 @@ test("a line marked as not food is not food on the next receipt", async ({ page 
   await expect(list.getByText("XQZJ TRAGETASCHE")).toBeVisible();
 });
 
-test("a file over 2 MB is too large for a receipt, and does not go up", async ({ page }) => {
-  await openAdd(page);
-  const uploads: string[] = [];
-  page.on("request", (r) => r.method() === "POST" && uploads.push(r.url()));
-
-  await upload(
-    page,
-    "big.pdf",
-    Buffer.concat([Buffer.from("%PDF-"), Buffer.alloc(2 * 1024 * 1024)]),
-  );
-
-  await expect(page.getByText("Die Datei ist zu groß für einen Kassenbon.")).toBeVisible();
-  expect(uploads.filter((url) => url.endsWith("/receipts"))).toEqual([]);
-});
-
 test("a receipt read before the foods arrive still finds its foods", async ({ page }) => {
   let release = () => {};
   const held = new Promise<void>((resolve) => {
@@ -638,14 +637,6 @@ test("the screenshots of an EDEKA receipt go up together and open as one list th
     await page.waitForTimeout(400);
     await page.screenshot({ path: process.env.EDEKA_SCREENSHOT });
   }
-});
-
-test("a file that is not a photo is named so", async ({ page }) => {
-  await openAdd(page);
-
-  await openGallery(page, Buffer.from("not a photo"));
-
-  await expect(page.getByText("Das ist kein Foto.")).toBeVisible();
 });
 
 test("two brand flavours on one receipt share a single new food", async ({ page }) => {
