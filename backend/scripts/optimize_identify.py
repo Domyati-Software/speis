@@ -5,10 +5,13 @@
   uv run --group dspy python -m scripts.optimize_identify --test dm-ebon lidl-app --save out \\
     --candidate out/prompt.txt
 
-Offline DSPy optimizer for `INSTRUCTIONS` in `speis.receipts.identify`, the sibling of
-`scripts.optimize_prompt`. It learns from the labelled lines of the public corpus only, because the
-result is published. The first run with `--save` writes `prompt.txt`, found without the `--test`
-receipts. The run with `--candidate` scores that text and today's on them, and says which to keep.
+Offline `dspy.Flex` optimizer for `INSTRUCTIONS` in `speis.receipts.identify`, the sibling of
+`scripts.optimize_prompt`. GEPA rewrites the source of a Flex module (needs Deno). Production makes
+one call and takes one string from here, so of each source only its instructions count.
+
+It learns from the labelled lines of the public corpus only, because the result is published. The
+first run with `--save` writes `prompt.txt`, found without the `--test` receipts. The run with
+`--candidate` scores that text and today's on them, and says which to keep.
 
 Models are local CLIs, `agy/<model>` or `claude/<model>:<effort>`. A CLI may add a system text of
 its own, so its token counts are not what production pays.
@@ -17,6 +20,7 @@ its own, so its token counts are not what production pays.
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import subprocess
 import threading
@@ -118,8 +122,16 @@ def answers_in(text: str, case: IdentifyCase, view: CatalogView) -> dict[str, Id
         return {}
 
 
+def _signature(dspy: Any, instructions: str) -> Any:
+    return dspy.make_signature(
+        "store: str, names: list[str] -> answer: str",
+        instructions=instructions,
+        signature_name="IdentifyLines",
+    )
+
+
 def build_identifier(dspy: Any, instructions: str, view: CatalogView) -> Any:
-    """A dspy program whose one instruction is `instructions`, sent as production sends it."""
+    """A Flex program whose one call is `instructions`, sent as production sends it."""
     from dspy.adapters.base import Prompt  # pyright: ignore[reportMissingImports]
     from dspy.lm15 import Message  # pyright: ignore[reportMissingImports]
 
@@ -135,26 +147,34 @@ def build_identifier(dspy: Any, instructions: str, view: CatalogView) -> Any:
         def parse(self, signature: Any, completion: str) -> dict[str, Any]:
             return {"answer": completion}
 
-    signature = dspy.make_signature(
-        {
-            "store": (str, dspy.InputField()),
-            "names": (list[str], dspy.InputField()),
-            "answer": (str, dspy.OutputField()),
-        },
-        instructions=instructions,
-        signature_name="IdentifyLines",
-    )
-
     class Identifier(dspy.Module):
         def __init__(self) -> None:
             super().__init__()
-            self.predict = dspy.Predict(signature)
+            self.flex = dspy.Flex(_signature(dspy, instructions), max_predictor_calls=1)
 
         def forward(self, store: str, names: list[str]) -> Any:
             with dspy.context(adapter=ProductionAdapter()):
-                return self.predict(store=store, names=names)
+                return self.flex(store=store, names=names)
 
     return Identifier()
+
+
+def instructions_in(source: str) -> str | None:
+    """The instructions of the only `dspy.Signature` in a Flex module's source, None if it has
+    none or several, or builds them at run time."""
+    found: list[str | None] = []
+    try:
+        nodes = list(ast.walk(ast.parse(source)))
+    except SyntaxError:
+        return None
+    for node in nodes:
+        if isinstance(node, ast.Call) and ast.unparse(node.func) == "dspy.Signature":
+            given = [*node.args[1:2], *(k.value for k in node.keywords if k.arg == "instructions")]
+            texts = [arg.value for arg in given if isinstance(arg, ast.Constant)]
+            found.append(texts[0] if texts and isinstance(texts[0], str) else None)
+        elif isinstance(node, ast.ClassDef) and "dspy.Signature" in map(ast.unparse, node.bases):
+            found.append(ast.get_docstring(node))
+    return found[0].strip() if len(found) == 1 and found[0] else None
 
 
 def to_examples(dspy: Any, cases: Sequence[IdentifyCase]) -> list[Any]:
@@ -180,6 +200,9 @@ def make_metric(dspy: Any, view: CatalogView) -> Callable[..., Any]:
 def _guidance(view: CatalogView) -> str:
     categories = ", ".join(f"{c.key} ({c.name.de})" for c in view.shown.categories)
     return (
+        "Keep the source as it is, one `dspy.Predict` over one `dspy.Signature` with the same "
+        "fields, and change only the instructions string: nothing else of it is used. It is a "
+        f"literal of at most {MAX_CHARS} characters.\n"
         "The instruction opens a system prompt. After it the program always adds the answer format "
         "below and the whole catalog, so neither repeat nor change the format and do not list "
         "catalog foods.\n"
@@ -195,10 +218,11 @@ def _guidance(view: CatalogView) -> str:
 
 
 def build_proposer(dspy: Any, view: CatalogView, lines: Sequence[LabelledLine]) -> Any:
-    """GEPA's own proposer, whose drafts are rewritten until they quote none of `lines`. A draft
-    that still does is dropped for the instruction it started from."""
-    from dspy.teleprompt.gepa import (  # pyright: ignore[reportMissingImports]
-        InstructionProposer,
+    """GEPA's own Flex proposer. Each source it writes becomes production's one call with the
+    instructions of that source, rewritten until they quote none of `lines`. Without such
+    instructions the source it started from stays."""
+    from dspy.teleprompt.gepa.gepa_flex_utils import (  # pyright: ignore[reportMissingImports]
+        propose_code,
     )
 
     rewrite = dspy.Predict(
@@ -210,36 +234,54 @@ def build_proposer(dspy: Any, view: CatalogView, lines: Sequence[LabelledLine]) 
                 "new_instruction": (str, dspy.OutputField()),
             },
             instructions=(
-                "The draft instruction quotes lines of its training receipts, which is an answer "
-                "key and not a rule. Write it again without them: keep its general rules, and "
-                "replace each quoted line by the rule behind it, without another product as its "
-                "example."
+                "The draft instruction is too long or quotes lines of its training receipts, "
+                "which is an answer key and not a rule. Write it again: keep its general rules, "
+                "and replace each quoted line by the rule behind it, without another product as "
+                "its example."
             ),
         )
     )
 
-    class RuleProposer(InstructionProposer):
-        def __call__(
-            self, candidate: dict[str, str], reflective_dataset: Any, components_to_update: Any
-        ) -> dict[str, str]:
-            drafts = super().__call__(candidate, reflective_dataset, components_to_update)
-            return {name: self._rule(draft, candidate[name]) for name, draft in drafts.items()}
-
-        def _rule(self, draft: str, before: str) -> str:
-            for _ in range(REWRITES):
-                quoted = quoted_lines(draft, lines, view.full)
-                if not quoted and len(draft) <= MAX_CHARS:
-                    return draft
-                print(f"  draft quotes {len(quoted)} lines, {len(draft)} chars: rewriting")
+    def rule(draft: str) -> str | None:
+        for left in range(REWRITES, -1, -1):
+            quoted = quoted_lines(draft, lines, view.full)
+            if draft and not quoted and len(draft) <= MAX_CHARS:
+                return draft
+            print(f"  draft of {len(draft)} characters quotes {len(quoted)} lines", flush=True)
+            if left:
                 with dspy.context(adapter=dspy.JSONAdapter()):
                     draft = rewrite(
                         draft=draft, quoted=[line.name for line in quoted], max_chars=MAX_CHARS
                     ).new_instruction.strip()
-            if draft and len(draft) <= MAX_CHARS and not quoted_lines(draft, lines, view.full):
-                return draft
-            return before
+        return None
 
-    return RuleProposer(additional_instructions=_guidance(view), max_chars=MAX_CHARS)
+    def propose(
+        candidate: dict[str, str],
+        reflective_dataset: Any,
+        components_to_update: list[str],
+        task_descriptions: dict[str, str],
+        context_blurbs: dict[str, str],
+    ) -> dict[str, str]:
+        sources = propose_code(
+            components_to_update,
+            candidate,
+            reflective_dataset,
+            task_descriptions,
+            dict.fromkeys(context_blurbs, _guidance(view)),
+            dspy.settings.lm,
+        )
+        kept: dict[str, str] = {}
+        for name, source in sources.items():
+            draft = instructions_in(source)
+            instructions = rule(draft) if draft else None
+            if instructions is None:
+                print("  proposal without usable instructions dropped", flush=True)
+                kept[name] = candidate[name]
+            else:
+                kept[name] = dspy.Flex(_signature(dspy, instructions)).module_src
+        return kept
+
+    return propose
 
 
 def optimize(
@@ -254,7 +296,7 @@ def optimize(
     gepa = dspy.GEPA(
         metric=make_metric(dspy, view),
         reflection_lm=make_lm(dspy, options.reflection_model, timeout=options.timeout),
-        instruction_proposer=build_proposer(dspy, view, lines),
+        code_proposer=build_proposer(dspy, view, lines),
         max_metric_calls=options.max_calls,
         num_threads=options.threads,
         seed=options.seed,
@@ -269,7 +311,9 @@ def optimize(
     results = best.detailed_results
     for number, score in enumerate(results.val_aggregate_scores):
         print(f"candidate {number}: val={score:.4f}")
-    instructions = best.predict.signature.instructions
+    instructions = instructions_in(best.flex.module_src)
+    if instructions is None:
+        raise SystemExit("The best candidate has no instructions.")
     if instructions != INSTRUCTIONS and quoted_lines(instructions, lines, view.full):
         raise SystemExit("The best candidate quotes training lines.")
     return instructions

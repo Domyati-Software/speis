@@ -1,4 +1,5 @@
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,7 @@ from scripts.optimize_identify import (
     accuracy,
     build_identifier,
     gain,
+    instructions_in,
     make_metric,
     to_examples,
     worth_keeping,
@@ -222,6 +224,25 @@ def test_new_instructions_must_beat_the_spread_between_repeats(
     assert kept is keep
 
 
+@pytest.mark.parametrize(
+    ("source", "instructions"),
+    [
+        ("self.p = dspy.Predict(dspy.Signature('a -> b', 'Decode ' 'it. '))", "Decode it."),
+        ("p = dspy.Predict(dspy.Signature('a -> b', instructions='Decode.'))", "Decode."),
+        ("class Lines(dspy.Signature):\n    'Decode.'\n    a: str = dspy.InputField()", "Decode."),
+        ("p = dspy.Predict('a -> b')", None),
+        ("dspy.Signature('a -> b', 'One.')\ndspy.Signature('b -> c', 'Two.')", None),
+        ("dspy.Signature('a -> b', f'Decode {x}.')", None),
+        ("def broken(", None),
+    ],
+)
+def test_only_a_source_with_one_instruction_text_can_be_used(
+    source: str, instructions: str | None
+) -> None:
+    assert instructions_in(source) == instructions
+
+
+@pytest.mark.skipif(shutil.which("deno") is None, reason="dspy.Flex runs its code in Deno")
 def test_the_model_is_sent_productions_prompt_and_nothing_else() -> None:
     dspy = pytest.importorskip("dspy")
     catalog = view("yogurt")
@@ -235,8 +256,9 @@ def test_the_model_is_sent_productions_prompt_and_nothing_else() -> None:
 
     [example] = to_examples(dspy, [receipt])
     lm = make_ask_lm(dspy, "fake/identify", ask, cache=False)
+    program = build_identifier(dspy, "Decode the lines.", catalog)
     with dspy.context(lm=lm, disable_history=True):
-        answer = build_identifier(dspy, "Decode the lines.", catalog)(**example.inputs())
+        answer = program(**example.inputs())
 
     assert sent == [
         (
@@ -245,3 +267,4 @@ def test_the_model_is_sent_productions_prompt_and_nothing_else() -> None:
         )
     ]
     assert make_metric(dspy, catalog)(example, answer).score == 0.5
+    assert instructions_in(program.flex.module_src) == "Decode the lines."
