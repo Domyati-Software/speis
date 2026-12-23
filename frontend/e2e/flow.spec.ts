@@ -124,7 +124,6 @@ test("signed-out people follow one invite link, sign in and all join", async ({
 test("a full page load after signing in elsewhere opens the welcome steps", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByRole("button", { name: "Dev-Anmeldung" })).toBeVisible();
-  await page.waitForTimeout(300);
   const response = await page.request.post("/api/auth/dev-login", {
     headers: { origin: new URL(page.url()).origin },
     data: { name: `Reload ${crypto.randomUUID().slice(0, 8)}` },

@@ -168,15 +168,21 @@ export async function openGallery(page: Page, ...buffers: Buffer[]) {
     );
 }
 
-/** Signs in, picks a receipt photo from the gallery and waits for the corner check, saving a
- * screenshot to `shot` once its corners have settled. Returns the scanner. */
+/** Saves a screenshot of the settled page as `name` in the folder E2E_SHOTS, if that is set. */
+export async function settledShot(page: Page, name: string, options?: { fullPage: boolean }) {
+  if (!process.env.E2E_SHOTS) return;
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png`, ...options });
+}
+
+/** Signs in, picks a receipt photo from the gallery and waits for the corner check, which can be
+ * saved as the screenshot `shot`. Returns the scanner. */
 export async function openCornerCheck(page: Page, photo: Buffer, shot: string) {
   await openAdd(page);
   await openGallery(page, photo);
   const scanner = page.getByRole("dialog", { name: "Kassenbon fotografieren" });
   await expect(scanner.getByRole("heading", { name: "Ecken prüfen" })).toBeVisible();
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: shot });
+  await settledShot(page, shot);
   return scanner;
 }
 
