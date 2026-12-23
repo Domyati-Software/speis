@@ -32,7 +32,7 @@ test("eggs are added by the pack, counted by the piece, and eaten a few at a tim
   await expect(sheet.getByText("6 im Haus")).toBeVisible();
   await sheet.getByRole("button", { name: "Eins mehr" }).click();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/3-how-many.png` });
-  await sheet.getByRole("button", { name: "Essen" }).click();
+  await sheet.getByRole("button", { name: "Essen", exact: true }).click();
   await expect(page.getByText("Eier ×2 gegessen")).toBeVisible();
   await expect(page.getByText("4 Stück")).toBeVisible();
 
