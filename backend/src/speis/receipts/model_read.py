@@ -80,6 +80,14 @@ class ModelAnswer(Struct, frozen=True):
     billed: dict[str, Any]
 
 
+class TextAnswer(Struct, frozen=True):
+    """A model's JSON answer to a question in text. Thinking counts as output, as it is billed."""
+
+    text: str
+    input_tokens: int
+    output_tokens: int
+
+
 class Adjustment(Struct, frozen=True):
     """A separately printed non-product line affecting the receipt total."""
 
