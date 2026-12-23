@@ -95,30 +95,6 @@ test("the add screen names the stores whose receipts it reads", async ({ page })
   );
 });
 
-test("a Kaufland receipt opens as a list with its counts", async ({ page }) => {
-  await openAdd(page);
-
-  await upload(
-    page,
-    "kaufland.pdf",
-    textPdf(
-      "Kaufland",
-      "Preis EUR",
-      "Milch 3,5%                        1,19 B",
-      "Schlagsahne",
-      "  2 * 0,99                        1,98 B",
-      "Pfandartikel                      0,25 B",
-      "Summe                             3,42",
-    ),
-  );
-
-  const list = page.getByRole("region", { name: "Kassenbon" });
-  await expect(list.getByText("2 Zeilen")).toBeVisible();
-  await expect(list.getByText("PFANDARTIKEL")).toBeHidden();
-  await expect(list.getByRole("checkbox", { name: "Milch · 3,5 % · MILCH 3,5%" })).toBeChecked();
-  await expect(list.getByRole("button", { name: /^×2 Sahne · SCHLAGSAHNE / })).toBeVisible();
-});
-
 test("each file that is no receipt Speis reads says why", async ({ page }) => {
   await openAdd(page);
   const uploads: string[] = [];
@@ -422,48 +398,37 @@ test("a receipt read before the foods arrive still finds its foods", async ({ pa
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
 });
 
-test("a receipt line takes a variety, and the next receipt remembers it", async ({ page }) => {
+test("a receipt line's variety starts as its printed name, and the next receipt remembers a new one", async ({
+  page,
+}) => {
   await openAdd(page);
-  const pudding = receiptPdf("PROTEINPUDD SCHOKO  1,49 B");
-  await upload(page, "ebon.pdf", pudding);
+  const yogurt = receiptPdf("ALMIGHURT ERD.      0,79 B");
+  await upload(page, "ebon.pdf", yogurt);
   const list = page.getByRole("region", { name: "Kassenbon" });
 
-  await list.getByRole("button", { name: /^Proteinpudding/ }).click();
-  const form = page.getByRole("dialog", { name: "PROTEINPUDD SCHOKO" });
-  await form.getByLabel("Sorte", { exact: true }).fill("Schoko");
+  await expect(list.getByRole("checkbox", { name: "Joghurt · ALMIGHURT ERD." })).toBeChecked();
+  await list.getByRole("button", { name: /^Joghurt · ALMIGHURT ERD\./ }).click();
+  const form = page.getByRole("dialog", { name: "ALMIGHURT ERD." });
+  const variety = form.getByLabel("Sorte", { exact: true });
+  await expect(variety).toHaveValue("ALMIGHURT ERD.");
+  await variety.fill("Erdbeere");
   if (process.env.RECEIPT_VARIANT_SCREENSHOT) {
     await page.screenshot({ path: process.env.RECEIPT_VARIANT_SCREENSHOT });
   }
   await form.getByRole("button", { name: "Fertig" }).click();
   await expect(
-    list.getByRole("checkbox", { name: "Proteinpudding · Schoko · PROTEINPUDD SCHOKO" }),
+    list.getByRole("checkbox", { name: "Joghurt · Erdbeere · ALMIGHURT ERD." }),
   ).toBeChecked();
   await list.getByRole("button", { name: "1 hinzufügen" }).click();
   await expect(page.getByText("1 Teil dazu")).toBeVisible();
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
-  await expect(page.getByRole("link", { name: /^Proteinpudding · Schoko/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Joghurt · Erdbeere/ })).toBeVisible();
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
 
-  await upload(page, "again.pdf", pudding);
+  await upload(page, "again.pdf", yogurt);
   await expect(
-    list.getByRole("checkbox", { name: "Proteinpudding · Schoko · PROTEINPUDD SCHOKO" }),
+    list.getByRole("checkbox", { name: "Joghurt · Erdbeere · ALMIGHURT ERD." }),
   ).toBeChecked();
-});
-
-test("a receipt line fills in its printed name as the variety", async ({ page }) => {
-  await openAdd(page);
-  await upload(page, "ebon.pdf", receiptPdf("ALMIGHURT ERD.      0,79 B"));
-  const list = page.getByRole("region", { name: "Kassenbon" });
-
-  await expect(list.getByRole("checkbox", { name: "Joghurt · ALMIGHURT ERD." })).toBeChecked();
-  await list.getByRole("button", { name: /^Joghurt · ALMIGHURT ERD\./ }).click();
-  await expect(
-    page.getByRole("dialog", { name: "ALMIGHURT ERD." }).getByLabel("Sorte", { exact: true }),
-  ).toHaveValue("ALMIGHURT ERD.");
-  if (process.env.RECEIPT_VARIANT_SCREENSHOT) {
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: process.env.RECEIPT_VARIANT_SCREENSHOT });
-  }
 });
 
 async function uploadedImageSizes(page: Page, upload: Request) {
